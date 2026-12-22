@@ -224,6 +224,30 @@ void main() {
       expect(tester.getSize(_visual), const Size.square(28));
     });
 
+    testWidgets('badge w RTL: środek na lewym górnym rogu ikony', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        rcApp(
+          RcThemes.light(),
+          Directionality(
+            textDirection: TextDirection.rtl,
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: RcIconButton(
+                icon: _threads,
+                semanticLabel: 'Wątki',
+                onPressed: () {},
+                badge: const RcBadge(label: '3'),
+              ),
+            ),
+          ),
+        ),
+      );
+      final icon = tester.getRect(find.byType(Icon));
+      expect(tester.getCenter(find.byType(RcBadge)), icon.topLeft);
+    });
+
     testWidgets('semantyka: etykieta przycisku razem z badge', (tester) async {
       final handle = tester.ensureSemantics();
       await tester.pumpWidget(

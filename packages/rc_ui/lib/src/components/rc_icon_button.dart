@@ -38,7 +38,8 @@ class RcIconButton extends StatelessWidget {
   /// Przycisk przełącza coś, co jest teraz włączone (np. otwarty panel).
   final bool active;
 
-  /// Zwykle `RcBadge`; środek wypada w prawym górnym rogu ikony.
+  /// Zwykle `RcBadge`; środek wypada w prawym górnym rogu ikony (w RTL
+  /// w lewym).
   final Widget? badge;
 
   final FocusNode? focusNode;
@@ -106,15 +107,17 @@ class RcIconButton extends StatelessWidget {
     );
     final b = badge;
     if (b == null) return button;
-    // Środek badge na prawym górnym rogu ikony; badge może wystawać poza
-    // przycisk, tak jak w oryginale.
+    // Środek badge na górnym rogu ikony od strony końca tekstu (w RTL lewym,
+    // jak Badge w Material); badge może wystawać poza przycisk, tak jak
+    // w oryginale.
     final inset = (box - iconSize) / 2;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
     return Stack(
       clipBehavior: Clip.none,
       children: [
         button,
         Positioned(
-          left: box - inset,
+          left: rtl ? inset : box - inset,
           top: inset,
           child: FractionalTranslation(
             translation: const Offset(-0.5, -0.5),
