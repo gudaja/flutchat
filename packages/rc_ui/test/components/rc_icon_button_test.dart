@@ -9,8 +9,8 @@ import '../support/golden_matrix.dart';
 import 'podstawy_support.dart';
 
 // Ikony testowe w jednym miejscu.
-const _search = Icons.search;
-const _threads = Icons.forum_outlined;
+const _search = RcIcons.magnifier;
+const _threads = RcIcons.balloons;
 
 Finder get _visual => find
     .descendant(of: find.byType(RcIconButton), matching: find.byType(Container))

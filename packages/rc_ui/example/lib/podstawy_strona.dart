@@ -4,9 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rc_ui/rc_ui.dart';
 
 // Ikony przykładu w jednym miejscu.
-const _iconSearch = Icons.search;
-const _iconThreads = Icons.forum_outlined;
-const _iconMore = Icons.more_vert;
+const _iconSearch = RcIcons.magnifier;
+const _iconThreads = RcIcons.balloons;
+const _iconMore = RcIcons.kebab;
 
 /// Komponenty podstawowe, każdy z wariantami i stanami.
 class PodstawyStrona extends StatelessWidget {

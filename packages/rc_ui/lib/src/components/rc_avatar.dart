@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rc_ui/src/components/rc_status_bullet.dart';
 import 'package:rc_ui/src/theme/contrast.dart';
 import 'package:rc_ui/src/theme/generated/rc_colors.g.dart';
+import 'package:rc_ui/src/theme/generated/rc_icons.g.dart';
 import 'package:rc_ui/src/theme/rc_metrics.dart';
 import 'package:rc_ui/src/theme/rc_typography.dart';
 
@@ -9,11 +10,10 @@ import 'package:rc_ui/src/theme/rc_typography.dart';
 /// z którego da się zrobić inicjał.
 enum RcAvatarKind { user, room, group }
 
-// Ikony w jednym miejscu: później zastąpi je font ikon (WYG-26).
 const _kindIcons = {
-  RcAvatarKind.user: Icons.person,
-  RcAvatarKind.room: Icons.tag,
-  RcAvatarKind.group: Icons.group,
+  RcAvatarKind.user: RcIcons.user,
+  RcAvatarKind.room: RcIcons.hash,
+  RcAvatarKind.group: RcIcons.team,
 };
 
 /// Awatar użytkownika, pokoju albo grupy (`fuselage/components/Avatar`).
