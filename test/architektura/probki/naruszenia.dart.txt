@@ -1,0 +1,45 @@
+// Próbka z celowymi naruszeniami dla test/architektura/bez_stalych_test.dart.
+// Rozszerzenie .txt: plik nie jest analizowany ani formatowany.
+// Każda linia z naruszeniem ma na końcu komentarz z oczekiwanymi regułami.
+import 'package:material_ui/material_ui.dart';
+
+class Zle extends StatelessWidget {
+  const Zle({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final a = Color(0xFF156FF5); // oczekiwane: kolor
+    final b = Color.fromARGB(255, 1, 2, 3); // oczekiwane: kolor
+    final c = Color.fromRGBO(1, 2, 3, 1); // oczekiwane: kolor
+    final d = Colors.red; // oczekiwane: colors
+    final e = Colors.black54; // oczekiwane: colors
+    return Container(
+      padding: EdgeInsets.all(8), // oczekiwane: edgeinsets
+      margin: EdgeInsets.symmetric(horizontal: 0, vertical: 2.5), // oczekiwane: edgeinsets
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(4), // oczekiwane: radius
+        boxShadow: [BoxShadow(blurRadius: 2)], // oczekiwane: boxshadow
+      ),
+      child: Column(
+        children: [
+          Text('a', style: TextStyle(fontSize: 14)), // oczekiwane: textstyle,fontsize
+          Text('b', style: TextStyle(color: a)), // oczekiwane: textstyle
+          const SizedBox(height: 8), // oczekiwane: sizedbox
+          ClipRRect(borderRadius: BorderRadius.all(Radius.circular(2))), // oczekiwane: radius
+          Padding(padding: EdgeInsetsDirectional.only(start: 12)), // oczekiwane: edgeinsets
+          Text(
+            'c',
+            style: TextStyle( // oczekiwane: textstyle
+              fontWeight: FontWeight.w700,
+              fontSize: 12, // oczekiwane: fontsize
+            ),
+          ),
+          SizedBox(key: null, width: 20), // oczekiwane: sizedbox
+          Text('d', style: TextStyle(fontSize: .5)), // oczekiwane: textstyle,fontsize
+          Icon(Icons.add, color: Color.from(alpha: 1, red: 0, green: 0, blue: 0)), // oczekiwane: kolor
+          Text('e', style: TextStyle(color: b)), // rc-token-ok:
+        ],
+      ),
+    );
+  }
+}
