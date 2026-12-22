@@ -335,7 +335,9 @@ final class _BlockBuilder {
                 align: switch (cells[i].align ?? _headerAlign(table, i)) {
                   MdTableAlign.center => TextAlign.center,
                   MdTableAlign.right => TextAlign.right,
-                  MdTableAlign.left || null => TextAlign.left,
+                  MdTableAlign.left => TextAlign.left,
+                  // Bez wyrównania w treści: od początku tekstu, także w RTL.
+                  null => TextAlign.start,
                 },
               ),
             )

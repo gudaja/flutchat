@@ -719,6 +719,36 @@ void main() {
       handle.dispose();
     });
 
+    testWidgets('komórka bez wyrównania zaczyna się od początku tekstu, '
+        'z wyrównaniem jak w treści', (tester) async {
+      await tester.pumpWidget(
+        messageApp(
+          Directionality(
+            textDirection: TextDirection.rtl,
+            child: RcMessageBody(
+              blocks: const [
+                MdTable(
+                  header: [
+                    MdTableCell([MdText('bez')]),
+                    MdTableCell([MdText('lewo')], align: MdTableAlign.left),
+                    MdTableCell([MdText('prawo')], align: MdTableAlign.right),
+                  ],
+                  rows: [],
+                ),
+              ],
+              options: testOptions(),
+            ),
+          ),
+        ),
+      );
+      TextAlign align(String text) => tester
+          .widget<RichText>(find.text(text, findRichText: true))
+          .textAlign;
+      expect(align('bez'), TextAlign.start);
+      expect(align('lewo'), TextAlign.left);
+      expect(align('prawo'), TextAlign.right);
+    });
+
     testWidgets('szeroka tabela przewija się poziomo na 280', (tester) async {
       useView(tester);
       final cells = [

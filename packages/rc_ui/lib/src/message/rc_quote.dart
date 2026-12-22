@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rc_ui/src/theme/generated/rc_colors.g.dart';
 import 'package:rc_ui/src/theme/rc_metrics.dart';
 
-/// Cytat w treści: padding 0/8, promień 2, ramka 1, lewa krawędź
+/// Cytat w treści: padding 0/8, promień 2, ramka 1, krawędź początku
 /// `strokeMedium`; tło `surfaceTint`, na hover `surfaceHover` i ramka
 /// `strokeLight` (`Messages.styles.scss:173-181`, wycinek
 /// `cytat-lista-link-wzmianki`).
@@ -35,14 +35,18 @@ class _RcQuoteState extends State<RcQuote> {
             width: m.borderDefault,
           ),
         ),
-        // Ramka o różnych kolorach nie może mieć promienia, więc lewą
-        // krawędź rysujemy osobno na ramce całości.
+        // Ramka o różnych kolorach nie może mieć promienia, więc krawędź
+        // początku rysujemy osobno na ramce całości.
         child: ClipRRect(
           borderRadius: radius,
           child: DecoratedBox(
             decoration: BoxDecoration(
-              border: Border(
-                left: BorderSide(color: c.strokeMedium, width: m.borderDefault),
+              // Po stronie początku tekstu, także w RTL.
+              border: BorderDirectional(
+                start: BorderSide(
+                  color: c.strokeMedium,
+                  width: m.borderDefault,
+                ),
               ),
             ),
             child: Padding(
