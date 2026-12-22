@@ -474,6 +474,27 @@ class SyncEngine {
     ));
   }
 
+  /// Nieudane wysyłki pokoju, które mogły jednak dojść (zerwana odpowiedź i nieudane
+  /// sprawdzenie). Zwykle wersję z serwera przynosi zdarzenie albo `chat.syncMessages`, ale
+  /// najnowsza strona (pokój bez stanu albo pobrany od nowa) pomija starsze wiadomości i
+  /// odpowiedzi w wątkach, a znaczniki zaczynają się za nią. Błąd sprawdzenia zostawia
+  /// stan nieudanej.
+  Future<void> _recheckFailed(String rid) async {
+    for (final local in await store.failedMessages(rid)) {
+      final Message? existing;
+      try {
+        existing = await rest.message(local.id);
+      } on RcException {
+        continue;
+      }
+      if (existing != null &&
+          existing.rid == rid &&
+          existing.author.id == local.author.id) {
+        await store.upsertMessages([existing], fromHistory: true);
+      }
+    }
+  }
+
   /// Przechodzi strony `chat.syncMessages` od znacznika [from] z zakładką, ale nie wcześniej niż
   /// od progu [floor]. Null, gdy przeszło wszystkie; w przeciwnym razie próg na przyszłość: stron
   /// było więcej niż [SyncConfig.maxSyncPages] albo strona nie zrobiła postępu.
@@ -537,6 +558,7 @@ class SyncEngine {
       olderCursor: page.older,
       hasOlder: hasOlder,
     ));
+    await _recheckFailed(rid);
     return newest;
   }
 

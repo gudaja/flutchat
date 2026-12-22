@@ -384,6 +384,56 @@ void main() {
     );
   });
 
+  test(
+    'zbyt duża luka: nieudana, która jednak doszła, staje się wysłana',
+    () async {
+      h = Harness(
+        config: const SyncConfig(
+          syncPageSize: 3,
+          historyPageSize: 10,
+          retryDelay: Duration(milliseconds: 5),
+        ),
+      );
+      h.server
+        ..addRoom('r1')
+        ..post('r1', 'stara');
+      await h.connect();
+      await h.messages.openRoom('r1');
+
+      // W przerwie: serwer zapisał wiadomość, ale odpowiedź i sprawdzenie przepadły. Leży
+      // w środku luki za dużej na `chat.syncMessages`, której pobrany od nowa pokój nie obejmuje.
+      h.realtime.disconnect();
+      for (var i = 0; i < 70; i++) {
+        h.server.post('r1', 'przed $i');
+      }
+      h.server
+        ..fail(
+          'sendMessage',
+          const RcNetworkException('zerwane'),
+          afterApply: true,
+        )
+        ..fail('message', const RcNetworkException('zerwane'));
+      final id = await h.messages.send('r1', 'doszła');
+      await h.idle();
+      expect((await h.local(id))!.delivery, DeliveryStatus.failed);
+      for (var i = 0; i < 15; i++) {
+        h.server.post('r1', 'po $i');
+      }
+
+      h.server.calls.clear();
+      h.realtime.connect();
+      await h.idle();
+      expect(h.server.count('updatedMessages'), 20);
+      expect(h.server.count('history'), 1);
+
+      // Jest na serwerze, więc nie jest nieudana; starsza niż pobrana strona, więc poza osią.
+      final local = await h.local(id);
+      expect(local!.delivery, DeliveryStatus.sent);
+      expect(local, h.server.messages[id]);
+      expect(await h.timelineTexts('r1'), isNot(contains('doszła')));
+    },
+  );
+
   test('luka mniejsza niż 20 stron nie czyści pokoju', () async {
     h = Harness(
       config: const SyncConfig(

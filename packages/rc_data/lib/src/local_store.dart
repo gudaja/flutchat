@@ -444,6 +444,18 @@ class LocalStore {
     };
   }
 
+  /// Wiadomości pokoju, których wysyłka się nie udała.
+  Future<List<Message>> failedMessages(String rid) async => [
+    for (final row
+        in await (db.select(db.messages)..where(
+              (m) =>
+                  m.rid.equals(rid) &
+                  m.delivery.equals(DeliveryStatus.failed.index),
+            ))
+            .get())
+      decodeMessage(row),
+  ];
+
   /// Usuwa wiadomości z serwera bez znacznika usunięcia: nie wiadomo, czy je usunięto,
   /// czy tylko wypadły poza pobrany fragment historii.
   Future<void> forgetSent(String rid, Iterable<String> ids) =>
