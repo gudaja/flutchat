@@ -1,0 +1,384 @@
+# Backlog flutchat
+
+Odhaczamy `[x]` dopiero, gdy funkcja jest scalona, przechodzi `tool/check.sh`, a funkcje sieciowe
+są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L duża. `po:` oznacza zależności.
+
+- Plan i podział zadań: [PLAN.md](PLAN.md)
+- API i szczegóły każdej pozycji (po ID): [research/03-funkcje-i-parytet.md](research/03-funkcje-i-parytet.md)
+
+## Etap 0: fundament
+
+### Infrastruktura i wygląd
+
+- [x] **INF-01** Prywatne repo na GitHubie
+- [x] **INF-02** Testowy serwer Rocket.Chat w dockerze na pc-test z danymi testowymi
+- [x] **INF-03** Zlecanie zadań agentom na pc-test
+- [x] **INF-04** Bramka jakości `tool/check.sh` i budowanie `tool/build.sh`
+- [ ] **INF-05** Flutter 3.50.3, podział na pakiety i wspólne kontrakty
+- [ ] **INF-06** System motywów: tokeny, jasny, ciemny, wysoki kontrast, czarny
+- [ ] **INF-07** Podstawowe komponenty UI o wyglądzie podobnym do oryginału
+- [ ] **INF-08** Szkielet aplikacji: nawigacja, układ na telefon i komputer, język polski i angielski
+- [ ] **INF-09** CI na GitHubie: bramka i budowanie
+- [ ] **INF-10** Sprawdzenie budowania na iOS, macOS i Windows
+
+### Fundament (przekrój)
+
+- [ ] **F-01** Klient REST (nagłówki `X-Auth-Token`, `X-User-Id`; obsługa `success:false`, `errorType`, 401→relogin, 429) _(M)_
+- [ ] **F-02** Klient DDP: `connect`, `ping`/`pong`, `login {resume}`, `sub` z `{useCollection:false,args:[]}`, reconnect z resubskrypcją _(L; po: F-01)_
+- [ ] **F-03** Dekoder EJSON (`{"$date": ms}` w DDP, ISO-8601 w REST) _(S; po: F-02)_
+- [ ] **F-04** Ustawienia publiczne + nasłuch zmian _(S; po: F-01)_
+- [ ] **F-07** Wykrywanie wersji i licencji _(S; po: F-01)_
+
+### Konto i serwery
+
+- [ ] **KS-01** Dodanie serwera (walidacja URL, `/api/info`, nazwa/logo workspace) _(S; po: F-07)_
+- [ ] **KS-02** Logowanie loginem/e-mailem i hasłem _(S; po: F-01)_
+- [ ] **KS-04** Utrzymanie sesji (bezpieczny magazyn tokenu, `resume` w DDP) _(S; po: F-02)_
+
+## Etap 1: podstawowy komunikator
+
+### Fundament (przekrój)
+
+- [ ] **F-05** Uprawnienia i role do bramkowania UI (edit/delete/pin/mention-all…) _(M; po: F-04)_
+- [ ] **F-06** Lokalny cache (pokoje, subskrypcje, wiadomości) i delta-sync _(L; po: F-01)_
+
+### Konto i serwery
+
+- [ ] **KS-03** 2FA przy logowaniu (TOTP; e-mail wyłączony na serwerze) _(M; po: KS-02)_
+- [ ] **KS-05** Wylogowanie (tylko własny token) _(S; po: KS-02)_
+
+### Lista pokoi
+
+- [ ] **RL-01** Lista subskrypcji z nazwą, typem (`c`, `p`, `d`, `l`), ostatnią wiadomością _(M; po: F-06)_
+- [ ] **RL-02** Aktualizacje w czasie rzeczywistym _(M; po: F-02)_
+- [ ] **RL-03** Liczniki: `unread`, `userMentions`, `groupMentions`, `alert`, `tunread*` _(S; po: RL-01)_
+- [ ] **RL-07** Oznacz jako przeczytany / nieprzeczytany _(S; po: RL-01)_
+- [ ] **RL-08** Filtr/szukajka po nazwie na liście _(S; po: RL-01)_
+- [ ] **RL-09** Nowy DM i grupowy DM _(S; po: SRCH-02)_
+- [ ] **RL-12** Awatary pokoi i użytkowników _(S; po: F-01)_
+
+### Wiadomości
+
+- [ ] **MSG-01** Historia z paginacją _(M; po: F-06)_
+- [ ] **MSG-02** Nowe/zmienione wiadomości na żywo _(M; po: F-02)_
+- [ ] **MSG-03** Wysyłka tekstu (optymistyczna, z własnym `_id`) _(S; po: MSG-02)_
+- [ ] **MSG-04** Renderer AST `md` (rozdz. 4.2), z linkami, wzmiankami, emoji, kodem _(L; w etapie 1 podstawowe elementy, komplet w etapie 2)_
+- [ ] **MSG-06** Grupowanie, separatory dni, separator „nowe wiadomości” (`ls` w subskrypcji) _(S; po: MSG-01)_
+- [ ] **MSG-07** Edycja _(S; po: MSG-03)_
+- [ ] **MSG-08** Usuwanie _(S; po: MSG-02)_
+- [ ] **MSG-19** Wiadomości systemowe (tekst z i18n) _(M; po: I18N-01)_
+- [ ] **MSG-21** Znacznik „edytowano” _(S)_
+- [ ] **MSG-25** Status wysyłki (temp/error, ponów, usuń lokalnie) _(S; po: MSG-03)_
+
+### Kompozytor
+
+- [ ] **CMP-01** Pole wieloliniowe; Enter wysyła / Shift+Enter nowa linia (desktop/web) _(S; po: MSG-03)_
+
+### Wyszukiwanie
+
+- [ ] **SRCH-02** Szybkie wyszukiwanie użytkowników i pokoi _(S)_
+
+### Profil i ustawienia użytkownika
+
+- [ ] **PRF-06** Motyw jasny/ciemny/systemowy/wysoki kontrast _(S)_
+
+### Dostępność
+
+- [ ] **A11Y-01** Etykiety `Semantics` dla wiadomości (autor, czas, treść, reakcje), kolejność czytania _(M; podstawy w etapie 1, komplet w etapie 3)_
+- [ ] **A11Y-02** Skalowanie czcionki (textScaler), duże czcionki systemowe _(S)_
+
+### i18n i RTL
+
+- [ ] **I18N-01** Tłumaczenia UI (`flutter gen-l10n`), na start `pl` i `en`; teksty wiadomości systemowych przenieść z kluczy RC (np. `User_joined_the_channel`) z `server/packages/i18n` _(M)_
+- [ ] **I18N-02** Formaty daty/czasu wg locale, mapowanie `Message_TimeFormat=LT`, `Message_DateFormat=LL` (moment.js) na `intl` _(S)_
+
+## Etap 2: codzienne użycie
+
+### Fundament (przekrój)
+
+- [ ] **F-08** Obsługa trybu offline (kolejka wysyłki, status temp/error) _(M; po: F-06)_
+
+### Konto i serwery
+
+- [ ] **KS-06** Wiele serwerów naraz (przełącznik, osobne sockety i tokeny, wspólny badge) _(M; po: F-02)_
+- [ ] **KS-08** Reset hasła _(S; po: KS-01)_
+
+### Lista pokoi
+
+- [ ] **RL-04** Sortowanie (aktywność/alfabet) i grupowanie (typ, nieprzeczytane, ulubione) _(S; po: PRF-04)_
+- [ ] **RL-05** Ulubione _(S; po: RL-01)_
+- [ ] **RL-10** Utworzenie kanału/grupy (prywatny, read-only, broadcast, encrypted) _(S; po: F-05)_
+- [ ] **RL-11** Podgląd pokoju bez członkostwa + dołączenie _(S; po: MSG-01)_
+- [ ] **RL-13** Status obecności przy DM _(M; po: F-02)_
+
+### Wiadomości
+
+- [ ] **MSG-09** Reakcje (dodaj/usuń, lista kto) _(S; po: CMP-03)_
+- [ ] **MSG-10** Przypinanie i lista przypiętych _(S; po: MSG-04)_
+- [ ] **MSG-11** Gwiazdki i lista _(S)_
+- [ ] **MSG-12** Cytowanie i przekazywanie (forward) _(M; po: MSG-13)_
+- [ ] **MSG-13** Permalink (kopiuj) i skok do wiadomości _(M; po: MSG-01)_
+- [ ] **MSG-18** „X pisze…” _(S; po: F-02)_
+- [ ] **MSG-20** Podglądy linków (OpenGraph) _(M; po: MSG-04)_
+- [ ] **MSG-22** Pokoje broadcast (odpowiedź tylko przez „reply”), read-only, archiwalne, wyciszony użytkownik: stany kompozytora _(M; po: F-05)_
+
+### Kompozytor
+
+- [ ] **CMP-02** Autouzupełnianie `@user` _(M)_
+- [ ] **CMP-03** Picker emoji, `:shortcode:`, emoji własne serwera _(M)_
+- [ ] **CMP-04** Autouzupełnianie `#kanał` _(S)_
+- [ ] **CMP-05** Szkice (draft) per pokój/wątek _(S; po: RL-02)_
+- [ ] **CMP-08** Wklejanie/przeciąganie plików i obrazów _(M; po: MED-01)_
+- [ ] **CMP-09** Baner „odpowiadasz w wątku / cytujesz / edytujesz” _(S; po: THR-03)_
+
+### Media i pliki
+
+- [ ] **MED-01** Upload pliku z opisem (i w wątku) _(M; po: F-01)_
+- [ ] **MED-02** Wyświetlanie obrazów: blurhash-like `image_preview` (base64 JPEG), wymiary, miniatury _(M; po: F-01)_
+- [ ] **MED-03** Podgląd pełnoekranowy, zoom, galeria obrazów pokoju _(M; po: MED-02)_
+- [ ] **MED-04** Odtwarzacz audio (ogg/opus, mp3) _(M; po: MED-02)_
+- [ ] **MED-06** Pobieranie/zapis pliku, otwieranie w systemie _(S)_
+- [ ] **MED-10** Aparat i galeria (mobile), wybór plików (desktop) _(S; po: MED-01)_
+
+### Wątki
+
+- [ ] **THR-01** Podsumowanie wątku pod wiadomością (liczba odpowiedzi, ostatnia, uczestnicy) _(S; po: MSG-04)_
+- [ ] **THR-02** Widok wątku (historia + realtime) _(M; po: MSG-02)_
+- [ ] **THR-03** Odpowiedź w wątku, opcja „wyślij też na kanał” _(S; po: THR-02)_
+- [ ] **THR-04** Lista wątków pokoju (wszystkie / obserwowane / nieprzeczytane) _(S)_
+
+### Dyskusje
+
+- [ ] **DSC-01** Render wiadomości `discussion-created` (nazwa, licznik, ostatnia aktywność, wejście) _(S; po: MSG-19)_
+
+### Wyszukiwanie
+
+- [ ] **SRCH-01** Szukaj w pokoju _(S; po: MSG-04)_
+- [ ] **SRCH-03** Katalog (kanały, użytkownicy, zespoły) _(S)_
+
+### Powiadomienia
+
+- [ ] **NOT-01** Powiadomienie w aplikacji (baner przy aktywnej sesji) _(S; po: F-02)_
+- [ ] **NOT-02** Natywne powiadomienia systemowe (Windows, Linux, macOS, web Notification API) z kliknięciem → pokój _(M; po: NOT-01)_
+
+### Profil i ustawienia użytkownika
+
+- [ ] **PRF-01** Status (online/away/busy/offline) i opis statusu _(S)_
+- [ ] **PRF-04** Preferencje (motyw, język, sortowanie, wiadomości systemowe) _(M)_
+
+### Administracja pokoju i workspace
+
+- [ ] **ADM-01** Info o pokoju (temat, opis, ogłoszenie, członkowie, pliki) _(S)_
+- [ ] **ADM-09** Opuść pokój _(S)_
+
+### Dostępność
+
+- [ ] **A11Y-03** Pełna nawigacja klawiaturą (desktop/web), skróty (Ctrl+K szukaj, Alt+↑/↓ pokoje) _(M)_
+- [ ] **A11Y-04** Alt-text obrazów z `image_alt` _(S)_
+- [ ] **A11Y-05** Kontrast (WCAG 2.2 AA), motyw wysokiego kontrastu, `reduceMotion` _(S)_
+
+### i18n i RTL
+
+- [ ] **I18N-03** RTL interfejsu (ar, he, fa) i kierunek per akapit wiadomości (bidi) _(M)_
+- [ ] **I18N-04** Czasy względne w `TIMESTAMP` format `R` _(S)_
+
+### Integracja z systemem
+
+- [ ] **SYS-07** Wklejanie obrazów ze schowka _(S; po: MED-01)_
+
+### Motywy
+
+- [ ] **THM-01** Wybór motywu zsynchronizowany z preferencją na serwerze _(S; po: PRF-04)_
+- [ ] **THM-02** Gęstość listy pokoi i rozmiar czcionki niezależne od motywu _(S)_
+
+## Etap 3: funkcje zaawansowane
+
+### Konto i serwery
+
+- [ ] **KS-07** Rejestracja konta _(S; po: KS-01)_
+- [ ] **KS-09** Linki zaproszeń (invite) _(S; po: KS-01, SYS-04)_
+- [ ] **KS-12** Egzekwowanie „supported versions” (oficjalne klienty blokują stare serwery) _(S; po: F-07; tylko ostrzeżenie)_
+
+### Lista pokoi
+
+- [ ] **RL-06** Ukryj pokój / otwórz ponownie _(S; po: RL-01)_
+
+### Wiadomości
+
+- [ ] **MSG-05** Parser markdown w Darcie (gdy brak `md`) _(L; po: MSG-04)_
+- [ ] **MSG-14** Oznacz jako nieprzeczytane od tej wiadomości _(S; po: RL-07)_
+- [ ] **MSG-15** Zgłoś wiadomość _(S)_
+- [ ] **MSG-17** Ignorowanie użytkownika w pokoju _(S)_
+- [ ] **MSG-26** Odpowiedź w DM (z wiadomości kanału) _(S; po: MSG-12)_
+
+### Kompozytor
+
+- [ ] **CMP-06** Pasek formatowania (B/I/S/kod/link) _(S)_
+- [ ] **CMP-07** Strzałka w górę edytuje ostatnią własną wiadomość _(S; po: MSG-07)_
+- [ ] **CMP-10** Komendy slash (lista, podpowiedzi, wykonanie, preview) _(M; po: CMP-02)_
+
+### Media i pliki
+
+- [ ] **MED-05** Odtwarzacz wideo _(M)_
+- [ ] **MED-07** Nagrywanie wiadomości głosowej _(M; po: MED-01)_
+- [ ] **MED-09** Lista plików pokoju _(S)_
+
+### Wątki
+
+- [ ] **THR-05** Obserwuj / przestań obserwować _(S)_
+- [ ] **THR-06** Nieprzeczytane wątki (`tunread`, `tunreadUser`, `tunreadGroup`) i oznaczanie _(M; po: RL-03)_
+
+### Dyskusje
+
+- [ ] **DSC-02** Utworzenie dyskusji (z wiadomości lub nowej) _(S)_
+- [ ] **DSC-03** Lista dyskusji pokoju _(S)_
+- [ ] **DSC-04** Pokój-dyskusja (`prid`) w liście i nagłówku z linkiem do rodzica _(S; po: RL-01)_
+
+### Zespoły (Teams)
+
+- [ ] **TEAM-01** Rozpoznanie pokoju zespołu (`teamMain`, `teamId`), ikona _(S; po: RL-01)_
+- [ ] **TEAM-02** Kanały zespołu (lista, dołącz, autoJoin) _(M; po: TEAM-01)_
+- [ ] **TEAM-03** Członkowie zespołu _(S)_
+- [ ] **TEAM-04** Tworzenie zespołu _(S)_
+- [ ] **TEAM-06** Moje zespoły _(S)_
+
+### Wyszukiwanie
+
+- [ ] **SRCH-04** Moje wzmianki w pokoju _(S)_
+
+### Powiadomienia
+
+- [ ] **NOT-04** Push na Android/iOS _(L; po: F-01)_
+- [ ] **NOT-05** Preferencje powiadomień per pokój _(M)_
+- [ ] **NOT-06** Globalne preferencje powiadomień i dźwięków _(M; po: PRF-04)_
+
+### Profil i ustawienia użytkownika
+
+- [ ] **PRF-02** Auto-away po bezczynności _(M; po: F-02)_
+- [ ] **PRF-03** Edycja profilu (imię, username, e-mail, hasło) _(M)_
+- [ ] **PRF-05** Awatar: upload, URL, reset _(S)_
+
+### Administracja pokoju i workspace
+
+- [ ] **ADM-02** Edycja ustawień pokoju _(M; po: F-05)_
+- [ ] **ADM-03** Członkowie i role w pokoju _(M)_
+- [ ] **ADM-04** Zaproś / usuń z pokoju _(S)_
+
+### UiKit i aplikacje
+
+- [ ] **UIK-01** Render bloków w wiadomości: `section`, `divider`, `context`, `actions` (button, static_select, overflow, datepicker), `image`, `preview`, `video_conf` _(M; po: MSG-04)_
+- [ ] **UIK-05** Legacy `attachments[].actions` (przyciski URL/wyślij wiadomość) _(S; po: MSG-04)_
+
+### Dostępność
+
+- [ ] **A11Y-06** Ogłaszanie nowych wiadomości czytnikom (live region) _(M)_
+
+### Integracja z systemem
+
+- [ ] **SYS-01** Ikona w zasobniku z menu (status, pokaż/ukryj, wyjdź) i stanem nieprzeczytanych _(M; po: RL-03)_
+- [ ] **SYS-02** Badge: dock (macOS), overlay paska zadań (Windows), ikona aplikacji (Android/iOS z pusha), tytuł karty (web) _(M; po: RL-03)_
+- [ ] **SYS-04** Deep linki `rocketchat://<akcja>?…` i `https://go.rocket.chat/<akcja>?…`; akcje `auth`, `room`, `invite`, `conference` (desktop), `shareextension` (mobile) _(M; po: KS-06)_
+- [ ] **SYS-06** Linki do pokoi i wiadomości w przeglądarce (routing web `/channel/<name>`, `/group/<name>`, `/direct/<rid>`, `?msg=`) _(M; po: MSG-13)_
+
+### Motywy
+
+- [ ] **THM-03** Własne motywy: edytor, import i eksport JSON _(M)_
+- [ ] **THM-04** Osobny motyw dla każdego serwera _(S; po: KS-06)_
+
+## Etap 4: funkcje eksperckie
+
+### Konto i serwery
+
+- [ ] **KS-10** OAuth / SAML / CAS (webview + `credentialToken`) _(L; po: KS-02)_
+- [ ] **KS-11** Ustawienie username po OAuth _(S; po: KS-10)_
+- [ ] **KS-13** Certyfikaty: self-signed / klienta (mTLS) _(M; po: F-01)_
+- [ ] **KS-16** Usunięcie własnego konta _(S)_
+
+### Lista pokoi
+
+- [ ] **RL-15** Zaproszenia do pokoju (status `invited`, akceptuj/odrzuć) _(M)_
+
+### Media i pliki
+
+- [ ] **MED-08** Nagrywanie wideo _(M; po: MED-01)_
+- [ ] **MED-11** Auto-pobieranie mediów wg sieci _(S)_
+
+### Zespoły (Teams)
+
+- [ ] **TEAM-05** Konwersja kanał↔zespół, usunięcie zespołu _(S)_
+
+### Wyszukiwanie
+
+- [ ] **SRCH-05** Operatory wyszukiwania (`from:`, `has:`, `is:`, `before:`…) _(S; po: SRCH-01; [niepotwierdzone składnia])_
+
+### Powiadomienia
+
+- [ ] **NOT-03** Szybka odpowiedź z powiadomienia _(M; po: NOT-02)_
+- [ ] **NOT-07** Diagnostyka push _(S; po: NOT-04)_
+
+### Profil i ustawienia użytkownika
+
+- [ ] **PRF-07** Zarządzanie 2FA (TOTP włącz/wyłącz, kody zapasowe) _(M)_
+- [ ] **PRF-08** Blokada ekranu PIN/biometria _(M)_
+
+### Administracja pokoju i workspace
+
+- [ ] **ADM-05** Wycisz / odcisz _(S)_
+- [ ] **ADM-06** Ban / unban (nowe w 9.x) _(S)_
+- [ ] **ADM-07** Archiwizacja _(S)_
+- [ ] **ADM-10** Blokowanie użytkownika w DM _(S)_
+- [ ] **ADM-11** Zgłoszenie użytkownika _(S)_
+
+### E2EE
+
+- [ ] **E2E-01** Generacja i zapis klucza użytkownika, hasło (fraza) _(L)_
+- [ ] **E2E-02** Klucze pokoju, rozdawanie kluczy, reset _(L; po: E2E-01)_
+- [ ] **E2E-03** Szyfrowanie/deszyfrowanie wiadomości (`t:"e2e"`, `content:{algorithm:"rc.v2.aes-sha2",ciphertext,iv,kid}`; v1 bez iv/kid) _(L; po: E2E-02, MSG-05)_
+- [ ] **E2E-04** Szyfrowane pliki _(L; po: E2E-03)_
+- [ ] **E2E-05** Włącz/wyłącz E2EE w pokoju _(S; po: E2E-02)_
+
+### Rozmowy audio/wideo
+
+- [ ] **CALL-01** Wideokonferencja przez aplikację-providera (Jitsi/Pexip/BBB): start, dołącz, anuluj, render `t:"videoconf"` z blokiem `video_conf` _(M; po: UIK-01, SYS-04)_
+
+### UiKit i aplikacje
+
+- [ ] **UIK-02** Interakcje (klik przycisku, wybór) _(M; po: UIK-01)_
+- [ ] **UIK-03** Modale, panel boczny, banery z aplikacji (`modal.open/update/close/push/clear`, `contextual_bar.*`, `banner.*`, `errors`) _(L; po: UIK-02)_
+- [ ] **UIK-04** Przyciski akcji aplikacji (menu wiadomości, nagłówek pokoju) _(M; po: UIK-02)_
+
+### Integracja z systemem
+
+- [ ] **SYS-03** Miganie okna / podskakiwanie ikony w docku przy nowej wiadomości _(S; po: NOT-02)_
+- [ ] **SYS-05** Udostępnianie z innych aplikacji (Android intent, iOS share extension) _(L; po: MED-01)_
+- [ ] **SYS-08** Sprawdzanie pisowni _(M)_
+- [ ] **SYS-10** Autostart, minimalizacja do zasobnika przy zamknięciu _(S; po: SYS-01)_
+
+## Poza zakresem na teraz
+
+Funkcje płatne (EE), wyłączone na serwerze albo spoza klienta zespołu. Można je przywrócić do etapu.
+
+- **KS-14** Osobiste tokeny dostępu
+- **KS-15** Zarządzanie urządzeniami/sesjami
+- **RL-14** Własne kategorie
+- **RL-16** Widok „Home”/„Inbox” web, banery
+- **MSG-16** Potwierdzenia odczytu
+- **MSG-23** Automatyczne tłumaczenie
+- **MSG-24** Udostępnianie lokalizacji
+- **MED-12** Podgląd PDF / dokumentów
+- **SRCH-06** Lokalny indeks wiadomości E2EE
+- **NOT-08** Web push przy zamkniętej karcie
+- **PRF-09** Pobranie danych użytkownika
+- **ADM-08** Usuń pokój, wyczyść historię, eksport
+- **ADM-12** Panel administracyjny workspace (użytkownicy, ustawienia, uprawnienia, integracje, aplikacje)
+- **OMNI-01** Status agenta, kolejka zapytań, przejęcie czatu
+- **OMNI-02** Zamknięcie, przekazanie, powrót do kolejki, wstrzymanie
+- **OMNI-03** Info o odwiedzającym, edycja (tagi, dział, pola własne)
+- **OMNI-04** Gotowe odpowiedzi
+- **CALL-02** Dzwonienie w DM (ringing, CallKit/ConnectionService)
+- **CALL-03** Natywne rozmowy (LiveKit), VoIP, historia połączeń
+- **CALL-04** Udostępnianie ekranu, okno rozmowy
+- **SYS-09** Menedżer pobrań
+- **SYS-11** Auto-aktualizacja
+- **SYS-12** Linki `tel:`/`callto:`, kalendarz Outlook
+- **Livechat** widget dla odwiedzających strony WWW (osobny produkt)
