@@ -303,6 +303,27 @@ void main() {
       ]);
     });
 
+    test('zapis czasu także z fallback PLAIN_TEXT ze starszych zapisów', () {
+      final stamp = _parseOne(
+        _p([
+          {
+            'type': 'TIMESTAMP',
+            'value': {'timestamp': '0', 'format': 'R'},
+            'fallback': _t('<t:0:R>'),
+          },
+        ]),
+      );
+      expect(stamp, [
+        MdParagraph([
+          MdTimestamp(
+            DateTime.utc(1970),
+            MdTimestampFormat.relative,
+            source: '<t:0:R>',
+          ),
+        ]),
+      ]);
+    });
+
     test('tabela z wyrównaniem kolumn', () {
       final table = _blocks('md-table').single as MdTable;
       expect(table.header.map((c) => c.align), [
@@ -568,6 +589,16 @@ void main() {
           {
             'type': 'TIMESTAMP',
             'value': {'timestamp': '99999999999999999', 'format': 'R'},
+            'fallback': [3, 12],
+          },
+        ]): [
+          const MdParagraph([MdFallback('<t:zly:R>', type: 'TIMESTAMP')]),
+        ],
+        // Na VM abs() najmniejszej liczby int zostaje ujemne; na webie nie.
+        _p([
+          {
+            'type': 'TIMESTAMP',
+            'value': {'timestamp': '-9223372036854775808', 'format': 'R'},
             'fallback': [3, 12],
           },
         ]): [

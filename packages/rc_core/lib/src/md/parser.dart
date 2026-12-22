@@ -433,15 +433,17 @@ class _Parser {
       final String s => int.tryParse(s.trim()),
       _ => null,
     };
-    // Granica zakresu DateTime; dalej konstruktor rzuciłby wyjątek.
-    if (seconds == null || seconds.abs() > 8640000000000) return null;
+    // Granica zakresu DateTime; dalej konstruktor rzuciłby wyjątek. Bez abs(),
+    // bo na VM abs() najmniejszej liczby int przepełnia się i zostaje ujemne.
+    const limit = 8640000000000;
+    if (seconds == null || seconds < -limit || seconds > limit) return null;
     final code = value['format'] ?? 't';
     final format = code is String ? MdTimestampFormat.fromCode(code) : null;
     if (format == null) return null;
     return MdTimestamp(
       DateTime.fromMillisecondsSinceEpoch(seconds * 1000, isUtc: true),
       format,
-      source: _sourceRange(node['fallback']),
+      source: _sourceRange(node['fallback']) ?? _plain(node['fallback']),
     );
   }
 
