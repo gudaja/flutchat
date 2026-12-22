@@ -1,4 +1,5 @@
 import 'package:rc_core/src/json.dart';
+import 'package:rc_core/src/models/media.dart';
 import 'package:rc_core/src/models/message.dart';
 import 'package:rc_core/src/models/room.dart';
 import 'package:rc_core/src/models/user.dart';
@@ -179,4 +180,21 @@ final class AvatarChanged extends RealtimeEvent {
   final String? username;
   final String? rid;
   final String? etag;
+}
+
+// --- Pliki i emoji (f3-pliki) ---
+
+/// Dodano albo zmieniono własne emoji serwera (`updateEmojiCustom`). Przy dodaniu serwer wysyła
+/// dwa zdarzenia; pierwsze może nie mieć `_id` ani `etag` i wtedy [emoji] jest null, a zmianę
+/// odczytuje się z `emoji-custom.list`.
+final class CustomEmojiChanged extends RealtimeEvent {
+  const CustomEmojiChanged(this.emoji);
+  final CustomEmoji? emoji;
+}
+
+/// Usunięto własne emoji serwera (`deleteEmojiCustom`).
+final class CustomEmojiDeleted extends RealtimeEvent {
+  const CustomEmojiDeleted({required this.id, this.name});
+  final String id;
+  final String? name;
 }

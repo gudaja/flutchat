@@ -52,13 +52,19 @@ class RcHttp {
 
   /// Wysyła żądanie. [retry] oznacza operację bezpieczną do powtórzenia: po 429 klient czeka
   /// i ponawia, a po wyczerpaniu limitów zwraca ostatnią odpowiedź 429.
+  ///
+  /// [data] zastępuje ciało JSON [body] innym (np. `FormData`); jest wywoływane przy każdej
+  /// próbie, bo strumienia nie da się wysłać drugi raz. [onSendProgress] dostaje postęp wysyłania.
+  /// Przerwanie przez [cancelToken] w trakcie wymiany to [RcCancelledException].
   Future<RawResponse> send(
     String method,
     Uri uri, {
     Json? body,
+    Object Function()? data,
     Map<String, String>? headers,
     bool retry = false,
     CancelToken? cancelToken,
+    ProgressCallback? onSendProgress,
   }) async {
     final route = _routes.putIfAbsent(
       '$method ${uri.scheme}://${uri.authority}${uri.path}',
@@ -83,7 +89,15 @@ class RcHttp {
       }
       final RawResponse response;
       try {
-        response = await _exchange(method, uri, body, headers, cancelToken);
+        response = await _exchange(
+          method,
+          uri,
+          body,
+          data,
+          headers,
+          cancelToken,
+          onSendProgress,
+        );
         _learn(route, response);
       } finally {
         if (probing) route.endProbe();
@@ -198,15 +212,18 @@ class RcHttp {
     String method,
     Uri uri,
     Json? body,
+    Object Function()? data,
     Map<String, String>? headers,
     CancelToken? cancelToken,
+    ProgressCallback? onSendProgress,
   ) async {
     final Response<String> response;
     try {
       response = await dio.requestUri<String>(
         uri,
-        data: body == null ? null : jsonEncode(body),
+        data: data?.call() ?? (body == null ? null : jsonEncode(body)),
         cancelToken: cancelToken,
+        onSendProgress: onSendProgress,
         options: Options(
           method: method,
           headers: {
@@ -220,6 +237,9 @@ class RcHttp {
         ),
       );
     } on DioException catch (e) {
+      if (e.type == DioExceptionType.cancel) {
+        throw RcCancelledException('$method ${_where(uri)}: przerwano');
+      }
       throw RcNetworkException(
         '$method ${_where(uri)}: ${e.type.name}'
         '${e.error == null ? '' : ' (${_short(e.error.toString())})'}',
@@ -254,6 +274,17 @@ class RcHttp {
       retry: retry,
       cancelToken: cancelToken,
     );
+    return checked(method, uri, response, isLogin: isLogin);
+  }
+
+  /// Ciało odpowiedzi [send] jako obiekt JSON; przy statusie spoza 2xx albo `success: false`
+  /// rzuca [RcException] (tak jak [call]).
+  Json checked(
+    String method,
+    Uri uri,
+    RawResponse response, {
+    bool isLogin = false,
+  }) {
     final json = response.body;
     final ok =
         response.status >= 200 &&
@@ -435,13 +466,14 @@ Duration _retryAfter(String? error, Headers headers) {
 /// albo limit już się odnowił.
 Duration? _untilReset(Headers headers) {
   final reset = int.tryParse(headers.value('x-ratelimit-reset') ?? '');
-  final date = _parseHttpDate(headers.value('date'));
+  final date = parseHttpDate(headers.value('date'));
   if (reset == null || date == null) return null;
   final ms = reset - date.millisecondsSinceEpoch;
   return ms > 0 ? Duration(milliseconds: ms) : null;
 }
 
-DateTime? _parseHttpDate(String? value) {
+/// Data z nagłówka HTTP (RFC 1123, np. `Date`); null, gdy jej brak albo ma inny format.
+DateTime? parseHttpDate(String? value) {
   if (value == null) return null;
   // RFC 1123: "Tue, 22 Dec 2026 20:47:38 GMT"
   final m = RegExp(

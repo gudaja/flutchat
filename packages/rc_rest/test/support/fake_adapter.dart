@@ -7,14 +7,23 @@ import 'package:rc_core/rc_core.dart';
 
 /// Zarejestrowane żądanie.
 class RecordedRequest {
-  RecordedRequest(this.method, this.uri, this.headers, this.body);
+  RecordedRequest(
+    this.method,
+    this.uri,
+    this.headers,
+    this.body, {
+    this.bytes = const [],
+  });
 
   final String method;
   final Uri uri;
   final Map<String, Object?> headers;
 
-  /// Ciało rozłożone z JSON (null, gdy go nie było).
+  /// Ciało rozłożone z JSON (null, gdy go nie było albo nie jest JSON, np. multipart).
   final Object? body;
+
+  /// Surowe ciało.
+  final List<int> bytes;
 
   /// Ścieżka względem `/api/v1/` (np. `rooms.history`).
   String get endpoint {
@@ -66,16 +75,19 @@ class FakeAdapter implements HttpClientAdapter {
     Stream<Uint8List>? requestStream,
     Future<void>? cancelFuture,
   ) async {
-    String? text;
+    var bytes = const <int>[];
     if (requestStream != null) {
-      final bytes = await requestStream.expand((chunk) => chunk).toList();
-      text = utf8.decode(bytes);
+      bytes = await requestStream.expand((chunk) => chunk).toList();
     }
+    final isJson = '${options.contentType ?? options.headers['content-type']}'
+        .contains('json');
+    final text = isJson ? utf8.decode(bytes) : '';
     final request = RecordedRequest(
       options.method,
       options.uri,
       Map.of(options.headers),
-      text == null || text.isEmpty ? null : jsonDecode(text),
+      text.isEmpty ? null : jsonDecode(text),
+      bytes: bytes,
     );
     requests.add(request);
     final raw = handler(request);

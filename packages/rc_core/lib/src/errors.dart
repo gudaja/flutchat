@@ -14,6 +14,13 @@ final class RcNetworkException extends RcException {
   const RcNetworkException(super.message);
 }
 
+/// Operację przerwał klient (`RcCancelToken`). Jak każdy [RcNetworkException] nie mówi, czy
+/// serwer zdążył ją wykonać; przerwanie wysyłki pliku przed odpowiedzią zostawia najwyżej plik
+/// tymczasowy, który serwer sam usuwa.
+final class RcCancelledException extends RcNetworkException {
+  const RcCancelledException(super.message);
+}
+
 /// Adres nie prowadzi do serwera Rocket.Chat.
 final class RcNotAServerException extends RcException {
   const RcNotAServerException(super.message);

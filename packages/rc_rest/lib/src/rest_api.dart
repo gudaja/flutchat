@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_rest/src/http.dart';
+import 'package:rc_rest/src/media.dart';
 import 'package:rc_rest/src/rate_limit.dart';
 import 'package:rc_rest/src/urls.dart';
 
@@ -443,6 +444,132 @@ class DioRestApi implements RcRestApi {
   @override
   Future<void> setPreferences(Json preferences) =>
       _post('users.setPreferences', {'data': preferences});
+
+  // --- Pliki i emoji (f3-pliki) ---
+
+  /// `rooms.media/<rid>`: multipart z polem `file`. Typ pliku jak na serwerze
+  /// ([effectiveMimeType]). Po 429 wysyła od nowa (serwer odrzuca limitem przed przyjęciem pliku).
+  @override
+  Future<UploadedFile> uploadMedia(
+    String rid, {
+    required String fileName,
+    required int length,
+    required Stream<List<int>> Function() read,
+    String? mimeType,
+    void Function(int sent, int total)? onProgress,
+    RcCancelToken? cancel,
+  }) async {
+    final endpoint = 'rooms.media/$rid';
+    final uri = serverUri(session.baseUrl, ['api', 'v1', 'rooms.media', rid]);
+    final type = DioMediaType.parse(effectiveMimeType(fileName, mimeType));
+    final RawResponse response;
+    try {
+      response = await _http.send(
+        'POST',
+        uri,
+        data: () => FormData()
+          ..files.add(
+            MapEntry(
+              'file',
+              MultipartFile.fromStream(
+                read,
+                length,
+                filename: fileName,
+                contentType: type,
+              ),
+            ),
+          ),
+        headers: _auth,
+        retry: true,
+        cancelToken: dioCancelToken(cancel),
+        onSendProgress: onProgress,
+      );
+    } on RcRateLimitedException {
+      // Przerwane czekanie na limit też jest przerwaniem.
+      if (cancel?.isCancelled ?? false) {
+        throw RcCancelledException('POST ${uri.path}: przerwano');
+      }
+      rethrow;
+    }
+    final Json json;
+    try {
+      json = _http.checked('POST', uri, response);
+    } on RcUnauthorizedException {
+      _onUnauthorized?.call();
+      rethrow;
+    }
+    return _parse(endpoint, () {
+      final file = json['file']! as Json;
+      return UploadedFile(
+        id: file['_id']! as String,
+        url: file['url']! as String,
+        serverTime: parseHttpDate(response.headers.value('date')),
+      );
+    });
+  }
+
+  /// `rooms.mediaConfirm/<rid>/<fileId>`. Bez czekania i ponawiania po błędzie sieci: powtórka
+  /// tworzy drugą wiadomość (patrz [RcRestApi.confirmMedia]). Po 429 ponawia, bo serwer odrzuca
+  /// limitem, zanim cokolwiek zrobi.
+  @override
+  Future<Message> confirmMedia(
+    String rid,
+    String fileId, {
+    String? text,
+    String? description,
+    String? threadId,
+    String? fileName,
+  }) async {
+    final endpoint = 'rooms.mediaConfirm/$rid/$fileId';
+    final json = await _call(
+      'POST',
+      serverUri(session.baseUrl, [
+        'api',
+        'v1',
+        'rooms.mediaConfirm',
+        rid,
+        fileId,
+      ]),
+      body: {
+        'msg': ?text,
+        'description': ?description,
+        'tmid': ?threadId,
+        'fileName': ?fileName,
+      },
+    );
+    return _parse(endpoint, () => Message.fromJson(json['message']! as Json));
+  }
+
+  /// `emoji-custom.list`. Serwer porównuje `updatedSince` ostro (`$gt`), a `remove` to kosz
+  /// (usunięte po tym czasie). `latest` to największy `_updatedAt`/`_deletedAt` z odpowiedzi.
+  @override
+  Future<CustomEmojiChanges> customEmojis({DateTime? updatedSince}) async {
+    final json = await _get('emoji-custom.list', _since(updatedSince));
+    return _parse('emoji-custom.list', () {
+      final emojis = json['emojis']! as Json;
+      DateTime? latest;
+      void seen(Object? value) {
+        final date = parseRcDate(value);
+        if (date != null && (latest == null || date.isAfter(latest!))) {
+          latest = date;
+        }
+      }
+
+      final updated = <CustomEmoji>[];
+      for (final item in _list(emojis['update'])) {
+        seen(item['_updatedAt']);
+        final emoji = CustomEmoji.fromJson(item);
+        if (emoji != null) updated.add(emoji);
+      }
+      final removed = <String>[];
+      for (final item in _list(emojis['remove'])) {
+        seen(item['_deletedAt']);
+        seen(item['_updatedAt']);
+        if (item['_id'] case final String id) removed.add(id);
+      }
+      return (updated: updated, removedIds: removed, latest: latest);
+    });
+  }
 
   /// Zamyka klienta HTTP.
   void close() => _http.close();
