@@ -1,0 +1,50 @@
+// Próbka bez naruszeń: wartości z motywu, komentarze i teksty z podobnymi wzorcami.
+// Color(0xFF000000), Colors.red, BoxShadow(, EdgeInsets.all(8) w komentarzu.
+/* Wielolinijkowy: TextStyle(fontSize: 14)
+   /* zagnieżdżony: SizedBox(height: 8) */ */
+import 'package:material_ui/material_ui.dart';
+import 'package:rc_ui/rc_ui.dart';
+
+/// Dokumentacja z `Color(0xFF156FF5)` i `Colors.blue`.
+class Dobre extends StatelessWidget {
+  const Dobre({super.key});
+
+  static const opis = 'Color(0xFF000000) i EdgeInsets.all(8)';
+  static const surowy = r'Colors.red \';
+  static const wiele = '''
+BoxShadow(blurRadius: 2)
+''';
+
+  @override
+  Widget build(BuildContext context) {
+    final c = RcColors.of(context);
+    final m = RcMetrics.of(context);
+    final t = RcTypography.of(context);
+    return Container(
+      color: Colors.transparent,
+      padding: EdgeInsets.all(m.spacing(4)),
+      margin: EdgeInsets.zero,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(m.radiusMedium),
+        boxShadow: RcShadows.of(context).elevation1,
+        border: Border.all(color: c.strokeLight, width: m.borderDefault),
+      ),
+      child: Column(
+        children: [
+          Text('$opis $surowy', style: t.p2.copyWith(color: c.fontDefault)),
+          Text(wiele, style: const TextStyle(fontWeight: FontWeight.w700)),
+          SizedBox(height: m.spacing(8)),
+          SizedBox(width: m.messageAvatar, height: 0),
+          Padding(padding: EdgeInsets.only(left: m.messageAvatarGap, top: 0)),
+          Padding(padding: m.messagePadding * 2),
+          Padding(padding: EdgeInsets.lerp(m.messagePadding, m.topBarPadding, .5)!),
+          ColoredBox(color: Color.lerp(c.fontDefault, c.surfaceRoom, .5)!),
+          ColoredBox(color: Color(c.surfaceRoom.toARGB32())),
+          ColoredBox(color: RcComponentColors.of(context).inputBorder),
+          Text('x', style: t.c1.copyWith(color: c.fontHint)), // rc-token-ok: przykład wyjątku z powodem
+          Text('y', style: TextStyle(color: c.fontInfo)), // rc-token-ok: kolor z motywu, styl niestandardowy
+        ],
+      ),
+    );
+  }
+}

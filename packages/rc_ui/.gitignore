@@ -1,0 +1,3 @@
+build/
+# Artefakty nieudanych porównań goldenów generowane przez flutter_test.
+failures/

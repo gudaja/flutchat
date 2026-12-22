@@ -1,0 +1,72 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:rc_ui/rc_ui.dart';
+
+void main() {
+  final type = RcTypography.standard();
+
+  test('15 stopni skali zgodnych z tokens.json', () {
+    final tokens = jsonDecode(
+      File('../../docs/design/tokens.json').readAsStringSync(),
+    ) as Map<String, Object?>;
+    final scale =
+        (tokens['typography']! as Map<String, Object?>)['fontScale']!
+            as Map<String, Object?>;
+    expect(scale, hasLength(15));
+    for (final MapEntry(key: name, value: spec) in scale.entries) {
+      final s = spec! as Map<String, Object?>;
+      final style = type.styles[name]!;
+      final size = (s['fontSize']! as num).toDouble();
+      expect(style.fontSize, size, reason: name);
+      expect(style.height! * size, closeTo(s['lineHeight']! as num, 1e-9));
+      expect(style.fontWeight!.value, s['fontWeight'], reason: name);
+      expect(style.letterSpacing, (s['letterSpacing']! as num).toDouble());
+    }
+  });
+
+  test('Inter z pakietu, fonty zapasowe bez przedrostka pakietu', () {
+    for (final MapEntry(key: name, value: s) in type.styles.entries) {
+      if (name.startsWith('mono')) {
+        expect(s.fontFamily, rcMonoFamily);
+        expect(s.fontFamilyFallback, rcMonoFallback);
+      } else {
+        expect(s.fontFamily, 'packages/rc_ui/Inter', reason: name);
+        expect(s.fontFamilyFallback, isNot(contains('Inter')));
+        expect(s.fontFamilyFallback!.first, '-apple-system');
+      }
+      expect(s.color, isNull, reason: 'styl $name nie ma koloru');
+      expect(s.leadingDistribution, TextLeadingDistribution.even);
+    }
+  });
+
+  test('style kodu 13/20', () {
+    expect(type.mono.fontSize, 13);
+    expect(type.mono.fontWeight, FontWeight.w600);
+    expect(type.monoBlock.height! * 13, closeTo(20, 1e-9));
+  });
+
+  test('copyWith zmienia tylko wskazany styl', () {
+    const probe = TextStyle(fontSize: 99);
+    final changed = type.copyWith(c2: probe);
+    for (final MapEntry(key: name, value: s) in changed.styles.entries) {
+      expect(s, name == 'c2' ? probe : type.styles[name]);
+    }
+    expect(type.copyWith(), type);
+  });
+
+  test('map zmienia wszystkie style', () {
+    final big = type.map((s) => s.copyWith(fontSize: 13.37));
+    expect(big.styles.values.map((s) => s.fontSize).toSet(), {13.37});
+  });
+
+  test('lerp', () {
+    final other = type.map((s) => s.copyWith(fontSize: s.fontSize! * 2));
+    expect(type.lerp(other, 0), type);
+    expect(type.lerp(other, 1), other);
+    expect(type.lerp(null, .5), same(type));
+    expect(type.lerp(other, .5).p2.fontSize, 21);
+  });
+}

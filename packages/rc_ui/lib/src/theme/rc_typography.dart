@@ -1,0 +1,265 @@
+import 'package:material_ui/material_ui.dart';
+
+/// Rodzina Inter z pakietu rc_ui.
+///
+/// Nazwę z przedrostkiem podajemy wprost zamiast `package: 'rc_ui'`, bo
+/// `TextStyle` dodałby ten przedrostek także do fontów zapasowych systemu.
+const rcInterFamily = 'packages/rc_ui/Inter';
+
+/// Fonty zapasowe z `tokens.json` -> `typography.fontFamily.sans` (bez Inter).
+const rcSansFallback = [
+  '-apple-system',
+  'BlinkMacSystemFont',
+  'Segoe UI',
+  'Roboto',
+  'Oxygen',
+  'Ubuntu',
+  'Cantarell',
+  'Helvetica Neue',
+  'Apple Color Emoji',
+  'Segoe UI Emoji',
+  'Segoe UI Symbol',
+  'Meiryo UI',
+  'Arial',
+  'sans-serif',
+];
+
+/// Krój kodu z `tokens.json` -> `typography.fontFamily.mono`.
+const rcMonoFamily = 'Menlo';
+
+/// Pozostałe kroje kodu w kolejności z oryginału.
+const rcMonoFallback = [
+  'Monaco',
+  'Consolas',
+  'Liberation Mono',
+  'Courier New',
+  'monospace',
+];
+
+TextStyle _sans(double size, double lineHeight, FontWeight weight) => TextStyle(
+  fontFamily: rcInterFamily,
+  fontFamilyFallback: rcSansFallback,
+  fontSize: size,
+  height: lineHeight / size,
+  fontWeight: weight,
+  letterSpacing: 0,
+  // Wysokość linii jak w CSS: dodatkowa przestrzeń po równo nad i pod tekstem.
+  leadingDistribution: TextLeadingDistribution.even,
+);
+
+TextStyle _mono(double size, double lineHeight, FontWeight weight) => TextStyle(
+  fontFamily: rcMonoFamily,
+  fontFamilyFallback: rcMonoFallback,
+  fontSize: size,
+  height: lineHeight / size,
+  fontWeight: weight,
+  letterSpacing: 0,
+  leadingDistribution: TextLeadingDistribution.even,
+);
+
+/// Skala typografii fuselage (hero…micro) i style kodu.
+///
+/// Style nie mają koloru; kolor nadaje komponent z [ThemeData.extensions]
+/// (`RcColors`). Rozmiar zmienia `MediaQuery.textScaler`, nie ta klasa.
+@immutable
+final class RcTypography extends ThemeExtension<RcTypography> {
+  const RcTypography({
+    required this.hero,
+    required this.h1,
+    required this.h2,
+    required this.h3,
+    required this.h4,
+    required this.h5,
+    required this.p1,
+    required this.p1m,
+    required this.p1b,
+    required this.p2,
+    required this.p2m,
+    required this.p2b,
+    required this.c1,
+    required this.c2,
+    required this.micro,
+    required this.mono,
+    required this.monoBlock,
+  });
+
+  /// Wartości z `tokens.json` -> `typography.fontScale`.
+  factory RcTypography.standard() => RcTypography(
+    hero: _sans(48, 64, FontWeight.w800),
+    h1: _sans(32, 40, FontWeight.w700),
+    h2: _sans(24, 32, FontWeight.w700),
+    h3: _sans(20, 28, FontWeight.w700),
+    h4: _sans(16, 24, FontWeight.w700),
+    h5: _sans(14, 20, FontWeight.w700),
+    p1: _sans(16, 24, FontWeight.w400),
+    p1m: _sans(16, 24, FontWeight.w500),
+    p1b: _sans(16, 24, FontWeight.w700),
+    p2: _sans(14, 20, FontWeight.w400),
+    p2m: _sans(14, 20, FontWeight.w500),
+    p2b: _sans(14, 20, FontWeight.w700),
+    c1: _sans(12, 16, FontWeight.w400),
+    c2: _sans(12, 16, FontWeight.w700),
+    micro: _sans(10, 12, FontWeight.w700),
+    // Kod inline (13/20, 600) i blok kodu (13/20, 400) z pomiaru DOM.
+    mono: _mono(13, 20, FontWeight.w600),
+    monoBlock: _mono(13, 20, FontWeight.w400),
+  );
+
+  /// Typografia z najbliższego [Theme].
+  static RcTypography of(BuildContext context) =>
+      Theme.of(context).extension<RcTypography>() ??
+      (throw FlutterError('Brak RcTypography w motywie: użyj buildThemeData.'));
+
+  final TextStyle hero;
+  final TextStyle h1;
+  final TextStyle h2;
+  final TextStyle h3;
+  final TextStyle h4;
+  final TextStyle h5;
+  final TextStyle p1;
+  final TextStyle p1m;
+  final TextStyle p1b;
+  final TextStyle p2;
+  final TextStyle p2m;
+  final TextStyle p2b;
+  final TextStyle c1;
+  final TextStyle c2;
+  final TextStyle micro;
+
+  /// Kod inline.
+  final TextStyle mono;
+
+  /// Blok kodu.
+  final TextStyle monoBlock;
+
+  /// Wszystkie style z nazwami, w kolejności skali.
+  Map<String, TextStyle> get styles => {
+    'hero': hero,
+    'h1': h1,
+    'h2': h2,
+    'h3': h3,
+    'h4': h4,
+    'h5': h5,
+    'p1': p1,
+    'p1m': p1m,
+    'p1b': p1b,
+    'p2': p2,
+    'p2m': p2m,
+    'p2b': p2b,
+    'c1': c1,
+    'c2': c2,
+    'micro': micro,
+    'mono': mono,
+    'monoBlock': monoBlock,
+  };
+
+  /// Ta sama zmiana zastosowana do każdego stylu.
+  RcTypography map(TextStyle Function(TextStyle style) f) => RcTypography(
+    hero: f(hero),
+    h1: f(h1),
+    h2: f(h2),
+    h3: f(h3),
+    h4: f(h4),
+    h5: f(h5),
+    p1: f(p1),
+    p1m: f(p1m),
+    p1b: f(p1b),
+    p2: f(p2),
+    p2m: f(p2m),
+    p2b: f(p2b),
+    c1: f(c1),
+    c2: f(c2),
+    micro: f(micro),
+    mono: f(mono),
+    monoBlock: f(monoBlock),
+  );
+
+  @override
+  RcTypography copyWith({
+    TextStyle? hero,
+    TextStyle? h1,
+    TextStyle? h2,
+    TextStyle? h3,
+    TextStyle? h4,
+    TextStyle? h5,
+    TextStyle? p1,
+    TextStyle? p1m,
+    TextStyle? p1b,
+    TextStyle? p2,
+    TextStyle? p2m,
+    TextStyle? p2b,
+    TextStyle? c1,
+    TextStyle? c2,
+    TextStyle? micro,
+    TextStyle? mono,
+    TextStyle? monoBlock,
+  }) => RcTypography(
+    hero: hero ?? this.hero,
+    h1: h1 ?? this.h1,
+    h2: h2 ?? this.h2,
+    h3: h3 ?? this.h3,
+    h4: h4 ?? this.h4,
+    h5: h5 ?? this.h5,
+    p1: p1 ?? this.p1,
+    p1m: p1m ?? this.p1m,
+    p1b: p1b ?? this.p1b,
+    p2: p2 ?? this.p2,
+    p2m: p2m ?? this.p2m,
+    p2b: p2b ?? this.p2b,
+    c1: c1 ?? this.c1,
+    c2: c2 ?? this.c2,
+    micro: micro ?? this.micro,
+    mono: mono ?? this.mono,
+    monoBlock: monoBlock ?? this.monoBlock,
+  );
+
+  @override
+  RcTypography lerp(RcTypography? other, double t) {
+    if (other == null || identical(this, other)) return this;
+    TextStyle l(TextStyle a, TextStyle b) => TextStyle.lerp(a, b, t)!;
+    return RcTypography(
+      hero: l(hero, other.hero),
+      h1: l(h1, other.h1),
+      h2: l(h2, other.h2),
+      h3: l(h3, other.h3),
+      h4: l(h4, other.h4),
+      h5: l(h5, other.h5),
+      p1: l(p1, other.p1),
+      p1m: l(p1m, other.p1m),
+      p1b: l(p1b, other.p1b),
+      p2: l(p2, other.p2),
+      p2m: l(p2m, other.p2m),
+      p2b: l(p2b, other.p2b),
+      c1: l(c1, other.c1),
+      c2: l(c2, other.c2),
+      micro: l(micro, other.micro),
+      mono: l(mono, other.mono),
+      monoBlock: l(monoBlock, other.monoBlock),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is RcTypography &&
+          other.hero == hero &&
+          other.h1 == h1 &&
+          other.h2 == h2 &&
+          other.h3 == h3 &&
+          other.h4 == h4 &&
+          other.h5 == h5 &&
+          other.p1 == p1 &&
+          other.p1m == p1m &&
+          other.p1b == p1b &&
+          other.p2 == p2 &&
+          other.p2m == p2m &&
+          other.p2b == p2b &&
+          other.c1 == c1 &&
+          other.c2 == c2 &&
+          other.micro == micro &&
+          other.mono == mono &&
+          other.monoBlock == monoBlock;
+
+  @override
+  int get hashCode => Object.hashAll(styles.values);
+}
