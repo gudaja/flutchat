@@ -17,6 +17,7 @@ _Message _$MessageFromJson(Map<String, dynamic> json) => _Message(
     const RcDateConverter().fromJson,
   ),
   systemType: json['t'] as String?,
+  role: json['role'] as String?,
   md: json['md'] as List<dynamic>?,
   attachments:
       (json['attachments'] as List<dynamic>?)
@@ -95,6 +96,7 @@ Map<String, dynamic> _$MessageToJson(_Message instance) => <String, dynamic>{
     const RcDateConverter().toJson,
   ),
   't': ?instance.systemType,
+  'role': ?instance.role,
   'md': ?instance.md,
   'attachments': instance.attachments.map((e) => e.toJson()).toList(),
   'files': instance.files.map((e) => e.toJson()).toList(),

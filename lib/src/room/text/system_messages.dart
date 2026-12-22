@@ -39,14 +39,11 @@ String roleName(AppLocalizations l10n, String role) => switch (role) {
 ///
 /// Autor zdarzenia jest w tekście: login, a przy [useRealName] (`UI_Use_Real_Name`)
 /// nazwisko. Osoba, której zdarzenie dotyczy (np. dodana), jest w `msg` tylko jako login
-/// i tak zostaje. [role] to pole `role` wiadomości `subscription-role-*`; model [Message]
-/// go jeszcze nie ma, więc bez niego tekst mówi tylko o zmianie roli. Nieznany typ daje
-/// neutralny [AppLocalizations.sysUnknown], nigdy wyjątek ani kod typu.
+/// i tak zostaje. Nieznany typ daje neutralny [AppLocalizations.sysUnknown], nigdy wyjątek ani kod typu.
 String systemMessageText(
   AppLocalizations l10n,
   Message message, {
   bool useRealName = false,
-  String? role,
 }) {
   final user = authorName(message, useRealName: useRealName);
   final msg = message.text.trim();
@@ -89,8 +86,8 @@ String systemMessageText(
     'user-unmuted' => l10n.sysUserUnmuted(user, msg),
     'user-banned' => l10n.sysUserBanned(user, msg),
     'user-unbanned' => l10n.sysUserUnbanned(user, msg),
-    'subscription-role-added' => roleChange(added: true, role: role),
-    'subscription-role-removed' => roleChange(added: false, role: role),
+    'subscription-role-added' => roleChange(added: true, role: message.role),
+    'subscription-role-removed' => roleChange(added: false, role: message.role),
     'new-owner' => roleChange(added: true, role: 'owner'),
     'owner-removed' => roleChange(added: false, role: 'owner'),
     'new-moderator' => roleChange(added: true, role: 'moderator'),

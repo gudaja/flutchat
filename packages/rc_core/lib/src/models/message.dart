@@ -23,6 +23,9 @@ abstract class Message with _$Message {
     /// Typ wiadomości systemowej, np. `uj`; zwykła wiadomość go nie ma.
     @JsonKey(name: 't') String? systemType,
 
+    /// Nadana albo odebrana rola w wiadomościach `subscription-role-*`.
+    String? role,
+
     /// Treść rozłożona przez serwer na drzewo. Brak oznacza, że trzeba pokazać [text].
     List<Object?>? md,
     @Default(<Attachment>[]) List<Attachment> attachments,

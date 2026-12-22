@@ -28,9 +28,8 @@ void main() {
               for (final role in [null, '', 'moderator', 'auditor']) {
                 final text = systemMessageText(
                   l10n,
-                  message(type: type, text: msg),
+                  message(type: type, text: msg).copyWith(role: role),
                   useRealName: useRealName,
-                  role: role,
                 );
                 final where = '"$msg", realName: $useRealName, rola: $role';
                 expect(text.trim(), isNotEmpty, reason: where);
@@ -78,13 +77,6 @@ void main() {
         File('test/fixtures/md/sys-$name.json').readAsStringSync(),
       ) as Map<String, Object?>;
       return Message.fromJson(json['message']! as Map<String, Object?>);
-    }
-
-    String? fixtureRole(String name) {
-      final json = jsonDecode(
-        File('test/fixtures/md/sys-$name.json').readAsStringSync(),
-      ) as Map<String, Object?>;
-      return (json['message']! as Map<String, Object?>)['role'] as String?;
     }
 
     const expected = {
@@ -135,7 +127,7 @@ void main() {
       test(key, () {
         final m = fixture(key);
         expect(m.systemType, key);
-        expect(systemMessageText(pl, m, role: fixtureRole(key)), value);
+        expect(systemMessageText(pl, m), value);
       });
     }
 
@@ -171,15 +163,15 @@ void main() {
     test('rola: znana przetłumaczona, nieznana bez zmian, brak bez roli', () {
       final added = message(type: 'subscription-role-added', text: 'anna');
       expect(
-        systemMessageText(pl, added, role: 'owner'),
+        systemMessageText(pl, added.copyWith(role: 'owner')),
         'jan nadaje anna rolę: właściciel',
       );
       expect(
-        systemMessageText(en, added, role: 'leader'),
+        systemMessageText(en, added.copyWith(role: 'leader')),
         'jan set anna as leader',
       );
       expect(
-        systemMessageText(pl, added, role: 'audytor'),
+        systemMessageText(pl, added.copyWith(role: 'audytor')),
         'jan nadaje anna rolę: audytor',
       );
       expect(systemMessageText(pl, added), 'jan nadaje nową rolę: anna');
