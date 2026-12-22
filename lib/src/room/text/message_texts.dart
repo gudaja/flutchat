@@ -1,0 +1,211 @@
+import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/room/clock.dart';
+import 'package:flutchat/src/room/text/date_texts.dart';
+import 'package:flutchat/src/room/text/system_messages.dart';
+import 'package:intl/intl.dart';
+import 'package:rc_core/md.dart';
+import 'package:rc_core/rc_core.dart';
+
+/// Znacznik czasu z treści (`<t:…>`) jako tekst w języku i strefie czytelnika.
+String timestampText(
+  AppLocalizations l10n,
+  MdTimestamp timestamp, {
+  LocalTime toLocal = deviceLocalTime,
+}) {
+  final locale = l10n.localeName;
+  final wall = toLocal(timestamp.time);
+  String both(DateFormat date) =>
+      '${date.format(wall)} ${DateFormat.jm(locale).format(wall)}';
+  return switch (timestamp.format) {
+    MdTimestampFormat.shortTime => DateFormat.jm(locale).format(wall),
+    MdTimestampFormat.longTime => DateFormat.jms(locale).format(wall),
+    MdTimestampFormat.shortDate => DateFormat.yMd(locale).format(wall),
+    MdTimestampFormat.longDate => DateFormat.yMMMMd(locale).format(wall),
+    MdTimestampFormat.shortDateTime ||
+    MdTimestampFormat.relative => both(DateFormat.yMMMMd(locale)),
+    MdTimestampFormat.longDateTime => both(DateFormat.yMMMMEEEEd(locale)),
+  };
+}
+
+/// Treść zwykłej wiadomości jednym wierszem, bez składni (przez [plainText] z `rc_core`);
+/// spoilery ukryte. Pusta dla wiadomości z samym załącznikiem.
+String messagePlainText(
+  AppLocalizations l10n,
+  Message message, {
+  LocalTime toLocal = deviceLocalTime,
+}) => plainText(
+  messageBlocks(message),
+  formatTimestamp: (timestamp) =>
+      timestampText(l10n, timestamp, toLocal: toLocal),
+);
+
+/// Podgląd ostatniej wiadomości pokoju na liście pokoi.
+///
+/// „Brak wiadomości”, tekst wiadomości systemowej albo usuniętej, a dla zwykłej treść
+/// bez składni (lub „Wysłano załącznik”) z przedrostkiem „Ty:” dla własnej i „autor:”
+/// w pokojach i rozmowach grupowych. W rozmowie jeden na jeden cudza wiadomość jest bez
+/// autora, jak w oryginale.
+String lastMessagePreview(
+  AppLocalizations l10n,
+  RoomEntry entry, {
+  required String myUserId,
+  bool useRealName = false,
+  LocalTime toLocal = deviceLocalTime,
+}) {
+  final room = entry.room;
+  final oneToOne =
+      entry.type == RoomType.direct &&
+      (room == null || (room.uids.length <= 2 && room.usernames.length <= 2));
+  return messagePreview(
+    l10n,
+    room?.lastMessage,
+    myUserId: myUserId,
+    showAuthor: !oneToOne,
+    useRealName: useRealName,
+    toLocal: toLocal,
+  );
+}
+
+/// Podgląd jednej wiadomości; patrz [lastMessagePreview]. [showAuthor] dodaje autora
+/// przed cudzą wiadomością.
+String messagePreview(
+  AppLocalizations l10n,
+  Message? message, {
+  required String myUserId,
+  bool showAuthor = true,
+  bool useRealName = false,
+  LocalTime toLocal = deviceLocalTime,
+}) {
+  if (message == null) return l10n.previewNoMessages;
+  if (message.isSystem) {
+    return systemMessageText(l10n, message, useRealName: useRealName);
+  }
+  final text = switch (message.systemType) {
+    'e2e' => l10n.sysEncrypted,
+    _ => switch (messagePlainText(l10n, message, toLocal: toLocal)) {
+      final String text when text.isNotEmpty => text,
+      _ when message.attachments.isNotEmpty || message.files.isNotEmpty =>
+        l10n.previewAttachment,
+      _ => l10n.previewMessage,
+    },
+  };
+  if (message.author.id == myUserId && (message.alias ?? '').isEmpty) {
+    return l10n.previewYou(text);
+  }
+  if (!showAuthor) return text;
+  return l10n.previewAuthor(
+    authorName(message, useRealName: useRealName),
+    text,
+  );
+}
+
+/// Opis wiadomości dla czytnika ekranu (etykieta `Semantics`): autor i godzina, treść
+/// z opisem załączników, liczba odpowiedzi w wątku, reakcje, edycja i stan wysyłki.
+/// Wiadomość systemowa: jej tekst i godzina.
+String messageSemanticsLabel(
+  AppLocalizations l10n,
+  Message message, {
+  bool useRealName = false,
+  LocalTime toLocal = deviceLocalTime,
+  MessageDateFormats formats = const MessageDateFormats(),
+}) {
+  final time = messageTimeText(
+    l10n,
+    message.ts,
+    formats: formats,
+    toLocal: toLocal,
+  );
+  if (message.isSystem) {
+    return l10n.a11yAuthorTime(
+      systemMessageText(l10n, message, useRealName: useRealName),
+      time,
+    );
+  }
+  final parts = [
+    l10n.a11yAuthorTime(authorName(message, useRealName: useRealName), time),
+    if (message.systemType == 'e2e')
+      l10n.sysEncrypted
+    else
+      messagePlainText(l10n, message, toLocal: toLocal),
+    for (final attachment in message.attachments)
+      _attachmentLabel(l10n, attachment),
+    if (message.threadCount > 0) l10n.a11yThreadReplies(message.threadCount),
+    if (message.reactions.isNotEmpty)
+      l10n.a11yReactions(
+        [
+          for (final MapEntry(:key, :value) in message.reactions.entries)
+            if (value.usernames.isNotEmpty)
+              l10n.a11yReaction(_emojiName(key), value.usernames.length),
+        ].join(', '),
+      ),
+    if (message.isEdited) l10n.a11yEdited,
+    switch (message.delivery) {
+      DeliveryStatus.sent => '',
+      DeliveryStatus.pending => l10n.a11ySending,
+      DeliveryStatus.failed => l10n.a11yNotSent,
+    },
+  ];
+  return _sentences(parts);
+}
+
+final _whitespace = RegExp(r'\s+');
+
+String _oneLine(String? text) =>
+    (text ?? '').replaceAll(_whitespace, ' ').trim();
+
+String _attachmentLabel(AppLocalizations l10n, Attachment attachment) {
+  String named(String kind, List<String?> names) {
+    final name = names.map(_oneLine).where((n) => n.isNotEmpty).firstOrNull;
+    return name == null ? kind : l10n.a11yAttachmentNamed(kind, name);
+  }
+
+  if (attachment.isQuote) {
+    final text = _oneLine(attachment.text);
+    final author = _oneLine(attachment.authorName);
+    return named(l10n.a11yQuote, [
+      if (author.isNotEmpty && text.isNotEmpty)
+        l10n.previewAuthor(author, text)
+      else
+        text,
+    ]);
+  }
+  if (attachment.imageUrl != null) {
+    return named(l10n.a11yImage, [
+      attachment.imageAlt,
+      attachment.description,
+      attachment.title,
+    ]);
+  }
+  if (attachment.audioUrl != null) {
+    return named(l10n.a11yAudio, [attachment.description, attachment.title]);
+  }
+  if (attachment.videoUrl != null) {
+    return named(l10n.a11yVideo, [attachment.description, attachment.title]);
+  }
+  if (attachment.type == 'file' || attachment.titleLink != null) {
+    return named(l10n.a11yFile, [attachment.title, attachment.description]);
+  }
+  // Karta z integracji: sam tytuł albo tekst.
+  return _oneLine(attachment.title).isNotEmpty
+      ? _oneLine(attachment.title)
+      : _oneLine(attachment.text);
+}
+
+/// `:thumbsup:` → `thumbsup`, `:white_check_mark:` → `white check mark`.
+String _emojiName(String code) {
+  final name = code.replaceAll(':', '').replaceAll('_', ' ').trim();
+  return name.isEmpty ? code : name;
+}
+
+final _sentenceEnd = RegExp(r'[.!?…]$');
+
+/// Łączy niepuste części w zdania.
+String _sentences(List<String> parts) {
+  final out = StringBuffer();
+  for (final part in parts.map((p) => p.trim()).where((p) => p.isNotEmpty)) {
+    if (out.isNotEmpty) out.write(' ');
+    out.write(part);
+    if (!_sentenceEnd.hasMatch(part)) out.write('.');
+  }
+  return out.toString();
+}

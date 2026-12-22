@@ -255,4 +255,544 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get logoutConfirmBody =>
       'Dane konta zostaną usunięte z tego urządzenia.';
+
+  @override
+  String sysUserJoined(String user) {
+    return '$user dołącza do kanału';
+  }
+
+  @override
+  String sysUserLeft(String user) {
+    return '$user opuszcza kanał';
+  }
+
+  @override
+  String sysUserJoinedConversation(String user) {
+    return '$user dołącza do rozmowy';
+  }
+
+  @override
+  String sysUserJoinedTeam(String user) {
+    return '$user dołącza do zespołu';
+  }
+
+  @override
+  String sysUserLeftTeam(String user) {
+    return '$user opuszcza zespół';
+  }
+
+  @override
+  String sysUserAdded(String user, String target) {
+    return '$user dodaje $target';
+  }
+
+  @override
+  String sysUserInvited(String user, String target) {
+    return '$user zaprasza $target do pokoju';
+  }
+
+  @override
+  String sysUserRejectedInvitation(String user) {
+    return '$user odrzuca zaproszenie do pokoju';
+  }
+
+  @override
+  String sysUserRemoved(String user, String target) {
+    return '$user usuwa $target';
+  }
+
+  @override
+  String sysRoomRenamed(String user, String name) {
+    return '$user zmienia nazwę pokoju na $name';
+  }
+
+  @override
+  String sysWelcome(String user) {
+    return 'Witamy, $user.';
+  }
+
+  @override
+  String get sysMessageRemoved => 'Wiadomość usunięta';
+
+  @override
+  String sysUserAddedToTeam(String user, String target) {
+    return '$user dodaje @$target do zespołu';
+  }
+
+  @override
+  String sysUserRemovedFromTeam(String user, String target) {
+    return '$user usuwa @$target z zespołu';
+  }
+
+  @override
+  String sysRoomConvertedToTeam(String user, String room) {
+    return '$user zmienia #$room w zespół';
+  }
+
+  @override
+  String sysRoomConvertedToChannel(String user, String room) {
+    return '$user zmienia #$room w kanał';
+  }
+
+  @override
+  String sysRoomRemovedFromTeam(String user, String room) {
+    return '$user usuwa #$room z zespołu';
+  }
+
+  @override
+  String sysRoomDeletedFromTeam(String user, String room) {
+    return '$user usuwa pokój #$room';
+  }
+
+  @override
+  String sysRoomAddedToTeam(String user, String room) {
+    return '$user dodaje #$room do zespołu';
+  }
+
+  @override
+  String sysUserMuted(String user, String target) {
+    return '$user wycisza $target';
+  }
+
+  @override
+  String sysUserUnmuted(String user, String target) {
+    return '$user cofa wyciszenie $target';
+  }
+
+  @override
+  String sysUserBanned(String user, String target) {
+    return '$user wyklucza $target z pokoju';
+  }
+
+  @override
+  String sysUserUnbanned(String user, String target) {
+    return '$user cofa wykluczenie $target';
+  }
+
+  @override
+  String sysRoleAdded(String user, String target, String role) {
+    return '$user nadaje $target rolę: $role';
+  }
+
+  @override
+  String sysRoleRemoved(String user, String target, String role) {
+    return '$user odbiera $target rolę: $role';
+  }
+
+  @override
+  String sysRoleAddedUnknown(String user, String target) {
+    return '$user nadaje nową rolę: $target';
+  }
+
+  @override
+  String sysRoleRemovedUnknown(String user, String target) {
+    return '$user odbiera rolę: $target';
+  }
+
+  @override
+  String get roleOwner => 'właściciel';
+
+  @override
+  String get roleModerator => 'moderator';
+
+  @override
+  String get roleLeader => 'lider';
+
+  @override
+  String sysRoomArchived(String user) {
+    return '$user archiwizuje pokój';
+  }
+
+  @override
+  String sysRoomUnarchived(String user) {
+    return '$user przywraca pokój z archiwum';
+  }
+
+  @override
+  String sysRoomSetReadOnly(String user) {
+    return '$user ustawia pokój tylko do odczytu';
+  }
+
+  @override
+  String sysRoomRemovedReadOnly(String user) {
+    return '$user wyłącza tryb tylko do odczytu';
+  }
+
+  @override
+  String sysRoomAllowedReacting(String user) {
+    return '$user zezwala na reakcje';
+  }
+
+  @override
+  String sysRoomDisallowedReacting(String user) {
+    return '$user wyłącza reakcje';
+  }
+
+  @override
+  String sysRoomTypeChanged(String user, String type) {
+    return '$user zmienia typ pokoju na $type';
+  }
+
+  @override
+  String sysRoomTypeChangedUnknown(String user) {
+    return '$user zmienia typ pokoju';
+  }
+
+  @override
+  String get sysRoomTypePublic => 'publiczny';
+
+  @override
+  String get sysRoomTypePrivate => 'prywatny';
+
+  @override
+  String sysRoomTopicChanged(String user, String topic) {
+    return '$user zmienia temat pokoju na: $topic';
+  }
+
+  @override
+  String sysRoomDescriptionChanged(String user, String description) {
+    return '$user zmienia opis pokoju na: $description';
+  }
+
+  @override
+  String sysRoomAnnouncementChanged(String user, String announcement) {
+    return '$user zmienia ogłoszenie pokoju na: $announcement';
+  }
+
+  @override
+  String get sysNone => '(brak)';
+
+  @override
+  String sysRoomAvatarChanged(String user) {
+    return '$user zmienia awatar pokoju';
+  }
+
+  @override
+  String sysE2eEnabled(String user) {
+    return '$user włącza szyfrowanie E2E w tym pokoju';
+  }
+
+  @override
+  String sysE2eDisabled(String user) {
+    return '$user wyłącza szyfrowanie E2E w tym pokoju';
+  }
+
+  @override
+  String sysMessagePinned(String user) {
+    return '$user przypina wiadomość';
+  }
+
+  @override
+  String sysDiscussionCreated(String user, String name) {
+    return '$user rozpoczyna dyskusję: $name';
+  }
+
+  @override
+  String sysDiscussionCreatedUnnamed(String user) {
+    return '$user rozpoczyna dyskusję';
+  }
+
+  @override
+  String sysVideoConference(String user) {
+    return '$user rozpoczyna konferencję wideo';
+  }
+
+  @override
+  String get sysEncrypted => 'Zaszyfrowana wiadomość';
+
+  @override
+  String sysAbacRemovedUser(String user) {
+    return 'Reguły ABAC usuwają $user z pokoju';
+  }
+
+  @override
+  String sysAbacRemovedUsers(String user, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count osoby',
+      many: '$count osób',
+      few: '$count osoby',
+      one: '$count osobę',
+    );
+    return '$user zmienia atrybuty pokoju; reguły ABAC usuwają $_temp0';
+  }
+
+  @override
+  String get sysLivechatStarted => 'Czat rozpoczęty';
+
+  @override
+  String get sysLivechatClosed => 'Rozmowa zamknięta';
+
+  @override
+  String sysLivechatClosedComment(String comment) {
+    return 'Rozmowa zamknięta: $comment';
+  }
+
+  @override
+  String get sysLivechatVideoCall => 'Nowe żądanie połączenia wideo';
+
+  @override
+  String get sysLivechatNavigation => 'Nowa nawigacja odwiedzającego';
+
+  @override
+  String get sysLivechatTransfer => 'Rozmowa przekazana';
+
+  @override
+  String get sysLivechatTranscript => 'Wysłano transkrypcję czatu';
+
+  @override
+  String get sysOmnichannelOnHold => 'Czat zawieszony';
+
+  @override
+  String get sysOmnichannelResumed => 'Czat wznowiony';
+
+  @override
+  String get sysOmnichannelPriority => 'Zmieniono priorytet';
+
+  @override
+  String get sysOmnichannelSla => 'Zmieniono zasady SLA';
+
+  @override
+  String get sysUnknown => 'Wiadomość systemowa';
+
+  @override
+  String get dateToday => 'Dzisiaj';
+
+  @override
+  String get dateYesterday => 'Wczoraj';
+
+  @override
+  String get messageEdited => 'edytowano';
+
+  @override
+  String messageEditedToday(String time) {
+    return 'Edytowano dzisiaj o $time';
+  }
+
+  @override
+  String messageEditedYesterday(String time) {
+    return 'Edytowano wczoraj o $time';
+  }
+
+  @override
+  String messageEditedOn(String date, String time) {
+    return 'Edytowano $date o $time';
+  }
+
+  @override
+  String messageEditedBy(String edited, String user) {
+    return '$edited przez $user';
+  }
+
+  @override
+  String typingOne(String name) {
+    return '$name pisze…';
+  }
+
+  @override
+  String typingTwo(String first, String second) {
+    return '$first i $second piszą…';
+  }
+
+  @override
+  String typingThree(String first, String second, String third) {
+    return '$first, $second i $third piszą…';
+  }
+
+  @override
+  String typingMany(String first, String second, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'jeszcze $count osoby',
+      many: 'jeszcze $count osób',
+      few: 'jeszcze $count osoby',
+      one: 'jeszcze $count osoba',
+    );
+    return '$first, $second i $_temp0 piszą…';
+  }
+
+  @override
+  String get writeBlockArchived => 'Ten pokój jest zarchiwizowany.';
+
+  @override
+  String get writeBlockBlockedByMe =>
+      'Ta osoba jest przez Ciebie zablokowana. Odblokuj ją, aby pisać.';
+
+  @override
+  String get writeBlockBlockedByOther => 'Nie możesz pisać do tej osoby.';
+
+  @override
+  String get writeBlockReadOnly => 'Ten pokój jest tylko do odczytu.';
+
+  @override
+  String get writeBlockMuted => 'Wyciszono Cię w tym pokoju.';
+
+  @override
+  String get actionRetryFailed => 'Nie udało się wysłać wiadomości.';
+
+  @override
+  String get actionDiscardFailed =>
+      'Nie udało się usunąć niewysłanej wiadomości.';
+
+  @override
+  String get actionEditFailed => 'Nie udało się zapisać zmian.';
+
+  @override
+  String get actionDeleteFailed => 'Nie udało się usunąć wiadomości.';
+
+  @override
+  String get actionReactFailed => 'Nie udało się zmienić reakcji.';
+
+  @override
+  String get errorMessageTooLong => 'Wiadomość jest za długa.';
+
+  @override
+  String get errorEditingBlocked => 'Tej wiadomości nie można już edytować.';
+
+  @override
+  String get errorDeletingBlocked => 'Tej wiadomości nie można już usunąć.';
+
+  @override
+  String get previewNoMessages => 'Brak wiadomości';
+
+  @override
+  String previewYou(String text) {
+    return 'Ty: $text';
+  }
+
+  @override
+  String previewAuthor(String author, String text) {
+    return '$author: $text';
+  }
+
+  @override
+  String get previewAttachment => 'Wysłano załącznik';
+
+  @override
+  String get previewMessage => 'Wiadomość';
+
+  @override
+  String a11yAuthorTime(String author, String time) {
+    return '$author, $time';
+  }
+
+  @override
+  String a11yReactions(String list) {
+    return 'Reakcje: $list';
+  }
+
+  @override
+  String a11yReaction(String emoji, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count osoby',
+      many: '$count osób',
+      few: '$count osoby',
+      one: '$count osoba',
+    );
+    return '$emoji: $_temp0';
+  }
+
+  @override
+  String a11yThreadReplies(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count odpowiedzi w wątku',
+      many: '$count odpowiedzi w wątku',
+      few: '$count odpowiedzi w wątku',
+      one: '$count odpowiedź w wątku',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get a11yEdited => 'Edytowano';
+
+  @override
+  String get a11ySending => 'Wysyłanie';
+
+  @override
+  String get a11yNotSent => 'Nie wysłano';
+
+  @override
+  String get a11yImage => 'Obraz';
+
+  @override
+  String get a11yAudio => 'Nagranie dźwiękowe';
+
+  @override
+  String get a11yVideo => 'Wideo';
+
+  @override
+  String get a11yFile => 'Plik';
+
+  @override
+  String get a11yQuote => 'Cytat';
+
+  @override
+  String a11yAttachmentNamed(String kind, String name) {
+    return '$kind: $name';
+  }
+
+  @override
+  String get directorySearchHint => 'Szukaj osób i pokoi';
+
+  @override
+  String get directorySectionMyRooms => 'Moje pokoje';
+
+  @override
+  String get directorySectionPeople => 'Osoby';
+
+  @override
+  String get directorySectionChannels => 'Pozostałe kanały';
+
+  @override
+  String get directoryEmptyQuery => 'Wpisz nazwę osoby lub pokoju.';
+
+  @override
+  String get directorySearching => 'Szukam…';
+
+  @override
+  String directoryNoResults(String query) {
+    return 'Brak wyników dla „$query”.';
+  }
+
+  @override
+  String get directorySearchFailed => 'Nie udało się wyszukać.';
+
+  @override
+  String directorySelected(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Wybrano $count osoby',
+      many: 'Wybrano $count osób',
+      few: 'Wybrano $count osoby',
+      one: 'Wybrano $count osobę',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String directoryLimit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count osoby',
+      many: '$count osób',
+      few: '$count osoby',
+      one: '$count osobę',
+    );
+    return 'Rozmowa grupowa może mieć oprócz Ciebie najwyżej $_temp0.';
+  }
+
+  @override
+  String get directoryStartConversation => 'Rozpocznij rozmowę';
+
+  @override
+  String get directoryOpenFailed => 'Nie udało się otworzyć rozmowy.';
 }
