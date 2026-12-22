@@ -1,0 +1,218 @@
+import 'package:flutchat/src/permissions/permissions.dart';
+import 'package:flutter/foundation.dart';
+import 'package:rc_core/rc_core.dart';
+
+/// Powód, dla którego w pokoju nie można pisać. Kolejność wartości to pierwszeństwo:
+/// gdy powodów jest kilka, pokazujemy pierwszy.
+enum WriteBlock {
+  /// Pokój zarchiwizowany.
+  archived,
+
+  /// Zablokowałem rozmówcę w rozmowie bezpośredniej (`blocker`).
+  blockedByMe,
+
+  /// Rozmówca zablokował mnie (`blocked`).
+  blockedByOther,
+
+  /// Pokój tylko do odczytu (`ro`), a ja nie mam uprawnienia `post-readonly`.
+  readOnly,
+
+  /// Jestem wyciszony w pokoju (`muted`).
+  muted,
+}
+
+/// Ustawienia serwera dotyczące edycji i usuwania wiadomości.
+@immutable
+final class MessageEditSettings {
+  const MessageEditSettings({
+    this.allowEditing = true,
+    this.editBlock = Duration.zero,
+    this.allowDeleting = true,
+    this.deleteBlock = Duration.zero,
+  });
+
+  /// Domyślne wartości serwera tam, gdzie ustawienia nie przyszły.
+  factory MessageEditSettings.from(ServerSettings settings) =>
+      MessageEditSettings(
+        allowEditing: settings.flag('Message_AllowEditing', orElse: true),
+        editBlock: Duration(
+          minutes: settings.integer('Message_AllowEditing_BlockEditInMinutes'),
+        ),
+        allowDeleting: settings.flag('Message_AllowDeleting', orElse: true),
+        deleteBlock: Duration(
+          minutes: settings.integer(
+            'Message_AllowDeleting_BlockDeleteInMinutes',
+          ),
+        ),
+      );
+
+  /// `Message_AllowEditing`.
+  final bool allowEditing;
+
+  /// `Message_AllowEditing_BlockEditInMinutes`; zero oznacza brak limitu.
+  final Duration editBlock;
+
+  /// `Message_AllowDeleting`.
+  final bool allowDeleting;
+
+  /// `Message_AllowDeleting_BlockDeleteInMinutes`; zero oznacza brak limitu.
+  final Duration deleteBlock;
+
+  @override
+  bool operator ==(Object other) =>
+      other is MessageEditSettings &&
+      other.allowEditing == allowEditing &&
+      other.editBlock == editBlock &&
+      other.allowDeleting == allowDeleting &&
+      other.deleteBlock == deleteBlock;
+
+  @override
+  int get hashCode =>
+      Object.hash(allowEditing, editBlock, allowDeleting, deleteBlock);
+
+  @override
+  String toString() =>
+      'MessageEditSettings(edit: $allowEditing/$editBlock, '
+      'delete: $allowDeleting/$deleteBlock)';
+}
+
+/// Co wolno zalogowanemu użytkownikowi w jednym pokoju.
+///
+/// Reguły jak w metodach serwera `updateMessage`, `deleteMessage` i `setReaction`
+/// (research/01 §6.2, §7.3; research/03 MSG-07, MSG-08, MSG-22). Czas porównujemy z `now`
+/// podanym przez wywołującego, czyli z zegarem wstrzykniętym do cubitu.
+@immutable
+final class RoomRules {
+  const RoomRules({
+    required this.me,
+    this.entry,
+    this.permissions = Permissions.unknown,
+    this.settings = const MessageEditSettings(),
+  });
+
+  final Me me;
+
+  /// Subskrypcja i pokój; brak oznacza, że nic nie wiadomo o pokoju.
+  final RoomEntry? entry;
+  final Permissions permissions;
+  final MessageEditSettings settings;
+
+  RoomRules copyWithEntry(RoomEntry? entry) => RoomRules(
+    me: me,
+    entry: entry,
+    permissions: permissions,
+    settings: settings,
+  );
+
+  RoomRules copyWithPermissions(Permissions permissions) => RoomRules(
+    me: me,
+    entry: entry,
+    permissions: permissions,
+    settings: settings,
+  );
+
+  RoomRules copyWithSettings(MessageEditSettings settings) => RoomRules(
+    me: me,
+    entry: entry,
+    permissions: permissions,
+    settings: settings,
+  );
+
+  Room? get _room => entry?.room;
+  Subscription? get _subscription => entry?.subscription;
+
+  bool has(String permission) => permissions.has(
+    permission,
+    userRoles: me.roles,
+    roomRoles: _subscription?.roles ?? const [],
+  );
+
+  /// Powód, dla którego nie można pisać, albo null, gdy można.
+  WriteBlock? get writeBlock {
+    final room = _room;
+    final subscription = _subscription;
+    if ((room?.archived ?? false) || (subscription?.archived ?? false)) {
+      return WriteBlock.archived;
+    }
+    if (subscription?.blocker ?? false) return WriteBlock.blockedByMe;
+    if (subscription?.blocked ?? false) return WriteBlock.blockedByOther;
+    if (room == null) return null;
+    if (room.readOnly && !has(PermissionIds.postReadonly)) {
+      return WriteBlock.readOnly;
+    }
+    if (room.muted.contains(me.username)) return WriteBlock.muted;
+    return null;
+  }
+
+  bool get canPost => writeBlock == null;
+
+  bool _isOwn(Message message) => message.author.id == me.id;
+
+  /// Wiadomość, na której można wykonywać operacje serwera: wysłana i nie systemowa.
+  static bool _isRegular(Message message) =>
+      message.delivery == DeliveryStatus.sent && !message.isSystem;
+
+  bool _withinLimit(Message message, Duration block, DateTime now) =>
+      block <= Duration.zero ||
+      has(PermissionIds.bypassTimeLimit) ||
+      now.difference(message.ts) < block;
+
+  /// Edycja: `edit-message` albo własna wiadomość przy `Message_AllowEditing`, w limicie czasu
+  /// (chyba że `bypass-time-limit-edit-and-delete`). W pokoju, w którym nie można pisać, nie.
+  bool canEdit(Message message, DateTime now) {
+    if (!_isRegular(message) || !canPost) return false;
+    if (!has(PermissionIds.editMessage) &&
+        !(settings.allowEditing && _isOwn(message))) {
+      return false;
+    }
+    return _withinLimit(message, settings.editBlock, now);
+  }
+
+  /// Usunięcie z serwera: `delete-message` albo własna z `delete-own-message` przy
+  /// `Message_AllowDeleting`, w limicie czasu. `force-delete-message` omija ustawienie i limit.
+  /// Nieudaną wysyłkę można zawsze usunąć z urządzenia, patrz [canDiscard].
+  bool canDelete(Message message, DateTime now) {
+    if (!_isRegular(message) || !canPost) return false;
+    if (has(PermissionIds.forceDeleteMessage)) return true;
+    if (!has(PermissionIds.deleteMessage) &&
+        !(settings.allowDeleting &&
+            _isOwn(message) &&
+            has(PermissionIds.deleteOwnMessage))) {
+      return false;
+    }
+    return _withinLimit(message, settings.deleteBlock, now);
+  }
+
+  /// Ponowienie i porzucenie dotyczą tylko własnych nieudanych wysyłek.
+  bool canRetry(Message message) =>
+      message.delivery == DeliveryStatus.failed && _isOwn(message);
+
+  bool canDiscard(Message message) => canRetry(message);
+
+  /// Reakcja: wiadomość wysłana, pokój nie zarchiwizowany ani zablokowany, użytkownik nie
+  /// wyciszony. W pokoju tylko do odczytu, gdy pozwala na reakcje albo mam `post-readonly`.
+  bool canReact(Message message) {
+    if (!_isRegular(message)) return false;
+    final room = _room;
+    if (room != null && room.muted.contains(me.username)) return false;
+    return switch (writeBlock) {
+      null => true,
+      WriteBlock.readOnly => room?.reactWhenReadOnly ?? false,
+      _ => false,
+    };
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is RoomRules &&
+      other.me == me &&
+      other.entry == entry &&
+      other.permissions == permissions &&
+      other.settings == settings;
+
+  @override
+  int get hashCode => Object.hash(me, entry, permissions, settings);
+
+  @override
+  String toString() => 'RoomRules(${entry?.rid}, $permissions, $settings)';
+}
