@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_data/src/local_store.dart';
@@ -44,6 +45,17 @@ class SyncEngine {
   /// Otwarte pokoje uzupełnione w bieżącej epoce połączenia.
   final _liveRooms = <String>{};
   final _openCounts = <String, int>{};
+
+  /// Progi stronicowania zmian po pobraniu pokoju od nowa (patrz [_pages]). Tylko w pamięci:
+  /// po restarcie najwyżej jedno dodatkowe pobranie pokoju.
+  final _floors = <String, ({int? updated, int? deleted})>{};
+
+  /// Płoty po pobraniu pokoju od nowa z powodu luki: zdarzenia o wersji nie nowszej niż płot
+  /// nie dodają wiadomości, których nie ma lokalnie (patrz [_fenced]). Tylko w pamięci.
+  final _fences = <String, int>{};
+
+  /// `openRoom` czeka na [RoomWatchStarted] tego pokoju.
+  final _watchWaiters = <String, Completer<void>>{};
   final _locks = <String, Future<void>>{};
   Timer? _retryTimer;
   StreamSubscription<RealtimeStatus>? _statusSubscription;
@@ -102,7 +114,11 @@ class SyncEngine {
   }
 
   /// Zapomina otwarte pokoje (po usunięciu danych konta).
-  void forgetRooms() => _openCounts.clear();
+  void forgetRooms() {
+    _openCounts.clear();
+    _floors.clear();
+    _fences.clear();
+  }
 
   /// Nowa epoka: bufor od zera. Zdarzenia z połączenia, którego uzupełnienie się nie skończyło,
   /// są odrzucane; znaczniki od nich nie urosły, więc obejmie je następne uzupełnienie przez REST.
@@ -115,6 +131,11 @@ class SyncEngine {
     _liveRooms.clear();
     _retryTimer?.cancel();
     _retryTimer = null;
+    // Czekające `openRoom` kończą od razu: pokój uzupełni następne połączenie.
+    for (final waiter in _watchWaiters.values) {
+      waiter.complete();
+    }
+    _watchWaiters.clear();
   }
 
   void _onStatus(RealtimeStatus status) {
@@ -143,6 +164,8 @@ class SyncEngine {
     switch (event) {
       case ServerSettingChanged(:final id, :final value):
         onSettingChanged(id, value);
+      case RoomWatchStarted(:final rid):
+        _onRoomWatchStarted(rid);
       case MessageChanged() ||
           MessageDeleted() ||
           MessagesDeleted() ||
@@ -172,21 +195,31 @@ class SyncEngine {
   Future<void> _apply(RealtimeEvent event) async {
     switch (event) {
       case MessageChanged(:final message):
-        await store.upsertMessages([message]);
+        if (!await _fenced(message)) {
+          await store.upsertMessages([message]);
+        }
       case MessageDeleted(:final rid, :final id):
         await store.tombstone(rid, [id]);
       case MessagesDeleted(:final rid, :final ids) when ids.isNotEmpty:
         await store.tombstone(rid, ids);
       case MessagesDeleted(:final rid):
-        // Serwer podał tylko kryteria: historię pokoju trzeba pobrać od nowa.
+        // Serwer podał tylko kryteria. Usunięte są w koszu serwera, więc otwarty pokój
+        // uzupełniamy zwykłą drogą: dostaje znaczniki usunięcia, które nie pozwolą spóźnionym
+        // zdarzeniom przywrócić tych wiadomości. Zbyt wiele zmian o jednym czasie (np.
+        // `rooms.cleanHistory` ponad stronę) i tak kończy się pobraniem pokoju od nowa.
+        // Nieotwarty pokój jest czyszczony i zostanie pobrany przy otwarciu.
         _liveRooms.remove(rid);
         final epoch = _epoch;
         unawaited(
           track(() async {
             try {
-              await _locked(_roomKey(rid), () => store.resetRoomMessages(rid));
               if (_openCounts.containsKey(rid) && isConnected) {
-                await _syncRoom(rid, epoch);
+                await _syncRoom(rid, epoch, force: true);
+              } else {
+                await _locked(
+                  _roomKey(rid),
+                  () => store.resetRoomMessages(rid),
+                );
               }
             } on Object catch (error, stackTrace) {
               _failed(epoch, error, stackTrace);
@@ -316,9 +349,10 @@ class SyncEngine {
   /// Uzupełnia listę pokoi poza zwykłym rytmem, np. po utworzeniu rozmowy.
   Future<void> refreshRoomList() => track(() => _syncList(_epoch, force: true));
 
-  Future<void> _syncRoom(String rid, int epoch) =>
+  /// [force]: także pokój już uzupełniony w tej epoce (subskrypcje pokoju ruszyły dopiero teraz).
+  Future<void> _syncRoom(String rid, int epoch, {bool force = false}) =>
       _locked(_roomKey(rid), () async {
-        if (_liveRooms.contains(rid) && epoch == _epoch) {
+        if (!force && _liveRooms.contains(rid) && epoch == _epoch) {
           return;
         }
         // Po synchronizacji listy pokój bez subskrypcji nie jest już nasz: serwer i tak by odmówił.
@@ -343,9 +377,11 @@ class SyncEngine {
     }
     final deletedFrom = state.deletedCursor ?? updatedFrom;
 
+    final floor = _floors[rid];
     var newestUpdate = updatedFrom;
-    final updatedDone = await _pages(
+    final updatedStuck = await _pages(
       updatedFrom,
+      floor?.updated,
       (cursor, count) =>
           rest.updatedMessages(rid, cursor: cursor, count: count),
       (page) async {
@@ -360,31 +396,44 @@ class SyncEngine {
     );
 
     var newestDelete = deletedFrom;
-    final deletedDone =
-        updatedDone &&
-        await _pages(
-          deletedFrom,
-          (cursor, count) =>
-              rest.deletedMessages(rid, cursor: cursor, count: count),
-          (page) async {
-            await store.tombstone(
-              rid,
-              page.deleted.map((d) => d.id),
-              deletedAt: {for (final d in page.deleted) d.id: d.deletedAt},
-            );
-            for (final deleted in page.deleted) {
-              final time = deleted.deletedAt.millisecondsSinceEpoch;
-              if (time > newestDelete) {
-                newestDelete = time;
+    final deletedStuck = updatedStuck != null
+        ? null
+        : await _pages(
+            deletedFrom,
+            floor?.deleted,
+            (cursor, count) =>
+                rest.deletedMessages(rid, cursor: cursor, count: count),
+            (page) async {
+              await store.tombstone(
+                rid,
+                page.deleted.map((d) => d.id),
+                deletedAt: {for (final d in page.deleted) d.id: d.deletedAt},
+              );
+              for (final deleted in page.deleted) {
+                final time = deleted.deletedAt.millisecondsSinceEpoch;
+                if (time > newestDelete) {
+                  newestDelete = time;
+                }
               }
-            }
-          },
-        );
+            },
+          );
 
-    if (!deletedDone) {
+    if (updatedStuck != null || deletedStuck != null) {
       // Zbyt duża luka: taniej pobrać pokój od nowa niż przechodzić wszystkie zmiany.
+      // Usunięcia z luki nie zostawiają znaczników, więc spóźnione albo czekające w buforze
+      // zdarzenia mogłyby przywrócić usunięte wiadomości: odgradza je [_fences].
+      _raiseFence(rid, max(updatedStuck ?? 0, deletedStuck ?? 0));
       await store.resetRoomMessages(rid);
-      await _loadLatest(rid);
+      final newest = await _loadLatest(rid);
+      if (newest != null) {
+        _raiseFence(rid, newest);
+      }
+      // Najnowsza strona odzwierciedla już zmiany do miejsca, w którym stronicowanie stanęło.
+      // Bez progu zakładka trafiałaby na tę samą grupę i każde uzupełnienie zaczynałoby od nowa.
+      _floors[rid] = (
+        updated: updatedStuck ?? floor?.updated,
+        deleted: deletedStuck ?? floor?.deleted,
+      );
       return;
     }
     await store.saveRoomSync(rid, (
@@ -395,42 +444,38 @@ class SyncEngine {
     ));
   }
 
-  /// Przechodzi strony `chat.syncMessages` od znacznika [from] z zakładką. Fałsz, gdy stron
-  /// jest więcej niż [SyncConfig.maxSyncPages].
+  /// Przechodzi strony `chat.syncMessages` od znacznika [from] z zakładką, ale nie wcześniej niż
+  /// od progu [floor]. Null, gdy przeszło wszystkie; w przeciwnym razie próg na przyszłość: stron
+  /// było więcej niż [SyncConfig.maxSyncPages] albo strona nie zrobiła postępu.
   ///
-  /// Serwer porównuje kursor ostro (`$gt`) po ms, a `next` to czas ostatniego elementu strony.
-  /// Kolejna strona zaczyna się więc 1 ms wcześniej, żeby nie zgubić wiadomości o tym samym
-  /// czasie na granicy; powtórki znoszą się przy zapisie po `_id`. Gdy cała strona ma jeden
-  /// czas tuż za kursorem, ta sama strona jest pobierana z większym `count`.
-  Future<bool> _pages(
+  /// Kursor `next` już zachodzi na poprzednią stronę (robi to [RcRestApi]), a powtórki znoszą się
+  /// przy zapisie po `_id`. `next` równe kursorowi żądania znaczy, że zmian o jednym czasie (kursor
+  /// + 1 ms) jest więcej, niż mieści strona: dalej się nie da, więc to samo co zbyt duża luka.
+  Future<int?> _pages(
     int from,
+    int? floor,
     Future<MessageChangesPage> Function(String cursor, int count) fetch,
     Future<void> Function(MessageChangesPage page) apply,
   ) async {
-    var cursor = '${from - config.overlap.inMilliseconds}';
-    var count = config.syncPageSize;
+    var start = from - config.overlap.inMilliseconds;
+    if (floor != null && floor > start) {
+      start = floor;
+    }
+    var cursor = '$start';
     for (var pages = 0; pages < config.maxSyncPages; pages++) {
-      final page = await fetch(cursor, count);
+      final page = await fetch(cursor, config.syncPageSize);
       await apply(page);
       final next = page.next;
       if (next == null) {
-        return true;
+        return null;
       }
-      final current = int.tryParse(cursor);
-      final value = int.tryParse(next);
-      if (current == null || value == null) {
-        if (next == cursor) {
-          return true;
-        }
-        cursor = next;
-      } else if (value - 1 > current) {
-        cursor = '${value - 1}';
-        count = config.syncPageSize;
-      } else {
-        count *= 2;
+      if (next == cursor) {
+        // Cała grupa o czasie kursor + 1 ms będzie w pobranym od nowa pokoju.
+        return (int.tryParse(cursor) ?? start) + 1;
       }
+      cursor = next;
     }
-    return false;
+    return int.tryParse(cursor) ?? start;
   }
 
   /// Najnowsza strona historii. Znaczniki zmian i usunięć zaczynają się od najnowszego
@@ -440,7 +485,7 @@ class SyncEngine {
   /// usunięte albo są starsze niż strona (wrócą z [loadOlder]). Takie wiadomości mogły przyjść
   /// zdarzeniem, gdy pokój nie miał jeszcze stanu synchronizacji. Wiadomości, które przyszły
   /// w trakcie żądania, zostają.
-  Future<void> _loadLatest(String rid) async {
+  Future<int?> _loadLatest(String rid) async {
     final known = await store.sentTimelineIds(rid);
     final page = await rest.history(rid, count: config.historyPageSize);
     await store.upsertMessages(page.messages, fromHistory: true);
@@ -461,6 +506,27 @@ class SyncEngine {
       olderCursor: page.older,
       hasOlder: page.older != null && page.messages.isNotEmpty,
     ));
+    return newest;
+  }
+
+  void _raiseFence(String rid, int time) {
+    final current = _fences[rid];
+    if (current == null || time > current) {
+      _fences[rid] = time;
+    }
+  }
+
+  /// Wersja ze zdarzenia nie nowsza niż płot pokoju, a wiadomości nie ma lokalnie: po pobraniu
+  /// pokoju od nowa to znaczy, że została usunięta albo jest starsza niż pobrana strona.
+  /// Odpowiedzi w wątkach (poza osią) płot nie dotyczy.
+  Future<bool> _fenced(Message message) async {
+    final fence = _fences[message.rid];
+    if (fence == null ||
+        (message.threadId != null && !message.showInChannel) ||
+        (message.updatedAt ?? message.ts).millisecondsSinceEpoch > fence) {
+      return false;
+    }
+    return await store.messageRow(message.id) == null;
   }
 
   // --- Pokoje otwarte ---
@@ -471,17 +537,63 @@ class SyncEngine {
     if (count > 0) {
       return;
     }
-    if (_running) {
+    if (!_running) {
+      return;
+    }
+    if (!isConnected) {
+      // Uzupełni go wejście w `connected`.
       realtime.watchRoom(rid);
+      return;
     }
-    if (isConnected) {
-      final epoch = _epoch;
-      try {
-        await track(() => _syncRoom(rid, epoch));
-      } on Object catch (error, stackTrace) {
-        _failed(epoch, error, stackTrace);
-      }
+    final epoch = _epoch;
+    // Przed `watchRoom`: zdarzenie może przyjść od razu.
+    final waiter = _watchWaiters[rid] = Completer<void>();
+    realtime.watchRoom(rid);
+    try {
+      await track(() async {
+        try {
+          await waiter.future.timeout(config.roomWatchWait);
+        } on TimeoutException {
+          // Subskrypcje jeszcze nie działają (np. limit serwera): uzupełniamy teraz,
+          // a [RoomWatchStarted] przyjdzie później i uzupełni pokój jeszcze raz.
+        } finally {
+          if (identical(_watchWaiters[rid], waiter)) {
+            _watchWaiters.remove(rid);
+          }
+        }
+        // Po zmianie epoki pokój uzupełnia synchronizacja nowego połączenia.
+        if (epoch == _epoch && isConnected && _openCounts.containsKey(rid)) {
+          await _syncRoom(rid, epoch);
+        }
+      });
+    } on Object catch (error, stackTrace) {
+      _failed(epoch, error, stackTrace);
     }
+  }
+
+  /// Subskrypcje pokoju zaczęły działać w trakcie połączenia. Jeśli czeka na to `openRoom`,
+  /// to on uzupełni pokój; w przeciwnym razie zmiany sprzed startu mogły przepaść, więc
+  /// pokój jest uzupełniany jeszcze raz.
+  void _onRoomWatchStarted(String rid) {
+    final waiter = _watchWaiters.remove(rid);
+    if (waiter != null) {
+      waiter.complete();
+      return;
+    }
+    if (!isConnected || !_openCounts.containsKey(rid)) {
+      return;
+    }
+    final epoch = _epoch;
+    _liveRooms.remove(rid);
+    unawaited(
+      track(() async {
+        try {
+          await _syncRoom(rid, epoch, force: true);
+        } on Object catch (error, stackTrace) {
+          _failed(epoch, error, stackTrace);
+        }
+      }),
+    );
   }
 
   Future<void> closeRoom(String rid) async {
@@ -495,6 +607,7 @@ class SyncEngine {
     }
     _openCounts.remove(rid);
     _liveRooms.remove(rid);
+    _watchWaiters.remove(rid)?.complete();
     if (_running) {
       realtime.unwatchRoom(rid);
     }

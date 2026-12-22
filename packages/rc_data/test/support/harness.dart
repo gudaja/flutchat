@@ -13,7 +13,10 @@ import 'fake_server.dart';
 export 'fake_realtime.dart';
 export 'fake_server.dart';
 
-const fastConfig = SyncConfig(retryDelay: Duration(milliseconds: 5));
+const fastConfig = SyncConfig(
+  retryDelay: Duration(milliseconds: 5),
+  roomWatchWait: Duration(milliseconds: 50),
+);
 
 /// Konto na bazie w pamięci, serwerze w pamięci i atrapie połączenia.
 class Harness {

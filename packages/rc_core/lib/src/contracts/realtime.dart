@@ -12,6 +12,11 @@ enum RealtimeStatus {
   connecting,
 
   /// Subskrypcje działają. Każde wejście w ten stan oznacza, że trzeba uzupełnić lukę przez REST.
+  ///
+  /// Subskrypcja użytkownika (np. lista pokoi), którą serwer odrzucił przez limit, a ponowiona po
+  /// czasie zaczęła działać, też daje ponowne wejście: na chwilę [connecting], zaraz potem
+  /// [connected]. Zmiany z czasu bez niej uzupełnia wtedy zwykła synchronizacja po połączeniu.
+  /// Subskrypcje pokoi mają osobny sygnał: [RoomWatchStarted].
   connected,
 
   /// Brak połączenia, trwa czekanie na kolejną próbę.
@@ -40,6 +45,9 @@ abstract interface class RcRealtime {
   void reconnectNow();
 
   /// Zaczyna odbierać zdarzenia pokoju. Każdemu wywołaniu odpowiada jedno [unwatchRoom].
+  ///
+  /// Gdy subskrypcje pokoju zaczną działać w stanie [RealtimeStatus.connected], przychodzi
+  /// [RoomWatchStarted].
   void watchRoom(String rid);
 
   void unwatchRoom(String rid);
@@ -56,6 +64,19 @@ abstract interface class RcRealtime {
 /// Zdarzenie z serwera.
 sealed class RealtimeEvent {
   const RealtimeEvent();
+}
+
+/// Wszystkie subskrypcje obserwowanego pokoju zaczęły działać w trakcie połączenia: po
+/// [RcRealtime.watchRoom] w stanie [RealtimeStatus.connected] albo po udanym ponowieniu
+/// subskrypcji, którą serwer odrzucił przez limit. Zmiany sprzed tej chwili mogły nie dotrzeć,
+/// więc pokój trzeba uzupełnić przez REST.
+///
+/// Nie przychodzi dla subskrypcji, które działały już przy wejściu w
+/// [RealtimeStatus.connected] (to wejście samo jest sygnałem), dla pokoju porzuconego przez
+/// [RcRealtime.unwatchRoom] ani z połączenia, które już się zakończyło.
+final class RoomWatchStarted extends RealtimeEvent {
+  const RoomWatchStarted(this.rid);
+  final String rid;
 }
 
 /// Nowa albo zmieniona wiadomość (zawsze cała).
