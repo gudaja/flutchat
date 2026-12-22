@@ -1039,24 +1039,37 @@ class SyncEngine {
             .where((e) => compareBounds((ts: e.value, id: e.key), low) >= 0)
             .length;
         final count = config.threadPageSize;
-        var offset = inWindow - config.threadPageOverlap;
+        // Przesunięcie liczone z okna jest przybliżone (usunięcia i nowe odpowiedzi na
+        // serwerze). Strony idą w jedną stronę krokiem mniejszym od strony, aż strona
+        // obejmie granicę okna: kolejne strony zachodzą na siebie, więc nic nie przepada.
+        final step = max<int>(1, count - max<int>(1, config.threadPageOverlap));
+        var offset = max<int>(0, inWindow - config.threadPageOverlap);
+        int? direction;
         MessagePage page;
         while (true) {
-          if (offset < 0) {
-            offset = 0;
-          }
           page = await rest.threadMessages(
             threadId,
             count: count,
             offset: offset,
           );
-          final reaches =
-              page.messages.isEmpty ||
-              compareBounds(_newest(page.messages), low) >= 0;
-          if (offset == 0 || reaches) {
+          final messages = page.messages;
+          final total = page.total;
+          final short =
+              messages.length < count ||
+              (total != null && offset + messages.length >= total);
+          final int move;
+          if (messages.isEmpty || compareBounds(_newest(messages), low) < 0) {
+            move = offset == 0 ? 0 : -1;
+          } else if (!short && compareBounds(_oldest(messages), low) >= 0) {
+            move = 1;
+          } else {
+            move = 0;
+          }
+          if (move == 0 || (direction != null && move != direction)) {
             break;
           }
-          offset -= count;
+          direction = move;
+          offset = max<int>(0, offset + move * step);
         }
         final replies = [
           for (final m in page.messages)
@@ -1073,7 +1086,19 @@ class SyncEngine {
             : (compareBounds(pageLow, low) < 0 ? pageLow : low);
         await store.forgetSent(
           rid,
-          _missing(known, replies, above: complete ? null : newLow, below: low),
+          _missing(
+            known,
+            replies,
+            above: complete ? null : newLow,
+            // Strona zastępuje cały swój zakres, także część zachodzącą na okno; strona od
+            // najnowszej odpowiedzi zastępuje wszystko nad sobą.
+            below: offset == 0
+                ? null
+                : (replies.isNotEmpty &&
+                          compareBounds(_newest(replies), low) > 0
+                      ? _newest(replies)
+                      : low),
+          ),
         );
         await store.saveThreadWindow(rid, threadId, (
           low: newLow,
