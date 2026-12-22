@@ -7,6 +7,7 @@ import 'package:rc_data/src/local_store.dart';
 import 'package:rc_data/src/repositories.dart';
 import 'package:rc_data/src/sync_config.dart';
 import 'package:rc_data/src/sync_engine.dart';
+import 'package:rc_data/src/threads.dart';
 
 /// Zalogowane konto z lokalną bazą i synchronizacją.
 ///
@@ -17,6 +18,9 @@ import 'package:rc_data/src/sync_engine.dart';
 /// Ostatnie ustawienia publiczne i role uprawnień są zapamiętywane w bazie konta. Po utworzeniu
 /// konto wczytuje je w tle ([cacheRestored]); dopóki nie przyjdą świeże z serwera, obowiązują
 /// zapamiętane, a gdy ich nie ma, `settings` z konstruktora.
+///
+/// Oprócz [AccountRepository] udostępnia [threads] i [operations] (osobne kontrakty z `rc_core`,
+/// żeby atrapy samego [AccountRepository] nie musiały ich znać).
 ///
 /// `newId` tworzy id wysyłanych wiadomości (domyślnie [newRcId]); testy podają generator
 /// deterministyczny. `onError` dostaje błędy z pracy w tle, których nie da się zwrócić wywołującemu.
@@ -78,6 +82,20 @@ class SyncedAccount implements AccountRepository, PermissionsCache {
       onError: onError,
       newId: newId,
     );
+    threads = SyncedThreadRepository(
+      store: _store,
+      engine: _engine,
+      rest: rest,
+      session: session,
+      ready: _ready,
+    );
+    operations = SyncedMessageOperations(
+      store: _store,
+      engine: _engine,
+      rest: rest,
+      session: session,
+      ready: _ready,
+    );
   }
 
   final LocalStore _store;
@@ -104,6 +122,12 @@ class SyncedAccount implements AccountRepository, PermissionsCache {
 
   @override
   late final MessageRepository messages;
+
+  /// Wątki: okno odpowiedzi, doczytywanie, przeczytanie i obserwowanie.
+  late final ThreadRepository threads;
+
+  /// Przypinanie, gwiazdki, „nieprzeczytane od tej”, zgłoszenia, dyskusje i skok do wiadomości.
+  late final MessageOperations operations;
 
   /// Baza konta, do testów i diagnostyki.
   RcDatabase get database => _store.db;

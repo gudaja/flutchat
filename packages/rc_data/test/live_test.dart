@@ -748,6 +748,140 @@ class _CountingRest implements RcRestApi {
   @override
   Future<void> setPreferences(Json preferences) =>
       _count('setPreferences', () => _inner.setPreferences(preferences));
+
+  // --- Wątki, dyskusje i operacje na wiadomościach ---
+
+  @override
+  Future<MessagePage> threadMessages(
+    String threadId, {
+    int count = 50,
+    int offset = 0,
+    bool newestFirst = true,
+  }) => _count(
+    'threadMessages',
+    () => _inner.threadMessages(
+      threadId,
+      count: count,
+      offset: offset,
+      newestFirst: newestFirst,
+    ),
+  );
+
+  @override
+  Future<ThreadChanges> threadChanges(
+    String threadId, {
+    required DateTime since,
+  }) => _count(
+    'threadChanges',
+    () => _inner.threadChanges(threadId, since: since),
+  );
+
+  @override
+  Future<MessagePage> threads(
+    String rid, {
+    ThreadFilter filter = ThreadFilter.all,
+    String? text,
+    int count = 25,
+    int offset = 0,
+  }) => _count(
+    'threads',
+    () => _inner.threads(
+      rid,
+      filter: filter,
+      text: text,
+      count: count,
+      offset: offset,
+    ),
+  );
+
+  @override
+  Future<void> readThread(String threadId) =>
+      _count('readThread', () => _inner.readThread(threadId));
+
+  @override
+  Future<void> followThread(String threadId, {required bool follow}) => _count(
+    'followThread',
+    () => _inner.followThread(threadId, follow: follow),
+  );
+
+  @override
+  Future<void> pinMessage(String messageId, {required bool pinned}) =>
+      _count('pinMessage', () => _inner.pinMessage(messageId, pinned: pinned));
+
+  @override
+  Future<void> starMessage(String messageId, {required bool starred}) => _count(
+    'starMessage',
+    () => _inner.starMessage(messageId, starred: starred),
+  );
+
+  @override
+  Future<void> markUnreadFrom(String messageId) =>
+      _count('markUnreadFrom', () => _inner.markUnreadFrom(messageId));
+
+  @override
+  Future<void> reportMessage(String messageId, String description) => _count(
+    'reportMessage',
+    () => _inner.reportMessage(messageId, description),
+  );
+
+  @override
+  Future<MessagePage> pinnedMessages(
+    String rid, {
+    int count = 25,
+    int offset = 0,
+  }) => _count(
+    'pinnedMessages',
+    () => _inner.pinnedMessages(rid, count: count, offset: offset),
+  );
+
+  @override
+  Future<MessagePage> starredMessages(
+    String rid, {
+    int count = 25,
+    int offset = 0,
+  }) => _count(
+    'starredMessages',
+    () => _inner.starredMessages(rid, count: count, offset: offset),
+  );
+
+  @override
+  Future<MessagePage> mentionedMessages(
+    String rid, {
+    int count = 25,
+    int offset = 0,
+  }) => _count(
+    'mentionedMessages',
+    () => _inner.mentionedMessages(rid, count: count, offset: offset),
+  );
+
+  @override
+  Future<MessagePage> searchMessages(
+    String rid,
+    String text, {
+    int count = 25,
+    int offset = 0,
+  }) => _count(
+    'searchMessages',
+    () => _inner.searchMessages(rid, text, count: count, offset: offset),
+  );
+
+  @override
+  Future<Room> createDiscussion({
+    required String parentRid,
+    required String name,
+    String? parentMessageId,
+    String? reply,
+    List<String> users = const [],
+  }) => _count(
+    'createDiscussion',
+    () => _inner.createDiscussion(
+      parentRid: parentRid,
+      name: name,
+      parentMessageId: parentMessageId,
+      reply: reply,
+      users: users,
+    ),
+  );
 }
 
 // --- Porównanie z REST -----------------------------------------------------------

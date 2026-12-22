@@ -50,7 +50,8 @@ class FakeServer implements RcRestApi {
   }
 
   final messages = <String, Message>{};
-  final trash = <String, ({String rid, DateTime deletedAt})>{};
+  final trash =
+      <String, ({String rid, DateTime deletedAt, String? threadId})>{};
   final subs = <String, Subscription>{};
   final removedSubs = <String, DateTime>{};
   final roomStore = <String, Room>{};
@@ -174,9 +175,32 @@ class FakeServer implements RcRestApi {
     );
     messages[message.id] = message;
     _touchRoom(rid, now);
+    if (threadId != null) {
+      _touchParent(threadId, now, message.author.id);
+    }
     _emit(MessageChanged(message));
     return message;
   }
+
+  /// Jak serwer: odpowiedź zmienia rodzica (`tcount`, `tlm`, `replies`) i zdarzenie rodzica
+  /// przychodzi przed zdarzeniem odpowiedzi.
+  void _touchParent(String threadId, DateTime now, String authorId) {
+    final parent = messages[threadId];
+    if (parent == null) {
+      return;
+    }
+    final updated = parent.copyWith(
+      threadCount: _replyCount(threadId),
+      threadLastReplyAt: now,
+      threadParticipants: {...parent.threadParticipants, authorId}.toList(),
+      updatedAt: tickAfter(parent.updatedAt),
+    );
+    messages[threadId] = updated;
+    _emit(MessageChanged(updated));
+  }
+
+  int _replyCount(String threadId) =>
+      messages.values.where((m) => m.threadId == threadId).length;
 
   void _touchRoom(String rid, DateTime now) {
     final room = roomStore[rid];
@@ -222,10 +246,37 @@ class FakeServer implements RcRestApi {
     return updated;
   }
 
+  /// Usunięcie jak na serwerze: rodzic wątku z odpowiedziami zostaje jako `t: rm` bez treści
+  /// (zdarzenie zmiany), odpowiedź zmniejsza `tcount` rodzica.
   void remove(String id) {
+    final existing = messages[id]!;
+    if (_replyCount(id) > 0) {
+      final removed = existing.copyWith(
+        text: '',
+        systemType: 'rm',
+        updatedAt: tickAfter(existing.updatedAt),
+      );
+      messages[id] = removed;
+      _emit(MessageChanged(removed));
+      return;
+    }
     final message = messages.remove(id)!;
-    trash[id] = (rid: message.rid, deletedAt: tick());
+    trash[id] = (
+      rid: message.rid,
+      deletedAt: tick(),
+      threadId: message.threadId,
+    );
     _emit(MessageDeleted(message.rid, id));
+    final threadId = message.threadId;
+    final parent = threadId == null ? null : messages[threadId];
+    if (threadId != null && parent != null) {
+      final updated = parent.copyWith(
+        threadCount: _replyCount(threadId),
+        updatedAt: tickAfter(parent.updatedAt),
+      );
+      messages[threadId] = updated;
+      _emit(MessageChanged(updated));
+    }
   }
 
   /// Usunięcie wielu wiadomości naraz. Bez [withIds] zdarzenie podaje tylko kryteria.
@@ -238,8 +289,12 @@ class FakeServer implements RcRestApi {
   }) {
     final now = sameTime ? tick() : null;
     for (final id in ids) {
-      messages.remove(id);
-      trash[id] = (rid: rid, deletedAt: now ?? tick());
+      final message = messages.remove(id);
+      trash[id] = (
+        rid: rid,
+        deletedAt: now ?? tick(),
+        threadId: message?.threadId,
+      );
     }
     _emit(MessagesDeleted(rid, ids: withIds ? ids : const []));
   }
@@ -305,8 +360,26 @@ class FakeServer implements RcRestApi {
     return byTs != 0 ? byTs : b.id.compareTo(a.id);
   }
 
-  /// Kursor starszej strony to `ts|id` najstarszej wiadomości. Następna strona zaczyna się od niej
-  /// włącznie: kursor nie gubi wiadomości o identycznym czasie, ale powtarza jedną już pobraną.
+  /// Oś pokoju jak `rooms.history?showThreadMessages=false`: bez odpowiedzi poza kanałem.
+  List<Message> timelineMessages(String rid) => [
+    for (final m in roomMessages(rid))
+      if (m.threadId == null || m.showInChannel) m,
+  ];
+
+  static String _cursor(Message m) => '${m.ts.millisecondsSinceEpoch}|${m.id}';
+
+  /// -1, 0 albo 1: położenie [m] względem kursora `ts|id` w porządku osi (od najstarszej).
+  static int _compareToCursor(Message m, String cursor) {
+    final [tsText, id] = cursor.split('|');
+    final byTs = m.ts.millisecondsSinceEpoch.compareTo(int.parse(tsText));
+    return byTs != 0 ? byTs : m.id.compareTo(id);
+  }
+
+  /// Kursor starszej strony to `ts|id` najstarszej wiadomości, nowszej: najnowszej. Następna
+  /// strona zaczyna się od niej włącznie: kursor nie gubi wiadomości o identycznym czasie, ale
+  /// powtarza jedną już pobraną. `aroundId`: połowa strony nowszych, wiadomość i starsze;
+  /// nieznana wiadomość to błąd jak 404 serwera. Odpowiedź w wątku poza kanałem jest na
+  /// stronie `aroundId`, choć zwykle jej nie ma (jak na serwerze).
   @override
   Future<HistoryPage> history(
     String rid, {
@@ -314,27 +387,59 @@ class FakeServer implements RcRestApi {
     String? older,
     String? newer,
     String? aroundId,
-  }) => _call('history', '$rid ${older ?? ''}'.trim(), () {
-    var list = roomMessages(rid)..sort(_byTsDesc);
-    if (older != null) {
-      final [tsText, id] = older.split('|');
-      final ts = int.parse(tsText);
-      list = list.where((m) {
-        final t = m.ts.millisecondsSinceEpoch;
-        return t < ts || (t == ts && m.id.compareTo(id) <= 0);
-      }).toList();
-    }
-    final page = list.take(count.clamp(1, maxPageSize)).toList();
-    final hasMore = list.length > page.length;
-    final last = page.lastOrNull;
-    return (
-      messages: page,
-      older: hasMore && last != null
-          ? '${last.ts.millisecondsSinceEpoch}|${last.id}'
-          : null,
-      newer: null,
-    );
-  });
+  }) => _call(
+    'history',
+    '$rid ${older ?? ''}${newer == null ? '' : 'newer $newer'}'
+            '${aroundId == null ? '' : 'around $aroundId'}'
+        .trim(),
+    () {
+      final size = count.clamp(1, maxPageSize);
+      final target = aroundId == null ? null : messages[aroundId];
+      if (aroundId != null && (target == null || target.rid != rid)) {
+        throw const RcApiException('Message not found', statusCode: 404);
+      }
+      final all = [
+        ...timelineMessages(rid),
+        if (target != null && target.threadId != null && !target.showInChannel)
+          target,
+      ]..sort(_byTsDesc);
+      if (target != null) {
+        final index = all.indexOf(target);
+        final newerCount = size ~/ 2;
+        final start = (index - newerCount).clamp(0, all.length);
+        final page = all.skip(start).take(size).toList();
+        final end = start + page.length;
+        return (
+          messages: page,
+          older: end < all.length ? _cursor(page.last) : null,
+          newer: start > 0 ? _cursor(page.first) : null,
+        );
+      }
+      if (newer != null) {
+        final after = all.reversed
+            .where((m) => _compareToCursor(m, newer) >= 0)
+            .toList();
+        final page = after.take(size).toList();
+        return (
+          messages: page.reversed.toList(),
+          older: page.isEmpty ? null : _cursor(page.first),
+          newer: after.length > page.length ? _cursor(page.last) : null,
+        );
+      }
+      var list = all;
+      if (older != null) {
+        list = list.where((m) => _compareToCursor(m, older) <= 0).toList();
+      }
+      final page = list.take(size).toList();
+      final hasMore = list.length > page.length;
+      final last = page.lastOrNull;
+      return (
+        messages: page,
+        older: hasMore && last != null ? _cursor(last) : null,
+        newer: null,
+      );
+    },
+  );
 
   /// Górny limit `count` na serwerze, jak w `DioRestApi`.
   static const maxPageSize = 100;
@@ -519,4 +624,202 @@ class FakeServer implements RcRestApi {
 
   @override
   Future<void> setPreferences(Json preferences) => throw UnimplementedError();
+
+  // --- Wątki, dyskusje i operacje na wiadomościach ---
+
+  List<Message> threadReplies(String threadId) =>
+      messages.values.where((m) => m.threadId == threadId).toList()
+        ..sort((a, b) {
+          final byTs = a.ts.compareTo(b.ts);
+          return byTs != 0 ? byTs : a.id.compareTo(b.id);
+        });
+
+  @override
+  Future<MessagePage> threadMessages(
+    String threadId, {
+    int count = 50,
+    int offset = 0,
+    bool newestFirst = true,
+  }) => _call('threadMessages', '$threadId $offset', () {
+    var list = threadReplies(threadId);
+    if (newestFirst) {
+      list = list.reversed.toList();
+    }
+    return (
+      messages: list
+          .skip(offset < 0 ? 0 : offset)
+          .take(count.clamp(1, maxPageSize))
+          .toList(),
+      total: list.length,
+    );
+  });
+
+  /// Jak serwer: zmienione po `_updatedAt`, usunięte po czasie usunięcia, bez stron.
+  @override
+  Future<ThreadChanges> threadChanges(
+    String threadId, {
+    required DateTime since,
+  }) => _call(
+    'threadChanges',
+    '$threadId ${since.millisecondsSinceEpoch}',
+    () => (
+      updated: [
+        for (final m in threadReplies(threadId))
+          if (m.updatedAt!.isAfter(since)) m,
+      ],
+      removed: [
+        for (final MapEntry(:key, :value) in trash.entries)
+          if (value.threadId == threadId && value.deletedAt.isAfter(since))
+            (id: key, deletedAt: value.deletedAt),
+      ],
+    ),
+  );
+
+  @override
+  Future<MessagePage> threads(
+    String rid, {
+    ThreadFilter filter = ThreadFilter.all,
+    String? text,
+    int count = 25,
+    int offset = 0,
+  }) => throw UnimplementedError();
+
+  /// Wątki przeczytane przez [readThread].
+  final readThreads = <String>[];
+
+  @override
+  Future<void> readThread(String threadId) => _call('readThread', threadId, () {
+    readThreads.add(threadId);
+    final rid = messages[threadId]?.rid;
+    if (rid != null) {
+      updateSubscription(
+        rid,
+        (s) => s.copyWith(
+          unreadThreads: [...s.unreadThreads]..remove(threadId),
+          unreadThreadMentions: [...s.unreadThreadMentions]..remove(threadId),
+          unreadThreadGroupMentions: [...s.unreadThreadGroupMentions]
+            ..remove(threadId),
+        ),
+      );
+    }
+  });
+
+  @override
+  Future<void> followThread(String threadId, {required bool follow}) =>
+      _call('followThread', '$threadId $follow', () {
+        final parent = messages[threadId]!;
+        final participants = [...parent.threadParticipants]..remove(testMe.id);
+        if (follow) {
+          participants.add(testMe.id);
+        }
+        final updated = parent.copyWith(
+          threadParticipants: participants,
+          updatedAt: tickAfter(parent.updatedAt),
+        );
+        messages[threadId] = updated;
+        _emit(MessageChanged(updated));
+      });
+
+  @override
+  Future<void> pinMessage(String messageId, {required bool pinned}) =>
+      _call('pinMessage', '$messageId $pinned', () {
+        final message = messages[messageId]!;
+        final updated = message.copyWith(
+          pinned: pinned,
+          updatedAt: tickAfter(message.updatedAt),
+        );
+        messages[messageId] = updated;
+        _emit(MessageChanged(updated));
+      });
+
+  @override
+  Future<void> starMessage(String messageId, {required bool starred}) =>
+      _call('starMessage', '$messageId $starred', () {
+        final message = messages[messageId]!;
+        final updated = message.copyWith(
+          starred: [
+            for (final u in message.starred)
+              if (u.id != testMe.id) u,
+            if (starred) UserRef(id: testMe.id),
+          ],
+          updatedAt: tickAfter(message.updatedAt),
+        );
+        messages[messageId] = updated;
+        _emit(MessageChanged(updated));
+      });
+
+  @override
+  Future<void> markUnreadFrom(String messageId) =>
+      _call('markUnreadFrom', messageId, () {
+        final message = messages[messageId]!;
+        if (message.author.id == testMe.id) {
+          throw const RcForbiddenException(
+            'Not allowed',
+            code: 'error-action-not-allowed',
+          );
+        }
+        updateSubscription(
+          message.rid,
+          (s) => s.copyWith(
+            alert: true,
+            unread: 1,
+            lastSeen: message.ts.subtract(const Duration(milliseconds: 1)),
+          ),
+        );
+      });
+
+  final reports = <String>[];
+
+  @override
+  Future<void> reportMessage(String messageId, String description) =>
+      _call('reportMessage', messageId, () {
+        reports.add('$messageId $description');
+      });
+
+  @override
+  Future<MessagePage> pinnedMessages(
+    String rid, {
+    int count = 25,
+    int offset = 0,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<MessagePage> starredMessages(
+    String rid, {
+    int count = 25,
+    int offset = 0,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<MessagePage> mentionedMessages(
+    String rid, {
+    int count = 25,
+    int offset = 0,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<MessagePage> searchMessages(
+    String rid,
+    String text, {
+    int count = 25,
+    int offset = 0,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<Room> createDiscussion({
+    required String parentRid,
+    required String name,
+    String? parentMessageId,
+    String? reply,
+    List<String> users = const [],
+  }) => _call('createDiscussion', '$parentRid $name', () {
+    final rid = 'd-${roomStore.length}';
+    final room = addRoom(rid, type: RoomType.privateGroup, name: name);
+    final discussion = room.copyWith(
+      parentRoomId: parentRid,
+      friendlyName: name,
+    );
+    roomStore[rid] = discussion;
+    return discussion;
+  });
 }

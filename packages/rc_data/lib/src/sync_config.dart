@@ -9,6 +9,8 @@ class SyncConfig {
     this.historyPageSize = 50,
     this.retryDelay = const Duration(seconds: 5),
     this.roomWatchWait = const Duration(seconds: 1),
+    this.threadPageSize = 50,
+    this.threadPageOverlap = 3,
   });
 
   /// Zakładka: synchronizacja zaczyna się tyle przed znacznikiem, bo kursory serwera są ostre.
@@ -30,4 +32,11 @@ class SyncConfig {
   /// Uzupełnienie po starcie subskrypcji nie gubi zmian z okna między nimi, więc zwykłe otwarcie
   /// kosztuje jedno uzupełnienie. Zdarzenie spóźnione ponad ten czas daje drugie.
   final Duration roomWatchWait;
+
+  /// Rozmiar strony odpowiedzi w wątku.
+  final int threadPageSize;
+
+  /// O ile odpowiedzi strona starszych odpowiedzi zachodzi na pobrane okno wątku: tyle
+  /// usunięć na serwerze od pobrania okna nie wymaga cofania się o stronę.
+  final int threadPageOverlap;
 }
