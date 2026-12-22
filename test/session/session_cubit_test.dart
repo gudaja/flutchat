@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutchat/src/session/account.dart';
 import 'package:flutchat/src/session/session_cubit.dart';
@@ -135,7 +137,7 @@ void main() {
     verify: (cubit) {
       final account = accounts.created.single;
       verify(account.api.logout).called(1);
-      expect(dataOf(account).calls, ['start', 'stop', 'wipe']);
+      expect(dataOf(account).calls, ['start', 'stop', 'wipe', 'close']);
       expect(store.sessions, isEmpty);
       expect(remembered.last, isNull);
     },
@@ -179,7 +181,7 @@ void main() {
           .having((s) => s.account, 'account', isNull),
     ],
     verify: (_) {
-      expect(dataOf(accounts.created.single).calls, ['start', 'stop']);
+      expect(dataOf(accounts.created.single).calls, ['start', 'close']);
       expect(store.sessions, isEmpty);
     },
   );
@@ -266,7 +268,7 @@ void main() {
 
     final account = accounts.created.single;
     verify(account.api.logout).called(1);
-    expect(dataOf(account).calls, ['start', 'stop', 'wipe']);
+    expect(dataOf(account).calls, ['start', 'stop', 'wipe', 'close']);
     expect(cubit.state.status, SessionStatus.loggedOut);
   });
 
@@ -289,6 +291,26 @@ void main() {
     ],
   );
 
+  test('nowe konto czeka na zamknięcie poprzedniego', () async {
+    store = MemorySessionStore([testSession()]);
+    final cubit = build();
+    await cubit.restore();
+    accounts.closing = Completer();
+    accounts.tokenRejected[testSession().accountKey]!();
+    await Future<void>.delayed(Duration.zero);
+
+    // Ten sam plik bazy: dopóki poprzednie konto go nie zwolni, nowe się nie otwiera.
+    final signedIn = cubit.signIn(testSession(token: 'nowy'));
+    await Future<void>.delayed(Duration.zero);
+    expect(accounts.created, hasLength(1));
+
+    accounts.closing!.complete();
+    expect(await signedIn, isTrue);
+    expect(accounts.created, hasLength(2));
+    expect(store.sessions[testSession().accountKey]!.authToken, 'nowy');
+    await cubit.close();
+  });
+
   test('zamknięcie zatrzymuje synchronizację konta', () async {
     store = MemorySessionStore([testSession()]);
     final cubit = build();
@@ -296,7 +318,7 @@ void main() {
 
     await cubit.close();
 
-    expect(dataOf(accounts.created.single).calls, ['start', 'stop']);
+    expect(dataOf(accounts.created.single).calls, ['start', 'close']);
   });
 }
 

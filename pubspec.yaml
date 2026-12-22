@@ -12,6 +12,7 @@ workspace:
 dependencies:
   bloc_concurrency: ^0.3.2
   connectivity_plus: ^7.3.2
+  drift: ^2.36.0
   drift_flutter: ^0.3.1
   flutter:
     sdk: flutter

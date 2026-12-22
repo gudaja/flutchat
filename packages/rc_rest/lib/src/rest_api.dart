@@ -8,12 +8,16 @@ import 'package:rc_rest/src/urls.dart';
 /// Uwierzytelnia nagłówkami `X-User-Id` i `X-Auth-Token`. Tokenu nie ma w adresach ani w komunikatach błędów.
 class DioRestApi implements RcRestApi {
   /// [dio] pozwala podać własnego klienta (np. z atrapą adaptera w testach). Bez niego powstaje nowy.
-  DioRestApi(this.session, {Dio? dio}) : _http = RcHttp(dio ?? createDio());
+  ///
+  /// `onUnauthorized` wywołuje się przy każdym odrzuceniu tokenu poza [logout]; wyjątek i tak leci dalej.
+  DioRestApi(this.session, {Dio? dio, this._onUnauthorized})
+    : _http = RcHttp(dio ?? createDio());
 
   @override
   final Session session;
 
   final RcHttp _http;
+  final void Function()? _onUnauthorized;
 
   /// Górny limit `count` na serwerze (`API_Upper_Count_Limit`).
   static const maxPageSize = 100;
@@ -26,15 +30,20 @@ class DioRestApi implements RcRestApi {
     'X-Auth-Token': session.authToken,
   };
 
-  Future<Json> _get(String endpoint, [Map<String, String>? query]) => _http
-      .call('GET', apiUri(session.baseUrl, endpoint, query), headers: _auth);
+  Future<Json> _get(String endpoint, [Map<String, String>? query]) =>
+      _call('GET', apiUri(session.baseUrl, endpoint, query));
 
-  Future<Json> _post(String endpoint, Json body) => _http.call(
-    'POST',
-    apiUri(session.baseUrl, endpoint),
-    body: body,
-    headers: _auth,
-  );
+  Future<Json> _post(String endpoint, Json body) =>
+      _call('POST', apiUri(session.baseUrl, endpoint), body: body);
+
+  Future<Json> _call(String method, Uri uri, {Json? body}) async {
+    try {
+      return await _http.call(method, uri, body: body, headers: _auth);
+    } on RcUnauthorizedException {
+      _onUnauthorized?.call();
+      rethrow;
+    }
+  }
 
   T _parse<T>(String endpoint, T Function() parse) =>
       parseResponse('${session.baseUrl.path}/api/v1/$endpoint', parse);
@@ -50,7 +59,12 @@ class DioRestApi implements RcRestApi {
   @override
   Future<void> logout() async {
     try {
-      await _post('logout', const {});
+      await _http.call(
+        'POST',
+        apiUri(session.baseUrl, 'logout'),
+        body: const {},
+        headers: _auth,
+      );
     } on RcUnauthorizedException {
       return;
     }

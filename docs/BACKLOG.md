@@ -17,26 +17,28 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 - [x] **INF-05** Flutter 3.50.3, podział na pakiety i wspólne kontrakty
 - [ ] **INF-06** System motywów: tokeny, jasny, ciemny, wysoki kontrast, czarny
 - [ ] **INF-07** Podstawowe komponenty UI o wyglądzie podobnym do oryginału
-- [ ] **INF-08** Szkielet aplikacji: nawigacja, układ na telefon i komputer, język polski i angielski
+- [x] **INF-08** Szkielet aplikacji: nawigacja, układ na telefon i komputer, język polski i angielski
 - [x] **INF-09** CI na GitHubie: bramka i budowanie
 - [ ] **INF-10** Sprawdzenie budowania na iOS, macOS i Windows
 
 ### Fundament (przekrój)
 
 - [ ] **F-01** Klient REST (nagłówki `X-Auth-Token`, `X-User-Id`; obsługa `success:false`, `errorType`, 401→relogin, 429) _(M)_
-      Klient gotowy i sprawdzony na serwerze; zostało ponowne logowanie po 401 i czekanie po 429 w aplikacji.
+      Klient gotowy i sprawdzony na serwerze, po 401 aplikacja wraca do logowania; zostało czekanie po 429.
 - [x] **F-02** Klient DDP: `connect`, `ping`/`pong`, `login {resume}`, `sub` z `{useCollection:false,args:[]}`, reconnect z resubskrypcją _(L; po: F-01)_
 - [x] **F-03** Dekoder EJSON (`{"$date": ms}` w DDP, ISO-8601 w REST) _(S; po: F-02)_
 - [ ] **F-04** Ustawienia publiczne + nasłuch zmian _(S; po: F-01)_
-      Pobieranie gotowe; został nasłuch zmian.
+      Pobieranie po każdym połączeniu i nasłuch działają; zostało zapamiętywanie na czas pracy bez sieci.
 - [ ] **F-07** Wykrywanie wersji i licencji _(S; po: F-01)_
       Wersja gotowa; została licencja.
 
 ### Konto i serwery
 
 - [ ] **KS-01** Dodanie serwera (walidacja URL, `/api/info`, nazwa/logo workspace) _(S; po: F-07)_
-- [ ] **KS-02** Logowanie loginem/e-mailem i hasłem _(S; po: F-01)_
+      Działa w aplikacji; zostało logo serwera.
+- [x] **KS-02** Logowanie loginem/e-mailem i hasłem _(S; po: F-01)_
 - [ ] **KS-04** Utrzymanie sesji (bezpieczny magazyn tokenu, `resume` w DDP) _(S; po: F-02)_
+      Gotowe; do sprawdzenia w aplikacji restart z trwałym magazynem haseł.
 
 ## Etap 1: podstawowy komunikator
 
@@ -50,7 +52,8 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 ### Konto i serwery
 
 - [ ] **KS-03** 2FA przy logowaniu (TOTP; e-mail wyłączony na serwerze) _(M; po: KS-02)_
-- [ ] **KS-05** Wylogowanie (tylko własny token) _(S; po: KS-02)_
+      Gotowe na atrapach; do sprawdzenia na serwerze z kontem, które ma TOTP.
+- [x] **KS-05** Wylogowanie (tylko własny token) _(S; po: KS-02)_
 
 ### Lista pokoi
 

@@ -9,6 +9,8 @@ class MockServerApi extends Mock implements RcServerApi {}
 
 class MockRestApi extends Mock implements RcRestApi {}
 
+class MockRealtime extends Mock implements RcRealtime {}
+
 class MockAccountRepository extends Mock implements AccountRepository {}
 
 class MockRoomRepository extends Mock implements RoomRepository {}
@@ -160,6 +162,9 @@ class FakeAccounts {
   final created = <Account>[];
   final tokenRejected = <String, void Function()>{};
   Exception? error;
+
+  /// Gdy ustawione, zamykanie kont czeka na jego zakończenie.
+  Completer<void>? closing;
   FakeRoomRepository rooms = FakeRoomRepository();
   ServerSettings? settings;
 
@@ -171,9 +176,15 @@ class FakeAccounts {
     final api = MockRestApi();
     when(() => api.session).thenReturn(session);
     when(api.logout).thenAnswer((_) async {});
+    final data = FakeAccountRepository(rooms: rooms, settings: settings);
     final account = Account(
       api: api,
-      data: FakeAccountRepository(rooms: rooms, settings: settings),
+      realtime: MockRealtime(),
+      data: data,
+      onClose: () async {
+        data.calls.add('close');
+        await closing?.future;
+      },
     );
     created.add(account);
     tokenRejected[session.accountKey] = onTokenRejected;

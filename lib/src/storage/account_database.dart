@@ -1,8 +1,5 @@
 import 'dart:convert';
 
-// drift przychodzi razem z drift_flutter i rc_data (ta sama wersja z pubspec.lock); osobny wpis
-// w pubspec.yaml wykracza poza zakres tego zadania (patrz docs/raporty/f1-rdzen.md).
-// ignore: depend_on_referenced_packages
 import 'package:drift/drift.dart' show DatabaseConnection;
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:flutchat/src/storage/database_directory_stub.dart'

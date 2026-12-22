@@ -96,6 +96,37 @@ void main() {
       );
       await api.logout();
     });
+
+    test(
+      'odrzucony token zgłasza się przez onUnauthorized, poza logout',
+      () async {
+        var rejected = 0;
+        DioRestApi serving(String fixture, int status) => DioRestApi(
+          _session,
+          dio: fakeDio(
+            FakeAdapter((_) => FakeResponse.fixture(fixture, status: status)),
+          ),
+          onUnauthorized: () => rejected++,
+        );
+        final unauthorized = serving('error_unauthenticated.json', 401);
+        await unauthorized.logout();
+        expect(rejected, 0);
+        await expectLater(
+          unauthorized.me(),
+          throwsA(isA<RcUnauthorizedException>()),
+        );
+        await expectLater(
+          unauthorized.markRead('R'),
+          throwsA(isA<RcUnauthorizedException>()),
+        );
+        expect(rejected, 2);
+        await expectLater(
+          serving('error_forbidden.json', 403).me(),
+          throwsA(isA<RcForbiddenException>()),
+        );
+        expect(rejected, 2);
+      },
+    );
   });
 
   group('listy pokoi', () {

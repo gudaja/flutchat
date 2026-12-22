@@ -81,6 +81,10 @@ class SessionCubit extends Cubit<SessionState> {
   final void Function(String? accountKey)? _onAccountChanged;
   bool _loggingOut = false;
 
+  /// Zamykanie poprzedniego konta. Następne czeka, żeby nie otworzyć tego samego pliku bazy
+  /// drugi raz.
+  Future<void> _closing = Future.value();
+
   /// Wchodzi na zapamiętane konto (ostatnio używane, jeśli jest ich kilka).
   Future<void> restore() async {
     final List<Session> sessions;
@@ -137,6 +141,7 @@ class SessionCubit extends Cubit<SessionState> {
       _emitIfOpen(
         SessionState(status: SessionStatus.loggedOut, persistent: _persistent),
       );
+      await _close(account);
     } finally {
       _loggingOut = false;
     }
@@ -150,6 +155,7 @@ class SessionCubit extends Cubit<SessionState> {
   Future<bool> _open(Session session) async {
     final Account account;
     Account? opened;
+    await _closing;
     try {
       account = await _accountFactory(
         session,
@@ -173,7 +179,7 @@ class SessionCubit extends Cubit<SessionState> {
       return false;
     }
     if (isClosed) {
-      await _ignoreRc(account.data.stop);
+      await _close(account);
       return false;
     }
     _onAccountChanged?.call(session.accountKey);
@@ -210,9 +216,14 @@ class SessionCubit extends Cubit<SessionState> {
         persistent: _persistent,
       ),
     );
-    await _ignoreRc(account.data.stop);
+    // Przed zamknięciem konta: ponowne logowanie w tym czasie zapisze nowy token pod tym samym kluczem.
     await _deleteStored(account.session.accountKey);
+    await _close(account);
   }
+
+  /// Zwalnia konto po zmianie stanu, gdy ekrany przestały już z niego korzystać.
+  Future<void> _close(Account account) =>
+      _closing = _closing.then((_) => _ignoreRc(account.close));
 
   Future<void> _deleteStored(String accountKey) async {
     try {
@@ -237,7 +248,7 @@ class SessionCubit extends Cubit<SessionState> {
   @override
   Future<void> close() async {
     final account = state.account;
-    if (account != null) await _ignoreRc(account.data.stop);
+    if (account != null) await _close(account);
     return super.close();
   }
 }

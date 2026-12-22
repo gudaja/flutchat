@@ -104,8 +104,12 @@ class SyncedAccount implements AccountRepository {
     }
   }
 
-  void _onSettingChanged(String id, Object? value) {
-    _settings = _settings.withValue(id, value);
+  void _onSettingChanged(String id, Object? value) =>
+      replaceSettings(_settings.withValue(id, value));
+
+  /// Podmienia ustawienia serwera, np. pobrane na nowo po przerwie w połączeniu.
+  void replaceSettings(ServerSettings settings) {
+    _settings = settings;
     if (!_settingsChanges.isClosed) {
       _settingsChanges.add(_settings);
     }

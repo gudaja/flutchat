@@ -1,20 +1,32 @@
 import 'package:rc_core/rc_core.dart';
 
-/// Zalogowane konto złożone przez aplikację: klient REST i dane z synchronizacją.
+/// Zalogowane konto złożone przez aplikację: klient REST, połączenie na żywo i dane z synchronizacją.
 final class Account {
-  const Account({required this.api, required this.data});
+  const Account({
+    required this.api,
+    required this.realtime,
+    required this.data,
+    this._onClose,
+  });
 
   final RcRestApi api;
+
+  /// Obecność, pisanie i powiadomienia. Wiadomości i pokoje aplikacja bierze z [data].
+  final RcRealtime realtime;
   final AccountRepository data;
+  final Future<void> Function()? _onClose;
 
   Session get session => api.session;
+
+  /// Zatrzymuje synchronizację i zwalnia bazę oraz połączenia. Konta nie można potem używać.
+  Future<void> close() => _onClose?.call() ?? data.stop();
 }
 
 /// Składa konto dla sesji: otwiera bazę, klienta REST i połączenie na żywo.
 ///
 /// [onTokenRejected] wywołuje się, gdy serwer odrzuci token (REST 401 albo DDP `unauthorized`).
-/// Fabryka jest wstrzykiwana, bo implementacje (`SyncedAccount`, `DioRestApi`, `DdpRealtime`)
-/// powstają w osobnych pakietach. Rzuca [RcException] albo błąd otwarcia bazy.
+/// Fabryka jest wstrzykiwana, żeby testy mogły podać atrapy. Rzuca [RcException] albo błąd
+/// otwarcia bazy.
 typedef AccountFactory = Future<Account> Function(
   Session session, {
   required void Function() onTokenRejected,
