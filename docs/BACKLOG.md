@@ -25,8 +25,8 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 
 - [ ] **F-01** Klient REST (nagłówki `X-Auth-Token`, `X-User-Id`; obsługa `success:false`, `errorType`, 401→relogin, 429) _(M)_
       Klient gotowy i sprawdzony na serwerze; zostało ponowne logowanie po 401 i czekanie po 429 w aplikacji.
-- [ ] **F-02** Klient DDP: `connect`, `ping`/`pong`, `login {resume}`, `sub` z `{useCollection:false,args:[]}`, reconnect z resubskrypcją _(L; po: F-01)_
-- [ ] **F-03** Dekoder EJSON (`{"$date": ms}` w DDP, ISO-8601 w REST) _(S; po: F-02)_
+- [x] **F-02** Klient DDP: `connect`, `ping`/`pong`, `login {resume}`, `sub` z `{useCollection:false,args:[]}`, reconnect z resubskrypcją _(L; po: F-01)_
+- [x] **F-03** Dekoder EJSON (`{"$date": ms}` w DDP, ISO-8601 w REST) _(S; po: F-02)_
 - [ ] **F-04** Ustawienia publiczne + nasłuch zmian _(S; po: F-01)_
       Pobieranie gotowe; został nasłuch zmian.
 - [ ] **F-07** Wykrywanie wersji i licencji _(S; po: F-01)_
@@ -44,6 +44,8 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 
 - [ ] **F-05** Uprawnienia i role do bramkowania UI (edit/delete/pin/mention-all…) _(M; po: F-04)_
 - [ ] **F-06** Lokalny cache (pokoje, subskrypcje, wiadomości) i delta-sync _(L; po: F-01)_
+      Do uwzględnienia: subskrypcja pokoju przywrócona dopiero po limicie serwera musi wywołać dociągnięcie
+      wiadomości z przerwy (`RcRealtime` jeszcze tego nie sygnalizuje).
 
 ### Konto i serwery
 
