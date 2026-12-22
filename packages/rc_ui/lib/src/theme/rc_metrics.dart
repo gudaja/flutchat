@@ -53,6 +53,9 @@ enum RcDim {
   buttonMinWidthLarge(80),
   buttonMinWidthMedium(64),
   buttonMinWidthSmall(56),
+  // Mały przycisk ikony jak `mini` w fuselage (np. menu wiersza 20×20).
+  iconButtonSizeSmall(20),
+  iconSizeSmall(16),
 
   // Małe elementy
   badgeSize(16),
@@ -64,6 +67,11 @@ enum RcDim {
   tagPaddingV(2),
   tagPaddingH(4),
   bubbleHeight(20),
+  // Kropka `RcBadge.small` (nieprzeczytany wątek) i padding dymka dnia
+  // (wycinek separator-dnia: 20 wysokości, 8 po bokach).
+  badgeSmallSize(8),
+  bubblePaddingV(2),
+  bubblePaddingH(8),
 
   // Pola i przełączniki
   inputHeight(40),
@@ -237,6 +245,8 @@ final class RcMetrics extends ThemeExtension<RcMetrics> {
   double get buttonMinWidthLarge => this[RcDim.buttonMinWidthLarge];
   double get buttonMinWidthMedium => this[RcDim.buttonMinWidthMedium];
   double get buttonMinWidthSmall => this[RcDim.buttonMinWidthSmall];
+  double get iconButtonSizeSmall => this[RcDim.iconButtonSizeSmall];
+  double get iconSizeSmall => this[RcDim.iconSizeSmall];
 
   // Małe elementy
   double get badgeSize => this[RcDim.badgeSize];
@@ -246,6 +256,9 @@ final class RcMetrics extends ThemeExtension<RcMetrics> {
   double get tagHeight => this[RcDim.tagHeight];
   EdgeInsets get tagPadding => _sym(RcDim.tagPaddingV, RcDim.tagPaddingH);
   double get bubbleHeight => this[RcDim.bubbleHeight];
+  double get badgeSmallSize => this[RcDim.badgeSmallSize];
+  EdgeInsets get bubblePadding =>
+      _sym(RcDim.bubblePaddingV, RcDim.bubblePaddingH);
 
   // Pola i przełączniki
   double get inputHeight => this[RcDim.inputHeight];
