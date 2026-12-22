@@ -70,9 +70,17 @@ void main() {
   late FakeSecureStorage system;
   late SecureSessionStore store;
 
+  SecureSessionStore storeOver(
+    FakeSecureStorage system, {
+    Future<bool> Function()? usable,
+  }) => SecureSessionStore(
+    storage: system,
+    systemStoreUsable: usable ?? () async => true,
+  );
+
   setUp(() {
     system = FakeSecureStorage();
-    store = SecureSessionStore(system);
+    store = storeOver(system);
   });
 
   test('zapisuje, odczytuje i zastępuje sesję po kluczu konta', () async {
@@ -80,7 +88,7 @@ void main() {
     await store.write(testSession(token: 'drugi'));
     await store.write(testSession(userId: 'inny', username: 'bartek'));
 
-    final sessions = await SecureSessionStore(system).readAll();
+    final sessions = await storeOver(system).readAll();
 
     expect(sessions, hasLength(2));
     expect(
@@ -134,7 +142,7 @@ void main() {
 
       // Nowy magazyn to nowe uruchomienie programu: sesji już nie ma.
       system.unavailable = false;
-      expect(await SecureSessionStore(system).readAll(), isEmpty);
+      expect(await storeOver(system).readAll(), isEmpty);
     });
 
     test('usuwanie działa w pamięci', () async {
@@ -165,5 +173,43 @@ void main() {
 
     expect(store.isPersistent, isFalse);
     expect(await store.readAll(), [testSession()]);
+  });
+
+  group('sprawdzenie magazynu przed użyciem', () {
+    test('niedostępny: wtyczka w ogóle nie jest wołana', () async {
+      store = storeOver(system, usable: () async => false);
+
+      await store.write(testSession());
+
+      expect(await store.readAll(), [testSession()]);
+      expect(store.isPersistent, isFalse);
+      expect(system.calls, 0);
+    });
+
+    test('błąd sprawdzenia traktuje jak brak magazynu', () async {
+      store = storeOver(system, usable: () => Future.error(Exception('x')));
+
+      expect(await store.readAll(), isEmpty);
+      expect(store.isPersistent, isFalse);
+      expect(system.calls, 0);
+    });
+
+    test('sprawdza tylko raz', () async {
+      var checks = 0;
+      store = storeOver(
+        system,
+        usable: () async {
+          checks++;
+          return true;
+        },
+      );
+
+      await store.readAll();
+      await store.write(testSession());
+      await store.delete(testSession().accountKey);
+
+      expect(checks, 1);
+      expect(store.isPersistent, isTrue);
+    });
   });
 }

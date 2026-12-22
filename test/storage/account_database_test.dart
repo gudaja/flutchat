@@ -48,4 +48,10 @@ void main() {
     expect(a, isNot(b));
     expect(a, matches(safe));
   });
+
+  test('kodowanie base32 zgodne z RFC 4648 (małe litery, bez dopełnienia)', () {
+    expect(accountDatabaseName('f'), 'konto_my');
+    expect(accountDatabaseName('fo'), 'konto_mzxq');
+    expect(accountDatabaseName('foobar'), 'konto_mzxw6ytboi');
+  });
 }

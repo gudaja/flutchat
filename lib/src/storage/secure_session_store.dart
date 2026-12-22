@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:flutchat/src/storage/secret_store_check_stub.dart'
+    if (dart.library.io) 'package:flutchat/src/storage/secret_store_check_io.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:rc_core/rc_core.dart';
@@ -16,22 +18,30 @@ abstract interface class PersistenceAware {
 /// Gdy magazyn systemowy jest niedostępny (np. Linux bez Secret Service), do końca działania
 /// programu sesje są tylko w pamięci, a [isPersistent] zwraca fałsz. Uszkodzony wpis jest
 /// pomijany, żeby nie blokował startu.
+///
+/// Przed pierwszym użyciem magazyn jest sprawdzany (`systemStoreUsable`); domyślnie na Linuksie
+/// przez D-Bus, bo tam błąd wtyczki kończy program, zamiast wrócić jako wyjątek.
 final class SecureSessionStore implements SessionStore, PersistenceAware {
-  SecureSessionStore([FlutterSecureStorage? storage])
-    : _storage = storage ?? const FlutterSecureStorage();
+  SecureSessionStore({
+    FlutterSecureStorage? storage,
+    Future<bool> Function()? systemStoreUsable,
+  }) : _storage = storage ?? const FlutterSecureStorage(),
+       _systemStoreUsable = systemStoreUsable ?? systemSecretStoreUsable;
 
   static const keyPrefix = 'flutchat.sesja.';
 
   final FlutterSecureStorage _storage;
+  final Future<bool> Function() _systemStoreUsable;
   final _memory = <String, Session>{};
   bool _systemAvailable = true;
+  late final Future<bool> _usable = _checkUsable();
 
   @override
   bool get isPersistent => _systemAvailable;
 
   @override
   Future<List<Session>> readAll() async {
-    if (_systemAvailable) {
+    if (await _useSystem()) {
       try {
         final entries = await _storage.readAll();
         return [
@@ -47,7 +57,7 @@ final class SecureSessionStore implements SessionStore, PersistenceAware {
 
   @override
   Future<void> write(Session session) async {
-    if (_systemAvailable) {
+    if (await _useSystem()) {
       try {
         await _storage.write(
           key: _key(session.accountKey),
@@ -64,12 +74,26 @@ final class SecureSessionStore implements SessionStore, PersistenceAware {
   @override
   Future<void> delete(String accountKey) async {
     _memory.remove(accountKey);
-    if (!_systemAvailable) return;
+    if (!await _useSystem()) return;
     try {
       await _storage.delete(key: _key(accountKey));
     } catch (error) {
       _fallBackToMemory(error);
     }
+  }
+
+  Future<bool> _useSystem() async => _systemAvailable && await _usable;
+
+  Future<bool> _checkUsable() async {
+    final bool usable;
+    try {
+      usable = await _systemStoreUsable();
+    } on Exception catch (error) {
+      _fallBackToMemory(error);
+      return false;
+    }
+    if (!usable) _fallBackToMemory('brak Secret Service');
+    return usable;
   }
 
   static String _key(String accountKey) => '$keyPrefix$accountKey';
@@ -91,8 +115,8 @@ final class SecureSessionStore implements SessionStore, PersistenceAware {
   void _fallBackToMemory(Object error) {
     _systemAvailable = false;
     debugPrint(
-      'Systemowy magazyn haseł niedostępny (${error.runtimeType}); '
-      'sesje tylko w pamięci.',
+      'Systemowy magazyn haseł niedostępny '
+      '(${error is String ? error : error.runtimeType}); sesje tylko w pamięci.',
     );
   }
 }
