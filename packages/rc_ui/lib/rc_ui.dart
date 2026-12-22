@@ -4,3 +4,6 @@ library;
 export 'package:rc_ui/src/theme/generated/rc_colors.g.dart';
 export 'package:rc_ui/src/theme/generated/rc_palettes.g.dart';
 export 'package:rc_ui/src/theme/rc_button_colors.dart';
+export 'package:rc_ui/src/theme/rc_metrics.dart';
+export 'package:rc_ui/src/theme/rc_shadows.dart';
+export 'package:rc_ui/src/theme/rc_typography.dart';
