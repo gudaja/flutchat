@@ -89,6 +89,28 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('klikalna: jeden przycisk z treścią, bez flagi nagłówka', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      _app(
+        RcCard(
+          onPressed: () {},
+          title: const Text('Utwórz kanały'),
+          body: const Text('Kanał publiczny.'),
+        ),
+      ),
+    );
+    final data = tester.getSemantics(find.byType(RcCard)).getSemanticsData();
+    expect(data.flagsCollection.isButton, isTrue);
+    expect(data.label, contains('Utwórz kanały'));
+    expect(data.label, contains('Kanał publiczny.'));
+    // Tytuł scala się z przyciskiem: nagłówkiem byłaby cała karta.
+    expect(data.flagsCollection.isHeader, isFalse);
+    handle.dispose();
+  });
+
   testWidgets('klikalna: hover, fokus, dotknięcie i Enter', (tester) async {
     var taps = 0;
     final node = FocusNode();

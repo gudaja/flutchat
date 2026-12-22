@@ -55,7 +55,9 @@ class _RcCardState extends State<RcCard> {
       if (widget.title != null)
         DefaultTextStyle(
           style: t.h4.copyWith(color: c.fontTitlesLabels),
-          child: Semantics(header: true, child: widget.title),
+          // W klikalnej karcie tytuł scala się z przyciskiem i nagłówkiem
+          // stałaby się cała karta.
+          child: Semantics(header: !clickable, child: widget.title),
         ),
       if (widget.body != null)
         DefaultTextStyle(
