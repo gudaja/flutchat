@@ -1,0 +1,10 @@
+targets:
+  $default:
+    builders:
+      drift_dev:
+        options:
+          generate_manager: false
+          databases:
+            rc_data: lib/src/db/database.dart
+          schema_dir: drift_schemas/
+          test_dir: test/drift/

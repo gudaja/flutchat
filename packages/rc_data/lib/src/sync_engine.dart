@@ -1,0 +1,538 @@
+import 'dart:async';
+
+import 'package:rc_core/rc_core.dart';
+import 'package:rc_data/src/local_store.dart';
+import 'package:rc_data/src/sync_config.dart';
+
+/// Wywołanie zwrotne na błędy, których nie da się przekazać wywołującemu (np. w tle).
+typedef ErrorReporter = void Function(Object error, StackTrace stackTrace);
+
+/// Synchronizacja konta: stan połączenia, bufor zdarzeń, uzupełnianie przez REST i ponowienia.
+///
+/// Algorytm: `docs/research/02-realtime-ddp.md` §11. Każde wejście w [RealtimeStatus.connected]
+/// włącza bufor zdarzeń, uzupełnia listę pokoi i otwarte pokoje przez REST, a potem nakłada bufor.
+/// Zapisy są idempotentne, więc duplikaty i zła kolejność zdarzeń nie szkodzą.
+class SyncEngine {
+  SyncEngine({
+    required this.rest,
+    required this.realtime,
+    required this.store,
+    required this.config,
+    required this.onSettingChanged,
+    required this.onError,
+  });
+
+  final RcRestApi rest;
+  final RcRealtime realtime;
+  final LocalStore store;
+  final SyncConfig config;
+  final void Function(String id, Object? value) onSettingChanged;
+  final ErrorReporter onError;
+
+  bool _running = false;
+  RealtimeStatus _status = RealtimeStatus.stopped;
+
+  /// Numer wejścia w stan połączenia. Wyniki ze starszej epoki nie oznaczają danych jako bieżących.
+  int _epoch = 0;
+  bool _buffering = true;
+  final _buffer = <RealtimeEvent>[];
+  Future<void> _applyChain = Future.value();
+
+  /// Lista pokoi uzupełniona w bieżącej epoce połączenia.
+  bool _listLive = false;
+
+  /// Otwarte pokoje uzupełnione w bieżącej epoce połączenia.
+  final _liveRooms = <String>{};
+  final _openCounts = <String, int>{};
+  final _locks = <String, Future<void>>{};
+  Timer? _retryTimer;
+  StreamSubscription<RealtimeStatus>? _statusSubscription;
+  StreamSubscription<RealtimeEvent>? _eventSubscription;
+  int _busy = 0;
+
+  bool get isConnected => _running && _status == RealtimeStatus.connected;
+
+  /// Pokoje otwarte przez [openRoom] z liczbą wywołań.
+  Map<String, int> get openRooms => Map.unmodifiable(_openCounts);
+
+  /// Czy nic nie trwa: synchronizacja, zdarzenia, wysyłki i zaplanowane ponowienia.
+  bool get isIdle => _busy == 0 && !(_retryTimer?.isActive ?? false);
+
+  /// Liczy operację jako trwającą (dla [isIdle]).
+  Future<T> track<T>(Future<T> Function() action) async {
+    _busy++;
+    try {
+      return await action();
+    } finally {
+      _busy--;
+    }
+  }
+
+  void start() {
+    if (_running) {
+      return;
+    }
+    _running = true;
+    _status = RealtimeStatus.stopped;
+    _resetLive();
+    _eventSubscription = realtime.events.listen(_onEvent);
+    _statusSubscription = realtime.statusChanges.listen(_onStatus);
+    for (final rid in _openCounts.keys) {
+      realtime.watchRoom(rid);
+    }
+    realtime.start();
+  }
+
+  /// Zwalnia subskrypcje i timery. Otwarte pokoje są pamiętane i wracają po [start].
+  Future<void> stop() async {
+    if (!_running) {
+      return;
+    }
+    _running = false;
+    _resetLive();
+    _status = RealtimeStatus.stopped;
+    await _eventSubscription?.cancel();
+    await _statusSubscription?.cancel();
+    _eventSubscription = null;
+    _statusSubscription = null;
+    for (final rid in _openCounts.keys) {
+      realtime.unwatchRoom(rid);
+    }
+    await realtime.stop();
+  }
+
+  /// Zapomina otwarte pokoje (po usunięciu danych konta).
+  void forgetRooms() => _openCounts.clear();
+
+  /// Nowa epoka: bufor od zera. Zdarzenia z połączenia, którego uzupełnienie się nie skończyło,
+  /// są odrzucane; znaczniki od nich nie urosły, więc obejmie je następne uzupełnienie przez REST.
+  /// Nałożone później mogłyby przywrócić wiadomość usuniętą w przerwie.
+  void _resetLive() {
+    _epoch++;
+    _buffering = true;
+    _buffer.clear();
+    _listLive = false;
+    _liveRooms.clear();
+    _retryTimer?.cancel();
+    _retryTimer = null;
+  }
+
+  void _onStatus(RealtimeStatus status) {
+    if (!_running) {
+      return;
+    }
+    final previous = _status;
+    _status = status;
+    if (status == RealtimeStatus.connected) {
+      if (previous != RealtimeStatus.connected) {
+        _resetLive();
+        final epoch = _epoch;
+        unawaited(track(() => _syncAll(epoch)));
+      }
+    } else if (previous == RealtimeStatus.connected) {
+      _resetLive();
+    }
+  }
+
+  // --- Zdarzenia ---
+
+  void _onEvent(RealtimeEvent event) {
+    if (!_running) {
+      return;
+    }
+    switch (event) {
+      case ServerSettingChanged(:final id, :final value):
+        onSettingChanged(id, value);
+      case MessageChanged() ||
+          MessageDeleted() ||
+          MessagesDeleted() ||
+          SubscriptionChanged() ||
+          SubscriptionRemoved() ||
+          RoomChanged() ||
+          RoomRemoved():
+        if (_buffering) {
+          _buffer.add(event);
+        } else {
+          _enqueue(event);
+        }
+      default:
+        // Obecność, pisanie i powiadomienia obsługuje aplikacja bezpośrednio z [RcRealtime].
+        break;
+    }
+  }
+
+  void _enqueue(RealtimeEvent event) {
+    _busy++;
+    _applyChain = _applyChain
+        .then((_) => _apply(event))
+        .catchError(onError)
+        .whenComplete(() => _busy--);
+  }
+
+  Future<void> _apply(RealtimeEvent event) async {
+    switch (event) {
+      case MessageChanged(:final message):
+        await store.upsertMessages([message]);
+      case MessageDeleted(:final rid, :final id):
+        await store.tombstone(rid, [id]);
+      case MessagesDeleted(:final rid, :final ids) when ids.isNotEmpty:
+        await store.tombstone(rid, ids);
+      case MessagesDeleted(:final rid):
+        // Serwer podał tylko kryteria: historię pokoju trzeba pobrać od nowa.
+        _liveRooms.remove(rid);
+        final epoch = _epoch;
+        unawaited(
+          track(() async {
+            try {
+              await _locked(_roomKey(rid), () => store.resetRoomMessages(rid));
+              if (_openCounts.containsKey(rid) && isConnected) {
+                await _syncRoom(rid, epoch);
+              }
+            } on Object catch (error, stackTrace) {
+              _failed(epoch, error, stackTrace);
+            }
+          }),
+        );
+      case SubscriptionChanged(:final subscription):
+        await store.upsertSubscription(subscription);
+      case SubscriptionRemoved(:final id, :final rid):
+        final removed = await store.removeSubscription(id, rid: rid);
+        _liveRooms.remove(removed);
+      case RoomChanged(:final room):
+        await store.upsertRoom(room);
+      case RoomRemoved(:final rid):
+        await store.removeRoom(rid);
+        _liveRooms.remove(rid);
+      default:
+        break;
+    }
+  }
+
+  // --- Uzupełnianie przez REST ---
+
+  Future<void> _syncAll(int epoch) async {
+    Object? failure;
+    StackTrace? failureTrace;
+    void fail(Object error, StackTrace stackTrace) {
+      failure ??= error;
+      failureTrace ??= stackTrace;
+    }
+
+    try {
+      await _syncList(epoch);
+    } on Object catch (error, stackTrace) {
+      fail(error, stackTrace);
+    }
+    await Future.wait([
+      for (final rid in _openCounts.keys.toList())
+        _syncRoom(rid, epoch).catchError(fail),
+    ]);
+    if (epoch != _epoch) {
+      return;
+    }
+    if (_buffering) {
+      _buffering = false;
+      final events = List.of(_buffer);
+      _buffer.clear();
+      events.forEach(_enqueue);
+      await _applyChain;
+    }
+    if (failure case final Object error) {
+      _failed(epoch, error, failureTrace ?? StackTrace.current);
+    }
+  }
+
+  /// Błąd synchronizacji nie zrywa połączenia: synchronizacja jest ponawiana po [SyncConfig.retryDelay].
+  void _failed(int epoch, Object error, StackTrace stackTrace) {
+    if (error is! RcException) {
+      onError(error, stackTrace);
+    }
+    if (error is RcUnauthorizedException ||
+        epoch != _epoch ||
+        !_running ||
+        (_retryTimer?.isActive ?? false)) {
+      return;
+    }
+    var delay = config.retryDelay;
+    if (error case RcRateLimitedException(:final retryAfter?)
+        when retryAfter > delay) {
+      delay = retryAfter;
+    }
+    _retryTimer = Timer(delay, () {
+      _retryTimer = null;
+      if (epoch == _epoch && _running) {
+        unawaited(track(() => _syncAll(epoch)));
+      }
+    });
+  }
+
+  Future<void> _locked(String key, Future<void> Function() action) {
+    final previous = _locks[key] ?? Future<void>.value();
+    final result = previous.then((_) => action());
+    final done = result.then<void>((_) {}, onError: (Object _) {});
+    _locks[key] = done;
+    unawaited(
+      done.whenComplete(() {
+        if (identical(_locks[key], done)) {
+          _locks.remove(key);
+        }
+      }),
+    );
+    return result;
+  }
+
+  static String _roomKey(String rid) => 'room:$rid';
+
+  DateTime? _since(int? mark) => mark == null
+      ? null
+      : DateTime.fromMillisecondsSinceEpoch(
+          mark - config.overlap.inMilliseconds,
+          isUtc: true,
+        );
+
+  Future<void> _syncList(int epoch, {bool force = false}) =>
+      _locked('list', () async {
+        if (!force && _listLive && epoch == _epoch) {
+          return;
+        }
+        final subscriptionsMark = await store.mark(MarkKeys.subscriptions);
+        final roomsMark = await store.mark(MarkKeys.rooms);
+        final subscriptions = await rest.subscriptions(
+          updatedSince: _since(subscriptionsMark),
+        );
+        final rooms = await rest.rooms(updatedSince: _since(roomsMark));
+        final removed = await store.applyRoomList(
+          subscriptions: subscriptions,
+          rooms: rooms,
+          fullSubscriptions: subscriptionsMark == null,
+          fullRooms: roomsMark == null,
+        );
+        _liveRooms.removeAll(removed);
+        if (epoch == _epoch && isConnected) {
+          _listLive = true;
+        }
+      });
+
+  /// Uzupełnia listę pokoi poza zwykłym rytmem, np. po utworzeniu rozmowy.
+  Future<void> refreshRoomList() => track(() => _syncList(_epoch, force: true));
+
+  Future<void> _syncRoom(String rid, int epoch) =>
+      _locked(_roomKey(rid), () async {
+        if (_liveRooms.contains(rid) && epoch == _epoch) {
+          return;
+        }
+        // Po synchronizacji listy pokój bez subskrypcji nie jest już nasz: serwer i tak by odmówił.
+        if (await store.mark(MarkKeys.subscriptions) != null &&
+            !await store.hasSubscription(rid)) {
+          return;
+        }
+        await _syncRoomMessages(rid);
+        if (epoch == _epoch && isConnected && _openCounts.containsKey(rid)) {
+          _liveRooms.add(rid);
+        }
+      });
+
+  /// `chat.syncMessages` od znaczników pokoju z zakładką. Znaczniki przesuwa dopiero po przejściu
+  /// wszystkich stron. Ponad [SyncConfig.maxSyncPages] stron: wiadomości pokoju od nowa.
+  Future<void> _syncRoomMessages(String rid) async {
+    final state = await store.roomSync(rid);
+    final updatedFrom = state?.updatedCursor;
+    if (state == null || updatedFrom == null) {
+      await _loadLatest(rid);
+      return;
+    }
+    final deletedFrom = state.deletedCursor ?? updatedFrom;
+
+    var newestUpdate = updatedFrom;
+    final updatedDone = await _pages(
+      updatedFrom,
+      (cursor, count) =>
+          rest.updatedMessages(rid, cursor: cursor, count: count),
+      (page) async {
+        await store.upsertMessages(page.updated);
+        for (final message in page.updated) {
+          final time = (message.updatedAt ?? message.ts).millisecondsSinceEpoch;
+          if (time > newestUpdate) {
+            newestUpdate = time;
+          }
+        }
+      },
+    );
+
+    var newestDelete = deletedFrom;
+    final deletedDone =
+        updatedDone &&
+        await _pages(
+          deletedFrom,
+          (cursor, count) =>
+              rest.deletedMessages(rid, cursor: cursor, count: count),
+          (page) async {
+            await store.tombstone(
+              rid,
+              page.deleted.map((d) => d.id),
+              deletedAt: {for (final d in page.deleted) d.id: d.deletedAt},
+            );
+            for (final deleted in page.deleted) {
+              final time = deleted.deletedAt.millisecondsSinceEpoch;
+              if (time > newestDelete) {
+                newestDelete = time;
+              }
+            }
+          },
+        );
+
+    if (!deletedDone) {
+      // Zbyt duża luka: taniej pobrać pokój od nowa niż przechodzić wszystkie zmiany.
+      await store.resetRoomMessages(rid);
+      await _loadLatest(rid);
+      return;
+    }
+    await store.saveRoomSync(rid, (
+      updatedCursor: newestUpdate,
+      deletedCursor: newestDelete,
+      olderCursor: state.olderCursor,
+      hasOlder: state.hasOlder,
+    ));
+  }
+
+  /// Przechodzi strony `chat.syncMessages` od znacznika [from] z zakładką. Fałsz, gdy stron
+  /// jest więcej niż [SyncConfig.maxSyncPages].
+  ///
+  /// Serwer porównuje kursor ostro (`$gt`) po ms, a `next` to czas ostatniego elementu strony.
+  /// Kolejna strona zaczyna się więc 1 ms wcześniej, żeby nie zgubić wiadomości o tym samym
+  /// czasie na granicy; powtórki znoszą się przy zapisie po `_id`. Gdy cała strona ma jeden
+  /// czas tuż za kursorem, ta sama strona jest pobierana z większym `count`.
+  Future<bool> _pages(
+    int from,
+    Future<MessageChangesPage> Function(String cursor, int count) fetch,
+    Future<void> Function(MessageChangesPage page) apply,
+  ) async {
+    var cursor = '${from - config.overlap.inMilliseconds}';
+    var count = config.syncPageSize;
+    for (var pages = 0; pages < config.maxSyncPages; pages++) {
+      final page = await fetch(cursor, count);
+      await apply(page);
+      final next = page.next;
+      if (next == null) {
+        return true;
+      }
+      final current = int.tryParse(cursor);
+      final value = int.tryParse(next);
+      if (current == null || value == null) {
+        if (next == cursor) {
+          return true;
+        }
+        cursor = next;
+      } else if (value - 1 > current) {
+        cursor = '${value - 1}';
+        count = config.syncPageSize;
+      } else {
+        count *= 2;
+      }
+    }
+    return false;
+  }
+
+  /// Najnowsza strona historii. Znaczniki zmian i usunięć zaczynają się od najnowszego
+  /// `_updatedAt` na tej stronie.
+  ///
+  /// Strona zastępuje oś: wiadomości znane przed żądaniem, których na niej nie ma, zostały
+  /// usunięte albo są starsze niż strona (wrócą z [loadOlder]). Takie wiadomości mogły przyjść
+  /// zdarzeniem, gdy pokój nie miał jeszcze stanu synchronizacji. Wiadomości, które przyszły
+  /// w trakcie żądania, zostają.
+  Future<void> _loadLatest(String rid) async {
+    final known = await store.sentTimelineIds(rid);
+    final page = await rest.history(rid, count: config.historyPageSize);
+    await store.upsertMessages(page.messages, fromHistory: true);
+    await store.forgetSent(
+      rid,
+      known.difference({for (final m in page.messages) m.id}),
+    );
+    int? newest;
+    for (final message in page.messages) {
+      final time = (message.updatedAt ?? message.ts).millisecondsSinceEpoch;
+      if (newest == null || time > newest) {
+        newest = time;
+      }
+    }
+    await store.saveRoomSync(rid, (
+      updatedCursor: newest,
+      deletedCursor: newest,
+      olderCursor: page.older,
+      hasOlder: page.older != null && page.messages.isNotEmpty,
+    ));
+  }
+
+  // --- Pokoje otwarte ---
+
+  Future<void> openRoom(String rid) async {
+    final count = _openCounts[rid] ?? 0;
+    _openCounts[rid] = count + 1;
+    if (count > 0) {
+      return;
+    }
+    if (_running) {
+      realtime.watchRoom(rid);
+    }
+    if (isConnected) {
+      final epoch = _epoch;
+      try {
+        await track(() => _syncRoom(rid, epoch));
+      } on Object catch (error, stackTrace) {
+        _failed(epoch, error, stackTrace);
+      }
+    }
+  }
+
+  Future<void> closeRoom(String rid) async {
+    final count = _openCounts[rid];
+    if (count == null) {
+      return;
+    }
+    if (count > 1) {
+      _openCounts[rid] = count - 1;
+      return;
+    }
+    _openCounts.remove(rid);
+    _liveRooms.remove(rid);
+    if (_running) {
+      realtime.unwatchRoom(rid);
+    }
+  }
+
+  Future<bool> loadOlder(String rid) async {
+    var more = false;
+    await track(
+      () => _locked(_roomKey(rid), () async {
+        final state = await store.roomSync(rid);
+        if (state == null) {
+          await _loadLatest(rid);
+          more = (await store.roomSync(rid))?.hasOlder ?? false;
+          return;
+        }
+        final older = state.olderCursor;
+        if (!state.hasOlder || older == null) {
+          return;
+        }
+        final page = await rest.history(
+          rid,
+          count: config.historyPageSize,
+          older: older,
+        );
+        await store.upsertMessages(page.messages, fromHistory: true);
+        // Kursor, który się nie przesunął, albo pusta strona to początek historii.
+        more =
+            page.older != null &&
+            page.older != older &&
+            page.messages.isNotEmpty;
+        await store.saveRoomSync(rid, (
+          updatedCursor: state.updatedCursor,
+          deletedCursor: state.deletedCursor,
+          olderCursor: more ? page.older : null,
+          hasOlder: more,
+        ));
+      }),
+    );
+    return more;
+  }
+}
