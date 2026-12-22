@@ -114,8 +114,12 @@ class RoomListCubit extends Cubit<RoomListState> {
     _rooms = _account.rooms.watchRooms().listen(
       (rooms) =>
           emit(state.copyWith(status: RoomListStatus.ready, rooms: rooms)),
-      onError: (Object error) =>
-          emit(state.copyWith(status: RoomListStatus.failed)),
+      onError: (Object error, StackTrace stackTrace) {
+        debugPrint('Lista pokoi: ${error.runtimeType}');
+        // Treść błędu bazy bywa z danymi rozmów, więc tylko w wersji deweloperskiej.
+        if (kDebugMode) debugPrint('$error\n$stackTrace');
+        emit(state.copyWith(status: RoomListStatus.failed));
+      },
     );
     _settings = _account.watchSettings().listen(
       (settings) => emit(state.copyWith(useRealName: settings.useRealName)),

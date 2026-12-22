@@ -4,6 +4,7 @@ import 'package:drift/drift.dart' show DatabaseConnection;
 import 'package:drift_flutter/drift_flutter.dart';
 import 'package:flutchat/src/storage/database_directory_stub.dart'
     if (dart.library.io) 'package:flutchat/src/storage/database_directory_io.dart';
+import 'package:flutchat/src/storage/reopening_executor.dart';
 import 'package:flutter/foundation.dart';
 
 const _prefix = 'konto_';
@@ -24,16 +25,42 @@ String accountDatabaseName(String accountKey) {
 
 /// Otwiera (i w razie potrzeby tworzy) bazę drift konta: plik w katalogu danych aplikacji,
 /// a na web OPFS albo IndexedDB przez `sqlite3.wasm` i `drift_worker.js` z katalogu `web/`.
-DatabaseConnection openAccountDatabase(String accountKey) => driftDatabase(
-  name: accountDatabaseName(accountKey),
+DatabaseConnection openAccountDatabase(String accountKey) {
+  final name = accountDatabaseName(accountKey);
+  if (!kIsWeb) return _open(name);
+
+  // W tym trybie każda karta ma własny proces bazy, a powiadomienia o zmianach idą osobnym
+  // kanałem, więc połączenie można wymienić bez utraty obserwowanych zapytań.
+  var ownProcess = false;
+  void onStorage(String storage) => ownProcess = storage == 'opfsLocks';
+  final first = _open(name, onStorage: onStorage);
+  return DatabaseConnection(
+    ReopeningExecutor(
+      first.executor,
+      reopen: () => _open(name, onStorage: onStorage).executor,
+      canReopen: () => ownProcess,
+    ),
+    streamQueries: first.streamQueries,
+    connectionData: first.connectionData,
+  );
+}
+
+DatabaseConnection _open(
+  String name, {
+  void Function(String storage)? onStorage,
+}) => driftDatabase(
+  name: name,
   native: DriftNativeOptions(databaseDirectory: databaseDirectory()),
   web: DriftWebOptions(
     sqlite3Wasm: Uri.parse('sqlite3.wasm'),
     driftWorker: Uri.parse('drift_worker.js'),
-    onResult: (result) => debugPrint(
-      'Baza w przeglądarce: ${result.chosenImplementation.name}'
-      '${result.missingFeatures.isEmpty ? '' : ', brak: ${result.missingFeatures.map((f) => f.name).join(', ')}'}',
-    ),
+    onResult: (result) {
+      onStorage?.call(result.chosenImplementation.name);
+      debugPrint(
+        'Baza w przeglądarce: ${result.chosenImplementation.name}'
+        '${result.missingFeatures.isEmpty ? '' : ', brak: ${result.missingFeatures.map((f) => f.name).join(', ')}'}',
+      );
+    },
   ),
 );
 
