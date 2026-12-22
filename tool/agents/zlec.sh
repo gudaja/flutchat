@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Zlecanie zadań agentom na pc-test.
+# Zlecanie zadań agentom na drugim komputerze (SSH). Host: AGENT_HOST albo plik lokalne.env.
 #   zlec.sh start <nazwa> [gałąź-bazowa=bieżąca] [model=opus] [max-tur=120]   treść: zlecenia/<nazwa>.md
 #   zlec.sh stan                 co działa i ostatnie linie logów
 #   zlec.sh log <nazwa>          cały log
@@ -7,7 +7,8 @@
 # Gałąź bazowa musi być wypchnięta na origin. Agent sam nic nie wypycha.
 set -euo pipefail
 cd "$(dirname "$0")"
-H=${AGENT_HOST:-pc-test}; R=flutchat-agents
+[ -n "${AGENT_HOST:-}" ] || [ ! -f lokalne.env ] || . ./lokalne.env
+H=${AGENT_HOST:?ustaw AGENT_HOST albo utwórz tool/agents/lokalne.env}; R=flutchat-agents
 S() { ssh -o BatchMode=yes "$H" "$@"; }
 N=${2:-}
 [ -z "$N" ] || [[ $N =~ ^[a-z0-9-]+$ ]] || { echo "Nazwa: tylko a-z, 0-9 i -" >&2; exit 2; }

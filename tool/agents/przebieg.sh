@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Działa na pc-test w tmux (uruchamia go zlec.sh): agent -> ewentualne wznowienie -> testy -> jedna naprawa -> testy.
+# Działa na komputerze agentów w tmux (uruchamia go zlec.sh): agent -> ewentualne wznowienie -> testy -> jedna naprawa -> testy.
 # przebieg.sh <nazwa> <model> <max-tur> <commit-bazowy>
 set -u
 N=$1 M=$2 T=$3 BASE=$4

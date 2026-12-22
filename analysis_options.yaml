@@ -11,6 +11,7 @@ analyzer:
     strict-inference: true
     strict-raw-types: true
   exclude:
+    - .claude/**
     - build/**
     - '**/build/**'
     - android/**

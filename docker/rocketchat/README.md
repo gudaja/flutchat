@@ -2,7 +2,8 @@
 
 Rocket.Chat 9.1.2 + MongoDB 8.0 (replica set) + Mailpit (łapie całą pocztę). Tylko do testów.
 
-Domyślnie kontenery działają na `pc-test` w `~/flutchat-server`, a `rc.sh` steruje nimi przez SSH.
+Kontenery mogą działać na innym komputerze: ustaw `RC_SSH=<host>` w `.env`, a `rc.sh` będzie nimi sterować przez SSH
+(katalog `~/flutchat-server`).
 `RC_SSH= ./rc.sh …` (pusta wartość) uruchamia wszystko lokalnie.
 
 ## Pierwsze uruchomienie
@@ -35,4 +36,4 @@ cp .env.example .env    # ustaw ROOT_URL, BIND_IP, RC_ADMIN_PASSWORD, RC_TEST_PA
 - Emulator Androida na maszynie z dockerem: `http://10.0.2.2:3000`. Telefon przez USB:
   `adb reverse tcp:3000 tcp:3000` i `http://localhost:3000`.
 - Połączenie jest po HTTP. Funkcje web wymagające bezpiecznego kontekstu (E2EE, mikrofon, powiadomienia)
-  testuj przez `localhost`: `ssh -N -L 3000:127.0.0.1:3000 pc-test`.
+  testuj przez `localhost`: `ssh -N -L 3000:127.0.0.1:3000 <host>`.

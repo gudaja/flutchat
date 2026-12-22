@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# Obsługa testowego Rocket.Chat. RC_SSH=<host> uruchamia docker na zdalnej maszynie (domyślnie pc-test),
-# RC_SSH= (puste) lokalnie.
+# Obsługa testowego Rocket.Chat. RC_SSH=<host> uruchamia docker na zdalnej maszynie ;
+# domyślnie wartość z .env, a RC_SSH= (puste) oznacza lokalnie.
 set -euo pipefail
 cd "$(dirname "$0")"
 [ -f .env ] || { echo "Brak .env: cp .env.example .env i uzupełnij" >&2; exit 1; }
+_ssh=${RC_SSH-z-pliku}
 set -a; . ./.env; set +a
-RC_SSH=${RC_SSH-pc-test}
+[ "$_ssh" = z-pliku ] || RC_SSH=$_ssh
+RC_SSH=${RC_SSH-}
 REMOTE_DIR=flutchat-server
 
 dc() {

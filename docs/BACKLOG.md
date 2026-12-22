@@ -11,8 +11,8 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 ### Infrastruktura i wygląd
 
 - [x] **INF-01** Prywatne repo na GitHubie
-- [x] **INF-02** Testowy serwer Rocket.Chat w dockerze na pc-test z danymi testowymi
-- [x] **INF-03** Zlecanie zadań agentom na pc-test
+- [x] **INF-02** Testowy serwer Rocket.Chat w dockerze z danymi testowymi
+- [x] **INF-03** Zlecanie zadań agentom na drugim komputerze
 - [x] **INF-04** Bramka jakości `tool/check.sh` i budowanie `tool/build.sh`
 - [x] **INF-05** Flutter 3.50.3, podział na pakiety i wspólne kontrakty
 - [ ] **INF-06** System motywów: tokeny, jasny, ciemny, wysoki kontrast, czarny
@@ -354,6 +354,22 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 - [ ] **SYS-05** Udostępnianie z innych aplikacji (Android intent, iOS share extension) _(L; po: MED-01)_
 - [ ] **SYS-08** Sprawdzanie pisowni _(M)_
 - [ ] **SYS-10** Autostart, minimalizacja do zasobnika przy zamknięciu _(S; po: SYS-01)_
+
+## Etap 5: publikacja jako open source
+
+- [x] **PUB-01** Identyfikator aplikacji `io.github.gudaja.flutchat` na wszystkich platformach
+- [ ] **PUB-02** Usunięcie prywatnych ścieżek, nazw komputerów i zrzutów oryginalnego klienta z całej historii _(S)_
+- [ ] **PUB-03** Decyzja o adresie e-mail autora w historii (obecny prywatny czy `noreply` z GitHuba) _(S)_
+- [ ] **PUB-04** Wybór licencji i plik `LICENSE` _(S)_
+- [ ] **PUB-05** README po angielsku i polsku: opis „nieoficjalny klient Rocket.Chat”, zrzuty własnej aplikacji, budowanie, informacja o własnym identyfikatorze dla forków _(M)_
+- [ ] **PUB-06** Licencje użytych bibliotek, ikon i fontów, ekran „O programie” _(M)_
+- [ ] **PUB-07** Własne logo i ikona aplikacji na wszystkie platformy _(M)_
+- [ ] **PUB-08** `CONTRIBUTING.md`, zasady zgłaszania luk (`SECURITY.md`), szablony zgłoszeń _(S)_
+- [ ] **PUB-09** Polityka prywatności, wymagana przez sklepy _(S)_
+- [ ] **PUB-10** Podpisywanie wydań: Android, Windows, macOS i iOS _(L; wymaga kont Google i Apple)_
+- [ ] **PUB-11** Automatyczne wydania na GitHubie: apk, deb, AppImage, Windows, web _(M; po: PUB-10)_
+- [ ] **PUB-12** Sklepy: Google Play, F-Droid, Flathub, Microsoft Store, App Store _(L; po: PUB-11)_
+- [ ] **PUB-13** Publiczne repo założone od nowa z oczyszczoną historią _(S; po: PUB-02, PUB-03, PUB-04)_
 
 ## Poza zakresem na teraz
 

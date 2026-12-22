@@ -27,6 +27,9 @@ Ważne dla czytającego starsze opisy: w 9.x serwer **nie używa już serwera DD
 9. **Duplikaty są normalne.** Ta sama wiadomość przychodzi raz na każdą subskrypcję tego samego `eventName` oraz dodatkowo przez `__my_messages__`. Własna wiadomość wysłana przez REST też wraca strumieniem. Zawsze rób upsert po `_id` z porównaniem `_updatedAt`. [serwer]
 10. **Kolejność zdarzeń nie jest kolejnością `ts`.** Przy 30 równoległych wysyłkach 10 zdarzeń przyszło „wstecz” względem `ts`. Sortuj lokalnie po `ts`. Zdarzenie strumienia o własnej wiadomości przychodzi 0–3 ms **po** odpowiedzi HTTP (12/12 prób), ale to dwa różne połączenia TCP i gwarancji kolejności nie ma. [serwer]
 11. **Usunięcie wiadomości nie przychodzi w `stream-room-messages`.** Przychodzi `stream-notify-room` `<rid>/deleteMessage` `{_id}` albo `<rid>/deleteMessageBulk`. Usunięcie pokoju lub wyrzucenie z pokoju przychodzi tylko jako `subscriptions-changed` `"removed"`, bez `rooms-changed`. [serwer]
+    - **Wyjątek (weryfikacja):** usunięcie wiadomości z odpowiedziami w wątku (`tcount>0`) **nie** wysyła `deleteMessage`. Przychodzi zwykły `stream-room-messages` z tą samą wiadomością w stanie `t:"rm"`, `msg:""` [serwer, kod: S:server/lib/messages/deleteMessage.ts].
+    - Przy `Message_ShowDeletedStatus=true` tak samo zachowuje się **każde** usunięcie [kod].
+    - Klient musi traktować `t:"rm"` jako usunięcie (placeholder), a nie jako nową wiadomość.
 12. **Brak połączenia DDP = użytkownik offline.** Obecność liczy się z połączeń DDP. Klient tylko-REST jest „offline” nawet po `users.setStatus busy` (zdarzenie z kodem 0). [serwer, kod: EE:presence/src/Presence.ts]
 13. **CE bez licencji: powyżej 200 połączeń na serwerze** wyłącza się rozgłaszanie obecności (`Presence_broadcast_disabled=true`). Zdarzenia statusów przestają przychodzić. [kod: EE:presence/src/Presence.ts:17,188,438]
 14. **Wymuszone wylogowanie zwykle wygląda jak zwykłe zamknięcie gniazda (kod 1005).** Ramka `force_logout` nie dotarła, bo gniazdo zamknięto wcześniej. Rozpoznanie: po reconnect `login {resume}` zwraca błąd **401** (`User not found`). Wtedy wyczyść sesję i pokaż ekran logowania. [serwer]
@@ -56,7 +59,7 @@ Zalecenie: klient Flutter używa `ws(s)://<host>/websocket`, bez SockJS. URL bud
 
 ```
 ← (po otwarciu) {"msg":"server_id","server_id":"0"}
-← (~20–30 ms)    {"msg":"ping"}                         // timer startowy 30 ms
+← (~20–30 ms)    {"msg":"ping"}                         // timer startowy 30 ms; NIE przychodzi, jeśli connect dotrze przed upływem 30 ms (każda ramka klienta odnawia timer) [serwer, weryfikacja]
 → {"msg":"connect","version":"1","support":["1","pre2","pre1"]}
 ← {"msg":"connected","session":"96b15320-fe48-11f1-8d77-836597c20f83"}
 → {"msg":"ping","id":"abc"}      ← {"msg":"pong","id":"abc"}
@@ -380,7 +383,7 @@ Zasady i pułapki:
 - Każde zdarzenie przychodzi dokładnie raz na subskrypcję (bez duplikatu z `room.user-activity`) [serwer].
 - Nadawca nie dostaje echa na tym samym połączeniu, ale **dostaje je na innych swoich urządzeniach**. Filtruj własny `username`.
 - Algorytm jak w web: przy pisaniu `start` z debounce 500 ms; ponawiaj co 5 s, dopóki trwa pisanie; `stop` (lista pusta) po wysłaniu, wyczyszczeniu pola albo 15 s bezczynności. Odbiorca wygasza wskaźnik po **15 s** bez odświeżenia [kod: S:client/lib/UserAction.ts TIMEOUT=15000, RENEW=5000].
-- Limit: zapisy `stream-notify-room` mają ten sam limit 40/40 s na połączenie co suby tej nazwy (41. zapis odrzucony) [serwer]. Przy ponawianiu co 5 s nie ma ryzyka, ale nie wysyłaj na każde naciśnięcie klawisza.
+- Limit: zapisy `stream-notify-room` mają ten sam limit 40/40 s na połączenie co suby tej nazwy (41. zapis odrzucony) [serwer]. Ta sama wartość nie oznacza wspólnego licznika. Klucz reguły zawiera `type` (`method`/`subscription`), więc zapisy i suby liczą się osobno [kod: S:server/startup/rateLimiter.js `configConnectionByMethod`, Meteor DDPRateLimiter; niepotwierdzone na żywo]. Przy ponawianiu co 5 s nie ma ryzyka, ale nie wysyłaj na każde naciśnięcie klawisza.
 - Pisanie liczy się też jako aktywność dla obecności.
 - Po reconnect wyczyść wszystkie wskaźniki (mobile `clearUserTyping`) [kod: M:app/lib/methods/subscriptions/room.ts:103].
 
@@ -408,16 +411,25 @@ Zasady i pułapki:
 
 Uwagi:
 - `updated` przy `lastUpdate` jest posortowane po `ts` malejąco. Przy kursorze `UPDATED` rosnąco po `_updatedAt` [kod].
-- `type=UPDATED` **bez** `next` zwraca puste listy (obserwacja w 01-rest-i-logowanie.md). Zawsze podawaj `next` (ms ostatnio znanego `_updatedAt`) [serwer: z `next` działa].
+- `type=UPDATED` **bez** `next` zwraca puste listy (obserwacja w 01-rest-i-logowanie.md). Zawsze podawaj `next` (ms ostatnio znanego `_updatedAt`) [serwer: z `next` działa]. Przyczyna: bez kursora zapytanie trafia do `getChannelHistory`, a endpoint odrzuca jego wynik [kod: S:server/publications/messages.ts `getMessageHistory`].
 - Kursor `next` to `$gt` po ms, więc wiadomości z identycznym `_updatedAt` na granicy strony mogą zginąć. Dawaj zakładkę (`next = watermark - 2000`) i deduplikuj po `_id`.
-- `deleted` zależy od kolekcji trash (`Message_KeepHistory`/trash). Masowe czyszczenie `rooms.cleanHistory` może nie zostawić śladu w `deleted` [niepotwierdzone]. Zdarzenie `deleteMessageBulk` przyszło na żywo.
+  - **POPRAWKA (weryfikacja):** zakładka na starcie nie wystarcza. `cursor.next` to `_updatedAt` **ostatniego zwróconego** rekordu, więc remis może wypaść na granicy **każdej** kolejnej strony.
+  - Na żywo `type=UPDATED` po kursorach dał 124/130 (`count=3`), 128/130 (`count=7`) i 129/130 (`count=13`). `next = cursor.next - 1` z deduplikacją dał 130/130 [serwer].
+- `deleted` pochodzi z kolekcji kosza. **`rooms.cleanHistory` jest w niej widoczne** (sprawdzone: 40 usuniętych dało 40 rekordów w `deleted` przy `lastUpdate`) [serwer, weryfikacja].
+  - Wszystkie 40 dostały **identyczny `_deletedAt`**, więc `type=DELETED` z `count<40` zwraca tylko pierwszą stronę i staje w miejscu. `next-1` nie pomaga [serwer].
+  - Zdarzenie `deleteMessageBulk` przyszło na żywo.
+- Usunięcia, których `deleted` nie zobaczy [kod: S:server/lib/messages/deleteMessage.ts, Messages.findForUpdates]:
+  - rodzic wątku (`tcount>0`) i każda wiadomość przy `Message_ShowDeletedStatus=true`: przychodzą w `updated` jako `t:"rm"` [serwer: rodzic wątku];
+  - przy `Message_KeepHistory=true` (bez ShowDeletedStatus) wiadomość dostaje `_hidden:true` i znika z obu list. Usunięcie z czasu rozłączenia jest wtedy niewidoczne dla delty [kod, niepotwierdzone na żywo: ustawienie globalne].
+- `updated` zawiera **odpowiedzi w wątkach i ukryte typy systemowe**. Filtruj po stronie klienta, zanim wstawisz je do osi czasu pokoju [kod].
+- **Zalecenie po weryfikacji:** do zasypania luki po reconnect używaj `lastUpdate=<ISO(watermark-2s)>`. Ta ścieżka jest kompletna i odporna na remisy, ale nie ma limitu. Kursorów używaj tylko z `next-1`, deduplikacją i fallbackiem na `lastUpdate`, gdy strona nie wnosi nowych `_id`.
 - **`subscriptions.get?updatedSince` nie zwraca subskrypcji, której dokument się nie zmienił.** Nowa zwykła wiadomość w kanale przy `alert:true` nie zmienia subskrypcji (`unread` liczy tylko wzmianki i DM przy domyślnym `Unread_Count`), więc brak zdarzenia i brak delty [serwer `t06b`]. Stan „nieprzeczytane” licz z `room.lm > subscription.ls` (lub `alert`). Licznik pokazuj z `unread`.
 - Wszystkie znaczniki czasu porównuj w czasie **serwera**. Watermark = max `_updatedAt` z odebranych danych, nie zegar klienta. Serwer odrzuca `ts` klienta różniący się o >60 s (`error-message-ts-out-of-sync`) [kod: S:server/meteor-methods/messages/sendMessage.ts]. Zegar serwera daje `GET /_timesync`, który zwraca same ms jako tekst, np. `1797973474063` [serwer, kod: M:app/lib/services/getServerTimeSync.ts], albo nagłówek `Date`.
 
 ### 7.3 Co robi mobile (referencja) [kod: M:app/lib/methods/loadMissedMessages.ts, subscriptions/room.ts, sagas/rooms.ts, sagas/state.ts, services/socketHealth.ts]
 
 - Lista pokoi: przy starcie i (re)connect `subscriptions.get` + `rooms.get` z `updatedSince = roomsUpdatedAt` (zapamiętane), potem strumień `notify-user` (debounce aktualizacji).
-- Otwarty pokój: subskrypcje per pokój. Na `close` i `connected` wywołuje `loadMissedMessages` od `sub.lastOpen`: `chat.syncMessages type=UPDATED` i `type=DELETED` z `next`, `count=50`, rekurencyjnie po `cursor.next`; kursor przesuwa dopiero po przejściu wszystkich stron. Pokój bez kursora ładuje zwykłą historią.
+- Otwarty pokój: subskrypcje per pokój. Na `close` i `connected` wywołuje `loadMissedMessages` od `sub.lastOpen`: `chat.syncMessages type=UPDATED` i `type=DELETED` z `next`, `count=50`, rekurencyjnie po `cursor.next`; kursor przesuwa dopiero po przejściu wszystkich stron. Pokój bez kursora ładuje zwykłą historią. **Uwaga (weryfikacja):** ta metoda dziedziczy błąd remisów na granicy stron (§7.2), więc nie kopiuj jej 1:1.
 - Powrót z tła: `recoverSocket()`. Jeśli gniazdo wygląda na połączone, sonda ping z timeoutem 2 s; brak pong → `reopenNow()`. Potem `UserPresence:online`. Przejście w tło: `UserPresence:away`. Gniazda nie zamyka.
 - SDK reconnect co 5 s (20 s w trybie dev) [kod: M:app/lib/services/sdk.ts:45].
 
@@ -515,26 +527,35 @@ Future<void> syncRoomList() async {
   final since = wm.subs?.subtract(OVERLAP);
   final s = await rest.get('subscriptions.get', {if (since != null) 'updatedSince': since.toIso()});
   final r = await rest.get('rooms.get',         {if (since != null) 'updatedSince': since.toIso()});
-  for (final x in s.update) upsertSub(x);  for (final x in s.remove) deleteRoomLocal(x.rid ?? x._id);
+  // POPRAWKA (weryfikacja): `s.remove` ma tylko {_id: <ID SUBSKRYPCJI>, _deletedAt}, bez `rid` [serwer].
+  // Wcześniej było tu `deleteRoomLocal(x.rid ?? x._id)`, co podawało subId jako rid. Po wyrzuceniu
+  // z pokoju (rooms.get nic wtedy nie zwraca) pokój zostawał na liście na zawsze.
+  for (final x in s.update) { upsertSub(x); subIdToRid[x._id] = x.rid; }
+  for (final x in s.remove) { final rid = subIdToRid.remove(x._id); if (rid != null) deleteRoomLocal(rid); }
   for (final x in r.update) upsertRoom(x); for (final x in r.remove) deleteRoomLocal(x._id);
   wm.subs = maxUpdatedAt([...s.update, ...r.update], fallback: wm.subs);   // nigdy zegar klienta
 }
 
+// POPRAWKA (weryfikacja): wcześniejsza wersja szła po cursor.next dla UPDATED i DELETED.
+// Na żywo gubiła rekordy z identycznym _updatedAt na granicy KAŻDEJ strony (124/130 przy count=3),
+// a po rooms.cleanHistory (identyczny _deletedAt dla całej partii) zwracała tylko pierwszą stronę usunięć.
+// Ścieżka lastUpdate nie ma tych problemów (jedno zapytanie, $gt po _updatedAt i _deletedAt, bez limitu).
 Future<void> syncRoomMessages(String rid) async {     // dla otwartych pokoi i pokoi z room.lm > lastKnownTs
   final from = wm.room[rid];
-  if (from == null) { await loadLatestPage(rid); return; }   // rooms.history, ustawia wm.room[rid]
-  var next = (from - OVERLAP.inMilliseconds).toString(); var pages = 0;
-  while (next != null) {
-    final p = await rest.get('chat.syncMessages', {'roomId': rid, 'type': 'UPDATED', 'next': next, 'count': 100});
-    p.updated.forEach(upsertMessage); next = p.cursor?.next;
-    if (++pages > 20) { await resetRoomCache(rid); return; } // luka za duża: wyrzuć cache, załaduj od nowa
+  if (from == null || serverNow - from > MAX_GAP) {   // brak cache albo luka za duża (np. > 7 dni)
+    await resetRoomCache(rid); await loadLatestPage(rid); return;   // rooms.history, ustawia wm.room[rid]
   }
-  var dn = (from - OVERLAP.inMilliseconds).toString();
-  while (dn != null) {
-    final p = await rest.get('chat.syncMessages', {'roomId': rid, 'type': 'DELETED', 'next': dn, 'count': 100});
-    p.deleted.forEach((d) => tombstone(d._id, d._deletedAt)); dn = p.cursor?.next;
+  final p = await rest.get('chat.syncMessages',
+      {'roomId': rid, 'lastUpdate': iso(from - OVERLAP.inMilliseconds)});
+  for (final m in p.updated) {
+    if (m.tmid != null && m.tshow != true) { upsertThreadReply(m); continue; }   // updated zawiera odpowiedzi w wątkach
+    if (isHiddenSystemType(m.t, room(rid))) continue;   // Hide_System_Messages / room.sysMes
+    upsertMessage(m);                                   // t == 'rm' -> placeholder „usunięta” (rodzic wątku)
   }
-  wm.room[rid] = maxUpdatedAtOf(rid) ?? from;          // przesuwaj dopiero po przejściu wszystkich stron
+  for (final d in p.deleted) tombstone(d._id, d._deletedAt);
+  // wm.room jest przesuwany WYŁĄCZNIE tutaj, z danych tej odpowiedzi. Nie przesuwaj go zdarzeniami ze strumienia
+  // (zwłaszcza __my_messages__, który nie niesie usunięć), bo usunięcie z luki wypadłoby przed watermark.
+  wm.room[rid] = max(from, maxUpdatedAt(p.updated), maxDeletedAt(p.deleted));
 }
 
 // --- Zastosowanie zdarzeń (idempotentne, niezależne od kolejności i duplikatów) ---
@@ -555,12 +576,13 @@ void onEvent(String collection, String ev, List args) {
     case ('stream-notify-room', final e) when e.endsWith('/deleteMessage'):  tombstone(args[0]['_id'], now);
     case ('stream-notify-room', final e) when e.endsWith('/deleteMessageBulk'): applyBulkDelete(args[0]); // ids albo ts+users+flags
     case ('stream-notify-user', final e) when e.endsWith('/subscriptions-changed'):
-      args[0] == 'removed' ? deleteRoomLocal(args[1]['rid']) : upsertSub(args[1]);   // upsert z porównaniem _updatedAt
+      args[0] == 'removed' ? deleteRoomLocal(args[1]['rid']) : upsertSub(args[1]);   // tu `rid` JEST w args[1] [serwer]
     case ('stream-notify-user', final e) when e.endsWith('/rooms-changed'):
       if (args[0] == 'removed') deleteRoomLocal(args[1]['_id']); else upsertRoom(args[1]);
     // … notification, message (efemeryczna: tylko w pamięci), userData (patch diff/unset na własnym userze)
   }
-  advanceWatermarks(collection, args);        // wm.subs / wm.room[rid] = max(_updatedAt) z zdarzenia
+  advanceWatermarks(collection, args);        // tylko wm.subs (z subscriptions-changed/rooms-changed);
+                                              // wm.room[rid] przesuwa wyłącznie syncRoomMessages (patrz wyżej)
 }
 ```
 
@@ -589,7 +611,8 @@ Usuwanie: tombstone żyje co najmniej do końca następnej pełnej synchronizacj
 - `messagesRead`, `videoconf`, `e2e.keyRequest`, `uiInteraction`, `video-conference`, `media-signal`, `calendar`, `banners`, `force_logout` (ramka), `permissions-changed`, `public-settings-changed`, `stream-roles`: tylko z kodu. Wymagają EE, aplikacji, konfiguracji wideo albo zmian globalnych, których na współdzielonym serwerze nie robiłem.
 - 2FA przy DDP `login` (`totp-required`) sprawdzone tylko w kodzie mobile.
 - Wyłączenie rozgłaszania obecności przy >200 połączeniach: tylko z kodu.
-- Czy `chat.syncMessages DELETED` widzi wiadomości usunięte przez `rooms.cleanHistory`.
+- ~~Czy `chat.syncMessages DELETED` widzi wiadomości usunięte przez `rooms.cleanHistory`.~~ Rozstrzygnięte w weryfikacji: widzi przez `lastUpdate`. Kursor `DELETED` zatrzymuje się na pierwszej stronie, bo cała partia ma identyczny `_deletedAt` (§7.2).
+- Usunięcia przy `Message_KeepHistory=true` (`_hidden`) są niewidoczne dla `chat.syncMessages` [kod]. Nie sprawdzone na żywo, bo to ustawienie globalne.
 - Czy w trybie mikroserwisów (ddp-streamer) zachowanie jest identyczne. Według dokumentacji serwera tak, ale lista użytkownika wysyłana po loginie różni się polami [kod: docs/proposals/finish-moving-http-and-ddp-off-meteor.md].
 
 ---
@@ -603,7 +626,7 @@ Usuwanie: tombstone żyje co najmniej do końca następnej pełnej synchronizacj
 | RT-3 | Automat stanów §10 + backoff z jitterem + wyzwalacze (network, lifecycle, ręczne) | testy przejść, w tym 401 → LoggedOut, too-many-requests → opóźnienie | RT-2 |
 | RT-4 | `SubscriptionRegistry`: stan pożądany, odtwarzanie po reconnect, router po (collection, eventName), dedup kopii, ponawianie po `too-many-requests`, unsub przy zamknięciu pokoju | fixtures `stream-*.json`; po reconnect zestaw subów identyczny | RT-3 |
 | RT-5 | Parsery zdarzeń → typowane eventy domenowe (`MessageUpserted`, `MessageDeleted`, `BulkDelete`, `SubscriptionChanged`, `RoomChanged`, `Notification`, `EphemeralMessage`, `UserDataPatch`, `PresenceChanged`, `TypingChanged`, `AvatarChanged`, `RoleChanged`, `EmojiChanged`, `CustomStatusChanged`, `UserDeleted`) | testy na każdej ramce z fixtures | RT-1 |
-| RT-6 | Synchronizacja §11 (bufor podczas delty, watermarki z czasu serwera, `chat.syncMessages` kursorami, tombstony, reset cache przy dużej luce) | test integracyjny na żywym serwerze: rozłącz, wyślij/edytuj/usuń, połącz, stan = REST | RT-4, RT-5, klient REST |
+| RT-6 | Synchronizacja §11 (bufor podczas delty, watermarki z czasu serwera, `chat.syncMessages?lastUpdate` (nie kursory, §7.2), mapa subId→rid dla `subscriptions.get.remove`, `t:"rm"`, filtr `tmid`/ukrytych typów, tombstony, reset cache przy dużej luce) | test integracyjny na żywym serwerze: rozłącz, wyślij/edytuj/usuń (także rodzica wątku i `rooms.cleanHistory` > count), wyrzuć z pokoju, połącz, stan = REST | RT-4, RT-5, klient REST |
 | RT-7 | Obecność: `users.presence` + `stream-user-presence` (batch 2 s), `UserPresence:away/online` z lifecycle i bezczynności (60 s), obsługa `Presence_broadcast_disabled` | test: dwie sesje, kody 0..3 zgodne z `stream-user-presence.json` | RT-4 |
 | RT-8 | Pisanie: debounce 500 ms, renew 5 s, stop, wygaszanie 15 s, filtr własnego usera, `tmid` | test na żywo: dwie sesje widzą start/stop | RT-4 |
 | RT-9 | Lifecycle platform: iOS/Android zamknięcie w tle i sonda po powrocie, web `visibilitychange`/`online`, desktop wykrywanie uśpienia | ręczny scenariusz na urządzeniach + log stanów | RT-3 |

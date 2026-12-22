@@ -29,7 +29,7 @@ Podstawą twierdzeń są:
   w podpowiedziach `@`.
 - Każdy zrzut sprawdziłem wzrokowo na arkuszach kontaktowych (8 wariantów na ekran). Zrzuty z nieudanym ładowaniem
   (sam spinner, błąd wyszukiwania) zrobiłem ponownie.
-- Skrypty leżą w scratchpadzie sesji, który może zostać wyczyszczony: `<katalog-roboczy>/wyglad/`
+- Skrypty pomiarowe były tymczasowe i nie są częścią repo.
   (`shots.js`, `measure.js`, `extra.js`, `common.js`). Hasło jest czytane z `.env` w trakcie działania i nie trafia do plików.
   Surowe pomiary są w `.../wyglad/out/pomiary-*.json` i `.../wyglad/out/extra-*.json`.
 - Uwaga dla powtórek: 8 równoległych przeglądarek często zostawiało aplikację na spinnerze. Bezpiecznie działają

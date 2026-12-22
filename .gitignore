@@ -52,3 +52,10 @@ app.*.map.json
 
 # Worktree agentów
 .claude/worktrees/
+
+# Zrzuty oryginalnego klienta: tylko lokalnie
+docs/design/zrzuty/
+docs/design/wzorce/
+
+# Lokalna konfiguracja maszyn
+tool/agents/lokalne.env

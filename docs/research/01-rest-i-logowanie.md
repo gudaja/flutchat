@@ -19,7 +19,7 @@ Fixture (prawdziwe odpowiedzi, przycięte i zredagowane: tokeny `<redacted>`, ho
 1. **`users.logout` wylogowuje WSZYSTKIE sesje użytkownika** (usuwa wszystkie loginTokens). Pojedynczą sesję kończy `POST /api/v1/logout`. [kod: S:server/api/v1/users.ts:1967, serwer]
 2. **`POST /api/v1/logout` zwraca 200 z pustym body** mimo `content-type: application/json`. Parser JSON nie może się na tym wywalić. [serwer]
 3. **Wysyłka z istniejącym `_id`** zwraca `400 {"success":false,"error":"Cannot read properties of undefined (reading 'u')"}`. Nie ma kodu „duplicate”, a oryginał zostaje nietknięty. Po timeoucie lub takim błędzie zrób `chat.getMessage?msgId=` i dopiero wtedy decyduj. [serwer, kod: S:server/lib/messages/sendMessage.ts:257]
-4. **Paginacja po `ts` gubi wiadomości o identycznym `ts` na granicy strony** (zarówno `channels.history?latest=`, jak i `rooms.history?previous=`). Na seedzie 130 wiadomości obie metody zgubiły 1. Obejście: `inclusive=true` lub `previous=<kursor+1>` i deduplikacja po `_id`. Daje 130/130. [serwer]
+4. **Paginacja po `ts` gubi wiadomości o identycznym `ts` na granicy strony** (zarówno `channels.history?latest=`, jak i `rooms.history?previous=`). Na seedzie 130 wiadomości obie metody zgubiły 1. Obejście: `inclusive=true` lub `previous=<kursor+1>` i deduplikacja po `_id`. Daje 130/130. [serwer] *Weryfikacja: strata zależy od `count` (przy 7 i 13 jest 129/130, przy 5/10/20/50 jest 130/130), a obejście +1 dało 130/130 dla każdego `count`. To samo dotyczy kursorów `chat.syncMessages` po `_updatedAt`/`_deletedAt`, gdzie strata jest większa (§5.1) [serwer].*
 5. **9.0 zmieniło kształty błędów**: 401 nie ma już `status`/`message`, odmowy dają 403 `errorType:"error-forbidden"`, walidacja daje `errorType:"error-invalid-params"`. Parametry `query`/`fields` są usunięte (400). [kod: S:CHANGELOG.md 9.0.0 #43138 #43214 #41948, serwer]
 6. **`chat.sendMessage` w 9.x odrzuca nieznane pola** (np. `ts`) błędem 400. Pole `_id` jest dozwolone. [serwer]
 7. **CORS nie przepuszcza nagłówków `x-2fa-code`/`x-2fa-method`** (lista Allow-Headers jest zaszyta w kodzie). W przeglądarce cross-origin 2FA działa tylko w body loginu (`code`). Endpointy z `twoFactorRequired` są niewykonalne z web, chyba że działa „remember” (§3.6). [kod: S:server/api/v1/middlewares/cors.ts, serwer]
@@ -176,8 +176,15 @@ Endpointy wrażliwe. Z `twoFactorRequired: true` w `S:server/api/v1/users.ts`: `
 [kod: S:server/lib/2fa/code/index.ts:80-128]. Kod nie jest wymagany, gdy:
 1. token jest PAT z `bypassTwoFactor:true`;
 2. użytkownik **utworzony < `Accounts_TwoFactorAuthentication_RememberFor` s temu** (1800 s) i nie ma żadnej metody 2FA [serwer: świeży r-rest-u2 wygenerował PAT bez kodu];
-3. po udanej weryfikacji kodu na danym tokenie przez 1800 s, **pod warunkiem tego samego odcisku** `sha256({userAgent, clientAddress})` [serwer: drugi PAT bez kodu przeszedł; to samo z innym `User-Agent` dało 400 totp-required].
-Wniosek dla klienta: User-Agent ma być stały w ramach sesji. Obsługa `totp-required` musi być generyczna (interceptor, który pokazuje dialog i ponawia z nagłówkami) dla każdego endpointu.
+3. po udanej weryfikacji kodu na danym tokenie przez 1800 s, **pod warunkiem tego samego odcisku** `sha256({userAgent, clientAddress})`.
+   - **POPRAWKA (weryfikacja):** w REST odcisk w praktyce zależy **tylko od IP**. `generateConnection(this.requestIp, this.request.headers)` przekazuje obiekt `Headers`, więc `httpHeaders['user-agent']` daje `undefined` [kod: S:server/api/ApiClass.ts:163,801; S:server/lib/2fa/code/index.ts:59].
+   - Na żywo, po weryfikacji z `User-Agent: UA-A`, wywołanie z `User-Agent: UA-B` bez kodu przeszło (200) [serwer]. Twierdzenie autora „inny User-Agent dał 400” się nie potwierdziło.
+   - Zapamiętanie działa **per token**: inny token tego samego użytkownika z tym samym UA i IP dostał 400 `totp-required` [serwer].
+   - Login z `code` **nie** zapamiętuje 2FA dla nowo wydanego tokenu: pierwsze wrażliwe wywołanie po takim loginie i tak dało 400 `totp-required` [serwer].
+   - W DDP `httpHeaders` to zwykły obiekt, więc tam UA wchodzi do odcisku [kod: P:ddp-server/src/Session.ts].
+
+Wniosek dla klienta: obsługa `totp-required` musi być generyczna (interceptor, który pokazuje dialog i ponawia z nagłówkami) dla każdego endpointu. Zmiana IP, np. przejście z Wi-Fi na LTE, kasuje zapamiętanie. Stały User-Agent nie szkodzi, ale w REST niczego nie daje.
+- `x-2fa-method` jest opcjonalny: sam `x-2fa-code` z kodem TOTP przeszedł (200). Kod zapasowy w `x-2fa-code` z `x-2fa-method: totp` też przechodzi [serwer]. Ten sam kod TOTP został przyjęty dwukrotnie w obrębie okna 30 s (brak ochrony przed powtórzeniem) [serwer].
 
 ### 3.7 Personal Access Token (logowanie tokenem)
 - `POST users.generatePersonalAccessToken {"tokenName":"…","bypassTwoFactor":false}` daje `{"token":"…","success":true}` (wymaga 2FA, uprawnienie `create-personal-access-tokens`: admin, user) [serwer].
@@ -212,7 +219,7 @@ Konsekwencje dla Fluttera:
 - `GET /api/v1/rooms.get[?updatedSince=<ISO>]` zwraca `{"update":[IRoom…],"remove":[…],"success":true}` [serwer].
 - `GET /api/v1/subscriptions.get[?updatedSince=<ISO>]` zwraca `{"update":[ISubscription…],"remove":[{"_id":"<subId>","_deletedAt":"ISO"}],"success":true}` [serwer].
 - Bez `updatedSince`: wszystko, `remove:[]`. Brak paginacji, więc przy tysiącach pokoi odpowiedź jest duża [kod: S:server/api/v1/rooms.ts:228].
-- Zły `updatedSince` (`yesterday`, liczba ms) daje 400 `{"error":"The \"lastUpdate\" query parameter must be a valid date. [error-roomId-param-invalid]","errorType":"error-roomId-param-invalid"}` (komunikat i kod niespójne z nazwą parametru) [serwer]. Format: ISO-8601 (`Date.parse`).
+- Zły `updatedSince` (`yesterday`, liczba ms) w **`subscriptions.get`** daje 400 `{"error":"The \"lastUpdate\" query parameter must be a valid date. [error-roomId-param-invalid]","errorType":"error-roomId-param-invalid"}` (komunikat i kod niespójne z nazwą parametru) [serwer]. **`rooms.get`** odpowiada inaczej: 400 `errorType:"error-updatedSince-param-invalid"` [serwer, weryfikacja]. Format: ISO-8601 (`Date.parse`).
 - Pojedyncza subskrypcja: `GET subscriptions.getOne?roomId=` zwraca `{"subscription":{…}}`. Pojedynczy pokój: `GET rooms.info?roomId=` lub `?roomName=` [serwer].
 
 ### 4.2 Delta sync (sprawdzone) [serwer]
@@ -254,13 +261,36 @@ Algorytm: zapisz `lastSync`. Ponieważ `remove` w subskrypcjach podaje **id subs
 | **`GET rooms.history`** (8.9+) | `roomId`, `count` (domyślnie 20, max 100), jeden z `previous`/`next`/`aroundId`, `lastSeen` (ISO), `showThreadMessages` (domyślnie true) | `{messages[] (zawsze od najnowszej), cursor:{next,previous} (stringi ms lub null), firstUnread?, unreadNotLoaded?}` | **Zalecany do ekranu pokoju.** Dowolny typ pokoju. Limit 20 żądań/10 s. `aroundId` służy do skoku do wiadomości. `lastSeen` = `sub.ls` daje `firstUnread` (pierwsza nieprzeczytana) i `unreadNotLoaded` (ile nieprzeczytanych poza stroną). Zły kursor: 400 `error-invalid-cursor`. Dwa kursory naraz: 400 `error-cursor-conflict`. Domyślnie **zawiera odpowiedzi w wątkach** (`tmid`), więc ustaw `showThreadMessages=false` albo filtruj. |
 | `GET channels.history` / `groups.history` / `im.history` (alias `dm.*`) | `roomId` (`channels.history` przyjmuje jeszcze `roomName`), `latest`, `oldest` (ISO), `inclusive`, `count`, `offset`, `unreads`, `showThreadMessages` | `{messages[] (najnowsze pierwsze), unreadNotLoaded? (z unreads=true)}` | Domyślnie **ukrywa** odpowiedzi w wątkach bez `tshow` [serwer]. Typ musi pasować do pokoju. |
 | `GET channels.messages` / `groups.messages` / `im.messages` | `roomId` (**wymagane, `roomName` daje 400** `must have required property 'roomId'`), `count`, `offset`, `sort={"ts":1}`, filtry `mentionIds`, `starredIds`, `pinned` | `{messages, count, offset, total}` | Offsetowa paginacja, **pokazuje wszystkie wiadomości łącznie z wątkami**. Dobra do „szukaj w plikach/pinach”, nie do czatu. `query=` daje 400 `must NOT have additional properties`. |
-| `GET chat.syncMessages` | `roomId` + `lastUpdate` (ISO); albo `type=UPDATED|DELETED` + `next`/`previous`/`count` | `{result:{updated[], deleted:[{_id,_deletedAt}], cursor?}}` | Uzupełnienie luk po reconnect (zastąpiło DDP `loadMissedMessages`). Brak obu parametrów: 400 `error-param-required`. `type=UPDATED&count=2` bez kursora zwrócił puste listy [serwer], więc używaj `lastUpdate`. |
+| `GET chat.syncMessages` | `roomId` + `lastUpdate` (ISO); albo `type=UPDATED|DELETED` + `next`/`previous`/`count` | `{result:{updated[], deleted:[{_id,_deletedAt}], cursor?}}` | Uzupełnienie luk po reconnect (zastąpiło DDP `loadMissedMessages`). Brak obu parametrów: 400 `error-param-required`. `type=UPDATED&count=2` bez kursora zwrócił puste listy [serwer], więc używaj `lastUpdate`. Szczegóły i pułapki kursorów pod tabelą. |
 | `GET chat.getMessage?msgId=` | | `{message}` | Do weryfikacji wysyłki i deep linków. |
 | `POST chat.getMessages` (8.9+) | `{msgIds:[…]}`? | | [niepotwierdzone, nie testowano] |
 | `GET chat.getDeletedMessages?roomId&since=ISO` | | `{messages:[{_id}],count,offset,total}` | [serwer] |
 
+**Uzupełnienia z weryfikacji (`rooms.history`)**
+- `firstUnread` i `unreadNotLoaded` pojawiają się **tylko wtedy, gdy granica nieprzeczytanych leży poza załadowaną stroną**, czyli najstarsza wiadomość strony ma `ts > lastSeen` [kod: S:server/lib/messages/loadRoomHistory.ts `computeUnread`].
+  - Na żywo: `lastSeen` = ts szóstej wiadomości od końca dało brak `firstUnread` i `unreadNotLoaded:0`. `lastSeen` = ts 51. wiadomości dało `firstUnread` i `unreadNotLoaded:30` [serwer].
+  - Gdy granica jest na stronie, separator „nowe” klient wyznacza sam: pierwsza wiadomość z `ts > sub.ls`.
+- `count` > 100 jest przycinany do 100 (`API_Upper_Count_Limit`) [serwer].
+- Pierwsza strona (bez kursora) ma zawsze `cursor.next = null` [serwer, kod].
+- Baza sortuje tylko po `ts` z limitem `count+1`. Tie-break po `_id` działa wyłącznie w pamięci, w obrębie strony [kod].
+
+**Uzupełnienia z weryfikacji (`chat.syncMessages`)** [kod: S:server/publications/messages.ts, S:server/api/v1/chat.ts:675; serwer]
+- **Kursory gubią rekordy o identycznym znaczniku na granicy strony.** `cursor.next` to `_updatedAt` (albo `_deletedAt`) **ostatniego zwróconego** rekordu, a kolejne zapytanie używa ostrego `$gt`.
+  - Na seedzie (wiele par z tym samym `_updatedAt`) przejście `type=UPDATED` od `next=1` dało: `count=3` → 124/130, `count=7` → 128/130, `count=13` → 129/130 [serwer].
+  - Kursor `next = cursor.next - 1` z deduplikacją po `_id` dał 130/130 [serwer].
+- **Masowe usunięcie (`rooms.cleanHistory`) daje wszystkim rekordom w koszu ten sam `_deletedAt`** (40/40 identycznych) [serwer].
+  - `type=DELETED` z `count < 40` zwraca wtedy tylko pierwszą stronę i staje. Nie pomaga nawet `next-1`, bo strona nie wnosi nic nowego.
+  - `lastUpdate` zwrócił wszystkie 40 [serwer].
+  - Wniosek: do zasypywania luk używaj `lastUpdate`, które nie ma limitu i nie gubi remisów. Gdy luka jest bardzo stara, wyczyść cache pokoju i załaduj go od nowa przez `rooms.history`.
+- `type=UPDATED|DELETED` bez `next`/`previous` wpada w gałąź `getChannelHistory`, której wynik endpoint odrzuca. Stąd puste listy [kod]. Domyślne `count` przy kursorach to 20 [kod].
+- `updated` (obie ścieżki) zawiera **także odpowiedzi w wątkach (`tmid`) i typy systemowe ukryte przez `Hide_System_Messages`/`sysMes`**. Filtr po stronie klienta jest obowiązkowy. Wiadomości `_hidden` są pomijane [kod: Messages.findForUpdates].
+- `deleted` pochodzi z kolekcji kosza i obejmuje też `rooms.cleanHistory` [serwer].
+- **Usunięcie nie zawsze trafia do `deleted`** [kod: S:server/lib/messages/deleteMessage.ts]:
+  - Wiadomość z odpowiedziami (`tcount>0`, rodzic wątku) albo dowolna przy `Message_ShowDeletedStatus=true` zostaje w bazie jako `t:"rm"`, `msg:""`. Przychodzi w `updated` i strumieniem `stream-room-messages`, bez `deleteMessage` [serwer: rodzic wątku].
+  - Przy `Message_KeepHistory=true` (i `ShowDeletedStatus=false`) wiadomość dostaje `_hidden:true`. **Nie ma jej wtedy ani w `updated`, ani w `deleted`**, więc usunięcie z czasu rozłączenia jest dla `chat.syncMessages` niewidoczne [kod; nie sprawdzone na żywo, bo to ustawienie globalne]. Obejście: dla pokoi z cache okresowo porównuj stronę `rooms.history` z cache.
+
 ### 5.2 Pułapka: kolizje `ts` (sprawdzone)
-Seed wysyłał równolegle, więc 6 par wiadomości ma identyczny `ts` co do ms [serwer]. `rooms.history?previous=<cursor>` (zapytanie `ts < cursor`) i `channels.history?latest=<ts ostatniej>` (exclusive) **pominęły `seedhist0101`** (129/130). Obejście potwierdzone na żywo: `rooms.history?previous=<int(cursor)+1>` albo `channels.history?latest=…&inclusive=true` z deduplikacją po `_id` daje 130/130. Przerwij pętlę, gdy strona nie wnosi nowych `_id`.
+Seed wysyłał równolegle, więc 6 par wiadomości ma identyczny `ts` co do ms [serwer]. `rooms.history?previous=<cursor>` (zapytanie `ts < cursor`) i `channels.history?latest=<ts ostatniej>` (exclusive) **pominęły `seedhist0101`** (129/130). Obejście potwierdzone na żywo: `rooms.history?previous=<int(cursor)+1>` albo `channels.history?latest=…&inclusive=true` z deduplikacją po `_id` daje 130/130. Przerwij pętlę, gdy strona nie wnosi nowych `_id`. *Weryfikacja: strata zależy od tego, czy remis wypadnie na granicy strony. Powtórka dała przy `count=20` 130/130 bez obejścia, a przy `count=7` i `count=13` 129/130. Obejście +1 dało 130/130 dla `count` ∈ {5,7,10,13,20,25,30,50}. Ograniczenie obejścia: jeśli więcej niż `count` wiadomości ma ten sam `ts`, strona +1 nie wniesie nowych `_id` i pętla się zatrzyma przed starszymi wiadomościami. Wtedy jako `previous` podaj sam kursor bez +1 [serwer, kod].*
 
 ### 5.3 Ordering i scalanie
 - Wiadomości z tym samym `ts`: kolejność wg `_id` (tie-break serwera w `rooms.history`) [kod: S:server/lib/messages/loadRoomHistory.ts:sortByTs].
@@ -282,7 +312,8 @@ Body: `{"message":{"_id"?:"…","rid":"…","msg":"…","tmid"?:"…","tshow"?:t
 
 ### 6.2 Edycja i kasowanie
 - `POST chat.update {"roomId","msgId","text","previewUrls"?}` daje `{"message":{…,"editedAt","editedBy":{_id,username}}}` [serwer]. Cudza wiadomość bez `edit-message`: 400 `{"error":"Message editing not allowed [error-action-not-allowed]","errorType":"error-action-not-allowed","details":{"method":"updateMessage","action":"Message_editing"}}`. Zwróć uwagę na **400**, nie 403 [serwer].
-- `POST chat.delete {"roomId","msgId","asUser"?}` daje `{"_id","ts":"1797972458881" (string ms!),"message":{_id,rid,u}}` [serwer]. Ponowne: 400 `No message found with the id of "…".`. Cudza wiadomość: 400 `Not allowed [error-action-not-allowed]` [serwer].
+- `POST chat.delete {"roomId","msgId","asUser"?}` daje `{"_id","ts":"1797972458881" (string ms!),"message":{_id,rid,u}}` [serwer]. Ponowne: 400 `No message found with the id of "…".`. Cudza wiadomość: 400 `Not allowed [error-action-not-allowed]` [serwer]. `ts` w odpowiedzi to `Date.now()` z chwili odpowiedzi, a nie `_deletedAt` [kod: S:server/api/v1/chat.ts].
+- **Usunięcie rodzica wątku (`tcount>0`) nie usuwa dokumentu.** Wiadomość dostaje `t:"rm"`, `msg:""`, a odpowiedzi zostają. Tak samo dzieje się z każdą wiadomością przy `Message_ShowDeletedStatus=true`. Klient musi renderować `t:"rm"` jako „wiadomość usunięta” [serwer, kod: S:server/lib/messages/deleteMessage.ts].
 - Kiedy wolno [kod + ustawienia]: edycja, gdy `Message_AllowEditing` i (`edit-message` w pokoju **lub** własna wiadomość) i nie minęło `Message_AllowEditing_BlockEditInMinutes` (0 = bez limitu). Kasowanie, gdy `Message_AllowDeleting` i (`delete-message` **lub** własna z `delete-own-message`) i limit `Message_AllowDeleting_BlockDeleteInMinutes`. `force-delete-message` i `bypass-time-limit-edit-and-delete` omijają ograniczenia.
 
 ### 6.3 Reakcje, piny, gwiazdki [serwer]
@@ -355,8 +386,9 @@ Spotkane [serwer]: `au` (dodano użytkownika; `msg`=username, `u`=kto dodał), `
 "files":[{…oryginał…},{"_id":"…570","name":"thumb-r-rest-big.png","type":"image/png","size":3333,"typeGroup":"thumb"}],
 "attachments":[{"title":"r-rest-big.png","title_link":"/file-upload/<orig>/r-rest-big.png","title_link_download":true,
   "image_url":"/file-upload/<THUMB id>/r-rest-big.png","image_type":"image/png","image_size":5150,
-  "image_dimensions":{"width":1200,"height":900},"image_preview":"<base64 JPEG ~32px>","image_alt":"<description>","type":"file","fileId":"…"}]
+  "image_dimensions":{"width":480,"height":360},"image_preview":"<base64 JPEG ~32px>","image_alt":"<description>","type":"file","fileId":"…"}]
 ```
+  **POPRAWKA (weryfikacja):** wcześniej stało tu `1200×900`, co było błędem. Gdy powstaje miniatura, `image_dimensions` to wymiary **miniatury**, czyli obrazka pod `image_url` (480×360 dla oryginału 1200×900). `image_size` to nadal rozmiar **oryginału** [serwer, fixture `channels_history.json`, kod: S:server/meteor-methods/messages/sendFileMessage.ts:84-108]. Wymiarów oryginału REST w wiadomości nie podaje. Proporcje są zachowane. `description` przy obrazach trafia do `image_alt`, a przy audio, wideo i plikach do `description` [kod].
   Miniatura (`typeGroup:"thumb"`, ≤480×360) powstaje tylko dla obrazów większych od progu. Dla 64×48 `image_url` wskazuje oryginał, a `files` ma 1 element [serwer]. `image_preview` (base64 JPEG) służy jako placeholder blur. Plik nie-obraz: `attachments[{title,title_link,title_link_download,type:"file",format:"TXT",size,fileId}]`. Audio i wideo analogicznie z `audio_url`/`video_url` [kod, niepotwierdzone].
 - `GET rooms.images?roomId=` / `channels.files?roomId=` (`groups.files`, `im.files`) zwracają listę uploadów (`{files:[{_id,name,size,type,rid,userId,identify,path,url,uploadedAt,…}],count,offset,total}`) [serwer].
 

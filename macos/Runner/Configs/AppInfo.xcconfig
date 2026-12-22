@@ -11,4 +11,4 @@ PRODUCT_NAME = flutchat
 PRODUCT_BUNDLE_IDENTIFIER = io.github.gudaja.flutchat
 
 // The copyright displayed in application information
-PRODUCT_COPYRIGHT = Copyright © 2026 gudaja. All rights reserved.
+PRODUCT_COPYRIGHT = Copyright © 2026 flutchat contributors

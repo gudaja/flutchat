@@ -50,9 +50,9 @@ Zadania z jednej fali nie dzielą plików. Kolejna fala rusza po scaleniu poprze
 ### Fala 1: fundament (równolegle)
 | Zadanie | Zakres plików | Backlog | Gdzie |
 |---|---|---|---|
-| f1-rest | `packages/rc_rest` | F-01, F-04, F-07, KS-01…03, KS-05 (część sieciowa) | pc-test |
-| f1-realtime | `packages/rc_realtime` | F-02, F-03 | pc-test |
-| f1-data | `packages/rc_data` | F-06, KS-04 | pc-test |
+| f1-rest | `packages/rc_rest` | F-01, F-04, F-07, KS-01…03, KS-05 (część sieciowa) | drugi komputer |
+| f1-realtime | `packages/rc_realtime` | F-02, F-03 | drugi komputer |
+| f1-data | `packages/rc_data` | F-06, KS-04 | drugi komputer |
 | f1-motywy | `packages/rc_ui/lib/src/theme`, `components` | INF-06, INF-07 | lokalnie |
 | f1-wiadomosc | `packages/rc_ui/lib/src/message` | MSG-04, MSG-19 | lokalnie |
 | f1-aplikacja | `lib/` na atrapach repozytoriów | INF-08, ekrany logowania i listy | lokalnie |

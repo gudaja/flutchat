@@ -129,7 +129,7 @@ do_format() {
   for pattern in "${generated[@]}"; do name_args+=(! -name "$pattern"); done
   local files=()
   while IFS= read -r -d '' f; do files+=("$f"); done < <(
-    find . \( -name .dart_tool -o -name .git -o -name .fvm -o -name .pub-cache \
+    find . \( -name .dart_tool -o -name .claude -o -name .git -o -name .fvm -o -name .pub-cache \
       -o -path ./build -o -path './packages/*/build' \) -prune \
       -o -type f -name '*.dart' "${name_args[@]}" -print0 | sort -z
   )
