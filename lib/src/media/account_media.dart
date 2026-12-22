@@ -19,7 +19,9 @@ final class AccountMedia {
     RcMediaClient? client,
     MediaCache? cache,
     String? cacheRoot,
-  }) : urls = ServerMediaUrls.fromSettings(session.baseUrl, settings()),
+    void Function()? clearImages,
+  }) : _clearImages = clearImages ?? _clearFlutterImages,
+       urls = ServerMediaUrls.fromSettings(session.baseUrl, settings()),
        cache = cache ?? openMediaCache(session.accountKey, root: cacheRoot) {
     final media = client ?? DioMediaClient(session, urls);
     _ownClient = client == null ? media as DioMediaClient : null;
@@ -42,6 +44,14 @@ final class AccountMedia {
   late final MediaLoader loader;
   late final UploadManager uploads;
   DioMediaClient? _ownClient;
+  final void Function() _clearImages;
+
+  /// Obrazy w pamięci Fluttera (zdekodowane i żywe).
+  static void _clearFlutterImages() {
+    PaintingBinding.instance.imageCache
+      ..clear()
+      ..clearLiveImages();
+  }
 
   /// Awatar użytkownika dla `RcAvatar.image`. [size] to bok w px logicznych.
   ImageProvider userAvatar(
@@ -87,13 +97,11 @@ final class AccountMedia {
     _ownClient?.close();
   }
 
-  /// Po wylogowaniu: usuwa pamięć konta z dysku i obrazy z pamięci Fluttera.
+  /// Po wylogowaniu: usuwa pamięć konta z dysku i obrazy z pamięci Fluttera (`clearImages`
+  /// z konstruktora zastępuje to drugie, np. w teście bez wiązania Fluttera).
   Future<void> wipe() async {
     await close();
     await cache.wipe();
-    final images = PaintingBinding.instance.imageCache;
-    images
-      ..clear()
-      ..clearLiveImages();
+    _clearImages();
   }
 }

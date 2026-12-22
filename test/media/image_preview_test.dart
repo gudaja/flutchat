@@ -8,9 +8,9 @@ import 'package:rc_core/rc_core.dart';
 
 void main() {
   Attachment fixtureAttachment() {
-    final json =
-        jsonDecode(File('test/fixtures/md/att-image.json').readAsStringSync())
-            as Json;
+    final json = jsonDecode(
+      File('test/fixtures/md/att-image.json').readAsStringSync(),
+    ) as Json;
     final message = Message.fromJson(json['message']! as Json);
     return message.attachments.firstWhere((a) => a.imageUrl != null);
   }
@@ -65,9 +65,6 @@ void main() {
       thumb.placeholderSize(maxWidth: 1000, maxHeight: 1000),
       const Size(480, 360),
     );
-    expect(
-      fitImageSize(Size.zero, maxWidth: 10, maxHeight: 10),
-      Size.zero,
-    );
+    expect(fitImageSize(Size.zero, maxWidth: 10, maxHeight: 10), Size.zero);
   });
 }
