@@ -52,7 +52,8 @@ class FakeResponse {
 typedef Handler = Object Function(RecordedRequest request);
 
 /// Atrapa [HttpClientAdapter]: każde żądanie trafia do [handler], który zwraca [FakeResponse]
-/// albo rzuca [DioException] (symulacja błędu sieci).
+/// (także jako `Future`, żeby test mógł przytrzymać odpowiedź) albo rzuca [DioException]
+/// (symulacja błędu sieci).
 class FakeAdapter implements HttpClientAdapter {
   FakeAdapter(this.handler);
 
@@ -77,7 +78,8 @@ class FakeAdapter implements HttpClientAdapter {
       text == null || text.isEmpty ? null : jsonDecode(text),
     );
     requests.add(request);
-    final result = handler(request);
+    final raw = handler(request);
+    final result = raw is Future<Object> ? await raw : raw;
     if (result is! FakeResponse) {
       throw StateError('Atrapa zwróciła $result');
     }

@@ -1,12 +1,17 @@
 import 'package:dio/dio.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_rest/src/http.dart';
+import 'package:rc_rest/src/rate_limit.dart';
 import 'package:rc_rest/src/urls.dart';
 
 /// [RcServerApi] na dio: operacje bez logowania.
 class DioServerApi implements RcServerApi {
   /// [dio] pozwala podać własnego klienta (np. z atrapą adaptera w testach). Bez niego powstaje nowy.
-  DioServerApi({Dio? dio}) : _http = RcHttp(dio ?? createDio());
+  ///
+  /// Po odpowiedzi 429 odczyty czekają i ponawiają według [rateLimit]. Logowania i kodu 2FA klient
+  /// nie ponawia sam: błąd z czasem oczekiwania trafia do użytkownika.
+  DioServerApi({Dio? dio, RateLimitPolicy rateLimit = const RateLimitPolicy()})
+    : _http = RcHttp(dio ?? createDio(), rateLimit: rateLimit);
 
   final RcHttp _http;
 
@@ -22,8 +27,16 @@ class DioServerApi implements RcServerApi {
       throw RcNotAServerException('Nieprawidłowy adres: ${e.message}');
     }
     final uri = serverUri(baseUrl, ['api', 'info']);
-    final response = await _http.send('GET', uri);
+    final response = await _http.send('GET', uri, retry: true);
     final json = response.body;
+    if (response.status == 429) {
+      throw mapErrorResponse(
+        'GET ${uri.path}',
+        response.status,
+        json,
+        response.headers,
+      );
+    }
     if (response.status != 200 ||
         json is! Json ||
         json['success'] != true ||
@@ -33,10 +46,12 @@ class DioServerApi implements RcServerApi {
       );
     }
     final resolved = _redirectedBase(response.realUri) ?? baseUrl;
+    final branding = await _branding(resolved);
     return ServerInfo(
       baseUrl: resolved,
       version: json['version']! as String,
-      name: await _siteName(resolved),
+      name: branding.name,
+      logo: branding.logo,
     );
   }
 
@@ -59,24 +74,30 @@ class DioServerApi implements RcServerApi {
     );
   }
 
-  /// Nazwa serwera do pokazania; jej brak nie przerywa wykrywania.
-  Future<String?> _siteName(Uri baseUrl) async {
+  /// Nazwa i logo serwera do pokazania; ich brak nie przerywa wykrywania.
+  Future<({String? name, ServerLogo? logo})> _branding(Uri baseUrl) async {
     try {
       final json = await _http.call(
         'GET',
-        apiUri(baseUrl, 'settings.public', {'_id': 'Site_Name'}),
+        apiUri(baseUrl, 'settings.public', {'_id': 'Site_Name,Assets_logo'}),
+        retry: true,
       );
       final settings = json['settings'];
-      if (settings is! List<Object?>) return null;
-      for (final item in settings) {
-        if (item is Json && item['_id'] == 'Site_Name') {
-          final value = item['value'];
-          return value is String && value.isNotEmpty ? value : null;
-        }
-      }
-      return null;
+      final values = <String, Object?>{
+        if (settings is List<Object?>)
+          for (final item in settings)
+            if (item is Json && item['_id'] is String)
+              item['_id']! as String: item['value'],
+      };
+      return (
+        name: switch (values['Site_Name']) {
+          final String name when name.trim().isNotEmpty => name.trim(),
+          _ => null,
+        },
+        logo: serverLogo(baseUrl, values['Assets_logo']),
+      );
     } on RcException {
-      return null;
+      return (name: null, logo: null);
     }
   }
 
@@ -89,7 +110,7 @@ class DioServerApi implements RcServerApi {
         'count': '$_settingsPageSize',
         'offset': '$offset',
       });
-      final json = await _http.call('GET', uri);
+      final json = await _http.call('GET', uri, retry: true);
       final settings = json['settings'];
       if (settings is! List<Object?>) {
         throw RcApiException('GET ${uri.path}: brak listy ustawień');

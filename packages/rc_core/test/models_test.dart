@@ -116,4 +116,44 @@ void main() {
     expect(discussion.title(useRealName: false), 'Plan wydania');
     expect(discussion.hasUnread, isTrue);
   });
+
+  group('wersja serwera', () {
+    ServerInfo info(String version) =>
+        ServerInfo(baseUrl: Uri.parse('https://firma.pl'), version: version);
+
+    test('wspierana od 9.0', () {
+      for (final version in ['9.0', '9.1', '9.1.2', '10.0.0-rc.1', ' v12.3']) {
+        expect(
+          info(version).versionSupport,
+          ServerVersionSupport.supported,
+          reason: version,
+        );
+      }
+    });
+
+    test('starsza to ostrzeżenie', () {
+      for (final version in ['8.9', '8.9.1', '7.10', '6.0.0']) {
+        expect(
+          info(version).versionSupport,
+          ServerVersionSupport.outdated,
+          reason: version,
+        );
+      }
+    });
+
+    test('nieczytelna to „nieznana”', () {
+      for (final version in ['', 'dev', '9', 'nightly-9.1']) {
+        expect(
+          info(version).versionSupport,
+          ServerVersionSupport.unknown,
+          reason: version,
+        );
+      }
+    });
+
+    test('licencja nieznana nie ma modułów', () {
+      expect(ServerLicense.unknown.status, LicenseStatus.unknown);
+      expect(ServerLicense.unknown.hasModule('auditing'), isFalse);
+    });
+  });
 }

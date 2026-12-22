@@ -39,7 +39,76 @@ void main() {
         adapter.requests.first.uri.toString(),
         'https://firma.pl/chat/api/info',
       );
-      expect(adapter.requests.last.uri.queryParameters, {'_id': 'Site_Name'});
+      expect(adapter.requests.last.uri.queryParameters, {
+        '_id': 'Site_Name,Assets_logo',
+      });
+      expect(info.logo, isNull);
+    });
+
+    group('logo serwera', () {
+      Future<ServerInfo> discoverWith(Object? logo) {
+        serve(
+          (r) => r.uri.path.endsWith('/api/info')
+              ? FakeResponse.fixture('info.json')
+              : FakeResponse.json({
+                  'settings': [
+                    {'_id': 'Site_Name', 'value': '  '},
+                    {'_id': 'Assets_logo', 'value': logo},
+                  ],
+                  'success': true,
+                }),
+        );
+        return api.discover('firma.pl/chat');
+      }
+
+      test('domyślne logo SVG z pełnym adresem w podkatalogu', () async {
+        final info = await discoverWith({'defaultUrl': 'images/logo/logo.svg'});
+        expect(
+          info.logo,
+          ServerLogo(
+            url: Uri.parse('https://firma.pl/chat/images/logo/logo.svg'),
+            isSvg: true,
+            isDefault: true,
+          ),
+        );
+        expect(info.name, isNull, reason: 'pusta nazwa to brak nazwy');
+      });
+
+      test('własne logo ma pierwszeństwo przed domyślnym', () async {
+        final info = await discoverWith({
+          'url': '/assets/logo.PNG',
+          'defaultUrl': 'images/logo/logo.svg',
+        });
+        expect(
+          info.logo,
+          ServerLogo(
+            url: Uri.parse('https://firma.pl/chat/assets/logo.PNG'),
+            isSvg: false,
+          ),
+        );
+      });
+
+      test('pełny adres zostaje bez zmian, wielkość liter rozszerzenia bez znaczenia', () async {
+        final info = await discoverWith({
+          'url': 'https://cdn.firma.pl/logo.SVG?v=2',
+        });
+        expect(info.logo?.url, Uri.parse('https://cdn.firma.pl/logo.SVG?v=2'));
+        expect(info.logo?.isSvg, isTrue);
+      });
+
+      test('brak logo albo wartość nie do odczytania to null', () async {
+        for (final value in <Object?>[
+          null,
+          'images/logo/logo.svg',
+          <String, Object?>{},
+          {'url': ''},
+          {'url': 'javascript:alert(1)'},
+          {'url': 42},
+        ]) {
+          final info = await discoverWith(value);
+          expect(info.logo, isNull, reason: '$value');
+        }
+      });
     });
 
     test('brak nazwy serwera nie przerywa wykrywania', () async {

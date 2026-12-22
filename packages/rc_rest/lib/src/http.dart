@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import 'package:rc_core/rc_core.dart';
+import 'package:rc_rest/src/rate_limit.dart';
 
 /// Domyślne czasy oczekiwania. `sendTimeout` celowo pominięty: na web bez ciała żądania dio go odrzuca.
 const defaultConnectTimeout = Duration(seconds: 15);
@@ -27,23 +29,184 @@ typedef RawResponse = ({
 /// Wspólna warstwa żądań: zawsze przyjmuje każdy status (mapowanie robi [mapErrorResponse]),
 /// sama rozkłada JSON (puste ciało `logout`, `text/plain` przy 404) i zamienia błędy dio na [RcException].
 ///
+/// Pilnuje limitów serwera według [RateLimitPolicy]: po 429 albo po `X-RateLimit-Remaining: 0`
+/// trasa jest zablokowana do czasu z odpowiedzi ([RouteLimit]). Żądania z `retry: true`
+/// czekają i ponawiają, pozostałe przy zablokowanej trasie od razu dostają
+/// [RcRateLimitedException], bez wysyłania. Zamknięcie klienta i anulowanie [CancelToken]
+/// przerywają czekanie od razu.
+///
 /// Komunikaty wyjątków zawierają metodę i ścieżkę endpointu, nigdy nagłówków, ciała żądania ani zapytania.
 class RcHttp {
-  RcHttp(this.dio);
+  RcHttp(this.dio, {this.rateLimit = const RateLimitPolicy()});
 
   final Dio dio;
+  final RateLimitPolicy rateLimit;
 
+  final _routes = <String, RouteLimit>{};
+
+  /// Trwające czekania; [close] kończy je wszystkie.
+  final _waits = <Completer<bool>>{};
+  bool _closed = false;
+
+  RetryClock get _clock => rateLimit.clock;
+
+  /// Wysyła żądanie. [retry] oznacza operację bezpieczną do powtórzenia: po 429 klient czeka
+  /// i ponawia, a po wyczerpaniu limitów zwraca ostatnią odpowiedź 429.
   Future<RawResponse> send(
     String method,
     Uri uri, {
     Json? body,
     Map<String, String>? headers,
+    bool retry = false,
+    CancelToken? cancelToken,
   }) async {
+    final route = _routes.putIfAbsent(
+      '$method ${uri.scheme}://${uri.authority}${uri.path}',
+      RouteLimit.new,
+    );
+    var waited = Duration.zero;
+    var retries = 0;
+    RawResponse? limited;
+    while (true) {
+      final bool probing;
+      switch (await _admit(route, retry, waited, cancelToken)) {
+        case _Admitted(:final probe, :final waitedNow):
+          probing = probe;
+          waited += waitedNow;
+        case _Refused(:final remaining, :final waitedNow):
+          waited += waitedNow;
+          if (limited != null) return limited;
+          throw RcRateLimitedException(
+            '$method ${_where(uri)}: limit żądań, nie wysłano',
+            retryAfter: remaining,
+          );
+      }
+      final RawResponse response;
+      try {
+        response = await _exchange(method, uri, body, headers, cancelToken);
+        _learn(route, response);
+      } finally {
+        if (probing) route.endProbe();
+      }
+      if (response.status != 429) return response;
+      limited = response;
+      if (!retry || retries >= rateLimit.maxRetries) return response;
+      retries++;
+    }
+  }
+
+  /// Czeka, aż trasa przyjmie żądanie. Odmawia, gdy czekanie przekroczyłoby limit, żądania
+  /// nie wolno ponawiać albo czekanie przerwano.
+  Future<_Admission> _admit(
+    RouteLimit route,
+    bool retry,
+    Duration alreadyWaited,
+    CancelToken? cancelToken,
+  ) async {
+    var waited = Duration.zero;
+    while (true) {
+      if (_closed || (cancelToken?.isCancelled ?? false)) {
+        return _Refused(_remaining(route), waited);
+      }
+      final until = route.blockedUntil;
+      final now = _clock.now();
+      if (until != null && now.isBefore(until)) {
+        final remaining = until.difference(now);
+        if (!retry || alreadyWaited + waited + remaining > rateLimit.maxWait) {
+          return _Refused(remaining, waited);
+        }
+        if (!await _sleep(remaining, cancelToken)) {
+          return _Refused(_remaining(route), waited);
+        }
+        waited += remaining;
+        continue;
+      }
+      if (route.probe case final probe?) {
+        if (!await _interruptible(probe.future, cancelToken)) {
+          return _Refused(_remaining(route), waited);
+        }
+        continue;
+      }
+      if (until != null) {
+        // Blokada minęła: to żądanie sprawdza, czy limit już się odnowił.
+        route
+          ..blockedUntil = null
+          ..probe = Completer<void>();
+        return _Admitted(probe: true, waitedNow: waited);
+      }
+      return _Admitted(probe: false, waitedNow: waited);
+    }
+  }
+
+  Duration? _remaining(RouteLimit route) {
+    final until = route.blockedUntil;
+    if (until == null) return null;
+    final left = until.difference(_clock.now());
+    return left.isNegative ? Duration.zero : left;
+  }
+
+  /// Blokuje trasę po 429 albo, gdy serwer zgłasza wyczerpany limit, do jego odnowienia.
+  void _learn(RouteLimit route, RawResponse response) {
+    final now = _clock.now();
+    if (response.status == 429) {
+      final body = response.body;
+      final error = body is Json && body['error'] is String
+          ? body['error']! as String
+          : null;
+      route.block(now, _retryAfter(error, response.headers));
+      return;
+    }
+    if (response.headers.value('x-ratelimit-remaining')?.trim() == '0') {
+      final reset = _untilReset(response.headers);
+      if (reset != null) route.block(now, reset);
+    }
+  }
+
+  /// Fałsz, gdy czekanie przerwano.
+  Future<bool> _sleep(Duration delay, CancelToken? cancelToken) async {
+    final elapsed = Completer<void>();
+    final timer = _clock.schedule(delay, elapsed.complete);
+    try {
+      return await _interruptible(elapsed.future, cancelToken);
+    } finally {
+      timer.cancel();
+    }
+  }
+
+  /// Czeka na [future] (nigdy nie kończy się błędem) albo na przerwanie. Fałsz po przerwaniu.
+  Future<bool> _interruptible(
+    Future<void> future,
+    CancelToken? cancelToken,
+  ) async {
+    if (_closed || (cancelToken?.isCancelled ?? false)) return false;
+    final outcome = Completer<bool>();
+    void finish(bool value) {
+      if (!outcome.isCompleted) outcome.complete(value);
+    }
+
+    _waits.add(outcome);
+    unawaited(future.then((_) => finish(true)));
+    unawaited(cancelToken?.whenCancel.then((_) => finish(false)));
+    try {
+      return await outcome.future;
+    } finally {
+      _waits.remove(outcome);
+    }
+  }
+
+  Future<RawResponse> _exchange(
+    String method,
+    Uri uri,
+    Json? body,
+    Map<String, String>? headers,
+    CancelToken? cancelToken,
+  ) async {
     final Response<String> response;
     try {
       response = await dio.requestUri<String>(
         uri,
         data: body == null ? null : jsonEncode(body),
+        cancelToken: cancelToken,
         options: Options(
           method: method,
           headers: {
@@ -80,8 +243,17 @@ class RcHttp {
     Json? body,
     Map<String, String>? headers,
     bool isLogin = false,
+    bool retry = false,
+    CancelToken? cancelToken,
   }) async {
-    final response = await send(method, uri, body: body, headers: headers);
+    final response = await send(
+      method,
+      uri,
+      body: body,
+      headers: headers,
+      retry: retry,
+      cancelToken: cancelToken,
+    );
     final json = response.body;
     final ok =
         response.status >= 200 &&
@@ -104,7 +276,35 @@ class RcHttp {
     );
   }
 
-  void close() => dio.close();
+  /// Zamyka klienta. Trwające czekania po 429 kończą się od razu [RcRateLimitedException].
+  void close() {
+    _closed = true;
+    for (final wait in _waits.toList()) {
+      if (!wait.isCompleted) wait.complete(false);
+    }
+    dio.close();
+  }
+}
+
+sealed class _Admission {
+  const _Admission(this.waitedNow);
+
+  final Duration waitedNow;
+}
+
+final class _Admitted extends _Admission {
+  const _Admitted({required this.probe, required Duration waitedNow})
+    : super(waitedNow);
+
+  /// To żądanie sprawdza, czy limit trasy już się odnowił.
+  final bool probe;
+}
+
+final class _Refused extends _Admission {
+  const _Refused(this.remaining, super.waitedNow);
+
+  /// Ile jeszcze trwa blokada trasy; null, gdy jej nie ma.
+  final Duration? remaining;
 }
 
 /// Ścieżka bez zapytania (w zapytaniu mogą być dane użytkownika).
@@ -227,13 +427,18 @@ Duration _retryAfter(String? error, Headers headers) {
   if (fromText != null) return Duration(seconds: fromText);
   final retryAfter = int.tryParse(headers.value('retry-after') ?? '');
   if (retryAfter != null) return Duration(seconds: retryAfter);
+  return _untilReset(headers) ?? const Duration(seconds: 60);
+}
+
+/// Czas do odnowienia limitu: `X-RateLimit-Reset` (epoch ms) minus nagłówek `Date`.
+/// Null, gdy brak któregoś nagłówka (np. w przeglądarce, gdzie CORS ich nie udostępnia)
+/// albo limit już się odnowił.
+Duration? _untilReset(Headers headers) {
   final reset = int.tryParse(headers.value('x-ratelimit-reset') ?? '');
   final date = _parseHttpDate(headers.value('date'));
-  if (reset != null && date != null) {
-    final ms = reset - date.millisecondsSinceEpoch;
-    if (ms > 0) return Duration(milliseconds: ms);
-  }
-  return const Duration(seconds: 60);
+  if (reset == null || date == null) return null;
+  final ms = reset - date.millisecondsSinceEpoch;
+  return ms > 0 ? Duration(milliseconds: ms) : null;
 }
 
 DateTime? _parseHttpDate(String? value) {
