@@ -49,3 +49,6 @@ app.*.map.json
 
 # FVM
 .fvm/
+
+# Worktree agentów
+.claude/worktrees/

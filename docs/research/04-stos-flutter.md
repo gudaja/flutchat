@@ -19,8 +19,9 @@ odpowiada na pytanie „jakimi pakietami i w jakiej strukturze kodu”, nie powt
    rozwiązują się w najnowszych wersjach poza `desktop_drop` [dowód]. Przypiąć wersję przez FVM (`.fvmrc`), na pc-test jest 3.50.3
    w `~/fvm/versions/3.50.3`. Szablon `flutter create` 3.50 ma AGP 9.3.1 / Gradle 9.5.0 (3.47: AGP 9.1.0 / Gradle 9.3.1) [dowód].
 2. **Wybrany zestaw buduje się na Linuksie (debug), web (JS), web (`--wasm`) i Android (APK debug) na obu wersjach Flutter**, testy VM
-   przechodzą, aplikacja Linux startuje pod Xvfb, druga instancja kończy się od razu [dowód]. iOS, macOS i Windows nie były budowane
-   (ocena z metadanych, rozdz. 4).
+   przechodzą, aplikacja Linux startuje pod Xvfb, druga instancja kończy się od razu [dowód]. Build `--wasm` też startuje w headless
+   Chrome (Skwasm jednowątkowo, zrzut ekranu z UI, l10n PL, `Math.tex` i avatarem SVG z serwera) [weryfikacja: dowód]. iOS, macOS i Windows
+   nie były budowane (ocena z metadanych, rozdz. 4).
 3. **Stan: `flutter_bloc` (Bloc/Cubit)**, nie Riverpod: użytkownik ma `flutter_bloc` w 26 projektach, Riverpod w 3.
 4. **Baza: `drift` 2.36 + `drift_flutter` 0.3.1 + `sqlite3` 3.9.3.** `sqlite3_flutter_libs` i `sqlcipher_flutter_libs` są **EOL**
    (`0.6.0+eol`, `0.7.0+eol`) [pub]: SQLite dociąga teraz `sqlite3` przez build hooks. **Szyfrowanie** przez
@@ -40,6 +41,18 @@ odpowiada na pytanie „jakimi pakietami i w jakiej strukturze kodu”, nie powt
    w `package:window_manager/legacy.dart` (deprecated). Nie kopiować przykładów z internetu dla 0.5.x [kod: P:window_manager-0.6.0/README.md].
 10. **Monorepo: pub workspaces** (jeden `pubspec.lock`, `dart run build_runner build --workspace` generuje kod we wszystkich pakietach
     w ~21 s) [dowód]. Melos niepotrzebny na start.
+11. **(Weryfikacja) Material poza SDK:** we Flutter 3.50 `package:flutter/material.dart` jest **deprecated** („Use package:material_ui/material_ui.dart
+    instead… deprecated after v3.47.0-0.0.pre”), tak samo `GlobalMaterialLocalizations` (→ `material_ui`) i `GlobalCupertinoLocalizations`
+    (→ `package:cupertino_ui`). Lint `migrate_design_widgets`. Nowy kod importuje `material_ui` 1.14.0 (i ewentualnie `cupertino_ui` 1.1.8)
+    [dowód: `flutter analyze` na proof350; pub]. Repo już używa `material_ui: ^1.14.0`.
+12. **(Weryfikacja) `hooks.user_defines` działa tylko w pubspecu korzenia workspace.** Ten sam wpis `sqlite3: source: sqlite3mc` w pubspecu
+    pakietu-członka jest **po cichu ignorowany**: `PRAGMA cipher` → `[]` (zwykły SQLite), w korzeniu → `[{chacha20: chacha20}]`; `dart test`
+    w czystym pakiecie Dart też używa sqlite3mc, gdy wpis jest w korzeniu [dowód: dwa warianty `ws/` na pc-test]. Dotyczy też `cnativeapi`.
+13. **(Weryfikacja) `window_manager`/`tray_manager`/`launch_at_startup` ciągną `cnativeapi`, którego build hook kompiluje C++ na KAŻDY cel**,
+    także Android i iOS (w APK dowodu jest `lib/<abi>/libcnativeapi.so`, ~1,1–1,5 MB na ABI) [dowód: `unzip -l` APK]. W pubspecu korzenia
+    dodać `hooks: user_defines: cnativeapi: skip_platforms: [android, ios]` i wołać nativeapi tylko za sprawdzeniem platformy
+    (na pominiętej platformie wywołanie rzuca `ArgumentError`) [kod: P:cnativeapi-0.6.3/README.md]. Build Windows/macOS wymaga toolchainu C++17
+    (Visual Studio / Xcode) już na etapie hooka.
 
 ---
 
@@ -52,7 +65,7 @@ odpowiada na pytanie „jakimi pakietami i w jakiej strukturze kodu”, nie powt
 | Aktualny stable | 3.50.4 / Dart 3.14.4 (2026-12-21); beta 3.52.0-0.2.pre / Dart 3.15 | [dok: releases_linux.json] |
 | Domyślne Android (Flutter 3.47 i 3.50) | `compileSdk 36`, `minSdk 24`, `targetSdk 36`, NDK `28.2.13676358` | [kod: flutter_tools/gradle/src/main/kotlin/FlutterExtension.kt] |
 | Domyślne iOS / macOS w szablonie | `IPHONEOS_DEPLOYMENT_TARGET = 15.0`, `MACOSX_DEPLOYMENT_TARGET = 12.0` | [kod: flutter_tools/templates/app/*/project.pbxproj.tmpl] |
-| JDK | potrzebny **pełny JDK 17–21 z `javac`**. Na pc-test `java` wskazuje JDK 25 bez kompilatora → `Toolchain installation '/usr/lib/jvm/java-25-openjdk-amd64' does not provide the required capabilities: [JAVA_COMPILER]`. Działa `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64` | [dowód] |
+| JDK | potrzebny **pełny JDK 17–21 z `javac`**. Na pc-test `java` wskazuje JDK 25 (25.0.5.1) bez kompilatora (brak `bin/javac`, sprawdzone)  → `Toolchain installation '/usr/lib/jvm/java-25-openjdk-amd64' does not provide the required capabilities: [JAVA_COMPILER]`. Działa `JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64` | [dowód] |
 
 **Decyzja:** projekt przenieść na Flutter 3.50.x i przypiąć FVM (`fvm use 3.50.3` lub 3.50.4 po instalacji). `environment.sdk: ^3.14.0`.
 Dopóki projekt zostaje na 3.47.4: patrz tabela różnic w 3.4.
@@ -152,14 +165,15 @@ JSON z serwera**. Dzięki temu nowe pola z serwera nie wymagają migracji, a mod
 
 | Pakiet | Wersja / data | Licencja | Platformy | Uwagi |
 |---|---|---|---|---|
-| **`flutter_secure_storage`** (wybór) | 11.2.0 / 2026-09-16 | BSD-3 | 6, wasm | Keychain (iOS/macOS), Android: RSA-OAEP + AES-GCM, Windows: DPAPI [niepotwierdzone], Linux: libsecret, Web: WebCrypto + localStorage |
+| **`flutter_secure_storage`** (wybór) | 11.2.0 / 2026-09-16 | BSD-3 | 6, wasm | Keychain (iOS/macOS), Android: RSA-OAEP + AES-GCM, Windows: DPAPI (`CryptProtectData`) [kod: P:flutter_secure_storage_windows-4.2.2/lib/src/flutter_secure_storage_windows_ffi.dart], Linux: libsecret, Web: WebCrypto + localStorage |
 | `flutter_secure_storage_linux_secret_service` | 0.1.0 / 2026-09-14 | MIT | Linux | czysty Dart po D-Bus, bez `libsecret-1-dev`; niedojrzały (249 pobrań/30 dni) |
 | `flutter_secure_storage_linux_portal` | 0.1.0 | MIT | Linux | Secret Portal (Flatpak), niekompatybilny z libsecret |
 | `biometric_storage` | 5.0.1 (2024-02) | MIT | 6 | odrzucony (stary) |
 | **`shared_preferences`** (wybór, nie dla sekretów) | 2.5.6 | BSD-3 | 6, wasm | `SharedPreferencesAsync` (lista serwerów, preferencje UI) |
 
 Linux bez keyringu (np. czysty X11/i3, kontener, sesja SSH):
-- Budowanie: `libsecret-1-dev` obowiązkowy [dowód]. Na pc-test go nie ma; dowód obszedł to bez sudo (`apt-get download` + `dpkg -x`
+- Budowanie: `libsecret-1-dev` obowiązkowy [dowód; kod: P:flutter_secure_storage_linux-3.0.3/linux/CMakeLists.txt:15 `libsecret-1>=0.18.4`].
+  (Weryfikacja 2026-12-22: na pc-test jest już zainstalowany, `libsecret-1-dev 0.21.7`.) W czasie dowodu go nie było; dowód obszedł to bez sudo (`apt-get download` + `dpkg -x`
   do katalogu roboczego + poprawiony `.pc` i `PKG_CONFIG_PATH`). W CI/na maszynie deweloperskiej: `sudo apt install libsecret-1-dev`.
 - Działanie: bez usługi `org.freedesktop.secrets` zapis rzuca `PlatformException` [niepotwierdzone: dokładny kod błędu].
   Strategia: interfejs `SecureStore` (rozdz. 5.3) z implementacją awaryjną: przy błędzie keyringu pokazać wybór „zapamiętaj tylko na
@@ -236,7 +250,12 @@ inline: `BOLD`, `ITALIC`, `STRIKE` (lista węzłów), `INLINE_CODE` (pojedynczy 
 - Brak `md` (stare wiadomości, załączniki z `text`): RN parsuje `msg` po stronie klienta pakietem `@rocket.chat/message-parser` 0.33.0
   [kod: M:package.json, M:app/containers/markdown/parseOffThread.ts]. Portu na Darta nie ma na pub.dev [pub: wyszukiwanie „rocket.chat”].
   MVP: zwykły tekst + linkowanie URL; port parsera w backlogu.
-- **`EMOJI` ma tylko `shortCode`, bez znaku Unicode** [serwer]. Potrzebna mapa shortcode → Unicode jako asset (RN ma `emojibase-data`
+- **`EMOJI` ma dwa warianty** (poprawka weryfikacji; wcześniej: „tylko `shortCode`”): dla `:rocket:` →
+  `{"type":"EMOJI","value":{"type":"PLAIN_TEXT","value":"rocket"},"shortCode":"rocket"}` (bez znaku), dla emoji wpisanego jako znak →
+  `{"type":"EMOJI","value":null,"unicode":"👋"}` (wiadomość `seeddm0001`) [serwer]. Trzeci przypadek: emotikona (`:)`) daje
+  `value: PLAIN_TEXT(":)")` + `shortCode`. Wiadomość złożona z 1–3 samych emoji to węzeł `BIG_EMOJI` z listą `EMOJI`
+  [kod: S:packages/message-parser/src/definitions.ts:74-90, utils.ts:240-256]. Model `MdNode` musi mieć `value` nullable i opcjonalne
+  `shortCode`/`unicode`. Dla wariantu `shortCode` potrzebna mapa shortcode → Unicode jako asset (RN ma `emojibase-data`
   17.0.0 [kod: M:package.json]). Emoji własne serwera: `GET /api/v1/emoji-custom.list` → `{"emojis":{"update":[],"remove":[]}}` na
   serwerze testowym (pusto) [serwer].
 
@@ -276,7 +295,7 @@ Uwierzytelnianie plików [serwer + kod: S:apps/meteor/server/lib/media/file-uplo
 | **`file_picker`** (wybór) | 13.6.3 / 2026-12-13 | MIT | 6, wasm | **nowe statyczne API**: `FilePicker.pickFiles({type, allowedExtensions, …})` → `List<PlatformFile>` (pusta lista = anulowano); parametrów `allowMultiple`, `withData` **nie ma** [dowód: analyzer]. Opcje per platforma (`AndroidOptions`, `WebOptions`, …). Na web pliki tylko jako bajty |
 | `file_selector` | 1.1.0 | BSD-3 | 6 | alternatywa flutter.dev; gorsze filtry na mobile [niepotwierdzone] |
 | `image_picker` | 1.2.4 | Apache/BSD | 6 | aparat na mobile (później) |
-| **`desktop_drop`** (wybór) | najnowsze 0.9.2, **użyte 0.8.0** | Apache-2.0 | 6 | 0.9.x wymaga `cross_file ^0.4.0`, a `file_picker` ≥12 `cross_file ^0.3.5` → konflikt; 0.8.1–0.8.4 wymagają `dbus ^0.7.10`, a `connectivity_plus` 7.3.2 `dbus ^0.8.0` → konflikt. Zostaje 0.8.0 [dowód] |
+| **`desktop_drop`** (wybór) | najnowsze 0.9.2, **użyte 0.8.0** | Apache-2.0 | 6 | 0.9.x wymaga `cross_file ^0.4.0` (i Flutter ≥3.47.7), a `file_picker` ≥12 (także 13.6.3) `cross_file ^0.3.5+4` → konflikt; 0.8.1–0.8.4 wymagają `dbus ^0.7.10`, a `connectivity_plus` 7.3.2 pośrednio (przez `nm ^0.6.0` → `dbus ^0.8.0`) → konflikt. Zostaje 0.8.0 (w locku: `cross_file 0.3.5+5`, `dbus 0.8.1`) [dowód; pub: pubspec wersji, sprawdzone w weryfikacji] |
 | **`pasteboard`** (wybór) | 0.6.2 / 2026-11-19 | Apache-2.0 | 6, wasm | `Pasteboard.image` → `Uint8List?` (wklejanie zrzutów ekranu) |
 | `super_clipboard` / `super_drag_and_drop` | 0.9.1 (2025-06) | MIT | 6 | odrzucone: natywna część w Rust (cargokit), cięższy build [niepotwierdzone na pc-test] |
 | `share_plus` | 13.3.1 | BSD-3 | 6 | backlog (udostępnianie z aplikacji) |
@@ -322,12 +341,12 @@ web: `(n)` w `document.title` i podmiana favicony przez `package:web` (zrobione 
 
 | Pakiet | Wersja / data | Licencja | Platformy | Uwagi |
 |---|---|---|---|---|
-| **`window_manager`** (wybór) | 0.7.2 / 2026-12-01 (Flutter ≥3.50, Dart ^3.14) | MIT | Win/Linux/macOS | na `nativeapi` (C++); API: `WindowManager.instance.getCurrent()!..title = …..minimumSize = const Size(360, 480).toNative(); window.show();` Bez kodu w runnerach (`my_application.cc`, `MainFlutterWindow.swift`). Linux build: `libgtk-3-dev libx11-dev libxi-dev`; macOS ≥10.15 [kod: P:window_manager-0.7.2/README.md] |
-| **`tray_manager`** (wybór) | 0.9.2 / 2026-12-01 | MIT | Win/Linux/macOS | `TrayIcon.create()!`, `Menu.create()!`, `MenuItem.createWithLabelAndType(label, MenuItemType.normal)!`, `setContextMenuTrigger(ContextMenuTrigger.rightClicked)`, `setVisible(true)`. Linux: StatusNotifierItem po D-Bus, `libayatana-appindicator3-dev` niepotrzebny. **GNOME bez rozszerzenia AppIndicator nie pokaże ikony** (log: `[nativeapi] SNI: no StatusNotifierWatcher found; tray icon may not appear`) [dowód; kod: README] |
+| **`window_manager`** (wybór) | 0.7.2 / 2026-12-01 (Flutter ≥3.50, Dart ^3.14) | MIT | Win/Linux/macOS | na `nativeapi` (C++); API: `WindowManager.instance.getCurrent()!..title = …..minimumSize = const Size(360, 480).toNative(); window.show();` Bez kodu w runnerach (`my_application.cc`, `MainFlutterWindow.swift`). Linux build: `libgtk-3-dev libx11-dev libxi-dev`; macOS ≥10.15 [kod: P:window_manager-0.7.2/README.md]. Natywny rdzeń to `cnativeapi` 0.6.3 kompilowany build hookiem (`native_toolchain_c`) dla wszystkich celów, także Android/iOS, patrz TL;DR 13 [kod: P:cnativeapi-0.6.3/README.md] |
+| **`tray_manager`** (wybór) | 0.9.2 / 2026-12-01 | MIT | Win/Linux/macOS | `TrayIcon.create()!`, `Menu.create()!`, `MenuItem.createWithLabelAndType(label, MenuItemType.normal)!`, `setContextMenuTrigger(ContextMenuTrigger.rightClicked)`, `setVisible(true)`. Linux: StatusNotifierItem po D-Bus, `libayatana-appindicator3-dev` niepotrzebny. **GNOME bez rozszerzenia AppIndicator nie pokaże ikony** (log: `[nativeapi] SNI: no StatusNotifierWatcher found; tray icon may not appear`) [dowód, powtórzony w weryfikacji; kod: README]. Ubuntu ma to rozszerzenie domyślnie włączone [kod: P:tray_manager-0.9.2/README.md:59] |
 | **`launch_at_startup`** (wybór) | 0.6.0 / 2026-12-04 (Flutter ≥3.50) | MIT | Win/Linux/macOS | `LaunchAtLogin.isSupported()`, `LaunchAtLogin.createWithIdAndDisplayName(id, name)!`, `enable()/disable()/isEnabled`, `dispose()`. macOS: `SMAppService` od 13.0 (na starszych `isSupported()` = false). Na Flutter 3.47 pub rozwiązuje go do **0.0.1** (konflikt `win32_registry` z `device_info_plus` 13) [dowód] |
 | **`windows_single_instance`** (wybór) | 1.2.0 / 2026-06-16 | MIT | Windows | `ensureSingleInstance(args, 'flutchat', onSecondWindow: (args) {...})` — argumenty drugiej instancji (np. deep link) trafiają do pierwszej |
 | **`unix_single_instance`** (wybór) | 0.0.4 / 2024-04-29 | MIT | Linux, macOS | gniazdo unixowe w katalogu danych aplikacji; `if (!await unixSingleInstance(args, cmdProcessor)) exit(0);`. Druga instancja kończy się w <1 s z kodem 0 [dowód: Xvfb] |
-| `flutter_single_instance` | 2.0.0 | MIT | 6 | odrzucony: ciągnie `grpc`+`protobuf` i przypina `window_manager` (1.7.0 → `^0.5.0`) [pub] |
+| `flutter_single_instance` | 2.0.0 / 2026-12-09 | MIT | 6 | odrzucony: ciągnie `grpc`+`protobuf`. (Poprawka weryfikacji: tylko 1.7.0 przypinał `window_manager ^0.5.0`; 2.0.0 wymaga `^0.7.2`, czyli jest zgodny z wyborem [pub: pubspec 2.0.0].) |
 | `bitsdojo_window` / `system_tray` | 2023 | MIT | desktop | porzucone |
 | `hotkey_manager` | 0.4.1 (Flutter ≥3.50) | MIT | Android, Win, Linux, macOS | globalne skróty — backlog. Skróty w oknie: `Shortcuts`/`Actions` z SDK |
 
@@ -338,7 +357,7 @@ web: `(n)` w `document.title` i podmiana favicony przez `package:web` (zrobione 
 | **`app_links`** (wybór) | 7.2.2 / 2026-10-06 | Apache-2.0 | 6, wasm | `AppLinks().uriLinkStream`. Windows: rejestracja schematu w rejestrze przy instalacji; Linux: `.desktop` z `MimeType=x-scheme-handler/<schemat>`; w obu przypadkach link przychodzi jako argument nowego procesu → przekazać do pierwszej instancji (2.12) [niepotwierdzone na Windows] |
 | `uni_links` | 0.5.1 | BSD-2 | — | **discontinued** |
 | `protocol_handler` | 0.3.1 (Flutter ≥3.50) | MIT | bez Linux | odrzucony |
-| **`flutter_web_auth_2`** (wybór) | 6.1.0 / 2026-11-22 (Flutter ≥3.47) | MIT | 6, wasm | `FlutterWebAuth2.authenticate(url:, callbackUrlScheme:, options:)`. **Windows/Linux domyślnie przez WebView** (`desktop_webview_window` → WebKitGTK 4.1 / WebView2; Linux build: `libwebkit2gtk-4.1-dev`). Z `useWebview: false` callback musi być `http://localhost:{port}` [kod: P:flutter_web_auth_2-6.1.0/README.md] |
+| **`flutter_web_auth_2`** (wybór) | 6.1.0 / 2026-11-22 (Flutter ≥3.47) | MIT | 6, wasm | `FlutterWebAuth2.authenticate(url:, callbackUrlScheme:, options:)`. **Windows/Linux domyślnie przez WebView** (`desktop_webview_window` → WebKitGTK 4.1 / WebView2; Linux build: `libwebkit2gtk-4.1-dev`). Z `useWebview: false` callback musi być `http://localhost:{port}` [kod: P:flutter_web_auth_2-6.1.0/README.md:274]. Przy samym `useWebview: false` README pozwala podmienić `flutter_web_auth_2_desktop_webview` na stub przez `dependency_overrides` (git) i nie linkować WebKitGTK/WebView2 [kod: README:282-293] |
 | **`url_launcher`** (wybór) | 6.3.3 | BSD-3 | 6, wasm | linki zewnętrzne, wideokonferencje (URL z serwera) |
 | `flutter_appauth` | 13.3.0 | BSD-3 | Android, iOS, macOS | odrzucony (RC nie jest typowym dostawcą OIDC dla klienta) |
 | `webview_flutter` | 4.14.1 | BSD-3 | Android, iOS, macOS | ewentualnie później (UIKit, iframe apps). Brak Windows/Linux |
@@ -410,6 +429,11 @@ Kopia źródeł dowodu 3.50: `<katalog-roboczy>/flutter/proof350-src/` (pubspec,
 `launchUrl`, `createPeerConnection`, `Connectivity`, `PackageInfo`, `DeviceInfoPlugin`, `sha256`, `lookupMimeType`, `webcrypto`
 (SHA-256, AES-GCM keygen); w UI: `DropTarget`, `Math.tex`, `SvgPicture.network`, `CachedNetworkImage(httpHeaders:)`, `PhotoView`,
 `EmojiPicker`, `re_highlight`, `SuperListView` z `ListController.jumpToItem`, `Video(controller: VideoController(Player()))`, gen-l10n PL/EN.
+**Zastrzeżenie (weryfikacja):** wywołania API sieci/pamięci/powiadomień siedzą w `touchAll()`, które **nie jest wołane przy starcie**
+(tylko przycisk). Dowód potwierdza więc kompilację i linkowanie na 4 celach oraz start UI i `platformInit` (okno, tray, autostart,
+single instance), ale **nie** działanie w runtime: `FlutterSecureStorage.write`, `FlutterLocalNotificationsPlugin.initialize`,
+`AudioRecorder`, `FilePicker`, `Pasteboard`, `AppLinks`, `FlutterWebAuth2`, `createPeerConnection`, drift przez `driftDatabase()`
+z `PRAGMA key` w `setup:` (test szyfrowania używa bezpośrednio `sqlite3.open`, a test drift `NativeDatabase.memory()` bez klucza).
 Kod tylko-desktopowy (`window_manager`, `tray_manager`, `launch_at_startup`, single instance, `windows_taskbar`, `app_badge_plus`) i tylko-webowy
 (`package:web`) jest za importem warunkowym:
 ```dart
@@ -435,7 +459,7 @@ Testy: `test/sqlcipher_test.dart` (szyfrowanie sqlite3mc, drift na `NativeDataba
 | `flutter build apk --debug` | **OK** po `compileSdk = 37` + desugaring + JDK 21, 212 s | **OK** po tych samych zmianach (pierwsza próba 243 s z pobieraniem, ponowna 39 s) |
 | Uruchomienie Linux (Xvfb + `dbus-run-session`, 20 s) | start bez wyjątków, Impeller OpenGLES, `media_kit_libs_linux registered` | jak obok + `autostart=false` (launch_at_startup), druga instancja kończy się w 0 s z kodem 0 |
 | Uruchomienie web JS (headless Chrome) | — | silnik wstał (`flt-embedding` w DOM) |
-| Uruchomienie web wasm | — | **niesprawdzone** (headless Chrome zrzucił DOM przed startem; build jest poprawny) |
+| Uruchomienie web wasm | — | **OK (weryfikacja)**: headless Chrome pobrał `main.dart.wasm`, konsola „Skwasm will run in single-threaded mode”, zrzut ekranu pokazuje UI (tytuł PL z gen-l10n, `Math.tex`, avatar SVG z serwera RC na `localhost:3000`) |
 
 Rozmiary (debug, 3.50): APK **~278 MB** (wszystkie ABI, w środku libmpv i libwebrtc), bundle Linux **218 MB**, `build/web` 44 MB
 (JS, `main.dart.js` 4,7 MB) i 48 MB (wasm, `main.dart.wasm` 4,1 MB + fallback JS). Wydania release z `--split-per-abi` będą wielokrotnie
@@ -484,7 +508,13 @@ Konfliktów między hooks nie ma.
    vs `test`/`flutter_test` z 3.47), `window_manager` (`flutter_single_instance`).
 8. **KGP**: `flutter_webrtc` i `patrol` stosują Kotlin Gradle Plugin; przyszłe Flutter mają przestać to budować.
 9. Ostrzeżenie `flutter_local_notifications requires Android SDK version 37` pojawia się już przy `pub get`/budowie — nie ignorować.
-10. `--delete-conflicting-outputs` w build_runner 2.16+ jest ignorowane (komunikat „These options have been removed”).
+10. `--delete-conflicting-outputs` w build_runner 2.16+ jest ignorowane (komunikat „These options have been removed”)
+    [kod: P:build_runner-2.17.2/lib/src/build_runner.dart:118].
+11. (Weryfikacja) `flutter analyze` kończy się **kodem 1 także przy samych `info`** (proof350: 0 błędów, 0 ostrzeżeń, 80 info → `EXIT=1`)
+    [dowód]. Bramka CI musi albo mieć czysty kod, albo jawnie użyć `--no-fatal-infos`.
+12. (Weryfikacja) `package:flutter/material.dart` deprecated na 3.50 (TL;DR 11): 5 z 80 info w dowodzie to `deprecated_member_use`
+    (material, `GlobalMaterialLocalizations`, `GlobalCupertinoLocalizations`, `FirebaseMessaging.getToken`, `Database.dispose` → `close()` w sqlite3 3.x).
+13. (Weryfikacja) `hooks.user_defines` w pubspecu pakietu-członka workspace jest ignorowany bez ostrzeżenia (TL;DR 12).
 
 ### 3.5 Pakiety systemowe (Ubuntu 26.04 na pc-test)
 
@@ -503,10 +533,10 @@ Android: SDK Platform 37, build-tools 36, NDK 28.2.13676358, JDK 17–21.
 | Pakiet | iOS min | macOS min | Windows | Ryzyko |
 |---|---|---|---|---|
 | szablon Flutter | 15.0 | 12.0 | — | |
-| `firebase_core`/`firebase_messaging` | **15.0** | 10.15/**11.0** | firebase_core ma Windows, messaging nie | najwyższe minimum iOS |
+| `firebase_core`/`firebase_messaging` | **15.0** | podspec 10.15 (core) / 10.13 (messaging), SwiftPM **11.0** (oba `Package.swift`) [kod: P:firebase_*/macos] | firebase_core ma Windows, messaging nie | najwyższe minimum iOS |
 | `file_picker_darwin` | 14.0 | 10.13 | | |
 | `flutter_local_notifications` | 13.0 | 10.15 | tak (WinRT, wymaga GUID) | |
-| `window_manager`/`tray_manager`/`launch_at_startup` | — | **10.15** (build), autostart **13.0** (runtime) | tak (nativeapi) | nowa biblioteka C++, mało przetestowana na Windows [niepotwierdzone] |
+| `window_manager`/`tray_manager`/`launch_at_startup` | — (ale `cnativeapi` kompiluje się też na iOS, jeśli nie ma `skip_platforms`) | **10.15** (build), autostart **13.0** (runtime) [kod: P:launch_at_startup-0.6.0/README.md:72] | tak (nativeapi, kompilacja C++17 w hooku → Visual Studio) | nowa biblioteka C++, mało przetestowana na Windows [niepotwierdzone] |
 | `media_kit_libs_*_video` | 9.0 | 10.9 | tak (libmpv DLL) | |
 | `record_darwin` | 12.0 | 10.15 | tak | |
 | `flutter_webrtc` | 13.0 | 10.15 | tak | |
@@ -523,6 +553,13 @@ Pierwszy build iOS/macOS zrobić jak najwcześniej (zadanie T0.4), bo tu jest na
 ---
 
 ## 5. Architektura
+
+> **Uwaga weryfikacji (2026-12-22):** układ pakietów z 5.2 i zadania z rozdz. 6 są **nieaktualne względem repo**. Obowiązuje
+> `docs/PLAN.md`: aplikacja w korzeniu repo (korzeń = workspace root), pakiety `packages/rc_core` (modele + kontrakty), `rc_rest`,
+> `rc_realtime`, `rc_data` (drift + repozytoria + sync), `rc_ui` (Flutter: motywy, komponenty, renderer). Nie ma `apps/`, `fc_platform`,
+> `fc_feature_*`, `rc_domain`, `rc_store`. Zasady z 5.1, granice z 5.3 i strategia testów z 5.5 przenoszą się na ten układ
+> (`rc_core` ≈ `rc_models` + interfejsy z `rc_domain`). Wynikające stąd wymagania: `hooks.user_defines` (sqlite3mc, cnativeapi) muszą być
+> w **głównym** `pubspec.yaml`; w chwili weryfikacji ich tam nie ma (szyfrowanie bazy nie jest włączone).
 
 ### 5.1 Zasady
 1. Logika protokołu RC w **czystym Darcie** (bez Fluttera), testowalna na VM i działająca na web.
@@ -655,6 +692,16 @@ testy pakietu; nie zmienia `pubspec.yaml` innych pakietów bez zadania. Kolejno�
 | T2.3 | Feature rooms + shell responsywny | fc_feature_rooms, app | T2.1 | golden 3 szerokości |
 | T2.4 | Feature chat: lista (wzorzec 2.6), kompozytor, wysyłanie offline | fc_feature_chat | T2.1, T1.6 | e2e na serwerze testowym |
 
+**Ocena równoległości (weryfikacja)** — dotyczy tej tabeli, ale te same ryzyka mają zadania z `docs/PLAN.md`:
+1. Ścieżka krytyczna T0.1 → T0.3 → T1.1 → {T1.2, T1.3, T1.4, T1.6}: cztery zadania T1 czekają na komplet DTO. Równolegle od razu idzie tylko
+   T1.5. Lepiej zamrozić minimalne modele i interfejsy w T0 (tak zrobił PLAN: `rc_core` w f0), a resztę DTO dokładać w zadaniach.
+2. `tools/fake_rc_server` nie ma właściciela, a T1.2 i T2.1 testują „na fake serwerze”. Potrzebne osobne zadanie (albo przypisanie do T0.3).
+3. Kompozycja aplikacji (router, `RepositoryProvider`, `main.dart`) jest wspólna dla T0.2, T2.2, T2.3 i T2.4: konflikty przy scalaniu.
+   Rozwiązanie: T2.3 jako właściciel shella i routera, pozostałe zadania dodają trasy przez jedną funkcję rejestrującą w swoim pakiecie.
+4. `hooks.user_defines` w T0.2 („w app”) zadziała tylko, jeśli app jest korzeniem workspace (TL;DR 12).
+5. `build_runner --workspace` i `pub get` piszą do wspólnych `.dart_tool/` i `pubspec.lock`: agenci równoległi muszą mieć osobne
+   kopie robocze (worktree/klon), a zmiany zależności (lock) scala jedna osoba [wniosek, niepotwierdzone testem].
+
 Backlog stosu (kolejne funkcje, odhaczane): pliki i obrazy (2.8–2.9), notatki głosowe (2.10), powiadomienia lokalne + tray (2.11–2.12),
 push mobile (05), deep linki (2.13), OAuth (2.13, najpierw potwierdzić redirect), KaTeX, port message-parser, E2EE (`webcrypto`, 05), VoIP (`flutter_webrtc`).
 
@@ -665,6 +712,7 @@ push mobile (05), deep linki (2.13), OAuth (2.13, najpierw potwierdzić redirect
 | Obszar | Wybór | Wersja | Odrzucone |
 |---|---|---|---|
 | SDK | Flutter 3.50.x / Dart 3.14 przez FVM | 3.50.3–3.50.4 | 3.47.4 |
+| Widżety Material (weryfikacja) | material_ui (+ cupertino_ui przy potrzebie) | 1.14.0 / 1.1.8 | `package:flutter/material.dart` (deprecated w 3.50) |
 | Stan | flutter_bloc + bloc_concurrency + equatable | 9.1.4 / 0.3.2 / 3.0.0 | riverpod, get_it |
 | Nawigacja | go_router | 18.2.1 | auto_route |
 | HTTP / WS | dio / web_socket_channel | 5.11.1 / 3.0.3 | http, dart_meteor |
@@ -684,3 +732,66 @@ push mobile (05), deep linki (2.13), OAuth (2.13, najpierw potwierdzić redirect
 | L10n | gen-l10n + intl | 0.20.3 | slang, easy_localization |
 | Testy | flutter_test, bloc_test, mocktail, integration_test, patrol (mobile), alchemist, shelf | 10.0.2 / 1.0.5 / 4.12.0 / 0.15.0 | golden_toolkit (discontinued) |
 | Monorepo | pub workspaces (+ opcjonalnie melos 8.11.1) | | |
+
+---
+
+## Weryfikacja (2026-12-22, niezależny weryfikator)
+
+Metoda: ponowne uruchomienie dowodu na kopii `~/flutchat-research/v04/` (pc-test, Flutter 3.50.3 z FVM, Dart 3.14.3), zapytania do
+pub.dev API (pubspec konkretnych wersji, tagi), odczyt pub-cache i źródeł Fluttera, własne wywołania na serwerze RC 9.1.2 (konto alice,
+własny pokój prywatny `r-stos-files` z plikiem testowym 1×1 PNG; sesja wylogowana własnym `logout`).
+
+**Sprawdzone i potwierdzone**
+1. `flutter pub get --enforce-lockfile` na proof350: OK, lock 268 pakietów (z `webcrypto`) [dowód].
+2. `flutter analyze`: 0 błędów, 0 ostrzeżeń, 80 info (28 `public_member_api_docs`, 13 `unnecessary_type_name_in_constructor`) [dowód].
+3. `flutter test`: 4/4 OK, `sqlite3 3.54.1`, `PRAGMA cipher` → `{chacha20: chacha20}`, nagłówek pliku ≠ `SQLite format 3` [dowód].
+4. `flutter build linux --debug`: OK (54 s); w `bundle/lib` są `libsqlite3mc.so`, `libbssl_dart.so`, `libcnativeapi.so`, `libwebrtc.so`; bundle 224 MB [dowód].
+5. Start pod Xvfb + `dbus-run-session`: `autostart=false`, log SNI o braku StatusNotifierWatcher, druga instancja `EXIT=0` po 0 s [dowód].
+6. `flutter build web` OK (32 s, „Wasm dry run succeeded”), `flutter build web --wasm` OK (28 s), build web 48 MB [dowód].
+7. Wasm startuje w headless Chrome (wcześniej niesprawdzone) [dowód: zrzut ekranu].
+8. APK dowodu: `compileSdkVersion='37'`, `targetSdkVersion='36'`, rozmiar 284 902 658 B (~285 MB) [dowód: `aapt2 dump badging`].
+9. Domyślne Android 3.47.4 i 3.50.3: compileSdk 36, minSdk 24, targetSdk 36, NDK 28.2.13676358 [kod: flutter_tools FlutterExtension.kt:23-42].
+10. Szablon: `IPHONEOS_DEPLOYMENT_TARGET = 15.0`, `MACOSX_DEPLOYMENT_TARGET = 12.0` [kod: templates 3.50.3].
+11. `flutter_local_notifications` 23.2.0: `compileSdk = 37`, `desugar_jdk_libs:2.1.4`, README: compileSdk 37 minimum [kod].
+12. Stable 3.50.4 / Dart 3.14.4 (2026-12-21), 3.50.3 / Dart 3.14.3, beta 3.52.0-0.2.pre [dok: releases_linux.json].
+13. Wersje, daty i tagi platform wszystkich pakietów z tabel 2.x (≈60 pakietów) zgodne z pub.dev; `flutter_bloc` ≥9.1.3, `bloc_test` 10.0.2,
+    `very_good_analysis` 11.1.0, `window_manager`/`tray_manager`/`launch_at_startup` najnowsze wymagają Dart ^3.14 [pub].
+14. EOL/discontinued: `sqlite3_flutter_libs 0.6.0+eol`, `sqlcipher_flutter_libs 0.7.0+eol`, `macros`, `flutter_markdown`,
+    `flutter_adaptive_scaffold`, `golden_toolkit`, `flutter_app_badger` [pub].
+15. Konflikty: `desktop_drop` 0.9 ↔ `cross_file`, 0.8.1–0.8.4 ↔ `dbus` (przez `nm`), `launch_at_startup` 0.5.1 `win32_registry ^2` ↔
+    `device_info_plus` ≥13 `^3`, `build_runner` ≥2.16.2 `analyzer >=14.3` [pub].
+16. `/avatar/<user>`, `?format=png`, `?format=jpeg&size=64`, `/avatar/room/<rid>` → `image/svg+xml`, `ACAO: *` [serwer].
+17. `/file-upload/<id>/<name>`: bez auth 403; nagłówki 200; `?rc_uid&rc_token` 200; cookie `rc_uid`/`rc_token` 200; `OPTIONS` z `Origin` → 403 [serwer].
+18. Preflight `/api/v1/me`: 200, `Access-Control-Allow-Headers` dokładnie jak w 2.2 (bez `X-Request-Id`), metody jak w 2.2; `GET` ma `ACAO: *` [serwer; kod: S:…/middlewares/cors.ts:5-60].
+19. `API_Enable_CORS` domyślnie `false` [kod: S:apps/meteor/server/settings/general.ts:24]; compose ustawia `true` i `API_CORS_Origin: "*"` [kod: docker/rocketchat/compose.yml:49-50].
+20. `md` z `seeddm0002`/`0003`/`0004` dokładnie jak w 2.7; `emoji-custom.list` → `{"emojis":{"update":[],"remove":[]},"success":true}` [serwer].
+21. `image_preview` w załączniku obrazu to base64 JPEG [serwer: `rooms.mediaConfirm` w `r-stos-files`].
+22. API: `window_manager` 0.7.2 ma `legacy.dart` (stare API, deprecated); `launch_at_startup` 0.6.0 `SMAppService` od macOS 13; `tray_manager` 0.9.2 SNI; `file_picker` 13.6.3 statyczne `pickFiles` → pusta lista przy anulowaniu, brak `allowMultiple`/`withData`; `FirebaseMessaging.getToken` deprecated („Use register() and onRegistered”) [kod + dowód: analyze].
+23. `record` 7.2.0 na Linuksie wymaga `parecord`, `pactl`, `ffmpeg`; `flutter_secure_storage` web tylko https/localhost; Windows DPAPI [kod].
+24. `sqlite3` 3.9.3 `doc/hook.md`: `source: sqlite3mc`, `url_pattern`, ostrzeżenie o cichym fallbacku do systemowego SQLite [kod].
+25. JDK 25 na pc-test bez `javac`, JDK 21 z `javac` [dowód].
+26. Użytkownik: `flutter_bloc` w 27 pubspecach (z flutchat), `riverpod` w 3 [kod].
+
+**Poprawione (błędy lub luki)**
+- `EMOJI` nie zawsze ma tylko `shortCode`: wariant `{"value":null,"unicode":"👋"}` istnieje na serwerze (2.7).
+- `flutter_single_instance` 2.0.0 nie przypina już `window_manager ^0.5.0` (2.12).
+- `connectivity_plus` nie zależy od `dbus` wprost, tylko przez `nm` (2.9).
+- Wasm: z „niesprawdzone” na potwierdzone (TL;DR 2, 3.2).
+- Dodano: deprecjacja `package:flutter/material.dart` → `material_ui` (TL;DR 11), `user_defines` tylko w korzeniu workspace (TL;DR 12),
+  `cnativeapi` kompilowany na Android/iOS i `skip_platforms` (TL;DR 13), `flutter analyze` z kodem 1 przy info (3.4), zastrzeżenie, że
+  dowód nie wykonuje API w runtime (3.1), układ 5.2/6 nieaktualny względem `docs/PLAN.md`, ocena równoległości (6).
+- `libsecret-1-dev` jest już na pc-test (2.4).
+
+**Niesprawdzone (pozostaje do potwierdzenia)**
+- Buildy iOS, macOS, Windows (w tym kompilacja `cnativeapi` hookiem na MSVC/Xcode), entitlements.
+- `build_runner build --workspace` ~21 s i `ws/` z `build_runner` (sprawdzono tylko `pub get` i `dart test` w `ws/`).
+- Działanie w runtime: secure storage (także błąd bez Secret Service), powiadomienia, nagrywanie, file picker, drop, schowek, deep linki, OAuth.
+- `super_sliver_list`: odwrócona lista i skok do odległej wiadomości (tylko kompilacja).
+- Format raw key `x'hex'` dla sqlite3mc; `driftDatabase()` z `setup: PRAGMA key` (szyfrowanie sprawdzone tylko na `sqlite3.open`).
+- Wpływ COOP/COEP na obrazy z serwera RC; wsparcie kategorii własnych w `emoji_picker_flutter`.
+- Rozmiary release i `--split-per-abi`; licencja libmdk (fvp).
+- Stan dowodu na Flutter 3.47.4 (nie powtarzany: użytkownik przyjął 3.50.3, repo ma `.fvmrc` 3.50.3).
+
+**Sekrety:** przeszukano `docs/` i `test/fixtures/` pod kątem haseł z `.env` (dosłownie), tokenów 43-znakowych, `rc_token=`,
+`X-Auth-Token:`, `authToken`/`hashedToken`, hashy bcrypt: brak trafień. Jedyne 43-znakowe ciągi (`docs/research/05-…md:700,740`)
+to syntetyczne wektory testowe JWK (bajty 0x20–0x3F, 0x60–0x7F), nie sekrety.
