@@ -52,6 +52,8 @@ class Harness {
 
   MessageRepository get messages => account.messages;
   RoomRepository get rooms => account.rooms;
+  ThreadRepository get threads => account.threads;
+  MessageOperations get operations => account.operations;
   RcDatabase get db => account.database;
 
   Future<void> idle() => account.whenIdle();
@@ -83,6 +85,13 @@ class Harness {
       db.messages,
     )..where((m) => m.rid.equals(rid))).get())
       decodeMessage(row),
+  ];
+
+  Future<ThreadSnapshot> thread(String rid, String threadId) =>
+      threads.watchThread(rid, threadId).first;
+
+  Future<List<String>> replyTexts(String rid, String threadId) async => [
+    for (final m in (await thread(rid, threadId)).replies) m.text,
   ];
 
   Future<RoomSyncRow?> roomSync(String rid) => (db.select(

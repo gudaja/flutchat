@@ -573,6 +573,191 @@ class DioRestApi implements RcRestApi {
 
   /// Zamyka klienta HTTP.
   void close() => _http.close();
+
+  // --- Wątki, dyskusje i operacje na wiadomościach (zadanie f3-watki) ---------------------
+
+  /// Strona z przesunięciem: `count` przycięty jak na serwerze, `offset` nie mniejszy od zera.
+  Map<String, String> _page(int count, int offset) => {
+    'count': '${_pageSize(count)}',
+    'offset': '${offset < 0 ? 0 : offset}',
+  };
+
+  MessagePage _messagePage(
+    String endpoint,
+    Json json, {
+    String key = 'messages',
+    bool withTotal = true,
+  }) => _parse(
+    endpoint,
+    () => (
+      messages: _list(json[key]).map(Message.fromJson).toList(),
+      total: withTotal ? (json['total'] as num?)?.toInt() : null,
+    ),
+  );
+
+  /// Serwer sortuje rosnąco po `ts`; od najnowszej przez `sort={"ts":-1}`.
+  @override
+  Future<MessagePage> threadMessages(
+    String threadId, {
+    int count = 50,
+    int offset = 0,
+    bool newestFirst = true,
+  }) async {
+    final json = await _get('chat.getThreadMessages', {
+      'tmid': threadId,
+      ..._page(count, offset),
+      'sort': newestFirst ? '{"ts":-1}' : '{"ts":1}',
+    });
+    return _messagePage('chat.getThreadMessages', json);
+  }
+
+  /// Usunięte są wybierane po czasie usunięcia, więc odpowiedź zmieniona dawno, a usunięta
+  /// po [since], też tu jest.
+  @override
+  Future<ThreadChanges> threadChanges(
+    String threadId, {
+    required DateTime since,
+  }) async {
+    final json = await _get('chat.syncThreadMessages', {
+      'tmid': threadId,
+      'updatedSince': since.toUtc().toIso8601String(),
+    });
+    return _parse('chat.syncThreadMessages', () {
+      final messages = json['messages']! as Json;
+      return (
+        updated: _list(messages['update']).map(Message.fromJson).toList(),
+        removed: _list(messages['remove'])
+            .map(
+              (item) => (
+                id: item['_id']! as String,
+                deletedAt: item['_deletedAt'] == null
+                    ? null
+                    : const RcDateConverter().fromJson(item['_deletedAt']!),
+              ),
+            )
+            .toList(),
+      );
+    });
+  }
+
+  /// Wszystkie wątki to brak parametru `type` (serwer odrzuca `type=all`).
+  @override
+  Future<MessagePage> threads(
+    String rid, {
+    ThreadFilter filter = ThreadFilter.all,
+    String? text,
+    int count = 25,
+    int offset = 0,
+  }) async {
+    final json = await _get('chat.getThreadsList', {
+      'rid': rid,
+      ..._page(count, offset),
+      if (filter != ThreadFilter.all) 'type': filter.name,
+      if (text != null && text.trim().isNotEmpty) 'text': text.trim(),
+    });
+    return _messagePage('chat.getThreadsList', json, key: 'threads');
+  }
+
+  @override
+  Future<void> readThread(String threadId) =>
+      _post('chat.readThread', {'tmid': threadId});
+
+  @override
+  Future<void> followThread(String threadId, {required bool follow}) => _post(
+    follow ? 'chat.followMessage' : 'chat.unfollowMessage',
+    {'mid': threadId},
+  );
+
+  @override
+  Future<void> pinMessage(String messageId, {required bool pinned}) => _post(
+    pinned ? 'chat.pinMessage' : 'chat.unPinMessage',
+    {'messageId': messageId},
+  );
+
+  @override
+  Future<void> starMessage(String messageId, {required bool starred}) => _post(
+    starred ? 'chat.starMessage' : 'chat.unStarMessage',
+    {'messageId': messageId},
+  );
+
+  @override
+  Future<void> markUnreadFrom(String messageId) =>
+      _post('subscriptions.unread', {
+        'firstUnreadMessage': {'_id': messageId},
+      });
+
+  @override
+  Future<void> reportMessage(String messageId, String description) => _post(
+    'chat.reportMessage',
+    {'messageId': messageId, 'description': description},
+  );
+
+  Future<MessagePage> _roomList(
+    String endpoint,
+    String rid,
+    int count,
+    int offset,
+  ) async {
+    final json = await _get(endpoint, {'roomId': rid, ..._page(count, offset)});
+    return _messagePage(endpoint, json);
+  }
+
+  @override
+  Future<MessagePage> pinnedMessages(
+    String rid, {
+    int count = 25,
+    int offset = 0,
+  }) => _roomList('chat.getPinnedMessages', rid, count, offset);
+
+  @override
+  Future<MessagePage> starredMessages(
+    String rid, {
+    int count = 25,
+    int offset = 0,
+  }) => _roomList('chat.getStarredMessages', rid, count, offset);
+
+  @override
+  Future<MessagePage> mentionedMessages(
+    String rid, {
+    int count = 25,
+    int offset = 0,
+  }) => _roomList('chat.getMentionedMessages', rid, count, offset);
+
+  @override
+  Future<MessagePage> searchMessages(
+    String rid,
+    String text, {
+    int count = 25,
+    int offset = 0,
+  }) async {
+    final json = await _get('chat.search', {
+      'roomId': rid,
+      'searchText': text,
+      ..._page(count, offset),
+    });
+    return _messagePage('chat.search', json, withTotal: false);
+  }
+
+  @override
+  Future<Room> createDiscussion({
+    required String parentRid,
+    required String name,
+    String? parentMessageId,
+    String? reply,
+    List<String> users = const [],
+  }) async {
+    final json = await _post('rooms.createDiscussion', {
+      'prid': parentRid,
+      't_name': name,
+      'pmid': ?parentMessageId,
+      if (reply != null && reply.isNotEmpty) 'reply': reply,
+      if (users.isNotEmpty) 'users': users,
+    });
+    return _parse(
+      'rooms.createDiscussion',
+      () => Room.fromJson(json['discussion']! as Json),
+    );
+  }
 }
 
 /// Lista obiektów JSON; brak pola to pusta lista.

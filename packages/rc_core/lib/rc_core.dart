@@ -3,10 +3,12 @@ library;
 
 export 'src/cancellation.dart';
 export 'src/contracts/media.dart';
+export 'src/contracts/message_operations.dart';
 export 'src/contracts/realtime.dart';
 export 'src/contracts/repositories.dart';
 export 'src/contracts/rest_api.dart';
 export 'src/contracts/session_store.dart';
+export 'src/contracts/threads.dart';
 export 'src/errors.dart';
 export 'src/ids.dart';
 export 'src/json.dart';

@@ -603,6 +603,33 @@ void main() {
       );
 
       test(
+        'nowa wiadomość z tego samego ms co płot: rozstrzyga serwer',
+        () async {
+          h.realtime.connect();
+          await h.idle();
+          expect(h.server.count('history'), 1);
+          // Zegar serwera stoi: nowa wiadomość ma ms usunięć, od których stanął płot.
+          h.server.step = 0;
+          final fresh = h.server.post('r1', 'w tym samym ms');
+          expect(fresh.ts, h.server.trash[posted.first.id]!.deletedAt);
+          await h.idle();
+          expect(h.server.calls, contains('message ${fresh.id}'));
+          expect(await h.timelineTexts('r1'), [
+            'w tym samym ms',
+            'w7',
+            'w6',
+            'w5',
+          ]);
+          // Usunięta w luce z tego samego ms nie wraca.
+          h.realtime.emit(
+            MessageChanged(posted[4].copyWith(updatedAt: fresh.ts)),
+          );
+          await h.idle();
+          expect(await h.local(posted[4].id), isNull);
+        },
+      );
+
+      test(
         'kolejne uzupełnienie omija grupę zamiast znów pobierać pokój',
         () async {
           h.realtime.connect();
@@ -621,6 +648,38 @@ void main() {
         },
       );
     });
+
+    test(
+      'odpowiedź w wątku usunięta w luce nie wraca spóźnionym zdarzeniem',
+      () async {
+        h = Harness(
+          config: const SyncConfig(
+            syncPageSize: 3,
+            historyPageSize: 20,
+            retryDelay: Duration(milliseconds: 5),
+          ),
+        );
+        h.server.addRoom('r1');
+        final parent = h.server.post('r1', 'rodzic');
+        final replies = [
+          for (var i = 0; i < 5; i++)
+            h.server.post('r1', 'o$i', threadId: parent.id),
+        ];
+        await h.connect();
+        await h.messages.openRoom('r1');
+        await h.idle();
+        h.realtime.disconnect();
+        h.server.removeMany('r1', [
+          for (final m in replies) m.id,
+        ], sameTime: true);
+        h.realtime.connect();
+        await h.idle();
+        expect(h.server.count('history'), 2);
+        h.realtime.emit(MessageChanged(replies.last));
+        await h.idle();
+        expect(await h.local(replies.last.id), isNull);
+      },
+    );
 
     test('rozmiar strony przycięty do 100 jak w REST', () async {
       h = Harness(

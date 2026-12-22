@@ -93,21 +93,61 @@ void main() {
       return rid;
     }
 
-    Future<_Alice> alice({Duration latency = Duration.zero}) async {
-      final client = await _Alice.create(aliceSession!, aliceRest, settings);
+    Future<_Alice> alice({
+      Duration latency = Duration.zero,
+      SyncConfig config = const SyncConfig(),
+    }) async {
+      final client = await _Alice.create(
+        aliceSession!,
+        aliceRest,
+        settings,
+        config: config,
+      );
       client.proxy.latency = latency;
       addTearDown(client.dispose);
       await client.start();
       return client;
     }
 
-    Future<Message> bobSends(String rid, String text, {String? threadId}) =>
-        bobRest.sendMessage(
-          id: newRcId(),
-          rid: rid,
-          text: text,
-          threadId: threadId,
-        );
+    Future<Message> bobSends(
+      String rid,
+      String text, {
+      String? threadId,
+      bool showInChannel = false,
+    }) => bobRest.sendMessage(
+      id: newRcId(),
+      rid: rid,
+      text: text,
+      threadId: threadId,
+      showInChannel: showInChannel,
+    );
+
+    /// Otwarty wątek w bazie alice równy wszystkim odpowiedziom z REST.
+    Future<void> threadInSync(
+      _Alice a,
+      String rid,
+      String threadId,
+    ) => _eventually('wątek $threadId', () async {
+      final threads = a.account.threads;
+      while (await threads.loadOlderReplies(rid, threadId)) {}
+      final snapshot = await threads.watchThread(rid, threadId).first;
+      final local = [
+        for (final m in snapshot.replies)
+          if (m.delivery == DeliveryStatus.sent) '${m.id} ${_shape(m)}',
+      ];
+      final page = await aliceRest.threadMessages(
+        threadId,
+        count: 100,
+        newestFirst: false,
+      );
+      final remote = [for (final m in page.messages) '${m.id} ${_shape(m)}'];
+      final parent = await aliceRest.message(threadId);
+      if (snapshot.parent == null ||
+          _shape(snapshot.parent!) != _shape(parent!)) {
+        return 'rodzic: lokalnie ${snapshot.parent}, serwer $parent';
+      }
+      return '$local' == '$remote' ? null : 'lokalnie $local\nserwer $remote';
+    }, logs: a.logs);
 
     /// Oś w bazie alice równa pełnej historii z REST.
     Future<void> inSync(_Alice a, String rid, {Duration timeout = _wait}) =>
@@ -117,6 +157,189 @@ void main() {
           timeout: timeout,
           logs: a.logs,
         );
+
+    test(
+      'wątek: odpowiedź przed otwarciem, strony, przerwa, liczniki',
+      () async {
+        final rid = await newGroup('watek');
+        final parent = await bobSends(rid, 'rodzic');
+        for (var i = 0; i < 5; i++) {
+          await bobSends(rid, 'odpowiedź $i', threadId: parent.id);
+        }
+        final a = await alice(config: const SyncConfig(threadPageSize: 2));
+        await a.account.messages.openRoom(rid);
+        await inSync(a, rid);
+        final threads = a.account.threads;
+
+        // Odpowiedź na żywo przed otwarciem wątku: zapisana, ale wątek bez okna jej nie pokazuje.
+        final early = await bobSends(
+          rid,
+          'przed otwarciem',
+          threadId: parent.id,
+        );
+        await _eventually(
+          'odpowiedź na żywo',
+          () async => await a.local(early.id) == null ? 'brak' : null,
+        );
+        expect(
+          (await threads.watchThread(rid, parent.id).first).loaded,
+          isFalse,
+        );
+        await threads.openThread(rid, parent.id);
+        addTearDown(() => threads.closeThread(rid, parent.id));
+        await threadInSync(a, rid, parent.id);
+        await inSync(a, rid);
+
+        // Alice odpowiada (obserwuje wątek) i pokazuje odpowiedź na kanale.
+        await a.account.messages.send(
+          rid,
+          'od alice',
+          threadId: parent.id,
+          showInChannel: true,
+        );
+        await threadInSync(a, rid, parent.id);
+        await inSync(a, rid);
+
+        // Przerwa: zmiany w wątku uzupełnia chat.syncThreadMessages.
+        await a.cut();
+        final replies = await aliceRest.threadMessages(parent.id);
+        final edited = replies.messages.firstWhere((m) => m.author.id != a.me);
+        await bobRest.updateMessage(rid: rid, id: edited.id, text: 'po edycji');
+        final removed = replies.messages.lastWhere(
+          (m) => m.author.id != a.me && m.id != edited.id,
+        );
+        await bobRest.deleteMessage(rid: rid, id: removed.id);
+        await bobSends(rid, 'w przerwie', threadId: parent.id);
+        await a.restore();
+        await threadInSync(a, rid, parent.id);
+        await inSync(a, rid);
+        expect(a.rest.calls['threadChanges'], greaterThan(0));
+
+        // Nieprzeczytany wątek z serwera, przeczytanie lokalnie od razu.
+        await threads.closeThread(rid, parent.id);
+        await bobSends(rid, 'nowa dla alice', threadId: parent.id);
+        await _eventually('wątek nieprzeczytany', () async {
+          final entry = await a.account.rooms.watchRoom(rid).first;
+          return entry?.isThreadUnread(parent.id) ?? false
+              ? null
+              : '${entry?.subscription.unreadThreads}';
+        });
+        await threads.markThreadRead(rid, parent.id);
+        expect(
+          (await a.account.rooms.watchRoom(rid).first)!.isThreadUnread(
+            parent.id,
+          ),
+          isFalse,
+        );
+        final subscription = (await aliceRest.subscriptions()).updated
+            .firstWhere((s) => s.rid == rid);
+        expect(subscription.unreadThreads, isNot(contains(parent.id)));
+
+        // Przestaje obserwować: rodzic bez alice w `replies`, także lokalnie.
+        await threads.setFollowing(parent.id, following: false);
+        await _eventually('bez obserwowania', () async {
+          final local = await a.local(parent.id);
+          final remote = await aliceRest.message(parent.id);
+          return remote!.threadParticipants.contains(a.me) ||
+                  local!.threadParticipants.contains(a.me)
+              ? 'nadal obserwuje'
+              : null;
+        });
+        a.expectNoErrors();
+      },
+    );
+
+    test('okno skoku: dawna wiadomość, potem połączenie z osią', () async {
+      final rid = await newGroup('okno');
+      final posted = [for (var i = 0; i < 16; i++) await bobSends(rid, 'w$i')];
+      final a = await alice(config: const SyncConfig(historyPageSize: 4));
+      await a.account.messages.openRoom(rid);
+      await _eventually(
+        'najnowsza strona',
+        () async =>
+            (await a.account.messages.watchTimeline(rid).first).length == 4
+            ? null
+            : 'oś',
+      );
+
+      final window = await a.account.operations.openWindow(rid, posted[2].id);
+      addTearDown(window.close);
+      var snapshot = await window.watch().first;
+      expect(snapshot.joined, isFalse);
+      expect(snapshot.messages.map((m) => m.id), contains(posted[2].id));
+      // Oś pokoju nie ma luki: okno jest osobno.
+      expect(
+        (await a.account.messages.watchTimeline(rid).first).map((m) => m.text),
+        ['w15', 'w14', 'w13', 'w12'],
+      );
+      // Na żywo w oknie: edycja wiadomości z okna.
+      await bobRest.updateMessage(rid: rid, id: posted[2].id, text: 'w2 nowa');
+      await _eventually('edycja w oknie', () async {
+        final current = await window.watch().first;
+        return current.messages.any((m) => m.text == 'w2 nowa') ? null : 'brak';
+      });
+      while (await window.loadNewer()) {}
+      snapshot = await window.watch().first;
+      expect(snapshot.joined, isTrue);
+      final timeline = await a.account.messages.watchTimeline(rid).first;
+      final texts = timeline.map((m) => m.text).toList();
+      expect(texts.first, 'w15');
+      expect(texts, contains('w2 nowa'));
+      expect(texts.indexOf('w2 nowa'), texts.length - 1 - (texts.length - 14));
+      await inSync(a, rid);
+      a.expectNoErrors();
+    });
+
+    test(
+      'operacje: gwiazdka, nieprzeczytane od wiadomości, dyskusja',
+      () async {
+        final rid = await newGroup('operacje');
+        final message = await bobSends(rid, 'ważna');
+        await bobSends(rid, 'dalsza');
+        final a = await alice();
+        await a.account.messages.openRoom(rid);
+        await inSync(a, rid);
+        await a.account.rooms.markRead(rid);
+        final ops = a.account.operations;
+
+        await ops.setStarred(message.id, starred: true);
+        expect((await a.local(message.id))!.starred.map((u) => u.id), [a.me]);
+        // Alice nie jest właścicielem: bez `pin-message`.
+        await expectLater(
+          ops.setPinned(message.id, pinned: true),
+          throwsA(isA<RcForbiddenException>()),
+        );
+        expect((await a.local(message.id))!.pinned, isFalse);
+
+        await ops.markUnreadFrom(message.id);
+        await _eventually('nieprzeczytane od wiadomości', () async {
+          final entry = await a.account.rooms.watchRoom(rid).first;
+          final sub = entry!.subscription;
+          // Serwer ustawia `ls` tuż przed wiadomością i `unread: 1` niezależnie od ich liczby.
+          return sub.alert && sub.unread == 1 ? null : 'unread ${sub.unread}';
+        });
+
+        final discussion = await ops.createDiscussion(
+          parentRid: rid,
+          name: 'f2-sync-dyskusja-${newRcId().substring(0, 6).toLowerCase()}',
+          parentMessageId: message.id,
+          reply: 'zaczynam',
+        );
+        // Usunięcie grupy usuwa też jej dyskusje.
+        expect(await a.roomIds(), contains(discussion));
+        final room = (await a.account.rooms.watchRoom(discussion).first)!.room!;
+        expect(room.parentRoomId, rid);
+        await inSync(a, rid);
+        final timeline = await a.account.messages.watchTimeline(rid).first;
+        expect(
+          timeline.any((m) => m.systemType == 'discussion-created'),
+          isTrue,
+        );
+        await ops.setStarred(message.id, starred: false);
+        await inSync(a, rid);
+        a.expectNoErrors();
+      },
+    );
 
     test('wysyłka, odbiór, edycja, usunięcie i reakcja na żywo', () async {
       final rid = await newGroup('zywo');
@@ -420,13 +643,14 @@ void main() {
 // --- Alice: konto z synchronizacją ---------------------------------------------
 
 class _Alice {
-  _Alice._(this.proxy, this.rest, this.realtime, this.logs);
+  _Alice._(this.proxy, this.rest, this.realtime, this.logs, this.me);
 
   static Future<_Alice> create(
     Session session,
     RcRestApi rest,
-    ServerSettings settings,
-  ) async {
+    ServerSettings settings, {
+    SyncConfig config = const SyncConfig(),
+  }) async {
     final proxy = await _Proxy.start(session.baseUrl);
     final logs = <String>[];
     final realtime = DdpRealtime(
@@ -435,13 +659,14 @@ class _Alice {
       log: logs.add,
     );
     final counting = _CountingRest(rest);
-    final client = _Alice._(proxy, counting, realtime, logs);
+    final client = _Alice._(proxy, counting, realtime, logs, session.userId);
     client.account = SyncedAccount(
       session: session,
       rest: counting,
       realtime: realtime,
       settings: settings,
       executor: NativeDatabase.memory(),
+      config: config,
       onError: (error, stackTrace) => client.errors.add('$error\n$stackTrace'),
     );
     client._statuses = realtime.statusChanges.listen(client.statuses.add);
@@ -453,6 +678,7 @@ class _Alice {
   final DdpRealtime realtime;
   late final SyncedAccount account;
   final List<String> logs;
+  final String me;
   final errors = <String>[];
   final statuses = <RealtimeStatus>[];
   StreamSubscription<RealtimeStatus>? _statuses;
@@ -797,6 +1023,140 @@ class _CountingRest implements RcRestApi {
   Future<CustomEmojiChanges> customEmojis({DateTime? updatedSince}) => _count(
     'customEmojis',
     () => _inner.customEmojis(updatedSince: updatedSince),
+  );
+
+  // --- Wątki, dyskusje i operacje na wiadomościach ---
+
+  @override
+  Future<MessagePage> threadMessages(
+    String threadId, {
+    int count = 50,
+    int offset = 0,
+    bool newestFirst = true,
+  }) => _count(
+    'threadMessages',
+    () => _inner.threadMessages(
+      threadId,
+      count: count,
+      offset: offset,
+      newestFirst: newestFirst,
+    ),
+  );
+
+  @override
+  Future<ThreadChanges> threadChanges(
+    String threadId, {
+    required DateTime since,
+  }) => _count(
+    'threadChanges',
+    () => _inner.threadChanges(threadId, since: since),
+  );
+
+  @override
+  Future<MessagePage> threads(
+    String rid, {
+    ThreadFilter filter = ThreadFilter.all,
+    String? text,
+    int count = 25,
+    int offset = 0,
+  }) => _count(
+    'threads',
+    () => _inner.threads(
+      rid,
+      filter: filter,
+      text: text,
+      count: count,
+      offset: offset,
+    ),
+  );
+
+  @override
+  Future<void> readThread(String threadId) =>
+      _count('readThread', () => _inner.readThread(threadId));
+
+  @override
+  Future<void> followThread(String threadId, {required bool follow}) => _count(
+    'followThread',
+    () => _inner.followThread(threadId, follow: follow),
+  );
+
+  @override
+  Future<void> pinMessage(String messageId, {required bool pinned}) =>
+      _count('pinMessage', () => _inner.pinMessage(messageId, pinned: pinned));
+
+  @override
+  Future<void> starMessage(String messageId, {required bool starred}) => _count(
+    'starMessage',
+    () => _inner.starMessage(messageId, starred: starred),
+  );
+
+  @override
+  Future<void> markUnreadFrom(String messageId) =>
+      _count('markUnreadFrom', () => _inner.markUnreadFrom(messageId));
+
+  @override
+  Future<void> reportMessage(String messageId, String description) => _count(
+    'reportMessage',
+    () => _inner.reportMessage(messageId, description),
+  );
+
+  @override
+  Future<MessagePage> pinnedMessages(
+    String rid, {
+    int count = 25,
+    int offset = 0,
+  }) => _count(
+    'pinnedMessages',
+    () => _inner.pinnedMessages(rid, count: count, offset: offset),
+  );
+
+  @override
+  Future<MessagePage> starredMessages(
+    String rid, {
+    int count = 25,
+    int offset = 0,
+  }) => _count(
+    'starredMessages',
+    () => _inner.starredMessages(rid, count: count, offset: offset),
+  );
+
+  @override
+  Future<MessagePage> mentionedMessages(
+    String rid, {
+    int count = 25,
+    int offset = 0,
+  }) => _count(
+    'mentionedMessages',
+    () => _inner.mentionedMessages(rid, count: count, offset: offset),
+  );
+
+  @override
+  Future<MessagePage> searchMessages(
+    String rid,
+    String text, {
+    int count = 25,
+    int offset = 0,
+  }) => _count(
+    'searchMessages',
+    () => _inner.searchMessages(rid, text, count: count, offset: offset),
+  );
+
+  @override
+  Future<Room> createDiscussion({
+    required String parentRid,
+    required String name,
+    String? parentMessageId,
+    String? reply,
+    List<String> users = const [],
+  }) => _count(
+    'createDiscussion',
+    () => _inner.createDiscussion(
+      parentRid: parentRid,
+      name: name,
+      parentMessageId: parentMessageId,
+      reply: reply,
+      users: users,
+    ),
   );
 }
 

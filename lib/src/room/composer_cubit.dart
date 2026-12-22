@@ -1,13 +1,40 @@
 import 'dart:async';
 
+import 'package:flutchat/src/message_lists/message_links.dart';
 import 'package:flutchat/src/permissions/room_rules.dart';
 import 'package:flutchat/src/room/room_cubit.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:rc_core/rc_core.dart';
 
-/// Szkice pól wiadomości, osobno dla każdego pokoju, w pamięci do końca działania aplikacji.
-/// Aplikacja tworzy jeden obiekt na konto i podaje go każdemu [ComposerCubit].
+/// Miejsce, do którego pisze [ComposerCubit]: pokój ([RoomCubit]) albo wątek
+/// (`ThreadCubit`). Daje to, co pole potrzebuje: blokadę pisania, operacje dozwolone na
+/// wiadomości, ostatnią własną do edycji i zapis edycji.
+abstract interface class ComposerTarget {
+  String get rid;
+
+  /// Wątek, do którego idą wiadomości; null w pokoju.
+  String? get threadId;
+
+  WriteBlock? get writeBlock;
+
+  /// Zmiany [writeBlock] (mogą się powtarzać).
+  Stream<WriteBlock?> get writeBlockChanges;
+
+  Set<MessageAction> actionsFor(Message message);
+
+  Message? lastEditableOwnMessage();
+
+  Future<bool> edit(String messageId, String text);
+}
+
+/// Klucz szkicu: pokój albo wątek w pokoju.
+String draftKey(String rid, String? threadId) =>
+    threadId == null ? rid : '$rid/$threadId';
+
+/// Szkice pól wiadomości, osobno dla każdego pokoju i wątku ([draftKey]), w pamięci do końca
+/// działania aplikacji. Aplikacja tworzy jeden obiekt na konto i podaje go każdemu
+/// [ComposerCubit].
 class ComposerDrafts {
   final _drafts = <String, String>{};
 
@@ -54,9 +81,17 @@ final class ComposerState {
     this.saving = false,
     this.block,
     this.maxLength = 5000,
+    this.showInChannel = false,
+    this.quotes = const [],
   });
 
   final String text;
+
+  /// Odpowiedź w wątku pokazana też na kanale (`tshow`). Tylko w wątku.
+  final bool showInChannel;
+
+  /// Linki do cytowanych wiadomości (`MessageLinks.permalink`), wstawiane przed treść.
+  final List<String> quotes;
 
   /// Edytowana wiadomość albo null, gdy pole pisze nową.
   final Message? editing;
@@ -78,7 +113,10 @@ final class ComposerState {
   bool get isTooLong => trimmed.length > maxLength;
 
   bool get canSubmit =>
-      block == null && !saving && trimmed.isNotEmpty && !isTooLong;
+      block == null &&
+      !saving &&
+      (trimmed.isNotEmpty || quotes.isNotEmpty) &&
+      !isTooLong;
 
   ComposerState copyWith({
     String? text,
@@ -86,12 +124,16 @@ final class ComposerState {
     bool? saving,
     WriteBlock? Function()? block,
     int? maxLength,
+    bool? showInChannel,
+    List<String>? quotes,
   }) => ComposerState(
     text: text ?? this.text,
     editing: editing != null ? editing() : this.editing,
     saving: saving ?? this.saving,
     block: block != null ? block() : this.block,
     maxLength: maxLength ?? this.maxLength,
+    showInChannel: showInChannel ?? this.showInChannel,
+    quotes: quotes ?? this.quotes,
   );
 
   @override
@@ -101,10 +143,20 @@ final class ComposerState {
       other.editing == editing &&
       other.saving == saving &&
       other.block == block &&
-      other.maxLength == maxLength;
+      other.maxLength == maxLength &&
+      other.showInChannel == showInChannel &&
+      listEquals(other.quotes, quotes);
 
   @override
-  int get hashCode => Object.hash(text, editing, saving, block, maxLength);
+  int get hashCode => Object.hash(
+    text,
+    editing,
+    saving,
+    block,
+    maxLength,
+    showInChannel,
+    Object.hashAll(quotes),
+  );
 
   @override
   String toString() =>
@@ -112,13 +164,15 @@ final class ComposerState {
       'zapis: $saving, blokada: $block, limit: $maxLength)';
 }
 
-/// Pole wiadomości pokoju: tekst ze szkicem, wysyłka, tryb edycji i sygnał „pisze…”.
+/// Pole wiadomości pokoju albo wątku: tekst ze szkicem, wysyłka, tryb edycji, cytaty,
+/// „pokaż też na kanale” (w wątku) i sygnał „pisze…” (w wątku z `threadId`).
 ///
-/// Co wolno w pokoju i którą wiadomość można edytować, bierze z [RoomCubit] tego pokoju;
-/// zapis edycji też idzie przez niego, więc jego błąd trafia do [RoomCubit.failures].
+/// Co wolno i którą wiadomość można edytować, bierze z [ComposerTarget] ([RoomCubit] albo
+/// `ThreadCubit`); zapis edycji też idzie przez niego, więc jego błąd trafia do jego
+/// strumienia błędów.
 class ComposerCubit extends Cubit<ComposerState> {
   ComposerCubit({
-    required RoomCubit room,
+    required ComposerTarget room,
     required AccountRepository account,
     required this._realtime,
     required ComposerDrafts drafts,
@@ -127,12 +181,12 @@ class ComposerCubit extends Cubit<ComposerState> {
        _drafts = drafts,
        super(
          ComposerState(
-           text: drafts.read(room.rid),
-           block: room.state.writeBlock,
+           text: drafts.read(draftKey(room.rid, room.threadId)),
+           block: room.writeBlock,
          ),
        ) {
     _subscriptions.addAll([
-      room.stream.listen(_onRoom),
+      room.writeBlockChanges.listen(_onBlock),
       account.watchSettings().listen(
         (settings) =>
             emit(state.copyWith(maxLength: settings.maxMessageLength)),
@@ -141,7 +195,7 @@ class ComposerCubit extends Cubit<ComposerState> {
     ]);
   }
 
-  final RoomCubit _room;
+  final ComposerTarget _room;
   final AccountRepository _account;
   final RcRealtime _realtime;
   final ComposerDrafts _drafts;
@@ -155,8 +209,11 @@ class ComposerCubit extends Cubit<ComposerState> {
 
   String get _rid => _room.rid;
 
-  void _onRoom(RoomState room) {
-    final block = room.writeBlock;
+  String? get _threadId => _room.threadId;
+
+  String get _draft => draftKey(_rid, _threadId);
+
+  void _onBlock(WriteBlock? block) {
     if (block == state.block) return;
     if (block != null) _setTyping(false);
     emit(state.copyWith(block: () => block));
@@ -166,7 +223,7 @@ class ComposerCubit extends Cubit<ComposerState> {
     // „Pisze…” powtarzamy przy każdej zmianie: połączenie liczy od niej czas bezczynności.
     if (!typing && !_typing) return;
     _typing = typing;
-    _realtime.setTyping(_rid, typing: typing);
+    _realtime.setTyping(_rid, typing: typing, threadId: _threadId);
   }
 
   /// Zmiana tekstu przez użytkownika.
@@ -174,7 +231,7 @@ class ComposerCubit extends Cubit<ComposerState> {
     if (text == state.text) return;
     emit(state.copyWith(text: text));
     if (state.isEditing) return;
-    _drafts.write(_rid, text);
+    _drafts.write(_draft, text);
     _setTyping(state.block == null && text.trim().isNotEmpty);
   }
 
@@ -183,26 +240,49 @@ class ComposerCubit extends Cubit<ComposerState> {
     if (state.saving) return ComposerResult.busy;
     if (state.block != null) return ComposerResult.blocked;
     final text = state.trimmed;
-    if (text.isEmpty) return ComposerResult.empty;
-    if (state.isTooLong) return ComposerResult.tooLong;
     final editing = state.editing;
+    if (text.isEmpty && (editing != null || state.quotes.isEmpty)) {
+      return ComposerResult.empty;
+    }
+    if (state.isTooLong) return ComposerResult.tooLong;
     return editing == null ? _send(text) : _saveEdit(editing, text);
   }
 
+  /// „Pokaż też na kanale” dla odpowiedzi w wątku; w pokoju bez znaczenia.
+  void setShowInChannel(bool value) {
+    if (_threadId == null || value == state.showInChannel) return;
+    emit(state.copyWith(showInChannel: value));
+  }
+
+  /// Dodaje cytat (link z `MessageLinks.permalink`); powtórzony link pomija.
+  void addQuote(String permalink) {
+    if (state.isEditing || state.quotes.contains(permalink)) return;
+    emit(state.copyWith(quotes: [...state.quotes, permalink]));
+  }
+
+  void removeQuote(String permalink) =>
+      emit(state.copyWith(quotes: [...state.quotes]..remove(permalink)));
+
   Future<ComposerResult> _send(String text) async {
     final typed = state.text;
-    emit(state.copyWith(text: ''));
-    _drafts.write(_rid, '');
+    final quotes = state.quotes;
+    emit(state.copyWith(text: '', quotes: const []));
+    _drafts.write(_draft, '');
     _setTyping(false);
     try {
-      await _account.messages.send(_rid, text);
+      await _account.messages.send(
+        _rid,
+        quoteText(quotes, text),
+        threadId: _threadId,
+        showInChannel: _threadId != null && state.showInChannel,
+      );
       return ComposerResult.sent;
     } on RcException catch (error) {
       debugPrint('Wysyłka: ${error.runtimeType}');
       // Tekst wraca do pola, jeśli użytkownik w tym czasie nie zaczął nowego.
       if (!isClosed && state.text.isEmpty && !state.isEditing) {
-        emit(state.copyWith(text: typed));
-        _drafts.write(_rid, typed);
+        emit(state.copyWith(text: typed, quotes: quotes));
+        _drafts.write(_draft, typed);
       }
       return ComposerResult.failed;
     }
@@ -258,6 +338,8 @@ class ComposerCubit extends Cubit<ComposerState> {
         text: _stashed,
         block: state.block,
         maxLength: state.maxLength,
+        showInChannel: state.showInChannel,
+        quotes: state.quotes,
       ),
     );
     _stashed = '';

@@ -78,7 +78,19 @@ abstract class Subscription with _$Subscription {
     @Default(0) int unread,
     @Default(0) int userMentions,
     @Default(0) int groupMentions,
+
+    /// Wątki z nieprzeczytanymi odpowiedziami (id wiadomości początkowych).
     @JsonKey(name: 'tunread') @Default(<String>[]) List<String> unreadThreads,
+
+    /// Wątki z nieprzeczytaną wzmianką o mnie (`tunreadUser`).
+    @JsonKey(name: 'tunreadUser')
+    @Default(<String>[])
+    List<String> unreadThreadMentions,
+
+    /// Wątki z nieprzeczytaną wzmianką grupową, np. `@here` (`tunreadGroup`).
+    @JsonKey(name: 'tunreadGroup')
+    @Default(<String>[])
+    List<String> unreadThreadGroupMentions,
     @JsonKey(name: 'f') @Default(false) bool favorite,
     @Default(<String>[]) List<String> roles,
     @Default(false) bool hideUnreadStatus,
@@ -125,6 +137,15 @@ abstract class RoomEntry with _$RoomEntry {
   bool get hasMention =>
       !subscription.hideMentionStatus &&
       (subscription.userMentions > 0 || subscription.groupMentions > 0);
+
+  /// Czy wątek [threadId] ma nieprzeczytane odpowiedzi.
+  bool isThreadUnread(String threadId) =>
+      subscription.unreadThreads.contains(threadId);
+
+  /// Czy w wątku [threadId] jest nieprzeczytana wzmianka o mnie albo grupowa.
+  bool isThreadMentioned(String threadId) =>
+      subscription.unreadThreadMentions.contains(threadId) ||
+      subscription.unreadThreadGroupMentions.contains(threadId);
 
   /// Czas do sortowania według aktywności.
   DateTime get activityAt {

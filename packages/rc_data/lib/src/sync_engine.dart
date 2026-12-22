@@ -56,6 +56,12 @@ class SyncEngine {
 
   /// `openRoom` czeka na [RoomWatchStarted] tego pokoju.
   final _watchWaiters = <String, Completer<void>>{};
+
+  /// Wątki otwarte przez [openThread] (klucz: id wątku) z pokojem i liczbą wywołań.
+  final _openThreads = <String, ({String rid, int count})>{};
+
+  /// Otwarte wątki uzupełnione w bieżącej epoce połączenia.
+  final _liveThreads = <String>{};
   final _locks = <String, Future<void>>{};
   Timer? _retryTimer;
   StreamSubscription<RealtimeStatus>? _statusSubscription;
@@ -113,9 +119,10 @@ class SyncEngine {
     await realtime.stop();
   }
 
-  /// Zapomina otwarte pokoje (po usunięciu danych konta).
+  /// Zapomina otwarte pokoje i wątki (po usunięciu danych konta).
   void forgetRooms() {
     _openCounts.clear();
+    _openThreads.clear();
     _floors.clear();
     _fences.clear();
   }
@@ -129,6 +136,7 @@ class SyncEngine {
     _buffer.clear();
     _listLive = false;
     _liveRooms.clear();
+    _liveThreads.clear();
     _retryTimer?.cancel();
     _retryTimer = null;
     // Czekające `openRoom` kończą od razu: pokój uzupełni następne połączenie.
@@ -195,8 +203,24 @@ class SyncEngine {
   Future<void> _apply(RealtimeEvent event) async {
     switch (event) {
       case MessageChanged(:final message):
-        if (!await _fenced(message)) {
-          await store.upsertMessages([message]);
+        switch (await _fenced(message)) {
+          case _Fenced.no:
+            await store.upsertMessages([message]);
+          case _Fenced.yes:
+            break;
+          case _Fenced.tie:
+            // Ten sam ms co płot: równie dobrze nowa wiadomość wysłana tuż po pobranej
+            // stronie, jak usunięta w luce. Rozstrzyga serwer; bez odpowiedzi lepiej
+            // pokazać wiadomość niż ją zgubić.
+            Message? current = message;
+            try {
+              current = await rest.message(message.id);
+            } on RcException {
+              // Zostaje wersja ze zdarzenia.
+            }
+            if (current != null && current.rid == message.rid) {
+              await store.upsertMessages([current]);
+            }
         }
       case MessageDeleted(:final rid, :final id):
         await store.tombstone(rid, [id]);
@@ -350,19 +374,25 @@ class SyncEngine {
   Future<void> refreshRoomList() => track(() => _syncList(_epoch, force: true));
 
   /// [force]: także pokój już uzupełniony w tej epoce (subskrypcje pokoju ruszyły dopiero teraz).
+  /// Potem otwarte wątki pokoju, które nie są uzupełnione w tej epoce (z [force] wszystkie).
   Future<void> _syncRoom(String rid, int epoch, {bool force = false}) =>
       _locked(_roomKey(rid), () async {
-        if (!force && _liveRooms.contains(rid) && epoch == _epoch) {
-          return;
+        if (force || !_liveRooms.contains(rid) || epoch != _epoch) {
+          // Po synchronizacji listy pokój bez subskrypcji nie jest już nasz: serwer i tak by odmówił.
+          if (await store.mark(MarkKeys.subscriptions) != null &&
+              !await store.hasSubscription(rid)) {
+            return;
+          }
+          await _syncRoomMessages(rid);
+          if (epoch == _epoch && isConnected && _openCounts.containsKey(rid)) {
+            _liveRooms.add(rid);
+          }
         }
-        // Po synchronizacji listy pokój bez subskrypcji nie jest już nasz: serwer i tak by odmówił.
-        if (await store.mark(MarkKeys.subscriptions) != null &&
-            !await store.hasSubscription(rid)) {
-          return;
-        }
-        await _syncRoomMessages(rid);
-        if (epoch == _epoch && isConnected && _openCounts.containsKey(rid)) {
-          _liveRooms.add(rid);
+        for (final MapEntry(key: threadId, value: thread)
+            in _openThreads.entries.toList()) {
+          if (thread.rid == rid) {
+            await _syncThread(rid, threadId, epoch, force: force);
+          }
         }
       });
 
@@ -479,20 +509,20 @@ class SyncEngine {
   }
 
   /// Najnowsza strona historii. Znaczniki zmian i usunięć zaczynają się od najnowszego
-  /// `_updatedAt` na tej stronie.
+  /// `_updatedAt` na tej stronie, a dolna granica osi to najstarsza wiadomość strony.
   ///
-  /// Strona zastępuje oś: wiadomości znane przed żądaniem, których na niej nie ma, zostały
-  /// usunięte albo są starsze niż strona (wrócą z [loadOlder]). Takie wiadomości mogły przyjść
-  /// zdarzeniem, gdy pokój nie miał jeszcze stanu synchronizacji. Wiadomości, które przyszły
-  /// w trakcie żądania, zostają.
+  /// Strona zastępuje swój zakres osi: wiadomości znane przed żądaniem, których na niej nie
+  /// ma, a są nowsze niż jej najstarsza, zostały usunięte. Takie wiadomości mogły przyjść
+  /// zdarzeniem, gdy pokój nie miał jeszcze stanu synchronizacji. Starsze niż strona zostają
+  /// w bazie poza osią; ich zakres sprawdzi [loadOlder]. Wiadomości, które przyszły w trakcie
+  /// żądania, zostają.
   Future<int?> _loadLatest(String rid) async {
-    final known = await store.sentTimelineIds(rid);
+    final known = await store.sentTimelineTimes(rid);
     final page = await rest.history(rid, count: config.historyPageSize);
     await store.upsertMessages(page.messages, fromHistory: true);
-    await store.forgetSent(
-      rid,
-      known.difference({for (final m in page.messages) m.id}),
-    );
+    final hasOlder = page.older != null && page.messages.isNotEmpty;
+    final low = hasOlder ? _oldest(page.messages) : null;
+    await store.forgetSent(rid, _missing(known, page.messages, above: low));
     int? newest;
     for (final message in page.messages) {
       final time = (message.updatedAt ?? message.ts).millisecondsSinceEpoch;
@@ -500,13 +530,39 @@ class SyncEngine {
         newest = time;
       }
     }
+    await store.setMainLow(rid, low);
     await store.saveRoomSync(rid, (
       updatedCursor: newest,
       deletedCursor: newest,
       olderCursor: page.older,
-      hasOlder: page.older != null && page.messages.isNotEmpty,
+      hasOlder: hasOlder,
     ));
     return newest;
+  }
+
+  static Bound _oldest(List<Message> messages) =>
+      messages.map(boundOf).reduce((a, b) => compareBounds(a, b) <= 0 ? a : b);
+
+  static Bound _newest(List<Message> messages) =>
+      messages.map(boundOf).reduce((a, b) => compareBounds(a, b) >= 0 ? a : b);
+
+  /// Znane wiadomości z zakresu strony, których na niej nie ma: położenie (`ts`, `_id`) ostro
+  /// między [above] a [below] (null: bez ograniczenia z tej strony). Na samych granicach leżą
+  /// wiadomości z sąsiednich stron, więc granice nie należą do zakresu.
+  static List<String> _missing(
+    Map<String, int> known,
+    List<Message> page, {
+    Bound? above,
+    Bound? below,
+  }) {
+    final onPage = {for (final m in page) m.id};
+    return [
+      for (final MapEntry(key: id, value: ts) in known.entries)
+        if (!onPage.contains(id) &&
+            (above == null || compareBounds((ts: ts, id: id), above) > 0) &&
+            (below == null || compareBounds((ts: ts, id: id), below) < 0))
+          id,
+    ];
   }
 
   void _raiseFence(String rid, int time) {
@@ -518,15 +574,19 @@ class SyncEngine {
 
   /// Wersja ze zdarzenia nie nowsza niż płot pokoju, a wiadomości nie ma lokalnie: po pobraniu
   /// pokoju od nowa to znaczy, że została usunięta albo jest starsza niż pobrana strona.
-  /// Odpowiedzi w wątkach (poza osią) płot nie dotyczy.
-  Future<bool> _fenced(Message message) async {
+  /// Dotyczy też odpowiedzi w wątkach: pobranie od nowa czyści okna wątków, a otwarte wątki
+  /// ładują się ponownie ze strony nowszej niż płot.
+  ///
+  /// Wersja z tego samego ms co płot jest niejednoznaczna ([_Fenced.tie]).
+  Future<_Fenced> _fenced(Message message) async {
     final fence = _fences[message.rid];
+    final time = (message.updatedAt ?? message.ts).millisecondsSinceEpoch;
     if (fence == null ||
-        (message.threadId != null && !message.showInChannel) ||
-        (message.updatedAt ?? message.ts).millisecondsSinceEpoch > fence) {
-      return false;
+        time > fence ||
+        await store.messageRow(message.id) != null) {
+      return _Fenced.no;
     }
-    return await store.messageRow(message.id) == null;
+    return time == fence ? _Fenced.tie : _Fenced.yes;
   }
 
   // --- Pokoje otwarte ---
@@ -613,6 +673,8 @@ class SyncEngine {
     }
   }
 
+  /// Starsza strona osi. Strona zastępuje swój zakres: znane wiadomości między jej najstarszą
+  /// a dotychczasową granicą osi, których na niej nie ma, zostały usunięte.
   Future<bool> loadOlder(String rid) async {
     var more = false;
     await track(
@@ -627,6 +689,8 @@ class SyncEngine {
         if (!state.hasOlder || older == null) {
           return;
         }
+        final low = await store.mainLow(rid);
+        final known = await store.sentTimelineTimes(rid);
         final page = await rest.history(
           rid,
           count: config.historyPageSize,
@@ -638,6 +702,17 @@ class SyncEngine {
             page.older != null &&
             page.older != older &&
             page.messages.isNotEmpty;
+        final pageLow = page.messages.isEmpty ? null : _oldest(page.messages);
+        await store.forgetSent(
+          rid,
+          _missing(
+            known,
+            page.messages,
+            above: more ? pageLow : null,
+            below: low,
+          ),
+        );
+        await store.setMainLow(rid, more ? pageLow : null);
         await store.saveRoomSync(rid, (
           updatedCursor: state.updatedCursor,
           deletedCursor: state.deletedCursor,
@@ -648,4 +723,427 @@ class SyncEngine {
     );
     return more;
   }
+
+  // --- Okna skoku do wiadomości ---
+
+  /// Otwiera okno wokół wiadomości ([MessageWindow]). Pokój bez stanu synchronizacji najpierw
+  /// dostaje najnowszą stronę, żeby oś miała granicę, z którą okno może się połączyć.
+  Future<void> openWindow(WindowState window) => track(
+    () => _locked(_roomKey(window.rid), () async {
+      final rid = window.rid;
+      if (await store.roomSync(rid) == null) {
+        await _loadLatest(rid);
+      }
+      final local = await store.message(window.targetId);
+      final low = await store.mainLow(rid);
+      if (local != null &&
+          local.rid == rid &&
+          (local.threadId == null || local.showInChannel) &&
+          (local.delivery != DeliveryStatus.sent ||
+              low == null ||
+              compareBounds(boundOf(local), low) >= 0)) {
+        window.joined = true;
+        return;
+      }
+      final known = await store.sentTimelineTimes(rid);
+      final page = await rest.history(
+        rid,
+        count: config.historyPageSize,
+        aroundId: window.targetId,
+      );
+      if (page.messages.isEmpty) {
+        throw RcApiException(
+          'Wiadomości ${window.targetId} nie ma w pokoju',
+          code: 'error-message-not-found',
+        );
+      }
+      await store.upsertMessages(page.messages, fromHistory: true);
+      window
+        ..low = _oldest(page.messages)
+        ..high = _newest(page.messages)
+        ..older = page.older
+        ..newer = page.newer
+        ..hasOlder = page.older != null
+        ..hasNewer = page.newer != null;
+      await store.forgetSent(
+        rid,
+        _missing(known, page.messages, above: window.low, below: window.high),
+      );
+      await _joinWindow(window);
+    }),
+  );
+
+  /// Łączy okno z osią, gdy jego nowszy koniec do niej sięga: oś dostaje granicę i kursor
+  /// starszego końca okna. Wołać pod blokadą pokoju.
+  Future<void> _joinWindow(WindowState window) async {
+    if (window.joined) {
+      return;
+    }
+    final rid = window.rid;
+    final state = await store.roomSync(rid);
+    final mainLow = await store.mainLow(rid);
+    final low = window.low!;
+    if (state != null &&
+        mainLow != null &&
+        window.hasNewer &&
+        compareBounds(window.high!, mainLow) < 0) {
+      return;
+    }
+    if (state != null && mainLow != null && compareBounds(low, mainLow) < 0) {
+      await store.setMainLow(rid, window.hasOlder ? low : null);
+      await store.saveRoomSync(rid, (
+        updatedCursor: state.updatedCursor,
+        deletedCursor: state.deletedCursor,
+        olderCursor: window.hasOlder ? window.older : null,
+        hasOlder: window.hasOlder,
+      ));
+    }
+    window.joined = true;
+  }
+
+  /// Starsza strona okna; zastępuje swój zakres jak [loadOlder].
+  Future<bool> loadWindowOlder(WindowState window) async {
+    var more = false;
+    await track(
+      () => _locked(_roomKey(window.rid), () async {
+        final older = window.older;
+        if (window.joined || !window.hasOlder || older == null) {
+          return;
+        }
+        final known = await store.sentTimelineTimes(window.rid);
+        final page = await rest.history(
+          window.rid,
+          count: config.historyPageSize,
+          older: older,
+        );
+        await store.upsertMessages(page.messages, fromHistory: true);
+        more =
+            page.older != null &&
+            page.older != older &&
+            page.messages.isNotEmpty;
+        final low = window.low!;
+        final pageLow = page.messages.isEmpty ? low : _oldest(page.messages);
+        await store.forgetSent(
+          window.rid,
+          _missing(
+            known,
+            page.messages,
+            above: more ? pageLow : null,
+            below: low,
+          ),
+        );
+        if (compareBounds(pageLow, low) < 0) {
+          window.low = pageLow;
+        }
+        window
+          ..older = more ? page.older : null
+          ..hasOlder = more;
+        await _joinWindow(window);
+      }),
+    );
+    return more && !window.joined;
+  }
+
+  /// Nowsza strona okna. Gdy dojdzie do osi pokoju (albo do najnowszej wiadomości), okno
+  /// łączy się z osią.
+  Future<bool> loadWindowNewer(WindowState window) async {
+    await track(
+      () => _locked(_roomKey(window.rid), () async {
+        final newer = window.newer;
+        if (window.joined || !window.hasNewer || newer == null) {
+          return;
+        }
+        final known = await store.sentTimelineTimes(window.rid);
+        final page = await rest.history(
+          window.rid,
+          count: config.historyPageSize,
+          newer: newer,
+        );
+        await store.upsertMessages(page.messages, fromHistory: true);
+        final more =
+            page.newer != null &&
+            page.newer != newer &&
+            page.messages.isNotEmpty;
+        final high = window.high!;
+        final pageHigh = page.messages.isEmpty ? high : _newest(page.messages);
+        await store.forgetSent(
+          window.rid,
+          _missing(
+            known,
+            page.messages,
+            above: high,
+            below: more ? pageHigh : null,
+          ),
+        );
+        if (compareBounds(pageHigh, high) > 0) {
+          window.high = pageHigh;
+        }
+        window
+          ..newer = more ? page.newer : null
+          ..hasNewer = more;
+        await _joinWindow(window);
+      }),
+    );
+    return window.hasNewer && !window.joined;
+  }
+
+  // --- Wątki ---
+
+  /// Otwiera pokój wątku i uzupełnia wątek (w trakcie połączenia od razu, inaczej przy
+  /// wejściu w `connected`).
+  Future<void> openThread(String rid, String threadId) async {
+    final open = _openThreads[threadId];
+    _openThreads[threadId] = (rid: rid, count: (open?.count ?? 0) + 1);
+    if (open != null) {
+      return;
+    }
+    await openRoom(rid);
+    if (!isConnected || !_openThreads.containsKey(threadId)) {
+      return;
+    }
+    final epoch = _epoch;
+    try {
+      await track(
+        () => _locked(_roomKey(rid), () => _syncThread(rid, threadId, epoch)),
+      );
+    } on Object catch (error, stackTrace) {
+      _failed(epoch, error, stackTrace);
+    }
+  }
+
+  Future<void> closeThread(String rid, String threadId) async {
+    final open = _openThreads[threadId];
+    if (open == null) {
+      return;
+    }
+    if (open.count > 1) {
+      _openThreads[threadId] = (rid: open.rid, count: open.count - 1);
+      return;
+    }
+    _openThreads.remove(threadId);
+    _liveThreads.remove(threadId);
+    await closeRoom(open.rid);
+  }
+
+  /// Uzupełnia wątek; wołać pod blokadą pokoju. Bez okna pobiera najnowsze odpowiedzi,
+  /// z oknem zmiany od znacznika (`chat.syncThreadMessages`, bez stron).
+  Future<void> _syncThread(
+    String rid,
+    String threadId,
+    int epoch, {
+    bool force = false,
+  }) async {
+    if (!force && _liveThreads.contains(threadId) && epoch == _epoch) {
+      return;
+    }
+    final window = await store.threadWindow(rid, threadId);
+    final low = window.low;
+    final cursor = window.cursor;
+    if (low == null || cursor == null) {
+      await _loadThreadLatest(rid, threadId);
+    } else {
+      await _applyThreadChanges(rid, threadId, low, cursor);
+    }
+    if (epoch == _epoch && isConnected && _openThreads[threadId]?.rid == rid) {
+      _liveThreads.add(threadId);
+    }
+  }
+
+  /// Wiadomość początkowa wątku, gdy nie ma jej w bazie (np. starsza niż pobrana oś pokoju).
+  /// Zapis poza osią: oś pokaże ją dopiero, gdy dojdzie do niej historia.
+  Future<Message?> _ensureParent(String threadId) async {
+    final local = await store.message(threadId);
+    if (local != null) {
+      return local;
+    }
+    final parent = await rest.message(threadId);
+    if (parent != null) {
+      await store.upsertMessages([parent], fromHistory: true);
+    }
+    return parent;
+  }
+
+  /// Najnowsze odpowiedzi. Strona zastępuje swój zakres: znane odpowiedzi nowsze niż jej
+  /// najstarsza, których na niej nie ma, zostały usunięte. Odpowiedź, która przyszła na żywo
+  /// przed otwarciem wątku, jest na stronie albo nowsza od niej, więc nie robi luki.
+  Future<void> _loadThreadLatest(String rid, String threadId) async {
+    final parent = await _ensureParent(threadId);
+    final known = await store.sentReplyTimes(rid, threadId);
+    final count = config.threadPageSize;
+    final page = await rest.threadMessages(threadId, count: count);
+    final replies = [
+      for (final m in page.messages)
+        if (m.rid == rid) m,
+    ];
+    await store.upsertMessages(replies, fromHistory: true);
+    final complete =
+        page.messages.length < count ||
+        (page.total != null && page.messages.length >= page.total!);
+    final low = complete || replies.isEmpty ? firstBound : _oldest(replies);
+    await store.forgetSent(
+      rid,
+      _missing(known, replies, above: low == firstBound ? null : low),
+    );
+    var cursor = (parent?.updatedAt ?? parent?.ts)?.millisecondsSinceEpoch;
+    for (final reply in replies) {
+      final time = (reply.updatedAt ?? reply.ts).millisecondsSinceEpoch;
+      if (cursor == null || time > cursor) {
+        cursor = time;
+      }
+    }
+    await store.saveThreadWindow(rid, threadId, (
+      low: low,
+      cursor: cursor ?? 0,
+    ));
+  }
+
+  Future<void> _applyThreadChanges(
+    String rid,
+    String threadId,
+    Bound low,
+    int cursor,
+  ) async {
+    await _ensureParent(threadId);
+    final changes = await rest.threadChanges(
+      threadId,
+      since: DateTime.fromMillisecondsSinceEpoch(
+        cursor - config.overlap.inMilliseconds,
+        isUtc: true,
+      ),
+    );
+    final updated = [
+      for (final m in changes.updated)
+        if (m.rid == rid && m.threadId == threadId) m,
+    ];
+    await store.upsertMessages(updated);
+    await store.tombstone(
+      rid,
+      changes.removed.map((r) => r.id),
+      deletedAt: {
+        for (final r in changes.removed)
+          if (r.deletedAt case final DateTime at) r.id: at,
+      },
+    );
+    var newest = cursor;
+    for (final time in [
+      for (final m in updated) (m.updatedAt ?? m.ts).millisecondsSinceEpoch,
+      for (final r in changes.removed)
+        if (r.deletedAt case final DateTime at) at.millisecondsSinceEpoch,
+    ]) {
+      if (time > newest) {
+        newest = time;
+      }
+    }
+    await store.saveThreadWindow(rid, threadId, (low: low, cursor: newest));
+  }
+
+  /// Starsze odpowiedzi. Przesunięcie to liczba znanych odpowiedzi okna minus zakładka.
+  /// Strona musi sięgać okna (jej najnowsza nie starsza niż granica okna); jeśli przez
+  /// usunięcia na serwerze przesunięcie jest za duże, cofa się o stronę.
+  Future<bool> loadOlderReplies(String rid, String threadId) async {
+    var more = false;
+    await track(
+      () => _locked(_roomKey(rid), () async {
+        final window = await store.threadWindow(rid, threadId);
+        final low = window.low;
+        if (low == null || window.cursor == null) {
+          await _loadThreadLatest(rid, threadId);
+          more = (await store.threadWindow(rid, threadId)).low != firstBound;
+          return;
+        }
+        if (low == firstBound) {
+          return;
+        }
+        final known = await store.sentReplyTimes(rid, threadId);
+        final inWindow = known.entries
+            .where((e) => compareBounds((ts: e.value, id: e.key), low) >= 0)
+            .length;
+        final count = config.threadPageSize;
+        // Przesunięcie liczone z okna jest przybliżone (usunięcia i nowe odpowiedzi na
+        // serwerze). Strony idą w jedną stronę krokiem mniejszym od strony, aż strona
+        // obejmie granicę okna: kolejne strony zachodzą na siebie, więc nic nie przepada.
+        final step = max<int>(1, count - max<int>(1, config.threadPageOverlap));
+        var offset = max<int>(0, inWindow - config.threadPageOverlap);
+        int? direction;
+        MessagePage page;
+        while (true) {
+          page = await rest.threadMessages(
+            threadId,
+            count: count,
+            offset: offset,
+          );
+          final messages = page.messages;
+          final total = page.total;
+          final short =
+              messages.length < count ||
+              (total != null && offset + messages.length >= total);
+          final int move;
+          if (messages.isEmpty || compareBounds(_newest(messages), low) < 0) {
+            move = offset == 0 ? 0 : -1;
+          } else if (!short && compareBounds(_oldest(messages), low) >= 0) {
+            move = 1;
+          } else {
+            move = 0;
+          }
+          if (move == 0 || (direction != null && move != direction)) {
+            break;
+          }
+          direction = move;
+          offset = max<int>(0, offset + move * step);
+        }
+        final replies = [
+          for (final m in page.messages)
+            if (m.rid == rid) m,
+        ];
+        await store.upsertMessages(replies, fromHistory: true);
+        final complete =
+            page.messages.length < count ||
+            (page.total != null &&
+                offset + page.messages.length >= page.total!);
+        final pageLow = replies.isEmpty ? low : _oldest(replies);
+        final newLow = complete
+            ? firstBound
+            : (compareBounds(pageLow, low) < 0 ? pageLow : low);
+        await store.forgetSent(
+          rid,
+          _missing(
+            known,
+            replies,
+            above: complete ? null : newLow,
+            // Strona zastępuje cały swój zakres, także część zachodzącą na okno; strona od
+            // najnowszej odpowiedzi zastępuje wszystko nad sobą.
+            below: offset == 0
+                ? null
+                : (replies.isNotEmpty &&
+                          compareBounds(_newest(replies), low) > 0
+                      ? _newest(replies)
+                      : low),
+          ),
+        );
+        await store.saveThreadWindow(rid, threadId, (
+          low: newLow,
+          cursor: window.cursor,
+        ));
+        more = newLow != firstBound;
+      }),
+    );
+    return more;
+  }
+}
+
+enum _Fenced { no, yes, tie }
+
+/// Stan okna skoku do wiadomości (granice `ts` i kursory stron), tylko w pamięci.
+class WindowState {
+  WindowState(this.rid, this.targetId);
+
+  final String rid;
+  final String targetId;
+  Bound? low;
+  Bound? high;
+  String? older;
+  String? newer;
+  bool hasOlder = false;
+  bool hasNewer = false;
+  bool joined = false;
 }

@@ -385,7 +385,21 @@ class SyncedMessageRepository implements MessageRepository {
     }
     final sent = await _sentMessage(messageId);
     await _rest.deleteMessage(rid: sent.rid, id: messageId);
-    await _store.tombstone(sent.rid, [messageId]);
+    // Rodzica wątku z odpowiedziami (i każdą wiadomość przy `Message_ShowDeletedStatus`)
+    // serwer zostawia jako `t: rm` bez treści. Nagrobek zablokowałby tę wersję na zawsze.
+    Message? kept;
+    try {
+      kept = await _rest.message(messageId);
+    } on RcException {
+      // Nie wiadomo, czy została: usunięcie albo wersja `rm` przyjdzie zdarzeniem lub przy
+      // synchronizacji.
+      return;
+    }
+    if (kept != null && kept.rid == sent.rid) {
+      await _store.upsertMessages([kept]);
+    } else {
+      await _store.tombstone(sent.rid, [messageId]);
+    }
   });
 
   @override

@@ -24,9 +24,15 @@ abstract interface class RoomRepository {
 abstract interface class MessageRepository {
   /// Główna oś pokoju od najnowszej: bez odpowiedzi w wątkach, które nie są pokazane na kanale.
   /// Zawiera też wiadomości wysyłane i nieudane ([DeliveryStatus]).
+  ///
+  /// Oś jest ciągła: od najnowszej wiadomości do granicy pobranej historii, bez luk.
+  /// Wiadomości zapisane w bazie dalej niż ta granica (np. wiadomość początkowa starego wątku
+  /// albo okno skoku `MessageOperations.openWindow`) pojawiają się na osi dopiero, gdy
+  /// [loadOlder] albo połączenie okna z osią do nich dojdzie.
   Stream<List<Message>> watchTimeline(String rid);
 
-  /// Wątek od najstarszej, razem z wiadomością początkową.
+  /// Wszystko, co baza ma o wątku, od najstarszej, razem z wiadomością początkową. Może mieć
+  /// luki; do widoku wątku służy `ThreadRepository.watchThread`.
   Stream<List<Message>> watchThread(String rid, String threadId);
 
   /// Włącza zdarzenia pokoju i uzupełnia brakujące wiadomości. Parą jest [closeRoom].

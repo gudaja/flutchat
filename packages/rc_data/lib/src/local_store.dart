@@ -9,7 +9,44 @@ import 'package:rc_data/src/db/database.dart';
 abstract final class MarkKeys {
   static const subscriptions = 'subscriptions';
   static const rooms = 'rooms';
+
+  /// Dolna granica głównej osi pokoju: najstarsza wiadomość pobranej historii. Klucz ma
+  /// postać `low:<rid>|<_id>`, a wartość to jej `ts` (patrz [LocalStore.mainLow]).
+  static String roomLow(String rid) => 'low:$rid';
+
+  /// Dolna granica okna odpowiedzi wątku (`thread:<rid>:<tmid>|<_id>`, wartość `ts`);
+  /// [firstBound] oznacza, że okno sięga pierwszej odpowiedzi.
+  static String threadLow(String rid, String threadId) =>
+      'thread:$rid:$threadId';
+
+  /// Znacznik zmian wątku (`chat.syncThreadMessages`): najnowszy znany czas serwera.
+  static String threadCursor(String rid, String threadId) =>
+      'tsync:$rid:$threadId';
+
+  /// Wzorce `LIKE` wszystkich znaczników wiadomości pokoju.
+  static List<String> roomPatterns(String rid) => [
+    '${roomLow(rid)}|%',
+    'thread:$rid:%',
+    'tsync:$rid:%',
+  ];
 }
+
+/// Położenie na osi: czas, a przy równym `_id` (jak porządek osi i rozstrzyganie remisów
+/// na serwerze).
+typedef Bound = ({int ts, String id});
+
+/// Granica przed wszystkimi wiadomościami: okno sięga początku.
+const Bound firstBound = (ts: 0, id: '');
+
+Bound boundOf(Message message) =>
+    (ts: message.ts.millisecondsSinceEpoch, id: message.id);
+
+int compareBounds(Bound a, Bound b) =>
+    a.ts != b.ts ? a.ts.compareTo(b.ts) : a.id.compareTo(b.id);
+
+/// Stan okna odpowiedzi wątku. `low` null: okna jeszcze nie pobrano; [firstBound]: sięga
+/// początku. `cursor` to znacznik zmian (`chat.syncThreadMessages`) w ms.
+typedef ThreadWindowState = ({Bound? low, int? cursor});
 
 /// Zawartość pamięci danych serwera.
 typedef ServerCacheContent = ({
@@ -87,19 +124,80 @@ class LocalStore {
     return row == null ? null : decodeMessage(row);
   }
 
-  /// Główna oś pokoju od najnowszej; przy równym czasie decyduje `_id`.
-  Future<List<MessageRow>> timelineRows(String rid) =>
+  static Expression<bool> _onTimeline($MessagesTable m) =>
+      m.threadId.isNull() | m.showInChannel.equals(true);
+
+  /// Główna oś pokoju od najnowszej; przy równym czasie decyduje `_id`. Wiadomości z serwera
+  /// tylko od dolnej granicy pobranej historii ([mainLow]), więc oś nie ma luk.
+  Future<List<MessageRow>> timelineRows(String rid) async {
+    final low = await mainLow(rid);
+    return (db.select(db.messages)
+          ..where(
+            (m) =>
+                m.rid.equals(rid) &
+                _onTimeline(m) &
+                (low == null
+                    ? const Constant(true)
+                    : _notBefore(m, low) |
+                          m.delivery.equals(DeliveryStatus.sent.index).not()),
+          )
+          ..orderBy([
+            (m) => OrderingTerm.desc(m.ts),
+            (m) => OrderingTerm.desc(m.id),
+          ]))
+        .get();
+  }
+
+  /// `(ts, _id)` wiadomości nie wcześniej niż [bound].
+  static Expression<bool> _notBefore($MessagesTable m, Bound bound) =>
+      m.ts.isBiggerThanValue(bound.ts) |
+      (m.ts.equals(bound.ts) & m.id.isBiggerOrEqualValue(bound.id));
+
+  /// `(ts, _id)` wiadomości nie później niż [bound].
+  static Expression<bool> _notAfter($MessagesTable m, Bound bound) =>
+      m.ts.isSmallerThanValue(bound.ts) |
+      (m.ts.equals(bound.ts) & m.id.isSmallerOrEqualValue(bound.id));
+
+  /// Wiadomości osi z serwera w przedziale `[low, high]` od najnowszej (okno skoku).
+  Future<List<MessageRow>> windowRows(String rid, Bound low, Bound high) =>
       (db.select(db.messages)
             ..where(
               (m) =>
                   m.rid.equals(rid) &
-                  (m.threadId.isNull() | m.showInChannel.equals(true)),
+                  _onTimeline(m) &
+                  m.delivery.equals(DeliveryStatus.sent.index) &
+                  _notBefore(m, low) &
+                  _notAfter(m, high),
             )
             ..orderBy([
               (m) => OrderingTerm.desc(m.ts),
               (m) => OrderingTerm.desc(m.id),
             ]))
           .get();
+
+  /// Wątek do pokazania: wiadomość początkowa i odpowiedzi od najstarszej. Odpowiedzi
+  /// z serwera tylko z pobranego okna (od jego dolnej granicy), wysyłane i nieudane zawsze.
+  Future<ThreadSnapshot> threadSnapshot(String rid, String threadId) async {
+    final state = await threadWindow(rid, threadId);
+    final low = state.low;
+    final rows = await threadRows(rid, threadId);
+    Message? parent;
+    final replies = <Message>[];
+    for (final row in rows) {
+      if (row.id == threadId) {
+        parent = decodeMessage(row);
+      } else if (row.delivery != DeliveryStatus.sent.index ||
+          (low != null && compareBounds((ts: row.ts, id: row.id), low) >= 0)) {
+        replies.add(decodeMessage(row));
+      }
+    }
+    return ThreadSnapshot(
+      parent: parent,
+      replies: replies,
+      hasOlder: low != null && low != firstBound,
+      loaded: low != null,
+    );
+  }
 
   /// Wątek od najstarszej, razem z wiadomością początkową.
   Future<List<MessageRow>> threadRows(String rid, String threadId) =>
@@ -126,13 +224,14 @@ class LocalStore {
     return row.read(maxTs);
   }
 
-  /// Najstarsza wiadomość z serwera w pokoju (bez wysyłanych): `ts` i `_id`.
+  /// Najstarsza wiadomość osi z serwera w pokoju (bez wysyłanych i odpowiedzi poza kanałem).
   Future<(int, String)?> _oldestSent(String rid) async {
     final row =
         await (db.select(db.messages)
               ..where(
                 (m) =>
                     m.rid.equals(rid) &
+                    _onTimeline(m) &
                     m.delivery.equals(DeliveryStatus.sent.index),
               )
               ..orderBy([
@@ -148,13 +247,13 @@ class LocalStore {
   ///
   /// Wiadomość usunięta (znacznik usunięcia) nie wraca. Zapis tylko, gdy `_updatedAt` nie jest
   /// starszy od zapisanego; wersja z serwera zawsze zastępuje lokalną wysyłaną lub nieudaną.
-  /// Bez [fromHistory] nowa wiadomość starsza niż pobrany fragment historii pokoju jest pomijana,
-  /// żeby nie powstała dziura na osi; dociągnie ją [MessageRepository.loadOlder].
+  /// Bez [fromHistory] nowa wiadomość starsza niż pobrany fragment (historii pokoju albo, dla
+  /// odpowiedzi poza kanałem, okna wątku) jest pomijana; dociągnie ją pobieranie starszych.
   Future<void> upsertMessages(
     Iterable<Message> messages, {
     bool fromHistory = false,
   }) => _write((touched) async {
-    final boundaries = <String, (int, String)?>{};
+    final boundaries = <String, Bound?>{};
     for (final message in messages) {
       final tombstone = await (db.select(
         db.tombstones,
@@ -170,10 +269,16 @@ class LocalStore {
         continue;
       }
       if (stored == null && !fromHistory) {
-        final boundary = boundaries.containsKey(message.rid)
-            ? boundaries[message.rid]
-            : boundaries[message.rid] = await _historyBoundary(message.rid);
-        if (boundary != null && _isOlder(message, boundary)) {
+        final threadId = message.threadId;
+        final key = threadId == null || message.showInChannel
+            ? message.rid
+            : '${message.rid}/$threadId';
+        final boundary = boundaries.containsKey(key)
+            ? boundaries[key]
+            : boundaries[key] = threadId == null || message.showInChannel
+                  ? await mainLow(message.rid)
+                  : (await threadWindow(message.rid, threadId)).low;
+        if (boundary != null && compareBounds(boundOf(message), boundary) < 0) {
           continue;
         }
       }
@@ -205,33 +310,138 @@ class LocalStore {
     }
   });
 
-  /// Granica pobranej historii: najstarsza wiadomość, gdy są jeszcze starsze strony.
-  Future<(int, String)?> _historyBoundary(String rid) async {
+  /// Dolna granica głównej osi: `ts` najstarszej pobranej wiadomości, gdy na serwerze są
+  /// starsze. Null: cała historia pobrana albo pokój bez stanu synchronizacji.
+  ///
+  /// Baza sprzed tej granicy (bez znacznika) bierze najstarszą wiadomość osi.
+  Future<Bound?> mainLow(String rid) async {
     final state = await roomSync(rid);
     if (state == null || !state.hasOlder) {
       return null;
     }
-    return _oldestSent(rid);
+    final stored = await _readBound(MarkKeys.roomLow(rid));
+    if (stored != null) {
+      return stored;
+    }
+    final oldest = await _oldestSent(rid);
+    return oldest == null ? null : (ts: oldest.$1, id: oldest.$2);
   }
 
-  /// Porządek osi: czas, a przy równym `_id`.
-  static bool _isOlder(Message message, (int, String) boundary) {
-    final ts = message.ts.millisecondsSinceEpoch;
-    return ts < boundary.$1 ||
-        (ts == boundary.$1 && message.id.compareTo(boundary.$2) < 0);
+  /// Ustawia albo (null) usuwa dolną granicę osi pokoju.
+  Future<void> setMainLow(String rid, Bound? low) => _write(
+    (touched) => _writeBound(MarkKeys.roomLow(rid), low, rid, touched),
+  );
+
+  /// Granica zapisana pod kluczem `<prefix>|<_id>` z wartością `ts`.
+  Future<Bound?> _readBound(String prefix) async {
+    final rows = await (db.select(
+      db.syncMarks,
+    )..where((m) => m.key.like('$prefix|%'))).get();
+    for (final row in rows) {
+      if (row.key.startsWith('$prefix|')) {
+        return (ts: row.value, id: row.key.substring(prefix.length + 1));
+      }
+    }
+    return null;
   }
 
-  /// Id wiadomości z serwera na głównej osi pokoju.
-  Future<Set<String>> sentTimelineIds(String rid) async {
-    final query = db.selectOnly(db.messages)
-      ..addColumns([db.messages.id])
-      ..where(
-        db.messages.rid.equals(rid) &
-            db.messages.delivery.equals(DeliveryStatus.sent.index) &
-            (db.messages.threadId.isNull() |
-                db.messages.showInChannel.equals(true)),
+  Future<void> _writeBound(
+    String prefix,
+    Bound? bound,
+    String rid,
+    Set<String> touched,
+  ) async {
+    if (await _readBound(prefix) == bound) {
+      return;
+    }
+    await (db.delete(db.syncMarks)..where((m) => m.key.like('$prefix|%'))).go();
+    if (bound != null) {
+      await db
+          .into(db.syncMarks)
+          .insert(
+            SyncMarksCompanion.insert(
+              key: '$prefix|${bound.id}',
+              value: bound.ts,
+            ),
+          );
+    }
+    touched.add(rid);
+  }
+
+  Future<void> _setMark(
+    String key,
+    int? value,
+    String rid,
+    Set<String> touched,
+  ) async {
+    final old = await mark(key);
+    if (old == value) {
+      return;
+    }
+    if (value == null) {
+      await (db.delete(db.syncMarks)..where((m) => m.key.equals(key))).go();
+    } else {
+      await db
+          .into(db.syncMarks)
+          .insertOnConflictUpdate(
+            SyncMarksCompanion.insert(key: key, value: value),
+          );
+    }
+    touched.add(rid);
+  }
+
+  Future<void> _deleteRoomMarks(String rid) async {
+    for (final pattern in MarkKeys.roomPatterns(rid)) {
+      await (db.delete(db.syncMarks)..where((m) => m.key.like(pattern))).go();
+    }
+  }
+
+  /// Okno odpowiedzi wątku.
+  Future<ThreadWindowState> threadWindow(String rid, String threadId) async => (
+    low: await _readBound(MarkKeys.threadLow(rid, threadId)),
+    cursor: await mark(MarkKeys.threadCursor(rid, threadId)),
+  );
+
+  Future<void> saveThreadWindow(
+    String rid,
+    String threadId,
+    ThreadWindowState state,
+  ) => _write((touched) async {
+    await _writeBound(
+      MarkKeys.threadLow(rid, threadId),
+      state.low,
+      rid,
+      touched,
+    );
+    await _setMark(
+      MarkKeys.threadCursor(rid, threadId),
+      state.cursor,
+      rid,
+      touched,
+    );
+  });
+
+  /// Wiadomości z serwera na głównej osi pokoju: id i `ts`.
+  Future<Map<String, int>> sentTimelineTimes(String rid) => _sentTimes(
+    db.messages.rid.equals(rid) &
+        (db.messages.threadId.isNull() |
+            db.messages.showInChannel.equals(true)),
+  );
+
+  /// Odpowiedzi z serwera w wątku (także pokazane na kanale): id i `ts`.
+  Future<Map<String, int>> sentReplyTimes(String rid, String threadId) =>
+      _sentTimes(
+        db.messages.rid.equals(rid) & db.messages.threadId.equals(threadId),
       );
-    return {for (final row in await query.get()) row.read(db.messages.id)!};
+
+  Future<Map<String, int>> _sentTimes(Expression<bool> filter) async {
+    final query = db.selectOnly(db.messages)
+      ..addColumns([db.messages.id, db.messages.ts])
+      ..where(filter & db.messages.delivery.equals(DeliveryStatus.sent.index));
+    return {
+      for (final row in await query.get())
+        row.read(db.messages.id)!: row.read(db.messages.ts)!,
+    };
   }
 
   /// Usuwa wiadomości z serwera bez znacznika usunięcia: nie wiadomo, czy je usunięto,
@@ -372,8 +582,9 @@ class LocalStore {
     return removed;
   }
 
-  /// Za duża luka: zapomina wiadomości z serwera i stan synchronizacji pokoju.
-  /// Wiadomości niewysłane zostają. Znaczniki usunięcia też, bo chronią przed spóźnionymi zdarzeniami.
+  /// Za duża luka: zapomina wiadomości z serwera i stan synchronizacji pokoju, także okna
+  /// wątków. Wiadomości niewysłane zostają. Znaczniki usunięcia też, bo chronią przed
+  /// spóźnionymi zdarzeniami.
   Future<void> resetRoomMessages(String rid) => _write((touched) async {
     await (db.delete(db.messages)..where(
           (m) =>
@@ -381,6 +592,7 @@ class LocalStore {
         ))
         .go();
     await (db.delete(db.roomSyncStates)..where((s) => s.rid.equals(rid))).go();
+    await _deleteRoomMarks(rid);
     touched.add(rid);
   });
 
@@ -498,6 +710,7 @@ class LocalStore {
     )..where((m) => m.rid.equals(rid))).go();
     await (db.delete(db.tombstones)..where((t) => t.rid.equals(rid))).go();
     await (db.delete(db.roomSyncStates)..where((s) => s.rid.equals(rid))).go();
+    await _deleteRoomMarks(rid);
     if (removed > 0) {
       touched.add(rid);
     }
