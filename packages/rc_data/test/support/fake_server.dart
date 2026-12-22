@@ -229,10 +229,17 @@ class FakeServer implements RcRestApi {
   }
 
   /// Usunięcie wielu wiadomości naraz. Bez [withIds] zdarzenie podaje tylko kryteria.
-  void removeMany(String rid, List<String> ids, {bool withIds = true}) {
+  /// [sameTime]: jeden `_deletedAt` dla wszystkich, jak `rooms.cleanHistory`.
+  void removeMany(
+    String rid,
+    List<String> ids, {
+    bool withIds = true,
+    bool sameTime = false,
+  }) {
+    final now = sameTime ? tick() : null;
     for (final id in ids) {
       messages.remove(id);
-      trash[id] = (rid: rid, deletedAt: tick());
+      trash[id] = (rid: rid, deletedAt: now ?? tick());
     }
     _emit(MessagesDeleted(rid, ids: withIds ? ids : const []));
   }
@@ -317,7 +324,7 @@ class FakeServer implements RcRestApi {
         return t < ts || (t == ts && m.id.compareTo(id) <= 0);
       }).toList();
     }
-    final page = list.take(count).toList();
+    final page = list.take(count.clamp(1, maxPageSize)).toList();
     final hasMore = list.length > page.length;
     final last = page.lastOrNull;
     return (
@@ -329,7 +336,15 @@ class FakeServer implements RcRestApi {
     );
   });
 
-  /// Jak serwer: `$gt` po ms, rosnąco, `next` to czas ostatniego elementu strony.
+  /// Górny limit `count` na serwerze, jak w `DioRestApi`.
+  static const maxPageSize = 100;
+
+  /// Jak `DioRestApi` na serwerze: `$gt` po ms, rosnąco, najwyżej [maxPageSize] na stronę.
+  /// `next` to czas ostatniego elementu strony minus 1 ms (kolejna strona powtarza granicę);
+  /// gdy cała strona ma jeden czas tuż za kursorem, wychodzi równy kursorowi.
+  static String? _next(List<int> times, int total, int pageLength) =>
+      total > pageLength ? '${times.last - 1}' : null;
+
   @override
   Future<MessageChangesPage> updatedMessages(
     String rid, {
@@ -345,13 +360,15 @@ class FakeServer implements RcRestApi {
             final byTime = a.updatedAt!.compareTo(b.updatedAt!);
             return byTime != 0 ? byTime : a.id.compareTo(b.id);
           });
-    final page = list.take(count).toList();
+    final page = list.take(count.clamp(1, maxPageSize)).toList();
     return (
       updated: page,
       deleted: const <({String id, DateTime deletedAt})>[],
-      next: list.length > page.length
-          ? '${page.last.updatedAt!.millisecondsSinceEpoch}'
-          : null,
+      next: _next(
+        [for (final m in page) m.updatedAt!.millisecondsSinceEpoch],
+        list.length,
+        page.length,
+      ),
     );
   });
 
@@ -372,13 +389,15 @@ class FakeServer implements RcRestApi {
           final byTime = a.deletedAt.compareTo(b.deletedAt);
           return byTime != 0 ? byTime : a.id.compareTo(b.id);
         });
-    final page = list.take(count).toList();
+    final page = list.take(count.clamp(1, maxPageSize)).toList();
     return (
       updated: const <Message>[],
       deleted: page,
-      next: list.length > page.length
-          ? '${page.last.deletedAt.millisecondsSinceEpoch}'
-          : null,
+      next: _next(
+        [for (final d in page) d.deletedAt.millisecondsSinceEpoch],
+        list.length,
+        page.length,
+      ),
     );
   });
 

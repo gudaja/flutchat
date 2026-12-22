@@ -6,8 +6,12 @@ import 'package:rc_core/rc_core.dart';
 /// Ręcznie napisana atrapa połączenia na żywo.
 ///
 /// Zdarzenia z serwera ([serverEvent]) docierają tylko w stanie `connected` i tylko dla
-/// obserwowanych pokoi. W trybie [queueing] czekają w kolejce na [flush], który może je
-/// przestawić i zdublować. Zerwanie połączenia gubi kolejkę.
+/// pokoi, których obserwacja ruszyła ([started]). W trybie [queueing] czekają w kolejce na
+/// [flush], który może je przestawić i zdublować. Zerwanie połączenia gubi kolejkę.
+///
+/// Pokoje obserwowane przy wejściu w `connected` ruszają razem z nim, bez [RoomWatchStarted].
+/// [watchRoom] w trakcie połączenia daje [RoomWatchStarted] w kolejnym mikrozadaniu, a przy
+/// [delayWatch] dopiero po [startWatches] (jak subskrypcja odrzucona przez limit serwera).
 class FakeRealtime implements RcRealtime {
   final _statusController = StreamController<RealtimeStatus>.broadcast(
     sync: true,
@@ -21,6 +25,12 @@ class FakeRealtime implements RcRealtime {
 
   /// Pokój i liczba wywołań [watchRoom] bez pary.
   final watched = <String, int>{};
+
+  /// Pokoje, których zdarzenia docierają w bieżącym połączeniu.
+  final started = <String>{};
+
+  /// Obserwacja pokoju rusza dopiero po [startWatches].
+  bool delayWatch = false;
   final calls = <String>[];
 
   /// Id zalogowanego użytkownika: jego wiadomości docierają ze wszystkich pokoi.
@@ -58,6 +68,9 @@ class FakeRealtime implements RcRealtime {
       // Po zerwaniu zdarzenia starego połączenia przepadają i już nie wrócą.
       queue.clear();
       delivered.clear();
+      started.clear();
+    } else if (status != RealtimeStatus.connected) {
+      started.addAll(watched.keys);
     }
     status = value;
     _statusController.add(value);
@@ -89,7 +102,7 @@ class FakeRealtime implements RcRealtime {
     // Własne wiadomości przychodzą też z nieobserwowanych pokoi (`__my_messages__`).
     final mine =
         event is MessageChanged && event.message.author.id == ownUserId;
-    if (rid != null && !watched.containsKey(rid) && !mine) {
+    if (rid != null && !started.contains(rid) && !mine) {
       return;
     }
     if (queueing) {
@@ -129,7 +142,26 @@ class FakeRealtime implements RcRealtime {
   @override
   void watchRoom(String rid) {
     calls.add('watchRoom $rid');
-    watched[rid] = (watched[rid] ?? 0) + 1;
+    final count = watched[rid] = (watched[rid] ?? 0) + 1;
+    if (count == 1 && status == RealtimeStatus.connected && !delayWatch) {
+      scheduleMicrotask(() => _start(rid));
+    }
+  }
+
+  /// Obserwacja pokoi czekających na start rusza teraz.
+  void startWatches() => watched.keys.toList().forEach(_start);
+
+  /// Pokoje obserwowane, których obserwacja jeszcze nie ruszyła.
+  Iterable<String> get pendingWatches =>
+      watched.keys.where((rid) => !started.contains(rid));
+
+  void _start(String rid) {
+    if (status != RealtimeStatus.connected ||
+        !watched.containsKey(rid) ||
+        !started.add(rid)) {
+      return;
+    }
+    emit(RoomWatchStarted(rid));
   }
 
   @override
@@ -141,6 +173,7 @@ class FakeRealtime implements RcRealtime {
     }
     if (count == 1) {
       watched.remove(rid);
+      started.remove(rid);
     } else {
       watched[rid] = count - 1;
     }

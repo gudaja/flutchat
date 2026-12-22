@@ -29,10 +29,13 @@ enum _SubState { idle, pending, ready, rejected, waitingRetry }
 
 /// Pożądana subskrypcja strumienia. Żyje niezależnie od gniazda.
 class _Sub {
-  _Sub(this.name, this.eventName);
+  _Sub(this.name, this.eventName, {this.rid});
 
   final String name;
   final String eventName;
+
+  /// Pokój z [DdpRealtime.watchRoom]; null dla subskrypcji użytkownika.
+  final String? rid;
   List<Object?> get params => [
     eventName,
     {'useCollection': false, 'args': <Object?>[]},
@@ -205,6 +208,9 @@ class DdpRealtime implements RcRealtime {
   /// Klucz `nazwa|eventName`, w kolejności zakładania.
   final _subs = <String, _Sub>{};
   final _roomRefs = <String, int>{};
+
+  /// Pokoje, których wszystkie subskrypcje działają na bieżącym gnieździe w stanie `connected`.
+  final _startedRooms = <String>{};
   Set<String> _presenceWanted = {};
   bool _active = true;
   Timer? _activityTimer;
@@ -283,9 +289,9 @@ class DdpRealtime implements RcRealtime {
     _roomRefs[rid] = count;
     if (count > 1) return;
     final added = [
-      _addSub('stream-room-messages', rid),
+      _addSub('stream-room-messages', rid, rid: rid),
       for (final event in _roomEvents)
-        _addSub('stream-notify-room', '$rid/$event'),
+        _addSub('stream-notify-room', '$rid/$event', rid: rid),
     ];
     final connection = _connection;
     if (connection != null && connection.loggedIn) {
@@ -304,6 +310,7 @@ class DdpRealtime implements RcRealtime {
       return;
     }
     _roomRefs.remove(rid);
+    _startedRooms.remove(rid);
     final connection = _connection;
     for (final (name, eventName) in [
       ('stream-room-messages', rid),
@@ -456,6 +463,7 @@ class DdpRealtime implements RcRealtime {
     for (final sub in _subs.values) {
       sub.reset();
     }
+    _startedRooms.clear();
     _clearTypers();
   }
 
@@ -691,7 +699,9 @@ class DdpRealtime implements RcRealtime {
         connection.subsById.remove(id);
         sub.state = _SubState.rejected;
       } else {
+        final wasReady = sub.state == _SubState.ready;
         sub.state = _SubState.ready;
+        if (!wasReady && _phase == _Phase.live) _onLateReady(sub);
       }
     } else {
       connection.subsById.remove(id);
@@ -724,7 +734,38 @@ class DdpRealtime implements RcRealtime {
     connection.phaseTimer?.cancel();
     connection.phaseTimer = null;
     _attempt = 0;
+    // Wejście w `connected` samo jest sygnałem do uzupełnienia tych pokoi.
+    _startedRooms
+      ..clear()
+      ..addAll(_roomRefs.keys.where(_roomReady));
     _setPhase(_Phase.live);
+  }
+
+  bool _roomReady(String rid) {
+    var any = false;
+    for (final sub in _subs.values) {
+      if (sub.rid != rid) continue;
+      if (sub.state != _SubState.ready) return false;
+      any = true;
+    }
+    return any;
+  }
+
+  /// Subskrypcja zaczęła działać już w stanie `connected`: po `watchRoom` albo po ponowieniu
+  /// po limicie. Zmiany sprzed tej chwili mogły przepaść, więc ogłaszamy to aplikacji.
+  void _onLateReady(_Sub sub) {
+    final rid = sub.rid;
+    if (rid == null) {
+      // Subskrypcja użytkownika (np. lista pokoi) po limicie: ponowne wejście w `connected`
+      // każe uzupełnić wszystko, co mogło przepaść bez niej.
+      _log('DDP: ${sub.name} ${sub.eventName} działa po ponowieniu');
+      _setPhase(_Phase.subscribing);
+      _setPhase(_Phase.live);
+      return;
+    }
+    if (_startedRooms.contains(rid) || !_roomReady(rid)) return;
+    _startedRooms.add(rid);
+    _eventController.add(RoomWatchStarted(rid));
   }
 
   void _onChanged(_Connection connection, Map<String, Object?> frame) {
@@ -907,8 +948,11 @@ class DdpRealtime implements RcRealtime {
 
   // --- Pomocnicze -------------------------------------------------------------
 
-  _Sub _addSub(String name, String eventName) =>
-      _subs.putIfAbsent(_key(name, eventName), () => _Sub(name, eventName));
+  _Sub _addSub(String name, String eventName, {String? rid}) =>
+      _subs.putIfAbsent(
+        _key(name, eventName),
+        () => _Sub(name, eventName, rid: rid),
+      );
 
   static String _key(String name, String eventName) => '$name|$eventName';
 }

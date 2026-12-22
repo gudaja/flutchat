@@ -6,9 +6,11 @@ import 'package:test/test.dart';
 
 import 'support/harness.dart';
 
-/// Losowa historia na serwerze w pamięci: wysyłki, edycje, usunięcia, reakcje, zerwania,
-/// duplikaty, przestawione i spóźnione zdarzenia oraz błędy REST. Po uzupełnieniu baza
-/// ma być równa stanowi serwera.
+/// Losowa historia na serwerze w pamięci: wysyłki, edycje, usunięcia (także zbiorcze z jednym
+/// `_deletedAt` ponad stronę), reakcje, zerwania, opóźniony start obserwacji pokoju, duplikaty,
+/// przestawione i spóźnione zdarzenia oraz błędy REST. Po uzupełnieniu baza ma być równa
+/// stanowi serwera. Gdy na końcu połączenie trwa, nie jest zrywane: wtedy pokój, którego
+/// obserwacja ruszyła późno, musi się uzupełnić bez pomocy ponownego połączenia.
 void main() {
   for (var seed = 1; seed <= 200; seed++) {
     test(
@@ -32,6 +34,7 @@ class _Scenario {
         historyPageSize: 6,
         maxSyncPages: 6,
         retryDelay: Duration.zero,
+        roomWatchWait: Duration.zero,
       ),
       newId: () => [
         for (var i = 0; i < 17; i++)
@@ -78,9 +81,14 @@ class _Scenario {
     } else {
       final rid = room();
       final inRoom = server.roomMessages(rid)..shuffle(random);
-      server.removeMany(rid, [
-        for (final m in inRoom.take(3)) m.id,
-      ], withIds: chance(0.6));
+      // Jak `rooms.cleanHistory`: jeden `_deletedAt` dla więcej wiadomości, niż mieści strona.
+      final sameTime = chance(0.5);
+      server.removeMany(
+        rid,
+        [for (final m in inRoom.take(sameTime ? 6 : 3)) m.id],
+        withIds: chance(0.6),
+        sameTime: sameTime,
+      );
     }
   }
 
@@ -157,6 +165,8 @@ class _Scenario {
           await h.messages.closeRoom('b');
         } else {
           open.add('b');
+          // Subskrypcje pokoju ruszają później (np. limit serwera).
+          realtime.delayWatch = chance(0.5);
           await h.messages.openRoom('b');
         }
       }
@@ -198,11 +208,13 @@ class _Scenario {
         await clientAction();
       } else if (roll < 0.72) {
         realtime.flush(random: random, duplicates: 0.3);
-      } else if (roll < 0.78) {
+      } else if (roll < 0.75) {
         // Spóźnione powtórzenie dawnego zdarzenia.
         if (realtime.delivered.isNotEmpty) {
           realtime.emit(pick(realtime.delivered));
         }
+      } else if (roll < 0.79) {
+        realtime.startWatches();
       } else if (roll < 0.86) {
         if (realtime.status == RealtimeStatus.connected) {
           realtime.disconnect();
@@ -226,8 +238,12 @@ class _Scenario {
         await h.messages.openRoom(rid);
       }
     }
-    realtime.disconnect();
-    realtime.connect();
+    if (realtime.status != RealtimeStatus.connected) {
+      realtime.connect();
+    }
+    await h.idle();
+    // Bez zmian na serwerze od teraz: spóźniony start niczego już nie dokłada sam z siebie.
+    realtime.startWatches();
     await h.idle();
     realtime.flush(random: random, duplicates: 0.5);
     for (var i = 0; i < 20 && realtime.delivered.isNotEmpty; i++) {

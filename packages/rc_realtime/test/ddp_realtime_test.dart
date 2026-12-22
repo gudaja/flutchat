@@ -540,6 +540,224 @@ void main() {
       },
     );
 
+    group('RoomWatchStarted', () {
+      List<RoomWatchStarted> started(Harness h) =>
+          h.events.whereType<RoomWatchStarted>().toList();
+
+      List<Frame> roomSubs(Harness h, String rid) => [
+        for (final f in h.channel.subs())
+          if ((f['params']! as List<Object?>).first.toString().startsWith(rid))
+            f,
+      ];
+
+      test('watchRoom w connected: po ostatnim ready, raz', () async {
+        final h = Harness();
+        await h.connect();
+        h.realtime.watchRoom(_rid);
+        await h.pump();
+        final subs = roomSubs(h, _rid);
+        expect(subs, hasLength(4));
+        h.push({
+          'msg': 'ready',
+          'subs': [for (final f in subs.skip(1)) f['id']],
+        });
+        await h.pump();
+        expect(started(h), isEmpty);
+        h.push({
+          'msg': 'ready',
+          'subs': [subs.first['id']],
+        });
+        await h.pump();
+        expect(started(h).map((e) => e.rid), [_rid]);
+
+        // Kolejne watchRoom tego samego pokoju niczego nie zakłada ani nie ogłasza.
+        h.realtime.watchRoom(_rid);
+        await h.readyAll();
+        expect(started(h), hasLength(1));
+        expect(h.statuses.last, RealtimeStatus.connected);
+      });
+
+      test('subskrypcje założone przed connected i po ponownym połączeniu: bez zdarzenia', () async {
+        final h = Harness()..realtime.watchRoom(_rid);
+        await h.connect();
+        h.channel.serverClose(1006);
+        await h.clock.elapse(const Duration(seconds: 1));
+        await h.connect();
+        // watchRoom w trakcie zakładania subskrypcji (przed connected).
+        h.channel.serverClose(1006);
+        await h.clock.elapse(const Duration(seconds: 2));
+        await h.handshake();
+        await h.answerLogin();
+        h.realtime.watchRoom('inny');
+        await h.readyAll();
+        expect(h.realtime.status, RealtimeStatus.connected);
+        expect(started(h), isEmpty);
+      });
+
+      test(
+        'limit przy zakładaniu: zdarzenie dopiero po udanym ponowieniu',
+        () async {
+          final h = Harness()..realtime.watchRoom(_rid);
+          h.realtime.start();
+          await h.pump();
+          await h.handshake();
+          await h.answerLogin();
+          final subs = h.channel.subs();
+          final limited = roomSubs(h, _rid).last;
+          h.push({
+            'msg': 'nosub',
+            'id': limited['id'],
+            'error': _tooManyRequests(1000),
+          });
+          h.push({
+            'msg': 'ready',
+            'subs': [
+              for (final f in subs)
+                if (f != limited) f['id'],
+            ],
+          });
+          await h.pump();
+          expect(h.realtime.status, RealtimeStatus.connected);
+          expect(started(h), isEmpty);
+
+          await h.clock.elapse(const Duration(milliseconds: 1250));
+          final retried = h.channel.subs().last;
+          expect(retried['params'], limited['params']);
+          expect(started(h), isEmpty);
+          // Ponowienie znów trafia na limit: dalej bez zdarzenia.
+          h.push({
+            'msg': 'nosub',
+            'id': retried['id'],
+            'error': _tooManyRequests(1000),
+          });
+          await h.clock.elapse(const Duration(milliseconds: 1250));
+          expect(started(h), isEmpty);
+          h.push({
+            'msg': 'ready',
+            'subs': [h.channel.subs().last['id']],
+          });
+          await h.pump();
+          expect(started(h).map((e) => e.rid), [_rid]);
+          // Subskrypcja pokoju nie zmienia stanu połączenia.
+          expect(h.statuses.last, RealtimeStatus.connected);
+          expect(
+            h.statuses.where((s) => s == RealtimeStatus.connected),
+            hasLength(1),
+          );
+        },
+      );
+
+      test('limit po watchRoom w connected: zdarzenie po ponowieniu', () async {
+        final h = Harness();
+        await h.connect();
+        h.realtime.watchRoom(_rid);
+        await h.pump();
+        final subs = roomSubs(h, _rid);
+        h.push({
+          'msg': 'nosub',
+          'id': subs[1]['id'],
+          'error': _tooManyRequests(5000),
+        });
+        h.push({
+          'msg': 'ready',
+          'subs': [
+            for (final f in subs)
+              if (f != subs[1]) f['id'],
+          ],
+        });
+        await h.pump();
+        expect(started(h), isEmpty);
+        await h.clock.elapse(const Duration(milliseconds: 5250));
+        await h.readyAll();
+        expect(started(h).map((e) => e.rid), [_rid]);
+      });
+
+      test('porzucony pokój i stare gniazdo: bez zdarzenia', () async {
+        final h = Harness();
+        await h.connect();
+        // Porzucony przed odpowiedzią serwera.
+        h.realtime.watchRoom(_rid);
+        await h.pump();
+        final abandoned = roomSubs(h, _rid);
+        h.realtime.unwatchRoom(_rid);
+        h.push({
+          'msg': 'ready',
+          'subs': [for (final f in abandoned) f['id']],
+        });
+        await h.pump();
+        expect(started(h), isEmpty);
+
+        // Porzucony w trakcie czekania na ponowienie po limicie.
+        h.realtime.watchRoom(_rid);
+        await h.pump();
+        final limited = roomSubs(h, _rid).skip(4).toList();
+        expect(limited, hasLength(4));
+        for (final f in limited) {
+          h.push({
+            'msg': 'nosub',
+            'id': f['id'],
+            'error': _tooManyRequests(1000),
+          });
+        }
+        await h.pump();
+        h.realtime.unwatchRoom(_rid);
+        await h.clock.elapse(const Duration(seconds: 2));
+        await h.readyAll();
+        expect(started(h), isEmpty);
+
+        // Gniazdo zerwane przed odpowiedzią: nowe zakłada pokój przed connected.
+        h.realtime.watchRoom(_rid);
+        await h.pump();
+        h.channel.serverClose(1006);
+        await h.clock.elapse(const Duration(seconds: 1));
+        await h.connect();
+        expect(roomSubs(h, _rid), hasLength(4));
+        expect(started(h), isEmpty);
+      });
+    });
+
+    test('subskrypcja użytkownika ponowiona po limicie: connecting i znów connected', () async {
+      final h = Harness();
+      h.realtime.start();
+      await h.pump();
+      await h.handshake();
+      await h.answerLogin();
+      final subs = h.channel.subs();
+      final limited = subs.firstWhere(
+        (f) => (f['params']! as List<Object?>).first == '$_uid/rooms-changed',
+      );
+      h.push({
+        'msg': 'nosub',
+        'id': limited['id'],
+        'error': _tooManyRequests(3000),
+      });
+      h.push({
+        'msg': 'ready',
+        'subs': [
+          for (final f in subs)
+            if (f != limited) f['id'],
+        ],
+      });
+      await h.pump();
+      expect(h.statuses, [
+        RealtimeStatus.stopped,
+        RealtimeStatus.connecting,
+        RealtimeStatus.connected,
+      ]);
+      await h.clock.elapse(const Duration(milliseconds: 3250));
+      expect(h.channel.subs().last['params'], limited['params']);
+      expect(h.realtime.status, RealtimeStatus.connected);
+      await h.readyAll();
+      expect(h.statuses, [
+        RealtimeStatus.stopped,
+        RealtimeStatus.connecting,
+        RealtimeStatus.connected,
+        RealtimeStatus.connecting,
+        RealtimeStatus.connected,
+      ]);
+      expect(h.events.whereType<RoomWatchStarted>(), isEmpty);
+    });
+
     test(
       'unwatchRoom w trakcie zakładania nie blokuje stanu connected',
       () async {

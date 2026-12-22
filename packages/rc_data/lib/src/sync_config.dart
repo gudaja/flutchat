@@ -1,3 +1,5 @@
+import 'package:rc_core/rc_core.dart';
+
 /// Parametry synchronizacji. Domyślne wartości wynikają z `docs/research/02-realtime-ddp.md` §7 i §11.
 class SyncConfig {
   const SyncConfig({
@@ -6,6 +8,7 @@ class SyncConfig {
     this.syncPageSize = 100,
     this.historyPageSize = 50,
     this.retryDelay = const Duration(seconds: 5),
+    this.roomWatchWait = const Duration(seconds: 1),
   });
 
   /// Zakładka: synchronizacja zaczyna się tyle przed znacznikiem, bo kursory serwera są ostre.
@@ -22,4 +25,9 @@ class SyncConfig {
 
   /// Odstęp przed ponowieniem nieudanej synchronizacji.
   final Duration retryDelay;
+
+  /// Ile `openRoom` w trakcie połączenia czeka na [RoomWatchStarted] przed uzupełnieniem pokoju.
+  /// Uzupełnienie po starcie subskrypcji nie gubi zmian z okna między nimi, więc zwykłe otwarcie
+  /// kosztuje jedno uzupełnienie. Zdarzenie spóźnione ponad ten czas daje drugie.
+  final Duration roomWatchWait;
 }

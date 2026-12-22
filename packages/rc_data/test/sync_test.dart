@@ -252,7 +252,7 @@ void main() {
       () async {
         h = Harness(
           config: const SyncConfig(
-            syncPageSize: 2,
+            syncPageSize: 3,
             retryDelay: Duration(milliseconds: 5),
           ),
         );
@@ -522,18 +522,304 @@ void main() {
     });
   });
 
-  test('usunięcie bez listy id: pokój pobierany od nowa', () async {
-    h = Harness();
-    h.server.addRoom('r1');
-    final a = h.server.post('r1', 'a');
-    h.server.post('r1', 'b');
-    await h.connect();
-    await h.messages.openRoom('r1');
-    h.server.messages.remove(a.id);
-    h.realtime.emit(const MessagesDeleted('r1'));
-    await h.idle();
-    expect(await h.timelineTexts('r1'), ['b']);
-    expect(h.server.count('history'), 2);
+  group('strony zmian', () {
+    test(
+      'usunięcia o jednym _deletedAt ponad stronę: brak postępu, pokój od nowa',
+      () async {
+        h = Harness(
+          config: const SyncConfig(
+            syncPageSize: 3,
+            historyPageSize: 20,
+            retryDelay: Duration(milliseconds: 5),
+          ),
+        );
+        h.server.addRoom('r1');
+        final posted = [for (var i = 0; i < 8; i++) h.server.post('r1', 'w$i')];
+        await h.connect();
+        await h.messages.openRoom('r1');
+        h.realtime.disconnect();
+        // Jak `rooms.cleanHistory`: jedna partia z identycznym `_deletedAt`, bez zdarzenia.
+        h.server.removeMany('r1', [
+          for (final m in posted.take(5)) m.id,
+        ], sameTime: true);
+        h.server.calls.clear();
+        h.realtime.connect();
+        await h.idle();
+
+        final deleted = h.server.calls
+            .where((c) => c.startsWith('deletedMessages'))
+            .toList();
+        // Druga strona wraca z tym samym kursorem: dalej się nie da.
+        expect(deleted, hasLength(2));
+        expect(h.server.count('history'), 1);
+        expect(await h.timelineTexts('r1'), ['w7', 'w6', 'w5']);
+      },
+    );
+
+    group('po pobraniu pokoju od nowa', () {
+      late List<Message> posted;
+
+      setUp(() async {
+        h = Harness(
+          config: const SyncConfig(
+            syncPageSize: 3,
+            historyPageSize: 20,
+            retryDelay: Duration(milliseconds: 5),
+          ),
+        );
+        h.server.addRoom('r1');
+        posted = [for (var i = 0; i < 8; i++) h.server.post('r1', 'w$i')];
+        await h.connect();
+        await h.messages.openRoom('r1');
+        h.realtime.disconnect();
+        h.server.removeMany('r1', [
+          for (final m in posted.take(5)) m.id,
+        ], sameTime: true);
+        h.server.calls.clear();
+      });
+
+      test(
+        'zdarzenie z bufora nie przywraca wiadomości usuniętej w luce',
+        () async {
+          final gate = Completer<void>();
+          h.server.gates['subscriptions'] = gate.future;
+          h.realtime.connect();
+          await pumpEventQueue();
+          // Stara wersja, która dotarła w trakcie uzupełniania, a potem duplikat. Obie spoza
+          // pierwszej strony usunięć, więc bez znaczników usunięcia.
+          h.realtime.emit(MessageChanged(posted[3]));
+          gate.complete();
+          await h.idle();
+          expect(h.server.count('history'), 1);
+          h.realtime.emit(MessageChanged(posted[4]));
+          await h.idle();
+          expect(await h.timelineTexts('r1'), ['w7', 'w6', 'w5']);
+          // Nowsza wersja wiadomości, której nie ma lokalnie, przechodzi.
+          final fresh = h.server.post('r1', 'nowa');
+          h.realtime.emit(MessageChanged(fresh));
+          await h.idle();
+          expect(await h.timelineTexts('r1'), ['nowa', 'w7', 'w6', 'w5']);
+        },
+      );
+
+      test(
+        'kolejne uzupełnienie omija grupę zamiast znów pobierać pokój',
+        () async {
+          h.realtime.connect();
+          await h.idle();
+          expect(h.server.count('history'), 1);
+          final deletedAt =
+              h.server.trash[posted.first.id]!.deletedAt.millisecondsSinceEpoch;
+          h.server.post('r1', 'w8');
+          h.realtime.disconnect();
+          h.server.calls.clear();
+          h.realtime.connect();
+          await h.idle();
+          expect(h.server.count('history'), 0);
+          expect(h.server.calls, contains('deletedMessages r1 $deletedAt'));
+          expect(await h.timelineTexts('r1'), ['w8', 'w7', 'w6', 'w5']);
+        },
+      );
+    });
+
+    test('rozmiar strony przycięty do 100 jak w REST', () async {
+      h = Harness(
+        config: const SyncConfig(
+          syncPageSize: 500,
+          retryDelay: Duration(milliseconds: 5),
+        ),
+      );
+      h.server.addRoom('r1');
+      h.server.post('r1', 'start');
+      await h.connect();
+      await h.messages.openRoom('r1');
+      h.realtime.disconnect();
+      for (var i = 0; i < 250; i++) {
+        h.server.post('r1', 'n$i');
+      }
+      h.server.calls.clear();
+      h.realtime.connect();
+      await h.idle();
+      expect(h.server.count('updatedMessages'), 3);
+      expect(h.server.count('history'), 0);
+      expect(await h.stored('r1'), hasLength(251));
+    });
+  });
+
+  group('start obserwacji pokoju', () {
+    test('openRoom czeka na RoomWatchStarted i uzupełnia pokój raz', () async {
+      h = Harness(
+        config: const SyncConfig(
+          retryDelay: Duration(milliseconds: 5),
+          roomWatchWait: Duration(minutes: 5),
+        ),
+      );
+      h.server.addRoom('r1');
+      h.server.post('r1', 'a');
+      await h.connect();
+      h.realtime.delayWatch = true;
+      h.server.calls.clear();
+      var opened = false;
+      final open = h.messages.openRoom('r1').then((_) => opened = true);
+      await pumpEventQueue();
+      expect(opened, isFalse);
+      expect(h.server.calls, isEmpty, reason: 'bez REST przed startem');
+
+      // Zmiana z okna przed startem subskrypcji: zdarzenie nie dotrze.
+      h.server.post('r1', 'b');
+      h.realtime.startWatches();
+      await open;
+      await h.idle();
+      expect(h.server.calls, ['history r1']);
+      expect(await h.timelineTexts('r1'), ['b', 'a']);
+    });
+
+    test('dane lokalne widać od razu, bez czekania na start', () async {
+      h = Harness(
+        config: const SyncConfig(
+          retryDelay: Duration(milliseconds: 5),
+          roomWatchWait: Duration(minutes: 5),
+        ),
+      );
+      h.server.addRoom('r1');
+      h.server.post('r1', 'lokalna');
+      await h.connect();
+      await h.messages.openRoom('r1');
+      await h.messages.closeRoom('r1');
+      h.realtime.delayWatch = true;
+      unawaited(h.messages.openRoom('r1'));
+      expect(await h.timelineTexts('r1'), ['lokalna']);
+      h.realtime.startWatches();
+      await h.idle();
+    });
+
+    test('start po czasie oczekiwania: drugie uzupełnienie bez ponownego połączenia', () async {
+      h = Harness();
+      h.server.addRoom('r1');
+      h.server.post('r1', 'a');
+      final b = h.server.post('r1', 'b');
+      await h.connect();
+      h.realtime.delayWatch = true;
+      await h.messages.openRoom('r1');
+      expect(await h.timelineTexts('r1'), ['b', 'a']);
+
+      // Subskrypcje jeszcze nie działają (np. limit): zmiany nie docierają.
+      h.server.post('r1', 'c');
+      h.server.edit('m00001', 'a po edycji');
+      h.server.remove(b.id);
+      await h.idle();
+      expect(await h.timelineTexts('r1'), ['b', 'a']);
+
+      h.realtime.startWatches();
+      await h.idle();
+      expect(await h.timelineTexts('r1'), ['c', 'a po edycji']);
+      expect(h.realtime.calls.where((c) => c == 'start'), hasLength(1));
+      expect(h.server.count('subscriptions'), 1);
+    });
+
+    test(
+      'start w trakcie uzupełnienia po czasie oczekiwania: jeszcze jedno',
+      () async {
+        h = Harness();
+        h.server.addRoom('r1');
+        h.server.post('r1', 'a');
+        await h.connect();
+        h.realtime.delayWatch = true;
+        final gate = Completer<void>();
+        // Serwer już odczytał stan, odpowiedź jeszcze nie dotarła.
+        h.server.responseGates['history'] = gate.future;
+        final open = h.messages.openRoom('r1');
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+        expect(h.server.calls.last, 'history r1');
+        // Uzupełnienie trwa; obserwacja rusza, a zmiana z okna już do niego nie trafi.
+        h.realtime.startWatches();
+        h.server.messages['m00001'] = h.server.messages['m00001']!.copyWith(
+          text: 'po cichu',
+          updatedAt: h.server.tick(),
+        );
+        gate.complete();
+        await open;
+        await h.idle();
+        expect(await h.timelineTexts('r1'), ['po cichu']);
+      },
+    );
+
+    test(
+      'RoomWatchStarted zamkniętego pokoju albo bez połączenia nic nie robi',
+      () async {
+        h = Harness();
+        h.server.addRoom('r1');
+        await h.connect();
+        h.server.calls.clear();
+        h.realtime.emit(const RoomWatchStarted('r1'));
+        await h.idle();
+        await h.messages.openRoom('r1');
+        h.realtime.disconnect();
+        h.server.calls.clear();
+        h.realtime.emit(const RoomWatchStarted('r1'));
+        await h.idle();
+        expect(h.server.calls, isEmpty);
+      },
+    );
+
+    test('ponowne wejście w connected (subskrypcja użytkownika po limicie) uzupełnia listę', () async {
+      h = Harness();
+      h.server.addRoom('r1');
+      await h.connect();
+      // Zmiany listy, których zdarzenia przepadły, bo subskrypcja użytkownika nie działała;
+      // atrapa gubi je poza stanem connected. Potem ponowne wejście w connected.
+      h.realtime.setStatus(RealtimeStatus.connecting);
+      h.server.addRoom('r2');
+      h.server.updateSubscription('r1', (s) => s.copyWith(unread: 3));
+      h.realtime.connect();
+      await h.idle();
+      final rooms = await h.rooms.watchRooms().first;
+      expect(rooms.map((r) => r.subscription.rid).toSet(), {'r1', 'r2'});
+      expect(
+        rooms
+            .singleWhere((r) => r.subscription.rid == 'r1')
+            .subscription
+            .unread,
+        3,
+      );
+    });
+  });
+
+  group('usunięcie bez listy id', () {
+    test('otwarty pokój: usunięte z kosza serwera, spóźnione zdarzenie ich nie wskrzesza', () async {
+      h = Harness();
+      h.server.addRoom('r1');
+      final a = h.server.post('r1', 'a');
+      h.server.post('r1', 'b');
+      await h.connect();
+      await h.messages.openRoom('r1');
+      h.server.removeMany('r1', [a.id], withIds: false);
+      await h.idle();
+      expect(await h.timelineTexts('r1'), ['b']);
+      expect(h.server.count('history'), 1);
+      expect(h.server.count('deletedMessages'), 1);
+      // Duplikat dawnego zdarzenia, np. z innej subskrypcji.
+      h.realtime.emit(MessageChanged(a));
+      await h.idle();
+      expect(await h.timelineTexts('r1'), ['b']);
+    });
+
+    test('nieotwarty pokój: wiadomości od nowa przy otwarciu', () async {
+      h = Harness();
+      h.server.addRoom('r1');
+      final a = h.server.post('r1', 'a');
+      h.server.post('r1', 'b');
+      await h.connect();
+      await h.messages.openRoom('r1');
+      await h.messages.closeRoom('r1');
+      h.server.removeMany('r1', [a.id], withIds: false);
+      h.realtime.emit(const MessagesDeleted('r1'));
+      await h.idle();
+      expect(await h.timelineTexts('r1'), isEmpty);
+      await h.messages.openRoom('r1');
+      expect(await h.timelineTexts('r1'), ['b']);
+      expect(h.server.count('history'), 2);
+    });
   });
 
   group('historia', () {
