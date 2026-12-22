@@ -57,6 +57,12 @@ def main():
     # Zostają też odbicia lustrzane dla pisma od prawej do lewej; nie mają nazw.
     subsetter.populate(unicodes=font.getBestCmap().keys() - brand_points)
     subsetter.subset(font)
+    # Źródło ma zmyślone wymiary glifów (xMin = 0) i pasujący do nich margines 0. fontTools liczy wymiary
+    # z konturów, więc margines też musi z nich wynikać; inaczej ikony przesuwają się w lewo.
+    for name, (advance, _) in font['hmtx'].metrics.items():
+        glyph = font['glyf'][name]
+        glyph.recalcBounds(font['glyf'])
+        font['hmtx'][name] = (advance, getattr(glyph, 'xMin', 0))
     # Flutter dolicza odstęp między wierszami do wysokości i podnosi ikonę; przeglądarka go pomija.
     font['hhea'].lineGap = 0
     font['OS/2'].sTypoLineGap = 0
