@@ -7,6 +7,7 @@ import 'package:rc_ui/rc_ui.dart';
 
 import 'podstawy_strona.dart';
 import 'pola_menu_demo.dart';
+import 'message_demo.dart';
 
 void main() => runApp(const RcGalleryApp());
 
@@ -86,6 +87,7 @@ class _GalleryPage extends StatelessWidget {
                 _Section(title: 'Paleta', child: _PaletteDemo()),
                 _Section(title: 'Podstawy', child: PodstawyStrona()),
                 _Section(title: 'Pola i menu', child: PolaMenuDemo()),
+                _Section(title: 'RcMessageBody', child: MessageDemo()),
               ],
             ),
           ),

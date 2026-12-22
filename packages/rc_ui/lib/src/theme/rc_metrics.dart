@@ -132,6 +132,26 @@ enum RcDim {
   reactionHeight(22),
   reactionGap(4),
   linkPreviewWidth(368),
+  // Treść wiadomości (WYG-14): pomiar DOM i wycinków wzorców.
+  inlineCodePaddingV(0.8),
+  inlineCodePaddingH(3.2),
+  codeBlockPadding(13),
+  quotePaddingH(8),
+  // Wcięcie listy: znacznik i odstęp przed tekstem punktu (1.5em przy p2).
+  listIndent(22),
+  tableCellPaddingV(4),
+  tableCellPaddingH(8),
+  tableCellMaxWidth(320),
+  taskCheckbox(16),
+  // Dymek reakcji 36×22 z licznikiem 1 (wycinek `reakcja`): ramka 1,
+  // odstęp 6 od ramki, emoji 14, odstęp 3 do licznika.
+  reactionPaddingH(6),
+  reactionEmoji(14),
+  reactionContentGap(3),
+  linkPreviewImageHeight(191),
+  linkPreviewPaddingV(10),
+  linkPreviewPaddingH(16),
+  threadSummaryGap(8),
 
   // Kompozytor
   composerFooterHeight(112),
@@ -336,6 +356,22 @@ final class RcMetrics extends ThemeExtension<RcMetrics> {
   double get reactionHeight => this[RcDim.reactionHeight];
   double get reactionGap => this[RcDim.reactionGap];
   double get linkPreviewWidth => this[RcDim.linkPreviewWidth];
+  EdgeInsets get inlineCodePadding =>
+      _sym(RcDim.inlineCodePaddingV, RcDim.inlineCodePaddingH);
+  double get codeBlockPadding => this[RcDim.codeBlockPadding];
+  double get quotePaddingH => this[RcDim.quotePaddingH];
+  double get listIndent => this[RcDim.listIndent];
+  EdgeInsets get tableCellPadding =>
+      _sym(RcDim.tableCellPaddingV, RcDim.tableCellPaddingH);
+  double get tableCellMaxWidth => this[RcDim.tableCellMaxWidth];
+  double get taskCheckbox => this[RcDim.taskCheckbox];
+  double get reactionPaddingH => this[RcDim.reactionPaddingH];
+  double get reactionEmoji => this[RcDim.reactionEmoji];
+  double get reactionContentGap => this[RcDim.reactionContentGap];
+  double get linkPreviewImageHeight => this[RcDim.linkPreviewImageHeight];
+  EdgeInsets get linkPreviewPadding =>
+      _sym(RcDim.linkPreviewPaddingV, RcDim.linkPreviewPaddingH);
+  double get threadSummaryGap => this[RcDim.threadSummaryGap];
 
   // Kompozytor
   double get composerFooterHeight => this[RcDim.composerFooterHeight];
