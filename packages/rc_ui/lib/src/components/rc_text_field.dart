@@ -294,8 +294,10 @@ class _RcTextFieldState extends State<RcTextField> {
                 : MouseCursor.defer,
             onEnter: (_) => _setHovered(true),
             onExit: (_) => _setHovered(false),
-            // Kliknięcie w margines pola też ustawia w nim kursor.
+            // Kliknięcie w margines pola też ustawia w nim kursor. Czytnik
+            // ekranu ma własną akcję pola; tu byłby pusty węzeł „dotknij”.
             child: GestureDetector(
+              excludeFromSemantics: true,
               onTap: enabled ? _focusNode.requestFocus : null,
               child: box,
             ),

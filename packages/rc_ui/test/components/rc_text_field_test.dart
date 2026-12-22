@@ -1,4 +1,4 @@
-import 'dart:ui' show Tristate;
+import 'dart:ui' show SemanticsAction, Tristate;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -236,6 +236,36 @@ void main() {
       expect(data.flagsCollection.isRequired, Tristate.isTrue);
       // Gwiazdka i opis nie są czytane drugi raz.
       expect(find.bySemanticsLabel(RegExp(r'\*')), findsNothing);
+      handle.dispose();
+    });
+
+    testWidgets('czytnik widzi jeden element: samo pole, bez obwódki', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        _app(
+          RcThemes.light(),
+          const RcTextField(
+            label: 'Nazwa',
+            leading: Icon(Icons.search),
+            trailing: Icon(Icons.tag),
+          ),
+        ),
+      );
+      // Kliknięcie w margines to udogodnienie dla myszy i dotyku; jako
+      // osobny węzeł z akcją „dotknij” byłby pustym przystankiem czytnika.
+      final tappable = find.semantics.byAction(SemanticsAction.tap);
+      expect(tappable, findsOne);
+      expect(
+        tappable
+            .evaluate()
+            .single
+            .getSemanticsData()
+            .flagsCollection
+            .isTextField,
+        isTrue,
+      );
       handle.dispose();
     });
 
