@@ -79,6 +79,7 @@ class SessionCubit extends Cubit<SessionState> {
   final AccountFactory _accountFactory;
   final String? _preferredAccount;
   final void Function(String? accountKey)? _onAccountChanged;
+  bool _loggingOut = false;
 
   /// Wchodzi na zapamiętane konto (ostatnio używane, jeśli jest ich kilka).
   Future<void> restore() async {
@@ -121,17 +122,24 @@ class SessionCubit extends Cubit<SessionState> {
   /// Wylogowanie: koniec sesji na serwerze (tylko tej) i usunięcie danych konta z urządzenia.
   Future<void> logOut() async {
     final account = state.account;
-    if (account == null) return;
-    final key = account.session.accountKey;
-    await _ignoreRc(account.data.stop);
-    // Bez sieci token zostaje ważny na serwerze, ale lokalnie i tak wylogowujemy.
-    await _ignoreRc(account.api.logout);
-    await _ignoreRc(account.data.wipe);
-    await _deleteStored(key);
-    _onAccountChanged?.call(null);
-    _emitIfOpen(
-      SessionState(status: SessionStatus.loggedOut, persistent: _persistent),
-    );
+    // Do końca wylogowania stan to nadal „zalogowany”, więc drugie wywołanie (np. ponowne
+    // kliknięcie przy wolnej sieci) skasowałoby dane i wylogowało token drugi raz.
+    if (account == null || _loggingOut) return;
+    _loggingOut = true;
+    try {
+      final key = account.session.accountKey;
+      await _ignoreRc(account.data.stop);
+      // Bez sieci token zostaje ważny na serwerze, ale lokalnie i tak wylogowujemy.
+      await _ignoreRc(account.api.logout);
+      await _ignoreRc(account.data.wipe);
+      await _deleteStored(key);
+      _onAccountChanged?.call(null);
+      _emitIfOpen(
+        SessionState(status: SessionStatus.loggedOut, persistent: _persistent),
+      );
+    } finally {
+      _loggingOut = false;
+    }
   }
 
   bool get _persistent => switch (_store) {
@@ -141,11 +149,17 @@ class SessionCubit extends Cubit<SessionState> {
 
   Future<bool> _open(Session session) async {
     final Account account;
+    Account? opened;
     try {
       account = await _accountFactory(
         session,
-        onTokenRejected: () => unawaited(_tokenRejected(session.accountKey)),
+        // Zgłoszenie dotyczy tylko tego konta: spóźnione 401 od konta sprzed ponownego
+        // logowania (ten sam accountKey) nie może odrzucić nowego tokenu.
+        onTokenRejected: () {
+          if (opened != null) unawaited(_tokenRejected(opened));
+        },
       );
+      opened = account;
       // Fabryka składa konto z kilku pakietów; dowolny jej błąd znaczy to samo.
     } catch (error) {
       debugPrint('Nie udało się otworzyć konta: ${error.runtimeType}');
@@ -178,16 +192,16 @@ class SessionCubit extends Cubit<SessionState> {
     try {
       await account.data.start();
     } on RcUnauthorizedException {
-      await _tokenRejected(account.session.accountKey);
+      await _tokenRejected(account);
     } on RcException catch (error) {
       // Synchronizacja sama ponawia połączenie; konto działa na danych z bazy.
       debugPrint('Start synchronizacji: ${error.runtimeType}');
     }
   }
 
-  Future<void> _tokenRejected(String accountKey) async {
-    final account = state.account;
-    if (account == null || account.session.accountKey != accountKey) return;
+  Future<void> _tokenRejected(Account account) async {
+    // Przy wylogowaniu 401 z `logout` jest spodziewane; wylogowanie samo kończy sesję.
+    if (!identical(state.account, account) || _loggingOut) return;
     // Najpierw stan, żeby kolejne zgłoszenia tego samego tokenu nic nie robiły.
     _emitIfOpen(
       SessionState(
@@ -197,7 +211,7 @@ class SessionCubit extends Cubit<SessionState> {
       ),
     );
     await _ignoreRc(account.data.stop);
-    await _deleteStored(accountKey);
+    await _deleteStored(account.session.accountKey);
   }
 
   Future<void> _deleteStored(String accountKey) async {

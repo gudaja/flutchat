@@ -234,6 +234,61 @@ void main() {
         expect(store.sessions[testSession().accountKey]!.authToken, 'nowy'),
   );
 
+  test(
+    'spóźnione odrzucenie od poprzedniego konta nie dotyka nowej sesji',
+    () async {
+      store = MemorySessionStore([testSession()]);
+      final cubit = build();
+      await cubit.restore();
+      final previous = accounts.tokenRejected[testSession().accountKey]!;
+      previous();
+      await Future<void>.delayed(Duration.zero);
+      await cubit.signIn(testSession(token: 'nowy'));
+
+      // Np. żądanie REST starego konta, które wróciło z 401 już po ponownym logowaniu.
+      previous();
+      await Future<void>.delayed(Duration.zero);
+
+      expect(cubit.state.status, SessionStatus.loggedIn);
+      expect(cubit.state.account, same(accounts.created.last));
+      expect(store.sessions[testSession().accountKey]!.authToken, 'nowy');
+      expect(dataOf(accounts.created.last).calls, ['start']);
+      await cubit.close();
+    },
+  );
+
+  test('podwójne wylogowanie kończy sesję i kasuje dane tylko raz', () async {
+    store = MemorySessionStore([testSession()]);
+    final cubit = build();
+    await cubit.restore();
+
+    await Future.wait([cubit.logOut(), cubit.logOut()]);
+
+    final account = accounts.created.single;
+    verify(account.api.logout).called(1);
+    expect(dataOf(account).calls, ['start', 'stop', 'wipe']);
+    expect(cubit.state.status, SessionStatus.loggedOut);
+  });
+
+  blocTest<SessionCubit, SessionState>(
+    'odrzucony token przy wylogowaniu nie przełącza na ponowne logowanie',
+    setUp: () => store = MemorySessionStore([testSession()]),
+    build: build,
+    act: (cubit) async {
+      await cubit.restore();
+      final account = accounts.created.single;
+      when(account.api.logout).thenAnswer((_) async {
+        accounts.tokenRejected[testSession().accountKey]!();
+        throw const RcUnauthorizedException('401');
+      });
+      await cubit.logOut();
+    },
+    expect: () => [
+      hasStatus(SessionStatus.loggedIn),
+      hasStatus(SessionStatus.loggedOut),
+    ],
+  );
+
   test('zamknięcie zatrzymuje synchronizację konta', () async {
     store = MemorySessionStore([testSession()]);
     final cubit = build();

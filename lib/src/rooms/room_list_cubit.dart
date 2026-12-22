@@ -93,12 +93,20 @@ class RoomListCubit extends Cubit<RoomListState> {
   StreamSubscription<List<RoomEntry>>? _rooms;
   StreamSubscription<ServerSettings>? _settings;
 
+  // Ustawiane na początku [close]; samo `isClosed` zmienia się dopiero po anulowaniu
+  // subskrypcji, więc nie chroni przed [retry], które czeka w tym samym czasie.
+  bool _closing = false;
+
   void search(String query) => emit(state.copyWith(query: query));
 
   /// Ponowna próba po błędzie odczytu.
   Future<void> retry() async {
-    await _cancel();
+    // Stan zmieniany przed czekaniem: drugie wywołanie w tym czasie nie założy drugiej pary
+    // subskrypcji, której nikt by nie anulował (emitowałaby po zamknięciu cubita).
+    if (state.status != RoomListStatus.failed) return;
     emit(state.copyWith(status: RoomListStatus.loading));
+    await _cancel();
+    if (_closing) return;
     _listen();
   }
 
@@ -123,6 +131,7 @@ class RoomListCubit extends Cubit<RoomListState> {
 
   @override
   Future<void> close() async {
+    _closing = true;
     await _cancel();
     return super.close();
   }

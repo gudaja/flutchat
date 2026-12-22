@@ -162,4 +162,34 @@ void main() {
       ),
     ],
   );
+
+  Future<RoomListCubit> failedCubit() async {
+    final cubit = RoomListCubit(account);
+    await Future<void>.delayed(Duration.zero);
+    rooms.fail(StateError('baza'));
+    await Future<void>.delayed(Duration.zero);
+    expect(cubit.state.status, RoomListStatus.failed);
+    return cubit;
+  }
+
+  test('podwójna ponowna próba nie zostawia subskrypcji po zamknięciu', () async {
+    final cubit = await failedCubit();
+
+    await Future.wait([cubit.retry(), cubit.retry()]);
+    await Future<void>.delayed(Duration.zero);
+    await cubit.close();
+    // Pozostawiona subskrypcja emitowałaby do zamkniętego cubita (StateError).
+    rooms.emit([general]);
+    await Future<void>.delayed(Duration.zero);
+  });
+
+  test('zamknięcie w trakcie ponownej próby nie zakłada subskrypcji', () async {
+    final cubit = await failedCubit();
+
+    final retry = cubit.retry();
+    await cubit.close();
+    await retry;
+    rooms.emit([general]);
+    await Future<void>.delayed(Duration.zero);
+  });
 }
