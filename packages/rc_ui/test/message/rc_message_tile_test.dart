@@ -482,6 +482,63 @@ void main() {
       handle.dispose();
     });
 
+    testWidgets('zwykły tekst treści nie powtarza się po etykiecie', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        _app(
+          testTile(
+            body: RcMessageBody(
+              blocks: const [
+                MdHeading(2, [MdText('Plan')]),
+                MdParagraph([MdText('Cześć Bob!')]),
+                MdUnorderedList([
+                  MdListItem([MdText('punkt')]),
+                ]),
+              ],
+              options: testOptions(),
+            ),
+          ),
+        ),
+      );
+      final tile = find.semantics.byLabel('alice, 9:39 PM. Cześć Bob!');
+      expect(tile, findsOne);
+      // Pod kafelkiem nie ma ani tekstu, ani pustych węzłów nagłówka i
+      // znaczników listy.
+      expect(
+        find.semantics.descendant(
+          of: tile,
+          matching: find.semantics.byPredicate((_) => true),
+        ),
+        findsNothing,
+      );
+      // Poza kafelkiem treść czyta się jak dotąd.
+      await tester.pumpWidget(_app(textBody('Cześć Bob!')));
+      expect(find.bySemanticsLabel('Cześć Bob!'), findsOne);
+      handle.dispose();
+    });
+
+    testWidgets('fokus bez klawiatury (czytnik, dotyk) też jest w semantyce', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final node = testFocusNode();
+      FocusManager.instance.highlightStrategy =
+          FocusHighlightStrategy.alwaysTouch;
+      addTearDown(
+        () => FocusManager.instance.highlightStrategy =
+            FocusHighlightStrategy.automatic,
+      );
+      await tester.pumpWidget(_app(testTile(focusNode: node)));
+      await focus(tester, node);
+      final data = tester
+          .getSemantics(find.bySemanticsLabel('alice, 9:39 PM. Cześć Bob!'))
+          .getSemanticsData();
+      expect(data.flagsCollection.isFocused, Tristate.isTrue);
+      handle.dispose();
+    });
+
     testWidgets('klikalne elementy treści zostają osobnymi pozycjami', (
       tester,
     ) async {
@@ -683,6 +740,9 @@ void main() {
       expect(tester.getCenter(find.byType(RcBubble)).dx, rect.center.dx);
       expect(tester.getSize(find.byType(RcBubble)).height, 20);
       expect(find.byType(RcDivider), findsNWidgets(2));
+      // Linia 1 px na pełnym pikselu, jak w oryginale (18 od góry), a nie
+      // rozmyta na dwa wiersze.
+      expect(tester.getRect(find.byType(RcDivider).first).top - rect.top, 18);
       expect(
         tester.getSemantics(find.bySemanticsLabel('Dzisiaj')),
         matchesSemantics(label: 'Dzisiaj', isHeader: true),
@@ -709,6 +769,15 @@ void main() {
         ),
       );
       expect(line.color, light.strokeError);
+      final lineTop = tester
+          .getRect(
+            find.descendant(
+              of: find.byType(RcUnreadDivider),
+              matching: find.byType(ColoredBox),
+            ),
+          )
+          .top;
+      expect(lineTop - rect.top, 7);
     });
   });
 

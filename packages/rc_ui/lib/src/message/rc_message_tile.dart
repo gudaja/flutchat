@@ -183,6 +183,9 @@ class _RcMessageTileState extends State<RcMessageTile> {
   /// Fokus klawiatury na samym kafelku.
   bool _focusSelf = false;
 
+  /// Fokus na samym kafelku z dowolnego źródła (też czytnik ekranu).
+  bool _primaryFocus = false;
+
   FocusNode get _node =>
       widget.focusNode ?? (_ownNode ??= FocusNode(debugLabel: 'RcMessageTile'));
 
@@ -235,12 +238,16 @@ class _RcMessageTileState extends State<RcMessageTile> {
     }
     final keyboard =
         FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
+    final primary = node.hasPrimaryFocus;
     final within = node.hasFocus && keyboard;
-    final self = node.hasPrimaryFocus && keyboard;
-    if (within != _focusWithin || self != _focusSelf) {
+    final self = primary && keyboard;
+    if (within != _focusWithin ||
+        self != _focusSelf ||
+        primary != _primaryFocus) {
       setState(() {
         _focusWithin = within;
         _focusSelf = self;
+        _primaryFocus = primary;
       });
     }
     _syncToolbar();
@@ -491,7 +498,7 @@ class _RcMessageTileState extends State<RcMessageTile> {
       explicitChildNodes: true,
       label: w.semanticLabel,
       focusable: true,
-      focused: _node.hasPrimaryFocus,
+      focused: _primaryFocus,
       onFocus: _node.requestFocus,
       onLongPress: menu == null ? null : _menuForTile,
       customSemanticsActions: {

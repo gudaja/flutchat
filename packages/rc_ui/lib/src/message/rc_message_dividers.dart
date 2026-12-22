@@ -19,6 +19,15 @@ class RcDayDivider extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final m = RcMetrics.of(context);
+    // Linia 1 px w środku wiersza wypadłaby na pół piksela i rozmyła się na
+    // dwa; pudełko 2 px stoi na całym pikselu, a linia w jego dolnej połowie
+    // (18 od góry, jak w oryginale).
+    final line = Expanded(
+      child: Padding(
+        padding: EdgeInsets.only(top: m.borderDefault),
+        child: const RcDivider(),
+      ),
+    );
     return Semantics(
       container: true,
       header: true,
@@ -32,7 +41,7 @@ class RcDayDivider extends StatelessWidget {
           child: LayoutBuilder(
             builder: (context, constraints) => Row(
               children: [
-                const Expanded(child: RcDivider()),
+                line,
                 ConstrainedBox(
                   constraints: BoxConstraints(maxWidth: constraints.maxWidth),
                   child: Padding(
@@ -43,7 +52,7 @@ class RcDayDivider extends StatelessWidget {
                     child: RcBubble(label: label),
                   ),
                 ),
-                const Expanded(child: RcDivider()),
+                line,
               ],
             ),
           ),
@@ -69,10 +78,15 @@ class RcUnreadDivider extends StatelessWidget {
     final c = RcColors.of(context);
     final m = RcMetrics.of(context);
     final t = RcTypography.of(context);
+    // Jak w RcDayDivider linia na całym pikselu, tu w górnej połowie
+    // pudełka 2 px (7 od góry przy etykiecie 16, jak w oryginale).
     final line = Expanded(
-      child: ColoredBox(
-        color: c.strokeError,
-        child: SizedBox(height: m.borderDefault),
+      child: Padding(
+        padding: EdgeInsets.only(bottom: m.borderDefault),
+        child: ColoredBox(
+          color: c.strokeError,
+          child: SizedBox(height: m.borderDefault),
+        ),
       ),
     );
     return Semantics(

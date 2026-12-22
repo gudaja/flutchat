@@ -129,6 +129,7 @@ class _RcMessageBodyState extends State<RcMessageBody> {
       child: _BlockBuilder(
         SpoilerCounter(),
         separateLines: selectable,
+        inTile: inTile,
       ).column(widget.blocks, ctx, 0),
     );
     if (selectable) {
@@ -148,7 +149,11 @@ class _RcMessageBodyState extends State<RcMessageBody> {
 }
 
 final class _BlockBuilder {
-  _BlockBuilder(this.counter, {required this.separateLines});
+  _BlockBuilder(
+    this.counter, {
+    required this.separateLines,
+    required this.inTile,
+  });
 
   final SpoilerCounter counter;
 
@@ -156,6 +161,10 @@ final class _BlockBuilder {
   /// `SelectionArea`: zagnieżdżone grupy pod przewijaną listą przodka gubią
   /// zaznaczenie „zaznacz wszystko”.
   final bool separateLines;
+
+  /// Treść w `RcMessageTile`: tekst czyta etykieta wiadomości, więc czytnik
+  /// nie dostaje nagłówków ani znaczników list.
+  final bool inTile;
 
   Widget _group(_SelectionSeparator separator, Widget child) => separateLines
       ? _SelectionGroup(separator: separator, child: child)
@@ -211,14 +220,12 @@ final class _BlockBuilder {
           4 => t.h4,
           _ => t.h5,
         };
-        return Semantics(
-          header: true,
-          child: _text(
-            children,
-            style.copyWith(color: c.fontTitlesLabels),
-            ctx,
-          ),
+        final text = _text(
+          children,
+          style.copyWith(color: c.fontTitlesLabels),
+          ctx,
         );
+        return inTile ? text : Semantics(header: true, child: text);
       case MdQuote(:final children):
         final inner = column(children, ctx, depth + 1);
         return depth < _maxIndentDepth ? RcQuote(child: inner) : inner;
@@ -283,7 +290,10 @@ final class _BlockBuilder {
         for (final item in items)
           (
             unselectable(
-              child: Text(_bullets[depth % _bullets.length], style: base),
+              child: ExcludeSemantics(
+                excluding: inTile,
+                child: Text(_bullets[depth % _bullets.length], style: base),
+              ),
             ),
             item.children,
             item.nested,
@@ -292,7 +302,12 @@ final class _BlockBuilder {
       MdOrderedList(:final items) => [
         for (final (i, item) in items.indexed)
           (
-            unselectable(child: Text('${item.number ?? i + 1}.', style: base)),
+            unselectable(
+              child: ExcludeSemantics(
+                excluding: inTile,
+                child: Text('${item.number ?? i + 1}.', style: base),
+              ),
+            ),
             item.children,
             item.nested,
           ),
