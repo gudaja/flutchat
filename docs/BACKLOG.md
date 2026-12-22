@@ -45,9 +45,8 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 ### Fundament (przekrój)
 
 - [ ] **F-05** Uprawnienia i role do bramkowania UI (edit/delete/pin/mention-all…) _(M; po: F-04)_
+      Reguły i pobieranie gotowe; zostało podłączenie do ekranu rozmowy.
 - [x] **F-06** Lokalny cache (pokoje, subskrypcje, wiadomości) i delta-sync _(L; po: F-01)_
-      Baza i synchronizacja gotowe (test losowy na 200 ziarnach); trwa test całości na żywym serwerze i sygnał, że
-      subskrypcja pokoju już działa (zlecenie f2-synchronizacja).
 
 ### Konto i serwery
 
