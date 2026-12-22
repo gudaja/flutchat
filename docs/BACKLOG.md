@@ -16,7 +16,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 - [x] **INF-04** Bramka jakości `tool/check.sh` i budowanie `tool/build.sh`
 - [x] **INF-05** Flutter 3.50.3, podział na pakiety i wspólne kontrakty
 - [x] **INF-06** System motywów: tokeny, jasny, ciemny, wysoki kontrast, czarny
-- [ ] **INF-07** Podstawowe komponenty UI o wyglądzie podobnym do oryginału
+- [x] **INF-07** Podstawowe komponenty UI o wyglądzie podobnym do oryginału
 - [x] **INF-08** Szkielet aplikacji: nawigacja, układ na telefon i komputer, język polski i angielski
 - [x] **INF-09** CI na GitHubie: bramka i budowanie
 - [ ] **INF-10** Sprawdzenie budowania na iOS, macOS i Windows
@@ -66,7 +66,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 - [ ] **MSG-01** Historia z paginacją _(M; po: F-06)_
 - [ ] **MSG-02** Nowe/zmienione wiadomości na żywo _(M; po: F-02)_
 - [ ] **MSG-03** Wysyłka tekstu (optymistyczna, z własnym `_id`) _(S; po: MSG-02)_
-- [ ] **MSG-04** Renderer AST `md` (rozdz. 4.2), z linkami, wzmiankami, emoji, kodem _(L; w etapie 1 podstawowe elementy, komplet w etapie 2)_
+- [ ] **MSG-04** Renderer AST `md` (rozdz. 4.2), z linkami, wzmiankami, emoji, kodem _(L; w etapie 1 podstawowe elementy, komplet w etapie 2)_ — renderer gotowy (`RcMessageBody`), zostało podpięcie do ekranu rozmowy
       Drzewo treści z `md` gotowe; został widżet.
 - [ ] **MSG-06** Grupowanie, separatory dni, separator „nowe wiadomości” (`ls` w subskrypcji) _(S; po: MSG-01)_
 - [ ] **MSG-07** Edycja _(S; po: MSG-03)_

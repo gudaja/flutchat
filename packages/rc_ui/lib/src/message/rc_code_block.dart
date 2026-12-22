@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rc_ui/src/message/rc_message_options.dart';
 import 'package:rc_ui/src/message/rc_pressable.dart';
 import 'package:rc_ui/src/theme/generated/rc_colors.g.dart';
+import 'package:rc_ui/src/theme/generated/rc_icons.g.dart';
 import 'package:rc_ui/src/theme/rc_code_colors.dart';
 import 'package:rc_ui/src/theme/rc_metrics.dart';
 import 'package:rc_ui/src/theme/rc_shadows.dart';
@@ -10,7 +11,7 @@ import 'package:rc_ui/src/theme/rc_typography.dart';
 
 // Ikony w jednym miejscu: później może je zastąpić font ikon Rocket.Chat.
 abstract final class _Icons {
-  static const copy = Icons.content_copy;
+  static const copy = RcIcons.copy;
 }
 
 /// Blok kodu: padding 13, ramka 1, mono 13/20, kolory `RcCodeColors`

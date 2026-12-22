@@ -53,22 +53,22 @@ void main() {
                         RcMenuItem(
                           value: 'dm',
                           label: 'Direct message',
-                          icon: Icons.chat_bubble_outline,
+                          icon: RcIcons.balloon,
                         ),
                         RcMenuItem(
                           value: 'discussion',
                           label: 'Discussion',
-                          icon: Icons.forum_outlined,
+                          icon: RcIcons.discussion,
                         ),
                         RcMenuItem(
                           value: 'channel',
                           label: 'Channel',
-                          icon: Icons.tag,
+                          icon: RcIcons.hashtag,
                         ),
                         RcMenuItem(
                           value: 'team',
                           label: 'Team',
-                          icon: Icons.groups_outlined,
+                          icon: RcIcons.team,
                         ),
                       ],
                     ),
@@ -77,7 +77,7 @@ void main() {
                         RcMenuItem(
                           value: 'category',
                           label: 'Category',
-                          icon: Icons.folder_outlined,
+                          icon: RcIcons.folder,
                         ),
                       ],
                     ),

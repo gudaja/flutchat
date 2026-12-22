@@ -7,7 +7,7 @@ export 'package:rc_ui/src/components/rc_badge.dart';
 export 'package:rc_ui/src/components/rc_bubble.dart';
 export 'package:rc_ui/src/components/rc_button.dart';
 export 'package:rc_ui/src/components/rc_card.dart';
-export 'package:rc_ui/src/components/rc_checkbox.dart';
+export 'package:rc_ui/src/components/rc_checkbox.dart' hide RcCheckMarkPainter;
 export 'package:rc_ui/src/components/rc_divider.dart';
 export 'package:rc_ui/src/components/rc_icon_button.dart';
 export 'package:rc_ui/src/components/rc_menu.dart';

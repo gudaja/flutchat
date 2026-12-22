@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/rendering.dart' show SelectedContent;
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/md.dart';
+import 'package:rc_ui/src/components/rc_checkbox.dart';
 import 'package:rc_ui/src/message/md_render_context.dart';
 import 'package:rc_ui/src/message/md_text.dart';
 import 'package:rc_ui/src/message/rc_code_block.dart';
@@ -16,10 +17,6 @@ import 'package:rc_ui/src/theme/rc_shadows.dart';
 import 'package:rc_ui/src/theme/rc_typography.dart';
 
 // Ikony w jednym miejscu: później może je zastąpić font ikon Rocket.Chat.
-abstract final class _Icons {
-  static const taskDone = Icons.check_box;
-  static const taskOpen = Icons.check_box_outline_blank;
-}
 
 /// Cytaty i listy wcinają treść tylko do tej głębokości; głębiej treść
 /// stoi w tej samej kolumnie, żeby wąski ekran nie stracił szerokości.
@@ -521,15 +518,32 @@ class _TaskBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = ctx.colors;
+    final m = ctx.metrics;
     return Semantics(
       checked: done,
       child: Text.rich(
         WidgetSpan(
           alignment: PlaceholderAlignment.middle,
-          child: Icon(
-            done ? _Icons.taskDone : _Icons.taskOpen,
-            size: ctx.metrics.taskCheckbox,
-            color: done ? c.primary.background : c.strokeDark,
+          child: Container(
+            width: m.taskCheckbox,
+            height: m.taskCheckbox,
+            decoration: BoxDecoration(
+              color: done ? c.primary.background : null,
+              borderRadius: BorderRadius.circular(m.radiusSmall),
+              border: Border.all(
+                color: done ? c.primary.background : c.strokeDark,
+                width: m.borderDefault,
+              ),
+            ),
+            child: done
+                ? CustomPaint(
+                    painter: RcCheckMarkPainter(
+                      indeterminate: false,
+                      color: c.primary.font,
+                      stroke: m.borderMedium,
+                    ),
+                  )
+                : null,
           ),
         ),
         style: style,

@@ -2,13 +2,14 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_ui/src/theme/generated/rc_colors.g.dart';
+import 'package:rc_ui/src/theme/generated/rc_icons.g.dart';
 import 'package:rc_ui/src/theme/rc_metrics.dart';
 import 'package:rc_ui/src/theme/rc_shadows.dart';
 import 'package:rc_ui/src/theme/rc_typography.dart';
 
 /// Ikony okna w jednym miejscu (później font ikon).
 abstract final class _Icons {
-  static const close = Icons.close;
+  static const close = RcIcons.cross;
 }
 
 /// Okno modalne fuselage (wzorzec `modal`): tytuł h2, przewijana treść

@@ -1,10 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_ui/src/components/rc_text_field.dart';
+import 'package:rc_ui/src/theme/generated/rc_icons.g.dart';
 
 /// Ikony pola szukania w jednym miejscu (później font ikon).
 abstract final class _Icons {
-  static const search = Icons.search;
-  static const clear = Icons.close;
+  static const search = RcIcons.magnifier;
+  static const clear = RcIcons.cross;
 }
 
 /// Pole szukania: lupa, a przy wpisanym tekście przycisk czyszczenia.

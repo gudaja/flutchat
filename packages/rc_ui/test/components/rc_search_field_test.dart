@@ -32,19 +32,19 @@ void main() {
     await tester.pumpWidget(
       _app(RcSearchField(clearLabel: 'Wyczyść', onChanged: changes.add)),
     );
-    expect(find.byIcon(Icons.search), findsOneWidget);
+    expect(find.byIcon(RcIcons.magnifier), findsOneWidget);
     expect(_clear, findsNothing);
 
     await tester.enterText(find.byType(TextField), 'flu');
     await tester.pump();
-    expect(find.byIcon(Icons.search), findsNothing);
+    expect(find.byIcon(RcIcons.magnifier), findsNothing);
     expect(_clear, findsOneWidget);
 
     await tester.tap(_clear);
     await tester.pump();
     expect(find.text('flu'), findsNothing);
     expect(changes.last, '');
-    expect(find.byIcon(Icons.search), findsOneWidget);
+    expect(find.byIcon(RcIcons.magnifier), findsOneWidget);
     handle.dispose();
   });
 

@@ -107,10 +107,7 @@ void main() {
         ),
       ),
     );
-    await tester.tap(
-      find.byIcon(Icons.visibility_outlined),
-      warnIfMissed: false,
-    );
+    await tester.tap(find.byIcon(RcIcons.eye), warnIfMissed: false);
     await tester.pump();
     expect(_field(tester).obscureText, isTrue);
   });

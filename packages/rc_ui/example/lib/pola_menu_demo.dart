@@ -19,16 +19,16 @@ class _PolaMenuDemoState extends State<PolaMenuDemo> {
     RcMenuSection<String>(
       title: 'Create new',
       items: [
-        RcMenuItem(value: 'channel', label: 'Channel', icon: Icons.tag),
+        RcMenuItem(value: 'channel', label: 'Channel', icon: RcIcons.hashtag),
         RcMenuItem(
           value: 'discussion',
           label: 'Discussion',
-          icon: Icons.forum_outlined,
+          icon: RcIcons.discussion,
         ),
         RcMenuItem(
           value: 'team',
           label: 'Team',
-          icon: Icons.groups_outlined,
+          icon: RcIcons.team,
           enabled: false,
         ),
       ],
@@ -38,7 +38,7 @@ class _PolaMenuDemoState extends State<PolaMenuDemo> {
         RcMenuItem(
           value: 'delete',
           label: 'Delete',
-          icon: Icons.delete_outline,
+          icon: RcIcons.trash,
           danger: true,
         ),
       ],

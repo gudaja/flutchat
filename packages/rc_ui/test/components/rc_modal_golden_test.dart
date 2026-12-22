@@ -33,7 +33,7 @@ Widget _createChannel(BuildContext context, {required FocusNode name}) {
           label: 'Name',
           isRequired: true,
           description: 'No spaces or special characters',
-          trailing: const Icon(Icons.tag),
+          trailing: const Icon(RcIcons.hashtag),
         ),
         gap,
         const RcTextField(
@@ -45,7 +45,7 @@ Widget _createChannel(BuildContext context, {required FocusNode name}) {
           label: 'Members',
           placeholder: 'Add people',
           readOnly: true,
-          trailing: Icon(Icons.expand_more),
+          trailing: Icon(RcIcons.chevronDown),
         ),
         gap,
         Row(

@@ -46,7 +46,7 @@ void main() {
               label: 'Name',
               isRequired: true,
               description: 'No spaces or special characters',
-              trailing: const Icon(Icons.tag),
+              trailing: const Icon(RcIcons.hashtag),
             ),
           ),
         ),

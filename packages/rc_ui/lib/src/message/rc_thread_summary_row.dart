@@ -2,14 +2,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rc_ui/src/components/rc_button.dart';
 import 'package:rc_ui/src/message/rc_pressable.dart';
 import 'package:rc_ui/src/theme/generated/rc_colors.g.dart';
+import 'package:rc_ui/src/theme/generated/rc_icons.g.dart';
 import 'package:rc_ui/src/theme/rc_metrics.dart';
 import 'package:rc_ui/src/theme/rc_typography.dart';
 
 // Ikony w jednym miejscu: później może je zastąpić font ikon Rocket.Chat.
 abstract final class _Icons {
-  static const following = Icons.notifications_none_outlined;
-  static const notFollowing = Icons.notifications_off_outlined;
-  static const thread = Icons.forum_outlined;
+  static const following = RcIcons.bell;
+  static const notFollowing = RcIcons.bellOff;
+  static const thread = RcIcons.thread;
 }
 
 /// Rodzaj nieprzeczytanych odpowiedzi w wątku

@@ -1,10 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_ui/src/components/rc_text_field.dart';
+import 'package:rc_ui/src/theme/generated/rc_icons.g.dart';
 
 /// Ikony pola hasła w jednym miejscu (później font ikon).
 abstract final class _Icons {
-  static const show = Icons.visibility_outlined;
-  static const hide = Icons.visibility_off_outlined;
+  static const show = RcIcons.eye;
+  static const hide = RcIcons.eyeOff;
 }
 
 /// Pole hasła z przyciskiem pokazywania treści.

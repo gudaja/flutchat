@@ -16,35 +16,31 @@ const rcMenuSampleSections = [
       RcMenuItem(
         value: 'dyskusja',
         label: 'Rozpocznij dyskusję',
-        icon: Icons.forum_outlined,
+        icon: RcIcons.discussion,
       ),
     ],
   ),
   RcMenuSection(
     items: [
-      RcMenuItem(
-        value: 'obserwuj',
-        label: 'Obserwuj',
-        icon: Icons.notifications_none,
-      ),
+      RcMenuItem(value: 'obserwuj', label: 'Obserwuj', icon: RcIcons.bell),
       RcMenuItem(
         value: 'gwiazdka',
         label: 'Oznacz gwiazdką',
-        icon: Icons.star_border,
+        icon: RcIcons.star,
         enabled: false,
       ),
       RcMenuItem(
         value: 'nieprzeczytane',
         label: 'Nieprzeczytane',
-        icon: Icons.flag_outlined,
+        icon: RcIcons.flag,
       ),
     ],
   ),
   RcMenuSection(
     title: 'Kopiuj',
     items: [
-      RcMenuItem(value: 'link', label: 'Link', icon: Icons.link),
-      RcMenuItem(value: 'tekst', label: 'Tekst', icon: Icons.content_copy),
+      RcMenuItem(value: 'link', label: 'Link', icon: RcIcons.link),
+      RcMenuItem(value: 'tekst', label: 'Tekst', icon: RcIcons.copy),
     ],
   ),
   RcMenuSection(
@@ -52,7 +48,7 @@ const rcMenuSampleSections = [
       RcMenuItem(
         value: 'zglos',
         label: 'Zgłoś',
-        icon: Icons.warning_amber,
+        icon: RcIcons.warning,
         danger: true,
       ),
     ],
@@ -433,7 +429,7 @@ void main() {
             RcMenuItem(
               value: 'a',
               label: List.filled(10, 'bardzo długa etykieta').join(' '),
-              icon: Icons.link,
+              icon: RcIcons.link,
             ),
           ],
         ),
@@ -537,7 +533,7 @@ void main() {
                 RcMenuItem(
                   value: '$s-$i',
                   label: List.filled(4, 'długa etykieta $i').join(' '),
-                  icon: Icons.link,
+                  icon: RcIcons.link,
                 ),
             ],
           ),
@@ -578,16 +574,11 @@ void main() {
 /// (tylko w kolumnie normal).
 final rcMenuGoldenRows = [
   for (final (label, item) in const [
-    ('ikona', RcMenuItem(value: 1, label: 'Kopiuj link', icon: Icons.link)),
+    ('ikona', RcMenuItem(value: 1, label: 'Kopiuj link', icon: RcIcons.link)),
     ('bez ikony', RcMenuItem(value: 2, label: 'Kanał')),
     (
       'niebezpieczna',
-      RcMenuItem(
-        value: 3,
-        label: 'Zgłoś',
-        icon: Icons.warning_amber,
-        danger: true,
-      ),
+      RcMenuItem(value: 3, label: 'Zgłoś', icon: RcIcons.warning, danger: true),
     ),
   ])
     GoldenRow(

@@ -118,7 +118,7 @@ class _RcCheckboxState extends State<RcCheckbox> {
       ),
       child: checked
           ? CustomPaint(
-              painter: _MarkPainter(
+              painter: RcCheckMarkPainter(
                 indeterminate: widget.value == null,
                 color: enabled ? p.font : p.fontDisabled,
                 stroke: m.borderMedium,
@@ -188,9 +188,10 @@ class _RcCheckboxState extends State<RcCheckbox> {
   }
 }
 
-/// Ptaszek albo kreska stanu pośredniego, liczone z rozmiaru pola.
-class _MarkPainter extends CustomPainter {
-  const _MarkPainter({
+/// Ptaszek albo kreska stanu pośredniego, liczone z rozmiaru pola. Rysuje nim
+/// też pole zadania w treści wiadomości.
+class RcCheckMarkPainter extends CustomPainter {
+  const RcCheckMarkPainter({
     required this.indeterminate,
     required this.color,
     required this.stroke,
@@ -224,7 +225,7 @@ class _MarkPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_MarkPainter old) =>
+  bool shouldRepaint(RcCheckMarkPainter old) =>
       old.indeterminate != indeterminate ||
       old.color != color ||
       old.stroke != stroke;
