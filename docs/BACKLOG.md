@@ -44,11 +44,8 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 
 - [ ] **F-05** Uprawnienia i role do bramkowania UI (edit/delete/pin/mention-all…) _(M; po: F-04)_
 - [ ] **F-06** Lokalny cache (pokoje, subskrypcje, wiadomości) i delta-sync _(L; po: F-01)_
-      Do uwzględnienia: subskrypcja pokoju przywrócona dopiero po limicie serwera musi wywołać dociągnięcie
-      wiadomości z przerwy (`RcRealtime` jeszcze tego nie sygnalizuje).
-
-### Konto i serwery
-
+      Baza i synchronizacja gotowe (test losowy na 200 ziarnach); trwa test całości na żywym serwerze i sygnał, że
+      subskrypcja pokoju już działa (zlecenie f2-synchronizacja).
 - [ ] **KS-03** 2FA przy logowaniu (TOTP; e-mail wyłączony na serwerze) _(M; po: KS-02)_
 - [ ] **KS-05** Wylogowanie (tylko własny token) _(S; po: KS-02)_
 
@@ -68,6 +65,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 - [ ] **MSG-02** Nowe/zmienione wiadomości na żywo _(M; po: F-02)_
 - [ ] **MSG-03** Wysyłka tekstu (optymistyczna, z własnym `_id`) _(S; po: MSG-02)_
 - [ ] **MSG-04** Renderer AST `md` (rozdz. 4.2), z linkami, wzmiankami, emoji, kodem _(L; w etapie 1 podstawowe elementy, komplet w etapie 2)_
+      Drzewo treści z `md` gotowe; został widżet.
 - [ ] **MSG-06** Grupowanie, separatory dni, separator „nowe wiadomości” (`ls` w subskrypcji) _(S; po: MSG-01)_
 - [ ] **MSG-07** Edycja _(S; po: MSG-03)_
 - [ ] **MSG-08** Usuwanie _(S; po: MSG-02)_
