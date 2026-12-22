@@ -69,6 +69,22 @@ void main() {
       expect(RcAvatar.initialOf(''), '');
       expect(RcAvatar.initialOf('  '), '');
       expect(RcAvatar.initialOf('#_-.'), '');
+      expect(RcAvatar.initialOf('\u200F\u00A0«»'), '');
+    });
+
+    test('pomija niewidoczne znaki i interpunkcję spoza ASCII', () {
+      // Znaki kierunku tekstu, twarde i szerokie spacje, BOM, samotny znak
+      // łączący: inaczej awatar miałby pusty albo mylący inicjał.
+      expect(RcAvatar.initialOf('\u200Ebob'), 'B');
+      expect(RcAvatar.initialOf('\u00A0bob'), 'B');
+      expect(RcAvatar.initialOf('\u3000李'), '李');
+      expect(RcAvatar.initialOf('\uFEFFx'), 'X');
+      expect(RcAvatar.initialOf('\u0301abc'), 'A');
+      expect(RcAvatar.initialOf('«zespół»'), 'Z');
+      expect(RcAvatar.initialOf('¿qué?'), 'Q');
+      // Symbole spoza ASCII (emoji) nadal są inicjałem.
+      expect(RcAvatar.initialOf('\u200E😀'), '😀');
+      expect(RcAvatar.initialOf('#️⃣ kanał'), '#️⃣');
     });
   });
 

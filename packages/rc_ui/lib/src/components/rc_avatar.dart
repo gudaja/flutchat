@@ -50,7 +50,8 @@ class RcAvatar extends StatelessWidget {
 
   /// Pierwszy znak nazwy, który nadaje się na inicjał, wielką literą.
   ///
-  /// Pomija spacje i znaki interpunkcyjne ASCII (np. `@`, `#`, `_`). Dzieli
+  /// Pomija spacje, znaki niewidoczne, interpunkcję i symbole ASCII (np. `@`,
+  /// `#`, `_`); symbole spoza ASCII (emoji) zostają inicjałem. Dzieli
   /// tekst na grafemy, więc emoji, flagi, sekwencje ZWJ i litery ze znakami
   /// łączącymi zostają w całości. Pusty, gdy nie ma takiego znaku.
   static String initialOf(String name) {
@@ -64,14 +65,22 @@ class RcAvatar extends StatelessWidget {
   }
 
   static bool _skipped(String grapheme) {
-    if (grapheme.length != 1) return false;
     final unit = grapheme.codeUnitAt(0);
-    final isAsciiLetterOrDigit =
-        (unit >= 0x30 && unit <= 0x39) ||
-        (unit >= 0x41 && unit <= 0x5A) ||
-        (unit >= 0x61 && unit <= 0x7A);
-    return unit < 0x80 && !isAsciiLetterOrDigit;
+    if (unit < 0x80) {
+      final isAsciiLetterOrDigit =
+          (unit >= 0x30 && unit <= 0x39) ||
+          (unit >= 0x41 && unit <= 0x5A) ||
+          (unit >= 0x61 && unit <= 0x7A);
+      // Dłuższy grafem z ASCII na początku to np. emoji „#️⃣”.
+      return grapheme.length == 1 && !isAsciiLetterOrDigit;
+    }
+    // Twarde spacje, znaki kierunku tekstu, BOM i samotne znaki łączące są
+    // niewidoczne: inicjał z nich dałby pusty awatar.
+    return !_initialStart.hasMatch(grapheme);
   }
+
+  /// Litera, cyfra albo symbol (np. emoji) na początku grafemu.
+  static final _initialStart = RegExp(r'^[\p{L}\p{N}\p{S}]', unicode: true);
 
   /// Tła inicjałów: kolory motywu, na których jasny albo ciemny tekst ma
   /// co najmniej 4,5:1 w każdym motywie wbudowanym i w palecie nawigacji.
