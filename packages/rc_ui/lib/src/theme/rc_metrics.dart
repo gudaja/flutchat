@@ -44,9 +44,15 @@ enum RcDim {
   buttonHeightLarge(40),
   buttonHeightMedium(32),
   buttonHeightSmall(28),
+  // Padding wewnątrz ramki 1 px: fuselage liczy padding(16/12/8) − 2px
+  // (Button.styles.scss), DOM „View thread” potwierdza 6 dla 28.
   buttonPaddingLarge(14),
-  buttonPaddingMedium(12),
-  buttonPaddingSmall(8),
+  buttonPaddingMedium(10),
+  buttonPaddingSmall(6),
+  // Minimalna szerokość to dwie wysokości (Button.styles.scss).
+  buttonMinWidthLarge(80),
+  buttonMinWidthMedium(64),
+  buttonMinWidthSmall(56),
 
   // Małe elementy
   badgeSize(16),
@@ -228,6 +234,9 @@ final class RcMetrics extends ThemeExtension<RcMetrics> {
   double get buttonPaddingLarge => this[RcDim.buttonPaddingLarge];
   double get buttonPaddingMedium => this[RcDim.buttonPaddingMedium];
   double get buttonPaddingSmall => this[RcDim.buttonPaddingSmall];
+  double get buttonMinWidthLarge => this[RcDim.buttonMinWidthLarge];
+  double get buttonMinWidthMedium => this[RcDim.buttonMinWidthMedium];
+  double get buttonMinWidthSmall => this[RcDim.buttonMinWidthSmall];
 
   // Małe elementy
   double get badgeSize => this[RcDim.badgeSize];
