@@ -1,0 +1,99 @@
+import 'package:flutchat/src/media/media_cache.dart';
+import 'package:flutchat/src/media/media_loader.dart';
+import 'package:flutchat/src/media/server_image.dart';
+import 'package:flutchat/src/media/upload_manager.dart';
+import 'package:flutter/painting.dart';
+import 'package:rc_core/rc_core.dart';
+import 'package:rc_rest/rc_rest.dart';
+
+/// Pliki i obrazy zalogowanego konta złożone w jednym miejscu: adresy, pobieranie z danymi
+/// logowania tylko dla serwera i jego CDN, pamięć podręczna konta i kolejka wysyłek.
+///
+/// Aplikacja tworzy jeden obiekt na konto (obok `Account`), zamyka go razem z kontem
+/// ([close]), a po wylogowaniu wywołuje [wipe].
+final class AccountMedia {
+  AccountMedia({
+    required this.session,
+    required RcRestApi api,
+    required ServerSettings Function() settings,
+    RcMediaClient? client,
+    MediaCache? cache,
+    String? cacheRoot,
+  }) : urls = ServerMediaUrls.fromSettings(session.baseUrl, settings()),
+       cache = cache ?? openMediaCache(session.accountKey, root: cacheRoot) {
+    final media = client ?? DioMediaClient(session, urls);
+    _ownClient = client == null ? media as DioMediaClient : null;
+    this.client = media;
+    loader = MediaLoader(
+      accountKey: session.accountKey,
+      client: media,
+      cache: this.cache,
+    );
+    uploads = UploadManager(api: api, settings: settings);
+  }
+
+  final Session session;
+
+  /// Adresy według ustawień z chwili utworzenia (`CDN_PREFIX` zmienia się rzadko; nowa wartość
+  /// obowiązuje od kolejnego otwarcia konta).
+  final ServerMediaUrls urls;
+  final MediaCache cache;
+  late final RcMediaClient client;
+  late final MediaLoader loader;
+  late final UploadManager uploads;
+  DioMediaClient? _ownClient;
+
+  /// Awatar użytkownika dla `RcAvatar.image`. [size] to bok w px logicznych.
+  ImageProvider userAvatar(
+    String username, {
+    required double size,
+    required double devicePixelRatio,
+    String? etag,
+  }) => ServerImage(
+    loader,
+    urls.userAvatar(
+      username,
+      devicePixels: size * devicePixelRatio,
+      etag: etag,
+    ),
+    kind: ServerImageKind.avatar,
+  );
+
+  /// Awatar pokoju (także rozmowy bezpośredniej) po jego id.
+  ImageProvider roomAvatar(
+    String rid, {
+    required double size,
+    required double devicePixelRatio,
+    String? etag,
+  }) => ServerImage(
+    loader,
+    urls.roomAvatar(rid, devicePixels: size * devicePixelRatio, etag: etag),
+    kind: ServerImageKind.avatar,
+  );
+
+  /// Obrazek z wiadomości (`image_url`); null, gdy [link] nie jest adresem.
+  ImageProvider? attachmentImage(String link) {
+    final url = urls.file(link);
+    return url == null ? null : ServerImage(loader, url);
+  }
+
+  /// Obrazek własnego emoji serwera.
+  ImageProvider customEmoji(CustomEmoji emoji) =>
+      ServerImage(loader, urls.customEmoji(emoji), kind: ServerImageKind.emoji);
+
+  /// Zatrzymuje wysyłki i zwalnia klienta HTTP. Pamięć na dysku zostaje.
+  Future<void> close() async {
+    await uploads.close();
+    _ownClient?.close();
+  }
+
+  /// Po wylogowaniu: usuwa pamięć konta z dysku i obrazy z pamięci Fluttera.
+  Future<void> wipe() async {
+    await close();
+    await cache.wipe();
+    final images = PaintingBinding.instance.imageCache;
+    images
+      ..clear()
+      ..clearLiveImages();
+  }
+}
