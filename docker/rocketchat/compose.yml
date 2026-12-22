@@ -1,0 +1,73 @@
+# Testowy serwer Rocket.Chat dla klienta flutchat. NIE do produkcji.
+# Uruchomienie i seed: ./rc.sh up && ./rc.sh seed   (opis: README.md)
+name: flutchat-rc
+
+services:
+  mongodb:
+    image: docker.io/mongodb/mongodb-community-server:${MONGODB_VERSION:-8.0}-ubi8
+    restart: unless-stopped
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
+    volumes:
+      - mongodb_data:/data/db
+    # Healthcheck przy okazji inicjuje replica set (Rocket.Chat wymaga oploga / change streams).
+    healthcheck:
+      test:
+        - CMD
+        - mongosh
+        - --quiet
+        - --eval
+        - |
+          try { rs.status().ok } catch (e) { rs.initiate({_id:'rs0',members:[{_id:0,host:'mongodb:27017'}]}) }
+          if (!db.hello().isWritablePrimary) quit(1)
+      interval: 5s
+      timeout: 10s
+      retries: 30
+      start_period: 10s
+
+  rocketchat:
+    image: registry.rocket.chat/rocketchat/rocket.chat:${RC_VERSION:-9.1.2}
+    restart: unless-stopped
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    environment:
+      ROOT_URL: ${ROOT_URL:?ustaw ROOT_URL w .env}
+      PORT: "3000"
+      DEPLOY_METHOD: docker
+      DEPLOY_PLATFORM: compose
+      MONGO_URL: mongodb://mongodb:27017/rocketchat?replicaSet=rs0
+      MAIL_URL: smtp://mailpit:1025
+      # Konto administratora zakładane przy pierwszym starcie (pusta baza).
+      ADMIN_USERNAME: ${RC_ADMIN_USER:-rcadmin}
+      ADMIN_NAME: Admin Testowy
+      ADMIN_EMAIL: ${RC_ADMIN_EMAIL:-rcadmin@example.com}
+      ADMIN_PASS: ${RC_ADMIN_PASSWORD:?ustaw RC_ADMIN_PASSWORD w .env}
+      OVERWRITE_SETTING_Show_Setup_Wizard: completed
+      # Klient web działa z innego originu niż serwer.
+      OVERWRITE_SETTING_API_Enable_CORS: "true"
+      OVERWRITE_SETTING_API_CORS_Origin: "*"
+      # Testy e2e robią serie żądań; obsługę 429 testujemy osobno (RC_RATE_LIMITER=true).
+      OVERWRITE_SETTING_API_Enable_Rate_Limiter: ${RC_RATE_LIMITER:-false}
+      OVERWRITE_SETTING_DDP_Rate_Limit_IP_Enabled: ${RC_RATE_LIMITER:-false}
+      OVERWRITE_SETTING_DDP_Rate_Limit_User_Enabled: ${RC_RATE_LIMITER:-false}
+      OVERWRITE_SETTING_DDP_Rate_Limit_Connection_Enabled: ${RC_RATE_LIMITER:-false}
+      OVERWRITE_SETTING_Accounts_TwoFactorAuthentication_By_Email_Enabled: "false"
+      OVERWRITE_SETTING_Accounts_RegistrationForm: Public
+      OVERWRITE_SETTING_From_Email: rocketchat@example.com
+      OVERWRITE_SETTING_Statistics_reporting: "false"
+    ports:
+      - "127.0.0.1:${RC_PORT:-3000}:3000"
+      - "${BIND_IP:?ustaw BIND_IP w .env}:${RC_PORT:-3000}:3000"
+
+  # Łapie całą pocztę wychodzącą (reset hasła, weryfikacja e-mail, 2FA e-mail).
+  mailpit:
+    image: docker.io/axllent/mailpit:${MAILPIT_VERSION:-latest}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+      - "${BIND_IP}:${MAILPIT_PORT:-8025}:8025"
+
+volumes:
+  mongodb_data:
