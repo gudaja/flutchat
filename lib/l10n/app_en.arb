@@ -211,6 +211,18 @@
   "messageEditedBy": "{edited} by {user}",
   "@messageEditedBy": {"placeholders": {"edited": {"type": "String"}, "user": {"type": "String"}}},
 
+  "messageTileAddReaction": "Add reaction",
+  "messageTileQuote": "Quote",
+  "messageTileReplyInThread": "Reply in thread",
+  "messageTileForward": "Forward",
+  "messageTileMore": "More",
+  "messageTileNotSent": "Not sent",
+  "messageTileRetry": "Retry",
+  "messageTileDelete": "Delete",
+  "messageTilePinned": "Pinned",
+  "messageTileStarred": "Starred",
+  "messageTileUnread": "Unread messages",
+
   "typingOne": "{name} is typing…",
   "@typingOne": {"placeholders": {"name": {"type": "String"}}},
   "typingTwo": "{first} and {second} are typing…",

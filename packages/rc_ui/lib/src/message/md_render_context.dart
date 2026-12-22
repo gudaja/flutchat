@@ -96,3 +96,25 @@ final class SpoilerCounter {
     return first;
   }
 }
+
+/// Typografia treści wiadomości w profilu [m]: na dotyku tekst 16/22
+/// zamiast p2 14/20 (§1.3 specyfikacji), pogrubienie jak w p2b.
+RcTypography messageTypography(RcTypography t, RcMetrics m) => m.isTouch
+    ? t.copyWith(
+        p2: t.messageBodyTouch,
+        p2b: t.messageBodyTouch.copyWith(fontWeight: t.p2b.fontWeight),
+      )
+    : t;
+
+/// Znacznik poddrzewa `RcMessageTile`: kafelek sam obsługuje prawy przycisk
+/// myszy i długie naciśnięcie, więc treść nie pokazuje własnego menu
+/// zaznaczania, a na dotyku nie zaznacza tekstu.
+class MessageTileScope extends InheritedWidget {
+  const MessageTileScope({required super.child, super.key});
+
+  static bool contains(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<MessageTileScope>() != null;
+
+  @override
+  bool updateShouldNotify(MessageTileScope oldWidget) => false;
+}

@@ -211,6 +211,18 @@
   "messageEditedBy": "{edited} przez {user}",
   "@messageEditedBy": {"placeholders": {"edited": {"type": "String"}, "user": {"type": "String"}}},
 
+  "messageTileAddReaction": "Dodaj reakcję",
+  "messageTileQuote": "Cytuj",
+  "messageTileReplyInThread": "Odpowiedz w wątku",
+  "messageTileForward": "Przekaż",
+  "messageTileMore": "Więcej",
+  "messageTileNotSent": "Nie wysłano",
+  "messageTileRetry": "Ponów",
+  "messageTileDelete": "Usuń",
+  "messageTilePinned": "Przypięta",
+  "messageTileStarred": "Oznaczona gwiazdką",
+  "messageTileUnread": "Nieprzeczytane wiadomości",
+
   "typingOne": "{name} pisze…",
   "@typingOne": {"placeholders": {"name": {"type": "String"}}},
   "typingTwo": "{first} i {second} piszą…",

@@ -126,6 +126,10 @@ enum RcDim {
   messageHeaderHeight(20),
   messageMinHeight(52),
   messageSequentialMinHeight(32),
+  // Krycie treści oczekującej na wysłanie (`Messages.styles.scss`).
+  messagePendingOpacity(0.4, scales: false),
+  // Awatar wiadomości systemowej (`size='x18'` w `SystemMessage.tsx`).
+  systemMessageAvatar(18),
   hoverToolbarWidth(162),
   hoverToolbarHeight(34),
   dayDividerHeight(36),
@@ -350,6 +354,8 @@ final class RcMetrics extends ThemeExtension<RcMetrics> {
   double get messageMinHeight => this[RcDim.messageMinHeight];
   double get messageSequentialMinHeight =>
       this[RcDim.messageSequentialMinHeight];
+  double get messagePendingOpacity => this[RcDim.messagePendingOpacity];
+  double get systemMessageAvatar => this[RcDim.systemMessageAvatar];
   double get hoverToolbarWidth => this[RcDim.hoverToolbarWidth];
   double get hoverToolbarHeight => this[RcDim.hoverToolbarHeight];
   double get dayDividerHeight => this[RcDim.dayDividerHeight];

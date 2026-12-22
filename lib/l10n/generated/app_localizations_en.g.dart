@@ -580,6 +580,39 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get messageTileAddReaction => 'Add reaction';
+
+  @override
+  String get messageTileQuote => 'Quote';
+
+  @override
+  String get messageTileReplyInThread => 'Reply in thread';
+
+  @override
+  String get messageTileForward => 'Forward';
+
+  @override
+  String get messageTileMore => 'More';
+
+  @override
+  String get messageTileNotSent => 'Not sent';
+
+  @override
+  String get messageTileRetry => 'Retry';
+
+  @override
+  String get messageTileDelete => 'Delete';
+
+  @override
+  String get messageTilePinned => 'Pinned';
+
+  @override
+  String get messageTileStarred => 'Starred';
+
+  @override
+  String get messageTileUnread => 'Unread messages';
+
+  @override
   String typingOne(String name) {
     return '$name is typing…';
   }

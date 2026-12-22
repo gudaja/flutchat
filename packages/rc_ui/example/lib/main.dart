@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rc_ui/rc_ui.dart';
 
 import 'message_demo.dart';
+import 'message_tile_demo.dart';
 import 'podstawy_strona.dart';
 import 'pola_menu_demo.dart';
 
@@ -88,6 +89,7 @@ class _GalleryPage extends StatelessWidget {
                 _Section(title: 'Podstawy', child: PodstawyStrona()),
                 _Section(title: 'Pola i menu', child: PolaMenuDemo()),
                 _Section(title: 'RcMessageBody', child: MessageDemo()),
+                _Section(title: 'RcMessageTile', child: MessageTileDemo()),
               ],
             ),
           ),

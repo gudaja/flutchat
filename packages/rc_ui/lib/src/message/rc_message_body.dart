@@ -31,6 +31,11 @@ const _maxIndentDepth = 4;
 /// Wymaga ograniczonej szerokości. Linki, wzmianki i zakryte spoilery
 /// obsługuje mysz, dotyk i klawiatura (Tab, Enter); adresy otwiera tylko
 /// [RcMessageBodyOptions.onLinkTap].
+///
+/// Tekst ma p2 (14/20), a w profilu dotykowym 16/22
+/// (`RcTypography.messageBodyTouch`). W `RcMessageTile` prawy przycisk myszy
+/// i przytrzymanie należą do kafelka (menu wiadomości), więc treść nie ma
+/// własnego menu zaznaczania, a na dotyku nie zaznacza tekstu.
 class RcMessageBody extends StatefulWidget {
   const RcMessageBody({
     required this.blocks,
@@ -85,12 +90,18 @@ class _RcMessageBodyState extends State<RcMessageBody> {
 
   @override
   Widget build(BuildContext context) {
+    final metrics = RcMetrics.of(context);
+    final inTile = MessageTileScope.contains(context);
+    // W kafelku na dotyku przytrzymanie otwiera menu wiadomości, więc treść
+    // nie zaznacza tekstu.
+    final selectable = widget.selectable && !(inTile && metrics.isTouch);
     final inputs = <Object?>[
       widget.options,
-      widget.selectable,
+      selectable,
+      inTile,
       RcColors.of(context),
       RcTypography.of(context),
-      RcMetrics.of(context),
+      metrics,
       RcCodeColors.of(context),
       RcShadows.of(context),
     ];
@@ -103,11 +114,11 @@ class _RcMessageBodyState extends State<RcMessageBody> {
       return cached;
     }
     final ctx = MdRenderContext(
-      colors: inputs[2]! as RcColors,
-      typography: inputs[3]! as RcTypography,
-      metrics: inputs[4]! as RcMetrics,
-      code: inputs[5]! as RcCodeColors,
-      shadows: inputs[6]! as RcShadows,
+      colors: inputs[3]! as RcColors,
+      typography: messageTypography(inputs[4]! as RcTypography, metrics),
+      metrics: metrics,
+      code: inputs[6]! as RcCodeColors,
+      shadows: inputs[7]! as RcShadows,
       options: widget.options,
       isRevealed: _revealed.contains,
       onReveal: _reveal,
@@ -117,11 +128,19 @@ class _RcMessageBodyState extends State<RcMessageBody> {
       style: ctx.typography.p2.copyWith(color: ctx.colors.fontDefault),
       child: _BlockBuilder(
         SpoilerCounter(),
-        separateLines: widget.selectable,
+        separateLines: selectable,
       ).column(widget.blocks, ctx, 0),
     );
-    if (widget.selectable) {
-      body = SelectionArea(focusNode: _selectionFocus, child: body);
+    if (selectable) {
+      // W kafelku prawy przycisk otwiera menu wiadomości zamiast menu
+      // zaznaczania; kopiowanie zostaje pod Ctrl+C.
+      body = inTile
+          ? SelectionArea(
+              focusNode: _selectionFocus,
+              contextMenuBuilder: null,
+              child: body,
+            )
+          : SelectionArea(focusNode: _selectionFocus, child: body);
     }
     _builtFrom = [widget.blocks, ...inputs];
     return _built = body;
