@@ -538,7 +538,7 @@ class _TaskBox extends StatelessWidget {
 
 /// Zakryty spoiler blokowy: treść zamaskowana i niewidoczna dla czytnika,
 /// odsłania ją kliknięcie, dotknięcie albo Enter.
-class _HiddenSpoilerBlock extends StatelessWidget {
+class _HiddenSpoilerBlock extends StatefulWidget {
   const _HiddenSpoilerBlock({
     required this.label,
     required this.onReveal,
@@ -550,13 +550,34 @@ class _HiddenSpoilerBlock extends StatelessWidget {
   final Widget child;
 
   @override
+  State<_HiddenSpoilerBlock> createState() => _HiddenSpoilerBlockState();
+}
+
+class _HiddenSpoilerBlockState extends State<_HiddenSpoilerBlock> {
+  final _focus = FocusNode(debugLabel: 'md-spoiler-block');
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _reveal() {
+    // Po odsłonięciu ten widżet znika razem z węzłem; bez przejścia dalej
+    // fokus wracałby do poprzednio fokusowanego elementu.
+    if (_focus.hasPrimaryFocus) _focus.nextFocus();
+    widget.onReveal();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final c = RcColors.of(context);
     final m = RcMetrics.of(context);
     return RcPressable(
-      onPressed: onReveal,
-      semanticLabel: label,
-      tooltip: label,
+      onPressed: _reveal,
+      focusNode: _focus,
+      semanticLabel: widget.label,
+      tooltip: widget.label,
       expandTapTarget: false,
       builder: (context, s) => DecoratedBox(
         decoration: BoxDecoration(
@@ -570,7 +591,7 @@ class _HiddenSpoilerBlock extends StatelessWidget {
                     .focusRing(c.shadowHighlight, width: m.focusRingWidth)
               : null,
         ),
-        child: child,
+        child: widget.child,
       ),
     );
   }

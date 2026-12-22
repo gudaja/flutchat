@@ -80,6 +80,16 @@ class _MdTextState extends State<MdParagraphText> {
     if (focused != _focused) setState(() => _focused = focused);
   }
 
+  void _activate(int index, _Target target) {
+    // Odsłonięty spoiler przestaje być celem. Gdy był ostatnim celem akapitu,
+    // jego węzeł znika, a fokus wracał do poprzednio fokusowanego elementu.
+    final node = _nodes[index];
+    if (target.reveals && index == _nodes.length - 1 && node.hasPrimaryFocus) {
+      node.nextFocus();
+    }
+    target.activate();
+  }
+
   @override
   Widget build(BuildContext context) {
     final spans = _spans ??= _Spans(widget.context, widget.firstSpoilerId)
@@ -114,7 +124,7 @@ class _MdTextState extends State<MdParagraphText> {
         child: Actions(
           actions: {
             ActivateIntent: CallbackAction<ActivateIntent>(
-              onInvoke: (_) => target.activate(),
+              onInvoke: (_) => _activate(i, target),
             ),
           },
           child: Focus(
@@ -131,7 +141,13 @@ class _MdTextState extends State<MdParagraphText> {
 
 /// Fragment tekstu, który da się aktywować klawiaturą.
 final class _Target {
-  _Target(this.start, this.end, this.activate, {required this.mention});
+  _Target(
+    this.start,
+    this.end,
+    this.activate, {
+    required this.mention,
+    this.reveals = false,
+  });
 
   final int start;
   final int end;
@@ -139,6 +155,9 @@ final class _Target {
 
   /// Wzmianka ma szerszy cień fokusu niż link (§3.3).
   final bool mention;
+
+  /// Zakryty spoiler: po aktywacji przestaje być celem.
+  final bool reveals;
 }
 
 @immutable
@@ -374,7 +393,7 @@ final class _Spans {
       recognizer: _tap(reveal),
       semanticsLabel: ctx.options.labels.spoiler,
     );
-    targets.add(_Target(start, _length, reveal, mention: false));
+    targets.add(_Target(start, _length, reveal, mention: false, reveals: true));
   }
 
   void _userMention(MdUserMention node, _InlineStyle s) {

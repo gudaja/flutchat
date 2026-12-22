@@ -553,6 +553,45 @@ void main() {
       expect(_span(tester, 'dwa trzy'), isNotNull);
       expect(find.textContaining('jeden', findRichText: true), findsNothing);
     });
+
+    for (final (name, spoiler) in [
+      (
+        'w linii',
+        const MdParagraph([
+          MdText('a '),
+          MdSpoiler([MdText('tajne')]),
+        ]),
+      ),
+      (
+        'blokowy',
+        const MdSpoilerBlock([
+          MdParagraph([MdText('tajne')]),
+        ]),
+      ),
+    ]) {
+      testWidgets('$name: po odsłonięciu klawiaturą fokus przechodzi do '
+          'następnego celu, zamiast zniknąć', (tester) async {
+        final opened = <String>[];
+        await _pump(tester, [
+          const MdParagraph([
+            MdLink('https://przed.example', [MdText('przed')]),
+          ]),
+          spoiler,
+          const MdParagraph([
+            MdLink('https://po.example', [MdText('po')]),
+          ]),
+        ], options: testOptions(onLinkTap: opened.add));
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pump();
+        expect(find.textContaining('tajne', findRichText: true), findsWidgets);
+        // Zwolniony węzeł fokusu zostawiał fokus na zakresie ekranu, więc
+        // kolejny Tab zaczynał od początku.
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        expect(opened, ['https://po.example']);
+      });
+    }
   });
 
   group('blok kodu', () {
