@@ -83,13 +83,16 @@ class SessionNotices extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (state.status == SessionStatus.tokenRejected)
-          NoticeBar(icon: Icons.lock_clock, text: l10n.loginSessionExpired),
+          NoticeBar(icon: RcIcons.clock, text: l10n.loginSessionExpired),
         if (state.failure == SessionFailure.storage)
-          NoticeBar(icon: Icons.error_outline, text: l10n.errorStorage),
+          NoticeBar(icon: RcIcons.circleExclamation, text: l10n.errorStorage),
         if (state.failure == SessionFailure.accountOpen)
-          NoticeBar(icon: Icons.error_outline, text: l10n.errorSessionOpen),
+          NoticeBar(
+            icon: RcIcons.circleExclamation,
+            text: l10n.errorSessionOpen,
+          ),
         if (!state.persistent)
-          NoticeBar(icon: Icons.warning_amber, text: l10n.sessionNotPersistent),
+          NoticeBar(icon: RcIcons.warning, text: l10n.sessionNotPersistent),
       ],
     );
   }

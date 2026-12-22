@@ -45,3 +45,5 @@ dev_dependencies:
 flutter:
   generate: true
   uses-material-design: true
+  assets:
+    - packages/rc_core/src/emoji/LICENSE-emojibase.txt

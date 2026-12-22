@@ -74,12 +74,12 @@ class _RoomListPaneState extends State<RoomListPane> {
           actions: [
             IconButton(
               tooltip: l10n.settingsTitle,
-              icon: const Icon(Icons.settings_outlined),
+              icon: const Icon(RcIcons.cog),
               onPressed: () => showSettingsDialog(context),
             ),
             IconButton(
               tooltip: l10n.logout,
-              icon: const Icon(Icons.logout),
+              icon: const Icon(RcIcons.exit),
               onPressed: _confirmLogout,
             ),
           ],
@@ -100,7 +100,7 @@ class _RoomListPaneState extends State<RoomListPane> {
                 textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
                   hintText: l10n.roomsSearch,
-                  prefixIcon: const Icon(Icons.search),
+                  prefixIcon: const Icon(RcIcons.magnifier),
                   border: const OutlineInputBorder(),
                   isDense: true,
                 ),
@@ -248,10 +248,10 @@ class _RoomTile extends StatelessWidget {
   }
 
   static IconData _icon(RoomType type) => switch (type) {
-    RoomType.channel => Icons.tag,
-    RoomType.privateGroup => Icons.lock_outline,
-    RoomType.direct => Icons.alternate_email,
-    RoomType.omnichannel => Icons.support_agent,
-    RoomType.unknown => Icons.forum_outlined,
+    RoomType.channel => RcIcons.hash,
+    RoomType.privateGroup => RcIcons.hashLock,
+    RoomType.direct => RcIcons.at,
+    RoomType.omnichannel => RcIcons.headset,
+    RoomType.unknown => RcIcons.balloons,
   };
 }

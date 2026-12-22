@@ -4,6 +4,7 @@ library;
 export 'package:rc_ui/src/components/rc_button.dart';
 export 'package:rc_ui/src/theme/contrast.dart';
 export 'package:rc_ui/src/theme/generated/rc_colors.g.dart';
+export 'package:rc_ui/src/theme/generated/rc_icons.g.dart';
 export 'package:rc_ui/src/theme/generated/rc_palettes.g.dart';
 export 'package:rc_ui/src/theme/rc_builtin_themes.dart';
 export 'package:rc_ui/src/theme/rc_button_colors.dart';

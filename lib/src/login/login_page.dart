@@ -143,7 +143,7 @@ class _CredentialsFormState extends State<_CredentialsForm> {
                 tooltip: _obscure
                     ? l10n.loginShowPassword
                     : l10n.loginHidePassword,
-                icon: Icon(_obscure ? Icons.visibility : Icons.visibility_off),
+                icon: Icon(_obscure ? RcIcons.eye : RcIcons.eyeOff),
                 onPressed: () => setState(() => _obscure = !_obscure),
               ),
             ),

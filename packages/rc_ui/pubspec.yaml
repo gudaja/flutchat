@@ -21,6 +21,10 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  # Treści licencji dla okna licencji aplikacji i wymogu dołączania ich do programu.
+  assets:
+    - fonts/LICENSE-Inter.txt
+    - fonts/LICENSE-RocketChatIcons.txt
   fonts:
     - family: Inter
       fonts:
@@ -33,3 +37,6 @@ flutter:
           weight: 700
         - asset: fonts/Inter-ExtraBold.ttf
           weight: 800
+    - family: RocketChatIcons
+      fonts:
+        - asset: fonts/RocketChatIcons.ttf

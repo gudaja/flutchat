@@ -597,7 +597,7 @@ Zadania z jednej fali nie dzielą plików. Każde musi przejść `tool/check.sh`
 | **WYG-23** Motywy własne: UI (THM-03 część 2) | `lib/features/settings/theme/custom/` | WYG-22, WYG-21 | M | Lista, import (schowek; plik po akceptacji `file_selector`), eksport, usuwanie, prosty edytor `seed` + wybrane pola z podglądem i wynikami kontrastu |
 | **WYG-24** Motyw per serwer (THM-04) | `lib/theme/` (rozszerzenie) | WYG-17, KS-06 | S | Nadpisanie per `ServerKey`; przełączenie serwera zmienia motyw płynnie; test rozstrzygania |
 | **WYG-25** (opcja) Paleta administratora z `/theme.css` | `packages/rc_ui/lib/src/theme/custom/server_css.dart`, `lib/theme/` | WYG-22, WYG-24 | S | Parsuje tylko `--rcx-color-*` i `--rcx-sidebar-*`; nieznane ignoruje; włączane w ustawieniach; test na próbce CSS |
-| **WYG-26** (do akceptacji) Ikony | `packages/rc_ui/assets/icons/`, `components/rc_icons.g.dart`, `tool/gen_icons.dart` | WYG-01 | S | Font ikon z `@rocket.chat/icons` 0.53.0 (MIT; TTF z paczki npm, w źródłach RC są tylko SVG + `glyphsMapping.json`) bez glifu `rocket`; stałe `IconData` generowane z `glyphsMapping.json`; plik licencji. Wymaga akceptacji nowego zasobu |
+| **WYG-26** (zrobione) Ikony | `packages/rc_ui/fonts/RocketChatIcons.ttf`, `theme/generated/rc_icons.g.dart`, `tool/gen_icons.py` | WYG-01 | S | Font z `@rocket.chat/icons` 0.53.0 (MIT) bez znaków firmowych: Rocket.Chat, Google, GitHub, Adobe i innych; stałe `RcIcons`; plik licencji |
 
 Kolejność fal:
 - **Fala A** (równolegle): WYG-01, WYG-02, WYG-04;

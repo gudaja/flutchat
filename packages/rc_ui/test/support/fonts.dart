@@ -11,7 +11,7 @@ const _interFiles = [
   'Inter-ExtraBold.ttf',
 ];
 
-/// Ładuje Inter z `packages/rc_ui/fonts` pod nazwą rodziny z [RcTypography].
+/// Ładuje Inter (pod nazwą rodziny z [RcTypography]) i ikony z `packages/rc_ui/fonts`.
 ///
 /// Krój kodu w testach to też Inter: systemowe fonty mono różnią się między
 /// maszynami (§4.2 specyfikacji).
@@ -27,4 +27,12 @@ Future<void> loadRcFonts({String fontsDir = 'fonts'}) async {
     }
     await loader.load();
   }
+  await (FontLoader('packages/rc_ui/${RcIcons.at.fontFamily}')..addFont(
+        Future.value(
+          ByteData.sublistView(
+            File('$fontsDir/RocketChatIcons.ttf').readAsBytesSync(),
+          ),
+        ),
+      ))
+      .load();
 }
