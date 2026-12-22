@@ -1,0 +1,396 @@
+import 'package:dio/dio.dart';
+import 'package:rc_core/rc_core.dart';
+import 'package:rc_rest/src/http.dart';
+import 'package:rc_rest/src/urls.dart';
+
+/// [RcRestApi] na dio dla jednej zalogowanej sesji.
+///
+/// Uwierzytelnia nagłówkami `X-User-Id` i `X-Auth-Token`. Tokenu nie ma w adresach ani w komunikatach błędów.
+class DioRestApi implements RcRestApi {
+  /// [dio] pozwala podać własnego klienta (np. z atrapą adaptera w testach). Bez niego powstaje nowy.
+  DioRestApi(this.session, {Dio? dio}) : _http = RcHttp(dio ?? createDio());
+
+  @override
+  final Session session;
+
+  final RcHttp _http;
+
+  /// Górny limit `count` na serwerze (`API_Upper_Count_Limit`).
+  static const maxPageSize = 100;
+
+  /// Ile id na jedno zapytanie `users.presence` (długość adresu).
+  static const _presenceChunk = 100;
+
+  Map<String, String> get _auth => {
+    'X-User-Id': session.userId,
+    'X-Auth-Token': session.authToken,
+  };
+
+  Future<Json> _get(String endpoint, [Map<String, String>? query]) => _http
+      .call('GET', apiUri(session.baseUrl, endpoint, query), headers: _auth);
+
+  Future<Json> _post(String endpoint, Json body) => _http.call(
+    'POST',
+    apiUri(session.baseUrl, endpoint),
+    body: body,
+    headers: _auth,
+  );
+
+  T _parse<T>(String endpoint, T Function() parse) =>
+      parseResponse('${session.baseUrl.path}/api/v1/$endpoint', parse);
+
+  @override
+  Future<Me> me() async {
+    final json = await _get('me');
+    return _parse('me', () => Me.fromJson(json));
+  }
+
+  /// `POST logout` kończy tylko tę sesję (nie `users.logout`, które wylogowuje wszystkie urządzenia).
+  /// Nieważny już token (401) też oznacza wylogowanie, więc nie jest błędem.
+  @override
+  Future<void> logout() async {
+    try {
+      await _post('logout', const {});
+    } on RcUnauthorizedException {
+      return;
+    }
+  }
+
+  @override
+  Future<Delta<Subscription>> subscriptions({DateTime? updatedSince}) async {
+    final json = await _get('subscriptions.get', _since(updatedSince));
+    return _parse(
+      'subscriptions.get',
+      () => _delta(json, Subscription.fromJson),
+    );
+  }
+
+  @override
+  Future<Delta<Room>> rooms({DateTime? updatedSince}) async {
+    final json = await _get('rooms.get', _since(updatedSince));
+    return _parse('rooms.get', () => _delta(json, Room.fromJson));
+  }
+
+  Map<String, String>? _since(DateTime? updatedSince) => updatedSince == null
+      ? null
+      : {'updatedSince': updatedSince.toUtc().toIso8601String()};
+
+  Delta<T> _delta<T>(Json json, T Function(Json) fromJson) => (
+    updated: _list(json['update']).map(fromJson).toList(),
+    removedIds: _list(json['remove'])
+        .map((item) => item['_id']! as String)
+        .toList(),
+  );
+
+  @override
+  Future<Room> room(String rid) async {
+    final json = await _get('rooms.info', {'roomId': rid});
+    return _parse('rooms.info', () => Room.fromJson(json['room']! as Json));
+  }
+
+  /// `rooms.history` bez odpowiedzi w wątkach (`showThreadMessages=false`).
+  ///
+  /// Serwer porównuje kursory ostro (`ts < previous`, `ts > next`), więc wiadomości o tym samym czasie
+  /// co granica strony mogłyby zginąć. Dlatego `older` jest przesunięty o 1 ms w górę, a `newer` o 1 ms
+  /// w dół: kolejna strona powtarza wiadomości z granicy (usuwa je zapis po `_id`). Gdy przesunięcie nie
+  /// dałoby postępu (cała strona ma jeden czas), kursor zostaje bez przesunięcia. Null oznacza brak
+  /// kolejnej strony w danym kierunku (serwer zwraca null, gdy strona nie jest pełna).
+  @override
+  Future<HistoryPage> history(
+    String rid, {
+    int count = 50,
+    String? older,
+    String? newer,
+    String? aroundId,
+  }) async {
+    final cursors = [older, newer, aroundId].nonNulls.length;
+    if (cursors > 1) {
+      throw ArgumentError('Najwyżej jeden z: older, newer, aroundId');
+    }
+    final json = await _get('rooms.history', {
+      'roomId': rid,
+      'count': '${_pageSize(count)}',
+      'showThreadMessages': 'false',
+      'previous': ?older,
+      'next': ?newer,
+      'aroundId': ?aroundId,
+    });
+    return _parse('rooms.history', () {
+      final cursor = json['cursor'] is Json
+          ? json['cursor']! as Json
+          : const <String, Object?>{};
+      return (
+        messages: _list(json['messages']).map(Message.fromJson).toList(),
+        older: _shift(cursor['previous'], 1, from: older),
+        newer: _shift(cursor['next'], -1, from: newer),
+      );
+    });
+  }
+
+  @override
+  Future<MessageChangesPage> updatedMessages(
+    String rid, {
+    required String cursor,
+    int count = 100,
+  }) => _changes(rid, 'UPDATED', cursor, count);
+
+  @override
+  Future<MessageChangesPage> deletedMessages(
+    String rid, {
+    required String cursor,
+    int count = 100,
+  }) => _changes(rid, 'DELETED', cursor, count);
+
+  /// `chat.syncMessages` z kursorem `next` (serwer porównuje `$gt`, więc kursor wynikowy
+  /// jest cofnięty o 1 ms, z tą samą ochroną przed brakiem postępu co w [history]).
+  Future<MessageChangesPage> _changes(
+    String rid,
+    String type,
+    String cursor,
+    int count,
+  ) async {
+    final json = await _get('chat.syncMessages', {
+      'roomId': rid,
+      'type': type,
+      'next': cursor,
+      'count': '${_pageSize(count)}',
+    });
+    return _parse('chat.syncMessages', () {
+      final result = json['result']! as Json;
+      final cursors = result['cursor'] is Json
+          ? result['cursor']! as Json
+          : const <String, Object?>{};
+      return (
+        updated: _list(result['updated']).map(Message.fromJson).toList(),
+        deleted: _list(result['deleted'])
+            .map(
+              (item) => (
+                id: item['_id']! as String,
+                deletedAt: const RcDateConverter().fromJson(
+                  item['_deletedAt']!,
+                ),
+              ),
+            )
+            .toList(),
+        next: _shift(cursors['next'], -1, from: cursor),
+      );
+    });
+  }
+
+  int _pageSize(int count) => count.clamp(1, maxPageSize);
+
+  /// Przesuwa kursor serwera o [delta] ms. Bez przesunięcia, gdy wynik nie ruszyłby się względem
+  /// kursora żądania [from] (inaczej pętla stronicowania stanęłaby w miejscu).
+  static String? _shift(Object? serverCursor, int delta, {String? from}) {
+    final value = switch (serverCursor) {
+      final String text => int.tryParse(text),
+      final num n => n.toInt(),
+      _ => null,
+    };
+    if (value == null) return null;
+    final shifted = value + delta;
+    final previous = from == null ? null : int.tryParse(from);
+    if (previous != null &&
+        (delta > 0 ? shifted >= previous : shifted <= previous)) {
+      return '$value';
+    }
+    return '$shifted';
+  }
+
+  @override
+  Future<Message?> message(String id) async {
+    try {
+      final json = await _get('chat.getMessage', {'msgId': id});
+      return _parse<Message>(
+        'chat.getMessage',
+        () => Message.fromJson(json['message']! as Json),
+      );
+    } on RcApiException catch (e) {
+      // Brak wiadomości: 400 z samym `{"success":false}`.
+      if (e.statusCode == 400 && e.code == null) return null;
+      rethrow;
+    }
+  }
+
+  /// Wysyłka z id nadanym przez klienta. Po błędzie sieci albo odmowie (serwer odrzuca istniejące `_id`
+  /// komunikatem bez kodu) sprawdza `chat.getMessage`: zwraca zapisaną wiadomość tylko, gdy jest nasza
+  /// i z tego samego pokoju. W przeciwnym razie rzuca pierwotny błąd.
+  @override
+  Future<Message> sendMessage({
+    required String id,
+    required String rid,
+    required String text,
+    String? threadId,
+    bool showInChannel = false,
+  }) async {
+    try {
+      final json = await _post('chat.sendMessage', {
+        'message': {
+          '_id': id,
+          'rid': rid,
+          'msg': text,
+          'tmid': ?threadId,
+          if (threadId != null && showInChannel) 'tshow': true,
+        },
+      });
+      return _parse<Message>(
+        'chat.sendMessage',
+        () => Message.fromJson(json['message']! as Json),
+      );
+    } on RcException catch (error) {
+      final mayExist =
+          error is RcNetworkException ||
+          (error is RcApiException && error.code == null);
+      if (!mayExist) rethrow;
+      final Message? saved;
+      try {
+        saved = await message(id);
+      } on RcException {
+        throw error;
+      }
+      if (saved != null &&
+          saved.rid == rid &&
+          saved.author.id == session.userId) {
+        return saved;
+      }
+      rethrow;
+    }
+  }
+
+  @override
+  Future<Message> updateMessage({
+    required String rid,
+    required String id,
+    required String text,
+  }) async {
+    final json = await _post('chat.update', {
+      'roomId': rid,
+      'msgId': id,
+      'text': text,
+    });
+    return _parse(
+      'chat.update',
+      () => Message.fromJson(json['message']! as Json),
+    );
+  }
+
+  @override
+  Future<void> deleteMessage({required String rid, required String id}) =>
+      _post('chat.delete', {'roomId': rid, 'msgId': id});
+
+  @override
+  Future<void> react({
+    required String id,
+    required String emoji,
+    required bool add,
+  }) => _post('chat.react', {
+    'messageId': id,
+    'emoji': emoji,
+    'shouldReact': add,
+  });
+
+  @override
+  Future<void> markRead(String rid, {bool includeThreads = false}) => _post(
+    'subscriptions.read',
+    {'rid': rid, if (includeThreads) 'readThreads': true},
+  );
+
+  @override
+  Future<void> markUnread(String rid) =>
+      _post('subscriptions.unread', {'roomId': rid});
+
+  @override
+  Future<void> setFavorite(String rid, {required bool favorite}) =>
+      _post('rooms.favorite', {'roomId': rid, 'favorite': favorite});
+
+  @override
+  Future<void> hideRoom(String rid) => _post('rooms.hide', {'roomId': rid});
+
+  /// `im.create`: jedna osoba przez `username`, grupa przez `usernames` (napis po przecinku).
+  /// Serwer zwraca istniejącą rozmowę, jeśli już jest.
+  @override
+  Future<Room> createDirectMessage(List<String> usernames) async {
+    if (usernames.isEmpty) {
+      throw ArgumentError.value(usernames, 'usernames', 'Pusta lista');
+    }
+    final json = await _post(
+      'im.create',
+      usernames.length == 1
+          ? {'username': usernames.single}
+          : {'usernames': usernames.join(',')},
+    );
+    return _parse('im.create', () => Room.fromJson(json['room']! as Json));
+  }
+
+  @override
+  Future<({List<UserRef> users, List<Room> rooms})> spotlight(
+    String query,
+  ) async {
+    final json = await _get('spotlight', {'query': query});
+    return _parse(
+      'spotlight',
+      () => (
+        users: _list(json['users']).map(UserRef.fromJson).toList(),
+        rooms: _list(json['rooms']).map(Room.fromJson).toList(),
+      ),
+    );
+  }
+
+  @override
+  Future<Map<String, Set<String>>> permissions() async {
+    final json = await _get('permissions.listAll');
+    return _parse('permissions.listAll', () {
+      return {
+        for (final item in _list(json['update']))
+          item['_id']! as String: {
+            for (final role in item['roles'] as List<Object?>? ?? const [])
+              role! as String,
+          },
+      };
+    });
+  }
+
+  /// Użytkownicy, których serwer nie zwrócił, są offline.
+  @override
+  Future<Map<String, UserPresence>> presence(Set<String> userIds) async {
+    final result = {for (final id in userIds) id: UserPresence.offline};
+    final ids = userIds.toList();
+    for (var i = 0; i < ids.length; i += _presenceChunk) {
+      final chunk = ids.sublist(i, (i + _presenceChunk).clamp(0, ids.length));
+      final json = await _get('users.presence', {'ids': chunk.join(',')});
+      _parse('users.presence', () {
+        for (final user in _list(json['users'])) {
+          final id = user['_id']! as String;
+          if (result.containsKey(id)) result[id] = _presence(user['status']);
+        }
+      });
+    }
+    return result;
+  }
+
+  static UserPresence _presence(Object? status) => switch (status) {
+    'online' => UserPresence.online,
+    'away' => UserPresence.away,
+    'busy' => UserPresence.busy,
+    _ => UserPresence.offline,
+  };
+
+  /// [text] null zostawia dotychczasowy opis statusu.
+  @override
+  Future<void> setStatus(UserPresence status, {String? text}) =>
+      _post('users.setStatus', {'status': status.name, 'message': ?text});
+
+  @override
+  Future<void> setPreferences(Json preferences) =>
+      _post('users.setPreferences', {'data': preferences});
+
+  /// Zamyka klienta HTTP.
+  void close() => _http.close();
+}
+
+/// Lista obiektów JSON; brak pola to pusta lista.
+List<Json> _list(Object? value) => switch (value) {
+  null => const [],
+  final List<Object?> list => list.cast<Json>(),
+  _ => throw const FormatException('Oczekiwano listy'),
+};
