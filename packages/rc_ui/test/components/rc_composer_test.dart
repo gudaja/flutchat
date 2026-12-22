@@ -1,0 +1,685 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:rc_ui/rc_ui.dart';
+
+import '../support/golden_matrix.dart';
+import 'podstawy_support.dart';
+
+String _counter(int length, int max) => '$length / $max';
+
+const composerLabels = RcComposerLabels(
+  send: 'Send',
+  cancelEditing: 'Cancel',
+  editing: 'Editing message',
+  editingHint: 'esc to cancel · enter to save',
+  toolbar: 'Formatting',
+  moreFormatting: 'More formatting',
+  bold: 'Bold',
+  italic: 'Italic',
+  strike: 'Strikethrough',
+  inlineCode: 'Inline code',
+  codeBlock: 'Multi-line code',
+  bulletedList: 'Bulleted list',
+  numberedList: 'Numbered list',
+  link: 'Link',
+  counter: _counter,
+);
+
+/// Przyciski emoji i załącznika jak w aplikacji.
+List<Widget> composerLeading() => [
+  RcIconButton(icon: RcIcons.emoji, semanticLabel: 'Emoji', onPressed: () {}),
+];
+
+List<Widget> composerTrailing() => [
+  RcIconButton(icon: RcIcons.clip, semanticLabel: 'Attach', onPressed: () {}),
+];
+
+/// Kompozytor o stałej szerokości z własnym kontrolerem (do goldenów).
+class ComposerSample extends StatefulWidget {
+  const ComposerSample({
+    required this.focusNode,
+    this.text = '',
+    this.width = 440,
+    this.editing = false,
+    this.blockedReason,
+    this.maxLength,
+    this.canSend,
+    super.key,
+  });
+
+  final FocusNode focusNode;
+  final String text;
+  final double width;
+  final bool editing;
+  final String? blockedReason;
+  final int? maxLength;
+  final bool? canSend;
+
+  @override
+  State<ComposerSample> createState() => _ComposerSampleState();
+}
+
+class _ComposerSampleState extends State<ComposerSample> {
+  late final _controller = TextEditingController(text: widget.text);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: widget.width,
+    child: RcComposer(
+      controller: _controller,
+      focusNode: widget.focusNode,
+      labels: composerLabels,
+      placeholder: 'Message #general',
+      onSend: (widget.canSend ?? widget.text.isNotEmpty) ? () {} : null,
+      editing: widget.editing,
+      onCancelEditing: () {},
+      blockedReason: widget.blockedReason,
+      maxLength: widget.maxLength,
+      leadingActions: composerLeading(),
+      trailingActions: composerTrailing(),
+    ),
+  );
+}
+
+/// Wiersze siatki golden: puste, z tekstem, edycja, limit, wąskie, blokada.
+final composerGoldenRows = [
+  GoldenRow('pusty', (s, n) => ComposerSample(focusNode: n)),
+  GoldenRow(
+    'tekst',
+    (s, n) => ComposerSample(focusNode: n, text: 'Szkic *pogrubiony* i `kod`'),
+  ),
+  GoldenRow(
+    'edycja',
+    (s, n) =>
+        ComposerSample(focusNode: n, text: 'Poprawiona treść', editing: true),
+  ),
+  GoldenRow(
+    'limit',
+    (s, n) => ComposerSample(
+      focusNode: n,
+      text: 'Za długa wiadomość',
+      maxLength: 10,
+      canSend: false,
+    ),
+  ),
+  GoldenRow(
+    'wąski',
+    (s, n) => ComposerSample(
+      focusNode: n,
+      text: 'Pierwsza linia\ndruga\ntrzecia',
+      width: 280,
+    ),
+  ),
+  GoldenRow(
+    'blokada',
+    (s, n) =>
+        ComposerSample(focusNode: n, blockedReason: 'This room is read only'),
+  ),
+];
+
+const composerGoldenStates = [GoldenState.normal, GoldenState.focus];
+
+final class _Harness {
+  _Harness(this.controller, this.focusNode);
+
+  final TextEditingController controller;
+  final FocusNode focusNode;
+  final sent = <String>[];
+  int editLast = 0;
+  int cancelled = 0;
+}
+
+Future<_Harness> _pump(
+  WidgetTester tester, {
+  RcInputProfile profile = RcInputProfile.desktop,
+  String theme = 'light',
+  String text = '',
+  double width = 600,
+  bool editing = false,
+  bool canSend = true,
+  bool? sendOnEnter,
+  String? blockedReason,
+  int? maxLength,
+  Widget? quote,
+  Widget? attachments,
+  double textScale = 1,
+  bool actions = true,
+}) async {
+  final controller = TextEditingController(text: text);
+  addTearDown(controller.dispose);
+  final node = testFocusNode();
+  final h = _Harness(controller, node);
+  await tester.pumpWidget(
+    rcApp(
+      goldenTheme(theme, profile),
+      SizedBox(
+        width: width,
+        child: ListenableBuilder(
+          listenable: controller,
+          builder: (context, _) => RcComposer(
+            controller: controller,
+            focusNode: node,
+            labels: composerLabels,
+            placeholder: 'Message #general',
+            onSend: canSend && controller.text.trim().isNotEmpty
+                ? () => h.sent.add(controller.text)
+                : null,
+            editing: editing,
+            onCancelEditing: () => h.cancelled++,
+            onEditLast: () => h.editLast++,
+            blockedReason: blockedReason,
+            maxLength: maxLength,
+            quote: quote,
+            attachments: attachments,
+            sendOnEnter: sendOnEnter,
+            leadingActions: actions ? composerLeading() : const [],
+            trailingActions: actions ? composerTrailing() : const [],
+          ),
+        ),
+      ),
+      textScale: textScale,
+    ),
+  );
+  return h;
+}
+
+Finder get _frame => find
+    .descendant(
+      of: find.byType(RcComposer),
+      matching: find.byWidgetPredicate(
+        (w) =>
+            w is DecoratedBox &&
+            w.decoration is BoxDecoration &&
+            (w.decoration as BoxDecoration).border != null,
+      ),
+    )
+    .first;
+
+BoxDecoration _frameDecoration(WidgetTester tester) =>
+    tester.widget<DecoratedBox>(_frame).decoration as BoxDecoration;
+
+Finder _button(String label) => find.bySemanticsLabel(label);
+
+Future<void> _key(
+  WidgetTester tester,
+  LogicalKeyboardKey key, {
+  List<LogicalKeyboardKey> modifiers = const [],
+}) async {
+  for (final m in modifiers) {
+    await tester.sendKeyDownEvent(m);
+  }
+  await tester.sendKeyEvent(key);
+  for (final m in modifiers.reversed) {
+    await tester.sendKeyUpEvent(m);
+  }
+  await tester.pump();
+}
+
+void main() {
+  setUpAll(loadMaterialIcons);
+
+  group('wymiary (§3.3)', () {
+    testWidgets('desktop: ramka 90, pole 52, pasek 36', (tester) async {
+      await _pump(tester);
+      expect(tester.getSize(_frame), const Size(600, 90));
+      expect(tester.getSize(find.byType(TextField)).height, 52);
+      final d = _frameDecoration(tester);
+      expect(d.borderRadius, BorderRadius.circular(4));
+      expect((d.border! as Border).top.width, 1);
+    });
+
+    testWidgets('dotyk: pole 48, obszar przycisków 48', (tester) async {
+      await _pump(tester, profile: RcInputProfile.touch);
+      expect(tester.getSize(find.byType(TextField)).height, 48);
+      expect(tester.getSize(_button('Send')).height, 48);
+    });
+
+    testWidgets('pole rośnie z tekstem do composerMaxHeight', (tester) async {
+      final h = await _pump(tester);
+      h.controller.text = 'a\nb\nc';
+      await tester.pump();
+      // Trzy linie po 20 i po 16 odstępu.
+      expect(tester.getSize(find.byType(TextField)).height, 92);
+      h.controller.text = List.filled(30, 'linia').join('\n');
+      await tester.pump();
+      expect(tester.getSize(find.byType(TextField)).height, 200);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('pasek akcji', () {
+    testWidgets('szeroki: całe formatowanie', (tester) async {
+      await _pump(tester);
+      for (final label in [
+        'Emoji',
+        'Bold',
+        'Italic',
+        'Strikethrough',
+        'Inline code',
+        'Multi-line code',
+        'Bulleted list',
+        'Numbered list',
+        'Link',
+        'Attach',
+      ]) {
+        expect(_button(label), findsOneWidget, reason: label);
+      }
+      expect(_button('More formatting'), findsNothing);
+    });
+
+    testWidgets('wąski: pogrubienie i ⋯ z resztą w menu', (tester) async {
+      final h = await _pump(tester, width: 320, text: 'abc');
+      expect(_button('Bold'), findsOneWidget);
+      expect(_button('Italic'), findsNothing);
+      expect(_button('Attach'), findsOneWidget);
+
+      h.controller.selection = const TextSelection(
+        baseOffset: 0,
+        extentOffset: 3,
+      );
+      await tester.tap(_button('More formatting'));
+      await tester.pumpAndSettle();
+      for (final label in [
+        'Italic',
+        'Strikethrough',
+        'Inline code',
+        'Multi-line code',
+        'Bulleted list',
+        'Numbered list',
+        'Link',
+      ]) {
+        expect(find.text(label), findsOneWidget, reason: label);
+      }
+      await tester.tap(find.text('Italic'));
+      await tester.pumpAndSettle();
+      expect(h.controller.text, '_abc_');
+      expect(
+        h.controller.selection,
+        const TextSelection(baseOffset: 1, extentOffset: 4),
+      );
+      expect(h.focusNode.hasFocus, isTrue);
+    });
+
+    testWidgets('przycisk formatowania nie zabiera fokusu polu', (
+      tester,
+    ) async {
+      final h = await _pump(tester, text: 'raz dwa');
+      await tester.tap(find.byType(TextField));
+      await tester.pump();
+      h.controller.selection = const TextSelection(
+        baseOffset: 4,
+        extentOffset: 7,
+      );
+      await tester.tap(_button('Bold'));
+      await tester.pump();
+      expect(h.controller.text, 'raz *dwa*');
+      expect(
+        h.controller.selection,
+        const TextSelection(baseOffset: 5, extentOffset: 8),
+      );
+      expect(h.focusNode.hasFocus, isTrue);
+    });
+
+    testWidgets('wysyłanie aktywne tylko z onSend', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final h = await _pump(tester);
+      expect(
+        tester.getSemantics(_button('Send')),
+        isSemantics(isButton: true, isEnabled: false),
+      );
+      h.controller.text = 'cześć';
+      await tester.pump();
+      expect(
+        tester.getSemantics(_button('Send')),
+        isSemantics(isButton: true, isEnabled: true),
+      );
+      await tester.tap(_button('Send'));
+      expect(h.sent, ['cześć']);
+      semantics.dispose();
+    });
+
+    testWidgets('aktywne wysyłanie ma tło primary, nieaktywne szarą ikonę', (
+      tester,
+    ) async {
+      final h = await _pump(tester);
+      Icon send() => tester.widget<Icon>(find.byIcon(RcIcons.send));
+      const p = rcPaletteLight;
+      expect(send().color, p.secondary.fontDisabled);
+      h.controller.text = 'x';
+      await tester.pump();
+      expect(send().color, p.primary.font);
+      final box = tester.widget<Container>(
+        find
+            .ancestor(
+              of: find.byIcon(RcIcons.send),
+              matching: find.byType(Container),
+            )
+            .first,
+      );
+      expect((box.decoration! as BoxDecoration).color, p.primary.background);
+    });
+  });
+
+  group('stany', () {
+    testWidgets('spoczynek, hover i fokus ramki', (tester) async {
+      final h = await _pump(tester);
+      const p = rcPaletteLight;
+      Color border() => (_frameDecoration(tester).border! as Border).top.color;
+      expect(border(), p.strokeLight);
+      expect(_frameDecoration(tester).boxShadow, isNull);
+
+      final mouse = await addMouse(tester);
+      await mouse.moveTo(tester.getCenter(find.byType(TextField)));
+      await tester.pump();
+      expect(border(), p.strokeDark);
+      await mouse.moveTo(const Offset(1000, 800));
+      await tester.pump();
+
+      h.focusNode.requestFocus();
+      await tester.pump();
+      expect(border(), p.strokeHighlight);
+      final ring = _frameDecoration(tester).boxShadow!.single;
+      expect(ring.color, p.shadowHighlight);
+      expect(ring.spreadRadius, 2);
+    });
+
+    testWidgets('wysoki kontrast: ramka w spoczynku strokeDark', (
+      tester,
+    ) async {
+      await _pump(tester, theme: 'high-contrast');
+      expect(
+        (_frameDecoration(tester).border! as Border).top.color,
+        rcPaletteHighContrast.strokeDark,
+      );
+    });
+
+    testWidgets('edycja: znacznik, podpowiedź, tło i anulowanie', (
+      tester,
+    ) async {
+      final h = await _pump(tester, editing: true, text: 'stara');
+      expect(find.text('Editing message'), findsOneWidget);
+      expect(find.text('esc to cancel · enter to save'), findsOneWidget);
+      final field = tester.widget<ColoredBox>(
+        find
+            .ancestor(
+              of: find.byType(TextField),
+              matching: find.byType(ColoredBox),
+            )
+            .first,
+      );
+      expect(field.color, rcPaletteLight.statusBackgroundWarning2);
+      await tester.tap(find.text('Cancel'));
+      expect(h.cancelled, 1);
+    });
+
+    testWidgets('edycja na dotyku bez podpowiedzi klawiszy', (tester) async {
+      await _pump(tester, editing: true, profile: RcInputProfile.touch);
+      expect(find.text('Editing message'), findsOneWidget);
+      expect(find.text('esc to cancel · enter to save'), findsNothing);
+    });
+
+    testWidgets('blokada: ramka z powodem zamiast pola', (tester) async {
+      await _pump(tester, blockedReason: 'Ten pokój jest tylko do odczytu.');
+      expect(find.byType(TextField), findsNothing);
+      expect(find.text('Ten pokój jest tylko do odczytu.'), findsOneWidget);
+      expect(_button('Send'), findsNothing);
+    });
+
+    testWidgets('licznik dopiero po przekroczeniu limitu (bez spacji)', (
+      tester,
+    ) async {
+      final h = await _pump(tester, maxLength: 5, text: '  12345  ');
+      expect(find.text('5 / 5'), findsNothing);
+      h.controller.text = '123456';
+      await tester.pump();
+      final counter = tester.widget<Text>(find.text('6 / 5'));
+      expect(counter.style!.color, rcPaletteLight.fontDanger);
+    });
+
+    testWidgets('cytat nad ramką, załączniki między polem a paskiem', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        quote: const Text('cytat'),
+        attachments: const Text('plik.pdf'),
+      );
+      final quote = tester.getRect(find.text('cytat'));
+      final field = tester.getRect(find.byType(TextField));
+      final file = tester.getRect(find.text('plik.pdf'));
+      final bold = tester.getRect(_button('Bold'));
+      expect(quote.bottom, lessThanOrEqualTo(tester.getRect(_frame).top));
+      expect(file.top, greaterThanOrEqualTo(field.bottom));
+      expect(file.bottom, lessThanOrEqualTo(bold.top));
+    });
+  });
+
+  group('klawiatura', () {
+    testWidgets('desktop: Enter wysyła, Shift+Enter daje nową linię', (
+      tester,
+    ) async {
+      final h = await _pump(tester, text: 'raz');
+      h.focusNode.requestFocus();
+      await tester.pump();
+      await _key(
+        tester,
+        LogicalKeyboardKey.enter,
+        modifiers: [LogicalKeyboardKey.shiftLeft],
+      );
+      expect(h.controller.text, 'raz\n');
+      expect(h.sent, isEmpty);
+      await tester.enterText(find.byType(TextField), 'raz\ndwa');
+      await _key(tester, LogicalKeyboardKey.enter);
+      expect(h.sent, ['raz\ndwa']);
+      expect(h.controller.text, 'raz\ndwa');
+    });
+
+    testWidgets('desktop: Enter bez treści nic nie wstawia', (tester) async {
+      final h = await _pump(tester, text: ' ');
+      h.focusNode.requestFocus();
+      await tester.pump();
+      await _key(tester, LogicalKeyboardKey.enter);
+      expect(h.sent, isEmpty);
+      expect(h.controller.text, ' ');
+    });
+
+    testWidgets('dotyk: Enter nie wysyła', (tester) async {
+      final h = await _pump(tester, text: 'raz', profile: RcInputProfile.touch);
+      h.focusNode.requestFocus();
+      await tester.pump();
+      await _key(tester, LogicalKeyboardKey.enter);
+      expect(h.sent, isEmpty);
+    });
+
+    testWidgets('sendOnEnter nadpisuje profil', (tester) async {
+      final h = await _pump(tester, text: 'raz', sendOnEnter: false);
+      h.focusNode.requestFocus();
+      await tester.pump();
+      await _key(tester, LogicalKeyboardKey.enter);
+      expect(h.sent, isEmpty);
+    });
+
+    testWidgets('Enter w trakcie składania znaków (IME) nie wysyła', (
+      tester,
+    ) async {
+      final h = await _pump(tester);
+      h.focusNode.requestFocus();
+      await tester.pump();
+      h.controller.value = const TextEditingValue(
+        text: 'にほ',
+        selection: TextSelection.collapsed(offset: 2),
+        composing: TextRange(start: 0, end: 2),
+      );
+      await tester.pump();
+      await _key(tester, LogicalKeyboardKey.enter);
+      expect(h.sent, isEmpty);
+      expect(h.controller.text, 'にほ');
+
+      h.controller.value = h.controller.value.copyWith(
+        composing: TextRange.empty,
+      );
+      await tester.pump();
+      await _key(tester, LogicalKeyboardKey.enter);
+      expect(h.sent, ['にほ']);
+    });
+
+    testWidgets('strzałka w górę tylko w pustym polu', (tester) async {
+      final h = await _pump(tester);
+      h.focusNode.requestFocus();
+      await tester.pump();
+      await _key(tester, LogicalKeyboardKey.arrowUp);
+      expect(h.editLast, 1);
+      h.controller.text = 'x';
+      await tester.pump();
+      await _key(tester, LogicalKeyboardKey.arrowUp);
+      expect(h.editLast, 1);
+    });
+
+    testWidgets('Esc anuluje tylko edycję', (tester) async {
+      final h = await _pump(tester, editing: true, text: 'abc');
+      h.focusNode.requestFocus();
+      await tester.pump();
+      await _key(tester, LogicalKeyboardKey.escape);
+      expect(h.cancelled, 1);
+
+      final other = await _pump(tester, text: 'abc');
+      other.focusNode.requestFocus();
+      await tester.pump();
+      await _key(tester, LogicalKeyboardKey.escape);
+      expect(other.cancelled, 0);
+    });
+
+    for (final (platform, modifier) in [
+      (TargetPlatform.linux, LogicalKeyboardKey.controlLeft),
+      (TargetPlatform.windows, LogicalKeyboardKey.controlLeft),
+      (TargetPlatform.macOS, LogicalKeyboardKey.metaLeft),
+    ]) {
+      testWidgets('${platform.name}: skróty B, I i Shift+X', (tester) async {
+        debugDefaultTargetPlatformOverride = platform;
+        final h = await _pump(tester, text: 'abc');
+        h.focusNode.requestFocus();
+        await tester.pump();
+        h.controller.selection = const TextSelection(
+          baseOffset: 0,
+          extentOffset: 3,
+        );
+        await _key(tester, LogicalKeyboardKey.keyB, modifiers: [modifier]);
+        expect(h.controller.text, '*abc*');
+        await _key(tester, LogicalKeyboardKey.keyI, modifiers: [modifier]);
+        expect(h.controller.text, '*_abc_*');
+        await _key(
+          tester,
+          LogicalKeyboardKey.keyX,
+          modifiers: [modifier, LogicalKeyboardKey.shiftLeft],
+        );
+        expect(h.controller.text, '*_~abc~_*');
+        await _key(tester, LogicalKeyboardKey.keyB, modifiers: [modifier]);
+        // Pogrubienie zdejmuje się tylko wokół zaznaczenia.
+        expect(h.controller.text, '*_~*abc*~_*');
+        expect(
+          h.controller.selection,
+          const TextSelection(baseOffset: 4, extentOffset: 7),
+        );
+        debugDefaultTargetPlatformOverride = null;
+      });
+    }
+
+    testWidgets('Tab przechodzi z pola do przycisków paska', (tester) async {
+      final h = await _pump(tester, text: 'x');
+      h.focusNode.requestFocus();
+      await tester.pump();
+      await _key(tester, LogicalKeyboardKey.tab);
+      expect(h.focusNode.hasFocus, isFalse);
+      final focused = FocusManager.instance.primaryFocus!.context!;
+      expect(
+        find.ancestor(
+          of: find.byElementPredicate((e) => e == focused),
+          matching: find.byType(RcComposer),
+        ),
+        findsOneWidget,
+      );
+    });
+  });
+
+  group('semantyka', () {
+    testWidgets('pole z etykietą, przyciski z nazwami', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _pump(tester);
+      expect(
+        tester.getSemantics(find.byType(TextField)),
+        isSemantics(label: 'Message #general', isTextField: true),
+      );
+      for (final label in ['Bold', 'Link', 'Send', 'Emoji']) {
+        expect(
+          tester.getSemantics(_button(label)),
+          isSemantics(label: label, isButton: true),
+        );
+      }
+      semantics.dispose();
+    });
+
+    testWidgets('licznik i blokada są ogłaszane', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await _pump(tester, maxLength: 1, text: 'abc');
+      expect(
+        tester.getSemantics(find.text('3 / 1')),
+        isSemantics(isLiveRegion: true),
+      );
+      await _pump(tester, blockedReason: 'Zablokowano');
+      expect(
+        tester.getSemantics(find.text('Zablokowano')),
+        isSemantics(isLiveRegion: true),
+      );
+      semantics.dispose();
+    });
+  });
+
+  group('skala tekstu i wąskie okno', () {
+    for (final profile in RcInputProfile.values) {
+      for (final scale in [1.5, 2.0]) {
+        testWidgets('${profile.name}, skala $scale, szer. 320', (tester) async {
+          await _pump(
+            tester,
+            profile: profile,
+            width: 320,
+            textScale: scale,
+            editing: true,
+            maxLength: 3,
+            text: 'bardzo długi tekst wiadomości',
+          );
+          expect(tester.takeException(), isNull);
+          await _pump(
+            tester,
+            profile: profile,
+            width: 320,
+            textScale: scale,
+            blockedReason: List.filled(6, 'Nie możesz tu pisać.').join(' '),
+          );
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
+
+    testWidgets('pasek przewija się, gdy nawet wąski wariant się nie mieści', (
+      tester,
+    ) async {
+      await _pump(tester, width: 160, profile: RcInputProfile.touch);
+      expect(tester.takeException(), isNull);
+      expect(
+        find.descendant(
+          of: find.byType(RcComposer),
+          matching: find.byType(SingleChildScrollView),
+        ),
+        findsOneWidget,
+      );
+    });
+  });
+}

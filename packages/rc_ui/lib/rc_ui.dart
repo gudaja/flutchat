@@ -1,6 +1,9 @@
 /// Motywy, komponenty i renderer wiadomości.
 library;
 
+export 'package:rc_ui/src/components/composer/rc_composer.dart';
+export 'package:rc_ui/src/components/composer/rc_composer_format.dart';
+export 'package:rc_ui/src/components/composer/rc_typing_indicator.dart';
 export 'package:rc_ui/src/components/rc_action_sheet.dart';
 export 'package:rc_ui/src/components/rc_avatar.dart';
 export 'package:rc_ui/src/components/rc_badge.dart';

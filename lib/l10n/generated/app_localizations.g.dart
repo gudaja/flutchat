@@ -1240,6 +1240,102 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'Nie udało się otworzyć rozmowy.'**
   String get directoryOpenFailed;
+
+  /// No description provided for @composerPlaceholder.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wiadomość do {room}'**
+  String composerPlaceholder(String room);
+
+  /// No description provided for @composerSend.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wyślij'**
+  String get composerSend;
+
+  /// No description provided for @composerSendFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się wysłać wiadomości.'**
+  String get composerSendFailed;
+
+  /// No description provided for @composerEditing.
+  ///
+  /// In pl, this message translates to:
+  /// **'Edytowanie wiadomości'**
+  String get composerEditing;
+
+  /// No description provided for @composerEditingHint.
+  ///
+  /// In pl, this message translates to:
+  /// **'Esc anuluje · Enter zapisuje'**
+  String get composerEditingHint;
+
+  /// No description provided for @composerToolbar.
+  ///
+  /// In pl, this message translates to:
+  /// **'Formatowanie'**
+  String get composerToolbar;
+
+  /// No description provided for @composerMoreFormatting.
+  ///
+  /// In pl, this message translates to:
+  /// **'Więcej formatowania'**
+  String get composerMoreFormatting;
+
+  /// No description provided for @composerBold.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pogrubienie'**
+  String get composerBold;
+
+  /// No description provided for @composerItalic.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kursywa'**
+  String get composerItalic;
+
+  /// No description provided for @composerStrike.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przekreślenie'**
+  String get composerStrike;
+
+  /// No description provided for @composerInlineCode.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kod w tekście'**
+  String get composerInlineCode;
+
+  /// No description provided for @composerCodeBlock.
+  ///
+  /// In pl, this message translates to:
+  /// **'Blok kodu'**
+  String get composerCodeBlock;
+
+  /// No description provided for @composerBulletedList.
+  ///
+  /// In pl, this message translates to:
+  /// **'Lista punktowana'**
+  String get composerBulletedList;
+
+  /// No description provided for @composerNumberedList.
+  ///
+  /// In pl, this message translates to:
+  /// **'Lista numerowana'**
+  String get composerNumberedList;
+
+  /// No description provided for @composerLink.
+  ///
+  /// In pl, this message translates to:
+  /// **'Link'**
+  String get composerLink;
+
+  /// No description provided for @composerCounter.
+  ///
+  /// In pl, this message translates to:
+  /// **'{length} / {max}'**
+  String composerCounter(int length, int max);
 }
 
 class _AppLocalizationsDelegate
