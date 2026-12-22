@@ -1,0 +1,155 @@
+{
+  "case": "pinned-original",
+  "description": "Oryginał przypiętej wiadomości (pinned, pinnedAt, pinnedBy)",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "REST GET /api/v1/chat.getMessage",
+  "message": {
+    "_id": "rfeat-md-mixed",
+    "rid": "6b2ae109dc182f7c261753af",
+    "msg": "## Release 1.2\n**Zmiany:**\n- poprawka `#123` dla @r-features-u2\n- [PR](https://github.com/org/repo/pull/1)\n> uwaga: wdrożenie <t:1700000000:f>\n```yaml\nversion: 2\n```",
+    "ts": "2026-12-22T20:44:18.704Z",
+    "u": {
+      "_id": "fug5fkrb3iymguexD",
+      "username": "r-features-u1",
+      "name": "Features One"
+    },
+    "_updatedAt": "2026-12-22T20:44:54.919Z",
+    "md": [
+      {
+        "type": "HEADING",
+        "level": 2,
+        "value": [
+          {
+            "type": "PLAIN_TEXT",
+            "value": "Release 1.2"
+          }
+        ]
+      },
+      {
+        "type": "PARAGRAPH",
+        "value": [
+          {
+            "type": "BOLD",
+            "value": [
+              {
+                "type": "PLAIN_TEXT",
+                "value": "Zmiany:"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "UNORDERED_LIST",
+        "value": [
+          {
+            "type": "LIST_ITEM",
+            "value": [
+              {
+                "type": "PLAIN_TEXT",
+                "value": "poprawka "
+              },
+              {
+                "type": "INLINE_CODE",
+                "value": {
+                  "type": "PLAIN_TEXT",
+                  "value": "#123"
+                }
+              },
+              {
+                "type": "PLAIN_TEXT",
+                "value": " dla "
+              },
+              {
+                "type": "MENTION_USER",
+                "value": {
+                  "type": "PLAIN_TEXT",
+                  "value": "r-features-u2"
+                }
+              }
+            ]
+          },
+          {
+            "type": "LIST_ITEM",
+            "value": [
+              {
+                "type": "LINK",
+                "value": {
+                  "src": {
+                    "type": "PLAIN_TEXT",
+                    "value": "https://github.com/org/repo/pull/1"
+                  },
+                  "label": [
+                    {
+                      "type": "PLAIN_TEXT",
+                      "value": "PR"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "QUOTE",
+        "value": [
+          {
+            "type": "PARAGRAPH",
+            "value": [
+              {
+                "type": "PLAIN_TEXT",
+                "value": "uwaga: wdrożenie "
+              },
+              {
+                "type": "TIMESTAMP",
+                "value": {
+                  "timestamp": "1700000000",
+                  "format": "f"
+                },
+                "fallback": [
+                  126,
+                  142
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "CODE",
+        "language": "yaml",
+        "value": [
+          {
+            "type": "CODE_LINE",
+            "value": {
+              "type": "PLAIN_TEXT",
+              "value": "version: 2"
+            }
+          }
+        ]
+      }
+    ],
+    "mentions": [
+      {
+        "_id": "3JdNdPc2DqvWERwt5",
+        "username": "r-features-u2",
+        "name": "Features Two",
+        "type": "user"
+      }
+    ],
+    "channels": [],
+    "urls": [
+      {
+        "url": "https://github.com/org/repo/pull/1",
+        "meta": {}
+      }
+    ],
+    "pinned": true,
+    "pinnedAt": "2026-12-22T20:44:54.919Z",
+    "pinnedBy": {
+      "_id": "fug5fkrb3iymguexD",
+      "username": "r-features-u1"
+    }
+  }
+}

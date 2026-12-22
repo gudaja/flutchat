@@ -1,0 +1,59 @@
+{
+  "case": "md-line-breaks",
+  "description": "Puste linie i łamanie wierszy",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "REST GET /api/v1/chat.getMessage",
+  "input": "linia 1\nlinia 2\n\n\nlinia po 2 pustych",
+  "message": {
+    "_id": "rfeat-md-line-breaks",
+    "rid": "6b2ae109dc182f7c261753af",
+    "msg": "linia 1\nlinia 2\n\n\nlinia po 2 pustych",
+    "ts": "2026-12-22T20:44:18.671Z",
+    "u": {
+      "_id": "fug5fkrb3iymguexD",
+      "username": "r-features-u1",
+      "name": "Features One"
+    },
+    "_updatedAt": "2026-12-22T20:44:18.679Z",
+    "md": [
+      {
+        "type": "PARAGRAPH",
+        "value": [
+          {
+            "type": "PLAIN_TEXT",
+            "value": "linia 1"
+          }
+        ]
+      },
+      {
+        "type": "PARAGRAPH",
+        "value": [
+          {
+            "type": "PLAIN_TEXT",
+            "value": "linia 2"
+          }
+        ]
+      },
+      {
+        "type": "LINE_BREAK",
+        "value": null
+      },
+      {
+        "type": "LINE_BREAK",
+        "value": null
+      },
+      {
+        "type": "PARAGRAPH",
+        "value": [
+          {
+            "type": "PLAIN_TEXT",
+            "value": "linia po 2 pustych"
+          }
+        ]
+      }
+    ],
+    "mentions": [],
+    "channels": [],
+    "urls": []
+  }
+}

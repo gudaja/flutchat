@@ -1,0 +1,42 @@
+{
+  "case": "md-color",
+  "description": "Kolor (HexColorPreview_Enabled=true)",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "REST GET /api/v1/chat.getMessage",
+  "input": "Kolor color:#ff0000 i color:#00ff0080",
+  "message": {
+    "_id": "rfeat-md-color",
+    "rid": "6b2ae109dc182f7c261753af",
+    "msg": "Kolor color:#ff0000 i color:#00ff0080",
+    "ts": "2026-12-22T20:44:18.506Z",
+    "u": {
+      "_id": "fug5fkrb3iymguexD",
+      "username": "r-features-u1",
+      "name": "Features One"
+    },
+    "_updatedAt": "2026-12-22T20:44:18.519Z",
+    "md": [
+      {
+        "type": "PARAGRAPH",
+        "value": [
+          {
+            "type": "PLAIN_TEXT",
+            "value": "Kolor color:#ff0000 i "
+          },
+          {
+            "type": "COLOR",
+            "value": {
+              "r": 0,
+              "g": 255,
+              "b": 0,
+              "a": 128
+            }
+          }
+        ]
+      }
+    ],
+    "mentions": [],
+    "channels": [],
+    "urls": []
+  }
+}

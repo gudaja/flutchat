@@ -1,0 +1,20 @@
+{
+  "case": "sys-room_changed_topic",
+  "description": "Wiadomość systemowa t=room_changed_topic",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "REST channels.history / groups.history",
+  "message": {
+    "_id": "6b2ae157dc182f7c2617543b",
+    "t": "room_changed_topic",
+    "rid": "6b2ae109dc182f7c261753af",
+    "ts": "2026-12-22T20:45:11.180Z",
+    "msg": "Temat *testowy*",
+    "u": {
+      "_id": "fug5fkrb3iymguexD",
+      "username": "r-features-u1",
+      "name": "Features One"
+    },
+    "groupable": false,
+    "_updatedAt": "2026-12-22T20:45:11.180Z"
+  }
+}

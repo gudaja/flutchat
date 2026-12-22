@@ -1,0 +1,15 @@
+name: rc_rest
+description: Klient REST Rocket.Chat.
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  dio: ^5.11.1
+  rc_core: any
+
+dev_dependencies:
+  mocktail: ^1.0.5
+  test: any

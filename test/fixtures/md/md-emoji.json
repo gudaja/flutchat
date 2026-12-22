@@ -1,0 +1,86 @@
+{
+  "case": "md-emoji",
+  "description": "Emoji shortcode, unicode, emotikona",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "REST GET /api/v1/chat.getMessage",
+  "input": "Hej :smile: 👍 :) <3 :nieistniejace_emoji:",
+  "message": {
+    "_id": "rfeat-md-emoji",
+    "rid": "6b2ae109dc182f7c261753af",
+    "msg": "Hej :smile: 👍 :) <3 :nieistniejace_emoji:",
+    "ts": "2026-12-22T20:44:18.253Z",
+    "u": {
+      "_id": "fug5fkrb3iymguexD",
+      "username": "r-features-u1",
+      "name": "Features One"
+    },
+    "_updatedAt": "2026-12-22T20:44:18.258Z",
+    "md": [
+      {
+        "type": "PARAGRAPH",
+        "value": [
+          {
+            "type": "PLAIN_TEXT",
+            "value": "Hej "
+          },
+          {
+            "type": "EMOJI",
+            "value": {
+              "type": "PLAIN_TEXT",
+              "value": "smile"
+            },
+            "shortCode": "smile"
+          },
+          {
+            "type": "PLAIN_TEXT",
+            "value": " "
+          },
+          {
+            "type": "EMOJI",
+            "value": null,
+            "unicode": "👍"
+          },
+          {
+            "type": "PLAIN_TEXT",
+            "value": " "
+          },
+          {
+            "type": "EMOJI",
+            "value": {
+              "type": "PLAIN_TEXT",
+              "value": ":)"
+            },
+            "shortCode": "slight_smile"
+          },
+          {
+            "type": "PLAIN_TEXT",
+            "value": " "
+          },
+          {
+            "type": "EMOJI",
+            "value": {
+              "type": "PLAIN_TEXT",
+              "value": "<3"
+            },
+            "shortCode": "heart"
+          },
+          {
+            "type": "PLAIN_TEXT",
+            "value": " "
+          },
+          {
+            "type": "EMOJI",
+            "value": {
+              "type": "PLAIN_TEXT",
+              "value": "nieistniejace_emoji"
+            },
+            "shortCode": "nieistniejace_emoji"
+          }
+        ]
+      }
+    ],
+    "mentions": [],
+    "channels": [],
+    "urls": []
+  }
+}

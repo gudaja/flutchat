@@ -1,0 +1,32 @@
+{
+  "case": "slash-shrug",
+  "description": "Wynik /shrug przez commands.run",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "REST channels.history",
+  "message": {
+    "_id": "7ezQKtuiFEXT4WREY",
+    "rid": "6b2ae109dc182f7c261753af",
+    "msg": "no cóż ¯\\\\_(ツ)_/¯",
+    "ts": "2026-12-22T20:45:11.725Z",
+    "u": {
+      "_id": "fug5fkrb3iymguexD",
+      "username": "r-features-u1",
+      "name": "Features One"
+    },
+    "_updatedAt": "2026-12-22T20:45:11.732Z",
+    "md": [
+      {
+        "type": "PARAGRAPH",
+        "value": [
+          {
+            "type": "PLAIN_TEXT",
+            "value": "no cóż ¯\\_(ツ)_/¯"
+          }
+        ]
+      }
+    ],
+    "mentions": [],
+    "channels": [],
+    "urls": []
+  }
+}

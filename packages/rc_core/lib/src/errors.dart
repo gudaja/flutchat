@@ -1,0 +1,71 @@
+/// Błąd komunikacji z serwerem. Warstwy sieciowe rzucają wyłącznie te typy.
+sealed class RcException implements Exception {
+  const RcException(this.message);
+
+  /// Opis techniczny do logów. Teksty dla użytkownika tworzy aplikacja na podstawie typu.
+  final String message;
+
+  @override
+  String toString() => '$runtimeType: $message';
+}
+
+/// Brak połączenia, przekroczony czas albo przerwane żądanie. Nie wiadomo, czy serwer wykonał operację.
+final class RcNetworkException extends RcException {
+  const RcNetworkException(super.message);
+}
+
+/// Adres nie prowadzi do serwera Rocket.Chat.
+final class RcNotAServerException extends RcException {
+  const RcNotAServerException(super.message);
+}
+
+/// Zły login lub hasło albo nieważny token.
+final class RcUnauthorizedException extends RcException {
+  const RcUnauthorizedException(super.message);
+}
+
+/// Sposób podania drugiego składnika logowania.
+enum TwoFactorMethod { totp, email, password }
+
+/// Serwer wymaga drugiego składnika. Należy powtórzyć tę samą operację z kodem.
+final class RcTwoFactorRequiredException extends RcException {
+  const RcTwoFactorRequiredException(
+    super.message, {
+    required this.method,
+    this.availableMethods = const [],
+    this.invalidCode = false,
+    this.codeSent = false,
+  });
+
+  final TwoFactorMethod method;
+  final List<TwoFactorMethod> availableMethods;
+
+  /// Podany kod był błędny (a nie: jeszcze go nie podano).
+  final bool invalidCode;
+
+  /// Serwer wysłał kod e-mailem.
+  final bool codeSent;
+}
+
+/// Przekroczony limit żądań.
+final class RcRateLimitedException extends RcException {
+  const RcRateLimitedException(super.message, {this.retryAfter});
+
+  final Duration? retryAfter;
+}
+
+/// Brak uprawnień do operacji.
+final class RcForbiddenException extends RcException {
+  const RcForbiddenException(super.message, {this.code});
+
+  final String? code;
+}
+
+/// Każda inna odmowa serwera.
+final class RcApiException extends RcException {
+  const RcApiException(super.message, {this.code, this.statusCode});
+
+  /// Kod serwera, np. `error-message-size-exceeded`.
+  final String? code;
+  final int? statusCode;
+}

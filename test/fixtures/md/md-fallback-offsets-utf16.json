@@ -1,0 +1,57 @@
+{
+  "case": "md-fallback-offsets-utf16",
+  "description": "Offsety fallback liczone w jednostkach UTF-16 (emoji ZWJ = 8 jednostek)",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "REST GET /api/v1/chat.getMessage",
+  "input": "👨‍👩‍👧 ż <t:1700000000:R>\n---",
+  "message": {
+    "_id": "rfeat-md-fallback-offsets-utf16",
+    "rid": "6b2ae109dc182f7c261753af",
+    "msg": "👨‍👩‍👧 ż <t:1700000000:R>\n---",
+    "ts": "2026-12-22T20:46:13.749Z",
+    "u": {
+      "_id": "fug5fkrb3iymguexD",
+      "username": "r-features-u1",
+      "name": "Features One"
+    },
+    "_updatedAt": "2026-12-22T20:46:13.756Z",
+    "md": [
+      {
+        "type": "PARAGRAPH",
+        "value": [
+          {
+            "type": "EMOJI",
+            "value": null,
+            "unicode": "👨‍👩‍👧"
+          },
+          {
+            "type": "PLAIN_TEXT",
+            "value": " ż "
+          },
+          {
+            "type": "TIMESTAMP",
+            "value": {
+              "timestamp": "1700000000",
+              "format": "R"
+            },
+            "fallback": [
+              11,
+              27
+            ]
+          }
+        ]
+      },
+      {
+        "type": "HORIZONTAL_RULE",
+        "value": null,
+        "fallback": [
+          28,
+          31
+        ]
+      }
+    ],
+    "mentions": [],
+    "channels": [],
+    "urls": []
+  }
+}

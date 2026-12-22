@@ -1,0 +1,80 @@
+{
+  "case": "md-url-paren",
+  "description": "Znane ograniczenie: goły URL kończy się na )",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "REST GET /api/v1/chat.getMessage",
+  "input": "https://en.wikipedia.org/wiki/Lint_(software) vs [Lint](https://en.wikipedia.org/wiki/Lint_(software))",
+  "message": {
+    "_id": "rfeat-md-url-paren",
+    "rid": "6b2ae109dc182f7c261753af",
+    "msg": "https://en.wikipedia.org/wiki/Lint_(software) vs [Lint](https://en.wikipedia.org/wiki/Lint_(software))",
+    "ts": "2026-12-22T20:44:18.791Z",
+    "u": {
+      "_id": "fug5fkrb3iymguexD",
+      "username": "r-features-u1",
+      "name": "Features One"
+    },
+    "_updatedAt": "2026-12-22T20:44:19.081Z",
+    "md": [
+      {
+        "type": "PARAGRAPH",
+        "value": [
+          {
+            "type": "LINK",
+            "value": {
+              "src": {
+                "type": "PLAIN_TEXT",
+                "value": "https://en.wikipedia.org/wiki/Lint_(software"
+              },
+              "label": [
+                {
+                  "type": "PLAIN_TEXT",
+                  "value": "https://en.wikipedia.org/wiki/Lint_(software"
+                }
+              ]
+            }
+          },
+          {
+            "type": "PLAIN_TEXT",
+            "value": ") vs "
+          },
+          {
+            "type": "LINK",
+            "value": {
+              "src": {
+                "type": "PLAIN_TEXT",
+                "value": "https://en.wikipedia.org/wiki/Lint_(software)"
+              },
+              "label": [
+                {
+                  "type": "PLAIN_TEXT",
+                  "value": "Lint"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ],
+    "mentions": [],
+    "channels": [],
+    "urls": [
+      {
+        "url": "https://en.wikipedia.org/wiki/Lint_(software",
+        "meta": {}
+      },
+      {
+        "url": "https://en.wikipedia.org/wiki/Lint_(software)",
+        "meta": {
+          "pageTitle": "Lint (software) - Wikipedia",
+          "ogTitle": "Lint (software) - Wikipedia",
+          "ogType": "website"
+        },
+        "headers": {
+          "contentLength": "22837",
+          "contentType": "text/html; charset=UTF-8"
+        }
+      }
+    ]
+  }
+}

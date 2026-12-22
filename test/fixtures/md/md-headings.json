@@ -1,0 +1,73 @@
+{
+  "case": "md-headings",
+  "description": "Nagłówki 1-4 i 5 (już paragraf)",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "REST GET /api/v1/chat.getMessage",
+  "input": "# H1\n## H2\n### H3\n#### H4\n##### H5",
+  "message": {
+    "_id": "rfeat-md-headings",
+    "rid": "6b2ae109dc182f7c261753af",
+    "msg": "# H1\n## H2\n### H3\n#### H4\n##### H5",
+    "ts": "2026-12-22T20:44:17.831Z",
+    "u": {
+      "_id": "fug5fkrb3iymguexD",
+      "username": "r-features-u1",
+      "name": "Features One"
+    },
+    "_updatedAt": "2026-12-22T20:44:17.834Z",
+    "md": [
+      {
+        "type": "HEADING",
+        "level": 1,
+        "value": [
+          {
+            "type": "PLAIN_TEXT",
+            "value": "H1"
+          }
+        ]
+      },
+      {
+        "type": "HEADING",
+        "level": 2,
+        "value": [
+          {
+            "type": "PLAIN_TEXT",
+            "value": "H2"
+          }
+        ]
+      },
+      {
+        "type": "HEADING",
+        "level": 3,
+        "value": [
+          {
+            "type": "PLAIN_TEXT",
+            "value": "H3"
+          }
+        ]
+      },
+      {
+        "type": "HEADING",
+        "level": 4,
+        "value": [
+          {
+            "type": "PLAIN_TEXT",
+            "value": "H4"
+          }
+        ]
+      },
+      {
+        "type": "PARAGRAPH",
+        "value": [
+          {
+            "type": "PLAIN_TEXT",
+            "value": "##### H5"
+          }
+        ]
+      }
+    ],
+    "mentions": [],
+    "channels": [],
+    "urls": []
+  }
+}

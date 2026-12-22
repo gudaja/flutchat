@@ -1,0 +1,46 @@
+{
+  "case": "edited",
+  "description": "Wiadomość edytowana (editedAt, editedBy)",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "REST GET /api/v1/chat.getMessage",
+  "message": {
+    "_id": "rfeat-edited",
+    "rid": "6b2ae109dc182f7c261753af",
+    "msg": "Po edycji *pogrubione*",
+    "ts": "2026-12-22T20:44:54.676Z",
+    "u": {
+      "_id": "fug5fkrb3iymguexD",
+      "username": "r-features-u1",
+      "name": "Features One"
+    },
+    "_updatedAt": "2026-12-22T20:44:54.740Z",
+    "md": [
+      {
+        "type": "PARAGRAPH",
+        "value": [
+          {
+            "type": "PLAIN_TEXT",
+            "value": "Po edycji "
+          },
+          {
+            "type": "BOLD",
+            "value": [
+              {
+                "type": "PLAIN_TEXT",
+                "value": "pogrubione"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "mentions": [],
+    "channels": [],
+    "urls": [],
+    "editedAt": "2026-12-22T20:44:54.739Z",
+    "editedBy": {
+      "_id": "fug5fkrb3iymguexD",
+      "username": "r-features-u1"
+    }
+  }
+}

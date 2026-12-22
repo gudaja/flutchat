@@ -1,0 +1,74 @@
+{
+  "case": "att-legacy-fields-actions",
+  "description": "chat.postMessage z attachments: color, author, title_link, fields, image_url, actions(button)",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "REST GET /api/v1/channels.history",
+  "message": {
+    "_id": "Y9WNfRyCaNYGPkZNG",
+    "alias": "",
+    "msg": "Wiadomość z załącznikami legacy",
+    "attachments": [
+      {
+        "color": "#ff0000",
+        "text": "Testy *nie przeszły*",
+        "thumb_url": "https://example.com/t.png",
+        "author_name": "CI Bot",
+        "author_link": "https://example.com",
+        "title": "Build #42 failed",
+        "title_link": "https://example.com/build/42",
+        "image_url": "https://example.com/img.png",
+        "fields": [
+          {
+            "short": true,
+            "title": "Branch",
+            "value": "main"
+          },
+          {
+            "short": true,
+            "title": "Czas",
+            "value": "3m 12s"
+          }
+        ]
+      },
+      {
+        "button_alignment": "horizontal",
+        "actions": [
+          {
+            "type": "button",
+            "text": "Otwórz",
+            "url": "https://example.com"
+          },
+          {
+            "type": "button",
+            "text": "Wyślij",
+            "msg": "/ok",
+            "msg_in_chat_window": true
+          }
+        ]
+      }
+    ],
+    "parseUrls": false,
+    "groupable": false,
+    "ts": "2026-12-22T20:44:54.960Z",
+    "u": {
+      "_id": "fug5fkrb3iymguexD",
+      "username": "r-features-u1",
+      "name": "Features One"
+    },
+    "rid": "6b2ae109dc182f7c261753af",
+    "_updatedAt": "2026-12-22T20:44:54.974Z",
+    "md": [
+      {
+        "type": "PARAGRAPH",
+        "value": [
+          {
+            "type": "PLAIN_TEXT",
+            "value": "Wiadomość z załącznikami legacy"
+          }
+        ]
+      }
+    ],
+    "mentions": [],
+    "channels": []
+  }
+}

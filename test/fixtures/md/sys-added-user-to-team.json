@@ -1,0 +1,19 @@
+{
+  "case": "sys-added-user-to-team",
+  "description": "Wiadomość systemowa t=added-user-to-team",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "REST channels.history / groups.history",
+  "message": {
+    "_id": "6b2ae15edc182f7c26175463",
+    "t": "added-user-to-team",
+    "rid": "6b2ae157dc182f7c26175456",
+    "ts": "2026-12-22T20:45:18.014Z",
+    "msg": "r-features-u2",
+    "u": {
+      "_id": "fug5fkrb3iymguexD",
+      "username": "r-features-u1"
+    },
+    "groupable": false,
+    "_updatedAt": "2026-12-22T20:45:18.038Z"
+  }
+}

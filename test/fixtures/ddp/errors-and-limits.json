@@ -1,0 +1,75 @@
+{
+ "_description": "Błędy DDP: too-many-requests (metoda i sub), not-allowed, 404 metody",
+ "_source": "Nagrane na żywo z Rocket.Chat 9.1.2 (2026-12-22), klient testowy node; tokeny usunięte, $date = ms od epoki (EJSON)",
+ "too_many_requests_method": {
+  "isClientSafe": true,
+  "errorType": "Meteor.Error",
+  "error": "too-many-requests",
+  "reason": "Error, too many requests. Please slow down. You must wait 10 seconds before trying again.",
+  "message": "Error, too many requests. Please slow down. You must wait 10 seconds before trying again. [too-many-requests]",
+  "details": {
+   "timeToReset": 9887
+  }
+ },
+ "too_many_requests_subscription": {
+  "msg": "nosub",
+  "id": "s59",
+  "error": {
+   "isClientSafe": true,
+   "errorType": "Meteor.Error",
+   "error": "too-many-requests",
+   "reason": "Error, too many requests. Please slow down. You must wait 40 seconds before trying again.",
+   "message": "Error, too many requests. Please slow down. You must wait 40 seconds before trying again. [too-many-requests]",
+   "details": {
+    "timeToReset": 39827
+   }
+  }
+ },
+ "sub_not_allowed": {
+  "id": "s3",
+  "msg": "nosub",
+  "error": {
+   "isClientSafe": true,
+   "errorType": "Meteor.Error",
+   "error": "not-allowed",
+   "message": "[not-allowed]"
+  }
+ },
+ "method_call_rest_stream_not_found": {
+  "status": 400,
+  "body": {
+   "message": "{\"msg\":\"result\",\"id\":\"1\",\"error\":{\"isClientSafe\":true,\"error\":404,\"reason\":\"Method 'stream-notify-room' not found\",\"message\":\"Method 'stream-notify-room' not found [404]\",\"errorType\":\"Meteor.Error\"}}",
+   "success": false
+  }
+ },
+ "counts": {
+  "methodPerConnection": [
+   "1:ok",
+   "2:ok",
+   "3:ok",
+   "4:ok",
+   "5:ok",
+   "6:ok",
+   "7:ok",
+   "8:ok",
+   "9:ok",
+   "10:ok",
+   "11:ERR too-many-requests reset=9894",
+   "12:ERR too-many-requests reset=9891"
+  ],
+  "streamSubsPerConnection": {
+   "okCount": 40,
+   "failures": [
+    "41:too-many-requests",
+    "42:too-many-requests",
+    "43:too-many-requests"
+   ]
+  },
+  "perUserAcrossConnections": [
+   "C7:too-many-requests",
+   "A8:too-many-requests",
+   "B8:too-many-requests",
+   "C8:too-many-requests"
+  ]
+ }
+}

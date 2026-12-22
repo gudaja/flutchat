@@ -1,0 +1,100 @@
+{
+  "case": "md-lists",
+  "description": "Lista nieuporządkowana i uporządkowana",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "REST GET /api/v1/chat.getMessage",
+  "input": "- jeden\n- dwa\n* trzy\n\n1. raz\n2. dwa\n5. pięć",
+  "message": {
+    "_id": "rfeat-md-lists",
+    "rid": "6b2ae109dc182f7c261753af",
+    "msg": "- jeden\n- dwa\n* trzy\n\n1. raz\n2. dwa\n5. pięć",
+    "ts": "2026-12-22T20:44:17.880Z",
+    "u": {
+      "_id": "fug5fkrb3iymguexD",
+      "username": "r-features-u1",
+      "name": "Features One"
+    },
+    "_updatedAt": "2026-12-22T20:44:17.889Z",
+    "md": [
+      {
+        "type": "UNORDERED_LIST",
+        "value": [
+          {
+            "type": "LIST_ITEM",
+            "value": [
+              {
+                "type": "PLAIN_TEXT",
+                "value": "jeden"
+              }
+            ]
+          },
+          {
+            "type": "LIST_ITEM",
+            "value": [
+              {
+                "type": "PLAIN_TEXT",
+                "value": "dwa"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "UNORDERED_LIST",
+        "value": [
+          {
+            "type": "LIST_ITEM",
+            "value": [
+              {
+                "type": "PLAIN_TEXT",
+                "value": "trzy"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "LINE_BREAK",
+        "value": null
+      },
+      {
+        "type": "ORDERED_LIST",
+        "value": [
+          {
+            "type": "LIST_ITEM",
+            "value": [
+              {
+                "type": "PLAIN_TEXT",
+                "value": "raz"
+              }
+            ],
+            "number": 1
+          },
+          {
+            "type": "LIST_ITEM",
+            "value": [
+              {
+                "type": "PLAIN_TEXT",
+                "value": "dwa"
+              }
+            ],
+            "number": 2
+          },
+          {
+            "type": "LIST_ITEM",
+            "value": [
+              {
+                "type": "PLAIN_TEXT",
+                "value": "pięć"
+              }
+            ],
+            "number": 5
+          }
+        ]
+      }
+    ],
+    "mentions": [],
+    "channels": [],
+    "urls": []
+  }
+}

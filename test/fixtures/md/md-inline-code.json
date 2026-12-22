@@ -1,0 +1,44 @@
+{
+  "case": "md-inline-code",
+  "description": "Kod inline",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "REST GET /api/v1/chat.getMessage",
+  "input": "Uruchom `flutter run -d linux` teraz",
+  "message": {
+    "_id": "rfeat-md-inline-code",
+    "rid": "6b2ae109dc182f7c261753af",
+    "msg": "Uruchom `flutter run -d linux` teraz",
+    "ts": "2026-12-22T20:44:17.732Z",
+    "u": {
+      "_id": "fug5fkrb3iymguexD",
+      "username": "r-features-u1",
+      "name": "Features One"
+    },
+    "_updatedAt": "2026-12-22T20:44:17.735Z",
+    "md": [
+      {
+        "type": "PARAGRAPH",
+        "value": [
+          {
+            "type": "PLAIN_TEXT",
+            "value": "Uruchom "
+          },
+          {
+            "type": "INLINE_CODE",
+            "value": {
+              "type": "PLAIN_TEXT",
+              "value": "flutter run -d linux"
+            }
+          },
+          {
+            "type": "PLAIN_TEXT",
+            "value": " teraz"
+          }
+        ]
+      }
+    ],
+    "mentions": [],
+    "channels": [],
+    "urls": []
+  }
+}

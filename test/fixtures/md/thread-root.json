@@ -1,0 +1,38 @@
+{
+  "case": "thread-root",
+  "description": "Wiadomość-rodzic wątku (tcount, tlm, replies)",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "REST GET /api/v1/chat.getMessage",
+  "message": {
+    "_id": "rfeat-thread-root",
+    "rid": "6b2ae109dc182f7c261753af",
+    "msg": "Wątek: start dyskusji o release",
+    "ts": "2026-12-22T20:44:54.430Z",
+    "u": {
+      "_id": "fug5fkrb3iymguexD",
+      "username": "r-features-u1",
+      "name": "Features One"
+    },
+    "_updatedAt": "2026-12-22T20:44:54.603Z",
+    "md": [
+      {
+        "type": "PARAGRAPH",
+        "value": [
+          {
+            "type": "PLAIN_TEXT",
+            "value": "Wątek: start dyskusji o release"
+          }
+        ]
+      }
+    ],
+    "mentions": [],
+    "channels": [],
+    "urls": [],
+    "replies": [
+      "fug5fkrb3iymguexD",
+      "3JdNdPc2DqvWERwt5"
+    ],
+    "tcount": 2,
+    "tlm": "2026-12-22T20:44:54.566Z"
+  }
+}

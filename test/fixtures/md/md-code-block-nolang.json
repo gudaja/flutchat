@@ -1,0 +1,44 @@
+{
+  "case": "md-code-block-nolang",
+  "description": "Blok kodu bez języka",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "REST GET /api/v1/chat.getMessage",
+  "input": "```\nplain code\n  indented\n```",
+  "message": {
+    "_id": "rfeat-md-code-block-nolang",
+    "rid": "6b2ae109dc182f7c261753af",
+    "msg": "```\nplain code\n  indented\n```",
+    "ts": "2026-12-22T20:44:17.769Z",
+    "u": {
+      "_id": "fug5fkrb3iymguexD",
+      "username": "r-features-u1",
+      "name": "Features One"
+    },
+    "_updatedAt": "2026-12-22T20:44:17.773Z",
+    "md": [
+      {
+        "type": "CODE",
+        "language": "none",
+        "value": [
+          {
+            "type": "CODE_LINE",
+            "value": {
+              "type": "PLAIN_TEXT",
+              "value": "plain code"
+            }
+          },
+          {
+            "type": "CODE_LINE",
+            "value": {
+              "type": "PLAIN_TEXT",
+              "value": "  indented"
+            }
+          }
+        ]
+      }
+    ],
+    "mentions": [],
+    "channels": [],
+    "urls": []
+  }
+}

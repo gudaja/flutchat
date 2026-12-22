@@ -1,0 +1,58 @@
+{
+  "case": "md-link-label-markup",
+  "description": "Link z formatowaniem w etykiecie",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "REST GET /api/v1/chat.getMessage",
+  "input": "[*pogrubiony* link](https://example.com/a?b=1#c)",
+  "message": {
+    "_id": "rfeat-md-link-label-markup",
+    "rid": "6b2ae109dc182f7c261753af",
+    "msg": "[*pogrubiony* link](https://example.com/a?b=1#c)",
+    "ts": "2026-12-22T20:44:18.170Z",
+    "u": {
+      "_id": "fug5fkrb3iymguexD",
+      "username": "r-features-u1",
+      "name": "Features One"
+    },
+    "_updatedAt": "2026-12-22T20:44:18.176Z",
+    "md": [
+      {
+        "type": "PARAGRAPH",
+        "value": [
+          {
+            "type": "LINK",
+            "value": {
+              "src": {
+                "type": "PLAIN_TEXT",
+                "value": "https://example.com/a?b=1#c"
+              },
+              "label": [
+                {
+                  "type": "BOLD",
+                  "value": [
+                    {
+                      "type": "PLAIN_TEXT",
+                      "value": "pogrubiony"
+                    }
+                  ]
+                },
+                {
+                  "type": "PLAIN_TEXT",
+                  "value": " link"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ],
+    "mentions": [],
+    "channels": [],
+    "urls": [
+      {
+        "url": "https://example.com/a?b=1#c",
+        "meta": {}
+      }
+    ]
+  }
+}

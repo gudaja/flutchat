@@ -1,0 +1,112 @@
+{
+  "case": "md-mentions",
+  "description": "Wzmianki użytkowników i kanałów, @all, @here, nieistniejący",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "REST GET /api/v1/chat.getMessage",
+  "input": "@r-features-u2 @all @here @nieistnieje #r-features-md #nieistnieje",
+  "message": {
+    "_id": "rfeat-md-mentions",
+    "rid": "6b2ae109dc182f7c261753af",
+    "msg": "@r-features-u2 @all @here @nieistnieje #r-features-md #nieistnieje",
+    "ts": "2026-12-22T20:44:18.221Z",
+    "u": {
+      "_id": "fug5fkrb3iymguexD",
+      "username": "r-features-u1",
+      "name": "Features One"
+    },
+    "_updatedAt": "2026-12-22T20:44:18.227Z",
+    "md": [
+      {
+        "type": "PARAGRAPH",
+        "value": [
+          {
+            "type": "MENTION_USER",
+            "value": {
+              "type": "PLAIN_TEXT",
+              "value": "r-features-u2"
+            }
+          },
+          {
+            "type": "PLAIN_TEXT",
+            "value": " "
+          },
+          {
+            "type": "MENTION_USER",
+            "value": {
+              "type": "PLAIN_TEXT",
+              "value": "all"
+            }
+          },
+          {
+            "type": "PLAIN_TEXT",
+            "value": " "
+          },
+          {
+            "type": "MENTION_USER",
+            "value": {
+              "type": "PLAIN_TEXT",
+              "value": "here"
+            }
+          },
+          {
+            "type": "PLAIN_TEXT",
+            "value": " "
+          },
+          {
+            "type": "MENTION_USER",
+            "value": {
+              "type": "PLAIN_TEXT",
+              "value": "nieistnieje"
+            }
+          },
+          {
+            "type": "PLAIN_TEXT",
+            "value": " "
+          },
+          {
+            "type": "MENTION_CHANNEL",
+            "value": {
+              "type": "PLAIN_TEXT",
+              "value": "r-features-md"
+            }
+          },
+          {
+            "type": "PLAIN_TEXT",
+            "value": " "
+          },
+          {
+            "type": "MENTION_CHANNEL",
+            "value": {
+              "type": "PLAIN_TEXT",
+              "value": "nieistnieje"
+            }
+          }
+        ]
+      }
+    ],
+    "mentions": [
+      {
+        "_id": "all",
+        "username": "all"
+      },
+      {
+        "_id": "here",
+        "username": "here"
+      },
+      {
+        "_id": "3JdNdPc2DqvWERwt5",
+        "username": "r-features-u2",
+        "name": "Features Two",
+        "type": "user"
+      }
+    ],
+    "channels": [
+      {
+        "_id": "6b2ae109dc182f7c261753af",
+        "fname": "r-features-md",
+        "name": "r-features-md"
+      }
+    ],
+    "urls": []
+  }
+}

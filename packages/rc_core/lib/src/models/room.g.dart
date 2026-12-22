@@ -1,0 +1,193 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND
+
+part of 'room.dart';
+
+// **************************************************************************
+// JsonSerializableGenerator
+// **************************************************************************
+
+_Room _$RoomFromJson(Map<String, dynamic> json) => _Room(
+  id: json['_id'] as String,
+  type: $enumDecode(
+    _$RoomTypeEnumMap,
+    json['t'],
+    unknownValue: RoomType.unknown,
+  ),
+  name: json['name'] as String?,
+  friendlyName: json['fname'] as String?,
+  creator: json['u'] == null
+      ? null
+      : UserRef.fromJson(json['u'] as Map<String, dynamic>),
+  topic: json['topic'] as String?,
+  announcement: json['announcement'] as String?,
+  description: json['description'] as String?,
+  usersCount: (json['usersCount'] as num?)?.toInt() ?? 0,
+  readOnly: json['ro'] as bool? ?? false,
+  reactWhenReadOnly: json['reactWhenReadOnly'] as bool? ?? false,
+  archived: json['archived'] as bool? ?? false,
+  broadcast: json['broadcast'] as bool? ?? false,
+  encrypted: json['encrypted'] as bool? ?? false,
+  muted:
+      (json['muted'] as List<dynamic>?)?.map((e) => e as String).toList() ??
+      const <String>[],
+  parentRoomId: json['prid'] as String?,
+  teamId: json['teamId'] as String?,
+  teamMain: json['teamMain'] as bool? ?? false,
+  avatarETag: json['avatarETag'] as String?,
+  uids:
+      (json['uids'] as List<dynamic>?)?.map((e) => e as String).toList() ??
+      const <String>[],
+  usernames:
+      (json['usernames'] as List<dynamic>?)?.map((e) => e as String).toList() ??
+      const <String>[],
+  lastMessage: json['lastMessage'] == null
+      ? null
+      : Message.fromJson(json['lastMessage'] as Map<String, dynamic>),
+  lastMessageAt: _$JsonConverterFromJson<Object, DateTime>(
+    json['lm'],
+    const RcDateConverter().fromJson,
+  ),
+  updatedAt: _$JsonConverterFromJson<Object, DateTime>(
+    json['_updatedAt'],
+    const RcDateConverter().fromJson,
+  ),
+);
+
+Map<String, dynamic> _$RoomToJson(_Room instance) => <String, dynamic>{
+  '_id': instance.id,
+  't': _$RoomTypeEnumMap[instance.type]!,
+  'name': ?instance.name,
+  'fname': ?instance.friendlyName,
+  'u': ?instance.creator?.toJson(),
+  'topic': ?instance.topic,
+  'announcement': ?instance.announcement,
+  'description': ?instance.description,
+  'usersCount': instance.usersCount,
+  'ro': instance.readOnly,
+  'reactWhenReadOnly': instance.reactWhenReadOnly,
+  'archived': instance.archived,
+  'broadcast': instance.broadcast,
+  'encrypted': instance.encrypted,
+  'muted': instance.muted,
+  'prid': ?instance.parentRoomId,
+  'teamId': ?instance.teamId,
+  'teamMain': instance.teamMain,
+  'avatarETag': ?instance.avatarETag,
+  'uids': instance.uids,
+  'usernames': instance.usernames,
+  'lastMessage': ?instance.lastMessage?.toJson(),
+  'lm': ?_$JsonConverterToJson<Object, DateTime>(
+    instance.lastMessageAt,
+    const RcDateConverter().toJson,
+  ),
+  '_updatedAt': ?_$JsonConverterToJson<Object, DateTime>(
+    instance.updatedAt,
+    const RcDateConverter().toJson,
+  ),
+};
+
+const _$RoomTypeEnumMap = {
+  RoomType.channel: 'c',
+  RoomType.privateGroup: 'p',
+  RoomType.direct: 'd',
+  RoomType.omnichannel: 'l',
+  RoomType.unknown: 'unknown',
+};
+
+Value? _$JsonConverterFromJson<Json, Value>(
+  Object? json,
+  Value? Function(Json json) fromJson,
+) => json == null ? null : fromJson(json as Json);
+
+Json? _$JsonConverterToJson<Json, Value>(
+  Value? value,
+  Json? Function(Value value) toJson,
+) => value == null ? null : toJson(value);
+
+_Subscription _$SubscriptionFromJson(Map<String, dynamic> json) =>
+    _Subscription(
+      id: json['_id'] as String,
+      rid: json['rid'] as String,
+      type: $enumDecode(
+        _$RoomTypeEnumMap,
+        json['t'],
+        unknownValue: RoomType.unknown,
+      ),
+      name: json['name'] as String? ?? '',
+      friendlyName: json['fname'] as String?,
+      open: json['open'] as bool? ?? true,
+      alert: json['alert'] as bool? ?? false,
+      unread: (json['unread'] as num?)?.toInt() ?? 0,
+      userMentions: (json['userMentions'] as num?)?.toInt() ?? 0,
+      groupMentions: (json['groupMentions'] as num?)?.toInt() ?? 0,
+      unreadThreads:
+          (json['tunread'] as List<dynamic>?)
+              ?.map((e) => e as String)
+              .toList() ??
+          const <String>[],
+      favorite: json['f'] as bool? ?? false,
+      roles:
+          (json['roles'] as List<dynamic>?)?.map((e) => e as String).toList() ??
+          const <String>[],
+      hideUnreadStatus: json['hideUnreadStatus'] as bool? ?? false,
+      hideMentionStatus: json['hideMentionStatus'] as bool? ?? false,
+      disableNotifications: json['disableNotifications'] as bool? ?? false,
+      archived: json['archived'] as bool? ?? false,
+      blocked: json['blocked'] as bool? ?? false,
+      blocker: json['blocker'] as bool? ?? false,
+      joinedAt: _$JsonConverterFromJson<Object, DateTime>(
+        json['ts'],
+        const RcDateConverter().fromJson,
+      ),
+      lastSeen: _$JsonConverterFromJson<Object, DateTime>(
+        json['ls'],
+        const RcDateConverter().fromJson,
+      ),
+      lastReply: _$JsonConverterFromJson<Object, DateTime>(
+        json['lr'],
+        const RcDateConverter().fromJson,
+      ),
+      updatedAt: _$JsonConverterFromJson<Object, DateTime>(
+        json['_updatedAt'],
+        const RcDateConverter().fromJson,
+      ),
+    );
+
+Map<String, dynamic> _$SubscriptionToJson(_Subscription instance) =>
+    <String, dynamic>{
+      '_id': instance.id,
+      'rid': instance.rid,
+      't': _$RoomTypeEnumMap[instance.type]!,
+      'name': instance.name,
+      'fname': ?instance.friendlyName,
+      'open': instance.open,
+      'alert': instance.alert,
+      'unread': instance.unread,
+      'userMentions': instance.userMentions,
+      'groupMentions': instance.groupMentions,
+      'tunread': instance.unreadThreads,
+      'f': instance.favorite,
+      'roles': instance.roles,
+      'hideUnreadStatus': instance.hideUnreadStatus,
+      'hideMentionStatus': instance.hideMentionStatus,
+      'disableNotifications': instance.disableNotifications,
+      'archived': instance.archived,
+      'blocked': instance.blocked,
+      'blocker': instance.blocker,
+      'ts': ?_$JsonConverterToJson<Object, DateTime>(
+        instance.joinedAt,
+        const RcDateConverter().toJson,
+      ),
+      'ls': ?_$JsonConverterToJson<Object, DateTime>(
+        instance.lastSeen,
+        const RcDateConverter().toJson,
+      ),
+      'lr': ?_$JsonConverterToJson<Object, DateTime>(
+        instance.lastReply,
+        const RcDateConverter().toJson,
+      ),
+      '_updatedAt': ?_$JsonConverterToJson<Object, DateTime>(
+        instance.updatedAt,
+        const RcDateConverter().toJson,
+      ),
+    };

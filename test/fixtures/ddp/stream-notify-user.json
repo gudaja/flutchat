@@ -1,0 +1,740 @@
+{
+ "_description": "stream-notify-user/<uid>/*: subscriptions-changed, rooms-changed, notification, message (efemeryczna od rocket.cat), userData",
+ "_source": "Nagrane na żywo z Rocket.Chat 9.1.2 (2026-12-22), klient testowy node; tokeny usunięte, $date = ms od epoki (EJSON)",
+ "subscriptions-changed": [
+  {
+   "msg": "changed",
+   "collection": "stream-notify-user",
+   "id": "id",
+   "fields": {
+    "eventName": "HTvrmpuR8zmExoXdm/subscriptions-changed",
+    "args": [
+     "updated",
+     {
+      "_id": "6b2ae13bdc182f7c26175417",
+      "open": true,
+      "alert": true,
+      "unread": 0,
+      "userMentions": 0,
+      "groupMentions": 0,
+      "ts": {
+       "$date": 1797972283753
+      },
+      "rid": "6b2ae13bdc182f7c26175416",
+      "name": "r-ddp-room",
+      "fname": "r-ddp-room",
+      "t": "c",
+      "u": {
+       "_id": "HTvrmpuR8zmExoXdm",
+       "username": "r-ddp-u1",
+       "name": "DDP u1"
+      },
+      "ls": {
+       "$date": 1797972283753
+      },
+      "roles": [
+       "owner"
+      ],
+      "_updatedAt": {
+       "$date": 1797972283760
+      }
+     }
+    ]
+   }
+  },
+  {
+   "msg": "changed",
+   "collection": "stream-notify-user",
+   "id": "id",
+   "fields": {
+    "eventName": "HTvrmpuR8zmExoXdm/subscriptions-changed",
+    "args": [
+     "updated",
+     {
+      "_id": "6b2ae13bdc182f7c26175417",
+      "open": true,
+      "alert": true,
+      "unread": 1,
+      "userMentions": 1,
+      "groupMentions": 0,
+      "ts": {
+       "$date": 1797972283753
+      },
+      "rid": "6b2ae13bdc182f7c26175416",
+      "name": "r-ddp-room",
+      "fname": "r-ddp-room",
+      "t": "c",
+      "u": {
+       "_id": "HTvrmpuR8zmExoXdm",
+       "username": "r-ddp-u1",
+       "name": "DDP u1"
+      },
+      "ls": {
+       "$date": 1797972283753
+      },
+      "roles": [
+       "owner"
+      ],
+      "_updatedAt": {
+       "$date": 1797972666954
+      }
+     }
+    ]
+   }
+  },
+  {
+   "msg": "changed",
+   "collection": "stream-notify-user",
+   "id": "id",
+   "fields": {
+    "eventName": "HTvrmpuR8zmExoXdm/subscriptions-changed",
+    "args": [
+     "updated",
+     {
+      "_id": "6b2ae13bdc182f7c26175421",
+      "u": {
+       "_id": "HTvrmpuR8zmExoXdm",
+       "username": "r-ddp-u1"
+      },
+      "rid": "6b2ae13bdc182f7c26175420",
+      "_updatedAt": {
+       "$date": 1797972283876
+      },
+      "alert": true,
+      "fname": "DDP u2",
+      "groupMentions": 0,
+      "name": "r-ddp-u2",
+      "open": true,
+      "t": "d",
+      "ts": {
+       "$date": 1797972283876
+      },
+      "unread": 1,
+      "userMentions": 0
+     }
+    ]
+   }
+  }
+ ],
+ "rooms-changed": [
+  {
+   "msg": "changed",
+   "collection": "stream-notify-user",
+   "id": "id",
+   "fields": {
+    "eventName": "HTvrmpuR8zmExoXdm/rooms-changed",
+    "args": [
+     "updated",
+     {
+      "_id": "6b2ae13bdc182f7c26175416",
+      "fname": "r-ddp-room",
+      "_updatedAt": {
+       "$date": 1797972666962
+      },
+      "name": "r-ddp-room",
+      "t": "c",
+      "msgs": 1,
+      "usersCount": 3,
+      "u": {
+       "_id": "HTvrmpuR8zmExoXdm",
+       "username": "r-ddp-u1",
+       "name": "DDP u1"
+      },
+      "ts": {
+       "$date": 1797972283753
+      },
+      "ro": false,
+      "default": false,
+      "sysMes": true,
+      "lastMessage": {
+       "rid": "6b2ae13bdc182f7c26175416",
+       "msg": "hello from u2 1797972666929",
+       "ts": {
+        "$date": 1797972666947
+       },
+       "u": {
+        "_id": "Rvpd7myyTobRNp26D",
+        "username": "r-ddp-u2",
+        "name": "DDP u2"
+       },
+       "_id": "8dBQSo8kRSLMYm4oz",
+       "_updatedAt": {
+        "$date": 1797972666951
+       },
+       "md": [
+        {
+         "type": "PARAGRAPH",
+         "value": [
+          {
+           "type": "PLAIN_TEXT",
+           "value": "hello from u2 1797972666929"
+          }
+         ]
+        }
+       ],
+       "mentions": [],
+       "channels": [],
+       "urls": []
+      },
+      "lm": {
+       "$date": 1797972666947
+      }
+     }
+    ]
+   }
+  },
+  {
+   "msg": "changed",
+   "collection": "stream-notify-user",
+   "id": "id",
+   "fields": {
+    "eventName": "HTvrmpuR8zmExoXdm/rooms-changed",
+    "args": [
+     "updated",
+     {
+      "_id": "6b2ae13bdc182f7c26175416",
+      "fname": "r-ddp-room",
+      "_updatedAt": {
+       "$date": 1797972667701
+      },
+      "name": "r-ddp-room",
+      "t": "c",
+      "msgs": 2,
+      "usersCount": 3,
+      "u": {
+       "_id": "HTvrmpuR8zmExoXdm",
+       "username": "r-ddp-u1",
+       "name": "DDP u1"
+      },
+      "ts": {
+       "$date": 1797972283753
+      },
+      "ro": false,
+      "default": false,
+      "sysMes": true,
+      "lastMessage": {
+       "rid": "6b2ae13bdc182f7c26175416",
+       "msg": "@r-ddp-u1 ping 1797972666929",
+       "ts": {
+        "$date": 1797972667676
+       },
+       "u": {
+        "_id": "Rvpd7myyTobRNp26D",
+        "username": "r-ddp-u2",
+        "name": "DDP u2"
+       },
+       "_id": "xtnsFNBs23FNWcXA7",
+       "_updatedAt": {
+        "$date": 1797972667684
+       },
+       "md": [
+        {
+         "type": "PARAGRAPH",
+         "value": [
+          {
+           "type": "MENTION_USER",
+           "value": {
+            "type": "PLAIN_TEXT",
+            "value": "r-ddp-u1"
+           }
+          },
+          {
+           "type": "PLAIN_TEXT",
+           "value": " ping 1797972666929"
+          }
+         ]
+        }
+       ],
+       "mentions": [
+        {
+         "_id": "HTvrmpuR8zmExoXdm",
+         "username": "r-ddp-u1",
+         "name": "DDP u1",
+         "type": "user"
+        }
+       ],
+       "channels": [],
+       "urls": []
+      },
+      "lm": {
+       "$date": 1797972667676
+      }
+     }
+    ]
+   }
+  },
+  {
+   "msg": "changed",
+   "collection": "stream-notify-user",
+   "id": "id",
+   "fields": {
+    "eventName": "HTvrmpuR8zmExoXdm/rooms-changed",
+    "args": [
+     "updated",
+     {
+      "_id": "6b2ae13bdc182f7c26175420",
+      "t": "d",
+      "usernames": [
+       "r-ddp-u1",
+       "r-ddp-u2"
+      ],
+      "usersCount": 2,
+      "msgs": 1,
+      "ts": {
+       "$date": 1797972283871
+      },
+      "uids": [
+       "HTvrmpuR8zmExoXdm",
+       "Rvpd7myyTobRNp26D"
+      ],
+      "default": false,
+      "ro": false,
+      "sysMes": true,
+      "_USERNAMES": [
+       "r-ddp-u1",
+       "r-ddp-u2"
+      ],
+      "_updatedAt": {
+       "$date": 1797972668465
+      },
+      "lastMessage": {
+       "rid": "6b2ae13bdc182f7c26175420",
+       "msg": "dm 1797972666929",
+       "ts": {
+        "$date": 1797972668446
+       },
+       "u": {
+        "_id": "Rvpd7myyTobRNp26D",
+        "username": "r-ddp-u2",
+        "name": "DDP u2"
+       },
+       "_id": "NMHLSj4YubsicJZpF",
+       "_updatedAt": {
+        "$date": 1797972668451
+       },
+       "md": [
+        {
+         "type": "PARAGRAPH",
+         "value": [
+          {
+           "type": "PLAIN_TEXT",
+           "value": "dm 1797972666929"
+          }
+         ]
+        }
+       ],
+       "mentions": [],
+       "channels": [],
+       "urls": []
+      },
+      "lm": {
+       "$date": 1797972668446
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "notification": [
+  {
+   "msg": "changed",
+   "collection": "stream-notify-user",
+   "id": "id",
+   "fields": {
+    "eventName": "HTvrmpuR8zmExoXdm/notification",
+    "args": [
+     {
+      "title": "#r-ddp-room",
+      "text": "r-ddp-u2: hello from u2 1797972666929",
+      "payload": {
+       "_id": "8dBQSo8kRSLMYm4oz",
+       "rid": "6b2ae13bdc182f7c26175416",
+       "sender": {
+        "_id": "Rvpd7myyTobRNp26D",
+        "username": "r-ddp-u2",
+        "name": "DDP u2"
+       },
+       "type": "c",
+       "message": {
+        "msg": "hello from u2 1797972666929"
+       },
+       "name": "r-ddp-room"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "msg": "changed",
+   "collection": "stream-notify-user",
+   "id": "id",
+   "fields": {
+    "eventName": "HTvrmpuR8zmExoXdm/notification",
+    "args": [
+     {
+      "title": "#r-ddp-room",
+      "text": "r-ddp-u2: @r-ddp-u1 ping 1797972666929",
+      "payload": {
+       "_id": "xtnsFNBs23FNWcXA7",
+       "rid": "6b2ae13bdc182f7c26175416",
+       "sender": {
+        "_id": "Rvpd7myyTobRNp26D",
+        "username": "r-ddp-u2",
+        "name": "DDP u2"
+       },
+       "type": "c",
+       "message": {
+        "msg": "@r-ddp-u1 ping 1797972666929"
+       },
+       "name": "r-ddp-room"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "msg": "changed",
+   "collection": "stream-notify-user",
+   "id": "id",
+   "fields": {
+    "eventName": "HTvrmpuR8zmExoXdm/notification",
+    "args": [
+     {
+      "title": "r-ddp-u2",
+      "text": "dm 1797972666929",
+      "payload": {
+       "_id": "NMHLSj4YubsicJZpF",
+       "rid": "6b2ae13bdc182f7c26175420",
+       "sender": {
+        "_id": "Rvpd7myyTobRNp26D",
+        "username": "r-ddp-u2",
+        "name": "DDP u2"
+       },
+       "type": "d",
+       "message": {
+        "msg": "dm 1797972666929"
+       },
+       "name": "r-ddp-u2"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "subscriptions-changed_read_and_unread": [
+  {
+   "msg": "changed",
+   "collection": "stream-notify-user",
+   "id": "id",
+   "fields": {
+    "eventName": "HTvrmpuR8zmExoXdm/subscriptions-changed",
+    "args": [
+     "updated",
+     {
+      "_id": "6b2ae13bdc182f7c26175417",
+      "open": true,
+      "alert": false,
+      "unread": 0,
+      "userMentions": 0,
+      "groupMentions": 0,
+      "ts": {
+       "$date": 1797972283753
+      },
+      "rid": "6b2ae13bdc182f7c26175416",
+      "name": "r-ddp-room",
+      "fname": "r-ddp-room",
+      "t": "c",
+      "u": {
+       "_id": "HTvrmpuR8zmExoXdm",
+       "username": "r-ddp-u1",
+       "name": "DDP u1"
+      },
+      "ls": {
+       "$date": 1797972741461
+      },
+      "roles": [
+       "owner"
+      ],
+      "_updatedAt": {
+       "$date": 1797972741461
+      }
+     }
+    ]
+   }
+  },
+  {
+   "msg": "changed",
+   "collection": "stream-notify-user",
+   "id": "id",
+   "fields": {
+    "eventName": "HTvrmpuR8zmExoXdm/subscriptions-changed",
+    "args": [
+     "updated",
+     {
+      "_id": "6b2ae13bdc182f7c26175417",
+      "open": true,
+      "alert": true,
+      "unread": 1,
+      "userMentions": 0,
+      "groupMentions": 0,
+      "ts": {
+       "$date": 1797972283753
+      },
+      "rid": "6b2ae13bdc182f7c26175416",
+      "name": "r-ddp-room",
+      "fname": "r-ddp-room",
+      "t": "c",
+      "u": {
+       "_id": "HTvrmpuR8zmExoXdm",
+       "username": "r-ddp-u1",
+       "name": "DDP u1"
+      },
+      "ls": {
+       "$date": 1797972740774
+      },
+      "roles": [
+       "owner"
+      ],
+      "_updatedAt": {
+       "$date": 1797972742092
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "subscriptions-changed_inserted_removed": [
+  {
+   "msg": "changed",
+   "collection": "stream-notify-user",
+   "id": "id",
+   "fields": {
+    "eventName": "QdeztgZNTFxgqTa6s/subscriptions-changed",
+    "args": [
+     "inserted",
+     {
+      "_id": "6b2ae308dc182f7c26175627",
+      "open": true,
+      "alert": true,
+      "unread": 1,
+      "userMentions": 1,
+      "groupMentions": 0,
+      "ts": {
+       "$date": 1797972744631
+      },
+      "rid": "6b2ae13bdc182f7c2617541d",
+      "name": "r-ddp-other",
+      "fname": "r-ddp-other",
+      "t": "c",
+      "u": {
+       "_id": "QdeztgZNTFxgqTa6s",
+       "username": "r-ddp-u3",
+       "name": "DDP u3"
+      },
+      "inviter": {
+       "_id": "HTvrmpuR8zmExoXdm",
+       "username": "r-ddp-u1",
+       "name": "DDP u1"
+      },
+      "_updatedAt": {
+       "$date": 1797972744632
+      }
+     }
+    ]
+   }
+  },
+  {
+   "msg": "changed",
+   "collection": "stream-notify-user",
+   "id": "id",
+   "fields": {
+    "eventName": "QdeztgZNTFxgqTa6s/subscriptions-changed",
+    "args": [
+     "removed",
+     {
+      "_id": "6b2ae308dc182f7c26175627",
+      "open": true,
+      "alert": true,
+      "unread": 1,
+      "userMentions": 1,
+      "groupMentions": 0,
+      "ts": {
+       "$date": 1797972744631
+      },
+      "rid": "6b2ae13bdc182f7c2617541d",
+      "name": "r-ddp-other",
+      "fname": "r-ddp-other",
+      "t": "c",
+      "u": {
+       "_id": "QdeztgZNTFxgqTa6s",
+       "username": "r-ddp-u3",
+       "name": "DDP u3"
+      },
+      "inviter": {
+       "_id": "HTvrmpuR8zmExoXdm",
+       "username": "r-ddp-u1",
+       "name": "DDP u1"
+      },
+      "_updatedAt": {
+       "$date": 1797972744632
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "rooms-changed_inserted": [
+  {
+   "msg": "changed",
+   "collection": "stream-notify-user",
+   "id": "id",
+   "fields": {
+    "eventName": "QdeztgZNTFxgqTa6s/rooms-changed",
+    "args": [
+     "inserted",
+     {
+      "_id": "6b2ae13bdc182f7c2617541d",
+      "fname": "r-ddp-other",
+      "_updatedAt": {
+       "$date": 1797972744639
+      },
+      "name": "r-ddp-other",
+      "t": "c",
+      "msgs": 1,
+      "usersCount": 3,
+      "u": {
+       "_id": "HTvrmpuR8zmExoXdm",
+       "username": "r-ddp-u1",
+       "name": "DDP u1"
+      },
+      "ts": {
+       "$date": 1797972283823
+      },
+      "ro": false,
+      "default": false,
+      "sysMes": true
+     }
+    ]
+   }
+  }
+ ],
+ "message_ephemeral": [
+  {
+   "msg": "changed",
+   "collection": "stream-notify-user",
+   "id": "id",
+   "fields": {
+    "eventName": "HTvrmpuR8zmExoXdm/message",
+    "args": [
+     {
+      "groupable": false,
+      "u": {
+       "_id": "rocket.cat",
+       "username": "rocket.cat"
+      },
+      "private": true,
+      "_id": "f9f08fc8-dec1-405c-862f-0184acf8dbab",
+      "rid": "6b2ae13bdc182f7c26175416",
+      "ts": {
+       "$date": 1797972742726
+      },
+      "_updatedAt": {
+       "$date": 1797972742726
+      },
+      "msg": "No user exists by the name of `@nobody-r-ddp-zz`.",
+      "md": [
+       {
+        "type": "PARAGRAPH",
+        "value": [
+         {
+          "type": "PLAIN_TEXT",
+          "value": "No user exists by the name of "
+         },
+         {
+          "type": "INLINE_CODE",
+          "value": {
+           "type": "PLAIN_TEXT",
+           "value": "@nobody-r-ddp-zz"
+          }
+         },
+         {
+          "type": "PLAIN_TEXT",
+          "value": "."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ],
+ "userData": [
+  {
+   "msg": "changed",
+   "collection": "stream-notify-user",
+   "id": "id",
+   "fields": {
+    "eventName": "Rvpd7myyTobRNp26D/userData",
+    "args": [
+     {
+      "type": "updated",
+      "id": "Rvpd7myyTobRNp26D",
+      "diff": {
+       "status": "away"
+      },
+      "unset": {
+       "statusText": 1,
+       "statusSource": 1,
+       "statusExpiresAt": 1
+      }
+     }
+    ]
+   }
+  },
+  {
+   "msg": "changed",
+   "collection": "stream-notify-user",
+   "id": "id",
+   "fields": {
+    "eventName": "Rvpd7myyTobRNp26D/userData",
+    "args": [
+     {
+      "type": "updated",
+      "id": "Rvpd7myyTobRNp26D",
+      "diff": {
+       "status": "online"
+      },
+      "unset": {
+       "statusText": 1,
+       "statusSource": 1,
+       "statusExpiresAt": 1
+      }
+     }
+    ]
+   }
+  },
+  {
+   "msg": "changed",
+   "collection": "stream-notify-user",
+   "id": "id",
+   "fields": {
+    "eventName": "Rvpd7myyTobRNp26D/userData",
+    "args": [
+     {
+      "type": "updated",
+      "id": "Rvpd7myyTobRNp26D",
+      "diff": {
+       "status": "busy",
+       "statusText": "focus",
+       "statusSource": "manual"
+      },
+      "unset": {
+       "statusExpiresAt": 1
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

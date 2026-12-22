@@ -1,0 +1,20 @@
+{
+  "case": "sys-room-unarchived",
+  "description": "Wiadomość systemowa t=room-unarchived",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "REST channels.history / groups.history",
+  "message": {
+    "_id": "6b2ae160dc182f7c2617546c",
+    "t": "room-unarchived",
+    "rid": "6b2ae109dc182f7c261753b2",
+    "ts": "2026-12-22T20:45:20.918Z",
+    "msg": "",
+    "u": {
+      "_id": "6b2adfe7dc182f7c26175250",
+      "username": "rcadmin",
+      "name": "Admin Testowy"
+    },
+    "groupable": false,
+    "_updatedAt": "2026-12-22T20:45:20.918Z"
+  }
+}

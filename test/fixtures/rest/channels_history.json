@@ -1,0 +1,234 @@
+{
+  "messages": [
+    {
+      "_id": "6b2ae2ffdc182f7c26175622",
+      "t": "au",
+      "rid": "6b2ae19bdc182f7c26175497",
+      "ts": "2026-12-22T20:52:15.548Z",
+      "msg": "r-rest-u3",
+      "u": {
+        "_id": "tvz9qvyjeZygcYaNn",
+        "username": "r-rest-u2"
+      },
+      "groupable": false,
+      "_updatedAt": "2026-12-22T20:52:15.557Z"
+    },
+    {
+      "_id": "Q4xDFFMvRFt4pDSov",
+      "rid": "6b2ae19bdc182f7c26175497",
+      "ts": "2026-12-22T20:49:47.467Z",
+      "msg": "duży obrazek",
+      "groupable": false,
+      "file": {
+        "_id": "6b2ae26bdc182f7c2617556f",
+        "name": "r-rest-big.png",
+        "type": "image/png",
+        "size": 5150,
+        "format": "png",
+        "typeGroup": "image"
+      },
+      "files": [
+        {
+          "_id": "6b2ae26bdc182f7c2617556f",
+          "name": "r-rest-big.png",
+          "type": "image/png",
+          "size": 5150,
+          "format": "png",
+          "typeGroup": "image"
+        },
+        {
+          "_id": "6b2ae26bdc182f7c26175570",
+          "name": "thumb-r-rest-big.png",
+          "type": "image/png",
+          "size": 3333,
+          "format": "png",
+          "typeGroup": "thumb"
+        }
+      ],
+      "attachments": [
+        {
+          "title": "r-rest-big.png",
+          "title_link": "/file-upload/6b2ae26bdc182f7c2617556f/r-rest-big.png",
+          "title_link_download": true,
+          "image_dimensions": {
+            "width": 480,
+            "height": 360
+          },
+          "image_preview": "/9j/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAAYACADASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAf/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCUAUNOAAAAAAH/2Q==",
+          "image_url": "/file-upload/6b2ae26bdc182f7c26175570/r-rest-big.png",
+          "image_type": "image/png",
+          "image_size": 5150,
+          "type": "file",
+          "fileId": "6b2ae26bdc182f7c2617556f"
+        }
+      ],
+      "u": {
+        "_id": "dBzWQb3umnrbRBozb",
+        "username": "r-rest-u1",
+        "name": "REST r-rest-u1"
+      },
+      "_updatedAt": "2026-12-22T20:49:47.508Z",
+      "md": [
+        {
+          "type": "PARAGRAPH",
+          "value": [
+            {
+              "type": "PLAIN_TEXT",
+              "value": "duży obrazek"
+            }
+          ]
+        }
+      ],
+      "mentions": [],
+      "channels": [],
+      "urls": []
+    },
+    {
+      "_id": "6b2ae242dc182f7c26175536",
+      "t": "discussion-created",
+      "rid": "6b2ae19bdc182f7c26175497",
+      "ts": "2026-12-22T20:49:06.061Z",
+      "msg": "r-rest-disc1",
+      "u": {
+        "_id": "dBzWQb3umnrbRBozb",
+        "username": "r-rest-u1",
+        "name": "REST r-rest-u1"
+      },
+      "groupable": false,
+      "drid": "6b2ae242dc182f7c26175533",
+      "_updatedAt": "2026-12-22T20:49:06.072Z",
+      "dcount": 1,
+      "dlm": "2026-12-22T20:49:06.063Z"
+    },
+    {
+      "_id": "6b2ae1eadc182f7c261754f8",
+      "t": "message_pinned",
+      "rid": "6b2ae19bdc182f7c26175497",
+      "ts": "2026-12-22T20:47:38.701Z",
+      "msg": "",
+      "u": {
+        "_id": "tvz9qvyjeZygcYaNn",
+        "username": "r-rest-u2",
+        "name": "REST r-rest-u2"
+      },
+      "groupable": false,
+      "attachments": [
+        {
+          "text": "Hello @r-rest-u1 z *REST*",
+          "author_name": "r-rest-u2",
+          "author_icon": "/avatar/r-rest-u2",
+          "ts": "2026-12-22T20:47:38.259Z",
+          "attachments": []
+        }
+      ],
+      "_updatedAt": "2026-12-22T20:47:38.701Z"
+    },
+    {
+      "_id": "zHvq2npQZxiASomxt",
+      "rid": "6b2ae19bdc182f7c26175497",
+      "tmid": "rrest79afee926569",
+      "msg": "reply also to channel",
+      "tshow": true,
+      "ts": "2026-12-22T20:47:38.578Z",
+      "u": {
+        "_id": "tvz9qvyjeZygcYaNn",
+        "username": "r-rest-u2",
+        "name": "REST r-rest-u2"
+      },
+      "_updatedAt": "2026-12-22T20:47:38.584Z",
+      "md": [
+        {
+          "type": "PARAGRAPH",
+          "value": [
+            {
+              "type": "PLAIN_TEXT",
+              "value": "reply also to channel"
+            }
+          ]
+        }
+      ],
+      "mentions": [],
+      "channels": [],
+      "urls": []
+    },
+    {
+      "_id": "rrest79afee926569",
+      "rid": "6b2ae19bdc182f7c26175497",
+      "msg": "Hello @r-rest-u1 (edytowane)",
+      "ts": "2026-12-22T20:47:38.259Z",
+      "u": {
+        "_id": "tvz9qvyjeZygcYaNn",
+        "username": "r-rest-u2",
+        "name": "REST r-rest-u2"
+      },
+      "_updatedAt": "2026-12-22T20:49:32.851Z",
+      "md": [
+        {
+          "type": "PARAGRAPH",
+          "value": [
+            {
+              "type": "PLAIN_TEXT",
+              "value": "Hello "
+            },
+            {
+              "type": "MENTION_USER",
+              "value": {
+                "type": "PLAIN_TEXT",
+                "value": "r-rest-u1"
+              }
+            },
+            {
+              "type": "PLAIN_TEXT",
+              "value": " (edytowane)"
+            }
+          ]
+        }
+      ],
+      "mentions": [
+        {
+          "_id": "dBzWQb3umnrbRBozb",
+          "username": "r-rest-u1",
+          "name": "REST r-rest-u1",
+          "type": "user"
+        }
+      ],
+      "channels": [],
+      "urls": [],
+      "replies": [
+        "dBzWQb3umnrbRBozb",
+        "tvz9qvyjeZygcYaNn"
+      ],
+      "tcount": 3,
+      "tlm": "2026-12-22T20:49:32.822Z",
+      "reactions": {
+        ":thumbsup:": {
+          "usernames": [
+            "r-rest-u1"
+          ]
+        },
+        ":tada:": {
+          "usernames": [
+            "r-rest-u1"
+          ]
+        }
+      },
+      "pinned": true,
+      "pinnedAt": "2026-12-22T20:47:38.697Z",
+      "pinnedBy": {
+        "_id": "tvz9qvyjeZygcYaNn",
+        "username": "r-rest-u2"
+      },
+      "starred": [
+        {
+          "_id": "dBzWQb3umnrbRBozb"
+        }
+      ],
+      "editedAt": "2026-12-22T20:47:38.770Z",
+      "editedBy": {
+        "_id": "tvz9qvyjeZygcYaNn",
+        "username": "r-rest-u2"
+      }
+    }
+  ],
+  "success": true
+}

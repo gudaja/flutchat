@@ -1,0 +1,59 @@
+{
+  "case": "md-heading-inline",
+  "description": "Nagłówek z formatowaniem i wzmianką",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "REST GET /api/v1/chat.getMessage",
+  "input": "## Hej @r-features-u2 `kod`",
+  "message": {
+    "_id": "rfeat-md-heading-inline",
+    "rid": "6b2ae109dc182f7c261753af",
+    "msg": "## Hej @r-features-u2 `kod`",
+    "ts": "2026-12-22T20:46:13.860Z",
+    "u": {
+      "_id": "fug5fkrb3iymguexD",
+      "username": "r-features-u1",
+      "name": "Features One"
+    },
+    "_updatedAt": "2026-12-22T20:46:13.865Z",
+    "md": [
+      {
+        "type": "HEADING",
+        "level": 2,
+        "value": [
+          {
+            "type": "PLAIN_TEXT",
+            "value": "Hej "
+          },
+          {
+            "type": "MENTION_USER",
+            "value": {
+              "type": "PLAIN_TEXT",
+              "value": "r-features-u2"
+            }
+          },
+          {
+            "type": "PLAIN_TEXT",
+            "value": " "
+          },
+          {
+            "type": "INLINE_CODE",
+            "value": {
+              "type": "PLAIN_TEXT",
+              "value": "kod"
+            }
+          }
+        ]
+      }
+    ],
+    "mentions": [
+      {
+        "_id": "3JdNdPc2DqvWERwt5",
+        "username": "r-features-u2",
+        "name": "Features Two",
+        "type": "user"
+      }
+    ],
+    "channels": [],
+    "urls": []
+  }
+}

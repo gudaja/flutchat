@@ -1,0 +1,47 @@
+{
+  "case": "md-big-emoji-3",
+  "description": "Big emoji - 3 emoji",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "REST GET /api/v1/chat.getMessage",
+  "input": "👍 :tada: 🚀",
+  "message": {
+    "_id": "rfeat-md-big-emoji-3",
+    "rid": "6b2ae109dc182f7c261753af",
+    "msg": "👍 :tada: 🚀",
+    "ts": "2026-12-22T20:44:18.342Z",
+    "u": {
+      "_id": "fug5fkrb3iymguexD",
+      "username": "r-features-u1",
+      "name": "Features One"
+    },
+    "_updatedAt": "2026-12-22T20:44:18.357Z",
+    "md": [
+      {
+        "type": "BIG_EMOJI",
+        "value": [
+          {
+            "type": "EMOJI",
+            "value": null,
+            "unicode": "👍"
+          },
+          {
+            "type": "EMOJI",
+            "value": {
+              "type": "PLAIN_TEXT",
+              "value": "tada"
+            },
+            "shortCode": "tada"
+          },
+          {
+            "type": "EMOJI",
+            "value": null,
+            "unicode": "🚀"
+          }
+        ]
+      }
+    ],
+    "mentions": [],
+    "channels": [],
+    "urls": []
+  }
+}

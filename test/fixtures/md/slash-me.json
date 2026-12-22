@@ -1,0 +1,37 @@
+{
+  "case": "slash-me",
+  "description": "Wynik /me przez commands.run (zwykła wiadomość z kursywą, bez t)",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "REST channels.history",
+  "message": {
+    "_id": "AwEdc78gwATXF2G5o",
+    "rid": "6b2ae109dc182f7c261753af",
+    "msg": "_testuje komendy_",
+    "ts": "2026-12-22T20:45:11.758Z",
+    "u": {
+      "_id": "fug5fkrb3iymguexD",
+      "username": "r-features-u1",
+      "name": "Features One"
+    },
+    "_updatedAt": "2026-12-22T20:45:11.760Z",
+    "md": [
+      {
+        "type": "PARAGRAPH",
+        "value": [
+          {
+            "type": "ITALIC",
+            "value": [
+              {
+                "type": "PLAIN_TEXT",
+                "value": "testuje komendy"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "mentions": [],
+    "channels": [],
+    "urls": []
+  }
+}

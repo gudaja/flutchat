@@ -1,0 +1,64 @@
+{
+  "update": [
+    {
+      "_id": "create-c",
+      "_updatedAt": "2026-12-22T20:38:54.161Z",
+      "roles": [
+        "admin",
+        "user",
+        "federated-external",
+        "bot",
+        "app"
+      ]
+    },
+    {
+      "_id": "delete-own-message",
+      "_updatedAt": "2026-12-22T20:38:54.192Z",
+      "roles": [
+        "admin",
+        "user",
+        "federated-external"
+      ]
+    },
+    {
+      "_id": "edit-message",
+      "_updatedAt": "2026-12-22T20:38:54.204Z",
+      "roles": [
+        "admin",
+        "owner",
+        "moderator"
+      ]
+    },
+    {
+      "_id": "start-discussion",
+      "_updatedAt": "2026-12-22T20:38:54.337Z",
+      "roles": [
+        "admin",
+        "user",
+        "federated-external",
+        "guest",
+        "app"
+      ]
+    },
+    {
+      "_id": "post-readonly",
+      "_updatedAt": "2026-12-22T20:38:54.646Z",
+      "roles": [
+        "admin",
+        "owner",
+        "moderator"
+      ]
+    },
+    {
+      "_id": "pin-message",
+      "_updatedAt": "2026-12-22T20:38:54.677Z",
+      "roles": [
+        "owner",
+        "moderator",
+        "admin"
+      ]
+    }
+  ],
+  "remove": [],
+  "success": true
+}

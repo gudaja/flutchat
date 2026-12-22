@@ -1,0 +1,61 @@
+{
+  "case": "md-big-emoji-4",
+  "description": "4 emoji to już zwykły paragraf",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "REST GET /api/v1/chat.getMessage",
+  "input": "👍 👍 👍 👍",
+  "message": {
+    "_id": "rfeat-md-big-emoji-4",
+    "rid": "6b2ae109dc182f7c261753af",
+    "msg": "👍 👍 👍 👍",
+    "ts": "2026-12-22T20:44:18.397Z",
+    "u": {
+      "_id": "fug5fkrb3iymguexD",
+      "username": "r-features-u1",
+      "name": "Features One"
+    },
+    "_updatedAt": "2026-12-22T20:44:18.417Z",
+    "md": [
+      {
+        "type": "PARAGRAPH",
+        "value": [
+          {
+            "type": "EMOJI",
+            "value": null,
+            "unicode": "👍"
+          },
+          {
+            "type": "PLAIN_TEXT",
+            "value": " "
+          },
+          {
+            "type": "EMOJI",
+            "value": null,
+            "unicode": "👍"
+          },
+          {
+            "type": "PLAIN_TEXT",
+            "value": " "
+          },
+          {
+            "type": "EMOJI",
+            "value": null,
+            "unicode": "👍"
+          },
+          {
+            "type": "PLAIN_TEXT",
+            "value": " "
+          },
+          {
+            "type": "EMOJI",
+            "value": null,
+            "unicode": "👍"
+          }
+        ]
+      }
+    ],
+    "mentions": [],
+    "channels": [],
+    "urls": []
+  }
+}

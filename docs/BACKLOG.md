@@ -14,7 +14,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 - [x] **INF-02** Testowy serwer Rocket.Chat w dockerze na pc-test z danymi testowymi
 - [x] **INF-03** Zlecanie zadań agentom na pc-test
 - [x] **INF-04** Bramka jakości `tool/check.sh` i budowanie `tool/build.sh`
-- [ ] **INF-05** Flutter 3.50.3, podział na pakiety i wspólne kontrakty
+- [x] **INF-05** Flutter 3.50.3, podział na pakiety i wspólne kontrakty
 - [ ] **INF-06** System motywów: tokeny, jasny, ciemny, wysoki kontrast, czarny
 - [ ] **INF-07** Podstawowe komponenty UI o wyglądzie podobnym do oryginału
 - [ ] **INF-08** Szkielet aplikacji: nawigacja, układ na telefon i komputer, język polski i angielski
@@ -97,6 +97,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 ### Fundament (przekrój)
 
 - [ ] **F-08** Obsługa trybu offline (kolejka wysyłki, status temp/error) _(M; po: F-06)_
+- [ ] **F-09** Szyfrowanie lokalnej bazy na urządzeniu _(M; po: F-06)_
 
 ### Konto i serwery
 

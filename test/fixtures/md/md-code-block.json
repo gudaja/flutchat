@@ -1,0 +1,51 @@
+{
+  "case": "md-code-block",
+  "description": "Blok kodu z językiem",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "REST GET /api/v1/chat.getMessage",
+  "input": "```dart\nvoid main() {\n  print('hi');\n}\n```",
+  "message": {
+    "_id": "rfeat-md-code-block",
+    "rid": "6b2ae109dc182f7c261753af",
+    "msg": "```dart\nvoid main() {\n  print('hi');\n}\n```",
+    "ts": "2026-12-22T20:44:17.751Z",
+    "u": {
+      "_id": "fug5fkrb3iymguexD",
+      "username": "r-features-u1",
+      "name": "Features One"
+    },
+    "_updatedAt": "2026-12-22T20:44:17.753Z",
+    "md": [
+      {
+        "type": "CODE",
+        "language": "dart",
+        "value": [
+          {
+            "type": "CODE_LINE",
+            "value": {
+              "type": "PLAIN_TEXT",
+              "value": "void main() {"
+            }
+          },
+          {
+            "type": "CODE_LINE",
+            "value": {
+              "type": "PLAIN_TEXT",
+              "value": "  print('hi');"
+            }
+          },
+          {
+            "type": "CODE_LINE",
+            "value": {
+              "type": "PLAIN_TEXT",
+              "value": "}"
+            }
+          }
+        ]
+      }
+    ],
+    "mentions": [],
+    "channels": [],
+    "urls": []
+  }
+}

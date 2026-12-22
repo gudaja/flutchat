@@ -1,0 +1,52 @@
+{
+  "case": "att-audio-mp3",
+  "description": "Upload audio/mpeg",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "REST GET /api/v1/chat.getMessage",
+  "message": {
+    "_id": "dbfia9N8PWEupD2aq",
+    "rid": "6b2ae109dc182f7c261753af",
+    "ts": "2026-12-22T20:44:34.498Z",
+    "msg": "",
+    "groupable": false,
+    "file": {
+      "_id": "6b2ae132dc182f7c26175408",
+      "name": "audio.mp3",
+      "type": "audio/mpeg",
+      "size": 8585,
+      "format": "",
+      "typeGroup": "audio"
+    },
+    "files": [
+      {
+        "_id": "6b2ae132dc182f7c26175408",
+        "name": "audio.mp3",
+        "type": "audio/mpeg",
+        "size": 8585,
+        "format": "",
+        "typeGroup": "audio"
+      }
+    ],
+    "attachments": [
+      {
+        "title": "audio.mp3",
+        "title_link": "/file-upload/6b2ae132dc182f7c26175408/audio.mp3",
+        "title_link_download": true,
+        "audio_url": "/file-upload/6b2ae132dc182f7c26175408/audio.mp3",
+        "audio_type": "audio/mpeg",
+        "audio_size": 8585,
+        "type": "file",
+        "fileId": "6b2ae132dc182f7c26175408"
+      }
+    ],
+    "u": {
+      "_id": "fug5fkrb3iymguexD",
+      "username": "r-features-u1",
+      "name": "Features One"
+    },
+    "_updatedAt": "2026-12-22T20:44:34.513Z",
+    "mentions": [],
+    "channels": [],
+    "urls": []
+  }
+}

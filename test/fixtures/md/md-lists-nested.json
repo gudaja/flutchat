@@ -1,0 +1,80 @@
+{
+  "case": "md-lists-nested",
+  "description": "Listy zagnieżdżone",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "REST GET /api/v1/chat.getMessage",
+  "input": "- a\n  - b\n    1. c\n- d",
+  "message": {
+    "_id": "rfeat-md-lists-nested",
+    "rid": "6b2ae109dc182f7c261753af",
+    "msg": "- a\n  - b\n    1. c\n- d",
+    "ts": "2026-12-22T20:44:17.917Z",
+    "u": {
+      "_id": "fug5fkrb3iymguexD",
+      "username": "r-features-u1",
+      "name": "Features One"
+    },
+    "_updatedAt": "2026-12-22T20:44:17.922Z",
+    "md": [
+      {
+        "type": "UNORDERED_LIST",
+        "value": [
+          {
+            "type": "LIST_ITEM",
+            "value": [
+              {
+                "type": "PLAIN_TEXT",
+                "value": "a"
+              }
+            ],
+            "nested": [
+              {
+                "type": "UNORDERED_LIST",
+                "value": [
+                  {
+                    "type": "LIST_ITEM",
+                    "value": [
+                      {
+                        "type": "PLAIN_TEXT",
+                        "value": "b"
+                      }
+                    ],
+                    "nested": [
+                      {
+                        "type": "ORDERED_LIST",
+                        "value": [
+                          {
+                            "type": "LIST_ITEM",
+                            "value": [
+                              {
+                                "type": "PLAIN_TEXT",
+                                "value": "c"
+                              }
+                            ],
+                            "number": 1
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "LIST_ITEM",
+            "value": [
+              {
+                "type": "PLAIN_TEXT",
+                "value": "d"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "mentions": [],
+    "channels": [],
+    "urls": []
+  }
+}

@@ -1,0 +1,73 @@
+{
+  "case": "url-preview",
+  "description": "Wiadomość z URL (urls[].meta po oEmbed, jeśli serwer pobrał)",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "REST GET /api/v1/chat.getMessage",
+  "message": {
+    "_id": "rfeat-url-preview",
+    "rid": "6b2ae109dc182f7c261753af",
+    "msg": "Podgląd: https://github.com/RocketChat/Rocket.Chat",
+    "ts": "2026-12-22T20:44:55.048Z",
+    "u": {
+      "_id": "fug5fkrb3iymguexD",
+      "username": "r-features-u1",
+      "name": "Features One"
+    },
+    "_updatedAt": "2026-12-22T20:44:56.109Z",
+    "md": [
+      {
+        "type": "PARAGRAPH",
+        "value": [
+          {
+            "type": "PLAIN_TEXT",
+            "value": "Podgląd: "
+          },
+          {
+            "type": "LINK",
+            "value": {
+              "src": {
+                "type": "PLAIN_TEXT",
+                "value": "https://github.com/RocketChat/Rocket.Chat"
+              },
+              "label": [
+                {
+                  "type": "PLAIN_TEXT",
+                  "value": "https://github.com/RocketChat/Rocket.Chat"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ],
+    "mentions": [],
+    "channels": [],
+    "urls": [
+      {
+        "url": "https://github.com/RocketChat/Rocket.Chat",
+        "meta": {
+          "pageTitle": "GitHub - RocketChat/Rocket.Chat: Open-source, secure collaboration for defense and government. · GitHub",
+          "description": "Open-source, secure collaboration for defense and government. - RocketChat/Rocket.Chat",
+          "fbAppId": "1401488693436528",
+          "twitterImage": "https://opengraph.githubassets.com/a13a55b098f58df52d2670986b66c4bbdcb66bdf0bcd800c55349aca35c4ed8e/RocketChat/Rocket.Chat",
+          "twitterSite": "@github",
+          "twitterCard": "summary_large_image",
+          "twitterTitle": "GitHub - RocketChat/Rocket.Chat: Open-source, secure collaboration for defense and government.",
+          "twitterDescription": "Open-source, secure collaboration for defense and government. - RocketChat/Rocket.Chat",
+          "ogImage": "https://opengraph.githubassets.com/a13a55b098f58df52d2670986b66c4bbdcb66bdf0bcd800c55349aca35c4ed8e/RocketChat/Rocket.Chat",
+          "ogImageAlt": "Open-source, secure collaboration for defense and government. - RocketChat/Rocket.Chat",
+          "ogImageWidth": "1200",
+          "ogImageHeight": "600",
+          "ogSiteName": "GitHub",
+          "ogType": "object",
+          "ogTitle": "GitHub - RocketChat/Rocket.Chat: Open-source, secure collaboration for defense and government.",
+          "ogUrl": "https://github.com/RocketChat/Rocket.Chat",
+          "ogDescription": "Open-source, secure collaboration for defense and government. - RocketChat/Rocket.Chat"
+        },
+        "headers": {
+          "contentType": "text/html; charset=utf-8"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "update": [],
+  "remove": [
+    {
+      "_id": "6b2ae320dc182f7c2617563f",
+      "_deletedAt": "2026-12-22T20:52:49.699Z"
+    }
+  ],
+  "success": true
+}

@@ -1,0 +1,12 @@
+{
+  "success": false,
+  "error": "totp-required",
+  "details": {
+    "method": "totp",
+    "codeGenerated": false,
+    "availableMethods": [
+      "totp"
+    ]
+  },
+  "message": "TOTP Required"
+}

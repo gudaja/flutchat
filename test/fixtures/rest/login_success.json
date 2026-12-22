@@ -1,0 +1,51 @@
+{
+  "status": "success",
+  "data": {
+    "userId": "tvz9qvyjeZygcYaNn",
+    "authToken": "<redacted>",
+    "me": {
+      "_id": "tvz9qvyjeZygcYaNn",
+      "services": {
+        "password": {
+          "exists": true
+        }
+      },
+      "username": "r-rest-u2",
+      "emails": [
+        {
+          "address": "r-rest-u2@example.com",
+          "verified": true
+        }
+      ],
+      "name": "REST r-rest-u2",
+      "roles": [
+        "user"
+      ],
+      "status": "offline",
+      "active": true,
+      "_updatedAt": "2026-12-22T20:52:47.266Z",
+      "requirePasswordChange": false,
+      "settings": {
+        "profile": {},
+        "preferences": {
+          "enableAutoAway": true,
+          "idleTimeLimit": 300,
+          "desktopNotificationRequireInteraction": false,
+          "desktopNotifications": "all",
+          "desktopNotificationVoiceCalls": true,
+          "pushNotifications": "all",
+          "unreadAlert": true,
+          "useEmojis": true,
+          "__trimmed__": true
+        },
+        "calendar": {}
+      },
+      "avatarETag": "P5MJhiQKKjSMYHGzu",
+      "avatarOrigin": "rest",
+      "email": "r-rest-u2@example.com",
+      "avatarUrl": "http://rc.example.test:3000/avatar/r-rest-u2",
+      "isOAuthUser": false
+    }
+  },
+  "success": true
+}

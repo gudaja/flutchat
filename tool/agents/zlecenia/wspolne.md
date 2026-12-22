@@ -4,7 +4,7 @@ niejasne decyzje podejmij sam i zapisz w raporcie.
 
 - Najpierw przeczytaj plan i ustalenia w `docs/`, jeśli istnieją, oraz zlecenie poniżej. Trzymaj się jego zakresu plików:
   inni agenci pracują równolegle nad resztą.
-- SDK: `~/fvm/versions/3.47.4/bin/{flutter,dart}` (jest pierwszy w PATH).
+- SDK: `~/fvm/versions/3.50.3/bin/{flutter,dart}` (jest pierwszy w PATH).
 - Do zmiany zachowania dodaj test, który bez niej nie przechodzi. Nie osłabiaj testów ani lintów, żeby przeszły.
 - Kolory i rozmiary w widżetach tylko z motywu, nigdy na sztywno.
 - Serwer testowy: http://127.0.0.1:3000, hasła w `~/flutchat-server/.env`. Nie zmieniaj jego ustawień globalnych, haseł ani

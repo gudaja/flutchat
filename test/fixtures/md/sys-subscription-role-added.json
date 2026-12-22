@@ -1,0 +1,21 @@
+{
+  "case": "sys-subscription-role-added",
+  "description": "Wiadomość systemowa t=subscription-role-added",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "REST channels.history / groups.history",
+  "message": {
+    "_id": "6b2ae157dc182f7c26175441",
+    "t": "subscription-role-added",
+    "rid": "6b2ae109dc182f7c261753af",
+    "ts": "2026-12-22T20:45:11.307Z",
+    "msg": "r-features-u2",
+    "u": {
+      "_id": "fug5fkrb3iymguexD",
+      "username": "r-features-u1",
+      "name": "Features One"
+    },
+    "groupable": false,
+    "role": "moderator",
+    "_updatedAt": "2026-12-22T20:45:11.307Z"
+  }
+}

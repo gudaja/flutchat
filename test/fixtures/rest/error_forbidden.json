@@ -1,0 +1,5 @@
+{
+  "success": false,
+  "error": "Not Authorized",
+  "errorType": "error-forbidden"
+}

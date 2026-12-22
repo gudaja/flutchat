@@ -1,0 +1,42 @@
+{
+  "case": "md-image",
+  "description": "Obraz markdown",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "REST GET /api/v1/chat.getMessage",
+  "input": "![alt tekst](https://example.com/obraz.png)",
+  "message": {
+    "_id": "rfeat-md-image",
+    "rid": "6b2ae109dc182f7c261753af",
+    "msg": "![alt tekst](https://example.com/obraz.png)",
+    "ts": "2026-12-22T20:44:18.197Z",
+    "u": {
+      "_id": "fug5fkrb3iymguexD",
+      "username": "r-features-u1",
+      "name": "Features One"
+    },
+    "_updatedAt": "2026-12-22T20:44:18.201Z",
+    "md": [
+      {
+        "type": "PARAGRAPH",
+        "value": [
+          {
+            "type": "IMAGE",
+            "value": {
+              "src": {
+                "type": "PLAIN_TEXT",
+                "value": "https://example.com/obraz.png"
+              },
+              "label": {
+                "type": "PLAIN_TEXT",
+                "value": "alt tekst"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "mentions": [],
+    "channels": [],
+    "urls": []
+  }
+}

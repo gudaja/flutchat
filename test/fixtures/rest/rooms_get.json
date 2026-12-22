@@ -1,0 +1,241 @@
+{
+  "update": [
+    {
+      "_id": "6b2ae19bdc182f7c26175497",
+      "fname": "r-rest-c1",
+      "_updatedAt": "2026-12-22T20:52:15.557Z",
+      "name": "r-rest-c1",
+      "t": "c",
+      "msgs": 14,
+      "usersCount": 3,
+      "u": {
+        "_id": "tvz9qvyjeZygcYaNn",
+        "username": "r-rest-u2",
+        "name": "REST r-rest-u2"
+      },
+      "ts": "2026-12-22T20:46:19.235Z",
+      "ro": false,
+      "default": false,
+      "sysMes": true,
+      "lastMessage": {
+        "rid": "6b2ae19bdc182f7c26175497",
+        "ts": "2026-12-22T20:49:47.467Z",
+        "msg": "duży obrazek",
+        "groupable": false,
+        "file": {
+          "_id": "6b2ae26bdc182f7c2617556f",
+          "name": "r-rest-big.png",
+          "type": "image/png",
+          "size": 5150,
+          "format": "png",
+          "typeGroup": "image"
+        },
+        "files": [
+          {
+            "_id": "6b2ae26bdc182f7c2617556f",
+            "name": "r-rest-big.png",
+            "type": "image/png",
+            "size": 5150,
+            "format": "png",
+            "typeGroup": "image"
+          },
+          {
+            "_id": "6b2ae26bdc182f7c26175570",
+            "name": "thumb-r-rest-big.png",
+            "type": "image/png",
+            "size": 3333,
+            "format": "png",
+            "typeGroup": "thumb"
+          }
+        ],
+        "attachments": [
+          {
+            "title": "r-rest-big.png",
+            "title_link": "/file-upload/6b2ae26bdc182f7c2617556f/r-rest-big.png",
+            "title_link_download": true,
+            "image_dimensions": {
+              "width": 480,
+              "height": 360
+            },
+            "image_preview": "/9j/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAAYACADASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAf/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCUAUNOAAAAAAH/2Q==",
+            "image_url": "/file-upload/6b2ae26bdc182f7c26175570/r-rest-big.png",
+            "image_type": "image/png",
+            "image_size": 5150,
+            "type": "file",
+            "fileId": "6b2ae26bdc182f7c2617556f"
+          }
+        ],
+        "u": {
+          "_id": "dBzWQb3umnrbRBozb",
+          "username": "r-rest-u1",
+          "name": "REST r-rest-u1"
+        },
+        "_id": "Q4xDFFMvRFt4pDSov",
+        "_updatedAt": "2026-12-22T20:49:47.508Z",
+        "md": [
+          {
+            "type": "PARAGRAPH",
+            "value": [
+              {
+                "type": "PLAIN_TEXT",
+                "value": "duży obrazek"
+              }
+            ]
+          }
+        ],
+        "mentions": [],
+        "channels": [],
+        "urls": []
+      },
+      "lm": "2026-12-22T20:49:47.467Z"
+    },
+    {
+      "_id": "6b2ae242dc182f7c26175533",
+      "fname": "r-rest-disc1",
+      "_updatedAt": "2026-12-22T20:49:06.075Z",
+      "description": null,
+      "topic": "r-rest-c1",
+      "prid": "6b2ae19bdc182f7c26175497",
+      "encrypted": false,
+      "name": "AuQYF3gkXFyAbajNb",
+      "t": "c",
+      "msgs": 1,
+      "usersCount": 2,
+      "u": {
+        "_id": "dBzWQb3umnrbRBozb",
+        "username": "r-rest-u1",
+        "name": "REST r-rest-u1"
+      },
+      "ts": "2026-12-22T20:49:06.039Z",
+      "ro": false,
+      "default": false,
+      "sysMes": true,
+      "lastMessage": {
+        "msg": "start dyskusji",
+        "ts": "2026-12-22T20:49:06.063Z",
+        "u": {
+          "_id": "dBzWQb3umnrbRBozb",
+          "username": "r-rest-u1",
+          "name": "REST r-rest-u1"
+        },
+        "rid": "6b2ae242dc182f7c26175533",
+        "_id": "QumY4k94kQpbuCHK3",
+        "_updatedAt": "2026-12-22T20:49:06.066Z",
+        "md": [
+          {
+            "type": "PARAGRAPH",
+            "value": [
+              {
+                "type": "PLAIN_TEXT",
+                "value": "start dyskusji"
+              }
+            ]
+          }
+        ],
+        "mentions": [],
+        "channels": [],
+        "urls": []
+      },
+      "lm": "2026-12-22T20:49:06.063Z"
+    },
+    {
+      "_id": "6b2ae242dc182f7c26175539",
+      "fname": "r-rest-disc2",
+      "_updatedAt": "2026-12-22T20:49:06.117Z",
+      "description": "Hello @r-rest-u1 (edytowane)",
+      "topic": "r-rest-c1",
+      "prid": "6b2ae19bdc182f7c26175497",
+      "encrypted": false,
+      "name": "4HiGhdG4DGmWKG9Si",
+      "t": "c",
+      "msgs": 0,
+      "usersCount": 2,
+      "u": {
+        "_id": "dBzWQb3umnrbRBozb",
+        "username": "r-rest-u1",
+        "name": "REST r-rest-u1"
+      },
+      "ts": "2026-12-22T20:49:06.108Z",
+      "ro": false,
+      "default": false,
+      "sysMes": true
+    },
+    {
+      "_id": "6b2ae28edc182f7c26175599",
+      "t": "d",
+      "usernames": [
+        "r-rest-u1",
+        "r-rest-u2"
+      ],
+      "usersCount": 2,
+      "msgs": 0,
+      "ts": "2026-12-22T20:50:22.701Z",
+      "uids": [
+        "dBzWQb3umnrbRBozb",
+        "tvz9qvyjeZygcYaNn"
+      ],
+      "default": false,
+      "ro": false,
+      "sysMes": true,
+      "_updatedAt": "2026-12-22T20:50:22.701Z"
+    },
+    {
+      "_id": "6b2ae28edc182f7c2617559e",
+      "t": "d",
+      "usernames": [
+        "r-rest-u1",
+        "r-rest-u2",
+        "r-rest-u3"
+      ],
+      "usersCount": 3,
+      "msgs": 0,
+      "ts": "2026-12-22T20:50:22.776Z",
+      "uids": [
+        "dBzWQb3umnrbRBozb",
+        "iiq7WxWnFZkd66yGA",
+        "tvz9qvyjeZygcYaNn"
+      ],
+      "default": false,
+      "ro": false,
+      "sysMes": true,
+      "_updatedAt": "2026-12-22T20:50:22.776Z"
+    },
+    {
+      "_id": "6b2ae28edc182f7c261755a2",
+      "t": "d",
+      "usernames": [
+        "r-rest-u1"
+      ],
+      "usersCount": 1,
+      "msgs": 0,
+      "ts": "2026-12-22T20:50:22.803Z",
+      "uids": [
+        "dBzWQb3umnrbRBozb"
+      ],
+      "default": false,
+      "ro": false,
+      "sysMes": true,
+      "_updatedAt": "2026-12-22T20:50:22.803Z"
+    },
+    {
+      "_id": "6b2ae28edc182f7c261755a4",
+      "fname": "r-rest-ro",
+      "_updatedAt": "2026-12-22T20:50:22.866Z",
+      "name": "r-rest-ro",
+      "t": "c",
+      "msgs": 0,
+      "usersCount": 2,
+      "u": {
+        "_id": "dBzWQb3umnrbRBozb",
+        "username": "r-rest-u1",
+        "name": "REST r-rest-u1"
+      },
+      "ts": "2026-12-22T20:50:22.850Z",
+      "ro": true,
+      "default": false,
+      "sysMes": true
+    }
+  ],
+  "remove": [],
+  "success": true
+}

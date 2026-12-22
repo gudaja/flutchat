@@ -1,0 +1,1051 @@
+{
+ "_description": "stream-room-messages: nowa, edytowana (editedAt), reakcja, rodzic wątku (tcount/tlm) przed odpowiedzią (tmid), wiadomość systemowa; __my_messages__ z drugim argumentem {roomParticipant, roomType, roomName}",
+ "_source": "Nagrane na żywo z Rocket.Chat 9.1.2 (2026-12-22), klient testowy node; tokeny usunięte, $date = ms od epoki (EJSON)",
+ "subscribe": {
+  "msg": "sub",
+  "id": "s1",
+  "name": "stream-room-messages",
+  "params": [
+   "<rid>",
+   {
+    "useCollection": false,
+    "args": []
+   }
+  ]
+ },
+ "room_events_in_order": [
+  {
+   "msg": "changed",
+   "collection": "stream-room-messages",
+   "id": "id",
+   "fields": {
+    "eventName": "6b2ae13bdc182f7c26175416",
+    "args": [
+     {
+      "_id": "8dBQSo8kRSLMYm4oz",
+      "rid": "6b2ae13bdc182f7c26175416",
+      "msg": "hello from u2 1797972666929",
+      "ts": {
+       "$date": 1797972666947
+      },
+      "u": {
+       "_id": "Rvpd7myyTobRNp26D",
+       "username": "r-ddp-u2",
+       "name": "DDP u2"
+      },
+      "_updatedAt": {
+       "$date": 1797972666951
+      },
+      "md": [
+       {
+        "type": "PARAGRAPH",
+        "value": [
+         {
+          "type": "PLAIN_TEXT",
+          "value": "hello from u2 1797972666929"
+         }
+        ]
+       }
+      ],
+      "mentions": [],
+      "channels": [],
+      "urls": []
+     }
+    ]
+   }
+  },
+  {
+   "msg": "changed",
+   "collection": "stream-room-messages",
+   "id": "id",
+   "fields": {
+    "eventName": "6b2ae13bdc182f7c26175416",
+    "args": [
+     {
+      "_id": "xtnsFNBs23FNWcXA7",
+      "rid": "6b2ae13bdc182f7c26175416",
+      "msg": "@r-ddp-u1 ping 1797972666929",
+      "ts": {
+       "$date": 1797972667676
+      },
+      "u": {
+       "_id": "Rvpd7myyTobRNp26D",
+       "username": "r-ddp-u2",
+       "name": "DDP u2"
+      },
+      "_updatedAt": {
+       "$date": 1797972667684
+      },
+      "md": [
+       {
+        "type": "PARAGRAPH",
+        "value": [
+         {
+          "type": "MENTION_USER",
+          "value": {
+           "type": "PLAIN_TEXT",
+           "value": "r-ddp-u1"
+          }
+         },
+         {
+          "type": "PLAIN_TEXT",
+          "value": " ping 1797972666929"
+         }
+        ]
+       }
+      ],
+      "mentions": [
+       {
+        "_id": "HTvrmpuR8zmExoXdm",
+        "username": "r-ddp-u1",
+        "name": "DDP u1",
+        "type": "user"
+       }
+      ],
+      "channels": [],
+      "urls": []
+     }
+    ]
+   }
+  },
+  {
+   "msg": "changed",
+   "collection": "stream-room-messages",
+   "id": "id",
+   "fields": {
+    "eventName": "6b2ae13bdc182f7c26175416",
+    "args": [
+     {
+      "_id": "8dBQSo8kRSLMYm4oz",
+      "rid": "6b2ae13bdc182f7c26175416",
+      "msg": "edited 1797972666929",
+      "ts": {
+       "$date": 1797972666947
+      },
+      "u": {
+       "_id": "Rvpd7myyTobRNp26D",
+       "username": "r-ddp-u2",
+       "name": "DDP u2"
+      },
+      "_updatedAt": {
+       "$date": 1797972669189
+      },
+      "md": [
+       {
+        "type": "PARAGRAPH",
+        "value": [
+         {
+          "type": "PLAIN_TEXT",
+          "value": "edited 1797972666929"
+         }
+        ]
+       }
+      ],
+      "mentions": [],
+      "channels": [],
+      "urls": [],
+      "editedAt": {
+       "$date": 1797972669188
+      },
+      "editedBy": {
+       "_id": "Rvpd7myyTobRNp26D",
+       "username": "r-ddp-u2"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "msg": "changed",
+   "collection": "stream-room-messages",
+   "id": "id",
+   "fields": {
+    "eventName": "6b2ae13bdc182f7c26175416",
+    "args": [
+     {
+      "_id": "8dBQSo8kRSLMYm4oz",
+      "rid": "6b2ae13bdc182f7c26175416",
+      "msg": "edited 1797972666929",
+      "ts": {
+       "$date": 1797972666947
+      },
+      "u": {
+       "_id": "Rvpd7myyTobRNp26D",
+       "username": "r-ddp-u2",
+       "name": "DDP u2"
+      },
+      "_updatedAt": {
+       "$date": 1797972669906
+      },
+      "md": [
+       {
+        "type": "PARAGRAPH",
+        "value": [
+         {
+          "type": "PLAIN_TEXT",
+          "value": "edited 1797972666929"
+         }
+        ]
+       }
+      ],
+      "mentions": [],
+      "channels": [],
+      "urls": [],
+      "editedAt": {
+       "$date": 1797972669188
+      },
+      "editedBy": {
+       "_id": "Rvpd7myyTobRNp26D",
+       "username": "r-ddp-u2"
+      },
+      "reactions": {
+       ":thumbsup:": {
+        "usernames": [
+         "r-ddp-u2"
+        ]
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "msg": "changed",
+   "collection": "stream-room-messages",
+   "id": "id",
+   "fields": {
+    "eventName": "6b2ae13bdc182f7c26175416",
+    "args": [
+     {
+      "_id": "8dBQSo8kRSLMYm4oz",
+      "rid": "6b2ae13bdc182f7c26175416",
+      "msg": "edited 1797972666929",
+      "ts": {
+       "$date": 1797972666947
+      },
+      "u": {
+       "_id": "Rvpd7myyTobRNp26D",
+       "username": "r-ddp-u2",
+       "name": "DDP u2"
+      },
+      "_updatedAt": {
+       "$date": 1797972670716
+      },
+      "md": [
+       {
+        "type": "PARAGRAPH",
+        "value": [
+         {
+          "type": "PLAIN_TEXT",
+          "value": "edited 1797972666929"
+         }
+        ]
+       }
+      ],
+      "mentions": [],
+      "channels": [],
+      "urls": [],
+      "editedAt": {
+       "$date": 1797972669188
+      },
+      "editedBy": {
+       "_id": "Rvpd7myyTobRNp26D",
+       "username": "r-ddp-u2"
+      },
+      "reactions": {
+       ":thumbsup:": {
+        "usernames": [
+         "r-ddp-u2"
+        ]
+       }
+      },
+      "replies": [
+       "Rvpd7myyTobRNp26D"
+      ],
+      "tcount": 1,
+      "tlm": {
+       "$date": 1797972670701
+      }
+     }
+    ]
+   }
+  },
+  {
+   "msg": "changed",
+   "collection": "stream-room-messages",
+   "id": "id",
+   "fields": {
+    "eventName": "6b2ae13bdc182f7c26175416",
+    "args": [
+     {
+      "_id": "4ZvaLmiJ9bib3KTYf",
+      "rid": "6b2ae13bdc182f7c26175416",
+      "msg": "thread reply",
+      "tmid": "8dBQSo8kRSLMYm4oz",
+      "ts": {
+       "$date": 1797972670701
+      },
+      "u": {
+       "_id": "Rvpd7myyTobRNp26D",
+       "username": "r-ddp-u2",
+       "name": "DDP u2"
+      },
+      "_updatedAt": {
+       "$date": 1797972670706
+      },
+      "md": [
+       {
+        "type": "PARAGRAPH",
+        "value": [
+         {
+          "type": "PLAIN_TEXT",
+          "value": "thread reply"
+         }
+        ]
+       }
+      ],
+      "mentions": [],
+      "channels": [],
+      "urls": []
+     }
+    ]
+   }
+  },
+  {
+   "msg": "changed",
+   "collection": "stream-room-messages",
+   "id": "id",
+   "fields": {
+    "eventName": "6b2ae13bdc182f7c26175416",
+    "args": [
+     {
+      "_id": "wggLa67d4sLKrp2ut",
+      "rid": "6b2ae13bdc182f7c26175416",
+      "msg": "to delete",
+      "ts": {
+       "$date": 1797972672874
+      },
+      "u": {
+       "_id": "Rvpd7myyTobRNp26D",
+       "username": "r-ddp-u2",
+       "name": "DDP u2"
+      },
+      "_updatedAt": {
+       "$date": 1797972672879
+      },
+      "md": [
+       {
+        "type": "PARAGRAPH",
+        "value": [
+         {
+          "type": "PLAIN_TEXT",
+          "value": "to delete"
+         }
+        ]
+       }
+      ],
+      "mentions": [],
+      "channels": [],
+      "urls": []
+     }
+    ]
+   }
+  },
+  {
+   "msg": "changed",
+   "collection": "stream-room-messages",
+   "id": "id",
+   "fields": {
+    "eventName": "6b2ae13bdc182f7c26175416",
+    "args": [
+     {
+      "_id": "6b2ae2c2dc182f7c261755ee",
+      "t": "room_changed_topic",
+      "rid": "6b2ae13bdc182f7c26175416",
+      "ts": {
+       "$date": 1797972674345
+      },
+      "msg": "topic 1797972666929",
+      "u": {
+       "_id": "6b2adfe7dc182f7c26175250",
+       "username": "rcadmin",
+       "name": "Admin Testowy"
+      },
+      "groupable": false,
+      "_updatedAt": {
+       "$date": 1797972674345
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "my_messages_events": [
+  {
+   "msg": "changed",
+   "collection": "stream-room-messages",
+   "id": "id",
+   "fields": {
+    "eventName": "__my_messages__",
+    "args": [
+     {
+      "_id": "8dBQSo8kRSLMYm4oz",
+      "rid": "6b2ae13bdc182f7c26175416",
+      "msg": "hello from u2 1797972666929",
+      "ts": {
+       "$date": 1797972666947
+      },
+      "u": {
+       "_id": "Rvpd7myyTobRNp26D",
+       "username": "r-ddp-u2",
+       "name": "DDP u2"
+      },
+      "_updatedAt": {
+       "$date": 1797972666951
+      },
+      "md": [
+       {
+        "type": "PARAGRAPH",
+        "value": [
+         {
+          "type": "PLAIN_TEXT",
+          "value": "hello from u2 1797972666929"
+         }
+        ]
+       }
+      ],
+      "mentions": [],
+      "channels": [],
+      "urls": []
+     },
+     {
+      "roomParticipant": true,
+      "roomType": "c",
+      "roomName": "r-ddp-room"
+     }
+    ]
+   }
+  },
+  {
+   "msg": "changed",
+   "collection": "stream-room-messages",
+   "id": "id",
+   "fields": {
+    "eventName": "__my_messages__",
+    "args": [
+     {
+      "_id": "xtnsFNBs23FNWcXA7",
+      "rid": "6b2ae13bdc182f7c26175416",
+      "msg": "@r-ddp-u1 ping 1797972666929",
+      "ts": {
+       "$date": 1797972667676
+      },
+      "u": {
+       "_id": "Rvpd7myyTobRNp26D",
+       "username": "r-ddp-u2",
+       "name": "DDP u2"
+      },
+      "_updatedAt": {
+       "$date": 1797972667684
+      },
+      "md": [
+       {
+        "type": "PARAGRAPH",
+        "value": [
+         {
+          "type": "MENTION_USER",
+          "value": {
+           "type": "PLAIN_TEXT",
+           "value": "r-ddp-u1"
+          }
+         },
+         {
+          "type": "PLAIN_TEXT",
+          "value": " ping 1797972666929"
+         }
+        ]
+       }
+      ],
+      "mentions": [
+       {
+        "_id": "HTvrmpuR8zmExoXdm",
+        "username": "r-ddp-u1",
+        "name": "DDP u1",
+        "type": "user"
+       }
+      ],
+      "channels": [],
+      "urls": []
+     },
+     {
+      "roomParticipant": true,
+      "roomType": "c",
+      "roomName": "r-ddp-room"
+     }
+    ]
+   }
+  },
+  {
+   "msg": "changed",
+   "collection": "stream-room-messages",
+   "id": "id",
+   "fields": {
+    "eventName": "__my_messages__",
+    "args": [
+     {
+      "_id": "NMHLSj4YubsicJZpF",
+      "rid": "6b2ae13bdc182f7c26175420",
+      "msg": "dm 1797972666929",
+      "ts": {
+       "$date": 1797972668446
+      },
+      "u": {
+       "_id": "Rvpd7myyTobRNp26D",
+       "username": "r-ddp-u2",
+       "name": "DDP u2"
+      },
+      "_updatedAt": {
+       "$date": 1797972668451
+      },
+      "md": [
+       {
+        "type": "PARAGRAPH",
+        "value": [
+         {
+          "type": "PLAIN_TEXT",
+          "value": "dm 1797972666929"
+         }
+        ]
+       }
+      ],
+      "mentions": [],
+      "channels": [],
+      "urls": []
+     },
+     {
+      "roomParticipant": true,
+      "roomType": "d"
+     }
+    ]
+   }
+  },
+  {
+   "msg": "changed",
+   "collection": "stream-room-messages",
+   "id": "id",
+   "fields": {
+    "eventName": "__my_messages__",
+    "args": [
+     {
+      "_id": "8dBQSo8kRSLMYm4oz",
+      "rid": "6b2ae13bdc182f7c26175416",
+      "msg": "edited 1797972666929",
+      "ts": {
+       "$date": 1797972666947
+      },
+      "u": {
+       "_id": "Rvpd7myyTobRNp26D",
+       "username": "r-ddp-u2",
+       "name": "DDP u2"
+      },
+      "_updatedAt": {
+       "$date": 1797972669189
+      },
+      "md": [
+       {
+        "type": "PARAGRAPH",
+        "value": [
+         {
+          "type": "PLAIN_TEXT",
+          "value": "edited 1797972666929"
+         }
+        ]
+       }
+      ],
+      "mentions": [],
+      "channels": [],
+      "urls": [],
+      "editedAt": {
+       "$date": 1797972669188
+      },
+      "editedBy": {
+       "_id": "Rvpd7myyTobRNp26D",
+       "username": "r-ddp-u2"
+      }
+     },
+     {
+      "roomParticipant": true,
+      "roomType": "c",
+      "roomName": "r-ddp-room"
+     }
+    ]
+   }
+  },
+  {
+   "msg": "changed",
+   "collection": "stream-room-messages",
+   "id": "id",
+   "fields": {
+    "eventName": "__my_messages__",
+    "args": [
+     {
+      "_id": "8dBQSo8kRSLMYm4oz",
+      "rid": "6b2ae13bdc182f7c26175416",
+      "msg": "edited 1797972666929",
+      "ts": {
+       "$date": 1797972666947
+      },
+      "u": {
+       "_id": "Rvpd7myyTobRNp26D",
+       "username": "r-ddp-u2",
+       "name": "DDP u2"
+      },
+      "_updatedAt": {
+       "$date": 1797972669906
+      },
+      "md": [
+       {
+        "type": "PARAGRAPH",
+        "value": [
+         {
+          "type": "PLAIN_TEXT",
+          "value": "edited 1797972666929"
+         }
+        ]
+       }
+      ],
+      "mentions": [],
+      "channels": [],
+      "urls": [],
+      "editedAt": {
+       "$date": 1797972669188
+      },
+      "editedBy": {
+       "_id": "Rvpd7myyTobRNp26D",
+       "username": "r-ddp-u2"
+      },
+      "reactions": {
+       ":thumbsup:": {
+        "usernames": [
+         "r-ddp-u2"
+        ]
+       }
+      }
+     },
+     {
+      "roomParticipant": true,
+      "roomType": "c",
+      "roomName": "r-ddp-room"
+     }
+    ]
+   }
+  },
+  {
+   "msg": "changed",
+   "collection": "stream-room-messages",
+   "id": "id",
+   "fields": {
+    "eventName": "__my_messages__",
+    "args": [
+     {
+      "_id": "8dBQSo8kRSLMYm4oz",
+      "rid": "6b2ae13bdc182f7c26175416",
+      "msg": "edited 1797972666929",
+      "ts": {
+       "$date": 1797972666947
+      },
+      "u": {
+       "_id": "Rvpd7myyTobRNp26D",
+       "username": "r-ddp-u2",
+       "name": "DDP u2"
+      },
+      "_updatedAt": {
+       "$date": 1797972670716
+      },
+      "md": [
+       {
+        "type": "PARAGRAPH",
+        "value": [
+         {
+          "type": "PLAIN_TEXT",
+          "value": "edited 1797972666929"
+         }
+        ]
+       }
+      ],
+      "mentions": [],
+      "channels": [],
+      "urls": [],
+      "editedAt": {
+       "$date": 1797972669188
+      },
+      "editedBy": {
+       "_id": "Rvpd7myyTobRNp26D",
+       "username": "r-ddp-u2"
+      },
+      "reactions": {
+       ":thumbsup:": {
+        "usernames": [
+         "r-ddp-u2"
+        ]
+       }
+      },
+      "replies": [
+       "Rvpd7myyTobRNp26D"
+      ],
+      "tcount": 1,
+      "tlm": {
+       "$date": 1797972670701
+      }
+     },
+     {
+      "roomParticipant": true,
+      "roomType": "c",
+      "roomName": "r-ddp-room"
+     }
+    ]
+   }
+  },
+  {
+   "msg": "changed",
+   "collection": "stream-room-messages",
+   "id": "id",
+   "fields": {
+    "eventName": "__my_messages__",
+    "args": [
+     {
+      "_id": "4ZvaLmiJ9bib3KTYf",
+      "rid": "6b2ae13bdc182f7c26175416",
+      "msg": "thread reply",
+      "tmid": "8dBQSo8kRSLMYm4oz",
+      "ts": {
+       "$date": 1797972670701
+      },
+      "u": {
+       "_id": "Rvpd7myyTobRNp26D",
+       "username": "r-ddp-u2",
+       "name": "DDP u2"
+      },
+      "_updatedAt": {
+       "$date": 1797972670706
+      },
+      "md": [
+       {
+        "type": "PARAGRAPH",
+        "value": [
+         {
+          "type": "PLAIN_TEXT",
+          "value": "thread reply"
+         }
+        ]
+       }
+      ],
+      "mentions": [],
+      "channels": [],
+      "urls": []
+     },
+     {
+      "roomParticipant": true,
+      "roomType": "c",
+      "roomName": "r-ddp-room"
+     }
+    ]
+   }
+  },
+  {
+   "msg": "changed",
+   "collection": "stream-room-messages",
+   "id": "id",
+   "fields": {
+    "eventName": "__my_messages__",
+    "args": [
+     {
+      "_id": "wggLa67d4sLKrp2ut",
+      "rid": "6b2ae13bdc182f7c26175416",
+      "msg": "to delete",
+      "ts": {
+       "$date": 1797972672874
+      },
+      "u": {
+       "_id": "Rvpd7myyTobRNp26D",
+       "username": "r-ddp-u2",
+       "name": "DDP u2"
+      },
+      "_updatedAt": {
+       "$date": 1797972672879
+      },
+      "md": [
+       {
+        "type": "PARAGRAPH",
+        "value": [
+         {
+          "type": "PLAIN_TEXT",
+          "value": "to delete"
+         }
+        ]
+       }
+      ],
+      "mentions": [],
+      "channels": [],
+      "urls": []
+     },
+     {
+      "roomParticipant": true,
+      "roomType": "c",
+      "roomName": "r-ddp-room"
+     }
+    ]
+   }
+  },
+  {
+   "msg": "changed",
+   "collection": "stream-room-messages",
+   "id": "id",
+   "fields": {
+    "eventName": "__my_messages__",
+    "args": [
+     {
+      "_id": "6b2ae2c2dc182f7c261755ee",
+      "t": "room_changed_topic",
+      "rid": "6b2ae13bdc182f7c26175416",
+      "ts": {
+       "$date": 1797972674345
+      },
+      "msg": "topic 1797972666929",
+      "u": {
+       "_id": "6b2adfe7dc182f7c26175250",
+       "username": "rcadmin",
+       "name": "Admin Testowy"
+      },
+      "groupable": false,
+      "_updatedAt": {
+       "$date": 1797972674345
+      }
+     },
+     {
+      "roomParticipant": true,
+      "roomType": "c",
+      "roomName": "r-ddp-room"
+     }
+    ]
+   }
+  }
+ ],
+ "my_messages_non_participant_after_kick": [
+  {
+   "msg": "changed",
+   "collection": "stream-room-messages",
+   "id": "id",
+   "fields": {
+    "eventName": "__my_messages__",
+    "args": [
+     {
+      "_id": "6b2ae309dc182f7c2617562b",
+      "t": "ru",
+      "rid": "6b2ae13bdc182f7c2617541d",
+      "ts": {
+       "$date": 1797972745942
+      },
+      "msg": "r-ddp-u3",
+      "u": {
+       "_id": "HTvrmpuR8zmExoXdm",
+       "username": "r-ddp-u1",
+       "name": "DDP u1"
+      },
+      "groupable": false,
+      "_updatedAt": {
+       "$date": 1797972745942
+      }
+     },
+     {
+      "roomParticipant": false,
+      "roomType": "c",
+      "roomName": "r-ddp-other"
+     }
+    ]
+   }
+  },
+  {
+   "msg": "changed",
+   "collection": "stream-room-messages",
+   "id": "id",
+   "fields": {
+    "eventName": "__my_messages__",
+    "args": [
+     {
+      "_id": "zZcrQJ4r7Dyy8eDoX",
+      "rid": "6b2ae13bdc182f7c2617541d",
+      "msg": "u3 should NOT see this",
+      "ts": {
+       "$date": 1797972746567
+      },
+      "u": {
+       "_id": "Rvpd7myyTobRNp26D",
+       "username": "r-ddp-u2",
+       "name": "DDP u2 929"
+      },
+      "_updatedAt": {
+       "$date": 1797972746587
+      },
+      "md": [
+       {
+        "type": "PARAGRAPH",
+        "value": [
+         {
+          "type": "PLAIN_TEXT",
+          "value": "u3 should NOT see this"
+         }
+        ]
+       }
+      ],
+      "mentions": [],
+      "channels": [],
+      "urls": []
+     },
+     {
+      "roomParticipant": false,
+      "roomType": "c",
+      "roomName": "r-ddp-other"
+     }
+    ]
+   }
+  }
+ ],
+ "membership_system_messages": [
+  {
+   "msg": "changed",
+   "collection": "stream-room-messages",
+   "id": "id",
+   "fields": {
+    "eventName": "6b2ae13bdc182f7c2617541d",
+    "args": [
+     {
+      "_id": "6b2ae308dc182f7c26175628",
+      "t": "au",
+      "rid": "6b2ae13bdc182f7c2617541d",
+      "ts": {
+       "$date": 1797972744631
+      },
+      "msg": "r-ddp-u3",
+      "u": {
+       "_id": "HTvrmpuR8zmExoXdm",
+       "username": "r-ddp-u1"
+      },
+      "groupable": false,
+      "_updatedAt": {
+       "$date": 1797972744639
+      }
+     }
+    ]
+   }
+  },
+  {
+   "msg": "changed",
+   "collection": "stream-room-messages",
+   "id": "id",
+   "fields": {
+    "eventName": "6b2ae13bdc182f7c2617541d",
+    "args": [
+     {
+      "_id": "KccmBif8xW5EZKvnp",
+      "rid": "6b2ae13bdc182f7c2617541d",
+      "msg": "u3 should see this",
+      "ts": {
+       "$date": 1797972745253
+      },
+      "u": {
+       "_id": "Rvpd7myyTobRNp26D",
+       "username": "r-ddp-u2",
+       "name": "DDP u2 929"
+      },
+      "_updatedAt": {
+       "$date": 1797972745257
+      },
+      "md": [
+       {
+        "type": "PARAGRAPH",
+        "value": [
+         {
+          "type": "PLAIN_TEXT",
+          "value": "u3 should see this"
+         }
+        ]
+       }
+      ],
+      "mentions": [],
+      "channels": [],
+      "urls": []
+     }
+    ]
+   }
+  },
+  {
+   "msg": "changed",
+   "collection": "stream-room-messages",
+   "id": "id",
+   "fields": {
+    "eventName": "6b2ae13bdc182f7c2617541d",
+    "args": [
+     {
+      "_id": "6b2ae309dc182f7c2617562b",
+      "t": "ru",
+      "rid": "6b2ae13bdc182f7c2617541d",
+      "ts": {
+       "$date": 1797972745942
+      },
+      "msg": "r-ddp-u3",
+      "u": {
+       "_id": "HTvrmpuR8zmExoXdm",
+       "username": "r-ddp-u1",
+       "name": "DDP u1"
+      },
+      "groupable": false,
+      "_updatedAt": {
+       "$date": 1797972745942
+      }
+     }
+    ]
+   }
+  },
+  {
+   "msg": "changed",
+   "collection": "stream-room-messages",
+   "id": "id",
+   "fields": {
+    "eventName": "6b2ae13bdc182f7c2617541d",
+    "args": [
+     {
+      "_id": "zZcrQJ4r7Dyy8eDoX",
+      "rid": "6b2ae13bdc182f7c2617541d",
+      "msg": "u3 should NOT see this",
+      "ts": {
+       "$date": 1797972746567
+      },
+      "u": {
+       "_id": "Rvpd7myyTobRNp26D",
+       "username": "r-ddp-u2",
+       "name": "DDP u2 929"
+      },
+      "_updatedAt": {
+       "$date": 1797972746587
+      },
+      "md": [
+       {
+        "type": "PARAGRAPH",
+        "value": [
+         {
+          "type": "PLAIN_TEXT",
+          "value": "u3 should NOT see this"
+         }
+        ]
+       }
+      ],
+      "mentions": [],
+      "channels": [],
+      "urls": []
+     }
+    ]
+   }
+  }
+ ]
+}

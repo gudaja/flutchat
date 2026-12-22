@@ -1,0 +1,164 @@
+{
+  "case": "md-timestamps",
+  "description": "Znaczniki czasu, wszystkie formaty",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "REST GET /api/v1/chat.getMessage",
+  "input": "<t:1700000000> <t:1700000000:t> <t:1700000000:T> <t:1700000000:d> <t:1700000000:D> <t:1700000000:f> <t:1700000000:F> <t:1700000000:R> <t:2025-07-22T10:00:00.000+00:00:f> <t:2025-07-22T10:00:00Z>",
+  "message": {
+    "_id": "rfeat-md-timestamps",
+    "rid": "6b2ae109dc182f7c261753af",
+    "msg": "<t:1700000000> <t:1700000000:t> <t:1700000000:T> <t:1700000000:d> <t:1700000000:D> <t:1700000000:f> <t:1700000000:F> <t:1700000000:R> <t:2025-07-22T10:00:00.000+00:00:f> <t:2025-07-22T10:00:00Z>",
+    "ts": "2026-12-22T20:44:18.451Z",
+    "u": {
+      "_id": "fug5fkrb3iymguexD",
+      "username": "r-features-u1",
+      "name": "Features One"
+    },
+    "_updatedAt": "2026-12-22T20:44:18.463Z",
+    "md": [
+      {
+        "type": "PARAGRAPH",
+        "value": [
+          {
+            "type": "TIMESTAMP",
+            "value": {
+              "timestamp": "1700000000",
+              "format": "t"
+            },
+            "fallback": [
+              0,
+              14
+            ]
+          },
+          {
+            "type": "PLAIN_TEXT",
+            "value": " "
+          },
+          {
+            "type": "TIMESTAMP",
+            "value": {
+              "timestamp": "1700000000",
+              "format": "t"
+            },
+            "fallback": [
+              15,
+              31
+            ]
+          },
+          {
+            "type": "PLAIN_TEXT",
+            "value": " "
+          },
+          {
+            "type": "TIMESTAMP",
+            "value": {
+              "timestamp": "1700000000",
+              "format": "T"
+            },
+            "fallback": [
+              32,
+              48
+            ]
+          },
+          {
+            "type": "PLAIN_TEXT",
+            "value": " "
+          },
+          {
+            "type": "TIMESTAMP",
+            "value": {
+              "timestamp": "1700000000",
+              "format": "d"
+            },
+            "fallback": [
+              49,
+              65
+            ]
+          },
+          {
+            "type": "PLAIN_TEXT",
+            "value": " "
+          },
+          {
+            "type": "TIMESTAMP",
+            "value": {
+              "timestamp": "1700000000",
+              "format": "D"
+            },
+            "fallback": [
+              66,
+              82
+            ]
+          },
+          {
+            "type": "PLAIN_TEXT",
+            "value": " "
+          },
+          {
+            "type": "TIMESTAMP",
+            "value": {
+              "timestamp": "1700000000",
+              "format": "f"
+            },
+            "fallback": [
+              83,
+              99
+            ]
+          },
+          {
+            "type": "PLAIN_TEXT",
+            "value": " "
+          },
+          {
+            "type": "TIMESTAMP",
+            "value": {
+              "timestamp": "1700000000",
+              "format": "F"
+            },
+            "fallback": [
+              100,
+              116
+            ]
+          },
+          {
+            "type": "PLAIN_TEXT",
+            "value": " "
+          },
+          {
+            "type": "TIMESTAMP",
+            "value": {
+              "timestamp": "1700000000",
+              "format": "R"
+            },
+            "fallback": [
+              117,
+              133
+            ]
+          },
+          {
+            "type": "PLAIN_TEXT",
+            "value": " "
+          },
+          {
+            "type": "TIMESTAMP",
+            "value": {
+              "timestamp": "1753178400",
+              "format": "f"
+            },
+            "fallback": [
+              134,
+              169
+            ]
+          },
+          {
+            "type": "PLAIN_TEXT",
+            "value": " <t:2025-07-22T10:00:00Z>"
+          }
+        ]
+      }
+    ],
+    "mentions": [],
+    "channels": [],
+    "urls": []
+  }
+}

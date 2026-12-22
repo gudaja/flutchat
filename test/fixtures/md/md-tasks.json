@@ -1,0 +1,58 @@
+{
+  "case": "md-tasks",
+  "description": "Lista zadań",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "REST GET /api/v1/chat.getMessage",
+  "input": "- [x] zrobione\n- [ ] do zrobienia *ważne*",
+  "message": {
+    "_id": "rfeat-md-tasks",
+    "rid": "6b2ae109dc182f7c261753af",
+    "msg": "- [x] zrobione\n- [ ] do zrobienia *ważne*",
+    "ts": "2026-12-22T20:44:17.945Z",
+    "u": {
+      "_id": "fug5fkrb3iymguexD",
+      "username": "r-features-u1",
+      "name": "Features One"
+    },
+    "_updatedAt": "2026-12-22T20:44:17.959Z",
+    "md": [
+      {
+        "type": "TASKS",
+        "value": [
+          {
+            "type": "TASK",
+            "status": true,
+            "value": [
+              {
+                "type": "PLAIN_TEXT",
+                "value": "zrobione"
+              }
+            ]
+          },
+          {
+            "type": "TASK",
+            "status": false,
+            "value": [
+              {
+                "type": "PLAIN_TEXT",
+                "value": "do zrobienia "
+              },
+              {
+                "type": "BOLD",
+                "value": [
+                  {
+                    "type": "PLAIN_TEXT",
+                    "value": "ważne"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "mentions": [],
+    "channels": [],
+    "urls": []
+  }
+}

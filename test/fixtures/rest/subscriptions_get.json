@@ -1,0 +1,153 @@
+{
+  "update": [
+    {
+      "_id": "6b2ae19bdc182f7c26175498",
+      "open": true,
+      "alert": false,
+      "unread": 0,
+      "userMentions": 0,
+      "groupMentions": 0,
+      "ts": "2026-12-22T20:46:19.235Z",
+      "rid": "6b2ae19bdc182f7c26175497",
+      "name": "r-rest-c1",
+      "fname": "r-rest-c1",
+      "t": "c",
+      "u": {
+        "_id": "dBzWQb3umnrbRBozb",
+        "username": "r-rest-u1",
+        "name": "REST r-rest-u1"
+      },
+      "_updatedAt": "2026-12-22T20:49:47.510Z",
+      "f": true,
+      "lr": "2026-12-22T20:49:32.849Z",
+      "ls": "2026-12-22T20:49:47.510Z"
+    },
+    {
+      "_id": "6b2ae242dc182f7c26175534",
+      "open": true,
+      "alert": false,
+      "unread": 0,
+      "userMentions": 0,
+      "groupMentions": 0,
+      "ts": "2026-12-22T20:49:06.039Z",
+      "rid": "6b2ae242dc182f7c26175533",
+      "name": "AuQYF3gkXFyAbajNb",
+      "fname": "r-rest-disc1",
+      "t": "c",
+      "u": {
+        "_id": "dBzWQb3umnrbRBozb",
+        "username": "r-rest-u1",
+        "name": "REST r-rest-u1"
+      },
+      "prid": "6b2ae19bdc182f7c26175497",
+      "ls": "2026-12-22T20:49:06.070Z",
+      "roles": [
+        "owner"
+      ],
+      "_updatedAt": "2026-12-22T20:49:06.070Z"
+    },
+    {
+      "_id": "6b2ae242dc182f7c2617553a",
+      "open": true,
+      "alert": false,
+      "unread": 0,
+      "userMentions": 0,
+      "groupMentions": 0,
+      "ts": "2026-12-22T20:49:06.108Z",
+      "rid": "6b2ae242dc182f7c26175539",
+      "name": "4HiGhdG4DGmWKG9Si",
+      "fname": "r-rest-disc2",
+      "t": "c",
+      "u": {
+        "_id": "dBzWQb3umnrbRBozb",
+        "username": "r-rest-u1",
+        "name": "REST r-rest-u1"
+      },
+      "prid": "6b2ae19bdc182f7c26175497",
+      "ls": "2026-12-22T20:49:06.108Z",
+      "roles": [
+        "owner"
+      ],
+      "_updatedAt": "2026-12-22T20:49:06.115Z"
+    },
+    {
+      "_id": "6b2ae28edc182f7c2617559a",
+      "u": {
+        "_id": "dBzWQb3umnrbRBozb",
+        "username": "r-rest-u1"
+      },
+      "rid": "6b2ae28edc182f7c26175599",
+      "_updatedAt": "2026-12-22T20:50:22.760Z",
+      "alert": false,
+      "fname": "REST r-rest-u2",
+      "groupMentions": 0,
+      "name": "r-rest-u2",
+      "open": true,
+      "t": "d",
+      "ts": "2026-12-22T20:50:22.705Z",
+      "unread": 0,
+      "userMentions": 0
+    },
+    {
+      "_id": "6b2ae28edc182f7c2617559f",
+      "rid": "6b2ae28edc182f7c2617559e",
+      "u": {
+        "_id": "dBzWQb3umnrbRBozb",
+        "username": "r-rest-u1"
+      },
+      "_updatedAt": "2026-12-22T20:50:22.780Z",
+      "alert": false,
+      "fname": "REST r-rest-u2, REST u3",
+      "groupMentions": 0,
+      "name": "r-rest-u2, r-rest-u3",
+      "open": true,
+      "t": "d",
+      "ts": "2026-12-22T20:50:22.780Z",
+      "unread": 0,
+      "userMentions": 0
+    },
+    {
+      "_id": "6b2ae28edc182f7c261755a3",
+      "rid": "6b2ae28edc182f7c261755a2",
+      "u": {
+        "_id": "dBzWQb3umnrbRBozb",
+        "username": "r-rest-u1"
+      },
+      "_updatedAt": "2026-12-22T20:50:22.806Z",
+      "alert": false,
+      "fname": "REST r-rest-u1",
+      "groupMentions": 0,
+      "name": "r-rest-u1",
+      "open": true,
+      "t": "d",
+      "ts": "2026-12-22T20:50:22.806Z",
+      "unread": 0,
+      "userMentions": 0
+    },
+    {
+      "_id": "6b2ae28edc182f7c261755a5",
+      "open": true,
+      "alert": false,
+      "unread": 0,
+      "userMentions": 0,
+      "groupMentions": 0,
+      "ts": "2026-12-22T20:50:22.850Z",
+      "rid": "6b2ae28edc182f7c261755a4",
+      "name": "r-rest-ro",
+      "fname": "r-rest-ro",
+      "t": "c",
+      "u": {
+        "_id": "dBzWQb3umnrbRBozb",
+        "username": "r-rest-u1",
+        "name": "REST r-rest-u1"
+      },
+      "ls": "2026-12-22T20:50:22.850Z",
+      "roles": [
+        "owner"
+      ],
+      "_updatedAt": "2026-12-22T20:50:22.859Z"
+    }
+  ],
+  "remove": [],
+  "success": true
+}

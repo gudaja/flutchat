@@ -1,0 +1,47 @@
+{
+  "case": "md-quote-with-list",
+  "description": "Cytat zawierający listę (sprawdzenie zagnieżdżania)",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "REST GET /api/v1/chat.getMessage",
+  "input": "> - punkt 1\n> - punkt 2",
+  "message": {
+    "_id": "rfeat-md-quote-with-list",
+    "rid": "6b2ae109dc182f7c261753af",
+    "msg": "> - punkt 1\n> - punkt 2",
+    "ts": "2026-12-22T20:46:13.886Z",
+    "u": {
+      "_id": "fug5fkrb3iymguexD",
+      "username": "r-features-u1",
+      "name": "Features One"
+    },
+    "_updatedAt": "2026-12-22T20:46:13.890Z",
+    "md": [
+      {
+        "type": "QUOTE",
+        "value": [
+          {
+            "type": "PARAGRAPH",
+            "value": [
+              {
+                "type": "PLAIN_TEXT",
+                "value": "- punkt 1"
+              }
+            ]
+          },
+          {
+            "type": "PARAGRAPH",
+            "value": [
+              {
+                "type": "PLAIN_TEXT",
+                "value": "- punkt 2"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "mentions": [],
+    "channels": [],
+    "urls": []
+  }
+}

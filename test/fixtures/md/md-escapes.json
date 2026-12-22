@@ -1,0 +1,51 @@
+{
+  "case": "md-escapes",
+  "description": "Escapowanie znaczników",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "REST GET /api/v1/chat.getMessage",
+  "input": "\\*nie bold\\* \\_nie italic\\_ \\`nie kod\\` \\#nie-kanal \\@r-features-u2 \\<t:1700000000:R>",
+  "message": {
+    "_id": "rfeat-md-escapes",
+    "rid": "6b2ae109dc182f7c261753af",
+    "msg": "\\*nie bold\\* \\_nie italic\\_ \\`nie kod\\` \\#nie-kanal \\@r-features-u2 \\<t:1700000000:R>",
+    "ts": "2026-12-22T20:44:18.615Z",
+    "u": {
+      "_id": "fug5fkrb3iymguexD",
+      "username": "r-features-u1",
+      "name": "Features One"
+    },
+    "_updatedAt": "2026-12-22T20:44:18.630Z",
+    "md": [
+      {
+        "type": "PARAGRAPH",
+        "value": [
+          {
+            "type": "PLAIN_TEXT",
+            "value": "*nie bold* _nie italic_ `nie kod` #nie-kanal \\"
+          },
+          {
+            "type": "MENTION_USER",
+            "value": {
+              "type": "PLAIN_TEXT",
+              "value": "r-features-u2"
+            }
+          },
+          {
+            "type": "PLAIN_TEXT",
+            "value": " <t:1700000000:R>"
+          }
+        ]
+      }
+    ],
+    "mentions": [
+      {
+        "_id": "3JdNdPc2DqvWERwt5",
+        "username": "r-features-u2",
+        "name": "Features Two",
+        "type": "user"
+      }
+    ],
+    "channels": [],
+    "urls": []
+  }
+}

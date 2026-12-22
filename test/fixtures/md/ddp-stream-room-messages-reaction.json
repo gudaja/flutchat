@@ -1,0 +1,53 @@
+{
+  "case": "ddp-stream-room-messages-reaction",
+  "description": "Ramka DDP po dodaniu reakcji: cała wiadomość ponownie (bez delty)",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "WebSocket",
+  "message": {
+    "msg": "changed",
+    "collection": "stream-room-messages",
+    "id": "id",
+    "fields": {
+      "eventName": "6b2ae109dc182f7c261753af",
+      "args": [
+        {
+          "_id": "rfeat-md-plain",
+          "rid": "6b2ae109dc182f7c261753af",
+          "msg": "Zwykły tekst bez formatowania",
+          "ts": {
+            "$date": 1797972257688
+          },
+          "u": {
+            "_id": "fug5fkrb3iymguexD",
+            "username": "r-features-u1",
+            "name": "Features One"
+          },
+          "_updatedAt": {
+            "$date": 1797972355008
+          },
+          "md": [
+            {
+              "type": "PARAGRAPH",
+              "value": [
+                {
+                  "type": "PLAIN_TEXT",
+                  "value": "Zwykły tekst bez formatowania"
+                }
+              ]
+            }
+          ],
+          "mentions": [],
+          "channels": [],
+          "urls": [],
+          "reactions": {
+            ":eyes:": {
+              "usernames": [
+                "r-features-u1"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "case": "sys-discussion-created",
+  "description": "Wiadomość systemowa t=discussion-created",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "REST channels.history / groups.history",
+  "message": {
+    "_id": "6b2ae147dc182f7c26175437",
+    "t": "discussion-created",
+    "rid": "6b2ae109dc182f7c261753af",
+    "ts": "2026-12-22T20:44:55.140Z",
+    "msg": "r-features-disc",
+    "u": {
+      "_id": "fug5fkrb3iymguexD",
+      "username": "r-features-u1",
+      "name": "Features One"
+    },
+    "groupable": false,
+    "drid": "6b2ae147dc182f7c26175434",
+    "attachments": [
+      {
+        "text": "Zwykły tekst bez formatowania",
+        "author_name": "r-features-u1",
+        "author_icon": "/avatar/r-features-u1",
+        "message_link": "/channel/r-features-md?msg=rfeat-md-plain",
+        "ts": "2026-12-22T20:44:17.688Z"
+      }
+    ],
+    "_updatedAt": "2026-12-22T20:44:55.184Z",
+    "dcount": 1,
+    "dlm": "2026-12-22T20:44:55.155Z"
+  }
+}

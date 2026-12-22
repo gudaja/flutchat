@@ -1,0 +1,72 @@
+import 'package:rc_core/src/errors.dart';
+import 'package:rc_core/src/models/message.dart';
+import 'package:rc_core/src/models/room.dart';
+import 'package:rc_core/src/models/server.dart';
+
+/// Lista pokoi z lokalnej bazy, aktualizowana na żywo.
+abstract interface class RoomRepository {
+  /// Pokoje otwarte na liście, od ostatnio aktywnego. Najpierw przychodzi stan z bazy.
+  Stream<List<RoomEntry>> watchRooms();
+
+  /// Null, gdy użytkownik nie należy do pokoju.
+  Stream<RoomEntry?> watchRoom(String rid);
+
+  Future<void> markRead(String rid);
+  Future<void> markUnread(String rid);
+  Future<void> setFavorite(String rid, {required bool favorite});
+  Future<void> hide(String rid);
+
+  /// Zwraca `rid` nowej albo istniejącej rozmowy.
+  Future<String> openDirectMessage(List<String> usernames);
+}
+
+/// Wiadomości z lokalnej bazy, aktualizowane na żywo.
+abstract interface class MessageRepository {
+  /// Główna oś pokoju od najnowszej: bez odpowiedzi w wątkach, które nie są pokazane na kanale.
+  /// Zawiera też wiadomości wysyłane i nieudane ([DeliveryStatus]).
+  Stream<List<Message>> watchTimeline(String rid);
+
+  /// Wątek od najstarszej, razem z wiadomością początkową.
+  Stream<List<Message>> watchThread(String rid, String threadId);
+
+  /// Włącza zdarzenia pokoju i uzupełnia brakujące wiadomości. Parą jest [closeRoom].
+  Future<void> openRoom(String rid);
+  Future<void> closeRoom(String rid);
+
+  /// Pobiera starszą stronę. Fałsz oznacza początek historii.
+  Future<bool> loadOlder(String rid);
+
+  /// Od razu dodaje wiadomość ze stanem [DeliveryStatus.pending] i wysyła ją w tle.
+  /// Zwraca jej id. Błąd wysyłki widać jako [DeliveryStatus.failed], metoda go nie rzuca.
+  Future<String> send(
+    String rid,
+    String text, {
+    String? threadId,
+    bool showInChannel = false,
+  });
+
+  Future<void> retry(String messageId);
+
+  /// Usuwa z urządzenia wiadomość, której nie udało się wysłać.
+  Future<void> discard(String messageId);
+
+  Future<void> edit(String messageId, String text);
+  Future<void> delete(String messageId);
+  Future<void> toggleReaction(String messageId, String emoji);
+}
+
+/// Zalogowane konto: repozytoria i synchronizacja. Metody rzucają wyłącznie [RcException].
+abstract interface class AccountRepository {
+  RoomRepository get rooms;
+  MessageRepository get messages;
+  Stream<ServerSettings> watchSettings();
+
+  /// Łączy się i utrzymuje dane na bieżąco.
+  Future<void> start();
+
+  /// Zatrzymuje synchronizację. Dane zostają w bazie.
+  Future<void> stop();
+
+  /// Usuwa z urządzenia wszystkie dane konta (po wylogowaniu).
+  Future<void> wipe();
+}

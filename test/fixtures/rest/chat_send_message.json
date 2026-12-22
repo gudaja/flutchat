@@ -1,0 +1,81 @@
+{
+  "message": {
+    "_id": "rrest79afee926569",
+    "rid": "6b2ae19bdc182f7c26175497",
+    "msg": "Hello @r-rest-u1 (edytowane)",
+    "ts": "2026-12-22T20:47:38.259Z",
+    "u": {
+      "_id": "tvz9qvyjeZygcYaNn",
+      "username": "r-rest-u2",
+      "name": "REST r-rest-u2"
+    },
+    "_updatedAt": "2026-12-22T20:49:32.851Z",
+    "md": [
+      {
+        "type": "PARAGRAPH",
+        "value": [
+          {
+            "type": "PLAIN_TEXT",
+            "value": "Hello "
+          },
+          {
+            "type": "MENTION_USER",
+            "value": {
+              "type": "PLAIN_TEXT",
+              "value": "r-rest-u1"
+            }
+          },
+          {
+            "type": "PLAIN_TEXT",
+            "value": " (edytowane)"
+          }
+        ]
+      }
+    ],
+    "mentions": [
+      {
+        "_id": "dBzWQb3umnrbRBozb",
+        "username": "r-rest-u1",
+        "name": "REST r-rest-u1",
+        "type": "user"
+      }
+    ],
+    "channels": [],
+    "urls": [],
+    "replies": [
+      "dBzWQb3umnrbRBozb",
+      "tvz9qvyjeZygcYaNn"
+    ],
+    "tcount": 3,
+    "tlm": "2026-12-22T20:49:32.822Z",
+    "reactions": {
+      ":thumbsup:": {
+        "usernames": [
+          "r-rest-u1"
+        ]
+      },
+      ":tada:": {
+        "usernames": [
+          "r-rest-u1"
+        ]
+      }
+    },
+    "pinned": true,
+    "pinnedAt": "2026-12-22T20:47:38.697Z",
+    "pinnedBy": {
+      "_id": "tvz9qvyjeZygcYaNn",
+      "username": "r-rest-u2"
+    },
+    "starred": [
+      {
+        "_id": "dBzWQb3umnrbRBozb"
+      }
+    ],
+    "editedAt": "2026-12-22T20:47:38.770Z",
+    "editedBy": {
+      "_id": "tvz9qvyjeZygcYaNn",
+      "username": "r-rest-u2"
+    }
+  },
+  "success": true
+}

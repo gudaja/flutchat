@@ -1,0 +1,139 @@
+{
+  "case": "md-emphasis",
+  "description": "Bold/italic/strike, pojedyncze i podwójne znaczniki, zagnieżdżenie",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "REST GET /api/v1/chat.getMessage",
+  "input": "*bold* **bold2** _italic_ __italic2__ ~strike~ ~~strike2~~ *_bold italic_* ~*strike bold*~",
+  "message": {
+    "_id": "rfeat-md-emphasis",
+    "rid": "6b2ae109dc182f7c261753af",
+    "msg": "*bold* **bold2** _italic_ __italic2__ ~strike~ ~~strike2~~ *_bold italic_* ~*strike bold*~",
+    "ts": "2026-12-22T20:44:17.709Z",
+    "u": {
+      "_id": "fug5fkrb3iymguexD",
+      "username": "r-features-u1",
+      "name": "Features One"
+    },
+    "_updatedAt": "2026-12-22T20:44:17.712Z",
+    "md": [
+      {
+        "type": "PARAGRAPH",
+        "value": [
+          {
+            "type": "BOLD",
+            "value": [
+              {
+                "type": "PLAIN_TEXT",
+                "value": "bold"
+              }
+            ]
+          },
+          {
+            "type": "PLAIN_TEXT",
+            "value": " "
+          },
+          {
+            "type": "BOLD",
+            "value": [
+              {
+                "type": "PLAIN_TEXT",
+                "value": "bold2"
+              }
+            ]
+          },
+          {
+            "type": "PLAIN_TEXT",
+            "value": " "
+          },
+          {
+            "type": "ITALIC",
+            "value": [
+              {
+                "type": "PLAIN_TEXT",
+                "value": "italic"
+              }
+            ]
+          },
+          {
+            "type": "PLAIN_TEXT",
+            "value": " "
+          },
+          {
+            "type": "ITALIC",
+            "value": [
+              {
+                "type": "PLAIN_TEXT",
+                "value": "italic2"
+              }
+            ]
+          },
+          {
+            "type": "PLAIN_TEXT",
+            "value": " "
+          },
+          {
+            "type": "STRIKE",
+            "value": [
+              {
+                "type": "PLAIN_TEXT",
+                "value": "strike"
+              }
+            ]
+          },
+          {
+            "type": "PLAIN_TEXT",
+            "value": " "
+          },
+          {
+            "type": "STRIKE",
+            "value": [
+              {
+                "type": "PLAIN_TEXT",
+                "value": "strike2"
+              }
+            ]
+          },
+          {
+            "type": "PLAIN_TEXT",
+            "value": " "
+          },
+          {
+            "type": "BOLD",
+            "value": [
+              {
+                "type": "ITALIC",
+                "value": [
+                  {
+                    "type": "PLAIN_TEXT",
+                    "value": "bold italic"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "PLAIN_TEXT",
+            "value": " "
+          },
+          {
+            "type": "STRIKE",
+            "value": [
+              {
+                "type": "BOLD",
+                "value": [
+                  {
+                    "type": "PLAIN_TEXT",
+                    "value": "strike bold"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "mentions": [],
+    "channels": [],
+    "urls": []
+  }
+}

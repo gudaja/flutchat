@@ -1,0 +1,126 @@
+{
+ "_description": "stream-user-presence: args = [[username, statusCode, statusText, statusSource, statusExpiresAt]]",
+ "_source": "Nagrane na żywo z Rocket.Chat 9.1.2 (2026-12-22), klient testowy node; tokeny usunięte, $date = ms od epoki (EJSON)",
+ "subscribe": {
+  "msg": "sub",
+  "id": "s1",
+  "name": "stream-user-presence",
+  "params": [
+   "",
+   {
+    "added": [
+     "<uid1>",
+     "<uid2>"
+    ],
+    "removed": []
+   }
+  ]
+ },
+ "events": [
+  {
+   "msg": "changed",
+   "collection": "stream-user-presence",
+   "id": "Rvpd7myyTobRNp26D",
+   "fields": {
+    "uid": "Rvpd7myyTobRNp26D",
+    "args": [
+     [
+      "r-ddp-u2",
+      2,
+      "",
+      null,
+      null
+     ]
+    ],
+    "eventName": "Rvpd7myyTobRNp26D"
+   }
+  },
+  {
+   "msg": "changed",
+   "collection": "stream-user-presence",
+   "id": "Rvpd7myyTobRNp26D",
+   "fields": {
+    "uid": "Rvpd7myyTobRNp26D",
+    "args": [
+     [
+      "r-ddp-u2",
+      1,
+      "",
+      null,
+      null
+     ]
+    ],
+    "eventName": "Rvpd7myyTobRNp26D"
+   }
+  },
+  {
+   "msg": "changed",
+   "collection": "stream-user-presence",
+   "id": "Rvpd7myyTobRNp26D",
+   "fields": {
+    "uid": "Rvpd7myyTobRNp26D",
+    "args": [
+     [
+      "r-ddp-u2",
+      3,
+      "focus",
+      "manual",
+      null
+     ]
+    ],
+    "eventName": "Rvpd7myyTobRNp26D"
+   }
+  }
+ ],
+ "status_codes": {
+  "0": "offline",
+  "1": "online",
+  "2": "away",
+  "3": "busy"
+ },
+ "sequence_two_connections_then_close": {
+  "presence_afterTwoLogins": [
+   [
+    "r-ddp-u3",
+    1,
+    ""
+   ]
+  ],
+  "presence_afterC1Away": [
+   [
+    "r-ddp-u3",
+    1,
+    ""
+   ]
+  ],
+  "presence_afterBothAway": [
+   [
+    "r-ddp-u3",
+    1,
+    ""
+   ],
+   [
+    "r-ddp-u3",
+    2,
+    ""
+   ]
+  ],
+  "presence_afterBothClosed": [
+   [
+    "r-ddp-u3",
+    1,
+    ""
+   ],
+   [
+    "r-ddp-u3",
+    2,
+    ""
+   ],
+   [
+    "r-ddp-u3",
+    0,
+    ""
+   ]
+  ]
+ }
+}

@@ -1,0 +1,142 @@
+{
+  "case": "md-table",
+  "description": "Tabela GFM z wyrównaniem",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "REST GET /api/v1/chat.getMessage",
+  "input": "| Kol A | Kol B | Kol C |\n| :--- | :---: | ---: |\n| a1 | *b1* | c\\|1 |\n| a2 | b2 | c2 |",
+  "message": {
+    "_id": "rfeat-md-table",
+    "rid": "6b2ae109dc182f7c261753af",
+    "msg": "| Kol A | Kol B | Kol C |\n| :--- | :---: | ---: |\n| a1 | *b1* | c\\|1 |\n| a2 | b2 | c2 |",
+    "ts": "2026-12-22T20:44:18.007Z",
+    "u": {
+      "_id": "fug5fkrb3iymguexD",
+      "username": "r-features-u1",
+      "name": "Features One"
+    },
+    "_updatedAt": "2026-12-22T20:44:18.025Z",
+    "md": [
+      {
+        "type": "TABLE",
+        "value": {
+          "header": [
+            {
+              "type": "TABLE_CELL",
+              "align": "left",
+              "value": [
+                {
+                  "type": "PLAIN_TEXT",
+                  "value": "Kol A"
+                }
+              ]
+            },
+            {
+              "type": "TABLE_CELL",
+              "align": "center",
+              "value": [
+                {
+                  "type": "PLAIN_TEXT",
+                  "value": "Kol B"
+                }
+              ]
+            },
+            {
+              "type": "TABLE_CELL",
+              "align": "right",
+              "value": [
+                {
+                  "type": "PLAIN_TEXT",
+                  "value": "Kol C"
+                }
+              ]
+            }
+          ],
+          "rows": [
+            {
+              "type": "TABLE_ROW",
+              "value": [
+                {
+                  "type": "TABLE_CELL",
+                  "align": "left",
+                  "value": [
+                    {
+                      "type": "PLAIN_TEXT",
+                      "value": "a1"
+                    }
+                  ]
+                },
+                {
+                  "type": "TABLE_CELL",
+                  "align": "center",
+                  "value": [
+                    {
+                      "type": "BOLD",
+                      "value": [
+                        {
+                          "type": "PLAIN_TEXT",
+                          "value": "b1"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "TABLE_CELL",
+                  "align": "right",
+                  "value": [
+                    {
+                      "type": "PLAIN_TEXT",
+                      "value": "c|1"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "TABLE_ROW",
+              "value": [
+                {
+                  "type": "TABLE_CELL",
+                  "align": "left",
+                  "value": [
+                    {
+                      "type": "PLAIN_TEXT",
+                      "value": "a2"
+                    }
+                  ]
+                },
+                {
+                  "type": "TABLE_CELL",
+                  "align": "center",
+                  "value": [
+                    {
+                      "type": "PLAIN_TEXT",
+                      "value": "b2"
+                    }
+                  ]
+                },
+                {
+                  "type": "TABLE_CELL",
+                  "align": "right",
+                  "value": [
+                    {
+                      "type": "PLAIN_TEXT",
+                      "value": "c2"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "fallback": [
+          0,
+          87
+        ]
+      }
+    ],
+    "mentions": [],
+    "channels": [],
+    "urls": []
+  }
+}

@@ -1,0 +1,258 @@
+{
+ "_description": "Handshake DDP: server_id, ping serwera ~20-30 ms po otwarciu, connect/connected, ping/pong, kody zamknięcia 1002/1007, ramki SockJS",
+ "_source": "Nagrane na żywo z Rocket.Chat 9.1.2 (2026-12-22), klient testowy node; tokeny usunięte, $date = ms od epoki (EJSON)",
+ "happy_path": [
+  {
+   "dir": "open",
+   "t_ms": 110,
+   "data": {}
+  },
+  {
+   "dir": "in",
+   "t_ms": 112,
+   "data": {
+    "msg": "server_id",
+    "server_id": "0"
+   }
+  },
+  {
+   "dir": "in",
+   "t_ms": 132,
+   "data": {
+    "msg": "ping"
+   }
+  },
+  {
+   "dir": "out",
+   "t_ms": 512,
+   "data": {
+    "msg": "connect",
+    "version": "1",
+    "support": [
+     "1",
+     "pre2",
+     "pre1"
+    ]
+   }
+  },
+  {
+   "dir": "in",
+   "t_ms": 615,
+   "data": {
+    "msg": "connected",
+    "session": "96b15320-fe48-11f1-8d77-836597c20f83"
+   }
+  },
+  {
+   "dir": "out",
+   "t_ms": 616,
+   "data": {
+    "msg": "ping",
+    "id": "abc"
+   }
+  },
+  {
+   "dir": "in",
+   "t_ms": 621,
+   "data": {
+    "msg": "pong",
+    "id": "abc"
+   }
+  },
+  {
+   "dir": "out",
+   "t_ms": 622,
+   "data": {
+    "msg": "ping"
+   }
+  },
+  {
+   "dir": "in",
+   "t_ms": 626,
+   "data": {
+    "msg": "pong"
+   }
+  },
+  {
+   "dir": "out",
+   "t_ms": 923,
+   "data": {
+    "msg": "connect",
+    "version": "1",
+    "support": [
+     "1"
+    ],
+    "session": "whatever"
+   }
+  },
+  {
+   "dir": "close",
+   "t_ms": 1324,
+   "data": {
+    "code": 1000,
+    "reason": "",
+    "t": 1324
+   }
+  }
+ ],
+ "first_message_not_connect": [
+  {
+   "dir": "open",
+   "t_ms": 112,
+   "data": {}
+  },
+  {
+   "dir": "out",
+   "t_ms": 112,
+   "data": {
+    "msg": "ping",
+    "id": "x"
+   }
+  },
+  {
+   "dir": "in",
+   "t_ms": 113,
+   "data": {
+    "msg": "server_id",
+    "server_id": "0"
+   }
+  },
+  {
+   "dir": "close",
+   "t_ms": 121,
+   "data": {
+    "code": 1002,
+    "reason": "CLOSE_PROTOCOL_ERROR",
+    "t": 121
+   }
+  }
+ ],
+ "invalid_json": [
+  {
+   "dir": "in",
+   "t_ms": 125,
+   "data": {
+    "msg": "connected",
+    "session": "9818f970-fe48-11f1-8d77-836597c20f83"
+   }
+  },
+  {
+   "dir": "out",
+   "t_ms": 126,
+   "data": "this is not json"
+  },
+  {
+   "dir": "close",
+   "t_ms": 137,
+   "data": {
+    "code": 1007,
+    "reason": "UNSUPPORTED_DATA",
+    "t": 137
+   }
+  }
+ ],
+ "method_without_id": [
+  {
+   "dir": "in",
+   "t_ms": 124,
+   "data": {
+    "msg": "connected",
+    "session": "98a5a910-fe48-11f1-8d77-836597c20f83"
+   }
+  },
+  {
+   "dir": "out",
+   "t_ms": 124,
+   "data": {
+    "msg": "method",
+    "method": "foo",
+    "params": []
+   }
+  },
+  {
+   "dir": "close",
+   "t_ms": 133,
+   "data": {
+    "code": 1002,
+    "reason": "",
+    "t": 133
+   }
+  }
+ ],
+ "sockjs_framing": [
+  {
+   "dir": "open",
+   "t_ms": 109,
+   "data": {}
+  },
+  {
+   "dir": "in",
+   "t_ms": 109,
+   "data": {
+    "_raw": "o"
+   }
+  },
+  {
+   "dir": "in",
+   "t_ms": 109,
+   "data": {
+    "_raw": "a[\"{\\\"msg\\\":\\\"server_id\\\",\\\"server_id\\\":\\\"0\\\"}\"]"
+   }
+  },
+  {
+   "dir": "in",
+   "t_ms": 136,
+   "data": {
+    "_raw": "a[\"{\\\"msg\\\":\\\"ping\\\"}\"]"
+   }
+  },
+  {
+   "dir": "in",
+   "t_ms": 416,
+   "data": {
+    "_raw": "a[\"{\\\"msg\\\":\\\"connected\\\",\\\"session\\\":\\\"99316e50-fe48-11f1-8d77-836597c20f83\\\"}\"]"
+   }
+  },
+  {
+   "dir": "close",
+   "t_ms": 1033,
+   "data": {
+    "code": 1000,
+    "reason": "",
+    "t": 1033
+   }
+  }
+ ],
+ "unknown_method_result": {
+  "msg": "result",
+  "id": "m1",
+  "error": {
+   "isClientSafe": true,
+   "errorType": "Meteor.Error",
+   "error": 404,
+   "reason": "Method 'definitelyNotAMethod' not found",
+   "message": "Method 'definitelyNotAMethod' not found [404]"
+  }
+ },
+ "unknown_subscription_nosub": {
+  "id": "s2",
+  "msg": "nosub",
+  "error": {
+   "isClientSafe": true,
+   "errorType": "Meteor.Error",
+   "error": 404,
+   "reason": "Subscription 'definitelyNotAPub' not found",
+   "message": "Subscription 'definitelyNotAPub' not found [404]"
+  }
+ },
+ "notify_user_before_login_nosub": {
+  "id": "s3",
+  "msg": "nosub",
+  "error": {
+   "isClientSafe": true,
+   "errorType": "Meteor.Error",
+   "error": "not-allowed",
+   "message": "[not-allowed]"
+  }
+ }
+}

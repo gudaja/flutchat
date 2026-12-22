@@ -1,0 +1,50 @@
+{
+  "case": "md-hr",
+  "description": "Linia pozioma",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "REST GET /api/v1/chat.getMessage",
+  "input": "przed\n---\npo",
+  "message": {
+    "_id": "rfeat-md-hr",
+    "rid": "6b2ae109dc182f7c261753af",
+    "msg": "przed\n---\npo",
+    "ts": "2026-12-22T20:44:18.062Z",
+    "u": {
+      "_id": "fug5fkrb3iymguexD",
+      "username": "r-features-u1",
+      "name": "Features One"
+    },
+    "_updatedAt": "2026-12-22T20:44:18.076Z",
+    "md": [
+      {
+        "type": "PARAGRAPH",
+        "value": [
+          {
+            "type": "PLAIN_TEXT",
+            "value": "przed"
+          }
+        ]
+      },
+      {
+        "type": "HORIZONTAL_RULE",
+        "value": null,
+        "fallback": [
+          6,
+          9
+        ]
+      },
+      {
+        "type": "PARAGRAPH",
+        "value": [
+          {
+            "type": "PLAIN_TEXT",
+            "value": "po"
+          }
+        ]
+      }
+    ],
+    "mentions": [],
+    "channels": [],
+    "urls": []
+  }
+}

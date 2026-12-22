@@ -1,0 +1,88 @@
+{
+  "case": "ddp-stream-room-messages-new",
+  "description": "Ramka DDP stream-room-messages dla nowej wiadomości (daty jako {\"$date\": ms})",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "WebSocket /websocket, sub stream-room-messages [rid,{useCollection:false,args:[]}]",
+  "message": {
+    "msg": "changed",
+    "collection": "stream-room-messages",
+    "id": "id",
+    "fields": {
+      "eventName": "6b2ae109dc182f7c261753af",
+      "args": [
+        {
+          "_id": "8CTg5nburX8xXvfLn",
+          "rid": "6b2ae109dc182f7c261753af",
+          "msg": "Na żywo *ddp* @r-features-u1 <t:1700000000:R>",
+          "ts": {
+            "$date": 1797972353378
+          },
+          "u": {
+            "_id": "3JdNdPc2DqvWERwt5",
+            "username": "r-features-u2",
+            "name": "Features Two"
+          },
+          "_updatedAt": {
+            "$date": 1797972353400
+          },
+          "md": [
+            {
+              "type": "PARAGRAPH",
+              "value": [
+                {
+                  "type": "PLAIN_TEXT",
+                  "value": "Na żywo "
+                },
+                {
+                  "type": "BOLD",
+                  "value": [
+                    {
+                      "type": "PLAIN_TEXT",
+                      "value": "ddp"
+                    }
+                  ]
+                },
+                {
+                  "type": "PLAIN_TEXT",
+                  "value": " "
+                },
+                {
+                  "type": "MENTION_USER",
+                  "value": {
+                    "type": "PLAIN_TEXT",
+                    "value": "r-features-u1"
+                  }
+                },
+                {
+                  "type": "PLAIN_TEXT",
+                  "value": " "
+                },
+                {
+                  "type": "TIMESTAMP",
+                  "value": {
+                    "timestamp": "1700000000",
+                    "format": "R"
+                  },
+                  "fallback": [
+                    29,
+                    45
+                  ]
+                }
+              ]
+            }
+          ],
+          "mentions": [
+            {
+              "_id": "fug5fkrb3iymguexD",
+              "username": "r-features-u1",
+              "name": "Features One",
+              "type": "user"
+            }
+          ],
+          "channels": [],
+          "urls": []
+        }
+      ]
+    }
+  }
+}

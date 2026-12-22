@@ -1,0 +1,622 @@
+{
+  "$meta": {
+    "description": "Mapowanie nazw kolorów mobile (camelCase) na zmienne palety web (--rcx-color-*), z różnicami wartości.",
+    "generator": "docs/design/scripts/extract_tokens.py",
+    "comparedPairs": "mobile light ~ web light, mobile dark ~ web dark, mobile black ~ web dark",
+    "rules": [
+      "surfaceX -> surface-x; strokeX -> stroke-x; fontX -> font-x",
+      "statusBackgroundService -> status-background-service-1, Service2 -> service-2",
+      "statusFontX -> status-font-on-x",
+      "badgeBackgroundLevelN -> badge-background-level-N",
+      "userPresenceX -> status-bullet-x",
+      "buttonBackground<Variant><State> -> button-background-<variant>-<state>",
+      "buttonFont<Variant> -> button-font-on-<variant>; button<Variant>Disabled -> button-font-on-<variant>-disabled",
+      "surfaceHeader: tylko mobile (light = surface-neutral, dark = surface-neutral dark)"
+    ],
+    "summary": {
+      "mobileKeys": 79,
+      "same": 58,
+      "different": 20,
+      "mobileOnly": [
+        "surfaceHeader"
+      ],
+      "webOnly": [
+        "surface-overlay",
+        "surface-sidebar",
+        "shadow-highlight",
+        "shadow-danger",
+        "shadow-elevation-border",
+        "shadow-elevation-1",
+        "shadow-elevation-2x",
+        "shadow-elevation-2y",
+        "status-background-service-3",
+        "status-font-on-service-3",
+        "badge-background-level-0",
+        "status-bullet-loading",
+        "button-background-primary-hover",
+        "button-background-primary-focus",
+        "button-background-primary-keyfocus",
+        "button-background-secondary-hover",
+        "button-background-secondary-focus",
+        "button-background-secondary-keyfocus",
+        "button-background-secondary-danger-hover",
+        "button-background-secondary-danger-focus",
+        "button-background-secondary-danger-keyfocus",
+        "button-background-danger-hover",
+        "button-background-danger-focus",
+        "button-background-danger-keyfocus",
+        "button-background-success-hover",
+        "button-background-success-focus",
+        "button-background-success-keyfocus"
+      ],
+      "diffsLight": 7,
+      "diffsDark": 9,
+      "diffsBlackVsWebDark": 16
+    }
+  },
+  "entries": [
+    {
+      "mobile": "surfaceLight",
+      "web": "surface-light",
+      "status": "różnice",
+      "diffs": {
+        "black~dark": {
+          "mobile": "#1c1c1c",
+          "web": "#262931"
+        }
+      }
+    },
+    {
+      "mobile": "surfaceTint",
+      "web": "surface-tint",
+      "status": "różnice",
+      "diffs": {
+        "black~dark": {
+          "mobile": "#000000",
+          "web": "#1f2329"
+        }
+      }
+    },
+    {
+      "mobile": "surfaceRoom",
+      "web": "surface-room",
+      "status": "różnice",
+      "diffs": {
+        "black~dark": {
+          "mobile": "#000000",
+          "web": "#1f2329"
+        }
+      }
+    },
+    {
+      "mobile": "surfaceNeutral",
+      "web": "surface-neutral",
+      "status": "różnice",
+      "diffs": {
+        "black~dark": {
+          "mobile": "#2a2a2a",
+          "web": "#2d3039"
+        }
+      }
+    },
+    {
+      "mobile": "surfaceDisabled",
+      "web": "surface-disabled",
+      "status": "różnice",
+      "diffs": {
+        "black~dark": {
+          "mobile": "#121212",
+          "web": "#24272e"
+        }
+      }
+    },
+    {
+      "mobile": "surfaceHover",
+      "web": "surface-hover",
+      "status": "różnice",
+      "diffs": {
+        "black~dark": {
+          "mobile": "#000000",
+          "web": "#1a1e23"
+        }
+      }
+    },
+    {
+      "mobile": "surfaceSelected",
+      "web": "surface-selected",
+      "status": "różnice",
+      "diffs": {
+        "black~dark": {
+          "mobile": "#333333",
+          "web": "#4c5362"
+        }
+      }
+    },
+    {
+      "mobile": "surfaceDark",
+      "web": "surface-dark",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "surfaceFeatured",
+      "web": "surface-featured",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "surfaceFeaturedHover",
+      "web": "surface-featured-hover",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "surfaceHeader",
+      "web": null,
+      "status": "tylko-mobile"
+    },
+    {
+      "mobile": "strokeExtraLight",
+      "web": "stroke-extra-light",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "strokeLight",
+      "web": "stroke-light",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "strokeMedium",
+      "web": "stroke-medium",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "strokeDark",
+      "web": "stroke-dark",
+      "status": "różnice",
+      "diffs": {
+        "light~light": {
+          "mobile": "#6c727a",
+          "web": "#6c737a"
+        }
+      }
+    },
+    {
+      "mobile": "strokeExtraDark",
+      "web": "stroke-extra-dark",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "strokeExtraLightHighlight",
+      "web": "stroke-extra-light-highlight",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "strokeHighlight",
+      "web": "stroke-highlight",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "strokeExtraLightError",
+      "web": "stroke-extra-light-error",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "strokeError",
+      "web": "stroke-error",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "fontWhite",
+      "web": "font-white",
+      "status": "różnice",
+      "diffs": {
+        "dark~dark": {
+          "mobile": "#ffffff",
+          "web": "#2f343d"
+        },
+        "black~dark": {
+          "mobile": "#ffffff",
+          "web": "#2f343d"
+        }
+      }
+    },
+    {
+      "mobile": "fontDisabled",
+      "web": "font-disabled",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "fontAnnotation",
+      "web": "font-annotation",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "fontHint",
+      "web": "font-hint",
+      "status": "różnice",
+      "diffs": {
+        "light~light": {
+          "mobile": "#6c727a",
+          "web": "#6c737a"
+        }
+      }
+    },
+    {
+      "mobile": "fontSecondaryInfo",
+      "web": "font-secondary-info",
+      "status": "różnice",
+      "diffs": {
+        "light~light": {
+          "mobile": "#6c727a",
+          "web": "#6c737a"
+        }
+      }
+    },
+    {
+      "mobile": "fontDefault",
+      "web": "font-default",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "fontTitlesLabels",
+      "web": "font-titles-labels",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "fontInfo",
+      "web": "font-info",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "fontDanger",
+      "web": "font-danger",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "fontPureBlack",
+      "web": "font-pure-black",
+      "status": "różnice",
+      "diffs": {
+        "dark~dark": {
+          "mobile": "#2f343d",
+          "web": "#1f2329"
+        },
+        "black~dark": {
+          "mobile": "#2f343d",
+          "web": "#1f2329"
+        }
+      }
+    },
+    {
+      "mobile": "fontPureWhite",
+      "web": "font-pure-white",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "statusBackgroundInfo",
+      "web": "status-background-info",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "statusBackgroundSuccess",
+      "web": "status-background-success",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "statusBackgroundDanger",
+      "web": "status-background-danger",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "statusBackgroundWarning",
+      "web": "status-background-warning",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "statusBackgroundWarning2",
+      "web": "status-background-warning-2",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "statusBackgroundService",
+      "web": "status-background-service-1",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "statusBackgroundService2",
+      "web": "status-background-service-2",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "statusFontInfo",
+      "web": "status-font-on-info",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "statusFontSuccess",
+      "web": "status-font-on-success",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "statusFontDanger",
+      "web": "status-font-on-danger",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "statusFontWarning",
+      "web": "status-font-on-warning",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "statusFontWarning2",
+      "web": "status-font-on-warning-2",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "statusFontService",
+      "web": "status-font-on-service-1",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "statusFontService2",
+      "web": "status-font-on-service-2",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "badgeBackgroundLevel1",
+      "web": "badge-background-level-1",
+      "status": "różnice",
+      "diffs": {
+        "light~light": {
+          "mobile": "#6c727a",
+          "web": "#6c737a"
+        },
+        "dark~dark": {
+          "mobile": "#6c727a",
+          "web": "#6c737a"
+        },
+        "black~dark": {
+          "mobile": "#6c727a",
+          "web": "#6c737a"
+        }
+      }
+    },
+    {
+      "mobile": "badgeBackgroundLevel2",
+      "web": "badge-background-level-2",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "badgeBackgroundLevel3",
+      "web": "badge-background-level-3",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "badgeBackgroundLevel4",
+      "web": "badge-background-level-4",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "userPresenceOnline",
+      "web": "status-bullet-online",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "userPresenceBusy",
+      "web": "status-bullet-busy",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "userPresenceAway",
+      "web": "status-bullet-away",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "userPresenceOffline",
+      "web": "status-bullet-offline",
+      "status": "różnice",
+      "diffs": {
+        "light~light": {
+          "mobile": "#6c727a",
+          "web": "#6c737a"
+        }
+      }
+    },
+    {
+      "mobile": "userPresenceDisabled",
+      "web": "status-bullet-disabled",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "buttonBackgroundPrimaryDefault",
+      "web": "button-background-primary-default",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "buttonBackgroundPrimaryPress",
+      "web": "button-background-primary-press",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "buttonBackgroundPrimaryDisabled",
+      "web": "button-background-primary-disabled",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "buttonBackgroundSecondaryDefault",
+      "web": "button-background-secondary-default",
+      "status": "różnice",
+      "diffs": {
+        "dark~dark": {
+          "mobile": "#404754",
+          "web": "#353b45"
+        },
+        "black~dark": {
+          "mobile": "#404754",
+          "web": "#353b45"
+        }
+      }
+    },
+    {
+      "mobile": "buttonBackgroundSecondaryPress",
+      "web": "button-background-secondary-press",
+      "status": "różnice",
+      "diffs": {
+        "dark~dark": {
+          "mobile": "#575f70",
+          "web": "#4c5362"
+        },
+        "black~dark": {
+          "mobile": "#575f70",
+          "web": "#4c5362"
+        }
+      }
+    },
+    {
+      "mobile": "buttonBackgroundSecondaryDisabled",
+      "web": "button-background-secondary-disabled",
+      "status": "różnice",
+      "diffs": {
+        "light~light": {
+          "mobile": "#eeeff1",
+          "web": "#ebecef"
+        },
+        "dark~dark": {
+          "mobile": "#404854",
+          "web": "#353b45"
+        },
+        "black~dark": {
+          "mobile": "#404854",
+          "web": "#353b45"
+        }
+      }
+    },
+    {
+      "mobile": "buttonBackgroundSecondaryDangerDefault",
+      "web": "button-background-secondary-danger-default",
+      "status": "różnice",
+      "diffs": {
+        "dark~dark": {
+          "mobile": "#404754",
+          "web": "#353b45"
+        },
+        "black~dark": {
+          "mobile": "#404754",
+          "web": "#353b45"
+        }
+      }
+    },
+    {
+      "mobile": "buttonBackgroundSecondaryDangerPress",
+      "web": "button-background-secondary-danger-press",
+      "status": "różnice",
+      "diffs": {
+        "dark~dark": {
+          "mobile": "#575f70",
+          "web": "#4c5362"
+        },
+        "black~dark": {
+          "mobile": "#575f70",
+          "web": "#4c5362"
+        }
+      }
+    },
+    {
+      "mobile": "buttonBackgroundSecondaryDangerDisabled",
+      "web": "button-background-secondary-danger-disabled",
+      "status": "różnice",
+      "diffs": {
+        "light~light": {
+          "mobile": "#eeeff1",
+          "web": "#ffc1c9"
+        },
+        "dark~dark": {
+          "mobile": "#404854",
+          "web": "#3d2126"
+        },
+        "black~dark": {
+          "mobile": "#404854",
+          "web": "#3d2126"
+        }
+      }
+    },
+    {
+      "mobile": "buttonBackgroundDangerDefault",
+      "web": "button-background-danger-default",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "buttonBackgroundDangerPress",
+      "web": "button-background-danger-press",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "buttonBackgroundDangerDisabled",
+      "web": "button-background-danger-disabled",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "buttonBackgroundSuccessDefault",
+      "web": "button-background-success-default",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "buttonBackgroundSuccessPress",
+      "web": "button-background-success-press",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "buttonBackgroundSuccessDisabled",
+      "web": "button-background-success-disabled",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "buttonFontPrimary",
+      "web": "button-font-on-primary",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "buttonPrimaryDisabled",
+      "web": "button-font-on-primary-disabled",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "buttonFontSecondary",
+      "web": "button-font-on-secondary",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "buttonSecondaryDisabled",
+      "web": "button-font-on-secondary-disabled",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "buttonFontSecondaryDanger",
+      "web": "button-font-on-secondary-danger",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "buttonSecondaryDangerDisabled",
+      "web": "button-font-on-secondary-danger-disabled",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "buttonFontDanger",
+      "web": "button-font-on-danger",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "buttonDangerDisabled",
+      "web": "button-font-on-danger-disabled",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "buttonFontSuccess",
+      "web": "button-font-on-success",
+      "status": "zgodne"
+    },
+    {
+      "mobile": "buttonSuccessDisabled",
+      "web": "button-font-on-success-disabled",
+      "status": "zgodne"
+    }
+  ]
+}

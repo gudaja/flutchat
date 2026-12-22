@@ -1,0 +1,47 @@
+{
+  "case": "md-spoiler-block",
+  "description": "Spoiler blokowy",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "REST GET /api/v1/chat.getMessage",
+  "input": "||\nukryty akapit\ndruga linia\n||",
+  "message": {
+    "_id": "rfeat-md-spoiler-block",
+    "rid": "6b2ae109dc182f7c261753af",
+    "msg": "||\nukryty akapit\ndruga linia\n||",
+    "ts": "2026-12-22T20:44:18.126Z",
+    "u": {
+      "_id": "fug5fkrb3iymguexD",
+      "username": "r-features-u1",
+      "name": "Features One"
+    },
+    "_updatedAt": "2026-12-22T20:44:18.129Z",
+    "md": [
+      {
+        "type": "SPOILER_BLOCK",
+        "value": [
+          {
+            "type": "PARAGRAPH",
+            "value": [
+              {
+                "type": "PLAIN_TEXT",
+                "value": "ukryty akapit"
+              }
+            ]
+          },
+          {
+            "type": "PARAGRAPH",
+            "value": [
+              {
+                "type": "PLAIN_TEXT",
+                "value": "druga linia"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "mentions": [],
+    "channels": [],
+    "urls": []
+  }
+}

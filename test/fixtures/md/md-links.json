@@ -1,0 +1,164 @@
+{
+  "case": "md-links",
+  "description": "Linki markdown, slack-style, goły URL, email, telefon",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "REST GET /api/v1/chat.getMessage",
+  "input": "[Flutter](https://flutter.dev) <https://dart.dev|Dart> https://pub.dev/packages/http rocket.chat jan@example.com +48123456789",
+  "message": {
+    "_id": "rfeat-md-links",
+    "rid": "6b2ae109dc182f7c261753af",
+    "msg": "[Flutter](https://flutter.dev) <https://dart.dev|Dart> https://pub.dev/packages/http rocket.chat jan@example.com +48123456789",
+    "ts": "2026-12-22T20:44:18.147Z",
+    "u": {
+      "_id": "fug5fkrb3iymguexD",
+      "username": "r-features-u1",
+      "name": "Features One"
+    },
+    "_updatedAt": "2026-12-22T20:44:18.151Z",
+    "md": [
+      {
+        "type": "PARAGRAPH",
+        "value": [
+          {
+            "type": "LINK",
+            "value": {
+              "src": {
+                "type": "PLAIN_TEXT",
+                "value": "https://flutter.dev"
+              },
+              "label": [
+                {
+                  "type": "PLAIN_TEXT",
+                  "value": "Flutter"
+                }
+              ]
+            }
+          },
+          {
+            "type": "PLAIN_TEXT",
+            "value": " "
+          },
+          {
+            "type": "LINK",
+            "value": {
+              "src": {
+                "type": "PLAIN_TEXT",
+                "value": "https://dart.dev"
+              },
+              "label": [
+                {
+                  "type": "PLAIN_TEXT",
+                  "value": "Dart"
+                }
+              ]
+            }
+          },
+          {
+            "type": "PLAIN_TEXT",
+            "value": " "
+          },
+          {
+            "type": "LINK",
+            "value": {
+              "src": {
+                "type": "PLAIN_TEXT",
+                "value": "https://pub.dev/packages/http"
+              },
+              "label": [
+                {
+                  "type": "PLAIN_TEXT",
+                  "value": "https://pub.dev/packages/http"
+                }
+              ]
+            }
+          },
+          {
+            "type": "PLAIN_TEXT",
+            "value": " "
+          },
+          {
+            "type": "LINK",
+            "value": {
+              "src": {
+                "type": "PLAIN_TEXT",
+                "value": "//rocket.chat"
+              },
+              "label": [
+                {
+                  "type": "PLAIN_TEXT",
+                  "value": "rocket.chat"
+                }
+              ]
+            }
+          },
+          {
+            "type": "PLAIN_TEXT",
+            "value": " "
+          },
+          {
+            "type": "LINK",
+            "value": {
+              "src": {
+                "type": "PLAIN_TEXT",
+                "value": "mailto:jan@example.com"
+              },
+              "label": [
+                {
+                  "type": "PLAIN_TEXT",
+                  "value": "jan@example.com"
+                }
+              ]
+            }
+          },
+          {
+            "type": "PLAIN_TEXT",
+            "value": " "
+          },
+          {
+            "type": "LINK",
+            "value": {
+              "src": {
+                "type": "PLAIN_TEXT",
+                "value": "tel:48123456789"
+              },
+              "label": [
+                {
+                  "type": "PLAIN_TEXT",
+                  "value": "+48123456789"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ],
+    "mentions": [],
+    "channels": [],
+    "urls": [
+      {
+        "url": "https://flutter.dev",
+        "meta": {}
+      },
+      {
+        "url": "https://dart.dev",
+        "meta": {}
+      },
+      {
+        "url": "https://pub.dev/packages/http",
+        "meta": {}
+      },
+      {
+        "url": "//rocket.chat",
+        "meta": {}
+      },
+      {
+        "url": "mailto:jan@example.com",
+        "meta": {}
+      },
+      {
+        "url": "tel:48123456789",
+        "meta": {}
+      }
+    ]
+  }
+}

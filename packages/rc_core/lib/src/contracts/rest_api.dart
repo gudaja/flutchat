@@ -1,0 +1,135 @@
+import 'package:rc_core/src/errors.dart';
+import 'package:rc_core/src/json.dart';
+import 'package:rc_core/src/models/message.dart';
+import 'package:rc_core/src/models/room.dart';
+import 'package:rc_core/src/models/server.dart';
+import 'package:rc_core/src/models/session.dart';
+import 'package:rc_core/src/models/user.dart';
+
+/// Operacje dostępne bez logowania.
+///
+/// Wszystkie metody REST rzucają wyłącznie [RcException].
+abstract interface class RcServerApi {
+  /// Sprawdza, czy pod adresem działa Rocket.Chat. Przyjmuje adres wpisany przez użytkownika
+  /// (np. `chat.firma.pl`) i zwraca znormalizowany.
+  Future<ServerInfo> discover(String address);
+
+  Future<ServerSettings> publicSettings(Uri baseUrl);
+
+  /// Logowanie. Przy [RcTwoFactorRequiredException] powtórz z `twoFactorCode`.
+  Future<Session> login(
+    Uri baseUrl, {
+    required String user,
+    required String password,
+    String? twoFactorCode,
+  });
+
+  /// Ponownie wysyła kod 2FA e-mailem.
+  Future<void> sendTwoFactorEmail(Uri baseUrl, {required String user});
+}
+
+/// Różnica od ostatniej synchronizacji.
+typedef Delta<T> = ({List<T> updated, List<String> removedIds});
+
+/// Strona historii, od najnowszej wiadomości. `older` i `newer` to kursory sąsiednich stron.
+typedef HistoryPage = ({List<Message> messages, String? older, String? newer});
+
+/// Strona zmian w pokoju od podanego kursora.
+typedef MessageChangesPage = ({
+  List<Message> updated,
+  List<({String id, DateTime deletedAt})> deleted,
+  String? next,
+});
+
+/// Operacje zalogowanego użytkownika.
+abstract interface class RcRestApi {
+  Session get session;
+
+  Future<Me> me();
+
+  /// Kończy tylko tę sesję, nie wszystkie sesje użytkownika.
+  Future<void> logout();
+
+  /// `removedIds` zawiera id subskrypcji, nie pokoi.
+  Future<Delta<Subscription>> subscriptions({DateTime? updatedSince});
+
+  Future<Delta<Room>> rooms({DateTime? updatedSince});
+
+  Future<Room> room(String rid);
+
+  /// Historia pokoju. Najwyżej jeden z parametrów `older`, `newer`, `aroundId`.
+  ///
+  /// Kursory nie gubią wiadomości o identycznym czasie, za to mogą powtórzyć już pobrane.
+  Future<HistoryPage> history(
+    String rid, {
+    int count = 50,
+    String? older,
+    String? newer,
+    String? aroundId,
+  });
+
+  /// Zmienione wiadomości, rosnąco po `_updatedAt`. [cursor] to milisekundy jako napis.
+  Future<MessageChangesPage> updatedMessages(
+    String rid, {
+    required String cursor,
+    int count = 100,
+  });
+
+  /// Usunięte wiadomości, rosnąco po czasie usunięcia.
+  Future<MessageChangesPage> deletedMessages(
+    String rid, {
+    required String cursor,
+    int count = 100,
+  });
+
+  /// Null, gdy wiadomość nie istnieje.
+  Future<Message?> message(String id);
+
+  /// Wysyła wiadomość z id nadanym przez klienta. Powtórzenie z tym samym id jest bezpieczne:
+  /// zwraca wiadomość już zapisaną na serwerze.
+  Future<Message> sendMessage({
+    required String id,
+    required String rid,
+    required String text,
+    String? threadId,
+    bool showInChannel = false,
+  });
+
+  Future<Message> updateMessage({
+    required String rid,
+    required String id,
+    required String text,
+  });
+
+  Future<void> deleteMessage({required String rid, required String id});
+
+  Future<void> react({
+    required String id,
+    required String emoji,
+    required bool add,
+  });
+
+  Future<void> markRead(String rid, {bool includeThreads = false});
+
+  Future<void> markUnread(String rid);
+
+  Future<void> setFavorite(String rid, {required bool favorite});
+
+  Future<void> hideRoom(String rid);
+
+  /// Tworzy rozmowę bezpośrednią albo otwiera istniejącą.
+  Future<Room> createDirectMessage(List<String> usernames);
+
+  /// Szybkie wyszukiwanie użytkowników i pokoi.
+  Future<({List<UserRef> users, List<Room> rooms})> spotlight(String query);
+
+  /// Role uprawnione do każdej operacji: `id uprawnienia -> role`.
+  Future<Map<String, Set<String>>> permissions();
+
+  Future<Map<String, UserPresence>> presence(Set<String> userIds);
+
+  Future<void> setStatus(UserPresence status, {String? text});
+
+  /// Zapisuje preferencje użytkownika na serwerze.
+  Future<void> setPreferences(Json preferences);
+}

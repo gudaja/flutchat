@@ -1,0 +1,73 @@
+{
+  "case": "att-video",
+  "description": "Upload wideo z opisem",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "REST GET /api/v1/chat.getMessage",
+  "message": {
+    "_id": "wkrQzWHMqhHtzfxPo",
+    "rid": "6b2ae109dc182f7c261753af",
+    "ts": "2026-12-22T20:44:34.611Z",
+    "msg": "",
+    "groupable": false,
+    "file": {
+      "_id": "6b2ae132dc182f7c2617540a",
+      "name": "video.mp4",
+      "type": "video/mp4",
+      "size": 5375,
+      "format": "",
+      "typeGroup": "video"
+    },
+    "files": [
+      {
+        "_id": "6b2ae132dc182f7c2617540a",
+        "name": "video.mp4",
+        "type": "video/mp4",
+        "size": 5375,
+        "format": "",
+        "typeGroup": "video"
+      }
+    ],
+    "attachments": [
+      {
+        "title": "video.mp4",
+        "title_link": "/file-upload/6b2ae132dc182f7c2617540a/video.mp4",
+        "title_link_download": true,
+        "video_url": "/file-upload/6b2ae132dc182f7c2617540a/video.mp4",
+        "video_type": "video/mp4",
+        "video_size": 5375,
+        "type": "file",
+        "description": "Wideo _testowe_",
+        "fileId": "6b2ae132dc182f7c2617540a",
+        "descriptionMd": [
+          {
+            "type": "PARAGRAPH",
+            "value": [
+              {
+                "type": "PLAIN_TEXT",
+                "value": "Wideo "
+              },
+              {
+                "type": "ITALIC",
+                "value": [
+                  {
+                    "type": "PLAIN_TEXT",
+                    "value": "testowe"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "u": {
+      "_id": "fug5fkrb3iymguexD",
+      "username": "r-features-u1",
+      "name": "Features One"
+    },
+    "_updatedAt": "2026-12-22T20:44:34.617Z",
+    "mentions": [],
+    "channels": [],
+    "urls": []
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "case": "md-spoiler-inline",
+  "description": "Spoiler inline",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "REST GET /api/v1/chat.getMessage",
+  "input": "Zakończenie: ||Bruce Willis nie żyje|| koniec",
+  "message": {
+    "_id": "rfeat-md-spoiler-inline",
+    "rid": "6b2ae109dc182f7c261753af",
+    "msg": "Zakończenie: ||Bruce Willis nie żyje|| koniec",
+    "ts": "2026-12-22T20:44:18.095Z",
+    "u": {
+      "_id": "fug5fkrb3iymguexD",
+      "username": "r-features-u1",
+      "name": "Features One"
+    },
+    "_updatedAt": "2026-12-22T20:44:18.099Z",
+    "md": [
+      {
+        "type": "PARAGRAPH",
+        "value": [
+          {
+            "type": "PLAIN_TEXT",
+            "value": "Zakończenie: "
+          },
+          {
+            "type": "SPOILER",
+            "value": [
+              {
+                "type": "PLAIN_TEXT",
+                "value": "Bruce Willis nie żyje"
+              }
+            ]
+          },
+          {
+            "type": "PLAIN_TEXT",
+            "value": " koniec"
+          }
+        ]
+      }
+    ],
+    "mentions": [],
+    "channels": [],
+    "urls": []
+  }
+}

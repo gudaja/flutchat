@@ -14,7 +14,7 @@
 # argumentach. Cele nie przerywają się nawzajem.
 #
 # Zmienne środowiskowe:
-#   FLUTTER  polecenie flutter (domyślnie `flutter` z PATH)
+#   FLUTTER  polecenie flutter (domyślnie wersja z .fvmrc, patrz tool/sdk.sh)
 
 set -uo pipefail
 
@@ -42,7 +42,8 @@ for t in "${targets[@]}"; do
 done
 targets=("${uniq[@]}")
 
-FLUTTER=${FLUTTER:-flutter}
+# shellcheck source=tool/sdk.sh
+source "$(dirname "${BASH_SOURCE[0]}")/sdk.sh"
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$root" || exit 2
 

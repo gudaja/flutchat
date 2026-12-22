@@ -1,0 +1,58 @@
+{
+  "case": "att-image",
+  "description": "Upload obrazka (rooms.media + rooms.mediaConfirm) z opisem markdown -> descriptionMd",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "REST GET /api/v1/chat.getMessage",
+  "message": {
+    "_id": "xd3hmexHBZEf64Fwt",
+    "rid": "6b2ae109dc182f7c261753af",
+    "ts": "2026-12-22T20:44:33.946Z",
+    "msg": "",
+    "groupable": false,
+    "file": {
+      "_id": "6b2ae131dc182f7c26175402",
+      "name": "img.png",
+      "type": "image/png",
+      "size": 446,
+      "format": "png",
+      "typeGroup": "image"
+    },
+    "files": [
+      {
+        "_id": "6b2ae131dc182f7c26175402",
+        "name": "img.png",
+        "type": "image/png",
+        "size": 446,
+        "format": "png",
+        "typeGroup": "image"
+      }
+    ],
+    "attachments": [
+      {
+        "title": "img.png",
+        "title_link": "/file-upload/6b2ae131dc182f7c26175402/img.png",
+        "title_link_download": true,
+        "image_dimensions": {
+          "width": 64,
+          "height": 48
+        },
+        "image_preview": "/9j/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAAYACADASIAAhEBAxEB/8QAFgABAQEAAAAAAAAAAAAAAAAAAAUH/8QAFhABAQEAAAAAAAAAAAAAAAAAABNh/8QAFgEBAQEAAAAAAAAAAAAAAAAAAAcG/8QAGREAAQUAAAAAAAAAAAAAAAAAAAMUFlFh/9oADAMBAAIRAxEAPwDBYEFaGEMVGTaaCPYSYEFaGEMJNoj2FWBAEQfLWWFkjQgQAfLWGSNH/9k=",
+        "image_url": "/file-upload/6b2ae131dc182f7c26175402/img.png",
+        "image_type": "image/png",
+        "image_size": 446,
+        "type": "file",
+        "image_alt": "Obrazek z *opisem*",
+        "fileId": "6b2ae131dc182f7c26175402"
+      }
+    ],
+    "u": {
+      "_id": "fug5fkrb3iymguexD",
+      "username": "r-features-u1",
+      "name": "Features One"
+    },
+    "_updatedAt": "2026-12-22T20:44:33.972Z",
+    "mentions": [],
+    "channels": [],
+    "urls": []
+  }
+}

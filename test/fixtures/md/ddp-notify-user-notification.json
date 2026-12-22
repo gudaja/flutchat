@@ -1,0 +1,34 @@
+{
+  "case": "ddp-notify-user-notification",
+  "description": "Ramka DDP stream-notify-user <uid>/notification (powiadomienie desktop/web przy wzmiance; payload bez md)",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "WebSocket sub stream-notify-user [uid/notification]",
+  "message": {
+    "msg": "changed",
+    "collection": "stream-notify-user",
+    "id": "id",
+    "fields": {
+      "eventName": "fug5fkrb3iymguexD/notification",
+      "args": [
+        {
+          "title": "#r-features-md",
+          "text": "r-features-u2: @r-features-u1 ping powiadomienia",
+          "payload": {
+            "_id": "Rk7NcZCF2sqtvrLat",
+            "rid": "6b2ae109dc182f7c261753af",
+            "sender": {
+              "_id": "3JdNdPc2DqvWERwt5",
+              "username": "r-features-u2",
+              "name": "Features Two"
+            },
+            "type": "c",
+            "message": {
+              "msg": "@r-features-u1 ping powiadomienia"
+            },
+            "name": "r-features-md"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "case": "reactions-starred",
+  "description": "Reakcje i gwiazdka (starred)",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "REST GET /api/v1/chat.getMessage",
+  "message": {
+    "_id": "rfeat-reacted",
+    "rid": "6b2ae109dc182f7c261753af",
+    "msg": "Zareaguj na mnie",
+    "ts": "2026-12-22T20:44:54.757Z",
+    "u": {
+      "_id": "fug5fkrb3iymguexD",
+      "username": "r-features-u1",
+      "name": "Features One"
+    },
+    "_updatedAt": "2026-12-22T20:44:54.882Z",
+    "md": [
+      {
+        "type": "PARAGRAPH",
+        "value": [
+          {
+            "type": "PLAIN_TEXT",
+            "value": "Zareaguj na mnie"
+          }
+        ]
+      }
+    ],
+    "mentions": [],
+    "channels": [],
+    "urls": [],
+    "reactions": {
+      ":thumbsup:": {
+        "usernames": [
+          "r-features-u1",
+          "r-features-u2"
+        ]
+      },
+      ":tada:": {
+        "usernames": [
+          "r-features-u2"
+        ]
+      }
+    },
+    "starred": [
+      {
+        "_id": "fug5fkrb3iymguexD"
+      }
+    ]
+  }
+}

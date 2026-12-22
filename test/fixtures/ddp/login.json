@@ -1,0 +1,136 @@
+{
+ "_description": "Metoda login (hasło sha-256 i resume), ramka added users po zalogowaniu, logout zamykający gniazdo 1002",
+ "_source": "Nagrane na żywo z Rocket.Chat 9.1.2 (2026-12-22), klient testowy node; tokeny usunięte, $date = ms od epoki (EJSON)",
+ "loginBadPassword": {
+  "msg": "result",
+  "id": "m1",
+  "error": {
+   "isClientSafe": true,
+   "errorType": "Meteor.Error",
+   "error": 401,
+   "reason": "User not found",
+   "message": "User not found [401]"
+  }
+ },
+ "loginBadResume": {
+  "msg": "result",
+  "id": "m2",
+  "error": {
+   "isClientSafe": true,
+   "errorType": "Meteor.Error",
+   "error": 401,
+   "reason": "User not found",
+   "message": "User not found [401]"
+  }
+ },
+ "loginPasswordResult": {
+  "msg": "result",
+  "id": "m3",
+  "result": {
+   "id": "HTvrmpuR8zmExoXdm",
+   "token": "<REDACTED>",
+   "tokenExpires": {
+    "$date": 1805748332331
+   },
+   "type": "password"
+  }
+ },
+ "afterLoginFrames": [
+  {
+   "msg": "updated",
+   "methods": [
+    "m2"
+   ]
+  },
+  {
+   "msg": "result",
+   "id": "m3",
+   "result": {
+    "id": "HTvrmpuR8zmExoXdm",
+    "token": "<REDACTED>",
+    "tokenExpires": {
+     "$date": 1805748332331
+    },
+    "type": "password"
+   }
+  },
+  {
+   "msg": "updated",
+   "methods": [
+    "m3"
+   ]
+  },
+  {
+   "msg": "added",
+   "collection": "users",
+   "id": "HTvrmpuR8zmExoXdm",
+   "fields": {
+    "_id": "HTvrmpuR8zmExoXdm",
+    "services": {},
+    "username": "r-ddp-u1",
+    "emails": [
+     {
+      "address": "r-ddp-u1@example.com",
+      "verified": true
+     }
+    ],
+    "name": "DDP u1",
+    "roles": [
+     "user"
+    ],
+    "active": true,
+    "_updatedAt": {
+     "$date": 1797972332328
+    },
+    "requirePasswordChange": false,
+    "settings": {}
+   }
+  }
+ ],
+ "loginResume": {
+  "msg": "result",
+  "id": "m5",
+  "result": {
+   "id": "HTvrmpuR8zmExoXdm",
+   "token": "<REDACTED>",
+   "tokenExpires": {
+    "$date": 1805748332331
+   },
+   "type": "resume"
+  }
+ },
+ "logoutFrames": [
+  {
+   "msg": "method",
+   "id": "m8",
+   "method": "logout",
+   "params": []
+  },
+  {
+   "msg": "result",
+   "id": "m8"
+  },
+  {
+   "msg": "updated",
+   "methods": [
+    "m8"
+   ]
+  },
+  {
+   "code": 1002,
+   "reason": "",
+   "t": 335
+  }
+ ],
+ "resumeWithLoggedOutToken": {
+  "msg": "result",
+  "id": "m9",
+  "error": {
+   "isClientSafe": true,
+   "errorType": "Meteor.Error",
+   "error": 401,
+   "reason": "User not found",
+   "message": "User not found [401]"
+  }
+ }
+}

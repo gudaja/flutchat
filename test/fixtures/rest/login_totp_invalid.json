@@ -1,0 +1,12 @@
+{
+  "success": false,
+  "error": "totp-invalid",
+  "details": {
+    "method": "totp",
+    "codeGenerated": false,
+    "availableMethods": [
+      "totp"
+    ]
+  },
+  "message": "TOTP Invalid"
+}

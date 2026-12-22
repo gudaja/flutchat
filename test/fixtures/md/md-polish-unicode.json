@@ -1,0 +1,38 @@
+{
+  "case": "md-polish-unicode",
+  "description": "Polskie znaki, RTL, emoji ZWJ",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "REST GET /api/v1/chat.getMessage",
+  "input": "Zażółć gęślą jaźń — مرحبا بالعالم — 👨‍👩‍👧",
+  "message": {
+    "_id": "rfeat-md-polish-unicode",
+    "rid": "6b2ae109dc182f7c261753af",
+    "msg": "Zażółć gęślą jaźń — مرحبا بالعالم — 👨‍👩‍👧",
+    "ts": "2026-12-22T20:44:18.753Z",
+    "u": {
+      "_id": "fug5fkrb3iymguexD",
+      "username": "r-features-u1",
+      "name": "Features One"
+    },
+    "_updatedAt": "2026-12-22T20:44:18.763Z",
+    "md": [
+      {
+        "type": "PARAGRAPH",
+        "value": [
+          {
+            "type": "PLAIN_TEXT",
+            "value": "Zażółć gęślą jaźń — مرحبا بالعالم — "
+          },
+          {
+            "type": "EMOJI",
+            "value": null,
+            "unicode": "👨‍👩‍👧"
+          }
+        ]
+      }
+    ],
+    "mentions": [],
+    "channels": [],
+    "urls": []
+  }
+}

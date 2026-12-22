@@ -1,0 +1,139 @@
+import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:rc_core/src/json.dart';
+import 'package:rc_core/src/models/message.dart';
+import 'package:rc_core/src/models/user.dart';
+
+part 'room.freezed.dart';
+part 'room.g.dart';
+
+/// Rodzaj pokoju (pole `t`).
+enum RoomType {
+  @JsonValue('c')
+  channel,
+  @JsonValue('p')
+  privateGroup,
+  @JsonValue('d')
+  direct,
+  @JsonValue('l')
+  omnichannel,
+  unknown,
+}
+
+/// Pokój z `rooms.get` i strumienia `rooms-changed`.
+@freezed
+abstract class Room with _$Room {
+  @RcDateConverter()
+  const factory Room({
+    @JsonKey(name: '_id') required String id,
+    @JsonKey(name: 't', unknownEnumValue: RoomType.unknown)
+    required RoomType type,
+    String? name,
+    @JsonKey(name: 'fname') String? friendlyName,
+    @JsonKey(name: 'u') UserRef? creator,
+    String? topic,
+    String? announcement,
+    String? description,
+    @Default(0) int usersCount,
+    @JsonKey(name: 'ro') @Default(false) bool readOnly,
+    @Default(false) bool reactWhenReadOnly,
+    @Default(false) bool archived,
+    @Default(false) bool broadcast,
+    @Default(false) bool encrypted,
+    @Default(<String>[]) List<String> muted,
+
+    /// Pokój nadrzędny, jeśli to dyskusja.
+    @JsonKey(name: 'prid') String? parentRoomId,
+    String? teamId,
+    @Default(false) bool teamMain,
+    String? avatarETag,
+
+    /// Uczestnicy rozmowy bezpośredniej.
+    @Default(<String>[]) List<String> uids,
+    @Default(<String>[]) List<String> usernames,
+    Message? lastMessage,
+    @JsonKey(name: 'lm') DateTime? lastMessageAt,
+    @JsonKey(name: '_updatedAt') DateTime? updatedAt,
+  }) = _Room;
+
+  factory Room.fromJson(Json json) => _$RoomFromJson(json);
+}
+
+/// Udział zalogowanego użytkownika w pokoju (`subscriptions.get`).
+@freezed
+abstract class Subscription with _$Subscription {
+  @RcDateConverter()
+  const factory Subscription({
+    @JsonKey(name: '_id') required String id,
+    required String rid,
+    @JsonKey(name: 't', unknownEnumValue: RoomType.unknown)
+    required RoomType type,
+    @Default('') String name,
+    @JsonKey(name: 'fname') String? friendlyName,
+
+    /// Fałsz oznacza pokój ukryty na liście.
+    @Default(true) bool open,
+
+    /// Są nowe wiadomości, nawet jeśli [unread] wynosi zero.
+    @Default(false) bool alert,
+    @Default(0) int unread,
+    @Default(0) int userMentions,
+    @Default(0) int groupMentions,
+    @JsonKey(name: 'tunread') @Default(<String>[]) List<String> unreadThreads,
+    @JsonKey(name: 'f') @Default(false) bool favorite,
+    @Default(<String>[]) List<String> roles,
+    @Default(false) bool hideUnreadStatus,
+    @Default(false) bool hideMentionStatus,
+    @Default(false) bool disableNotifications,
+    @Default(false) bool archived,
+    @Default(false) bool blocked,
+    @Default(false) bool blocker,
+    @JsonKey(name: 'ts') DateTime? joinedAt,
+    @JsonKey(name: 'ls') DateTime? lastSeen,
+    @JsonKey(name: 'lr') DateTime? lastReply,
+    @JsonKey(name: '_updatedAt') DateTime? updatedAt,
+  }) = _Subscription;
+
+  factory Subscription.fromJson(Json json) => _$SubscriptionFromJson(json);
+}
+
+/// Pozycja listy pokoi: subskrypcja połączona z pokojem.
+@freezed
+abstract class RoomEntry with _$RoomEntry {
+  const factory RoomEntry({required Subscription subscription, Room? room}) =
+      _RoomEntry;
+
+  const RoomEntry._();
+
+  String get rid => subscription.rid;
+  RoomType get type => subscription.type;
+
+  /// Tytuł pokoju. Rozmowy bezpośrednie pokazują nazwisko tylko przy `UI_Use_Real_Name`,
+  /// pozostałe zawsze nazwę przyjazną (dyskusje mają losowe `name`).
+  String title({required bool useRealName}) {
+    final friendly = subscription.friendlyName ?? '';
+    return friendly.isEmpty || (type == RoomType.direct && !useRealName)
+        ? subscription.name
+        : friendly;
+  }
+
+  bool get hasUnread =>
+      !subscription.hideUnreadStatus &&
+      (subscription.alert ||
+          subscription.unread > 0 ||
+          subscription.unreadThreads.isNotEmpty);
+
+  bool get hasMention =>
+      !subscription.hideMentionStatus &&
+      (subscription.userMentions > 0 || subscription.groupMentions > 0);
+
+  /// Czas do sortowania według aktywności.
+  DateTime get activityAt {
+    final base =
+        room?.lastMessageAt ??
+        subscription.joinedAt ??
+        subscription.updatedAt ??
+        DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
+    final reply = subscription.lastReply;
+    return reply != null && reply.isAfter(base) ? reply : base;
+  }
+}

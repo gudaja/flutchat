@@ -1,0 +1,225 @@
+{
+ "_description": "Dosynchronizowanie po rozłączeniu (chat.syncMessages, subscriptions.get, rooms.get), timeout bezczynności (4000), zamknięcia po unieważnieniu tokenu",
+ "_source": "Nagrane na żywo z Rocket.Chat 9.1.2 (2026-12-22), klient testowy node; tokeny usunięte, $date = ms od epoki (EJSON)",
+ "reconnect_gap_sync": {
+  "lastSeen": {
+   "_id": "bcdqrH6s5RqYgAcBJ",
+   "ts": {
+    "$date": 1797972840083
+   },
+   "_updatedAt": {
+    "$date": 1797972840089
+   }
+  },
+  "restWithDdpToken": 200,
+  "resume": {
+   "ok": true,
+   "type": "resume"
+  },
+  "framesBeforeResubscribe": 0,
+  "syncLastUpdate": {
+   "status": 200,
+   "updated": [
+    [
+     "s8ymmyYJZYtHkzYk4",
+     "gap 2",
+     "2026-12-22T20:54:00.921Z"
+    ],
+    [
+     "bcdqrH6s5RqYgAcBJ",
+     "before disconnect (edited in gap)",
+     "2026-12-22T20:54:00.946Z"
+    ]
+   ],
+   "deleted": [
+    {
+     "_id": "JbxqHjHs2vj2HDdDD",
+     "_deletedAt": "2026-12-22T20:54:00.959Z"
+    }
+   ]
+  },
+  "syncCursorUpdated": {
+   "status": 200,
+   "updated": [
+    [
+     "s8ymmyYJZYtHkzYk4",
+     "gap 2",
+     "2026-12-22T20:54:00.921Z"
+    ],
+    [
+     "bcdqrH6s5RqYgAcBJ",
+     "before disconnect (edited in gap)",
+     "2026-12-22T20:54:00.946Z"
+    ]
+   ],
+   "cursor": {
+    "next": null,
+    "previous": "1797972840921"
+   }
+  },
+  "syncCursorDeleted": {
+   "status": 200,
+   "deleted": [
+    {
+     "_id": "JbxqHjHs2vj2HDdDD",
+     "_deletedAt": "2026-12-22T20:54:00.959Z"
+    }
+   ],
+   "cursor": {
+    "next": null,
+    "previous": "1797972840959"
+   }
+  },
+  "subscriptionsGet": {
+   "status": 200,
+   "keys": [
+    "update",
+    "remove",
+    "success"
+   ],
+   "update": [],
+   "remove": []
+  },
+  "roomsGet": {
+   "status": 200,
+   "keys": [
+    "update",
+    "remove",
+    "success"
+   ],
+   "update": [
+    {
+     "_id": "6b2ae13bdc182f7c26175416",
+     "msgs": 48,
+     "_updatedAt": "2026-12-22T20:54:00.965Z"
+    }
+   ],
+   "remove": []
+  },
+  "ddpSubscriptionsGet": {
+   "keys": [
+    "update",
+    "remove"
+   ],
+   "update": 0,
+   "remove": 0
+  },
+  "syncMissingParams": {
+   "status": 400,
+   "body": {
+    "success": false,
+    "error": "The \"type\" or \"lastUpdate\" parameters must be provided [error-param-required]",
+    "errorType": "error-param-required"
+   }
+  }
+ },
+ "idle_timeout": {
+  "silent": [
+   {
+    "t": 29797,
+    "dir": "in",
+    "d": "ping"
+   },
+   {
+    "t": 59832,
+    "dir": "close",
+    "d": {
+     "code": 4000,
+     "reason": "TIMEOUT",
+     "t": 60317
+    }
+   }
+  ],
+  "polite": [
+   {
+    "t": 29876,
+    "dir": "in",
+    "d": "ping"
+   },
+   {
+    "t": 29876,
+    "dir": "out",
+    "d": "pong"
+   },
+   {
+    "t": 59880,
+    "dir": "in",
+    "d": "ping"
+   },
+   {
+    "t": 59880,
+    "dir": "out",
+    "d": "pong"
+   }
+  ],
+  "presenceSeenByWatcher": []
+ },
+ "users_logout_rest_closes_socket": {
+  "status": 200,
+  "framesOnLiveSocket": [
+   {
+    "msg": "ready",
+    "subs": [
+     "s10"
+    ]
+   },
+   {
+    "msg": "ready",
+    "subs": [
+     "s11"
+    ]
+   },
+   {
+    "code": 1005,
+    "reason": "",
+    "t": 2096
+   }
+  ],
+  "socketClosed": {
+   "code": 1005,
+   "reason": "",
+   "t": 2096
+  },
+  "methodAfter": {
+   "timeout": true
+  },
+  "resumeAfter": {
+   "isClientSafe": true,
+   "errorType": "Meteor.Error",
+   "error": 401,
+   "reason": "User not found",
+   "message": "User not found [401]"
+  }
+ },
+ "force_logout_e2e_reset": {
+  "status": 200,
+  "body": "{\"success\":true}",
+  "frames": [
+   {
+    "code": 1005,
+    "reason": "",
+    "t": 291
+   }
+  ],
+  "closed": {
+   "code": 1005,
+   "reason": "",
+   "t": 291
+  },
+  "resumeAfter": {
+   "isClientSafe": true,
+   "errorType": "Meteor.Error",
+   "error": 401,
+   "reason": "User not found",
+   "message": "User not found [401]"
+  },
+  "restTokenAfter": 401
+ },
+ "kicked_while_subscribed": {
+  "sub": "ready",
+  "framesAfterKick": [
+   "ready   ",
+   "changed stream-notify-user QdeztgZNTFxgqTa6s/subscriptions-changed removed"
+  ]
+ }
+}

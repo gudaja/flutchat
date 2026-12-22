@@ -1,0 +1,264 @@
+{
+ "_description": "stream-notify-logged: user-status, roles-change, updateAvatar, update/deleteCustomUserStatus, update/deleteEmojiCustom, Users:Deleted",
+ "_source": "Nagrane na żywo z Rocket.Chat 9.1.2 (2026-12-22), klient testowy node; tokeny usunięte, $date = ms od epoki (EJSON)",
+ "user-status": [
+  {
+   "msg": "changed",
+   "collection": "stream-notify-logged",
+   "id": "id",
+   "fields": {
+    "eventName": "user-status",
+    "args": [
+     [
+      "Rvpd7myyTobRNp26D",
+      "r-ddp-u2",
+      2,
+      "",
+      "DDP u2 929",
+      [
+       "user"
+      ],
+      null,
+      null
+     ]
+    ]
+   }
+  },
+  {
+   "msg": "changed",
+   "collection": "stream-notify-logged",
+   "id": "id",
+   "fields": {
+    "eventName": "user-status",
+    "args": [
+     [
+      "Rvpd7myyTobRNp26D",
+      "r-ddp-u2",
+      1,
+      "",
+      "DDP u2 929",
+      [
+       "user"
+      ],
+      null,
+      null
+     ]
+    ]
+   }
+  },
+  {
+   "msg": "changed",
+   "collection": "stream-notify-logged",
+   "id": "id",
+   "fields": {
+    "eventName": "user-status",
+    "args": [
+     [
+      "Rvpd7myyTobRNp26D",
+      "r-ddp-u2",
+      3,
+      "focus",
+      "DDP u2 929",
+      [
+       "user"
+      ],
+      "manual",
+      null
+     ]
+    ]
+   }
+  }
+ ],
+ "roles-change": [
+  {
+   "msg": "changed",
+   "collection": "stream-notify-logged",
+   "id": "id",
+   "fields": {
+    "eventName": "roles-change",
+    "args": [
+     {
+      "type": "added",
+      "_id": "moderator",
+      "u": {
+       "_id": "Rvpd7myyTobRNp26D",
+       "username": "r-ddp-u2",
+       "name": "DDP u1"
+      },
+      "scope": "6b2ae13bdc182f7c26175416"
+     }
+    ]
+   }
+  },
+  {
+   "msg": "changed",
+   "collection": "stream-notify-logged",
+   "id": "id",
+   "fields": {
+    "eventName": "roles-change",
+    "args": [
+     {
+      "type": "removed",
+      "_id": "moderator",
+      "u": {
+       "_id": "Rvpd7myyTobRNp26D",
+       "username": "r-ddp-u2",
+       "name": "DDP u2 929"
+      },
+      "scope": "6b2ae13bdc182f7c26175416"
+     }
+    ]
+   }
+  }
+ ],
+ "updateAvatar": [
+  {
+   "msg": "changed",
+   "collection": "stream-notify-logged",
+   "id": "id",
+   "fields": {
+    "eventName": "updateAvatar",
+    "args": [
+     {
+      "username": "r-ddp-u2",
+      "etag": "Bee22Rs85RujdF3o6"
+     }
+    ]
+   }
+  }
+ ],
+ "updateCustomUserStatus": [
+  {
+   "msg": "changed",
+   "collection": "stream-notify-logged",
+   "id": "id",
+   "fields": {
+    "eventName": "updateCustomUserStatus",
+    "args": [
+     {
+      "userStatusData": {
+       "name": "r-ddp-status",
+       "statusType": "busy",
+       "_id": "6b2ae30cdc182f7c2617562e"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "updateEmojiCustom": [
+  {
+   "msg": "changed",
+   "collection": "stream-notify-logged",
+   "id": "id",
+   "fields": {
+    "eventName": "updateEmojiCustom",
+    "args": [
+     {
+      "emojiData": {
+       "name": "r-ddp-emoji",
+       "aliases": [],
+       "extension": "png"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "msg": "changed",
+   "collection": "stream-notify-logged",
+   "id": "id",
+   "fields": {
+    "eventName": "updateEmojiCustom",
+    "args": [
+     {
+      "emojiData": {
+       "name": "r-ddp-emoji",
+       "aliases": [],
+       "extension": "png",
+       "newFile": true,
+       "_id": "6b2ae30ddc182f7c2617562f",
+       "etag": "a149af"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "deleteEmojiCustom": [
+  {
+   "msg": "changed",
+   "collection": "stream-notify-logged",
+   "id": "id",
+   "fields": {
+    "eventName": "deleteEmojiCustom",
+    "args": [
+     {
+      "emojiData": {
+       "_id": "6b2ae447dc182f7c26175737",
+       "name": "r-ddp-emoji2",
+       "aliases": [],
+       "extension": "png",
+       "_updatedAt": {
+        "$date": 1797973063451
+       },
+       "etag": "33c611"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "deleteCustomUserStatus": [
+  {
+   "msg": "changed",
+   "collection": "stream-notify-logged",
+   "id": "id",
+   "fields": {
+    "eventName": "deleteCustomUserStatus",
+    "args": [
+     {
+      "userStatusData": {
+       "_id": "6b2ae448dc182f7c26175738",
+       "name": "r-ddp-status2",
+       "statusType": "away",
+       "_updatedAt": {
+        "$date": 1797973064951
+       }
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "Users:Deleted": [
+  {
+   "msg": "changed",
+   "collection": "stream-notify-logged",
+   "id": "id",
+   "fields": {
+    "eventName": "Users:Deleted",
+    "args": [
+     {
+      "userId": "Rvpd7myyTobRNp26D",
+      "messageErasureType": "Delete"
+     }
+    ]
+   }
+  },
+  {
+   "msg": "changed",
+   "collection": "stream-notify-logged",
+   "id": "id",
+   "fields": {
+    "eventName": "Users:Deleted",
+    "args": [
+     {
+      "userId": "QdeztgZNTFxgqTa6s",
+      "messageErasureType": "Delete"
+     }
+    ]
+   }
+  }
+ ]
+}

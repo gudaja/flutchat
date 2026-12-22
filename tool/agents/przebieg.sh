@@ -4,7 +4,7 @@
 set -u
 N=$1 M=$2 T=$3 BASE=$4
 A=~/flutchat-agents W=$A/wt/$N L=$A/logi/$N.log SID=
-export PATH=$HOME/.local/bin:$HOME/fvm/versions/3.47.4/bin:$PATH
+export PATH=$HOME/.local/bin:$HOME/fvm/versions/3.50.3/bin:$PATH
 cd "$W" || exit 1
 
 krok() { # krok <etykieta> <tury> <plik promptu>

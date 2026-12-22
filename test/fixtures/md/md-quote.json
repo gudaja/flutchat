@@ -1,0 +1,65 @@
+{
+  "case": "md-quote",
+  "description": "Cytat wielolinijkowy",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "REST GET /api/v1/chat.getMessage",
+  "input": "> pierwsza linia\n> druga *linia*\nzwykły tekst",
+  "message": {
+    "_id": "rfeat-md-quote",
+    "rid": "6b2ae109dc182f7c261753af",
+    "msg": "> pierwsza linia\n> druga *linia*\nzwykły tekst",
+    "ts": "2026-12-22T20:44:17.858Z",
+    "u": {
+      "_id": "fug5fkrb3iymguexD",
+      "username": "r-features-u1",
+      "name": "Features One"
+    },
+    "_updatedAt": "2026-12-22T20:44:17.862Z",
+    "md": [
+      {
+        "type": "QUOTE",
+        "value": [
+          {
+            "type": "PARAGRAPH",
+            "value": [
+              {
+                "type": "PLAIN_TEXT",
+                "value": "pierwsza linia"
+              }
+            ]
+          },
+          {
+            "type": "PARAGRAPH",
+            "value": [
+              {
+                "type": "PLAIN_TEXT",
+                "value": "druga "
+              },
+              {
+                "type": "BOLD",
+                "value": [
+                  {
+                    "type": "PLAIN_TEXT",
+                    "value": "linia"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "PARAGRAPH",
+        "value": [
+          {
+            "type": "PLAIN_TEXT",
+            "value": "zwykły tekst"
+          }
+        ]
+      }
+    ],
+    "mentions": [],
+    "channels": [],
+    "urls": []
+  }
+}

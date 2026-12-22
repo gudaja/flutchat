@@ -1,0 +1,195 @@
+{
+  "messages": [
+    {
+      "_id": "6b2ae2ffdc182f7c26175622",
+      "t": "au",
+      "rid": "6b2ae19bdc182f7c26175497",
+      "ts": "2026-12-22T20:52:15.548Z",
+      "msg": "r-rest-u3",
+      "u": {
+        "_id": "tvz9qvyjeZygcYaNn",
+        "username": "r-rest-u2"
+      },
+      "groupable": false,
+      "_updatedAt": "2026-12-22T20:52:15.557Z"
+    },
+    {
+      "_id": "Q4xDFFMvRFt4pDSov",
+      "rid": "6b2ae19bdc182f7c26175497",
+      "ts": "2026-12-22T20:49:47.467Z",
+      "msg": "duży obrazek",
+      "groupable": false,
+      "file": {
+        "_id": "6b2ae26bdc182f7c2617556f",
+        "name": "r-rest-big.png",
+        "type": "image/png",
+        "size": 5150,
+        "format": "png",
+        "typeGroup": "image"
+      },
+      "files": [
+        {
+          "_id": "6b2ae26bdc182f7c2617556f",
+          "name": "r-rest-big.png",
+          "type": "image/png",
+          "size": 5150,
+          "format": "png",
+          "typeGroup": "image"
+        },
+        {
+          "_id": "6b2ae26bdc182f7c26175570",
+          "name": "thumb-r-rest-big.png",
+          "type": "image/png",
+          "size": 3333,
+          "format": "png",
+          "typeGroup": "thumb"
+        }
+      ],
+      "attachments": [
+        {
+          "title": "r-rest-big.png",
+          "title_link": "/file-upload/6b2ae26bdc182f7c2617556f/r-rest-big.png",
+          "title_link_download": true,
+          "image_dimensions": {
+            "width": 480,
+            "height": 360
+          },
+          "image_preview": "/9j/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAAYACADASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAf/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCUAUNOAAAAAAH/2Q==",
+          "image_url": "/file-upload/6b2ae26bdc182f7c26175570/r-rest-big.png",
+          "image_type": "image/png",
+          "image_size": 5150,
+          "type": "file",
+          "fileId": "6b2ae26bdc182f7c2617556f"
+        }
+      ],
+      "u": {
+        "_id": "dBzWQb3umnrbRBozb",
+        "username": "r-rest-u1",
+        "name": "REST r-rest-u1"
+      },
+      "_updatedAt": "2026-12-22T20:49:47.508Z",
+      "md": [
+        {
+          "type": "PARAGRAPH",
+          "value": [
+            {
+              "type": "PLAIN_TEXT",
+              "value": "duży obrazek"
+            }
+          ]
+        }
+      ],
+      "mentions": [],
+      "channels": [],
+      "urls": []
+    },
+    {
+      "_id": "8j7eEbCPQegCJamGr",
+      "rid": "6b2ae19bdc182f7c26175497",
+      "ts": "2026-12-22T20:49:32.886Z",
+      "msg": "again",
+      "groupable": false,
+      "file": {
+        "_id": "6b2ae25cdc182f7c26175557",
+        "name": "r-rest.txt",
+        "type": "text/plain",
+        "size": 5,
+        "format": "",
+        "typeGroup": "text"
+      },
+      "files": [
+        {
+          "_id": "6b2ae25cdc182f7c26175557",
+          "name": "r-rest.txt",
+          "type": "text/plain",
+          "size": 5,
+          "format": "",
+          "typeGroup": "text"
+        }
+      ],
+      "attachments": [
+        {
+          "title": "r-rest.txt",
+          "title_link": "/file-upload/6b2ae25cdc182f7c26175557/r-rest.txt",
+          "title_link_download": true,
+          "type": "file",
+          "format": "TXT",
+          "size": 5,
+          "fileId": "6b2ae25cdc182f7c26175557"
+        }
+      ],
+      "u": {
+        "_id": "dBzWQb3umnrbRBozb",
+        "username": "r-rest-u1",
+        "name": "REST r-rest-u1"
+      },
+      "_updatedAt": "2026-12-22T20:49:32.898Z",
+      "md": [
+        {
+          "type": "PARAGRAPH",
+          "value": [
+            {
+              "type": "PLAIN_TEXT",
+              "value": "again"
+            }
+          ]
+        }
+      ],
+      "mentions": [],
+      "channels": [],
+      "urls": []
+    },
+    {
+      "_id": "5PenFuWiHgXbdbwJ8",
+      "rid": "6b2ae19bdc182f7c26175497",
+      "ts": "2026-12-22T20:49:32.822Z",
+      "msg": "",
+      "tmid": "rrest79afee926569",
+      "groupable": false,
+      "file": {
+        "_id": "6b2ae25cdc182f7c26175557",
+        "name": "r-rest.txt",
+        "type": "text/plain",
+        "size": 5,
+        "format": "",
+        "typeGroup": "text"
+      },
+      "files": [
+        {
+          "_id": "6b2ae25cdc182f7c26175557",
+          "name": "r-rest.txt",
+          "type": "text/plain",
+          "size": 5,
+          "format": "",
+          "typeGroup": "text"
+        }
+      ],
+      "attachments": [
+        {
+          "title": "r-rest.txt",
+          "title_link": "/file-upload/6b2ae25cdc182f7c26175557/r-rest.txt",
+          "title_link_download": true,
+          "type": "file",
+          "format": "TXT",
+          "size": 5,
+          "fileId": "6b2ae25cdc182f7c26175557"
+        }
+      ],
+      "u": {
+        "_id": "dBzWQb3umnrbRBozb",
+        "username": "r-rest-u1",
+        "name": "REST r-rest-u1"
+      },
+      "_updatedAt": "2026-12-22T20:49:32.847Z",
+      "mentions": [],
+      "channels": [],
+      "urls": []
+    }
+  ],
+  "cursor": {
+    "next": null,
+    "previous": "1797972572822"
+  },
+  "unreadNotLoaded": 0,
+  "success": true
+}

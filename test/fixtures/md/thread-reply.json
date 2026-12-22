@@ -1,0 +1,33 @@
+{
+  "case": "thread-reply",
+  "description": "Odpowiedź w wątku (tmid), niewidoczna w channels.history",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "REST GET /api/v1/chat.getMessage",
+  "message": {
+    "_id": "rfeat-thread-reply1",
+    "rid": "6b2ae109dc182f7c261753af",
+    "msg": "Odpowiedź w wątku",
+    "tmid": "rfeat-thread-root",
+    "ts": "2026-12-22T20:44:54.500Z",
+    "u": {
+      "_id": "3JdNdPc2DqvWERwt5",
+      "username": "r-features-u2",
+      "name": "Features Two"
+    },
+    "_updatedAt": "2026-12-22T20:44:54.515Z",
+    "md": [
+      {
+        "type": "PARAGRAPH",
+        "value": [
+          {
+            "type": "PLAIN_TEXT",
+            "value": "Odpowiedź w wątku"
+          }
+        ]
+      }
+    ],
+    "mentions": [],
+    "channels": [],
+    "urls": []
+  }
+}

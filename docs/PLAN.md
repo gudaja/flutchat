@@ -45,7 +45,7 @@ Zadania z jednej fali nie dzielą plików. Kolejna fala rusza po scaleniu poprze
 | Zadanie | Zakres | Backlog |
 |---|---|---|
 | f0-narzedzia (gotowe) | bramka i budowanie | INF-04 |
-| f0-szkielet | Flutter 3.50.3, pakiety, `rc_core` z modelami i kontraktami | INF-05 |
+| f0-szkielet (gotowe) | Flutter 3.50.3, pakiety, `rc_core` z modelami i kontraktami | INF-05 |
 
 ### Fala 1: fundament (równolegle)
 | Zadanie | Zakres plików | Backlog | Gdzie |

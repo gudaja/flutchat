@@ -1,0 +1,98 @@
+{
+ "_description": "stream-notify-room: user-activity (start i stop), deleteMessage, deleteMessageBulk (rooms.cleanHistory)",
+ "_source": "Nagrane na żywo z Rocket.Chat 9.1.2 (2026-12-22), klient testowy node; tokeny usunięte, $date = ms od epoki (EJSON)",
+ "user_activity": [
+  {
+   "msg": "changed",
+   "collection": "stream-notify-room",
+   "id": "id",
+   "fields": {
+    "eventName": "6b2ae13bdc182f7c26175416/user-activity",
+    "args": [
+     "r-ddp-u2",
+     [
+      "user-typing"
+     ],
+     {}
+    ]
+   }
+  },
+  {
+   "msg": "changed",
+   "collection": "stream-notify-room",
+   "id": "id",
+   "fields": {
+    "eventName": "6b2ae13bdc182f7c26175416/user-activity",
+    "args": [
+     "r-ddp-u2",
+     [],
+     {}
+    ]
+   }
+  }
+ ],
+ "user_activity_write_method": {
+  "msg": "method",
+  "id": "m1",
+  "method": "stream-notify-room",
+  "params": [
+   "<rid>/user-activity",
+   "<username>",
+   [
+    "user-typing"
+   ],
+   {}
+  ]
+ },
+ "user_activity_write_result": {
+  "msg": "result",
+  "id": "m1"
+ },
+ "deleteMessage": [
+  {
+   "msg": "changed",
+   "collection": "stream-notify-room",
+   "id": "id",
+   "fields": {
+    "eventName": "6b2ae13bdc182f7c26175416/deleteMessage",
+    "args": [
+     {
+      "_id": "wggLa67d4sLKrp2ut"
+     }
+    ]
+   }
+  }
+ ],
+ "deleteMessageBulk": [
+  {
+   "msg": "changed",
+   "collection": "stream-notify-room",
+   "id": "id",
+   "fields": {
+    "eventName": "6b2ae13bdc182f7c26175416/deleteMessageBulk",
+    "args": [
+     {
+      "rid": "6b2ae13bdc182f7c26175416",
+      "excludePinned": true,
+      "ignoreDiscussion": false,
+      "ts": {
+       "$gt": {
+        "$date": 1797972606929
+       },
+       "$lt": {
+        "$date": 1797972678259
+       }
+      },
+      "users": [],
+      "ids": [
+       "8dBQSo8kRSLMYm4oz",
+       "xtnsFNBs23FNWcXA7",
+       "4ZvaLmiJ9bib3KTYf",
+       "6b2ae2c2dc182f7c261755ee"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

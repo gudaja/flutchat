@@ -1,0 +1,14 @@
+name: rc_realtime
+description: Klient DDP (WebSocket) Rocket.Chat.
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  rc_core: any
+  web_socket_channel: ^3.0.3
+
+dev_dependencies:
+  test: any

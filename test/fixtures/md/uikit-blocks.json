@@ -1,0 +1,98 @@
+{
+  "case": "uikit-blocks",
+  "description": "Wiadomość z blokami UiKit (blocks), msg pusty, brak md",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "REST GET /api/v1/chat.getMessage",
+  "message": {
+    "_id": "rfeat-blocks",
+    "rid": "6b2ae109dc182f7c261753af",
+    "msg": "",
+    "blocks": [
+      {
+        "type": "section",
+        "text": {
+          "type": "mrkdwn",
+          "text": "*Ankieta*: wybierz opcję"
+        },
+        "accessory": {
+          "type": "button",
+          "text": {
+            "type": "plain_text",
+            "text": "Info"
+          },
+          "actionId": "info",
+          "blockId": "b1",
+          "appId": "fake-app",
+          "value": "x"
+        }
+      },
+      {
+        "type": "divider"
+      },
+      {
+        "type": "context",
+        "elements": [
+          {
+            "type": "plain_text",
+            "text": "Kontekst"
+          },
+          {
+            "type": "mrkdwn",
+            "text": "_mrkdwn_"
+          }
+        ]
+      },
+      {
+        "type": "actions",
+        "elements": [
+          {
+            "type": "button",
+            "text": {
+              "type": "plain_text",
+              "text": "Tak"
+            },
+            "style": "primary",
+            "actionId": "yes",
+            "appId": "fake-app",
+            "blockId": "b2",
+            "value": "1"
+          },
+          {
+            "type": "static_select",
+            "placeholder": {
+              "type": "plain_text",
+              "text": "Wybierz"
+            },
+            "actionId": "sel",
+            "appId": "fake-app",
+            "blockId": "b2",
+            "options": [
+              {
+                "text": {
+                  "type": "plain_text",
+                  "text": "A"
+                },
+                "value": "a"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": "image",
+        "imageUrl": "https://example.com/i.png",
+        "altText": "obraz"
+      }
+    ],
+    "ts": "2026-12-22T20:44:55.006Z",
+    "u": {
+      "_id": "fug5fkrb3iymguexD",
+      "username": "r-features-u1",
+      "name": "Features One"
+    },
+    "_updatedAt": "2026-12-22T20:44:55.021Z",
+    "mentions": [],
+    "channels": [],
+    "urls": []
+  }
+}

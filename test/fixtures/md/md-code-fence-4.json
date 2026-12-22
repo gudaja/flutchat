@@ -1,0 +1,51 @@
+{
+  "case": "md-code-fence-4",
+  "description": "Fence z 4 backtickami zawierający ```",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "REST GET /api/v1/chat.getMessage",
+  "input": "````md\n```js\nx\n```\n````",
+  "message": {
+    "_id": "rfeat-md-code-fence-4",
+    "rid": "6b2ae109dc182f7c261753af",
+    "msg": "````md\n```js\nx\n```\n````",
+    "ts": "2026-12-22T20:44:17.791Z",
+    "u": {
+      "_id": "fug5fkrb3iymguexD",
+      "username": "r-features-u1",
+      "name": "Features One"
+    },
+    "_updatedAt": "2026-12-22T20:44:17.793Z",
+    "md": [
+      {
+        "type": "CODE",
+        "language": "md",
+        "value": [
+          {
+            "type": "CODE_LINE",
+            "value": {
+              "type": "PLAIN_TEXT",
+              "value": "```js"
+            }
+          },
+          {
+            "type": "CODE_LINE",
+            "value": {
+              "type": "PLAIN_TEXT",
+              "value": "x"
+            }
+          },
+          {
+            "type": "CODE_LINE",
+            "value": {
+              "type": "PLAIN_TEXT",
+              "value": "```"
+            }
+          }
+        ]
+      }
+    ],
+    "mentions": [],
+    "channels": [],
+    "urls": []
+  }
+}

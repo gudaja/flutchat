@@ -1,0 +1,40 @@
+{
+  "case": "md-plain",
+  "description": "Zwykły tekst",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "REST GET /api/v1/chat.getMessage",
+  "input": "Zwykły tekst bez formatowania",
+  "message": {
+    "_id": "rfeat-md-plain",
+    "rid": "6b2ae109dc182f7c261753af",
+    "msg": "Zwykły tekst bez formatowania",
+    "ts": "2026-12-22T20:44:17.688Z",
+    "u": {
+      "_id": "fug5fkrb3iymguexD",
+      "username": "r-features-u1",
+      "name": "Features One"
+    },
+    "_updatedAt": "2026-12-22T20:45:55.008Z",
+    "md": [
+      {
+        "type": "PARAGRAPH",
+        "value": [
+          {
+            "type": "PLAIN_TEXT",
+            "value": "Zwykły tekst bez formatowania"
+          }
+        ]
+      }
+    ],
+    "mentions": [],
+    "channels": [],
+    "urls": [],
+    "reactions": {
+      ":eyes:": {
+        "usernames": [
+          "r-features-u1"
+        ]
+      }
+    }
+  }
+}

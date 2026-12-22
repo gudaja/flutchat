@@ -1,0 +1,45 @@
+{
+  "case": "md-katex",
+  "description": "KaTeX inline \\( \\) i blok \\[ \\] (parenthesis=true, dollar=false)",
+  "server": "Rocket.Chat 9.1.2 CE",
+  "source": "REST GET /api/v1/chat.getMessage",
+  "input": "Wzór \\(x^2 + y^2\\) i $a+b$\n\\[\n\\int_0^1 x\\,dx\n\\]",
+  "message": {
+    "_id": "rfeat-md-katex",
+    "rid": "6b2ae109dc182f7c261753af",
+    "msg": "Wzór \\(x^2 + y^2\\) i $a+b$\n\\[\n\\int_0^1 x\\,dx\n\\]",
+    "ts": "2026-12-22T20:44:18.564Z",
+    "u": {
+      "_id": "fug5fkrb3iymguexD",
+      "username": "r-features-u1",
+      "name": "Features One"
+    },
+    "_updatedAt": "2026-12-22T20:44:18.583Z",
+    "md": [
+      {
+        "type": "PARAGRAPH",
+        "value": [
+          {
+            "type": "PLAIN_TEXT",
+            "value": "Wzór "
+          },
+          {
+            "type": "INLINE_KATEX",
+            "value": "x^2 + y^2"
+          },
+          {
+            "type": "PLAIN_TEXT",
+            "value": " i $a+b$"
+          }
+        ]
+      },
+      {
+        "type": "KATEX",
+        "value": "\n\\int_0^1 x\\,dx\n"
+      }
+    ],
+    "mentions": [],
+    "channels": [],
+    "urls": []
+  }
+}
