@@ -3,6 +3,7 @@ import 'package:flutchat/src/app/widgets.dart';
 import 'package:flutchat/src/server/server_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:rc_ui/rc_ui.dart';
 
 /// Wybór serwera. Po udanym sprawdzeniu przekierowanie prowadzi do logowania.
 class ServerPage extends StatefulWidget {
@@ -54,10 +55,10 @@ class _ServerPageState extends State<ServerPage> {
                   ),
                   onSubmitted: (_) => _submit(),
                 ),
-                const SizedBox(height: 16),
+                SizedBox(height: RcMetrics.of(context).spacing(16)),
                 if (failure != null) ...[
                   ErrorText(failureMessage(l10n, failure)),
-                  const SizedBox(height: 16),
+                  SizedBox(height: RcMetrics.of(context).spacing(16)),
                 ],
                 FilledButton(
                   onPressed: checking ? null : _submit,
@@ -66,7 +67,7 @@ class _ServerPageState extends State<ServerPage> {
                   ),
                 ),
                 if (checking) ...[
-                  const SizedBox(height: 16),
+                  SizedBox(height: RcMetrics.of(context).spacing(16)),
                   const LinearProgressIndicator(),
                 ],
               ],

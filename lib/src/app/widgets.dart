@@ -2,6 +2,7 @@ import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/session/session_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:rc_ui/rc_ui.dart';
 
 /// Wąska kolumna formularza na środku ekranu, przewijana na małych oknach.
 class FormColumn extends StatelessWidget {
@@ -16,7 +17,7 @@ class FormColumn extends StatelessWidget {
   Widget build(BuildContext context) => SafeArea(
     child: Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+        padding: EdgeInsets.all(RcMetrics.of(context).spacing(24)),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: maxWidth),
           child: Column(
@@ -40,7 +41,8 @@ class ErrorText extends StatelessWidget {
     liveRegion: true,
     child: Text(
       text,
-      style: TextStyle(color: Theme.of(context).colorScheme.error),
+      style: RcTypography.of(context).p2
+          .copyWith(color: Theme.of(context).colorScheme.error),
     ),
   );
 }

@@ -2,43 +2,44 @@ import 'package:flutchat/src/app/theme.dart';
 import 'package:flutchat/src/storage/settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:rc_ui/rc_ui.dart';
 
 void main() {
-  test('jasny i ciemny są stałe', () {
-    final light = themesFor(AppThemeMode.light);
-    expect(light.themeMode, ThemeMode.light);
-    expect(light.theme.brightness, Brightness.light);
-    expect(light.highContrastTheme, isNull);
+  RcColors colorsOf(ThemeData? theme) => theme!.extension<RcColors>()!;
 
-    final dark = themesFor(AppThemeMode.dark);
-    expect(dark.themeMode, ThemeMode.dark);
-    expect(dark.darkTheme!.brightness, Brightness.dark);
-  });
-
-  test('systemowy idzie za systemem, łącznie z wysokim kontrastem', () {
+  test('systemowy: jasny, ciemny i wysoki kontrast według systemu', () {
     final system = themesFor(AppThemeMode.system);
     expect(system.themeMode, ThemeMode.system);
-    expect(system.highContrastTheme, isNotNull);
-    expect(system.highContrastDarkTheme, isNotNull);
+    expect(colorsOf(system.theme), RcThemes.light().colors);
+    expect(colorsOf(system.darkTheme), RcThemes.dark().colors);
+    expect(colorsOf(system.highContrastTheme), RcThemes.highContrast().colors);
   });
 
-  test('wysoki kontrast mocniej odróżnia tekst od tła', () {
-    double contrast(ThemeData theme) {
-      final scheme = theme.colorScheme;
-      final a = scheme.onSurfaceVariant.computeLuminance();
-      final b = scheme.surface.computeLuminance();
-      return (a > b ? a + 0.05 : b + 0.05) / (a > b ? b + 0.05 : a + 0.05);
-    }
+  for (final (mode, bundle, themeMode) in [
+    (AppThemeMode.light, RcThemes.light(), ThemeMode.light),
+    (AppThemeMode.dark, RcThemes.dark(), ThemeMode.dark),
+    (AppThemeMode.highContrast, RcThemes.highContrast(), ThemeMode.light),
+    (AppThemeMode.black, RcThemes.black(), ThemeMode.dark),
+  ]) {
+    test('${mode.name} nie zależy od ustawień systemu', () {
+      final themes = themesFor(mode);
+      expect(themes.themeMode, themeMode);
+      expect(colorsOf(themes.theme), bundle.colors);
+      expect(colorsOf(themes.darkTheme), bundle.colors);
+      expect(themes.highContrastTheme, isNull);
+    });
+  }
 
-    final normal = themesFor(AppThemeMode.light).theme;
-    final high = themesFor(AppThemeMode.highContrast);
-    expect(contrast(high.theme), greaterThan(contrast(normal)));
-    expect(high.darkTheme!.brightness, Brightness.dark);
-  });
-
-  test('czarny ma czarne tło', () {
-    final black = themesFor(AppThemeMode.black);
-    expect(black.themeMode, ThemeMode.dark);
-    expect(black.darkTheme!.colorScheme.surface, const Color(0xFF000000));
+  test('telefon ma większe cele dotykowe niż komputer', () {
+    double target(TargetPlatform platform) => themesFor(
+      AppThemeMode.light,
+      platform: platform,
+    ).theme.extension<RcMetrics>()!.minTapTarget;
+    expect(
+      target(TargetPlatform.android),
+      greaterThan(target(TargetPlatform.linux)),
+    );
+    expect(target(TargetPlatform.iOS), target(TargetPlatform.android));
+    expect(target(TargetPlatform.windows), target(TargetPlatform.linux));
   });
 }

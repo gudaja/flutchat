@@ -15,7 +15,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 - [x] **INF-03** Zlecanie zadań agentom na drugim komputerze
 - [x] **INF-04** Bramka jakości `tool/check.sh` i budowanie `tool/build.sh`
 - [x] **INF-05** Flutter 3.50.3, podział na pakiety i wspólne kontrakty
-- [ ] **INF-06** System motywów: tokeny, jasny, ciemny, wysoki kontrast, czarny
+- [x] **INF-06** System motywów: tokeny, jasny, ciemny, wysoki kontrast, czarny
 - [ ] **INF-07** Podstawowe komponenty UI o wyglądzie podobnym do oryginału
 - [x] **INF-08** Szkielet aplikacji: nawigacja, układ na telefon i komputer, język polski i angielski
 - [x] **INF-09** CI na GitHubie: bramka i budowanie

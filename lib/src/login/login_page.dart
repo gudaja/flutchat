@@ -7,6 +7,7 @@ import 'package:flutchat/src/session/session_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/rc_core.dart';
+import 'package:rc_ui/rc_ui.dart';
 
 /// Logowanie na wybranym serwerze. Po wejściu na konto przekierowanie prowadzi do listy pokoi.
 class LoginPage extends StatelessWidget {
@@ -61,7 +62,7 @@ class _LoginView extends StatelessWidget {
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 Text(server.baseUrl.toString()),
-                const SizedBox(height: 24),
+                SizedBox(height: RcMetrics.of(context).spacing(24)),
                 if (step == LoginStep.twoFactor)
                   const _TwoFactorForm()
                 else
@@ -126,7 +127,7 @@ class _CredentialsFormState extends State<_CredentialsForm> {
             ),
             onSubmitted: (_) => _passwordFocus.requestFocus(),
           ),
-          const SizedBox(height: 16),
+          SizedBox(height: RcMetrics.of(context).spacing(16)),
           TextField(
             controller: _password,
             focusNode: _passwordFocus,
@@ -148,20 +149,20 @@ class _CredentialsFormState extends State<_CredentialsForm> {
             ),
             onSubmitted: (_) => _submit(),
           ),
-          const SizedBox(height: 16),
+          SizedBox(height: RcMetrics.of(context).spacing(16)),
           if (failure != null) ...[
             ErrorText(failureMessage(l10n, failure)),
-            const SizedBox(height: 16),
+            SizedBox(height: RcMetrics.of(context).spacing(16)),
           ],
           FilledButton(
             onPressed: state.busy ? null : _submit,
             child: Text(l10n.loginSubmit),
           ),
           if (state.busy) ...[
-            const SizedBox(height: 16),
+            SizedBox(height: RcMetrics.of(context).spacing(16)),
             const LinearProgressIndicator(),
           ],
-          const SizedBox(height: 8),
+          SizedBox(height: RcMetrics.of(context).spacing(8)),
           TextButton(
             onPressed: state.busy
                 ? null
@@ -214,7 +215,7 @@ class _TwoFactorFormState extends State<_TwoFactorForm> {
             TwoFactorMethod.password => l10n.twoFactorPassword,
             _ => l10n.twoFactorTotp,
           }),
-          const SizedBox(height: 16),
+          SizedBox(height: RcMetrics.of(context).spacing(16)),
           TextField(
             controller: _code,
             autofocus: true,
@@ -239,20 +240,20 @@ class _TwoFactorFormState extends State<_TwoFactorForm> {
             ),
             onSubmitted: (_) => _submit(),
           ),
-          const SizedBox(height: 16),
+          SizedBox(height: RcMetrics.of(context).spacing(16)),
           if (failure != null) ...[
             ErrorText(failureMessage(l10n, failure)),
-            const SizedBox(height: 16),
+            SizedBox(height: RcMetrics.of(context).spacing(16)),
           ],
           FilledButton(
             onPressed: state.busy ? null : _submit,
             child: Text(l10n.twoFactorVerify),
           ),
           if (state.busy) ...[
-            const SizedBox(height: 16),
+            SizedBox(height: RcMetrics.of(context).spacing(16)),
             const LinearProgressIndicator(),
           ],
-          const SizedBox(height: 8),
+          SizedBox(height: RcMetrics.of(context).spacing(8)),
           if (state.method == TwoFactorMethod.email)
             TextButton(
               onPressed: state.busy ? null : cubit.resendCode,

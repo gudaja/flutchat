@@ -116,8 +116,10 @@ class _FlutchatAppState extends State<FlutchatApp> {
               theme: themes.theme,
               darkTheme: themes.darkTheme,
               highContrastTheme: themes.highContrastTheme,
-              highContrastDarkTheme: themes.highContrastDarkTheme,
               themeMode: themes.themeMode,
+              themeAnimationDuration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : kThemeAnimationDuration,
               locale: language == null ? null : Locale(language),
               supportedLocales: AppLocalizations.supportedLocales,
               localizationsDelegates: const [

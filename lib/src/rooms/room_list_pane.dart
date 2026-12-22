@@ -9,6 +9,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/rc_core.dart';
+import 'package:rc_ui/rc_ui.dart';
 
 /// Lista pokoi z wyszukiwaniem, sekcją nieprzeczytanych i menu konta.
 class RoomListPane extends StatefulWidget {
@@ -59,6 +60,7 @@ class _RoomListPaneState extends State<RoomListPane> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final metrics = RcMetrics.of(context);
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyF, control: true):
@@ -86,7 +88,12 @@ class _RoomListPaneState extends State<RoomListPane> {
           children: [
             const SessionNotices(),
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+              padding: EdgeInsets.fromLTRB(
+                metrics.spacing(12),
+                metrics.spacing(8),
+                metrics.spacing(12),
+                metrics.spacing(4),
+              ),
               child: TextField(
                 controller: _query,
                 focusNode: _searchFocus,
@@ -169,10 +176,16 @@ class _SectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final metrics = RcMetrics.of(context);
     return Semantics(
       header: true,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+        padding: EdgeInsets.fromLTRB(
+          metrics.spacing(16),
+          metrics.spacing(12),
+          metrics.spacing(16),
+          metrics.spacing(4),
+        ),
         child: Text(
           text,
           style: theme.textTheme.labelLarge?.copyWith(
