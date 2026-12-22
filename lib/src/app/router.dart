@@ -1,0 +1,75 @@
+import 'dart:async';
+
+import 'package:flutchat/src/app/routes.dart';
+import 'package:flutchat/src/app/start_page.dart';
+import 'package:flutchat/src/login/login_page.dart';
+import 'package:flutchat/src/rooms/room_page.dart';
+import 'package:flutchat/src/rooms/rooms_shell.dart';
+import 'package:flutchat/src/server/server_cubit.dart';
+import 'package:flutchat/src/server/server_page.dart';
+import 'package:flutchat/src/session/session_cubit.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Nawigacja aplikacji; przekierowania liczy [sessionRedirect] przy każdej zmianie sesji
+/// albo serwera.
+GoRouter createRouter({
+  required SessionCubit session,
+  required ServerCubit server,
+  String initialLocation = Routes.rooms,
+}) => GoRouter(
+  initialLocation: initialLocation,
+  refreshListenable: _CubitsListenable([session, server]),
+  redirect: (context, state) => sessionRedirect(
+    status: session.state.status,
+    serverReady: server.state.status == ServerStatus.ready,
+    location: state.uri,
+  ),
+  routes: [
+    GoRoute(path: '/', redirect: (_, _) => Routes.rooms),
+    GoRoute(path: Routes.start, builder: (_, _) => const StartPage()),
+    GoRoute(path: Routes.server, builder: (_, _) => const ServerPage()),
+    GoRoute(path: Routes.login, builder: (_, _) => const LoginPage()),
+    ShellRoute(
+      builder: (context, state, child) =>
+          RoomsShell(selectedRid: state.pathParameters['rid'], child: child),
+      routes: [
+        GoRoute(
+          path: Routes.rooms,
+          pageBuilder: (_, state) =>
+              NoTransitionPage(key: state.pageKey, child: const RoomsHome()),
+        ),
+        GoRoute(
+          path: Routes.roomPattern,
+          pageBuilder: (_, state) {
+            final rid = state.pathParameters['rid'] ?? '';
+            return NoTransitionPage(
+              key: state.pageKey,
+              child: RoomPage(key: ValueKey(rid), rid: rid),
+            );
+          },
+        ),
+      ],
+    ),
+  ],
+);
+
+/// Powiadamia router o każdej zmianie stanu podanych cubitów.
+class _CubitsListenable extends ChangeNotifier {
+  _CubitsListenable(List<BlocBase<Object?>> cubits) {
+    for (final cubit in cubits) {
+      _subscriptions.add(cubit.stream.listen((_) => notifyListeners()));
+    }
+  }
+
+  final _subscriptions = <StreamSubscription<Object?>>[];
+
+  @override
+  void dispose() {
+    for (final subscription in _subscriptions) {
+      unawaited(subscription.cancel());
+    }
+    super.dispose();
+  }
+}
