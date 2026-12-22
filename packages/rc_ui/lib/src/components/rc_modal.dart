@@ -202,17 +202,30 @@ class _ModalLayout extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final m = RcMetrics.of(context);
-    if (MediaQuery.sizeOf(context).width < RcBreakpoints.sm) return child;
     final margin = m.modalMarginNarrow;
-    return SafeArea(
-      child: Center(
-        child: Padding(
-          padding: EdgeInsets.all(margin),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: m.modalWidth - 2 * margin),
-            child: child,
-          ),
-        ),
+    final layout = MediaQuery.sizeOf(context).width < RcBreakpoints.sm
+        ? child
+        : SafeArea(
+            child: Center(
+              child: Padding(
+                padding: EdgeInsets.all(margin),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: m.modalWidth - 2 * margin,
+                  ),
+                  child: child,
+                ),
+              ),
+            ),
+          );
+    // Trasa okna nie omija klawiatury ekranowej sama: bez tego pola
+    // i przyciski okna lądowałyby pod nią.
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: MediaQuery.removeViewInsets(
+        context: context,
+        removeBottom: true,
+        child: layout,
       ),
     );
   }

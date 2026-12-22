@@ -164,6 +164,39 @@ void main() {
       expect(create.bottom, 844 - 24, reason: 'przyciski przy dolnej krawędzi');
     });
 
+    for (final (size, wide) in [
+      (const Size(390, 844), false),
+      (const Size(1024, 768), true),
+    ]) {
+      testWidgets(
+        'klawiatura ekranowa nie zasłania okna (${size.width.toInt()})',
+        (tester) async {
+          await _pump(
+            tester,
+            _Screen(results: _results()),
+            size: size,
+            metrics: RcMetrics.touch(),
+          );
+          await _open(tester);
+          const keyboard = 400.0;
+          tester.view.viewInsets = const FakeViewPadding(bottom: keyboard);
+          addTearDown(tester.view.resetViewInsets);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          final visible = size.height - keyboard;
+          final rect = tester.getRect(_modal);
+          expect(
+            rect.bottom,
+            lessThanOrEqualTo(wide ? visible - 16 : visible),
+            reason: 'okno kończy się nad klawiaturą',
+          );
+          final create = tester.getRect(find.text('Utwórz'));
+          expect(create.bottom, lessThanOrEqualTo(visible));
+          expect(find.text('Utwórz').hitTestable(), findsOneWidget);
+        },
+      );
+    }
+
     testWidgets('długa treść przewija się, przyciski zostają widoczne', (
       tester,
     ) async {
