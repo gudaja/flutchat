@@ -59,6 +59,9 @@ class LocalStore {
 
   Stream<Set<String>?> get messageChanges => _messageChanges.stream;
 
+  /// Czy dane usunięto ([wipe]); wtedy zapisy trzeba pominąć.
+  bool get isWiped => _wiped;
+
   void _notify(Set<String> rids) {
     if (rids.isNotEmpty && !_messageChanges.isClosed) {
       _messageChanges.add(rids);
