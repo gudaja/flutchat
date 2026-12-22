@@ -1,0 +1,129 @@
+import 'dart:async';
+
+import 'package:flutchat/src/rooms/search_key.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:rc_core/rc_core.dart';
+
+enum RoomListStatus { loading, ready, failed }
+
+@immutable
+final class RoomListState {
+  const RoomListState({
+    this.status = RoomListStatus.loading,
+    this.rooms = const [],
+    this.query = '',
+    this.useRealName = false,
+  });
+
+  final RoomListStatus status;
+
+  /// Wszystkie pokoje w kolejności z repozytorium (od ostatnio aktywnego).
+  final List<RoomEntry> rooms;
+  final String query;
+
+  /// Ustawienie serwera `UI_Use_Real_Name`: wpływa na tytuły rozmów bezpośrednich.
+  final bool useRealName;
+
+  String titleOf(RoomEntry entry) => entry.title(useRealName: useRealName);
+
+  /// Pokoje pasujące do [query] (bez rozróżniania wielkości liter i znaków diakrytycznych).
+  List<RoomEntry> get visible {
+    final key = searchKey(query.trim());
+    if (key.isEmpty) return rooms;
+    return [
+      for (final entry in rooms)
+        if (searchKey(titleOf(entry)).contains(key) ||
+            searchKey(entry.subscription.name).contains(key))
+          entry,
+    ];
+  }
+
+  /// Sekcja nieprzeczytanych: nowe wiadomości albo wzmianki.
+  List<RoomEntry> get unread => [
+    for (final entry in visible)
+      if (_isUnread(entry)) entry,
+  ];
+
+  /// Pozostałe pokoje.
+  List<RoomEntry> get others => [
+    for (final entry in visible)
+      if (!_isUnread(entry)) entry,
+  ];
+
+  static bool _isUnread(RoomEntry entry) => entry.hasUnread || entry.hasMention;
+
+  RoomListState copyWith({
+    RoomListStatus? status,
+    List<RoomEntry>? rooms,
+    String? query,
+    bool? useRealName,
+  }) => RoomListState(
+    status: status ?? this.status,
+    rooms: rooms ?? this.rooms,
+    query: query ?? this.query,
+    useRealName: useRealName ?? this.useRealName,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is RoomListState &&
+      other.status == status &&
+      listEquals(other.rooms, rooms) &&
+      other.query == query &&
+      other.useRealName == useRealName;
+
+  @override
+  int get hashCode =>
+      Object.hash(status, Object.hashAll(rooms), query, useRealName);
+
+  @override
+  String toString() =>
+      'RoomListState($status, ${rooms.length} pokoi, "$query", '
+      'realName: $useRealName)';
+}
+
+/// Lista pokoi konta z filtrem po nazwie.
+class RoomListCubit extends Cubit<RoomListState> {
+  RoomListCubit(this._account) : super(const RoomListState()) {
+    _listen();
+  }
+
+  final AccountRepository _account;
+  StreamSubscription<List<RoomEntry>>? _rooms;
+  StreamSubscription<ServerSettings>? _settings;
+
+  void search(String query) => emit(state.copyWith(query: query));
+
+  /// Ponowna próba po błędzie odczytu.
+  Future<void> retry() async {
+    await _cancel();
+    emit(state.copyWith(status: RoomListStatus.loading));
+    _listen();
+  }
+
+  void _listen() {
+    _rooms = _account.rooms.watchRooms().listen(
+      (rooms) =>
+          emit(state.copyWith(status: RoomListStatus.ready, rooms: rooms)),
+      onError: (Object error) =>
+          emit(state.copyWith(status: RoomListStatus.failed)),
+    );
+    _settings = _account.watchSettings().listen(
+      (settings) => emit(state.copyWith(useRealName: settings.useRealName)),
+      // Bez ustawień serwera zostają domyślne; lista działa dalej.
+      onError: (Object error) {},
+    );
+  }
+
+  Future<void> _cancel() async {
+    await _rooms?.cancel();
+    await _settings?.cancel();
+  }
+
+  @override
+  Future<void> close() async {
+    await _cancel();
+    return super.close();
+  }
+}

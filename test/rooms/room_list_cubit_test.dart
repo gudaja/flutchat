@@ -1,0 +1,165 @@
+import 'package:bloc_test/bloc_test.dart';
+import 'package:flutchat/src/rooms/room_list_cubit.dart';
+import 'package:flutchat/src/rooms/search_key.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:rc_core/rc_core.dart';
+
+import '../helpers/fakes.dart';
+
+void main() {
+  late FakeRoomRepository rooms;
+  late FakeAccountRepository account;
+
+  final general = testRoom('r1', 'general');
+  final lodz = testRoom('r2', 'lodz', friendlyName: 'Łódź – Zespół');
+  final unread = testRoom('r3', 'nowosci', unread: 3);
+  final alert = testRoom('r4', 'alert', alert: true);
+  final mention = testRoom('r5', 'wzmianki', userMentions: 1);
+  final dm = testRoom(
+    'r6',
+    'anna',
+    friendlyName: 'Anna Żółkiewska',
+    type: RoomType.direct,
+  );
+
+  setUp(() {
+    rooms = FakeRoomRepository()..current = [general, lodz, unread];
+    account = FakeAccountRepository(rooms: rooms);
+  });
+
+  test('klucz wyszukiwania pomija wielkość liter i polskie znaki', () {
+    expect(searchKey('ZAŻÓŁĆ gęślą JAŹŃ'), 'zazolc gesla jazn');
+    expect(searchKey('Łódź'), searchKey('LODZ'));
+  });
+
+  blocTest<RoomListCubit, RoomListState>(
+    'najpierw ładowanie, potem lista z repozytorium',
+    build: () => RoomListCubit(account),
+    expect: () => [
+      RoomListState(
+        status: RoomListStatus.ready,
+        rooms: [general, lodz, unread],
+      ),
+    ],
+  );
+
+  blocTest<RoomListCubit, RoomListState>(
+    'lista nadąża za repozytorium',
+    build: () => RoomListCubit(account),
+    act: (cubit) async {
+      await Future<void>.delayed(Duration.zero);
+      rooms.emit([unread]);
+    },
+    skip: 1,
+    expect: () => [
+      RoomListState(status: RoomListStatus.ready, rooms: [unread]),
+    ],
+  );
+
+  group('filtr', () {
+    RoomListState state(String query, {bool useRealName = false}) =>
+        RoomListState(
+          status: RoomListStatus.ready,
+          rooms: [general, lodz, unread, dm],
+          query: query,
+          useRealName: useRealName,
+        );
+
+    test('bez rozróżniania wielkości liter i polskich znaków', () {
+      expect(state('łódź').visible, [lodz]);
+      expect(state('LODZ').visible, [lodz]);
+      expect(state('zespol').visible, [lodz]);
+      expect(state('GENERAL').visible, [general]);
+    });
+
+    test('pusty filtr pokazuje wszystko', () {
+      expect(state('  ').visible, hasLength(4));
+    });
+
+    test('szuka w tytule i nazwie pokoju', () {
+      expect(state('anna').visible, [dm]);
+      expect(state('zolkiewska', useRealName: true).visible, [dm]);
+      expect(state('zolkiewska').visible, isEmpty);
+    });
+
+    blocTest<RoomListCubit, RoomListState>(
+      'wyszukiwanie zmienia stan',
+      build: () => RoomListCubit(account),
+      act: (cubit) async {
+        await Future<void>.delayed(Duration.zero);
+        cubit.search('NOWO');
+      },
+      skip: 1,
+      verify: (cubit) => expect(cubit.state.visible, [unread]),
+    );
+  });
+
+  test('sekcja nieprzeczytanych: nowe wiadomości, alert i wzmianki', () {
+    final state = RoomListState(
+      status: RoomListStatus.ready,
+      rooms: [general, unread, lodz, alert, mention],
+    );
+
+    expect(state.unread, [unread, alert, mention]);
+    expect(state.others, [general, lodz]);
+  });
+
+  test('filtr działa też w sekcji nieprzeczytanych', () {
+    final state = RoomListState(
+      status: RoomListStatus.ready,
+      rooms: [general, unread, alert],
+      query: 'alert',
+    );
+
+    expect(state.unread, [alert]);
+    expect(state.others, isEmpty);
+  });
+
+  test('tytuły rozmów bezpośrednich według ustawienia serwera', () {
+    const state = RoomListState();
+    expect(state.titleOf(dm), 'anna');
+    expect(
+      const RoomListState(useRealName: true).titleOf(dm),
+      'Anna Żółkiewska',
+    );
+  });
+
+  blocTest<RoomListCubit, RoomListState>(
+    'ustawienie UI_Use_Real_Name z serwera',
+    setUp: () => account = FakeAccountRepository(
+      rooms: rooms,
+      settings: const ServerSettings({'UI_Use_Real_Name': true}),
+    ),
+    build: () => RoomListCubit(account),
+    verify: (cubit) => expect(cubit.state.useRealName, isTrue),
+  );
+
+  blocTest<RoomListCubit, RoomListState>(
+    'błąd odczytu i ponowna próba',
+    build: () => RoomListCubit(account),
+    act: (cubit) async {
+      await Future<void>.delayed(Duration.zero);
+      rooms.fail(StateError('baza'));
+      await Future<void>.delayed(Duration.zero);
+      await cubit.retry();
+    },
+    skip: 1,
+    expect: () => [
+      isA<RoomListState>().having(
+        (s) => s.status,
+        'status',
+        RoomListStatus.failed,
+      ),
+      isA<RoomListState>().having(
+        (s) => s.status,
+        'status',
+        RoomListStatus.loading,
+      ),
+      isA<RoomListState>().having(
+        (s) => s.status,
+        'status',
+        RoomListStatus.ready,
+      ),
+    ],
+  );
+}
