@@ -35,8 +35,9 @@ void main() {
       );
       expect(_style(tester).fontSize, 10);
       expect(_style(tester).fontWeight, FontWeight.w700);
-      // Promień 4 jak na wycinku wiadomosc-tag-roli.
-      expect(_decoration(tester).borderRadius, BorderRadius.circular(4));
+      // Promień 2 jak w §3.1; wycinek wiadomosc-tag-roli ma w rogu tylko
+      // dwa piksele wygładzenia, czyli też 2.
+      expect(_decoration(tester).borderRadius, BorderRadius.circular(2));
     });
 
     testWidgets('długi tekst w wąskim miejscu: wielokropek', (tester) async {

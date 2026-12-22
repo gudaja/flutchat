@@ -89,7 +89,7 @@ class RcTag extends StatelessWidget {
       padding: m.tagPadding,
       decoration: BoxDecoration(
         color: fill,
-        borderRadius: BorderRadius.circular(m.radiusMedium),
+        borderRadius: BorderRadius.circular(m.radiusSmall),
         boxShadow: state.focused
             ? RcShadows.of(context)
                   .focusRing(c.shadowHighlight, width: m.focusRingWidth)
@@ -98,7 +98,7 @@ class RcTag extends StatelessWidget {
       // Ramka fokusu na wierzchu, żeby nie zmieniała wymiarów etykiety.
       foregroundDecoration: state.focused
           ? BoxDecoration(
-              borderRadius: BorderRadius.circular(m.radiusMedium),
+              borderRadius: BorderRadius.circular(m.radiusSmall),
               border: Border.all(
                 color: c.strokeHighlight,
                 width: m.borderDefault,
