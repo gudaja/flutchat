@@ -144,13 +144,18 @@ final class _SyncImage extends ImageProvider<_SyncImage> {
   int get hashCode => colors.hashCode;
 }
 
+/// Szerokość podglądu linku w siatce: cztery stany muszą zmieścić się
+/// w widoku siatki, inaczej tabela ściska kolumnę fokusu do kilkudziesięciu
+/// pikseli. Pełną szerokość 368 sprawdza test komponentu.
+const _previewWidth = 250.0;
+
 /// Wiersze podglądu linku.
 final linkPreviewGoldenRows = [
   GoldenRow(
     'z obrazem',
     (s, node) => Builder(
       builder: (context) => SizedBox(
-        width: 368,
+        width: _previewWidth,
         child: RcLinkPreviewCard(
           url: 'https://flutter.dev',
           title: 'Flutter - Build apps for any screen',
@@ -167,7 +172,7 @@ final linkPreviewGoldenRows = [
   GoldenRow(
     'bez obrazu',
     (s, node) => SizedBox(
-      width: 280,
+      width: _previewWidth,
       child: RcLinkPreviewCard(
         url: 'https://example.com/bardzo/dlugi/adres/strony/bez/tytulu',
         focusNode: node,
@@ -177,7 +182,7 @@ final linkPreviewGoldenRows = [
   ),
 ];
 
-/// Wiersze metryk wątku.
+/// Wiersze metryk wątku; szerokość jak wyżej mieści trzy stany w widoku.
 final threadSummaryGoldenRows = [
   for (final (label, unread, following) in [
     ('obserwowany', RcThreadUnread.none, true),
@@ -188,7 +193,7 @@ final threadSummaryGoldenRows = [
     GoldenRow(
       label,
       (s, node) => SizedBox(
-        width: 420,
+        width: 320,
         child: RcThreadSummaryRow(
           openLabel: 'View thread',
           onOpen: s == GoldenState.disabled ? null : () {},
