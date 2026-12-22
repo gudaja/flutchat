@@ -1,0 +1,574 @@
+import 'dart:ui' show SemanticsAction, SemanticsRole, Tristate;
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:rc_ui/rc_ui.dart';
+
+import '../support/golden_matrix.dart';
+import 'ikony.dart';
+
+/// Menu akcji wiadomości jak w oryginale (zrzut 09), z pozycją nieaktywną.
+const rcMenuSampleSections = [
+  RcMenuSection(
+    items: [
+      RcMenuItem(
+        value: 'dyskusja',
+        label: 'Rozpocznij dyskusję',
+        icon: Icons.forum_outlined,
+      ),
+    ],
+  ),
+  RcMenuSection(
+    items: [
+      RcMenuItem(
+        value: 'obserwuj',
+        label: 'Obserwuj',
+        icon: Icons.notifications_none,
+      ),
+      RcMenuItem(
+        value: 'gwiazdka',
+        label: 'Oznacz gwiazdką',
+        icon: Icons.star_border,
+        enabled: false,
+      ),
+      RcMenuItem(
+        value: 'nieprzeczytane',
+        label: 'Nieprzeczytane',
+        icon: Icons.flag_outlined,
+      ),
+    ],
+  ),
+  RcMenuSection(
+    title: 'Kopiuj',
+    items: [
+      RcMenuItem(value: 'link', label: 'Link', icon: Icons.link),
+      RcMenuItem(value: 'tekst', label: 'Tekst', icon: Icons.content_copy),
+    ],
+  ),
+  RcMenuSection(
+    items: [
+      RcMenuItem(
+        value: 'zglos',
+        label: 'Zgłoś',
+        icon: Icons.warning_amber,
+        danger: true,
+      ),
+    ],
+  ),
+];
+
+/// Ekran z jednym przyciskiem otwierającym menu; wynik w [results].
+class _Screen extends StatelessWidget {
+  const _Screen({
+    required this.results,
+    this.alignment = Alignment.topLeft,
+    this.sections = rcMenuSampleSections,
+    this.kind = PointerDeviceKind.mouse,
+    this.node,
+  });
+
+  final List<String?> results;
+  final Alignment alignment;
+  final List<RcMenuSection<String>> sections;
+  final PointerDeviceKind? kind;
+  final FocusNode? node;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: alignment,
+    child: Padding(
+      padding: const EdgeInsets.all(20),
+      child: Builder(
+        builder: (context) => RcButton(
+          focusNode: node,
+          onPressed: () async {
+            results.add(
+              await showRcMenu<String>(
+                context: context,
+                sections: sections,
+                semanticLabel: 'Akcje',
+                pointerKind: kind,
+              ),
+            );
+          },
+          child: const Text('Więcej'),
+        ),
+      ),
+    ),
+  );
+}
+
+Future<void> _pump(
+  WidgetTester tester,
+  Widget screen, {
+  Size size = const Size(1200, 900),
+  RcThemeBundle? theme,
+}) async {
+  useFixedView(tester, size: size);
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: buildThemeData(theme ?? RcThemes.light()),
+      themeAnimationDuration: Duration.zero,
+      home: Scaffold(body: screen),
+    ),
+  );
+}
+
+Future<void> _open(WidgetTester tester) async {
+  await tester.tap(find.byType(RcButton));
+  await tester.pumpAndSettle();
+}
+
+Finder _tile(String label) =>
+    find.ancestor(of: find.text(label), matching: find.byType(RcMenuItemTile));
+
+FocusNode? get _focused => FocusManager.instance.primaryFocus;
+
+bool _isFocused(WidgetTester tester, String label) {
+  final node = _focused;
+  if (node?.context == null) return false;
+  return find
+      .descendant(
+        of: _tile(label),
+        matching: find.byWidget(node!.context!.widget),
+      )
+      .evaluate()
+      .isNotEmpty;
+}
+
+void main() {
+  setUpAll(loadMaterialIcons);
+
+  group('wybór sposobu pokazania', () {
+    Future<RcMenuPresentation> resolve(
+      WidgetTester tester, {
+      required double width,
+      RcMetrics? metrics,
+      PointerDeviceKind? kind,
+    }) async {
+      useFixedView(tester, size: Size(width, 800));
+      late RcMenuPresentation result;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildThemeData(RcThemes.light(metrics: metrics)),
+          themeAnimationDuration: Duration.zero,
+          home: Builder(
+            builder: (context) {
+              result = resolveRcMenuPresentation(context, pointerKind: kind);
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
+      return result;
+    }
+
+    testWidgets('szerokość ≥ 768 i mysz: okienko, < 768: arkusz', (
+      tester,
+    ) async {
+      expect(
+        await resolve(tester, width: 768, kind: PointerDeviceKind.mouse),
+        RcMenuPresentation.popover,
+      );
+      expect(
+        await resolve(tester, width: 767, kind: PointerDeviceKind.mouse),
+        RcMenuPresentation.sheet,
+      );
+      expect(await resolve(tester, width: 1200), RcMenuPresentation.popover);
+    });
+
+    testWidgets('dotyk: arkusz także na szerokim ekranie', (tester) async {
+      expect(
+        await resolve(tester, width: 1200, kind: PointerDeviceKind.touch),
+        RcMenuPresentation.sheet,
+      );
+      expect(
+        await resolve(tester, width: 1200, metrics: RcMetrics.touch()),
+        RcMenuPresentation.sheet,
+      );
+      // Tablet z myszą: okienko.
+      expect(
+        await resolve(
+          tester,
+          width: 1200,
+          metrics: RcMetrics.touch(),
+          kind: PointerDeviceKind.mouse,
+        ),
+        RcMenuPresentation.popover,
+      );
+    });
+  });
+
+  group('okienko', () {
+    testWidgets('pod przyciskiem, wybór zwraca wartość i zamyka', (
+      tester,
+    ) async {
+      final results = <String?>[];
+      await _pump(tester, _Screen(results: results));
+      await _open(tester);
+      final panel = tester.getRect(find.byType(RcMenuPanel<String>));
+      final button = tester.getRect(find.byType(RcButton));
+      expect(panel.top, button.bottom + 4);
+      expect(panel.left, button.left);
+      expect(find.byType(RcActionSheet), findsNothing);
+
+      await tester.tap(find.text('Link'));
+      await tester.pumpAndSettle();
+      expect(results, ['link']);
+      expect(find.byType(RcMenuPanel<String>), findsNothing);
+    });
+
+    testWidgets('wymiary: pozycja 28, odstęp 12, szerokość co najmniej 150', (
+      tester,
+    ) async {
+      await _pump(tester, const _Screen(results: []));
+      await _open(tester);
+      expect(tester.getSize(_tile('Link')).height, 28);
+      final panel = tester.getRect(find.byType(RcMenuPanel<String>));
+      expect(panel.width, greaterThanOrEqualTo(150));
+      // Ramka 1 + odstęp 12 nad pierwszą pozycją.
+      expect(
+        tester.getTopLeft(_tile('Rozpocznij dyskusję')).dy - panel.top,
+        13,
+      );
+      final title = tester.getRect(find.text('Kopiuj'));
+      expect(title.left - panel.left, 13);
+      final tile = tester.getRect(_tile('Link'));
+      final icon = tester.getRect(
+        find.descendant(of: _tile('Link'), matching: find.byType(Icon)),
+      );
+      expect(icon.left - tile.left, 12);
+      expect(tester.getTopLeft(find.text('Link')).dx - icon.right, 4);
+    });
+
+    testWidgets('dotyk z myszą: pozycja 48', (tester) async {
+      await _pump(
+        tester,
+        const _Screen(results: []),
+        theme: RcThemes.light(metrics: RcMetrics.touch()),
+      );
+      await _open(tester);
+      expect(find.byType(RcMenuPanel<String>), findsOneWidget);
+      expect(tester.getSize(_tile('Link')).height, 48);
+    });
+
+    testWidgets('Esc i kliknięcie obok zamykają bez wyboru', (tester) async {
+      final results = <String?>[];
+      await _pump(tester, _Screen(results: results));
+      await _open(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(RcMenuPanel<String>), findsNothing);
+      await _open(tester);
+      await tester.tapAt(const Offset(1000, 800));
+      await tester.pumpAndSettle();
+      expect(find.byType(RcMenuPanel<String>), findsNothing);
+      expect(results, [null, null]);
+    });
+
+    testWidgets('nieaktywna pozycja nie zamyka menu i nie zwraca wartości', (
+      tester,
+    ) async {
+      final results = <String?>[];
+      await _pump(tester, _Screen(results: results));
+      await _open(tester);
+      await tester.tap(find.text('Oznacz gwiazdką'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(find.byType(RcMenuPanel<String>), findsOneWidget);
+      expect(results, isEmpty);
+      final text = tester.widget<Text>(find.text('Oznacz gwiazdką'));
+      expect(text.style!.color, rcPaletteLight.fontDisabled);
+      final danger = tester.widget<Text>(find.text('Zgłoś'));
+      expect(danger.style!.color, rcPaletteLight.fontDanger);
+    });
+
+    testWidgets('klawiatura: strzałki, Home, End, Enter; fokus wraca', (
+      tester,
+    ) async {
+      final results = <String?>[];
+      final node = FocusNode();
+      addTearDown(node.dispose);
+      await _pump(tester, _Screen(results: results, node: node, kind: null));
+      node.requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.byType(RcMenuPanel<String>), findsOneWidget);
+      expect(_isFocused(tester, 'Rozpocznij dyskusję'), isTrue);
+
+      Future<void> key(LogicalKeyboardKey k) async {
+        await tester.sendKeyEvent(k);
+        await tester.pump();
+      }
+
+      await key(LogicalKeyboardKey.arrowDown);
+      expect(_isFocused(tester, 'Obserwuj'), isTrue);
+      // Nieaktywna pozycja jest pomijana.
+      await key(LogicalKeyboardKey.arrowDown);
+      expect(_isFocused(tester, 'Nieprzeczytane'), isTrue);
+      await key(LogicalKeyboardKey.end);
+      expect(_isFocused(tester, 'Zgłoś'), isTrue);
+      await key(LogicalKeyboardKey.arrowDown);
+      expect(_isFocused(tester, 'Rozpocznij dyskusję'), isTrue);
+      await key(LogicalKeyboardKey.arrowUp);
+      expect(_isFocused(tester, 'Zgłoś'), isTrue);
+      await key(LogicalKeyboardKey.home);
+      expect(_isFocused(tester, 'Rozpocznij dyskusję'), isTrue);
+      await key(LogicalKeyboardKey.arrowUp);
+      await key(LogicalKeyboardKey.arrowUp);
+      expect(_isFocused(tester, 'Tekst'), isTrue);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(results, ['tekst']);
+      expect(node.hasPrimaryFocus, isTrue);
+
+      // Po Esc fokus też wraca do przycisku.
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(results, ['tekst', null]);
+      expect(node.hasPrimaryFocus, isTrue);
+    });
+
+    testWidgets('przy prawym dolnym rogu: nad przyciskiem, w obrębie ekranu', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        const _Screen(results: [], alignment: Alignment.bottomRight),
+      );
+      await _open(tester);
+      final panel = tester.getRect(find.byType(RcMenuPanel<String>));
+      final button = tester.getRect(find.byType(RcButton));
+      expect(panel.bottom, button.top - 4);
+      expect(panel.right, button.right);
+      expect(
+        const Rect.fromLTWH(0, 0, 1200, 900).contains(panel.topLeft),
+        isTrue,
+      );
+      expect(panel.right, lessThanOrEqualTo(1200 - 8));
+    });
+
+    testWidgets('długie menu na niskim ekranie: przewija się w marginesie 8', (
+      tester,
+    ) async {
+      final many = [
+        RcMenuSection(
+          items: [
+            for (var i = 0; i < 40; i++)
+              RcMenuItem(value: '$i', label: 'Pozycja $i'),
+          ],
+        ),
+      ];
+      await _pump(
+        tester,
+        _Screen(results: const [], sections: many, alignment: Alignment.center),
+        size: const Size(900, 400),
+      );
+      await _open(tester);
+      expect(tester.takeException(), isNull);
+      final panel = tester.getRect(find.byType(RcMenuPanel<String>));
+      expect(panel.top, greaterThanOrEqualTo(8));
+      expect(panel.bottom, lessThanOrEqualTo(392));
+      // Klawiatura przewija do pozycji z fokusem.
+      await tester.sendKeyEvent(LogicalKeyboardKey.end);
+      await tester.pumpAndSettle();
+      final last = tester.getRect(_tile('Pozycja 39'));
+      expect(panel.contains(last.center), isTrue);
+    });
+
+    testWidgets('długie etykiety i skala 1,5: bez przepełnienia', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final long = [
+        RcMenuSection(
+          title: List.filled(8, 'Nagłówek sekcji').join(' '),
+          items: [
+            RcMenuItem(
+              value: 'a',
+              label: List.filled(10, 'bardzo długa etykieta').join(' '),
+              icon: Icons.link,
+            ),
+          ],
+        ),
+      ];
+      await _pump(
+        tester,
+        _Screen(results: const [], sections: long),
+        size: const Size(800, 600),
+      );
+      await _open(tester);
+      expect(tester.takeException(), isNull);
+      final panel = tester.getRect(find.byType(RcMenuPanel<String>));
+      expect(panel.right, lessThanOrEqualTo(800 - 8));
+    });
+
+    testWidgets('semantyka: menu z pozycjami i nieaktywną pozycją', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await _pump(tester, const _Screen(results: []));
+      await _open(tester);
+      final menu = tester.getSemantics(find.byType(RcMenuList<String>));
+      expect(menu.getSemanticsData().role, SemanticsRole.menu);
+      expect(menu.label, 'Akcje');
+      final item = tester.getSemantics(_tile('Link')).getSemanticsData();
+      expect(item.role, SemanticsRole.menuItem);
+      expect(item.label, 'Link');
+      expect(item.hasAction(SemanticsAction.tap), isTrue);
+      final disabled = tester
+          .getSemantics(_tile('Oznacz gwiazdką'))
+          .getSemanticsData();
+      expect(disabled.flagsCollection.isEnabled, Tristate.isFalse);
+      final header = tester
+          .getSemantics(find.text('Kopiuj'))
+          .getSemanticsData();
+      expect(header.flagsCollection.isHeader, isTrue);
+      handle.dispose();
+    });
+  });
+
+  group('arkusz', () {
+    testWidgets('wąski ekran: arkusz od dołu, wybór zwraca wartość', (
+      tester,
+    ) async {
+      final results = <String?>[];
+      await _pump(
+        tester,
+        _Screen(results: results),
+        size: const Size(390, 844),
+      );
+      await _open(tester);
+      expect(find.byType(RcActionSheet), findsOneWidget);
+      expect(find.byType(RcMenuPanel<String>), findsNothing);
+      final sheet = tester.getRect(find.byType(RcActionSheet));
+      expect(sheet.bottom, 844);
+      expect(sheet.width, 390);
+      await tester.tap(find.text('Zgłoś'));
+      await tester.pumpAndSettle();
+      expect(results, ['zglos']);
+      expect(find.byType(RcActionSheet), findsNothing);
+    });
+
+    testWidgets('dotyk: uchwyt, pozycje 48, Esc zamyka', (tester) async {
+      final results = <String?>[];
+      final node = FocusNode();
+      addTearDown(node.dispose);
+      await _pump(
+        tester,
+        _Screen(results: results, node: node, kind: PointerDeviceKind.touch),
+        size: const Size(390, 844),
+        theme: RcThemes.light(metrics: RcMetrics.touch()),
+      );
+      node.requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.byType(RcActionSheet), findsOneWidget);
+      expect(tester.getSize(_tile('Link')).height, 48);
+      expect(_isFocused(tester, 'Rozpocznij dyskusję'), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump();
+      expect(_isFocused(tester, 'Obserwuj'), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(RcActionSheet), findsNothing);
+      expect(results, [null]);
+      expect(node.hasPrimaryFocus, isTrue);
+    });
+
+    testWidgets('skala 1,5 i długie etykiety: bez przepełnienia', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final many = [
+        for (var s = 0; s < 4; s++)
+          RcMenuSection(
+            title: 'Sekcja $s',
+            items: [
+              for (var i = 0; i < 6; i++)
+                RcMenuItem(
+                  value: '$s-$i',
+                  label: List.filled(4, 'długa etykieta $i').join(' '),
+                  icon: Icons.link,
+                ),
+            ],
+          ),
+      ];
+      await _pump(
+        tester,
+        _Screen(results: const [], sections: many),
+        size: const Size(320, 600),
+      );
+      await _open(tester);
+      expect(tester.takeException(), isNull);
+      expect(tester.getRect(find.byType(RcActionSheet)).top, greaterThan(0));
+    });
+  });
+
+  testWidgets('kanarek: na ekranie tylko kolory motywu (§2.10)', (
+    tester,
+  ) async {
+    final canary = RcThemes.canary();
+    final cleanup = await pumpGoldenMatrix(
+      tester,
+      theme: canary,
+      rows: rcMenuGoldenRows,
+    );
+    final foreign = await foreignColors(tester, themeColors(canary));
+    await cleanup();
+    expect(foreign, isEmpty);
+    final fixed = await colorsIgnoringTheme(
+      tester,
+      canary: canary,
+      rows: rcMenuGoldenRows,
+    );
+    expect(fixed, isEmpty);
+  });
+}
+
+/// Wiersze siatki golden menu: pozycje we wszystkich stanach i całe okienko
+/// (tylko w kolumnie normal).
+final rcMenuGoldenRows = [
+  for (final (label, item) in const [
+    ('ikona', RcMenuItem(value: 1, label: 'Kopiuj link', icon: Icons.link)),
+    ('bez ikony', RcMenuItem(value: 2, label: 'Kanał')),
+    (
+      'niebezpieczna',
+      RcMenuItem(
+        value: 3,
+        label: 'Zgłoś',
+        icon: Icons.warning_amber,
+        danger: true,
+      ),
+    ),
+  ])
+    GoldenRow(
+      label,
+      (s, node) => SizedBox(
+        width: 180,
+        child: RcMenuItemTile(
+          item: item,
+          focusNode: node,
+          onPressed: s == GoldenState.disabled ? null : () {},
+        ),
+      ),
+    ),
+  GoldenRow(
+    'okienko',
+    (s, node) => s == GoldenState.normal
+        ? RcMenuPanel<String>(
+            sections: rcMenuSampleSections,
+            autofocus: false,
+            onSelected: (_) {},
+          )
+        : const SizedBox.shrink(),
+  ),
+];

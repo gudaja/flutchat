@@ -1,0 +1,633 @@
+import 'dart:math' as math;
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:rc_ui/src/components/rc_action_sheet.dart';
+import 'package:rc_ui/src/theme/generated/rc_colors.g.dart';
+import 'package:rc_ui/src/theme/rc_metrics.dart';
+import 'package:rc_ui/src/theme/rc_shadows.dart';
+import 'package:rc_ui/src/theme/rc_typography.dart';
+
+/// Pozycja menu: ikona, tekst i wartość zwracana po wyborze.
+@immutable
+final class RcMenuItem<T> {
+  const RcMenuItem({
+    required this.value,
+    required this.label,
+    this.icon,
+    this.danger = false,
+    this.enabled = true,
+  });
+
+  final T value;
+  final String label;
+  final IconData? icon;
+
+  /// Akcja nieodwracalna (np. „Zgłoś”, „Usuń”): tekst i ikona `fontDanger`.
+  final bool danger;
+
+  /// Nieaktywna pozycja jest widoczna, ale nie da się jej wybrać ani na niej
+  /// ustawić fokusu.
+  final bool enabled;
+}
+
+/// Grupa pozycji z opcjonalnym nagłówkiem; grupy rozdziela linia.
+@immutable
+final class RcMenuSection<T> {
+  const RcMenuSection({required this.items, this.title});
+
+  /// Nagłówek sekcji (c2, `fontHint`), np. „Utwórz”.
+  final String? title;
+  final List<RcMenuItem<T>> items;
+}
+
+/// Sposób pokazania menu.
+enum RcMenuPresentation {
+  /// Według szerokości okna i rodzaju wskaźnika (§3.1 specyfikacji).
+  auto,
+
+  /// Okienko przy przycisku (desktop, web ≥ 768).
+  popover,
+
+  /// Arkusz od dołu (telefon, dotyk, okno < 768).
+  sheet,
+}
+
+/// Rozstrzyga [RcMenuPresentation.auto]: arkusz przy oknie węższym niż
+/// [RcBreakpoints.md], przy dotyku ([pointerKind] albo profil dotykowy bez
+/// podłączonej myszy), w pozostałych przypadkach okienko.
+RcMenuPresentation resolveRcMenuPresentation(
+  BuildContext context, {
+  PointerDeviceKind? pointerKind,
+}) {
+  final narrow = MediaQuery.sizeOf(context).width < RcBreakpoints.md;
+  final touchPointer = switch (pointerKind) {
+    PointerDeviceKind.touch ||
+    PointerDeviceKind.stylus ||
+    PointerDeviceKind.invertedStylus => true,
+    PointerDeviceKind.mouse || PointerDeviceKind.trackpad => false,
+    // Bez wiedzy o wskaźniku: profil dotykowy, chyba że jest mysz.
+    _ =>
+      RcMetrics.of(context).isTouch &&
+          !RendererBinding.instance.mouseTracker.mouseIsConnected,
+  };
+  return narrow || touchPointer
+      ? RcMenuPresentation.sheet
+      : RcMenuPresentation.popover;
+}
+
+/// Otwiera menu i zwraca wartość wybranej pozycji (`null` po zamknięciu bez
+/// wyboru).
+///
+/// [context] to kontekst przycisku, który otwiera menu: okienko pojawia się
+/// pod nim (albo nad nim, gdy brak miejsca) i nigdy nie wychodzi poza ekran.
+/// [anchorRect] (w układzie nakładki nawigatora) zastępuje prostokąt przycisku.
+/// Strzałki, Home i End przesuwają fokus, Enter i spacja wybierają, Esc
+/// i kliknięcie obok zamykają. Po zamknięciu fokus wraca do przycisku.
+///
+/// [pointerKind] to rodzaj wskaźnika, którym otwarto menu (jeśli znany);
+/// wpływa na wybór między okienkiem a arkuszem.
+Future<T?> showRcMenu<T>({
+  required BuildContext context,
+  required List<RcMenuSection<T>> sections,
+  String? semanticLabel,
+  Rect? anchorRect,
+  RcMenuPresentation presentation = RcMenuPresentation.auto,
+  PointerDeviceKind? pointerKind,
+  bool useRootNavigator = true,
+}) async {
+  final mode = presentation == RcMenuPresentation.auto
+      ? resolveRcMenuPresentation(context, pointerKind: pointerKind)
+      : presentation;
+  if (mode == RcMenuPresentation.sheet) {
+    return showRcActionSheet<T>(
+      context: context,
+      semanticLabel: semanticLabel,
+      useRootNavigator: useRootNavigator,
+      builder: (context) => RcMenuList<T>(
+        sections: sections,
+        semanticLabel: semanticLabel,
+        onSelected: (value) => Navigator.of(context).pop(value),
+      ),
+    );
+  }
+
+  final navigator = Navigator.of(context, rootNavigator: useRootNavigator);
+  final overlay = navigator.overlay!.context.findRenderObject()! as RenderBox;
+  final rect =
+      anchorRect ??
+      () {
+        final box = context.findRenderObject()! as RenderBox;
+        return MatrixUtils.transformRect(
+          box.getTransformTo(overlay),
+          Offset.zero & box.size,
+        );
+      }();
+  final previous = FocusManager.instance.primaryFocus;
+  final result = await navigator.push(
+    _PopoverRoute<T>(
+      anchor: rect,
+      barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+      reduceMotion: MediaQuery.disableAnimationsOf(context),
+      builder: (context) => RcMenuPanel<T>(
+        sections: sections,
+        semanticLabel: semanticLabel,
+        onSelected: (value) => Navigator.of(context).pop(value),
+      ),
+    ),
+  );
+  if (previous != null && previous.context != null) previous.requestFocus();
+  return result;
+}
+
+/// Okienko menu: [RcMenuList] na tle `surfaceLight` z ramką i cieniem
+/// `elevation2`, szerokie na najdłuższą pozycję (co najmniej
+/// `RcMetrics.menuMinWidth`). Przewija się, gdy brak miejsca w pionie.
+class RcMenuPanel<T> extends StatelessWidget {
+  const RcMenuPanel({
+    required this.sections,
+    required this.onSelected,
+    this.semanticLabel,
+    this.autofocus = true,
+    super.key,
+  });
+
+  final List<RcMenuSection<T>> sections;
+  final ValueChanged<T> onSelected;
+  final String? semanticLabel;
+  final bool autofocus;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = RcColors.of(context);
+    final m = RcMetrics.of(context);
+    final shadows = RcShadows.of(context);
+    final border = Border.all(
+      color: shadows.elevationBorder,
+      width: m.borderDefault,
+    );
+    return ConstrainedBox(
+      constraints: BoxConstraints(minWidth: m.menuMinWidth),
+      child: IntrinsicWidth(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: c.surfaceLight,
+            borderRadius: BorderRadius.circular(m.radiusMedium),
+            border: border,
+            boxShadow: shadows.elevation2,
+          ),
+          // Treść zaczyna się za ramką, nie pod nią.
+          child: Padding(
+            padding: border.dimensions,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(m.radiusMedium),
+              child: SingleChildScrollView(
+                child: RcMenuList<T>(
+                  sections: sections,
+                  onSelected: onSelected,
+                  semanticLabel: semanticLabel,
+                  autofocus: autofocus,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Lista sekcji menu z obsługą klawiatury, bez tła (wspólna dla okienka
+/// i arkusza).
+class RcMenuList<T> extends StatefulWidget {
+  const RcMenuList({
+    required this.sections,
+    required this.onSelected,
+    this.semanticLabel,
+    this.autofocus = true,
+    super.key,
+  });
+
+  final List<RcMenuSection<T>> sections;
+  final ValueChanged<T> onSelected;
+  final String? semanticLabel;
+
+  /// Fokus na pierwszej aktywnej pozycji po zbudowaniu.
+  final bool autofocus;
+
+  @override
+  State<RcMenuList<T>> createState() => _RcMenuListState<T>();
+}
+
+class _RcMenuListState<T> extends State<RcMenuList<T>> {
+  final List<FocusNode> _nodes = [];
+
+  List<RcMenuItem<T>> get _items => [
+    for (final s in widget.sections) ...s.items,
+  ];
+
+  void _syncNodes() {
+    final count = _items.length;
+    while (_nodes.length > count) {
+      _nodes.removeLast().dispose();
+    }
+    while (_nodes.length < count) {
+      _nodes.add(FocusNode(debugLabel: 'RcMenuItem ${_nodes.length}'));
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _syncNodes();
+  }
+
+  @override
+  void didUpdateWidget(RcMenuList<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _syncNodes();
+  }
+
+  @override
+  void dispose() {
+    for (final n in _nodes) {
+      n.dispose();
+    }
+    super.dispose();
+  }
+
+  void _move(_MenuMove move) {
+    final items = _items;
+    final enabled = [
+      for (var i = 0; i < items.length; i++)
+        if (items[i].enabled) i,
+    ];
+    if (enabled.isEmpty) return;
+    final current = enabled.indexWhere((i) => _nodes[i].hasPrimaryFocus);
+    final next = switch (move) {
+      _MenuMove.first => 0,
+      _MenuMove.last => enabled.length - 1,
+      _MenuMove.next => current < 0 ? 0 : (current + 1) % enabled.length,
+      _MenuMove.previous =>
+        current < 0
+            ? enabled.length - 1
+            : (current - 1 + enabled.length) % enabled.length,
+    };
+    // Fokus i przewinięcie do pozycji, jak przy przejściu Tab.
+    FocusTraversalPolicy.defaultTraversalRequestFocusCallback(
+      _nodes[enabled[next]],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = RcColors.of(context);
+    final m = RcMetrics.of(context);
+    final t = RcTypography.of(context);
+    final items = _items;
+    final firstEnabled = items.indexWhere((i) => i.enabled);
+
+    final children = <Widget>[];
+    var index = 0;
+    for (final (s, section) in widget.sections.indexed) {
+      if (s > 0) {
+        children.add(
+          ExcludeSemantics(
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: m.spacing(4)),
+              child: Container(
+                height: m.borderDefault,
+                color: c.strokeExtraLight,
+              ),
+            ),
+          ),
+        );
+      }
+      if (section.title != null) {
+        children.add(
+          Semantics(
+            header: true,
+            child: Container(
+              constraints: BoxConstraints(minHeight: m.menuItemHeight),
+              padding: EdgeInsets.symmetric(horizontal: m.menuItemPaddingH),
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                section.title!,
+                style: t.c2.copyWith(color: c.fontHint),
+              ),
+            ),
+          ),
+        );
+      }
+      for (final item in section.items) {
+        final i = index++;
+        children.add(
+          RcMenuItemTile(
+            item: item,
+            focusNode: _nodes[i],
+            autofocus: widget.autofocus && i == firstEnabled,
+            role: SemanticsRole.menuItem,
+            onPressed: item.enabled
+                ? () => widget.onSelected(item.value)
+                : null,
+          ),
+        );
+      }
+    }
+
+    return Semantics(
+      role: SemanticsRole.menu,
+      container: true,
+      explicitChildNodes: true,
+      label: widget.semanticLabel,
+      child: Shortcuts(
+        shortcuts: const {
+          SingleActivator(LogicalKeyboardKey.arrowDown): _MoveIntent(
+            _MenuMove.next,
+          ),
+          SingleActivator(LogicalKeyboardKey.arrowUp): _MoveIntent(
+            _MenuMove.previous,
+          ),
+          SingleActivator(LogicalKeyboardKey.home): _MoveIntent(
+            _MenuMove.first,
+          ),
+          SingleActivator(LogicalKeyboardKey.end): _MoveIntent(_MenuMove.last),
+        },
+        child: Actions(
+          actions: {
+            _MoveIntent: CallbackAction<_MoveIntent>(
+              onInvoke: (intent) => _move(intent.move),
+            ),
+          },
+          child: Padding(
+            padding: EdgeInsets.symmetric(vertical: m.menuPaddingV),
+            // Okienko i arkusz nie leżą w Material.
+            child: DefaultTextStyle(
+              style: t.p2.copyWith(color: c.fontDefault),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: children,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+enum _MenuMove { next, previous, first, last }
+
+class _MoveIntent extends Intent {
+  const _MoveIntent(this.move);
+
+  final _MenuMove move;
+}
+
+/// Jedna pozycja menu: 28 na desktopie, 48 na dotyku; hover `surfaceHover`,
+/// fokus klawiatury dodatkowo ramka `strokeHighlight`.
+class RcMenuItemTile extends StatefulWidget {
+  const RcMenuItemTile({
+    required this.item,
+    required this.onPressed,
+    this.focusNode,
+    this.autofocus = false,
+    this.role,
+    super.key,
+  });
+
+  final RcMenuItem<Object?> item;
+
+  /// Rola dla czytnika ekranu; [RcMenuList] ustawia
+  /// [SemanticsRole.menuItem]. Poza menu zostaw `null` (pozycja menu musi
+  /// leżeć w węźle o roli menu).
+  final SemanticsRole? role;
+
+  /// `null` dla pozycji nieaktywnej.
+  final VoidCallback? onPressed;
+  final FocusNode? focusNode;
+  final bool autofocus;
+
+  @override
+  State<RcMenuItemTile> createState() => _RcMenuItemTileState();
+}
+
+class _RcMenuItemTileState extends State<RcMenuItemTile> {
+  bool _hovered = false;
+  bool _focused = false;
+  bool _pressed = false;
+
+  late final Map<Type, Action<Intent>> _actions = {
+    ActivateIntent: CallbackAction<ActivateIntent>(
+      onInvoke: (_) => widget.onPressed?.call(),
+    ),
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final c = RcColors.of(context);
+    final m = RcMetrics.of(context);
+    final t = RcTypography.of(context);
+    final item = widget.item;
+    final enabled = widget.onPressed != null;
+    final color = !enabled
+        ? c.fontDisabled
+        : item.danger
+        ? c.fontDanger
+        : c.fontDefault;
+    final style = t.p2.copyWith(color: color);
+    final lineHeight = style.fontSize! * style.height!;
+    final paddingV = math.max(0.0, (m.menuItemHeight - lineHeight) / 2);
+    final background = !enabled
+        ? Colors.transparent
+        : _pressed
+        ? c.surfaceSelected
+        : _hovered || _focused
+        ? c.surfaceHover
+        : Colors.transparent;
+
+    final tile = Container(
+      constraints: BoxConstraints(minHeight: m.menuItemHeight),
+      padding: EdgeInsets.symmetric(
+        horizontal: m.menuItemPaddingH,
+        vertical: paddingV,
+      ),
+      color: background,
+      foregroundDecoration: enabled && _focused
+          ? BoxDecoration(
+              border: Border.all(
+                color: c.strokeHighlight,
+                width: m.borderDefault,
+              ),
+            )
+          : null,
+      child: Row(
+        children: [
+          if (item.icon != null) ...[
+            Icon(item.icon, size: m.iconSize, color: color),
+            SizedBox(width: m.menuItemGap),
+          ],
+          Flexible(child: Text(item.label, style: style)),
+        ],
+      ),
+    );
+
+    return Semantics(
+      role: widget.role,
+      container: true,
+      button: true,
+      enabled: enabled,
+      child: FocusableActionDetector(
+        enabled: enabled,
+        focusNode: widget.focusNode,
+        autofocus: widget.autofocus,
+        actions: _actions,
+        mouseCursor: enabled
+            ? SystemMouseCursors.click
+            : SystemMouseCursors.basic,
+        onShowFocusHighlight: (value) => setState(() => _focused = value),
+        child: MouseRegion(
+          onEnter: (_) => setState(() => _hovered = enabled),
+          onExit: (_) => setState(() => _hovered = false),
+          child: Listener(
+            onPointerDown: (_) => setState(() => _pressed = enabled),
+            onPointerUp: (_) => setState(() => _pressed = false),
+            onPointerCancel: (_) => setState(() => _pressed = false),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: widget.onPressed,
+              child: tile,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PopoverRoute<T> extends PopupRoute<T> {
+  _PopoverRoute({
+    required this.anchor,
+    required this.builder,
+    required this.barrierLabel,
+    required this.reduceMotion,
+  });
+
+  final Rect anchor;
+  final WidgetBuilder builder;
+  final bool reduceMotion;
+
+  @override
+  final String barrierLabel;
+
+  @override
+  Color? get barrierColor => null;
+
+  @override
+  bool get barrierDismissible => true;
+
+  @override
+  Duration get transitionDuration =>
+      reduceMotion ? Duration.zero : const Duration(milliseconds: 120);
+
+  @override
+  Duration get reverseTransitionDuration =>
+      reduceMotion ? Duration.zero : const Duration(milliseconds: 75);
+
+  @override
+  Widget buildPage(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+  ) {
+    final m = RcMetrics.of(context);
+    final media = MediaQuery.of(context);
+    return CustomSingleChildLayout(
+      delegate: _PopoverLayout(
+        anchor: anchor,
+        // Wycięcia ekranu i klawiatura ekranowa też są „poza ekranem”.
+        safe: media.padding + media.viewInsets,
+        margin: m.menuScreenMargin,
+        gap: m.menuAnchorGap,
+        textDirection: Directionality.of(context),
+      ),
+      child: builder(context),
+    );
+  }
+
+  @override
+  Widget buildTransitions(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) => FadeTransition(opacity: animation, child: child);
+}
+
+/// Pod przyciskiem (wyrównane do jego początku), a gdy brak miejsca nad nim
+/// albo przy końcu; zawsze w obrębie ekranu z marginesem.
+class _PopoverLayout extends SingleChildLayoutDelegate {
+  _PopoverLayout({
+    required this.anchor,
+    required this.safe,
+    required this.margin,
+    required this.gap,
+    required this.textDirection,
+  });
+
+  final Rect anchor;
+  final EdgeInsets safe;
+  final double margin;
+  final double gap;
+  final TextDirection textDirection;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
+      BoxConstraints.loose(
+        Size(
+          math.max(0, constraints.maxWidth - safe.horizontal - 2 * margin),
+          math.max(0, constraints.maxHeight - safe.vertical - 2 * margin),
+        ),
+      );
+
+  @override
+  Offset getPositionForChild(Size size, Size child) {
+    final left = safe.left + margin;
+    final right = size.width - safe.right - margin;
+    final top = safe.top + margin;
+    final bottom = size.height - safe.bottom - margin;
+
+    final atStart = textDirection == TextDirection.ltr
+        ? anchor.left
+        : anchor.right - child.width;
+    final atEnd = textDirection == TextDirection.ltr
+        ? anchor.right - child.width
+        : anchor.left;
+    var x = atStart;
+    if (x < left || x + child.width > right) x = atEnd;
+    x = x.clamp(left, math.max(left, right - child.width));
+
+    final below = anchor.bottom + gap;
+    final above = anchor.top - gap - child.height;
+    var y = below + child.height <= bottom
+        ? below
+        : above >= top
+        ? above
+        : bottom - anchor.bottom >= anchor.top - top
+        ? below
+        : above;
+    y = y.clamp(top, math.max(top, bottom - child.height));
+    return Offset(x, y);
+  }
+
+  @override
+  bool shouldRelayout(_PopoverLayout old) =>
+      anchor != old.anchor ||
+      safe != old.safe ||
+      margin != old.margin ||
+      gap != old.gap ||
+      textDirection != old.textDirection;
+}
