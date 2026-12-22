@@ -141,8 +141,9 @@ class DioRestApi implements RcRestApi {
     int count = 100,
   }) => _changes(rid, 'DELETED', cursor, count);
 
-  /// `chat.syncMessages` z kursorem `next` (serwer porównuje `$gt`, więc kursor wynikowy
-  /// jest cofnięty o 1 ms, z tą samą ochroną przed brakiem postępu co w [history]).
+  /// `chat.syncMessages` z kursorem `next`. Serwer porównuje `$gt`, więc kursor wynikowy jest
+  /// cofnięty o 1 ms. Gdy cała strona ma jeden czas tuż za [cursor], wynik jest równy [cursor]:
+  /// przejście dalej zgubiłoby po cichu resztę zmian o tym czasie.
   Future<MessageChangesPage> _changes(
     String rid,
     String type,
@@ -172,7 +173,7 @@ class DioRestApi implements RcRestApi {
               ),
             )
             .toList(),
-        next: _shift(cursors['next'], -1, from: cursor),
+        next: _shift(cursors['next'], -1),
       );
     });
   }

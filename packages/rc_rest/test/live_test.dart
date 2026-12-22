@@ -123,6 +123,29 @@ void main() {
       expect(ids, _seedIds);
     });
 
+    for (final count in [3, 7, 13]) {
+      test('komplet zmian flutchat-history (count $count)', () async {
+        final rid = await _historyRoom(alice);
+        final ids = <String>{};
+        var cursor = '0';
+        var pages = 0;
+        while (true) {
+          final page = await alice.updatedMessages(
+            rid,
+            cursor: cursor,
+            count: count,
+          );
+          ids.addAll(page.updated.map((m) => m.id));
+          final next = page.next;
+          if (next == null) break;
+          expect(next, isNot(cursor), reason: 'strona bez postępu');
+          cursor = next;
+          expect(++pages, lessThan(100));
+        }
+        expect(ids, containsAll(_seedIds));
+      });
+    }
+
     test('wysyłka z własnym id', () async {
       final id = newRcId();
       sent = await alice.sendMessage(id: id, rid: groupId!, text: 'pierwsza');

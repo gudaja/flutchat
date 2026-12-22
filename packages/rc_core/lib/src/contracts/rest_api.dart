@@ -35,6 +35,11 @@ typedef Delta<T> = ({List<T> updated, List<String> removedIds});
 typedef HistoryPage = ({List<Message> messages, String? older, String? newer});
 
 /// Strona zmian w pokoju od podanego kursora.
+///
+/// `next` to kursor kolejnej strony, null po ostatniej. Kolejna strona może powtórzyć zmiany
+/// z granicy, ale żadnej nie gubi. `next` równe kursorowi żądania oznacza, że zmian o jednym
+/// czasie jest więcej, niż mieści strona (np. po masowym usunięciu): dalej stronicować się
+/// nie da i trzeba pobrać pokój od nowa.
 typedef MessageChangesPage = ({
   List<Message> updated,
   List<({String id, DateTime deletedAt})> deleted,

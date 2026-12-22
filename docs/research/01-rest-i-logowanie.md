@@ -1,9 +1,9 @@
 # 01. REST API i logowanie: Rocket.Chat 9.1.2 z perspektywy klienta Flutter
 
-Badanie z 2026-12-22 na serwerze testowym RC **9.1.2** (docker na pc-test, bez licencji Enterprise, SMTP nieskonfigurowany, rate limiter wyłączony, CORS włączony).
+Badanie z 2026-12-22 na serwerze testowym RC **9.1.2** (docker, bez licencji Enterprise, SMTP nieskonfigurowany, rate limiter wyłączony, CORS włączony).
 
 Oznaczenia źródeł:
-- **[serwer]**: sprawdzone na żywo (skrypty w `<katalog-roboczy>/rest/`).
+- **[serwer]**: sprawdzone na żywo (skrypty w `rest/`, poza repo).
 - **[kod: ścieżka]**: przeczytane w źródłach. `S:` oznacza `server/apps/meteor/`, `M:` to `mobile/` (Rocket.Chat.ReactNative), `RT:` to `server/packages/rest-typings/src/`.
 - **[dok: url]**: dokumentacja online.
 - **[niepotwierdzone]**: nie dało się sprawdzić. Powód podaję przy twierdzeniu.
@@ -553,3 +553,106 @@ Wszystkie są realnymi body z 9.1.2 (status HTTP w nawiasie). Tokeny i sekrety m
 - Serwer w podkatalogu: brak reverse proxy. Opis z kodu.
 - Upload > `FileUpload_MaxFileSize` (100 MB): nie testowano.
 - Read receipts: Premium.
+
+---
+
+## Weryfikacja (niezależna, 2026-12-22)
+
+Weryfikator sprawdzał twierdzenia własnymi wywołaniami na żywym 9.1.2: konta `r-ver-u1..u3` i `r-ver-reg`, pokoje `r-ver-*`. Skrypty leżą w `v0102/` (`t01…t13.py`), a hasła i tokeny tylko poza repo. Kod czytał niezależnie od autora. Legenda: ✔ potwierdzone, ✘ obalone i poprawione w tekście, ~ doprecyzowane.
+
+### Poprawione w tekście
+| # | Twierdzenie | Wynik | Podstawa |
+|---|---|---|---|
+| 1 | „2FA remember wymaga tego samego User-Agent” (§3.6) | ✘ W REST odcisk to w praktyce samo IP (obiekt `Headers` w miejscu mapy). Inny UA bez kodu przeszedł. Zapamiętanie działa per token. Login z `code` nie zapamiętuje dla nowego tokenu | [serwer, kod: ApiClass.ts:163/801, 2fa/code/index.ts:59] |
+| 2 | `image_dimensions` = wymiary oryginału 1200×900 (§8.1) | ✘ Przy miniaturze to wymiary miniatury (480×360). Fixture autora też ma 480×360 | [serwer, kod: sendFileMessage.ts:84-108] |
+| 3 | Zły `updatedSince` daje `error-roomId-param-invalid` w obu endpointach (§4.1) | ~ Tylko `subscriptions.get`. `rooms.get` zwraca `error-updatedSince-param-invalid` | [serwer] |
+| 4 | `lastSeen` „daje `firstUnread`” (§5.1) | ~ Tylko gdy granica nieprzeczytanych leży poza stroną. Inaczej `firstUnread` brak, a `unreadNotLoaded:0` | [serwer, kod: loadRoomHistory.ts] |
+| 5 | „Na seedzie obie metody zgubiły 1” (§0.4, §5.2) | ~ Zależy od `count`: 129/130 przy 7 i 13, 130/130 przy 20. Obejście +1 zawsze 130/130. Gdy remis jest dłuższy niż `count`, +1 się zatrzymuje | [serwer] |
+| 6 | `chat.syncMessages` z kursorami jako alternatywa | ✘ (nowe) Kursory gubią remisy `_updatedAt` na granicy każdej strony: 124/130 przy `count=3`. Po `rooms.cleanHistory` cała partia ma ten sam `_deletedAt` i `DELETED` staje po pierwszej stronie. `lastUpdate` jest kompletne | [serwer, kod: publications/messages.ts] |
+| 7 | Usunięcie = rekord w `deleted` | ✘ (nowe) Rodzic wątku (`tcount>0`) i każde usunięcie przy `ShowDeletedStatus` dają `t:"rm"` w `updated`. Przy `KeepHistory` wiadomość dostaje `_hidden` i znika z obu list | [serwer: rodzic wątku; kod: deleteMessage.ts] |
+| 8 | `x-2fa-method` wymagany | ~ Opcjonalny. Sam `x-2fa-code` przechodzi, kod zapasowy w nagłówku też. Ten sam kod TOTP przyjęty 2× w oknie | [serwer] |
+
+### Potwierdzone (✔)
+1. `users.logout` unieważnia wszystkie tokeny (drugi token od razu 401). `POST /logout` daje 200 z pustym body (`application/json`), ponowne wywołanie 401, inny token żyje. `GET /logout` też 200 [serwer, własne konto].
+2. Ponowna wysyłka z tym samym `_id` (ten sam i inny użytkownik) daje 400 „reading 'u'”, a oryginał zostaje bez zmian [serwer].
+3. `chat.sendMessage`: `ts` daje 400 „fields cannot be set”, pusty `msg` daje 200, `tshow` bez `tmid` daje 400 `invalid-params`, brak `rid` daje 400 bez errorType [serwer].
+4. 401 = `{"success":false,"error":"You must be logged in to do this."}` przy braku auth, złym tokenie, `Bearer` i samym tokenie [serwer].
+5. Nieznany endpoint i `/api/v1/info`: 404 `text/plain` „404 Not Found”. `/api/info` daje `"9.1"` dla zwykłego użytkownika i `"9.1.2"` plus `info{version,build,marketplaceApiVersion,commit}` dla admina [serwer].
+6. Login:
+   - złe hasło i nieistniejący użytkownik dają identyczne 401 `Unauthorized`;
+   - forma `digest` sha-256 działa;
+   - dodatkowe pole i `{hashed}` dają 401 `error-invalid-login-attempt`;
+   - `resume` zwraca ten sam token;
+   - forma Meteor `{totp:{login,code}}` działa [serwer].
+7. 2FA:
+   - `enableTotp` zwraca `{secret,url}` (świeże konto bez kodu, potwierdza zwolnienie <30 min), a `validateTotp` daje 12 kodów;
+   - **inne tokeny tracą ważność (401), bieżący działa**;
+   - login bez kodu daje 401 `totp-required` z `details{method,codeGenerated,availableMethods}`, zły kod daje 401 `totp-invalid`;
+   - kod przyjmowany w body, w nagłówku `x-2fa-code` i jako kod zapasowy;
+   - endpoint wrażliwy bez kodu daje 400 `errorType:"totp-required"` (kształt jak w fixture), a nagłówki odblokowują [serwer].
+7a. Fallback hasłem po upływie 30 min od utworzenia konta bez 2FA [serwer: r-ver-u1, 21:47 UTC]:
+   - bez kodu: 400 `totp-required` z `details:{"method":"password","codeGenerated":false,"availableMethods":[]}`;
+   - jawne hasło jako `x-2fa-code`: 400 `totp-invalid`;
+   - `sha256_hex(hasło)` z `x-2fa-method: password`: 200;
+   - kolejne wywołanie bez kodu: 200 (remember).
+8. CORS: preflight `/api/*` daje 200 z `Allow-Headers` bez `x-2fa-*` (lista dokładnie jak w §10) [serwer].
+9. Pobieranie plików:
+   - `/file-upload`: bez auth 403, nagłówki, cookie i query dają 200, `Bearer` 403;
+   - użytkownik spoza publicznego kanału dostaje 403;
+   - preflight daje 403 z `ACAO:*` [serwer].
+10. Avatar przy blokadzie: nagłówki dają SVG (304 B), cookie i query dają PNG z `Cache-Control: public, max-age=3600`. `/avatar/uid/<id>` z query daje PNG [serwer].
+11. Upload:
+    - `rooms.media` zwraca `{file:{_id,url}}`, a drugie `mediaConfirm` tworzy **drugą** wiadomość i odpowiada pierwszą;
+    - cudzy `mediaConfirm` daje 400 `invalid-file`;
+    - SVG daje 400 `error-invalid-file-type`, brak pliku 400 `error-no-file`;
+    - `rooms.upload` daje 404, a `/ufs/...` 200 z HTML [serwer].
+12. Delta pokoi [serwer]:
+    - wyrzucenie z pokoju daje `subscriptions.get.remove=[{_id:<subId>,_deletedAt}]` **bez `rid`**, a `rooms.get` nic;
+    - usunięcie pokoju daje oba `remove`;
+    - `rooms.hide` daje `open:false`.
+13. Liczniki [serwer]:
+    - w kanale zwykła wiadomość daje `alert:true, unread:0`, a wzmianka `unread:1, userMentions:1`;
+    - w DM `unread` liczy wszystko;
+    - druga zwykła wiadomość przy `alert:true` nie zmienia subskrypcji, więc nie ma jej w delcie, ale `rooms.get` delta niesie nowe `lm`;
+    - `channels.counters` ma kształt jak w §4.3.
+14. `im.create` jest idempotentne, a `rid` DM to 24-hex (nie konkatenacja uid) [serwer].
+15. Formaty [serwer]: `chat.postMessage.ts` to liczba, `chat.delete.ts` string ms, a `method.call` zwraca EJSON w stringu `message`.
+16. Odmowy [serwer]:
+    - cudza edycja: 400 `error-action-not-allowed` z `details.action`;
+    - cudze kasowanie: 400;
+    - zły emoji: 403 `error-forbidden`;
+    - pin bez prawa: 403 `Not Authorized`;
+    - `getThreadsList type=all`: 400 `error-invalid-params`;
+    - `channels.messages?roomName` i `?query`: 400;
+    - read receipts: 400 „enterprise feature”.
+17. `rooms.history` [serwer, kod]:
+    - domyślnie 20, `count=500` przycięte do 100;
+    - `previous=abc` daje 400 `error-invalid-cursor`, dwa kursory 400 `error-cursor-conflict`;
+    - `previous` to ostre `$lt` po `ts`;
+    - limit 20/10 s w kodzie.
+18. `users.register` [serwer]:
+    - wymaga `pass` (z `password` jest 400 „must have required property 'pass'”);
+    - zwraca brak tokenu i `__rooms:["GENERAL"]`;
+    - duplikat daje 400 bez errorType.
+19. `users.forgotPassword` z nieistniejącym adresem daje `{"success":true}`, a bez `email` 400 `error-invalid-params`. `pw.getPolicy` zwraca 200, `users.getPasswordPolicy` 404 [serwer].
+20. `channels.create` z duplikatem daje 400 `error-duplicate-channel-name` z `details.channel_name` [serwer].
+21. `settings.public?_id=A,B,C` zwraca dokładnie 3 [serwer].
+22. Rate limiter (kod) [kod: settings/rate.ts:57-70, ApiClass.ts:430-470, 794]:
+    - `API_Enable_Rate_Limiter` domyślnie true, 10 wywołań na 60000 ms;
+    - klucz to `{IPAddr, route}`;
+    - nagłówki `X-RateLimit-*`, a `Reset` w epoch ms;
+    - 429 daje `{success:false,error}` bez `details`.
+23. `users.logoutOtherClients` odpowiada `{token,tokenExpires,success}`. `token` to **bieżący** token wywołującego, a inne tokeny dostają 401 [serwer, własne konto].
+24. Avatar, pliki i 2FA na web: wnioski autora (query `rc_uid/rc_token`, 2FA tylko w body loginu) pozostają aktualne po poprawce #1.
+
+### Niesprawdzone przez weryfikatora (zostają z oznaczeniem autora)
+- OAuth, SAML, CAS, LDAP, Apple (§3.8): kod i brak konfiguracji. E-mail 2FA, `totp-max-attempts`, maile resetu.
+- 429 na żywo, serwer w podkatalogu, upload > 100 MB, `audio_url`/`video_url`, URL `/emoji-custom/`.
+- Algorytm `supportedVersions` (§1.3), wartości z tabeli ustawień §1.4 (poza 3 kluczami), algorytm uprawnień (§7.3) i domyślne role, dyskusje (§6.5), wyszukiwanie (§6.6), członkowie i role (§7.2), `push.token`, `chat.getMessages`, `loginCode.redeem`.
+- Tabela „od wersji” (§13).
+
+### Sekrety w repo
+Skan `docs/` i `test/fixtures/`: dopasowania do haseł z `.env`, haseł i tokenów kont testowych (`rest`, `v0102`), sekretów TOTP i kodów zapasowych, wzorców `rc_token=`, `X-Auth-Token:`, `otpauth://…secret=` oraz pól `authToken/token/password` z wartościami. **Brak trafień.** Tokeny w fixture mają wartość `<redacted>`/`<REDACTED>`. Host to `rc.example.test`, a nazwy tailnetu ani IP nie występują. Jedyne „password” to syntetyczny wektor testowy E2EE w `05-…md` („correct horse battery staple”).
+
+### Dane weryfikatora na serwerze
+Usunięte: użytkownicy `r-ver-u1..u3` i `r-ver-reg`, kanały `r-ver-c1`, `r-ver-pub`, `r-ver-bulk`, DM. **Zostały** trzy puste grupy prywatne `r-ver-g1`, `r-ver-g3`, `r-ver-g4`. Ich właściciele są już usunięci, a `groups.delete` z konta admina bez członkostwa daje 400. Usunięcie przez `rooms.delete` (admin) zablokowały uprawnienia sesji, więc decyzja należy do koordynatora. `r-ver-reg` przy rejestracji dodał wiadomość systemową `uj` w `general`.

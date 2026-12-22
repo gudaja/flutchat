@@ -1,9 +1,9 @@
 # 02. Kanał czasu rzeczywistego: WebSocket `/websocket` i DDP w Rocket.Chat 9.1.2
 
-Badanie z 2026-12-22 na serwerze testowym RC **9.1.2** (docker na pc-test, monolit, bez licencji EE; ogólne limity DDP IP/User/Connection wyłączone w `compose.yml`, limity „per method” **włączone**, bo mają wartości domyślne).
+Badanie z 2026-12-22 na serwerze testowym RC **9.1.2** (docker, monolit, bez licencji EE; ogólne limity DDP IP/User/Connection wyłączone w `compose.yml`, limity „per method” **włączone**, bo mają wartości domyślne).
 
 Oznaczenia źródeł:
-- **[serwer]**: sprawdzone na żywo klientem testowym node (`<katalog-roboczy>/ddp/`, pliki `t01…t10*.mjs`, wyniki w `out/`). Testy szły na własnych kontach `r-ddp-u1..u3` i pokojach `r-ddp-*`. Po zakończeniu wszystko zostało usunięte.
+- **[serwer]**: sprawdzone na żywo klientem testowym node (`ddp/`, pliki `t01…t10*.mjs`, wyniki w `out/`). Testy szły na własnych kontach `r-ddp-u1..u3` i pokojach `r-ddp-*`. Po zakończeniu wszystko zostało usunięte.
 - **[kod: ścieżka]**: przeczytane w źródłach. Prefiksy: `S:` = `server/apps/meteor/`, `P:` = `server/packages/`, `EE:` = `server/ee/packages/`, `M:` = `mobile/` (Rocket.Chat.ReactNative 4.80.0).
 - **[dok: url]**: dokumentacja online.
 - **[niepotwierdzone]**: nie dało się sprawdzić. Powód podaję przy twierdzeniu.
@@ -383,7 +383,7 @@ Zasady i pułapki:
 - Każde zdarzenie przychodzi dokładnie raz na subskrypcję (bez duplikatu z `room.user-activity`) [serwer].
 - Nadawca nie dostaje echa na tym samym połączeniu, ale **dostaje je na innych swoich urządzeniach**. Filtruj własny `username`.
 - Algorytm jak w web: przy pisaniu `start` z debounce 500 ms; ponawiaj co 5 s, dopóki trwa pisanie; `stop` (lista pusta) po wysłaniu, wyczyszczeniu pola albo 15 s bezczynności. Odbiorca wygasza wskaźnik po **15 s** bez odświeżenia [kod: S:client/lib/UserAction.ts TIMEOUT=15000, RENEW=5000].
-- Limit: zapisy `stream-notify-room` mają ten sam limit 40/40 s na połączenie co suby tej nazwy (41. zapis odrzucony) [serwer]. Ta sama wartość nie oznacza wspólnego licznika. Klucz reguły zawiera `type` (`method`/`subscription`), więc zapisy i suby liczą się osobno [kod: S:server/startup/rateLimiter.js `configConnectionByMethod`, Meteor DDPRateLimiter; niepotwierdzone na żywo]. Przy ponawianiu co 5 s nie ma ryzyka, ale nie wysyłaj na każde naciśnięcie klawisza.
+- Limit: zapisy `stream-notify-room` mają ten sam limit 40/40 s na połączenie co suby tej nazwy (41. zapis odrzucony) [serwer]. Ta sama wartość nie oznacza wspólnego licznika. Klucz reguły zawiera `type` (`method`/`subscription`), więc zapisy i suby liczą się osobno [kod: S:server/startup/rateLimiter.js `configConnectionByMethod`; serwer, weryfikacja: po 40 subach `stream-notify-room` (41. i 42. dały `too-many-requests`) zapisy `user-activity` na tym samym połączeniu dalej przechodziły]. Przy ponawianiu co 5 s nie ma ryzyka, ale nie wysyłaj na każde naciśnięcie klawisza.
 - Pisanie liczy się też jako aktywność dla obecności.
 - Po reconnect wyczyść wszystkie wskaźniki (mobile `clearUserTyping`) [kod: M:app/lib/methods/subscriptions/room.ts:103].
 
@@ -586,6 +586,11 @@ void onEvent(String collection, String ev, List args) {
 }
 ```
 
+Uwaga do `syncRoomMessages`: `lastUpdate` nie ma limitu odpowiedzi. W kodzie (`rc_rest` + `rc_data`) używamy stron
+z kursorem cofniętym o 1 ms, z limitem liczby stron; po jego przekroczeniu albo gdy kursor nie robi postępu
+(zmian o jednym czasie więcej niż mieści strona) pokój jest pobierany od nowa. Komplet zmian na żywym serwerze
+sprawdza `packages/rc_rest/test/live_test.dart`.
+
 Wysyłka z optymistycznym UI (spójna z §7.1):
 1. Wygeneruj `_id` lokalnie (17 znaków, alfabet `23456789ABCDEFGHJKLMNPQRSTWXYZabcdefghijkmnopqrstuvwxyz`, jak Meteor `Random.id()`) i wstaw wiadomość jako `pending`.
 2. `POST chat.sendMessage {"message":{"_id":…,"rid":…,"msg":…}}`.
@@ -648,4 +653,78 @@ Usuwanie: tombstone żyje co najmniej do końca następnej pełnej synchronizacj
 | `errors-and-limits.json` | `too-many-requests` (metoda, sub), `not-allowed`, `method.call` dla strumienia, liczniki limitów |
 | `sync-and-session.json` | odpowiedzi `chat.syncMessages` (lastUpdate, kursory), `subscriptions.get`/`rooms.get` z `updatedSince`, timeout 4000, zamknięcia po `users.logout` i force logout, wyrzucenie z pokoju przy aktywnej subskrypcji |
 
-Skrypty testowe (do powtórzenia): `<katalog-roboczy>/ddp/` (`setup.mjs` tworzy `r-ddp-*`, `t01…t09`, `t10_final_cleanup.mjs` sprząta, `gen_fixtures.py` generuje fixture). Hasło kont testowych było losowe i trzymane tylko w scratchpadzie.
+Skrypty testowe (do powtórzenia): `ddp/` (`setup.mjs` tworzy `r-ddp-*`, `t01…t09`, `t10_final_cleanup.mjs` sprząta, `gen_fixtures.py` generuje fixture). Hasło kont testowych było losowe i trzymane tylko poza repo.
+
+---
+
+## Weryfikacja (niezależna, 2026-12-22)
+
+Weryfikator użył własnego klienta node (wbudowany `WebSocket`), kont `r-ver-u1..u3` i pokoi `r-ver-*`. Skrypty leżą w `v0102/` (`dt1…dt6.mjs`, `t04.py`, `t11.py`, `t13.py`). Legenda: ✔ potwierdzone, ✘ obalone i poprawione w tekście, ~ doprecyzowane.
+
+### Poprawione w tekście
+| # | Twierdzenie | Wynik | Podstawa |
+|---|---|---|---|
+| 1 | Pseudokod §11: `s.remove` → `deleteRoomLocal(x.rid ?? x._id)` | ✘ **Gubił wyrzucenie z pokoju.** `remove` ma tylko `{_id:<subId>,_deletedAt}`, a `rooms.get` przy kicku nic nie zwraca, więc pokój zostawał na liście na zawsze. Poprawione na mapę subId→rid | [serwer: t11] |
+| 2 | §7.2/§11: `chat.syncMessages` z kursorami i zakładką 2 s tylko na starcie | ✘ **Gubi wiadomości.** Remisy `_updatedAt` na granicy każdej strony: 124/130 (`count=3`), 128/130 (7), 129/130 (13). Partia z `rooms.cleanHistory` ma identyczny `_deletedAt` (40/40), więc kursor `DELETED` staje po pierwszej stronie. Pseudokod przepisany na `lastUpdate` | [serwer: t04, t13; kod: publications/messages.ts `mountNextCursor`] |
+| 3 | §0.11: usunięcie wiadomości przychodzi tylko jako `notify-room deleteMessage` | ✘ Usunięcie rodzica wątku (`tcount>0`) daje **`stream-room-messages` z `t:"rm"`, `msg:""`**, bez `deleteMessage`, a w `syncMessages` pojawia się w `updated`. To samo dzieje się z każdym usunięciem przy `Message_ShowDeletedStatus=true` | [serwer: dt5; kod: deleteMessage.ts] |
+| 4 | §11: `advanceWatermarks` przesuwa `wm.room[rid]` zdarzeniami | ✘ Przy `__my_messages__` (bez usunięć) watermark przeskakuje usunięcia z luki. Teraz przesuwa go tylko `syncRoomMessages` | [analiza + serwer: brak usunięć w `__my_messages__`] |
+| 5 | `updated` w `syncMessages` = wiadomości osi pokoju | ~ Zawiera też odpowiedzi w wątkach i typy ukryte przez `Hide_System_Messages`. Przy `KeepHistory` usunięcia (`_hidden`) są niewidoczne dla delty | [kod: Messages.findForUpdates, deleteMessage.ts] |
+| 6 | Ping serwera „zawsze” przed `connect` | ~ Ping idzie 30 ms po otwarciu tylko wtedy, gdy klient nic nie wysłał. Z `connect` w `onOpen` nie przyszedł wcale. Reguła „pong dopiero po connected” zostaje | [serwer: dt1, dt4; kod: Session.ts:56,76] |
+| 7 | Zapisy i suby `stream-notify-room` mają „ten sam limit” | ~ Te same wartości, ale osobne liczniki: po wyczerpaniu 40 subów zapisy dalej przechodziły | [serwer: dt7; kod: rateLimiter.js] |
+| 8 | §13: czy `DELETED` widzi `rooms.cleanHistory` | rozstrzygnięte: tak, przez `lastUpdate`, ale kursor staje (pkt 2) | [serwer: t13] |
+
+### Potwierdzone (✔)
+1. Handshake [serwer]:
+   - `server_id` przychodzi zaraz po otwarciu, a cichy klient dostaje `ping` po ~21 ms;
+   - `pong` jako pierwsza ramka daje zamknięcie **1002 `CLOSE_PROTOCOL_ERROR`**;
+   - drugi `connect` jest ignorowany;
+   - `ping` z `id` daje `pong` z tym samym `id`.
+2. Bezczynność: `ping` w 30,0 s i zamknięcie **4000 `TIMEOUT`** w 60,0 s. Timer odnawia tylko zdarzenie `message` (ramki kontrolne WS się nie liczą) [serwer: dt4, kod: Session.ts:76,147-160].
+3. Ramki protokołu [serwer]: `method` bez `id` daje zamknięcie 1002, nie-JSON daje 1007 `UNSUPPORTED_DATA`.
+4. Sesja: każde połączenie dostaje nowe `session`, a pole `session` w `connect` jest ignorowane (brak gałęzi CONNECT w `process`) [kod: Session.ts].
+5. Sub przed loginem [serwer]:
+   - `stream-notify-user` daje `nosub not-allowed` i nie jest odtwarzany po loginie (brak `ready`);
+   - `stream-notify-all public-settings-changed` daje `ready` bez logowania.
+6. Login DDP [serwer]:
+   - resume tokenem z REST działa, wynik `{id,token,tokenExpires:{$date},type:"resume"}`, a potem `added users`;
+   - złe hasło i zły resume dają **401 „User not found”**;
+   - hasło jawnie działa (`type:"password"`).
+7. Metody 404: `sendMessage, loadHistory, readMessages, spotlight, joinRoom, getUsersOfRoom, loadMissedMessages`. Działają: `subscriptions/get` i `rooms/get` (tablice), `permissions/get` (993) i `public-settings/get` (370) [serwer].
+8. Limit metody: `rooms/get` przechodzi 10 razy, 11. daje `too-many-requests` z `details.timeToReset≈9700`. Kod potwierdza wartości 10/10 s na połączenie, 20/10 s na użytkownika i ×4 (liczba i okno) dla `stream-*` [serwer: dt1, kod: rateLimiter.js, settings/rate.ts].
+9. `__my_messages__` [serwer: dt2]:
+   - wiadomość z publicznego kanału bez członkostwa przychodzi z `{"roomParticipant":false,"roomType":"c","roomName":…}`;
+   - z własnego pokoju z `roomParticipant:true`.
+10. Duplikaty: 2 suby tego samego `rid` plus `__my_messages__` dają **3 kopie** tej samej wiadomości [serwer].
+11. Zwykłe usunięcie daje tylko `stream-notify-room <rid>/deleteMessage [{_id}]`, bez ramki w `stream-room-messages` [serwer].
+12. Uprawnienia odczytu: sub na prywatny pokój bez członkostwa (`room-messages`, `notify-room`, `room-data`) daje `nosub not-allowed`. Cudze `notify-user` też daje `not-allowed` [serwer].
+13. Wyrzucenie z pokoju [serwer: dt3]:
+    - przychodzi tylko `subscriptions-changed ["removed",{…,rid,…}]`, bez `rooms-changed`;
+    - subskrypcja `stream-room-messages` po cichu milknie (0 ramek po kicku).
+14. Pisanie [serwer: dt2, dt6]:
+    - podszycie pod innego użytkownika jest po cichu odrzucane;
+    - legacy `<rid>/typing` jest ignorowane;
+    - wynik zapisu to `{"msg":"result","id":…}` bez `result` i bez `error`;
+    - zapis nie wraca na to samo połączenie, ale drugie połączenie tego samego użytkownika go dostaje.
+15. Obecność [serwer: dt3]:
+    - `stream-user-presence`: pierwszy sub daje `ready`, kolejny od razu `nosub` (bez błędu);
+    - `UserPresence:away` daje `[username,2,null,null,null]`, a `users.setStatus busy` daje `[…,3,"ver","manual",null]`;
+    - zamknięcie jedynego połączenia daje `0`, mimo ręcznego busy;
+    - REST `users.presence` zwraca wtedy `offline`.
+16. `users.logout` (REST, własne konto) zamyka żywe gniazdo kodem **1005** po ~120 ms, bez ramki `force_logout` [serwer].
+17. Ponowny login na tym samym gnieździe jako inny użytkownik się udaje, a stary sub `notify-user` dalej dostarcza zdarzenia starego konta [serwer: dt6].
+18. Serwer nie sprawdza `Origin` (`https://evil.example` się połączył) [serwer].
+19. HTTP [serwer]: `/sockjs/info` daje `{"websocket":true,…}`, `/websocket` bez upgrade 400, `/sockjs/*/xhr` 404, a `/_timesync` zwraca `text/plain` z ms.
+20. `subscriptions.get?updatedSince` nie zwraca subskrypcji po drugiej zwykłej wiadomości (alert już true). `rooms.get` delta niesie nowe `lm` [serwer: t12].
+21. Kod [kod]: brak `result` przy wyniku falsy (`codec.ts:37`), sekwencyjna kolejka metod i subów na sesję (`Session.ts enqueue`), `MAX_CONNECTIONS = 200` (`Presence.ts:17`).
+22. `chat.syncMessages?lastUpdate`: bez limitu, `updated` posortowane `ts` malejąco, `deleted` z kosza. Ścieżka kursorów sortuje rosnąco po `_updatedAt` z limitem `count+1` [kod: publications/messages.ts].
+
+### Niesprawdzone przez weryfikatora
+- Zachowanie w tle na iOS/Android/web i wykrywanie uśpienia desktopu (§9).
+- Zdarzenia EE, wideo, aplikacji: `messagesRead`, `videoconf`, `uiInteraction`, `media-signal`, `calendar`, `banners`, `permissions-changed`, `public-settings-changed`, `stream-roles`.
+- Wyłączenie obecności >200 połączeń na żywo. Reaper 5 min potwierdzony w kodzie (`Presence.ts:62 staleThresholdMs: 5*60*1000`). Na żywo potwierdzone w dt7: 41. sub `stream-notify-room` odrzucony, `stream-notify-user` dalej działa, drugi `setUserStatus` w ciągu 1 s dał `too-many-requests`.
+- `deleteMessageBulk` z `ids` przed `ts`, podwójne `rooms-changed`, `user-status` w `notify-logged`, tryb mikroserwisów.
+- Test web w headless Chrome autora.
+- Usunięcie przy `Message_KeepHistory=true` na żywo (ustawienie globalne).
+
+### Sekrety w repo
+`test/fixtures/ddp/*.json` i ten dokument przeskanowane jak w 01 (hasła z `.env`, tokeny i hasła kont testowych, wzorce tokenów): **brak trafień**.

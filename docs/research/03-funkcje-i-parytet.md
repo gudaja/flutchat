@@ -1,6 +1,6 @@
 # 03. Funkcje i parytet z oficjalnymi klientami: inwentaryzacja pod backlog
 
-Wersje źródeł: serwer Rocket.Chat **9.1.2 CE** (żywy, docker na pc-test), kod serwera tag 9.1.2, klient mobilny React Native **4.80.0**, desktop Electron **4.20.0**, `@rocket.chat/message-parser` **0.33.1**. Stan na 2026-12-22.
+Wersje źródeł: serwer Rocket.Chat **9.1.2 CE** (żywy, docker), kod serwera tag 9.1.2, klient mobilny React Native **4.80.0**, desktop Electron **4.20.0**, `@rocket.chat/message-parser` **0.33.1**. Stan na 2026-12-22.
 
 Oznaczenia podstawy: **[serwer]** sprawdzone na żywym serwerze; **[kod: ścieżka]** odczytane ze źródeł (ścieżki względem repo `server/`, `mobile/`, `desktop/`); **[dok: url]** dokumentacja; **[niepotwierdzone]** wiedza ogólna, niesprawdzona tutaj.
 
@@ -633,7 +633,7 @@ Proponowane użycie:
 2. Testy golden renderera AST (`md-*`, widget test z `matchesGoldenFile` albo porównanie drzewa `TextSpan`).
 3. Po porcie parsera: `parse(input, opts)` musi dać `message.md` z `md-*` (opcje: `colors:true, emoticons:true, katex:{dollarSyntax:false, parenthesisSyntax:true}`).
 
-Skrypty generujące (poza repo): `<katalog-roboczy>/features/` (`cases.py`, `send_md.py`, `upload.py`, `s_struct.py`, `sysmsg.py`, `build_fixtures.py`, `ddp_*.py`). Dane testowe na serwerze: użytkownicy `r-features-u1`, `r-features-u2`; pokoje `r-features-md`, `r-features-priv`, `r-features-team`, dyskusja `r-features-disc`.
+Skrypty generujące (poza repo): `features/` (`cases.py`, `send_md.py`, `upload.py`, `s_struct.py`, `sysmsg.py`, `build_fixtures.py`, `ddp_*.py`). Dane testowe na serwerze: użytkownicy `r-features-u1`, `r-features-u2`; pokoje `r-features-md`, `r-features-priv`, `r-features-team`, dyskusja `r-features-disc`.
 
 ---
 

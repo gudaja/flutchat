@@ -329,6 +329,35 @@ void main() {
       }
       expect(seen, server.ids.toSet());
     });
+
+    test(
+      'więcej zmian o jednym czasie niż strona: next równe kursorowi',
+      () async {
+        serve(
+          (_) => FakeResponse.json({
+            'result': {
+              'updated': <Object>[],
+              'deleted': [
+                for (var i = 0; i < 2; i++)
+                  {'_id': 'D$i', '_deletedAt': '2026-12-22T20:52:49.739Z'},
+              ],
+              'cursor': {'next': '1797972769739', 'previous': null},
+            },
+            'success': true,
+          }),
+        );
+        // Pierwsza strona: jest postęp, więc kursor stoi 1 ms przed całą grupą.
+        final first = await api.deletedMessages('R', cursor: '0', count: 2);
+        expect(first.next, '1797972769738');
+        // Druga: ta sama grupa, dalej się nie da.
+        final second = await api.deletedMessages(
+          'R',
+          cursor: first.next!,
+          count: 2,
+        );
+        expect(second.next, first.next);
+      },
+    );
   });
 
   group('message', () {
