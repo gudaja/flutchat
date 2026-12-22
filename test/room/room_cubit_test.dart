@@ -124,6 +124,11 @@ void main() {
       account.messages.fail(StateError('baza'));
       await settle();
       expect(cubit.state.status, RoomStatus.failed);
+
+      // Kolejny udany odczyt kończy stan błędu.
+      account.messages.setTimeline([message('a')]);
+      await settle();
+      expect(cubit.state.status, RoomStatus.ready);
     });
 
     test('okres grupowania z ustawień serwera', () async {

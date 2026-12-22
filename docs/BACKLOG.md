@@ -45,7 +45,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 ### Fundament (przekrój)
 
 - [ ] **F-05** Uprawnienia i role do bramkowania UI (edit/delete/pin/mention-all…) _(M; po: F-04)_
-- [ ] **F-06** Lokalny cache (pokoje, subskrypcje, wiadomości) i delta-sync _(L; po: F-01)_
+- [x] **F-06** Lokalny cache (pokoje, subskrypcje, wiadomości) i delta-sync _(L; po: F-01)_
       Baza i synchronizacja gotowe (test losowy na 200 ziarnach); trwa test całości na żywym serwerze i sygnał, że
       subskrypcja pokoju już działa (zlecenie f2-synchronizacja).
 
@@ -58,7 +58,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 ### Lista pokoi
 
 - [ ] **RL-01** Lista subskrypcji z nazwą, typem (`c`, `p`, `d`, `l`), ostatnią wiadomością _(M; po: F-06)_
-- [ ] **RL-02** Aktualizacje w czasie rzeczywistym _(M; po: F-02)_
+- [x] **RL-02** Aktualizacje w czasie rzeczywistym _(M; po: F-02)_
 - [ ] **RL-03** Liczniki: `unread`, `userMentions`, `groupMentions`, `alert`, `tunread*` _(S; po: RL-01)_
 - [ ] **RL-07** Oznacz jako przeczytany / nieprzeczytany _(S; po: RL-01)_
 - [ ] **RL-08** Filtr/szukajka po nazwie na liście _(S; po: RL-01)_

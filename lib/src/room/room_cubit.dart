@@ -244,6 +244,10 @@ class RoomCubit extends Cubit<RoomState> {
   List<Message> _messages = const [];
   bool _messagesLoaded = false;
   bool _entryLoaded = false;
+
+  // Błędy odczytu z bazy; każdy mija, gdy ten sam odczyt da znów dane.
+  bool _entryFailed = false;
+  bool _messagesFailed = false;
   ServerSettings _settings = const ServerSettings({});
 
   /// Granica nieprzeczytanych: `ls` subskrypcji z chwili, gdy pokój miał nieprzeczytane,
@@ -282,6 +286,7 @@ class RoomCubit extends Cubit<RoomState> {
 
   void _onEntry(RoomEntry? entry) {
     _entryLoaded = true;
+    _entryFailed = false;
     if (entry != null && !_boundaryFixed) _fixBoundary(entry.subscription);
     _setPeer(entry);
     _emitRules(state.rules.copyWithEntry(entry));
@@ -290,19 +295,22 @@ class RoomCubit extends Cubit<RoomState> {
 
   void _onEntryError(Object error) {
     debugPrint('Pokój z bazy: ${error.runtimeType}');
-    emit(state.copyWith(status: RoomStatus.failed));
+    _entryFailed = true;
+    _rebuild();
   }
 
   void _onMessages(List<Message> messages) {
     _messages = messages;
     _messagesLoaded = true;
+    _messagesFailed = false;
     _rebuild();
     _maybeMarkRead();
   }
 
   void _onMessagesError(Object error) {
     debugPrint('Wiadomości z bazy: ${error.runtimeType}');
-    emit(state.copyWith(status: RoomStatus.failed));
+    _messagesFailed = true;
+    _rebuild();
   }
 
   void _onSettings(ServerSettings settings) {
@@ -367,7 +375,7 @@ class RoomCubit extends Cubit<RoomState> {
   void _rebuild() {
     if (_closing) return;
     final status = switch ((_entryLoaded, state.entry, _messagesLoaded)) {
-      _ when state.status == RoomStatus.failed => RoomStatus.failed,
+      _ when _entryFailed || _messagesFailed => RoomStatus.failed,
       (true, null, _) => RoomStatus.unavailable,
       (true, _, true) => RoomStatus.ready,
       _ => RoomStatus.loading,
