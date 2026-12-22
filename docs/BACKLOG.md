@@ -359,7 +359,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 
 - [x] **PUB-01** Identyfikator aplikacji `io.github.gudaja.flutchat` na wszystkich platformach
 - [ ] **PUB-02** Usunięcie prywatnych ścieżek, nazw komputerów i zrzutów oryginalnego klienta z całej historii _(S)_
-- [ ] **PUB-03** Decyzja o adresie e-mail autora w historii (obecny prywatny czy `noreply` z GitHuba) _(S)_
+- [ ] **PUB-03** Adres `noreply` z GitHuba zamiast prywatnego w całej historii _(S; nowe commity już go używają)_
 - [ ] **PUB-04** Wybór licencji i plik `LICENSE` _(S)_
 - [ ] **PUB-05** README po angielsku i polsku: opis „nieoficjalny klient Rocket.Chat”, zrzuty własnej aplikacji, budowanie, informacja o własnym identyfikatorze dla forków _(M)_
 - [ ] **PUB-06** Licencje użytych bibliotek, ikon i fontów, ekran „O programie” _(M)_
