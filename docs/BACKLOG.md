@@ -23,19 +23,16 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 
 ### Fundament (przekrój)
 
-- [ ] **F-01** Klient REST (nagłówki `X-Auth-Token`, `X-User-Id`; obsługa `success:false`, `errorType`, 401→relogin, 429) _(M)_
-      Klient gotowy i sprawdzony na serwerze, po 401 aplikacja wraca do logowania; zostało czekanie po 429.
+- [x] **F-01** Klient REST (nagłówki `X-Auth-Token`, `X-User-Id`; obsługa `success:false`, `errorType`, 401→relogin, 429) _(M)_
 - [x] **F-02** Klient DDP: `connect`, `ping`/`pong`, `login {resume}`, `sub` z `{useCollection:false,args:[]}`, reconnect z resubskrypcją _(L; po: F-01)_
 - [x] **F-03** Dekoder EJSON (`{"$date": ms}` w DDP, ISO-8601 w REST) _(S; po: F-02)_
-- [ ] **F-04** Ustawienia publiczne + nasłuch zmian _(S; po: F-01)_
-      Pobieranie po każdym połączeniu i nasłuch działają; zostało zapamiętywanie na czas pracy bez sieci.
-- [ ] **F-07** Wykrywanie wersji i licencji _(S; po: F-01)_
-      Wersja gotowa; została licencja.
+- [x] **F-04** Ustawienia publiczne + nasłuch zmian _(S; po: F-01)_
+- [x] **F-07** Wykrywanie wersji i licencji _(S; po: F-01)_
 
 ### Konto i serwery
 
 - [ ] **KS-01** Dodanie serwera (walidacja URL, `/api/info`, nazwa/logo workspace) _(S; po: F-07)_
-      Działa w aplikacji; zostało logo serwera.
+      Działa w aplikacji; zostało narysowanie logo serwera i ostrzeżenie o starej wersji (dane już są).
 - [x] **KS-02** Logowanie loginem/e-mailem i hasłem _(S; po: F-01)_
 - [ ] **KS-04** Utrzymanie sesji (bezpieczny magazyn tokenu, `resume` w DDP) _(S; po: F-02)_
       Gotowe; do sprawdzenia w aplikacji restart z trwałym magazynem haseł.
