@@ -6,10 +6,12 @@ import 'package:test/test.dart';
 
 import 'support/harness.dart';
 
-/// Losowa historia na serwerze w pamięci: wysyłki, edycje, usunięcia (także zbiorcze z jednym
-/// `_deletedAt` ponad stronę), reakcje, zerwania, opóźniony start obserwacji pokoju, duplikaty,
+/// Losowa historia na serwerze w pamięci: wysyłki (także odpowiedzi w wątkach, część
+/// pokazana na kanale), edycje, usunięcia (także zbiorcze z jednym `_deletedAt` ponad stronę),
+/// reakcje, otwieranie wątków i starsze strony odpowiedzi, zerwania, opóźniony start obserwacji pokoju, duplikaty,
 /// przestawione i spóźnione zdarzenia oraz błędy REST. Po uzupełnieniu baza ma być równa
-/// stanowi serwera. Gdy na końcu połączenie trwa, nie jest zrywane: wtedy pokój, którego
+/// stanowi serwera: oś pokoju bez luk, każdy wątek po otwarciu i doczytaniu równy odpowiedziom
+/// na serwerze, a każda zapisana wiadomość równa wersji z serwera. Gdy na końcu połączenie trwa, nie jest zrywane: wtedy pokój, którego
 /// obserwacja ruszyła późno, musi się uzupełnić bez pomocy ponownego połączenia.
 void main() {
   for (var seed = 1; seed <= 200; seed++) {
@@ -33,6 +35,8 @@ class _Scenario {
         syncPageSize: 4,
         historyPageSize: 6,
         maxSyncPages: 6,
+        threadPageSize: 3,
+        threadPageOverlap: 1,
         retryDelay: Duration.zero,
         roomWatchWait: Duration.zero,
       ),
@@ -48,6 +52,9 @@ class _Scenario {
   late final Harness h;
   final open = <String>{};
 
+  /// Otwarte wątki: id rodzica → pokój.
+  final threads = <String, String>{};
+
   FakeServer get server => h.server;
   FakeRealtime get realtime => h.realtime;
 
@@ -62,8 +69,20 @@ class _Scenario {
     server.step = random.nextInt(3); // zero daje identyczne czasy
     final live = server.messages.values.toList();
     final roll = random.nextDouble();
-    if (roll < 0.30 || live.isEmpty) {
+    final parents = [
+      for (final m in live)
+        if (m.threadId == null) m,
+    ];
+    if (roll < 0.22 || live.isEmpty) {
       server.post(room(), 'inny ${server.clock}');
+    } else if (roll < 0.30 && parents.isNotEmpty) {
+      final parent = pick(parents);
+      server.post(
+        parent.rid,
+        'w wątku ${server.clock}',
+        threadId: parent.id,
+        showInChannel: chance(0.2),
+      );
     } else if (roll < 0.35) {
       // Moja wiadomość z innego urządzenia: dociera też z nieobserwowanego pokoju.
       server.post(room(), 'ja gdzie indziej ${server.clock}', author: meRef);
@@ -105,6 +124,9 @@ class _Scenario {
       'deleteMessage',
       'react',
       'markRead',
+      'threadMessages',
+      'threadChanges',
+      'readThread',
     ];
     server.fail(
       pick(methods),
@@ -119,10 +141,51 @@ class _Scenario {
         if (m.delivery == DeliveryStatus.sent) m,
   ];
 
+  Future<void> threadAction() async {
+    final parents = [
+      for (final m in await localSent())
+        if (m.threadId == null) m,
+    ];
+    final roll = random.nextDouble();
+    if (roll < 0.35) {
+      if (parents.isNotEmpty) {
+        final parent = pick(parents);
+        await h.messages.send(
+          parent.rid,
+          'ja w wątku ${server.clock}',
+          threadId: parent.id,
+          showInChannel: chance(0.2),
+        );
+      }
+    } else if (roll < 0.65) {
+      final opened = threads.keys.toList();
+      if (opened.isNotEmpty && chance(0.5)) {
+        final id = pick(opened);
+        await h.threads.closeThread(threads.remove(id)!, id);
+      } else if (parents.isNotEmpty) {
+        final parent = pick(parents);
+        if (!threads.containsKey(parent.id)) {
+          threads[parent.id] = parent.rid;
+          await h.threads.openThread(parent.rid, parent.id);
+        }
+      }
+    } else if (roll < 0.90) {
+      if (threads.isNotEmpty) {
+        final id = pick(threads.keys.toList());
+        await h.threads.loadOlderReplies(threads[id]!, id);
+      }
+    } else if (parents.isNotEmpty) {
+      final parent = pick(parents);
+      await h.threads.markThreadRead(parent.rid, parent.id);
+    }
+  }
+
   Future<void> clientAction() async {
     final roll = random.nextDouble();
     try {
-      if (roll < 0.35) {
+      if (chance(0.2)) {
+        await threadAction();
+      } else if (roll < 0.35) {
         await h.messages.send(room(), 'ja ${server.clock}');
       } else if (roll < 0.50) {
         final sent = await localSent();
@@ -190,6 +253,9 @@ class _Scenario {
     }
     realtime.queueing = true;
     server.during = (_) {
+      // Obsługa żądania trwa co najmniej 1 ms zegara serwera. Bez tego zmiana po pobraniu
+      // pokoju od nowa mogłaby dostać ms grupy, którą próg synchronizacji już pominął.
+      server.clock++;
       if (chance(0.15)) {
         mutate();
       }
@@ -253,6 +319,20 @@ class _Scenario {
     for (final rid in _rooms) {
       while (await h.messages.loadOlder(rid)) {}
     }
+    // Wszystkie wątki z rodzicem na serwerze, doczytane do początku.
+    for (final m in server.messages.values.toList()) {
+      final threadId = m.threadId;
+      if (threadId != null &&
+          server.messages.containsKey(threadId) &&
+          !threads.containsKey(threadId)) {
+        threads[threadId] = m.rid;
+        await h.threads.openThread(m.rid, threadId);
+      }
+    }
+    await h.idle();
+    for (final MapEntry(key: id, value: rid) in threads.entries) {
+      while (await h.threads.loadOlderReplies(rid, id)) {}
+    }
     await h.idle();
 
     await _expectEqualToServer();
@@ -266,10 +346,48 @@ class _Scenario {
         for (final m in stored)
           if (m.delivery == DeliveryStatus.sent) m.id: m,
       };
+      // Odpowiedzi w wątku bez rodzica (usuniętego zbiorczo) nie muszą być lokalnie, ale te,
+      // które są, mają być aktualne.
+      final orphans = {
+        for (final m in server.roomMessages(rid))
+          if (m.threadId != null &&
+              !m.showInChannel &&
+              !server.messages.containsKey(m.threadId))
+            m.id,
+      };
       final onServer = {for (final m in server.roomMessages(rid)) m.id: m};
-      expect(sent.keys.toSet(), onServer.keys.toSet(), reason: 'pokój $rid');
-      for (final id in onServer.keys) {
+      expect(
+        sent.keys.toSet().difference(orphans),
+        onServer.keys.toSet().difference(orphans),
+        reason: 'pokój $rid',
+      );
+      for (final id in sent.keys) {
         expect(sent[id], onServer[id], reason: 'wiadomość $id');
+      }
+
+      // Oś równa osi serwera, wątki równe odpowiedziom na serwerze.
+      expect(
+        {
+          for (final m in await h.timeline(rid))
+            if (m.delivery == DeliveryStatus.sent) m.id,
+        },
+        {for (final m in server.timelineMessages(rid)) m.id},
+        reason: 'oś $rid',
+      );
+      for (final MapEntry(key: id, value: threadRid) in threads.entries) {
+        if (threadRid != rid) {
+          continue;
+        }
+        final snapshot = await h.thread(rid, id);
+        expect(snapshot.hasOlder, isFalse, reason: 'wątek $id');
+        expect(
+          [
+            for (final m in snapshot.replies)
+              if (m.delivery == DeliveryStatus.sent) m.id,
+          ],
+          [for (final m in server.threadReplies(id)) m.id],
+          reason: 'wątek $id',
+        );
       }
       // Niewysłane zostają tylko jako nieudane i nie ma ich na serwerze. Mogą być w koszu:
       // wiadomość doszła, odpowiedź i sprawdzenie się nie udały, a usunięto ją przed znacznikiem.

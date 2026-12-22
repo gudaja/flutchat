@@ -203,8 +203,24 @@ class SyncEngine {
   Future<void> _apply(RealtimeEvent event) async {
     switch (event) {
       case MessageChanged(:final message):
-        if (!await _fenced(message)) {
-          await store.upsertMessages([message]);
+        switch (await _fenced(message)) {
+          case _Fenced.no:
+            await store.upsertMessages([message]);
+          case _Fenced.yes:
+            break;
+          case _Fenced.tie:
+            // Ten sam ms co płot: równie dobrze nowa wiadomość wysłana tuż po pobranej
+            // stronie, jak usunięta w luce. Rozstrzyga serwer; bez odpowiedzi lepiej
+            // pokazać wiadomość niż ją zgubić.
+            Message? current = message;
+            try {
+              current = await rest.message(message.id);
+            } on RcException {
+              // Zostaje wersja ze zdarzenia.
+            }
+            if (current != null && current.rid == message.rid) {
+              await store.upsertMessages([current]);
+            }
         }
       case MessageDeleted(:final rid, :final id):
         await store.tombstone(rid, [id]);
@@ -558,15 +574,19 @@ class SyncEngine {
 
   /// Wersja ze zdarzenia nie nowsza niż płot pokoju, a wiadomości nie ma lokalnie: po pobraniu
   /// pokoju od nowa to znaczy, że została usunięta albo jest starsza niż pobrana strona.
-  /// Odpowiedzi w wątkach (poza osią) płot nie dotyczy.
-  Future<bool> _fenced(Message message) async {
+  /// Dotyczy też odpowiedzi w wątkach: pobranie od nowa czyści okna wątków, a otwarte wątki
+  /// ładują się ponownie ze strony nowszej niż płot.
+  ///
+  /// Wersja z tego samego ms co płot jest niejednoznaczna ([_Fenced.tie]).
+  Future<_Fenced> _fenced(Message message) async {
     final fence = _fences[message.rid];
+    final time = (message.updatedAt ?? message.ts).millisecondsSinceEpoch;
     if (fence == null ||
-        (message.threadId != null && !message.showInChannel) ||
-        (message.updatedAt ?? message.ts).millisecondsSinceEpoch > fence) {
-      return false;
+        time > fence ||
+        await store.messageRow(message.id) != null) {
+      return _Fenced.no;
     }
-    return await store.messageRow(message.id) == null;
+    return time == fence ? _Fenced.tie : _Fenced.yes;
   }
 
   // --- Pokoje otwarte ---
@@ -1110,6 +1130,8 @@ class SyncEngine {
     return more;
   }
 }
+
+enum _Fenced { no, yes, tie }
 
 /// Stan okna skoku do wiadomości (granice `ts` i kursory stron), tylko w pamięci.
 class WindowState {

@@ -354,6 +354,32 @@ void main() {
     expect(await h.local(parent.id), h.server.messages[parent.id]);
   });
 
+  test(
+    'usunięty rodzic wątku zostaje jako „usunięta”, z odpowiedziami',
+    () async {
+      final parent = await setUpThread(replies: 2);
+      await h.threads.openThread('r1', parent.id);
+      await h.idle();
+      h.realtime.disconnect();
+      await h.messages.delete(parent.id);
+      final local = (await h.local(parent.id))!;
+      expect(local.systemType, 'rm');
+      expect(local.text, isEmpty);
+      expect(await h.timelineTexts('r1'), ['']);
+      expect(await h.replyTexts('r1', parent.id), ['o0', 'o1']);
+      h.realtime.connect();
+      await h.idle();
+      expect(await h.local(parent.id), h.server.messages[parent.id]);
+    },
+  );
+
+  test('usunięta zwykła wiadomość znika od razu', () async {
+    final parent = await setUpThread(replies: 0);
+    h.realtime.disconnect();
+    await h.messages.delete(parent.id);
+    expect(await h.local(parent.id), isNull);
+  });
+
   test('zamknięcie wątku zamyka pokój, który otworzył', () async {
     final parent = await setUpThread(replies: 1);
     await h.messages.closeRoom('r1');
