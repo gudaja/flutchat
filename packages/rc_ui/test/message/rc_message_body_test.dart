@@ -783,6 +783,8 @@ void main() {
       ]),
       const MdParagraph([MdUserMention('alice', user: _alice)]),
     ]);
+    // Grupy zaznaczania dołączają do obszaru klatkę później.
+    await tester.pump();
     // Te same akcje co Ctrl+A i Ctrl+C w obszarze zaznaczania.
     final inside = tester.element(find.byType(RichText).first);
     Actions.invoke(
@@ -806,6 +808,58 @@ void main() {
       ),
     );
     expect(find.byType(SelectableRegion), findsNothing);
+  });
+
+  testWidgets('zaznaczanie: skopiowane bloki, punkty i wiersze tabeli '
+      'są w osobnych liniach', (tester) async {
+    _mockClipboard(tester);
+    await _pump(tester, const [
+      MdParagraph([MdText('Pierwsza')]),
+      MdParagraph([MdText('Druga '), MdInlineCode('kod'), MdText(' po')]),
+      MdUnorderedList([
+        MdListItem(
+          [MdText('punkt')],
+          nested: [
+            MdOrderedList([
+              MdListItem([MdText('pod')]),
+            ]),
+          ],
+        ),
+        MdListItem([MdText('drugi')]),
+      ]),
+      MdCode([MdCodeLine('a()'), MdCodeLine('b()')]),
+      MdQuote([
+        MdParagraph([MdText('cytat')]),
+        MdParagraph([MdText('dalej')]),
+      ]),
+      MdTable(
+        header: [
+          MdTableCell([MdText('A')]),
+          MdTableCell([MdText('B')]),
+        ],
+        rows: [
+          MdTableRow([
+            MdTableCell([MdText('1')]),
+            MdTableCell([MdText('2')]),
+          ]),
+        ],
+      ),
+    ]);
+    // Grupy zaznaczania i przewijany kod dołączają do obszaru klatkę później.
+    await tester.pump();
+    final inside = tester.element(find.byType(RichText).first);
+    Actions.invoke(
+      inside,
+      const SelectAllTextIntent(SelectionChangedCause.keyboard),
+    );
+    await tester.pump();
+    Actions.invoke(inside, CopySelectionTextIntent.copy);
+    await tester.pump();
+    expect(
+      _clipboard,
+      'Pierwsza\nDruga kod po\npunkt\npod\ndrugi\na()\nb()\ncytat\ndalej\n'
+      'A\tB\n1\t2',
+    );
   });
 
   testWidgets('recognizery gestów są zwalniane przy przebudowie i usunięciu', (

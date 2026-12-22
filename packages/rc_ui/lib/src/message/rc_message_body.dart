@@ -1,4 +1,6 @@
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart'
+    show listEquals, precisionErrorTolerance;
+import 'package:flutter/rendering.dart' show SelectedContent;
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/md.dart';
 import 'package:rc_ui/src/message/md_render_context.dart';
@@ -116,7 +118,10 @@ class _RcMessageBodyState extends State<RcMessageBody> {
     // Styl bazowy zastępuje otoczenie (np. podkreślenie poza Material).
     Widget body = DefaultTextStyle(
       style: ctx.typography.p2.copyWith(color: ctx.colors.fontDefault),
-      child: _BlockBuilder(SpoilerCounter()).column(widget.blocks, ctx, 0),
+      child: _BlockBuilder(
+        SpoilerCounter(),
+        separateLines: widget.selectable,
+      ).column(widget.blocks, ctx, 0),
     );
     if (widget.selectable) {
       body = SelectionArea(focusNode: _selectionFocus, child: body);
@@ -127,14 +132,30 @@ class _RcMessageBodyState extends State<RcMessageBody> {
 }
 
 final class _BlockBuilder {
-  _BlockBuilder(this.counter);
+  _BlockBuilder(this.counter, {required this.separateLines});
 
   final SpoilerCounter counter;
 
-  Widget column(List<MdBlock> blocks, MdRenderContext ctx, int depth) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    mainAxisSize: MainAxisSize.min,
-    children: [for (final b in blocks) block(b, ctx, depth)],
+  /// Grupy zaznaczania z separatorami linii. Tylko pod własnym
+  /// `SelectionArea`: zagnieżdżone grupy pod przewijaną listą przodka gubią
+  /// zaznaczenie „zaznacz wszystko”.
+  final bool separateLines;
+
+  Widget _group(_SelectionSeparator separator, Widget child) => separateLines
+      ? _SelectionGroup(separator: separator, child: child)
+      : child;
+
+  Widget column(List<MdBlock> blocks, MdRenderContext ctx, int depth) =>
+      _lines([for (final b in blocks) block(b, ctx, depth)]);
+
+  /// Kolumna, której skopiowany tekst ma każde dziecko w osobnej linii.
+  Widget _lines(List<Widget> children) => _group(
+    _SelectionSeparator.line,
+    Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: children,
+    ),
   );
 
   TextStyle _base(MdRenderContext ctx) =>
@@ -145,12 +166,17 @@ final class _BlockBuilder {
     TextStyle style,
     MdRenderContext ctx, {
     TextAlign? align,
-  }) => MdParagraphText(
-    inlines: inlines,
-    style: style,
-    context: ctx,
-    firstSpoilerId: counter.reserve(inlines),
-    textAlign: align,
+  }) => _group(
+    // Kod w linii to osobny tekst w WidgetSpan: akapit kopiuje się w całości
+    // jako jedna linia.
+    _SelectionSeparator.none,
+    MdParagraphText(
+      inlines: inlines,
+      style: style,
+      context: ctx,
+      firstSpoilerId: counter.reserve(inlines),
+      textAlign: align,
+    ),
   );
 
   Widget block(MdBlock block, MdRenderContext ctx, int depth) {
@@ -211,11 +237,7 @@ final class _BlockBuilder {
           onCopied: ctx.options.onCodeCopied,
         );
       case MdListBlock():
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: _listItems(block, ctx, depth),
-        );
+        return _lines(_listItems(block, ctx, depth));
       case MdTable():
         return _table(block, ctx);
       case MdHorizontalRule():
@@ -276,15 +298,11 @@ final class _BlockBuilder {
       for (final (marker, inlines, nested) in items) ...[
         _ListRow(
           marker: marker,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _text(inlines, base, ctx),
-              if (nestInside)
-                for (final n in nested) ..._listItems(n, ctx, depth + 1),
-            ],
-          ),
+          child: _lines([
+            _text(inlines, base, ctx),
+            if (nestInside)
+              for (final n in nested) ..._listItems(n, ctx, depth + 1),
+          ]),
         ),
         if (!nestInside)
           for (final n in nested) ..._listItems(n, ctx, depth + 1),
@@ -326,29 +344,137 @@ final class _BlockBuilder {
       ],
     );
 
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Table(
-        border: TableBorder.all(
-          color: c.strokeExtraLight,
-          width: m.borderDefault,
-        ),
-        defaultColumnWidth: MinColumnWidth(
-          const IntrinsicColumnWidth(),
-          FixedColumnWidth(m.tableCellMaxWidth),
-        ),
-        children: [
-          if (table.header.isNotEmpty)
-            row(table.header, t.p2b.copyWith(color: c.fontTitlesLabels)),
-          for (final r in table.rows)
-            row(r.cells, t.p2.copyWith(color: c.fontDefault)),
-        ],
+    final grid = Table(
+      border: TableBorder.all(
+        color: c.strokeExtraLight,
+        width: m.borderDefault,
       ),
+      defaultColumnWidth: MinColumnWidth(
+        const IntrinsicColumnWidth(),
+        FixedColumnWidth(m.tableCellMaxWidth),
+      ),
+      children: [
+        if (table.header.isNotEmpty)
+          row(table.header, t.p2b.copyWith(color: c.fontTitlesLabels)),
+        for (final r in table.rows)
+          row(r.cells, t.p2.copyWith(color: c.fontDefault)),
+      ],
+    );
+    if (!separateLines) {
+      return SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: grid,
+      );
+    }
+    return _SelectionGroup(
+      separator: _SelectionSeparator.tableCell,
+      scrollHorizontally: true,
+      child: grid,
     );
   }
 
   static MdTableAlign? _headerAlign(MdTable table, int column) =>
       column < table.header.length ? table.header[column].align : null;
+}
+
+enum _SelectionSeparator {
+  /// Fragmenty jednego akapitu.
+  none,
+
+  /// Bloki, punkty listy.
+  line,
+
+  /// Komórki tabeli: tabulator w wierszu, nowa linia między wierszami.
+  tableCell,
+}
+
+/// Grupa zaznaczania z separatorem w kopiowanym tekście.
+///
+/// `SelectionArea` skleja teksty bez odstępów, więc bez grup cała
+/// wiadomość kopiowała się jako jedna linia.
+class _SelectionGroup extends StatefulWidget {
+  const _SelectionGroup({
+    required this.separator,
+    required this.child,
+    this.scrollHorizontally = false,
+  });
+
+  final _SelectionSeparator separator;
+  final Widget child;
+
+  /// Dziecko w poziomym przewijaniu. Komórki rejestrują się wprost w grupie:
+  /// grupy zagnieżdżone pod obszarem zaznaczania przewijania gubią
+  /// „zaznacz wszystko” po kolejnej klatce.
+  final bool scrollHorizontally;
+
+  @override
+  State<_SelectionGroup> createState() => _SelectionGroupState();
+}
+
+class _SelectionGroupState extends State<_SelectionGroup> {
+  late final _delegate = _JoiningSelectionDelegate(widget.separator);
+
+  @override
+  void didUpdateWidget(_SelectionGroup oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _delegate.separator = widget.separator;
+  }
+
+  @override
+  void dispose() {
+    _delegate.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SelectionContainer(
+    delegate: _delegate,
+    child: widget.scrollHorizontally
+        ? SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: SelectionRegistrarScope(
+              registrar: _delegate,
+              child: widget.child,
+            ),
+          )
+        : widget.child,
+  );
+}
+
+final class _JoiningSelectionDelegate extends StaticSelectionContainerDelegate {
+  _JoiningSelectionDelegate(this.separator);
+
+  _SelectionSeparator separator;
+
+  @override
+  SelectedContent? getSelectedContent() {
+    final out = StringBuffer();
+    double? lastTop;
+    var empty = true;
+    // Dzieci są posortowane w kolejności czytania.
+    for (final selectable in selectables) {
+      final content = selectable.getSelectedContent();
+      if (content == null) continue;
+      final top = MatrixUtils.transformPoint(
+        selectable.getTransformTo(null),
+        Offset.zero,
+      ).dy;
+      if (!empty) {
+        out.write(switch (separator) {
+          _SelectionSeparator.none => '',
+          _SelectionSeparator.line => '\n',
+          // Komórki jednego wiersza tabeli zaczynają się na tej samej
+          // wysokości.
+          _SelectionSeparator.tableCell =>
+            top > lastTop! + precisionErrorTolerance ? '\n' : '\t',
+        });
+      }
+      out.write(content.plainText);
+      lastTop = top;
+      empty = false;
+    }
+    return empty ? null : SelectedContent(plainText: out.toString());
+  }
 }
 
 /// Wiersz listy: znacznik w kolumnie wcięcia, treść obok.
