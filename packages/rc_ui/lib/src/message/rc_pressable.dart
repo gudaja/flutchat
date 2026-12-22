@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:rc_ui/src/theme/generated/rc_colors.g.dart';
 import 'package:rc_ui/src/theme/rc_metrics.dart';
 
 /// Stan interakcji przekazywany do budowania wyglądu.
@@ -146,4 +147,62 @@ class _RcPressableState extends State<RcPressable> {
     }
     return result;
   }
+}
+
+/// Pierścień fokusu (cień 2 `shadowHighlight`, §3) jako obrys na zewnątrz
+/// [child].
+///
+/// Cień `BoxShadow` z rozproszeniem wypełnia też wnętrze elementu, więc
+/// przezroczyste miejsca (przezroczysty przycisk, pasy wokół obrazu)
+/// pokazywały kolor pierścienia.
+class RcFocusRing extends StatelessWidget {
+  const RcFocusRing({required this.visible, required this.child, super.key});
+
+  final bool visible;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final m = RcMetrics.of(context);
+    // CustomPaint zostaje też bez fokusu: zmiana drzewa przebudowałaby
+    // dziecko od zera (np. obraz podglądu).
+    return CustomPaint(
+      painter: visible
+          ? _FocusRingPainter(
+              color: RcColors.of(context).shadowHighlight,
+              width: m.focusRingWidth,
+              radius: m.radiusMedium,
+            )
+          : null,
+      child: child,
+    );
+  }
+}
+
+class _FocusRingPainter extends CustomPainter {
+  const _FocusRingPainter({
+    required this.color,
+    required this.width,
+    required this.radius,
+  });
+
+  final Color color;
+  final double width;
+  final double radius;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = (Offset.zero & size).inflate(width / 2);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(rect, Radius.circular(radius + width / 2)),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = width
+        ..color = color,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_FocusRingPainter old) =>
+      old.color != color || old.width != width || old.radius != radius;
 }

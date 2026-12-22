@@ -3,7 +3,6 @@ import 'package:rc_ui/src/components/rc_button.dart';
 import 'package:rc_ui/src/message/rc_pressable.dart';
 import 'package:rc_ui/src/theme/generated/rc_colors.g.dart';
 import 'package:rc_ui/src/theme/rc_metrics.dart';
-import 'package:rc_ui/src/theme/rc_shadows.dart';
 import 'package:rc_ui/src/theme/rc_typography.dart';
 
 // Ikony w jednym miejscu: później może je zastąpić font ikon Rocket.Chat.
@@ -164,28 +163,27 @@ class _FollowButton extends StatelessWidget {
       semanticLabel: label,
       tooltip: label,
       toggled: following,
-      builder: (context, s) => Container(
-        width: m.iconButtonSize,
-        height: m.iconButtonSize,
-        decoration: BoxDecoration(
-          color: s.pressed
-              ? v.backgroundPress
-              : s.hovered
-              ? v.backgroundHover
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(m.radiusMedium),
-          border: s.focused
-              ? Border.all(color: c.strokeHighlight, width: m.borderDefault)
-              : null,
-          boxShadow: s.focused
-              ? RcShadows.of(context)
-                    .focusRing(c.shadowHighlight, width: m.focusRingWidth)
-              : null,
-        ),
-        child: Icon(
-          following ? _Icons.following : _Icons.notFollowing,
-          size: m.iconSize,
-          color: s.enabled ? v.font : v.fontDisabled,
+      builder: (context, s) => RcFocusRing(
+        visible: s.focused,
+        child: Container(
+          width: m.iconButtonSize,
+          height: m.iconButtonSize,
+          decoration: BoxDecoration(
+            color: s.pressed
+                ? v.backgroundPress
+                : s.hovered
+                ? v.backgroundHover
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(m.radiusMedium),
+            border: s.focused
+                ? Border.all(color: c.strokeHighlight, width: m.borderDefault)
+                : null,
+          ),
+          child: Icon(
+            following ? _Icons.following : _Icons.notFollowing,
+            size: m.iconSize,
+            color: s.enabled ? v.font : v.fontDisabled,
+          ),
         ),
       ),
     );

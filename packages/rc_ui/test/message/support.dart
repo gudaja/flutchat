@@ -151,6 +151,25 @@ String _paragraphText(RenderParagraph p) {
   return out.toString().replaceAll(_privateUse, '');
 }
 
+/// Kolor piksela w punkcie [global] obrazu [RenderRepaintBoundary] [finder].
+Future<Color> pixelAt(WidgetTester tester, Finder finder, Offset global) async {
+  final boundary = tester.renderObject<RenderRepaintBoundary>(finder);
+  final local = boundary.globalToLocal(global);
+  return (await tester.runAsync(() async {
+    final image = await boundary.toImage();
+    final data = (await image.toByteData())!;
+    final i = (local.dy.floor() * image.width + local.dx.floor()) * 4;
+    final color = Color.fromARGB(
+      data.getUint8(i + 3),
+      data.getUint8(i),
+      data.getUint8(i + 1),
+      data.getUint8(i + 2),
+    );
+    image.dispose();
+    return color;
+  }))!;
+}
+
 /// Tekst do porównania z drzewem: bez odstępów, ze zwiniętą maską spoilera.
 String normalizeText(String s) =>
     s.replaceAll(RegExp(r'\s+'), '').replaceAll(RegExp('•+'), '•');

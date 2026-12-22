@@ -581,19 +581,18 @@ class _HiddenSpoilerBlockState extends State<_HiddenSpoilerBlock> {
       semanticLabel: widget.label,
       tooltip: widget.label,
       expandTapTarget: false,
-      builder: (context, s) => DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(m.radiusMedium),
-          border: Border.all(
-            color: s.focused ? c.strokeHighlight : Colors.transparent,
-            width: m.borderDefault,
+      builder: (context, s) => RcFocusRing(
+        visible: s.focused,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(m.radiusMedium),
+            border: Border.all(
+              color: s.focused ? c.strokeHighlight : Colors.transparent,
+              width: m.borderDefault,
+            ),
           ),
-          boxShadow: s.focused
-              ? RcShadows.of(context)
-                    .focusRing(c.shadowHighlight, width: m.focusRingWidth)
-              : null,
+          child: widget.child,
         ),
-        child: widget.child,
       ),
     );
   }

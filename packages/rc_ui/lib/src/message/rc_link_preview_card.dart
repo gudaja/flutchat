@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rc_ui/src/message/rc_pressable.dart';
 import 'package:rc_ui/src/theme/generated/rc_colors.g.dart';
 import 'package:rc_ui/src/theme/rc_metrics.dart';
-import 'package:rc_ui/src/theme/rc_shadows.dart';
 import 'package:rc_ui/src/theme/rc_typography.dart';
 
 /// Podgląd linku pod wiadomością: szer. do 368, promień 4, ramka 1
@@ -64,14 +63,8 @@ class RcLinkPreviewCard extends StatelessWidget {
                 width: m.borderDefault,
               ),
             ),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: radius,
-                boxShadow: s.focused
-                    ? RcShadows.of(context)
-                          .focusRing(c.shadowHighlight, width: m.focusRingWidth)
-                    : null,
-              ),
+            child: RcFocusRing(
+              visible: s.focused,
               child: ClipRRect(
                 borderRadius: radius,
                 child: Column(
