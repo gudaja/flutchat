@@ -1,3 +1,4 @@
+import 'package:rc_core/src/contracts/threads.dart';
 import 'package:rc_core/src/errors.dart';
 import 'package:rc_core/src/json.dart';
 import 'package:rc_core/src/models/message.dart';
@@ -141,4 +142,93 @@ abstract interface class RcRestApi {
 
   /// Zapisuje preferencje użytkownika na serwerze.
   Future<void> setPreferences(Json preferences);
+
+  // --- Wątki, dyskusje i operacje na wiadomościach (zadanie f3-watki) ---------------------
+  //
+  // Strony list z przesunięciem ([MessagePage]): `count` przycinany do 1…100 jak na serwerze.
+
+  /// Odpowiedzi w wątku bez wiadomości początkowej (`chat.getThreadMessages`).
+  /// [newestFirst]: od najnowszej (przesunięcie liczone od najnowszej), inaczej od najstarszej.
+  Future<MessagePage> threadMessages(
+    String threadId, {
+    int count = 50,
+    int offset = 0,
+    bool newestFirst = true,
+  });
+
+  /// Odpowiedzi zmienione i usunięte od [since] (`chat.syncThreadMessages`), bez stron.
+  Future<ThreadChanges> threadChanges(
+    String threadId, {
+    required DateTime since,
+  });
+
+  /// Wiadomości początkowe wątków pokoju, od ostatniej odpowiedzi (`chat.getThreadsList`).
+  /// [text] filtruje po treści wiadomości początkowej.
+  Future<MessagePage> threads(
+    String rid, {
+    ThreadFilter filter = ThreadFilter.all,
+    String? text,
+    int count = 25,
+    int offset = 0,
+  });
+
+  /// Oznacza wątek jako przeczytany (`chat.readThread`): serwer usuwa go z `tunread*`.
+  Future<void> readThread(String threadId);
+
+  /// `chat.followMessage` albo `chat.unfollowMessage`.
+  Future<void> followThread(String threadId, {required bool follow});
+
+  /// `chat.pinMessage` albo `chat.unPinMessage`. Bez uprawnienia `pin-message`:
+  /// [RcForbiddenException].
+  Future<void> pinMessage(String messageId, {required bool pinned});
+
+  /// `chat.starMessage` albo `chat.unStarMessage`.
+  Future<void> starMessage(String messageId, {required bool starred});
+
+  /// Pokój nieprzeczytany od tej wiadomości (`subscriptions.unread` z
+  /// `firstUnreadMessage`). Własna wiadomość: [RcForbiddenException]
+  /// `error-action-not-allowed`.
+  Future<void> markUnreadFrom(String messageId);
+
+  /// `chat.reportMessage`.
+  Future<void> reportMessage(String messageId, String description);
+
+  /// Przypięte w pokoju, od najnowszej (`chat.getPinnedMessages`).
+  Future<MessagePage> pinnedMessages(
+    String rid, {
+    int count = 25,
+    int offset = 0,
+  });
+
+  /// Oznaczone przeze mnie gwiazdką w pokoju (`chat.getStarredMessages`).
+  Future<MessagePage> starredMessages(
+    String rid, {
+    int count = 25,
+    int offset = 0,
+  });
+
+  /// Wzmianki o mnie w pokoju (`chat.getMentionedMessages`).
+  Future<MessagePage> mentionedMessages(
+    String rid, {
+    int count = 25,
+    int offset = 0,
+  });
+
+  /// Wyszukiwanie w pokoju (`chat.search`), od najnowszej, także odpowiedzi w wątkach.
+  /// Serwer nie podaje liczby wyników: `total` jest null.
+  Future<MessagePage> searchMessages(
+    String rid,
+    String text, {
+    int count = 25,
+    int offset = 0,
+  });
+
+  /// `rooms.createDiscussion`. Zwraca pokój dyskusji (`prid` to [parentRid]).
+  Future<Room> createDiscussion({
+    required String parentRid,
+    required String name,
+    String? parentMessageId,
+    String? reply,
+    List<String> users = const [],
+  });
 }

@@ -428,7 +428,10 @@ mixin _$Subscription {
 
 @JsonKey(name: '_id') String get id; String get rid;@JsonKey(name: 't', unknownEnumValue: RoomType.unknown) RoomType get type; String get name;@JsonKey(name: 'fname') String? get friendlyName;/// Fałsz oznacza pokój ukryty na liście.
  bool get open;/// Są nowe wiadomości, nawet jeśli [unread] wynosi zero.
- bool get alert; int get unread; int get userMentions; int get groupMentions;@JsonKey(name: 'tunread') List<String> get unreadThreads;@JsonKey(name: 'f') bool get favorite; List<String> get roles; bool get hideUnreadStatus; bool get hideMentionStatus; bool get disableNotifications; bool get archived; bool get blocked; bool get blocker;@JsonKey(name: 'ts') DateTime? get joinedAt;@JsonKey(name: 'ls') DateTime? get lastSeen;@JsonKey(name: 'lr') DateTime? get lastReply;@JsonKey(name: '_updatedAt') DateTime? get updatedAt;
+ bool get alert; int get unread; int get userMentions; int get groupMentions;/// Wątki z nieprzeczytanymi odpowiedziami (id wiadomości początkowych).
+@JsonKey(name: 'tunread') List<String> get unreadThreads;/// Wątki z nieprzeczytaną wzmianką o mnie (`tunreadUser`).
+@JsonKey(name: 'tunreadUser') List<String> get unreadThreadMentions;/// Wątki z nieprzeczytaną wzmianką grupową, np. `@here` (`tunreadGroup`).
+@JsonKey(name: 'tunreadGroup') List<String> get unreadThreadGroupMentions;@JsonKey(name: 'f') bool get favorite; List<String> get roles; bool get hideUnreadStatus; bool get hideMentionStatus; bool get disableNotifications; bool get archived; bool get blocked; bool get blocker;@JsonKey(name: 'ts') DateTime? get joinedAt;@JsonKey(name: 'ls') DateTime? get lastSeen;@JsonKey(name: 'lr') DateTime? get lastReply;@JsonKey(name: '_updatedAt') DateTime? get updatedAt;
 /// Create a copy of Subscription
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -442,20 +445,20 @@ $SubscriptionCopyWith<Subscription> get copyWith => _$SubscriptionCopyWithImpl<S
 @override
 bool operator ==(Object other) {
   final _this = this as Subscription;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Subscription&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.rid, _this.rid) || other.rid == _this.rid)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.friendlyName, _this.friendlyName) || other.friendlyName == _this.friendlyName)&&(identical(other.open, _this.open) || other.open == _this.open)&&(identical(other.alert, _this.alert) || other.alert == _this.alert)&&(identical(other.unread, _this.unread) || other.unread == _this.unread)&&(identical(other.userMentions, _this.userMentions) || other.userMentions == _this.userMentions)&&(identical(other.groupMentions, _this.groupMentions) || other.groupMentions == _this.groupMentions)&&const DeepCollectionEquality().equals(other.unreadThreads, _this.unreadThreads)&&(identical(other.favorite, _this.favorite) || other.favorite == _this.favorite)&&const DeepCollectionEquality().equals(other.roles, _this.roles)&&(identical(other.hideUnreadStatus, _this.hideUnreadStatus) || other.hideUnreadStatus == _this.hideUnreadStatus)&&(identical(other.hideMentionStatus, _this.hideMentionStatus) || other.hideMentionStatus == _this.hideMentionStatus)&&(identical(other.disableNotifications, _this.disableNotifications) || other.disableNotifications == _this.disableNotifications)&&(identical(other.archived, _this.archived) || other.archived == _this.archived)&&(identical(other.blocked, _this.blocked) || other.blocked == _this.blocked)&&(identical(other.blocker, _this.blocker) || other.blocker == _this.blocker)&&(identical(other.joinedAt, _this.joinedAt) || other.joinedAt == _this.joinedAt)&&(identical(other.lastSeen, _this.lastSeen) || other.lastSeen == _this.lastSeen)&&(identical(other.lastReply, _this.lastReply) || other.lastReply == _this.lastReply)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Subscription&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.rid, _this.rid) || other.rid == _this.rid)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.friendlyName, _this.friendlyName) || other.friendlyName == _this.friendlyName)&&(identical(other.open, _this.open) || other.open == _this.open)&&(identical(other.alert, _this.alert) || other.alert == _this.alert)&&(identical(other.unread, _this.unread) || other.unread == _this.unread)&&(identical(other.userMentions, _this.userMentions) || other.userMentions == _this.userMentions)&&(identical(other.groupMentions, _this.groupMentions) || other.groupMentions == _this.groupMentions)&&const DeepCollectionEquality().equals(other.unreadThreads, _this.unreadThreads)&&const DeepCollectionEquality().equals(other.unreadThreadMentions, _this.unreadThreadMentions)&&const DeepCollectionEquality().equals(other.unreadThreadGroupMentions, _this.unreadThreadGroupMentions)&&(identical(other.favorite, _this.favorite) || other.favorite == _this.favorite)&&const DeepCollectionEquality().equals(other.roles, _this.roles)&&(identical(other.hideUnreadStatus, _this.hideUnreadStatus) || other.hideUnreadStatus == _this.hideUnreadStatus)&&(identical(other.hideMentionStatus, _this.hideMentionStatus) || other.hideMentionStatus == _this.hideMentionStatus)&&(identical(other.disableNotifications, _this.disableNotifications) || other.disableNotifications == _this.disableNotifications)&&(identical(other.archived, _this.archived) || other.archived == _this.archived)&&(identical(other.blocked, _this.blocked) || other.blocked == _this.blocked)&&(identical(other.blocker, _this.blocker) || other.blocker == _this.blocker)&&(identical(other.joinedAt, _this.joinedAt) || other.joinedAt == _this.joinedAt)&&(identical(other.lastSeen, _this.lastSeen) || other.lastSeen == _this.lastSeen)&&(identical(other.lastReply, _this.lastReply) || other.lastReply == _this.lastReply)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as Subscription;
-  return Object.hashAll([runtimeType,_this.id,_this.rid,_this.type,_this.name,_this.friendlyName,_this.open,_this.alert,_this.unread,_this.userMentions,_this.groupMentions,const DeepCollectionEquality().hash(_this.unreadThreads),_this.favorite,const DeepCollectionEquality().hash(_this.roles),_this.hideUnreadStatus,_this.hideMentionStatus,_this.disableNotifications,_this.archived,_this.blocked,_this.blocker,_this.joinedAt,_this.lastSeen,_this.lastReply,_this.updatedAt]);
+  return Object.hashAll([runtimeType,_this.id,_this.rid,_this.type,_this.name,_this.friendlyName,_this.open,_this.alert,_this.unread,_this.userMentions,_this.groupMentions,const DeepCollectionEquality().hash(_this.unreadThreads),const DeepCollectionEquality().hash(_this.unreadThreadMentions),const DeepCollectionEquality().hash(_this.unreadThreadGroupMentions),_this.favorite,const DeepCollectionEquality().hash(_this.roles),_this.hideUnreadStatus,_this.hideMentionStatus,_this.disableNotifications,_this.archived,_this.blocked,_this.blocker,_this.joinedAt,_this.lastSeen,_this.lastReply,_this.updatedAt]);
 }
 
 @override
 String toString() {
   final _this = this as Subscription;
-  return 'Subscription(id: ${_this.id}, rid: ${_this.rid}, type: ${_this.type}, name: ${_this.name}, friendlyName: ${_this.friendlyName}, open: ${_this.open}, alert: ${_this.alert}, unread: ${_this.unread}, userMentions: ${_this.userMentions}, groupMentions: ${_this.groupMentions}, unreadThreads: ${_this.unreadThreads}, favorite: ${_this.favorite}, roles: ${_this.roles}, hideUnreadStatus: ${_this.hideUnreadStatus}, hideMentionStatus: ${_this.hideMentionStatus}, disableNotifications: ${_this.disableNotifications}, archived: ${_this.archived}, blocked: ${_this.blocked}, blocker: ${_this.blocker}, joinedAt: ${_this.joinedAt}, lastSeen: ${_this.lastSeen}, lastReply: ${_this.lastReply}, updatedAt: ${_this.updatedAt})';
+  return 'Subscription(id: ${_this.id}, rid: ${_this.rid}, type: ${_this.type}, name: ${_this.name}, friendlyName: ${_this.friendlyName}, open: ${_this.open}, alert: ${_this.alert}, unread: ${_this.unread}, userMentions: ${_this.userMentions}, groupMentions: ${_this.groupMentions}, unreadThreads: ${_this.unreadThreads}, unreadThreadMentions: ${_this.unreadThreadMentions}, unreadThreadGroupMentions: ${_this.unreadThreadGroupMentions}, favorite: ${_this.favorite}, roles: ${_this.roles}, hideUnreadStatus: ${_this.hideUnreadStatus}, hideMentionStatus: ${_this.hideMentionStatus}, disableNotifications: ${_this.disableNotifications}, archived: ${_this.archived}, blocked: ${_this.blocked}, blocker: ${_this.blocker}, joinedAt: ${_this.joinedAt}, lastSeen: ${_this.lastSeen}, lastReply: ${_this.lastReply}, updatedAt: ${_this.updatedAt})';
 }
 
 
@@ -466,7 +469,7 @@ abstract mixin class $SubscriptionCopyWith<$Res>  {
   factory $SubscriptionCopyWith(Subscription value, $Res Function(Subscription) _then) = _$SubscriptionCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(name: '_id') String id, String rid,@JsonKey(name: 't', unknownEnumValue: RoomType.unknown) RoomType type, String name,@JsonKey(name: 'fname') String? friendlyName, bool open, bool alert, int unread, int userMentions, int groupMentions,@JsonKey(name: 'tunread') List<String> unreadThreads,@JsonKey(name: 'f') bool favorite, List<String> roles, bool hideUnreadStatus, bool hideMentionStatus, bool disableNotifications, bool archived, bool blocked, bool blocker,@JsonKey(name: 'ts') DateTime? joinedAt,@JsonKey(name: 'ls') DateTime? lastSeen,@JsonKey(name: 'lr') DateTime? lastReply,@JsonKey(name: '_updatedAt') DateTime? updatedAt
+@JsonKey(name: '_id') String id, String rid,@JsonKey(name: 't', unknownEnumValue: RoomType.unknown) RoomType type, String name,@JsonKey(name: 'fname') String? friendlyName, bool open, bool alert, int unread, int userMentions, int groupMentions,@JsonKey(name: 'tunread') List<String> unreadThreads,@JsonKey(name: 'tunreadUser') List<String> unreadThreadMentions,@JsonKey(name: 'tunreadGroup') List<String> unreadThreadGroupMentions,@JsonKey(name: 'f') bool favorite, List<String> roles, bool hideUnreadStatus, bool hideMentionStatus, bool disableNotifications, bool archived, bool blocked, bool blocker,@JsonKey(name: 'ts') DateTime? joinedAt,@JsonKey(name: 'ls') DateTime? lastSeen,@JsonKey(name: 'lr') DateTime? lastReply,@JsonKey(name: '_updatedAt') DateTime? updatedAt
 });
 
 
@@ -483,7 +486,7 @@ class _$SubscriptionCopyWithImpl<$Res>
 
 /// Create a copy of Subscription
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? rid = null,Object? type = null,Object? name = null,Object? friendlyName = freezed,Object? open = null,Object? alert = null,Object? unread = null,Object? userMentions = null,Object? groupMentions = null,Object? unreadThreads = null,Object? favorite = null,Object? roles = null,Object? hideUnreadStatus = null,Object? hideMentionStatus = null,Object? disableNotifications = null,Object? archived = null,Object? blocked = null,Object? blocker = null,Object? joinedAt = freezed,Object? lastSeen = freezed,Object? lastReply = freezed,Object? updatedAt = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? rid = null,Object? type = null,Object? name = null,Object? friendlyName = freezed,Object? open = null,Object? alert = null,Object? unread = null,Object? userMentions = null,Object? groupMentions = null,Object? unreadThreads = null,Object? unreadThreadMentions = null,Object? unreadThreadGroupMentions = null,Object? favorite = null,Object? roles = null,Object? hideUnreadStatus = null,Object? hideMentionStatus = null,Object? disableNotifications = null,Object? archived = null,Object? blocked = null,Object? blocker = null,Object? joinedAt = freezed,Object? lastSeen = freezed,Object? lastReply = freezed,Object? updatedAt = freezed,}) {
   return _then(Subscription(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,rid: null == rid ? _self.rid : rid // ignore: cast_nullable_to_non_nullable
@@ -496,6 +499,8 @@ as bool,unread: null == unread ? _self.unread : unread // ignore: cast_nullable_
 as int,userMentions: null == userMentions ? _self.userMentions : userMentions // ignore: cast_nullable_to_non_nullable
 as int,groupMentions: null == groupMentions ? _self.groupMentions : groupMentions // ignore: cast_nullable_to_non_nullable
 as int,unreadThreads: null == unreadThreads ? _self.unreadThreads : unreadThreads // ignore: cast_nullable_to_non_nullable
+as List<String>,unreadThreadMentions: null == unreadThreadMentions ? _self.unreadThreadMentions : unreadThreadMentions // ignore: cast_nullable_to_non_nullable
+as List<String>,unreadThreadGroupMentions: null == unreadThreadGroupMentions ? _self.unreadThreadGroupMentions : unreadThreadGroupMentions // ignore: cast_nullable_to_non_nullable
 as List<String>,favorite: null == favorite ? _self.favorite : favorite // ignore: cast_nullable_to_non_nullable
 as bool,roles: null == roles ? _self.roles : roles // ignore: cast_nullable_to_non_nullable
 as List<String>,hideUnreadStatus: null == hideUnreadStatus ? _self.hideUnreadStatus : hideUnreadStatus // ignore: cast_nullable_to_non_nullable
@@ -593,10 +598,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: '_id')  String id,  String rid, @JsonKey(name: 't', unknownEnumValue: RoomType.unknown)  RoomType type,  String name, @JsonKey(name: 'fname')  String? friendlyName,  bool open,  bool alert,  int unread,  int userMentions,  int groupMentions, @JsonKey(name: 'tunread')  List<String> unreadThreads, @JsonKey(name: 'f')  bool favorite,  List<String> roles,  bool hideUnreadStatus,  bool hideMentionStatus,  bool disableNotifications,  bool archived,  bool blocked,  bool blocker, @JsonKey(name: 'ts')  DateTime? joinedAt, @JsonKey(name: 'ls')  DateTime? lastSeen, @JsonKey(name: 'lr')  DateTime? lastReply, @JsonKey(name: '_updatedAt')  DateTime? updatedAt)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: '_id')  String id,  String rid, @JsonKey(name: 't', unknownEnumValue: RoomType.unknown)  RoomType type,  String name, @JsonKey(name: 'fname')  String? friendlyName,  bool open,  bool alert,  int unread,  int userMentions,  int groupMentions, @JsonKey(name: 'tunread')  List<String> unreadThreads, @JsonKey(name: 'tunreadUser')  List<String> unreadThreadMentions, @JsonKey(name: 'tunreadGroup')  List<String> unreadThreadGroupMentions, @JsonKey(name: 'f')  bool favorite,  List<String> roles,  bool hideUnreadStatus,  bool hideMentionStatus,  bool disableNotifications,  bool archived,  bool blocked,  bool blocker, @JsonKey(name: 'ts')  DateTime? joinedAt, @JsonKey(name: 'ls')  DateTime? lastSeen, @JsonKey(name: 'lr')  DateTime? lastReply, @JsonKey(name: '_updatedAt')  DateTime? updatedAt)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Subscription() when $default != null:
-return $default(_that.id,_that.rid,_that.type,_that.name,_that.friendlyName,_that.open,_that.alert,_that.unread,_that.userMentions,_that.groupMentions,_that.unreadThreads,_that.favorite,_that.roles,_that.hideUnreadStatus,_that.hideMentionStatus,_that.disableNotifications,_that.archived,_that.blocked,_that.blocker,_that.joinedAt,_that.lastSeen,_that.lastReply,_that.updatedAt);case _:
+return $default(_that.id,_that.rid,_that.type,_that.name,_that.friendlyName,_that.open,_that.alert,_that.unread,_that.userMentions,_that.groupMentions,_that.unreadThreads,_that.unreadThreadMentions,_that.unreadThreadGroupMentions,_that.favorite,_that.roles,_that.hideUnreadStatus,_that.hideMentionStatus,_that.disableNotifications,_that.archived,_that.blocked,_that.blocker,_that.joinedAt,_that.lastSeen,_that.lastReply,_that.updatedAt);case _:
   return orElse();
 
 }
@@ -614,10 +619,10 @@ return $default(_that.id,_that.rid,_that.type,_that.name,_that.friendlyName,_tha
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: '_id')  String id,  String rid, @JsonKey(name: 't', unknownEnumValue: RoomType.unknown)  RoomType type,  String name, @JsonKey(name: 'fname')  String? friendlyName,  bool open,  bool alert,  int unread,  int userMentions,  int groupMentions, @JsonKey(name: 'tunread')  List<String> unreadThreads, @JsonKey(name: 'f')  bool favorite,  List<String> roles,  bool hideUnreadStatus,  bool hideMentionStatus,  bool disableNotifications,  bool archived,  bool blocked,  bool blocker, @JsonKey(name: 'ts')  DateTime? joinedAt, @JsonKey(name: 'ls')  DateTime? lastSeen, @JsonKey(name: 'lr')  DateTime? lastReply, @JsonKey(name: '_updatedAt')  DateTime? updatedAt)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: '_id')  String id,  String rid, @JsonKey(name: 't', unknownEnumValue: RoomType.unknown)  RoomType type,  String name, @JsonKey(name: 'fname')  String? friendlyName,  bool open,  bool alert,  int unread,  int userMentions,  int groupMentions, @JsonKey(name: 'tunread')  List<String> unreadThreads, @JsonKey(name: 'tunreadUser')  List<String> unreadThreadMentions, @JsonKey(name: 'tunreadGroup')  List<String> unreadThreadGroupMentions, @JsonKey(name: 'f')  bool favorite,  List<String> roles,  bool hideUnreadStatus,  bool hideMentionStatus,  bool disableNotifications,  bool archived,  bool blocked,  bool blocker, @JsonKey(name: 'ts')  DateTime? joinedAt, @JsonKey(name: 'ls')  DateTime? lastSeen, @JsonKey(name: 'lr')  DateTime? lastReply, @JsonKey(name: '_updatedAt')  DateTime? updatedAt)  $default,) {final _that = this;
 switch (_that) {
 case _Subscription():
-return $default(_that.id,_that.rid,_that.type,_that.name,_that.friendlyName,_that.open,_that.alert,_that.unread,_that.userMentions,_that.groupMentions,_that.unreadThreads,_that.favorite,_that.roles,_that.hideUnreadStatus,_that.hideMentionStatus,_that.disableNotifications,_that.archived,_that.blocked,_that.blocker,_that.joinedAt,_that.lastSeen,_that.lastReply,_that.updatedAt);case _:
+return $default(_that.id,_that.rid,_that.type,_that.name,_that.friendlyName,_that.open,_that.alert,_that.unread,_that.userMentions,_that.groupMentions,_that.unreadThreads,_that.unreadThreadMentions,_that.unreadThreadGroupMentions,_that.favorite,_that.roles,_that.hideUnreadStatus,_that.hideMentionStatus,_that.disableNotifications,_that.archived,_that.blocked,_that.blocker,_that.joinedAt,_that.lastSeen,_that.lastReply,_that.updatedAt);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -634,10 +639,10 @@ return $default(_that.id,_that.rid,_that.type,_that.name,_that.friendlyName,_tha
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: '_id')  String id,  String rid, @JsonKey(name: 't', unknownEnumValue: RoomType.unknown)  RoomType type,  String name, @JsonKey(name: 'fname')  String? friendlyName,  bool open,  bool alert,  int unread,  int userMentions,  int groupMentions, @JsonKey(name: 'tunread')  List<String> unreadThreads, @JsonKey(name: 'f')  bool favorite,  List<String> roles,  bool hideUnreadStatus,  bool hideMentionStatus,  bool disableNotifications,  bool archived,  bool blocked,  bool blocker, @JsonKey(name: 'ts')  DateTime? joinedAt, @JsonKey(name: 'ls')  DateTime? lastSeen, @JsonKey(name: 'lr')  DateTime? lastReply, @JsonKey(name: '_updatedAt')  DateTime? updatedAt)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: '_id')  String id,  String rid, @JsonKey(name: 't', unknownEnumValue: RoomType.unknown)  RoomType type,  String name, @JsonKey(name: 'fname')  String? friendlyName,  bool open,  bool alert,  int unread,  int userMentions,  int groupMentions, @JsonKey(name: 'tunread')  List<String> unreadThreads, @JsonKey(name: 'tunreadUser')  List<String> unreadThreadMentions, @JsonKey(name: 'tunreadGroup')  List<String> unreadThreadGroupMentions, @JsonKey(name: 'f')  bool favorite,  List<String> roles,  bool hideUnreadStatus,  bool hideMentionStatus,  bool disableNotifications,  bool archived,  bool blocked,  bool blocker, @JsonKey(name: 'ts')  DateTime? joinedAt, @JsonKey(name: 'ls')  DateTime? lastSeen, @JsonKey(name: 'lr')  DateTime? lastReply, @JsonKey(name: '_updatedAt')  DateTime? updatedAt)?  $default,) {final _that = this;
 switch (_that) {
 case _Subscription() when $default != null:
-return $default(_that.id,_that.rid,_that.type,_that.name,_that.friendlyName,_that.open,_that.alert,_that.unread,_that.userMentions,_that.groupMentions,_that.unreadThreads,_that.favorite,_that.roles,_that.hideUnreadStatus,_that.hideMentionStatus,_that.disableNotifications,_that.archived,_that.blocked,_that.blocker,_that.joinedAt,_that.lastSeen,_that.lastReply,_that.updatedAt);case _:
+return $default(_that.id,_that.rid,_that.type,_that.name,_that.friendlyName,_that.open,_that.alert,_that.unread,_that.userMentions,_that.groupMentions,_that.unreadThreads,_that.unreadThreadMentions,_that.unreadThreadGroupMentions,_that.favorite,_that.roles,_that.hideUnreadStatus,_that.hideMentionStatus,_that.disableNotifications,_that.archived,_that.blocked,_that.blocker,_that.joinedAt,_that.lastSeen,_that.lastReply,_that.updatedAt);case _:
   return null;
 
 }
@@ -649,7 +654,7 @@ return $default(_that.id,_that.rid,_that.type,_that.name,_that.friendlyName,_tha
 @JsonSerializable()
 @RcDateConverter()
 class _Subscription implements Subscription {
-  const _Subscription({@JsonKey(name: '_id') required this.id, required this.rid, @JsonKey(name: 't', unknownEnumValue: RoomType.unknown) required this.type, this.name = '', @JsonKey(name: 'fname') this.friendlyName, this.open = true, this.alert = false, this.unread = 0, this.userMentions = 0, this.groupMentions = 0, @JsonKey(name: 'tunread')  List<String> unreadThreads = const <String>[], @JsonKey(name: 'f') this.favorite = false,  List<String> roles = const <String>[], this.hideUnreadStatus = false, this.hideMentionStatus = false, this.disableNotifications = false, this.archived = false, this.blocked = false, this.blocker = false, @JsonKey(name: 'ts') this.joinedAt, @JsonKey(name: 'ls') this.lastSeen, @JsonKey(name: 'lr') this.lastReply, @JsonKey(name: '_updatedAt') this.updatedAt}): _unreadThreads = unreadThreads,_roles = roles;
+  const _Subscription({@JsonKey(name: '_id') required this.id, required this.rid, @JsonKey(name: 't', unknownEnumValue: RoomType.unknown) required this.type, this.name = '', @JsonKey(name: 'fname') this.friendlyName, this.open = true, this.alert = false, this.unread = 0, this.userMentions = 0, this.groupMentions = 0, @JsonKey(name: 'tunread')  List<String> unreadThreads = const <String>[], @JsonKey(name: 'tunreadUser')  List<String> unreadThreadMentions = const <String>[], @JsonKey(name: 'tunreadGroup')  List<String> unreadThreadGroupMentions = const <String>[], @JsonKey(name: 'f') this.favorite = false,  List<String> roles = const <String>[], this.hideUnreadStatus = false, this.hideMentionStatus = false, this.disableNotifications = false, this.archived = false, this.blocked = false, this.blocker = false, @JsonKey(name: 'ts') this.joinedAt, @JsonKey(name: 'ls') this.lastSeen, @JsonKey(name: 'lr') this.lastReply, @JsonKey(name: '_updatedAt') this.updatedAt}): _unreadThreads = unreadThreads,_unreadThreadMentions = unreadThreadMentions,_unreadThreadGroupMentions = unreadThreadGroupMentions,_roles = roles;
   factory _Subscription.fromJson(Map<String, dynamic> json) => _$SubscriptionFromJson(json);
 
 @override@JsonKey(name: '_id') final  String id;
@@ -664,11 +669,31 @@ class _Subscription implements Subscription {
 @override@JsonKey() final  int unread;
 @override@JsonKey() final  int userMentions;
 @override@JsonKey() final  int groupMentions;
+/// Wątki z nieprzeczytanymi odpowiedziami (id wiadomości początkowych).
  final  List<String> _unreadThreads;
+/// Wątki z nieprzeczytanymi odpowiedziami (id wiadomości początkowych).
 @override@JsonKey(name: 'tunread') List<String> get unreadThreads {
   if (_unreadThreads is EqualUnmodifiableListView) return _unreadThreads;
   // ignore: implicit_dynamic_type
   return EqualUnmodifiableListView(_unreadThreads);
+}
+
+/// Wątki z nieprzeczytaną wzmianką o mnie (`tunreadUser`).
+ final  List<String> _unreadThreadMentions;
+/// Wątki z nieprzeczytaną wzmianką o mnie (`tunreadUser`).
+@override@JsonKey(name: 'tunreadUser') List<String> get unreadThreadMentions {
+  if (_unreadThreadMentions is EqualUnmodifiableListView) return _unreadThreadMentions;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_unreadThreadMentions);
+}
+
+/// Wątki z nieprzeczytaną wzmianką grupową, np. `@here` (`tunreadGroup`).
+ final  List<String> _unreadThreadGroupMentions;
+/// Wątki z nieprzeczytaną wzmianką grupową, np. `@here` (`tunreadGroup`).
+@override@JsonKey(name: 'tunreadGroup') List<String> get unreadThreadGroupMentions {
+  if (_unreadThreadGroupMentions is EqualUnmodifiableListView) return _unreadThreadGroupMentions;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_unreadThreadGroupMentions);
 }
 
 @override@JsonKey(name: 'f') final  bool favorite;
@@ -703,18 +728,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Subscription&&(identical(other.id, id) || other.id == id)&&(identical(other.rid, rid) || other.rid == rid)&&(identical(other.type, type) || other.type == type)&&(identical(other.name, name) || other.name == name)&&(identical(other.friendlyName, friendlyName) || other.friendlyName == friendlyName)&&(identical(other.open, open) || other.open == open)&&(identical(other.alert, alert) || other.alert == alert)&&(identical(other.unread, unread) || other.unread == unread)&&(identical(other.userMentions, userMentions) || other.userMentions == userMentions)&&(identical(other.groupMentions, groupMentions) || other.groupMentions == groupMentions)&&const DeepCollectionEquality().equals(other.unreadThreads, _unreadThreads)&&(identical(other.favorite, favorite) || other.favorite == favorite)&&const DeepCollectionEquality().equals(other.roles, _roles)&&(identical(other.hideUnreadStatus, hideUnreadStatus) || other.hideUnreadStatus == hideUnreadStatus)&&(identical(other.hideMentionStatus, hideMentionStatus) || other.hideMentionStatus == hideMentionStatus)&&(identical(other.disableNotifications, disableNotifications) || other.disableNotifications == disableNotifications)&&(identical(other.archived, archived) || other.archived == archived)&&(identical(other.blocked, blocked) || other.blocked == blocked)&&(identical(other.blocker, blocker) || other.blocker == blocker)&&(identical(other.joinedAt, joinedAt) || other.joinedAt == joinedAt)&&(identical(other.lastSeen, lastSeen) || other.lastSeen == lastSeen)&&(identical(other.lastReply, lastReply) || other.lastReply == lastReply)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Subscription&&(identical(other.id, id) || other.id == id)&&(identical(other.rid, rid) || other.rid == rid)&&(identical(other.type, type) || other.type == type)&&(identical(other.name, name) || other.name == name)&&(identical(other.friendlyName, friendlyName) || other.friendlyName == friendlyName)&&(identical(other.open, open) || other.open == open)&&(identical(other.alert, alert) || other.alert == alert)&&(identical(other.unread, unread) || other.unread == unread)&&(identical(other.userMentions, userMentions) || other.userMentions == userMentions)&&(identical(other.groupMentions, groupMentions) || other.groupMentions == groupMentions)&&const DeepCollectionEquality().equals(other.unreadThreads, _unreadThreads)&&const DeepCollectionEquality().equals(other.unreadThreadMentions, _unreadThreadMentions)&&const DeepCollectionEquality().equals(other.unreadThreadGroupMentions, _unreadThreadGroupMentions)&&(identical(other.favorite, favorite) || other.favorite == favorite)&&const DeepCollectionEquality().equals(other.roles, _roles)&&(identical(other.hideUnreadStatus, hideUnreadStatus) || other.hideUnreadStatus == hideUnreadStatus)&&(identical(other.hideMentionStatus, hideMentionStatus) || other.hideMentionStatus == hideMentionStatus)&&(identical(other.disableNotifications, disableNotifications) || other.disableNotifications == disableNotifications)&&(identical(other.archived, archived) || other.archived == archived)&&(identical(other.blocked, blocked) || other.blocked == blocked)&&(identical(other.blocker, blocker) || other.blocker == blocker)&&(identical(other.joinedAt, joinedAt) || other.joinedAt == joinedAt)&&(identical(other.lastSeen, lastSeen) || other.lastSeen == lastSeen)&&(identical(other.lastReply, lastReply) || other.lastReply == lastReply)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hashAll([runtimeType,id,rid,type,name,friendlyName,open,alert,unread,userMentions,groupMentions,const DeepCollectionEquality().hash(_unreadThreads),favorite,const DeepCollectionEquality().hash(_roles),hideUnreadStatus,hideMentionStatus,disableNotifications,archived,blocked,blocker,joinedAt,lastSeen,lastReply,updatedAt]);
+    return Object.hashAll([runtimeType,id,rid,type,name,friendlyName,open,alert,unread,userMentions,groupMentions,const DeepCollectionEquality().hash(_unreadThreads),const DeepCollectionEquality().hash(_unreadThreadMentions),const DeepCollectionEquality().hash(_unreadThreadGroupMentions),favorite,const DeepCollectionEquality().hash(_roles),hideUnreadStatus,hideMentionStatus,disableNotifications,archived,blocked,blocker,joinedAt,lastSeen,lastReply,updatedAt]);
 }
 
 @override
 String toString() {
-    return 'Subscription(id: $id, rid: $rid, type: $type, name: $name, friendlyName: $friendlyName, open: $open, alert: $alert, unread: $unread, userMentions: $userMentions, groupMentions: $groupMentions, unreadThreads: $unreadThreads, favorite: $favorite, roles: $roles, hideUnreadStatus: $hideUnreadStatus, hideMentionStatus: $hideMentionStatus, disableNotifications: $disableNotifications, archived: $archived, blocked: $blocked, blocker: $blocker, joinedAt: $joinedAt, lastSeen: $lastSeen, lastReply: $lastReply, updatedAt: $updatedAt)';
+    return 'Subscription(id: $id, rid: $rid, type: $type, name: $name, friendlyName: $friendlyName, open: $open, alert: $alert, unread: $unread, userMentions: $userMentions, groupMentions: $groupMentions, unreadThreads: $unreadThreads, unreadThreadMentions: $unreadThreadMentions, unreadThreadGroupMentions: $unreadThreadGroupMentions, favorite: $favorite, roles: $roles, hideUnreadStatus: $hideUnreadStatus, hideMentionStatus: $hideMentionStatus, disableNotifications: $disableNotifications, archived: $archived, blocked: $blocked, blocker: $blocker, joinedAt: $joinedAt, lastSeen: $lastSeen, lastReply: $lastReply, updatedAt: $updatedAt)';
 }
 
 
@@ -725,7 +750,7 @@ abstract mixin class _$SubscriptionCopyWith<$Res> implements $SubscriptionCopyWi
   factory _$SubscriptionCopyWith(_Subscription value, $Res Function(_Subscription) _then) = __$SubscriptionCopyWithImpl;
 @override @useResult
 $Res call({
-@JsonKey(name: '_id') String id, String rid,@JsonKey(name: 't', unknownEnumValue: RoomType.unknown) RoomType type, String name,@JsonKey(name: 'fname') String? friendlyName, bool open, bool alert, int unread, int userMentions, int groupMentions,@JsonKey(name: 'tunread') List<String> unreadThreads,@JsonKey(name: 'f') bool favorite, List<String> roles, bool hideUnreadStatus, bool hideMentionStatus, bool disableNotifications, bool archived, bool blocked, bool blocker,@JsonKey(name: 'ts') DateTime? joinedAt,@JsonKey(name: 'ls') DateTime? lastSeen,@JsonKey(name: 'lr') DateTime? lastReply,@JsonKey(name: '_updatedAt') DateTime? updatedAt
+@JsonKey(name: '_id') String id, String rid,@JsonKey(name: 't', unknownEnumValue: RoomType.unknown) RoomType type, String name,@JsonKey(name: 'fname') String? friendlyName, bool open, bool alert, int unread, int userMentions, int groupMentions,@JsonKey(name: 'tunread') List<String> unreadThreads,@JsonKey(name: 'tunreadUser') List<String> unreadThreadMentions,@JsonKey(name: 'tunreadGroup') List<String> unreadThreadGroupMentions,@JsonKey(name: 'f') bool favorite, List<String> roles, bool hideUnreadStatus, bool hideMentionStatus, bool disableNotifications, bool archived, bool blocked, bool blocker,@JsonKey(name: 'ts') DateTime? joinedAt,@JsonKey(name: 'ls') DateTime? lastSeen,@JsonKey(name: 'lr') DateTime? lastReply,@JsonKey(name: '_updatedAt') DateTime? updatedAt
 });
 
 
@@ -742,7 +767,7 @@ class __$SubscriptionCopyWithImpl<$Res>
 
 /// Create a copy of Subscription
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? rid = null,Object? type = null,Object? name = null,Object? friendlyName = freezed,Object? open = null,Object? alert = null,Object? unread = null,Object? userMentions = null,Object? groupMentions = null,Object? unreadThreads = null,Object? favorite = null,Object? roles = null,Object? hideUnreadStatus = null,Object? hideMentionStatus = null,Object? disableNotifications = null,Object? archived = null,Object? blocked = null,Object? blocker = null,Object? joinedAt = freezed,Object? lastSeen = freezed,Object? lastReply = freezed,Object? updatedAt = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? rid = null,Object? type = null,Object? name = null,Object? friendlyName = freezed,Object? open = null,Object? alert = null,Object? unread = null,Object? userMentions = null,Object? groupMentions = null,Object? unreadThreads = null,Object? unreadThreadMentions = null,Object? unreadThreadGroupMentions = null,Object? favorite = null,Object? roles = null,Object? hideUnreadStatus = null,Object? hideMentionStatus = null,Object? disableNotifications = null,Object? archived = null,Object? blocked = null,Object? blocker = null,Object? joinedAt = freezed,Object? lastSeen = freezed,Object? lastReply = freezed,Object? updatedAt = freezed,}) {
   return _then(_Subscription(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,rid: null == rid ? _self.rid : rid // ignore: cast_nullable_to_non_nullable
@@ -755,6 +780,8 @@ as bool,unread: null == unread ? _self.unread : unread // ignore: cast_nullable_
 as int,userMentions: null == userMentions ? _self.userMentions : userMentions // ignore: cast_nullable_to_non_nullable
 as int,groupMentions: null == groupMentions ? _self.groupMentions : groupMentions // ignore: cast_nullable_to_non_nullable
 as int,unreadThreads: null == unreadThreads ? _self._unreadThreads : unreadThreads // ignore: cast_nullable_to_non_nullable
+as List<String>,unreadThreadMentions: null == unreadThreadMentions ? _self._unreadThreadMentions : unreadThreadMentions // ignore: cast_nullable_to_non_nullable
+as List<String>,unreadThreadGroupMentions: null == unreadThreadGroupMentions ? _self._unreadThreadGroupMentions : unreadThreadGroupMentions // ignore: cast_nullable_to_non_nullable
 as List<String>,favorite: null == favorite ? _self.favorite : favorite // ignore: cast_nullable_to_non_nullable
 as bool,roles: null == roles ? _self._roles : roles // ignore: cast_nullable_to_non_nullable
 as List<String>,hideUnreadStatus: null == hideUnreadStatus ? _self.hideUnreadStatus : hideUnreadStatus // ignore: cast_nullable_to_non_nullable

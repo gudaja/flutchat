@@ -125,6 +125,16 @@ _Subscription _$SubscriptionFromJson(Map<String, dynamic> json) =>
               ?.map((e) => e as String)
               .toList() ??
           const <String>[],
+      unreadThreadMentions:
+          (json['tunreadUser'] as List<dynamic>?)
+              ?.map((e) => e as String)
+              .toList() ??
+          const <String>[],
+      unreadThreadGroupMentions:
+          (json['tunreadGroup'] as List<dynamic>?)
+              ?.map((e) => e as String)
+              .toList() ??
+          const <String>[],
       favorite: json['f'] as bool? ?? false,
       roles:
           (json['roles'] as List<dynamic>?)?.map((e) => e as String).toList() ??
@@ -166,6 +176,8 @@ Map<String, dynamic> _$SubscriptionToJson(_Subscription instance) =>
       'userMentions': instance.userMentions,
       'groupMentions': instance.groupMentions,
       'tunread': instance.unreadThreads,
+      'tunreadUser': instance.unreadThreadMentions,
+      'tunreadGroup': instance.unreadThreadGroupMentions,
       'f': instance.favorite,
       'roles': instance.roles,
       'hideUnreadStatus': instance.hideUnreadStatus,
