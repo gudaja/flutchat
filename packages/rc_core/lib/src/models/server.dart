@@ -42,7 +42,7 @@ enum ServerVersionSupport {
     if (match == null) return unknown;
     final major = int.parse(match.group(1)!);
     final minor = int.parse(match.group(2)!);
-    final minimum = minimumServerVersion;
+    const minimum = minimumServerVersion;
     final older =
         major < minimum.major ||
         (major == minimum.major && minor < minimum.minor);

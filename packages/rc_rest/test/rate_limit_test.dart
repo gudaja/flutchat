@@ -178,7 +178,7 @@ void main() {
             ? _limited(2)
             : FakeResponse.json({
                 'message': _message(
-                  ((request.json['message']! as Json)['_id'])! as String,
+                  (request.json['message']! as Json)['_id']! as String,
                 ),
                 'success': true,
               }),
@@ -445,7 +445,7 @@ void main() {
           headers: {
             'date': [_date],
             'x-ratelimit-limit': ['10'],
-            'x-ratelimit-remaining': [calls == 1 ? '0' : '9'],
+            'x-ratelimit-remaining': [if (calls == 1) '0' else '9'],
             'x-ratelimit-reset': [
               '${_serverNow.millisecondsSinceEpoch + 3000}',
             ],
