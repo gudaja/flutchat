@@ -43,12 +43,24 @@ class AppLocalizationsPl extends AppLocalizations {
   String get serverChecking => 'Sprawdzanie serwera…';
 
   @override
-  String get loginTitle => 'Zaloguj się';
+  String get serverInsecure =>
+      'Połączenie bez szyfrowania (http). Hasło i wiadomości mogą zostać podejrzane w sieci.';
 
   @override
-  String loginServer(String server) {
-    return 'Serwer: $server';
+  String serverVersionOutdated(String version, String minimum) {
+    return 'Serwer ma wersję $version, starszą niż wspierana ($minimum). Część funkcji może nie działać.';
   }
+
+  @override
+  String get serverVersionUnknown => 'Nie udało się rozpoznać wersji serwera.';
+
+  @override
+  String serverLogoLabel(String name) {
+    return 'Logo serwera $name';
+  }
+
+  @override
+  String get loginTitle => 'Zaloguj się';
 
   @override
   String get loginChangeServer => 'Zmień serwer';
@@ -67,6 +79,9 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get loginSubmit => 'Zaloguj';
+
+  @override
+  String get loginSigningIn => 'Logowanie…';
 
   @override
   String get loginSessionExpired => 'Sesja wygasła. Zaloguj się ponownie.';
@@ -94,6 +109,9 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get twoFactorResend => 'Wyślij kod ponownie';
+
+  @override
+  String get twoFactorChecking => 'Sprawdzanie kodu…';
 
   @override
   String get errorEmptyAddress => 'Podaj adres serwera.';
@@ -795,4 +813,14 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get directoryOpenFailed => 'Nie udało się otworzyć rozmowy.';
+
+  @override
+  String get directoryTitle => 'Nowa rozmowa';
+
+  @override
+  String get directoryClearSearch => 'Wyczyść';
+
+  @override
+  String get directoryHelp =>
+      'Zaznacz jedną osobę, aby napisać do niej bezpośrednio, albo kilka, aby założyć rozmowę grupową.';
 }

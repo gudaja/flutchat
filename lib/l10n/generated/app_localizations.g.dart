@@ -161,17 +161,35 @@ abstract class AppLocalizations {
   /// **'Sprawdzanie serwera…'**
   String get serverChecking;
 
+  /// No description provided for @serverInsecure.
+  ///
+  /// In pl, this message translates to:
+  /// **'Połączenie bez szyfrowania (http). Hasło i wiadomości mogą zostać podejrzane w sieci.'**
+  String get serverInsecure;
+
+  /// No description provided for @serverVersionOutdated.
+  ///
+  /// In pl, this message translates to:
+  /// **'Serwer ma wersję {version}, starszą niż wspierana ({minimum}). Część funkcji może nie działać.'**
+  String serverVersionOutdated(String version, String minimum);
+
+  /// No description provided for @serverVersionUnknown.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się rozpoznać wersji serwera.'**
+  String get serverVersionUnknown;
+
+  /// No description provided for @serverLogoLabel.
+  ///
+  /// In pl, this message translates to:
+  /// **'Logo serwera {name}'**
+  String serverLogoLabel(String name);
+
   /// No description provided for @loginTitle.
   ///
   /// In pl, this message translates to:
   /// **'Zaloguj się'**
   String get loginTitle;
-
-  /// No description provided for @loginServer.
-  ///
-  /// In pl, this message translates to:
-  /// **'Serwer: {server}'**
-  String loginServer(String server);
 
   /// No description provided for @loginChangeServer.
   ///
@@ -208,6 +226,12 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'Zaloguj'**
   String get loginSubmit;
+
+  /// No description provided for @loginSigningIn.
+  ///
+  /// In pl, this message translates to:
+  /// **'Logowanie…'**
+  String get loginSigningIn;
 
   /// No description provided for @loginSessionExpired.
   ///
@@ -262,6 +286,12 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'Wyślij kod ponownie'**
   String get twoFactorResend;
+
+  /// No description provided for @twoFactorChecking.
+  ///
+  /// In pl, this message translates to:
+  /// **'Sprawdzanie kodu…'**
+  String get twoFactorChecking;
 
   /// No description provided for @errorEmptyAddress.
   ///
@@ -1240,6 +1270,24 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'Nie udało się otworzyć rozmowy.'**
   String get directoryOpenFailed;
+
+  /// No description provided for @directoryTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nowa rozmowa'**
+  String get directoryTitle;
+
+  /// No description provided for @directoryClearSearch.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wyczyść'**
+  String get directoryClearSearch;
+
+  /// No description provided for @directoryHelp.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zaznacz jedną osobę, aby napisać do niej bezpośrednio, albo kilka, aby założyć rozmowę grupową.'**
+  String get directoryHelp;
 }
 
 class _AppLocalizationsDelegate

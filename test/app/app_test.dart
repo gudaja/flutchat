@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:rc_core/rc_core.dart';
+import 'package:rc_ui/rc_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/fakes.dart';
@@ -88,6 +89,12 @@ void main() {
 
   Finder field(String label) => find.widgetWithText(TextField, label);
 
+  /// Pole ekranów wejścia: etykieta [RcTextField] leży nad polem, nie w nim.
+  Finder entry(String label) => find.descendant(
+    of: find.byWidgetPredicate((w) => w is RcTextField && w.label == label),
+    matching: find.byType(TextField),
+  );
+
   testWidgets(
     'cała droga: serwer, logowanie z 2FA, lista, pokój, wylogowanie',
     (tester) async {
@@ -97,15 +104,15 @@ void main() {
 
       // Serwer.
       expect(find.text('Połącz z serwerem'), findsOneWidget);
-      await tester.enterText(field('Adres serwera'), 'chat.example.com');
+      await tester.enterText(entry('Adres serwera'), 'chat.example.com');
       await tester.tap(find.text('Dalej'));
       await tester.pumpAndSettle();
       verify(() => api.discover('chat.example.com')).called(1);
 
       // Logowanie: najpierw złe hasło.
-      expect(find.text('Serwer: Przykład'), findsOneWidget);
-      await tester.enterText(field('Nazwa użytkownika lub e-mail'), 'anna');
-      await tester.enterText(field('Hasło'), 'zle');
+      expect(find.text('Przykład'), findsOneWidget);
+      await tester.enterText(entry('Nazwa użytkownika lub e-mail'), 'anna');
+      await tester.enterText(entry('Hasło'), 'zle');
       await tester.tap(find.text('Zaloguj'));
       await tester.pumpAndSettle();
       expect(
@@ -113,23 +120,23 @@ void main() {
         findsOneWidget,
       );
 
-      await tester.enterText(field('Hasło'), 'haslo');
+      await tester.enterText(entry('Hasło'), 'haslo');
       await tester.tap(find.text('Zaloguj'));
       await tester.pumpAndSettle();
 
       // 2FA: błędny kod, potem dobry.
       expect(find.text('Weryfikacja dwuetapowa'), findsOneWidget);
-      await tester.enterText(field('Kod'), '000000');
+      await tester.enterText(entry('Kod'), '000000');
       await tester.tap(find.text('Zweryfikuj'));
       await tester.pumpAndSettle();
       expect(find.text('Nieprawidłowy kod. Spróbuj ponownie.'), findsOneWidget);
       expect(
-        tester.widget<TextField>(field('Kod')).controller!.text,
+        tester.widget<TextField>(entry('Kod')).controller!.text,
         isEmpty,
         reason: 'po błędnym kodzie pole jest czyszczone',
       );
 
-      await tester.enterText(field('Kod'), '123456');
+      await tester.enterText(entry('Kod'), '123456');
       await tester.tap(find.text('Zweryfikuj'));
       await tester.pumpAndSettle();
 
@@ -202,7 +209,7 @@ void main() {
   testWidgets('Tab przechodzi po polach logowania i przycisku', (tester) async {
     stubServer();
     await pumpApp(tester);
-    await tester.enterText(field('Adres serwera'), 'chat.example.com');
+    await tester.enterText(entry('Adres serwera'), 'chat.example.com');
     await tester.testTextInput.receiveAction(TextInputAction.go);
     await tester.pumpAndSettle();
 
@@ -216,15 +223,15 @@ void main() {
         .evaluate()
         .isNotEmpty;
 
-    expect(focusedWithin(field('Nazwa użytkownika lub e-mail')), isTrue);
+    expect(focusedWithin(entry('Nazwa użytkownika lub e-mail')), isTrue);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
-    expect(focusedWithin(field('Hasło')), isTrue);
+    expect(focusedWithin(entry('Hasło')), isTrue);
     // Dalej przycisk pokazania hasła i przycisk logowania.
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
-    expect(focusedWithin(find.widgetWithText(FilledButton, 'Zaloguj')), isTrue);
+    expect(focusedWithin(find.widgetWithText(RcButton, 'Zaloguj')), isTrue);
   });
 
   testWidgets('zapamiętana sesja: od razu lista pokoi', (tester) async {
@@ -306,7 +313,7 @@ void main() {
     expect(find.text('Sesja wygasła. Zaloguj się ponownie.'), findsOneWidget);
     expect(
       tester
-          .widget<TextField>(field('Nazwa użytkownika lub e-mail'))
+          .widget<TextField>(entry('Nazwa użytkownika lub e-mail'))
           .controller!
           .text,
       'anna',
@@ -365,7 +372,7 @@ void main() {
         .thenThrow(const RcNotAServerException('html'));
     await pumpApp(tester);
 
-    await tester.enterText(field('Adres serwera'), 'example.com');
+    await tester.enterText(entry('Adres serwera'), 'example.com');
     await tester.tap(find.text('Dalej'));
     await tester.pumpAndSettle();
 

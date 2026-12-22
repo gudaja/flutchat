@@ -12,16 +12,21 @@
   "serverAddressHint": "e.g. chat.company.com",
   "serverConnect": "Next",
   "serverChecking": "Checking the server…",
+  "serverInsecure": "This connection is not encrypted (http). Your password and messages could be seen on the network.",
+  "serverVersionOutdated": "This server runs version {version}, older than supported ({minimum}). Some features may not work.",
+  "@serverVersionOutdated": {"placeholders": {"version": {"type": "String"}, "minimum": {"type": "String"}}},
+  "serverVersionUnknown": "Couldn't recognise the server version.",
+  "serverLogoLabel": "{name} server logo",
+  "@serverLogoLabel": {"placeholders": {"name": {"type": "String"}}},
 
   "loginTitle": "Sign in",
-  "loginServer": "Server: {server}",
-  "@loginServer": {"placeholders": {"server": {"type": "String"}}},
   "loginChangeServer": "Change server",
   "loginUserLabel": "Username or email",
   "loginPasswordLabel": "Password",
   "loginShowPassword": "Show password",
   "loginHidePassword": "Hide password",
   "loginSubmit": "Sign in",
+  "loginSigningIn": "Signing in…",
   "loginSessionExpired": "Your session has expired. Please sign in again.",
 
   "twoFactorTitle": "Two-factor authentication",
@@ -32,6 +37,7 @@
   "twoFactorCodeLabel": "Code",
   "twoFactorVerify": "Verify",
   "twoFactorResend": "Send the code again",
+  "twoFactorChecking": "Checking the code…",
 
   "errorEmptyAddress": "Enter the server address.",
   "errorInvalidAddress": "This is not a valid server address.",
@@ -276,5 +282,8 @@
   "directoryLimit": "A group conversation can include at most {count, plural, one{{count} other person} other{{count} other people}}.",
   "@directoryLimit": {"placeholders": {"count": {"type": "int"}}},
   "directoryStartConversation": "Start conversation",
-  "directoryOpenFailed": "Could not open the conversation."
+  "directoryOpenFailed": "Could not open the conversation.",
+  "directoryTitle": "New conversation",
+  "directoryClearSearch": "Clear",
+  "directoryHelp": "Select one person to message them directly, or several to start a group conversation."
 }
