@@ -46,6 +46,9 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 - [ ] **F-06** Lokalny cache (pokoje, subskrypcje, wiadomości) i delta-sync _(L; po: F-01)_
       Baza i synchronizacja gotowe (test losowy na 200 ziarnach); trwa test całości na żywym serwerze i sygnał, że
       subskrypcja pokoju już działa (zlecenie f2-synchronizacja).
+
+### Konto i serwery
+
 - [ ] **KS-03** 2FA przy logowaniu (TOTP; e-mail wyłączony na serwerze) _(M; po: KS-02)_
 - [ ] **KS-05** Wylogowanie (tylko własny token) _(S; po: KS-02)_
 
