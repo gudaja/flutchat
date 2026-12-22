@@ -55,10 +55,25 @@ abstract interface class MessageRepository {
   Future<void> toggleReaction(String messageId, String emoji);
 }
 
+/// Role uprawnień zapamiętane w bazie konta: aplikacja startuje z nich, zanim przyjdą świeże.
+///
+/// Osobny kontrakt (a nie część [AccountRepository]), bo uprawnienia pobiera aplikacja, a konto
+/// tylko je przechowuje.
+abstract interface class PermissionsCache {
+  /// Ostatnie znane role (`id uprawnienia -> role`); null, gdy jeszcze ich nie pobrano.
+  Map<String, Set<String>>? get cachedPermissions;
+
+  /// Zapamiętuje świeże role w miejsce poprzednich. Błąd zapisu nie trafia do wywołującego.
+  void cachePermissions(Map<String, Set<String>> roles);
+}
+
 /// Zalogowane konto: repozytoria i synchronizacja. Metody rzucają wyłącznie [RcException].
 abstract interface class AccountRepository {
   RoomRepository get rooms;
   MessageRepository get messages;
+
+  /// Ustawienia publiczne serwera: najpierw bieżące (także zapamiętane z poprzedniej pracy),
+  /// potem każda zmiana.
   Stream<ServerSettings> watchSettings();
 
   /// Łączy się i utrzymuje dane na bieżąco.

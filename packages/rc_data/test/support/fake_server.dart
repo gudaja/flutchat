@@ -507,6 +507,9 @@ class FakeServer implements RcRestApi {
   Future<Map<String, Set<String>>> permissions() => throw UnimplementedError();
 
   @override
+  Future<ServerLicense> license() => throw UnimplementedError();
+
+  @override
   Future<Map<String, UserPresence>> presence(Set<String> userIds) =>
       throw UnimplementedError();
 

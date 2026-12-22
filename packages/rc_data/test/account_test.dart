@@ -178,7 +178,7 @@ void main() {
     await h.account.start();
     final version = await h.db.customSelect('PRAGMA user_version').getSingle();
     expect(version.read<int>('user_version'), RcDatabase.currentSchemaVersion);
-    expect(h.db.schemaVersion, 1);
+    expect(h.db.schemaVersion, 2);
     final tables = await h.db
         .customSelect("SELECT name FROM sqlite_master WHERE type = 'table'")
         .map((row) => row.read<String>('name'))
@@ -192,6 +192,7 @@ void main() {
         'tombstones',
         'room_sync_states',
         'sync_marks',
+        'server_cache',
       ]),
     );
   });
@@ -220,15 +221,16 @@ void main() {
       );
       await missing.close();
 
+      const next = RcDatabase.currentSchemaVersion + 1;
       final steps = <int>[];
-      migrationSteps[2] = (m, db) async => steps.add(2);
-      addTearDown(() => migrationSteps.remove(2));
+      migrationSteps[next] = (m, db) async => steps.add(next);
+      addTearDown(() => migrationSteps.remove(next));
       final upgraded = _NextVersionDatabase(NativeDatabase(file));
       final version = await upgraded
           .customSelect('PRAGMA user_version')
           .getSingle();
-      expect(version.read<int>('user_version'), 2);
-      expect(steps, [2]);
+      expect(version.read<int>('user_version'), next);
+      expect(steps, [next]);
       await upgraded.close();
     },
   );
