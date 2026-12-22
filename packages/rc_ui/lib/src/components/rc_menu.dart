@@ -86,6 +86,8 @@ RcMenuPresentation resolveRcMenuPresentation(
 /// [anchorRect] (w układzie nakładki nawigatora) zastępuje prostokąt przycisku.
 /// Strzałki, Home i End przesuwają fokus, Enter i spacja wybierają, Esc
 /// i kliknięcie obok zamykają. Po zamknięciu fokus wraca do przycisku.
+/// Menu otwarte klawiszem ma fokus na pierwszej pozycji; otwarte myszą albo
+/// dotykiem nie podświetla żadnej, a pierwsza strzałka ją wskazuje.
 ///
 /// [pointerKind] to rodzaj wskaźnika, którym otwarto menu (jeśli znany);
 /// wpływa na wybór między okienkiem a arkuszem.
@@ -98,6 +100,11 @@ Future<T?> showRcMenu<T>({
   PointerDeviceKind? pointerKind,
   bool useRootNavigator = true,
 }) async {
+  // Przycisk otwarty z klawiatury woła nas, gdy Enter albo spacja jest
+  // jeszcze wciśnięta. Po kliknięciu myszą tryb podświetlenia też jest
+  // klawiaturowy, więc fokus na pozycji pokazałby jej ramkę bez powodu.
+  final focusFirstItem =
+      HardwareKeyboard.instance.logicalKeysPressed.isNotEmpty;
   final mode = presentation == RcMenuPresentation.auto
       ? resolveRcMenuPresentation(context, pointerKind: pointerKind)
       : presentation;
@@ -109,6 +116,7 @@ Future<T?> showRcMenu<T>({
       builder: (context) => RcMenuList<T>(
         sections: sections,
         semanticLabel: semanticLabel,
+        focusFirstItem: focusFirstItem,
         onSelected: (value) => Navigator.of(context).pop(value),
       ),
     );
@@ -134,6 +142,7 @@ Future<T?> showRcMenu<T>({
       builder: (context) => RcMenuPanel<T>(
         sections: sections,
         semanticLabel: semanticLabel,
+        focusFirstItem: focusFirstItem,
         onSelected: (value) => Navigator.of(context).pop(value),
       ),
     ),
@@ -151,6 +160,7 @@ class RcMenuPanel<T> extends StatelessWidget {
     required this.onSelected,
     this.semanticLabel,
     this.autofocus = true,
+    this.focusFirstItem = true,
     super.key,
   });
 
@@ -158,6 +168,9 @@ class RcMenuPanel<T> extends StatelessWidget {
   final ValueChanged<T> onSelected;
   final String? semanticLabel;
   final bool autofocus;
+
+  /// Zob. [RcMenuList.focusFirstItem].
+  final bool focusFirstItem;
 
   @override
   Widget build(BuildContext context) {
@@ -189,6 +202,7 @@ class RcMenuPanel<T> extends StatelessWidget {
                   onSelected: onSelected,
                   semanticLabel: semanticLabel,
                   autofocus: autofocus,
+                  focusFirstItem: focusFirstItem,
                 ),
               ),
             ),
@@ -207,6 +221,7 @@ class RcMenuList<T> extends StatefulWidget {
     required this.onSelected,
     this.semanticLabel,
     this.autofocus = true,
+    this.focusFirstItem = true,
     super.key,
   });
 
@@ -214,8 +229,13 @@ class RcMenuList<T> extends StatefulWidget {
   final ValueChanged<T> onSelected;
   final String? semanticLabel;
 
-  /// Fokus na pierwszej aktywnej pozycji po zbudowaniu.
+  /// Fokus w menu po zbudowaniu (strzałki i Esc działają od razu).
   final bool autofocus;
+
+  /// Przy [autofocus]: `true` ustawia fokus na pierwszej aktywnej pozycji
+  /// (menu otwarte klawiaturą), `false` na samej liście, bez podświetlenia
+  /// pozycji (menu otwarte myszą albo dotykiem).
+  final bool focusFirstItem;
 
   @override
   State<RcMenuList<T>> createState() => _RcMenuListState<T>();
@@ -223,6 +243,7 @@ class RcMenuList<T> extends StatefulWidget {
 
 class _RcMenuListState<T> extends State<RcMenuList<T>> {
   final List<FocusNode> _nodes = [];
+  final _listNode = FocusNode(debugLabel: 'RcMenuList', skipTraversal: true);
 
   List<RcMenuItem<T>> get _items => [
     for (final s in widget.sections) ...s.items,
@@ -255,6 +276,7 @@ class _RcMenuListState<T> extends State<RcMenuList<T>> {
     for (final n in _nodes) {
       n.dispose();
     }
+    _listNode.dispose();
     super.dispose();
   }
 
@@ -327,7 +349,8 @@ class _RcMenuListState<T> extends State<RcMenuList<T>> {
           RcMenuItemTile(
             item: item,
             focusNode: _nodes[i],
-            autofocus: widget.autofocus && i == firstEnabled,
+            autofocus:
+                widget.autofocus && widget.focusFirstItem && i == firstEnabled,
             role: SemanticsRole.menuItem,
             onPressed: item.enabled
                 ? () => widget.onSelected(item.value)
@@ -361,15 +384,20 @@ class _RcMenuListState<T> extends State<RcMenuList<T>> {
               onInvoke: (intent) => _move(intent.move),
             ),
           },
-          child: Padding(
-            padding: EdgeInsets.symmetric(vertical: m.menuPaddingV),
-            // Okienko i arkusz nie leżą w Material.
-            child: DefaultTextStyle(
-              style: t.p2.copyWith(color: c.fontDefault),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: children,
+          // Węzeł listy pod Shortcuts: z fokusem na nim strzałki też działają.
+          child: Focus(
+            focusNode: _listNode,
+            autofocus: widget.autofocus && !widget.focusFirstItem,
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: m.menuPaddingV),
+              // Okienko i arkusz nie leżą w Material.
+              child: DefaultTextStyle(
+                style: t.p2.copyWith(color: c.fontDefault),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: children,
+                ),
               ),
             ),
           ),

@@ -334,6 +334,46 @@ void main() {
       expect(node.hasPrimaryFocus, isTrue);
     });
 
+    testWidgets(
+      'otwarte myszą: bez podświetlonej pozycji, strzałka ją wybiera',
+      (tester) async {
+        final results = <String?>[];
+        await _pump(tester, _Screen(results: results));
+        final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+        addTearDown(mouse.removePointer);
+        final button = tester.getCenter(find.byType(RcButton));
+        await mouse.addPointer(location: button);
+        await mouse.down(button);
+        await mouse.up();
+        await tester.pumpAndSettle();
+        // Wskaźnik poza menu: żadna pozycja nie ma hovera.
+        await mouse.moveTo(const Offset(1100, 850));
+        await tester.pump();
+        expect(find.byType(RcMenuPanel<String>), findsOneWidget);
+
+        Container tile(String label) => tester.widget<Container>(
+          find
+              .descendant(of: _tile(label), matching: find.byType(Container))
+              .first,
+        );
+        for (final label in ['Rozpocznij dyskusję', 'Obserwuj', 'Link']) {
+          expect(tile(label).foregroundDecoration, isNull, reason: label);
+          expect(tile(label).color, Colors.transparent, reason: label);
+        }
+
+        // Klawiatura nadal działa: pierwsza strzałka w dół wskazuje pierwszą
+        // pozycję, Esc zamyka.
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pump();
+        expect(_isFocused(tester, 'Rozpocznij dyskusję'), isTrue);
+        expect(tile('Rozpocznij dyskusję').foregroundDecoration, isNotNull);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(find.byType(RcMenuPanel<String>), findsNothing);
+        expect(results, [null]);
+      },
+    );
+
     testWidgets('przy prawym dolnym rogu: nad przyciskiem, w obrębie ekranu', (
       tester,
     ) async {
