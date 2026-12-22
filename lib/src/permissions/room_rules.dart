@@ -21,7 +21,14 @@ enum WriteBlock {
   muted,
 }
 
-/// Ustawienia serwera dotyczące edycji i usuwania wiadomości.
+/// Uprawnienia operacji na wiadomościach (zadanie f3-watki).
+abstract final class MessagePermissionIds {
+  static const pinMessage = 'pin-message';
+  static const startDiscussion = 'start-discussion';
+  static const startDiscussionOtherUser = 'start-discussion-other-user';
+}
+
+/// Ustawienia serwera dotyczące edycji, usuwania i innych operacji na wiadomościach.
 @immutable
 final class MessageEditSettings {
   const MessageEditSettings({
@@ -29,6 +36,10 @@ final class MessageEditSettings {
     this.editBlock = Duration.zero,
     this.allowDeleting = true,
     this.deleteBlock = Duration.zero,
+    this.allowPinning = true,
+    this.allowStarring = true,
+    this.threadsEnabled = true,
+    this.discussionEnabled = true,
   });
 
   /// Domyślne wartości serwera tam, gdzie ustawienia nie przyszły.
@@ -44,6 +55,10 @@ final class MessageEditSettings {
             'Message_AllowDeleting_BlockDeleteInMinutes',
           ),
         ),
+        allowPinning: settings.flag('Message_AllowPinning', orElse: true),
+        allowStarring: settings.flag('Message_AllowStarring', orElse: true),
+        threadsEnabled: settings.flag('Threads_enabled', orElse: true),
+        discussionEnabled: settings.flag('Discussion_enabled', orElse: true),
       );
 
   /// `Message_AllowEditing`.
@@ -58,22 +73,48 @@ final class MessageEditSettings {
   /// `Message_AllowDeleting_BlockDeleteInMinutes`; zero oznacza brak limitu.
   final Duration deleteBlock;
 
+  /// `Message_AllowPinning`.
+  final bool allowPinning;
+
+  /// `Message_AllowStarring`.
+  final bool allowStarring;
+
+  /// `Threads_enabled`.
+  final bool threadsEnabled;
+
+  /// `Discussion_enabled`.
+  final bool discussionEnabled;
+
   @override
   bool operator ==(Object other) =>
       other is MessageEditSettings &&
       other.allowEditing == allowEditing &&
       other.editBlock == editBlock &&
       other.allowDeleting == allowDeleting &&
-      other.deleteBlock == deleteBlock;
+      other.deleteBlock == deleteBlock &&
+      other.allowPinning == allowPinning &&
+      other.allowStarring == allowStarring &&
+      other.threadsEnabled == threadsEnabled &&
+      other.discussionEnabled == discussionEnabled;
 
   @override
-  int get hashCode =>
-      Object.hash(allowEditing, editBlock, allowDeleting, deleteBlock);
+  int get hashCode => Object.hash(
+    allowEditing,
+    editBlock,
+    allowDeleting,
+    deleteBlock,
+    allowPinning,
+    allowStarring,
+    threadsEnabled,
+    discussionEnabled,
+  );
 
   @override
   String toString() =>
       'MessageEditSettings(edit: $allowEditing/$editBlock, '
-      'delete: $allowDeleting/$deleteBlock)';
+      'delete: $allowDeleting/$deleteBlock, pin: $allowPinning, '
+      'star: $allowStarring, threads: $threadsEnabled, '
+      'discussions: $discussionEnabled)';
 }
 
 /// Co wolno zalogowanemu użytkownikowi w jednym pokoju.
@@ -201,6 +242,47 @@ final class RoomRules {
       _ => false,
     };
   }
+
+  /// Przypięcie i odpięcie: `Message_AllowPinning` i `pin-message` (serwer: `pinMessage`,
+  /// odmowa 403 `error-action-not-allowed`). Tylko wiadomość z treścią, w pokoju, do którego
+  /// można pisać.
+  bool canPin(Message message) =>
+      _isRegular(message) &&
+      canPost &&
+      settings.allowPinning &&
+      has(MessagePermissionIds.pinMessage);
+
+  /// Gwiazdka: `Message_AllowStarring`, dowolny członek pokoju.
+  bool canStar(Message message) =>
+      _isRegular(message) && settings.allowStarring && entry != null;
+
+  /// Nieprzeczytane od wiadomości: tylko cudza (serwer odrzuca własne).
+  bool canMarkUnread(Message message) =>
+      _isRegular(message) && !_isOwn(message) && entry != null;
+
+  /// Zgłoszenie: cudza wiadomość.
+  bool canReport(Message message) => _isRegular(message) && !_isOwn(message);
+
+  /// Odpowiedź w wątku: `Threads_enabled`, można pisać, a wiadomość nie jest odpowiedzią
+  /// (serwer i tak przypina odpowiedź na odpowiedź do pierwotnego wątku).
+  bool canReplyInThread(Message message) =>
+      _isRegular(message) && canPost && settings.threadsEnabled;
+
+  /// Nowa dyskusja w pokoju: `Discussion_enabled` i `start-discussion` albo
+  /// `start-discussion-other-user`; nie w samej dyskusji ani w zarchiwizowanym pokoju.
+  bool get canStartDiscussion =>
+      settings.discussionEnabled &&
+      canPost &&
+      _room?.parentRoomId == null &&
+      (has(MessagePermissionIds.startDiscussion) ||
+          has(MessagePermissionIds.startDiscussionOtherUser));
+
+  /// Dyskusja z wiadomości: jak [canStartDiscussion], dla zwykłej wiadomości spoza wątku.
+  bool canStartDiscussionFrom(Message message) =>
+      _isRegular(message) && message.threadId == null && canStartDiscussion;
+
+  /// Cytat, przekazanie i link do wiadomości: każda wysłana, nie systemowa.
+  bool canQuote(Message message) => _isRegular(message);
 
   @override
   bool operator ==(Object other) =>

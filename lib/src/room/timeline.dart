@@ -138,9 +138,18 @@ final class UnreadSeparator extends TimelineItem {
 /// żadna nie jest systemowa ani odpowiedzią w wątku, obie dają się grupować (`groupable`),
 /// odstęp krótszy niż `Message_GroupingPeriod`. Dzień i separator nieprzeczytanych sprawdza
 /// [buildTimeline].
-bool isSequential(Message previous, Message current, Duration period) {
+///
+/// W widoku wątku ([inThread]) odpowiedzi grupują się jak zwykłe wiadomości.
+bool isSequential(
+  Message previous,
+  Message current,
+  Duration period, {
+  bool inThread = false,
+}) {
   if (previous.isSystem || current.isSystem) return false;
-  if (previous.isThreadReply || current.isThreadReply) return false;
+  if (!inThread && (previous.isThreadReply || current.isThreadReply)) {
+    return false;
+  }
   if (!previous.groupable || !current.groupable) return false;
   if (previous.author.id != current.author.id) return false;
   if (previous.alias != current.alias) return false;
@@ -173,12 +182,14 @@ String? firstUnreadId(
 /// - Separator nieprzeczytanych stoi nad [unreadId] (patrz [firstUnreadId]).
 /// - Wiadomość tuż pod którymkolwiek separatorem zaczyna nową grupę.
 /// - Typy systemowe z [hiddenSystemTypes] (`Hide_System_Messages`) są pomijane.
+/// - [inThread]: odpowiedzi wątku, grupowane między sobą (patrz [isSequential]).
 List<TimelineItem> buildTimeline(
   List<Message> messages, {
   Duration groupingPeriod = const Duration(minutes: 5),
   String? unreadId,
   LocalTime toLocal = deviceLocalTime,
   Set<String> hiddenSystemTypes = const {},
+  bool inThread = false,
 }) {
   final items = <TimelineItem>[];
   Message? previous;
@@ -203,7 +214,7 @@ List<TimelineItem> buildTimeline(
               !newDay &&
               !unread &&
               before != null &&
-              isSequential(before, message, groupingPeriod),
+              isSequential(before, message, groupingPeriod, inThread: inThread),
         ),
       );
     }

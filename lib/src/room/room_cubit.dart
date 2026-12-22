@@ -4,6 +4,7 @@ import 'package:flutchat/src/app/failures.dart';
 import 'package:flutchat/src/permissions/permissions.dart';
 import 'package:flutchat/src/permissions/room_rules.dart';
 import 'package:flutchat/src/room/clock.dart';
+import 'package:flutchat/src/room/composer_cubit.dart';
 import 'package:flutchat/src/room/presence_registry.dart';
 import 'package:flutchat/src/room/timeline.dart';
 import 'package:flutter/foundation.dart';
@@ -186,7 +187,7 @@ typedef RoomVisibility = ({bool onTop, bool appActive, bool atBottom});
 /// doczytywanie historii, oznaczanie jako przeczytany i operacje na wiadomościach.
 ///
 /// Otwiera pokój w repozytorium przy utworzeniu i zamyka przy [close].
-class RoomCubit extends Cubit<RoomState> {
+class RoomCubit extends Cubit<RoomState> implements ComposerTarget {
   RoomCubit({
     required AccountRepository account,
     required RcRealtime realtime,
@@ -225,7 +226,18 @@ class RoomCubit extends Cubit<RoomState> {
     ]);
   }
 
+  @override
   final String rid;
+
+  @override
+  String? get threadId => null;
+
+  @override
+  WriteBlock? get writeBlock => state.writeBlock;
+
+  @override
+  Stream<WriteBlock?> get writeBlockChanges =>
+      stream.map((state) => state.writeBlock);
 
   /// Najkrótszy odstęp między kolejnymi oznaczeniami pokoju jako przeczytanego.
   final Duration markReadInterval;
@@ -556,6 +568,7 @@ class RoomCubit extends Cubit<RoomState> {
       _messages.where((message) => message.id == id).firstOrNull;
 
   /// Operacje dostępne teraz dla [message] (czas z zegara cubitu).
+  @override
   Set<MessageAction> actionsFor(Message message) {
     final rules = state.rules;
     final now = _clock.now();
@@ -569,6 +582,7 @@ class RoomCubit extends Cubit<RoomState> {
   }
 
   /// Najnowsza własna wiadomość, którą wolno edytować (strzałka w górę w pustym polu).
+  @override
   Message? lastEditableOwnMessage() {
     final now = _clock.now();
     for (final message in _messages) {
@@ -606,6 +620,7 @@ class RoomCubit extends Cubit<RoomState> {
 
   /// Zapisuje nową treść. [text] powinien być już przycięty i sprawdzony (robi to pole
   /// wiadomości, `ComposerCubit`).
+  @override
   Future<bool> edit(String messageId, String text) => _act(
     MessageAction.edit,
     messageId,
