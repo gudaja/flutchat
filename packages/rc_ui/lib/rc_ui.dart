@@ -2,6 +2,15 @@
 library;
 
 export 'package:rc_ui/src/components/rc_button.dart';
+export 'package:rc_ui/src/message/rc_code_block.dart';
+export 'package:rc_ui/src/message/rc_emoji.dart';
+export 'package:rc_ui/src/message/rc_inline_code.dart';
+export 'package:rc_ui/src/message/rc_link_preview_card.dart';
+export 'package:rc_ui/src/message/rc_message_body.dart';
+export 'package:rc_ui/src/message/rc_message_options.dart';
+export 'package:rc_ui/src/message/rc_quote.dart';
+export 'package:rc_ui/src/message/rc_reactions.dart';
+export 'package:rc_ui/src/message/rc_thread_summary_row.dart';
 export 'package:rc_ui/src/theme/contrast.dart';
 export 'package:rc_ui/src/theme/generated/rc_colors.g.dart';
 export 'package:rc_ui/src/theme/generated/rc_palettes.g.dart';
