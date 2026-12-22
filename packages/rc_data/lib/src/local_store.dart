@@ -11,6 +11,12 @@ abstract final class MarkKeys {
   static const rooms = 'rooms';
 }
 
+/// Zawartość pamięci danych serwera.
+typedef ServerCacheContent = ({
+  Map<String, Object?> settings,
+  Map<String, Set<String>>? permissions,
+});
+
 /// Stan synchronizacji wiadomości pokoju.
 typedef RoomSyncState = ({
   int? updatedCursor,
@@ -630,6 +636,89 @@ class LocalStore {
       ],
     );
   }
+
+  // --- Pamięć danych serwera ---
+
+  static const _setting = 'setting';
+  static const _permission = 'permission';
+
+  /// Zapamiętane ustawienia publiczne (puste, gdy ich nie było) i role uprawnień (null, gdy
+  /// ich nie było). Wartości, których nie da się odczytać, są pomijane.
+  Future<ServerCacheContent> readServerCache() async {
+    final rows = await db.select(db.serverCache).get();
+    final settings = <String, Object?>{};
+    Map<String, Set<String>>? permissions;
+    for (final row in rows) {
+      final Object? value;
+      try {
+        value = jsonDecode(row.value);
+      } on FormatException {
+        continue;
+      }
+      switch (row.kind) {
+        case _setting:
+          settings[row.id] = value;
+        case _permission when value is List<Object?>:
+          (permissions ??= {})[row.id] = value.whereType<String>().toSet();
+      }
+    }
+    return (settings: settings, permissions: permissions);
+  }
+
+  /// Zastępuje zapamiętane ustawienia publiczne.
+  Future<void> saveSettings(Map<String, Object?> values) =>
+      _replaceCache(_setting, {
+        for (final MapEntry(:key, :value) in values.entries)
+          key: _encodeSetting(value),
+      });
+
+  /// Zapamiętuje zmianę jednego ustawienia.
+  Future<void> saveSetting(String id, Object? value) async {
+    if (_wiped) {
+      return;
+    }
+    await db
+        .into(db.serverCache)
+        .insertOnConflictUpdate(
+          ServerCacheCompanion.insert(
+            kind: _setting,
+            id: id,
+            value: _encodeSetting(value),
+          ),
+        );
+  }
+
+  /// Zastępuje zapamiętane role uprawnień.
+  Future<void> savePermissions(Map<String, Set<String>> roles) =>
+      _replaceCache(_permission, {
+        for (final MapEntry(:key, :value) in roles.entries)
+          key: jsonEncode(value.toList()..sort()),
+      });
+
+  Future<void> _replaceCache(String kind, Map<String, String> values) async {
+    if (_wiped) {
+      return;
+    }
+    await db.transaction(() async {
+      await (db.delete(db.serverCache)..where((r) => r.kind.equals(kind))).go();
+      await db.batch(
+        (batch) => batch.insertAll(db.serverCache, [
+          for (final MapEntry(:key, :value) in values.entries)
+            ServerCacheCompanion.insert(kind: kind, id: key, value: value),
+        ]),
+      );
+    });
+  }
+
+  /// Wartość ustawienia jako JSON. Zdarzenia na żywo mogą nieść daty (EJSON), które zapisujemy
+  /// jak REST: napisem ISO-8601.
+  static String _encodeSetting(Object? value) => jsonEncode(
+    value,
+    toEncodable: (item) => switch (item) {
+      final DateTime date => date.toUtc().toIso8601String(),
+      _ => null,
+    },
+  );
 
   /// Usuwa wszystkie dane konta. Kolejne zapisy są ignorowane.
   Future<void> wipe() async {

@@ -735,6 +735,9 @@ class _CountingRest implements RcRestApi {
       _count('permissions', _inner.permissions);
 
   @override
+  Future<ServerLicense> license() => _count('license', _inner.license);
+
+  @override
   Future<Map<String, UserPresence>> presence(Set<String> userIds) =>
       _count('presence', () => _inner.presence(userIds));
 

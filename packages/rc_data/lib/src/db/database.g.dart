@@ -2118,6 +2118,265 @@ class SyncMarksCompanion extends UpdateCompanion<SyncMarkRow> {
   }
 }
 
+class $ServerCacheTable extends ServerCache
+    with TableInfo<$ServerCacheTable, ServerCacheRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ServerCacheTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _valueMeta = const VerificationMeta('value');
+  @override
+  late final GeneratedColumn<String> value = GeneratedColumn<String>(
+    'value',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [kind, id, value];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'server_cache';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ServerCacheRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('value')) {
+      context.handle(
+        _valueMeta,
+        value.isAcceptableOrUnknown(data['value']!, _valueMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_valueMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {kind, id};
+  @override
+  ServerCacheRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ServerCacheRow(
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      value: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}value'],
+      )!,
+    );
+  }
+
+  @override
+  $ServerCacheTable createAlias(String alias) {
+    return $ServerCacheTable(attachedDatabase, alias);
+  }
+}
+
+class ServerCacheRow extends DataClass implements Insertable<ServerCacheRow> {
+  final String kind;
+  final String id;
+
+  /// Wartość ustawienia albo lista ról jako JSON.
+  final String value;
+  const ServerCacheRow({
+    required this.kind,
+    required this.id,
+    required this.value,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['kind'] = Variable<String>(kind);
+    map['id'] = Variable<String>(id);
+    map['value'] = Variable<String>(value);
+    return map;
+  }
+
+  ServerCacheCompanion toCompanion(bool nullToAbsent) {
+    return ServerCacheCompanion(
+      kind: Value(kind),
+      id: Value(id),
+      value: Value(value),
+    );
+  }
+
+  factory ServerCacheRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ServerCacheRow(
+      kind: serializer.fromJson<String>(json['kind']),
+      id: serializer.fromJson<String>(json['id']),
+      value: serializer.fromJson<String>(json['value']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'kind': serializer.toJson<String>(kind),
+      'id': serializer.toJson<String>(id),
+      'value': serializer.toJson<String>(value),
+    };
+  }
+
+  ServerCacheRow copyWith({String? kind, String? id, String? value}) =>
+      ServerCacheRow(
+        kind: kind ?? this.kind,
+        id: id ?? this.id,
+        value: value ?? this.value,
+      );
+  ServerCacheRow copyWithCompanion(ServerCacheCompanion data) {
+    return ServerCacheRow(
+      kind: data.kind.present ? data.kind.value : this.kind,
+      id: data.id.present ? data.id.value : this.id,
+      value: data.value.present ? data.value.value : this.value,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ServerCacheRow(')
+          ..write('kind: $kind, ')
+          ..write('id: $id, ')
+          ..write('value: $value')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(kind, id, value);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ServerCacheRow &&
+          other.kind == this.kind &&
+          other.id == this.id &&
+          other.value == this.value);
+}
+
+class ServerCacheCompanion extends UpdateCompanion<ServerCacheRow> {
+  final Value<String> kind;
+  final Value<String> id;
+  final Value<String> value;
+  final Value<int> rowid;
+  const ServerCacheCompanion({
+    this.kind = const Value.absent(),
+    this.id = const Value.absent(),
+    this.value = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ServerCacheCompanion.insert({
+    required String kind,
+    required String id,
+    required String value,
+    this.rowid = const Value.absent(),
+  }) : kind = Value(kind),
+       id = Value(id),
+       value = Value(value);
+  static Insertable<ServerCacheRow> custom({
+    Expression<String>? kind,
+    Expression<String>? id,
+    Expression<String>? value,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (kind != null) 'kind': kind,
+      if (id != null) 'id': id,
+      if (value != null) 'value': value,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ServerCacheCompanion copyWith({
+    Value<String>? kind,
+    Value<String>? id,
+    Value<String>? value,
+    Value<int>? rowid,
+  }) {
+    return ServerCacheCompanion(
+      kind: kind ?? this.kind,
+      id: id ?? this.id,
+      value: value ?? this.value,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (value.present) {
+      map['value'] = Variable<String>(value.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ServerCacheCompanion(')
+          ..write('kind: $kind, ')
+          ..write('id: $id, ')
+          ..write('value: $value, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$RcDatabase extends GeneratedDatabase {
   _$RcDatabase(QueryExecutor e) : super(e);
   late final $RoomsTable rooms = $RoomsTable(this);
@@ -2126,6 +2385,7 @@ abstract class _$RcDatabase extends GeneratedDatabase {
   late final $TombstonesTable tombstones = $TombstonesTable(this);
   late final $RoomSyncStatesTable roomSyncStates = $RoomSyncStatesTable(this);
   late final $SyncMarksTable syncMarks = $SyncMarksTable(this);
+  late final $ServerCacheTable serverCache = $ServerCacheTable(this);
   late final Index subscriptionsRid = Index(
     'subscriptions_rid',
     'CREATE UNIQUE INDEX subscriptions_rid ON subscriptions (rid)',
@@ -2157,6 +2417,7 @@ abstract class _$RcDatabase extends GeneratedDatabase {
     tombstones,
     roomSyncStates,
     syncMarks,
+    serverCache,
     subscriptionsRid,
     messagesTimeline,
     messagesThread,

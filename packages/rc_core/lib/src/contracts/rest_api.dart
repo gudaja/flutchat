@@ -131,6 +131,10 @@ abstract interface class RcRestApi {
   /// Role uprawnione do każdej operacji: `id uprawnienia -> role`.
   Future<Map<String, Set<String>>> permissions();
 
+  /// Licencja serwera i aktywne moduły płatne. Nie rzuca: błąd albo brak endpointu
+  /// (starszy serwer) daje [ServerLicense.unknown].
+  Future<ServerLicense> license();
+
   Future<Map<String, UserPresence>> presence(Set<String> userIds);
 
   Future<void> setStatus(UserPresence status, {String? text});

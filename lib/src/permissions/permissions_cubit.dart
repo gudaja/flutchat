@@ -11,15 +11,25 @@ import 'package:rc_core/rc_core.dart';
 /// Zmiany z czasu przerwy nie przychodzą zdarzeniami, dlatego po każdym połączeniu dane
 /// pobieramy od nowa. Błąd pobrania zostawia poprzedni stan; bez danych obowiązuje
 /// [Permissions.unknown].
+///
+/// Z pamięcią `cache` (baza konta) stan startowy to role zapamiętane przy poprzednim
+/// pobraniu, a każde udane pobranie je zastępuje.
 class PermissionsCubit extends Cubit<Permissions> {
-  PermissionsCubit({required this._rest, required RcRealtime realtime})
-    : super(Permissions.unknown) {
+  PermissionsCubit({
+    required this._rest,
+    required RcRealtime realtime,
+    this._cache,
+  }) : super(switch (_cache?.cachedPermissions) {
+         final roles? => Permissions(roles),
+         null => Permissions.unknown,
+       }) {
     _status = realtime.statusChanges.listen((status) {
       if (status == RealtimeStatus.connected) unawaited(refresh());
     });
   }
 
   final RcRestApi _rest;
+  final PermissionsCache? _cache;
   late final StreamSubscription<RealtimeStatus> _status;
   Future<void>? _inFlight;
   bool _again = false;
@@ -40,6 +50,7 @@ class PermissionsCubit extends Cubit<Permissions> {
         final roles = await _rest.permissions();
         if (isClosed) return;
         emit(Permissions(roles));
+        _cache?.cachePermissions(roles);
       } on RcException catch (error) {
         // Zostają poprzednie; kolejna próba przy następnym połączeniu.
         debugPrint('Uprawnienia: ${error.runtimeType}');

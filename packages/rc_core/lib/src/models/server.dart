@@ -11,8 +11,92 @@ abstract class ServerInfo with _$ServerInfo {
 
     /// Wersja `major.minor`, np. `9.1` (tyle serwer podaje bez logowania).
     required String version,
+
+    /// Nazwa serwera (`Site_Name`); null, gdy pusta albo nieznana.
     String? name,
+
+    /// Logo serwera (`Assets_logo`); null, gdy go nie ma albo nie dało się go odczytać.
+    ServerLogo? logo,
   }) = _ServerInfo;
+
+  const ServerInfo._();
+
+  /// Czy klient wspiera tę wersję serwera. [ServerVersionSupport.outdated] to ostrzeżenie,
+  /// nie blokada: serwer działa, ale część funkcji może zawodzić.
+  ServerVersionSupport get versionSupport => ServerVersionSupport.of(version);
+}
+
+/// Ocena wersji serwera względem [minimumServerVersion].
+enum ServerVersionSupport {
+  supported,
+
+  /// Starsza niż najstarsza wspierana.
+  outdated,
+
+  /// Wersji nie da się odczytać.
+  unknown;
+
+  /// Ocena napisu wersji (`9.1`, `9.1.2`, `10.0.0-rc.1`); liczą się tylko `major.minor`.
+  static ServerVersionSupport of(String version) {
+    final match = RegExp(r'^\s*v?(\d+)\.(\d+)').firstMatch(version);
+    if (match == null) return unknown;
+    final major = int.parse(match.group(1)!);
+    final minor = int.parse(match.group(2)!);
+    const minimum = minimumServerVersion;
+    final older =
+        major < minimum.major ||
+        (major == minimum.major && minor < minimum.minor);
+    return older ? outdated : supported;
+  }
+}
+
+/// Najstarsza wersja serwera, z którą klient działa w pełni. Klient opiera się na kształtach
+/// błędów z 9.0 (`errorType: error-forbidden`, research/01 §0.5) i na `rooms.history` (8.9).
+const minimumServerVersion = (major: 9, minor: 0);
+
+/// Logo serwera: pełny adres obrazka.
+@freezed
+abstract class ServerLogo with _$ServerLogo {
+  const factory ServerLogo({
+    required Uri url,
+
+    /// Obrazek wektorowy (SVG): do narysowania potrzebny jest inny dekoder niż dla bitmap.
+    required bool isSvg,
+
+    /// Logo domyślne serwera (`defaultUrl`), czyli znak Rocket.Chat, a nie własne logo
+    /// przestrzeni roboczej.
+    @Default(false) bool isDefault,
+  }) = _ServerLogo;
+}
+
+/// Licencja serwera i jej moduły, tak jak widzi je zwykły użytkownik (`licenses.info`).
+@freezed
+abstract class ServerLicense with _$ServerLicense {
+  const factory ServerLicense({
+    required LicenseStatus status,
+
+    /// Aktywne moduły płatne, np. `read-receipt`, `auditing`.
+    @Default(<String>{}) Set<String> modules,
+    @Default(false) bool trial,
+  }) = _ServerLicense;
+
+  const ServerLicense._();
+
+  /// Licencji nie udało się sprawdzić (błąd, brak endpointu, starszy serwer).
+  static const unknown = ServerLicense(status: LicenseStatus.unknown);
+
+  bool hasModule(String module) => modules.contains(module);
+}
+
+enum LicenseStatus {
+  /// Nie wiadomo; funkcje płatne traktuj jak niedostępne, ale nie blokuj reszty.
+  unknown,
+
+  /// Bez ważnej licencji (wersja Community).
+  community,
+
+  /// Ważna licencja płatna.
+  licensed,
 }
 
 /// Publiczne ustawienia serwera z dostępem przez nazwę i wartości domyślne.

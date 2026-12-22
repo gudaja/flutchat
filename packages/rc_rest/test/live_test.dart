@@ -295,6 +295,30 @@ void main() {
       expect(presence.keys, [bob.session.userId]);
     });
 
+    test(
+      'licencja dla konta bez praw administratora, logo i wersja serwera',
+      () async {
+        // Serwer testowy działa bez licencji: endpoint odpowiada, moduły są puste.
+        final license = await alice.license();
+        expect(license.status, LicenseStatus.community);
+        expect(license.modules, isEmpty);
+
+        final info = await server.discover(url!);
+        expect(info.versionSupport, ServerVersionSupport.supported);
+        expect(info.name, isNotEmpty);
+        final logo = info.logo!;
+        expect(logo.url.toString(), startsWith(baseUrl.toString()));
+        expect(logo.isSvg, logo.url.path.endsWith('.svg'));
+        // Logo pod podanym adresem naprawdę istnieje.
+        final image = await Dio().getUri<List<int>>(
+          logo.url,
+          options: Options(responseType: ResponseType.bytes),
+        );
+        expect(image.statusCode, 200);
+        expect(image.data, isNotEmpty);
+      },
+    );
+
     test('brak dostępu do cudzej grupy', () async {
       final created = await _raw(bob.session, 'groups.create', {
         'name': 'f1-rest-live-${newRcId()}',

@@ -4,6 +4,7 @@ import 'package:rc_rest/rc_rest.dart';
 import 'package:test/test.dart';
 
 import 'support/fake_adapter.dart';
+import 'support/fake_clock.dart';
 
 const _token = 'TOKEN-abc123';
 const _me = 'tvz9qvyjeZygcYaNn';
@@ -48,7 +49,12 @@ void main() {
 
   void serve(Handler handler) {
     adapter = FakeAdapter(handler);
-    api = DioRestApi(_session, dio: fakeDio(adapter));
+    // Po 429 klient ponawia; zegar atrapy nie czeka naprawdę.
+    api = DioRestApi(
+      _session,
+      dio: fakeDio(adapter),
+      rateLimit: RateLimitPolicy(clock: FakeRetryClock()),
+    );
   }
 
   RecordedRequest only(String endpoint) =>
@@ -729,6 +735,70 @@ void main() {
       final result = await api.presence({for (var i = 0; i < 250; i++) 'U$i'});
       expect(result, hasLength(250));
       expect(adapter.requests, hasLength(3));
+    });
+  });
+
+  group('licencja', () {
+    test('serwer bez licencji (jak widzi go zwykły użytkownik)', () async {
+      serve(
+        (_) => FakeResponse.json({
+          'license': {
+            'activeModules': <String>[],
+            'externalModules': <Object>[],
+            'preventedActions': {'privateApps': true},
+            'limits': <String, Object>{},
+            'tags': <Object>[],
+            'trial': false,
+            'hasValidLicense': false,
+          },
+          'success': true,
+        }),
+      );
+      final license = await api.license();
+      expect(only('licenses.info').method, 'GET');
+      expect(license.status, LicenseStatus.community);
+      expect(license.modules, isEmpty);
+      expect(license.hasModule('read-receipt'), isFalse);
+    });
+
+    test('licencja z modułami', () async {
+      serve(
+        (_) => FakeResponse.json({
+          'license': {
+            'activeModules': ['auditing', 'read-receipt', 7],
+            'trial': true,
+            'hasValidLicense': true,
+          },
+          'success': true,
+        }),
+      );
+      final license = await api.license();
+      expect(license.status, LicenseStatus.licensed);
+      expect(license.modules, {'auditing', 'read-receipt'});
+      expect(license.hasModule('read-receipt'), isTrue);
+      expect(license.trial, isTrue);
+    });
+
+    final unknown = <String, FakeResponse Function()>{
+      'brak endpointu (404 tekstowe)': () =>
+          FakeResponse(404, '404 Not Found', contentType: 'text/plain'),
+      'odmowa': () => FakeResponse.fixture('error_forbidden.json', status: 403),
+      'błąd serwera': () => FakeResponse.json({'success': false}, status: 500),
+      'inny kształt': () =>
+          FakeResponse.json({'license': 'brak', 'success': true}),
+      'brak pola hasValidLicense': () =>
+          FakeResponse.json({'license': <String, Object>{}, 'success': true}),
+    };
+    for (final MapEntry(key: name, value: response) in unknown.entries) {
+      test('$name daje „nieznane”', () async {
+        serve((_) => response());
+        expect((await api.license()).status, LicenseStatus.unknown);
+      });
+    }
+
+    test('błąd sieci daje „nieznane”', () async {
+      serve((request) => throw networkError(request));
+      expect(await api.license(), ServerLicense.unknown);
     });
   });
 

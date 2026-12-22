@@ -127,6 +127,41 @@ Uri? protectedFileUrl(Session session, String link) {
   );
 }
 
+/// Logo z ustawienia zasobu (`Assets_logo`): `{"url": …}` dla logo wgranego przez
+/// administratora albo `{"defaultUrl": …}` dla domyślnego. Ścieżki są względne wobec adresu
+/// serwera (np. `assets/logo.png`, `images/logo/logo.svg`). Null, gdy logo nie ma albo wartość
+/// nie jest adresem `http(s)`.
+ServerLogo? serverLogo(Uri baseUrl, Object? value) {
+  if (value is! Json) return null;
+  final custom = _assetUrl(baseUrl, value['url']);
+  final url = custom ?? _assetUrl(baseUrl, value['defaultUrl']);
+  if (url == null) return null;
+  return ServerLogo(
+    url: url,
+    isSvg: url.path.toLowerCase().endsWith('.svg'),
+    isDefault: custom == null,
+  );
+}
+
+Uri? _assetUrl(Uri baseUrl, Object? link) {
+  if (link is! String || link.trim().isEmpty) return null;
+  final Uri parsed;
+  try {
+    parsed = Uri.parse(link.trim());
+  } on FormatException {
+    return null;
+  }
+  if (parsed.hasScheme) {
+    return parsed.scheme == 'http' || parsed.scheme == 'https' ? parsed : null;
+  }
+  if (parsed.hasAuthority) return parsed.replace(scheme: baseUrl.scheme);
+  return serverUri(
+    baseUrl,
+    parsed.pathSegments.where((s) => s.isNotEmpty).toList(),
+    parsed.queryParameters,
+  );
+}
+
 Map<String, String> _credentials(Session session) => {
   'rc_uid': session.userId,
   'rc_token': session.authToken,

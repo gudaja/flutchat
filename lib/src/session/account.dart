@@ -6,6 +6,7 @@ final class Account {
     required this.api,
     required this.realtime,
     required this.data,
+    this.permissionsCache,
     this._onClose,
   });
 
@@ -14,6 +15,10 @@ final class Account {
   /// Obecność, pisanie i powiadomienia. Wiadomości i pokoje aplikacja bierze z [data].
   final RcRealtime realtime;
   final AccountRepository data;
+
+  /// Role uprawnień zapamiętane w bazie konta, dla `PermissionsCubit`. Null, gdy konto ich
+  /// nie przechowuje (np. w testach).
+  final PermissionsCache? permissionsCache;
   final Future<void> Function()? _onClose;
 
   Session get session => api.session;

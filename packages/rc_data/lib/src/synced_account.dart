@@ -14,9 +14,13 @@ import 'package:rc_data/src/sync_engine.dart';
 /// Po utworzeniu wiadomości, które zostały w stanie [DeliveryStatus.pending] z poprzedniego
 /// uruchomienia, przechodzą w [DeliveryStatus.failed].
 ///
+/// Ostatnie ustawienia publiczne i role uprawnień są zapamiętywane w bazie konta. Po utworzeniu
+/// konto wczytuje je w tle ([cacheRestored]); dopóki nie przyjdą świeże z serwera, obowiązują
+/// zapamiętane, a gdy ich nie ma, `settings` z konstruktora.
+///
 /// `newId` tworzy id wysyłanych wiadomości (domyślnie [newRcId]); testy podają generator
 /// deterministyczny. `onError` dostaje błędy z pracy w tle, których nie da się zwrócić wywołującemu.
-class SyncedAccount implements AccountRepository {
+class SyncedAccount implements AccountRepository, PermissionsCache {
   factory SyncedAccount({
     required Session session,
     required RcRestApi rest,
@@ -50,8 +54,12 @@ class SyncedAccount implements AccountRepository {
     required SyncConfig config,
     required ErrorReporter onError,
     required String Function() newId,
-  }) {
-    _ready = _store.failPending().catchError(onError);
+  }) : _onError = onError {
+    cacheRestored = _restoreCache();
+    _ready = Future.wait([
+      _store.failPending().catchError(onError),
+      cacheRestored,
+    ]);
     _engine = SyncEngine(
       rest: rest,
       realtime: realtime,
@@ -73,9 +81,22 @@ class SyncedAccount implements AccountRepository {
   }
 
   final LocalStore _store;
+  final ErrorReporter _onError;
   late final SyncEngine _engine;
   late final Future<void> _ready;
   ServerSettings _settings;
+  Map<String, Set<String>>? _permissions;
+
+  /// Czy przyszły już świeże dane z serwera (wtedy zapamiętane ich nie zastępują).
+  bool _freshSettings = false;
+  bool _freshPermissions = false;
+
+  /// Zapisy pamięci danych serwera, po kolei.
+  Future<void> _persistence = Future.value();
+
+  /// Kończy się po wczytaniu zapamiętanych ustawień i uprawnień. Nigdy nie kończy się błędem:
+  /// błąd odczytu trafia do `onError`, a konto działa wtedy bez zapamiętanych danych.
+  late final Future<void> cacheRestored;
   final _settingsChanges = StreamController<ServerSettings>.broadcast();
 
   @override
@@ -104,15 +125,53 @@ class SyncedAccount implements AccountRepository {
     }
   }
 
-  void _onSettingChanged(String id, Object? value) =>
-      replaceSettings(_settings.withValue(id, value));
+  Future<void> _restoreCache() async {
+    try {
+      final cached = await _store.readServerCache();
+      if (!_freshSettings && cached.settings.isNotEmpty) {
+        _setSettings(ServerSettings(cached.settings));
+      }
+      if (!_freshPermissions && cached.permissions != null) {
+        _permissions = cached.permissions;
+      }
+    } on Object catch (error, stackTrace) {
+      // Bez pamięci konto i tak działa; dane przyjdą po połączeniu.
+      _onError(error, stackTrace);
+    }
+  }
 
-  /// Podmienia ustawienia serwera, np. pobrane na nowo po przerwie w połączeniu.
+  void _persist(Future<void> Function() write) {
+    _persistence = _persistence.then((_) => write()).catchError(_onError);
+  }
+
+  void _onSettingChanged(String id, Object? value) {
+    _setSettings(_settings.withValue(id, value));
+    _persist(() => _store.saveSetting(id, value));
+  }
+
+  /// Podmienia ustawienia serwera, np. pobrane na nowo po przerwie w połączeniu, i zapamiętuje
+  /// je na czas pracy bez sieci.
   void replaceSettings(ServerSettings settings) {
+    _freshSettings = true;
+    _setSettings(settings);
+    _persist(() => _store.saveSettings(settings.values));
+  }
+
+  void _setSettings(ServerSettings settings) {
     _settings = settings;
     if (!_settingsChanges.isClosed) {
       _settingsChanges.add(_settings);
     }
+  }
+
+  @override
+  Map<String, Set<String>>? get cachedPermissions => _permissions;
+
+  @override
+  void cachePermissions(Map<String, Set<String>> roles) {
+    _freshPermissions = true;
+    _permissions = roles;
+    _persist(() => _store.savePermissions(roles));
   }
 
   @override
@@ -138,10 +197,12 @@ class SyncedAccount implements AccountRepository {
   @override
   Future<void> stop() => guard(_engine.stop);
 
+  /// Usuwa też zapamiętane ustawienia i uprawnienia.
   @override
   Future<void> wipe() => guard(() async {
     await _engine.stop();
     _engine.forgetRooms();
+    _permissions = null;
     await _ready;
     await _store.wipe();
   });
@@ -150,6 +211,7 @@ class SyncedAccount implements AccountRepository {
   Future<void> close() async {
     await _engine.stop();
     await _settingsChanges.close();
+    await _persistence;
     await _store.close();
   }
 }

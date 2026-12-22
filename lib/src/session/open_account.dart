@@ -9,7 +9,18 @@ import 'package:rc_data/rc_data.dart';
 import 'package:rc_realtime/rc_realtime.dart';
 import 'package:rc_rest/rc_rest.dart';
 
+/// Najdłuższe czekanie na odczyt zapamiętanych ustawień przy otwarciu konta.
+///
+/// W przeglądarce baza otwiera się dłużej, a czasem od nowa (`ReopeningExecutor`); ten limit
+/// jest zabezpieczeniem na wypadek bazy, która nie odpowiada wcale.
+const cacheWaitLimit = Duration(seconds: 10);
+
 /// Prawdziwe konto: [DioRestApi], [DdpRealtime] i [SyncedAccount] na bazie w urządzeniu.
+///
+/// Nie czeka na sieć. Czeka tylko na odczyt ustawień i uprawnień zapamiętanych w bazie konta
+/// (najwyżej [cacheWait]), żeby ekrany od pierwszej klatki miały dane z poprzedniej pracy.
+/// Błąd odczytu nie przerywa otwarcia: konto startuje wtedy bez nich, a ustawienia, które
+/// wczytają się później, przychodzą zwykłą zmianą w `watchSettings`.
 ///
 /// Parametry [rest], [realtime] i [executor] zastępują w testach sieć i plik bazy.
 Future<Account> openAccount(
@@ -19,6 +30,7 @@ Future<Account> openAccount(
   RcRestApi? rest,
   RcRealtime? realtime,
   QueryExecutor? executor,
+  Duration cacheWait = cacheWaitLimit,
 }) async {
   late final SyncedAccount data;
   final ownRest = rest == null
@@ -36,7 +48,7 @@ Future<Account> openAccount(
     session: session,
     rest: api,
     realtime: live,
-    // Konto otwiera się także bez sieci; ustawienia przychodzą po połączeniu.
+    // Bez zapamiętanych: domyślne, dopóki ustawienia nie przyjdą po połączeniu.
     settings: const ServerSettings({}),
     executor: executor ?? openAccountDatabase(session.accountKey),
     onError: (error, stackTrace) =>
@@ -61,10 +73,17 @@ Future<Account> openAccount(
     if (status == RealtimeStatus.unauthorized) onTokenRejected();
   });
 
+  try {
+    await data.cacheRestored.timeout(cacheWait);
+  } on TimeoutException {
+    debugPrint('Ustawienia z pamięci: baza nie odpowiada, start bez nich');
+  }
+
   return Account(
     api: api,
     realtime: live,
     data: data,
+    permissionsCache: data,
     onClose: () async {
       closed = true;
       await status.cancel();

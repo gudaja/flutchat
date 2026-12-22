@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_rest/src/http.dart';
+import 'package:rc_rest/src/rate_limit.dart';
 import 'package:rc_rest/src/urls.dart';
 
 /// [RcRestApi] na dio dla jednej zalogowanej sesji.
@@ -10,8 +11,16 @@ class DioRestApi implements RcRestApi {
   /// [dio] pozwala podać własnego klienta (np. z atrapą adaptera w testach). Bez niego powstaje nowy.
   ///
   /// `onUnauthorized` wywołuje się przy każdym odrzuceniu tokenu poza [logout]; wyjątek i tak leci dalej.
-  DioRestApi(this.session, {Dio? dio, this._onUnauthorized})
-    : _http = RcHttp(dio ?? createDio());
+  ///
+  /// Po odpowiedzi 429 klient czeka i ponawia według [rateLimit] wszystkie operacje poza [logout]:
+  /// odczyty i zapisy, których powtórzenie daje ten sam wynik. Serwer odrzuca żądanie limitem,
+  /// zanim je wykona, a wysyłka wiadomości ma własne `_id`, więc powtórka nie tworzy kopii.
+  DioRestApi(
+    this.session, {
+    Dio? dio,
+    this._onUnauthorized,
+    RateLimitPolicy rateLimit = const RateLimitPolicy(),
+  }) : _http = RcHttp(dio ?? createDio(), rateLimit: rateLimit);
 
   @override
   final Session session;
@@ -38,7 +47,13 @@ class DioRestApi implements RcRestApi {
 
   Future<Json> _call(String method, Uri uri, {Json? body}) async {
     try {
-      return await _http.call(method, uri, body: body, headers: _auth);
+      return await _http.call(
+        method,
+        uri,
+        body: body,
+        headers: _auth,
+        retry: true,
+      );
     } on RcUnauthorizedException {
       _onUnauthorized?.call();
       rethrow;
@@ -55,7 +70,8 @@ class DioRestApi implements RcRestApi {
   }
 
   /// `POST logout` kończy tylko tę sesję (nie `users.logout`, które wylogowuje wszystkie urządzenia).
-  /// Nieważny już token (401) też oznacza wylogowanie, więc nie jest błędem.
+  /// Nieważny już token (401) też oznacza wylogowanie, więc nie jest błędem. Bez czekania po 429:
+  /// aplikacja wylogowuje lokalnie także wtedy, gdy serwer nie przyjął żądania.
   @override
   Future<void> logout() async {
     try {
@@ -363,6 +379,35 @@ class DioRestApi implements RcRestApi {
           },
       };
     });
+  }
+
+  /// `licenses.info` działa dla każdego zalogowanego (bez uprawnień administratora serwer
+  /// pomija limity i treść licencji, ale podaje moduły i `hasValidLicense`). Bez logowania
+  /// nie ma publicznego odpowiednika.
+  @override
+  Future<ServerLicense> license() async {
+    try {
+      final json = await _get('licenses.info');
+      return _parse<ServerLicense>('licenses.info', () {
+        final license = json['license']! as Json;
+        final valid = license['hasValidLicense'];
+        return ServerLicense(
+          status: switch (valid) {
+            true => LicenseStatus.licensed,
+            false => LicenseStatus.community,
+            _ => LicenseStatus.unknown,
+          },
+          modules: {
+            for (final module
+                in license['activeModules'] as List<Object?>? ?? const [])
+              if (module is String) module,
+          },
+          trial: license['trial'] == true,
+        );
+      });
+    } on RcException {
+      return ServerLicense.unknown;
+    }
   }
 
   /// Użytkownicy, których serwer nie zwrócił, są offline.

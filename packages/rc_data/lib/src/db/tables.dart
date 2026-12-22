@@ -101,3 +101,17 @@ class SyncMarks extends Table {
   @override
   Set<Column<Object>> get primaryKey => {key};
 }
+
+/// Ostatnie znane dane serwera do pracy bez sieci: ustawienia publiczne (`kind` = `setting`)
+/// i role uprawnień (`kind` = `permission`). Świeże dane z serwera zastępują je w całości.
+@DataClassName('ServerCacheRow')
+class ServerCache extends Table {
+  TextColumn get kind => text()();
+  TextColumn get id => text()();
+
+  /// Wartość ustawienia albo lista ról jako JSON.
+  TextColumn get value => text()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {kind, id};
+}
