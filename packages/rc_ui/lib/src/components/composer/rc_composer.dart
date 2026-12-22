@@ -228,7 +228,7 @@ class _RcComposerState extends State<RcComposer> {
         final s = value.selection.isValid
             ? value.selection
             : TextSelection.collapsed(offset: value.text.length);
-        widget.controller.value = value.replaced(s, '\n');
+        _edit(value.replaced(s, '\n'));
       } else {
         widget.onSend?.call();
       }
@@ -265,8 +265,20 @@ class _RcComposerState extends State<RcComposer> {
   }
 
   void _format(RcFormat format) {
-    widget.controller.value = rcApplyFormat(widget.controller.value, format);
+    _edit(rcApplyFormat(widget.controller.value, format));
     widget.focusNode.requestFocus();
+  }
+
+  /// Zmiana tekstu jak od użytkownika: pole przewija się do kursora, czego
+  /// samo przypisanie do kontrolera nie robi.
+  void _edit(TextEditingValue value) {
+    final field = widget.focusNode.context
+        ?.findAncestorStateOfType<EditableTextState>();
+    if (field == null) {
+      widget.controller.value = value;
+    } else {
+      field.userUpdateTextEditingValue(value, SelectionChangedCause.keyboard);
+    }
   }
 
   Future<void> _moreFormatting(BuildContext buttonContext) async {

@@ -482,6 +482,45 @@ void main() {
       expect(h.controller.text, 'raz\ndwa');
     });
 
+    // Kursor schodzi o linię poniżej widocznej części pełnego pola.
+    for (final (name, action) in [
+      (
+        'Shift+Enter',
+        (WidgetTester tester) => _key(
+          tester,
+          LogicalKeyboardKey.enter,
+          modifiers: [LogicalKeyboardKey.shiftLeft],
+        ),
+      ),
+      (
+        'blok kodu',
+        (WidgetTester tester) => tester.tap(_button('Multi-line code')),
+      ),
+    ]) {
+      testWidgets('$name w pełnym polu przewija do kursora', (tester) async {
+        final h = await _pump(
+          tester,
+          text: List.filled(30, 'linia').join('\n'),
+        );
+        h.focusNode.requestFocus();
+        await tester.pumpAndSettle();
+        final scroll = tester
+            .state<ScrollableState>(
+              find.descendant(
+                of: find.byType(TextField),
+                matching: find.byType(Scrollable),
+              ),
+            )
+            .position;
+        final before = scroll.pixels;
+        expect(before, scroll.maxScrollExtent);
+        await action(tester);
+        await tester.pumpAndSettle();
+        expect(h.controller.text, contains('linia\n'));
+        expect(scroll.pixels, greaterThan(before));
+      });
+    }
+
     testWidgets('desktop: Enter bez treści nic nie wstawia', (tester) async {
       final h = await _pump(tester, text: ' ');
       h.focusNode.requestFocus();

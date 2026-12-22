@@ -250,22 +250,20 @@ void main() {
     testWidgets('Esc i przycisk anulują edycję, szkic wraca', (tester) async {
       drafts.write('r1', 'szkic');
       final (_, composer) = await pump(tester);
-      await tester.enterText(find.byType(TextField), '');
-      await tester.pump();
       await focusField(tester);
-      await key(tester, LogicalKeyboardKey.arrowUp);
-      expect(composer.state.isEditing, isTrue);
+      composer.startEditing(own);
+      await tester.pump();
+      expect(controller(tester).text, 'stara treść');
       await key(tester, LogicalKeyboardKey.escape);
       expect(composer.state.isEditing, isFalse);
-      expect(controller(tester).text, '');
+      expect(controller(tester).text, 'szkic');
 
-      composer
-        ..setText('')
-        ..startEditing(own);
+      composer.startEditing(own);
       await tester.pump();
       await tester.tap(find.text('Anuluj'));
       await tester.pump();
       expect(composer.state.isEditing, isFalse);
+      expect(controller(tester).text, 'szkic');
     });
 
     testWidgets('strzałka w górę w niepustym polu nie edytuje', (tester) async {
