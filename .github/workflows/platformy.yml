@@ -1,0 +1,37 @@
+name: Windows, macOS i iOS
+
+# Drogie minuty (macOS ok. 10 razy droższy od Linuksa), dlatego tylko na żądanie:
+# ręcznie albo przez wypchnięcie gałęzi platformy/<cokolwiek>.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['platformy/**']
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version-file: .fvmrc
+          cache: true
+      - run: flutter build windows --debug
+
+  apple:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version-file: .fvmrc
+          cache: true
+      - run: flutter build macos --debug
+      - name: iOS bez podpisu
+        if: always()
+        run: flutter build ios --debug --no-codesign

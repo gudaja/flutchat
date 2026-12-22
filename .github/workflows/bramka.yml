@@ -1,0 +1,31 @@
+name: Bramka
+
+on:
+  push:
+    branches: [master, rozwoj]
+    paths-ignore: ['docs/**', '**/*.md', 'docker/**', 'tool/agents/**']
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bramka-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version-file: .fvmrc
+          cache: true
+      - name: Pakiety systemowe
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ninja-build libgtk-3-dev libsecret-1-dev
+      - run: tool/check.sh
+      - run: tool/build.sh linux web
