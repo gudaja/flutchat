@@ -80,17 +80,43 @@ enum RcDim {
   toggleWidth(36),
   toggleHeight(18),
   checkboxSize(20),
+  // Odstępy etykieta–pole i pole–opis zmierzone na wzorcu pole-tekstowe-fokus.
+  fieldLabelGap(8),
+  fieldHintGap(4),
+  // Kółko przełącznika: 14 w torze 18, po 2 px odstępu (wzorzec toggle).
+  toggleThumb(14),
+  // Pole szukania w navbarze: tekst 8 px od ramki (zrzut 06).
+  inputPaddingHSmall(8),
 
   // Menu, modal, tooltip, karta
   menuItemHeight(28, touch: 48),
   menuMinWidth(150),
   modalWidth(640),
-  modalPaddingV(40),
+  // Wzorzec modal: 24 od ramki do tytułu i od przycisków do dołu. Wcześniejsze
+  // „ok. 40” z DOM obejmowało margines 16 wokół okna (modalMarginNarrow).
+  modalPaddingV(24),
   modalPaddingH(24),
   modalMarginNarrow(16),
   tooltipPaddingV(4),
   tooltipPaddingH(8),
   cardPadding(20),
+  // Menu (wzorce menu-utworz, menu-akcji-wiadomosci): 12 nad pierwszą
+  // i pod ostatnią pozycją, wcięcie 12, ikona i tekst co 4.
+  menuPaddingV(12),
+  menuItemPaddingH(12),
+  menuItemGap(4),
+  menuAnchorGap(4),
+  menuScreenMargin(8),
+  // Uchwyt arkusza od dołu (klient RN: obszar 28).
+  sheetHandleArea(28),
+  sheetHandleWidth(32),
+  sheetHandleThickness(4, scales: false),
+  modalHeaderGap(24),
+  modalButtonGap(8),
+  tooltipAnchorGap(4),
+  tooltipMaxWidth(240),
+  // Karta Home: tytuł, treść i przyciski co 24 (wzorzec karta-home).
+  cardGap(24),
 
   // Wiadomości
   messagePaddingV(4),
@@ -267,6 +293,10 @@ final class RcMetrics extends ThemeExtension<RcMetrics> {
   double get toggleWidth => this[RcDim.toggleWidth];
   double get toggleHeight => this[RcDim.toggleHeight];
   double get checkboxSize => this[RcDim.checkboxSize];
+  double get fieldLabelGap => this[RcDim.fieldLabelGap];
+  double get fieldHintGap => this[RcDim.fieldHintGap];
+  double get toggleThumb => this[RcDim.toggleThumb];
+  double get inputPaddingHSmall => this[RcDim.inputPaddingHSmall];
 
   // Menu, modal, tooltip, karta
   double get menuItemHeight => this[RcDim.menuItemHeight];
@@ -277,6 +307,19 @@ final class RcMetrics extends ThemeExtension<RcMetrics> {
   EdgeInsets get tooltipPadding =>
       _sym(RcDim.tooltipPaddingV, RcDim.tooltipPaddingH);
   double get cardPadding => this[RcDim.cardPadding];
+  double get menuPaddingV => this[RcDim.menuPaddingV];
+  double get menuItemPaddingH => this[RcDim.menuItemPaddingH];
+  double get menuItemGap => this[RcDim.menuItemGap];
+  double get menuAnchorGap => this[RcDim.menuAnchorGap];
+  double get menuScreenMargin => this[RcDim.menuScreenMargin];
+  double get sheetHandleArea => this[RcDim.sheetHandleArea];
+  double get sheetHandleWidth => this[RcDim.sheetHandleWidth];
+  double get sheetHandleThickness => this[RcDim.sheetHandleThickness];
+  double get modalHeaderGap => this[RcDim.modalHeaderGap];
+  double get modalButtonGap => this[RcDim.modalButtonGap];
+  double get tooltipAnchorGap => this[RcDim.tooltipAnchorGap];
+  double get tooltipMaxWidth => this[RcDim.tooltipMaxWidth];
+  double get cardGap => this[RcDim.cardGap];
 
   // Wiadomości
   EdgeInsets get messagePadding =>
