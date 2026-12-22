@@ -520,6 +520,726 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'Dane konta zostaną usunięte z tego urządzenia.'**
   String get logoutConfirmBody;
+
+  /// No description provided for @sysUserJoined.
+  ///
+  /// In pl, this message translates to:
+  /// **'{user} dołącza do kanału'**
+  String sysUserJoined(String user);
+
+  /// No description provided for @sysUserLeft.
+  ///
+  /// In pl, this message translates to:
+  /// **'{user} opuszcza kanał'**
+  String sysUserLeft(String user);
+
+  /// No description provided for @sysUserJoinedConversation.
+  ///
+  /// In pl, this message translates to:
+  /// **'{user} dołącza do rozmowy'**
+  String sysUserJoinedConversation(String user);
+
+  /// No description provided for @sysUserJoinedTeam.
+  ///
+  /// In pl, this message translates to:
+  /// **'{user} dołącza do zespołu'**
+  String sysUserJoinedTeam(String user);
+
+  /// No description provided for @sysUserLeftTeam.
+  ///
+  /// In pl, this message translates to:
+  /// **'{user} opuszcza zespół'**
+  String sysUserLeftTeam(String user);
+
+  /// No description provided for @sysUserAdded.
+  ///
+  /// In pl, this message translates to:
+  /// **'{user} dodaje {target}'**
+  String sysUserAdded(String user, String target);
+
+  /// No description provided for @sysUserInvited.
+  ///
+  /// In pl, this message translates to:
+  /// **'{user} zaprasza {target} do pokoju'**
+  String sysUserInvited(String user, String target);
+
+  /// No description provided for @sysUserRejectedInvitation.
+  ///
+  /// In pl, this message translates to:
+  /// **'{user} odrzuca zaproszenie do pokoju'**
+  String sysUserRejectedInvitation(String user);
+
+  /// No description provided for @sysUserRemoved.
+  ///
+  /// In pl, this message translates to:
+  /// **'{user} usuwa {target}'**
+  String sysUserRemoved(String user, String target);
+
+  /// No description provided for @sysRoomRenamed.
+  ///
+  /// In pl, this message translates to:
+  /// **'{user} zmienia nazwę pokoju na {name}'**
+  String sysRoomRenamed(String user, String name);
+
+  /// No description provided for @sysWelcome.
+  ///
+  /// In pl, this message translates to:
+  /// **'Witamy, {user}.'**
+  String sysWelcome(String user);
+
+  /// No description provided for @sysMessageRemoved.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wiadomość usunięta'**
+  String get sysMessageRemoved;
+
+  /// No description provided for @sysUserAddedToTeam.
+  ///
+  /// In pl, this message translates to:
+  /// **'{user} dodaje @{target} do zespołu'**
+  String sysUserAddedToTeam(String user, String target);
+
+  /// No description provided for @sysUserRemovedFromTeam.
+  ///
+  /// In pl, this message translates to:
+  /// **'{user} usuwa @{target} z zespołu'**
+  String sysUserRemovedFromTeam(String user, String target);
+
+  /// No description provided for @sysRoomConvertedToTeam.
+  ///
+  /// In pl, this message translates to:
+  /// **'{user} zmienia #{room} w zespół'**
+  String sysRoomConvertedToTeam(String user, String room);
+
+  /// No description provided for @sysRoomConvertedToChannel.
+  ///
+  /// In pl, this message translates to:
+  /// **'{user} zmienia #{room} w kanał'**
+  String sysRoomConvertedToChannel(String user, String room);
+
+  /// No description provided for @sysRoomRemovedFromTeam.
+  ///
+  /// In pl, this message translates to:
+  /// **'{user} usuwa #{room} z zespołu'**
+  String sysRoomRemovedFromTeam(String user, String room);
+
+  /// No description provided for @sysRoomDeletedFromTeam.
+  ///
+  /// In pl, this message translates to:
+  /// **'{user} usuwa pokój #{room}'**
+  String sysRoomDeletedFromTeam(String user, String room);
+
+  /// No description provided for @sysRoomAddedToTeam.
+  ///
+  /// In pl, this message translates to:
+  /// **'{user} dodaje #{room} do zespołu'**
+  String sysRoomAddedToTeam(String user, String room);
+
+  /// No description provided for @sysUserMuted.
+  ///
+  /// In pl, this message translates to:
+  /// **'{user} wycisza {target}'**
+  String sysUserMuted(String user, String target);
+
+  /// No description provided for @sysUserUnmuted.
+  ///
+  /// In pl, this message translates to:
+  /// **'{user} cofa wyciszenie {target}'**
+  String sysUserUnmuted(String user, String target);
+
+  /// No description provided for @sysUserBanned.
+  ///
+  /// In pl, this message translates to:
+  /// **'{user} wyklucza {target} z pokoju'**
+  String sysUserBanned(String user, String target);
+
+  /// No description provided for @sysUserUnbanned.
+  ///
+  /// In pl, this message translates to:
+  /// **'{user} cofa wykluczenie {target}'**
+  String sysUserUnbanned(String user, String target);
+
+  /// No description provided for @sysRoleAdded.
+  ///
+  /// In pl, this message translates to:
+  /// **'{user} nadaje {target} rolę: {role}'**
+  String sysRoleAdded(String user, String target, String role);
+
+  /// No description provided for @sysRoleRemoved.
+  ///
+  /// In pl, this message translates to:
+  /// **'{user} odbiera {target} rolę: {role}'**
+  String sysRoleRemoved(String user, String target, String role);
+
+  /// No description provided for @sysRoleAddedUnknown.
+  ///
+  /// In pl, this message translates to:
+  /// **'{user} nadaje nową rolę: {target}'**
+  String sysRoleAddedUnknown(String user, String target);
+
+  /// No description provided for @sysRoleRemovedUnknown.
+  ///
+  /// In pl, this message translates to:
+  /// **'{user} odbiera rolę: {target}'**
+  String sysRoleRemovedUnknown(String user, String target);
+
+  /// No description provided for @roleOwner.
+  ///
+  /// In pl, this message translates to:
+  /// **'właściciel'**
+  String get roleOwner;
+
+  /// No description provided for @roleModerator.
+  ///
+  /// In pl, this message translates to:
+  /// **'moderator'**
+  String get roleModerator;
+
+  /// No description provided for @roleLeader.
+  ///
+  /// In pl, this message translates to:
+  /// **'lider'**
+  String get roleLeader;
+
+  /// No description provided for @sysRoomArchived.
+  ///
+  /// In pl, this message translates to:
+  /// **'{user} archiwizuje pokój'**
+  String sysRoomArchived(String user);
+
+  /// No description provided for @sysRoomUnarchived.
+  ///
+  /// In pl, this message translates to:
+  /// **'{user} przywraca pokój z archiwum'**
+  String sysRoomUnarchived(String user);
+
+  /// No description provided for @sysRoomSetReadOnly.
+  ///
+  /// In pl, this message translates to:
+  /// **'{user} ustawia pokój tylko do odczytu'**
+  String sysRoomSetReadOnly(String user);
+
+  /// No description provided for @sysRoomRemovedReadOnly.
+  ///
+  /// In pl, this message translates to:
+  /// **'{user} wyłącza tryb tylko do odczytu'**
+  String sysRoomRemovedReadOnly(String user);
+
+  /// No description provided for @sysRoomAllowedReacting.
+  ///
+  /// In pl, this message translates to:
+  /// **'{user} zezwala na reakcje'**
+  String sysRoomAllowedReacting(String user);
+
+  /// No description provided for @sysRoomDisallowedReacting.
+  ///
+  /// In pl, this message translates to:
+  /// **'{user} wyłącza reakcje'**
+  String sysRoomDisallowedReacting(String user);
+
+  /// No description provided for @sysRoomTypeChanged.
+  ///
+  /// In pl, this message translates to:
+  /// **'{user} zmienia typ pokoju na {type}'**
+  String sysRoomTypeChanged(String user, String type);
+
+  /// No description provided for @sysRoomTypeChangedUnknown.
+  ///
+  /// In pl, this message translates to:
+  /// **'{user} zmienia typ pokoju'**
+  String sysRoomTypeChangedUnknown(String user);
+
+  /// No description provided for @sysRoomTypePublic.
+  ///
+  /// In pl, this message translates to:
+  /// **'publiczny'**
+  String get sysRoomTypePublic;
+
+  /// No description provided for @sysRoomTypePrivate.
+  ///
+  /// In pl, this message translates to:
+  /// **'prywatny'**
+  String get sysRoomTypePrivate;
+
+  /// No description provided for @sysRoomTopicChanged.
+  ///
+  /// In pl, this message translates to:
+  /// **'{user} zmienia temat pokoju na: {topic}'**
+  String sysRoomTopicChanged(String user, String topic);
+
+  /// No description provided for @sysRoomDescriptionChanged.
+  ///
+  /// In pl, this message translates to:
+  /// **'{user} zmienia opis pokoju na: {description}'**
+  String sysRoomDescriptionChanged(String user, String description);
+
+  /// No description provided for @sysRoomAnnouncementChanged.
+  ///
+  /// In pl, this message translates to:
+  /// **'{user} zmienia ogłoszenie pokoju na: {announcement}'**
+  String sysRoomAnnouncementChanged(String user, String announcement);
+
+  /// No description provided for @sysNone.
+  ///
+  /// In pl, this message translates to:
+  /// **'(brak)'**
+  String get sysNone;
+
+  /// No description provided for @sysRoomAvatarChanged.
+  ///
+  /// In pl, this message translates to:
+  /// **'{user} zmienia awatar pokoju'**
+  String sysRoomAvatarChanged(String user);
+
+  /// No description provided for @sysE2eEnabled.
+  ///
+  /// In pl, this message translates to:
+  /// **'{user} włącza szyfrowanie E2E w tym pokoju'**
+  String sysE2eEnabled(String user);
+
+  /// No description provided for @sysE2eDisabled.
+  ///
+  /// In pl, this message translates to:
+  /// **'{user} wyłącza szyfrowanie E2E w tym pokoju'**
+  String sysE2eDisabled(String user);
+
+  /// No description provided for @sysMessagePinned.
+  ///
+  /// In pl, this message translates to:
+  /// **'{user} przypina wiadomość'**
+  String sysMessagePinned(String user);
+
+  /// No description provided for @sysDiscussionCreated.
+  ///
+  /// In pl, this message translates to:
+  /// **'{user} rozpoczyna dyskusję: {name}'**
+  String sysDiscussionCreated(String user, String name);
+
+  /// No description provided for @sysDiscussionCreatedUnnamed.
+  ///
+  /// In pl, this message translates to:
+  /// **'{user} rozpoczyna dyskusję'**
+  String sysDiscussionCreatedUnnamed(String user);
+
+  /// No description provided for @sysVideoConference.
+  ///
+  /// In pl, this message translates to:
+  /// **'{user} rozpoczyna konferencję wideo'**
+  String sysVideoConference(String user);
+
+  /// No description provided for @sysEncrypted.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zaszyfrowana wiadomość'**
+  String get sysEncrypted;
+
+  /// No description provided for @sysAbacRemovedUser.
+  ///
+  /// In pl, this message translates to:
+  /// **'Reguły ABAC usuwają {user} z pokoju'**
+  String sysAbacRemovedUser(String user);
+
+  /// No description provided for @sysAbacRemovedUsers.
+  ///
+  /// In pl, this message translates to:
+  /// **'{user} zmienia atrybuty pokoju; reguły ABAC usuwają {count, plural, one{{count} osobę} few{{count} osoby} many{{count} osób} other{{count} osoby}}'**
+  String sysAbacRemovedUsers(String user, int count);
+
+  /// No description provided for @sysLivechatStarted.
+  ///
+  /// In pl, this message translates to:
+  /// **'Czat rozpoczęty'**
+  String get sysLivechatStarted;
+
+  /// No description provided for @sysLivechatClosed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Rozmowa zamknięta'**
+  String get sysLivechatClosed;
+
+  /// No description provided for @sysLivechatClosedComment.
+  ///
+  /// In pl, this message translates to:
+  /// **'Rozmowa zamknięta: {comment}'**
+  String sysLivechatClosedComment(String comment);
+
+  /// No description provided for @sysLivechatVideoCall.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nowe żądanie połączenia wideo'**
+  String get sysLivechatVideoCall;
+
+  /// No description provided for @sysLivechatNavigation.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nowa nawigacja odwiedzającego'**
+  String get sysLivechatNavigation;
+
+  /// No description provided for @sysLivechatTransfer.
+  ///
+  /// In pl, this message translates to:
+  /// **'Rozmowa przekazana'**
+  String get sysLivechatTransfer;
+
+  /// No description provided for @sysLivechatTranscript.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wysłano transkrypcję czatu'**
+  String get sysLivechatTranscript;
+
+  /// No description provided for @sysOmnichannelOnHold.
+  ///
+  /// In pl, this message translates to:
+  /// **'Czat zawieszony'**
+  String get sysOmnichannelOnHold;
+
+  /// No description provided for @sysOmnichannelResumed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Czat wznowiony'**
+  String get sysOmnichannelResumed;
+
+  /// No description provided for @sysOmnichannelPriority.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zmieniono priorytet'**
+  String get sysOmnichannelPriority;
+
+  /// No description provided for @sysOmnichannelSla.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zmieniono zasady SLA'**
+  String get sysOmnichannelSla;
+
+  /// No description provided for @sysUnknown.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wiadomość systemowa'**
+  String get sysUnknown;
+
+  /// No description provided for @dateToday.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dzisiaj'**
+  String get dateToday;
+
+  /// No description provided for @dateYesterday.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wczoraj'**
+  String get dateYesterday;
+
+  /// No description provided for @messageEdited.
+  ///
+  /// In pl, this message translates to:
+  /// **'edytowano'**
+  String get messageEdited;
+
+  /// No description provided for @messageEditedToday.
+  ///
+  /// In pl, this message translates to:
+  /// **'Edytowano dzisiaj o {time}'**
+  String messageEditedToday(String time);
+
+  /// No description provided for @messageEditedYesterday.
+  ///
+  /// In pl, this message translates to:
+  /// **'Edytowano wczoraj o {time}'**
+  String messageEditedYesterday(String time);
+
+  /// No description provided for @messageEditedOn.
+  ///
+  /// In pl, this message translates to:
+  /// **'Edytowano {date} o {time}'**
+  String messageEditedOn(String date, String time);
+
+  /// No description provided for @messageEditedBy.
+  ///
+  /// In pl, this message translates to:
+  /// **'{edited} przez {user}'**
+  String messageEditedBy(String edited, String user);
+
+  /// No description provided for @typingOne.
+  ///
+  /// In pl, this message translates to:
+  /// **'{name} pisze…'**
+  String typingOne(String name);
+
+  /// No description provided for @typingTwo.
+  ///
+  /// In pl, this message translates to:
+  /// **'{first} i {second} piszą…'**
+  String typingTwo(String first, String second);
+
+  /// No description provided for @typingThree.
+  ///
+  /// In pl, this message translates to:
+  /// **'{first}, {second} i {third} piszą…'**
+  String typingThree(String first, String second, String third);
+
+  /// No description provided for @typingMany.
+  ///
+  /// In pl, this message translates to:
+  /// **'{first}, {second} i {count, plural, one{jeszcze {count} osoba} few{jeszcze {count} osoby} many{jeszcze {count} osób} other{jeszcze {count} osoby}} piszą…'**
+  String typingMany(String first, String second, int count);
+
+  /// No description provided for @writeBlockArchived.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ten pokój jest zarchiwizowany.'**
+  String get writeBlockArchived;
+
+  /// No description provided for @writeBlockBlockedByMe.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ta osoba jest przez Ciebie zablokowana. Odblokuj ją, aby pisać.'**
+  String get writeBlockBlockedByMe;
+
+  /// No description provided for @writeBlockBlockedByOther.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie możesz pisać do tej osoby.'**
+  String get writeBlockBlockedByOther;
+
+  /// No description provided for @writeBlockReadOnly.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ten pokój jest tylko do odczytu.'**
+  String get writeBlockReadOnly;
+
+  /// No description provided for @writeBlockMuted.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wyciszono Cię w tym pokoju.'**
+  String get writeBlockMuted;
+
+  /// No description provided for @actionRetryFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się wysłać wiadomości.'**
+  String get actionRetryFailed;
+
+  /// No description provided for @actionDiscardFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się usunąć niewysłanej wiadomości.'**
+  String get actionDiscardFailed;
+
+  /// No description provided for @actionEditFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się zapisać zmian.'**
+  String get actionEditFailed;
+
+  /// No description provided for @actionDeleteFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się usunąć wiadomości.'**
+  String get actionDeleteFailed;
+
+  /// No description provided for @actionReactFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się zmienić reakcji.'**
+  String get actionReactFailed;
+
+  /// No description provided for @errorMessageTooLong.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wiadomość jest za długa.'**
+  String get errorMessageTooLong;
+
+  /// No description provided for @errorEditingBlocked.
+  ///
+  /// In pl, this message translates to:
+  /// **'Tej wiadomości nie można już edytować.'**
+  String get errorEditingBlocked;
+
+  /// No description provided for @errorDeletingBlocked.
+  ///
+  /// In pl, this message translates to:
+  /// **'Tej wiadomości nie można już usunąć.'**
+  String get errorDeletingBlocked;
+
+  /// No description provided for @previewNoMessages.
+  ///
+  /// In pl, this message translates to:
+  /// **'Brak wiadomości'**
+  String get previewNoMessages;
+
+  /// No description provided for @previewYou.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ty: {text}'**
+  String previewYou(String text);
+
+  /// No description provided for @previewAuthor.
+  ///
+  /// In pl, this message translates to:
+  /// **'{author}: {text}'**
+  String previewAuthor(String author, String text);
+
+  /// No description provided for @previewAttachment.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wysłano załącznik'**
+  String get previewAttachment;
+
+  /// No description provided for @previewMessage.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wiadomość'**
+  String get previewMessage;
+
+  /// No description provided for @a11yAuthorTime.
+  ///
+  /// In pl, this message translates to:
+  /// **'{author}, {time}'**
+  String a11yAuthorTime(String author, String time);
+
+  /// No description provided for @a11yReactions.
+  ///
+  /// In pl, this message translates to:
+  /// **'Reakcje: {list}'**
+  String a11yReactions(String list);
+
+  /// No description provided for @a11yReaction.
+  ///
+  /// In pl, this message translates to:
+  /// **'{emoji}: {count, plural, one{{count} osoba} few{{count} osoby} many{{count} osób} other{{count} osoby}}'**
+  String a11yReaction(String emoji, int count);
+
+  /// No description provided for @a11yThreadReplies.
+  ///
+  /// In pl, this message translates to:
+  /// **'{count, plural, one{{count} odpowiedź w wątku} few{{count} odpowiedzi w wątku} many{{count} odpowiedzi w wątku} other{{count} odpowiedzi w wątku}}'**
+  String a11yThreadReplies(int count);
+
+  /// No description provided for @a11yEdited.
+  ///
+  /// In pl, this message translates to:
+  /// **'Edytowano'**
+  String get a11yEdited;
+
+  /// No description provided for @a11ySending.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wysyłanie'**
+  String get a11ySending;
+
+  /// No description provided for @a11yNotSent.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie wysłano'**
+  String get a11yNotSent;
+
+  /// No description provided for @a11yImage.
+  ///
+  /// In pl, this message translates to:
+  /// **'Obraz'**
+  String get a11yImage;
+
+  /// No description provided for @a11yAudio.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nagranie dźwiękowe'**
+  String get a11yAudio;
+
+  /// No description provided for @a11yVideo.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wideo'**
+  String get a11yVideo;
+
+  /// No description provided for @a11yFile.
+  ///
+  /// In pl, this message translates to:
+  /// **'Plik'**
+  String get a11yFile;
+
+  /// No description provided for @a11yQuote.
+  ///
+  /// In pl, this message translates to:
+  /// **'Cytat'**
+  String get a11yQuote;
+
+  /// No description provided for @a11yAttachmentNamed.
+  ///
+  /// In pl, this message translates to:
+  /// **'{kind}: {name}'**
+  String a11yAttachmentNamed(String kind, String name);
+
+  /// No description provided for @directorySearchHint.
+  ///
+  /// In pl, this message translates to:
+  /// **'Szukaj osób i pokoi'**
+  String get directorySearchHint;
+
+  /// No description provided for @directorySectionMyRooms.
+  ///
+  /// In pl, this message translates to:
+  /// **'Moje pokoje'**
+  String get directorySectionMyRooms;
+
+  /// No description provided for @directorySectionPeople.
+  ///
+  /// In pl, this message translates to:
+  /// **'Osoby'**
+  String get directorySectionPeople;
+
+  /// No description provided for @directorySectionChannels.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pozostałe kanały'**
+  String get directorySectionChannels;
+
+  /// No description provided for @directoryEmptyQuery.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wpisz nazwę osoby lub pokoju.'**
+  String get directoryEmptyQuery;
+
+  /// No description provided for @directorySearching.
+  ///
+  /// In pl, this message translates to:
+  /// **'Szukam…'**
+  String get directorySearching;
+
+  /// No description provided for @directoryNoResults.
+  ///
+  /// In pl, this message translates to:
+  /// **'Brak wyników dla „{query}”.'**
+  String directoryNoResults(String query);
+
+  /// No description provided for @directorySearchFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się wyszukać.'**
+  String get directorySearchFailed;
+
+  /// No description provided for @directorySelected.
+  ///
+  /// In pl, this message translates to:
+  /// **'{count, plural, one{Wybrano {count} osobę} few{Wybrano {count} osoby} many{Wybrano {count} osób} other{Wybrano {count} osoby}}'**
+  String directorySelected(int count);
+
+  /// No description provided for @directoryLimit.
+  ///
+  /// In pl, this message translates to:
+  /// **'Rozmowa grupowa może mieć oprócz Ciebie najwyżej {count, plural, one{{count} osobę} few{{count} osoby} many{{count} osób} other{{count} osoby}}.'**
+  String directoryLimit(int count);
+
+  /// No description provided for @directoryStartConversation.
+  ///
+  /// In pl, this message translates to:
+  /// **'Rozpocznij rozmowę'**
+  String get directoryStartConversation;
+
+  /// No description provided for @directoryOpenFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się otworzyć rozmowy.'**
+  String get directoryOpenFailed;
 }
 
 class _AppLocalizationsDelegate

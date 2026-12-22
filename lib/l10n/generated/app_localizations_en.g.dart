@@ -251,4 +251,532 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get logoutConfirmBody =>
       'The account data will be removed from this device.';
+
+  @override
+  String sysUserJoined(String user) {
+    return '$user joined the channel';
+  }
+
+  @override
+  String sysUserLeft(String user) {
+    return '$user left the channel';
+  }
+
+  @override
+  String sysUserJoinedConversation(String user) {
+    return '$user joined the conversation';
+  }
+
+  @override
+  String sysUserJoinedTeam(String user) {
+    return '$user joined this team';
+  }
+
+  @override
+  String sysUserLeftTeam(String user) {
+    return '$user left this team';
+  }
+
+  @override
+  String sysUserAdded(String user, String target) {
+    return '$user added $target';
+  }
+
+  @override
+  String sysUserInvited(String user, String target) {
+    return '$user invited $target to the room';
+  }
+
+  @override
+  String sysUserRejectedInvitation(String user) {
+    return '$user rejected the invitation to the room';
+  }
+
+  @override
+  String sysUserRemoved(String user, String target) {
+    return '$user removed $target';
+  }
+
+  @override
+  String sysRoomRenamed(String user, String name) {
+    return '$user changed the room name to $name';
+  }
+
+  @override
+  String sysWelcome(String user) {
+    return 'Welcome, $user.';
+  }
+
+  @override
+  String get sysMessageRemoved => 'Message removed';
+
+  @override
+  String sysUserAddedToTeam(String user, String target) {
+    return '$user added @$target to this team';
+  }
+
+  @override
+  String sysUserRemovedFromTeam(String user, String target) {
+    return '$user removed @$target from this team';
+  }
+
+  @override
+  String sysRoomConvertedToTeam(String user, String room) {
+    return '$user converted #$room to a team';
+  }
+
+  @override
+  String sysRoomConvertedToChannel(String user, String room) {
+    return '$user converted #$room to a channel';
+  }
+
+  @override
+  String sysRoomRemovedFromTeam(String user, String room) {
+    return '$user removed #$room from this team';
+  }
+
+  @override
+  String sysRoomDeletedFromTeam(String user, String room) {
+    return '$user deleted #$room';
+  }
+
+  @override
+  String sysRoomAddedToTeam(String user, String room) {
+    return '$user added #$room to this team';
+  }
+
+  @override
+  String sysUserMuted(String user, String target) {
+    return '$user muted $target';
+  }
+
+  @override
+  String sysUserUnmuted(String user, String target) {
+    return '$user unmuted $target';
+  }
+
+  @override
+  String sysUserBanned(String user, String target) {
+    return '$user banned $target';
+  }
+
+  @override
+  String sysUserUnbanned(String user, String target) {
+    return '$user unbanned $target';
+  }
+
+  @override
+  String sysRoleAdded(String user, String target, String role) {
+    return '$user set $target as $role';
+  }
+
+  @override
+  String sysRoleRemoved(String user, String target, String role) {
+    return '$user removed $target as $role';
+  }
+
+  @override
+  String sysRoleAddedUnknown(String user, String target) {
+    return '$user gave a new role to $target';
+  }
+
+  @override
+  String sysRoleRemovedUnknown(String user, String target) {
+    return '$user removed a role from $target';
+  }
+
+  @override
+  String get roleOwner => 'owner';
+
+  @override
+  String get roleModerator => 'moderator';
+
+  @override
+  String get roleLeader => 'leader';
+
+  @override
+  String sysRoomArchived(String user) {
+    return '$user archived the room';
+  }
+
+  @override
+  String sysRoomUnarchived(String user) {
+    return '$user unarchived the room';
+  }
+
+  @override
+  String sysRoomSetReadOnly(String user) {
+    return '$user set the room to read-only';
+  }
+
+  @override
+  String sysRoomRemovedReadOnly(String user) {
+    return '$user removed the read-only permission';
+  }
+
+  @override
+  String sysRoomAllowedReacting(String user) {
+    return '$user allowed reactions';
+  }
+
+  @override
+  String sysRoomDisallowedReacting(String user) {
+    return '$user disallowed reactions';
+  }
+
+  @override
+  String sysRoomTypeChanged(String user, String type) {
+    return '$user changed the room to $type';
+  }
+
+  @override
+  String sysRoomTypeChangedUnknown(String user) {
+    return '$user changed the room type';
+  }
+
+  @override
+  String get sysRoomTypePublic => 'public';
+
+  @override
+  String get sysRoomTypePrivate => 'private';
+
+  @override
+  String sysRoomTopicChanged(String user, String topic) {
+    return '$user changed the room topic to: $topic';
+  }
+
+  @override
+  String sysRoomDescriptionChanged(String user, String description) {
+    return '$user changed the room description to: $description';
+  }
+
+  @override
+  String sysRoomAnnouncementChanged(String user, String announcement) {
+    return '$user changed the room announcement to: $announcement';
+  }
+
+  @override
+  String get sysNone => '(none)';
+
+  @override
+  String sysRoomAvatarChanged(String user) {
+    return '$user changed the room avatar';
+  }
+
+  @override
+  String sysE2eEnabled(String user) {
+    return '$user enabled E2E encryption for this room';
+  }
+
+  @override
+  String sysE2eDisabled(String user) {
+    return '$user disabled E2E encryption for this room';
+  }
+
+  @override
+  String sysMessagePinned(String user) {
+    return '$user pinned a message';
+  }
+
+  @override
+  String sysDiscussionCreated(String user, String name) {
+    return '$user started a discussion: $name';
+  }
+
+  @override
+  String sysDiscussionCreatedUnnamed(String user) {
+    return '$user started a discussion';
+  }
+
+  @override
+  String sysVideoConference(String user) {
+    return '$user started a conference call';
+  }
+
+  @override
+  String get sysEncrypted => 'Encrypted message';
+
+  @override
+  String sysAbacRemovedUser(String user) {
+    return '$user was removed by ABAC';
+  }
+
+  @override
+  String sysAbacRemovedUsers(String user, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count members were',
+      one: '$count member was',
+    );
+    return '$user changed the room attributes, and $_temp0 removed by ABAC';
+  }
+
+  @override
+  String get sysLivechatStarted => 'Chat started';
+
+  @override
+  String get sysLivechatClosed => 'Conversation closed';
+
+  @override
+  String sysLivechatClosedComment(String comment) {
+    return 'Conversation closed: $comment';
+  }
+
+  @override
+  String get sysLivechatVideoCall => 'New video call request';
+
+  @override
+  String get sysLivechatNavigation => 'New visitor navigation';
+
+  @override
+  String get sysLivechatTransfer => 'Chat transferred';
+
+  @override
+  String get sysLivechatTranscript => 'Chat transcript sent';
+
+  @override
+  String get sysOmnichannelOnHold => 'Chat on hold';
+
+  @override
+  String get sysOmnichannelResumed => 'On hold chat resumed';
+
+  @override
+  String get sysOmnichannelPriority => 'Priority changed';
+
+  @override
+  String get sysOmnichannelSla => 'SLA policy changed';
+
+  @override
+  String get sysUnknown => 'System message';
+
+  @override
+  String get dateToday => 'Today';
+
+  @override
+  String get dateYesterday => 'Yesterday';
+
+  @override
+  String get messageEdited => 'edited';
+
+  @override
+  String messageEditedToday(String time) {
+    return 'Edited today at $time';
+  }
+
+  @override
+  String messageEditedYesterday(String time) {
+    return 'Edited yesterday at $time';
+  }
+
+  @override
+  String messageEditedOn(String date, String time) {
+    return 'Edited $date at $time';
+  }
+
+  @override
+  String messageEditedBy(String edited, String user) {
+    return '$edited by $user';
+  }
+
+  @override
+  String typingOne(String name) {
+    return '$name is typing…';
+  }
+
+  @override
+  String typingTwo(String first, String second) {
+    return '$first and $second are typing…';
+  }
+
+  @override
+  String typingThree(String first, String second, String third) {
+    return '$first, $second and $third are typing…';
+  }
+
+  @override
+  String typingMany(String first, String second, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count others',
+      one: '$count other',
+    );
+    return '$first, $second and $_temp0 are typing…';
+  }
+
+  @override
+  String get writeBlockArchived => 'This room is archived.';
+
+  @override
+  String get writeBlockBlockedByMe =>
+      'You blocked this user. Unblock them to send messages.';
+
+  @override
+  String get writeBlockBlockedByOther =>
+      'You cannot send messages to this user.';
+
+  @override
+  String get writeBlockReadOnly => 'This room is read-only.';
+
+  @override
+  String get writeBlockMuted => 'You have been muted in this room.';
+
+  @override
+  String get actionRetryFailed => 'Could not send the message.';
+
+  @override
+  String get actionDiscardFailed => 'Could not discard the unsent message.';
+
+  @override
+  String get actionEditFailed => 'Could not save the changes.';
+
+  @override
+  String get actionDeleteFailed => 'Could not delete the message.';
+
+  @override
+  String get actionReactFailed => 'Could not update the reaction.';
+
+  @override
+  String get errorMessageTooLong => 'The message is too long.';
+
+  @override
+  String get errorEditingBlocked => 'This message can no longer be edited.';
+
+  @override
+  String get errorDeletingBlocked => 'This message can no longer be deleted.';
+
+  @override
+  String get previewNoMessages => 'No messages yet';
+
+  @override
+  String previewYou(String text) {
+    return 'You: $text';
+  }
+
+  @override
+  String previewAuthor(String author, String text) {
+    return '$author: $text';
+  }
+
+  @override
+  String get previewAttachment => 'Sent an attachment';
+
+  @override
+  String get previewMessage => 'Message';
+
+  @override
+  String a11yAuthorTime(String author, String time) {
+    return '$author, $time';
+  }
+
+  @override
+  String a11yReactions(String list) {
+    return 'Reactions: $list';
+  }
+
+  @override
+  String a11yReaction(String emoji, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count people',
+      one: '$count person',
+    );
+    return '$emoji: $_temp0';
+  }
+
+  @override
+  String a11yThreadReplies(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count thread replies',
+      one: '$count thread reply',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get a11yEdited => 'Edited';
+
+  @override
+  String get a11ySending => 'Sending';
+
+  @override
+  String get a11yNotSent => 'Not sent';
+
+  @override
+  String get a11yImage => 'Image';
+
+  @override
+  String get a11yAudio => 'Audio';
+
+  @override
+  String get a11yVideo => 'Video';
+
+  @override
+  String get a11yFile => 'File';
+
+  @override
+  String get a11yQuote => 'Quote';
+
+  @override
+  String a11yAttachmentNamed(String kind, String name) {
+    return '$kind: $name';
+  }
+
+  @override
+  String get directorySearchHint => 'Search people and rooms';
+
+  @override
+  String get directorySectionMyRooms => 'My rooms';
+
+  @override
+  String get directorySectionPeople => 'People';
+
+  @override
+  String get directorySectionChannels => 'Other channels';
+
+  @override
+  String get directoryEmptyQuery => 'Type the name of a person or room.';
+
+  @override
+  String get directorySearching => 'Searching…';
+
+  @override
+  String directoryNoResults(String query) {
+    return 'No results for “$query”.';
+  }
+
+  @override
+  String get directorySearchFailed => 'Search failed.';
+
+  @override
+  String directorySelected(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count people selected',
+      one: '$count person selected',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String directoryLimit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count other people',
+      one: '$count other person',
+    );
+    return 'A group conversation can include at most $_temp0.';
+  }
+
+  @override
+  String get directoryStartConversation => 'Start conversation';
+
+  @override
+  String get directoryOpenFailed => 'Could not open the conversation.';
 }
