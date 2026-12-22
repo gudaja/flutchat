@@ -1,0 +1,17 @@
+{
+  "permissions": {
+    "defaultMode": "acceptEdits",
+    "allow": ["Bash(*)", "WebFetch", "WebSearch"],
+    "deny": [
+      "Bash(sudo *)",
+      "Bash(*git push*)",
+      "Bash(pkill *)",
+      "Bash(killall *)",
+      "Bash(*flutter upgrade*)",
+      "Bash(*flutter channel*)",
+      "Bash(*docker compose*down*)",
+      "Bash(*docker volume*)",
+      "Bash(*docker system prune*)"
+    ]
+  }
+}

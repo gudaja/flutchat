@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Działa na pc-test w tmux (uruchamia go zlec.sh): agent -> ewentualne wznowienie -> testy -> jedna naprawa -> testy.
+# przebieg.sh <nazwa> <model> <max-tur> <commit-bazowy>
+set -u
+N=$1 M=$2 T=$3 BASE=$4
+A=~/flutchat-agents W=$A/wt/$N L=$A/logi/$N.log SID=
+export PATH=$HOME/.local/bin:$HOME/fvm/versions/3.47.4/bin:$PATH
+cd "$W" || exit 1
+
+krok() { # krok <etykieta> <tury> <plik promptu>
+  local j=$A/logi/$N.$1.json args=()
+  [ -n "$SID" ] && args=(--resume "$SID")
+  echo "== $(date +%T) $1 (do $2 tur)" >>"$L"
+  claude -p "${args[@]}" --model "$M" --max-turns "$2" --permission-mode acceptEdits \
+    --settings "$A/bin/ustawienia.json" --output-format json <"$3" >"$j" 2>>"$L"
+  SID=$(python3 - "$j" "$L" <<'PY'
+import json, sys
+try:
+    d = json.load(open(sys.argv[1]))
+except Exception as e:
+    open(sys.argv[2], "a").write(f"(brak wyniku JSON: {e})\n"); sys.exit()
+with open(sys.argv[2], "a") as log:
+    log.write(f"{d.get('result') or ''}\n-- {d.get('subtype')}, tur {d.get('num_turns')}\n")
+print(d.get("session_id", ""))
+PY
+)
+}
+zakonczone() { git log "$BASE..HEAD" --format=%s | grep -qE "^(NIE )?GOTOWE $N"; }
+testy() {
+  if [ -x tool/check.sh ]; then tool/check.sh >"$A/logi/$N.testy.txt" 2>&1
+  else { flutter pub get && flutter analyze && flutter test; } >"$A/logi/$N.testy.txt" 2>&1; fi
+  local e=$?; echo "== $(date +%T) testy: kod $e" >>"$L"; return $e
+}
+
+krok realizacja "$T" "$A/zlecenia/$N.md"
+if ! zakonczone && [ -n "$SID" ]; then
+  echo "Kontynuuj $N od miejsca przerwania. Dokończ najważniejsze, zapisz raport i zrób commit GOTOWE $N albo NIE GOTOWE $N: powód." >"$A/zlecenia/$N.dalej.md"
+  krok wznowienie 60 "$A/zlecenia/$N.dalej.md"
+fi
+testy; TE=$?
+if [ $TE -ne 0 ] && [ -n "$SID" ]; then
+  { echo "Testy po Twoim wyjściu nie przechodzą. Usuń przyczynę (bez osłabiania testów i lintów), uruchom je ponownie i zrób commit 'POPRAWKI $N'. Koniec wyniku:"
+    tail -60 "$A/logi/$N.testy.txt"; } >"$A/zlecenia/$N.napraw.md"
+  krok naprawa 40 "$A/zlecenia/$N.napraw.md"
+  testy; TE=$?
+fi
+zakonczone && Z=tak || Z=nie
+[ -z "$(git status --porcelain)" ] && C=tak || C=nie
+echo "KONIEC $(date +%T) testy=$TE commit_koncowy=$Z czyste_drzewo=$C" >>"$L"
