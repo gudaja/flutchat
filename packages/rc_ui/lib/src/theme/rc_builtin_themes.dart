@@ -3,6 +3,7 @@ import 'package:rc_ui/src/theme/generated/rc_colors.g.dart';
 import 'package:rc_ui/src/theme/generated/rc_palettes.g.dart';
 import 'package:rc_ui/src/theme/rc_button_colors.dart';
 import 'package:rc_ui/src/theme/rc_code_colors.dart';
+import 'package:rc_ui/src/theme/rc_component_colors.dart';
 import 'package:rc_ui/src/theme/rc_metrics.dart';
 import 'package:rc_ui/src/theme/rc_nav_theme.dart';
 import 'package:rc_ui/src/theme/rc_theme_data.dart';
@@ -19,7 +20,8 @@ abstract final class RcThemes {
     id: 'light',
     brightness: Brightness.light,
     colors: rcPaletteLight,
-    nav: RcNavTheme.fromPalette(rcPaletteNav, brightness: Brightness.dark),
+    components: RcComponentColors.fromPalette(rcPaletteLight),
+    nav: _nav(rcPaletteNav),
     code: RcCodeColors.github(border: rcPaletteLight.strokeExtraLight),
     type: RcTypography.standard(),
     metrics: metrics ?? RcMetrics.desktop(),
@@ -29,7 +31,8 @@ abstract final class RcThemes {
     id: 'dark',
     brightness: Brightness.dark,
     colors: rcPaletteDark,
-    nav: RcNavTheme.fromPalette(rcPaletteNav, brightness: Brightness.dark),
+    components: RcComponentColors.fromPalette(rcPaletteDark),
+    nav: _nav(rcPaletteNav),
     code: RcCodeColors.tomorrowNight(border: rcPaletteDark.strokeExtraLight),
     type: RcTypography.standard(),
     metrics: metrics ?? RcMetrics.desktop(),
@@ -40,8 +43,14 @@ abstract final class RcThemes {
     id: 'high-contrast',
     brightness: Brightness.light,
     colors: rcPaletteHighContrast,
-    nav: RcNavTheme.fromPalette(rcPaletteNav, brightness: Brightness.dark),
-    code: RcCodeColors.github(border: rcPaletteHighContrast.strokeExtraLight),
+    components: RcComponentColors.fromPalette(
+      rcPaletteHighContrast,
+      highContrast: true,
+    ),
+    nav: _nav(rcPaletteNav, highContrast: true),
+    // github.css ma built_in #e36209 (3,49 na bieli); o800 daje 6,47.
+    code: RcCodeColors.github(border: rcPaletteHighContrast.strokeExtraLight)
+        .copyWith(builtIn: const Color(0xFF974809)),
     type: RcTypography.standard(),
     metrics: metrics ?? RcMetrics.desktop(),
   );
@@ -51,7 +60,8 @@ abstract final class RcThemes {
     id: 'black',
     brightness: Brightness.dark,
     colors: rcPaletteBlack,
-    nav: RcNavTheme.fromPalette(rcPaletteBlack, brightness: Brightness.dark),
+    components: RcComponentColors.fromPalette(rcPaletteBlack),
+    nav: _nav(rcPaletteBlack),
     code: RcCodeColors.tomorrowNight(
       border: rcPaletteBlack.strokeExtraLight,
       background: rcPaletteBlack.surfaceRoom,
@@ -169,6 +179,7 @@ abstract final class RcThemes {
       id: 'canary',
       brightness: Brightness.light,
       colors: colors,
+      components: RcComponentColors.fromPalette(colors),
       // Nawigacja ma tę samą paletę: liczy się tylko, że kolor pochodzi z motywu.
       nav: RcNavTheme.fromPalette(colors, brightness: Brightness.light),
       code: code,
@@ -178,6 +189,24 @@ abstract final class RcThemes {
       metrics: metrics ?? RcMetrics.desktop(),
     );
   }
+
+  /// Nawigacja z paletą [palette] i poprawkami kontrastu z §4.3.
+  ///
+  /// Banery mają kolory statusu z palety light: w palecie dark tekst baneru
+  /// ma na jego tle 1,1–2,1. W wysokim kontraście tekst baneru success to g900
+  /// (na palecie light ma 3,81), a kropki statusu dostają obwódkę.
+  static RcNavTheme _nav(RcColors palette, {bool highContrast = false}) {
+    final nav = RcNavTheme.fromPalette(
+      palette,
+      brightness: Brightness.dark,
+      banners: rcPaletteLight,
+      highContrast: highContrast,
+    );
+    return highContrast ? nav.copyWith(bannerColorSuccess: _g900) : nav;
+  }
+
+  /// `g900` z prymitywów fuselage (`tokens.json` -> `primitives.colors`).
+  static const _g900 = Color(0xFF106D4F);
 
   /// Rozmiar tekstu w motywie [canary].
   static const canaryFontSize = 13.37;

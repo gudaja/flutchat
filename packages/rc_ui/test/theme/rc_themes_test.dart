@@ -82,6 +82,10 @@ void main() {
       final resolved = _obj(
         _obj(tokens['sidebar'])['componentVariablesResolved'],
       );
+      final original = RcNavTheme.fromPalette(
+        rcPaletteNav,
+        brightness: Brightness.dark,
+      );
       final themes = {
         'light': RcThemes.light(),
         'dark': RcThemes.dark(),
@@ -89,10 +93,14 @@ void main() {
       };
       for (final MapEntry(key: id, value: bundle) in themes.entries) {
         final expected = _obj(resolved[id]);
-        expect(bundle.nav.fields.keys.toSet(), expected.keys.toSet());
+        expect(original.fields.keys.toSet(), expected.keys.toSet());
         for (final MapEntry(key: name, value: color)
-            in bundle.nav.fields.entries) {
+            in original.fields.entries) {
           expect(color, _hex(expected[name]! as String), reason: '$id $name');
+          // Banery motywy wbudowane poprawiają (§4.3, kontrast_test.dart).
+          if (!name.contains('-banner-')) {
+            expect(bundle.nav.fields[name], color, reason: '$id $name');
+          }
         }
       }
     });

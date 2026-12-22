@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_ui/src/theme/generated/rc_colors.g.dart';
 import 'package:rc_ui/src/theme/rc_code_colors.dart';
+import 'package:rc_ui/src/theme/rc_component_colors.dart';
 import 'package:rc_ui/src/theme/rc_metrics.dart';
 import 'package:rc_ui/src/theme/rc_theme_data.dart';
 import 'package:rc_ui/src/theme/rc_typography.dart';
@@ -16,6 +17,7 @@ final class RcNavTheme extends ThemeExtension<RcNavTheme> {
   const RcNavTheme({
     required this.colors,
     required this.brightness,
+    required this.components,
     required this.surfaceDefault,
     required this.surfaceHover,
     required this.surfaceSelected,
@@ -43,11 +45,16 @@ final class RcNavTheme extends ThemeExtension<RcNavTheme> {
     RcColors nav, {
     required Brightness brightness,
     RcColors? banners,
+    bool highContrast = false,
   }) {
     final b = banners ?? nav;
     return RcNavTheme(
       colors: nav,
       brightness: brightness,
+      components: RcComponentColors.fromPalette(
+        nav,
+        highContrast: highContrast,
+      ),
       surfaceDefault: nav.surfaceSidebar,
       surfaceHover: nav.surfaceHover,
       surfaceSelected: nav.surfaceSelected,
@@ -80,6 +87,9 @@ final class RcNavTheme extends ThemeExtension<RcNavTheme> {
 
   /// Jasność palety nawigacji (dla `ColorScheme` w [RcNavScope]).
   final Brightness brightness;
+
+  /// Role kolorów dla komponentów wewnątrz [RcNavScope].
+  final RcComponentColors components;
 
   final Color surfaceDefault;
   final Color surfaceHover;
@@ -128,6 +138,7 @@ final class RcNavTheme extends ThemeExtension<RcNavTheme> {
   RcNavTheme copyWith({
     RcColors? colors,
     Brightness? brightness,
+    RcComponentColors? components,
     Color? surfaceDefault,
     Color? surfaceHover,
     Color? surfaceSelected,
@@ -150,6 +161,7 @@ final class RcNavTheme extends ThemeExtension<RcNavTheme> {
   }) => RcNavTheme(
     colors: colors ?? this.colors,
     brightness: brightness ?? this.brightness,
+    components: components ?? this.components,
     surfaceDefault: surfaceDefault ?? this.surfaceDefault,
     surfaceHover: surfaceHover ?? this.surfaceHover,
     surfaceSelected: surfaceSelected ?? this.surfaceSelected,
@@ -182,6 +194,7 @@ final class RcNavTheme extends ThemeExtension<RcNavTheme> {
     return RcNavTheme(
       colors: colors.lerp(other.colors, t),
       brightness: t < .5 ? brightness : other.brightness,
+      components: components.lerp(other.components, t),
       surfaceDefault: l(surfaceDefault, other.surfaceDefault),
       surfaceHover: l(surfaceHover, other.surfaceHover),
       surfaceSelected: l(surfaceSelected, other.surfaceSelected),
@@ -222,11 +235,16 @@ final class RcNavTheme extends ThemeExtension<RcNavTheme> {
       other is RcNavTheme &&
           other.colors == colors &&
           other.brightness == brightness &&
+          other.components == components &&
           mapEquals(other.fields, fields);
 
   @override
-  int get hashCode =>
-      Object.hash(colors, brightness, Object.hashAll(fields.values));
+  int get hashCode => Object.hash(
+    colors,
+    brightness,
+    components,
+    Object.hashAll(fields.values),
+  );
 }
 
 /// Poddrzewo nawigacji: podmienia [RcColors] (i resztę motywu Material) na
@@ -249,6 +267,7 @@ class RcNavScope extends StatelessWidget {
           brightness: _ext<RcNavTheme>(theme).brightness,
           colors: _ext<RcNavTheme>(theme).colors,
           nav: _ext<RcNavTheme>(theme),
+          components: _ext<RcNavTheme>(theme).components,
           code: _ext<RcCodeColors>(theme),
           type: _ext<RcTypography>(theme),
           metrics: _ext<RcMetrics>(theme),

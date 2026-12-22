@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rc_ui/src/theme/generated/rc_colors.g.dart';
 import 'package:rc_ui/src/theme/rc_button_colors.dart';
 import 'package:rc_ui/src/theme/rc_code_colors.dart';
+import 'package:rc_ui/src/theme/rc_component_colors.dart';
 import 'package:rc_ui/src/theme/rc_metrics.dart';
 import 'package:rc_ui/src/theme/rc_nav_theme.dart';
 import 'package:rc_ui/src/theme/rc_shadows.dart';
@@ -14,6 +15,7 @@ final class RcThemeBundle {
     required this.id,
     required this.brightness,
     required this.colors,
+    required this.components,
     required this.nav,
     required this.code,
     required this.type,
@@ -24,6 +26,7 @@ final class RcThemeBundle {
   final String id;
   final Brightness brightness;
   final RcColors colors;
+  final RcComponentColors components;
   final RcNavTheme nav;
   final RcCodeColors code;
   final RcTypography type;
@@ -36,6 +39,7 @@ final class RcThemeBundle {
     String? id,
     Brightness? brightness,
     RcColors? colors,
+    RcComponentColors? components,
     RcNavTheme? nav,
     RcCodeColors? code,
     RcTypography? type,
@@ -44,6 +48,7 @@ final class RcThemeBundle {
     id: id ?? this.id,
     brightness: brightness ?? this.brightness,
     colors: colors ?? this.colors,
+    components: components ?? this.components,
     nav: nav ?? this.nav,
     code: code ?? this.code,
     type: type ?? this.type,
@@ -57,6 +62,7 @@ final class RcThemeBundle {
           other.id == id &&
           other.brightness == brightness &&
           other.colors == colors &&
+          other.components == components &&
           other.nav == nav &&
           other.code == code &&
           other.type == type &&
@@ -64,7 +70,7 @@ final class RcThemeBundle {
 
   @override
   int get hashCode =>
-      Object.hash(id, brightness, colors, nav, code, type, metrics);
+      Object.hash(id, brightness, colors, components, nav, code, type, metrics);
 }
 
 /// [ColorScheme] Material 3 z tokenów (tabela §2.3 specyfikacji).
@@ -277,8 +283,8 @@ ThemeData buildThemeData(RcThemeBundle b) {
       helperStyle: text(t.c1, c.fontSecondaryInfo),
       errorStyle: text(t.c1, c.fontDanger),
       contentPadding: EdgeInsets.symmetric(horizontal: m.inputPaddingH),
-      border: border(c.strokeLight),
-      enabledBorder: border(c.strokeLight),
+      border: border(b.components.inputBorder),
+      enabledBorder: border(b.components.inputBorder),
       focusedBorder: border(c.strokeHighlight),
       errorBorder: border(c.strokeError),
       focusedErrorBorder: border(c.strokeError),
@@ -356,6 +362,6 @@ ThemeData buildThemeData(RcThemeBundle b) {
       linearTrackColor: c.surfaceNeutral,
       circularTrackColor: Colors.transparent,
     ),
-    extensions: [c, b.nav, b.code, t, m, b.shadows],
+    extensions: [c, b.components, b.nav, b.code, t, m, b.shadows],
   );
 }
