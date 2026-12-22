@@ -1,0 +1,255 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:mocktail/mocktail.dart';
+import 'package:rc_core/rc_core.dart';
+
+/// Najmniejszy poprawny PNG 1×1 (czerwony piksel).
+final tinyPng = base64.decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==',
+);
+
+/// Obraz zastępczy z inicjałem, tak jak podaje go serwer dla awatara bez zdjęcia.
+const initialsSvg =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"> '
+    '<rect width="100%" height="100%" fill="#6C727A"/><text>A</text></svg>';
+
+/// Odpowiedź atrapy klienta plików.
+final class FakeMedia {
+  FakeMedia(this.bytes, {this.contentType = 'image/png', this.fileName});
+
+  FakeMedia.svg()
+    : this(utf8.encode(initialsSvg), contentType: 'image/svg+xml');
+
+  final List<int> bytes;
+  final String? contentType;
+  final String? fileName;
+}
+
+/// [RcMediaClient] w pamięci: adres (bez tokenu) → treść albo błąd. Zapisuje żądania.
+class FakeMediaClient implements RcMediaClient {
+  final responses = <String, Object>{};
+  final requests = <Uri>[];
+
+  /// Gdy ustawione, odpowiedź czeka na zakończenie (np. żeby sprawdzić dzielenie pobrań).
+  Completer<void>? gate;
+
+  /// Ile bajtów na kawałek treści.
+  int chunkSize = 1 << 20;
+
+  void serve(Uri url, Object response) => responses['$url'] = response;
+
+  @override
+  bool isTrusted(Uri url) => url.host == 'chat.example.com';
+
+  @override
+  Future<MediaResponse> open(Uri url, {RcCancelToken? cancel}) async {
+    requests.add(url);
+    await gate?.future;
+    if (cancel?.isCancelled ?? false) {
+      throw RcCancelledException('GET ${url.path}: przerwano');
+    }
+    final response = responses['$url'];
+    switch (response) {
+      case final RcException error:
+        throw error;
+      case final FakeMedia media:
+        final chunks = [
+          for (var i = 0; i < media.bytes.length; i += chunkSize)
+            Uint8List.fromList(
+              media.bytes.sublist(
+                i,
+                i + chunkSize < media.bytes.length
+                    ? i + chunkSize
+                    : media.bytes.length,
+              ),
+            ),
+        ];
+        return MediaResponse(
+          body: Stream.fromIterable(chunks),
+          contentType: media.contentType,
+          length: media.bytes.length,
+          fileName: media.fileName,
+        );
+      default:
+        throw RcApiException('GET ${url.path}: HTTP 404', statusCode: 404);
+    }
+  }
+}
+
+/// Własne emoji i ostatnio używane w pamięci.
+class FakeEmojiRepository implements EmojiRepository {
+  FakeEmojiRepository({List<String> recent = const []})
+    : recent = List.of(recent);
+
+  final _custom = StreamController<List<CustomEmoji>>.broadcast();
+  List<CustomEmoji> custom = const [];
+  List<String> recent;
+
+  /// Gdy ustawione, [recentEmoji] czeka na zakończenie.
+  Completer<void>? recentGate;
+  final saved = <List<String>>[];
+  int refreshes = 0;
+
+  void setCustom(List<CustomEmoji> value) {
+    custom = value;
+    _custom.add(value);
+  }
+
+  @override
+  Stream<List<CustomEmoji>> watchCustomEmoji() async* {
+    yield custom;
+    yield* _custom.stream;
+  }
+
+  @override
+  Future<void> refreshCustomEmoji() async => refreshes++;
+
+  @override
+  Future<List<String>> recentEmoji() async {
+    await recentGate?.future;
+    return List.of(recent);
+  }
+
+  @override
+  void saveRecentEmoji(List<String> codes) {
+    recent = List.of(codes);
+    saved.add(List.of(codes));
+  }
+}
+
+/// Serwer plików dla wysyłek: `rooms.media`, `rooms.mediaConfirm`, zmiany i historia pokoju.
+///
+/// Każde wywołanie trafia do [calls]. [uploadGate] i [confirmGate] przytrzymują odpowiedź.
+/// [confirmError] rzuca po wykonaniu potwierdzenia (wiadomość powstaje, klient dostaje błąd),
+/// [confirmRefusal] przed nim. [serverTime] null udaje przeglądarkę bez nagłówka `Date`.
+class FakeUploadApi extends Mock implements RcRestApi {
+  final calls = <String>[];
+  final messages = <Message>[];
+  Completer<void>? uploadGate;
+  Completer<void>? confirmGate;
+  RcException? uploadError;
+  RcException? confirmError;
+  RcException? confirmRefusal;
+  RcException? searchError;
+  DateTime? serverTime = DateTime.utc(2026, 12, 22, 12);
+  int _files = 0;
+  int _messages = 0;
+
+  /// Treść ostatnio wysłanego pliku.
+  final uploadedBytes = <String, List<int>>{};
+
+  @override
+  Future<UploadedFile> uploadMedia(
+    String rid, {
+    required String fileName,
+    required int length,
+    required Stream<List<int>> Function() read,
+    String? mimeType,
+    void Function(int sent, int total)? onProgress,
+    RcCancelToken? cancel,
+  }) async {
+    calls.add('upload $rid $fileName');
+    final bytes = <int>[];
+    final total = length + 100;
+    await for (final chunk in read()) {
+      bytes.addAll(chunk);
+      onProgress?.call(bytes.length, total);
+    }
+    final gate = uploadGate;
+    if (gate != null) {
+      await Future.any([gate.future, if (cancel != null) cancel.whenCancelled]);
+    }
+    if (cancel?.isCancelled ?? false) {
+      throw const RcCancelledException('POST rooms.media: przerwano');
+    }
+    if (uploadError case final RcException error) {
+      uploadError = null;
+      throw error;
+    }
+    onProgress?.call(total, total);
+    final id = 'F${++_files}';
+    uploadedBytes[id] = bytes;
+    return UploadedFile(
+      id: id,
+      url: '/file-upload/$id/$fileName',
+      serverTime: serverTime,
+    );
+  }
+
+  @override
+  Future<Message> confirmMedia(
+    String rid,
+    String fileId, {
+    String? text,
+    String? description,
+    String? threadId,
+    String? fileName,
+  }) async {
+    calls.add('confirm $rid $fileId');
+    await confirmGate?.future;
+    if (confirmRefusal case final RcException error) {
+      confirmRefusal = null;
+      throw error;
+    }
+    final message = Message(
+      id: 'M${++_messages}',
+      rid: rid,
+      text: text ?? '',
+      ts: DateTime.utc(2026, 12, 22, 12, 0, _messages),
+      updatedAt: DateTime.utc(2026, 12, 22, 12, 0, _messages),
+      author: const UserRef(id: 'me', username: 'ja'),
+      threadId: threadId,
+      files: [MessageFile(id: fileId, name: fileName ?? 'plik')],
+      attachments: [Attachment(fileId: fileId, description: description)],
+    );
+    messages.add(message);
+    if (confirmError case final RcException error) {
+      confirmError = null;
+      throw error;
+    }
+    return message;
+  }
+
+  @override
+  Future<MessageChangesPage> updatedMessages(
+    String rid, {
+    required String cursor,
+    int count = 100,
+  }) async {
+    calls.add('updated $rid $cursor');
+    if (searchError case final RcException error) {
+      searchError = null;
+      throw error;
+    }
+    final since = int.parse(cursor);
+    return (
+      updated: [
+        for (final m in messages)
+          if (m.rid == rid && m.updatedAt!.millisecondsSinceEpoch > since) m,
+      ],
+      deleted: const <({String id, DateTime deletedAt})>[],
+      next: null,
+    );
+  }
+
+  @override
+  Future<HistoryPage> history(
+    String rid, {
+    int count = 50,
+    String? older,
+    String? newer,
+    String? aroundId,
+  }) async {
+    calls.add('history $rid');
+    return (
+      messages: [
+        for (final m in messages.reversed)
+          if (m.rid == rid && m.threadId == null) m,
+      ],
+      older: null,
+      newer: null,
+    );
+  }
+}

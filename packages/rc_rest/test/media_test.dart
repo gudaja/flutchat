@@ -194,6 +194,12 @@ void main() {
       expect(urls.withCredentials(foreign, session), foreign);
       expect(ServerMediaUrls.cacheKey(own), isNot(contains(_token)));
       expect(
+        ServerMediaUrls.cacheKey(
+          urls.withCredentials(urls.userAvatar('a'), session),
+        ),
+        'https://firma.pl/chat/avatar/a',
+      );
+      expect(
         ServerMediaUrls.cacheKey(own),
         'https://firma.pl/chat/file-upload/F/a.png?download',
       );

@@ -89,12 +89,13 @@ final class DiskMediaCache implements MediaCache {
     if (_wiped) return;
     try {
       await directory.create(recursive: true);
+      _size ??= _measure();
       final file = _file(key);
       final temp = File('${file.path}.${_random.nextInt(1 << 32)}.tmp');
       final data = _encode(key, media);
       await temp.writeAsBytes(data, flush: true);
       await temp.rename(file.path);
-      _size = (_size ?? _measure()) + data.length;
+      _size = _size! + data.length;
       if (_size! > maxBytes) _evict();
     } on FileSystemException {
       // Pamięć podręczna jest tylko przyspieszeniem.

@@ -171,11 +171,11 @@ final class ServerMediaUrls {
       for (final MapEntry(:key, :value) in url.queryParametersAll.entries)
         if (key != 'rc_uid' && key != 'rc_token') key: value,
     };
-    return url
-        .replace(queryParameters: query.isEmpty ? null : query)
-        .removeFragment()
-        .toString()
-        .replaceAll(RegExp(r'\?$'), '');
+    // `replace(queryParameters: null)` zostawiłoby stare zapytanie, stąd pusty napis.
+    final clean = query.isEmpty
+        ? url.replace(query: '')
+        : url.replace(queryParameters: query);
+    return clean.removeFragment().toString().replaceAll(RegExp(r'\?$'), '');
   }
 }
 
