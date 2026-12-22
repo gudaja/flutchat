@@ -1,2 +1,6 @@
 /// Motywy, komponenty i renderer wiadomości.
 library;
+
+export 'package:rc_ui/src/theme/generated/rc_colors.g.dart';
+export 'package:rc_ui/src/theme/generated/rc_palettes.g.dart';
+export 'package:rc_ui/src/theme/rc_button_colors.dart';
