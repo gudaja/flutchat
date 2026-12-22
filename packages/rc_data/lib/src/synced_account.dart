@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:drift/drift.dart';
 import 'package:rc_core/rc_core.dart';
+import 'package:rc_data/src/custom_emoji_store.dart';
+import 'package:rc_data/src/custom_emoji_sync.dart';
 import 'package:rc_data/src/db/database.dart';
 import 'package:rc_data/src/local_store.dart';
 import 'package:rc_data/src/repositories.dart';
@@ -20,7 +22,8 @@ import 'package:rc_data/src/sync_engine.dart';
 ///
 /// `newId` tworzy id wysyłanych wiadomości (domyślnie [newRcId]); testy podają generator
 /// deterministyczny. `onError` dostaje błędy z pracy w tle, których nie da się zwrócić wywołującemu.
-class SyncedAccount implements AccountRepository, PermissionsCache {
+class SyncedAccount
+    implements AccountRepository, PermissionsCache, EmojiRepository {
   factory SyncedAccount({
     required Session session,
     required RcRestApi rest,
@@ -68,6 +71,12 @@ class SyncedAccount implements AccountRepository, PermissionsCache {
       onSettingChanged: _onSettingChanged,
       onError: onError,
     );
+    _emoji = CustomEmojiSync(
+      rest: rest,
+      realtime: realtime,
+      store: _store,
+      onError: onError,
+    );
     rooms = SyncedRoomRepository(_store, _engine, rest);
     messages = SyncedMessageRepository(
       store: _store,
@@ -83,6 +92,7 @@ class SyncedAccount implements AccountRepository, PermissionsCache {
   final LocalStore _store;
   final ErrorReporter _onError;
   late final SyncEngine _engine;
+  late final CustomEmojiSync _emoji;
   late final Future<void> _ready;
   ServerSettings _settings;
   Map<String, Set<String>>? _permissions;
@@ -191,24 +201,55 @@ class SyncedAccount implements AccountRepository, PermissionsCache {
   @override
   Future<void> start() => guard(() async {
     await _ready;
+    _emoji.start();
     _engine.start();
   });
 
   @override
-  Future<void> stop() => guard(_engine.stop);
+  Future<void> stop() => guard(() async {
+    await _emoji.stop();
+    await _engine.stop();
+  });
 
   /// Usuwa też zapamiętane ustawienia i uprawnienia.
   @override
   Future<void> wipe() => guard(() async {
+    await _emoji.stop();
     await _engine.stop();
     _engine.forgetRooms();
+    _emoji.forget();
     _permissions = null;
     await _ready;
     await _store.wipe();
   });
 
+  // --- Emoji (f3-pliki) ---
+
+  /// Własne emoji serwera: zapamiętane w bazie konta, po każdym połączeniu uzupełniane
+  /// przyrostowo i zmieniane zdarzeniami [CustomEmojiChanged] i [CustomEmojiDeleted].
+  @override
+  Stream<List<CustomEmoji>> watchCustomEmoji() => _emoji.watch();
+
+  @override
+  Future<void> refreshCustomEmoji() => guard(_emoji.refresh);
+
+  @override
+  Future<List<String>> recentEmoji() async {
+    try {
+      return await _store.readRecentEmoji();
+    } on Object catch (error, stackTrace) {
+      _onError(error, stackTrace);
+      return const [];
+    }
+  }
+
+  @override
+  void saveRecentEmoji(List<String> codes) =>
+      _persist(() => _store.saveRecentEmoji(List.of(codes)));
+
   /// Zamyka bazę. Po [wipe] aplikacja może potem usunąć jej plik.
   Future<void> close() async {
+    await _emoji.close();
     await _engine.stop();
     await _settingsChanges.close();
     await _persistence;

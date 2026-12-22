@@ -1,0 +1,304 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutchat/src/media/account_media.dart';
+import 'package:flutchat/src/media/download.dart';
+import 'package:flutchat/src/media/media_cache.dart';
+import 'package:flutchat/src/media/media_loader.dart';
+import 'package:flutchat/src/media/server_image.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:rc_core/rc_core.dart';
+import 'package:rc_rest/rc_rest.dart';
+
+import '../helpers/fakes.dart';
+import '../helpers/media_fakes.dart';
+
+void main() {
+  final urls = ServerMediaUrls(testServerUrl);
+  late FakeMediaClient client;
+  late MemoryMediaCache cache;
+  late MediaLoader loader;
+
+  setUp(() {
+    client = FakeMediaClient();
+    cache = MemoryMediaCache();
+    loader = MediaLoader(
+      accountKey: 'anna@https://chat.example.com',
+      client: client,
+      cache: cache,
+      maxBytes: 1000,
+    );
+  });
+
+  group('MediaLoader', () {
+    test(
+      'awatar bez zdjęcia (SVG z inicjałem) to AvatarPhotoMissing, zapamiętany',
+      () async {
+        final avatar = urls.userAvatar('carol', devicePixels: 64);
+        client.serve(avatar, FakeMedia.svg());
+        for (var i = 0; i < 2; i++) {
+          await expectLater(
+            loader.load(avatar, kind: ServerImageKind.avatar),
+            throwsA(isA<AvatarPhotoMissing>()),
+          );
+        }
+        expect(client.requests, hasLength(1));
+      },
+    );
+
+    test('zdjęcie z pamięci po pierwszym pobraniu, klucz bez tokenu', () async {
+      final avatar = urls.userAvatar('anna', etag: 'E1');
+      client.serve(avatar, FakeMedia(tinyPng));
+      final first = await loader.load(avatar, kind: ServerImageKind.avatar);
+      final second = await loader.load(avatar, kind: ServerImageKind.avatar);
+      expect(first.bytes, tinyPng);
+      expect(second.bytes, tinyPng);
+      expect(client.requests, hasLength(1));
+      expect(
+        (await cache.read(ServerMediaUrls.cacheKey(avatar)))!.bytes,
+        tinyPng,
+      );
+      // Nowy etag to nowy klucz: pobranie od nowa.
+      final changed = urls.userAvatar('anna', etag: 'E2');
+      client.serve(changed, FakeMedia(tinyPng));
+      await loader.load(changed, kind: ServerImageKind.avatar);
+      expect(client.requests, hasLength(2));
+    });
+
+    test('SVG załącznika to nie brak zdjęcia', () async {
+      final url = urls.file('/file-upload/F/a.svg')!;
+      client.serve(url, FakeMedia.svg());
+      final media = await loader.load(url);
+      expect(media.isSvg, isTrue);
+    });
+
+    test('błędy nie są zapamiętywane', () async {
+      final url = urls.file('/file-upload/F/a.png')!;
+      client.serve(url, const RcForbiddenException('GET: HTTP 403'));
+      await expectLater(loader.load(url), throwsA(isA<RcForbiddenException>()));
+      client.serve(url, FakeMedia(tinyPng));
+      expect((await loader.load(url)).bytes, tinyPng);
+      expect(client.requests, hasLength(2));
+    });
+
+    test('jednoczesne żądania dzielą jedno pobranie', () async {
+      final url = urls.file('/file-upload/F/a.png')!;
+      client
+        ..serve(url, FakeMedia(tinyPng))
+        ..gate = Completer<void>();
+      final loads = [loader.load(url), loader.load(url), loader.load(url)];
+      await Future<void>.delayed(Duration.zero);
+      client.gate!.complete();
+      final results = await Future.wait(loads);
+      expect(results.map((r) => r.bytes), everyElement(tinyPng));
+      expect(client.requests, hasLength(1));
+    });
+
+    test('za duży obraz i postęp', () async {
+      final big = urls.file('/file-upload/F/big.png')!;
+      client.serve(big, FakeMedia(Uint8List(1001)));
+      await expectLater(loader.load(big), throwsA(isA<MediaTooLarge>()));
+      final ok = urls.file('/file-upload/F/ok.png')!;
+      client
+        ..chunkSize = 100
+        ..serve(ok, FakeMedia(Uint8List(300)));
+      final progress = <int>[];
+      await loader.load(
+        ok,
+        onProgress: (received, total) {
+          progress.add(received);
+          expect(total, 300);
+        },
+      );
+      expect(progress, [100, 200, 300]);
+    });
+  });
+
+  group('ServerImage', () {
+    test('równość: konto i adres bez tokenu', () {
+      final other = MediaLoader(
+        accountKey: 'bob@https://chat.example.com',
+        client: client,
+        cache: cache,
+      );
+      final url = urls.userAvatar('anna');
+      final withToken = url.replace(
+        queryParameters: {'rc_uid': 'u', 'rc_token': 't'},
+      );
+      expect(ServerImage(loader, url), ServerImage(loader, withToken));
+      expect(ServerImage(loader, url), isNot(ServerImage(other, url)));
+      expect(
+        ServerImage(loader, url, kind: ServerImageKind.avatar),
+        isNot(ServerImage(loader, url)),
+      );
+      expect(
+        ServerImage(loader, withToken).toString(),
+        isNot(contains('rc_token')),
+      );
+    });
+
+    testWidgets('zdjęcie się rysuje, brak zdjęcia daje errorBuilder', (
+      tester,
+    ) async {
+      final photo = urls.userAvatar('anna');
+      final none = urls.userAvatar('carol');
+      client
+        ..serve(photo, FakeMedia(tinyPng))
+        ..serve(none, FakeMedia.svg());
+      final errors = <Object>[];
+      Widget image(Uri url, Key key) => Image(
+        key: key,
+        image: ServerImage(loader, url, kind: ServerImageKind.avatar),
+        errorBuilder: (context, error, stack) {
+          errors.add(error);
+          return const Text('inicjał');
+        },
+      );
+      await tester.runAsync(() async {
+        await tester.pumpWidget(
+          Directionality(
+            textDirection: TextDirection.ltr,
+            child: Column(
+              children: [
+                image(photo, const Key('zdjęcie')),
+                image(none, const Key('brak')),
+              ],
+            ),
+          ),
+        );
+        for (var i = 0; i < 50 && errors.isEmpty; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pump();
+      expect(errors.single, isA<AvatarPhotoMissing>());
+      expect(find.text('inicjał'), findsOneWidget);
+      final painted = tester.widget<RawImage>(
+        find.descendant(
+          of: find.byKey(const Key('zdjęcie')),
+          matching: find.byType(RawImage),
+        ),
+      );
+      expect(painted.image, isNotNull);
+    });
+  });
+
+  group('AccountMedia', () {
+    test(
+      'obrazy z adresów serwera bez tokenu i czyszczenie po wylogowaniu',
+      () async {
+        final media = AccountMedia(
+          session: testSession(),
+          api: FakeUploadApi(),
+          settings: () => const ServerSettings({}),
+          client: client,
+          cache: cache,
+        );
+        final avatar = media.userAvatar(
+          'anna',
+          size: 32,
+          devicePixelRatio: 2,
+          etag: 'E',
+        ) as ServerImage;
+        expect(
+          avatar.url.toString(),
+          'https://chat.example.com/avatar/anna?size=64&etag=E',
+        );
+        expect(avatar.kind, ServerImageKind.avatar);
+        final room =
+            media.roomAvatar('R', size: 40, devicePixelRatio: 1) as ServerImage;
+        expect(room.url.path, '/avatar/room/R');
+        final attachment =
+            media.attachmentImage('/file-upload/F/a.png')! as ServerImage;
+        expect(attachment.url.path, '/file-upload/F/a.png');
+        expect(media.attachmentImage('javascript:x'), isNull);
+        final emoji = media.customEmoji(
+          const CustomEmoji(id: 'E', name: 'kot', extension: 'gif'),
+        ) as ServerImage;
+        expect(emoji.url.path, '/emoji-custom/kot.gif');
+        for (final image in [avatar, room, attachment, emoji]) {
+          expect(image.url.toString(), isNot(contains('tajny-token')));
+        }
+        await cache.write('k', CachedMedia(tinyPng));
+        await media.wipe();
+        expect(await cache.read('k'), isNull);
+      },
+    );
+  });
+
+  group('pobieranie', () {
+    final url = urls.file('/file-upload/F/raport.pdf')!;
+
+    test('do strumienia z postępem i nazwą z serwera', () async {
+      client
+        ..chunkSize = 4
+        ..serve(
+          url,
+          FakeMedia(
+            utf8.encode('0123456789'),
+            contentType: 'application/pdf',
+            fileName: 'raport.pdf',
+          ),
+        );
+      final sink = StreamController<List<int>>();
+      final received = sink.stream.expand((c) => c).toList();
+      final progress = <DownloadProgress>[];
+      final result = await downloadTo(
+        client,
+        url,
+        sink,
+        onProgress: progress.add,
+      );
+      await sink.close();
+      expect(utf8.decode(await received), '0123456789');
+      expect(result.bytes, 10);
+      expect(result.fileName, 'raport.pdf');
+      expect(progress.map((p) => p.received), [4, 8, 10]);
+      expect(progress.last.total, 10);
+    });
+
+    test('do pliku: gotowy dopiero po całości, przerwanie i błąd nie zostawiają plików', () async {
+      final dir = await Directory.systemTemp.createTemp('flutchat_download');
+      addTearDown(() => dir.delete(recursive: true));
+      final path = '${dir.path}/raport.pdf';
+      client
+        ..chunkSize = 3
+        ..serve(
+          url,
+          FakeMedia(utf8.encode('zawartość'), contentType: 'application/pdf'),
+        );
+      final result = await downloadToFile(client, url, path);
+      expect(utf8.decode(File(path).readAsBytesSync()), 'zawartość');
+      expect(result.bytes, utf8.encode('zawartość').length);
+      expect(File('$path.part').existsSync(), isFalse);
+
+      final cancel = RcCancelToken();
+      final second = '${dir.path}/drugi.pdf';
+      await expectLater(
+        downloadToFile(
+          client,
+          url,
+          second,
+          cancel: cancel,
+          onProgress: (_) => cancel.cancel(),
+        ),
+        throwsA(isA<RcCancelledException>()),
+      );
+      expect(File(second).existsSync(), isFalse);
+      expect(File('$second.part').existsSync(), isFalse);
+
+      client.serve(url, const RcForbiddenException('HTTP 403'));
+      await expectLater(
+        downloadToFile(client, url, second),
+        throwsA(isA<RcForbiddenException>()),
+      );
+      expect(dir.listSync().map((e) => e.uri.pathSegments.last), [
+        'raport.pdf',
+      ]);
+    });
+  });
+}

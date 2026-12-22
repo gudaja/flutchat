@@ -748,6 +748,56 @@ class _CountingRest implements RcRestApi {
   @override
   Future<void> setPreferences(Json preferences) =>
       _count('setPreferences', () => _inner.setPreferences(preferences));
+
+  // --- Pliki i emoji (f3-pliki) ---
+
+  @override
+  Future<UploadedFile> uploadMedia(
+    String rid, {
+    required String fileName,
+    required int length,
+    required Stream<List<int>> Function() read,
+    String? mimeType,
+    void Function(int sent, int total)? onProgress,
+    RcCancelToken? cancel,
+  }) => _count(
+    'uploadMedia',
+    () => _inner.uploadMedia(
+      rid,
+      fileName: fileName,
+      length: length,
+      read: read,
+      mimeType: mimeType,
+      onProgress: onProgress,
+      cancel: cancel,
+    ),
+  );
+
+  @override
+  Future<Message> confirmMedia(
+    String rid,
+    String fileId, {
+    String? text,
+    String? description,
+    String? threadId,
+    String? fileName,
+  }) => _count(
+    'confirmMedia',
+    () => _inner.confirmMedia(
+      rid,
+      fileId,
+      text: text,
+      description: description,
+      threadId: threadId,
+      fileName: fileName,
+    ),
+  );
+
+  @override
+  Future<CustomEmojiChanges> customEmojis({DateTime? updatedSince}) => _count(
+    'customEmojis',
+    () => _inner.customEmojis(updatedSince: updatedSince),
+  );
 }
 
 // --- Porównanie z REST -----------------------------------------------------------

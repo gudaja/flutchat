@@ -1,5 +1,7 @@
+import 'package:rc_core/src/cancellation.dart';
 import 'package:rc_core/src/errors.dart';
 import 'package:rc_core/src/json.dart';
+import 'package:rc_core/src/models/media.dart';
 import 'package:rc_core/src/models/message.dart';
 import 'package:rc_core/src/models/room.dart';
 import 'package:rc_core/src/models/server.dart';
@@ -141,4 +143,41 @@ abstract interface class RcRestApi {
 
   /// Zapisuje preferencje użytkownika na serwerze.
   Future<void> setPreferences(Json preferences);
+
+  // --- Pliki i emoji (f3-pliki) ---
+
+  /// Wgrywa plik do pokoju (`rooms.media`), bez tworzenia wiadomości. Parą jest [confirmMedia].
+  ///
+  /// [read] daje treść od początku przy każdym wywołaniu (ponowienie po limicie żądań czyta ją
+  /// jeszcze raz), a [length] to jej dokładny rozmiar w bajtach. [onProgress] dostaje bajty
+  /// wysłane i łączny rozmiar żądania. [cancel] przerywa wysyłanie
+  /// ([RcCancelledException]); serwer usuwa niepotwierdzony plik po 24 h.
+  Future<UploadedFile> uploadMedia(
+    String rid, {
+    required String fileName,
+    required int length,
+    required Stream<List<int>> Function() read,
+    String? mimeType,
+    void Function(int sent, int total)? onProgress,
+    RcCancelToken? cancel,
+  });
+
+  /// Tworzy wiadomość z wgranym plikiem (`rooms.mediaConfirm`).
+  ///
+  /// **Nie jest bezpieczne do powtórzenia:** każde udane wywołanie tworzy osobną wiadomość. Po
+  /// [RcNetworkException] najpierw sprawdź zmiany pokoju ([updatedMessages] od
+  /// [UploadedFile.serverTime]), czy wiadomość z tym plikiem już jest.
+  /// [text] to treść wiadomości, [description] opis pliku (przy obrazach tekst alternatywny),
+  /// [fileName] zmienia nazwę pliku widoczną w wiadomości.
+  Future<Message> confirmMedia(
+    String rid,
+    String fileId, {
+    String? text,
+    String? description,
+    String? threadId,
+    String? fileName,
+  });
+
+  /// Własne emoji serwera (`emoji-custom.list`): wszystkie albo zmienione po [updatedSince].
+  Future<CustomEmojiChanges> customEmojis({DateTime? updatedSince});
 }

@@ -519,4 +519,91 @@ class FakeServer implements RcRestApi {
 
   @override
   Future<void> setPreferences(Json preferences) => throw UnimplementedError();
+
+  // --- Pliki i emoji (f3-pliki) ---
+
+  /// Własne emoji serwera z czasem zmiany i kosz z czasem usunięcia (porównanie ostre `$gt`).
+  final emojis = <String, CustomEmoji>{};
+  final emojiTrash = <String, DateTime>{};
+
+  /// Dodaje albo zmienia emoji „w panelu administratora”. Bez zdarzenia na żywo.
+  CustomEmoji putEmoji(
+    String id,
+    String name, {
+    List<String> aliases = const [],
+  }) {
+    final emoji = CustomEmoji(
+      id: id,
+      name: name,
+      aliases: aliases,
+      extension: 'png',
+      etag: 'e${clock + step}',
+      updatedAt: tickAfter(emojis[id]?.updatedAt),
+    );
+    emojis[id] = emoji;
+    emojiTrash.remove(id);
+    return emoji;
+  }
+
+  void deleteEmoji(String id) {
+    if (emojis.remove(id) != null) emojiTrash[id] = tick();
+  }
+
+  /// Zapytania o emoji (argument: `updatedSince` w ms albo pusty). Osobno od [calls], żeby
+  /// testy synchronizacji wiadomości nie zależały od emoji; bez [during], żeby nie zmieniać
+  /// przebiegu testów losowych. Błędy z [fail] i blokady z [gates] działają jak gdzie indziej.
+  final emojiCalls = <String>[];
+
+  @override
+  Future<CustomEmojiChanges> customEmojis({DateTime? updatedSince}) async {
+    emojiCalls.add(updatedSince?.millisecondsSinceEpoch.toString() ?? '');
+    await Future<void>.delayed(Duration.zero);
+    final gate = gates['customEmojis'];
+    if (gate != null) await gate;
+    final queue = failures['customEmojis'];
+    if (queue != null && queue.isNotEmpty) throw queue.removeAt(0).error;
+    final updated = [
+      for (final emoji in emojis.values)
+        if (updatedSince == null || emoji.updatedAt!.isAfter(updatedSince))
+          emoji,
+    ];
+    final removed = [
+      if (updatedSince != null)
+        for (final MapEntry(:key, :value) in emojiTrash.entries)
+          if (value.isAfter(updatedSince)) (id: key, at: value),
+    ];
+    DateTime? latest;
+    for (final date in [
+      ...updated.map((e) => e.updatedAt!),
+      ...removed.map((r) => r.at),
+    ]) {
+      if (latest == null || date.isAfter(latest)) latest = date;
+    }
+    return (
+      updated: updated,
+      removedIds: [for (final r in removed) r.id],
+      latest: latest,
+    );
+  }
+
+  @override
+  Future<UploadedFile> uploadMedia(
+    String rid, {
+    required String fileName,
+    required int length,
+    required Stream<List<int>> Function() read,
+    String? mimeType,
+    void Function(int sent, int total)? onProgress,
+    RcCancelToken? cancel,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<Message> confirmMedia(
+    String rid,
+    String fileId, {
+    String? text,
+    String? description,
+    String? threadId,
+    String? fileName,
+  }) => throw UnimplementedError();
 }
