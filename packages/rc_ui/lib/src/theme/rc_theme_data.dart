@@ -199,6 +199,11 @@ ThemeData buildThemeData(RcThemeBundle b) {
     fontFamilyFallback: rcSansFallback,
     textTheme: textTheme,
     primaryTextTheme: textTheme,
+    // Bez tych pól ThemeData bierze odcienie Colors.blue i Colors.black54.
+    primaryColorLight: c.statusBackgroundInfo,
+    primaryColorDark: c.primary.backgroundPress,
+    secondaryHeaderColor: c.surfaceTint,
+    unselectedWidgetColor: c.strokeDark,
     scaffoldBackgroundColor: c.surfaceRoom,
     canvasColor: c.surfaceRoom,
     cardColor: c.surfaceLight,

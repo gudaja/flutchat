@@ -1,5 +1,6 @@
 // Siatka golden: stany komponentu × wiersze (warianty) w jednym motywie
 // i profilu, jeden PNG na komponent, motyw i profil (§4.2 specyfikacji).
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
@@ -7,6 +8,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_ui/rc_ui.dart';
+
+import '../theme/generated/rc_colors_fields.g.dart';
 
 /// Stany ustawiane przez [pumpGoldenMatrix] prawdziwą interakcją.
 enum GoldenState {
@@ -318,32 +321,12 @@ Future<List<String>> foreignColors(
   WidgetTester tester,
   Set<Color> allowed,
 ) async {
-  final boundary = tester.renderObject<RenderRepaintBoundary>(
-    find.byKey(_matrixKey),
-  );
-  final (width, height, bytes) = (await tester.runAsync(() async {
-    final image = await boundary.toImage();
-    final data = await image.toByteData();
-    final result = (image.width, image.height, data!);
-    image.dispose();
-    return result;
-  }))!;
-
-  int px(int x, int y) => bytes.getUint32((y * width + x) * 4);
+  final shot = await _capture(tester);
   final counts = <int, (int, int, int)>{};
-  for (var y = 1; y < height - 1; y++) {
-    for (var x = 1; x < width - 1; x++) {
-      final p = px(x, y);
-      var solid = true;
-      for (var dy = -1; dy <= 1 && solid; dy++) {
-        for (var dx = -1; dx <= 1; dx++) {
-          if (px(x + dx, y + dy) != p) {
-            solid = false;
-            break;
-          }
-        }
-      }
-      if (!solid) continue;
+  for (var y = 1; y < shot.height - 1; y++) {
+    for (var x = 1; x < shot.width - 1; x++) {
+      if (!shot.solid(x, y)) continue;
+      final p = shot.px(x, y);
       final c = counts[p];
       counts[p] = c == null ? (1, x, y) : (c.$1 + 1, c.$2, c.$3);
     }
@@ -388,16 +371,144 @@ Future<List<String>> foreignColors(
     return false;
   }
 
-  String hex(int v) => v.toRadixString(16).padLeft(2, '0');
-  String describe(int rgba, (int, int, int) at) {
-    final rgb = [24, 16, 8].map((shift) => hex((rgba >> shift) & 0xFF));
-    return '#${rgb.join()} alfa ${rgba & 0xFF} ×${at.$1} (${at.$2},${at.$3})';
-  }
-
   return [
     for (final MapEntry(key: rgba, value: at) in counts.entries)
-      if ((rgba & 0xFF) != 0xFF || !explained(rgbOf(rgba))) describe(rgba, at),
+      if ((rgba & 0xFF) != 0xFF || !explained(rgbOf(rgba))) _describe(rgba, at),
   ];
+}
+
+/// Kanarek z odwróconymi kanałami (255 − v): każde pole ma inny kolor niż
+/// w [canary], a siatka kolorów zostaje ta sama.
+RcThemeBundle invertedCanary(RcThemeBundle canary) {
+  Color inv(Color c) => Color.fromARGB(
+    255,
+    255 - (c.r * 255).round(),
+    255 - (c.g * 255).round(),
+    255 - (c.b * 255).round(),
+  );
+  RcButtonColors button(RcButtonColors b) => RcButtonColors(
+    background: inv(b.background),
+    backgroundHover: inv(b.backgroundHover),
+    backgroundPress: inv(b.backgroundPress),
+    backgroundFocus: inv(b.backgroundFocus),
+    backgroundKeyfocus: inv(b.backgroundKeyfocus),
+    backgroundDisabled: inv(b.backgroundDisabled),
+    font: inv(b.font),
+    fontDisabled: inv(b.fontDisabled),
+  );
+  var colors = canary.colors;
+  for (final f in rcColorFields) {
+    colors = f.set(colors, inv(f.get(colors)));
+  }
+  for (final v in rcButtonVariants) {
+    colors = v.set(colors, button(v.get(colors)));
+  }
+  final code = canary.code;
+  return canary.copyWith(
+    colors: colors,
+    components: RcComponentColors.fromPalette(colors),
+    nav: RcNavTheme.fromPalette(colors, brightness: canary.brightness),
+    code: RcCodeColors(
+      background: inv(code.background),
+      text: inv(code.text),
+      selection: inv(code.selection),
+      keyword: inv(code.keyword),
+      title: inv(code.title),
+      string: inv(code.string),
+      number: inv(code.number),
+      comment: inv(code.comment),
+      builtIn: inv(code.builtIn),
+      attribute: inv(code.attribute),
+      variable: inv(code.variable),
+      addition: inv(code.addition),
+      deletion: inv(code.deletion),
+      border: colors.strokeExtraLight,
+    ),
+  );
+}
+
+/// Kolory obszarów pełnych, które są takie same w siatce z [canary]
+/// i z [invertedCanary]. Taki kolor nie pochodzi z motywu.
+///
+/// Uzupełnia [foreignColors]: przy ponad stu kolorach kanarka prawie każdy
+/// kolor da się wyjaśnić jako złożenie jakiejś pary z przezroczystością,
+/// a kolor na sztywno nie zmienia się razem z motywem.
+Future<List<String>> colorsIgnoringTheme(
+  WidgetTester tester, {
+  required RcThemeBundle canary,
+  required List<GoldenRow> rows,
+  List<GoldenState> states = GoldenState.values,
+}) async {
+  final shots = <_Shot>[];
+  for (final theme in [canary, invertedCanary(canary)]) {
+    final cleanup = await pumpGoldenMatrix(
+      tester,
+      theme: theme,
+      rows: rows,
+      states: states,
+    );
+    shots.add(await _capture(tester));
+    await cleanup();
+    // Nowe drzewo: stan komponentów nie przechodzi do drugiego motywu.
+    await tester.pumpWidget(const SizedBox.shrink());
+  }
+  final [a, b] = shots;
+  expect((b.width, b.height), (a.width, a.height), reason: 'inny układ');
+  final counts = <int, (int, int, int)>{};
+  for (var y = 1; y < a.height - 1; y++) {
+    for (var x = 1; x < a.width - 1; x++) {
+      if (!a.solid(x, y) || a.px(x, y) != b.px(x, y)) continue;
+      final p = a.px(x, y);
+      final c = counts[p];
+      counts[p] = c == null ? (1, x, y) : (c.$1 + 1, c.$2, c.$3);
+    }
+  }
+  return [
+    for (final MapEntry(key: rgba, value: at) in counts.entries)
+      _describe(rgba, at),
+  ];
+}
+
+/// Obraz siatki jako bajty RGBA.
+final class _Shot {
+  _Shot(this.width, this.height, this.bytes);
+
+  final int width;
+  final int height;
+  final ByteData bytes;
+
+  int px(int x, int y) => bytes.getUint32((y * width + x) * 4);
+
+  /// Piksel otoczony 8 identycznymi (bez krawędzi wygładzania).
+  bool solid(int x, int y) {
+    final p = px(x, y);
+    for (var dy = -1; dy <= 1; dy++) {
+      for (var dx = -1; dx <= 1; dx++) {
+        if (px(x + dx, y + dy) != p) return false;
+      }
+    }
+    return true;
+  }
+}
+
+Future<_Shot> _capture(WidgetTester tester) async {
+  final boundary = tester.renderObject<RenderRepaintBoundary>(
+    find.byKey(_matrixKey),
+  );
+  return (await tester.runAsync(() async {
+    final image = await boundary.toImage();
+    final data = await image.toByteData();
+    final shot = _Shot(image.width, image.height, data!);
+    image.dispose();
+    return shot;
+  }))!;
+}
+
+/// `#rrggbb alfa A ×liczba (x,y)` dla koloru RGBA i pierwszego wystąpienia.
+String _describe(int rgba, (int, int, int) at) {
+  String hex(int v) => v.toRadixString(16).padLeft(2, '0');
+  final rgb = [24, 16, 8].map((shift) => hex((rgba >> shift) & 0xFF));
+  return '#${rgb.join()} alfa ${rgba & 0xFF} ×${at.$1} (${at.$2},${at.$3})';
 }
 
 class _Matrix extends StatelessWidget {

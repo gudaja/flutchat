@@ -263,6 +263,25 @@ void main() {
       }
     });
 
+    test('żaden kolor ThemeData nie jest spoza motywu', () {
+      final canary = RcThemes.canary();
+      final allowed = {..._allColors(canary), Colors.transparent};
+      final theme = buildThemeData(canary);
+      final colors = {
+        for (final p in theme.toDiagnosticsNode().getProperties())
+          if (p.value case final Color c) p.name!: c,
+      };
+      expect(colors.length, greaterThan(15));
+      for (final MapEntry(key: name, value: color) in colors.entries) {
+        // Czerń cienia jak ColorScheme.shadow (tabela §2.3).
+        if (name == 'shadowColor') {
+          expect(color, theme.colorScheme.shadow);
+          continue;
+        }
+        expect(allowed, contains(color), reason: '$name spoza motywu');
+      }
+    });
+
     test('tekst, tła i rozszerzenia z motywu', () {
       final bundle = RcThemes.dark();
       final t = buildThemeData(bundle);

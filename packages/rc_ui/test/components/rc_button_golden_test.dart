@@ -51,7 +51,9 @@ void main() {
                         ),
                         const SizedBox(width: 8),
                         RcButton(onPressed: () {}, child: const Text('Create')),
-                        const SizedBox(width: 7),
+                        // Prawy margines jak na wycinku: przyciski w tych samych
+                        // kolumnach pikseli co we wzorcu.
+                        const SizedBox(width: 11),
                       ],
                     ),
                   ),

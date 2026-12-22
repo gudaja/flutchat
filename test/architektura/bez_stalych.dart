@@ -91,16 +91,23 @@ final _nonZeroLiteral = RegExp(
 final rules = <Rule>[
   Rule(
     'kolor',
-    r'Color(0x…) / Color.from…(…)',
+    r'Color(0x…) / Color(<liczba>) / Color.from…(…) / HSLColor.from…',
     'RcColors.of(context).…',
-    (code) =>
-        _regex(code, r'\bColor\s*\(\s*0x|\bColor\s*\.\s*from(ARGB|RGBO)?\s*\('),
+    // Liczba dziesiętna i 0X to ta sama stała co 0x.
+    (code) => _regex(
+      code,
+      r'\bColor\s*\(\s*\d|\bColor\s*\.\s*from(ARGB|RGBO)?\s*\('
+      r'|\b(HSL|HSV)Color\s*\.\s*from',
+    ),
   ),
   Rule(
     'colors',
-    r'Colors.…',
+    r'Colors.… / CupertinoColors.…',
     'RcColors.of(context).… (dozwolone tylko Colors.transparent)',
-    (code) => _regex(code, r'\bColors\s*\.\s*(?!transparent\b)\w+'),
+    (code) => _regex(
+      code,
+      r'(?<![\w$])(Cupertino)?Colors\s*\.\s*(?!transparent\b)\w+',
+    ),
   ),
   Rule(
     'textstyle',
@@ -125,7 +132,8 @@ final rules = <Rule>[
     'RcMetrics.of(context).spacing(…), metrics.messagePadding',
     (code) => _calls(
       code,
-      r'\bEdgeInsets(Directional)?\s*\.\s*\w+\s*\(',
+      // lerp interpoluje odstępy z motywu; liczba to tylko postęp `t`.
+      r'\bEdgeInsets(Directional)?\s*\.\s*(?!lerp\b)\w+\s*\(',
       (args) => _nonZeroLiteral.hasMatch(_withoutNested(args)),
     ),
   ),

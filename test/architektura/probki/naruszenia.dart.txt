@@ -37,6 +37,11 @@ class Zle extends StatelessWidget {
           SizedBox(key: null, width: 20), // oczekiwane: sizedbox
           Text('d', style: TextStyle(fontSize: .5)), // oczekiwane: textstyle,fontsize
           Icon(Icons.add, color: Color.from(alpha: 1, red: 0, green: 0, blue: 0)), // oczekiwane: kolor
+          ColoredBox(color: Color(0XFF156FF5)), // oczekiwane: kolor
+          ColoredBox(color: Color(4279660533)), // oczekiwane: kolor
+          ColoredBox(color: CupertinoColors.activeBlue), // oczekiwane: colors
+          ColoredBox(color: material.Colors.blue), // oczekiwane: colors
+          ColoredBox(color: HSLColor.fromAHSL(1, 216, .92, .52).toColor()), // oczekiwane: kolor
           Text('e', style: TextStyle(color: b)), // rc-token-ok:
         ],
       ),

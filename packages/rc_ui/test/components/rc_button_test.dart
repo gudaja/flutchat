@@ -262,6 +262,48 @@ void main() {
       final foreign = await foreignColors(tester, themeColors(canary));
       await cleanup();
       expect(foreign, isEmpty);
+      final fixed = await colorsIgnoringTheme(
+        tester,
+        canary: canary,
+        rows: rcButtonGoldenRows,
+      );
+      expect(fixed, isEmpty);
+    });
+
+    testWidgets('kanarek wykrywa kolory na sztywno także między przyciskami', (
+      tester,
+    ) async {
+      // Przy wielu kolorach kanarka foreignColors część z nich tłumaczy
+      // złożeniem z przezroczystością; porównanie dwóch kanarków nie.
+      final material = {for (final c in Colors.primaries) c.shade500};
+      final rows = [
+        ...rcButtonGoldenRows,
+        GoldenRow(
+          'obce',
+          (s, _) => s == GoldenState.normal
+              ? Wrap(
+                  children: [
+                    for (final c in material)
+                      ColoredBox(
+                        color: c,
+                        child: const SizedBox(width: 6, height: 6),
+                      ),
+                  ],
+                )
+              : const SizedBox.shrink(),
+        ),
+      ];
+      final fixed = await colorsIgnoringTheme(
+        tester,
+        canary: RcThemes.canary(),
+        rows: rows,
+      );
+      String hex(Color c) =>
+          '#${(c.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
+      expect(
+        fixed.map((d) => d.substring(0, 7)).toSet(),
+        material.map(hex).toSet(),
+      );
     });
 
     testWidgets('kanarek wykrywa kolor spoza motywu', (tester) async {

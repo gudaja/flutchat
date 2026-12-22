@@ -37,6 +37,10 @@ BoxShadow(blurRadius: 2)
           SizedBox(width: m.messageAvatar, height: 0),
           Padding(padding: EdgeInsets.only(left: m.messageAvatarGap, top: 0)),
           Padding(padding: m.messagePadding * 2),
+          Padding(padding: EdgeInsets.lerp(m.messagePadding, m.topBarPadding, .5)!),
+          ColoredBox(color: Color.lerp(c.fontDefault, c.surfaceRoom, .5)!),
+          ColoredBox(color: Color(c.surfaceRoom.toARGB32())),
+          ColoredBox(color: RcComponentColors.of(context).inputBorder),
           Text('x', style: t.c1.copyWith(color: c.fontHint)), // rc-token-ok: przykład wyjątku z powodem
           Text('y', style: TextStyle(color: c.fontInfo)), // rc-token-ok: kolor z motywu, styl niestandardowy
         ],

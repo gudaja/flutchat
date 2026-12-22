@@ -44,7 +44,7 @@ void main() {
     final r = scanSource('lib/x.dart', 'final c = Colors.red;\n');
     expect(
       r.violations.single.toString(),
-      startsWith('lib/x.dart:1: Colors.… → RcColors.of(context).…'),
+      startsWith('lib/x.dart:1: Colors.… / CupertinoColors.… → RcColors.of'),
     );
   });
 
