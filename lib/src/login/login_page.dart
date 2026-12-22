@@ -298,12 +298,12 @@ class _TwoFactorFormState extends State<_TwoFactorForm> {
             onSubmitted: (_) => _submit(),
           );
     return BlocListener<LoginCubit, LoginState>(
-      // Po błędnym kodzie pole jest czyszczone i dostaje fokus, żeby od razu wpisać nowy.
+      // Pole jest wyłączone w czasie żądania i traci fokus; po odpowiedzi bez przejścia
+      // dalej wraca on do pola. Po błędnym kodzie pole jest czyszczone.
       listenWhen: (previous, current) =>
-          current.failure?.kind == FailureKind.invalidCode &&
-          previous.failure != current.failure,
+          previous.busy && !current.busy && current.step == LoginStep.twoFactor,
       listener: (context, state) {
-        _code.clear();
+        if (state.failure?.kind == FailureKind.invalidCode) _code.clear();
         _focusAfterBusy(_codeFocus);
       },
       // Esc wraca do loginu i hasła, jak przycisk „Wróć”.

@@ -296,6 +296,32 @@ void main() {
       expect(deps.login.state.step, LoginStep.done);
     });
 
+    testWidgets('błąd sieci przy kodzie: komunikat i fokus z powrotem w polu', (
+      tester,
+    ) async {
+      stubTotp();
+      await pump(tester);
+      await toTwoFactor(tester);
+      when(
+        () => deps.api.login(
+          any(),
+          user: any(named: 'user'),
+          password: any(named: 'password'),
+          twoFactorCode: '654321',
+        ),
+      ).thenThrow(const RcNetworkException('offline'));
+
+      tester.testTextInput.enterText('654321');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+      await tester.pump();
+      expect(
+        find.text('Brak połączenia z serwerem. Sprawdź adres i sieć.'),
+        findsOneWidget,
+      );
+      expect(hasFocusWithin(code), isTrue);
+    });
+
     testWidgets('Esc i „Wróć” wracają do loginu i hasła', (tester) async {
       stubTotp();
       await pump(tester);

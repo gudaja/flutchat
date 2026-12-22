@@ -17,10 +17,12 @@ class _ServerPageState extends State<ServerPage> {
   late final _address = TextEditingController(
     text: context.read<ServerCubit>().state.address,
   );
+  final _addressFocus = FocusNode();
 
   @override
   void dispose() {
     _address.dispose();
+    _addressFocus.dispose();
     super.dispose();
   }
 
@@ -34,7 +36,7 @@ class _ServerPageState extends State<ServerPage> {
     final checking = state.status == ServerStatus.checking;
     final failure = state.failure;
     final gap = SizedBox(height: m.spacing(16));
-    return EntryLayout(
+    final page = EntryLayout(
       card: RcCard(
         title: Text(l10n.serverTitle),
         body: Column(
@@ -42,6 +44,7 @@ class _ServerPageState extends State<ServerPage> {
           children: [
             RcTextField(
               controller: _address,
+              focusNode: _addressFocus,
               label: l10n.serverAddressLabel,
               placeholder: l10n.serverAddressHint,
               isRequired: true,
@@ -85,6 +88,16 @@ class _ServerPageState extends State<ServerPage> {
           ],
         ),
       ),
+    );
+    return BlocListener<ServerCubit, ServerState>(
+      // Pole jest wyłączone w czasie sprawdzania i traci fokus; po błędzie wraca on do
+      // pola, żeby poprawić adres i od razu nacisnąć Enter.
+      listenWhen: (previous, current) =>
+          previous.status == ServerStatus.checking &&
+          current.status == ServerStatus.failed,
+      listener: (context, state) => WidgetsBinding.instance
+          .addPostFrameCallback((_) => _addressFocus.requestFocus()),
+      child: page,
     );
   }
 

@@ -63,6 +63,19 @@ void main() {
     await tester.pump();
   });
 
+  testWidgets('po błędzie fokus wraca do pola adresu', (tester) async {
+    when(() => deps.api.discover(any()))
+        .thenThrow(const RcNetworkException('brak sieci'));
+    await pump(tester);
+    tester.testTextInput.enterText('chat.example.com');
+    await tester.testTextInput.receiveAction(TextInputAction.go);
+    await tester.pump();
+    await tester.pump();
+
+    expect(deps.server.state.status, isNot(ServerStatus.checking));
+    expect(hasFocusWithin(address), isTrue);
+  });
+
   testWidgets('ostrzeżenie o http już przy wpisywaniu', (tester) async {
     await pump(tester);
     expect(insecure, findsNothing);

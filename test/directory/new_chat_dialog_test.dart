@@ -137,6 +137,16 @@ void main() {
     expect(person('Ola Nowak'), findsOneWidget);
   });
 
+  testWidgets('„#” zawęża do pokoi: bez osób i bez szukania osób', (
+    tester,
+  ) async {
+    await open(tester);
+    await type(tester, '#ogl');
+    expect(deps.queries, ['#ogl']);
+    expect(find.text('Osoby'), findsNothing);
+    expect(find.text('ogloszenia'), findsOneWidget);
+  });
+
   testWidgets('mój pokój otwiera się od razu', (tester) async {
     await open(tester);
     await type(tester, 'general');

@@ -62,7 +62,8 @@ class _NewChatDialogState extends State<NewChatDialog> {
 
   void _search(String text) {
     _rooms.search(text);
-    _people.search(text);
+    // „#” zawęża wyniki do pokoi, więc osób wtedy nie szukamy.
+    _people.search(text.trim().startsWith('#') ? '' : text);
   }
 
   void _retry() {
