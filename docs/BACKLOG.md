@@ -41,7 +41,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 
 ### Fundament (przekrój)
 
-- [ ] **F-05** Uprawnienia i role do bramkowania UI (edit/delete/pin/mention-all…) _(M; po: F-04)_
+- [x] **F-05** Uprawnienia i role do bramkowania UI (edit/delete/pin/mention-all…) _(M; po: F-04)_
       Reguły i pobieranie gotowe; zostało podłączenie do ekranu rozmowy.
 - [x] **F-06** Lokalny cache (pokoje, subskrypcje, wiadomości) i delta-sync _(L; po: F-01)_
 
@@ -58,17 +58,17 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 - [x] **RL-03** Liczniki: `unread`, `userMentions`, `groupMentions`, `alert`, `tunread*` _(S; po: RL-01)_
 - [ ] **RL-07** Oznacz jako przeczytany / nieprzeczytany _(S; po: RL-01)_
 - [x] **RL-08** Filtr/szukajka po nazwie na liście _(S; po: RL-01)_
-- [ ] **RL-09** Nowy DM i grupowy DM _(S; po: SRCH-02)_
-- [ ] **RL-12** Awatary pokoi i użytkowników _(S; po: F-01)_
+- [x] **RL-09** Nowy DM i grupowy DM _(S; po: SRCH-02)_
+- [x] **RL-12** Awatary pokoi i użytkowników _(S; po: F-01)_
 
 ### Wiadomości
 
 - [x] **MSG-01** Historia z paginacją _(M; po: F-06)_
 - [x] **MSG-02** Nowe/zmienione wiadomości na żywo _(M; po: F-02)_
 - [x] **MSG-03** Wysyłka tekstu (optymistyczna, z własnym `_id`) _(S; po: MSG-02)_
-- [ ] **MSG-04** Renderer AST `md` (rozdz. 4.2), z linkami, wzmiankami, emoji, kodem _(L; w etapie 1 podstawowe elementy, komplet w etapie 2)_ — renderer gotowy (`RcMessageBody`), zostało podpięcie do ekranu rozmowy
+- [x] **MSG-04** Renderer AST `md` (rozdz. 4.2), z linkami, wzmiankami, emoji, kodem _(L; w etapie 1 podstawowe elementy, komplet w etapie 2)_
       Drzewo treści z `md` gotowe; został widżet.
-- [ ] **MSG-06** Grupowanie, separatory dni, separator „nowe wiadomości” (`ls` w subskrypcji) _(S; po: MSG-01)_
+- [x] **MSG-06** Grupowanie, separatory dni, separator „nowe wiadomości” (`ls` w subskrypcji) _(S; po: MSG-01)_
 - [x] **MSG-07** Edycja _(S; po: MSG-03)_
 - [x] **MSG-08** Usuwanie _(S; po: MSG-02)_
 - [x] **MSG-19** Wiadomości systemowe (tekst z i18n) _(M; po: I18N-01)_
@@ -90,12 +90,12 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 ### Dostępność
 
 - [ ] **A11Y-01** Etykiety `Semantics` dla wiadomości (autor, czas, treść, reakcje), kolejność czytania _(M; podstawy w etapie 1, komplet w etapie 3)_
-- [ ] **A11Y-02** Skalowanie czcionki (textScaler), duże czcionki systemowe _(S)_
+- [x] **A11Y-02** Skalowanie czcionki (textScaler), duże czcionki systemowe _(S)_
 
 ### i18n i RTL
 
 - [x] **I18N-01** Tłumaczenia UI (`flutter gen-l10n`), na start `pl` i `en`; teksty wiadomości systemowych przenieść z kluczy RC (np. `User_joined_the_channel`) z `server/packages/i18n` _(M)_
-- [ ] **I18N-02** Formaty daty/czasu wg locale, mapowanie `Message_TimeFormat=LT`, `Message_DateFormat=LL` (moment.js) na `intl` _(S)_
+- [x] **I18N-02** Formaty daty/czasu wg locale, mapowanie `Message_TimeFormat=LT`, `Message_DateFormat=LL` (moment.js) na `intl` _(S)_
 
 ## Etap 2: codzienne użycie
 
@@ -112,39 +112,39 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 ### Lista pokoi
 
 - [x] **RL-04** Sortowanie (aktywność/alfabet) i grupowanie (typ, nieprzeczytane, ulubione) _(S; po: PRF-04)_
-- [ ] **RL-05** Ulubione _(S; po: RL-01)_
-- [ ] **RL-10** Utworzenie kanału/grupy (prywatny, read-only, broadcast, encrypted) _(S; po: F-05)_
-- [ ] **RL-11** Podgląd pokoju bez członkostwa + dołączenie _(S; po: MSG-01)_
+- [x] **RL-05** Ulubione _(S; po: RL-01)_
+- [x] **RL-10** Utworzenie kanału/grupy (prywatny, read-only, broadcast, encrypted) _(S; po: F-05)_
+- [x] **RL-11** Podgląd pokoju bez członkostwa + dołączenie _(S; po: MSG-01)_
 - [x] **RL-13** Status obecności przy DM _(M; po: F-02)_
 
 ### Wiadomości
 
-- [ ] **MSG-09** Reakcje (dodaj/usuń, lista kto) _(S; po: CMP-03)_
+- [x] **MSG-09** Reakcje (dodaj/usuń, lista kto) _(S; po: CMP-03)_
 - [x] **MSG-10** Przypinanie i lista przypiętych _(S; po: MSG-04)_
-- [ ] **MSG-11** Gwiazdki i lista _(S)_
+- [x] **MSG-11** Gwiazdki i lista _(S)_
 - [x] **MSG-12** Cytowanie i przekazywanie (forward) _(M; po: MSG-13)_
-- [ ] **MSG-13** Permalink (kopiuj) i skok do wiadomości _(M; po: MSG-01)_
+- [x] **MSG-13** Permalink (kopiuj) i skok do wiadomości _(M; po: MSG-01)_
 - [x] **MSG-18** „X pisze…” _(S; po: F-02)_
 - [x] **MSG-20** Podglądy linków (OpenGraph) _(M; po: MSG-04)_
-- [ ] **MSG-22** Pokoje broadcast (odpowiedź tylko przez „reply”), read-only, archiwalne, wyciszony użytkownik: stany kompozytora _(M; po: F-05)_
+- [x] **MSG-22** Pokoje broadcast (odpowiedź tylko przez „reply”), read-only, archiwalne, wyciszony użytkownik: stany kompozytora _(M; po: F-05)_
 
 ### Kompozytor
 
 - [x] **CMP-02** Autouzupełnianie `@user` _(M)_
 - [ ] **CMP-03** Picker emoji, `:shortcode:`, emoji własne serwera _(M)_
-- [ ] **CMP-04** Autouzupełnianie `#kanał` _(S)_
+- [x] **CMP-04** Autouzupełnianie `#kanał` _(S)_
 - [ ] **CMP-05** Szkice (draft) per pokój/wątek _(S; po: RL-02)_
-- [ ] **CMP-08** Wklejanie/przeciąganie plików i obrazów _(M; po: MED-01)_
-- [ ] **CMP-09** Baner „odpowiadasz w wątku / cytujesz / edytujesz” _(S; po: THR-03)_
+- [x] **CMP-08** Wklejanie/przeciąganie plików i obrazów _(M; po: MED-01)_
+- [x] **CMP-09** Baner „odpowiadasz w wątku / cytujesz / edytujesz” _(S; po: THR-03)_
 
 ### Media i pliki
 
-- [ ] **MED-01** Upload pliku z opisem (i w wątku) _(M; po: F-01)_
+- [x] **MED-01** Upload pliku z opisem (i w wątku) _(M; po: F-01)_
 - [x] **MED-02** Wyświetlanie obrazów: blurhash-like `image_preview` (base64 JPEG), wymiary, miniatury _(M; po: F-01)_
-- [ ] **MED-03** Podgląd pełnoekranowy, zoom, galeria obrazów pokoju _(M; po: MED-02)_
-- [ ] **MED-04** Odtwarzacz audio (ogg/opus, mp3) _(M; po: MED-02)_
+- [x] **MED-03** Podgląd pełnoekranowy, zoom, galeria obrazów pokoju _(M; po: MED-02)_
+- [x] **MED-04** Odtwarzacz audio (ogg/opus, mp3) _(M; po: MED-02)_
 - [ ] **MED-06** Pobieranie/zapis pliku, otwieranie w systemie _(S)_
-- [ ] **MED-10** Aparat i galeria (mobile), wybór plików (desktop) _(S; po: MED-01)_
+- [x] **MED-10** Aparat i galeria (mobile), wybór plików (desktop) _(S; po: MED-01)_
 
 ### Wątki
 
@@ -160,7 +160,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 ### Wyszukiwanie
 
 - [x] **SRCH-01** Szukaj w pokoju _(S; po: MSG-04)_
-- [ ] **SRCH-03** Katalog (kanały, użytkownicy, zespoły) _(S)_
+- [x] **SRCH-03** Katalog (kanały, użytkownicy, zespoły) _(S)_
 
 ### Powiadomienia
 
@@ -174,8 +174,8 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 
 ### Administracja pokoju i workspace
 
-- [ ] **ADM-01** Info o pokoju (temat, opis, ogłoszenie, członkowie, pliki) _(S)_
-- [ ] **ADM-09** Opuść pokój _(S)_
+- [x] **ADM-01** Info o pokoju (temat, opis, ogłoszenie, członkowie, pliki) _(S)_
+- [x] **ADM-09** Opuść pokój _(S)_
 
 ### Dostępność
 
@@ -186,11 +186,11 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 ### i18n i RTL
 
 - [ ] **I18N-03** RTL interfejsu (ar, he, fa) i kierunek per akapit wiadomości (bidi) _(M)_
-- [ ] **I18N-04** Czasy względne w `TIMESTAMP` format `R` _(S)_
+- [x] **I18N-04** Czasy względne w `TIMESTAMP` format `R` _(S)_
 
 ### Integracja z systemem
 
-- [ ] **SYS-07** Wklejanie obrazów ze schowka _(S; po: MED-01)_
+- [x] **SYS-07** Wklejanie obrazów ze schowka _(S; po: MED-01)_
 
 ### Motywy
 
@@ -207,26 +207,26 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 
 ### Lista pokoi
 
-- [ ] **RL-06** Ukryj pokój / otwórz ponownie _(S; po: RL-01)_
+- [x] **RL-06** Ukryj pokój / otwórz ponownie _(S; po: RL-01)_
 
 ### Wiadomości
 
 - [ ] **MSG-05** Parser markdown w Darcie (gdy brak `md`) _(L; po: MSG-04)_
-- [ ] **MSG-14** Oznacz jako nieprzeczytane od tej wiadomości _(S; po: RL-07)_
-- [ ] **MSG-15** Zgłoś wiadomość _(S)_
-- [ ] **MSG-17** Ignorowanie użytkownika w pokoju _(S)_
-- [ ] **MSG-26** Odpowiedź w DM (z wiadomości kanału) _(S; po: MSG-12)_
+- [x] **MSG-14** Oznacz jako nieprzeczytane od tej wiadomości _(S; po: RL-07)_
+- [x] **MSG-15** Zgłoś wiadomość _(S)_
+- [x] **MSG-17** Ignorowanie użytkownika w pokoju _(S)_
+- [x] **MSG-26** Odpowiedź w DM (z wiadomości kanału) _(S; po: MSG-12)_
 
 ### Kompozytor
 
-- [ ] **CMP-06** Pasek formatowania (B/I/S/kod/link) _(S)_
+- [x] **CMP-06** Pasek formatowania (B/I/S/kod/link) _(S)_
 - [x] **CMP-07** Strzałka w górę edytuje ostatnią własną wiadomość _(S; po: MSG-07)_
-- [ ] **CMP-10** Komendy slash (lista, podpowiedzi, wykonanie, preview) _(M; po: CMP-02)_
+- [x] **CMP-10** Komendy slash (lista, podpowiedzi, wykonanie, preview) _(M; po: CMP-02)_
 
 ### Media i pliki
 
 - [ ] **MED-05** Odtwarzacz wideo _(M)_
-- [ ] **MED-07** Nagrywanie wiadomości głosowej _(M; po: MED-01)_
+- [x] **MED-07** Nagrywanie wiadomości głosowej _(M; po: MED-01)_
 - [x] **MED-09** Lista plików pokoju _(S)_
 
 ### Wątki
@@ -242,10 +242,10 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 
 ### Zespoły (Teams)
 
-- [ ] **TEAM-01** Rozpoznanie pokoju zespołu (`teamMain`, `teamId`), ikona _(S; po: RL-01)_
+- [x] **TEAM-01** Rozpoznanie pokoju zespołu (`teamMain`, `teamId`), ikona _(S; po: RL-01)_
 - [ ] **TEAM-02** Kanały zespołu (lista, dołącz, autoJoin) _(M; po: TEAM-01)_
-- [ ] **TEAM-03** Członkowie zespołu _(S)_
-- [ ] **TEAM-04** Tworzenie zespołu _(S)_
+- [x] **TEAM-03** Członkowie zespołu _(S)_
+- [x] **TEAM-04** Tworzenie zespołu _(S)_
 - [ ] **TEAM-06** Moje zespoły _(S)_
 
 ### Wyszukiwanie
@@ -260,31 +260,31 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 
 ### Profil i ustawienia użytkownika
 
-- [ ] **PRF-02** Auto-away po bezczynności _(M; po: F-02)_
-- [ ] **PRF-03** Edycja profilu (imię, username, e-mail, hasło) _(M)_
-- [ ] **PRF-05** Awatar: upload, URL, reset _(S)_
+- [x] **PRF-02** Auto-away po bezczynności _(M; po: F-02)_
+- [x] **PRF-03** Edycja profilu (imię, username, e-mail, hasło) _(M)_
+- [x] **PRF-05** Awatar: upload, URL, reset _(S)_
 
 ### Administracja pokoju i workspace
 
-- [ ] **ADM-02** Edycja ustawień pokoju _(M; po: F-05)_
-- [ ] **ADM-03** Członkowie i role w pokoju _(M)_
-- [ ] **ADM-04** Zaproś / usuń z pokoju _(S)_
+- [x] **ADM-02** Edycja ustawień pokoju _(M; po: F-05)_
+- [x] **ADM-03** Członkowie i role w pokoju _(M)_
+- [x] **ADM-04** Zaproś / usuń z pokoju _(S)_
 
 ### UiKit i aplikacje
 
 - [ ] **UIK-01** Render bloków w wiadomości: `section`, `divider`, `context`, `actions` (button, static_select, overflow, datepicker), `image`, `preview`, `video_conf` _(M; po: MSG-04)_
-- [ ] **UIK-05** Legacy `attachments[].actions` (przyciski URL/wyślij wiadomość) _(S; po: MSG-04)_
+- [x] **UIK-05** Legacy `attachments[].actions` (przyciski URL/wyślij wiadomość) _(S; po: MSG-04)_
 
 ### Dostępność
 
-- [ ] **A11Y-06** Ogłaszanie nowych wiadomości czytnikom (live region) _(M)_
+- [x] **A11Y-06** Ogłaszanie nowych wiadomości czytnikom (live region) _(M)_
 
 ### Integracja z systemem
 
-- [ ] **SYS-01** Ikona w zasobniku z menu (status, pokaż/ukryj, wyjdź) i stanem nieprzeczytanych _(M; po: RL-03)_
+- [x] **SYS-01** Ikona w zasobniku z menu (status, pokaż/ukryj, wyjdź) i stanem nieprzeczytanych _(M; po: RL-03)_
 - [ ] **SYS-02** Badge: dock (macOS), overlay paska zadań (Windows), ikona aplikacji (Android/iOS z pusha), tytuł karty (web) _(M; po: RL-03)_
 - [ ] **SYS-04** Deep linki `rocketchat://<akcja>?…` i `https://go.rocket.chat/<akcja>?…`; akcje `auth`, `room`, `invite`, `conference` (desktop), `shareextension` (mobile) _(M; po: KS-06)_
-- [ ] **SYS-06** Linki do pokoi i wiadomości w przeglądarce (routing web `/channel/<name>`, `/group/<name>`, `/direct/<rid>`, `?msg=`) _(M; po: MSG-13)_
+- [x] **SYS-06** Linki do pokoi i wiadomości w przeglądarce (routing web `/channel/<name>`, `/group/<name>`, `/direct/<rid>`, `?msg=`) _(M; po: MSG-13)_
 
 ### Motywy
 
@@ -324,16 +324,16 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 
 ### Profil i ustawienia użytkownika
 
-- [ ] **PRF-07** Zarządzanie 2FA (TOTP włącz/wyłącz, kody zapasowe) _(M)_
+- [x] **PRF-07** Zarządzanie 2FA (TOTP włącz/wyłącz, kody zapasowe) _(M)_
 - [ ] **PRF-08** Blokada ekranu PIN/biometria _(M)_
 
 ### Administracja pokoju i workspace
 
-- [ ] **ADM-05** Wycisz / odcisz _(S)_
+- [x] **ADM-05** Wycisz / odcisz _(S)_
 - [ ] **ADM-06** Ban / unban (nowe w 9.x) _(S)_
 - [ ] **ADM-07** Archiwizacja _(S)_
-- [ ] **ADM-10** Blokowanie użytkownika w DM _(S)_
-- [ ] **ADM-11** Zgłoszenie użytkownika _(S)_
+- [x] **ADM-10** Blokowanie użytkownika w DM _(S)_
+- [x] **ADM-11** Zgłoszenie użytkownika _(S)_
 
 ### E2EE
 
@@ -362,12 +362,26 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 
 ## Do naprawy (znalezione w przeglądach)
 
-- [ ] **NAP-01** Pobieranie zmian: strona, na której wszystkie wiadomości mają ten sam `_updatedAt`, nie przesuwa kursora (`rc_rest`, `updatedMessages`) _(M)_
-- [ ] **NAP-02** E2EE: zamknięcie konta w trakcie nieudanego startu szyfrowania rzuca `Bad state` (`rc_e2ee`, `client.dart`) _(S)_
-- [ ] **NAP-03** Okno logowania zewnętrznego: strona dostawcy może podsunąć token innego konta; sprawdzić, czy konto ma wybraną usługę _(S; po: KS-10)_
-- [ ] **NAP-04** Etykieta i tekst błędu pól własnych z serwera przy rejestracji i w profilu _(S)_
-- [ ] **NAP-05** `RcModal` przy 320 px i tekście 200%: łamanie słów i hosta, ostrzeżenie pod zgięciem _(S)_
-- [ ] **NAP-06** Połączenie na żywo przy opóźnieniu ok. 5 s nie zdąża się zestawić (`rc_realtime`, limit 10 s) _(S)_
+- [x] **NAP-01** Pobieranie zmian: strona, na której wszystkie wiadomości mają ten sam `_updatedAt`, nie przesuwa kursora (`rc_rest`, `updatedMessages`) _(M)_
+- [x] **NAP-02** E2EE: zamknięcie konta w trakcie nieudanego startu szyfrowania rzuca `Bad state` (`rc_e2ee`, `client.dart`) _(S)_
+- [x] **NAP-03** Okno logowania zewnętrznego: strona dostawcy może podsunąć token innego konta; sprawdzić, czy konto ma wybraną usługę _(S; po: KS-10)_
+- [x] **NAP-04** Etykieta i tekst błędu pól własnych z serwera przy rejestracji i w profilu _(S)_
+- [x] **NAP-05** `RcModal` przy 320 px i tekście 200%: łamanie słów i hosta, ostrzeżenie pod zgięciem _(S)_
+- [x] **NAP-06** Połączenie na żywo przy opóźnieniu ok. 5 s nie zdąża się zestawić (`rc_realtime`, limit 10 s) _(S)_
+- [ ] **NAP-07** Enter zaraz po szybkim pisaniu wysyła tekst bez ostatnich liter i zostawia go w polu _(S; najważniejsze)_
+- [ ] **NAP-08** Szkice nie przeżywają zamknięcia aplikacji i nie idą na serwer (`rooms.saveDraft`) _(M; do CMP-05)_
+- [ ] **NAP-09** Kolorowe emoji na Linuksie; szybkie reakcje pokazują kod zamiast znaku _(S; do CMP-03)_
+- [ ] **NAP-10** Menu pokoju na liście: przeczytane/nieprzeczytane, ulubione, ukryj, opuść _(M; do RL-07)_
+- [ ] **NAP-11** Ctrl+K szuka tylko lokalnie, bez osób i pokoi z serwera _(S; do SRCH-02)_
+- [ ] **NAP-12** Obrazy SVG, otwieranie pliku w systemie, wideo na pełnym ekranie i pierwsza klatka _(M; do MED-05, MED-06)_
+- [ ] **NAP-13** Oś rozmowy: przewijanie staje po skoku do wiadomości, czasy względne się nie odświeżają, brak separatorów dni w podglądzie pokoju _(M)_
+- [ ] **NAP-14** Wysyłanie pliku nie wznawia się samo po powrocie sieci _(S)_
+- [ ] **NAP-15** Zmiana własnej nazwy nie odświeża danych konta; usuwanie konta: ostrzeżenie zależne od `Message_ErasureType` i cichy powrót w trakcie wylogowania _(S; do KS-16)_
+- [ ] **NAP-16** Web: fonty i CanvasKit z sieci Google zamiast z aplikacji, IndexedDB zostaje po wylogowaniu, nieznany kanał w adresie bez komunikatu _(M)_
+- [ ] **NAP-17** Pulpit: `onQuit` i `minimumSize` niepodpięte w `main.dart`, tytuł ikony w zasobniku, status „niewidoczny” wbrew ustawieniu serwera, język powiadomień po zmianie języka _(S)_
+- [ ] **NAP-18** Wątek i odpowiedzi: edycja wiadomości nieczytelnej w wątku, odpowiedź prywatna jako cytat w polu, panel edycji otwiera się ponownie po powrocie roli, jedno nagranie głosu naraz _(S)_
+- [ ] **NAP-19** Status obecności członków nie odświeża się w panelu _(S)_
+- [ ] **NAP-20** Klawiatura: strzałkami po wiadomościach (jeden przystanek Tab) _(M; do A11Y-03)_
 
 ## Etap 5: publikacja jako open source
 
