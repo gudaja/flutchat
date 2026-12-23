@@ -335,6 +335,18 @@ abstract class AppLocalizations {
   /// **'Nieprawidłowa nazwa użytkownika lub hasło.'**
   String get errorBadCredentials;
 
+  /// No description provided for @loginNotActivated.
+  ///
+  /// In pl, this message translates to:
+  /// **'Konto czeka na zatwierdzenie przez administratora. Spróbuj później albo skontaktuj się z administratorem.'**
+  String get loginNotActivated;
+
+  /// No description provided for @loginEmailNotVerified.
+  ///
+  /// In pl, this message translates to:
+  /// **'Potwierdź adres e-mail: kliknij link w liście od serwera, potem zaloguj się ponownie.'**
+  String get loginEmailNotVerified;
+
   /// No description provided for @errorInvalidCode.
   ///
   /// In pl, this message translates to:
@@ -4496,7 +4508,7 @@ abstract class AppLocalizations {
   /// No description provided for @externalLoginOtherMethod.
   ///
   /// In pl, this message translates to:
-  /// **'Inna metoda logowania w przeglądarce'**
+  /// **'Zaloguj w przeglądarce'**
   String get externalLoginOtherMethod;
 
   /// No description provided for @externalLoginWaiting.
@@ -4624,6 +4636,12 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'Ta nazwa jest zajęta.'**
   String get usernameTaken;
+
+  /// No description provided for @usernameRejected.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ta nazwa jest zajęta albo niezgodna z zasadami serwera.'**
+  String get usernameRejected;
 
   /// No description provided for @registerTitle.
   ///

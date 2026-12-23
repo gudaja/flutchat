@@ -71,6 +71,12 @@ class FakeWebAuthenticator implements WebAuthenticator {
     return completer.future;
   }
 
+  /// Ile razy aplikacja zamykała okno ([WebAuthenticator.cancel]).
+  int cancels = 0;
+
+  @override
+  Future<void> cancel() async => cancels++;
+
   void returnTo(String callback) => _pending!.complete(Uri.parse(callback));
 
   void fail(Object error) => _pending!.completeError(error);

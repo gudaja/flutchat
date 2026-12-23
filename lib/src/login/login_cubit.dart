@@ -3,6 +3,27 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:rc_core/rc_core.dart';
 
+/// Kody serwera przy odrzuconym logowaniu, które nie oznaczają złego hasła (Rocket.Chat 9.1
+/// odsyła je z HTTP 401, więc klient REST daje [RcUnauthorizedException] z kodem w opisie).
+abstract final class LoginErrorCodes {
+  /// Konto czeka na zatwierdzenie przez administratora (`Accounts_ManuallyApproveNewUsers`)
+  /// albo zostało wyłączone.
+  static const notActivated = 'error-user-is-not-activated';
+
+  /// Adres e-mail niepotwierdzony (`Accounts_EmailVerification`).
+  static const emailNotVerified = 'error-invalid-email';
+
+  static const _all = [notActivated, emailNotVerified];
+
+  /// Kod z opisu odrzuconego logowania albo null (zwykłe złe dane logowania).
+  static String? of(RcUnauthorizedException error) {
+    for (final code in _all) {
+      if (error.message.contains('[$code]')) return code;
+    }
+    return null;
+  }
+}
+
 enum LoginStep {
   /// Login i hasło.
   credentials,
@@ -169,7 +190,12 @@ class LoginCubit extends Cubit<LoginState> {
         ),
       );
     } on RcException catch (error) {
-      final failure = Failure.fromRc(error);
+      final code = error is RcUnauthorizedException
+          ? LoginErrorCodes.of(error)
+          : null;
+      final failure = code == null
+          ? Failure.fromRc(error)
+          : Failure(FailureKind.badCredentials, code: code);
       // Złe hasło przy podawaniu kodu oznacza, że trzeba zacząć od nowa.
       final restart =
           state.step == LoginStep.credentials ||

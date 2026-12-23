@@ -124,6 +124,28 @@ void main() {
       const Failure(FailureKind.server, code: 'error-user-not-found'),
     ),
     (const RcApiException('x'), const Failure(FailureKind.server)),
+    // Konto czeka na zatwierdzenie albo potwierdzenie e-mail: serwer daje 401 z kodem,
+    // a to nie jest złe hasło (odpowiedzi Rocket.Chat 9.1).
+    (
+      const RcUnauthorizedException(
+        'POST /api/v1/login: HTTP 401 [error-user-is-not-activated]: '
+        'User is not activated',
+      ),
+      const Failure(
+        FailureKind.badCredentials,
+        code: LoginErrorCodes.notActivated,
+      ),
+    ),
+    (
+      const RcUnauthorizedException(
+        'POST /api/v1/login: HTTP 401 [error-invalid-email]: '
+        'error-invalid-email',
+      ),
+      const Failure(
+        FailureKind.badCredentials,
+        code: LoginErrorCodes.emailNotVerified,
+      ),
+    ),
   ];
   for (final (error, failure) in errors) {
     blocTest<LoginCubit, LoginState>(

@@ -14,6 +14,11 @@ abstract interface class WebAuthenticator {
   /// Adres powrotu (np. `rocketchat://auth?…`). Rzuca [WebAuthCancelled], gdy użytkownik
   /// zamknął okno, i [WebAuthUnavailable], gdy nie da się otworzyć przeglądarki.
   Future<Uri> authenticate(Uri url, {required String callbackScheme});
+
+  /// Zamyka otwarte okno logowania (rezygnacja w aplikacji, zmiana serwera), żeby nie dało
+  /// się go dokończyć po fakcie; [authenticate] kończy się wtedy [WebAuthCancelled]. Tam,
+  /// gdzie system nie pozwala zamknąć okna, nic nie robi.
+  Future<void> cancel();
 }
 
 /// Użytkownik zamknął okno logowania.
@@ -95,6 +100,13 @@ class FlutterWebAuthenticator implements WebAuthenticator {
     return uri;
   }
 
+  /// Linux: `clearAll` zamyka okna WebKitGTK (wtyczka zgłasza wtedy CANCELED) i czyści ich
+  /// dane. Inne platformy: wtyczka nie daje sposobu zamknięcia karty ani sesji systemowej
+  /// (Android Custom Tab, `ASWebAuthenticationSession`), Windows zamknąłby okno, ale nie
+  /// sprawdzaliśmy tego, więc tylko Linux.
+  @override
+  Future<void> cancel() => _clearDesktopWebview(force: true);
+
   /// Kanał wtyczki `desktop_webview_window` (zależność `flutter_web_auth_2`, nie nasza
   /// bezpośrednia, więc bez importu jej klas): metoda `clearAll` zamyka okna i czyści wszystkie
   /// dane stron domyślnego profilu WebKitGTK.
@@ -117,9 +129,9 @@ class FlutterWebAuthenticator implements WebAuthenticator {
     unawaited(Future<void>.delayed(clearAgainAfter, _clearDesktopWebview));
   }
 
-  static Future<void> _clearDesktopWebview() async {
+  static Future<void> _clearDesktopWebview({bool force = false}) async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.linux) return;
-    if (_running > 0) return;
+    if (_running > 0 && !force) return;
     try {
       await _desktopWebview.invokeMethod<void>('clearAll');
     } on PlatformException {

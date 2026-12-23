@@ -1,7 +1,10 @@
 import 'package:flutchat/src/account_access/invite_link.dart';
 import 'package:flutchat/src/links/server_address.dart';
 import 'package:flutchat/src/message_lists/message_links.dart';
+import 'package:flutchat/src/rooms/room_links.dart';
 import 'package:flutter/foundation.dart';
+
+export 'package:flutchat/src/rooms/room_links.dart' show RoomLinkKind;
 
 /// Rodzaj akcji linku systemowego (SYS-04).
 enum DeepLinkAction {
@@ -90,9 +93,6 @@ final class AuthDeepLink extends DeepLink {
   String toString() =>
       'AuthDeepLink($server, ${kind.name}, known: $isKnownServer)';
 }
-
-/// Rodzaj pokoju w ścieżce linku (`channel`, `group`, `direct`, `live`).
-enum RoomLinkKind { channel, group, direct, live }
 
 /// Pokój, wiadomość albo wątek: `rocketchat://room?host=…&path=channel/nazwa[/thread/tmid]`
 /// `&rid=…&messageId=…` albo adres serwera `…/channel/nazwa[?msg=id]`.

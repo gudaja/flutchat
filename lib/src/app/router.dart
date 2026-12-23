@@ -28,6 +28,9 @@ GoRouter createRouter({
   initialLocation: initialLocation,
   observers: observers,
   refreshListenable: _CubitsListenable([session, server]),
+  // Nieznany adres (na web wpisany albo z cudzego linku): lista pokoi zamiast surowego ekranu
+  // błędu go_router; przekierowanie sesji prowadzi dalej, gdy nie ma konta.
+  onException: (_, _, router) => router.go(Routes.rooms),
   redirect: (context, state) => sessionRedirect(
     status: session.state.status,
     serverReady: server.state.status == ServerStatus.ready,

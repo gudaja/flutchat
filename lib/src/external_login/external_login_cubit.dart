@@ -74,6 +74,10 @@ enum ExternalLoginProblem {
 
   /// Nazwa zajęta.
   usernameTaken,
+
+  /// Serwer odrzucił zapis nazwy (`error-could-not-save-identity`): zajęta albo niezgodna
+  /// z jego zasadami; serwer nie mówi, które.
+  usernameRejected,
 }
 
 @immutable
@@ -357,9 +361,16 @@ class ExternalLoginCubit extends Cubit<ExternalLoginState> {
     bool abandoned() => !_current(number) || !identical(_pending, session);
     final rest = _restFor(session);
     try {
-      final available = await rest.usernameAvailable(name);
+      bool? available;
+      try {
+        available = await rest.usernameAvailable(name);
+      } on RcException {
+        // Rocket.Chat 9.1 nie wpuszcza konta bez nazwy do tego zapytania (500 „Users must
+        // have a username”); zajętą nazwę odrzuci wtedy sam zapis.
+        available = null;
+      }
       if (abandoned()) return;
-      if (!available) {
+      if (available == false) {
         _emitIfOpen(
           state.copyWith(
             busy: false,
@@ -376,8 +387,9 @@ class ExternalLoginCubit extends Cubit<ExternalLoginState> {
         state.copyWith(
           busy: false,
           problem: () => switch (code) {
-            ProfileErrorCodes.blockedUsername ||
-            ProfileErrorCodes.identity => ExternalLoginProblem.usernameInvalid,
+            ProfileErrorCodes.blockedUsername =>
+              ExternalLoginProblem.usernameInvalid,
+            ProfileErrorCodes.identity => ExternalLoginProblem.usernameRejected,
             _ => ExternalLoginProblem.failed,
           },
           failure: () => Failure.fromRc(error),
@@ -399,6 +411,7 @@ class ExternalLoginCubit extends Cubit<ExternalLoginState> {
     final pending = _pending;
     _pending = null;
     if (state.step == ExternalLoginStep.done) return;
+    _closeWindow();
     _back(null);
     if (pending != null) {
       try {
@@ -433,7 +446,12 @@ class ExternalLoginCubit extends Cubit<ExternalLoginState> {
         credentialFor(link),
         twoFactorCode: code,
       );
-      if (!_current(number)) return;
+      if (!_current(number)) {
+        // Przerwane albo zamknięte w trakcie wymiany: serwer już wydał token, którego
+        // nikt nie użyje. Wylogowujemy go, żeby nie został ważny.
+        _logoutQuietly(session);
+        return;
+      }
       if (session.me.username.isEmpty) {
         await _askUsername(session, number);
         return;
@@ -509,17 +527,31 @@ class ExternalLoginCubit extends Cubit<ExternalLoginState> {
   /// Zamknięcie ekranu w trakcie wyboru nazwy też wylogowuje sesję bez nazwy.
   @override
   Future<void> close() async {
+    _closeWindow();
     final pending = _pending;
     _pending = null;
     _credential = null;
     ++_attempt;
-    if (pending != null) {
-      // Future(...) łapie też błąd rzucony od razu, poza zwróconym Future.
-      unawaited(
-        Future(() => _restFor(pending).logout())
-            .then<void>((_) {}, onError: (Object _) {}),
-      );
-    }
+    if (pending != null) _logoutQuietly(pending);
     return super.close();
+  }
+
+  /// Okno logowania zostawione po rezygnacji dałoby się dokończyć: serwer wydałby token,
+  /// którego nikt nie ma i nikt nie wyloguje.
+  void _closeWindow() {
+    if (state.step != ExternalLoginStep.browser) return;
+    unawaited(
+      Future.sync(_authenticator.cancel)
+          .then<void>((_) {}, onError: (Object _) {}),
+    );
+  }
+
+  /// Wylogowanie porzuconej sesji w tle; błąd nic nie zmienia (token i tak wygaśnie).
+  void _logoutQuietly(Session session) {
+    // Future(...) łapie też błąd rzucony od razu, poza zwróconym Future.
+    unawaited(
+      Future(() => _restFor(session).logout())
+          .then<void>((_) {}, onError: (Object _) {}),
+    );
   }
 }

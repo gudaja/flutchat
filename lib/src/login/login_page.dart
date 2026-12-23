@@ -81,6 +81,15 @@ class LoginPage extends StatelessWidget {
   }
 }
 
+/// Komunikat błędu logowania: konto niezatwierdzone i niepotwierdzony e-mail mają własne
+/// teksty (serwer odrzuca je tak samo jak złe hasło, HTTP 401).
+String loginFailureMessage(AppLocalizations l10n, Failure failure) =>
+    switch (failure.code) {
+      LoginErrorCodes.notActivated => l10n.loginNotActivated,
+      LoginErrorCodes.emailNotVerified => l10n.loginEmailNotVerified,
+      _ => failureMessage(l10n, failure),
+    };
+
 /// Wygląd logowania dla [server]; [LoginCubit], [EntrySettingsCubit] i [ExternalLoginCubit]
 /// muszą być nad nim. Po wczytaniu ustawień serwera pobiera listę usług logowania.
 class LoginView extends StatefulWidget {
@@ -343,7 +352,7 @@ class _CredentialsFormState extends State<_CredentialsForm> {
             if (failure != null) ...[
               gap,
               EntryNotice(
-                failureMessage(l10n, failure),
+                loginFailureMessage(l10n, failure),
                 kind: EntryNoticeKind.error,
               ),
             ],
@@ -443,7 +452,7 @@ class _TwoFactorFormState extends State<_TwoFactorForm> {
         method: state.method,
         busy: state.busy,
         codeSent: state.codeSent,
-        error: failure == null ? null : failureMessage(l10n, failure),
+        error: failure == null ? null : loginFailureMessage(l10n, failure),
         onSubmit: cubit.submitCode,
         onResend: cubit.resendCode,
         onBack: cubit.backToCredentials,

@@ -116,6 +116,65 @@ void main() {
     expect(c.state.problem, ExternalLoginProblem.browserUnavailable);
   });
 
+  group('przerwanie w trakcie wymiany tokenu', () {
+    Future<ExternalLoginCubit> exchanging() async {
+      api
+        ..responses.add(fakeSession(server))
+        ..loginGate = Completer<void>();
+      final c = cubit();
+      unawaited(c.start(github));
+      browser.returnTo(tokenCallback);
+      await pumpEventQueue();
+      expect(c.state.step, ExternalLoginStep.exchanging);
+      return c;
+    }
+
+    test('Przerwij: sesja, która przyszła później, jest wylogowana', () async {
+      final c = await exchanging();
+      await c.cancel();
+      api.loginGate!.complete();
+      await pumpEventQueue();
+      expect(opened, isEmpty);
+      expect(c.state.step, ExternalLoginStep.choosing);
+      verify(() => rest.logout()).called(1);
+    });
+
+    test('zamknięcie ekranu (zmiana serwera): jak wyżej', () async {
+      final c = await exchanging();
+      await c.close();
+      api.loginGate!.complete();
+      await pumpEventQueue();
+      expect(opened, isEmpty);
+      verify(() => rest.logout()).called(1);
+    });
+  });
+
+  group('okno logowania zamykane razem z próbą', () {
+    // Okno zostawione po „Przerwij” dało się dokończyć: serwer wydawał token, którego nikt
+    // nie miał (sprawdzone na żywo w WebKitGTK).
+    test('Przerwij', () async {
+      final c = cubit();
+      unawaited(c.start(github));
+      expect(browser.isOpen, isTrue);
+      await c.cancel();
+      expect(browser.cancels, 1);
+    });
+
+    test('zamknięcie ekranu (zmiana serwera)', () async {
+      final c = cubit();
+      unawaited(c.start(github));
+      await c.close();
+      expect(browser.cancels, 1);
+    });
+
+    test('bez otwartego okna nic nie zamyka', () async {
+      final c = cubit();
+      await c.cancel();
+      await c.close();
+      expect(browser.cancels, 0);
+    });
+  });
+
   test('przerwanie: późny wynik okna jest pomijany', () async {
     final c = cubit();
     final done = c.start(github);
@@ -251,6 +310,51 @@ void main() {
       await c.submitUsername('Jan.Nowak');
       expect(c.state.problem, ExternalLoginProblem.usernameInvalid);
       verifyNever(() => rest.usernameAvailable(any()));
+    });
+
+    // Rocket.Chat 9.1 nie wpuszcza konta bez nazwy do users.checkUsernameAvailability
+    // (500 „Users must have a username”, sprawdzone na żywo); users.updateOwnBasicInfo tak.
+    group('serwer odrzuca sprawdzenie nazwy kontu bez nazwy', () {
+      setUp(() {
+        when(() => rest.usernameAvailable(any())).thenThrow(
+          const RcApiException(
+            'GET /api/v1/users.checkUsernameAvailability: HTTP 500 '
+            '[error-unauthorized]: Users must have a username',
+            code: 'error-unauthorized',
+            statusCode: 500,
+          ),
+        );
+      });
+
+      test('wolna nazwa: zapis i sesja', () async {
+        when(() => rest.updateProfile(any())).thenAnswer(
+          (_) async => UserProfile.fromJson(const {
+            '_id': 'u1',
+            'username': 'jan.nowak',
+          }),
+        );
+        final c = await atUsername();
+        await c.submitUsername('jan.nowak');
+        expect(c.state.step, ExternalLoginStep.done);
+        expect(opened.single.me.username, 'jan.nowak');
+      });
+
+      test(
+        'zajęta albo zła nazwa: zapis odrzucony z kodem tożsamości',
+        () async {
+          when(() => rest.updateProfile(any())).thenThrow(
+            const RcApiException(
+              'x',
+              code: ProfileErrorCodes.identity,
+              statusCode: 400,
+            ),
+          );
+          final c = await atUsername();
+          await c.submitUsername('zajety');
+          expect(c.state.step, ExternalLoginStep.username);
+          expect(c.state.problem, ExternalLoginProblem.usernameRejected);
+        },
+      );
     });
 
     test('zablokowana nazwa', () async {

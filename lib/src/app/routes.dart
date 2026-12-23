@@ -16,8 +16,6 @@ abstract final class Routes {
   /// Login do wpisania na ekranie logowania (np. po założeniu konta).
   static const userParam = 'login';
 
-  /// Sekret rejestracji (`/register/<sekret>` albo token zaproszenia).
-  static const secretParam = 'sekret';
   static const rooms = '/pokoje';
 
   /// Katalog kanałów, użytkowników i zespołów.
@@ -67,7 +65,12 @@ String? sessionRedirect({
   required Uri location,
 }) {
   final path = location.path;
-  final next = _next(location);
+  // Po wylogowaniu bieżący pokój należy do poprzedniego konta: następne nie powinno do niego
+  // trafiać (ani poznawać jego `rid`). Zostaje tylko cel przekazany z ekranów wejścia, np.
+  // link z zimnego startu. Po odrzuconym tokenie wraca zwykle to samo konto, więc pokój zostaje.
+  final next = status == SessionStatus.loggedOut && !_entryPaths.contains(path)
+      ? null
+      : _next(location);
   switch (status) {
     case SessionStatus.restoring:
       return path == Routes.start ? null : _with(Routes.start, next);
@@ -106,13 +109,19 @@ String? _next(Uri location) {
     return location.path == '/' ? null : location.toString();
   }
   final next = location.queryParameters[Routes.nextParam];
-  // Tylko ścieżki wewnątrz aplikacji; `//host` byłby adresem innej strony.
-  if (next == null || !next.startsWith('/') || next.startsWith('//')) {
+  // Tylko ścieżki wewnątrz aplikacji; `//host` byłby adresem innej strony, a przeglądarka
+  // czyta `\` jak `/` (`/\host` to `//host`). Znaki sterujące i odstępy odrzucamy w całości.
+  if (next == null ||
+      !next.startsWith('/') ||
+      next.startsWith('//') ||
+      next.contains(_unsafeNext)) {
     return null;
   }
   final nextPath = Uri.tryParse(next)?.path;
   return nextPath == null || _entryPaths.contains(nextPath) ? null : next;
 }
+
+final _unsafeNext = RegExp(r'[\\\s\x00-\x1f\x7f]');
 
 String _with(String path, String? next) => next == null
     ? path

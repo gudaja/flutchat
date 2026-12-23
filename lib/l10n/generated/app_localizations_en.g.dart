@@ -139,6 +139,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get errorBadCredentials => 'Wrong username or password.';
 
   @override
+  String get loginNotActivated =>
+      'Your account is waiting for administrator approval. Try again later or contact the administrator.';
+
+  @override
+  String get loginEmailNotVerified =>
+      'Please verify your email address: open the link in the email from the server, then sign in again.';
+
+  @override
   String get errorInvalidCode => 'Wrong code. Please try again.';
 
   @override
@@ -2619,7 +2627,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get externalLoginCas => 'CAS';
 
   @override
-  String get externalLoginOtherMethod => 'Other sign-in method in browser';
+  String get externalLoginOtherMethod => 'Sign in with browser';
 
   @override
   String get externalLoginWaiting => 'Finish signing in in the browser window';
@@ -2695,6 +2703,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get usernameTaken => 'This username is taken.';
+
+  @override
+  String get usernameRejected =>
+      'This username is taken or not allowed by the server.';
 
   @override
   String get registerTitle => 'Create an account';

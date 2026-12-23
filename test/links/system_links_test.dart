@@ -6,6 +6,7 @@ import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/links/deep_link.dart';
 import 'package:flutchat/src/links/link_hub.dart';
+import 'package:flutchat/src/links/link_queue_cubit.dart';
 import 'package:flutchat/src/links/link_source.dart';
 import 'package:flutchat/src/links/system_links.dart';
 import 'package:flutchat/src/server/server_cubit.dart';
@@ -197,22 +198,34 @@ void main() {
       );
       expect(location(), '/pokoj/r1/watek/T1');
 
-      final rest = accounts.created.single.api as MockRestApi;
-      when(() => rest.message('m2')).thenAnswer(
-        (_) async => Message(
-          id: 'm2',
-          rid: 'r1',
-          text: 'odpowiedź',
-          threadId: 'T9',
-          ts: DateTime.utc(2026),
-          author: const UserRef(id: 'u', username: 'ola'),
-        ),
-      );
       await open(
         tester,
-        'rocketchat://room?host=chat.example.com&path=channel/general&messageId=m2',
+        'rocketchat://room?host=chat.example.com&path=channel/general/thread/T9'
+        '&messageId=m2',
       );
       expect(location(), '/pokoj/r1/watek/T9?msg=m2');
+
+      // Bez wątku w linku: pokój z `?msg=`; odpowiedź w wątku otworzy ekran pokoju.
+      await open(
+        tester,
+        'rocketchat://room?host=chat.example.com&path=channel/general&messageId=m4',
+      );
+      expect(location(), '/pokoj/r1?msg=m4');
+    });
+
+    testWidgets('wiadomość niedostępna: pokój otwiera się mimo to', (
+      tester,
+    ) async {
+      await pump(tester, store: signedIn());
+      final rest = accounts.created.single.api as MockRestApi;
+      when(() => rest.message('m3'))
+          .thenThrow(const RcForbiddenException('brak dostępu'));
+      await open(
+        tester,
+        'rocketchat://room?host=chat.example.com&path=channel/general&messageId=m3',
+      );
+      // Wątek i brak wiadomości rozpoznaje ekran pokoju po `?msg=` (jak adres web).
+      expect(location(), '/pokoj/r1?msg=m3');
     });
 
     testWidgets('rozmowa bezpośrednia przez serwer', (tester) async {
@@ -222,6 +235,19 @@ void main() {
         'rocketchat://room?host=chat.example.com&path=direct/ola',
       );
       expect(location(), Routes.room('dm'));
+    });
+
+    testWidgets('rozmowa bezpośrednia po rid (adres klienta web)', (
+      tester,
+    ) async {
+      // Klient web i odnośniki do wiadomości mają `direct/<rid>`, nie login.
+      accounts.rooms.current = [
+        general,
+        testRoom('Dola1', 'ola', type: RoomType.direct),
+      ];
+      await pump(tester, store: signedIn());
+      await open(tester, 'https://chat.example.com/direct/Dola1');
+      expect(location(), Routes.room('Dola1'));
     });
 
     testWidgets('nieznany pokój: komunikat', (tester) async {
@@ -369,6 +395,38 @@ void main() {
       );
       expect(hub.pendingLogin.value, isA<AuthDeepLink>());
     });
+
+    testWidgets('serwer z linku nie odpowiada: token zapomniany, komunikat', (
+      tester,
+    ) async {
+      when(() => api.discover(any()))
+          .thenThrow(const RcNetworkException('brak sieci'));
+      await pump(tester);
+      await open(tester, link);
+      await tester.tap(button('Zaloguj'));
+      await tester.pumpAndSettle();
+      // Bez tego token czekałby w pamięci i zalogował po cichu przy późniejszym ręcznym
+      // wyborze tego serwera.
+      expect(hub.pendingLogin.value, isNull);
+      expect(find.text('Nie udało się otworzyć linku.'), findsOneWidget);
+    });
+
+    testWidgets(
+      'Enter i spacja nie potwierdzają okna, które właśnie wyskoczyło',
+      (tester) async {
+        // Użytkownik pisał (np. wysyłał wiadomość Enterem), gdy cudza strona otworzyła link.
+        await pump(tester);
+        await open(tester, link);
+        expect(find.text('Zalogować się z linku?'), findsOneWidget);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.sendKeyEvent(LogicalKeyboardKey.space);
+        await tester.sendKeyEvent(LogicalKeyboardKey.numpadEnter);
+        await tester.pumpAndSettle();
+        expect(find.text('Zalogować się z linku?'), findsOneWidget);
+        expect(hub.queue.state.prompt?.step, LinkStep.confirmLogin);
+        expect(hub.pendingLogin.value, isNull);
+      },
+    );
 
     testWidgets('z otwartym kontem: pominięty z komunikatem', (tester) async {
       await pump(tester, store: signedIn());

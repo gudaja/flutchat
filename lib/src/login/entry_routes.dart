@@ -1,8 +1,10 @@
+import 'package:flutchat/src/account_access/invite_flow.dart';
 import 'package:flutchat/src/account_access/invite_page.dart';
 import 'package:flutchat/src/account_access/password_reset_page.dart';
 import 'package:flutchat/src/account_access/registration_page.dart';
 import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/login/login_page.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -29,8 +31,12 @@ Widget login(BuildContext context, GoRouterState state) => LoginPage(
   onResetPassword: () => context.go(_keepNext(state, Routes.passwordReset)),
 );
 
+/// Rejestracja z ekranu zaproszenia dostaje jego token jako sekret (tryb „tylko z sekretnym
+/// adresem”) z [InviteFlow], nie z adresu: na web adres trafia do historii przeglądarki.
 Widget register(BuildContext context, GoRouterState state) => RegistrationPage(
-  secret: state.uri.queryParameters[Routes.secretParam],
+  secret: state.uri.queryParameters[Routes.nextParam] == Routes.invite
+      ? context.read<InviteFlow>().state.accept?.state.link.token
+      : null,
   onBack: () => context.go(_keepNext(state, Routes.login)),
   onSignIn: (user) =>
       context.go(_keepNext(state, Routes.login, {Routes.userParam: user})),
@@ -46,11 +52,8 @@ Widget invite(BuildContext context, GoRouterState state) => InvitePage(
   onSignIn: () => context.go(
     Uri(path: Routes.login, queryParameters: _backToInvite).toString(),
   ),
-  onRegister: (token) => context.go(
-    Uri(
-      path: Routes.register,
-      queryParameters: {..._backToInvite, Routes.secretParam: token},
-    ).toString(),
+  onRegister: (_) => context.go(
+    Uri(path: Routes.register, queryParameters: _backToInvite).toString(),
   ),
   onJoined: (room) => context.go(Routes.room(room.rid)),
   onClose: () => context.go(Routes.rooms),

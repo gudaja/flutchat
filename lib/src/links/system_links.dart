@@ -8,7 +8,7 @@ import 'package:flutchat/src/links/deep_link.dart';
 import 'package:flutchat/src/links/link_hub.dart';
 import 'package:flutchat/src/links/link_queue_cubit.dart';
 import 'package:flutchat/src/links/server_address.dart';
-import 'package:flutchat/src/room/panels/room_panels.dart';
+import 'package:flutchat/src/rooms/room_links.dart';
 import 'package:flutchat/src/server/server_cubit.dart';
 import 'package:flutchat/src/session/account.dart';
 import 'package:flutchat/src/session/session_cubit.dart';
@@ -24,9 +24,6 @@ typedef ExternalUrlLauncher = Future<bool> Function(Uri url);
 
 Future<bool> _launchExternal(Uri url) =>
     launchUrl(url, mode: LaunchMode.externalApplication);
-
-/// Najdłużej czekamy na listę pokoi przy linku z samą nazwą pokoju.
-const _roomListWait = Duration(seconds: 10);
 
 enum _Answer { confirm, reject, stale }
 
@@ -286,16 +283,18 @@ class _SystemLinksState extends State<SystemLinks> {
   }
 
   /// Ekran logowania na [server] (najpierw sprawdzenie serwera, jeśli inny niż wybrany).
-  Future<void> _signInOn(Uri server) async {
+  /// Fałsz, gdy do niego nie doszło (serwer nie odpowiada, konto już otwarte).
+  Future<bool> _signInOn(Uri server) async {
     final current = _server.state.server;
     final ready =
         _server.state.status == ServerStatus.ready &&
         current != null &&
         sameServer(current.baseUrl, server);
     if (!ready) await _server.check(server.toString());
-    if (!mounted || _server.state.status != ServerStatus.ready) return;
-    if (_session.state.status == SessionStatus.loggedIn) return;
+    if (!mounted || _server.state.status != ServerStatus.ready) return false;
+    if (_session.state.status == SessionStatus.loggedIn) return false;
     widget.router.go(Routes.login);
+    return true;
   }
 
   // --- Wykonanie --------------------------------------------------------------
@@ -320,7 +319,13 @@ class _SystemLinksState extends State<SystemLinks> {
           return;
         }
         widget.hub.pendingLogin.value = link;
-        await _signInOn(link.target);
+        if (!await _signInOn(link.target)) {
+          // Token nie czeka w pamięci na późniejszy, ręczny wybór tego serwera.
+          if (identical(widget.hub.pendingLogin.value, link)) {
+            widget.hub.pendingLogin.value = null;
+          }
+          if (mounted) _tell(l10n.linkOpenFailed);
+        }
       case final ConferenceDeepLink link:
         var opened = false;
         try {
@@ -337,62 +342,20 @@ class _SystemLinksState extends State<SystemLinks> {
   Future<void> _openRoom(RoomDeepLink link) async {
     final account = _account;
     if (account == null) return;
-    final l10n = context.l10n;
-    try {
-      final rid = link.rid ?? await _findRoom(account, link);
-      if (!mounted) return;
-      if (rid == null) {
-        _tell(l10n.linkRoomNotFound);
-        return;
-      }
-      var thread = link.threadId;
-      final messageId = link.messageId;
-      if (thread == null && messageId != null) {
-        // Odpowiedź w wątku otwieramy w panelu wątku.
-        thread = (await account.api.message(messageId))?.threadId;
-        if (!mounted) return;
-      }
-      final path = thread == null
-          ? Routes.room(rid)
-          : Routes.roomPanel(rid, RoomPanelIds.thread, thread);
-      widget.router.go(
-        messageId == null ? path : Routes.withMessage(path, messageId),
-      );
-    } on RcException {
-      if (mounted) _tell(l10n.linkOpenFailed);
-    }
-  }
-
-  /// Pokój po nazwie z linku: rozmowa bezpośrednia przez serwer, pozostałe z listy pokoi.
-  Future<String?> _findRoom(Account account, RoomDeepLink link) async {
     final name = link.name;
-    if (name == null || name.isEmpty) return null;
-    if (link.kind == RoomLinkKind.direct) {
-      return account.data.rooms.openDirectMessage([name]);
+    final rid =
+        link.rid ??
+        (name == null ? null : await findLinkedRoom(account, link.kind, name));
+    if (!mounted) return;
+    if (rid == null) {
+      _tell(context.l10n.linkRoomNotFound);
+      return;
     }
-    final List<RoomEntry> rooms;
-    try {
-      rooms = await account.data.rooms.watchRooms().first.timeout(
-        _roomListWait,
-      );
-    } on TimeoutException {
-      return null;
-    }
-    // Nazwa jest unikalna wśród kanałów i grup prywatnych; typ z linku tylko podpowiada
-    // (zdarzają się linki `channel/` do grup prywatnych).
-    final wanted = link.kind == RoomLinkKind.group
-        ? RoomType.privateGroup
-        : RoomType.channel;
-    final matches = [
-      for (final entry in rooms)
-        if (entry.subscription.name == name && entry.type != RoomType.direct)
-          entry,
-    ];
-    for (final entry in matches) {
-      if (entry.type == wanted) return entry.rid;
-    }
-    if (matches.isNotEmpty) return matches.first.rid;
-    return null;
+    // Odpowiedź w wątku, wiadomość usuniętą albo niedostępną rozpoznaje ekran pokoju po
+    // `?msg=` (tak samo jak adres web), więc tu nie pytamy o nią serwera.
+    widget.router.go(
+      roomLinkLocation(rid, messageId: link.messageId, threadId: link.threadId),
+    );
   }
 
   @override
@@ -423,9 +386,10 @@ class _LinkPrompt extends StatelessWidget {
           onPressed: () => Navigator.pop(context, _Answer.reject),
           child: Text(l10n.cancel),
         ),
+        // Bez autofocus: okno wyskakuje samo (link z cudzej strony), a Enter albo spacja
+        // wciśnięte w tej chwili w innym polu nie mogą go potwierdzić.
         RcButton(
           size: RcButtonSize.medium,
-          autofocus: true,
           onPressed: () => Navigator.pop(context, _Answer.confirm),
           child: Text(login ? l10n.linkSignIn : l10n.linkOpen),
         ),

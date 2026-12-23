@@ -138,6 +138,14 @@ class AppLocalizationsPl extends AppLocalizations {
       'Nieprawidłowa nazwa użytkownika lub hasło.';
 
   @override
+  String get loginNotActivated =>
+      'Konto czeka na zatwierdzenie przez administratora. Spróbuj później albo skontaktuj się z administratorem.';
+
+  @override
+  String get loginEmailNotVerified =>
+      'Potwierdź adres e-mail: kliknij link w liście od serwera, potem zaloguj się ponownie.';
+
+  @override
   String get errorInvalidCode => 'Nieprawidłowy kod. Spróbuj ponownie.';
 
   @override
@@ -2655,7 +2663,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get externalLoginCas => 'CAS';
 
   @override
-  String get externalLoginOtherMethod => 'Inna metoda logowania w przeglądarce';
+  String get externalLoginOtherMethod => 'Zaloguj w przeglądarce';
 
   @override
   String get externalLoginWaiting => 'Dokończ logowanie w oknie przeglądarki';
@@ -2731,6 +2739,10 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get usernameTaken => 'Ta nazwa jest zajęta.';
+
+  @override
+  String get usernameRejected =>
+      'Ta nazwa jest zajęta albo niezgodna z zasadami serwera.';
 
   @override
   String get registerTitle => 'Załóż konto';
