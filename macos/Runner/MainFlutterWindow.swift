@@ -10,6 +10,7 @@ class MainFlutterWindow: NSWindow {
 
     RegisterGeneratedPlugins(registry: flutterViewController)
     DesktopChannel.register(with: flutterViewController.engine.binaryMessenger)
+    BackupChannel.register(with: flutterViewController.engine.binaryMessenger)
 
     super.awakeFromNib()
   }
@@ -35,6 +36,31 @@ enum DesktopChannel {
         result(nil)
       default:
         result(FlutterMethodNotImplemented)
+      }
+    }
+  }
+}
+
+/// Kanał flutchat/backup (lib/src/media/backup_exclusion.dart): katalog kopii plików
+/// archiwum poza Time Machine.
+enum BackupChannel {
+  static func register(with messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(name: "flutchat/backup", binaryMessenger: messenger)
+    channel.setMethodCallHandler { call, result in
+      guard call.method == "exclude",
+        let path = (call.arguments as? [String: Any])?["path"] as? String
+      else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      var url = URL(fileURLWithPath: path, isDirectory: true)
+      var values = URLResourceValues()
+      values.isExcludedFromBackup = true
+      do {
+        try url.setResourceValues(values)
+        result(nil)
+      } catch {
+        result(FlutterError(code: "backup", message: error.localizedDescription, details: nil))
       }
     }
   }

@@ -32,27 +32,38 @@ abstract interface class MediaCache {
   /// Błąd zapisu nie trafia do wywołującego: pamięć podręczna jest tylko przyspieszeniem.
   Future<void> write(String key, CachedMedia media);
 
-  /// Usuwa wszystko (po wylogowaniu), także [kept].
+  /// Usuwa wszystko (po wylogowaniu), także [kept] i pliki ze starych miejsc.
   Future<void> wipe();
 
-  /// Kopie plików archiwum (ARC-03) w tej samej pamięci konta; null, gdy pamięć ich nie
+  /// Kopie plików archiwum (ARC-03), usuwane razem z pamięcią konta; null, gdy pamięć ich nie
   /// obsługuje (web, pamięć w RAM).
   KeptFiles? get kept;
 }
 
 /// Pamięć na dysku dla konta [accountKey]: osobny katalog konta w katalogu pamięci podręcznej
-/// aplikacji (Linux: `$XDG_CACHE_HOME` albo `~/.cache`, Windows: `%LOCALAPPDATA%`, pozostałe:
-/// katalog tymczasowy aplikacji). Na web: [MemoryMediaCache] (resztą zajmuje się pamięć
-/// podręczna przeglądarki). [root] zastępuje katalog bazowy (testy, katalog z `path_provider`).
+/// aplikacji, a kopie plików archiwum ([MediaCache.kept]) w trwałym katalogu danych aplikacji,
+/// obok baz kont (`appStoragePaths` w `media_cache_io.dart`: co i gdzie na każdym systemie).
+/// Na web: [MemoryMediaCache] (resztą zajmuje się pamięć podręczna przeglądarki). [root]
+/// i [keptRoot] zastępują katalogi bazowe (testy); z samym [root] kopie są w `<root>/kept`.
 MediaCache openMediaCache(
   String accountKey, {
   String? root,
+  String? keptRoot,
   int maxBytes = defaultMediaCacheBytes,
-}) => platform.openMediaCache(accountKey, root: root, maxBytes: maxBytes);
+}) => platform.openMediaCache(
+  accountKey,
+  root: root,
+  keptRoot: keptRoot,
+  maxBytes: maxBytes,
+);
 
-/// Usuwa pamięć konta bez jej otwierania (np. po wylogowaniu konta, które nie jest otwarte).
-Future<void> wipeMediaCache(String accountKey, {String? root}) =>
-    platform.wipeMediaCache(accountKey, root: root);
+/// Usuwa pamięć i kopie konta bez ich otwierania (np. po wylogowaniu konta, które nie jest
+/// otwarte).
+Future<void> wipeMediaCache(
+  String accountKey, {
+  String? root,
+  String? keptRoot,
+}) => platform.wipeMediaCache(accountKey, root: root, keptRoot: keptRoot);
 
 const defaultMediaCacheBytes = 200 * 1024 * 1024;
 
