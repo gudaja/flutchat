@@ -112,6 +112,22 @@ void main() {
     expect(deps.roomOperations.calls, contains('join pub dobre'));
   });
 
+  testWidgets('pokój usunięty: „nie znaleziono”, nie błąd wczytania', (
+    tester,
+  ) async {
+    deps.roomOperations.errors['fetchRoom'] = const RcApiException(
+      'nie ma',
+      code: 'error-room-not-found',
+    );
+    await pump(tester);
+
+    expect(
+      find.text('Nie znaleziono pokoju albo nie należysz do niego.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Nie udało się'), findsNothing);
+  });
+
   testWidgets('pusta historia: informacja zamiast listy', (tester) async {
     deps.roomOperations.history['pub'] = const [];
     await pump(tester);

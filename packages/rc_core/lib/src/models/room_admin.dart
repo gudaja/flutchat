@@ -46,6 +46,9 @@ abstract final class RoomErrorCodes {
   /// Odebranie właściciela ostatniemu właścicielowi.
   static const removeLastOwner = 'error-remove-last-owner';
 
+  /// Pokój nie istnieje, np. usunięty w trakcie (`rooms.info`).
+  static const notFound = 'error-room-not-found';
+
   /// Zmiana niedozwolona (np. `readOnly` w pokoju broadcast, brak `edit-room`).
   static const actionNotAllowed = 'error-action-not-allowed';
 }
