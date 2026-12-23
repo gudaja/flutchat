@@ -231,11 +231,14 @@ void main() {
     await tester.tap(find.text('Kanały'));
     await tester.pumpAndSettle();
     expect(tile('general'), findsNothing);
+    // Przycisk ze stanem rozwinięcia, a w nim osobny nagłówek.
     expect(
-      tester.getSemantics(find.byType(RcRoomGroupHeader).at(1)),
+      tester.getSemantics(find.text('Kanały')),
+      matchesSemantics(label: 'Kanały', isHeader: true),
+    );
+    expect(
+      tester.getSemantics(find.text('Kanały')).parent,
       matchesSemantics(
-        label: 'Kanały',
-        isHeader: true,
         isButton: true,
         hasExpandedState: true,
         hasTapAction: true,

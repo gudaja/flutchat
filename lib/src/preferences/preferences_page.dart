@@ -74,7 +74,9 @@ class _PreferencesView extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    // Osobny węzeł: bez niego nagłówek i etykiety pól pod nim łączą się w jeden.
                     Semantics(
+                      container: true,
                       header: true,
                       child: Text(
                         l10n.preferencesTitle,
@@ -597,6 +599,7 @@ class _NotificationsSection extends StatelessWidget {
         ),
         if (notifications != null) ...[
           Semantics(
+            container: true,
             header: true,
             child: Text(
               l10n.preferencesThisDevice,

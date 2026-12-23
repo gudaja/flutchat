@@ -59,10 +59,15 @@ void main() {
       ),
     );
     expect(find.byIcon(RcIcons.chevronDown), findsOneWidget);
-    var data = tester
-        .getSemantics(find.byType(RcRoomGroupHeader))
-        .getSemanticsData();
-    expect(data.flagsCollection.isHeader, isTrue);
+    // Nagłówek to osobny węzeł w przycisku: jeden węzeł z obiema rolami przeglądarka
+    // pokazuje jako sam nagłówek, bez stanu rozwinięcia.
+    final heading = tester.getSemantics(find.text('Kanały'));
+    expect(
+      heading,
+      isSemantics(label: 'Kanały', isHeader: true, isButton: false),
+    );
+    var data = heading.parent!.getSemanticsData();
+    expect(data.flagsCollection.isHeader, isFalse);
     expect(data.flagsCollection.isButton, isTrue);
     expect(data.flagsCollection.isExpanded, Tristate.isTrue);
 
@@ -70,9 +75,7 @@ void main() {
     await tester.pump();
     expect(expanded, isFalse);
     expect(find.byIcon(RcIcons.chevronRight), findsOneWidget);
-    data = tester
-        .getSemantics(find.byType(RcRoomGroupHeader))
-        .getSemanticsData();
+    data = tester.getSemantics(find.text('Kanały')).parent!.getSemanticsData();
     expect(data.flagsCollection.isExpanded, Tristate.isFalse);
 
     await focus(tester, node);

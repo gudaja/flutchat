@@ -9,7 +9,7 @@ import 'package:rc_ui/src/theme/rc_typography.dart';
 /// Nagłówek grupy listy pokoi (`.rcx-sidebar-collapse-group__bar`), np.
 /// „Kanały”, z opcjonalnym zwijaniem.
 ///
-/// Zawsze w palecie nawigacji. Z [onToggle] nagłówek jest przyciskiem ze
+/// Zawsze w palecie nawigacji. Z [onToggle] nagłówek leży w przycisku ze
 /// strzałką i stanem rozwinięcia dla czytnika ekranu; bez niego to sam tekst.
 class RcRoomGroupHeader extends StatelessWidget {
   const RcRoomGroupHeader({
@@ -28,25 +28,21 @@ class RcRoomGroupHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final toggle = onToggle;
-    // Jeden węzeł dla czytnika: nagłówek, przycisk i stan rozwinięcia.
+    // Przycisk ze stanem rozwinięcia, a w nim osobny nagłówek: węzeł z obiema rolami
+    // przeglądarka dostaje jako sam nagłówek, bez przycisku i stanu.
     return RcNavScope(
-      child: MergeSemantics(
-        child: Semantics(
-          header: true,
-          expanded: toggle == null ? null : expanded,
-          child: toggle == null
-              ? Builder(
-                  builder: (context) =>
-                      _visual(context, const RcInteraction(enabled: false)),
-                )
-              : RcTapTarget(
-                  onTap: toggle,
-                  focusNode: focusNode,
-                  expandHitArea: false,
-                  builder: _visual,
-                ),
-        ),
-      ),
+      child: toggle == null
+          ? Builder(
+              builder: (context) =>
+                  _visual(context, const RcInteraction(enabled: false)),
+            )
+          : RcTapTarget(
+              onTap: toggle,
+              focusNode: focusNode,
+              expandHitArea: false,
+              builder: (context, state) =>
+                  Semantics(expanded: expanded, child: _visual(context, state)),
+            ),
     );
   }
 
@@ -73,11 +69,15 @@ class RcRoomGroupHeader extends StatelessWidget {
         child: Row(
           children: [
             Flexible(
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: RcTypography.of(context).c1.copyWith(color: color),
+              child: Semantics(
+                container: true,
+                header: true,
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: RcTypography.of(context).c1.copyWith(color: color),
+                ),
               ),
             ),
             if (onToggle != null) ...[
