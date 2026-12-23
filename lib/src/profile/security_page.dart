@@ -453,10 +453,12 @@ class _TotpEnrollment extends StatefulWidget {
 
 class _TotpEnrollmentState extends State<_TotpEnrollment> {
   final _code = TextEditingController();
+  final _focus = FocusNode();
 
   @override
   void dispose() {
     _code.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
@@ -466,9 +468,12 @@ class _TotpEnrollmentState extends State<_TotpEnrollment> {
     if (mounted) showNotice(context, l10n.accountCopied);
   }
 
-  void _verify() {
+  Future<void> _verify() async {
     if (_code.text.trim().isEmpty) return;
-    unawaited(context.read<TwoFactorCubit>().verifyTotp(_code.text));
+    final cubit = context.read<TwoFactorCubit>();
+    await cubit.verifyTotp(_code.text);
+    // Enter zdejmuje fokus z pola; po złym kodzie wraca on do niego.
+    if (mounted && cubit.state.invalidCode) _focus.requestFocus();
   }
 
   @override
@@ -523,6 +528,7 @@ class _TotpEnrollmentState extends State<_TotpEnrollment> {
         SizedBox(height: m.spacing(16)),
         RcTextField(
           controller: _code,
+          focusNode: _focus,
           label: l10n.accountTotpCode,
           errorText: state.invalidCode ? l10n.errorInvalidCode : null,
           description: l10n.accountTotpOtherSessions,
@@ -531,7 +537,7 @@ class _TotpEnrollmentState extends State<_TotpEnrollment> {
           keyboardType: TextInputType.number,
           autofillHints: const [AutofillHints.oneTimeCode],
           textInputAction: TextInputAction.done,
-          onSubmitted: (_) => _verify(),
+          onSubmitted: (_) => unawaited(_verify()),
         ),
         SizedBox(height: m.spacing(8)),
         Wrap(

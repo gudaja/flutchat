@@ -69,17 +69,23 @@ class _SecondFactorDialog extends StatefulWidget {
 
 class _SecondFactorDialogState extends State<_SecondFactorDialog> {
   final _input = TextEditingController();
+  final _focus = FocusNode();
 
   @override
   void didUpdateWidget(_SecondFactorDialog old) {
     super.didUpdateWidget(old);
-    // Zły kod: pole od nowa, bez starego wpisu.
-    if (widget.prompt.invalidCode && !old.prompt.invalidCode) _input.clear();
+    // Nowa prośba to odpowiedź serwera, po której okno zostaje: zły kod znika z pola,
+    // a fokus, który Enter zdjął, wraca do niego.
+    if (!identical(widget.prompt, old.prompt)) {
+      if (widget.prompt.invalidCode) _input.clear();
+      _focus.requestFocus();
+    }
   }
 
   @override
   void dispose() {
     _input.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
@@ -146,6 +152,7 @@ class _SecondFactorDialogState extends State<_SecondFactorDialog> {
           if (password)
             RcPasswordField(
               controller: _input,
+              focusNode: _focus,
               label: l10n.loginPasswordLabel,
               showLabel: l10n.loginShowPassword,
               hideLabel: l10n.loginHidePassword,
@@ -157,6 +164,7 @@ class _SecondFactorDialogState extends State<_SecondFactorDialog> {
           else
             RcTextField(
               controller: _input,
+              focusNode: _focus,
               label: l10n.twoFactorCodeLabel,
               errorText: error,
               autofocus: true,
@@ -374,11 +382,13 @@ class DeleteAccountDialog extends StatefulWidget {
 
 class _DeleteAccountDialogState extends State<DeleteAccountDialog> {
   final _credential = TextEditingController();
+  final _focus = FocusNode();
   String? _error;
 
   @override
   void dispose() {
     _credential.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
@@ -399,8 +409,11 @@ class _DeleteAccountDialogState extends State<DeleteAccountDialog> {
               ? l10n.accountDeleteInvalidPassword
               : l10n.accountDeleteInvalidUsername,
         );
+        // Enter zdejmuje fokus z pola; po błędzie wraca on do niego.
+        _focus.requestFocus();
       case DeleteFailed(:final failure):
         setState(() => _error = failureMessage(l10n, failure));
+        _focus.requestFocus();
     }
   }
 
@@ -444,6 +457,7 @@ class _DeleteAccountDialogState extends State<DeleteAccountDialog> {
             if (widget.hasPassword)
               RcPasswordField(
                 controller: _credential,
+                focusNode: _focus,
                 label: label,
                 isRequired: true,
                 showLabel: l10n.loginShowPassword,
@@ -457,6 +471,7 @@ class _DeleteAccountDialogState extends State<DeleteAccountDialog> {
             else
               RcTextField(
                 controller: _credential,
+                focusNode: _focus,
                 label: label,
                 isRequired: true,
                 errorText: _error,

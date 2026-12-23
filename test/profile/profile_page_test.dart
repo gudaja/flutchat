@@ -105,6 +105,43 @@ void main() {
     expect(find.text('Zapisano zmiany.'), findsOneWidget);
   });
 
+  testWidgets('zły kod w oknie drugiego składnika: pole puste i z fokusem', (
+    tester,
+  ) async {
+    deps.rest.onUpdate = (change, code) {
+      if (code?.code == '123456') {
+        return applyChange(deps.rest.current, change);
+      }
+      throw twoFactorRequired(TwoFactorMethod.totp, invalid: code != null);
+    };
+    await open(tester);
+    await tester.enterText(_input('E-mail'), 'nowy@example.com');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Zapisz zmiany'));
+    await tester.pumpAndSettle();
+
+    final code = find.descendant(
+      of: find.byType(RcModal),
+      matching: find.byType(EditableText),
+    );
+    EditableText field() => tester.widget<EditableText>(code);
+    // Enter zdejmuje fokus z pola; po każdym złym kodzie wraca do niego, a pole jest puste.
+    for (final wrong in ['000000', '111111']) {
+      await tester.enterText(code, wrong);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(find.text('Nieprawidłowy kod. Spróbuj ponownie.'), findsOneWidget);
+      expect(field().controller.text, isEmpty, reason: wrong);
+      expect(field().focusNode.hasFocus, isTrue, reason: wrong);
+    }
+
+    await tester.enterText(code, '123456');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(find.byType(RcModal), findsNothing);
+    expect(deps.rest.updates.last.value.email, 'nowy@example.com');
+  });
+
   testWidgets('pola zablokowane przez serwer są wyłączone z opisem', (
     tester,
   ) async {
@@ -288,6 +325,31 @@ void main() {
       expect(find.byType(RcModal), findsNothing);
     },
   );
+
+  testWidgets('usunięcie konta: po złym haśle fokus wraca do pola', (
+    tester,
+  ) async {
+    deps.own.deleteResults.add(
+      const RcApiException(
+        'error-invalid-password',
+        code: 'error-invalid-password',
+      ),
+    );
+    await open(tester);
+    await tapVisible(tester, find.text('Usuń moje konto'));
+    await tester.pumpAndSettle();
+    final password = find.descendant(
+      of: find.byType(RcPasswordField),
+      matching: find.byType(EditableText),
+    );
+
+    await tester.enterText(password, 'zle');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Nieprawidłowe hasło.'), findsOneWidget);
+    expect(tester.widget<EditableText>(password).focusNode.hasFocus, isTrue);
+  });
 
   testWidgets('niezapisane zmiany: pytanie przed wyjściem', (tester) async {
     await open(tester);

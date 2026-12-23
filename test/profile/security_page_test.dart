@@ -124,6 +124,11 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
     expect(find.text('Nieprawidłowy kod. Spróbuj ponownie.'), findsOneWidget);
+    // Enter zdjął fokus z pola; po złym kodzie wraca, żeby od razu wpisać następny.
+    expect(
+      tester.widget<EditableText>(_code('Kod z aplikacji')).focusNode.hasFocus,
+      isTrue,
+    );
 
     await tester.enterText(_code('Kod z aplikacji'), '123456');
     await tester.testTextInput.receiveAction(TextInputAction.done);
