@@ -911,7 +911,7 @@
   "@externalLoginContinueWith": {"placeholders": {"service": {"type": "String"}}},
   "externalLoginSaml": "single sign-on (SAML)",
   "externalLoginCas": "CAS",
-  "externalLoginOtherMethod": "Other sign-in method in browser",
+  "externalLoginOtherMethod": "Sign in with browser",
   "externalLoginWaiting": "Finish signing in in the browser window",
   "externalLoginWaitingHint": "You'll come back here automatically after signing in.",
   "externalLoginAbort": "Stop",

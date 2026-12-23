@@ -4508,7 +4508,7 @@ abstract class AppLocalizations {
   /// No description provided for @externalLoginOtherMethod.
   ///
   /// In pl, this message translates to:
-  /// **'Inna metoda logowania w przeglądarce'**
+  /// **'Zaloguj w przeglądarce'**
   String get externalLoginOtherMethod;
 
   /// No description provided for @externalLoginWaiting.

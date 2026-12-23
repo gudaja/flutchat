@@ -2663,7 +2663,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get externalLoginCas => 'CAS';
 
   @override
-  String get externalLoginOtherMethod => 'Inna metoda logowania w przeglądarce';
+  String get externalLoginOtherMethod => 'Zaloguj w przeglądarce';
 
   @override
   String get externalLoginWaiting => 'Dokończ logowanie w oknie przeglądarki';

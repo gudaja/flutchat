@@ -58,7 +58,7 @@ void main() {
   }
 
   Finder button(String text) => find.widgetWithText(RcButton, text);
-  final other = button('Inna metoda logowania w przeglądarce');
+  final other = button('Zaloguj w przeglądarce');
 
   Future<void> tapVisible(WidgetTester tester, Finder finder) async {
     await tester.ensureVisible(finder);

@@ -2627,7 +2627,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get externalLoginCas => 'CAS';
 
   @override
-  String get externalLoginOtherMethod => 'Other sign-in method in browser';
+  String get externalLoginOtherMethod => 'Sign in with browser';
 
   @override
   String get externalLoginWaiting => 'Finish signing in in the browser window';
