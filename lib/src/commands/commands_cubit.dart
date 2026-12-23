@@ -492,8 +492,15 @@ class CommandsCubit extends Cubit<CommandsState> {
     _clearInput();
     try {
       await _api.runCommandPreview(call, item);
-    } on RcException {
-      if (!_closing) _notice(CommandTextKeys.commandFailed, preview.command);
+    } on RcException catch (error) {
+      if (!_closing) {
+        _notice(
+          error is RcNetworkException
+              ? CommandTextKeys.commandUncertain
+              : CommandTextKeys.commandFailed,
+          preview.command,
+        );
+      }
     }
     return const CommandHandled();
   }

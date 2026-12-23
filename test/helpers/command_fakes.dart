@@ -14,6 +14,7 @@ class FakeCommandsApi implements RcCommandsApi {
   final appsLoaded = <bool>[];
   Exception? listError;
   Exception? runError;
+  Exception? previewRunError;
 
   /// Gdy prawda, każde `runCommand` czeka na swój Completer z [runHolds].
   bool holdRuns = false;
@@ -64,6 +65,7 @@ class FakeCommandsApi implements RcCommandsApi {
     CommandPreviewItem item,
   ) async {
     previewRuns.add((call, item));
+    if (previewRunError case final error?) throw error;
   }
 }
 

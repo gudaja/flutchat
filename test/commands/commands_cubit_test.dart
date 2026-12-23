@@ -163,6 +163,29 @@ void main() {
       expect(c.state.preview, isNull);
     });
 
+    test('błąd sieci przy wyborze z podglądu: wynik niepewny', () async {
+      api.previewRunError = const RcNetworkException('zerwane połączenie');
+      final c = cubit();
+      await c.load();
+      c.textChanged('/giphy kot');
+      clock.advance(const Duration(milliseconds: 300));
+      const item = CommandPreviewItem(
+        id: 'g1',
+        type: CommandPreviewType.image,
+        value: 'https://chat.example.com/1.gif',
+      );
+      api.previewReplies.single.complete(
+        const CommandPreview(i18nTitle: 'Giphy', items: [item]),
+      );
+      await pumpEventQueue();
+      expect(await c.selectPreviewItem(item), const CommandHandled());
+      expect(
+        c.state.ephemeral.single.text,
+        const CommandTexts('en')
+            .translate(CommandTextKeys.commandUncertain, {'command': 'giphy'}),
+      );
+    });
+
     test('komenda bez podglądu nie pyta serwera', () async {
       final c = cubit();
       await c.load();
