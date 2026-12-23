@@ -545,6 +545,9 @@ class _AccountRuntime {
         sound: createSoundPlayer(account.session.baseUrl),
         drawAttention: n.drawAttention,
         texts: n.texts.value,
+        // Wiadomości z czasu przerwy w połączeniu, gdy aplikacja jest w tle.
+        connection: account.realtime.statusChanges,
+        missedMark: n.missedMark(account.session.accountKey),
       );
       void unread() => _update(summary.copyWith(unread: center.unread.value));
       center.unread.addListener(unread);
