@@ -213,6 +213,17 @@ class SyncedMessageOperations implements MessageOperations {
     String? reply,
     List<String> users = const [],
   }) => guard(() async {
+    if (reply != null &&
+        reply.isNotEmpty &&
+        ((await _store.room(parentRid))?.encrypted ?? false)) {
+      // Pierwsza wiadomość dyskusji idzie jawnie (`reply`), więc w pokoju szyfrowanym nie
+      // wychodzi wcale: klient web wyłącza to pole, a serwer 9.x odrzuca je tym kodem, ale
+      // dopiero po otrzymaniu treści (starszy albo zmieniony serwer może ją zapisać).
+      throw const RcApiException(
+        'Encrypted discussions must not receive an initial reply.',
+        code: 'error-invalid-arguments',
+      );
+    }
     final room = await _rest.createDiscussion(
       parentRid: parentRid,
       name: name,
