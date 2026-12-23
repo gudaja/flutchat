@@ -4,6 +4,7 @@ import 'package:flutchat/src/app/failures.dart';
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/room_info/panel_parts.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_ui/rc_ui.dart';
@@ -13,6 +14,83 @@ bool get appleShortcuts => switch (defaultTargetPlatform) {
   TargetPlatform.macOS || TargetPlatform.iOS => true,
   _ => false,
 };
+
+/// Czy pokazywać podpowiedzi skrótów klawiszowych („Szukaj pokoju (Ctrl+K)”, „Skróty
+/// klawiszowe” w menu konta): na komputerze (także w przeglądarce) zawsze, na telefonie
+/// i tablecie dopiero po klawiszu z klawiatury fizycznej. Klawiatura ekranowa wpisuje tekst
+/// bez zdarzeń klawiszy, a jako klawisze wysyła najwyżej Enter, Backspace i strzałki, więc
+/// liczą się litery, cyfry, Tab, Esc, klawisze funkcyjne i z Ctrl, Alt albo ⌘.
+final class KeyboardHints extends ChangeNotifier
+    implements ValueListenable<bool> {
+  KeyboardHints({this._platform, HardwareKeyboard? keyboard})
+    : _keyboard = keyboard ?? HardwareKeyboard.instance;
+
+  /// Jedno dla aplikacji: raz zauważona klawiatura zostaje do końca działania.
+  static final instance = KeyboardHints();
+
+  final TargetPlatform? _platform;
+  final HardwareKeyboard _keyboard;
+  bool _seen = false;
+
+  @override
+  bool get value => _seen || _desktop(_platform ?? defaultTargetPlatform);
+
+  static bool _desktop(TargetPlatform platform) => switch (platform) {
+    TargetPlatform.linux || TargetPlatform.windows || TargetPlatform.macOS =>
+      true,
+    _ => false,
+  };
+
+  static final _special = {
+    LogicalKeyboardKey.tab,
+    LogicalKeyboardKey.escape,
+    for (var i = 0; i < 12; i++)
+      LogicalKeyboardKey(LogicalKeyboardKey.f1.keyId + i),
+  };
+
+  bool _onKey(KeyEvent event) {
+    if (_seen || event is! KeyDownEvent) return false;
+    final character = event.character;
+    final physical =
+        _special.contains(event.logicalKey) ||
+        _keyboard.isControlPressed ||
+        _keyboard.isAltPressed ||
+        _keyboard.isMetaPressed ||
+        (character != null &&
+            character.length == 1 &&
+            RegExp(r'[\p{L}\p{N}]', unicode: true).hasMatch(character));
+    if (physical) {
+      _seen = true;
+      notifyListeners();
+    }
+    return false;
+  }
+
+  /// Klawisze słucha, dopóki ktoś słucha podpowiedzi.
+  @override
+  void addListener(VoidCallback listener) {
+    super.addListener(listener);
+    _keyboard
+      ..removeHandler(_onKey)
+      ..addHandler(_onKey);
+  }
+
+  @override
+  void removeListener(VoidCallback listener) {
+    super.removeListener(listener);
+    if (!hasListeners) _keyboard.removeHandler(_onKey);
+  }
+
+  /// Testy: jak przed pierwszym klawiszem.
+  @visibleForTesting
+  void debugReset() => _seen = false;
+
+  @override
+  void dispose() {
+    _keyboard.removeHandler(_onKey);
+    super.dispose();
+  }
+}
 
 /// Okno skrótów klawiszowych (`KeyboardShortcutsModal` oryginału).
 Future<void> showKeyboardShortcuts(BuildContext context) => showRcModal<void>(

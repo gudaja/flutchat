@@ -218,6 +218,7 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
   @override
   void initState() {
     super.initState();
+    KeyboardHints.instance.addListener(_keyboardChanged);
     // Słuchacz niżej widzi tylko zmiany, a lista mogła być już wczytana.
     context.read<RoomListPeersCubit>().track(
       context.read<RoomListCubit>().state.rooms,
@@ -237,10 +238,13 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
 
   @override
   void dispose() {
+    KeyboardHints.instance.removeListener(_keyboardChanged);
     _query.dispose();
     _searchFocus.dispose();
     super.dispose();
   }
+
+  void _keyboardChanged() => setState(() {});
 
   void _open(String rid) {
     setState(() => _drawerOpen = false);
@@ -363,12 +367,15 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
     // Pole szukania jest w górnym pasku: z fokusem w nim pasek zostaje.
     final crowded = keyboardCrowded(context) && !_searchFocus.hasFocus;
     final apple = appleShortcuts;
+    final hints = KeyboardHints.instance.value;
     final search = RcSearchField(
       controller: _query,
       focusNode: _searchFocus,
       size: RcTextFieldSize.small,
       label: l10n.roomsSearch,
-      placeholder: l10n.roomsSearchShortcut(apple ? '⌘K' : 'Ctrl+K'),
+      placeholder: hints
+          ? l10n.roomsSearchShortcut(apple ? '⌘K' : 'Ctrl+K')
+          : l10n.roomsSearch,
       clearLabel: l10n.roomsSearchClear,
       onChanged: _search,
       onSubmitted: (_) => _openFirstResult(),
@@ -528,7 +535,7 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
                                           .startAdding();
                                     },
                                     status: context.read<StatusCubit>(),
-                                    onShortcuts: _shortcuts,
+                                    onShortcuts: hints ? _shortcuts : null,
                                     onPreferenceChange: _savePreferences,
                                     e2ee: widget.account.e2ee,
                                   ),
