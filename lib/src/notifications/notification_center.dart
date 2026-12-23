@@ -105,6 +105,7 @@ class NotificationCenter {
   VisibleConversation? _visible;
   Future<void> _queue = Future.value();
   bool _closed = false;
+  bool _clearOnClose = false;
 
   /// Banery dla ekranu; pokazuje je, gdy aplikacja jest na wierzchu.
   Stream<InAppBanner> get banners => _banners.stream;
@@ -228,7 +229,13 @@ class NotificationCenter {
           count: count,
         ),
       );
-      if (_closed) return;
+      if (_closed) {
+        // Wylogowanie w czasie pokazywania: [close] nie wiedział jeszcze o tym powiadomieniu.
+        if (shown && _clearOnClose) {
+          unawaited(_hub.cancel(notificationIdFor(accountKey, n.rid)));
+        }
+        return;
+      }
       if (shown && _readSince(n.rid, reads)) {
         // Przeczytane w czasie pokazywania: zdjęcie z [_onRooms] mogło przyjść za wcześnie,
         // a później nikt by go już nie zdjął.
@@ -395,6 +402,7 @@ class NotificationCenter {
   Future<void> close({bool clearNotifications = false}) async {
     if (_closed) return;
     _closed = true;
+    _clearOnClose = clearNotifications;
     _unregister();
     _activity.removeListener(_onActivityChanged);
     for (final s in _subscriptions) {

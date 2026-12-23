@@ -467,6 +467,37 @@ void main() {
     });
   });
 
+  group('zamknięcie konta w trakcie pokazywania', () {
+    test('wylogowanie: powiadomienie konta nie zostaje', () async {
+      final h = _Harness();
+      await h.init();
+      final gate = h.platform.showGate = Completer<void>();
+      h.events.add(_event('r1'));
+      await pumpEventQueue();
+      final closing = h.center.close(clearNotifications: true);
+      gate.complete();
+      await closing;
+      await pumpEventQueue();
+      expect(h.platform.shown, hasLength(1));
+      expect(h.platform.visible, isEmpty);
+      await h.hub.close();
+    });
+
+    test('zwykłe zamknięcie: powiadomienie zostaje do kliknięcia', () async {
+      final h = _Harness();
+      await h.init();
+      final gate = h.platform.showGate = Completer<void>();
+      h.events.add(_event('r1'));
+      await pumpEventQueue();
+      final closing = h.center.close();
+      gate.complete();
+      await closing;
+      await pumpEventQueue();
+      expect(h.platform.visible, hasLength(1));
+      await h.hub.close();
+    });
+  });
+
   group('wiadomość usunięta', () {
     test('przed pokazaniem: bez powiadomienia z jej treścią', () async {
       // Bez nazwy użytkownika wzmianka jest nieznana, więc centrum pyta o wiadomość,
