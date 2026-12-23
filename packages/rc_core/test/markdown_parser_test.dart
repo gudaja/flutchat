@@ -131,21 +131,42 @@ void main() {
       ]);
     });
 
-    test('czas bez strefy liczony od podanej daty', () {
+    test('godzina ze strefą liczona od bieżącej daty UTC', () {
       final now = DateTime.utc(2025, 7, 22, 15);
-      expect(markdownToMd('<t:10:30:R>', now: () => now, localTimeIsUtc: true), [
+      expect(markdownToMd('<t:10:30+02:00:R>', now: () => now), [
         _paragraph([
           {
             'type': 'TIMESTAMP',
             'value': {
               'timestamp':
-                  '${DateTime.utc(2025, 7, 22, 10, 30).millisecondsSinceEpoch ~/ 1000}',
+                  '${DateTime.utc(2025, 7, 22, 8, 30).millisecondsSinceEpoch ~/ 1000}',
               'format': 'R',
             },
-            'fallback': [0, 11],
+            'fallback': [0, 17],
           },
         ]),
       ]);
+    });
+
+    test('godzina bez strefy daje 0 jak na serwerze 9.1.2', () {
+      final now = DateTime.utc(2025, 7, 22, 15);
+      for (final (text, format) in [
+        ('<t:10:30:R>', 'R'),
+        ('<t:10:30>', 't'),
+        ('<t:10:30:05:F>', 'F'),
+      ]) {
+        for (final utc in [true, false]) {
+          expect(markdownToMd(text, now: () => now, localTimeIsUtc: utc), [
+            _paragraph([
+              {
+                'type': 'TIMESTAMP',
+                'value': {'timestamp': '0', 'format': format},
+                'fallback': [0, text.length],
+              },
+            ]),
+          ], reason: text);
+        }
+      }
     });
 
     test('tekst ponad limit długości zostaje zwykłym tekstem', () {

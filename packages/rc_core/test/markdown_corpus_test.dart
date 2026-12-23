@@ -8,12 +8,18 @@ import 'package:test/test.dart';
 /// Korpus nagrany na serwerze testowym (Rocket.Chat 9.1.2) skryptem `tool/md_corpus.py`:
 /// tekst, `msg` po zapisie (serwer domyka niedomknięty blok kodu), znacznik czasu i `md`.
 ///
+/// `md_fuzz_regressions.json` to pary z losowego korpusu (`tool/md_fuzz.py`), które wykryły
+/// błąd parsera; pole `found` mówi, jaki.
+///
 /// Serwer działa w strefie UTC, a czas bez strefy (`<t:10:00>`) liczy od bieżącej daty UTC,
 /// dlatego parser dostaje `now` równe chwili wysłania i `localTimeIsUtc`.
 void main() {
-  final file = File('test/fixtures/md_corpus.json');
-  final pairs = (jsonDecode(file.readAsStringSync()) as List<Object?>)
-      .cast<Map<String, Object?>>();
+  final pairs = [
+    for (final name in ['md_corpus.json', 'md_fuzz_regressions.json'])
+      ...(jsonDecode(
+        File('test/fixtures/$name').readAsStringSync(),
+      ) as List<Object?>).cast<Map<String, Object?>>(),
+  ];
 
   test('korpus ma co najmniej 300 par', () {
     expect(pairs.length, greaterThanOrEqualTo(300));

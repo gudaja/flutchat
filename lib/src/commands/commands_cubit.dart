@@ -167,16 +167,25 @@ final class CommandNotHandled extends CommandOutcome {
 
 /// Komenda obsłużona (wykonana albo odrzucona z komunikatem efemerycznym): wyczyścić pole.
 final class CommandHandled extends CommandOutcome {
-  const CommandHandled();
+  const CommandHandled({this.restoreText});
+
+  /// Tekst do wstawienia z powrotem w pole, gdy komenda na pewno się nie wykonała (nieznana,
+  /// bez uprawnienia, odrzucona przez serwer), żeby wpisany tekst nie przepadł. Ekran wstawia
+  /// go tylko, gdy pole jest wciąż puste (użytkownik mógł w tym czasie pisać dalej). Null po
+  /// wykonaniu i po błędzie sieci (wynik niepewny: ponowny Enter mógłby wykonać komendę drugi
+  /// raz).
+  final String? restoreText;
 
   @override
-  bool operator ==(Object other) => other is CommandHandled;
+  bool operator ==(Object other) =>
+      other is CommandHandled && other.restoreText == restoreText;
 
   @override
-  int get hashCode => (CommandHandled).hashCode;
+  int get hashCode => Object.hash(CommandHandled, restoreText);
 
   @override
-  String toString() => 'CommandHandled()';
+  String toString() =>
+      restoreText == null ? 'CommandHandled()' : 'CommandHandled($restoreText)';
 }
 
 /// Komenda klienta ([ClientCommandSend], [ClientCommandOpenRoom]): wyczyścić pole i wykonać.
@@ -264,6 +273,9 @@ class CommandsCubit extends Cubit<CommandsState> {
   var _retries = 0;
   String _text = '';
   bool _closing = false;
+
+  /// Komendy (nazwa i parametry) wysłane do serwera, na które czekamy.
+  final _inFlight = <String>{};
 
   /// Najwięcej podpowiedzi (jak lista web).
   static const maxSuggestions = 11;
@@ -394,16 +406,23 @@ class CommandsCubit extends Cubit<CommandsState> {
     if (!state.enabled || _closing) return const CommandNotHandled();
     final input = parseSlashCommand(closeUnclosedCodeBlock(text.trim()));
     if (input == null) return const CommandNotHandled();
-    final command = _find(input.command);
-    if (command == null && allowUnrecognized) return const CommandNotHandled();
-    _clearInput();
-    if (command == null) {
-      _notice(CommandTextKeys.noSuchCommand, input.command);
-      return const CommandHandled();
+    // Zanim lista komend przyjdzie (albo gdy się nie udała), klient zna tylko wbudowane:
+    // nieznaną nazwę rozstrzyga wtedy serwer, żeby komenda aplikacji nie poszła do pokoju jako
+    // tekst ani nie dostała fałszywego „Brak komendy”.
+    final known = _find(input.command);
+    final listReady = state.status == CommandsListStatus.ready;
+    if (known == null && listReady && allowUnrecognized) {
+      return const CommandNotHandled();
     }
+    _clearInput();
+    if (known == null && listReady) {
+      _notice(CommandTextKeys.noSuchCommand, input.command);
+      return CommandHandled(restoreText: text);
+    }
+    final command = known ?? SlashCommand(command: input.command);
     if (!_allowed(command)) {
       _notice(CommandTextKeys.noPermission, command.command);
-      return const CommandHandled();
+      return CommandHandled(restoreText: text);
     }
     if (command.clientOnly) {
       final action = clientCommandAction(command.command, input.params);
@@ -411,6 +430,10 @@ class CommandsCubit extends Cubit<CommandsState> {
           ? const CommandHandled()
           : CommandClientAction(action);
     }
+    // Pole pisania czyści się dopiero po zakończeniu submit: ponowne wysłanie tej samej
+    // komendy w tym czasie (drugi Enter) nie może wykonać jej drugi raz.
+    final key = '${command.command} ${input.params}';
+    if (!_inFlight.add(key)) return const CommandHandled();
     final call = SlashCommandCall(
       command: command.command,
       params: input.params,
@@ -430,8 +453,23 @@ class CommandsCubit extends Cubit<CommandsState> {
         if (app) emit(state.copyWith(running: false));
         return CommandClientAction(clientCommandAction('open', input.params)!);
       }
+      if (known == null &&
+          error is RcApiException &&
+          error.message.contains(CommandErrorMessages.notFound)) {
+        if (allowUnrecognized) return const CommandNotHandled();
+        _notice(CommandTextKeys.noSuchCommand, input.command);
+        return CommandHandled(restoreText: text);
+      }
+      // Przy błędzie sieci serwer mógł komendę wykonać (odpowiedź nie dotarła), a komendy nie
+      // są idempotentne: użytkownik musi wiedzieć, że wynik jest niepewny.
+      if (error is RcNetworkException) {
+        _notice(CommandTextKeys.commandUncertain, command.command);
+        return const CommandHandled();
+      }
       _notice(CommandTextKeys.commandFailed, command.command);
+      return CommandHandled(restoreText: text);
     } finally {
+      _inFlight.remove(key);
       if (app && !_closing) emit(state.copyWith(running: false));
     }
     return const CommandHandled();
@@ -454,8 +492,15 @@ class CommandsCubit extends Cubit<CommandsState> {
     _clearInput();
     try {
       await _api.runCommandPreview(call, item);
-    } on RcException {
-      if (!_closing) _notice(CommandTextKeys.commandFailed, preview.command);
+    } on RcException catch (error) {
+      if (!_closing) {
+        _notice(
+          error is RcNetworkException
+              ? CommandTextKeys.commandUncertain
+              : CommandTextKeys.commandFailed,
+          preview.command,
+        );
+      }
     }
     return const CommandHandled();
   }

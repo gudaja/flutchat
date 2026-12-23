@@ -163,6 +163,29 @@ void main() {
       expect(c.state.preview, isNull);
     });
 
+    test('błąd sieci przy wyborze z podglądu: wynik niepewny', () async {
+      api.previewRunError = const RcNetworkException('zerwane połączenie');
+      final c = cubit();
+      await c.load();
+      c.textChanged('/giphy kot');
+      clock.advance(const Duration(milliseconds: 300));
+      const item = CommandPreviewItem(
+        id: 'g1',
+        type: CommandPreviewType.image,
+        value: 'https://chat.example.com/1.gif',
+      );
+      api.previewReplies.single.complete(
+        const CommandPreview(i18nTitle: 'Giphy', items: [item]),
+      );
+      await pumpEventQueue();
+      expect(await c.selectPreviewItem(item), const CommandHandled());
+      expect(
+        c.state.ephemeral.single.text,
+        const CommandTexts('en')
+            .translate(CommandTextKeys.commandUncertain, {'command': 'giphy'}),
+      );
+    });
+
     test('komenda bez podglądu nie pyta serwera', () async {
       final c = cubit();
       await c.load();
@@ -183,7 +206,11 @@ void main() {
     test('nieznana komenda: komunikat efemeryczny bez wysyłki', () async {
       final c = cubit();
       await c.load();
-      expect(await c.submit('/nie-ma x'), const CommandHandled());
+      // Tekst wraca do pola: literówka w nazwie nie kasuje wpisanej wiadomości.
+      expect(
+        await c.submit('/nie-ma x'),
+        const CommandHandled(restoreText: '/nie-ma x'),
+      );
       expect(api.runs, isEmpty);
       final notice = c.state.ephemeral.single;
       expect(notice.text, contains('nie-ma'));
@@ -203,9 +230,48 @@ void main() {
       },
     );
 
+    test('lista jeszcze niewczytana: nieznana komenda idzie do serwera, nie jako tekst', () async {
+      // Komendy aplikacji klient zna dopiero z commands.list. Zanim lista przyjdzie (albo
+      // gdy się nie udała), `/poll …` nie może trafić do pokoju jako zwykła wiadomość ani
+      // dostać fałszywego „Brak komendy”: rozstrzyga serwer.
+      api.listError = const RcNetworkException('offline');
+      final c = cubit(allowUnrecognized: true);
+      await c.load();
+      expect(c.state.status, CommandsListStatus.failed);
+      expect(await c.submit('/poll czy tak?'), const CommandHandled());
+      expect(api.runs.single.command, 'poll');
+      expect(c.state.ephemeral, isEmpty);
+    });
+
+    test(
+      'lista niewczytana, serwer nie zna komendy: tekst albo „Brak komendy”',
+      () async {
+        api.runError = const RcApiException(
+          'commands.run: HTTP 400: ${CommandErrorMessages.notFound}',
+          statusCode: 400,
+        );
+        final asText = cubit(allowUnrecognized: true);
+        expect(await asText.submit('/nie-ma x'), const CommandNotHandled());
+        expect(asText.state.ephemeral, isEmpty);
+        final notice = cubit();
+        expect(
+          await notice.submit('/nie-ma x'),
+          const CommandHandled(restoreText: '/nie-ma x'),
+        );
+        expect(
+          notice.state.ephemeral.single.text,
+          const CommandTexts('en')
+              .translate(CommandTextKeys.noSuchCommand, {'command': 'nie-ma'}),
+        );
+      },
+    );
+
     test('brak uprawnienia: komunikat, bez wysyłki', () async {
       final c = cubit(hasPermission: (_) => false);
-      expect(await c.submit('/topic x'), const CommandHandled());
+      expect(
+        await c.submit('/topic x'),
+        const CommandHandled(restoreText: '/topic x'),
+      );
       expect(api.runs, isEmpty);
       expect(
         c.state.ephemeral.single.text,
@@ -253,9 +319,66 @@ void main() {
     test('błąd serwera: komunikat efemeryczny', () async {
       api.runError = const RcApiException('HTTP 400', statusCode: 400);
       final c = cubit();
-      expect(await c.submit('/topic x'), const CommandHandled());
+      // Serwer odmówił, więc komenda się nie wykonała: tekst wraca do pola.
+      expect(
+        await c.submit('/topic x'),
+        const CommandHandled(restoreText: '/topic x'),
+      );
       expect(c.state.ephemeral.single.text, contains('topic'));
     });
+
+    test(
+      'błąd sieci: komunikat, że wynik jest niepewny, a nie że się nie udało',
+      () async {
+        // Serwer mógł wykonać komendę przed zerwaniem połączenia; ponowienie wykonałoby ją
+        // drugi raz (komendy nie są idempotentne).
+        api.runError = const RcNetworkException('zerwane połączenie');
+        final c = cubit();
+        // Tekstu nie przywracamy: kolejny Enter wykonałby komendę jeszcze raz.
+        expect(await c.submit('/topic x'), const CommandHandled());
+        expect(
+          c.state.ephemeral.single.text,
+          const CommandTexts(
+            'en',
+          ).translate(CommandTextKeys.commandUncertain, {'command': 'topic'}),
+        );
+        expect(
+          const CommandTexts(
+            'pl',
+          ).translate(CommandTextKeys.commandUncertain, {'command': 'topic'}),
+          allOf(contains('/topic'), contains('Nie wiadomo')),
+        );
+      },
+    );
+
+    test(
+      'ta sama komenda wysłana ponownie w trakcie wykonania idzie raz',
+      () async {
+        // Pole pisania czyści się dopiero po zakończeniu submit, więc drugi Enter w trakcie
+        // wysłałby tę samą komendę jeszcze raz.
+        api.holdRuns = true;
+        final c = cubit();
+        await c.load();
+        final first = c.submit('/poll czy tak?');
+        final second = c.submit('/poll czy tak?');
+        await pumpEventQueue();
+        expect(api.runs, hasLength(1));
+        expect(await second, const CommandHandled());
+        api.runHolds.single.complete();
+        expect(await first, const CommandHandled());
+        final other = c.submit('/poll inna');
+        await pumpEventQueue();
+        expect(api.runs.map((r) => r.params), [' czy tak?', ' inna']);
+        api.runHolds.last.complete();
+        await other;
+        // Po zakończeniu tę samą komendę znów można wykonać.
+        final again = c.submit('/poll czy tak?');
+        await pumpEventQueue();
+        expect(api.runs, hasLength(3));
+        api.runHolds.last.complete();
+        await again;
+      },
+    );
 
     test('/join do pokoju, w którym jestem, otwiera go', () async {
       api.runError = const RcApiException(
