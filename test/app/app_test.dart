@@ -323,6 +323,18 @@ void main() {
       expect(location(tester).path, '/pokoj/dm');
     });
 
+    testWidgets('kanał spoza listy: pokój z wyszukiwarki serwera', (
+      tester,
+    ) async {
+      store = MemorySessionStore([testSession()]);
+      accounts.spotlightRooms = const [
+        Room(id: 'r9', type: RoomType.privateGroup, name: 'obcy'),
+        Room(id: 'r8', type: RoomType.channel, name: 'obcy'),
+      ];
+      await pumpApp(tester, initialLocation: '/channel/obcy?msg=m1');
+      expect(location(tester).path, '/pokoj/r8');
+    });
+
     testWidgets('nieznany kanał: lista pokoi', (tester) async {
       store = MemorySessionStore([testSession()]);
       await pumpApp(tester, initialLocation: '/channel/brak');

@@ -316,6 +316,9 @@ class FakeAccounts {
   /// Odpowiedź serwera na pytanie o obecność.
   Map<String, UserPresence> presence = const {};
 
+  /// Pokoje, które znajduje wyszukiwarka serwera (`spotlight`).
+  List<Room> spotlightRooms = const [];
+
   /// Pliki i awatary serwera (wspólne dla kont).
   final media = FakeMediaClient();
 
@@ -329,6 +332,9 @@ class FakeAccounts {
     when(api.logout).thenAnswer((_) async {});
     when(() => api.presence(any())).thenAnswer((_) async => presence);
     when(api.permissions).thenAnswer((_) async => {});
+    when(() => api.spotlight(any())).thenAnswer(
+      (_) async => (users: const <UserRef>[], rooms: spotlightRooms),
+    );
     final realtime = MockRealtime();
     when(() => realtime.statusChanges)
         .thenAnswer((_) => Stream.value(RealtimeStatus.connected));
