@@ -17,11 +17,13 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/f7-webauth.XXXXXX")
 
 Xvfb "$display" -screen 0 1280x800x24 -nolisten tcp >/dev/null 2>&1 &
 xvfb=$!
-trap 'kill $xvfb 2>/dev/null; rm -rf "$work"' EXIT
+trap 'kill $xvfb 2>/dev/null; rm -rf --one-file-system "$work"' EXIT
 sleep 1
 
 export work bundle
-env -u WAYLAND_DISPLAY GDK_BACKEND=x11 DISPLAY="$display" dbus-run-session -- bash -c '
+mkdir -m 700 "$work/run"
+env -u WAYLAND_DISPLAY GDK_BACKEND=x11 DISPLAY="$display" XDG_RUNTIME_DIR="$work/run" \
+  dbus-run-session --config-file="$root/test/helpers/linux_session_bus.conf" -- bash -c '
 set -uo pipefail
 export FLUTCHAT_WEBAUTH_OUT="$work/out.txt" XDG_DATA_HOME="$work/data" XDG_CACHE_HOME="$work/cache"
 fail=0

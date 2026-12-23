@@ -10,6 +10,8 @@ niejasne decyzje podejmij sam i zapisz w raporcie.
 - Serwer testowy: http://127.0.0.1:3000, hasła w `~/flutchat-server/.env`. Nie zmieniaj jego ustawień globalnych, haseł ani
   danych seed; twórz własne pokoje. Haseł i tokenów nie zapisuj w repo ani w logach.
 - Aplikację uruchamiaj tylko na własnym Xvfb (`env -u WAYLAND_DISPLAY GDK_BACKEND=x11 DISPLAY=:9x`), nigdy na pulpicie.
+  Szyna sesji zawsze z naszej konfiguracji i z własnym `XDG_RUNTIME_DIR`: `dbus-run-session --config-file=test/helpers/linux_session_bus.conf`
+  (zwykłe `dbus-run-session` uruchamia drugi portal dokumentów i odmontowuje katalog portalu na pulpicie użytkownika).
 - Bez `sudo` i `git push`. Zatrzymuj tylko procesy, które sam uruchomiłeś, po PID. Pracuj tylko w swoim worktree.
 - Długie polecenia dziel i uruchamiaj równolegle, każde na pierwszym planie i z limitem do 9 minut.
   Koniec tury kończy sesję, więc nie kończ jej, czekając na coś w tle.
