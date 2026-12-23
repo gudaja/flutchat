@@ -1075,22 +1075,19 @@ extension on DioRestApi {
     return _parse('me', () => UserProfile.fromJson(json));
   }
 
-  /// Kod hasła i TOTP w `currentPassword` (działa bez nagłówków, także w przeglądarce), kod
-  /// e-mail w nagłówkach. Po udanej zmianie profil z `me`: odpowiedź serwera nie ma usług
-  /// (`services`), więc nie wiadomo by z niej, czy konto ma hasło i 2FA.
+  /// Każdy kod w `currentPassword`, bez nagłówków `x-2fa-*`, których CORS serwera nie
+  /// przepuszcza: serwer sprawdza to pole pierwszą włączoną metodą użytkownika (TOTP, potem
+  /// e-mail), a bez nich hasłem, czyli tą samą metodą, o którą prosił w
+  /// [RcTwoFactorRequiredException]. Po udanej zmianie profil z `me`: odpowiedź serwera nie
+  /// ma usług (`services`), więc nie wiadomo by z niej, czy konto ma hasło i 2FA.
   Future<UserProfile> _updateProfile(
     ProfileChange change,
     TwoFactorCode? twoFactor,
   ) async {
-    final inBody = switch (twoFactor?.method) {
-      TwoFactorMethod.password || TwoFactorMethod.totp => twoFactor!.code,
-      _ => null,
-    };
     await _call(
       'POST',
       apiUri(session.baseUrl, 'users.updateOwnBasicInfo'),
-      body: change.toJson(currentPassword: inBody),
-      twoFactor: inBody == null ? twoFactor : null,
+      body: change.toJson(currentPassword: twoFactor?.code),
     );
     return _profile();
   }

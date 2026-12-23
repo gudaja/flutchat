@@ -100,6 +100,52 @@ void main() {
     }
   });
 
+  test('host: znaki sterujące, Unicode, zły port i zdublowane parametry', () {
+    // Takie hosty ekran pokazałby jako „obcy serwer” do potwierdzenia: znaki sterujące
+    // i odwrócenie kierunku tekstu (U+202E) mylą przy czytaniu, a znaki spoza ASCII
+    // (cyrylickie „а”, kropka U+3002) to homografy znanych nazw.
+    const bad = [
+      'https://go.rocket.chat/invite?host=chat.firma.pl%00.evil.pl&path=invite/abc',
+      'https://go.rocket.chat/invite?host=chat.firma.pl%7F&path=invite/abc',
+      'https://go.rocket.chat/invite?host=evil.pl%E2%80%AEchat.firma.pl&path=invite/abc',
+      'https://go.rocket.chat/invite?host=ch%D0%B0t.firma.pl&path=invite/abc',
+      'https://go.rocket.chat/invite?host=chat.firma%E3%80%82pl&path=invite/abc',
+      'https://go.rocket.chat/invite?host=evil.pl%2540chat.firma.pl&path=invite/abc',
+      'https://go.rocket.chat/invite?host=chat.firma.pl;evil.pl&path=invite/abc',
+      'https://go.rocket.chat/invite?host=chat.firma.pl%25&path=invite/abc',
+      'https://go.rocket.chat/invite?host=chat.firma.pl:0&path=invite/abc',
+      'https://go.rocket.chat/invite?host=chat.firma.pl:99999&path=invite/abc',
+      'https://chat.firma.pl%00.evil.pl/invite/abc',
+      'https://chаt.firma.pl/invite/abc',
+      'https://chat.firma.pl。/invite/abc',
+      'https://chat.firma.pl:0/invite/abc',
+      // Inny czytnik mógłby wziąć pierwszy parametr, a my ostatni.
+      'https://go.rocket.chat/invite?host=chat.firma.pl&host=evil.pl&path=invite/abc',
+      'https://go.rocket.chat/invite?host=chat.firma.pl&path=invite/abc&path=invite/x',
+      'rocketchat://invite?host=chat.firma.pl&path=invite/abc&secure=no&secure=yes',
+    ];
+    for (final input in bad) {
+      expect(
+        parseInviteLink(input, knownServers: [company]),
+        isNull,
+        reason: input,
+      );
+    }
+    const good = {
+      'https://go.rocket.chat/invite?host=xn--80ak6aa92e.pl&path=invite/abc':
+          'https://xn--80ak6aa92e.pl',
+      'https://go.rocket.chat/invite?host=10.0.0.5:3000&path=invite/abc':
+          'https://10.0.0.5:3000',
+      'https://go.rocket.chat/invite?host=%5B::1%5D:3000&path=invite/abc':
+          'https://[::1]:3000',
+      'https://chat_wew.firma.pl:65535/invite/abc':
+          'https://chat_wew.firma.pl:65535',
+    };
+    for (final MapEntry(:key, :value) in good.entries) {
+      expect(parseInviteLink(key)?.server, Uri.parse(value), reason: key);
+    }
+  });
+
   test('toString bez tokenu', () {
     final link = parseInviteLink('https://chat.firma.pl/invite/SEKRET');
     expect(link.toString(), isNot(contains('SEKRET')));

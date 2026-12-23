@@ -41,6 +41,23 @@ final class InviteLink {
 
 final _token = RegExp(r'^[A-Za-z0-9_-]+$');
 
+/// Nazwa hosta z samych liter ASCII, cyfr, `-` i `_` (punycode `xn--` też). Bez znaków
+/// sterujących, kodowania `%` i Unicode: homograf znanej nazwy byłby nie do odróżnienia
+/// w oknie z pytaniem o obcy serwer.
+final _hostName = RegExp(
+  r'^[a-z0-9_]([a-z0-9_-]*[a-z0-9_])?(\.[a-z0-9_]([a-z0-9_-]*[a-z0-9_])?)*$',
+);
+
+bool _validHost(String host) {
+  if (_hostName.hasMatch(host)) return true;
+  try {
+    Uri.parseIPv6Address(host);
+    return true;
+  } on FormatException {
+    return false;
+  }
+}
+
 /// Rozpoznaje link zaproszenia; null, gdy to nie jest link zaproszenia albo jest podejrzany.
 ///
 /// Rozpoznawane postacie:
@@ -51,8 +68,9 @@ final _token = RegExp(r'^[A-Za-z0-9_-]+$');
 /// * `https://chat.firma.pl[/podścieżka]/invite/TOKEN` (adres samego serwera).
 ///
 /// Ochrona przed obcym hostem: wynik mówi, czy serwer jest wśród [knownServers]
-/// ([InviteLink.isKnownServer]), a host musi być zwykłą nazwą bez danych logowania
-/// (`user@host`), zapytania i fragmentu. Porównanie z [knownServers] pomija schemat,
+/// ([InviteLink.isKnownServer]), a host musi być zwykłą nazwą ASCII (albo adresem IP) bez
+/// danych logowania (`user@host`), zapytania, fragmentu i znaków spoza nazwy, z portem
+/// 1–65535; parametry `host`, `path` i `secure` nie mogą się powtarzać. Porównanie z [knownServers] pomija schemat,
 /// wielkość liter hosta, domyślny port i końcowy `/`.
 InviteLink? parseInviteLink(
   String input, {
@@ -97,6 +115,11 @@ InviteLink? _fromDeepLink(Uri uri) {
 }
 
 InviteLink? _fromQuery(Uri uri) {
+  // Zdublowany parametr inny czytnik linku mógłby odczytać inaczej (pierwszy zamiast ostatniego).
+  final all = uri.queryParametersAll;
+  if (['host', 'path', 'secure'].any((key) => (all[key]?.length ?? 0) > 1)) {
+    return null;
+  }
   final params = uri.queryParameters;
   final host = params['host'];
   final path = params['path'];
@@ -147,9 +170,14 @@ Uri? _server(String scheme, String host) {
 Uri? _normalize(Uri uri) {
   final segments = uri.pathSegments.where((s) => s.isNotEmpty).toList();
   if (segments.any((s) => s == '.' || s == '..')) return null;
+  final host = uri.host.toLowerCase();
+  if (!_validHost(host) ||
+      (uri.hasPort && (uri.port < 1 || uri.port > 65535))) {
+    return null;
+  }
   return Uri(
     scheme: uri.scheme.toLowerCase(),
-    host: uri.host.toLowerCase(),
+    host: host,
     port: uri.hasPort ? uri.port : null,
     pathSegments: segments.isEmpty ? null : segments,
   );

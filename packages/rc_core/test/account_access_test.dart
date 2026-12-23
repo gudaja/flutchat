@@ -120,6 +120,8 @@ void main() {
     });
     expect(invite.id, 'deGgFe');
     expect(invite.expires, DateTime.utc(2026, 12, 24, 1, 8, 59, 94));
+    // Identyfikator zaproszenia to jego token: nie trafia do logów.
+    expect(invite.toString(), isNot(contains('deGgFe')));
     expect(
       Invite.fromJson(const {'_id': 'x', 'rid': 'r', 'expires': null}).expires,
       isNull,

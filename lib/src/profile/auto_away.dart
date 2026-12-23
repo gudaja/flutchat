@@ -122,19 +122,29 @@ class AutoAwayController {
 
   void _arm() {
     if (_disposed || _timer != null || !_enabled || away) return;
-    final due = _last.add(_limit).difference(_clock.now());
+    final now = _now();
+    final due = _last.add(_limit).difference(now);
     _timer = _clock.timer(due.isNegative ? Duration.zero : due, _check);
   }
 
   void _check() {
     _timer = null;
     if (_disposed || !_enabled || away) return;
-    if (_clock.now().difference(_last) >= _limit) {
+    if (_now().difference(_last) >= _limit) {
       _idle = true;
       _send();
     } else {
       _arm();
     }
+  }
+
+  /// Teraz według zegara ściennego. Zegar cofnięty przed ostatni sygnał (zmiana czasu,
+  /// synchronizacja) przesuwa ostatni sygnał na teraz: inaczej nieobecność spóźniłaby się
+  /// o całe cofnięcie.
+  DateTime _now() {
+    final now = _clock.now();
+    if (now.isBefore(_last)) _last = now;
+    return now;
   }
 
   void _send() => _realtime.setActive(active: !away);
