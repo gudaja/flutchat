@@ -42,7 +42,11 @@ final class CreateRoomState {
     this.submitting = false,
     this.failure,
     this.createdRid,
+    this.team = false,
   });
+
+  /// Zespół zamiast zwykłego pokoju (`create-team`).
+  final bool team;
 
   /// Nazwa jak wpisana.
   final String name;
@@ -72,7 +76,8 @@ final class CreateRoomState {
   bool get effectiveReadOnly => readOnly || broadcast;
 
   /// Czy wolno utworzyć pokój wybranego typu.
-  bool get allowed => rules.canCreate(private: private);
+  bool get allowed =>
+      team ? rules.canCreateTeam : rules.canCreate(private: private);
 
   bool get canSubmit =>
       !submitting &&
@@ -95,6 +100,7 @@ final class CreateRoomState {
     String? Function()? createdRid,
     CreateRoomRules? rules,
   }) => CreateRoomState(
+    team: team,
     name: name ?? this.name,
     nameStatus: nameStatus ?? this.nameStatus,
     private: private ?? this.private,
@@ -112,6 +118,7 @@ final class CreateRoomState {
   @override
   bool operator ==(Object other) =>
       other is CreateRoomState &&
+      other.team == team &&
       other.name == name &&
       other.nameStatus == nameStatus &&
       other.private == private &&
@@ -127,6 +134,7 @@ final class CreateRoomState {
 
   @override
   int get hashCode => Object.hash(
+    team,
     name,
     nameStatus,
     private,
@@ -158,6 +166,7 @@ class CreateRoomCubit extends Cubit<CreateRoomState> {
     ServerSettings settings = const ServerSettings({}),
     Stream<ServerSettings>? settingsChanges,
     this.checkDelay = const Duration(milliseconds: 400),
+    bool team = false,
   }) : _settings = settings,
        super(
          _initial(
@@ -166,6 +175,7 @@ class CreateRoomCubit extends Cubit<CreateRoomState> {
              permissions: permissions?.state ?? Permissions.unknown,
              settings: RoomAdminSettings.from(settings),
            ),
+           team: team,
          ),
        ) {
     _subscriptions.addAll([
@@ -176,9 +186,13 @@ class CreateRoomCubit extends Cubit<CreateRoomState> {
   }
 
   /// Domyślnie grupa prywatna (jak w oryginale), chyba że wolno tylko kanał.
-  static CreateRoomState _initial(CreateRoomRules rules) => CreateRoomState(
+  static CreateRoomState _initial(
+    CreateRoomRules rules, {
+    required bool team,
+  }) => CreateRoomState(
     rules: rules,
-    private: rules.canCreateGroup || !rules.canCreateChannel,
+    team: team,
+    private: team || rules.canCreateGroup || !rules.canCreateChannel,
   );
 
   final Duration checkDelay;
@@ -195,7 +209,8 @@ class CreateRoomCubit extends Cubit<CreateRoomState> {
       settings: state.rules.settings,
     );
     var private = state.private;
-    if (!rules.canCreate(private: private) &&
+    if (!state.team &&
+        !rules.canCreate(private: private) &&
         rules.canCreate(private: !private)) {
       private = !private;
     }
@@ -312,6 +327,7 @@ class CreateRoomCubit extends Cubit<CreateRoomState> {
       broadcast: state.broadcast,
       encrypted: state.encrypted,
       topic: state.topic.trim().isEmpty ? null : state.topic.trim(),
+      team: state.team,
       members: [
         for (final m in state.members)
           if (m.username != null) m.username!,

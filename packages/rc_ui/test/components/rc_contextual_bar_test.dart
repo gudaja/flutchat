@@ -137,6 +137,53 @@ void main() {
     expect(panel.right - button.right, 16);
   });
 
+  testWidgets('Tab przechodzi po całej treści, zanim wejdzie do stopki', (
+    tester,
+  ) async {
+    final fields = [for (var i = 0; i < 6; i++) FocusNode()];
+    final footer = FocusNode();
+    addTearDown(() {
+      for (final node in [...fields, footer]) {
+        node.dispose();
+      }
+    });
+    await tester.pumpWidget(
+      rcApp(
+        RcThemes.light(),
+        _sized(
+          RcContextualBar(
+            title: 'Edycja',
+            footer: RcButton(
+              focusNode: footer,
+              onPressed: () {},
+              child: const Text('Anuluj'),
+            ),
+            // Pole ucięte przez dół listy leży na wysokości stopki.
+            child: ListView(
+              children: [
+                for (final node in fields)
+                  Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: TextField(focusNode: node),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    fields.first.requestFocus();
+    await tester.pumpAndSettle();
+    for (final next in fields.skip(1)) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(next.hasFocus, isTrue);
+    }
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(footer.hasFocus, isTrue);
+  });
+
   for (final scale in [1.5, 2.0]) {
     testWidgets('wąsko 320 i tekst ×$scale bez przepełnienia', (tester) async {
       useFixedView(tester, size: const Size(320, 600));

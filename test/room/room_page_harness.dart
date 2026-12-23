@@ -14,6 +14,7 @@ import 'package:rc_ui/rc_ui.dart';
 
 import '../helpers/fakes.dart';
 import '../helpers/jump_fakes.dart';
+import '../helpers/moderation_fakes.dart';
 import '../helpers/room_admin_fakes.dart' show FakeRoomOperations;
 import '../helpers/thread_fakes.dart';
 import 'fakes.dart';
@@ -95,14 +96,16 @@ final class RoomPageDeps {
     List<Message> messages = const [],
     ServerSettings settings = const ServerSettings({}),
     FakeMessageRepository? repository,
-  }) : data = RoomTestAccount(
+    Session? session,
+  }) : sessionData = session ?? testSession(),
+       data = RoomTestAccount(
          rooms: RecordingRoomRepository(),
          messages: repository,
          settings: settings,
        ) {
     data.rooms.current = rooms ?? [roomEntry()];
     data.messages.timeline = messages;
-    when(() => api.session).thenReturn(testSession());
+    when(() => api.session).thenReturn(sessionData);
     when(() => api.presence(any())).thenAnswer((_) async => presence);
     when(api.permissions).thenAnswer((_) async => permissions);
     // Listy paneli: domyślnie puste.
@@ -168,9 +171,14 @@ final class RoomPageDeps {
       (files: const <RoomFile>[], total: 0);
 
   final RoomTestAccount data;
+
+  /// Sesja konta (domyślnie [testSession], bez ról globalnych).
+  final Session sessionData;
   final realtime = FakeRoomRealtime();
   final api = MockRestApi();
   final operations = FailingMessageOperations();
+  final roomOperations = FakeRoomOperations();
+  final moderation = FakeModerationApi();
   Map<String, UserPresence> presence = const {};
   Map<String, Set<String>> permissions = const {};
   late final SessionCubit session;
@@ -183,9 +191,6 @@ final class RoomPageDeps {
   /// Wątki konta (panel wątku).
   final threadData = FakeThreadRepository();
 
-  /// Operacje na pokojach (pliki pokoju).
-  final roomOperations = FakeRoomOperations();
-
   RecordingRoomRepository get rooms => data.rooms as RecordingRoomRepository;
   Account get account => session.state.account!;
 
@@ -193,7 +198,7 @@ final class RoomPageDeps {
   /// czekałby na zdarzenia, których ona nie obsłuży.
   Future<void> start() async {
     session = SessionCubit(
-      store: MemorySessionStore([testSession()]),
+      store: MemorySessionStore([sessionData]),
       accountFactory: (session, {required onTokenRejected}) async =>
           testAccount(
             api: api,
@@ -204,6 +209,7 @@ final class RoomPageDeps {
             roomOperations: roomOperations,
             commands: commands,
             uiKit: uiKit,
+            moderation: moderation,
           ),
     );
     await session.restore();

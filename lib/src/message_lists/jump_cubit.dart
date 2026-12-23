@@ -231,7 +231,7 @@ class JumpCubit extends Cubit<JumpState> {
 
   /// Oś okna od nowa, np. po zmianie ustawień grupowania.
   void rebuild() {
-    if (state.status == JumpStatus.inWindow) {
+    if (!isClosed && state.status == JumpStatus.inWindow) {
       emit(state.copyWith(items: _build(_messages)));
     }
   }

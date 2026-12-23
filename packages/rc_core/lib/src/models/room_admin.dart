@@ -61,6 +61,7 @@ final class CreateRoomRequest {
     this.encrypted = false,
     this.members = const [],
     this.topic,
+    this.team = false,
   });
 
   final String name;
@@ -81,6 +82,9 @@ final class CreateRoomRequest {
   /// Temat; pusty albo null go pomija.
   final String? topic;
 
+  /// Zespół (`teams.create`) z głównym pokojem tego typu zamiast zwykłego pokoju.
+  final bool team;
+
   @override
   bool operator ==(Object other) =>
       other is CreateRoomRequest &&
@@ -90,7 +94,8 @@ final class CreateRoomRequest {
       other.broadcast == broadcast &&
       other.encrypted == encrypted &&
       _listEquals(other.members, members) &&
-      other.topic == topic;
+      other.topic == topic &&
+      other.team == team;
 
   @override
   int get hashCode => Object.hash(
@@ -101,12 +106,13 @@ final class CreateRoomRequest {
     encrypted,
     Object.hashAll(members),
     topic,
+    team,
   );
 
   @override
   String toString() =>
       'CreateRoomRequest($name, prywatny: $private, ro: $readOnly, '
-      'broadcast: $broadcast, członkowie: ${members.length})';
+      'broadcast: $broadcast, członkowie: ${members.length}, zespół: $team)';
 }
 
 /// Rola w pokoju (`subscription.roles`).
@@ -363,6 +369,7 @@ final class RoomSettingsChange {
     this.private,
     this.joinCode,
     this.encrypted,
+    this.avatar,
   });
 
   final String? name;
@@ -379,6 +386,9 @@ final class RoomSettingsChange {
   final String? joinCode;
   final bool? encrypted;
 
+  /// Nowy awatar jako adres `data:` obrazka; pusty napis przywraca domyślny.
+  final String? avatar;
+
   bool get isEmpty =>
       name == null &&
       topic == null &&
@@ -388,7 +398,8 @@ final class RoomSettingsChange {
       reactWhenReadOnly == null &&
       private == null &&
       joinCode == null &&
-      encrypted == null;
+      encrypted == null &&
+      avatar == null;
 
   /// Pola żądania `rooms.saveRoomSettings` (bez `rid`).
   Json toJson() => {
@@ -401,6 +412,7 @@ final class RoomSettingsChange {
     if (private != null) 'roomType': private! ? 'p' : 'c',
     'joinCode': ?joinCode,
     'encrypted': ?encrypted,
+    if (avatar != null) 'roomAvatar': avatar!.isEmpty ? null : avatar,
   };
 
   @override
@@ -414,7 +426,8 @@ final class RoomSettingsChange {
       other.reactWhenReadOnly == reactWhenReadOnly &&
       other.private == private &&
       other.joinCode == joinCode &&
-      other.encrypted == encrypted;
+      other.encrypted == encrypted &&
+      other.avatar == avatar;
 
   @override
   int get hashCode => Object.hash(
@@ -427,10 +440,13 @@ final class RoomSettingsChange {
     private,
     joinCode,
     encrypted,
+    avatar,
   );
 
+  // Bez treści awatara: to cały obraz.
   @override
-  String toString() => 'RoomSettingsChange(${toJson()})';
+  String toString() =>
+      'RoomSettingsChange(${{...toJson(), if (avatar != null) 'roomAvatar': '${avatar!.length} znaków'}})';
 }
 
 /// Poziom powiadomień (pulpit, push, e-mail).

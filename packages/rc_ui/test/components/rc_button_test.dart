@@ -68,6 +68,28 @@ void main() {
       });
     }
 
+    testWidgets('expand: przycisk na całą szerokość rodzica', (tester) async {
+      await tester.pumpWidget(
+        _app(
+          RcThemes.light(),
+          SizedBox(
+            width: 300,
+            child: RcButton(
+              onPressed: () {},
+              expand: true,
+              child: const Text('Ok'),
+            ),
+          ),
+        ),
+      );
+      expect(tester.getSize(_visual).width, 300);
+      // Tekst zostaje na środku.
+      expect(
+        tester.getCenter(find.text('Ok')).dx,
+        tester.getCenter(_visual).dx,
+      );
+    });
+
     testWidgets('dotyk: wygląd bez zmian, obszar trafienia co najmniej 48', (
       tester,
     ) async {

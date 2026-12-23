@@ -7,6 +7,7 @@ import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_ui/src/components/rc_button.dart';
+import 'package:rc_ui/src/components/rc_tap_target.dart';
 import 'package:rc_ui/src/components/rc_tooltip.dart';
 import 'package:rc_ui/src/message/md_render_context.dart';
 import 'package:rc_ui/src/message/rc_message_hover_toolbar.dart';
@@ -95,9 +96,15 @@ class RcMessageTile extends StatefulWidget {
     this.onMenu,
     this.menuOpen = false,
     this.focusNode,
+    this.onAuthor,
+    this.authorLabel,
     super.key,
   }) : assert(sequential || name != null, 'pełna wiadomość wymaga name'),
-       assert(onMenu == null || menuLabel != null, 'onMenu wymaga menuLabel');
+       assert(onMenu == null || menuLabel != null, 'onMenu wymaga menuLabel'),
+       assert(
+         onAuthor == null || authorLabel != null,
+         'onAuthor wymaga etykiety',
+       );
 
   /// Treść, zwykle `RcMessageBody`.
   final Widget body;
@@ -170,6 +177,11 @@ class RcMessageTile extends StatefulWidget {
 
   /// Węzeł fokusu kafelka (np. do przechodzenia strzałkami po liście).
   final FocusNode? focusNode;
+
+  /// Kliknięcie awatara albo nazwy autora (karta użytkownika); czytnik ekranu dostaje
+  /// akcję [authorLabel].
+  final VoidCallback? onAuthor;
+  final String? authorLabel;
 
   @override
   State<RcMessageTile> createState() => _RcMessageTileState();
@@ -335,6 +347,12 @@ class _RcMessageTileState extends State<RcMessageTile> {
     return KeyEventResult.handled;
   }
 
+  Widget? _authorTap(Widget? child) {
+    final onAuthor = widget.onAuthor;
+    if (child == null || onAuthor == null) return child;
+    return _AuthorTap(onTap: onAuthor, child: child);
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = RcColors.of(context);
@@ -357,6 +375,7 @@ class _RcMessageTileState extends State<RcMessageTile> {
         if (!w.sequential)
           ExcludeSemantics(
             child: _Header(
+              onName: w.onAuthor,
               name: w.name!,
               username: w.username,
               roles: w.roles,
@@ -431,7 +450,7 @@ class _RcMessageTileState extends State<RcMessageTile> {
           child: Align(
             alignment: Alignment.topCenter,
             heightFactor: 1,
-            child: w.avatar,
+            child: _authorTap(w.avatar),
           ),
         ),
       );
@@ -512,6 +531,8 @@ class _RcMessageTileState extends State<RcMessageTile> {
           CustomSemanticsAction(label: a.label): a.onPressed,
         if (menu != null)
           CustomSemanticsAction(label: w.menuLabel!): _menuForTile,
+        if ((w.authorLabel, w.onAuthor) case (final label?, final onAuthor?))
+          CustomSemanticsAction(label: label): onAuthor,
       },
       child: tile,
     );
@@ -588,6 +609,7 @@ TextStyle _timeStyle(RcTypography t, RcMetrics m) =>
 /// elementy przechodzą do kolejnej linii zamiast wychodzić poza wiersz.
 class _Header extends StatelessWidget {
   const _Header({
+    required this.onName,
     required this.name,
     required this.username,
     required this.roles,
@@ -598,6 +620,7 @@ class _Header extends StatelessWidget {
     required this.typography,
   });
 
+  final VoidCallback? onName;
   final String name;
   final String? username;
   final List<String> roles;
@@ -623,7 +646,36 @@ class _Header extends StatelessWidget {
         spacing: m.spacing(4),
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          text(name, _nameStyle(t, m).copyWith(color: c.fontTitlesLabels)),
+          switch (onName) {
+            // Nazwa jest przyciskiem także dla klawiatury, jak w oryginale
+            // (`useButtonPattern`); czytnik ekranu ma akcję kafelka.
+            final onName? => RcTapTarget(
+              onTap: onName,
+              expandHitArea: false,
+              builder: (context, state) => DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(m.radiusSmall),
+                  border: state.focused
+                      ? Border.all(
+                          color: c.strokeHighlight,
+                          width: m.borderDefault,
+                        )
+                      : null,
+                ),
+                child: text(
+                  name,
+                  _nameStyle(t, m).copyWith(
+                    color: c.fontTitlesLabels,
+                    decoration: state.hovered ? TextDecoration.underline : null,
+                  ),
+                ),
+              ),
+            ),
+            null => text(
+              name,
+              _nameStyle(t, m).copyWith(color: c.fontTitlesLabels),
+            ),
+          },
           if (username case final u?)
             text(u, t.p2.copyWith(color: c.fontDefault)),
           for (final r in roles) RcRoleTag(label: r),
@@ -643,6 +695,21 @@ class _Header extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Awatar autora, który otwiera kartę użytkownika myszą i dotykiem (klawiatura ma
+/// nazwę, czytnik ekranu akcję kafelka).
+class _AuthorTap extends StatelessWidget {
+  const _AuthorTap({required this.onTap, required this.child});
+
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+    cursor: SystemMouseCursors.click,
+    child: GestureDetector(onTap: onTap, child: child),
+  );
 }
 
 /// Wiadomość czekająca w kolejce na sieć.

@@ -179,6 +179,10 @@ Future<Account> openAccount(
     threads: data.threads,
     operations: data.operations,
     roomOperations: data.roomOperations,
+    moderation: switch (api) {
+      final RcRoomModerationApi moderation => moderation,
+      _ => null,
+    },
     emojiStore: data,
     // Ustawienia są już wczytane z bazy, więc adresy plików znają CDN serwera.
     openMedia: () => AccountMedia(

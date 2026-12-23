@@ -162,9 +162,15 @@ void main() {
       deps.data.messages.calls.clear();
 
       await tester.tap(find.text('Spróbuj ponownie'));
+      // Pokój otwiera się od nowa po zamknięciu poprzedniego, a anulowanie strumieni
+      // `async*` atrap kończy się dopiero w prawdziwym czasie.
+      for (var i = 0; i < 10; i++) {
+        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+        await tester.pump();
+      }
       await tester.pumpAndSettle();
       expect(find.text('Wiadomość 0'), findsOneWidget);
-      expect(deps.data.messages.calls, contains('open r1'));
+      expect(deps.data.messages.calls.take(2), ['close r1', 'open r1']);
     });
 
     testWidgets('bez prawa pisania: powód zamiast pola', (tester) async {

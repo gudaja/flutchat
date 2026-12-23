@@ -8,6 +8,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:rc_core/rc_core.dart';
 
 import 'media_fakes.dart';
+import 'moderation_fakes.dart';
 import 'room_admin_fakes.dart';
 import 'thread_fakes.dart';
 
@@ -274,6 +275,7 @@ Account testAccount({
   ThreadRepository? threads,
   MessageOperations? operations,
   RoomOperations? roomOperations,
+  RcRoomModerationApi? moderation,
   RcMediaClient? mediaClient,
   MediaCache? mediaCache,
   List<String>? log,
@@ -289,6 +291,7 @@ Account testAccount({
   threads: threads ?? FakeThreadRepository(),
   operations: operations ?? FakeMessageOperations(),
   roomOperations: roomOperations ?? FakeRoomOperations(),
+  moderation: moderation ?? FakeModerationApi(),
   emojiStore: emoji ?? FakeEmojiRepository(),
   openMedia: () =>
       testMedia(api.session, api: api, client: mediaClient, cache: mediaCache),

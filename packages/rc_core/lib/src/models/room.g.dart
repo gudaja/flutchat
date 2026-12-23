@@ -112,77 +112,79 @@ Json? _$JsonConverterToJson<Json, Value>(
   Json? Function(Value value) toJson,
 ) => value == null ? null : toJson(value);
 
-_Subscription _$SubscriptionFromJson(Map<String, dynamic> json) =>
-    _Subscription(
-      id: json['_id'] as String,
-      rid: json['rid'] as String,
-      type: $enumDecode(
-        _$RoomTypeEnumMap,
-        json['t'],
-        unknownValue: RoomType.unknown,
-      ),
-      name: json['name'] as String? ?? '',
-      friendlyName: json['fname'] as String?,
-      open: json['open'] as bool? ?? true,
-      alert: json['alert'] as bool? ?? false,
-      unread: (json['unread'] as num?)?.toInt() ?? 0,
-      userMentions: (json['userMentions'] as num?)?.toInt() ?? 0,
-      groupMentions: (json['groupMentions'] as num?)?.toInt() ?? 0,
-      unreadThreads:
-          (json['tunread'] as List<dynamic>?)
-              ?.map((e) => e as String)
-              .toList() ??
-          const <String>[],
-      unreadThreadMentions:
-          (json['tunreadUser'] as List<dynamic>?)
-              ?.map((e) => e as String)
-              .toList() ??
-          const <String>[],
-      unreadThreadGroupMentions:
-          (json['tunreadGroup'] as List<dynamic>?)
-              ?.map((e) => e as String)
-              .toList() ??
-          const <String>[],
-      favorite: json['f'] as bool? ?? false,
-      roles:
-          (json['roles'] as List<dynamic>?)?.map((e) => e as String).toList() ??
-          const <String>[],
-      hideUnreadStatus: json['hideUnreadStatus'] as bool? ?? false,
-      hideMentionStatus: json['hideMentionStatus'] as bool? ?? false,
-      disableNotifications: json['disableNotifications'] as bool? ?? false,
-      muteGroupMentions: json['muteGroupMentions'] as bool? ?? false,
-      desktopNotifications: json['desktopNotifications'] as String?,
-      mobilePushNotifications: json['mobilePushNotifications'] as String?,
-      emailNotifications: json['emailNotifications'] as String?,
-      audioNotificationValue: json['audioNotificationValue'] as String?,
-      archived: json['archived'] as bool? ?? false,
-      blocked: json['blocked'] as bool? ?? false,
-      blocker: json['blocker'] as bool? ?? false,
-      joinedAt: _$JsonConverterFromJson<Object, DateTime>(
-        json['ts'],
-        const RcDateConverter().fromJson,
-      ),
-      lastSeen: _$JsonConverterFromJson<Object, DateTime>(
-        json['ls'],
-        const RcDateConverter().fromJson,
-      ),
-      lastReply: _$JsonConverterFromJson<Object, DateTime>(
-        json['lr'],
-        const RcDateConverter().fromJson,
-      ),
-      updatedAt: _$JsonConverterFromJson<Object, DateTime>(
-        json['_updatedAt'],
-        const RcDateConverter().fromJson,
-      ),
-      e2eKey: json['E2EKey'] as String?,
-      e2eSuggestedKey: json['E2ESuggestedKey'] as String?,
-      oldRoomKeys: json['oldRoomKeys'] == null
-          ? const <Json>[]
-          : jsonObjectList(json['oldRoomKeys']),
-      suggestedOldRoomKeys: json['suggestedOldRoomKeys'] == null
-          ? const <Json>[]
-          : jsonObjectList(json['suggestedOldRoomKeys']),
-    );
+_Subscription _$SubscriptionFromJson(
+  Map<String, dynamic> json,
+) => _Subscription(
+  id: json['_id'] as String,
+  rid: json['rid'] as String,
+  type: $enumDecode(
+    _$RoomTypeEnumMap,
+    json['t'],
+    unknownValue: RoomType.unknown,
+  ),
+  name: json['name'] as String? ?? '',
+  friendlyName: json['fname'] as String?,
+  open: json['open'] as bool? ?? true,
+  alert: json['alert'] as bool? ?? false,
+  unread: (json['unread'] as num?)?.toInt() ?? 0,
+  userMentions: (json['userMentions'] as num?)?.toInt() ?? 0,
+  groupMentions: (json['groupMentions'] as num?)?.toInt() ?? 0,
+  unreadThreads:
+      (json['tunread'] as List<dynamic>?)?.map((e) => e as String).toList() ??
+      const <String>[],
+  unreadThreadMentions:
+      (json['tunreadUser'] as List<dynamic>?)
+          ?.map((e) => e as String)
+          .toList() ??
+      const <String>[],
+  unreadThreadGroupMentions:
+      (json['tunreadGroup'] as List<dynamic>?)
+          ?.map((e) => e as String)
+          .toList() ??
+      const <String>[],
+  favorite: json['f'] as bool? ?? false,
+  roles:
+      (json['roles'] as List<dynamic>?)?.map((e) => e as String).toList() ??
+      const <String>[],
+  hideUnreadStatus: json['hideUnreadStatus'] as bool? ?? false,
+  hideMentionStatus: json['hideMentionStatus'] as bool? ?? false,
+  disableNotifications: json['disableNotifications'] as bool? ?? false,
+  muteGroupMentions: json['muteGroupMentions'] as bool? ?? false,
+  desktopNotifications: json['desktopNotifications'] as String?,
+  mobilePushNotifications: json['mobilePushNotifications'] as String?,
+  emailNotifications: json['emailNotifications'] as String?,
+  audioNotificationValue: json['audioNotificationValue'] as String?,
+  archived: json['archived'] as bool? ?? false,
+  ignored:
+      (json['ignored'] as List<dynamic>?)?.map((e) => e as String).toList() ??
+      const <String>[],
+  blocked: json['blocked'] as bool? ?? false,
+  blocker: json['blocker'] as bool? ?? false,
+  joinedAt: _$JsonConverterFromJson<Object, DateTime>(
+    json['ts'],
+    const RcDateConverter().fromJson,
+  ),
+  lastSeen: _$JsonConverterFromJson<Object, DateTime>(
+    json['ls'],
+    const RcDateConverter().fromJson,
+  ),
+  lastReply: _$JsonConverterFromJson<Object, DateTime>(
+    json['lr'],
+    const RcDateConverter().fromJson,
+  ),
+  updatedAt: _$JsonConverterFromJson<Object, DateTime>(
+    json['_updatedAt'],
+    const RcDateConverter().fromJson,
+  ),
+  e2eKey: json['E2EKey'] as String?,
+  e2eSuggestedKey: json['E2ESuggestedKey'] as String?,
+  oldRoomKeys: json['oldRoomKeys'] == null
+      ? const <Json>[]
+      : jsonObjectList(json['oldRoomKeys']),
+  suggestedOldRoomKeys: json['suggestedOldRoomKeys'] == null
+      ? const <Json>[]
+      : jsonObjectList(json['suggestedOldRoomKeys']),
+);
 
 Map<String, dynamic> _$SubscriptionToJson(_Subscription instance) =>
     <String, dynamic>{
@@ -210,6 +212,7 @@ Map<String, dynamic> _$SubscriptionToJson(_Subscription instance) =>
       'emailNotifications': ?instance.emailNotifications,
       'audioNotificationValue': ?instance.audioNotificationValue,
       'archived': instance.archived,
+      'ignored': instance.ignored,
       'blocked': instance.blocked,
       'blocker': instance.blocker,
       'ts': ?_$JsonConverterToJson<Object, DateTime>(

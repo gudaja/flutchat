@@ -10,7 +10,13 @@ import 'package:rc_rest/src/urls.dart';
 /// [RcRestApi] na dio dla jednej zalogowanej sesji.
 ///
 /// Uwierzytelnia nagłówkami `X-User-Id` i `X-Auth-Token`. Tokenu nie ma w adresach ani w komunikatach błędów.
-class DioRestApi implements RcRestApi, RcCommandsApi, RcUiKitApi, RcE2eApi {
+class DioRestApi
+    implements
+        RcRestApi,
+        RcCommandsApi,
+        RcUiKitApi,
+        RcE2eApi,
+        RcRoomModerationApi {
   /// [dio] pozwala podać własnego klienta (np. z atrapą adaptera w testach). Bez niego powstaje nowy.
   ///
   /// `onUnauthorized` wywołuje się przy każdym odrzuceniu tokenu poza [logout]; wyjątek i tak leci dalej.
@@ -863,6 +869,7 @@ class DioRestApi implements RcRestApi, RcCommandsApi, RcUiKitApi, RcE2eApi {
   /// (`error-encrypted-private-rooms-enforced`) zamiast utworzyć inną grupę niż w formularzu.
   @override
   Future<Room> createRoom(CreateRoomRequest request) async {
+    if (request.team) return _createTeam(request);
     final endpoint = request.private ? 'groups.create' : 'channels.create';
     final topic = request.topic?.trim();
     final json = await _post(endpoint, {
@@ -1525,6 +1532,125 @@ class DioRestApi implements RcRestApi, RcCommandsApi, RcUiKitApi, RcE2eApi {
       },
     );
     return _parse(endpoint, () => json['message']! as Json);
+  }
+
+  /// Zespół: `teams.create` zwraca sam zespół, więc pokój główny przychodzi z `rooms.info`.
+  Future<Room> _createTeam(CreateRoomRequest request) async {
+    final topic = request.topic?.trim();
+    final json = await _post('teams.create', {
+      'name': request.name,
+      'type': request.private ? 1 : 0,
+      if (request.members.isNotEmpty) 'members': request.members,
+      'room': {
+        'readOnly': request.readOnly || request.broadcast,
+        'extraData': {
+          if (request.broadcast) 'broadcast': true,
+          if (request.private) 'encrypted': request.encrypted,
+          if (topic != null && topic.isNotEmpty) 'topic': topic,
+        },
+      },
+    });
+    final rid = _parse(
+      'teams.create',
+      () => (json['team']! as Json)['roomId']! as String,
+    );
+    return room(rid);
+  }
+
+  // --- Moderacja pokoju i karta użytkownika (RcRoomModerationApi) ------------------------
+
+  @override
+  Future<List<RoomRoleHolder>> roomRoles(String rid) async {
+    final json = await _get('rooms.roles', {'rid': rid});
+    return _parse(
+      'rooms.roles',
+      () => _list(json['roles']).map(RoomRoleHolder.fromJson).toList(),
+    );
+  }
+
+  @override
+  Future<UserInfo> userInfo({String? userId, String? username}) async {
+    if (userId == null && username == null) {
+      throw ArgumentError('Podaj userId albo username');
+    }
+    final json = await _get('users.info', {
+      if (userId != null) 'userId': userId else 'username': username!,
+    });
+    return _parse('users.info', () => UserInfo.fromJson(json['user']! as Json));
+  }
+
+  @override
+  Future<void> setMuted(String rid, String userId, {required bool muted}) =>
+      _post(muted ? 'rooms.muteUser' : 'rooms.unmuteUser', {
+        'roomId': rid,
+        'userId': userId,
+      });
+
+  @override
+  Future<void> setBanned(String rid, String userId, {required bool banned}) =>
+      _post(banned ? 'rooms.banUser' : 'rooms.unbanUser', {
+        'roomId': rid,
+        'userId': userId,
+      });
+
+  @override
+  Future<void> setIgnored(String rid, String userId, {required bool ignored}) =>
+      _get('chat.ignoreUser', {
+        'rid': rid,
+        'userId': userId,
+        'ignore': '$ignored',
+      });
+
+  @override
+  Future<void> setBlocked(String rid, {required bool blocked}) =>
+      _post('im.blockUser', {'roomId': rid, 'block': blocked});
+
+  @override
+  Future<void> reportUser(String userId, String description) => _post(
+    'moderation.reportUser',
+    {'userId': userId, 'description': description},
+  );
+
+  @override
+  Future<void> setArchived(String rid, {required bool archived}) => _post(
+    'rooms.changeArchivationState',
+    {'rid': rid, 'action': archived ? 'archive' : 'unarchive'},
+  );
+
+  @override
+  Future<void> deleteRoom(String rid, {String? teamId}) => teamId == null
+      ? _post('rooms.delete', {'roomId': rid})
+      : _post('teams.delete', {'teamId': teamId});
+
+  @override
+  Future<({List<TeamRoom> rooms, int total})> teamRooms(
+    String teamId, {
+    String filter = '',
+    int offset = 0,
+    int count = 50,
+  }) async {
+    final json = await _get('teams.listRooms', {
+      'teamId': teamId,
+      if (filter.trim().isNotEmpty) 'filter': filter.trim(),
+      ..._page(count, offset),
+    });
+    return _parse('teams.listRooms', () {
+      final rooms = <TeamRoom>[
+        for (final room in _list(json['rooms']))
+          (
+            id: room['_id']! as String,
+            name: (room['fname'] ?? room['name'] ?? '') as String,
+            private: room['t'] == 'p',
+            autoJoin: room['teamDefault'] as bool? ?? false,
+            usersCount: (room['usersCount'] as num?)?.toInt() ?? 0,
+            topic: room['topic'] as String?,
+          ),
+      ];
+      return (
+        rooms: rooms,
+        total: (json['total'] as num?)?.toInt() ?? offset + rooms.length,
+      );
+    });
   }
 }
 

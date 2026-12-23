@@ -611,6 +611,30 @@ abstract class AppLocalizations {
   /// **'{count, plural, one{{count} nowa wiadomość} few{{count} nowe wiadomości} many{{count} nowych wiadomości} other{{count} nowej wiadomości}}'**
   String roomNewMessagesCount(int count);
 
+  /// No description provided for @roomAnnouncementLabel.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ogłoszenie: {text}'**
+  String roomAnnouncementLabel(String text);
+
+  /// No description provided for @roomUserInfoOf.
+  ///
+  /// In pl, this message translates to:
+  /// **'Informacje o {name}'**
+  String roomUserInfoOf(String name);
+
+  /// No description provided for @roomMessageIgnored.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wiadomość zignorowana'**
+  String get roomMessageIgnored;
+
+  /// No description provided for @roomMessageIgnoredLabel.
+  ///
+  /// In pl, this message translates to:
+  /// **'{name}: wiadomość zignorowana'**
+  String roomMessageIgnoredLabel(String name);
+
   /// No description provided for @roomPanelInfo.
   ///
   /// In pl, this message translates to:
@@ -2740,6 +2764,1146 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'Opis pliku (opcjonalnie)'**
   String get uploadDescriptionHint;
+
+  /// No description provided for @roomInfoHide.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ukryj'**
+  String get roomInfoHide;
+
+  /// No description provided for @roomInfoReopen.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pokaż na liście'**
+  String get roomInfoReopen;
+
+  /// No description provided for @roomInfoEdit.
+  ///
+  /// In pl, this message translates to:
+  /// **'Edytuj'**
+  String get roomInfoEdit;
+
+  /// No description provided for @roomInfoLeave.
+  ///
+  /// In pl, this message translates to:
+  /// **'Opuść'**
+  String get roomInfoLeave;
+
+  /// No description provided for @roomInfoArchive.
+  ///
+  /// In pl, this message translates to:
+  /// **'Archiwizuj'**
+  String get roomInfoArchive;
+
+  /// No description provided for @roomInfoUnarchive.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przywróć z archiwum'**
+  String get roomInfoUnarchive;
+
+  /// No description provided for @roomInfoDelete.
+  ///
+  /// In pl, this message translates to:
+  /// **'Usuń'**
+  String get roomInfoDelete;
+
+  /// No description provided for @roomInfoMore.
+  ///
+  /// In pl, this message translates to:
+  /// **'Więcej akcji pokoju'**
+  String get roomInfoMore;
+
+  /// No description provided for @roomInfoHideTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ukryć pokój?'**
+  String get roomInfoHideTitle;
+
+  /// No description provided for @roomInfoHideBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pokój {name} zniknie z listy. Wróci, gdy ktoś napisze albo otworzysz go z katalogu.'**
+  String roomInfoHideBody(String name);
+
+  /// No description provided for @roomInfoLeaveTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Opuścić pokój?'**
+  String get roomInfoLeaveTitle;
+
+  /// No description provided for @roomInfoLeaveBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Czy na pewno chcesz opuścić pokój {name}?'**
+  String roomInfoLeaveBody(String name);
+
+  /// No description provided for @roomInfoArchiveTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zarchiwizować pokój?'**
+  String get roomInfoArchiveTitle;
+
+  /// No description provided for @roomInfoArchiveBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'W pokoju {name} nie będzie można pisać, dopóki nie wróci z archiwum.'**
+  String roomInfoArchiveBody(String name);
+
+  /// No description provided for @roomInfoUnarchiveTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przywrócić pokój z archiwum?'**
+  String get roomInfoUnarchiveTitle;
+
+  /// No description provided for @roomInfoUnarchiveBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'W pokoju {name} znów będzie można pisać.'**
+  String roomInfoUnarchiveBody(String name);
+
+  /// No description provided for @roomInfoDeleteTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Usunąć pokój?'**
+  String get roomInfoDeleteTitle;
+
+  /// No description provided for @roomInfoDeleteBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pokój {name} i wszystkie jego wiadomości zostaną usunięte. Tego nie da się cofnąć.'**
+  String roomInfoDeleteBody(String name);
+
+  /// No description provided for @roomInfoTeamTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Informacje o zespole'**
+  String get roomInfoTeamTitle;
+
+  /// No description provided for @roomInfoDeleteTeamTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Usunąć zespół?'**
+  String get roomInfoDeleteTeamTitle;
+
+  /// No description provided for @roomInfoDeleteTeamBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zespół {name} i wszystkie jego wiadomości zostaną usunięte. Kanały zespołu zostaną odłączone. Tego nie da się cofnąć.'**
+  String roomInfoDeleteTeamBody(String name);
+
+  /// No description provided for @roomInfoLastOwner.
+  ///
+  /// In pl, this message translates to:
+  /// **'Jesteś ostatnim właścicielem. Przed wyjściem nadaj komuś rolę właściciela.'**
+  String get roomInfoLastOwner;
+
+  /// No description provided for @roomInfoArchived.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zarchiwizowany'**
+  String get roomInfoArchived;
+
+  /// No description provided for @roomInfoDescription.
+  ///
+  /// In pl, this message translates to:
+  /// **'Opis'**
+  String get roomInfoDescription;
+
+  /// No description provided for @roomInfoAnnouncement.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ogłoszenie'**
+  String get roomInfoAnnouncement;
+
+  /// No description provided for @roomInfoTopic.
+  ///
+  /// In pl, this message translates to:
+  /// **'Temat'**
+  String get roomInfoTopic;
+
+  /// No description provided for @roomInfoLoadFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się wczytać informacji o pokoju.'**
+  String get roomInfoLoadFailed;
+
+  /// No description provided for @roomEditAvatarUpload.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wgraj awatar'**
+  String get roomEditAvatarUpload;
+
+  /// No description provided for @roomEditAvatarReset.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przywróć domyślny'**
+  String get roomEditAvatarReset;
+
+  /// No description provided for @roomEditName.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nazwa'**
+  String get roomEditName;
+
+  /// No description provided for @roomEditNameRequired.
+  ///
+  /// In pl, this message translates to:
+  /// **'Podaj nazwę'**
+  String get roomEditNameRequired;
+
+  /// No description provided for @roomEditNameTaken.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ta nazwa jest zajęta'**
+  String get roomEditNameTaken;
+
+  /// No description provided for @roomEditNameInvalid.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nazwa zawiera niedozwolone znaki'**
+  String get roomEditNameInvalid;
+
+  /// No description provided for @roomEditTopic.
+  ///
+  /// In pl, this message translates to:
+  /// **'Temat'**
+  String get roomEditTopic;
+
+  /// No description provided for @roomEditAnnouncement.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ogłoszenie'**
+  String get roomEditAnnouncement;
+
+  /// No description provided for @roomEditDescription.
+  ///
+  /// In pl, this message translates to:
+  /// **'Opis'**
+  String get roomEditDescription;
+
+  /// No description provided for @roomEditPrivate.
+  ///
+  /// In pl, this message translates to:
+  /// **'Prywatny'**
+  String get roomEditPrivate;
+
+  /// No description provided for @roomEditPrivateHint.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dołączyć można tylko z zaproszeniem.'**
+  String get roomEditPrivateHint;
+
+  /// No description provided for @roomEditReadOnly.
+  ///
+  /// In pl, this message translates to:
+  /// **'Tylko do odczytu'**
+  String get roomEditReadOnly;
+
+  /// No description provided for @roomEditReadOnlyHint.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pisać mogą tylko osoby z uprawnieniem.'**
+  String get roomEditReadOnlyHint;
+
+  /// No description provided for @roomEditReactWhenReadOnly.
+  ///
+  /// In pl, this message translates to:
+  /// **'Reakcje w trybie tylko do odczytu'**
+  String get roomEditReactWhenReadOnly;
+
+  /// No description provided for @roomEditPassword.
+  ///
+  /// In pl, this message translates to:
+  /// **'Hasło do pokoju'**
+  String get roomEditPassword;
+
+  /// No description provided for @roomEditPasswordKeep.
+  ///
+  /// In pl, this message translates to:
+  /// **'Bez zmian'**
+  String get roomEditPasswordKeep;
+
+  /// No description provided for @roomEditSave.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zapisz'**
+  String get roomEditSave;
+
+  /// No description provided for @roomEditSaved.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zapisano ustawienia pokoju'**
+  String get roomEditSaved;
+
+  /// No description provided for @membersSearch.
+  ///
+  /// In pl, this message translates to:
+  /// **'Szukaj członków'**
+  String get membersSearch;
+
+  /// No description provided for @membersSearchClear.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wyczyść wyszukiwanie'**
+  String get membersSearchClear;
+
+  /// No description provided for @membersStatusFilter.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pokaż'**
+  String get membersStatusFilter;
+
+  /// No description provided for @membersOnline.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dostępni'**
+  String get membersOnline;
+
+  /// No description provided for @membersAll.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wszyscy'**
+  String get membersAll;
+
+  /// No description provided for @membersShowing.
+  ///
+  /// In pl, this message translates to:
+  /// **'Widoczni: {count} z {total}'**
+  String membersShowing(int count, int total);
+
+  /// No description provided for @membersGroupOwners.
+  ///
+  /// In pl, this message translates to:
+  /// **'Właściciele'**
+  String get membersGroupOwners;
+
+  /// No description provided for @membersGroupModerators.
+  ///
+  /// In pl, this message translates to:
+  /// **'Moderatorzy'**
+  String get membersGroupModerators;
+
+  /// No description provided for @membersGroupMembers.
+  ///
+  /// In pl, this message translates to:
+  /// **'Członkowie'**
+  String get membersGroupMembers;
+
+  /// No description provided for @membersEmpty.
+  ///
+  /// In pl, this message translates to:
+  /// **'Brak członków do pokazania'**
+  String get membersEmpty;
+
+  /// No description provided for @membersLoadFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się wczytać członków.'**
+  String get membersLoadFailed;
+
+  /// No description provided for @membersActions.
+  ///
+  /// In pl, this message translates to:
+  /// **'Akcje: {name}'**
+  String membersActions(String name);
+
+  /// No description provided for @membersRoleOwner.
+  ///
+  /// In pl, this message translates to:
+  /// **'Właściciel'**
+  String get membersRoleOwner;
+
+  /// No description provided for @membersRoleModerator.
+  ///
+  /// In pl, this message translates to:
+  /// **'Moderator'**
+  String get membersRoleModerator;
+
+  /// No description provided for @membersRoleLeader.
+  ///
+  /// In pl, this message translates to:
+  /// **'Lider'**
+  String get membersRoleLeader;
+
+  /// No description provided for @membersSetOwner.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nadaj rolę właściciela'**
+  String get membersSetOwner;
+
+  /// No description provided for @membersRemoveOwner.
+  ///
+  /// In pl, this message translates to:
+  /// **'Odbierz rolę właściciela'**
+  String get membersRemoveOwner;
+
+  /// No description provided for @membersSetLeader.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nadaj rolę lidera'**
+  String get membersSetLeader;
+
+  /// No description provided for @membersRemoveLeader.
+  ///
+  /// In pl, this message translates to:
+  /// **'Odbierz rolę lidera'**
+  String get membersRemoveLeader;
+
+  /// No description provided for @membersSetModerator.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nadaj rolę moderatora'**
+  String get membersSetModerator;
+
+  /// No description provided for @membersRemoveModerator.
+  ///
+  /// In pl, this message translates to:
+  /// **'Odbierz rolę moderatora'**
+  String get membersRemoveModerator;
+
+  /// No description provided for @membersIgnore.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ignoruj'**
+  String get membersIgnore;
+
+  /// No description provided for @membersUnignore.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przestań ignorować'**
+  String get membersUnignore;
+
+  /// No description provided for @membersMute.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wycisz'**
+  String get membersMute;
+
+  /// No description provided for @membersUnmute.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pozwól pisać'**
+  String get membersUnmute;
+
+  /// No description provided for @membersRemove.
+  ///
+  /// In pl, this message translates to:
+  /// **'Usuń z pokoju'**
+  String get membersRemove;
+
+  /// No description provided for @membersBan.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zablokuj w pokoju'**
+  String get membersBan;
+
+  /// No description provided for @membersMuteTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wyciszyć użytkownika?'**
+  String get membersMuteTitle;
+
+  /// No description provided for @membersMuteBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'{name} nie będzie mógł pisać w tym pokoju.'**
+  String membersMuteBody(String name);
+
+  /// No description provided for @membersRemoveTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Usunąć z pokoju?'**
+  String get membersRemoveTitle;
+
+  /// No description provided for @membersRemoveBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'{name} zostanie usunięty z pokoju.'**
+  String membersRemoveBody(String name);
+
+  /// No description provided for @membersBanTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zablokować w pokoju?'**
+  String get membersBanTitle;
+
+  /// No description provided for @membersBanBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'{name} zostanie usunięty z pokoju i nie będzie mógł do niego wrócić.'**
+  String membersBanBody(String name);
+
+  /// No description provided for @membersAdd.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dodaj'**
+  String get membersAdd;
+
+  /// No description provided for @membersChooseUsers.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wybierz osoby'**
+  String get membersChooseUsers;
+
+  /// No description provided for @membersAddSelected.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dodaj wybrane'**
+  String get membersAddSelected;
+
+  /// No description provided for @membersAdded.
+  ///
+  /// In pl, this message translates to:
+  /// **'{count, plural, one{Dodano {count} osobę} few{Dodano {count} osoby} many{Dodano {count} osób} other{Dodano {count} osoby}}'**
+  String membersAdded(int count);
+
+  /// No description provided for @membersInviteLink.
+  ///
+  /// In pl, this message translates to:
+  /// **'Link zaproszenia'**
+  String get membersInviteLink;
+
+  /// No description provided for @membersInviteDays.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wygasa po'**
+  String get membersInviteDays;
+
+  /// No description provided for @membersInviteDaysValue.
+  ///
+  /// In pl, this message translates to:
+  /// **'{count, plural, one{{count} dniu} other{{count} dniach}}'**
+  String membersInviteDaysValue(int count);
+
+  /// No description provided for @membersInviteUses.
+  ///
+  /// In pl, this message translates to:
+  /// **'Najwięcej użyć'**
+  String get membersInviteUses;
+
+  /// No description provided for @membersInviteUsesValue.
+  ///
+  /// In pl, this message translates to:
+  /// **'{count, plural, one{{count} użycie} few{{count} użycia} many{{count} użyć} other{{count} użycia}}'**
+  String membersInviteUsesValue(int count);
+
+  /// No description provided for @membersInviteNoLimit.
+  ///
+  /// In pl, this message translates to:
+  /// **'Bez limitu'**
+  String get membersInviteNoLimit;
+
+  /// No description provided for @membersInviteGenerate.
+  ///
+  /// In pl, this message translates to:
+  /// **'Utwórz nowy link'**
+  String get membersInviteGenerate;
+
+  /// No description provided for @membersInviteCopy.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kopiuj link'**
+  String get membersInviteCopy;
+
+  /// No description provided for @membersInviteCopied.
+  ///
+  /// In pl, this message translates to:
+  /// **'Skopiowano link'**
+  String get membersInviteCopied;
+
+  /// No description provided for @membersInviteForever.
+  ///
+  /// In pl, this message translates to:
+  /// **'Link nie wygasa.'**
+  String get membersInviteForever;
+
+  /// No description provided for @membersInviteExpires.
+  ///
+  /// In pl, this message translates to:
+  /// **'{count, plural, one{Link wygaśnie za {count} dzień.} other{Link wygaśnie za {count} dni.}}'**
+  String membersInviteExpires(int count);
+
+  /// No description provided for @userInfoDirect.
+  ///
+  /// In pl, this message translates to:
+  /// **'Napisz'**
+  String get userInfoDirect;
+
+  /// No description provided for @userInfoMention.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wspomnij'**
+  String get userInfoMention;
+
+  /// No description provided for @userInfoMore.
+  ///
+  /// In pl, this message translates to:
+  /// **'Więcej akcji użytkownika'**
+  String get userInfoMore;
+
+  /// No description provided for @userInfoBlocked.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zablokowany'**
+  String get userInfoBlocked;
+
+  /// No description provided for @userInfoBio.
+  ///
+  /// In pl, this message translates to:
+  /// **'O mnie'**
+  String get userInfoBio;
+
+  /// No description provided for @userInfoNickname.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pseudonim'**
+  String get userInfoNickname;
+
+  /// No description provided for @userInfoLocalTime.
+  ///
+  /// In pl, this message translates to:
+  /// **'Czas lokalny'**
+  String get userInfoLocalTime;
+
+  /// No description provided for @userInfoLoadFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się wczytać informacji o użytkowniku.'**
+  String get userInfoLoadFailed;
+
+  /// No description provided for @userInfoBlock.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zablokuj'**
+  String get userInfoBlock;
+
+  /// No description provided for @userInfoUnblock.
+  ///
+  /// In pl, this message translates to:
+  /// **'Odblokuj'**
+  String get userInfoUnblock;
+
+  /// No description provided for @userInfoBlockTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zablokować użytkownika?'**
+  String get userInfoBlockTitle;
+
+  /// No description provided for @userInfoBlockBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'{name} nie będzie mógł pisać do Ciebie w tej rozmowie.'**
+  String userInfoBlockBody(String name);
+
+  /// No description provided for @userInfoReport.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zgłoś'**
+  String get userInfoReport;
+
+  /// No description provided for @userInfoReportTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zgłoś: {name}'**
+  String userInfoReportTitle(String name);
+
+  /// No description provided for @userInfoReportReason.
+  ///
+  /// In pl, this message translates to:
+  /// **'Powód zgłoszenia'**
+  String get userInfoReportReason;
+
+  /// No description provided for @userInfoReported.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zgłoszenie wysłane'**
+  String get userInfoReported;
+
+  /// No description provided for @roomNotifyMute.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wycisz powiadomienia'**
+  String get roomNotifyMute;
+
+  /// No description provided for @roomNotifyMuteHint.
+  ///
+  /// In pl, this message translates to:
+  /// **'Bez powiadomień z tego pokoju.'**
+  String get roomNotifyMuteHint;
+
+  /// No description provided for @roomNotifyMuteGroup.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wycisz @all i @here'**
+  String get roomNotifyMuteGroup;
+
+  /// No description provided for @roomNotifyHideUnread.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ukryj licznik nieprzeczytanych'**
+  String get roomNotifyHideUnread;
+
+  /// No description provided for @roomNotifyHideMentions.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ukryj licznik wzmianek'**
+  String get roomNotifyHideMentions;
+
+  /// No description provided for @roomNotifyDesktop.
+  ///
+  /// In pl, this message translates to:
+  /// **'Komputer'**
+  String get roomNotifyDesktop;
+
+  /// No description provided for @roomNotifyMobile.
+  ///
+  /// In pl, this message translates to:
+  /// **'Telefon'**
+  String get roomNotifyMobile;
+
+  /// No description provided for @roomNotifyEmail.
+  ///
+  /// In pl, this message translates to:
+  /// **'E-mail'**
+  String get roomNotifyEmail;
+
+  /// No description provided for @roomNotifyDefault.
+  ///
+  /// In pl, this message translates to:
+  /// **'Domyślnie'**
+  String get roomNotifyDefault;
+
+  /// No description provided for @roomNotifyAll.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wszystkie wiadomości'**
+  String get roomNotifyAll;
+
+  /// No description provided for @roomNotifyMentions.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wzmianki'**
+  String get roomNotifyMentions;
+
+  /// No description provided for @roomNotifyNothing.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nic'**
+  String get roomNotifyNothing;
+
+  /// No description provided for @roomNotifySave.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zapisz'**
+  String get roomNotifySave;
+
+  /// No description provided for @roomNotifySaved.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zapisano powiadomienia'**
+  String get roomNotifySaved;
+
+  /// No description provided for @roomJoin.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dołącz'**
+  String get roomJoin;
+
+  /// No description provided for @roomJoinHint.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie należysz do tego pokoju.'**
+  String get roomJoinHint;
+
+  /// No description provided for @roomJoinPassword.
+  ///
+  /// In pl, this message translates to:
+  /// **'Hasło do pokoju'**
+  String get roomJoinPassword;
+
+  /// No description provided for @roomJoinWrongPassword.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nieprawidłowe hasło'**
+  String get roomJoinWrongPassword;
+
+  /// No description provided for @roomJoinNotAllowed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie możesz dołączyć do tego pokoju.'**
+  String get roomJoinNotAllowed;
+
+  /// No description provided for @roomJoinNoPreview.
+  ///
+  /// In pl, this message translates to:
+  /// **'Podgląd wiadomości jest wyłączony. Dołącz, aby je zobaczyć.'**
+  String get roomJoinNoPreview;
+
+  /// No description provided for @roomJoinEmpty.
+  ///
+  /// In pl, this message translates to:
+  /// **'W tym pokoju nie ma jeszcze wiadomości.'**
+  String get roomJoinEmpty;
+
+  /// No description provided for @roomJoinLoadOlder.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wczytaj starsze'**
+  String get roomJoinLoadOlder;
+
+  /// No description provided for @roomJoinLoadFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się wczytać podglądu pokoju.'**
+  String get roomJoinLoadFailed;
+
+  /// No description provided for @createNew.
+  ///
+  /// In pl, this message translates to:
+  /// **'Utwórz nowe'**
+  String get createNew;
+
+  /// No description provided for @createDirect.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wiadomość bezpośrednia'**
+  String get createDirect;
+
+  /// No description provided for @createDiscussion.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dyskusja'**
+  String get createDiscussion;
+
+  /// No description provided for @createChannel.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kanał'**
+  String get createChannel;
+
+  /// No description provided for @createTeam.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zespół'**
+  String get createTeam;
+
+  /// No description provided for @createChannelTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Utwórz kanał'**
+  String get createChannelTitle;
+
+  /// No description provided for @createTeamTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Utwórz zespół'**
+  String get createTeamTitle;
+
+  /// No description provided for @createName.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nazwa'**
+  String get createName;
+
+  /// No description provided for @createNameHint.
+  ///
+  /// In pl, this message translates to:
+  /// **'Bez spacji i znaków specjalnych.'**
+  String get createNameHint;
+
+  /// No description provided for @createNameChecking.
+  ///
+  /// In pl, this message translates to:
+  /// **'Sprawdzanie…'**
+  String get createNameChecking;
+
+  /// No description provided for @createNameAvailable.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nazwa dostępna'**
+  String get createNameAvailable;
+
+  /// No description provided for @createNameInvalid.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nazwa zawiera niedozwolone znaki'**
+  String get createNameInvalid;
+
+  /// No description provided for @createNameTaken.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ta nazwa jest zajęta'**
+  String get createNameTaken;
+
+  /// No description provided for @createTopic.
+  ///
+  /// In pl, this message translates to:
+  /// **'Temat'**
+  String get createTopic;
+
+  /// No description provided for @createTopicHint.
+  ///
+  /// In pl, this message translates to:
+  /// **'Widoczny w nagłówku pokoju'**
+  String get createTopicHint;
+
+  /// No description provided for @createMembers.
+  ///
+  /// In pl, this message translates to:
+  /// **'Członkowie'**
+  String get createMembers;
+
+  /// No description provided for @createMembersHint.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dodaj osoby'**
+  String get createMembersHint;
+
+  /// No description provided for @createMembersAdd.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dodaj {name}'**
+  String createMembersAdd(String name);
+
+  /// No description provided for @createMembersRemove.
+  ///
+  /// In pl, this message translates to:
+  /// **'Usuń {name}'**
+  String createMembersRemove(String name);
+
+  /// No description provided for @createPrivate.
+  ///
+  /// In pl, this message translates to:
+  /// **'Prywatny'**
+  String get createPrivate;
+
+  /// No description provided for @createPrivateHint.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dołączyć można tylko z zaproszeniem.'**
+  String get createPrivateHint;
+
+  /// No description provided for @createPublicHint.
+  ///
+  /// In pl, this message translates to:
+  /// **'Każdy może znaleźć i dołączyć.'**
+  String get createPublicHint;
+
+  /// No description provided for @createAdvanced.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ustawienia zaawansowane'**
+  String get createAdvanced;
+
+  /// No description provided for @createReadOnly.
+  ///
+  /// In pl, this message translates to:
+  /// **'Tylko do odczytu'**
+  String get createReadOnly;
+
+  /// No description provided for @createReadOnlyHint.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pisać mogą tylko osoby z uprawnieniem.'**
+  String get createReadOnlyHint;
+
+  /// No description provided for @createBroadcast.
+  ///
+  /// In pl, this message translates to:
+  /// **'Rozgłaszanie'**
+  String get createBroadcast;
+
+  /// No description provided for @createBroadcastHint.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pisać mogą tylko osoby z uprawnieniem; odpowiedzi idą w wiadomości bezpośredniej.'**
+  String get createBroadcastHint;
+
+  /// No description provided for @createEncrypted.
+  ///
+  /// In pl, this message translates to:
+  /// **'Szyfrowanie end-to-end'**
+  String get createEncrypted;
+
+  /// No description provided for @createNotAllowed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie masz uprawnień, aby utworzyć taki pokój.'**
+  String get createNotAllowed;
+
+  /// No description provided for @createSubmit.
+  ///
+  /// In pl, this message translates to:
+  /// **'Utwórz'**
+  String get createSubmit;
+
+  /// No description provided for @createDiscussionTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Utwórz dyskusję'**
+  String get createDiscussionTitle;
+
+  /// No description provided for @createDiscussionHint.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dyskusja to osobny pokój powiązany z kanałem, w którym rozmowa nie miesza się z resztą.'**
+  String get createDiscussionHint;
+
+  /// No description provided for @createDiscussionParent.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kanał lub grupa nadrzędna'**
+  String get createDiscussionParent;
+
+  /// No description provided for @createDiscussionParentHint.
+  ///
+  /// In pl, this message translates to:
+  /// **'Szukaj pokoju'**
+  String get createDiscussionParentHint;
+
+  /// No description provided for @createDiscussionParentChange.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zmień pokój nadrzędny'**
+  String get createDiscussionParentChange;
+
+  /// No description provided for @createDiscussionName.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nazwa'**
+  String get createDiscussionName;
+
+  /// No description provided for @createDiscussionMessage.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wiadomość'**
+  String get createDiscussionMessage;
+
+  /// No description provided for @createDiscussionMessageHint.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pierwsza wiadomość (opcjonalnie)'**
+  String get createDiscussionMessageHint;
+
+  /// No description provided for @catalogTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Katalog'**
+  String get catalogTitle;
+
+  /// No description provided for @catalogChannels.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kanały'**
+  String get catalogChannels;
+
+  /// No description provided for @catalogUsers.
+  ///
+  /// In pl, this message translates to:
+  /// **'Użytkownicy'**
+  String get catalogUsers;
+
+  /// No description provided for @catalogTeams.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zespoły'**
+  String get catalogTeams;
+
+  /// No description provided for @catalogSearchHint.
+  ///
+  /// In pl, this message translates to:
+  /// **'Szukaj'**
+  String get catalogSearchHint;
+
+  /// No description provided for @catalogSearchClear.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wyczyść wyszukiwanie'**
+  String get catalogSearchClear;
+
+  /// No description provided for @catalogEmpty.
+  ///
+  /// In pl, this message translates to:
+  /// **'Brak wyników'**
+  String get catalogEmpty;
+
+  /// No description provided for @catalogColName.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nazwa'**
+  String get catalogColName;
+
+  /// No description provided for @catalogColMembers.
+  ///
+  /// In pl, this message translates to:
+  /// **'Członkowie'**
+  String get catalogColMembers;
+
+  /// No description provided for @catalogColChannels.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kanały'**
+  String get catalogColChannels;
+
+  /// No description provided for @catalogColCreated.
+  ///
+  /// In pl, this message translates to:
+  /// **'Utworzono'**
+  String get catalogColCreated;
+
+  /// No description provided for @catalogColLastMessage.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ostatnia wiadomość'**
+  String get catalogColLastMessage;
+
+  /// No description provided for @catalogColBelongsTo.
+  ///
+  /// In pl, this message translates to:
+  /// **'Należy do'**
+  String get catalogColBelongsTo;
+
+  /// No description provided for @catalogColUsername.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nazwa użytkownika'**
+  String get catalogColUsername;
+
+  /// No description provided for @catalogColEmail.
+  ///
+  /// In pl, this message translates to:
+  /// **'E-mail'**
+  String get catalogColEmail;
+
+  /// No description provided for @catalogColJoined.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dołączył'**
+  String get catalogColJoined;
+
+  /// No description provided for @catalogSortBy.
+  ///
+  /// In pl, this message translates to:
+  /// **'Sortuj według: {column}'**
+  String catalogSortBy(String column);
+
+  /// No description provided for @catalogSorted.
+  ///
+  /// In pl, this message translates to:
+  /// **'{column}, sortowanie {direction}'**
+  String catalogSorted(String column, String direction);
+
+  /// No description provided for @catalogAscending.
+  ///
+  /// In pl, this message translates to:
+  /// **'rosnąco'**
+  String get catalogAscending;
+
+  /// No description provided for @catalogDescending.
+  ///
+  /// In pl, this message translates to:
+  /// **'malejąco'**
+  String get catalogDescending;
 }
 
 class _AppLocalizationsDelegate

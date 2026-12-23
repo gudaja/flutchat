@@ -24,6 +24,7 @@ class RcButton extends StatefulWidget {
     this.size = RcButtonSize.large,
     this.focusNode,
     this.autofocus = false,
+    this.expand = false,
     super.key,
   });
 
@@ -34,6 +35,9 @@ class RcButton extends StatefulWidget {
   final RcButtonSize size;
   final FocusNode? focusNode;
   final bool autofocus;
+
+  /// Przycisk zajmuje całą dostępną szerokość (`ButtonGroup stretch`, np. stopka panelu).
+  final bool expand;
 
   bool get enabled => onPressed != null;
 
@@ -126,6 +130,7 @@ class _RcButtonState extends State<RcButton> {
     final showFocus = enabled && _focused;
 
     final visual = Container(
+      width: widget.expand ? double.infinity : null,
       height: height,
       constraints: BoxConstraints(minWidth: minWidth),
       padding: EdgeInsets.symmetric(horizontal: padding),
@@ -184,7 +189,11 @@ class _RcButtonState extends State<RcButton> {
                   minHeight: m.minTapTarget,
                   minWidth: m.minTapTarget,
                 ),
-                child: Align(widthFactor: 1, heightFactor: 1, child: visual),
+                child: Align(
+                  widthFactor: widget.expand ? null : 1,
+                  heightFactor: 1,
+                  child: visual,
+                ),
               ),
             ),
           ),

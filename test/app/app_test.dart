@@ -1,5 +1,6 @@
 import 'package:flutchat/src/app/app.dart';
 import 'package:flutchat/src/app/routes.dart';
+import 'package:flutchat/src/catalog/catalog_page.dart';
 import 'package:flutchat/src/directory/new_chat_dialog.dart';
 import 'package:flutchat/src/storage/settings_store.dart';
 import 'package:flutter/gestures.dart';
@@ -104,6 +105,17 @@ void main() {
 
   Future<void> openAccountMenu(WidgetTester tester) async {
     await tester.tap(find.byType(RcAccountButton));
+    await tester.pumpAndSettle();
+  }
+
+  /// „+” w górnym pasku, potem „Wiadomość bezpośrednia” w menu „Utwórz nowe”.
+  Future<void> openNewChat(
+    WidgetTester tester, {
+    PointerDeviceKind kind = PointerDeviceKind.touch,
+  }) async {
+    await tester.tap(find.bySemanticsLabel('Utwórz nowe'), kind: kind);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Wiadomość bezpośrednia'), kind: kind);
     await tester.pumpAndSettle();
   }
 
@@ -385,6 +397,32 @@ void main() {
     expect(roomList, findsNWidgets(3));
   });
 
+  for (final from in [Routes.rooms, Routes.room('r2')]) {
+    testWidgets('wąskie okno: katalog z $from nie jest pod szufladą', (
+      tester,
+    ) async {
+      store = MemorySessionStore([testSession()]);
+      registerFallbackValue(DirectoryType.channels);
+      registerFallbackValue(DirectorySort.byName);
+      await pumpApp(tester, initialLocation: from);
+      if (from == Routes.rooms) expect(roomList, findsNWidgets(3));
+      when(
+        () => accounts.created.last.api.directory(
+          any(),
+          text: any(named: 'text'),
+          sort: any(named: 'sort'),
+          offset: any(named: 'offset'),
+          count: any(named: 'count'),
+        ),
+      ).thenAnswer((_) async => (entries: <DirectoryEntry>[], total: 0));
+
+      await tester.tap(find.bySemanticsLabel('Katalog'));
+      await tester.pumpAndSettle();
+      expect(roomList, findsNothing);
+      expect(find.byType(CatalogPage), findsOneWidget);
+    });
+  }
+
   testWidgets('wąskie okno: szuflada z listy w pokoju, zasłona ją zamyka', (
     tester,
   ) async {
@@ -520,8 +558,7 @@ void main() {
     // Bez wybranego pokoju szuflada jest od razu otwarta.
     await pumpApp(tester);
     expect(roomList, findsNWidgets(3));
-    await tester.tap(find.bySemanticsLabel('Nowa rozmowa'));
-    await tester.pumpAndSettle();
+    await openNewChat(tester);
     expect(find.byType(NewChatDialog), findsOneWidget);
 
     expect(await tester.binding.handlePopRoute(), isTrue);
@@ -545,13 +582,14 @@ void main() {
     expect(roomList, findsNWidgets(3));
   });
 
-  testWidgets('„Nowa rozmowa” w górnym pasku otwiera okno', (tester) async {
+  testWidgets('„Nowa rozmowa” z menu „Utwórz nowe” otwiera okno', (
+    tester,
+  ) async {
     store = MemorySessionStore([testSession()]);
     await pumpApp(tester, size: wide);
     expect(find.bySemanticsLabel('Pokaż listę pokoi'), findsNothing);
 
-    await tester.tap(find.bySemanticsLabel('Nowa rozmowa'));
-    await tester.pumpAndSettle();
+    await openNewChat(tester);
 
     expect(find.byType(NewChatDialog), findsOneWidget);
   });
@@ -569,11 +607,7 @@ void main() {
           tester.widget<EditableText>(composer).focusNode.hasFocus;
       expect(composerFocused(), isTrue);
 
-      await tester.tap(
-        find.bySemanticsLabel('Nowa rozmowa'),
-        kind: PointerDeviceKind.mouse,
-      );
-      await tester.pumpAndSettle();
+      await openNewChat(tester, kind: PointerDeviceKind.mouse);
       expect(find.byType(NewChatDialog), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();

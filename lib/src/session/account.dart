@@ -21,6 +21,7 @@ final class Account {
     required this.roomOperations,
     required this._emojiStore,
     required this._openMedia,
+    this.moderation,
     this.permissionsCache,
     this.commands,
     this.uiKit,
@@ -41,8 +42,12 @@ final class Account {
   /// Przypinanie, gwiazdki, zgłoszenia, dyskusje i skok do wiadomości.
   final MessageOperations operations;
 
-  /// Pokoje poza listą wiadomości: informacje, członkowie, pliki, ustawienia.
+  /// Operacje na pokojach: dołączenie, tworzenie, informacje, członkowie, pliki, ustawienia
+  /// i powiadomienia pokoju.
   final RoomOperations roomOperations;
+
+  /// Moderacja pokoju i karta użytkownika; null, gdy klient REST jej nie ma (atrapy).
+  final RcRoomModerationApi? moderation;
 
   /// Role uprawnień zapamiętane w bazie konta, dla `PermissionsCubit`. Null, gdy konto ich
   /// nie przechowuje (np. w testach).

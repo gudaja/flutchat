@@ -28,6 +28,7 @@ final class RoomScopeData {
     required this.quickReactions,
     this.onOpenThread,
     this.host,
+    this.onUser,
   });
 
   final Account account;
@@ -50,6 +51,9 @@ final class RoomScopeData {
 
   /// Wątek wiadomości o danym id (odpowiedź w wątku); null chowa akcje wątku.
   final void Function(String messageId)? onOpenThread;
+
+  /// Karta użytkownika o danym loginie (awatar, nazwa); null: bez karty.
+  final void Function(String username)? onUser;
 
   /// Gdzie są wiadomości kafelków; null: pokój ([room]).
   final MessageHost? host;
@@ -77,6 +81,7 @@ final class RoomScopeData {
     partsActions: partsActions,
     focusComposer: focusComposer,
     quickReactions: quickReactions,
+    onUser: onUser,
     host: thread,
   );
 
@@ -90,6 +95,10 @@ class RoomScope extends InheritedWidget {
 
   static RoomScopeData of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<RoomScope>()!.data;
+
+  /// Dane bez zależności od zmian, np. konto w `initState`.
+  static RoomScopeData read(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<RoomScope>()!.data;
 
   @override
   bool updateShouldNotify(RoomScope old) => !identical(old.data, data);
