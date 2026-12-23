@@ -55,6 +55,16 @@ void main() {
     expect(out, isNot(contains('taj')));
   });
 
+  test('bez znaków sterujących (NUL zrywa połączenie D-Bus)', () {
+    expect(notificationPlainText('a\u0000b\u0007c\u001bd\u0085e'), 'abcde');
+    expect(
+      notificationPlainText('plik \u202Egnp.exe'),
+      'plik gnp.exe',
+      reason: 'wymuszenie kierunku tekstu podszywa się pod inną treść',
+    );
+    expect(notificationPlainText('a\u0000', limit: 100), 'a');
+  });
+
   test('ucinanie nie rozcina emoji', () {
     final out = notificationPlainText('😀😀😀😀', limit: 3);
     expect(out, '😀😀…');

@@ -14,6 +14,13 @@ final _tag = RegExp(r'</?[a-zA-Z][^<>]*>');
 final _inlineCode = RegExp(r'`([^`\n]+)`');
 final _shortcode = RegExp(r':([a-z0-9_+\-]+):');
 final _whitespace = RegExp(r'\s+');
+// Znaki sterujące C0 i C1 (poza tabulatorem i końcami wierszy, które zwijamy) i wymuszenia kierunku tekstu. NUL
+// w treści sprawia, że magistrala D-Bus zrywa połączenie wtyczki (wszystkie kolejne
+// powiadomienia zawodzą), a wymuszenie kierunku pozwala podszyć się pod inny tekst.
+final _control = RegExp(
+  '[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F'
+  '\u202A-\u202E\u2066-\u2069]',
+);
 
 // Znak formatowania musi przylegać do tekstu i stać na granicy słowa, żeby nie zjadać
 // `2*3*4` ani `snake_case`.
@@ -36,6 +43,7 @@ final _emphases = [
 /// a klient web pokazuje go po `stripTags`.
 String notificationPlainText(String text, {int limit = notificationTextLimit}) {
   var out = text
+      .replaceAll(_control, '')
       .replaceAll(_spoiler, _spoilerMark)
       .replaceAll(_fence, ' ')
       .replaceAllMapped(_rcLink, (m) => m[2]!)
