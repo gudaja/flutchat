@@ -73,6 +73,34 @@ void main() {
     expect(bare.isImage, isFalse);
   });
 
+  test('RoomFile: ścieżka względna zamiast pełnego adresu z Site_Url', () {
+    // 9.1.2 zapisuje `url` z `Site_Url` z chwili wysyłki. Klient połączony pod innym
+    // adresem (IP zamiast nazwy, inna nazwa za pośrednikiem) nie wysłałby tam tokenu.
+    final file = RoomFile.fromJson(const {
+      '_id': 'f1',
+      'name': 'obraz.png',
+      'path': '/file-upload/f1/obraz.png',
+      'url': 'http://localhost:3100/file-upload/f1/obraz.png',
+    });
+    expect(file.url, '/file-upload/f1/obraz.png');
+    expect(
+      RoomFile.fromJson(const {
+        '_id': 'f2',
+        'url': 'http://localhost:3100/file-upload/f2/a.txt',
+      }).url,
+      'http://localhost:3100/file-upload/f2/a.txt',
+    );
+    // Ścieżka spoza `/` (np. `//obcy.host/…`) nie zastępuje adresu.
+    expect(
+      RoomFile.fromJson(const {
+        '_id': 'f3',
+        'path': '//obcy.host/x',
+        'url': 'http://localhost:3100/file-upload/f3/a.txt',
+      }).url,
+      'http://localhost:3100/file-upload/f3/a.txt',
+    );
+  });
+
   test('RoomSettingsChange: tylko zmienione pola, typ jako c/p', () {
     expect(const RoomSettingsChange().isEmpty, isTrue);
     expect(
