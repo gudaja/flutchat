@@ -141,7 +141,12 @@ void main() {
       ),
     );
     await texts('faktura');
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+    // Ponowienie idzie po 20 ms od odmowy; na obciążonym komputerze później.
+    final end = DateTime.now().add(const Duration(seconds: 10));
+    while (await h.local(posted['r1']!.id) != null &&
+        DateTime.now().isBefore(end)) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
     await h.idle();
     expect(await h.local(posted['r1']!.id), isNull);
   });
