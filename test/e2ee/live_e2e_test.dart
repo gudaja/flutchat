@@ -190,6 +190,20 @@ void main() {
         isNot(contains('JAWNY')),
       );
 
+      // Lista plików pokoju: prawdziwa nazwa i klucz z odszyfrowanych metadanych.
+      final files = await bob.api.roomFiles(room.id, RoomType.privateGroup);
+      final listed = files.files.single;
+      expect(listed.name, 'tajne-$run.txt');
+      expect(listed.type, 'text/plain');
+      final fromList = (await roomFileSecret(listed))!;
+      expect(
+        (await bob.media.loader.loadDecrypted(
+          bob.media.urls.file(listed.url!)!,
+          fromList,
+        )).bytes,
+        plain,
+      );
+
       // Pojedyncza wiadomość z REST też odszyfrowana (transformacja klienta REST).
       final viaRest = (await bob.api.message(sent.id))!;
       expect(viaRest.text, 'JAWNY-OPIS-$run');

@@ -10,6 +10,7 @@ import 'package:rc_core/src/json.dart';
 import 'package:rc_core/src/models/e2e.dart';
 import 'package:rc_core/src/models/media.dart';
 import 'package:rc_core/src/models/message.dart';
+import 'package:rc_core/src/models/room_admin.dart';
 import 'package:rc_core/src/two_factor.dart';
 
 /// Operacje E2EE zalogowanego użytkownika. Rzuca wyłącznie [RcException].
@@ -146,4 +147,11 @@ abstract interface class RcE2eRealtime {
 /// listę tej samej długości i w tej samej kolejności i nie może rzucać.
 typedef MessagesTransform = Future<List<Message>> Function(
   List<Message> messages,
+);
+
+/// Przetwarza pliki pokoju [rid] przed oddaniem ich wywołującemu (np. odszyfrowuje metadane
+/// plików E2EE). Ta sama długość i kolejność; nie może rzucać.
+typedef RoomFilesTransform = Future<List<RoomFile>> Function(
+  String rid,
+  List<RoomFile> files,
 );

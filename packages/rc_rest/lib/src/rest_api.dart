@@ -33,6 +33,9 @@ class DioRestApi implements RcRestApi, RcCommandsApi, RcUiKitApi, RcE2eApi {
   /// aplikacja po złożeniu konta; bez niego wiadomości wracają tak, jak przyszły.
   MessagesTransform? messageTransform;
 
+  /// Przetwarza pliki z [roomFiles] (np. odszyfrowuje nazwy i klucze plików E2EE).
+  RoomFilesTransform? fileTransform;
+
   Future<List<Message>> _out(List<Message> messages) async {
     final transform = messageTransform;
     if (transform == null || messages.isEmpty) return messages;
@@ -967,13 +970,18 @@ class DioRestApi implements RcRestApi, RcCommandsApi, RcUiKitApi, RcE2eApi {
       'typeGroup': ?typeGroup,
       if (name != null && name.trim().isNotEmpty) 'name': name.trim(),
     });
-    return _parse(endpoint, () {
+    final page = _parse(endpoint, () {
       final files = _list(json['files']).map(RoomFile.fromJson).toList();
       return (
         files: files,
         total: (json['total'] as num?)?.toInt() ?? offset + files.length,
       );
     });
+    final transform = fileTransform;
+    if (transform == null || !page.files.any((f) => f.e2eContent != null)) {
+      return page;
+    }
+    return (files: await transform(rid, page.files), total: page.total);
   }
 
   @override

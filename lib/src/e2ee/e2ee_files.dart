@@ -210,3 +210,32 @@ Future<E2eFileSecret?> attachmentSecret(Attachment attachment) async {
     'hashes': ?attachment.hashes,
   });
 }
+
+/// Klucz i skrót pliku z listy plików pokoju po [e2eRoomFiles]; null dla zwykłego pliku.
+Future<E2eFileSecret?> roomFileSecret(RoomFile file) async {
+  final encryption = file.encryption;
+  if (encryption == null) return null;
+  return E2eFileSecret.fromJson({
+    'encryption': encryption,
+    'hashes': ?file.hashes,
+  });
+}
+
+/// Odszyfrowuje metadane plików pokoju szyfrowanego (`DioRestApi.fileTransform`): prawdziwa
+/// nazwa, typ i klucz pliku. Plik, którego nie da się odszyfrować (brak klucza pokoju),
+/// zostaje ze skrótem nazwy.
+RoomFilesTransform e2eRoomFiles(E2eClient client, RcE2eApi api) {
+  final files = E2eFiles(client, api);
+  return (rid, list) => Future.wait([
+    for (final file in list)
+      if (file.e2eContent case final Json content)
+        files
+            .decryptFileRecord(rid, {'content': content})
+            .then(
+              (metadata) => metadata == null ? file : file.decrypted(metadata),
+              onError: (Object _) => file,
+            )
+      else
+        Future.value(file),
+  ]);
+}

@@ -110,7 +110,9 @@ Future<Account> openAccount(
   // Listy spoza bazy (przypięte, gwiazdki, wzmianki, wyszukiwanie, wątki, pojedyncze
   // wiadomości) są odszyfrowane tak samo jak synchronizacja.
   if (api case final DioRestApi dio when client != null) {
-    dio.messageTransform = data.messageTransform;
+    dio
+      ..messageTransform = data.messageTransform
+      ..fileTransform = e2eRoomFiles(client, e2eApi!);
   }
 
   Future<void> startE2e() async {

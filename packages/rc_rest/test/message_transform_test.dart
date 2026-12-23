@@ -79,6 +79,24 @@ void main() {
           },
           'success': true,
         }),
+        'groups.files' => FakeResponse.json({
+          'files': [
+            {
+              '_id': 'f1',
+              'name': 'a1b2c3',
+              'type': 'application/octet-stream',
+              'content': {
+                'algorithm': 'rc.v2.aes-sha2',
+                'kid': 'kid-1',
+                'iv': 'aXY=',
+                'ciphertext': 'Y3Q=',
+              },
+            },
+            {'_id': 'f2', 'name': 'jawny.txt', 'type': 'text/plain'},
+          ],
+          'total': 2,
+          'success': true,
+        }),
         _ => FakeResponse.json({'success': true}),
       };
     });
@@ -130,4 +148,43 @@ void main() {
     expect(message.e2eContent?['kid'], 'kid-1');
     expect(message.needsDecryption, isTrue);
   });
+
+  test(
+    'pliki pokoju z metadanymi E2EE przechodzą przez fileTransform',
+    () async {
+      final rooms = <String>[];
+      api.fileTransform = (rid, files) async {
+        rooms.add(rid);
+        return [
+          for (final f in files)
+            f.e2eContent == null
+                ? f
+                : f.decrypted({
+                    'name': 'tajne.pdf',
+                    'type': 'application/pdf',
+                    'encryption': {'iv': 'aXY='},
+                    'hashes': {'sha256': 'ab'},
+                  }),
+        ];
+      };
+      final page = await api.roomFiles('R1', RoomType.privateGroup);
+      expect(rooms, ['R1']);
+      expect(page.files.map((f) => f.name), ['tajne.pdf', 'jawny.txt']);
+      expect(page.files.first.type, 'application/pdf');
+      expect(page.files.first.isEncrypted, isTrue);
+      expect(page.files.first.hashes, {'sha256': 'ab'});
+      expect(page.files.last.isEncrypted, isFalse);
+      expect(page.total, 2);
+    },
+  );
+
+  test(
+    'bez przetwarzania plik ma skrót nazwy i szyfrogram metadanych',
+    () async {
+      final page = await api.roomFiles('R1', RoomType.privateGroup);
+      expect(page.files.first.name, 'a1b2c3');
+      expect(page.files.first.e2eContent?['kid'], 'kid-1');
+      expect(page.files.first.encryption, isNull);
+    },
+  );
 }
