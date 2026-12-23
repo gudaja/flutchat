@@ -590,6 +590,7 @@
   "threadUnavailable": "Wiadomość, od której zaczął się wątek, została usunięta albo nie masz do niej dostępu.",
   "threadLoadFailed": "Nie udało się wczytać wątku.",
   "threadFollowFailed": "Nie udało się zmienić obserwowania wątku.",
+  "threadArchived": "Wątek jest tylko na tym urządzeniu: serwer usunął go po terminie przechowywania, więc nie można w nim odpowiadać.",
 
   "messageListJumpTo": "Przejdź do wiadomości",
   "messageListNotFound": "Nie znaleziono wiadomości.",

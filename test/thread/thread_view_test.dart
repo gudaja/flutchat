@@ -323,6 +323,30 @@ void main() {
     expect(router.routerDelegate.currentConfiguration.uri.path, '/pokoj/r1');
   });
 
+  testWidgets('wątek z archiwum: bez pola odpowiedzi i obserwowania', (
+    tester,
+  ) async {
+    // Serwer nie ma już wiadomości początkowej: przyjąłby odpowiedź z `tmid`, której
+    // nikt poza tym urządzeniem nie zobaczy.
+    final archived = parent.copyWith(archivedAt: DateTime.utc(2026, 9));
+    deps.threadData.snapshot = ThreadSnapshot(
+      parent: archived,
+      replies: replies,
+      hasOlder: false,
+      loaded: true,
+    );
+    await pump(tester);
+    expect(inBar(find.text('Pierwsza odpowiedź')), findsOneWidget);
+    expect(inBar(find.byType(RcComposer)), findsNothing);
+    expect(inBar(find.text('Wyślij też na kanał')), findsNothing);
+    expect(inBar(find.byIcon(RcIcons.bell)), findsNothing);
+    expect(inBar(find.byIcon(RcIcons.bellOff)), findsNothing);
+    expect(
+      inBar(find.textContaining('Wątek jest tylko na tym urządzeniu')),
+      findsOneWidget,
+    );
+  });
+
   group('komendy slash w wątku', () {
     late FakeCommandsApi api;
 

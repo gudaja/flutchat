@@ -1774,6 +1774,10 @@ class AppLocalizationsPl extends AppLocalizations {
   String get threadFollowFailed => 'Nie udało się zmienić obserwowania wątku.';
 
   @override
+  String get threadArchived =>
+      'Wątek jest tylko na tym urządzeniu: serwer usunął go po terminie przechowywania, więc nie można w nim odpowiadać.';
+
+  @override
   String get messageListJumpTo => 'Przejdź do wiadomości';
 
   @override

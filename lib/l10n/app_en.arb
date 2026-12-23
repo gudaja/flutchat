@@ -590,6 +590,7 @@
   "threadUnavailable": "The message that started this thread was deleted or you have no access to it.",
   "threadLoadFailed": "Could not load the thread.",
   "threadFollowFailed": "Could not change following of the thread.",
+  "threadArchived": "This thread is only on this device: the server deleted it after the retention period, so you cannot reply in it.",
 
   "messageListJumpTo": "Jump to message",
   "messageListNotFound": "Message not found.",

@@ -145,4 +145,32 @@ void main() {
       findsNothing,
     );
   });
+
+  testWidgets(
+    'pokój rozgłoszeniowy: bez „Odpowiedz” pod wiadomością z archiwum',
+    (tester) async {
+      // „Odpowiedz” cytuje wiadomość linkiem, a serwer już jej nie ma.
+      deps = RoomPageDeps(
+        rooms: [roomEntry(broadcast: true)],
+        messages: [
+          message('m1', text: 'Ogłoszenie boba'),
+          message(
+            'old2',
+            text: 'Stare ogłoszenie',
+            after: const Duration(days: -1),
+          ).copyWith(archivedAt: t0),
+        ],
+      );
+      await pump(tester);
+      Finder replyUnder(String text) => find.descendant(
+        of: find.ancestor(
+          of: find.text(text, findRichText: true),
+          matching: find.byType(RcMessageTile),
+        ),
+        matching: find.widgetWithText(RcButton, 'Odpowiedz'),
+      );
+      expect(replyUnder('Ogłoszenie boba'), findsOneWidget);
+      expect(replyUnder('Stare ogłoszenie'), findsNothing);
+    },
+  );
 }

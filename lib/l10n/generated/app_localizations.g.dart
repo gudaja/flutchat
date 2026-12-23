@@ -2951,6 +2951,12 @@ abstract class AppLocalizations {
   /// **'Nie udało się zmienić obserwowania wątku.'**
   String get threadFollowFailed;
 
+  /// No description provided for @threadArchived.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wątek jest tylko na tym urządzeniu: serwer usunął go po terminie przechowywania, więc nie można w nim odpowiadać.'**
+  String get threadArchived;
+
   /// No description provided for @messageListJumpTo.
   ///
   /// In pl, this message translates to:

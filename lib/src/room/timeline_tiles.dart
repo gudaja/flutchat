@@ -359,7 +359,8 @@ Widget? _metrics(
       scope.host != null ||
       message.author.id == scope.myId ||
       message.author.username == null ||
-      message.delivery != DeliveryStatus.sent) {
+      message.delivery != DeliveryStatus.sent ||
+      message.archivedAt != null) {
     return thread;
   }
   final reply = Align(

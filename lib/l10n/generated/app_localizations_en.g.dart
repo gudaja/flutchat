@@ -1755,6 +1755,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get threadFollowFailed => 'Could not change following of the thread.';
 
   @override
+  String get threadArchived =>
+      'This thread is only on this device: the server deleted it after the retention period, so you cannot reply in it.';
+
+  @override
   String get messageListJumpTo => 'Jump to message';
 
   @override
