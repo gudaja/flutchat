@@ -106,6 +106,7 @@ class RcAvatar extends StatelessWidget {
         radius: radius,
         hole: status == null ? null : bullet / 2 + gap,
         holeCenter: bullet / 2,
+        rtl: Directionality.of(context) == TextDirection.rtl,
       ),
       child: SizedBox.square(dimension: size, child: content),
     );
@@ -115,8 +116,8 @@ class RcAvatar extends StatelessWidget {
         : Stack(
             children: [
               clipped,
-              Positioned(
-                right: 0,
+              PositionedDirectional(
+                end: 0,
                 bottom: 0,
                 child: RcStatusBullet(status: status, small: small),
               ),
@@ -203,6 +204,7 @@ class _AvatarClipper extends CustomClipper<Path> {
     required this.radius,
     required this.hole,
     required this.holeCenter,
+    required this.rtl,
   });
 
   final double radius;
@@ -210,8 +212,11 @@ class _AvatarClipper extends CustomClipper<Path> {
   /// Promień wycięcia; `null` bez wycięcia.
   final double? hole;
 
-  /// Odległość środka wycięcia od prawej i dolnej krawędzi.
+  /// Odległość środka wycięcia od dolnej krawędzi i od końca wiersza.
   final double holeCenter;
+
+  /// Od prawej do lewej: wycięcie w lewym dolnym rogu, jak kropka statusu.
+  final bool rtl;
 
   @override
   Path getClip(Size size) {
@@ -221,7 +226,10 @@ class _AvatarClipper extends CustomClipper<Path> {
       );
     final r = hole;
     if (r == null) return shape;
-    final center = Offset(size.width - holeCenter, size.height - holeCenter);
+    final center = Offset(
+      rtl ? holeCenter : size.width - holeCenter,
+      size.height - holeCenter,
+    );
     return Path.combine(
       PathOperation.difference,
       shape,
@@ -231,5 +239,8 @@ class _AvatarClipper extends CustomClipper<Path> {
 
   @override
   bool shouldReclip(_AvatarClipper old) =>
-      old.radius != radius || old.hole != hole || old.holeCenter != holeCenter;
+      old.radius != radius ||
+      old.hole != hole ||
+      old.holeCenter != holeCenter ||
+      old.rtl != rtl;
 }
