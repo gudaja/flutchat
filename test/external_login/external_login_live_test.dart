@@ -72,8 +72,11 @@ void main() {
     },
   );
 
+  // Atrapa „wydaje” token zwykłego logowania hasłem, więc z punktu widzenia serwera to
+  // dokładnie sytuacja z NAP-03: okno logowania zwraca token konta, które nie ma wybranej
+  // usługi (`GET me`: `isOAuthUser: false`). Aplikacja musi go odrzucić i wylogować.
   test(
-    'pełna droga OAuth przez atrapę dostawcy; wymiana tokenu na prawdziwym serwerze',
+    'pełna droga OAuth przez atrapę dostawcy: token konta bez tej usługi odrzucony i wylogowany',
     skip: skip,
     () async {
       final password0 = await serverApi.login(
@@ -99,6 +102,7 @@ void main() {
         restFor: DioRestApi.new,
         client: LoginClient.desktop,
       );
+      Session? stillValid;
       try {
         await cubit.start(
           const LoginService(
@@ -106,11 +110,11 @@ void main() {
             name: FakeOAuthServers.providerName,
           ),
         );
-        expect(cubit.state.step, ExternalLoginStep.done);
-        final session = opened.single;
-        expect(session.userId, password0.userId);
-        expect(session.me.username, user);
-        expect(servers.rcPaths, contains('/api/v1/login'));
+        // Wymiana tokenu i sprawdzenie konta poszły do prawdziwego serwera.
+        expect(servers.rcPaths, containsAll(['/api/v1/login', '/api/v1/me']));
+        expect(cubit.state.step, ExternalLoginStep.choosing);
+        expect(cubit.state.problem, ExternalLoginProblem.otherAccount);
+        expect(opened, isEmpty);
         // Token tylko w linku powrotu, nigdy w adresach stron ani w stanie.
         expect(
           browser.visited.any(
@@ -119,24 +123,26 @@ void main() {
           isFalse,
         );
         expect(cubit.state.toString(), isNot(contains(password0.authToken)));
-
-        // Sesja działa na prawdziwym serwerze (przez /api atrapy).
-        final rest = DioRestApi(session);
-        expect(
-          await api.usernameSuggestion(session),
-          anyOf(isNull, isA<String>()),
-        );
-        await rest.logout();
-        rest.close();
+        // Sesja wylogowana w tle (przez /api atrapy, więc atrapa musi jeszcze działać): token
+        // wznowienia przestaje działać. `login {resume}` nie wydaje nowego tokenu, więc samo
+        // sprawdzanie niczego nie zmienia.
+        for (var i = 0; i < 50; i++) {
+          try {
+            stillValid = await api.loginWithCredential(base, {
+              'resume': password0.authToken,
+            });
+          } on RcUnauthorizedException {
+            stillValid = null;
+            break;
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+        }
       } finally {
         await cubit.close();
         await servers.close();
       }
-      // Po wylogowaniu token wznowienia nie działa.
-      await expectLater(
-        api.loginWithCredential(base, {'resume': password0.authToken}),
-        throwsA(isA<RcException>()),
-      );
+      if (stillValid != null) await DioRestApi(stillValid).logout();
+      expect(stillValid, isNull, reason: 'aplikacja nie wylogowała sesji');
     },
   );
 }

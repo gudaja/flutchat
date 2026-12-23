@@ -923,6 +923,7 @@
   "externalLoginHostMismatch": "The response came from a different server and was rejected.",
   "externalLoginRejected": "The server rejected the sign-in.",
   "externalLoginFailed": "Sign-in failed.",
+  "externalLoginOtherAccount": "The sign-in window returned an account that doesn't sign in with the selected service. Sign-in was stopped and that account's session was closed.",
   "signedInAs": "Signed in as {name} (@{username}) on {host}",
   "@signedInAs": {"placeholders": {"name": {"type": "String"}, "username": {"type": "String"}, "host": {"type": "String"}}},
   "signedInAsUsername": "Signed in as @{username} on {host}",

@@ -2705,6 +2705,10 @@ class AppLocalizationsPl extends AppLocalizations {
   String get externalLoginFailed => 'Logowanie nie powiodło się.';
 
   @override
+  String get externalLoginOtherAccount =>
+      'Okno logowania zwróciło konto, które nie loguje się przez wybraną usługę. Logowanie przerwano, a sesję tego konta zamknięto.';
+
+  @override
   String signedInAs(String name, String username, String host) {
     return 'Zalogowano jako $name (@$username) na $host';
   }

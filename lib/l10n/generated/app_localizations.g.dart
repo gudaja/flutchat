@@ -4577,6 +4577,12 @@ abstract class AppLocalizations {
   /// **'Logowanie nie powiodło się.'**
   String get externalLoginFailed;
 
+  /// No description provided for @externalLoginOtherAccount.
+  ///
+  /// In pl, this message translates to:
+  /// **'Okno logowania zwróciło konto, które nie loguje się przez wybraną usługę. Logowanie przerwano, a sesję tego konta zamknięto.'**
+  String get externalLoginOtherAccount;
+
   /// No description provided for @signedInAs.
   ///
   /// In pl, this message translates to:

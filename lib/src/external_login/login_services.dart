@@ -75,6 +75,30 @@ const builtInOAuthProviders = {
   'nextcloud',
 };
 
+/// Usługi, które Rocket.Chat 9.1 pokazuje w `GET me` z nazwy (`services.github`,
+/// `services.gitlab`, `getUserInfo.ts`). O pozostałych mówi tylko `isOAuthUser`.
+const servicesNamedInMe = {'github', 'gitlab'};
+
+/// Czy konto [account] mogło zalogować się przez [service]. False tylko wtedy, gdy serwer mówi
+/// to na pewno: konto bez żadnej usługi zewnętrznej (udane logowanie przez usługę zawsze ją
+/// kontu dopisuje) albo bez usługi, którą serwer pokazuje z nazwy. Strona logowania serwera
+/// ([LoginServiceKind.browser]) dopuszcza każdą metodę, więc nie ma czego sprawdzać.
+bool accountMayUseService(
+  AccountExternalServices account,
+  LoginService service,
+) {
+  if (service.kind == LoginServiceKind.browser) return true;
+  if (account.external == false) return false;
+  final named = account.named;
+  if (named != null &&
+      service.kind == LoginServiceKind.oauth &&
+      !service.custom &&
+      servicesNamedInMe.contains(service.name)) {
+    return named.contains(service.name);
+  }
+  return true;
+}
+
 final _safeName = RegExp(r'^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$');
 
 /// Usługi do pokazania z odpowiedzi `settings.oauth` i ustawień publicznych.

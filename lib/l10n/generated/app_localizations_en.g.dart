@@ -2669,6 +2669,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get externalLoginFailed => 'Sign-in failed.';
 
   @override
+  String get externalLoginOtherAccount =>
+      'The sign-in window returned an account that doesn\'t sign in with the selected service. Sign-in was stopped and that account\'s session was closed.';
+
+  @override
   String signedInAs(String name, String username, String host) {
     return 'Signed in as $name (@$username) on $host';
   }

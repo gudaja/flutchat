@@ -47,6 +47,22 @@ class FakeExternalAuthApi implements RcExternalAuthApi {
     await suggestionGate?.future;
     return suggestion;
   }
+
+  /// Odpowiedź `accountServices`: domyślnie serwer nic nie mówi (jak stary serwer).
+  AccountExternalServices account = (external: null, named: null);
+  Exception? accountError;
+  final accountChecks = <Session>[];
+
+  /// Gdy ustawione, `accountServices` czeka na nie przed odpowiedzią (wyścigi).
+  Completer<void>? accountGate;
+
+  @override
+  Future<AccountExternalServices> accountServices(Session session) async {
+    accountChecks.add(session);
+    await accountGate?.future;
+    if (accountError case final Exception error) throw error;
+    return account;
+  }
 }
 
 /// [WebAuthenticator] z ręcznie kończonym wynikiem: test decyduje, kiedy i czym okno się zamyka.

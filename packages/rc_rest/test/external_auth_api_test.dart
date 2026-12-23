@@ -147,4 +147,64 @@ void main() {
       expect(await api.usernameSuggestion(session), isNull);
     });
   });
+
+  group('accountServices', () {
+    final session = Session(
+      baseUrl: base,
+      userId: 'u1',
+      authToken: 'tok',
+      me: const Me(id: 'u1', username: 'jan'),
+    );
+
+    // Kształty odpowiedzi `GET me` z serwera 9.1.2 (konto z hasłem, z GitLab i z Google).
+    for (final (name, body, external, named) in [
+      (
+        'samo hasło',
+        {
+          'isOAuthUser': false,
+          'services': {
+            'password': {'exists': true},
+          },
+        },
+        false,
+        <String>{},
+      ),
+      (
+        'GitLab z 2FA',
+        {
+          'isOAuthUser': true,
+          'services': {
+            'gitlab': {'id': 7},
+            'totp': {'enabled': true},
+            'password': {'exists': false},
+          },
+        },
+        true,
+        {'gitlab'},
+      ),
+      (
+        'Google: serwer nie pokazuje nazwy',
+        {
+          'isOAuthUser': true,
+          'services': {
+            'password': {'exists': false},
+          },
+        },
+        true,
+        <String>{},
+      ),
+      ('stary serwer bez pól', <String, Object?>{}, null, null),
+    ]) {
+      test(name, () async {
+        serve((_) => FakeResponse.json({...body, 'success': true}));
+        final services = await api.accountServices(session);
+        expect(services.external, external);
+        expect(services.named, named);
+        final request = adapter.requests.single;
+        expect(request.endpoint, 'me');
+        expect(request.headers['X-User-Id'], 'u1');
+        expect(request.headers['X-Auth-Token'], 'tok');
+      });
+    }
+  });
 }

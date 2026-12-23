@@ -71,6 +71,14 @@ void main() {
       expect(settings.values, contains('Message_MaxAllowedSize'));
     });
 
+    test('usługi zewnętrzne konta z hasłem: żadnych (GET me)', () async {
+      final auth = DioExternalAuthApi();
+      addTearDown(auth.close);
+      final services = await auth.accountServices(alice.session);
+      expect(services.external, isFalse);
+      expect(services.named, isEmpty);
+    });
+
     test('złe hasło to RcUnauthorizedException', () async {
       await expectLater(
         server.login(

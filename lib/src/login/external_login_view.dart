@@ -65,6 +65,7 @@ String? externalLoginProblemText(
           ? l10n.externalLoginFailed
           : '${l10n.externalLoginFailed} ${failureMessage(l10n, failure)}',
     ExternalLoginProblem.sessionOpen => l10n.errorSessionOpen,
+    ExternalLoginProblem.otherAccount => l10n.externalLoginOtherAccount,
     ExternalLoginProblem.usernameEmpty => l10n.usernameEmpty,
     ExternalLoginProblem.usernameInvalid => l10n.usernameInvalid,
     ExternalLoginProblem.usernameTaken => l10n.usernameTaken,

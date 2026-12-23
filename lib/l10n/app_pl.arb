@@ -923,6 +923,7 @@
   "externalLoginHostMismatch": "Odpowiedź przyszła z innego serwera i została odrzucona.",
   "externalLoginRejected": "Serwer odrzucił logowanie.",
   "externalLoginFailed": "Logowanie nie powiodło się.",
+  "externalLoginOtherAccount": "Okno logowania zwróciło konto, które nie loguje się przez wybraną usługę. Logowanie przerwano, a sesję tego konta zamknięto.",
   "signedInAs": "Zalogowano jako {name} (@{username}) na {host}",
   "@signedInAs": {"placeholders": {"name": {"type": "String"}, "username": {"type": "String"}, "host": {"type": "String"}}},
   "signedInAsUsername": "Zalogowano jako @{username} na {host}",
