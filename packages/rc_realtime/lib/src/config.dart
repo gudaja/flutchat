@@ -12,6 +12,7 @@ class DdpConfig {
     this.backoffJitter = 0.2,
     this.rateLimitMargin = const Duration(milliseconds: 250),
     this.defaultRateLimitWait = const Duration(seconds: 40),
+    this.lateSubscriptionBatch = const Duration(milliseconds: 500),
     this.presenceBatch = const Duration(seconds: 2),
     this.activityDebounce = const Duration(seconds: 1),
     this.typingStartDelay = const Duration(milliseconds: 500),
@@ -50,6 +51,10 @@ class DdpConfig {
 
   /// Czekanie po `too-many-requests`, gdy serwer nie podał `timeToReset`.
   final Duration defaultRateLimitWait;
+
+  /// Zbieranie subskrypcji użytkownika, które ruszyły po limicie, w jedno ponowne `connected`
+  /// (każde uruchamia pełną synchronizację).
+  final Duration lateSubscriptionBatch;
 
   /// Zbieranie zmian listy obserwowanych użytkowników w jedną subskrypcję.
   final Duration presenceBatch;

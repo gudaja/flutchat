@@ -77,6 +77,7 @@ class _Connection {
   Timer? probeTimer;
   String? probeId;
   Timer? presenceTimer;
+  Timer? lateSubsTimer;
 
   final methods = <String, Completer<Object?>>{};
   final subsById = <String, _Sub>{};
@@ -96,10 +97,16 @@ class _Connection {
   }
 
   void cancelTimers() {
-    for (final timer in [phaseTimer, watchdog, probeTimer, presenceTimer]) {
+    for (final timer in [
+      phaseTimer,
+      watchdog,
+      probeTimer,
+      presenceTimer,
+      lateSubsTimer,
+    ]) {
       timer?.cancel();
     }
-    phaseTimer = watchdog = probeTimer = presenceTimer = null;
+    phaseTimer = watchdog = probeTimer = presenceTimer = lateSubsTimer = null;
     probeId = null;
   }
 }
@@ -703,7 +710,9 @@ class DdpRealtime implements RcRealtime {
       } else {
         final wasReady = sub.state == _SubState.ready;
         sub.state = _SubState.ready;
-        if (!wasReady && _phase == _Phase.live) _onLateReady(sub);
+        if (!wasReady && _phase == _Phase.live) {
+          _onLateReady(connection, sub);
+        }
       }
     } else {
       connection.subsById.remove(id);
@@ -755,14 +764,20 @@ class DdpRealtime implements RcRealtime {
 
   /// Subskrypcja zaczęła działać już w stanie `connected`: po `watchRoom` albo po ponowieniu
   /// po limicie. Zmiany sprzed tej chwili mogły przepaść, więc ogłaszamy to aplikacji.
-  void _onLateReady(_Sub sub) {
+  void _onLateReady(_Connection connection, _Sub sub) {
     final rid = sub.rid;
     if (rid == null) {
       // Subskrypcja użytkownika (np. lista pokoi) po limicie: ponowne wejście w `connected`
-      // każe uzupełnić wszystko, co mogło przepaść bez niej.
+      // każe uzupełnić wszystko, co mogło przepaść bez niej. Limit zwykle obejmuje kilka
+      // naraz i ruszają one jedna po drugiej, więc wystarczy jedno wejście po ostatniej.
       _log('DDP: ${sub.name} ${sub.eventName} działa po ponowieniu');
-      _setPhase(_Phase.subscribing);
-      _setPhase(_Phase.live);
+      connection.lateSubsTimer?.cancel();
+      connection.lateSubsTimer = _clock.timer(config.lateSubscriptionBatch, () {
+        connection.lateSubsTimer = null;
+        if (!_isCurrent(connection) || _phase != _Phase.live) return;
+        _setPhase(_Phase.subscribing);
+        _setPhase(_Phase.live);
+      });
       return;
     }
     if (_startedRooms.contains(rid) || !_roomReady(rid)) return;

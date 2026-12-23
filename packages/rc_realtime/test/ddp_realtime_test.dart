@@ -718,47 +718,64 @@ void main() {
       });
     });
 
-    test('subskrypcja użytkownika ponowiona po limicie: connecting i znów connected', () async {
-      final h = Harness();
-      h.realtime.start();
-      await h.pump();
-      await h.handshake();
-      await h.answerLogin();
-      final subs = h.channel.subs();
-      final limited = subs.firstWhere(
-        (f) => (f['params']! as List<Object?>).first == '$_uid/rooms-changed',
-      );
-      h.push({
-        'msg': 'nosub',
-        'id': limited['id'],
-        'error': _tooManyRequests(3000),
-      });
-      h.push({
-        'msg': 'ready',
-        'subs': [
+    test(
+      'subskrypcje użytkownika ponowione po limicie: jedno ponowne connected',
+      () async {
+        final h = Harness();
+        h.realtime.start();
+        await h.pump();
+        await h.handshake();
+        await h.answerLogin();
+        final subs = h.channel.subs();
+        final limited = [
           for (final f in subs)
-            if (f != limited) f['id'],
-        ],
-      });
-      await h.pump();
-      expect(h.statuses, [
-        RealtimeStatus.stopped,
-        RealtimeStatus.connecting,
-        RealtimeStatus.connected,
-      ]);
-      await h.clock.elapse(const Duration(milliseconds: 3250));
-      expect(h.channel.subs().last['params'], limited['params']);
-      expect(h.realtime.status, RealtimeStatus.connected);
-      await h.readyAll();
-      expect(h.statuses, [
-        RealtimeStatus.stopped,
-        RealtimeStatus.connecting,
-        RealtimeStatus.connected,
-        RealtimeStatus.connecting,
-        RealtimeStatus.connected,
-      ]);
-      expect(h.events.whereType<RoomWatchStarted>(), isEmpty);
-    });
+            if ('${(f['params']! as List<Object?>).first}'.startsWith('$_uid/'))
+              f,
+        ].take(3).toList();
+        expect(limited, hasLength(3));
+        // Serwer podaje coraz krótszy czas, więc ponowienia rozjeżdżają się o kilka ms.
+        for (final (i, f) in limited.indexed) {
+          h.push({
+            'msg': 'nosub',
+            'id': f['id'],
+            'error': _tooManyRequests(3000 + 100 * i),
+          });
+        }
+        h.push({
+          'msg': 'ready',
+          'subs': [
+            for (final f in subs)
+              if (!limited.contains(f)) f['id'],
+          ],
+        });
+        await h.pump();
+        const connected = [
+          RealtimeStatus.stopped,
+          RealtimeStatus.connecting,
+          RealtimeStatus.connected,
+        ];
+        expect(h.statuses, connected);
+        await h.clock.elapse(const Duration(milliseconds: 3250));
+        for (final f in limited) {
+          final retried = h.channel.subs().last;
+          expect(retried['params'], f['params']);
+          h.push({
+            'msg': 'ready',
+            'subs': [retried['id']],
+          });
+          await h.pump();
+          await h.clock.elapse(const Duration(milliseconds: 100));
+        }
+        expect(h.statuses, connected);
+        await h.clock.elapse(const Duration(milliseconds: 500));
+        expect(h.statuses, [
+          ...connected,
+          RealtimeStatus.connecting,
+          RealtimeStatus.connected,
+        ]);
+        expect(h.events.whereType<RoomWatchStarted>(), isEmpty);
+      },
+    );
 
     test(
       'unwatchRoom w trakcie zakładania nie blokuje stanu connected',
