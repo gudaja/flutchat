@@ -80,6 +80,15 @@ void main() {
     expect(threads.calls, ['open r1 p', 'close r1 p']);
   });
 
+  test('nieudane otwarcie: zamknięcie nie zdejmuje cudzego otwarcia', () async {
+    threads.error = const RcNetworkException('x');
+    final cubit = await create();
+    threads.error = null;
+    await cubit.close();
+    closers.clear();
+    expect(threads.calls, ['open r1 p']);
+  });
+
   test('odpowiedzi od najnowszej, grupowane jak w pokoju', () async {
     final cubit = await create();
     expect(cubit.state.status, ThreadStatus.ready);
