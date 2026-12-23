@@ -328,6 +328,83 @@ void main() {
       expect(h.realtime.status, RealtimeStatus.waiting);
     });
 
+    test('gniazdo otwierane 25 s nie przerywa łączenia; nieotwarte w 30 s to waiting', () async {
+      final h = Harness()..realtime.start();
+      await h.pump();
+      await h.clock.elapse(const Duration(seconds: 25));
+      expect(h.realtime.status, RealtimeStatus.connecting);
+      h.channel.open();
+      await h.pump();
+      expect(h.channel.sent.single['msg'], 'connect');
+
+      h.channel.serverClose(1006);
+      await h.clock.elapse(const Duration(seconds: 1));
+      expect(h.channels, hasLength(2));
+      await h.clock.elapse(const Duration(milliseconds: 29999));
+      expect(h.realtime.status, RealtimeStatus.connecting);
+      await h.clock.elapse(const Duration(milliseconds: 1));
+      expect(h.realtime.status, RealtimeStatus.waiting);
+      expect(h.logs.last, contains('nie otworzyło się'));
+      expect(h.channels.last.sinkClosed, isTrue);
+    });
+
+    test('limit na connected liczony od wysłania connect, wydłużony o czas otwarcia', () async {
+      final h = Harness()..realtime.start();
+      await h.pump();
+      await h.clock.elapse(const Duration(seconds: 6));
+      h.channel.open();
+      await h.pump();
+      // 10 s + 6 s otwierania od wysłania connect.
+      await h.clock.elapse(const Duration(milliseconds: 15999));
+      expect(h.realtime.status, RealtimeStatus.connecting);
+      await h.clock.elapse(const Duration(milliseconds: 1));
+      expect(h.realtime.status, RealtimeStatus.waiting);
+      expect(h.logs.last, contains('brak odpowiedzi na connect'));
+    });
+
+    test('odpowiedź na connect po 12 s przy otwarciu trwającym 6 s: połączenie zostaje', () async {
+      final h = Harness()..realtime.start();
+      await h.pump();
+      await h.clock.elapse(const Duration(seconds: 6));
+      h.channel.open();
+      await h.clock.elapse(const Duration(seconds: 12));
+      h.channel.receive({'msg': 'connected', 'session': 'sess'});
+      await h.pump();
+      await h.answerLogin();
+      await h.readyAll();
+      expect(h.realtime.status, RealtimeStatus.connected);
+      expect(h.channels, hasLength(1));
+    });
+
+    test(
+      'ping i sprawdzenie gniazda czekają co najmniej dwa zmierzone okrążenia',
+      () async {
+        final h = Harness()..realtime.start();
+        await h.pump();
+        h.channel.open();
+        await h.clock.elapse(const Duration(seconds: 8));
+        h.channel.receive({'msg': 'connected', 'session': 'sess'});
+        await h.pump();
+        await h.answerLogin();
+        await h.readyAll();
+        expect(h.realtime.status, RealtimeStatus.connected);
+
+        h.realtime.reconnectNow();
+        await h.clock.elapse(const Duration(milliseconds: 15999));
+        expect(h.channels, hasLength(1));
+        await h.clock.elapse(const Duration(milliseconds: 1));
+        expect(h.channels, hasLength(2));
+
+        await h.handshake();
+        await h.answerLogin();
+        await h.readyAll();
+        // Szybkie okrążenie: znów zwykłe 2 s.
+        h.realtime.reconnectNow();
+        await h.clock.elapse(const Duration(seconds: 2));
+        expect(h.channels, hasLength(3));
+      },
+    );
+
     test('cisza 35 s: ping z id; brak pong w 10 s zrywa połączenie', () async {
       final h = Harness();
       await h.connect();
