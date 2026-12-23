@@ -8,7 +8,7 @@ export PATH=$HOME/.local/bin:$HOME/fvm/versions/3.50.3/bin:$PATH
 cd "$W" || exit 1
 if [ "$BASE" = wznow ]; then
   BASE=$(git merge-base HEAD origin/rozwoj) || exit 1
-  SID=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["session_id"])' "$(ls -t "$A/logi/$N".*.json | head -1)") || exit 1
+  SID=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["session_id"])' "$(find "$A/logi" -name "$N.*.json" -size +0 -printf '%T@ %p\n' | sort -rn | head -n 1 | cut -d' ' -f2-)") || exit 1
   sed -i 's/^KONIEC/(wcześniej) KONIEC/' "$L"
 fi
 
@@ -21,8 +21,10 @@ pilnuj() {
     sleep 10
     [ -n "$(find "$sesje" -name '*.jsonl' -mmin -20 2>/dev/null | head -1)" ] && continue
     [ -d "$sesje" ] || continue
+    # Bez procesów potomnych zawisło zapytanie do modelu: kończymy sesję, `wznow` ją podejmie.
     local p; p=$(potomne "$pid")
-    [ -z "$p" ] || { echo "(sesja bez postępu od 20 minut: kończę procesy w tle: $(echo $p))" >>"$L"; kill $p 2>/dev/null; sleep 60; }
+    echo "(sesja bez postępu od 20 minut: kończę ${p:+procesy w tle }$(echo ${p:-$pid}))" >>"$L"
+    kill ${p:-$pid} 2>/dev/null; sleep 60
   done
   wait "$pid"
 }
