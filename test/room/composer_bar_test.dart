@@ -1117,6 +1117,29 @@ void main() {
       expect(sends(), isEmpty);
     });
 
+    testWidgets(
+      'poziom głośności i takty w tej samej sekundzie nie przebudowują pola',
+      (tester) async {
+        await recordIn(tester);
+        await record(tester, const Duration(seconds: 2));
+        RcVoiceRecorder shown() => tester.widget(find.byType(RcVoiceRecorder));
+        final before = shown();
+
+        engine.levelController.add(0.5);
+        await tester.pump();
+        now = now.add(const Duration(milliseconds: 300));
+        ticks.add(null);
+        await tester.pump();
+        expect(identical(shown(), before), isTrue);
+
+        now = now.add(const Duration(seconds: 1));
+        ticks.add(null);
+        await tester.pump();
+        await tester.pump();
+        expect(find.text('00:03'), findsOneWidget);
+      },
+    );
+
     testWidgets('w wątku nagranie idzie do wątku', (tester) async {
       await recordIn(tester, threadId: 'p1');
       await record(tester, const Duration(seconds: 2));

@@ -649,7 +649,13 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
   void _onVoice(VoiceRecorderState state) {
     if (!mounted) return;
     final previous = _voiceState;
-    setState(() => _voiceState = state);
+    _voiceState = state;
+    // Poziom i takty przychodzą kilkanaście razy na sekundę, a pole pokazuje tylko krok
+    // i pełne sekundy: bez tego całe pole przebudowuje się w każdym takcie.
+    if (state.step != previous.step ||
+        state.elapsed.inSeconds != previous.elapsed.inSeconds) {
+      setState(() {});
+    }
     // Mikrofon znika z paska, więc fokus idzie na „zakończ”, a nie gdziekolwiek.
     if (state.step == VoiceStep.recording &&
         previous.step != VoiceStep.recording) {
