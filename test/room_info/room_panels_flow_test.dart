@@ -397,6 +397,34 @@ void main() {
       expect(location(), Routes.room('dm-bob'));
     });
 
+    testWidgets('zablokowany rozmówca: znacznik nie na całą szerokość', (
+      tester,
+    ) async {
+      deps = RoomPageDeps(
+        rooms: [
+          roomEntry(
+            type: RoomType.direct,
+            blocker: true,
+            uids: const [meId, 'uBob456'],
+          ),
+        ],
+        messages: conversation(2),
+        session: roomInfoSession,
+      )..permissions = roomInfoPermissions;
+      deps.moderation.users['bob'] = const UserInfo(
+        user: bob,
+        status: UserPresence.online,
+      );
+      await pump(tester, panel: RoomPanelIds.user, param: 'bob');
+
+      final tag = find.widgetWithText(RcTag, 'Zablokowany');
+      expect(tag, findsOneWidget);
+      expect(
+        tester.getSize(tag).width,
+        lessThan(tester.getSize(find.byType(UserCard)).width / 2),
+      );
+    });
+
     testWidgets('zgłoszenie z powodem', (tester) async {
       setUpDeps();
       await pump(tester, panel: RoomPanelIds.user, param: 'bob');

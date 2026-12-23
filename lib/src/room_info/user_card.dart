@@ -358,7 +358,13 @@ class _UserCardState extends State<UserCard> {
             children: [for (final tag in tags) RcTag(label: tag)],
           ),
         if (blocker && dmWithThem)
-          RcTag(label: l10n.userInfoBlocked, variant: RcTagVariant.danger),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: RcTag(
+              label: l10n.userInfoBlocked,
+              variant: RcTagVariant.danger,
+            ),
+          ),
         if (info.bio case final bio?)
           InfoField(label: l10n.userInfoBio, text: bio),
         if (info.nickname case final nickname?)
