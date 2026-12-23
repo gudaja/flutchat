@@ -183,8 +183,8 @@ void main() {
         expect(find.bySemanticsLabel('Dodaj do ulubionych'), findsNothing);
         expect(find.bySemanticsLabel('Informacje o pokoju'), findsNothing);
         expect(find.bySemanticsLabel('Szukaj wiadomości'), findsOneWidget);
-        // Podgląd obcego pokoju pytałby serwer.
-        expect(find.text('Dołącz'), findsNothing);
+        // Kanał publiczny: „Dołącz” bez podglądu z serwera (żądanie dopiero po naciśnięciu).
+        expect(find.text('Dołącz'), findsOneWidget);
         expect(deps.rooms.markReadCalls, 0);
         expect(deps.roomOperations.calls, isEmpty);
         // Role w pokoju też pochodzą z serwera: ani przy otwarciu, ani po połączeniu.
@@ -223,6 +223,23 @@ void main() {
       expect(find.text('Przypnij'), findsNothing);
     });
 
+    testWidgets('wątek: „Zobacz wątek” bez obserwowania (żądanie do serwera)', (
+      tester,
+    ) async {
+      final leftAt = archive.left.single.leftAt;
+      deps.data.messages.timeline = [
+        message(
+          'm3',
+          text: 'Początek wątku',
+        ).copyWith(archivedAt: leftAt, threadCount: 2),
+        ..._kept(leftAt),
+      ];
+      await pump(tester);
+      expect(find.text('Zobacz wątek'), findsOneWidget);
+      expect(find.bySemanticsLabel('Obserwuj wątek'), findsNothing);
+      expect(find.bySemanticsLabel('Przestań obserwować wątek'), findsNothing);
+    });
+
     testWidgets('szukanie w pokoju tylko na urządzeniu', (tester) async {
       await pump(tester, location: Routes.roomPanel('r1', RoomPanelIds.search));
       expect(
@@ -232,6 +249,33 @@ void main() {
         ),
         findsOneWidget,
       );
+    });
+
+    testWidgets('„Dołącz” w opuszczonym kanale publicznym wraca do pokoju', (
+      tester,
+    ) async {
+      await pump(tester);
+      await tester.tap(find.text('Dołącz'));
+      await tester.pump();
+      expect(deps.roomOperations.calls, ['join r1']);
+      deps.rooms.emit([roomEntry()]);
+      archive.emitLeft(const []);
+      await tester.pumpAndSettle();
+      expect(find.byType(ComposerBar), findsOneWidget);
+      expect(find.textContaining('Kopia historii'), findsNothing);
+    });
+
+    testWidgets('grupa prywatna: bez „Dołącz”', (tester) async {
+      archive.left = [
+        LeftRoom(
+          entry: roomEntry(type: RoomType.privateGroup),
+          leftAt: t0,
+          messages: 2,
+        ),
+      ];
+      await pump(tester);
+      expect(find.textContaining('Kopia historii'), findsOneWidget);
+      expect(find.text('Dołącz'), findsNothing);
     });
 
     testWidgets('powrót do pokoju na tym ekranie otwiera zwykły pokój', (

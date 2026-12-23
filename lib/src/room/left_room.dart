@@ -26,9 +26,13 @@ Future<bool> confirmDeleteLeftRoom(BuildContext context, String name) {
 /// Pasek zamiast pola wiadomości w opuszczonym pokoju, jak pole z blokadą pisania: to kopia
 /// historii na urządzeniu, z chwilą opuszczenia (już w czasie lokalnym).
 class LeftRoomBar extends StatelessWidget {
-  const LeftRoomBar({required this.leftAt, super.key});
+  const LeftRoomBar({required this.leftAt, this.onJoin, super.key});
 
   final DateTime leftAt;
+
+  /// „Dołącz” do kanału publicznego: bez tego opuszczonego kanału nie dałoby się otworzyć
+  /// zwykłą drogą (katalog i linki prowadzą do tej kopii).
+  final VoidCallback? onJoin;
 
   @override
   Widget build(BuildContext context) {
@@ -54,22 +58,35 @@ class LeftRoomBar extends StatelessWidget {
             width: m.borderMedium,
           ),
         ),
-        child: Semantics(
-          container: true,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            spacing: m.spacing(8),
-            children: [
-              Icon(RcIcons.history, size: m.iconSize, color: c.fontHint),
-              Flexible(
-                child: Text(
-                  l10n.leftRoomBanner(leftRoomDate(l10n, leftAt)),
-                  textAlign: TextAlign.center,
-                  style: t.p2.copyWith(color: c.fontDefault),
-                ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          spacing: m.spacing(8),
+          children: [
+            Semantics(
+              container: true,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                spacing: m.spacing(8),
+                children: [
+                  Icon(RcIcons.history, size: m.iconSize, color: c.fontHint),
+                  Flexible(
+                    child: Text(
+                      l10n.leftRoomBanner(leftRoomDate(l10n, leftAt)),
+                      textAlign: TextAlign.center,
+                      style: t.p2.copyWith(color: c.fontDefault),
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+            if (onJoin case final onJoin?)
+              RcButton(
+                size: RcButtonSize.small,
+                onPressed: onJoin,
+                child: Text(l10n.roomJoin),
+              ),
+          ],
         ),
       ),
     );

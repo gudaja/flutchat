@@ -165,7 +165,8 @@ class _ThreadSummary extends StatelessWidget {
           ? l10n.contentUnfollowThread
           : l10n.contentFollowThread,
       // Stan wraca z serwera razem z wiadomością; nieudana zmiana zostawia poprzedni.
-      onToggleFollow: open == null
+      // Wiadomość z lokalnego archiwum (także opuszczonego pokoju): bez żądań do serwera.
+      onToggleFollow: open == null || message.archivedAt != null
           ? null
           : () => unawaited(
               env.account.threads

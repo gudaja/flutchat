@@ -30,6 +30,7 @@ import 'package:flutchat/src/room/timeline.dart';
 import 'package:flutchat/src/room_create/room_invite_view.dart';
 import 'package:flutchat/src/room_create/room_preview_view.dart';
 import 'package:flutchat/src/room_info/announcement_bar.dart';
+import 'package:flutchat/src/room_info/panel_parts.dart' show showActionFailure;
 import 'package:flutchat/src/room_info/room_roles_cubit.dart';
 import 'package:flutchat/src/rooms/room_list_cubit.dart';
 import 'package:flutchat/src/session/account.dart';
@@ -447,6 +448,22 @@ class _RoomScreenState extends State<_RoomScreen> {
 
   /// Ekran pokazuje historię opuszczonego pokoju.
   bool _left = false;
+
+  /// Do opuszczonego kanału publicznego bez hasła można wrócić z jego kopii; po dołączeniu
+  /// ekran otwiera zwykły pokój ([_onStatus]).
+  bool get _canJoinLeft {
+    final entry = _room.state.entry;
+    return entry?.type == RoomType.channel &&
+        !(entry?.room?.joinCodeRequired ?? false);
+  }
+
+  Future<void> _joinLeft() async {
+    try {
+      await _account.roomOperations.join(widget.rid);
+    } on RcException catch (error) {
+      if (mounted) showActionFailure(context, error);
+    }
+  }
 
   void _notify(String text) =>
       ScaffoldMessenger.maybeOf(context)
@@ -938,7 +955,10 @@ class _RoomScreenState extends State<_RoomScreen> {
             Expanded(child: RoomTimeline(commands: _commands)),
             SafeArea(
               top: false,
-              child: LeftRoomBar(leftAt: widget.toLocal(leftAt)),
+              child: LeftRoomBar(
+                leftAt: widget.toLocal(leftAt),
+                onJoin: _canJoinLeft ? () => unawaited(_joinLeft()) : null,
+              ),
             ),
           ],
         );
