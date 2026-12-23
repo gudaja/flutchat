@@ -7,7 +7,8 @@
 # (ostrzeżenia i infa są błędem) i testy każdego pakietu (pakiet główny oraz
 # członkowie pub workspace z sekcji `workspace:` w głównym pubspec.yaml).
 # Pakiety Fluttera testuje `flutter test`, czysto dartowe `dart test`.
-# Testy z tagami `live` i `golden` są domyślnie pomijane.
+# Testy z tagami `live`, `live-e2e` i `golden` są domyślnie pomijane. Testy `live-e2e`
+# (serwer z E2EE) same się pomijają bez zmiennej RC_E2E_URL.
 #
 # Wynik: tabela krok/wynik/czas, pełny log tylko kroków z błędem.
 # Kod wyjścia: 0 gdy wszystko OK, 1 gdy którykolwiek krok zawiódł, 2 przy złych
@@ -19,7 +20,7 @@
 set -uo pipefail
 
 usage() {
-  sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 live=0
@@ -149,7 +150,7 @@ do_analyze() {
 }
 
 exclude_tags=()
-((live)) || exclude_tags+=(live)
+((live)) || exclude_tags+=(live live-e2e)
 ((golden)) || exclude_tags+=(golden)
 
 do_test() {
@@ -162,6 +163,11 @@ do_test() {
   local rc
   if is_flutter_pkg .; then
     "$FLUTTER" test --no-pub "${args[@]}"
+  elif command -v flock >/dev/null; then
+    # Testy dartowe pakietów workspace dzielą plik .dart_tool/native_assets.yaml (mapowanie
+    # bibliotek z hooków, np. sqlite3 w rc_data i boring w rc_e2ee). Równoległe `dart test`
+    # nadpisują go sobie nawzajem, więc idą po kolei (czas kroku obejmuje czekanie).
+    flock "$logdir/dart-test.lock" "$DART" test "${args[@]}"
   else
     "$DART" test "${args[@]}"
   fi

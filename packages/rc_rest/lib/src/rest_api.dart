@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_rest/src/http.dart';
@@ -8,7 +10,7 @@ import 'package:rc_rest/src/urls.dart';
 /// [RcRestApi] na dio dla jednej zalogowanej sesji.
 ///
 /// Uwierzytelnia nagłówkami `X-User-Id` i `X-Auth-Token`. Tokenu nie ma w adresach ani w komunikatach błędów.
-class DioRestApi implements RcRestApi, RcCommandsApi, RcUiKitApi {
+class DioRestApi implements RcRestApi, RcCommandsApi, RcUiKitApi, RcE2eApi {
   /// [dio] pozwala podać własnego klienta (np. z atrapą adaptera w testach). Bez niego powstaje nowy.
   ///
   /// `onUnauthorized` wywołuje się przy każdym odrzuceniu tokenu poza [logout]; wyjątek i tak leci dalej.
@@ -1140,6 +1142,329 @@ class DioRestApi implements RcRestApi, RcCommandsApi, RcUiKitApi {
       body: action.toJson(triggerId),
     );
     return UiKitServerInteraction.fromJson(json);
+  }
+
+  // --- Szyfrowanie end-to-end (zadanie f6-e2ee) --------------------------------------------
+  //
+  // Implementacja [RcE2eApi]. Odczyty i zapisy kluczy są powtarzalne (po 429 ponawiane), wysyłka
+  // wiadomości ma własne `_id`. `rooms.mediaConfirm` jak [confirmMedia]: bez ponawiania po
+  // błędzie sieci.
+
+  @override
+  String get userId => session.userId;
+
+  @override
+  Future<E2eUserKeys> fetchMyKeys() async {
+    final json = await _get('e2e.fetchMyKeys');
+    return _parse('e2e.fetchMyKeys', () => E2eUserKeys.fromJson(json));
+  }
+
+  @override
+  Future<void> setUserKeys({
+    required String publicKey,
+    required String privateKey,
+    bool force = false,
+  }) => _post('e2e.setUserPublicAndPrivateKeys', {
+    'public_key': publicKey,
+    'private_key': privateKey,
+    if (force) 'force': true,
+  });
+
+  @override
+  Future<void> requestSubscriptionKeys() =>
+      _post('e2e.requestSubscriptionKeys', const {});
+
+  @override
+  Future<bool> setRoomKeyId(String rid, String keyId) async {
+    try {
+      await _post('e2e.setRoomKeyID', {'rid': rid, 'keyID': keyId});
+      return true;
+    } on RcApiException catch (error) {
+      if (error.code == E2eErrorCodes.roomKeyAlreadyExists) return false;
+      rethrow;
+    }
+  }
+
+  @override
+  Future<void> updateGroupKey({
+    required String rid,
+    required String userId,
+    required String key,
+  }) => _post('e2e.updateGroupKey', {'rid': rid, 'uid': userId, 'key': key});
+
+  @override
+  Future<List<E2eUserPublicKey>> usersOfRoomWithoutKey(String rid) async {
+    final json = await _get('e2e.getUsersOfRoomWithoutKey', {'rid': rid});
+    return _parse(
+      'e2e.getUsersOfRoomWithoutKey',
+      () => [
+        for (final user in _list(json['users']))
+          if (user
+              case {
+                '_id': final String id,
+                'e2e': {'public_key': final String key},
+              }
+              when key.isNotEmpty)
+            E2eUserPublicKey(userId: id, publicKey: key),
+      ],
+    );
+  }
+
+  @override
+  Future<Map<String, List<E2eUserPublicKey>>> usersWaitingForGroupKey(
+    List<String> roomIds,
+  ) async {
+    if (roomIds.isEmpty) return const {};
+    final query = [
+      for (final rid in roomIds) 'roomIds[]=${Uri.encodeQueryComponent(rid)}',
+    ].join('&');
+    final base = apiUri(session.baseUrl, 'e2e.fetchUsersWaitingForGroupKey');
+    final json = await _call('GET', base.replace(query: query));
+    return _parse('e2e.fetchUsersWaitingForGroupKey', () {
+      final waiting = json['usersWaitingForE2EKeys'];
+      if (waiting is! Json) return const <String, List<E2eUserPublicKey>>{};
+      return {
+        for (final MapEntry(:key, :value) in waiting.entries)
+          key: [
+            for (final user in _list(value))
+              if (user
+                  case {
+                    '_id': final String id,
+                    'public_key': final String publicKey,
+                  }
+                  when publicKey.isNotEmpty)
+                E2eUserPublicKey(userId: id, publicKey: publicKey),
+          ],
+      };
+    });
+  }
+
+  @override
+  Future<void> provideSuggestedGroupKeys(
+    Map<String, List<E2eSuggestedGroupKey>> keys,
+  ) => _post('e2e.provideUsersSuggestedGroupKeys', {
+    'usersSuggestedGroupKeys': {
+      for (final MapEntry(:key, :value) in keys.entries)
+        key: [for (final k in value) k.toJson()],
+    },
+  });
+
+  @override
+  Future<void> acceptSuggestedGroupKey(String rid) =>
+      _post('e2e.acceptSuggestedGroupKey', {'rid': rid});
+
+  @override
+  Future<void> rejectSuggestedGroupKey(String rid) =>
+      _post('e2e.rejectSuggestedGroupKey', {'rid': rid});
+
+  @override
+  Future<void> resetRoomKey({
+    required String rid,
+    required String e2eKey,
+    required String e2eKeyId,
+  }) => _post('e2e.resetRoomKey', {
+    'rid': rid,
+    'e2eKey': e2eKey,
+    'e2eKeyId': e2eKeyId,
+  });
+
+  @override
+  Future<void> resetOwnKeys({TwoFactorCode? twoFactor}) => _call(
+    'POST',
+    apiUri(session.baseUrl, 'users.resetE2EKey'),
+    body: const {},
+    twoFactor: twoFactor,
+  );
+
+  @override
+  Future<E2eRoomInfo> roomInfo(String rid) async {
+    final json = await _get('rooms.info', {'roomId': rid});
+    return _parse(
+      'rooms.info',
+      () => E2eRoomInfo.fromRoomJson(json['room']! as Json)!,
+    );
+  }
+
+  @override
+  Future<E2eSubscriptionKeys?> subscriptionKeys(String rid) async {
+    final json = await _get('subscriptions.getOne', {'roomId': rid});
+    return _parse(
+      'subscriptions.getOne',
+      () => switch (json['subscription']) {
+        final Json sub => E2eSubscriptionKeys.fromSubscriptionJson(sub),
+        _ => null,
+      },
+    );
+  }
+
+  @override
+  Future<void> setRoomEncrypted(String rid, {required bool encrypted}) =>
+      _post('rooms.saveRoomSettings', {'rid': rid, 'encrypted': encrypted});
+
+  @override
+  Future<Json?> rawMessage(String id) async {
+    try {
+      final json = await _get('chat.getMessage', {'msgId': id});
+      return switch (json['message']) {
+        final Json message => message,
+        _ => null,
+      };
+    } on RcApiException catch (error) {
+      // Brak wiadomości: 400 bez kodu albo `error-not-allowed` (cudzy pokój).
+      if (error.statusCode == 400 || error.statusCode == 404) return null;
+      rethrow;
+    }
+  }
+
+  /// Jak [sendMessage]: po błędzie sieci albo odmowie bez kodu sprawdza `chat.getMessage` i
+  /// zwraca zapisaną wiadomość, gdy jest moja i z tego pokoju.
+  @override
+  Future<Json> sendEncryptedMessage({
+    required String id,
+    required String rid,
+    required E2eEncryptedContent content,
+    E2eMentions? mentions,
+    String? threadId,
+    bool showInChannel = false,
+  }) async {
+    try {
+      final json = await _post('chat.sendMessage', {
+        'message': {
+          '_id': id,
+          'rid': rid,
+          'msg': '',
+          't': 'e2e',
+          'e2e': 'pending',
+          'content': content.toJson(),
+          if (mentions != null && !mentions.isEmpty)
+            'e2eMentions': mentions.toJson(),
+          'tmid': ?threadId,
+          if (threadId != null && showInChannel) 'tshow': true,
+        },
+      });
+      return _parse<Json>('chat.sendMessage', () => json['message']! as Json);
+    } on RcException catch (error) {
+      final mayExist =
+          error is RcNetworkException ||
+          (error is RcApiException && error.code == null);
+      if (!mayExist) rethrow;
+      final Json? saved;
+      try {
+        saved = await rawMessage(id);
+      } on RcException {
+        throw error;
+      }
+      final author = switch (saved?['u']) {
+        {'_id': final String id} => id,
+        _ => null,
+      };
+      if (saved != null && saved['rid'] == rid && author == session.userId) {
+        return saved;
+      }
+      rethrow;
+    }
+  }
+
+  @override
+  Future<void> updateEncryptedMessage({
+    required String rid,
+    required String id,
+    required E2eEncryptedContent content,
+    E2eMentions? mentions,
+  }) => _post('chat.update', {
+    'roomId': rid,
+    'msgId': id,
+    'content': content.toJson(),
+    if (mentions != null && !mentions.isEmpty) 'e2eMentions': mentions.toJson(),
+  });
+
+  /// Jak [uploadMedia], z polem `content` (JSON zaszyfrowanych metadanych). Typ pliku to
+  /// `application/octet-stream`: prawdziwy jest tylko w zaszyfrowanych metadanych.
+  @override
+  Future<UploadedFile> uploadEncryptedMedia(
+    String rid, {
+    required String fileName,
+    required int length,
+    required Stream<List<int>> Function() read,
+    required E2eEncryptedContent content,
+    void Function(int sent, int total)? onProgress,
+    RcCancelToken? cancel,
+  }) async {
+    final endpoint = 'rooms.media/$rid';
+    final uri = serverUri(session.baseUrl, ['api', 'v1', 'rooms.media', rid]);
+    final RawResponse response;
+    try {
+      response = await _http.send(
+        'POST',
+        uri,
+        data: () => FormData()
+          ..files.add(
+            MapEntry(
+              'file',
+              MultipartFile.fromStream(
+                read,
+                length,
+                filename: fileName,
+                contentType: DioMediaType('application', 'octet-stream'),
+              ),
+            ),
+          )
+          ..fields.add(MapEntry('content', jsonEncode(content.toJson()))),
+        headers: _auth,
+        retry: true,
+        cancelToken: dioCancelToken(cancel),
+        onSendProgress: onProgress,
+      );
+    } on RcRateLimitedException {
+      if (cancel?.isCancelled ?? false) {
+        throw RcCancelledException('POST ${uri.path}: przerwano');
+      }
+      rethrow;
+    }
+    final Json json;
+    try {
+      json = _http.checked('POST', uri, response);
+    } on RcUnauthorizedException {
+      _onUnauthorized?.call();
+      rethrow;
+    }
+    return _parse(endpoint, () {
+      final file = json['file']! as Json;
+      return UploadedFile(
+        id: file['_id']! as String,
+        url: file['url']! as String,
+        serverTime: parseHttpDate(response.headers.value('date')),
+      );
+    });
+  }
+
+  @override
+  Future<Json> confirmEncryptedMedia(
+    String rid,
+    String fileId, {
+    required E2eEncryptedContent content,
+    required E2eEncryptedContent fileContent,
+    String? threadId,
+  }) async {
+    final endpoint = 'rooms.mediaConfirm/$rid/$fileId';
+    final json = await _call(
+      'POST',
+      serverUri(session.baseUrl, [
+        'api',
+        'v1',
+        'rooms.mediaConfirm',
+        rid,
+        fileId,
+      ]),
+      body: {
+        'msg': '',
+        't': 'e2e',
+        'content': content.toJson(),
+        'fileContent': fileContent.toJson(),
+        'tmid': ?threadId,
+      },
+    );
+    return _parse(endpoint, () => json['message']! as Json);
   }
 }
 
