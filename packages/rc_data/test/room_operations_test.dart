@@ -1,5 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
+
+import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/native.dart';
 
 import 'package:rc_core/rc_core.dart';
 import 'package:test/test.dart';
@@ -164,6 +168,91 @@ void main() {
       expect(h.server.subs['sub-r2']!.alert, isTrue);
       expect(h.server.subs['sub-r2']!.open, isFalse);
       expect((await stored('r1'))!.favorite, isTrue);
+    });
+
+    test('NAP-33: zmiany bez połączenia przetrwają ponowne uruchomienie; '
+        'wygrywa ostatnia', () async {
+      driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+      addTearDown(
+        () => driftRuntimeOptions.dontWarnAboutMultipleDatabases = false,
+      );
+      final dir = Directory.systemTemp.createTempSync('rc-data-');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final file = File('${dir.path}/konto.sqlite');
+      final first = Harness(executor: NativeDatabase(file));
+      first.server
+        ..addRoom('r1')
+        ..addRoom('r2');
+      await first.connect();
+      first.realtime.disconnect();
+      await pumpEventQueue();
+      for (final change in [
+        first.rooms.setFavorite('r1', favorite: true),
+        first.rooms.setFavorite('r1', favorite: false),
+        first.rooms.setFavorite('r1', favorite: true),
+        first.rooms.markUnread('r2'),
+        first.rooms.hide('r2'),
+      ]) {
+        // Zamknięcie aplikacji: czekające zmiany kończą się błędem albo nie kończą wcale.
+        unawaited(change.then((_) {}, onError: (Object _) {}));
+      }
+      await pumpEventQueue();
+      await first.account.stop();
+      await first.dispose();
+      final server = first.server;
+      bool sent(String call) =>
+          call.startsWith('setFavorite') ||
+          call.startsWith('markUnread') ||
+          call.startsWith('hideRoom');
+      expect(server.calls.where(sent), isEmpty);
+
+      final second = Harness(executor: NativeDatabase(file), server: server);
+      addTearDown(second.dispose);
+      await second.account.start();
+      await pumpEventQueue();
+      // Widać od razu, jeszcze bez połączenia.
+      final r1 = await second.rooms.watchRoom('r1').first;
+      expect(r1!.subscription.favorite, isTrue);
+      expect(
+        [for (final e in await second.rooms.watchRooms().first) e.rid],
+        ['r1'],
+      );
+      second.realtime.connect();
+      await second.idle();
+      expect(server.subs['sub-r1']!.favorite, isTrue);
+      expect(server.subs['sub-r2']!.alert, isTrue);
+      expect(server.subs['sub-r2']!.open, isFalse);
+      // Jedna zmiana ulubionego: tylko ostatnia przetrwała zamknięcie.
+      expect(
+        server.calls.where((c) => c.startsWith('setFavorite')),
+        hasLength(1),
+      );
+      final left = await (second.db.select(
+        second.db.serverCache,
+      )..where((r) => r.kind.equals('room-pending'))).get();
+      expect(left, isEmpty);
+      expect(second.errors, isEmpty);
+      expect(first.errors, isEmpty);
+    });
+
+    test('NAP-33: nieprzeczytany bez sieci, a potem pokój przeczytany na innym '
+        'urządzeniu: nowszy stan serwera zostaje', () async {
+      h.realtime.disconnect();
+      await pumpEventQueue();
+      final unread = h.rooms.markUnread('r1');
+      await pumpEventQueue();
+      expect((await entry('r1'))!.hasUnread, isTrue);
+      // Inne urządzenie czyta pokój już po naszej zmianie (zdarzenie do nas nie doszło).
+      final sub = h.server.subs['sub-r1']!;
+      h.server.subs['sub-r1'] = sub.copyWith(
+        alert: false,
+        updatedAt: DateTime.now().toUtc().add(const Duration(minutes: 1)),
+      );
+      h.realtime.connect();
+      await unread;
+      await h.idle();
+      expect(h.server.calls.where((c) => c.startsWith('markUnread')), isEmpty);
+      expect((await entry('r1'))!.hasUnread, isFalse);
     });
 
     test('bez połączenia opuszczenie nie czeka: błąd od razu', () async {
