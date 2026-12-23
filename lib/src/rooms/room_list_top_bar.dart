@@ -34,6 +34,7 @@ class RoomListTopBar extends StatelessWidget {
     this.directory = false,
     this.onPreferences,
     this.onProfile,
+    this.onDeviceHistory,
     this.onShortcuts,
     this.onAddAccount,
     this.onPreferenceChange,
@@ -75,6 +76,10 @@ class RoomListTopBar extends StatelessWidget {
 
   /// Strona profilu; null chowa pozycję menu konta.
   final VoidCallback? onProfile;
+
+  /// Strona „Historia na tym urządzeniu” (konto z lokalnym archiwum); null chowa pozycję
+  /// menu konta.
+  final VoidCallback? onDeviceHistory;
 
   /// Okno skrótów klawiszowych; null chowa pozycję menu konta.
   final VoidCallback? onShortcuts;
@@ -187,6 +192,7 @@ class RoomListTopBar extends StatelessWidget {
             status: status,
             onPreferences: onPreferences,
             onProfile: onProfile,
+            onDeviceHistory: onDeviceHistory,
             onShortcuts: onShortcuts,
             onAddAccount: onAddAccount,
             e2ee: e2ee,
@@ -481,6 +487,7 @@ class _AccountButton extends StatelessWidget {
     required this.status,
     required this.onPreferences,
     required this.onProfile,
+    required this.onDeviceHistory,
     required this.onShortcuts,
     required this.onAddAccount,
     required this.e2ee,
@@ -494,6 +501,7 @@ class _AccountButton extends StatelessWidget {
   final StatusCubit? status;
   final VoidCallback? onPreferences;
   final VoidCallback? onProfile;
+  final VoidCallback? onDeviceHistory;
   final VoidCallback? onShortcuts;
   final VoidCallback? onAddAccount;
   final E2eeCubit? e2ee;
@@ -611,6 +619,12 @@ class _AccountButton extends StatelessWidget {
                 label: l10n.preferencesTitle,
                 icon: RcIcons.customize,
               ),
+            if (onDeviceHistory != null)
+              RcMenuItem(
+                value: _AccountAction.deviceHistory,
+                label: l10n.deviceHistoryTitle,
+                icon: RcIcons.history,
+              ),
             if (onShortcuts != null)
               RcMenuItem(
                 value: _AccountAction.shortcuts,
@@ -639,6 +653,8 @@ class _AccountButton extends StatelessWidget {
         onProfile?.call();
       case _AccountAction.preferences:
         onPreferences?.call();
+      case _AccountAction.deviceHistory:
+        onDeviceHistory?.call();
       case _AccountAction.shortcuts:
         onShortcuts?.call();
       case _AccountAction.addAccount:
@@ -770,6 +786,7 @@ enum _AccountAction {
   profile,
   shortcuts,
   preferences,
+  deviceHistory,
   addAccount,
   logout,
 }

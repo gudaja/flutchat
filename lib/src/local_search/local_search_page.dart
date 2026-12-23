@@ -274,7 +274,37 @@ String _dateLabel(AppLocalizations l10n, SearchDateRange range) =>
       SearchDateRange.month => l10n.localSearchDateMonth,
       SearchDateRange.year => l10n.localSearchDateYear,
       SearchDateRange.older => l10n.localSearchDateOlder,
+      SearchDateRange.custom => l10n.localSearchDateCustom,
     };
+
+/// Etykieta filtra daty; własny zakres z datami w krótkim formacie języka.
+String _filterDateLabel(BuildContext context, MessageSearchFilters filters) {
+  final l10n = context.l10n;
+  final days = filters.days;
+  if (filters.date != SearchDateRange.custom || days == null) {
+    return _dateLabel(l10n, filters.date);
+  }
+  final format = MaterialLocalizations.of(context).formatCompactDate;
+  return l10n.localSearchDateBetween(format(days.first), format(days.last));
+}
+
+/// Wybór własnego zakresu dat (do dziś); null: okno zamknięte bez wyboru.
+Future<SearchDays?> _pickDays(BuildContext context, SearchDays? current) async {
+  final today = DateUtils.dateOnly(DateTime.now());
+  final range = await showDateRangePicker(
+    context: context,
+    firstDate: DateTime(1970),
+    lastDate: today,
+    initialDateRange: current == null
+        ? null
+        : DateTimeRange(start: current.first, end: current.last),
+  );
+  if (range == null) return null;
+  return (
+    first: DateUtils.dateOnly(range.start),
+    last: DateUtils.dateOnly(range.end),
+  );
+}
 
 /// Filtry: osoba, pokój, data i pliki.
 class _Filters extends StatelessWidget {
@@ -324,7 +354,9 @@ class _Filters extends StatelessWidget {
         ),
         Builder(
           builder: (button) => _FilterButton(
-            label: l10n.localSearchFilterDate(_dateLabel(l10n, filters.date)),
+            label: l10n.localSearchFilterDate(
+              _filterDateLabel(button, filters),
+            ),
             active: filters.date != SearchDateRange.any,
             onPressed: () async {
               final date = await showRcMenu<SearchDateRange>(
@@ -344,7 +376,15 @@ class _Filters extends StatelessWidget {
                   ),
                 ],
               );
-              if (date != null) set(filters.copyWith(date: date));
+              if (date == SearchDateRange.custom) {
+                if (!button.mounted) return;
+                final days = await _pickDays(button, filters.days);
+                if (days != null) {
+                  set(filters.copyWith(date: date, days: () => days));
+                }
+              } else if (date != null) {
+                set(filters.copyWith(date: date, days: () => null));
+              }
             },
           ),
         ),

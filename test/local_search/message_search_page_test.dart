@@ -1,4 +1,5 @@
 import 'package:flutchat/src/app/routes.dart';
+import 'package:flutchat/src/local_search/message_search_cubit.dart';
 import 'package:flutchat/src/local_search/search_hit_tile.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -129,6 +130,46 @@ void main() {
     expect(find.text('Brak wyników na tym urządzeniu.'), findsOneWidget);
   });
 
+  testWidgets('własny zakres dat z okna wyboru', (tester) async {
+    final deps = LocalSearchDeps();
+    await deps.start();
+    setView(tester, const Size(900, 900));
+    await tester.pumpWidget(
+      deps.app(location: Routes.searchMessages('raport')),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Data: dowolna'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Data: własny zakres…'));
+    await tester.pumpAndSettle();
+    // Wpisanie dat zamiast kalendarza.
+    await tester.tap(find.byIcon(Icons.edit_outlined));
+    await tester.pumpAndSettle();
+    final fields = find.descendant(
+      of: find.byType(Dialog),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(fields.at(0), '01.03.2026');
+    await tester.enterText(fields.at(1), '12.03.2026');
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Data: 1.03.2026 – 12.03.2026'), findsOneWidget);
+    final query = deps.search.queries.last;
+    expect(query.from, DateTime(2026, 3));
+    expect(query.to, DateTime(2026, 3, 13));
+    // Tylko wiadomość z 12 marca.
+    expect(find.byType(SearchHitTile), findsOneWidget);
+
+    // Powrót do gotowego zakresu usuwa własny.
+    await tester.tap(find.text('Data: 1.03.2026 – 12.03.2026'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Data: dowolna'));
+    await tester.pumpAndSettle();
+    expect(deps.search.queries.last.from, isNull);
+    expect(find.byType(SearchHitTile), findsNWidgets(3));
+  });
+
   testWidgets('klawiatura: Tab z pola do filtrów i wyników, Enter otwiera '
       'wiadomość', (tester) async {
     final deps = LocalSearchDeps();
@@ -162,6 +203,13 @@ void main() {
     testWidgets('okno $width, tekst ×$scale: bez przepełnień', (tester) async {
       final deps = LocalSearchDeps();
       await deps.start();
+      // Najdłuższa etykieta filtra daty: własny zakres.
+      await deps.cubit.setFilters(
+        MessageSearchFilters(
+          date: SearchDateRange.custom,
+          days: (first: DateTime(2026, 3), last: DateTime(2026, 12, 31)),
+        ),
+      );
       setView(tester, Size(width, 800), textScale: scale);
       await tester.pumpWidget(
         deps.app(location: Routes.searchMessages('raport')),

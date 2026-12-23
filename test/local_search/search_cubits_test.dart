@@ -79,6 +79,20 @@ void main() {
       );
     });
 
+    test('własny zakres dat: od początku pierwszego do końca ostatniego dnia '
+        'w strefie urządzenia', () async {
+      await cubit.setFilters(
+        MessageSearchFilters(
+          date: SearchDateRange.custom,
+          days: (first: DateTime(2026, 3), last: DateTime(2026, 3, 10)),
+        ),
+      );
+      final query = search.queries.last;
+      expect(query.from, DateTime(2026, 3));
+      expect(query.to, DateTime(2026, 3, 11));
+      expect(cubit.state.status, MessageSearchStatus.ready);
+    });
+
     test('odpowiedź na stare zapytanie nie nadpisuje nowej', () async {
       search.gate = Completer<void>();
       cubit.setText('raport');

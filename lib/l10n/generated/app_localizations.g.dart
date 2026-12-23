@@ -7847,6 +7847,18 @@ abstract class AppLocalizations {
   /// **'starsze niż rok'**
   String get localSearchDateOlder;
 
+  /// No description provided for @localSearchDateCustom.
+  ///
+  /// In pl, this message translates to:
+  /// **'własny zakres…'**
+  String get localSearchDateCustom;
+
+  /// No description provided for @localSearchDateBetween.
+  ///
+  /// In pl, this message translates to:
+  /// **'{from} – {to}'**
+  String localSearchDateBetween(String from, String to);
+
   /// No description provided for @localSearchFilterFiles.
   ///
   /// In pl, this message translates to:

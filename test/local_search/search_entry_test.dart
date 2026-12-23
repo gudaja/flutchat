@@ -156,6 +156,32 @@ void main() {
     expect(location(tester).path, Routes.rooms);
   });
 
+  testWidgets('menu konta prowadzi do historii na urządzeniu', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(find.byType(RcAccountButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Historia na tym urządzeniu'));
+    await tester.pumpAndSettle();
+    expect(location(tester).path, Routes.deviceHistory);
+    expect(
+      find.text('Zachowuj wiadomości usuwane przez serwer po terminie'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('konto bez archiwum: menu konta bez historii na urządzeniu', (
+    tester,
+  ) async {
+    accounts
+      ..localSearch = null
+      ..archive = null;
+    await pumpApp(tester);
+    await tester.tap(find.byType(RcAccountButton));
+    await tester.pumpAndSettle();
+    expect(find.text('Preferencje'), findsOneWidget);
+    expect(find.text('Historia na tym urządzeniu'), findsNothing);
+  });
+
   testWidgets('historia na urządzeniu w ustawieniach konta', (tester) async {
     await pumpApp(tester, initialLocation: Routes.deviceHistory);
     expect(find.text('Historia na tym urządzeniu'), findsWidgets);

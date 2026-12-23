@@ -851,6 +851,40 @@ void main() {
       );
       handle.dispose();
     });
+
+    testWidgets('z archiwum: ikona z podpowiedzią po godzinie i w etykiecie', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(
+        _app(
+          const RcSystemMessageTile(
+            text: 'alice dołącza do kanału',
+            time: '21:39',
+            archivedLabel: 'Tylko na tym urządzeniu',
+          ),
+        ),
+      );
+      final icon = find.byIcon(RcIcons.archive);
+      expect(icon, findsOneWidget);
+      expect(
+        tester.getRect(icon).left,
+        greaterThan(tester.getRect(find.text('21:39')).right),
+      );
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is RcTooltip && w.message == 'Tylko na tym urządzeniu',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel(
+          'alice dołącza do kanału, 21:39, Tylko na tym urządzeniu',
+        ),
+        findsOneWidget,
+      );
+      handle.dispose();
+    });
   });
 
   group('kanarek (§2.10)', () {

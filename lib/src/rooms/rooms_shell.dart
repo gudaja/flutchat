@@ -472,6 +472,12 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
                             _setDrawer(open: false);
                             context.go(Routes.profile);
                           },
+                          onDeviceHistory: widget.account.archive == null
+                              ? null
+                              : () {
+                                  _setDrawer(open: false);
+                                  context.go(Routes.deviceHistory);
+                                },
                           onAddAccount: () {
                             _setDrawer(open: false);
                             context.read<AccountSwitcher>().startAdding();
