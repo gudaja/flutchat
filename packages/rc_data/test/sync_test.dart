@@ -1069,7 +1069,6 @@ void main() {
         final pinnedNotice = Message(
           id: 'sys-pin',
           rid: 'r1',
-          text: '',
           ts: now,
           updatedAt: now,
           author: other,
