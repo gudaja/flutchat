@@ -440,9 +440,13 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
         ? commandPreviewItems(_commands!.state.preview)
         : const <CommandPreviewItem>[];
     if (previewItems.isNotEmpty) {
+      // Pozycje stoją w wierszu; od prawej do lewej następna leży na lewo.
+      final rtl = Directionality.of(context) == TextDirection.rtl;
       final step = switch (key) {
-        LogicalKeyboardKey.arrowDown || LogicalKeyboardKey.arrowRight => 1,
-        LogicalKeyboardKey.arrowUp || LogicalKeyboardKey.arrowLeft => -1,
+        LogicalKeyboardKey.arrowDown => 1,
+        LogicalKeyboardKey.arrowUp => -1,
+        LogicalKeyboardKey.arrowRight => rtl ? -1 : 1,
+        LogicalKeyboardKey.arrowLeft => rtl ? 1 : -1,
         _ => 0,
       };
       // Strzałki w bok przesuwają kursor w polu, dopóki żadna pozycja nie jest wybrana.
