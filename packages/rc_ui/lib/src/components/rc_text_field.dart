@@ -178,8 +178,17 @@ class _RcTextFieldState extends State<RcTextField> {
       double.infinity,
     );
 
+    final name = widget.label ?? widget.semanticLabel;
+    final placeholder = widget.placeholder;
+    final hintStyle = t.p2.copyWith(
+      color: enabled ? c.fontHint : c.fontDisabled,
+    );
+    // Podpowiedź powtarzająca nazwę pola (np. „Szukaj” w polu „Szukaj”) czytnik
+    // przeczytałby dwa razy: widać ją, ale bez semantyki.
+    final echo =
+        name != null && placeholder != null && placeholder.startsWith(name);
     final field = Semantics(
-      label: widget.label ?? widget.semanticLabel,
+      label: name,
       hint: widget.errorText ?? widget.description,
       isRequired: widget.isRequired ? true : null,
       // TextField wymaga przodka Material; przezroczysty niczego nie rysuje,
@@ -213,10 +222,18 @@ class _RcTextFieldState extends State<RcTextField> {
           cursorErrorColor: c.strokeHighlight,
           decoration:
               InputDecoration.collapsed(
-                hintText: widget.placeholder,
-                hintStyle: t.p2.copyWith(
-                  color: enabled ? c.fontHint : c.fontDisabled,
-                ),
+                hintText: echo ? null : placeholder,
+                hint: echo
+                    ? ExcludeSemantics(
+                        child: Text(
+                          placeholder,
+                          style: hintStyle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      )
+                    : null,
+                hintStyle: hintStyle,
                 hintMaxLines: 1,
               ).copyWith(
                 contentPadding: EdgeInsets.symmetric(vertical: paddingV),
