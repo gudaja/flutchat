@@ -130,13 +130,15 @@ def line(depth, item):
 
 
 def focused(node):
-    for _, item_node in _walk_nodes(node):
+    """Najgłębszy element z fokusem (widok Fluttera też ma stan „focused”)."""
+    best, best_depth = None, -1
+    for depth, item_node in _walk_nodes(node):
         try:
-            if item_node.get_state_set().contains(Atspi.StateType.FOCUSED):
-                return item_node
+            if item_node.get_state_set().contains(Atspi.StateType.FOCUSED) and depth > best_depth:
+                best, best_depth = item_node, depth
         except GLib.Error:
             continue
-    return None
+    return best
 
 
 def _walk_nodes(node, depth=0):
