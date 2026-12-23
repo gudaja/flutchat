@@ -919,6 +919,72 @@ void main() {
         debugDefaultTargetPlatformOverride = null;
       });
 
+      group('Enter zjedzone przez metodę wprowadzania', () {
+        // Enter dotarł, zanim pole dostało składane znaki; metoda wprowadzania zatwierdziła
+        // nim składanie i akcji pola nie przysłała.
+        Future<void> enter(WidgetTester tester, {bool shift = false}) async {
+          if (shift) {
+            await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+          }
+          expect(await tester.sendKeyEvent(LogicalKeyboardKey.enter), isFalse);
+          if (shift) await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+        }
+
+        void compose(WidgetTester tester, String text) {
+          tester.testTextInput.updateEditingValue(
+            TextEditingValue(
+              text: text,
+              selection: TextSelection.collapsed(offset: text.length),
+              composing: TextRange(start: 0, end: text.length),
+            ),
+          );
+          tester.testTextInput.updateEditingValue(
+            TextEditingValue(
+              text: text,
+              selection: TextSelection.collapsed(offset: text.length),
+            ),
+          );
+        }
+
+        testWidgets('potem Shift+Enter łamie linię', (tester) async {
+          final h = await pumpLinux(tester);
+          await enter(tester);
+          compose(tester, 'hqi');
+          await enter(tester, shift: true);
+          await tester.testTextInput.receiveAction(TextInputAction.unspecified);
+          expect(h.sent, isEmpty);
+          expect(h.controller.text, 'hqi\n');
+          debugDefaultTargetPlatformOverride = null;
+        });
+
+        testWidgets('po Shift+Enter Enter wysyła', (tester) async {
+          final h = await pumpLinux(tester);
+          await enter(tester, shift: true);
+          compose(tester, 'hqi');
+          await enter(tester);
+          await tester.testTextInput.receiveAction(TextInputAction.unspecified);
+          expect(h.sent, ['hqi']);
+          expect(h.controller.text, 'hqi');
+          debugDefaultTargetPlatformOverride = null;
+        });
+
+        testWidgets(
+          'Shift+Enter po składaniu zatwierdzonym innym klawiszem łamie linię',
+          (tester) async {
+            final h = await pumpLinux(tester);
+            // Składanie zatwierdziła spacja, a Shift+Enter dostaje akcję.
+            await enter(tester, shift: true);
+            compose(tester, 'hqi');
+            await tester.testTextInput.receiveAction(
+              TextInputAction.unspecified,
+            );
+            expect(h.sent, isEmpty);
+            expect(h.controller.text, 'hqi\n');
+            debugDefaultTargetPlatformOverride = null;
+          },
+        );
+      });
+
       testWidgets('dotyk: Enter to nowa linia metody wprowadzania', (
         tester,
       ) async {
