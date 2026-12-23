@@ -1,12 +1,20 @@
+import 'dart:async';
+
+import 'package:flutchat/src/account_access/invite_flow.dart';
+import 'package:flutchat/src/account_access/invite_link.dart';
 import 'package:flutchat/src/app/app.dart';
 import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/catalog/catalog_page.dart';
 import 'package:flutchat/src/directory/new_chat_dialog.dart';
+import 'package:flutchat/src/external_login/external_login_factory.dart';
+import 'package:flutchat/src/links/link_hub.dart';
+import 'package:flutchat/src/links/link_source.dart';
 import 'package:flutchat/src/notifications/app_notifications.dart';
 import 'package:flutchat/src/notifications/unread_badge.dart';
 import 'package:flutchat/src/storage/settings_store.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,6 +23,7 @@ import 'package:rc_core/rc_core.dart';
 import 'package:rc_ui/rc_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../helpers/external_login_fakes.dart';
 import '../helpers/fakes.dart';
 import '../helpers/notification_fakes.dart';
 
@@ -34,6 +43,8 @@ void main() {
 
   setUp(() {
     api = MockServerApi();
+    when(() => api.publicSettings(any()))
+        .thenAnswer((_) async => const ServerSettings({}));
     store = MemorySessionStore();
     accounts = FakeAccounts()..rooms.current = [general, lodz, news];
   });
@@ -45,6 +56,7 @@ void main() {
     String initialLocation = Routes.rooms,
     bool settle = true,
     AppNotifications? Function(SharedPreferences prefs)? notifications,
+    LinkHub? links,
   }) async {
     SharedPreferences.setMockInitialValues(prefs);
     final shared = await SharedPreferences.getInstance();
@@ -56,6 +68,11 @@ void main() {
     await tester.pumpWidget(
       FlutchatApp(
         initialLocation: initialLocation,
+        links: links,
+        externalLogin: ExternalLoginFactory(
+          api: FakeExternalAuthApi(),
+          authenticator: FakeWebAuthenticator(),
+        ),
         dependencies: AppDependencies(
           serverApi: api,
           sessionStore: store,
@@ -244,6 +261,105 @@ void main() {
     expect(tile('nowosci'), findsOneWidget);
   });
 
+  testWidgets('linki z karty logowania prowadzą do rejestracji i resetu', (
+    tester,
+  ) async {
+    when(() => api.publicSettings(any())).thenAnswer(
+      (_) async => const ServerSettings({
+        'Accounts_RegistrationForm': 'Public',
+        'Accounts_PasswordReset': true,
+      }),
+    );
+    stubServer();
+    await pumpApp(tester);
+    await tester.enterText(entry('Adres serwera'), 'chat.example.com');
+    await tester.testTextInput.receiveAction(TextInputAction.go);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Załóż konto'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(RcButton, 'Załóż konto'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Nie pamiętasz hasła?'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(RcButton, 'Wyślij link'), findsOneWidget);
+    await tester.tap(find.widgetWithText(RcButton, 'Wróć do logowania'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(RcButton, 'Zaloguj'), findsOneWidget);
+  });
+
+  testWidgets('bez zgody serwera nie ma linków rejestracji i resetu', (
+    tester,
+  ) async {
+    when(() => api.publicSettings(any())).thenAnswer(
+      (_) async => const ServerSettings({
+        'Accounts_RegistrationForm': 'Disabled',
+        'Accounts_RegistrationForm_LinkReplacementText': '',
+        'Accounts_PasswordReset': false,
+      }),
+    );
+    stubServer();
+    await pumpApp(tester);
+    await tester.enterText(entry('Adres serwera'), 'chat.example.com');
+    await tester.testTextInput.receiveAction(TextInputAction.go);
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(RcButton, 'Zaloguj'), findsOneWidget);
+    expect(find.text('Załóż konto'), findsNothing);
+    expect(find.text('Nie pamiętasz hasła?'), findsNothing);
+  });
+
+  testWidgets(
+    'zaproszenie: logowanie i powrót do zaproszenia dołącza do pokoju',
+    (tester) async {
+      stubServer();
+      when(
+        () => api.login(
+          any(),
+          user: any(named: 'user'),
+          password: any(named: 'password'),
+          twoFactorCode: any(named: 'twoFactorCode'),
+        ),
+      ).thenAnswer((_) async => testSession());
+      when(() => api.validateInviteToken(any(), any()))
+          .thenAnswer((_) async => true);
+      accounts
+        ..rooms.current = [general, testRoom('r9', 'projekt')]
+        ..stubApi = (rest) => when(() => rest.useInvite(any())).thenAnswer(
+          (_) async => const InviteRoom(
+            rid: 'r9',
+            type: RoomType.channel,
+            name: 'projekt',
+          ),
+        );
+      await pumpApp(tester);
+
+      final context = tester.element(find.byType(Scaffold).first);
+      context.read<InviteFlow>().start(
+        InviteLink(server: testServerUrl, token: 'tok123'),
+        serverConfirmed: true,
+      );
+      GoRouter.of(context).go(Routes.invite);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(RcButton, 'Zaloguj się i dołącz'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(entry('Nazwa użytkownika lub e-mail'), 'anna');
+      await tester.enterText(entry('Hasło'), 'haslo');
+      await tester.tap(find.widgetWithText(RcButton, 'Zaloguj'));
+      await tester.pumpAndSettle();
+
+      verify(() => accounts.created.single.api.useInvite('tok123')).called(1);
+      expect(find.text('projekt'), findsWidgets);
+      expect(
+        find.text('Nie ma tu jeszcze wiadomości. Napisz pierwszą.'),
+        findsOneWidget,
+      );
+    },
+  );
+
   testWidgets('Tab przechodzi po polach logowania i przycisku', (tester) async {
     stubServer();
     await pumpApp(tester);
@@ -265,7 +381,8 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
     expect(focusedWithin(entry('Hasło')), isTrue);
-    // Dalej przycisk pokazania hasła i przycisk logowania.
+    // Dalej przycisk pokazania hasła, link „Nie pamiętasz hasła?” i przycisk logowania.
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
@@ -363,6 +480,23 @@ void main() {
       expect(textChanges, 0);
     },
   );
+
+  testWidgets('link systemowy z zimnego startu otwiera pokój', (tester) async {
+    store = MemorySessionStore([testSession()]);
+    final source = StreamController<Uri>.broadcast();
+    final links = LinkHub(source: _StreamSource(source.stream));
+    addTearDown(links.close);
+    source.add(
+      Uri.parse('rocketchat://room?host=chat.example.com&path=channel/lodz'),
+    );
+    await pumpApp(tester, links: links);
+
+    expect(find.text('Łódź'), findsWidgets);
+    expect(
+      find.text('Nie ma tu jeszcze wiadomości. Napisz pierwszą.'),
+      findsOneWidget,
+    );
+  });
 
   testWidgets('nieznany pokój', (tester) async {
     store = MemorySessionStore([testSession()]);
@@ -810,4 +944,11 @@ void main() {
       findsOneWidget,
     );
   });
+}
+
+class _StreamSource implements LinkSource {
+  _StreamSource(this.links);
+
+  @override
+  final Stream<Uri> links;
 }

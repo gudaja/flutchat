@@ -1,7 +1,15 @@
+import 'dart:async';
+
 import 'package:flutchat/src/app/failures.dart';
 import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/external_login/external_login_cubit.dart';
+import 'package:flutchat/src/external_login/external_login_factory.dart';
+import 'package:flutchat/src/links/link_hub.dart';
 import 'package:flutchat/src/login/entry_layout.dart';
+import 'package:flutchat/src/login/entry_settings_cubit.dart';
+import 'package:flutchat/src/login/external_login_view.dart';
 import 'package:flutchat/src/login/login_cubit.dart';
+import 'package:flutchat/src/login/two_factor_card.dart';
 import 'package:flutchat/src/server/server_cubit.dart';
 import 'package:flutchat/src/session/session_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -9,9 +17,22 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_ui/rc_ui.dart';
 
-/// Logowanie na wybranym serwerze. Po wejściu na konto przekierowanie prowadzi do listy pokoi.
+/// Logowanie na wybranym serwerze: hasło, usługi zewnętrzne (KS-10/KS-11), linki do rejestracji
+/// i resetu hasła. Po wejściu na konto przekierowanie prowadzi do listy pokoi.
 class LoginPage extends StatelessWidget {
-  const LoginPage({super.key});
+  const LoginPage({
+    this.onRegister,
+    this.onResetPassword,
+    this.initialUser,
+    super.key,
+  });
+
+  /// Przejście do rejestracji i resetu hasła (null: bez linku).
+  final VoidCallback? onRegister;
+  final VoidCallback? onResetPassword;
+
+  /// Login do wpisania (np. po założeniu konta); inaczej login odrzuconej sesji.
+  final String? initialUser;
 
   @override
   Widget build(BuildContext context) {
@@ -21,29 +42,121 @@ class LoginPage extends StatelessWidget {
     // Przekierowanie nie wpuszcza tu bez serwera; brak może trwać tylko jedną klatkę.
     if (server == null) return const Scaffold();
     final session = context.read<SessionCubit>();
-    return BlocProvider(
+    final api = context.read<RcServerApi>();
+    final l10n = context.l10n;
+    final messenger = ScaffoldMessenger.of(context);
+    return MultiBlocProvider(
       key: ValueKey(server.baseUrl),
-      create: (context) => LoginCubit(
-        context.read<RcServerApi>(),
-        baseUrl: server.baseUrl,
-        onSession: session.signIn,
-        initialUser: session.state.rejected?.me.username ?? '',
+      providers: [
+        BlocProvider(
+          create: (context) => LoginCubit(
+            api,
+            baseUrl: server.baseUrl,
+            onSession: session.signIn,
+            initialUser:
+                initialUser ?? session.state.rejected?.me.username ?? '',
+          ),
+        ),
+        BlocProvider(
+          create: (_) =>
+              EntrySettingsCubit(api, baseUrl: server.baseUrl)..load(),
+        ),
+        BlocProvider(
+          create: (context) => context.read<ExternalLoginFactory>().create(
+            baseUrl: server.baseUrl,
+            onSession: (account) async {
+              final opened = await session.signIn(account);
+              if (opened) showSignedIn(messenger, l10n, account);
+              return opened;
+            },
+          ),
+        ),
+      ],
+      child: LoginView(
+        server: server,
+        onRegister: onRegister,
+        onResetPassword: onResetPassword,
       ),
-      child: LoginView(server: server),
     );
   }
 }
 
-/// Wygląd logowania dla [server]; [LoginCubit] musi być nad nim.
-class LoginView extends StatelessWidget {
-  const LoginView({required this.server, super.key});
+/// Wygląd logowania dla [server]; [LoginCubit], [EntrySettingsCubit] i [ExternalLoginCubit]
+/// muszą być nad nim. Po wczytaniu ustawień serwera pobiera listę usług logowania.
+class LoginView extends StatefulWidget {
+  const LoginView({
+    required this.server,
+    this.onRegister,
+    this.onResetPassword,
+    super.key,
+  });
 
   final ServerInfo server;
+  final VoidCallback? onRegister;
+  final VoidCallback? onResetPassword;
+
+  @override
+  State<LoginView> createState() => _LoginViewState();
+}
+
+class _LoginViewState extends State<LoginView> {
+  /// Linki systemowe; null w testach bez nich.
+  LinkHub? _links;
+
+  /// Link czeka, aż logowanie zewnętrzne skończy wczytywać usługi albo inną próbę.
+  StreamSubscription<ExternalLoginState>? _external;
+
+  @override
+  void initState() {
+    super.initState();
+    final settings = context.read<EntrySettingsCubit>().state;
+    if (settings.resolved) _loadServices(settings);
+    _links = context.read<LinkHub?>();
+    if (_links != null) {
+      _links!.pendingLogin.addListener(_takeLink);
+      _external = context.read<ExternalLoginCubit>().stream.listen(
+        (_) => _takeLink(),
+      );
+      WidgetsBinding.instance.addPostFrameCallback((_) => _takeLink());
+    }
+  }
+
+  @override
+  void dispose() {
+    _links?.pendingLogin.removeListener(_takeLink);
+    unawaited(_external?.cancel());
+    super.dispose();
+  }
+
+  /// Link logowania z systemu (już potwierdzony w oknie zgody) dla tego serwera.
+  void _takeLink() {
+    if (!mounted) return;
+    final external = context.read<ExternalLoginCubit>();
+    final step = external.state.step;
+    if (external.state.busy ||
+        (step != ExternalLoginStep.idle &&
+            step != ExternalLoginStep.choosing)) {
+      return;
+    }
+    final link = _links?.takeLogin(widget.server.baseUrl);
+    if (link != null) unawaited(external.loginWithLink(link));
+  }
+
+  void _loadServices(EntrySettingsState settings) {
+    final external = context.read<ExternalLoginCubit>();
+    if (external.state.step != ExternalLoginStep.idle) return;
+    external.useSettings(settings.settings ?? const ServerSettings({}));
+    unawaited(external.loadServices());
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final server = widget.server;
     final step = context.select<LoginCubit, LoginStep>(
+      (cubit) => cubit.state.step,
+    );
+    final externalStep = context.select<ExternalLoginCubit, ExternalLoginStep>(
       (cubit) => cubit.state.step,
     );
     final versionWarning = switch (server.versionSupport) {
@@ -54,17 +167,30 @@ class LoginView extends StatelessWidget {
       ),
       ServerVersionSupport.unknown => l10n.serverVersionUnknown,
     };
-    return EntryLayout(
-      header: [
-        _Workspace(server: server),
-        if (server.baseUrl.scheme == 'http')
-          EntryNotice(l10n.serverInsecure, kind: EntryNoticeKind.warning),
-        if (versionWarning != null)
-          EntryNotice(versionWarning, kind: EntryNoticeKind.warning),
-      ],
-      card: step == LoginStep.twoFactor
-          ? const _TwoFactorForm()
-          : const _CredentialsForm(),
+    final Widget card;
+    if (step == LoginStep.twoFactor) {
+      card = const _TwoFactorForm();
+    } else if (externalLoginTakesOver(externalStep)) {
+      card = const ExternalLoginCard();
+    } else {
+      card = _CredentialsForm(
+        onRegister: widget.onRegister,
+        onResetPassword: widget.onResetPassword,
+      );
+    }
+    return BlocListener<EntrySettingsCubit, EntrySettingsState>(
+      listenWhen: (previous, current) => !previous.resolved && current.resolved,
+      listener: (context, settings) => _loadServices(settings),
+      child: EntryLayout(
+        header: [
+          _Workspace(server: server),
+          if (server.baseUrl.scheme == 'http')
+            EntryNotice(l10n.serverInsecure, kind: EntryNoticeKind.warning),
+          if (versionWarning != null)
+            EntryNotice(versionWarning, kind: EntryNoticeKind.warning),
+        ],
+        card: card,
+      ),
     );
   }
 }
@@ -126,7 +252,10 @@ class _Workspace extends StatelessWidget {
 }
 
 class _CredentialsForm extends StatefulWidget {
-  const _CredentialsForm();
+  const _CredentialsForm({this.onRegister, this.onResetPassword});
+
+  final VoidCallback? onRegister;
+  final VoidCallback? onResetPassword;
 
   @override
   State<_CredentialsForm> createState() => _CredentialsFormState();
@@ -158,9 +287,15 @@ class _CredentialsFormState extends State<_CredentialsForm> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final m = RcMetrics.of(context);
+    final t = RcTypography.of(context);
+    final c = RcColors.of(context);
     final state = context.watch<LoginCubit>().state;
+    final settings = context.watch<EntrySettingsCubit>().state;
     final failure = state.failure;
     final gap = SizedBox(height: m.spacing(16));
+    final onReset = widget.onResetPassword;
+    final onRegister = widget.onRegister;
+    final registrationText = settings.registrationText;
     final card = RcCard(
       title: Text(l10n.loginTitle),
       body: AutofillGroup(
@@ -194,6 +329,17 @@ class _CredentialsFormState extends State<_CredentialsForm> {
               textInputAction: TextInputAction.done,
               onSubmitted: (_) => _submit(),
             ),
+            // Jak w oryginale: link pod hasłem, przy prawej krawędzi.
+            if (settings.canResetPassword && onReset != null) ...[
+              SizedBox(height: m.spacing(8)),
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: EntryLink(
+                  text: l10n.loginForgotPassword,
+                  onPressed: state.busy ? null : onReset,
+                ),
+              ),
+            ],
             if (failure != null) ...[
               gap,
               EntryNotice(
@@ -204,19 +350,50 @@ class _CredentialsFormState extends State<_CredentialsForm> {
           ],
         ),
       ),
-      footer: EntryButtons(
+      footer: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          RcButton(
-            onPressed: state.busy ? null : _submit,
-            child: Text(state.busy ? l10n.loginSigningIn : l10n.loginSubmit),
+          EntryButtons(
+            children: [
+              RcButton(
+                onPressed: state.busy ? null : _submit,
+                child: Text(
+                  state.busy ? l10n.loginSigningIn : l10n.loginSubmit,
+                ),
+              ),
+              RcButton(
+                variant: RcButtonVariant.secondary,
+                onPressed: state.busy
+                    ? null
+                    : () => context.read<ServerCubit>().change(),
+                child: Text(l10n.loginChangeServer),
+              ),
+            ],
           ),
-          RcButton(
-            variant: RcButtonVariant.secondary,
-            onPressed: state.busy
-                ? null
-                : () => context.read<ServerCubit>().change(),
-            child: Text(l10n.loginChangeServer),
-          ),
+          if (settings.canRegister && onRegister != null) ...[
+            gap,
+            Wrap(
+              spacing: m.spacing(4),
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  l10n.loginNewHere,
+                  style: t.p2.copyWith(color: c.fontSecondaryInfo),
+                ),
+                EntryLink(
+                  text: l10n.loginCreateAccount,
+                  onPressed: state.busy ? null : onRegister,
+                ),
+              ],
+            ),
+          ] else if (registrationText.isNotEmpty) ...[
+            gap,
+            Text(
+              registrationText,
+              style: t.p2.copyWith(color: c.fontSecondaryInfo),
+            ),
+          ],
+          ExternalLoginButtons(enabled: !state.busy),
         ],
       ),
     );
@@ -238,6 +415,7 @@ class _CredentialsFormState extends State<_CredentialsForm> {
 void _focusAfterBusy(FocusNode node) =>
     WidgetsBinding.instance.addPostFrameCallback((_) => node.requestFocus());
 
+/// Drugi składnik logowania hasłem.
 class _TwoFactorForm extends StatefulWidget {
   const _TwoFactorForm();
 
@@ -246,119 +424,29 @@ class _TwoFactorForm extends StatefulWidget {
 }
 
 class _TwoFactorFormState extends State<_TwoFactorForm> {
-  final _code = TextEditingController();
-  final _codeFocus = FocusNode();
-
-  @override
-  void dispose() {
-    _code.dispose();
-    _codeFocus.dispose();
-    super.dispose();
-  }
-
-  void _submit() => context.read<LoginCubit>().submitCode(_code.text);
+  final _card = GlobalKey<TwoFactorCardState>();
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final m = RcMetrics.of(context);
     final cubit = context.read<LoginCubit>();
     final state = context.watch<LoginCubit>().state;
     final failure = state.failure;
-    final isPassword = state.method == TwoFactorMethod.password;
-    final gap = SizedBox(height: m.spacing(16));
-    final label = isPassword
-        ? l10n.loginPasswordLabel
-        : l10n.twoFactorCodeLabel;
-    final field = isPassword
-        ? RcPasswordField(
-            controller: _code,
-            focusNode: _codeFocus,
-            label: label,
-            isRequired: true,
-            showLabel: l10n.loginShowPassword,
-            hideLabel: l10n.loginHidePassword,
-            autofocus: true,
-            enabled: !state.busy,
-            textInputAction: TextInputAction.done,
-            onSubmitted: (_) => _submit(),
-          )
-        : RcTextField(
-            controller: _code,
-            focusNode: _codeFocus,
-            label: label,
-            isRequired: true,
-            autofocus: true,
-            enabled: !state.busy,
-            autocorrect: false,
-            enableSuggestions: false,
-            keyboardType: TextInputType.number,
-            textInputAction: TextInputAction.done,
-            autofillHints: const [AutofillHints.oneTimeCode],
-            onSubmitted: (_) => _submit(),
-          );
     return BlocListener<LoginCubit, LoginState>(
-      // Pole jest wyłączone w czasie żądania i traci fokus; po odpowiedzi bez przejścia
-      // dalej wraca on do pola. Po błędnym kodzie pole jest czyszczone.
       listenWhen: (previous, current) =>
           previous.busy && !current.busy && current.step == LoginStep.twoFactor,
-      listener: (context, state) {
-        if (state.failure?.kind == FailureKind.invalidCode) _code.clear();
-        _focusAfterBusy(_codeFocus);
-      },
-      // Esc wraca do loginu i hasła, jak przycisk „Wróć”.
-      child: Actions(
-        actions: {
-          DismissIntent: CallbackAction<DismissIntent>(
-            onInvoke: (_) => state.busy ? null : cubit.backToCredentials(),
-          ),
-        },
-        child: RcCard(
-          title: Text(l10n.twoFactorTitle),
-          body: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(switch (state.method) {
-                TwoFactorMethod.email =>
-                  state.codeSent
-                      ? l10n.twoFactorEmailSent
-                      : l10n.twoFactorEmail,
-                TwoFactorMethod.password => l10n.twoFactorPassword,
-                _ => l10n.twoFactorTotp,
-              }),
-              gap,
-              field,
-              if (failure != null) ...[
-                gap,
-                EntryNotice(
-                  failureMessage(l10n, failure),
-                  kind: EntryNoticeKind.error,
-                ),
-              ],
-            ],
-          ),
-          footer: EntryButtons(
-            children: [
-              RcButton(
-                onPressed: state.busy ? null : _submit,
-                child: Text(
-                  state.busy ? l10n.twoFactorChecking : l10n.twoFactorVerify,
-                ),
-              ),
-              if (state.method == TwoFactorMethod.email)
-                RcButton(
-                  variant: RcButtonVariant.secondary,
-                  onPressed: state.busy ? null : cubit.resendCode,
-                  child: Text(l10n.twoFactorResend),
-                ),
-              RcButton(
-                variant: RcButtonVariant.secondary,
-                onPressed: state.busy ? null : cubit.backToCredentials,
-                child: Text(l10n.back),
-              ),
-            ],
-          ),
-        ),
+      listener: (context, state) => _card.currentState?.responded(
+        invalidCode: state.failure?.kind == FailureKind.invalidCode,
+      ),
+      child: TwoFactorCard(
+        key: _card,
+        method: state.method,
+        busy: state.busy,
+        codeSent: state.codeSent,
+        error: failure == null ? null : failureMessage(l10n, failure),
+        onSubmit: cubit.submitCode,
+        onResend: cubit.resendCode,
+        onBack: cubit.backToCredentials,
       ),
     );
   }

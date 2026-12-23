@@ -300,6 +300,16 @@ void main() {
       final result = await checker.check(Uri.parse('https://chat.firma.pl'));
       expect(result.status, VersionSupportStatus.supported);
       expect(result.remainingDays, 189);
+      // Pełna wersja z `/api/info` do `{{instance_version}}`.
+      expect(result.serverVersion, info['version']);
+      expect(
+        result.text(
+          '{{instance_version}}',
+          language: 'pl',
+          version: result.serverVersion,
+        ),
+        info['version'],
+      );
     });
 
     test('zły podpis: brak ostrzeżenia', () async {

@@ -5,6 +5,19 @@ abstract final class Routes {
   static const start = '/start';
   static const server = '/serwer';
   static const login = '/logowanie';
+
+  /// Ekrany przed wejściem na konto (f9-ekrany-wejscia).
+  static const register = '/rejestracja';
+  static const passwordReset = '/reset-hasla';
+
+  /// Przyjęcie zaproszenia: dostępne z kontem i bez.
+  static const invite = '/zaproszenie';
+
+  /// Login do wpisania na ekranie logowania (np. po założeniu konta).
+  static const userParam = 'login';
+
+  /// Sekret rejestracji (`/register/<sekret>` albo token zaproszenia).
+  static const secretParam = 'sekret';
   static const rooms = '/pokoje';
 
   /// Katalog kanałów, użytkowników i zespołów.
@@ -59,20 +72,33 @@ String? sessionRedirect({
     case SessionStatus.restoring:
       return path == Routes.start ? null : _with(Routes.start, next);
     case SessionStatus.loggedIn:
-      if (path == Routes.start ||
-          path == Routes.server ||
-          path == Routes.login) {
-        return next ?? Routes.rooms;
-      }
+      if (_entryPaths.contains(path)) return next ?? Routes.rooms;
       return null;
     case SessionStatus.loggedOut:
     case SessionStatus.tokenRejected:
+      // Zaproszenie obsługuje logowanie i rejestrację samo.
+      if (path == Routes.invite) return null;
+      // Po przywróceniu sesji bez konta zaproszenie z zimnego startu wraca od razu.
+      if (path == Routes.start &&
+          next != null &&
+          Uri.tryParse(next)?.path == Routes.invite) {
+        return next;
+      }
+      if (path == Routes.register || path == Routes.passwordReset) {
+        return serverReady ? null : _with(Routes.server, next);
+      }
       final target = serverReady ? Routes.login : Routes.server;
       return path == target ? null : _with(target, next);
   }
 }
 
-const _entryPaths = {Routes.start, Routes.server, Routes.login};
+const _entryPaths = {
+  Routes.start,
+  Routes.server,
+  Routes.login,
+  Routes.register,
+  Routes.passwordReset,
+};
 
 /// Adres docelowy: bieżący, jeśli jest miejscem w aplikacji, albo przekazany dalej.
 String? _next(Uri location) {

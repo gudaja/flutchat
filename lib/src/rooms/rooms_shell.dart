@@ -1,11 +1,13 @@
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/app/widgets.dart';
+import 'package:flutchat/src/first_sync/first_sync_gate.dart';
 import 'package:flutchat/src/preferences/status_cubit.dart';
 import 'package:flutchat/src/rooms/room_list_cubit.dart';
 import 'package:flutchat/src/rooms/room_list_pane.dart';
 import 'package:flutchat/src/rooms/room_list_peers.dart';
 import 'package:flutchat/src/rooms/room_list_top_bar.dart';
+import 'package:flutchat/src/server_support/server_support_banner.dart';
 import 'package:flutchat/src/session/account.dart';
 import 'package:flutchat/src/session/session_cubit.dart';
 import 'package:flutter/foundation.dart';
@@ -271,24 +273,28 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
                     onPreferenceChange: _savePreferences,
                   ),
                   const SessionNotices(),
+                  ServerSupportBanner(account: widget.account),
                   Expanded(
                     // Pasek stanu zajmuje już górny pasek.
                     child: MediaQuery.removePadding(
                       context: context,
                       removeTop: true,
-                      child: RcRoomListPane(
-                        drawerOpen: drawerOpen,
-                        // Pisanie w polu otwiera szufladę: fokus zostaje w polu.
-                        focusOnOpen: !_searchFocus.hasFocus,
-                        onDismiss: () => _setDrawer(open: false),
-                        dismissLabel: l10n.roomsHideList,
-                        list: RoomListPane(
-                          selectedRid: widget.selectedRid,
-                          me: me,
-                          media: widget.account.media,
-                          onOpen: _open,
+                      child: FirstSyncGate(
+                        account: widget.account,
+                        child: RcRoomListPane(
+                          drawerOpen: drawerOpen,
+                          // Pisanie w polu otwiera szufladę: fokus zostaje w polu.
+                          focusOnOpen: !_searchFocus.hasFocus,
+                          onDismiss: () => _setDrawer(open: false),
+                          dismissLabel: l10n.roomsHideList,
+                          list: RoomListPane(
+                            selectedRid: widget.selectedRid,
+                            me: me,
+                            media: widget.account.media,
+                            onOpen: _open,
+                          ),
+                          content: widget.child,
                         ),
-                        content: widget.child,
                       ),
                     ),
                   ),

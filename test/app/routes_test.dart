@@ -96,4 +96,58 @@ void main() {
       });
     });
   }
+
+  group('rejestracja, reset hasła i zaproszenie', () {
+    for (final status in [
+      SessionStatus.loggedOut,
+      SessionStatus.tokenRejected,
+    ]) {
+      test('${status.name}: rejestracja i reset tylko z serwerem', () {
+        for (final path in [Routes.register, Routes.passwordReset]) {
+          expect(redirect(status, path, serverReady: true), isNull);
+          expect(redirect(status, path), Routes.server);
+          expect(
+            redirect(status, '$path?dalej=/zaproszenie', serverReady: true),
+            isNull,
+          );
+        }
+      });
+
+      test('${status.name}: zaproszenie bez konta zostaje', () {
+        expect(redirect(status, Routes.invite), isNull);
+        expect(redirect(status, Routes.invite, serverReady: true), isNull);
+      });
+
+      test(
+        '${status.name}: zaproszenie z zimnego startu wraca po odczycie',
+        () {
+          final start = redirect(SessionStatus.restoring, Routes.invite);
+          expect(next(start), Routes.invite);
+          expect(redirect(status, start!), Routes.invite);
+          // Z logowania (użytkownik wybrał „Zaloguj się i dołącz”) już nie.
+          expect(
+            redirect(
+              status,
+              '/logowanie?dalej=/zaproszenie',
+              serverReady: true,
+            ),
+            isNull,
+          );
+        },
+      );
+    }
+
+    test('zalogowany: rejestracja i reset prowadzą do celu', () {
+      expect(redirect(SessionStatus.loggedIn, Routes.register), Routes.rooms);
+      expect(
+        redirect(SessionStatus.loggedIn, '/rejestracja?dalej=/zaproszenie'),
+        Routes.invite,
+      );
+      expect(
+        redirect(SessionStatus.loggedIn, Routes.passwordReset),
+        Routes.rooms,
+      );
+      expect(redirect(SessionStatus.loggedIn, Routes.invite), isNull);
+    });
+  });
 }

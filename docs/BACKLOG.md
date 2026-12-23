@@ -201,8 +201,8 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 
 ### Konto i serwery
 
-- [ ] **KS-07** Rejestracja konta _(S; po: KS-01)_
-- [ ] **KS-09** Linki zaproszeń (invite) _(S; po: KS-01, SYS-04)_
+- [x] **KS-07** Rejestracja konta _(S; po: KS-01)_
+- [x] **KS-09** Linki zaproszeń (invite) _(S; po: KS-01, SYS-04)_
 - [ ] **KS-12** Egzekwowanie „supported versions” (oficjalne klienty blokują stare serwery) _(S; po: F-07; tylko ostrzeżenie)_
 
 ### Lista pokoi

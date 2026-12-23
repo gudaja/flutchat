@@ -5,6 +5,8 @@ import 'package:flutchat/src/app/app.dart';
 import 'package:flutchat/src/app/licenses.dart';
 import 'package:flutchat/src/desktop/desktop_integration.dart';
 import 'package:flutchat/src/desktop/tray_icon_painter.dart';
+import 'package:flutchat/src/links/link_hub.dart';
+import 'package:flutchat/src/links/link_source.dart';
 import 'package:flutchat/src/notifications/app_badge.dart';
 import 'package:flutchat/src/notifications/app_notifications.dart';
 import 'package:flutchat/src/notifications/notification_platforms.dart';
@@ -12,6 +14,7 @@ import 'package:flutchat/src/room/content/media_player.dart';
 import 'package:flutchat/src/session/open_account.dart';
 import 'package:flutchat/src/storage/secure_session_store.dart';
 import 'package:flutchat/src/storage/settings_store.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_rest/rc_rest.dart';
@@ -24,6 +27,8 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   registerAssetLicenses();
   initMediaPlayback();
+  // Linki systemowe jak najwcześniej, żeby nie zgubić linku z zimnego startu.
+  final links = LinkHub(source: kIsWeb ? null : AppLinksSource());
   // Ustawienia przed pierwszą klatką, żeby nie mignął zły motyw ani język.
   final prefs = await SharedPreferences.getInstance();
   final settingsStore = SettingsStore(prefs);
@@ -46,6 +51,7 @@ Future<void> main() async {
   bindBadge(notifications.badges, createBadgePresenter(title: l10n.appTitle));
   runApp(
     FlutchatApp(
+      links: links,
       dependencies: AppDependencies(
         serverApi: serverApi,
         sessionStore: SecureSessionStore(),

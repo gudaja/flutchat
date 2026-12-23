@@ -4,7 +4,7 @@ import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/app/start_page.dart';
 import 'package:flutchat/src/catalog/catalog_page.dart';
 import 'package:flutchat/src/directory/new_chat_dialog.dart';
-import 'package:flutchat/src/login/login_page.dart';
+import 'package:flutchat/src/login/entry_routes.dart' as entry_routes;
 import 'package:flutchat/src/preferences/preferences_page.dart';
 import 'package:flutchat/src/room/room_page.dart';
 import 'package:flutchat/src/room_create/create_dialogs.dart';
@@ -37,7 +37,10 @@ GoRouter createRouter({
     GoRoute(path: '/', redirect: (_, _) => Routes.rooms),
     GoRoute(path: Routes.start, builder: (_, _) => const StartPage()),
     GoRoute(path: Routes.server, builder: (_, _) => const ServerPage()),
-    GoRoute(path: Routes.login, builder: (_, _) => const LoginPage()),
+    GoRoute(path: Routes.login, builder: entry_routes.login),
+    GoRoute(path: Routes.register, builder: entry_routes.register),
+    GoRoute(path: Routes.passwordReset, builder: entry_routes.passwordReset),
+    GoRoute(path: Routes.invite, builder: entry_routes.invite),
     for (final (path, kind) in [
       (Routes.channelLinkPattern, RoomLinkKind.channel),
       (Routes.groupLinkPattern, RoomLinkKind.group),

@@ -1,8 +1,14 @@
+import 'dart:async';
+
+import 'package:flutchat/src/account_access/invite_flow.dart';
 import 'package:flutchat/src/app/account_services.dart';
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/app/router.dart';
 import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/app/theme.dart';
+import 'package:flutchat/src/external_login/external_login_factory.dart';
+import 'package:flutchat/src/links/link_hub.dart';
+import 'package:flutchat/src/links/system_links.dart';
 import 'package:flutchat/src/notifications/app_notifications.dart';
 import 'package:flutchat/src/notifications/popup_tracker.dart';
 import 'package:flutchat/src/notifications/unread_badge.dart';
@@ -43,10 +49,19 @@ class FlutchatApp extends StatefulWidget {
   const FlutchatApp({
     required this.dependencies,
     this.initialLocation = Routes.rooms,
+    this.externalLogin = const ExternalLoginFactory(),
+    this.links,
     super.key,
   });
 
   final AppDependencies dependencies;
+
+  /// Logowanie przez usługi zewnętrzne (f9-ekrany-wejscia); testy podają atrapy.
+  final ExternalLoginFactory externalLogin;
+
+  /// Linki systemowe (f9-ekrany-wejscia); `main` tworzy je przed `runApp`, żeby nie zgubić
+  /// linku z zimnego startu. Null: własna kolejka bez źródła (testy).
+  final LinkHub? links;
 
   /// Początkowy adres (poza web, gdzie decyduje pasek adresu).
   final String initialLocation;
@@ -61,6 +76,7 @@ class _FlutchatAppState extends State<FlutchatApp> {
   late final SessionCubit _session;
   late final GoRouter _router;
   final _popups = PopupTracker();
+  late final LinkHub _links = widget.links ?? LinkHub();
 
   @override
   void initState() {
@@ -89,6 +105,7 @@ class _FlutchatAppState extends State<FlutchatApp> {
 
   @override
   void dispose() {
+    if (widget.links == null) unawaited(_links.close());
     _router.dispose();
     _session.close();
     _server.close();
@@ -102,12 +119,17 @@ class _FlutchatAppState extends State<FlutchatApp> {
       RepositoryProvider<RcServerApi>.value(
         value: widget.dependencies.serverApi,
       ),
+      RepositoryProvider.value(value: widget.externalLogin),
+      RepositoryProvider.value(value: _links),
     ],
     child: MultiBlocProvider(
       providers: [
         BlocProvider.value(value: _settings),
         BlocProvider.value(value: _server),
         BlocProvider.value(value: _session),
+        BlocProvider(
+          create: (_) => InviteFlow(api: widget.dependencies.serverApi),
+        ),
       ],
       child: BlocListener<SessionCubit, SessionState>(
         // Po odrzuceniu tokenu wracamy do logowania na tym samym serwerze.
@@ -157,24 +179,29 @@ class _FlutchatAppState extends State<FlutchatApp> {
           data: media.copyWith(
             textScaler: scaledTextScaler(media.textScaler, settings.fontScale),
           ),
-          child: BlocBuilder<SessionCubit, SessionState>(
-            buildWhen: (previous, current) =>
-                !identical(previous.account, current.account),
-            builder: (context, session) {
-              final account = session.account;
-              final content = child ?? const SizedBox.shrink();
-              if (account == null) return content;
-              return AccountServices(
-                key: ObjectKey(account),
-                account: account,
-                router: _router,
-                settingsStore: deps.settingsStore,
-                notifications: notifications,
-                autoAway: deps.autoAway,
-                popups: _popups.open,
-                child: content,
-              );
-            },
+          child: SystemLinks(
+            hub: _links,
+            router: _router,
+            sessionStore: deps.sessionStore,
+            child: BlocBuilder<SessionCubit, SessionState>(
+              buildWhen: (previous, current) =>
+                  !identical(previous.account, current.account),
+              builder: (context, session) {
+                final account = session.account;
+                final content = child ?? const SizedBox.shrink();
+                if (account == null) return content;
+                return AccountServices(
+                  key: ObjectKey(account),
+                  account: account,
+                  router: _router,
+                  settingsStore: deps.settingsStore,
+                  notifications: notifications,
+                  autoAway: deps.autoAway,
+                  popups: _popups.open,
+                  child: content,
+                );
+              },
+            ),
           ),
         );
         if (notifications == null) return app;

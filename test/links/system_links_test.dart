@@ -1,0 +1,436 @@
+import 'dart:async';
+
+import 'package:flutchat/src/account_access/invite_cubits.dart';
+import 'package:flutchat/src/account_access/invite_flow.dart';
+import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/app/routes.dart';
+import 'package:flutchat/src/links/deep_link.dart';
+import 'package:flutchat/src/links/link_hub.dart';
+import 'package:flutchat/src/links/link_source.dart';
+import 'package:flutchat/src/links/system_links.dart';
+import 'package:flutchat/src/server/server_cubit.dart';
+import 'package:flutchat/src/session/session_cubit.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:rc_core/rc_core.dart';
+import 'package:rc_ui/rc_ui.dart';
+
+import '../helpers/fakes.dart';
+
+class _Source implements LinkSource {
+  final controller = StreamController<Uri>.broadcast();
+
+  @override
+  Stream<Uri> get links => controller.stream;
+}
+
+/// Pamięć sesji, której odczyt kończy się dopiero na żądanie testu (zimny start).
+class _SlowStore extends MemorySessionStore {
+  _SlowStore(super.sessions);
+
+  final gate = Completer<void>();
+
+  @override
+  Future<List<Session>> readAll() async {
+    await gate.future;
+    return super.readAll();
+  }
+}
+
+final general = testRoom('r1', 'general');
+
+void main() {
+  setUpAll(() => registerFallbackValue(Uri()));
+
+  late MockServerApi api;
+  late FakeAccounts accounts;
+  late _Source source;
+  late LinkHub hub;
+  late SessionCubit session;
+  late ServerCubit server;
+  late InviteFlow flow;
+  late GoRouter router;
+  late List<Uri> launched;
+  late bool launchResult;
+
+  setUp(() {
+    api = MockServerApi();
+    accounts = FakeAccounts()..rooms.current = [general];
+    launched = [];
+    launchResult = true;
+    when(() => api.discover(any())).thenAnswer((invocation) async {
+      final address = invocation.positionalArguments.first as String;
+      return ServerInfo(baseUrl: Uri.parse(address), version: '9.1');
+    });
+    when(() => api.validateInviteToken(any(), any()))
+        .thenAnswer((_) async => true);
+  });
+
+  /// Aplikacja z [SystemLinks]; [store] decyduje, czy jest konto.
+  /// Źródło i kolejka w strefie testu (utworzone w `setUp` nie dostałyby zdarzeń w
+  /// sztucznym czasie).
+  void createHub() {
+    source = _Source();
+    hub = LinkHub(source: source);
+  }
+
+  Future<void> pump(
+    WidgetTester tester, {
+    SessionStore? store,
+    bool hubReady = false,
+    bool awaitRestore = true,
+  }) async {
+    if (!hubReady) createHub();
+    final sessions = store ?? MemorySessionStore();
+    session = SessionCubit(store: sessions, accountFactory: accounts.call);
+    server = ServerCubit(api);
+    flow = InviteFlow(api: api);
+    addTearDown(server.close);
+    addTearDown(flow.close);
+    addTearDown(hub.close);
+    Widget page(String text) => Scaffold(body: Text(text));
+    router = GoRouter(
+      initialLocation: Routes.rooms,
+      routes: [
+        GoRoute(path: Routes.rooms, builder: (_, _) => page('pokoje')),
+        GoRoute(path: Routes.login, builder: (_, _) => page('logowanie')),
+        GoRoute(path: Routes.invite, builder: (_, _) => page('zaproszenie')),
+        GoRoute(
+          path: '/pokoj/:rid',
+          builder: (_, state) => page('pokój ${state.pathParameters['rid']}'),
+          routes: [
+            GoRoute(
+              path: ':panel/:param',
+              builder: (_, state) => page(
+                'pokój ${state.pathParameters['rid']} '
+                '${state.pathParameters['panel']} '
+                '${state.pathParameters['param']}',
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      MultiBlocProvider(
+        providers: [
+          BlocProvider.value(value: session),
+          BlocProvider.value(value: server),
+          BlocProvider.value(value: flow),
+        ],
+        child: MaterialApp.router(
+          debugShowCheckedModeBanner: false,
+          theme: buildThemeData(RcThemes.light()),
+          themeAnimationDuration: Duration.zero,
+          locale: const Locale('pl'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          routerConfig: router,
+          builder: (context, child) => SystemLinks(
+            hub: hub,
+            router: router,
+            sessionStore: sessions,
+            launch: (url) async {
+              launched.add(url);
+              return launchResult;
+            },
+            child: child!,
+          ),
+        ),
+      ),
+    );
+    final restoring = session.restore();
+    if (!awaitRestore) return;
+    await restoring;
+    await tester.pumpAndSettle();
+  }
+
+  MemorySessionStore signedIn() => MemorySessionStore([testSession()]);
+
+  Future<void> open(WidgetTester tester, String link) async {
+    source.controller.add(Uri.parse(link));
+    await tester.pumpAndSettle();
+  }
+
+  String location() =>
+      router.routerDelegate.currentConfiguration.uri.toString();
+
+  Finder button(String text) => find.widgetWithText(RcButton, text);
+
+  group('pokój', () {
+    testWidgets('zimny start: link czeka na odczyt sesji i otwiera pokój', (
+      tester,
+    ) async {
+      final store = _SlowStore([testSession()]);
+      createHub();
+      // Link przychodzi, zanim aplikacja wie o jakimkolwiek serwerze.
+      source.controller.add(
+        Uri.parse(
+          'rocketchat://room?host=chat.example.com&path=channel/general',
+        ),
+      );
+      await pump(tester, store: store, hubReady: true, awaitRestore: false);
+      await tester.pump();
+      expect(find.text('Otworzyć link z innego serwera?'), findsNothing);
+      store.gate.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Otworzyć link z innego serwera?'), findsNothing);
+      expect(location(), Routes.room('r1'));
+    });
+
+    testWidgets('po rid, z wątkiem i z wiadomością w wątku', (tester) async {
+      await pump(tester, store: signedIn());
+      await open(tester, 'rocketchat://room?host=chat.example.com&rid=R7');
+      expect(location(), Routes.room('R7'));
+
+      await open(
+        tester,
+        'rocketchat://room?host=chat.example.com&path=channel/general/thread/T1',
+      );
+      expect(location(), '/pokoj/r1/watek/T1');
+
+      final rest = accounts.created.single.api as MockRestApi;
+      when(() => rest.message('m2')).thenAnswer(
+        (_) async => Message(
+          id: 'm2',
+          rid: 'r1',
+          text: 'odpowiedź',
+          threadId: 'T9',
+          ts: DateTime.utc(2026),
+          author: const UserRef(id: 'u', username: 'ola'),
+        ),
+      );
+      await open(
+        tester,
+        'rocketchat://room?host=chat.example.com&path=channel/general&messageId=m2',
+      );
+      expect(location(), '/pokoj/r1/watek/T9?msg=m2');
+    });
+
+    testWidgets('rozmowa bezpośrednia przez serwer', (tester) async {
+      await pump(tester, store: signedIn());
+      await open(
+        tester,
+        'rocketchat://room?host=chat.example.com&path=direct/ola',
+      );
+      expect(location(), Routes.room('dm'));
+    });
+
+    testWidgets('nieznany pokój: komunikat', (tester) async {
+      await pump(tester, store: signedIn());
+      await open(
+        tester,
+        'rocketchat://room?host=chat.example.com&path=channel/brak',
+      );
+      expect(
+        find.text('Nie należysz do tego pokoju albo on nie istnieje.'),
+        findsOneWidget,
+      );
+      expect(location(), Routes.rooms);
+    });
+
+    testWidgets('bez konta: logowanie na serwerze linku, potem pokój', (
+      tester,
+    ) async {
+      await pump(tester);
+      server.check('https://chat.example.com').ignore();
+      await tester.pumpAndSettle();
+      await open(
+        tester,
+        'rocketchat://room?host=chat.example.com&path=channel/general',
+      );
+      expect(
+        find.text('Zaloguj się na chat.example.com, aby otworzyć link.'),
+        findsOneWidget,
+      );
+      expect(location(), Routes.login);
+
+      await session.signIn(testSession());
+      await tester.pumpAndSettle();
+      expect(location(), Routes.room('r1'));
+    });
+
+    testWidgets('inny serwer niż konto: jasny komunikat zamiast ciszy', (
+      tester,
+    ) async {
+      await pump(tester, store: signedIn());
+      await open(
+        tester,
+        'rocketchat://room?host=obcy.example.org:8443&path=channel/general',
+      );
+      expect(find.text('Otworzyć link z innego serwera?'), findsOneWidget);
+      expect(find.textContaining('obcy.example.org:8443'), findsOneWidget);
+      await tester.tap(button('Otwórz'));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining(
+          'Link prowadzi do serwera obcy.example.org:8443, a bieżące konto jest na '
+          'chat.example.com.',
+        ),
+        findsOneWidget,
+      );
+      expect(hub.queue.state.requests, isEmpty);
+      expect(location(), Routes.rooms);
+    });
+  });
+
+  group('okna zgody', () {
+    testWidgets('odmowa usuwa link', (tester) async {
+      await pump(tester, store: signedIn());
+      await open(
+        tester,
+        'rocketchat://room?host=obcy.example.org&path=channel/a',
+      );
+      await tester.tap(button('Anuluj'));
+      await tester.pumpAndSettle();
+      expect(find.text('Otworzyć link z innego serwera?'), findsNothing);
+      expect(hub.queue.state.requests, isEmpty);
+    });
+
+    testWidgets('Esc to odmowa', (tester) async {
+      await pump(tester, store: signedIn());
+      await open(
+        tester,
+        'rocketchat://room?host=obcy.example.org&path=channel/a',
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(hub.queue.state.requests, isEmpty);
+    });
+
+    testWidgets('pytanie nieaktualne (serwer stał się znany) zamyka okno', (
+      tester,
+    ) async {
+      await pump(tester);
+      await open(
+        tester,
+        'rocketchat://room?host=obcy.example.org&path=channel/a',
+      );
+      expect(find.text('Otworzyć link z innego serwera?'), findsOneWidget);
+      // Użytkownik wybrał ten serwer na ekranie logowania w innym oknie.
+      await server.check('https://obcy.example.org');
+      await tester.pumpAndSettle();
+      expect(find.text('Otworzyć link z innego serwera?'), findsNothing);
+      expect(hub.queue.state.requests.single.step.name, 'waitingForLogin');
+    });
+
+    testWidgets('okno usunięte przez przekierowanie wraca, link zostaje', (
+      tester,
+    ) async {
+      await pump(tester);
+      await open(
+        tester,
+        'rocketchat://room?host=obcy.example.org&path=channel/a',
+      );
+      expect(find.text('Otworzyć link z innego serwera?'), findsOneWidget);
+      // Jak przekierowanie przy starcie: nowa strona zastępuje tę pod oknem.
+      router.go(Routes.login);
+      await tester.pumpAndSettle();
+      expect(location(), Routes.login);
+      expect(hub.queue.state.requests, hasLength(1));
+      expect(find.text('Otworzyć link z innego serwera?'), findsOneWidget);
+    });
+
+    testWidgets('punycode bez zamiany', (tester) async {
+      await pump(tester, store: signedIn());
+      await open(
+        tester,
+        'rocketchat://room?host=xn--pple-43d.com&path=channel/a',
+      );
+      expect(find.textContaining('xn-⁠-⁠pple'), findsOneWidget);
+    });
+  });
+
+  group('logowanie linkiem', () {
+    const link =
+        'rocketchat://auth?host=chat.example.com&token=tokentoken&userId=u1';
+
+    testWidgets('bez konta: pytanie, potem ekran logowania z linkiem', (
+      tester,
+    ) async {
+      await pump(tester);
+      await open(tester, link);
+      expect(find.text('Zalogować się z linku?'), findsOneWidget);
+      expect(find.text('Tego serwera nie ma w aplikacji.'), findsOneWidget);
+      await tester.tap(button('Zaloguj'));
+      await tester.pumpAndSettle();
+      expect(location(), Routes.login);
+      expect(
+        server.state.server?.baseUrl,
+        Uri.parse('https://chat.example.com'),
+      );
+      expect(hub.pendingLogin.value, isA<AuthDeepLink>());
+    });
+
+    testWidgets('z otwartym kontem: pominięty z komunikatem', (tester) async {
+      await pump(tester, store: signedIn());
+      await open(tester, link);
+      expect(find.text('Ten serwer jest już w aplikacji.'), findsOneWidget);
+      await tester.tap(button('Zaloguj'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'Link logowania na chat.example.com pominięty, bo konto jest już '
+          'otwarte. Najpierw się wyloguj.',
+        ),
+        findsOneWidget,
+      );
+      expect(hub.pendingLogin.value, isNull);
+    });
+  });
+
+  testWidgets('zaproszenie: ekran zaproszenia bez drugiego pytania', (
+    tester,
+  ) async {
+    await pump(tester);
+    await open(
+      tester,
+      'rocketchat://invite?host=obcy.example.org&path=invite/tok123',
+    );
+    await tester.tap(button('Otwórz'));
+    await tester.pumpAndSettle();
+    expect(location(), Routes.invite);
+    expect(flow.state.accept?.state.status, InviteAcceptStatus.valid);
+    verify(
+      () => api.validateInviteToken(
+        Uri.parse('https://obcy.example.org'),
+        'tok123',
+      ),
+    ).called(1);
+  });
+
+  testWidgets('konferencja w przeglądarce, błąd otwarcia z komunikatem', (
+    tester,
+  ) async {
+    await pump(tester, store: signedIn());
+    await open(
+      tester,
+      'rocketchat://conference?host=chat.example.com&path=conference/c1',
+    );
+    expect(launched, [Uri.parse('https://chat.example.com/conference/c1')]);
+
+    launchResult = false;
+    await open(
+      tester,
+      'rocketchat://conference?host=chat.example.com&path=conference/c2',
+    );
+    expect(find.text('Nie udało się otworzyć linku.'), findsOneWidget);
+  });
+
+  testWidgets('zły link: komunikat', (tester) async {
+    await pump(tester, store: signedIn());
+    await open(
+      tester,
+      'rocketchat://room?host=chat.example.com&path=admin/users',
+    );
+    expect(find.text('Nieprawidłowy link.'), findsOneWidget);
+  });
+}
