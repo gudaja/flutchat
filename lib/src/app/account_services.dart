@@ -135,6 +135,26 @@ String serverDisplayName(ServerSettings settings, Uri baseUrl) {
   return name.isEmpty ? baseUrl.host : name;
 }
 
+/// Nazwa serwera w powiadomieniu konta [key] przy kilku kontach.
+///
+/// Wiele serwerów ma domyślną nazwę „Rocket.Chat”; przy powtórzonej nazwie dochodzi adres,
+/// a przy kilku kontach na tym samym serwerze także nazwa użytkownika.
+@visibleForTesting
+String? notificationServerLabel(
+  String key,
+  List<({String key, String name, Uri baseUrl, String username})> accounts,
+) {
+  final own = accounts.where((a) => a.key == key).firstOrNull;
+  if (own == null) return null;
+  final same = accounts.where((a) => a.key != key && a.name == own.name);
+  if (same.isEmpty) return own.name;
+  final url = own.baseUrl;
+  final address = url.hasPort ? '${url.host}:${url.port}' : url.host;
+  return same.any((a) => a.baseUrl == url)
+      ? '${own.name} (${own.username}@$address)'
+      : '${own.name} ($address)';
+}
+
 /// Ścieżka logo serwera z ustawienia zasobu `Assets_favicon_192`.
 ///
 /// Tylko własne logo serwera: domyślne (`defaultUrl`) jest takie samo na każdym serwerze
@@ -277,9 +297,19 @@ class _AccountServicesState extends State<AccountServices> {
       notifications: n,
       activity: autoAway ? _activity : null,
       muted: () => _settingsCubit.state.mutedAccounts.contains(key),
-      serverLabel: () => _session.state.multiple
-          ? _overview[key]?.name ?? account.session.baseUrl.host
-          : null,
+      serverLabel: () {
+        final state = _session.state;
+        if (!state.multiple) return null;
+        return notificationServerLabel(key, [
+          for (final entry in state.accounts)
+            (
+              key: entry.key,
+              name: _overview[entry.key]?.name ?? entry.session.baseUrl.host,
+              baseUrl: entry.session.baseUrl,
+              username: entry.session.me.username,
+            ),
+        ]);
+      },
       onOpen: _open,
       onBanner: _banners.add,
       onSummary: (summary) {

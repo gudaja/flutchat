@@ -53,7 +53,7 @@ void main() {
     test('dwa konta na tym samym serwerze: nazwa użytkownika', () {
       expect(
         serverMarks([
-          _account('Firma', 'https://chat.firma.pl', 'anna'),
+          _account('Firma', 'https://chat.firma.pl'),
           _account('Firma', 'https://chat.firma.pl', 'bob'),
         ]),
         ['anna', 'bob'],
@@ -85,5 +85,43 @@ void main() {
         isNull,
       );
     });
+  });
+
+  group('nazwa serwera w powiadomieniu (KS-06)', () {
+    ({String key, String name, Uri baseUrl, String username}) entry(
+      String key,
+      String name,
+      String url, [
+      String username = 'anna',
+    ]) => (key: key, name: name, baseUrl: Uri.parse(url), username: username);
+
+    test('różne nazwy: sama nazwa', () {
+      expect(
+        notificationServerLabel('a', [
+          entry('a', 'Firma', 'https://chat.firma.pl'),
+          entry('b', 'Dom', 'https://chat.dom.pl'),
+        ]),
+        'Firma',
+      );
+    });
+
+    test(
+      'ta sama nazwa: z adresem, a na tym samym serwerze z użytkownikiem',
+      () {
+        final accounts = [
+          entry('a', 'Rocket.Chat', 'http://127.0.0.1:3000'),
+          entry('b', 'Rocket.Chat', 'https://chat.dom.pl'),
+          entry('c', 'Rocket.Chat', 'https://chat.dom.pl', 'bob'),
+        ];
+        expect(
+          notificationServerLabel('a', accounts),
+          'Rocket.Chat (127.0.0.1:3000)',
+        );
+        expect(
+          notificationServerLabel('c', accounts),
+          'Rocket.Chat (bob@chat.dom.pl)',
+        );
+      },
+    );
   });
 }
