@@ -141,8 +141,8 @@ const _genericHostLabels = {
 /// Znak kafla konta na pasku, gdy sama nazwa serwera go nie odróżnia (null: wystarczy nazwa).
 ///
 /// Wiele serwerów ma domyślną nazwę „Rocket.Chat”. Przy powtórzonej nazwie znak pochodzi z
-/// adresu (`chat.firma.pl` → `firma`, adres IP → port), a dla kont na tym samym serwerze
-/// z nazwy użytkownika.
+/// adresu (`chat.firma.pl` → `firma`, adres IP → port bez wspólnego początku), a dla kont
+/// na tym samym serwerze z nazwy użytkownika.
 @visibleForTesting
 List<String?> serverMarks(
   List<({String name, Uri baseUrl, String username})> accounts,
@@ -161,7 +161,7 @@ List<String?> serverMarks(
     );
   }
 
-  return [
+  final marks = [
     for (final account in accounts)
       () {
         final same = accounts.where((other) => other.name == account.name);
@@ -171,6 +171,26 @@ List<String?> serverMarks(
             ? account.username
             : fromHost(account.baseUrl);
       }(),
+  ];
+  // Same porty (3000, 3100) mają tę samą pierwszą cyfrę: bez wspólnego początku litery
+  // kafli się różnią.
+  final ports = [
+    for (final mark in marks)
+      if (mark != null && RegExp(r'^\d+$').hasMatch(mark)) mark,
+  ];
+  if (ports.length < 2) return marks;
+  var common = 0;
+  while (ports.every(
+    (port) => port.length > common + 1 && port[common] == ports.first[common],
+  )) {
+    common++;
+  }
+  return [
+    for (final mark in marks)
+      if (mark != null && ports.contains(mark))
+        mark.substring(common)
+      else
+        mark,
   ];
 }
 

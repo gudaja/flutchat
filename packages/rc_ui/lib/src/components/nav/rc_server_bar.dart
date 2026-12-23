@@ -167,7 +167,9 @@ class RcServerBar extends StatelessWidget {
             );
           },
         );
-        return ColoredBox(
+        // Material, nie samo tło: pasek stoi obok Scaffoldu, a litery kafli potrzebują
+        // domyślnego stylu tekstu (bez niego ostrzegawcze żółte podkreślenie).
+        return Material(
           color: nav.surfaceDefault,
           child: SizedBox(
             width: widthFor(m),

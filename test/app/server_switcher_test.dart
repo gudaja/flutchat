@@ -32,13 +32,21 @@ void main() {
       );
     });
 
-    test('adresy IP i localhost: port', () {
+    test('adresy IP i localhost: port bez wspólnego początku', () {
       expect(
         serverMarks([
           _account('Rocket.Chat', 'http://127.0.0.1:3000'),
           _account('Rocket.Chat', 'http://localhost:3100'),
+          _account('Rocket.Chat', 'http://127.0.0.1:3200'),
         ]),
-        ['3000', '3100'],
+        ['000', '100', '200'],
+      );
+      expect(
+        serverMarks([
+          _account('Rocket.Chat', 'http://127.0.0.1:3000'),
+          _account('Rocket.Chat', 'http://127.0.0.1:4000'),
+        ]),
+        ['3000', '4000'],
       );
     });
 

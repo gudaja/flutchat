@@ -108,6 +108,22 @@ void main() {
     expect(find.bySemanticsLabel(RegExp('^Rocket.Chat')), findsNWidgets(2));
   });
 
+  testWidgets('poza Scaffoldem litery mają styl motywu, bez podkreślenia', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildThemeData(RcThemes.dark()),
+        home: Row(children: [_bar(), const Spacer()]),
+      ),
+    );
+
+    final letter = tester.widget<RichText>(
+      find.descendant(of: find.text('F'), matching: find.byType(RichText)),
+    );
+    expect(letter.text.style?.decoration, TextDecoration.none);
+  });
+
   testWidgets('czytnik ekranu: nazwa, opis, stan i zaznaczenie', (
     tester,
   ) async {
