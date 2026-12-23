@@ -238,6 +238,157 @@ void main() {
     expect(client.state, E2eState.savePassword);
   });
 
+  group('start bez sieci z kluczami na urządzeniu (NAP-24)', () {
+    /// Klucze alice zapisane w [store] przez wcześniejszą sesję, nowa sesja bez sieci.
+    Future<(E2eClient, FakeE2eApi, String)> offlineRestart(
+      MemoryE2eKeyStore store,
+    ) async {
+      final (_, password) = await readyClient(server, 'alice', store: store);
+      final api = server.api('alice')..offline = true;
+      final client = fakeClient(server, 'alice', store: store, api: api);
+      await client.start();
+      return (client, api, password);
+    }
+
+    test(
+      'gotowe od razu, wiadomości czytelne, nic nie idzie na serwer',
+      () async {
+        final store = MemoryE2eKeyStore();
+        final (bob, _) = await readyClient(server, 'bob');
+        final (alice, _) = await readyClient(server, 'alice', store: store);
+        server.createRoom('r1', ['alice', 'bob']);
+        await syncAll(server, {'alice': alice, 'bob': bob});
+        final sent = (await bob.sendText(
+          id: newRcId(),
+          rid: 'r1',
+          text: 'hej',
+        ))!;
+        final before = server.traffic.length;
+
+        final api = server.api('alice')..offline = true;
+        final restarted = fakeClient(server, 'alice', store: store, api: api);
+        await restarted.start();
+        expect(restarted.state, E2eState.ready);
+        // Pokoje i subskrypcje z pamięci konta (synchronizacja bez sieci).
+        await syncClient(restarted, server, 'alice');
+        expect(await decryptedText(restarted, sent), 'hej');
+        expect(server.traffic.length, before);
+      },
+    );
+
+    test('niezapisane losowe hasło: dalej do zapisania', () async {
+      final store = MemoryE2eKeyStore();
+      final first = fakeClient(server, 'alice', store: store);
+      await first.start();
+      final password = first.passwordToSave;
+      final api = server.api('alice')..offline = true;
+      final client = fakeClient(server, 'alice', store: store, api: api);
+      await client.start();
+      expect(client.state, E2eState.savePassword);
+      expect(client.passwordToSave, password);
+    });
+
+    test('po powrocie sieci te same klucze: nic się nie zmienia', () async {
+      final store = MemoryE2eKeyStore();
+      final (client, api, _) = await offlineRestart(store);
+      final onServer = server.keys['alice'];
+      api.offline = false;
+      await client.start();
+      expect(client.state, E2eState.ready);
+      expect(api.count('e2e.fetchMyKeys'), 1);
+      expect(api.count('e2e.setUserPublicAndPrivateKeys'), 0);
+      expect(server.keys['alice'], same(onServer));
+      // Sprawdzone raz: kolejne połączenia już nie pytają.
+      await client.start();
+      expect(api.count('e2e.fetchMyKeys'), 1);
+    });
+
+    test('hasło zmienione na innym urządzeniu: klucze zostają', () async {
+      final store = MemoryE2eKeyStore();
+      final (client, api, _) = await offlineRestart(store);
+      final other = fakeClient(
+        server,
+        'alice',
+        store: MemoryE2eKeyStore(await store.read()),
+      );
+      await other.start();
+      await other.changePassword('nowe haslo E2E');
+      api.offline = false;
+      await client.start();
+      expect(client.state, E2eState.ready);
+      expect(await store.read(), isNotNull);
+    });
+
+    test(
+      'reset na innym urządzeniu: prośba o hasło, stare klucze usunięte',
+      () async {
+        final store = MemoryE2eKeyStore();
+        final (client, api, _) = await offlineRestart(store);
+        final other = fakeClient(server, 'alice');
+        await other.resetKeys(twoFactor: TwoFactorCode.password('haslo konta'));
+        await other.start();
+        final newKeys = server.keys['alice'];
+        api.offline = false;
+        await client.start();
+        expect(client.state, E2eState.enterPassword);
+        expect(client.isReady, isFalse);
+        expect(await store.read(), isNull);
+        expect(server.keys['alice'], same(newKeys));
+      },
+    );
+
+    test('klucze usunięte z serwera: zapis tych z urządzenia', () async {
+      final store = MemoryE2eKeyStore();
+      final (client, api, _) = await offlineRestart(store);
+      final local = (await store.read())!;
+      server.keys.remove('alice');
+      api.offline = false;
+      await client.start();
+      expect(client.state, E2eState.savePassword);
+      expect(server.keys['alice']!.publicKey, local.publicKey);
+    });
+
+    test('dalej bez sieci: sprawdzenie przy kolejnym połączeniu', () async {
+      final store = MemoryE2eKeyStore();
+      final (client, api, _) = await offlineRestart(store);
+      await client.start();
+      expect(client.state, E2eState.ready);
+      server.keys.remove('alice');
+      api.offline = false;
+      await client.start();
+      expect(client.state, E2eState.savePassword);
+    });
+
+    test('uszkodzony magazyn: błąd bez sieci, potem prośba o hasło', () async {
+      final store = MemoryE2eKeyStore();
+      await readyClient(server, 'alice', store: store);
+      final onServer = server.keys['alice'];
+      final local = (await store.read())!;
+      final broken = MemoryE2eKeyStore(
+        E2eLocalKeys(publicKey: local.publicKey, privateKey: '{"kty":"RSA"}'),
+      );
+      final api = server.api('alice')..offline = true;
+      final client = fakeClient(server, 'alice', store: broken, api: api);
+      await client.start();
+      expect(client.state, E2eState.error);
+      api.offline = false;
+      await client.start();
+      expect(client.state, E2eState.enterPassword);
+      expect(api.count('e2e.setUserPublicAndPrivateKeys'), 0);
+      expect(server.keys['alice'], same(onServer));
+    });
+
+    test('wylogowanie bez sieci kończy oczekujące sprawdzenie', () async {
+      final store = MemoryE2eKeyStore();
+      final (client, api, _) = await offlineRestart(store);
+      await client.stop();
+      api.offline = false;
+      await client.start();
+      // Po wylogowaniu bez kluczy na urządzeniu: zwykły start z hasłem.
+      expect(client.state, E2eState.enterPassword);
+    });
+  });
+
   test('reset kluczy: wymaga hasła konta, kasuje klucze, potem nowe', () async {
     final store = MemoryE2eKeyStore();
     final (client, _) = await readyClient(server, 'alice', store: store);
