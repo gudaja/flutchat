@@ -17,6 +17,7 @@ const config = SyncConfig(
   archivePageSize: 4,
   archiveRequestDelay: Duration.zero,
   archiveRateLimitWait: Duration(milliseconds: 20),
+  backgroundSyncRequests: 1000,
 );
 
 /// Pobieranie pełnej historii w tle (ARC-02).

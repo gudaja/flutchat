@@ -190,14 +190,16 @@ final tileStateGoldenRows = [
 
 /// Wiadomości systemowe.
 final systemTileGoldenRows = [
-  for (final (label, text, highlighted) in [
-    ('zwykła', 'alice dołącza do kanału', false),
+  for (final (label, text, highlighted, archived) in [
+    ('zwykła', 'alice dołącza do kanału', false, false),
     (
       'długa',
       'alice zmienia temat pokoju na: Plan wydania 1.2 i lista zadań',
       false,
+      false,
     ),
-    ('podświetlona', 'bob opuszcza kanał', true),
+    ('podświetlona', 'bob opuszcza kanał', true, false),
+    ('tylko na urządzeniu', 'alice dołącza do kanału', false, true),
   ])
     GoldenRow(
       label,
@@ -208,6 +210,7 @@ final systemTileGoldenRows = [
             focusNode: node,
             text: text,
             time: '9:39 PM',
+            archivedLabel: archived ? 'Tylko na tym urządzeniu' : null,
             highlighted: highlighted,
             avatar: RcAvatar(
               name: text,

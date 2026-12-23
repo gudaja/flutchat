@@ -13,7 +13,9 @@ import 'package:rc_data/src/e2ee/e2e_sync.dart';
 import 'package:rc_data/src/local_store.dart';
 import 'package:rc_data/src/preferences.dart';
 import 'package:rc_data/src/repositories.dart';
+import 'package:rc_data/src/request_budget.dart';
 import 'package:rc_data/src/room_operations.dart';
+import 'package:rc_data/src/search/deletion_check.dart';
 import 'package:rc_data/src/search/local_search.dart';
 import 'package:rc_data/src/sync_config.dart';
 import 'package:rc_data/src/sync_engine.dart';
@@ -141,21 +143,33 @@ class SyncedAccount
       onKeysChanged: _messages.keysChanged,
     );
     _e2eStarted.complete(_e2e.start().catchError(onError));
+    final budget = RequestBudget(
+      requests: config.backgroundSyncRequests,
+      window: config.backgroundSyncWindow,
+    );
     _archive = SyncedMessageArchive(
       store: _store,
       engine: _engine,
       rest: rest,
       realtime: realtime,
       config: config,
+      budget: budget,
       settings: () => _settings,
       onError: onError,
     );
     _archiveLoaded.complete(_archive.load().catchError(onError));
+    _deletions = DeletionCheck(
+      engine: _engine,
+      budget: budget,
+      config: config,
+      onError: onError,
+    );
     _search = SyncedLocalSearch(
       store: _store,
       ready: _ready,
       config: config,
       onError: onError,
+      onResults: _deletions.check,
     );
     threads = SyncedThreadRepository(
       store: _store,
@@ -196,6 +210,7 @@ class SyncedAccount
   late final SyncedMessageArchive _archive;
   final _archiveLoaded = Completer<void>();
   late final SyncedLocalSearch _search;
+  late final DeletionCheck _deletions;
   late final SyncEngine _engine;
   late final CustomEmojiSync _emoji;
   late final SubscriptionOverlay _overlay;
@@ -259,7 +274,10 @@ class SyncedAccount
 
   /// Czy nic nie trwa: synchronizacja, nakładanie zdarzeń, wysyłki ani zaplanowane ponowienia.
   bool get isIdle =>
-      _engine.isIdle && !_messages.retryScheduled && _archive.isIdle;
+      _engine.isIdle &&
+      !_messages.retryScheduled &&
+      _archive.isIdle &&
+      _deletions.isIdle;
 
   /// Czeka na zaplanowane ponowienia odszyfrowania. Do testów.
   Future<void> whenDecrypted() => _e2e.idle();
@@ -449,6 +467,7 @@ class SyncedAccount
     await _emoji.close();
     await _preferences.close();
     await _archive.stop();
+    await _deletions.close();
     await _engine.stop();
     await _archive.close();
     await _search.close();

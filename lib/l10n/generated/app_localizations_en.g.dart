@@ -4721,6 +4721,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get localSearchDateOlder => 'older than a year';
 
   @override
+  String get localSearchDateCustom => 'custom range…';
+
+  @override
+  String localSearchDateBetween(String from, String to) {
+    return '$from – $to';
+  }
+
+  @override
   String get localSearchFilterFiles => 'Only with files';
 
   @override

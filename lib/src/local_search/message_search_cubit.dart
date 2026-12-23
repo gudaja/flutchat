@@ -4,8 +4,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:rc_core/rc_core.dart';
 
-/// Zakres dat filtra szukania, liczony od chwili zapytania.
-enum SearchDateRange { any, week, month, year, older }
+/// Zakres dat filtra szukania, liczony od chwili zapytania; [custom]: dni z
+/// [MessageSearchFilters.days].
+enum SearchDateRange { any, week, month, year, older, custom }
+
+/// Własny zakres dat: dni kalendarza urządzenia, oba włącznie.
+typedef SearchDays = ({DateTime first, DateTime last});
 
 /// Pokój wybrany w filtrze: id i nazwa do pokazania.
 typedef SearchRoom = ({String rid, String name});
@@ -17,12 +21,16 @@ final class MessageSearchFilters {
     this.author,
     this.room,
     this.date = SearchDateRange.any,
+    this.days,
     this.files = false,
   });
 
   final UserRef? author;
   final SearchRoom? room;
   final SearchDateRange date;
+
+  /// Dni zakresu [SearchDateRange.custom].
+  final SearchDays? days;
 
   /// Tylko wiadomości z plikami.
   final bool files;
@@ -34,11 +42,13 @@ final class MessageSearchFilters {
     UserRef? Function()? author,
     SearchRoom? Function()? room,
     SearchDateRange? date,
+    SearchDays? Function()? days,
     bool? files,
   }) => MessageSearchFilters(
     author: author != null ? author() : this.author,
     room: room != null ? room() : this.room,
     date: date ?? this.date,
+    days: days != null ? days() : this.days,
     files: files ?? this.files,
   );
 
@@ -48,10 +58,11 @@ final class MessageSearchFilters {
       other.author == author &&
       other.room == room &&
       other.date == date &&
+      other.days == days &&
       other.files == files;
 
   @override
-  int get hashCode => Object.hash(author, room, date, files);
+  int get hashCode => Object.hash(author, room, date, days, files);
 }
 
 enum MessageSearchStatus {
@@ -161,6 +172,7 @@ class MessageSearchCubit extends Cubit<MessageSearchState> {
   }) : _now = now ?? DateTime.now,
        super(const MessageSearchState()) {
     _index = _search?.watchIndex().listen(_onIndex, onError: (Object _) {});
+    _changes = _search?.watchChanges().listen(_onChanged);
     unawaited(_loadOldest());
   }
 
@@ -173,7 +185,9 @@ class MessageSearchCubit extends Cubit<MessageSearchState> {
   final int pageSize;
 
   StreamSubscription<SearchIndexState>? _index;
+  StreamSubscription<Set<String>?>? _changes;
   Timer? _debounce;
+  Timer? _recheck;
   int _generation = 0;
   String? _next;
 
@@ -189,11 +203,40 @@ class MessageSearchCubit extends Cubit<MessageSearchState> {
     }
   }
 
+  /// Wiadomość z wyników zniknęła z bazy albo się zmieniła (np. usunięta na serwerze, co
+  /// wykryło sprawdzenie po szukaniu): wyniki odświeżają się bez zmiany miejsca na liście.
+  void _onChanged(Set<String>? rids) {
+    if (state.status != MessageSearchStatus.ready ||
+        (rids != null &&
+            !state.hits.any((h) => rids.contains(h.message.rid)))) {
+      return;
+    }
+    _recheck?.cancel();
+    _recheck = Timer(delay, () => unawaited(_recheckHits()));
+  }
+
+  Future<void> _recheckHits() async {
+    final search = _search;
+    final hits = state.hits;
+    if (search == null || hits.isEmpty) return;
+    final generation = _generation;
+    try {
+      final fresh = await search.recheck(_query(), hits);
+      if (isClosed || generation != _generation) return;
+      // Kolejna strona doszła w trakcie: jeszcze raz z nią.
+      if (!identical(hits, state.hits)) return _onChanged(null);
+      emit(state.copyWith(hits: fresh));
+    } on RcException catch (error) {
+      debugPrint('Odświeżenie wyników: ${error.runtimeType}');
+    }
+  }
+
   MessageSearchQuery _query() {
     final filters = state.filters;
     final now = _now();
-    DateTime ago(int days) => now.subtract(Duration(days: days));
+    DateTime ago(int count) => now.subtract(Duration(days: count));
     final room = filters.room;
+    final days = filters.date == SearchDateRange.custom ? filters.days : null;
     return MessageSearchQuery(
       text: state.text,
       authorId: filters.author?.id,
@@ -202,9 +245,18 @@ class MessageSearchCubit extends Cubit<MessageSearchState> {
         SearchDateRange.week => ago(7),
         SearchDateRange.month => ago(30),
         SearchDateRange.year => ago(365),
+        _ => days?.first,
+      },
+      to: switch (filters.date) {
+        SearchDateRange.older => ago(365),
+        // Do końca ostatniego dnia (północ następnego w strefie urządzenia).
+        _ when days != null => DateTime(
+          days.last.year,
+          days.last.month,
+          days.last.day + 1,
+        ),
         _ => null,
       },
-      to: filters.date == SearchDateRange.older ? ago(365) : null,
       hasFile: filters.files,
     );
   }
@@ -336,7 +388,9 @@ class MessageSearchCubit extends Cubit<MessageSearchState> {
   @override
   Future<void> close() async {
     _debounce?.cancel();
+    _recheck?.cancel();
     await _index?.cancel();
+    await _changes?.cancel();
     return super.close();
   }
 }

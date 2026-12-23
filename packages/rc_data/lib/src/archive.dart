@@ -6,6 +6,7 @@ import 'package:rc_core/rc_core.dart';
 import 'package:rc_data/src/db/database.dart';
 import 'package:rc_data/src/local_store.dart';
 import 'package:rc_data/src/repositories.dart' show guard;
+import 'package:rc_data/src/request_budget.dart';
 import 'package:rc_data/src/sync_config.dart';
 import 'package:rc_data/src/sync_engine.dart';
 
@@ -26,6 +27,7 @@ class SyncedMessageArchive implements MessageArchive {
     required this._rest,
     required this._realtime,
     required this._config,
+    required this._budget,
     required this._settings,
     required this._onError,
   });
@@ -35,6 +37,9 @@ class SyncedMessageArchive implements MessageArchive {
   final RcRestApi _rest;
   final RcRealtime _realtime;
   final SyncConfig _config;
+
+  /// Limit żądań `chat.syncMessages` w tle, wspólny ze sprawdzaniem usunięć dla szukania.
+  final RequestBudget _budget;
   final ServerSettings Function() _settings;
   final ErrorReporter _onError;
 
@@ -480,7 +485,7 @@ class SyncedMessageArchive implements MessageArchive {
   ) async {
     var newest = from;
     var cursor = '${from - _config.overlap.inMilliseconds}';
-    while (_running) {
+    while (await _turn()) {
       final page = await fetch(cursor);
       for (final time in await apply(page)) {
         if (time > newest) newest = time;
@@ -492,6 +497,16 @@ class SyncedMessageArchive implements MessageArchive {
       await _pause(_config.archiveRequestDelay);
     }
     return newest;
+  }
+
+  /// Czeka na miejsce w limicie żądań w tle; fałsz po zatrzymaniu.
+  Future<bool> _turn() async {
+    while (_running) {
+      final wait = _budget.reserve();
+      if (wait == null) return true;
+      await _pause(wait);
+    }
+    return false;
   }
 
   /// Zapisuje postęp zlecenia, które jeszcze jest w bazie: anulowane (także w innej karcie

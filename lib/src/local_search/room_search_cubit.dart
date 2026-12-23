@@ -107,6 +107,7 @@ class RoomMessageSearchCubit extends Cubit<RoomSearchState> {
     this.delay = const Duration(milliseconds: 300),
     this.pageSize = 25,
   }) : super(const RoomSearchState()) {
+    _changes = _local.watchChanges().listen(_onChanged);
     unawaited(_loadOldest());
   }
 
@@ -125,6 +126,8 @@ class RoomMessageSearchCubit extends Cubit<RoomSearchState> {
   final int pageSize;
 
   Timer? _debounce;
+  Timer? _recheck;
+  StreamSubscription<Set<String>?>? _changes;
   int _generation = 0;
   String? _localNext;
   bool _serverMore = false;
@@ -139,6 +142,47 @@ class RoomMessageSearchCubit extends Cubit<RoomSearchState> {
       }
     } on RcException catch (error) {
       debugPrint('Zakres szukania w pokoju: ${error.runtimeType}');
+    }
+  }
+
+  /// Wiadomość z wyników urządzenia zniknęła z bazy albo się zmieniła: wyniki odświeżają się
+  /// na miejscu. Wyników z serwera to nie dotyczy (nie ma ich w bazie).
+  void _onChanged(Set<String>? rids) {
+    if (state.status != RoomSearchStatus.ready ||
+        (rids != null && !rids.contains(rid)) ||
+        !state.results.any((r) => !r.server)) {
+      return;
+    }
+    _recheck?.cancel();
+    _recheck = Timer(delay, () => unawaited(_recheckResults()));
+  }
+
+  Future<void> _recheckResults() async {
+    final results = state.results;
+    final generation = _generation;
+    try {
+      final fresh = {
+        for (final hit in await _local.recheck(_query, [
+          for (final r in results)
+            if (!r.server) MessageSearchHit(r.message, r.highlights),
+        ]))
+          hit.message.id: hit,
+      };
+      if (isClosed || generation != _generation) return;
+      if (!identical(results, state.results)) return _onChanged(null);
+      emit(
+        state.copyWith(
+          results: [
+            for (final r in results)
+              if (r.server)
+                r
+              else if (fresh[r.message.id] case final hit?)
+                RoomSearchResult(hit.message, hit.highlights),
+          ],
+        ),
+      );
+    } on RcException catch (error) {
+      debugPrint('Odświeżenie wyników w pokoju: ${error.runtimeType}');
     }
   }
 
@@ -285,8 +329,10 @@ class RoomMessageSearchCubit extends Cubit<RoomSearchState> {
   }
 
   @override
-  Future<void> close() {
+  Future<void> close() async {
     _debounce?.cancel();
+    _recheck?.cancel();
+    await _changes?.cancel();
     return super.close();
   }
 }

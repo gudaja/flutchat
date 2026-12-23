@@ -67,9 +67,13 @@ class DeviceHistoryCubit extends Cubit<DeviceHistoryState> {
   late final StreamSubscription<ArchiveDownloadProgress> _progress;
 
   void _onProgress(ArchiveDownloadProgress progress) {
-    final grew = progress.messages != state.progress.messages;
+    // Pokój bywa już zapisany przez zwykłą synchronizację, wtedy pobieranie nic nie
+    // dodaje, a liczby z otwarcia strony są nieaktualne.
+    final changed =
+        progress.messages != state.progress.messages ||
+        progress.roomsDone != state.progress.roomsDone;
     emit(state.copyWith(progress: progress));
-    if (grew) unawaited(loadUsage());
+    if (changed) unawaited(loadUsage());
   }
 
   Future<void> loadUsage() async {

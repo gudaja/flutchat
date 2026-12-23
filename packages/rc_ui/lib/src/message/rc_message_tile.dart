@@ -822,6 +822,7 @@ class RcSystemMessageTile extends StatelessWidget {
     this.avatar,
     this.time,
     this.timeTooltip,
+    this.archivedLabel,
     this.highlighted = false,
     this.focusNode,
     super.key,
@@ -836,6 +837,10 @@ class RcSystemMessageTile extends StatelessWidget {
   final Widget? avatar;
   final String? time;
   final String? timeTooltip;
+
+  /// Znak wiadomości zachowanej tylko na urządzeniu (jak [RcMessageTile.archivedLabel]):
+  /// ikona z podpowiedzią po godzinie.
+  final String? archivedLabel;
 
   /// Wyróżnienie, np. po przejściu do wiadomości.
   final bool highlighted;
@@ -889,7 +894,7 @@ class RcSystemMessageTile extends StatelessWidget {
     final radius = BorderRadius.circular(m.radiusSmall);
     return Semantics(
       container: true,
-      label: semanticLabel ?? [text, ?timeText].join(', '),
+      label: semanticLabel ?? [text, ?timeText, ?archivedLabel].join(', '),
       excludeSemantics: true,
       focusable: node != null,
       focused: node?.hasPrimaryFocus,
@@ -939,7 +944,23 @@ class RcSystemMessageTile extends StatelessWidget {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(text, style: body),
-                        ?timeWidget,
+                        // Godzina i znak archiwum przechodzą do nowej linii razem.
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: m.spacing(4),
+                          children: [
+                            ?timeWidget,
+                            if (archivedLabel case final label?)
+                              RcTooltip(
+                                message: label,
+                                child: Icon(
+                                  RcIcons.archive,
+                                  size: m.iconSizeSmall,
+                                  color: c.fontSecondaryInfo,
+                                ),
+                              ),
+                          ],
+                        ),
                       ],
                     ),
                   ),

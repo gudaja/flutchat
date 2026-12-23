@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:drift/drift.dart';
 import 'package:rc_core/rc_core.dart';
@@ -21,12 +22,18 @@ class SyncedLocalSearch implements LocalMessageSearch {
     required this._ready,
     required this._config,
     required this._onError,
-  });
+    this._onResults,
+  }) {
+    _store.onUnindexedMany = purge;
+  }
 
   final LocalStore _store;
   final Future<void> _ready;
   final SyncConfig _config;
   final ErrorReporter _onError;
+
+  /// Pokoje z wyników [search], np. do sprawdzenia usunięć na serwerze.
+  final void Function(Set<String> rids)? _onResults;
   final _state = StreamController<SearchIndexState>.broadcast();
   var _current = const SearchIndexState(ready: false);
   bool _building = false;
@@ -44,6 +51,55 @@ class SyncedLocalSearch implements LocalMessageSearch {
     // Strona mieści się w jednym zapytaniu `IN` o wiadomości.
     final size = limit.clamp(1, 200);
     final terms = searchTerms(query.text);
+    final rows = await _select(
+      query,
+      terms,
+      before: next == null ? null : int.tryParse(next),
+      limit: size + 1,
+    );
+    final page = rows.take(size).toList();
+    final hits = await _hits([for (final row in page) row.id], terms);
+    _onResults?.call({for (final hit in hits) hit.message.rid});
+    return MessageSearchPage(
+      hits,
+      next: rows.length > size ? '${page.last.docid}' : null,
+    );
+  });
+
+  @override
+  Future<List<MessageSearchHit>> recheck(
+    MessageSearchQuery query,
+    List<MessageSearchHit> hits,
+  ) => guard(() async {
+    await _ready;
+    if (hits.isEmpty) return const [];
+    final terms = searchTerms(query.text);
+    final ids = [for (final hit in hits) hit.message.id];
+    final found = <String>{};
+    for (var i = 0; i < ids.length; i += 200) {
+      final chunk = ids.sublist(i, min(i + 200, ids.length));
+      for (final row in await _select(query, terms, ids: chunk)) {
+        found.add(row.id);
+      }
+    }
+    return _hits([
+      for (final id in ids)
+        if (found.contains(id)) id,
+    ], terms);
+  });
+
+  @override
+  Stream<Set<String>?> watchChanges() => _store.messageChanges;
+
+  /// Dokumenty pasujące do [query] od najnowszego: przed [before] (`docid`), najwyżej
+  /// [limit] albo tylko spośród wiadomości [ids].
+  Future<List<({String id, int docid})>> _select(
+    MessageSearchQuery query,
+    List<String> terms, {
+    int? before,
+    int? limit,
+    List<String>? ids,
+  }) async {
     // Trygramy liczą znaki, nie jednostki UTF-16 (emoji to dwie jednostki).
     bool trigrams(String term) => term.runes.length >= 3;
     final indexed = [
@@ -68,12 +124,17 @@ class SyncedLocalSearch implements LocalMessageSearch {
 
     range('>=', _docid(query.from));
     range('<', _docid(query.to));
-    range('<', next == null ? null : int.tryParse(next));
-    if (query.rids case final rids?) {
-      if (rids.isEmpty) return const MessageSearchPage([]);
-      where.add('d.rid IN (${List.filled(rids.length, '?').join(', ')})');
-      args.addAll(rids);
+    range('<', before);
+    void isIn(String column, Iterable<String> values) {
+      where.add('$column IN (${List.filled(values.length, '?').join(', ')})');
+      args.addAll(values);
     }
+
+    if (query.rids case final rids?) {
+      if (rids.isEmpty) return const [];
+      isIn('d.rid', rids);
+    }
+    if (ids != null) isIn('d.message_id', ids);
     if (query.authorId case final author?) {
       where.add('d.author_id = ?');
       args.add(author);
@@ -100,27 +161,36 @@ class SyncedLocalSearch implements LocalMessageSearch {
         .customSelect(
           'SELECT d.message_id AS id, d.docid AS docid FROM $from'
           '${where.isEmpty ? '' : ' WHERE ${where.join(' AND ')}'} '
-          'ORDER BY $docid DESC LIMIT ?',
+          'ORDER BY $docid DESC${limit == null ? '' : ' LIMIT ?'}',
           variables: [
-            for (final arg in [...args, size + 1]) Variable(arg),
+            for (final arg in [...args, ?limit]) Variable(arg),
           ],
           readsFrom: {_db.searchDocs, _db.messageFts},
         )
         .get();
-    final page = rows.take(size).toList();
-    final ids = [for (final row in page) row.read<String>('id')];
+    return [
+      for (final row in rows)
+        (id: row.read<String>('id'), docid: row.read<int>('docid')),
+    ];
+  }
+
+  /// Trafienia wiadomości [ids] w tej kolejności (bez tych, których już nie ma).
+  Future<List<MessageSearchHit>> _hits(
+    List<String> ids,
+    List<String> terms,
+  ) async {
     final messages = {
       for (final row in await (_db.select(
         _db.messages,
       )..where((m) => m.id.isIn(ids))).get())
         row.id: decodeMessage(row),
     };
-    return MessageSearchPage([
+    return [
       for (final id in ids)
         if (messages[id] case final message?)
           MessageSearchHit(message, searchHighlights(message, terms)),
-    ], next: rows.length > size ? '${page.last.read<int>('docid')}' : null);
-  });
+    ];
+  }
 
   @override
   Future<DateTime?> oldest({Set<String>? rids}) => guard(() async {
@@ -213,7 +283,7 @@ class SyncedLocalSearch implements LocalMessageSearch {
         if (batch == null) {
           await _store.saveSearchBuildCursor(null);
           _emit(SearchIndexState(ready: true, indexed: indexed));
-          return;
+          break;
         }
         indexed += batch.count;
         await _store.saveSearchBuildCursor(batch.last);
@@ -221,6 +291,7 @@ class SyncedLocalSearch implements LocalMessageSearch {
         after = batch.last;
         await Future<void>.delayed(_config.searchIndexDelay);
       }
+      purge();
     } on Object catch (error, stackTrace) {
       _onError(error, stackTrace);
     } finally {
@@ -228,10 +299,129 @@ class SyncedLocalSearch implements LocalMessageSearch {
     }
   }
 
+  Future<void>? _purging;
+  bool _purgeAgain = false;
+
+  /// Zakończenie scalania indeksu w tle ([purge]). Do testów.
+  Future<void> get purged => _purging ?? Future.value();
+
+  /// Usuwa z pliku bazy stare wpisy indeksu szukania: po usunięciu wielu dokumentów naraz
+  /// ([searchMergeMark]) i raz w bazie sprzed bezpiecznego usuwania ([searchScrubMark]), tu
+  /// także treść z wolnych stron. Porcjami po [SyncConfig.searchScrubPages] stron
+  /// z przerwami, więc baza nie jest zajęta na długo; przerwane rusza po restarcie.
+  void purge() {
+    if (_purging != null) {
+      _purgeAgain = true;
+      return;
+    }
+    _purging = _purge().whenComplete(() => _purging = null);
+  }
+
+  Future<void> _purge() async {
+    bool going() => !_closed && !_store.isWiped;
+    try {
+      do {
+        _purgeAgain = false;
+        final scrub = await _store.scrubPending();
+        final merge = await _store.mergeMark();
+        if (!scrub && merge == null) return;
+        // Pierwsze scalanie z ujemnym rozmiarem obejmuje wszystkie poziomy indeksu,
+        // kolejne kończą to samo scalanie (dokumentacja FTS5, polecenie `merge`).
+        var pages = -_config.searchScrubPages;
+        while (going() && await _store.mergeSearchIndex(pages)) {
+          pages = _config.searchScrubPages;
+          await Future<void>.delayed(_config.searchIndexDelay);
+        }
+        while (scrub &&
+            going() &&
+            await _store.zeroFreePages(_config.searchScrubPages)) {
+          await Future<void>.delayed(_config.searchIndexDelay);
+        }
+        if (going()) await _store.finishPurge(scrub: scrub, merge: merge);
+      } while (_purgeAgain && going());
+    } on Object catch (error, stackTrace) {
+      _onError(error, stackTrace);
+    }
+  }
+
   Future<void> close() async {
     _closed = true;
     await _state.close();
   }
+}
+
+/// Scalanie indeksu i czyszczenie pliku bazy ([searchScrubMark], [searchMergeMark]).
+extension SearchPurgeStore on LocalStore {
+  Expression<bool> _mark(
+    $ServerCacheTable r,
+    ({String kind, String id}) mark,
+  ) => r.kind.equals(mark.kind) & r.id.equals(mark.id);
+
+  Future<bool> scrubPending() async =>
+      await (db.select(
+        db.serverCache,
+      )..where((r) => _mark(r, searchScrubMark))).getSingleOrNull() !=
+      null;
+
+  /// Wartość [searchMergeMark] albo null.
+  Future<String?> mergeMark() async => (await (db.select(
+    db.serverCache,
+  )..where((r) => _mark(r, searchMergeMark))).getSingleOrNull())?.value;
+
+  /// Usuwa znaczniki: [searchMergeMark] tylko z wartością [merge], bo nowsze usunięcie
+  /// wymaga kolejnego scalenia.
+  Future<void> finishPurge({required bool scrub, String? merge}) async {
+    if (scrub) {
+      await db.customStatement('DROP TABLE IF EXISTS search_scrub');
+      await (db.delete(
+        db.serverCache,
+      )..where((r) => _mark(r, searchScrubMark))).go();
+    }
+    if (merge != null) {
+      await (db.delete(
+        db.serverCache,
+      )..where((r) => _mark(r, searchMergeMark) & r.value.equals(merge))).go();
+    }
+  }
+
+  Future<int> _pragma(String name) async =>
+      (await db.customSelect('PRAGMA $name').getSingle()).data.values.first
+          as int;
+
+  /// Krok scalania indeksu szukania (około [pages] stron). Czy coś scalił.
+  Future<bool> mergeSearchIndex(int pages) => db.transaction(() async {
+    Future<int> changes() async =>
+        (await db.customSelect('SELECT total_changes() AS n').getSingle())
+            .read<int>('n');
+    final before = await changes();
+    await db.customStatement(
+      "INSERT INTO message_fts (message_fts, rank) VALUES ('merge', ?)",
+      [pages],
+    );
+    // Według dokumentacji FTS5 mniej niż dwie zmiany oznaczają, że nie było czego scalać.
+    return await changes() - before >= 2;
+  });
+
+  /// Nadpisuje zerami do [pages] wolnych stron: wiersz z zerowym blobem zajmuje je, a po
+  /// zajęciu wszystkich tabela znika (z `secure_delete` zwolnione strony są zerowane).
+  /// Czy zostały jeszcze strony do nadpisania.
+  Future<bool> zeroFreePages(int pages) => db.transaction(() async {
+    final free = await _pragma('freelist_count');
+    if (free > 0) {
+      await db.customStatement(
+        'CREATE TABLE IF NOT EXISTS search_scrub (data BLOB)',
+      );
+      // Strona przepełnienia mieści rozmiar strony bez 4 bajtów wskaźnika.
+      await db.customStatement(
+        'INSERT INTO search_scrub (data) VALUES (zeroblob(?))',
+        [min(free, pages) * (await _pragma('page_size') - 4)],
+      );
+      // Bez ubytku wolnych stron plik by tylko rósł.
+      if (await _pragma('freelist_count') < free) return true;
+    }
+    await db.customStatement('DROP TABLE IF EXISTS search_scrub');
+    return false;
+  });
 }
 
 /// Miejsce budowy indeksu w `server_cache` ([searchBuildMark]).

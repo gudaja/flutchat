@@ -314,7 +314,10 @@ class SyncEngine {
               } else {
                 await _locked(
                   _roomKey(rid),
-                  () => store.resetRoomMessages(rid),
+                  () async => store.resetRoomMessages(
+                    rid,
+                    deletedAt: await _trashTimes(rid),
+                  ),
                 );
               }
             } on Object catch (error, stackTrace) {
@@ -573,6 +576,7 @@ class SyncEngine {
       ];
       await store.resetRoomMessages(
         rid,
+        deletedAt: await _trashTimes(rid),
         keep: [
           for (final window in windows)
             if (window.low case final low?) (low: low, high: window.high!),
@@ -596,6 +600,56 @@ class SyncEngine {
       olderCursor: state.olderCursor,
       hasOlder: state.hasOlder,
     ));
+  }
+
+  /// [LocalStore.forgetSent] z czasami usunięcia z kosza serwera ([_trashTimes]).
+  Future<void> _forgetSent(String rid, Iterable<String> ids) async {
+    final list = ids.toList();
+    if (list.isEmpty) return;
+    await store.forgetSent(
+      rid,
+      list,
+      deletedAt: await _trashTimes(rid, ids: list),
+    );
+  }
+
+  /// Czasy usunięcia (kosz serwera, `chat.syncMessages`) wiadomości, które archiwum
+  /// zachowałoby po długiej przerwie tylko z powodu wieku
+  /// ([LocalStore.ageArchiveCandidates]): usunięta ręcznie przed terminem nie trafia do
+  /// archiwum. Kosz przegląda od najstarszej z nich, najwyżej [SyncConfig.maxSyncPages]
+  /// stron; czego nie znajdzie (albo bez sieci), rozstrzyga wiek.
+  Future<Map<String, DateTime>> _trashTimes(
+    String rid, {
+    List<String>? ids,
+  }) async {
+    final candidates = await store.ageArchiveCandidates(rid, ids: ids);
+    if (candidates.isEmpty) return const {};
+    final found = <String, DateTime>{};
+    var cursor = '${candidates.values.reduce(min) - 1}';
+    try {
+      for (var pages = 0; pages < config.maxSyncPages; pages++) {
+        final page = await rest.deletedMessages(
+          rid,
+          cursor: cursor,
+          count: config.syncPageSize,
+        );
+        for (final deleted in page.deleted) {
+          if (candidates.containsKey(deleted.id)) {
+            found[deleted.id] = deleted.deletedAt;
+          }
+        }
+        final next = page.next;
+        if (found.length == candidates.length ||
+            next == null ||
+            next == cursor) {
+          break;
+        }
+        cursor = next;
+      }
+    } on RcException {
+      // Bez kosza zostaje rozstrzygnięcie po wieku.
+    }
+    return found;
   }
 
   /// Nieudane wysyłki pokoju, które mogły jednak dojść (zerwana odpowiedź i nieudane
@@ -671,7 +725,7 @@ class SyncEngine {
     _raiseSeen(rid, _latest(known.values, page.messages));
     final hasOlder = page.older != null && page.messages.isNotEmpty;
     final low = hasOlder ? _oldest(page.messages) : null;
-    await store.forgetSent(rid, _missing(known, page.messages, above: low));
+    await _forgetSent(rid, _missing(known, page.messages, above: low));
     await store.forgetWindowlessReplies(
       rid,
       openThreads: {
@@ -918,7 +972,7 @@ class SyncEngine {
             page.older != older &&
             page.messages.isNotEmpty;
         final pageLow = page.messages.isEmpty ? null : _oldest(page.messages);
-        await store.forgetSent(
+        await _forgetSent(
           rid,
           _missing(
             known,
@@ -948,6 +1002,47 @@ class SyncEngine {
       if (await store.roomSync(rid) == null) await _loadLatest(rid);
     }),
   );
+
+  /// Czy pokój dostaje zdarzenia na żywo (otwarty i uzupełniony w tym połączeniu).
+  bool isLive(String rid) => _liveRooms.contains(rid);
+
+  /// Jedna strona usunięć pokoju (`chat.syncMessages`) od jego znacznika usunięć albo od
+  /// [cursor] poprzedniej strony, bez obserwowania pokoju: zdarzenie `deleteMessage`
+  /// dociera tylko z pokoi obserwowanych. Przesuwa znacznik usunięć pokoju. Zwraca kursor
+  /// następnej strony albo null, gdy to ostatnia (albo pokój nie ma stanu synchronizacji).
+  Future<String?> checkDeleted(String rid, {String? cursor}) => track(() async {
+    String? next;
+    await _locked(_roomKey(rid), () async {
+      final state = await store.roomSync(rid);
+      final from = state?.deletedCursor ?? state?.updatedCursor;
+      if (state == null || from == null) return;
+      final start = cursor ?? '${from - config.overlap.inMilliseconds}';
+      final page = await rest.deletedMessages(
+        rid,
+        cursor: start,
+        count: config.syncPageSize,
+      );
+      await store.tombstone(
+        rid,
+        page.deleted.map((d) => d.id),
+        deletedAt: {for (final d in page.deleted) d.id: d.deletedAt},
+      );
+      var newest = from;
+      for (final deleted in page.deleted) {
+        newest = max(newest, deleted.deletedAt.millisecondsSinceEpoch);
+      }
+      if (newest > from) {
+        await store.saveRoomSync(rid, (
+          updatedCursor: state.updatedCursor,
+          deletedCursor: newest,
+          olderCursor: state.olderCursor,
+          hasOlder: state.hasOlder,
+        ));
+      }
+      if (page.next case final more? when more != start) next = more;
+    });
+    return next;
+  });
 
   // --- Okna skoku do wiadomości ---
 
@@ -1063,7 +1158,7 @@ class SyncEngine {
       ..newer = page.newer
       ..hasOlder = page.older != null
       ..hasNewer = page.newer != null;
-    await store.forgetSent(
+    await _forgetSent(
       rid,
       _missing(known, page.messages, above: window.low, below: window.high),
     );
@@ -1130,7 +1225,7 @@ class SyncEngine {
             page.messages.isNotEmpty;
         final low = window.low!;
         final pageLow = page.messages.isEmpty ? low : _oldest(page.messages);
-        await store.forgetSent(
+        await _forgetSent(
           window.rid,
           _missing(
             known,
@@ -1179,7 +1274,7 @@ class SyncEngine {
             page.messages.isNotEmpty;
         final high = window.high!;
         final pageHigh = page.messages.isEmpty ? high : _newest(page.messages);
-        await store.forgetSent(
+        await _forgetSent(
           window.rid,
           _missing(
             known,
@@ -1301,7 +1396,7 @@ class SyncEngine {
         page.messages.length < count ||
         (page.total != null && page.messages.length >= page.total!);
     final low = complete || replies.isEmpty ? firstBound : _oldest(replies);
-    await store.forgetSent(
+    await _forgetSent(
       rid,
       _missing(known, replies, above: low == firstBound ? null : low),
     );
@@ -1428,7 +1523,7 @@ class SyncEngine {
         final newLow = complete
             ? firstBound
             : (compareBounds(pageLow, low) < 0 ? pageLow : low);
-        await store.forgetSent(
+        await _forgetSent(
           rid,
           _missing(
             known,

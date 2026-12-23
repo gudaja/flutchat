@@ -229,6 +229,24 @@ void main() {
     expect(tester.widget<RcButton>(clear).onPressed, isNull);
   });
 
+  testWidgets('miejsce odświeża się po pobraniu pokoju bez nowych wiadomości', (
+    tester,
+  ) async {
+    final deps = await open(tester);
+    deps.archive.emitProgress(_progress());
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Wiadomości: 0,'), findsOneWidget);
+
+    deps.archive.usageValue = const LocalStorageUsage(
+      messages: 11,
+      archived: 0,
+      bytes: 0,
+    );
+    deps.archive.emitProgress(_progress(done: 2));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Wiadomości: 11,'), findsOneWidget);
+  });
+
   for (final (width, scale) in [(320.0, 1.0), (320.0, 2.0)]) {
     testWidgets('okno $width, tekst ×$scale: bez przepełnień', (tester) async {
       final deps = LocalSearchDeps(settings: _retention());

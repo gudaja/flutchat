@@ -611,6 +611,9 @@ class _SystemEntry extends StatelessWidget {
       ),
       time: time,
       timeTooltip: _timeTooltip(l10n, scope, message.ts, time),
+      archivedLabel: message.archivedAt != null
+          ? l10n.messageTileArchived
+          : null,
     );
   }
 }

@@ -62,6 +62,36 @@ class FakeLocalSearch implements LocalMessageSearch {
     ], next: start + limit < all.length ? '${start + limit}' : null);
   }
 
+  final changes = StreamController<Set<String>?>.broadcast();
+
+  /// Zmiana w „bazie”: wiadomość [id] znika albo dostaje nową wersję [message].
+  void change(String id, {Message? message}) {
+    final i = messages.indexWhere((m) => m.id == id);
+    final rid = messages[i].rid;
+    if (message == null) {
+      messages.removeAt(i);
+    } else {
+      messages[i] = message;
+    }
+    changes.add({rid});
+  }
+
+  @override
+  Stream<Set<String>?> watchChanges() => changes.stream;
+
+  @override
+  Future<List<MessageSearchHit>> recheck(
+    MessageSearchQuery query,
+    List<MessageSearchHit> hits,
+  ) async {
+    final current = {for (final m in messages) m.id: m};
+    return [
+      for (final hit in hits)
+        if (current[hit.message.id] case final m? when _matches(m, query))
+          MessageSearchHit(m, highlight(m, query.text)),
+    ];
+  }
+
   @override
   List<SearchHighlight> highlight(Message message, String text) {
     List<SearchHighlight> find(SearchField field, String value, [int i = 0]) {
