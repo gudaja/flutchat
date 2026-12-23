@@ -1,10 +1,11 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_data/rc_data.dart';
+import 'package:rc_data/src/db/database.dart';
 import 'package:test/test.dart';
 
 import 'support/harness.dart';
@@ -529,12 +530,20 @@ void main() {
         'trafia do archiwum (kosz serwera)', () {
       /// Pokój z wiadomością, którą autor usunie w przerwie, i dwiema, które serwer
       /// usunie po terminie.
-      Future<Message> room({SyncConfig config = fastConfig}) async {
+      /// [removed]: tyle innych wiadomości usuniętych jeszcze przed pobraniem pokoju (kosz
+      /// ma je przed usunięciami z przerwy).
+      Future<Message> room({
+        SyncConfig config = fastConfig,
+        int removed = 0,
+      }) async {
         h = Harness(settings: retention, config: config);
         h.server.addRoom('r1');
         final manual = h.server.post('r1', 'usunięta ręcznie');
         h.server.post('r1', 'stara 1');
         h.server.post('r1', 'stara 2');
+        for (var i = 0; i < removed; i++) {
+          h.server.remove(h.server.post('r1', 'wcześniej usunięta $i').id);
+        }
         await h.account.archive.setEnabled(enabled: true);
         await h.connect();
         await h.messages.openRoom('r1');
@@ -563,6 +572,33 @@ void main() {
         await h.messages.closeRoom('r1');
         await gap(manual);
         h.realtime.emit(const MessagesDeleted('r1'));
+        await h.idle();
+        expect(await h.local(manual.id), isNull);
+        expect(await archived(), ['stara 1', 'stara 2']);
+      });
+
+      test('kosz przeglądany od znacznika usunięć pokoju: starsze usunięcia, '
+          'które urządzenie już zna, nie zabierają limitu stron', () async {
+        final manual = await room(
+          removed: 4,
+          config: const SyncConfig(
+            overlap: Duration(milliseconds: 1),
+            retryDelay: Duration(milliseconds: 5),
+            roomWatchWait: Duration(milliseconds: 50),
+            backgroundSyncRequests: 1000,
+            maxSyncPages: 1,
+            syncPageSize: 2,
+          ),
+        );
+        // Urządzenie zna usunięcia do teraz, jak po uzgodnieniu w trakcie pracy.
+        await (h.db.update(
+          h.db.roomSyncStates,
+        )..where((s) => s.rid.equals('r1'))).write(
+          RoomSyncStatesCompanion(deletedCursor: Value(h.server.clock)),
+        );
+        h.realtime.disconnect();
+        await gap(manual, posts: 5);
+        h.realtime.connect();
         await h.idle();
         expect(await h.local(manual.id), isNull);
         expect(await archived(), ['stara 1', 'stara 2']);
