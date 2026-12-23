@@ -17,8 +17,9 @@ abstract interface class RoomOperations {
   Future<void> reopen(String rid);
 
   /// Opuszcza pokój (`rooms.leave`). Pokój od razu znika z listy; ostatni właściciel dostaje
-  /// `RcApiException` z kodem [RoomErrorCodes.lastOwner] i pokój wraca.
-  Future<void> leave(String rid);
+  /// `RcApiException` z kodem [RoomErrorCodes.lastOwner] i pokój wraca. Przy włączonym
+  /// archiwum historia pokoju zostaje na urządzeniu (ARC-09), chyba że [forgetHistory].
+  Future<void> leave(String rid, {bool forgetHistory = false});
 
   /// Dołącza do kanału (`rooms.join`), z hasłem, gdy pokój go wymaga
   /// ([Room.joinCodeRequired]); zwraca dopiero, gdy pokój jest na lokalnej liście albo gdy

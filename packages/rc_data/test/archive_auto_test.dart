@@ -23,6 +23,7 @@ const config = SyncConfig(
   backgroundSyncRequests: 1000,
   // Czas atrapy płynie w milisekundach: „doba” to 10 s zegara serwera.
   archiveFullCheckInterval: Duration(seconds: 10),
+  removedRoomCheckDelay: Duration(milliseconds: 5),
 );
 
 const _inviter = UserRef(id: 'u9', username: 'zapraszajacy');
@@ -179,8 +180,8 @@ void main() {
     await expectDownloaded('nowy');
   });
 
-  test('opuszczony pokój przestaje być pobierany, a jego historia znika z '
-      'urządzenia razem z pokojem', () async {
+  test('opuszczony pokój przestaje być pobierany i uzgadniany, a jego historia '
+      'zostaje na urządzeniu', () async {
     h = Harness(config: config);
     room('r1');
     room('r2');
@@ -191,7 +192,7 @@ void main() {
     h.server.kick('r1');
     await h.idle();
     expect(await covered(), {'r2'});
-    expect(await h.stored('r1'), isEmpty);
+    await expectDownloaded('r1');
     final calls = h.server.calls.where((c) => c.contains(' r1')).length;
     h.realtime.disconnect();
     h.realtime.connect();

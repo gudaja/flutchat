@@ -21,6 +21,7 @@ const fastConfig = SyncConfig(
   // Włączone archiwum samo pobiera historię pokoi (ARC-07).
   archiveRequestDelay: Duration.zero,
   archiveRateLimitWait: Duration(milliseconds: 20),
+  removedRoomCheckDelay: Duration(milliseconds: 5),
 );
 
 /// Konto na bazie w pamięci, serwerze w pamięci i atrapie połączenia.

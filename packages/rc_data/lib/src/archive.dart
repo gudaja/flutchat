@@ -185,6 +185,21 @@ class SyncedMessageArchive implements MessageArchive {
   Future<void> clearArchived() => guard(_store.clearArchived);
 
   @override
+  Stream<List<LeftRoom>> watchLeftRooms() => _store.watchLeftRooms();
+
+  @override
+  Future<void> deleteLeftRoom(String rid) => guard(() async {
+    if (await _store.isLeftRoom(rid)) await _store.forgetRoom(rid);
+  });
+
+  @override
+  Future<Set<String>> forgottenRooms(Set<String> rids) =>
+      guard(() => _store.forgottenRooms(rids));
+
+  /// Chwile opuszczenia pokoi z przywracanego eksportu, do których to urządzenie należy.
+  final _joinedLeft = <String, int>{};
+
+  @override
   Future<void> download({Set<String>? rids}) => guard(() async {
     await _loaded;
     final targets =
@@ -300,6 +315,9 @@ class SyncedMessageArchive implements MessageArchive {
       }
     }
     if (rooms.isNotEmpty) yield ArchiveBatch(rooms: rooms);
+    // Opuszczone pokoje przed wiadomościami: przywracanie wiadomości ich potrzebuje.
+    final left = await guard(_store.exportLeft);
+    if (left.isNotEmpty) yield ArchiveBatch(left: left);
     String? after;
     while (true) {
       final rows = await guard(() => _store.exportMessages(after, size));
@@ -342,9 +360,12 @@ class SyncedMessageArchive implements MessageArchive {
     final rooms = [
       for (final entry in batch.rooms) RoomRow.fromJson(entry['room']! as Json),
     ];
+    if (batch.left.isNotEmpty) {
+      _joinedLeft.addAll(await _store.restoreLeft(batch.left));
+    }
     final added = await _store.restoreRows(rooms, [
       for (final row in batch.messages) MessageRow.fromJson(row),
-    ]);
+    ], joined: _joinedLeft);
     // Przywrócone wiadomości mają zostać, także gdy serwer usunie je po terminie.
     if (batch.messages.isNotEmpty) await _put(ArchiveKeys.enabled, 'true');
     // Przywrócone pokoje są uzgadniane z serwerem od znaczników z eksportu jak pobrane:
@@ -501,6 +522,14 @@ class SyncedMessageArchive implements MessageArchive {
   /// opuszczone, zaproszenia i pokoje wyłączone (także w innej karcie przeglądarki).
   Future<void> _enroll() async {
     if (_store.isWiped) return;
+    // Powrót do opuszczonego pokoju (ARC-09): zlecenie i znaczniki z chwili opuszczenia
+    // scalają zachowaną historię z serwerem.
+    final rejoined = <String, _Job>{};
+    for (final rid in await _store.rejoinedRooms()) {
+      if (await _store.takeRejoined(rid) case final info?) {
+        rejoined[rid] = _Job.rejoined(info);
+      }
+    }
     final db = _store.db;
     final enabled =
         await (db.select(db.serverCache)..where(
@@ -543,7 +572,7 @@ class SyncedMessageArchive implements MessageArchive {
         }
       }
       add.removeAll(taken);
-      final jobs = {for (final rid in add) rid: _Job()};
+      final jobs = {for (final rid in add) rid: rejoined[rid] ?? _Job()};
       if (jobs.isNotEmpty && !_store.isWiped && _running) {
         await db.batch((batch) {
           batch.insertAll(db.serverCache, [
@@ -556,6 +585,8 @@ class SyncedMessageArchive implements MessageArchive {
           ], mode: InsertMode.insertOrIgnore);
         });
         _jobs.addAll(jobs);
+        // Zmiany i usunięcia z czasu nieobecności uzgadnia od razu, nie w następnej rundzie.
+        _toReconcile.addAll(jobs.keys.where(rejoined.containsKey));
         _order = null;
         _emitProgress();
         _wakeIfIdle();
@@ -997,6 +1028,21 @@ class _Job {
     'seen': seen,
     'checkedAt': checkedAt,
   });
+
+  /// Zlecenie po powrocie do opuszczonego pokoju ([LocalStore.takeRejoined]): to sprzed
+  /// opuszczenia, a bez niego nowe ze znacznikami uzgadniania z chwili opuszczenia (zmiany
+  /// i usunięcia z czasu nieobecności).
+  static _Job rejoined(Json info) {
+    int? time(String key) => (info[key] as num?)?.toInt();
+    final job = switch (info['job']) {
+      final String value => decode(value),
+      _ => null,
+    };
+    return (job ?? _Job())
+      ..seen = null
+      ..updated ??= time('updated')
+      ..deleted ??= time('deleted') ?? time('updated');
+  }
 
   static _Job? decode(String value) {
     try {

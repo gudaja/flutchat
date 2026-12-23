@@ -1,5 +1,6 @@
 import 'package:rc_core/src/json.dart';
 import 'package:rc_core/src/models/message.dart';
+import 'package:rc_core/src/models/room.dart';
 import 'package:rc_core/src/models/user.dart';
 
 /// Lokalne archiwum konta: wiadomości usunięte przez serwer po terminie przechowywania
@@ -24,8 +25,23 @@ abstract interface class MessageArchive {
   /// wiadomości zostają.
   Future<void> setRoomExcluded(String rid, {required bool excluded});
 
-  /// Usuwa z urządzenia wiadomości zachowane przez archiwum.
+  /// Usuwa z urządzenia wiadomości zachowane przez archiwum, razem z historią opuszczonych
+  /// pokoi.
   Future<void> clearArchived();
+
+  /// Pokoje opuszczone przy włączonym archiwum, których historia została na urządzeniu
+  /// (ARC-09), od ostatnio opuszczonego: najpierw stan bieżący, potem zmiany. Pokój, do
+  /// którego użytkownik wrócił albo który usunięto z serwera, znika z listy.
+  Stream<List<LeftRoom>> watchLeftRooms();
+
+  /// Usuwa z urządzenia historię opuszczonego pokoju [rid]: wiadomości, indeks szukania,
+  /// kosz i dane pokoju. Nie da się jej odzyskać; kopie plików usuwa aplikacja
+  /// ([forgottenRooms]).
+  Future<void> deleteLeftRoom(String rid);
+
+  /// Które z [rids] urządzenie zapomniało (bez subskrypcji i bez zachowanej historii po
+  /// opuszczeniu), gdy lista pokoi przyszła już z serwera: ich kopie plików trzeba usunąć.
+  Future<Set<String>> forgottenRooms(Set<String> rids);
 
   /// Pobiera w tle całą dostępną historię pokoi [rids] (null: wszystkich pokoi konta) razem
   /// z odpowiedziami w wątkach. Pobieranie trwa także po restarcie, czeka na sieć, zwalnia po
@@ -77,17 +93,58 @@ abstract interface class MessageArchive {
 
 /// Porcja archiwum do przeniesienia: wiersze bazy jako JSON (format [MessageArchive]).
 final class ArchiveBatch {
-  const ArchiveBatch({this.rooms = const [], this.messages = const []});
+  const ArchiveBatch({
+    this.rooms = const [],
+    this.messages = const [],
+    this.left = const [],
+  });
 
   factory ArchiveBatch.fromJson(Json json) => ArchiveBatch(
     rooms: [...?(json['rooms'] as List<Object?>?)?.cast<Json>()],
     messages: [...?(json['messages'] as List<Object?>?)?.cast<Json>()],
+    left: [...?(json['left'] as List<Object?>?)?.cast<Json>()],
   );
 
   final List<Json> rooms;
   final List<Json> messages;
 
-  Json toJson() => {'rooms': rooms, 'messages': messages};
+  /// Opuszczone pokoje z zachowaną historią (ARC-09). Starsza wersja aplikacji je pomija.
+  final List<Json> left;
+
+  Json toJson() => {
+    'rooms': rooms,
+    'messages': messages,
+    if (left.isNotEmpty) 'left': left,
+  };
+}
+
+/// Opuszczony pokój z historią na urządzeniu (ARC-09): subskrypcja i pokój z chwili
+/// opuszczenia (do nazwy i ikony), chwila opuszczenia i liczba zachowanych wiadomości.
+final class LeftRoom {
+  const LeftRoom({
+    required this.entry,
+    required this.leftAt,
+    required this.messages,
+  });
+
+  final RoomEntry entry;
+  final DateTime leftAt;
+  final int messages;
+
+  String get rid => entry.rid;
+
+  @override
+  bool operator ==(Object other) =>
+      other is LeftRoom &&
+      other.entry == entry &&
+      other.leftAt == leftAt &&
+      other.messages == messages;
+
+  @override
+  int get hashCode => Object.hash(entry, leftAt, messages);
+
+  @override
+  String toString() => 'LeftRoom(${entry.rid}, $leftAt, $messages)';
 }
 
 /// Strona wiadomości; [next] podany do kolejnego wywołania daje następną, null: koniec.

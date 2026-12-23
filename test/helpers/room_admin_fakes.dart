@@ -184,7 +184,8 @@ class FakeRoomOperations implements RoomOperations {
   Future<void> reopen(String rid) => _call('reopen', rid);
 
   @override
-  Future<void> leave(String rid) => _call('leave', rid);
+  Future<void> leave(String rid, {bool forgetHistory = false}) =>
+      _call('leave', forgetHistory ? '$rid forget' : rid);
 
   @override
   Future<void> join(String rid, {String? joinCode}) =>

@@ -101,7 +101,10 @@ class SyncEngine {
   Map<String, int> get openRooms => Map.unmodifiable(_openCounts);
 
   /// Czy nic nie trwa: synchronizacja, zdarzenia, wysyłki i zaplanowane ponowienia.
-  bool get isIdle => _busy == 0 && !(_retryTimer?.isActive ?? false);
+  bool get isIdle =>
+      _busy == 0 &&
+      !(_retryTimer?.isActive ?? false) &&
+      !(_removedRoomCheck?.isActive ?? false);
 
   /// Liczy operację jako trwającą (dla [isIdle]).
   Future<T> track<T>(Future<T> Function() action) async {
@@ -134,6 +137,7 @@ class SyncEngine {
       return;
     }
     _running = false;
+    _removedRoomCheck?.cancel();
     _resetLive();
     _status = RealtimeStatus.stopped;
     for (final waiter in _connectWaiters) {
@@ -333,6 +337,9 @@ class SyncEngine {
       case SubscriptionRemoved(:final id, :final rid):
         final removed = await store.removeSubscription(id, rid: rid);
         _liveRooms.remove(removed);
+        if (removed != null && await store.isLeftRoom(removed)) {
+          _checkRemovedRoomLater();
+        }
       case RoomChanged(:final room):
         await store.upsertRoom(room);
       case RoomRemoved(:final rid):
@@ -360,6 +367,19 @@ class SyncEngine {
       }),
     );
   }
+
+  /// Skasowanie pokoju przychodzi jak opuszczenie (samo usunięcie subskrypcji), a skasowany
+  /// pokój pokazuje dopiero lista pokoi (`rooms.get`, `remove`): jego historia znika wtedy
+  /// z urządzenia (ARC-09).
+  void _checkRemovedRoomLater() {
+    _removedRoomCheck?.cancel();
+    _removedRoomCheck = Timer(config.removedRoomCheckDelay, () {
+      _removedRoomCheck = null;
+      _resyncRoomList();
+    });
+  }
+
+  Timer? _removedRoomCheck;
 
   /// Zamiana zespołu w kanał z innej sesji: serwer zdejmuje `teamId` i `teamMain` z pokoi
   /// (`Rooms.unsetTeamId`) bez zdarzenia zmiany pokoju, więc lista pobiera zmiany od znacznika.
@@ -493,8 +513,9 @@ class SyncEngine {
       _locked(_roomKey(rid), () async {
         if (force || !_liveRooms.contains(rid) || epoch != _epoch) {
           // Po synchronizacji listy pokój bez subskrypcji nie jest już nasz: serwer i tak by odmówił.
-          if (await store.mark(MarkKeys.subscriptions) != null &&
-              !await store.hasSubscription(rid)) {
+          if ((await store.mark(MarkKeys.subscriptions) != null &&
+                  !await store.hasSubscription(rid)) ||
+              await store.isLeftRoom(rid)) {
             return;
           }
           // Zaproszenie bez odpowiedzi: historii nie pobieramy przed przyjęciem (RL-15);
@@ -859,6 +880,8 @@ class SyncEngine {
   // --- Pokoje otwarte ---
 
   Future<void> openRoom(String rid) async {
+    // Opuszczony pokój (ARC-09) jest tylko w bazie: bez zdarzeń i żądań do serwera.
+    if (!_openCounts.containsKey(rid) && await store.isLeftRoom(rid)) return;
     final count = _openCounts[rid] ?? 0;
     _openCounts[rid] = count + 1;
     if (count > 0) {
@@ -948,6 +971,10 @@ class SyncEngine {
     await track(
       () => _locked(_roomKey(rid), () async {
         final state = await store.roomSync(rid);
+        if (state == null && await store.isLeftRoom(rid)) {
+          more = await store.loadOlderArchived(rid);
+          return;
+        }
         if (state == null) {
           await _loadLatest(rid);
           more =
@@ -1002,7 +1029,9 @@ class SyncEngine {
   /// pobieranie starszej historii.
   Future<void> ensureRoomState(String rid) => track(
     () => _locked(_roomKey(rid), () async {
-      if (await store.roomSync(rid) == null) await _loadLatest(rid);
+      if (await store.roomSync(rid) == null && !await store.isLeftRoom(rid)) {
+        await _loadLatest(rid);
+      }
     }),
   );
 
@@ -1054,7 +1083,8 @@ class SyncEngine {
   Future<void> openWindow(WindowState window) => track(
     () => _locked(_roomKey(window.rid), () async {
       final rid = window.rid;
-      if (await store.roomSync(rid) == null) {
+      final left = await store.isLeftRoom(rid);
+      if (await store.roomSync(rid) == null && !left) {
         await _loadLatest(rid);
       }
       final local = await store.message(window.targetId);
@@ -1077,6 +1107,12 @@ class SyncEngine {
         window.local = true;
         await _fillLocalWindow(window, boundOf(local), boundOf(local));
         return;
+      }
+      if (left) {
+        throw RcApiException(
+          'Wiadomości ${window.targetId} nie ma w opuszczonym pokoju',
+          code: 'error-message-not-found',
+        );
       }
       await _fillWindow(window);
       _windows.add(window);

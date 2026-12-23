@@ -278,6 +278,37 @@ class FakeArchive implements MessageArchive {
   Future<Set<String>> deletedMessages(Set<String> ids) async =>
       ids.intersection(deleted);
 
+  /// Opuszczone pokoje z historią (ARC-09).
+  final _leftChanges = StreamController<List<LeftRoom>>.broadcast();
+  List<LeftRoom> left = const [];
+
+  void emitLeft(List<LeftRoom> value) {
+    left = value;
+    _leftChanges.add(value);
+  }
+
+  @override
+  Stream<List<LeftRoom>> watchLeftRooms() async* {
+    yield left;
+    yield* _leftChanges.stream;
+  }
+
+  @override
+  Future<void> deleteLeftRoom(String rid) async {
+    calls.add('forget $rid');
+    emitLeft([
+      for (final room in left)
+        if (room.rid != rid) room,
+    ]);
+  }
+
+  @override
+  Future<Set<String>> forgottenRooms(Set<String> rids) async => {
+    for (final rid in rids)
+      if (forgotten.contains(rid)) rid,
+  };
+  Set<String> forgotten = {};
+
   /// Porcje eksportu i przywrócone porcje (wiadomości po id: ponowne nic nie dodaje).
   List<ArchiveBatch> exported = const [];
   final restored = <ArchiveBatch>[];

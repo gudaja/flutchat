@@ -764,14 +764,22 @@ void main() {
       expect(await h.db.select(h.db.serverCache).get(), isEmpty);
     });
 
-    test('wyjście z pokoju usuwa jego archiwum razem z pokojem', () async {
-      h = Harness(settings: retention);
-      await oldRoom();
-      await pruneOld();
-      h.server.kick('r1');
-      await h.idle();
-      expect(await h.stored('r1'), isEmpty);
-    });
+    test(
+      'wyjście z pokoju zostawia jego archiwum (ARC-09), skasowanie pokoju je '
+      'usuwa',
+      () async {
+        h = Harness(settings: retention);
+        await oldRoom();
+        await pruneOld();
+        final stored = await h.stored('r1');
+        h.server.kick('r1');
+        await h.idle();
+        expect(await h.stored('r1'), hasLength(stored.length));
+        h.server.deleteRoom('r1');
+        await h.idle();
+        expect(await h.stored('r1'), isEmpty);
+      },
+    );
 
     test('wątek usunięty po terminie zostaje z odpowiedziami', () async {
       h = Harness(
