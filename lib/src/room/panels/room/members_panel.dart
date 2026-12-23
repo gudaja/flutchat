@@ -321,9 +321,15 @@ class _MembersPanelState extends State<MembersPanel> {
         ),
       );
     }
+    // Serwer zwraca członków według ról, ale rola nadana z listy zmienia się na miejscu;
+    // bez sortowania osoba zostaje między członkami i grupa dzieli się na dwie.
+    final members = [
+      for (final group in _MemberGroup.values)
+        ...state.members.where((m) => _MemberGroup.of(m) == group),
+    ];
     final rows = <Object>[];
     _MemberGroup? group;
-    for (final member in state.members) {
+    for (final member in members) {
       final next = _MemberGroup.of(member);
       if (next != group) {
         group = next;

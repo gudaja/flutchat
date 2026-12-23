@@ -105,11 +105,13 @@ class _RoomPreviewState extends State<RoomPreview> {
       case RoomPreviewStatus.loading:
         return const Center(child: CircularProgressIndicator());
       case RoomPreviewStatus.failed:
+        // Pokój usunięty przez kogoś innego to nie błąd wczytania, tylko brak pokoju.
+        final missing =
+            state.failure?.kind == FailureKind.forbidden ||
+            state.failure?.code == RoomErrorCodes.notFound;
         return notice(
-          state.failure?.kind == FailureKind.forbidden
-              ? l10n.roomNotFound
-              : l10n.roomJoinLoadFailed,
-          error: state.failure?.kind != FailureKind.forbidden,
+          missing ? l10n.roomNotFound : l10n.roomJoinLoadFailed,
+          error: !missing,
         );
       case RoomPreviewStatus.ready:
     }

@@ -196,6 +196,7 @@ class RoomCubit extends Cubit<RoomState> implements MessageHost {
     StateStreamable<Permissions>? permissions,
     this._rest,
     this._presence,
+    this._operations,
     this._clock = const SystemRoomClock(),
     this._toLocal = deviceLocalTime,
     this.markReadInterval = const Duration(seconds: 2),
@@ -249,6 +250,7 @@ class RoomCubit extends Cubit<RoomState> implements MessageHost {
   final Session _session;
   final RcRestApi? _rest;
   final PresenceRegistry? _presence;
+  final RoomOperations? _operations;
   final RoomClock _clock;
   final LocalTime _toLocal;
   final _subscriptions = <StreamSubscription<Object?>>[];
@@ -259,6 +261,7 @@ class RoomCubit extends Cubit<RoomState> implements MessageHost {
   List<Message> _messages = const [];
   bool _messagesLoaded = false;
   bool _entryLoaded = false;
+  bool _hiddenChecked = false;
 
   // Błędy odczytu z bazy; każdy mija, gdy ten sam odczyt da znów dane.
   bool _entryFailed = false;
@@ -297,11 +300,25 @@ class RoomCubit extends Cubit<RoomState> implements MessageHost {
     }
   }
 
+  Future<void> _reopenHidden() async {
+    try {
+      await _operations?.reopen(rid);
+    } on RcException catch (error) {
+      debugPrint('Przywrócenie ukrytego pokoju: ${error.runtimeType}');
+    }
+  }
+
   // --- Dane wejściowe -------------------------------------------------------
 
   void _onEntry(RoomEntry? entry) {
     _entryLoaded = true;
     _entryFailed = false;
+    // Jak w kliencie web: otwarty ukryty pokój wraca na listę. Tylko przy otwarciu, żeby
+    // ukrycie pokoju, który jest właśnie otwarty, nie cofało się od razu.
+    if (entry != null && !_hiddenChecked) {
+      _hiddenChecked = true;
+      if (!entry.subscription.open) unawaited(_reopenHidden());
+    }
     if (entry != null && !_boundaryFixed) _fixBoundary(entry.subscription);
     _setPeer(entry);
     _emitRules(state.rules.copyWithEntry(entry));
