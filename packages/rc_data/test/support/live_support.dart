@@ -685,8 +685,7 @@ class CountingRest implements RcRestApi {
       _count('setAvatarFromUrl', () => _inner.setAvatarFromUrl(url));
 
   @override
-  Future<void> resetAvatar() =>
-      _count('resetAvatar', _inner.resetAvatar);
+  Future<void> resetAvatar() => _count('resetAvatar', _inner.resetAvatar);
 
   @override
   Future<TotpSetup> enableTotp({TwoFactorCode? twoFactor}) =>
