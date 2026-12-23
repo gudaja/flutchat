@@ -116,6 +116,39 @@ void main() {
     expect(c.state.problem, ExternalLoginProblem.browserUnavailable);
   });
 
+  group('przerwanie w trakcie wymiany tokenu', () {
+    Future<ExternalLoginCubit> exchanging() async {
+      api
+        ..responses.add(fakeSession(server))
+        ..loginGate = Completer<void>();
+      final c = cubit();
+      unawaited(c.start(github));
+      browser.returnTo(tokenCallback);
+      await pumpEventQueue();
+      expect(c.state.step, ExternalLoginStep.exchanging);
+      return c;
+    }
+
+    test('Przerwij: sesja, która przyszła później, jest wylogowana', () async {
+      final c = await exchanging();
+      await c.cancel();
+      api.loginGate!.complete();
+      await pumpEventQueue();
+      expect(opened, isEmpty);
+      expect(c.state.step, ExternalLoginStep.choosing);
+      verify(() => rest.logout()).called(1);
+    });
+
+    test('zamknięcie ekranu (zmiana serwera): jak wyżej', () async {
+      final c = await exchanging();
+      await c.close();
+      api.loginGate!.complete();
+      await pumpEventQueue();
+      expect(opened, isEmpty);
+      verify(() => rest.logout()).called(1);
+    });
+  });
+
   test('przerwanie: późny wynik okna jest pomijany', () async {
     final c = cubit();
     final done = c.start(github);

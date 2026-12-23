@@ -433,7 +433,12 @@ class ExternalLoginCubit extends Cubit<ExternalLoginState> {
         credentialFor(link),
         twoFactorCode: code,
       );
-      if (!_current(number)) return;
+      if (!_current(number)) {
+        // Przerwane albo zamknięte w trakcie wymiany: serwer już wydał token, którego
+        // nikt nie użyje. Wylogowujemy go, żeby nie został ważny.
+        _logoutQuietly(session);
+        return;
+      }
       if (session.me.username.isEmpty) {
         await _askUsername(session, number);
         return;
@@ -513,13 +518,16 @@ class ExternalLoginCubit extends Cubit<ExternalLoginState> {
     _pending = null;
     _credential = null;
     ++_attempt;
-    if (pending != null) {
-      // Future(...) łapie też błąd rzucony od razu, poza zwróconym Future.
-      unawaited(
-        Future(() => _restFor(pending).logout())
-            .then<void>((_) {}, onError: (Object _) {}),
-      );
-    }
+    if (pending != null) _logoutQuietly(pending);
     return super.close();
+  }
+
+  /// Wylogowanie porzuconej sesji w tle; błąd nic nie zmienia (token i tak wygaśnie).
+  void _logoutQuietly(Session session) {
+    // Future(...) łapie też błąd rzucony od razu, poza zwróconym Future.
+    unawaited(
+      Future(() => _restFor(session).logout())
+          .then<void>((_) {}, onError: (Object _) {}),
+    );
   }
 }
