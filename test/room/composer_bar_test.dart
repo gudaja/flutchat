@@ -658,6 +658,15 @@ void main() {
       expect(sends(), isEmpty);
     });
 
+    testWidgets(':nazwa emoji po polsku, bez polskich znaków', (tester) async {
+      await pump(tester);
+      await type(tester, 'super :kciuk');
+      await tester.pumpAndSettle();
+      expect(find.text(':thumbsup:'), findsOneWidget);
+      await key(tester, LogicalKeyboardKey.enter);
+      expect(controller(tester).text, 'super :thumbsup: ');
+    });
+
     testWidgets('utrata fokusu chowa listę', (tester) async {
       await pump(tester);
       await type(tester, '@b');
@@ -758,6 +767,16 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Flagi'));
       await tester.pumpAndSettle();
       expect(find.text('Flagi'), findsOneWidget);
+    });
+
+    testWidgets('szukanie po polskiej nazwie', (tester) async {
+      await pump(tester);
+      await openPicker(tester);
+      await tester.enterText(pickerField(), 'kciuk w gore');
+      await tester.pumpAndSettle();
+      await key(tester, LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(controller(tester).text, ':thumbsup: ');
     });
 
     testWidgets('odcień skóry zmienia emoji z odcieniami', (tester) async {

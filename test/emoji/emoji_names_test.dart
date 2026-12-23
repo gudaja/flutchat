@@ -125,4 +125,38 @@ void main() {
       expect(table.nameOf('👍'), 'kciuk w górę');
     });
   });
+
+  group('szukanie po nazwie', () {
+    final catalog = EmojiCatalog();
+    List<String> chars(List<EmojiGlyph> found) => [
+      for (final glyph in found) (glyph as UnicodeEmojiGlyph).char,
+    ];
+
+    test('po polskiej nazwie bez polskich znaków i wielkości liter', () {
+      expect(catalog.search('usmiech'), isEmpty);
+      final found = chars(catalog.search('usmiech', names: [pl]));
+      expect(found, containsAll(['😀', '😃', '😄', '🙂']));
+      expect(chars(catalog.search('UŚMIECH', names: [pl])), found);
+      expect(chars(catalog.search('kciuk w gore', names: [pl])).first, '👍');
+      expect(chars(catalog.search('machajaca', names: [pl])), ['👋']);
+    });
+
+    test('najpierw dopasowania kodu, jak bez nazw, potem nazwy', () {
+      final codes = catalog.search('heart', limit: 500);
+      final both = catalog.search('heart', limit: 500, names: [pl, en]);
+      expect(both.take(codes.length), codes);
+      expect(both.length, greaterThan(codes.length));
+
+      // Nazwa zaczynająca się od zapytania przed tą, w której jest dalsze słowo,
+      // choć 💖 stoi w tabeli wcześniej.
+      final ranked = chars(catalog.search('serce', limit: 500, names: [pl]));
+      expect(ranked.indexOf('❤️‍🔥'), lessThan(ranked.indexOf('💖')));
+      expect(ranked, contains('💖'));
+    });
+
+    test('po angielskiej nazwie, której nie ma w kodach', () {
+      expect(catalog.search('waving hand'), isEmpty);
+      expect(chars(catalog.search('waving hand', names: [pl, en])), ['👋']);
+    });
+  });
 }

@@ -1,11 +1,14 @@
 import 'dart:async';
 
 import 'package:flutchat/src/emoji/emoji_catalog.dart';
+import 'package:flutchat/src/emoji/emoji_name_table.dart';
 import 'package:flutchat/src/room/composer/suggestions.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rc_core/rc_core.dart';
 
+import '../../emoji/emoji_names_fakes.dart';
 import '../../helpers/fakes.dart';
 import '../fakes.dart';
 
@@ -210,4 +213,30 @@ void main() {
       expect(c.state.isOpen, isTrue, reason: 'nowe słowo');
     },
   );
+
+  test(':nazwa emoji szuka też po nazwie; lista od nowa po wczytaniu nazw', () {
+    var names = <EmojiNameTable>[];
+    final loaded = ValueNotifier(0);
+    addTearDown(loaded.dispose);
+    final c = SuggestionsCubit(
+      spotlight: (_) async => (users: <UserRef>[], rooms: <Room>[]),
+      recentAuthors: () => const [],
+      myRooms: () async => const [],
+      emoji: EmojiCatalog.new,
+      emojiNames: () => names,
+      emojiNamesChanged: loaded,
+      canMention: (_) => false,
+      me: me.username,
+    );
+    addTearDown(c.close);
+
+    c.update(_typed('hej :usmiech'));
+    expect(c.state.trigger, ':');
+    expect(c.state.items, isEmpty);
+
+    names = [EmojiNameTable.parse(emojiNamesAsset('pl'))];
+    loaded.value++;
+    expect(texts(c).take(2), [':smiley:', ':smile:']);
+    expect(texts(c), hasLength(SuggestionsCubit.limit));
+  });
 }
