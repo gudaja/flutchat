@@ -146,6 +146,7 @@ class MessageMediaPlayer extends StatefulWidget {
     this.factory,
     this.secret,
     this.mimeType,
+    this.firstFrame = true,
     super.key,
   });
 
@@ -161,6 +162,10 @@ class MessageMediaPlayer extends StatefulWidget {
 
   /// Odtwarzacz; domyślnie [mediaPlaybackFactory].
   final MediaPlaybackFactory? factory;
+
+  /// Czy wideo wczytuje pierwszą klatkę bez dotknięcia (MED-11); bez tego czeka na
+  /// „Odtwórz”.
+  final bool firstFrame;
 
   /// Czy na tej platformie są odtwarzacze.
   static bool get available => mediaPlaybackFactory != null;
@@ -197,13 +202,27 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
   @override
   void initState() {
     super.initState();
-    if (widget.video && widget.secret == null) {
+    if (widget.video && widget.secret == null && widget.firstFrame) {
+      _preload = Timer(_preloadDelay, _firstFrame);
+    }
+  }
+
+  @override
+  void didUpdateWidget(MessageMediaPlayer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Zgoda przyszła później (np. po przejściu na Wi‑Fi).
+    if (widget.video &&
+        widget.secret == null &&
+        widget.firstFrame &&
+        !oldWidget.firstFrame &&
+        !(_preload?.isActive ?? false) &&
+        _playback == null) {
       _preload = Timer(_preloadDelay, _firstFrame);
     }
   }
 
   void _firstFrame() {
-    if (!mounted || _playback != null) return;
+    if (!mounted || _playback != null || !widget.firstFrame) return;
     if (Scrollable.recommendDeferredLoadingForContext(context)) {
       _preload = Timer(_preloadDelay, _firstFrame);
       return;

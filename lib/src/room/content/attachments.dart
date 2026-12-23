@@ -310,6 +310,12 @@ class _MediaAttachmentState extends State<_MediaAttachment> {
               video: _nonEmpty(a.audioUrl) == null,
               secret: attachmentSecretLoader(a),
               mimeType: a.audioType ?? a.videoType,
+              firstFrame: _autoDownload(
+                context,
+                widget.env,
+                MediaKind.video,
+                a.size,
+              ),
             ),
           ),
         ),
