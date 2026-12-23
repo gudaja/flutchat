@@ -12,6 +12,7 @@ import 'package:flutchat/src/rooms/room_list_pane.dart';
 import 'package:flutchat/src/rooms/room_list_peers.dart';
 import 'package:flutchat/src/rooms/room_list_top_bar.dart';
 import 'package:flutchat/src/session/account.dart';
+import 'package:flutchat/src/teams/team_actions.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -113,6 +114,21 @@ class _UserCardState extends State<UserCard> {
 
   Future<void> _member(MemberAction action, RoomMember member) async {
     final name = member.user.displayName(useRealName: _scope.useRealName);
+    if (action == MemberAction.removeFromTeam) {
+      final teamId = context.read<RoomCubit>().state.entry?.room?.teamId;
+      if (teamId == null) return;
+      if (await removeTeamMember(
+            context,
+            api: _account.teams!,
+            teamId: teamId,
+            user: member.user,
+            name: name,
+          ) &&
+          mounted) {
+        widget.onRemoved?.call();
+      }
+      return;
+    }
     if (!await confirmMemberAction(context, action, name) || !mounted) return;
     final roles = context.read<RoomRolesCubit>();
     await _run(() async {
@@ -261,7 +277,7 @@ class _UserCardState extends State<UserCard> {
     final admin = adminRulesOf(rules);
     final actions = me || dmWithThem
         ? const <MemberAction>[]
-        : memberActions(admin, member);
+        : memberActions(admin, member, teams: _account.teams != null);
     final blocker = entry?.subscription.blocker ?? false;
     final extras = [
       if (dmWithThem)

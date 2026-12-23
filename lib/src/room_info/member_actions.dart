@@ -20,6 +20,10 @@ enum MemberAction {
   mute,
   unmute,
   remove,
+
+  /// Usunięcie z zespołu w jego głównym pokoju, zamiast z samego pokoju; z wyborem
+  /// kanałów zespołu (`removeTeamMember` w `teams/team_actions.dart`).
+  removeFromTeam,
   ban,
 }
 
@@ -30,8 +34,13 @@ RoomAdminRules adminRulesOf(RoomRules rules) => RoomAdminRules(
   permissions: rules.permissions,
 );
 
-/// Działania dozwolone wobec [member] w pokoju [rules].
-List<MemberAction> memberActions(RoomAdminRules rules, RoomMember member) {
+/// Działania dozwolone wobec [member] w pokoju [rules]; [teams]: konto obsługuje API
+/// zespołów.
+List<MemberAction> memberActions(
+  RoomAdminRules rules,
+  RoomMember member, {
+  bool teams = false,
+}) {
   final room = rules.entry?.room;
   final muted = room?.muted.contains(member.user.username) ?? false;
   final ignored =
@@ -56,7 +65,10 @@ List<MemberAction> memberActions(RoomAdminRules rules, RoomMember member) {
       if (ignored) MemberAction.unignore else MemberAction.ignore,
     if (rules.canMute(member))
       if (muted) MemberAction.unmute else MemberAction.mute,
-    if (rules.canRemove(member)) MemberAction.remove,
+    if (rules.isTeamMain) ...[
+      if (teams && rules.canRemoveFromTeam(member)) MemberAction.removeFromTeam,
+    ] else if (rules.canRemove(member))
+      MemberAction.remove,
     if (rules.canBan(member)) MemberAction.ban,
   ];
 }
@@ -74,6 +86,7 @@ extension MemberActionView on MemberAction {
     MemberAction.mute => l10n.membersMute,
     MemberAction.unmute => l10n.membersUnmute,
     MemberAction.remove => l10n.membersRemove,
+    MemberAction.removeFromTeam => l10n.memberRemoveFromTeam,
     MemberAction.ban => l10n.membersBan,
   };
 
@@ -86,12 +99,15 @@ extension MemberActionView on MemberAction {
     MemberAction.unignore => RcIcons.eye,
     MemberAction.mute => RcIcons.micOff,
     MemberAction.unmute => RcIcons.mic,
-    MemberAction.remove => RcIcons.signOut,
+    MemberAction.remove || MemberAction.removeFromTeam => RcIcons.signOut,
     MemberAction.ban => RcIcons.ban,
   };
 
   bool get danger => switch (this) {
-    MemberAction.mute || MemberAction.remove || MemberAction.ban => true,
+    MemberAction.mute ||
+    MemberAction.remove ||
+    MemberAction.removeFromTeam ||
+    MemberAction.ban => true,
     _ => false,
   };
 

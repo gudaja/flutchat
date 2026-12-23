@@ -284,6 +284,8 @@ Account testAccount({
   MessageOperations? operations,
   RoomOperations? roomOperations,
   RcRoomModerationApi? moderation,
+  RcTeamsApi? teams,
+  RcRoomInviteApi? invites,
   RcMediaClient? mediaClient,
   MediaCache? mediaCache,
   List<String>? log,
@@ -300,6 +302,8 @@ Account testAccount({
   operations: operations ?? FakeMessageOperations(),
   roomOperations: roomOperations ?? FakeRoomOperations(),
   moderation: moderation ?? FakeModerationApi(),
+  teams: teams,
+  invites: invites,
   emojiStore: emoji ?? FakeEmojiRepository(),
   openMedia: () =>
       testMedia(api.session, api: api, client: mediaClient, cache: mediaCache),

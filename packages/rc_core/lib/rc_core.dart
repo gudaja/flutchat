@@ -18,6 +18,8 @@ export 'src/contracts/room_moderation.dart';
 export 'src/contracts/room_operations.dart';
 export 'src/contracts/session_store.dart';
 export 'src/contracts/status_api.dart';
+// f11-zespoly: zespoły i zaproszenia do pokoi.
+export 'src/contracts/teams.dart';
 export 'src/contracts/threads.dart';
 export 'src/contracts/uikit.dart';
 export 'src/contracts/video_conference.dart';
@@ -39,6 +41,7 @@ export 'src/models/room_admin.dart';
 export 'src/models/room_moderation.dart';
 export 'src/models/server.dart';
 export 'src/models/session.dart';
+export 'src/models/team.dart';
 export 'src/models/uikit.dart';
 export 'src/models/user.dart';
 export 'src/models/video_conference.dart';

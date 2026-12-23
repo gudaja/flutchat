@@ -2581,14 +2581,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get roomInfoTeamTitle => 'Team info';
 
   @override
-  String get roomInfoDeleteTeamTitle => 'Delete team?';
-
-  @override
-  String roomInfoDeleteTeamBody(String name) {
-    return 'The team $name and all its messages will be deleted. Team channels will be detached. This cannot be undone.';
-  }
-
-  @override
   String get roomInfoLastOwner =>
       'You are the last owner. Make someone else an owner before leaving.';
 
@@ -3592,4 +3584,352 @@ class AppLocalizationsEn extends AppLocalizations {
   String firstSyncFailedBody(String host) {
     return 'Check the connection to $host and try again, or sign out.';
   }
+
+  @override
+  String get roomPanelTeamChannels => 'Team channels';
+
+  @override
+  String get teamChannelsSearch => 'Search channels';
+
+  @override
+  String get teamChannelsSearchClear => 'Clear search';
+
+  @override
+  String get teamChannelsFilter => 'Channel filter';
+
+  @override
+  String get teamChannelsAll => 'All';
+
+  @override
+  String get teamChannelsAutoJoin => 'Auto-join';
+
+  @override
+  String get teamChannelsAutoJoinTag => 'Auto-join';
+
+  @override
+  String teamChannelsShowing(int count, int total) {
+    return 'Showing $count of $total';
+  }
+
+  @override
+  String get teamChannelsEmpty => 'No channels on this team';
+
+  @override
+  String get teamChannelsLoadFailed => 'Could not load team channels';
+
+  @override
+  String get teamChannelsAddExisting => 'Add existing';
+
+  @override
+  String get teamChannelsCreate => 'Create new';
+
+  @override
+  String teamChannelsActions(String name) {
+    return 'Actions for channel $name';
+  }
+
+  @override
+  String get teamChannelPublic => 'public channel';
+
+  @override
+  String get teamChannelPrivate => 'private channel';
+
+  @override
+  String get teamChannelsRemove => 'Remove from team';
+
+  @override
+  String get teamChannelsRemoveTitle => 'Remove channel from team?';
+
+  @override
+  String teamChannelsRemoveBody(String name) {
+    return 'Would you like to remove $name from this team? The channel will be moved back to the workspace.';
+  }
+
+  @override
+  String get teamChannelsDelete => 'Delete channel';
+
+  @override
+  String get teamChannelsDeleteTitle => 'Delete channel?';
+
+  @override
+  String teamChannelsDeleteBody(String name) {
+    return 'Channel $name and all its messages will be deleted. This cannot be undone.';
+  }
+
+  @override
+  String teamChannelsRemoved(String name) {
+    return '$name has been removed from the team';
+  }
+
+  @override
+  String teamChannelsDeleted(String name) {
+    return '$name has been deleted';
+  }
+
+  @override
+  String teamChannelsAutoJoinOn(String name) {
+    return 'New team members will join $name automatically';
+  }
+
+  @override
+  String teamChannelsAutoJoinOff(String name) {
+    return 'Auto-join disabled for $name';
+  }
+
+  @override
+  String get teamChannelsAdded => 'Channels added';
+
+  @override
+  String get teamChannelsCreated => 'Channel created in the team';
+
+  @override
+  String get teamAddExistingTitle => 'Add existing channels';
+
+  @override
+  String get teamAddExistingLabel => 'Channels';
+
+  @override
+  String get teamAddExistingHint => 'Name of a channel you own';
+
+  @override
+  String get teamAddExistingNone => 'No matching channels';
+
+  @override
+  String get teamAddExistingAdd => 'Add';
+
+  @override
+  String teamAddExistingUnselect(String name) {
+    return 'Remove $name from selection';
+  }
+
+  @override
+  String get teamErrorLastOwner =>
+      'You are the last owner of this team. Set another owner before leaving it.';
+
+  @override
+  String get teamErrorLastOwnerMember =>
+      'This is the last owner of the team. Set another owner first.';
+
+  @override
+  String get teamErrorAlreadyInTeam => 'This channel is already on a team';
+
+  @override
+  String get teamErrorNoOwnerChannel =>
+      'Only owners can add this channel to the team';
+
+  @override
+  String get teamErrorNotFound => 'This team no longer exists';
+
+  @override
+  String get teamErrorPrivate =>
+      'This team is private and you are not a member';
+
+  @override
+  String teamParentLink(String name) {
+    return 'Back to $name team';
+  }
+
+  @override
+  String get roomInfoConvertToTeam => 'Convert to team';
+
+  @override
+  String get roomInfoConvertToTeamBody =>
+      'You are converting this channel to a team. All members will be kept.';
+
+  @override
+  String get roomInfoConvertedToTeam => 'Room has been converted';
+
+  @override
+  String get roomInfoMoveToTeam => 'Move to team';
+
+  @override
+  String get roomInfoConvertToChannel => 'Convert to channel';
+
+  @override
+  String get teamConfirmTitle => 'Confirmation';
+
+  @override
+  String get teamContinue => 'Continue';
+
+  @override
+  String get teamBack => 'Back';
+
+  @override
+  String get teamYes => 'Yes';
+
+  @override
+  String get teamMoveTitle => 'Select a team';
+
+  @override
+  String get teamMoveDescription1 =>
+      'Moving a channel inside a team means that this channel will be added in the team\'s context, however, all channel\'s members, which are not members of the respective team, will still have access to this channel, but will not be added as team\'s members.';
+
+  @override
+  String get teamMoveDescription2 =>
+      'All channel\'s management will still be made by the owners of this channel.';
+
+  @override
+  String get teamMoveDescription3 =>
+      'Team\'s members and even team\'s owners, if not a member of this channel, can not have access to the channel\'s content.';
+
+  @override
+  String get teamMoveDescription4 =>
+      'Please notice that the team\'s owner will be able to remove members from the channel.';
+
+  @override
+  String get teamMoveTeamLabel => 'Team';
+
+  @override
+  String get teamMoveSearchHint => 'Team name';
+
+  @override
+  String get teamMoveNone => 'No matching teams';
+
+  @override
+  String teamMoveConfirmBody(String name) {
+    return 'After reading the previous instructions about this behavior, do you want to move this channel to $name?';
+  }
+
+  @override
+  String get teamMoved => 'Channel moved to the team';
+
+  @override
+  String get teamChannelName => 'Channel name';
+
+  @override
+  String get teamJoinedAt => 'Joined at';
+
+  @override
+  String get teamMembersCount => 'Members';
+
+  @override
+  String get teamSelectAll => 'Select all';
+
+  @override
+  String get teamChannelLastOwner =>
+      'You are the last owner of this channel. Once you leave the team, the channel will be kept inside the team but you will be managing it from outside.';
+
+  @override
+  String get teamMemberLastOwner =>
+      'This user is the last owner of this channel.';
+
+  @override
+  String get teamLeaveTitle => 'Leave team';
+
+  @override
+  String get teamLeaveChooseBody =>
+      'Select the team channels you would like to leave.';
+
+  @override
+  String get teamLeaveConfirmBody => 'You are leaving this team.';
+
+  @override
+  String get teamLeave => 'Leave';
+
+  @override
+  String get teamLeft => 'Left the team successfully';
+
+  @override
+  String get teamConvertTitle => 'Converting team to channel';
+
+  @override
+  String get teamConvertChooseBody =>
+      'Select the team\'s channels you would like to delete, the ones you do not select will be moved to the workspace. Notice that public channels will be public and visible to everyone.';
+
+  @override
+  String get teamConvertConfirmBody =>
+      'You are converting this team to a channel.';
+
+  @override
+  String get teamConvert => 'Convert';
+
+  @override
+  String get teamConverted => 'Team converted to channel';
+
+  @override
+  String get teamDeleteChooseTitle => 'And about the channels?';
+
+  @override
+  String get teamDeleteChooseWarning => 'This can\'t be undone.';
+
+  @override
+  String get teamDeleteChooseBody =>
+      'Once you delete a team, all chat content and configuration will be deleted. Select the channels you would like to delete. The ones you decide to keep will be available on your workspace. Notice that public channels will still be public and visible to everyone.';
+
+  @override
+  String teamDeleteConfirmBody(String name) {
+    return 'Deleting team $name will also delete all its messages. This cannot be undone.';
+  }
+
+  @override
+  String get teamDeletedChannels =>
+      'The following channels are going to be deleted:';
+
+  @override
+  String get teamKeptChannels =>
+      'The following channels will be moved to the workspace:';
+
+  @override
+  String get teamDeleteConfirm => 'Yes, delete';
+
+  @override
+  String get teamDeleted => 'Team has been deleted';
+
+  @override
+  String get teamChannelsLoading => 'Loading team channels…';
+
+  @override
+  String get memberRemoveFromTeam => 'Remove from team';
+
+  @override
+  String get teamRemoveMemberTitle => 'Removing member';
+
+  @override
+  String get teamRemoveMemberChooseBody =>
+      'Select the channels you want the user to be removed from.';
+
+  @override
+  String teamRemoveMemberConfirmBody(String name) {
+    return 'You are removing $name from this team.';
+  }
+
+  @override
+  String get teamRemove => 'Remove';
+
+  @override
+  String get teamMemberRemoved => 'User has been removed from team';
+
+  @override
+  String get roomInviteTitle => 'Message request';
+
+  @override
+  String get roomInviteBody =>
+      'You\'ve been invited to have a conversation with';
+
+  @override
+  String get roomInviteAccept => 'Accept';
+
+  @override
+  String get roomInviteReject => 'Reject';
+
+  @override
+  String get roomInviteRejectTitle => 'Reject invitation';
+
+  @override
+  String roomInviteRejectDmBody(String user) {
+    return 'You\'re rejecting the invitation to join $user in a conversation. This cannot be undone.';
+  }
+
+  @override
+  String roomInviteRejectRoomBody(String user, String room) {
+    return 'You\'re rejecting the invitation from $user to join $room. This cannot be undone.';
+  }
+
+  @override
+  String roomInviteFrom(String user) {
+    return 'Invited by $user';
+  }
+
+  @override
+  String get roomInvited => 'invitation';
 }

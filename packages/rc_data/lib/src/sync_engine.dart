@@ -422,6 +422,9 @@ class SyncEngine {
               !await store.hasSubscription(rid)) {
             return;
           }
+          // Zaproszenie bez odpowiedzi: historii nie pobieramy przed przyjęciem (RL-15);
+          // po przyjęciu zmiana subskrypcji otwiera pokój od nowa.
+          if (await store.isInvited(rid)) return;
           await _syncRoomMessages(rid);
           await _refreshStaleWindows(rid);
           if (epoch == _epoch && isConnected && _openCounts.containsKey(rid)) {

@@ -130,9 +130,15 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Usuń'));
       await tester.pumpAndSettle();
-      expect(find.text('Usunąć zespół?'), findsOneWidget);
-      await confirm(tester, 'Usuń');
-      expect(deps.moderation.calls, contains('deleteRoom r1 t1'));
+      // Zespół bez kanałów: kreator od razu pyta o potwierdzenie (`teams.delete`).
+      expect(deps.teams.calls, contains('teamRooms t1 "" all 0'));
+      expect(find.text('Potwierdzenie'), findsOneWidget);
+      await confirm(tester, 'Tak, usuń');
+      expect(deps.teams.calls, contains('deleteTeam t1'));
+      expect(
+        deps.moderation.calls.where((c) => c.startsWith('delete')),
+        isEmpty,
+      );
       expect(location(), Routes.rooms);
     });
 

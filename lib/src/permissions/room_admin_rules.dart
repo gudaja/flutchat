@@ -67,6 +67,14 @@ abstract final class RoomPermissionIds {
 
   /// Zespół i dyskusja (tworzenie).
   static const createTeam = 'create-team';
+
+  /// Zespoły (f11-zespoly), w zakresie głównego pokoju zespołu.
+  static const moveRoomToTeam = 'move-room-to-team';
+  static const editTeamChannel = 'edit-team-channel';
+  static const removeTeamChannel = 'remove-team-channel';
+  static const convertTeam = 'convert-team';
+  static const editTeamMember = 'edit-team-member';
+  static const viewAllTeamChannels = 'view-all-team-channels';
   static const startDiscussion = 'start-discussion';
   static const startDiscussionOtherUser = 'start-discussion-other-user';
 }
@@ -296,6 +304,43 @@ final class RoomAdminRules {
   bool get canInvite =>
       _isGroupLike && has(RoomPermissionIds.createInviteLinks);
 
+  // --- Zespoły ---
+
+  /// Główny pokój zespołu.
+  bool get isTeamMain => _room?.teamMain ?? false;
+
+  /// Zamiana kanału albo grupy w zespół (`useRoomConvertToTeam`): pokój spoza zespołu,
+  /// nie dyskusja, `create-team` i `edit-room` (serwer sprawdza oba w zakresie pokoju).
+  bool get canConvertToTeam =>
+      _isGroupLike &&
+      _room?.teamId == null &&
+      _room?.parentRoomId == null &&
+      canEdit &&
+      has(RoomPermissionIds.createTeam);
+
+  /// Przeniesienie do zespołu (`useRoomMoveToTeam`): jak w oryginale tylko `edit-room`;
+  /// `move-room-to-team` serwer sprawdza w zakresie wybranego zespołu, którego ról w nim
+  /// tu nie znamy.
+  bool get canMoveToTeam =>
+      _isGroupLike &&
+      _room?.teamId == null &&
+      _room?.parentRoomId == null &&
+      canEdit;
+
+  /// Zamiana zespołu w kanał: `convert-team` w głównym pokoju (tak sprawdza serwer; web
+  /// pokazuje akcję przy `edit-team-channel`, więc moderator dostałby odmowę).
+  bool get canConvertTeamToChannel =>
+      isTeamMain && isMember && has(RoomPermissionIds.convertTeam);
+
+  /// Opuszczenie zespołu (`teams.leave`) nie wymaga uprawnienia; ostatniego właściciela
+  /// zatrzyma serwer ([TeamErrorCodes.lastOwner]).
+  bool get canLeaveTeam => isTeamMain && isMember;
+
+  /// Usunięcie członka z zespołu: `remove-user` jak w web i `edit-team-member`, które
+  /// sprawdza `teams.removeMember`.
+  bool canRemoveFromTeam(RoomMember member) =>
+      isTeamMain && canRemove(member) && has(RoomPermissionIds.editTeamMember);
+
   // --- Podgląd i dołączenie ---
 
   /// Podgląd historii kanału bez członkostwa (`preview-c-room`).
@@ -331,23 +376,42 @@ final class RoomAdminRules {
 }
 
 /// Tworzenie pokoi: `create-c` i `create-p` (role globalne).
+///
+/// Z [teamRoles] (moje role w głównym pokoju zespołu) to tworzenie kanału w zespole:
+/// `create-team-channel` i `create-team-group` w zakresie tego pokoju
+/// (`useCreateChannelTypePermission`).
 @immutable
 final class CreateRoomRules {
   const CreateRoomRules({
     required this.me,
     this.permissions = Permissions.unknown,
     this.settings = const RoomAdminSettings(),
+    this.teamRoles,
   });
 
   final Me me;
   final Permissions permissions;
   final RoomAdminSettings settings;
 
-  bool _has(String permission) =>
-      permissions.has(permission, userRoles: me.roles);
+  /// Role w głównym pokoju zespołu, gdy kanał powstaje w zespole; null: zwykły pokój.
+  final List<String>? teamRoles;
 
-  bool get canCreateChannel => _has(RoomPermissionIds.createChannel);
-  bool get canCreateGroup => _has(RoomPermissionIds.createGroup);
+  bool _has(String permission) => permissions.has(
+    permission,
+    userRoles: me.roles,
+    roomRoles: teamRoles ?? const [],
+  );
+
+  bool get canCreateChannel => _has(
+    teamRoles == null
+        ? RoomPermissionIds.createChannel
+        : RoomPermissionIds.createTeamChannel,
+  );
+  bool get canCreateGroup => _has(
+    teamRoles == null
+        ? RoomPermissionIds.createGroup
+        : RoomPermissionIds.createTeamGroup,
+  );
   bool get canCreateAny => canCreateChannel || canCreateGroup;
   bool get canCreateTeam => _has(RoomPermissionIds.createTeam);
   bool get canCreateDiscussion =>
@@ -365,8 +429,14 @@ final class CreateRoomRules {
       other is CreateRoomRules &&
       other.me == me &&
       other.permissions == permissions &&
-      other.settings == settings;
+      other.settings == settings &&
+      listEquals(other.teamRoles, teamRoles);
 
   @override
-  int get hashCode => Object.hash(me, permissions, settings);
+  int get hashCode => Object.hash(
+    me,
+    permissions,
+    settings,
+    teamRoles == null ? null : Object.hashAll(teamRoles!),
+  );
 }

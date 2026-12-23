@@ -32,25 +32,7 @@ abstract interface class RcRoomModerationApi {
 
   /// Usuwa pokój (`rooms.delete`); główny pokój zespołu usuwa `teams.delete`.
   Future<void> deleteRoom(String rid, {String? teamId});
-
-  /// Pokoje zespołu (`teams.listRooms`), od [offset].
-  Future<({List<TeamRoom> rooms, int total})> teamRooms(
-    String teamId, {
-    String filter,
-    int offset,
-    int count,
-  });
 }
-
-/// Pokój zespołu z `teams.listRooms`.
-typedef TeamRoom = ({
-  String id,
-  String name,
-  bool private,
-  bool autoJoin,
-  int usersCount,
-  String? topic,
-});
 
 /// Ułatwia porównanie ról w pokoju z [RoomRole].
 extension RoomRoleHolderRoles on RoomRoleHolder {

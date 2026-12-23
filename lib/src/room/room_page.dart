@@ -25,6 +25,7 @@ import 'package:flutchat/src/room/room_timeline.dart';
 import 'package:flutchat/src/room/text/date_texts.dart';
 import 'package:flutchat/src/room/text/room_texts.dart';
 import 'package:flutchat/src/room/timeline.dart';
+import 'package:flutchat/src/room_create/room_invite_view.dart';
 import 'package:flutchat/src/room_create/room_preview_view.dart';
 import 'package:flutchat/src/room_info/announcement_bar.dart';
 import 'package:flutchat/src/room_info/room_roles_cubit.dart';
@@ -82,6 +83,16 @@ class RoomPage extends StatelessWidget {
     );
     // Bez konta przekierowanie zaraz zabierze z tego ekranu.
     if (account == null) return const SizedBox.shrink();
+    // Zaproszenie bez odpowiedzi (RL-15): bez cubitów pokoju, więc i bez historii.
+    final invite = context.select<RoomListCubit, RoomEntry?>(
+      (cubit) => switch (cubit.state.entry(rid)) {
+        final entry? when entry.subscription.isInvite => entry,
+        _ => null,
+      },
+    );
+    if (invite != null) {
+      return RoomInviteView(account: account, entry: invite);
+    }
     return _RoomScreen(
       key: ObjectKey(account),
       account: account,

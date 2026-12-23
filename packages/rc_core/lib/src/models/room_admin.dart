@@ -65,6 +65,7 @@ final class CreateRoomRequest {
     this.members = const [],
     this.topic,
     this.team = false,
+    this.teamId,
   });
 
   final String name;
@@ -88,6 +89,10 @@ final class CreateRoomRequest {
   /// Zespół (`teams.create`) z głównym pokojem tego typu zamiast zwykłego pokoju.
   final bool team;
 
+  /// Kanał albo grupa w istniejącym zespole (`extraData.teamId`, uprawnienia
+  /// `create-team-channel` / `create-team-group` w głównym pokoju zespołu).
+  final String? teamId;
+
   @override
   bool operator ==(Object other) =>
       other is CreateRoomRequest &&
@@ -98,7 +103,8 @@ final class CreateRoomRequest {
       other.encrypted == encrypted &&
       _listEquals(other.members, members) &&
       other.topic == topic &&
-      other.team == team;
+      other.team == team &&
+      other.teamId == teamId;
 
   @override
   int get hashCode => Object.hash(
@@ -110,12 +116,14 @@ final class CreateRoomRequest {
     Object.hashAll(members),
     topic,
     team,
+    teamId,
   );
 
   @override
   String toString() =>
       'CreateRoomRequest($name, prywatny: $private, ro: $readOnly, '
-      'broadcast: $broadcast, członkowie: ${members.length}, zespół: $team)';
+      'broadcast: $broadcast, członkowie: ${members.length}, zespół: $team, '
+      'w zespole: $teamId)';
 }
 
 /// Rola w pokoju (`subscription.roles`).

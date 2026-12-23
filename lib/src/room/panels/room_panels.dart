@@ -14,6 +14,7 @@ import 'package:flutchat/src/room/panels/room/edit_panel.dart';
 import 'package:flutchat/src/room/panels/room/info_panel.dart';
 import 'package:flutchat/src/room/panels/room/members_panel.dart';
 import 'package:flutchat/src/room/panels/room/notifications_panel.dart';
+import 'package:flutchat/src/room/panels/room/team_channels_panel.dart';
 import 'package:flutchat/src/room/panels/room/user_panel.dart';
 import 'package:flutchat/src/room/panels/room_panel.dart';
 import 'package:flutchat/src/room/room_scope.dart';
@@ -42,6 +43,7 @@ abstract final class RoomPanelIds {
   static const user = 'uzytkownik';
   static const notifications = 'powiadomienia-pokoju';
   static const app = 'aplikacja';
+  static const teamChannels = 'kanaly-zespolu';
 }
 
 RoomType? _type(RoomRules rules) => rules.entry?.type;
@@ -97,6 +99,17 @@ final roomPanels = <RoomPanel>[
     order: 1,
     visible: _directWithOne,
     builder: userPanel,
+  ),
+  // Główny pokój zespołu (`useTeamChannelsRoomAction`): przed wątkami, jak w oryginale.
+  RoomPanel(
+    id: RoomPanelIds.teamChannels,
+    icon: RcIcons.hash,
+    label: (l10n) => l10n.roomPanelTeamChannels,
+    order: 2,
+    visible: (rules) =>
+        (rules.entry?.room?.teamMain ?? false) &&
+        rules.entry?.room?.teamId != null,
+    builder: teamChannelsPanel,
   ),
   RoomPanel(
     id: RoomPanelIds.threads,

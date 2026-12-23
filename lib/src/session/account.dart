@@ -26,6 +26,8 @@ final class Account {
     required this._emojiStore,
     required this._openMedia,
     this.moderation,
+    this.teams,
+    this.invites,
     this.permissionsCache,
     this.commands,
     this.uiKit,
@@ -53,6 +55,11 @@ final class Account {
 
   /// Moderacja pokoju i karta użytkownika; null, gdy klient REST jej nie ma (atrapy).
   final RcRoomModerationApi? moderation;
+
+  /// Zespoły (kanały zespołu, zamiana, opuszczenie, usunięcie) i odpowiedź na zaproszenie
+  /// do pokoju; null, gdy klient REST ich nie ma (atrapy).
+  final RcTeamsApi? teams;
+  final RcRoomInviteApi? invites;
 
   /// Preferencje i własny status. Konto bez nich (np. w testach) trzyma je w pamięci,
   /// zaczynając od preferencji z logowania.

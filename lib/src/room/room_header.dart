@@ -10,6 +10,7 @@ import 'package:flutchat/src/rooms/room_list_cubit.dart';
 import 'package:flutchat/src/rooms/room_list_pane.dart';
 import 'package:flutchat/src/rooms/room_list_top_bar.dart';
 import 'package:flutchat/src/session/account.dart';
+import 'package:flutchat/src/teams/team_parent_link.dart';
 import 'package:flutchat/src/uikit/app_action_menus.dart';
 import 'package:flutchat/src/video_conf/video_conf_rules.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -156,11 +157,15 @@ class _RoomHeaderBarState extends State<RoomHeaderBar> {
     final calls = widget.account.videoConf;
     final call = calls == null ? null : videoCallAction(calls.state, rules);
     final parentRid = entry.room?.parentRoomId;
+    final teamId = entry.room?.teamMain ?? true ? null : entry.room?.teamId;
+    final teams = widget.account.teams;
     return RcRoomHeader(
       title: entry.title(useRealName: useRealName),
-      parent: parentRid == null
-          ? null
-          : _ParentLink(rid: parentRid, useRealName: useRealName),
+      parent: parentRid != null
+          ? _ParentLink(rid: parentRid, useRealName: useRealName)
+          : teamId != null && teams != null
+          ? TeamParentLink(api: teams, teamId: teamId)
+          : null,
       leading: [
         RcIconButton(
           icon: favorite ? RcIcons.starFilled : RcIcons.star,

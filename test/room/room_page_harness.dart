@@ -16,6 +16,7 @@ import '../helpers/fakes.dart';
 import '../helpers/jump_fakes.dart';
 import '../helpers/moderation_fakes.dart';
 import '../helpers/room_admin_fakes.dart' show FakeRoomOperations;
+import '../helpers/team_fakes.dart';
 import '../helpers/thread_fakes.dart';
 import 'fakes.dart';
 
@@ -183,6 +184,7 @@ final class RoomPageDeps {
   final operations = FailingMessageOperations();
   final roomOperations = FakeRoomOperations();
   final moderation = FakeModerationApi();
+  final teams = FakeTeamsApi();
   Map<String, UserPresence> presence = const {};
   Map<String, Set<String>> permissions = const {};
   late final SessionCubit session;
@@ -214,6 +216,8 @@ final class RoomPageDeps {
             commands: commands,
             uiKit: uiKit,
             moderation: moderation,
+            teams: teams,
+            invites: teams,
           ),
     );
     await session.restore();

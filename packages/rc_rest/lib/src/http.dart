@@ -434,7 +434,20 @@ final _bareErrorCode = RegExp(r'^error-[\w-]+$');
 
 /// Kody bez przedrostka `error-`, które serwer podaje samym polem `error`
 /// (`users.regenerateTotpCodes`: `{"error":"invalid-totp"}`).
-const _bareCodes = {'invalid-totp'};
+const _bareCodes = {
+  'invalid-totp',
+  // Zespoły (`server/services/team/service.ts`): `Error(kod)` bez przedrostka `error-`.
+  'team-does-not-exist',
+  'invalid-room',
+  'room-already-on-team',
+  'room-not-on-team',
+  'room-not-on-that-team',
+  'member-does-not-exist',
+  'last-owner-can-not-be-removed',
+  'could-not-remove-member',
+  'user-not-on-private-team',
+  'team-name-already-exists',
+};
 
 const _forbiddenCodes = {
   'error-forbidden',
