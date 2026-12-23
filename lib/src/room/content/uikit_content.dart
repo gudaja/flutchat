@@ -143,6 +143,8 @@ class _MessageUiKitBlocksState extends State<MessageUiKitBlocks> {
     final blocks =
         cubit?.state.blocks ?? parseUiKitBlocks(widget.message.blocks);
     Widget view(bool busy) => RcUiKitBlocks(
+      // Nowa wersja wiadomości: wybory i pola od nowa z jej wartości początkowych.
+      key: ValueKey((widget.message.id, widget.message.updatedAt)),
       blocks: blocks,
       scope: uiKitScope(
         context,

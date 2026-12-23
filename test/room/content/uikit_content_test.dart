@@ -200,6 +200,37 @@ void main() {
     expect(find.text('Głosuj'), findsNothing);
   });
 
+  testWidgets('wybór z nowej wersji wiadomości zamiast starego', (
+    tester,
+  ) async {
+    List<Object?> select(String initial) => [
+      {
+        'type': 'actions',
+        'appId': 'app-1',
+        'elements': [
+          {
+            'type': 'static_select',
+            'actionId': 'pick',
+            'initialOption': {'text': _plain(initial), 'value': initial},
+            'options': [
+              {'text': _plain('Jeden'), 'value': 'Jeden'},
+              {'text': _plain('Dwa'), 'value': 'Dwa'},
+            ],
+          },
+        ],
+      },
+    ];
+    await h.pump(tester, withBlocks(blocks: select('Jeden')));
+    expect(find.text('Jeden'), findsOneWidget);
+    // Aplikacja zmienia wybór w wiadomości (np. po głosie innej osoby).
+    await h.pump(
+      tester,
+      withBlocks(updatedAt: DateTime.utc(2025, 2), blocks: select('Dwa')),
+    );
+    expect(find.text('Dwa'), findsOneWidget);
+    expect(find.text('Jeden'), findsNothing);
+  });
+
   testWidgets('skala 2 i szerokość 320: bez przepełnień', (tester) async {
     await h.pump(tester, withBlocks(), width: 320, textScale: 2);
     expect(tester.takeException(), isNull);
