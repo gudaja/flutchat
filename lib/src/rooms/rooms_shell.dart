@@ -429,10 +429,16 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
             child: BackButtonListener(
               onBackButtonPressed: () async {
                 // Okno albo menu nad ekranem zamyka się pierwsze.
-                if (!drawerOpen || !(ModalRoute.isCurrentOf(context) ?? true)) {
-                  return false;
+                if (!(ModalRoute.isCurrentOf(context) ?? true)) return false;
+                if (drawerOpen) {
+                  _setDrawer(open: false);
+                  return true;
                 }
-                _setDrawer(open: false);
+                // Strony konta, katalog i szukanie otwiera `go`, więc stos tras jest pusty:
+                // bez tego Android zamknąłby aplikację zamiast wrócić do listy pokoi.
+                // Pokój obsługuje „wstecz” sam (panel, powrót do listy).
+                if (widget.home || widget.selectedRid != null) return false;
+                context.go(Routes.rooms);
                 return true;
               },
               child: Scaffold(

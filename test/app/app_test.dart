@@ -947,6 +947,30 @@ void main() {
     );
   });
 
+  // Android: strony konta, katalog i szukanie otwiera `go`, więc bez obsługi „wstecz”
+  // w powłoce system zamykał całą aplikację zamiast wrócić do listy pokoi.
+  for (final (size, label) in [(narrow, 'wąskie'), (wide, 'szerokie')]) {
+    // Katalog i profil idą tą samą drogą, ale wymagają atrap katalogu i profilu.
+    for (final path in [Routes.preferences, Routes.messageSearch]) {
+      testWidgets('$label okno: „wstecz” z $path wraca do listy pokoi', (
+        tester,
+      ) async {
+        store = MemorySessionStore([testSession()]);
+        await pumpApp(tester, size: size, initialLocation: path);
+        final router = GoRouter.of(tester.element(find.byType(RcAppTopBar)));
+
+        expect(await tester.binding.handlePopRoute(), isTrue);
+        await tester.pumpAndSettle();
+
+        expect(
+          router.routerDelegate.currentConfiguration.uri.path,
+          Routes.rooms,
+        );
+        expect(roomList, findsNWidgets(3));
+      });
+    }
+  }
+
   testWidgets('„wstecz” z oknem nad otwartą szufladą zamyka najpierw okno', (
     tester,
   ) async {
