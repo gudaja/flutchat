@@ -120,7 +120,9 @@ Future<bool> convertTeamToChannel(
       canUserDelete: true,
       count: teamWizardRooms,
     )).rooms,
-    lastOwnerWarning: l10n.teamChannelLastOwner,
+    // Kanały się tu usuwa, a nie opuszcza: ostatni właściciel nie przeszkadza
+    // (`eraseRoom` sprawdza tylko uprawnienia).
+    lastOwnerWarning: null,
     confirmBody: (_, _, _) => Text(l10n.teamConvertConfirmBody),
     confirmLabel: l10n.teamConvert,
     danger: false,
@@ -148,11 +150,20 @@ Future<bool> removeTeamMember(
     title: l10n.teamRemoveMemberTitle,
     confirmTitle: l10n.teamConfirmTitle,
     chooseBody: l10n.teamRemoveMemberChooseBody,
-    load: () async => (await api.teamRoomsOfUser(
-      teamId,
-      user.id,
-      count: teamWizardRooms,
-    )).rooms,
+    // Kanały innej osoby serwer pokazuje tylko z `view-all-team-channels`, a usunąć
+    // z zespołu może też moderator (`edit-team-member`). Przy odmowie, jak web,
+    // od razu potwierdzenie bez wyboru kanałów.
+    load: () async {
+      try {
+        return (await api.teamRoomsOfUser(
+          teamId,
+          user.id,
+          count: teamWizardRooms,
+        )).rooms;
+      } on RcForbiddenException {
+        return const [];
+      }
+    },
     lastOwnerWarning: l10n.teamMemberLastOwner,
     confirmBody: (_, _, _) => Text(l10n.teamRemoveMemberConfirmBody(name)),
     confirmLabel: l10n.teamRemove,

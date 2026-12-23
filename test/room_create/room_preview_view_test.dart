@@ -67,6 +67,23 @@ void main() {
     expect(deps.roomOperations.calls, contains('join pub'));
   });
 
+  // Jak `ParentTeam` web: nagłówek pokazuje zespół także pokojom, do których nie należę.
+  testWidgets('kanał zespołu publicznego: nazwa zespołu w nagłówku', (
+    tester,
+  ) async {
+    deps.roomOperations.rooms['pub'] = deps.roomOperations.rooms['pub']!
+        .copyWith(teamId: 't1');
+    deps.teams.teams['t1'] = const Team(
+      id: 't1',
+      name: 'projektanci',
+      roomId: 'tm',
+    );
+    await pump(tester);
+
+    expect(find.byType(RoomPreview), findsOneWidget);
+    expect(find.widgetWithText(RcTag, 'projektanci'), findsOneWidget);
+  });
+
   testWidgets('po dołączeniu pokój otwiera się od nowa: najpierw zamknięcie', (
     tester,
   ) async {

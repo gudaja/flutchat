@@ -7,6 +7,7 @@ import 'package:flutchat/src/room/room_scope.dart';
 import 'package:flutchat/src/room/text/texts.dart';
 import 'package:flutchat/src/room_create/room_preview_cubit.dart';
 import 'package:flutchat/src/session/account.dart';
+import 'package:flutchat/src/teams/team_parent_link.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/rc_core.dart';
@@ -72,6 +73,13 @@ class _RoomPreviewState extends State<RoomPreview> {
                       ? RcIcons.hashLock
                       : RcIcons.hash,
                   topic: room.topic,
+                  // Jak w zwykłym nagłówku: zespół kanału, gdy jest publiczny
+                  // albo do niego należę.
+                  parent: switch ((room.teamId, _account.teams)) {
+                    (final teamId?, final teams?) when !room.teamMain =>
+                      TeamParentLink(api: teams, teamId: teamId),
+                    _ => null,
+                  },
                 ),
               Expanded(child: _body(context, state)),
               if (state.status == RoomPreviewStatus.ready && room != null)

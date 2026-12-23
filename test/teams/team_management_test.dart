@@ -261,6 +261,27 @@ void main() {
       expect(find.text('Zespół zamieniony w kanał'), findsOneWidget);
     });
 
+    // `isLastOwner` blokuje tylko wyjście z kanału; usunięcie (`eraseRoom`) serwer
+    // sprawdza uprawnieniem, więc własne kanały da się usunąć razem z zamianą.
+    testWidgets(
+      'zamiana w kanał: kanał, w którym jestem ostatnim właścicielem',
+      (tester) async {
+        deps = teamDeps();
+        deps.teams.roomsOfUser['t1/$meId'] = _roomsOfUser;
+        await pump(tester);
+        await action(tester, 'Zamień w kanał');
+        expect(
+          find.bySemanticsLabel(RegExp('ostatnim właścicielem')),
+          findsNothing,
+        );
+        await tester.tap(find.bySemanticsLabel('Zaznacz wszystkie'));
+        await tester.pumpAndSettle();
+        await modalButton(tester, 'Dalej');
+        await modalButton(tester, 'Zamień');
+        expect(deps.teams.calls, contains('convertTeamToChannel t1 c1,c3'));
+      },
+    );
+
     testWidgets('błąd wczytania kanałów: ponowienie', (tester) async {
       deps = teamDeps();
       deps.teams.errors['teamRooms'] = const RcNetworkException('offline');
@@ -294,6 +315,29 @@ void main() {
 
       expect(deps.teams.calls, contains('removeTeamMember t1 ${bob.id} c3'));
       expect(deps.roomOperations.calls, isNot(contains('kick r1 ${bob.id}')));
+      expect(find.text('Użytkownik został usunięty z zespołu'), findsOneWidget);
+    });
+
+    // Serwer daje kanały innej osoby (`teams.listRoomsOfUser`) tylko z
+    // `view-all-team-channels` (właściciel), a `teams.removeMember` wymaga
+    // `edit-team-member` (też moderator). Web przy odmowie pomija wybór kanałów.
+    testWidgets('moderator bez wglądu w kanały osoby: od razu potwierdzenie', (
+      tester,
+    ) async {
+      deps = teamDeps(roles: const ['moderator']);
+      deps.teams.errors['teamRoomsOfUser'] = const RcForbiddenException(
+        'User does not have the permissions required for this action',
+      );
+      await pump(tester, panel: RoomPanelIds.members);
+
+      await tester.tap(find.bySemanticsLabel('Akcje: bob'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Usuń z zespołu'));
+      await tester.pumpAndSettle();
+      expect(find.text('Usuwasz bob z tego zespołu.'), findsOneWidget);
+      await modalButton(tester, 'Usuń');
+
+      expect(deps.teams.calls, contains('removeTeamMember t1 ${bob.id}'));
       expect(find.text('Użytkownik został usunięty z zespołu'), findsOneWidget);
     });
 
