@@ -118,9 +118,7 @@ class SessionNotices extends StatelessWidget {
                   ? l10n.accountsKeysResetNotice(
                       entry.session.baseUrl.authority,
                     )
-                  : l10n.accountsExpiredNotice(
-                      entry.session.baseUrl.authority,
-                    ),
+                  : l10n.accountsExpiredNotice(entry.session.baseUrl.authority),
               action: (
                 l10n.accountsSignInAgain,
                 () => context.read<SessionCubit>().activate(entry.key),
