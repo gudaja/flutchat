@@ -365,6 +365,30 @@ void main() {
     expect(session(tester).state.adding, isFalse);
   });
 
+  testWidgets('jedno konto: drugie dodaje się z menu konta, pierwsze zostaje', (
+    tester,
+  ) async {
+    store = MemorySessionStore([firma]);
+    await pumpApp(tester);
+
+    await tester.tap(find.bySemanticsLabel(RegExp('^Konto: ')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Dodaj konto'));
+    await tester.pumpAndSettle();
+    expect(find.text('Połącz z serwerem'), findsOneWidget);
+    final entry = tester
+        .element(find.text('Połącz z serwerem'))
+        .read<SessionCubit>()
+        .state;
+    expect(entry.adding, isTrue);
+    expect(entry.openAccounts, hasLength(1));
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(tile('general'), findsOneWidget);
+    expect(session(tester).state.adding, isFalse);
+  });
+
   testWidgets('powiadomienie z konta w tle: nazwa serwera i otwarcie konta', (
     tester,
   ) async {

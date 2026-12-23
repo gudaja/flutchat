@@ -87,6 +87,27 @@ void main() {
     expect(dot.isSmall, isTrue);
   });
 
+  testWidgets('znak zamiast nazwy odróżnia serwery o tej samej nazwie', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      rcApp(
+        RcThemes.light(),
+        _bar(
+          items: const [
+            RcServerBarItem(id: 'a', name: 'Rocket.Chat', mark: 'firma'),
+            RcServerBarItem(id: 'b', name: 'Rocket.Chat', mark: 'dom'),
+          ],
+        ),
+      ),
+    );
+
+    expect(find.text('F'), findsOneWidget);
+    expect(find.text('D'), findsOneWidget);
+    expect(find.text('R'), findsNothing);
+    expect(find.bySemanticsLabel(RegExp('^Rocket.Chat')), findsNWidgets(2));
+  });
+
   testWidgets('czytnik ekranu: nazwa, opis, stan i zaznaczenie', (
     tester,
   ) async {

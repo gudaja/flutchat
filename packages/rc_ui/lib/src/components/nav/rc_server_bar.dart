@@ -28,6 +28,7 @@ final class RcServerBarItem {
   const RcServerBarItem({
     required this.id,
     required this.name,
+    this.mark,
     this.detail,
     this.image,
     this.mentions = 0,
@@ -40,8 +41,12 @@ final class RcServerBarItem {
   /// Klucz konta (stały przy przeciąganiu).
   final String id;
 
-  /// Nazwa serwera: źródło liter, gdy nie ma [image], dymka i etykiety dla czytnika.
+  /// Nazwa serwera do dymka i etykiety dla czytnika; źródło litery, gdy nie ma [mark].
   final String name;
+
+  /// Źródło litery i koloru kafla bez [image], gdy sama [name] nie odróżnia serwerów
+  /// (np. kilka serwerów z domyślną nazwą).
+  final String? mark;
 
   /// Drugi wiersz dymka, np. nazwa użytkownika i adres serwera.
   final String? detail;
@@ -246,7 +251,7 @@ class _ServerTile extends StatelessWidget {
       excludeVisualSemantics: true,
       builder: (context, state) {
         final avatar = RcAvatar(
-          name: item.name,
+          name: item.mark ?? item.name,
           size: size,
           kind: RcAvatarKind.group,
           image: item.image,

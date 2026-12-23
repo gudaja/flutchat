@@ -56,12 +56,14 @@ final class _AccountView {
     this.summary,
     this.image, {
     required this.muted,
+    this.mark,
   });
 
   final AccountEntry entry;
   final AccountSummary summary;
   final ImageProvider? image;
   final bool muted;
+  final String? mark;
 
   String get detail =>
       '${entry.account?.me.value.username ?? entry.session.me.username}'
@@ -76,6 +78,7 @@ final class _AccountView {
   RcServerBarItem get item => RcServerBarItem(
     id: entry.key,
     name: summary.name,
+    mark: mark,
     detail: detail,
     image: image,
     mentions: summary.unread.count,
@@ -94,12 +97,22 @@ List<_AccountView> _views(BuildContext context) {
   final muted = context.select<SettingsCubit, Set<String>>(
     (cubit) => cubit.state.mutedAccounts,
   );
-  return [
+  final summaries = [
     for (final entry in accounts)
+      overview?[entry.key] ?? AccountSummary(name: entry.session.baseUrl.host),
+  ];
+  final marks = serverMarks([
+    for (final (i, entry) in accounts.indexed)
+      (
+        name: summaries[i].name,
+        baseUrl: entry.session.baseUrl,
+        username: entry.session.me.username,
+      ),
+  ]);
+  return [
+    for (final (i, entry) in accounts.indexed)
       () {
-        final summary =
-            overview?[entry.key] ??
-            AccountSummary(name: entry.session.baseUrl.host);
+        final summary = summaries[i];
         final logo = summary.logo;
         final account = entry.account;
         return _AccountView(
@@ -109,7 +122,54 @@ List<_AccountView> _views(BuildContext context) {
               ? null
               : account.media.attachmentImage(logo),
           muted: muted.contains(entry.key),
+          mark: marks[i],
         );
+      }(),
+  ];
+}
+
+/// Ogólne części adresów serwerów czatu, które nie odróżniają serwerów.
+const _genericHostLabels = {
+  'chat',
+  'czat',
+  'www',
+  'rc',
+  'rocket',
+  'rocketchat',
+};
+
+/// Znak kafla konta na pasku, gdy sama nazwa serwera go nie odróżnia (null: wystarczy nazwa).
+///
+/// Wiele serwerów ma domyślną nazwę „Rocket.Chat”. Przy powtórzonej nazwie znak pochodzi z
+/// adresu (`chat.firma.pl` → `firma`, adres IP → port), a dla kont na tym samym serwerze
+/// z nazwy użytkownika.
+@visibleForTesting
+List<String?> serverMarks(
+  List<({String name, Uri baseUrl, String username})> accounts,
+) {
+  String fromHost(Uri url) {
+    final host = url.host;
+    final numeric = RegExp(r'^[\d.]+$|:').hasMatch(host) || host == 'localhost';
+    if (numeric) return url.hasPort ? '${url.port}' : host;
+    final labels = host.split('.');
+    final named = labels.length > 1
+        ? labels.sublist(0, labels.length - 1)
+        : labels;
+    return named.firstWhere(
+      (label) => !_genericHostLabels.contains(label.toLowerCase()),
+      orElse: () => named.first,
+    );
+  }
+
+  return [
+    for (final account in accounts)
+      () {
+        final same = accounts.where((other) => other.name == account.name);
+        if (same.length < 2) return null;
+        final sameServer = same.where((o) => o.baseUrl == account.baseUrl);
+        return sameServer.length > 1
+            ? account.username
+            : fromHost(account.baseUrl);
       }(),
   ];
 }

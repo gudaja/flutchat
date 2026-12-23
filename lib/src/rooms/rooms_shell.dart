@@ -353,6 +353,10 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
                         _setDrawer(open: false);
                         context.go(Routes.profile);
                       },
+                      onAddAccount: () {
+                        _setDrawer(open: false);
+                        context.read<AccountSwitcher>().startAdding();
+                      },
                       status: context.read<StatusCubit>(),
                       onPreferenceChange: _savePreferences,
                       e2ee: widget.account.e2ee,

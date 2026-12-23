@@ -135,11 +135,13 @@ String serverDisplayName(ServerSettings settings, Uri baseUrl) {
   return name.isEmpty ? baseUrl.host : name;
 }
 
-/// Ścieżka logo serwera z ustawienia zasobu `Assets_favicon_192` (`url` albo `defaultUrl`).
+/// Ścieżka logo serwera z ustawienia zasobu `Assets_favicon_192`.
+///
+/// Tylko własne logo serwera: domyślne (`defaultUrl`) jest takie samo na każdym serwerze
+/// Rocket.Chat, więc pasek pokazuje wtedy litery, po których serwery da się odróżnić.
 String? serverLogoPath(ServerSettings settings) =>
     switch (settings.values['Assets_favicon_192']) {
       {'url': final String url} when url.isNotEmpty => url,
-      {'defaultUrl': final String url} when url.isNotEmpty => url,
       _ => null,
     };
 

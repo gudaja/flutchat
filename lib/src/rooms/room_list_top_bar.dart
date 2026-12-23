@@ -34,6 +34,7 @@ class RoomListTopBar extends StatelessWidget {
     this.directory = false,
     this.onPreferences,
     this.onProfile,
+    this.onAddAccount,
     this.onPreferenceChange,
     this.status,
     this.e2ee,
@@ -71,6 +72,9 @@ class RoomListTopBar extends StatelessWidget {
 
   /// Strona profilu; null chowa pozycję menu konta.
   final VoidCallback? onProfile;
+
+  /// Dodanie kolejnego konta (KS-06); null chowa pozycję menu konta.
+  final VoidCallback? onAddAccount;
 
   /// Zapis preferencji listy z menu „Wyświetlanie”; null chowa przycisk.
   final ValueChanged<Map<String, Object?>>? onPreferenceChange;
@@ -172,6 +176,7 @@ class RoomListTopBar extends StatelessWidget {
             status: status,
             onPreferences: onPreferences,
             onProfile: onProfile,
+            onAddAccount: onAddAccount,
             e2ee: e2ee,
           ),
         ],
@@ -462,6 +467,7 @@ class _AccountButton extends StatelessWidget {
     required this.status,
     required this.onPreferences,
     required this.onProfile,
+    required this.onAddAccount,
     required this.e2ee,
   });
 
@@ -471,6 +477,7 @@ class _AccountButton extends StatelessWidget {
   final StatusCubit? status;
   final VoidCallback? onPreferences;
   final VoidCallback? onProfile;
+  final VoidCallback? onAddAccount;
   final E2eeCubit? e2ee;
 
   @override
@@ -582,6 +589,12 @@ class _AccountButton extends StatelessWidget {
                 label: l10n.preferencesTitle,
                 icon: RcIcons.customize,
               ),
+            if (onAddAccount != null)
+              RcMenuItem(
+                value: _AccountAction.addAccount,
+                label: l10n.accountsAdd,
+                icon: RcIcons.plus,
+              ),
             RcMenuItem(
               value: _AccountAction.logout,
               label: l10n.logout,
@@ -598,6 +611,8 @@ class _AccountButton extends StatelessWidget {
         onProfile?.call();
       case _AccountAction.preferences:
         onPreferences?.call();
+      case _AccountAction.addAccount:
+        onAddAccount?.call();
       case _AccountAction.customStatus:
         if (status != null) {
           await showStatusDialog(dialogContext, status, presences: presets);
@@ -722,6 +737,7 @@ enum _AccountAction {
   customStatus,
   profile,
   preferences,
+  addAccount,
   logout,
 }
 
