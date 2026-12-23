@@ -141,8 +141,8 @@ void main() {
           teamId: 't1',
           permissions: Permissions({
             ...defaultPermissions.roles,
-            'create-team-group': {'admin', 'owner'},
-            'delete-team-channel': {'admin', 'owner'},
+            'create-team-group': const {'admin', 'owner'},
+            'delete-team-channel': const {'admin', 'owner'},
           }),
         ),
         expected: [true, true, true, true, true, true, true, true, true],
