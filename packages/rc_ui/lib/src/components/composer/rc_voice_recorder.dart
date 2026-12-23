@@ -18,6 +18,7 @@ class RcVoiceRecorder extends StatelessWidget {
     required this.onCancel,
     required this.onFinish,
     this.busy = false,
+    this.finishFocusNode,
     super.key,
   });
 
@@ -33,6 +34,9 @@ class RcVoiceRecorder extends StatelessWidget {
   /// `null` wyłącza przycisk (np. nagranie jeszcze nie ruszyło).
   final VoidCallback? onFinish;
   final bool busy;
+
+  /// Fokus przycisku „zakończ”: pole przenosi go tu z mikrofonu, który znika.
+  final FocusNode? finishFocusNode;
 
   @override
   Widget build(BuildContext context) {
@@ -102,6 +106,7 @@ class RcVoiceRecorder extends StatelessWidget {
                     icon: RcIcons.circleCheck,
                     semanticLabel: finishLabel,
                     onPressed: onFinish,
+                    focusNode: finishFocusNode,
                   ),
               ],
             ),

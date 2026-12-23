@@ -1096,7 +1096,12 @@ void main() {
         findsOneWidget,
       );
 
-      await tester.tap(find.bySemanticsLabel('Zakończ nagrywanie i wyślij'));
+      // Mikrofon znika, fokus na „zakończ”: Enter kończy i wysyła.
+      expect(
+        tester.binding.focusManager.primaryFocus?.debugLabel,
+        'zakończ nagrywanie',
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await settle(tester);
       expect(engine.stops, 1);
       expect(deps.api.calls, hasLength(2));

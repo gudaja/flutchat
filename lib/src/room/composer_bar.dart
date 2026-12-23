@@ -198,6 +198,7 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
   /// (limit, tło, przerwa) czeka na decyzję.
   bool _sendVoice = false;
   late final AppLifecycleListener _lifecycle;
+  final _voiceFocus = FocusNode(debugLabel: 'zakończ nagrywanie');
 
   /// Zaznaczona podpowiedź komendy i pozycja podglądu; Esc chowa listę do zmiany tekstu.
   int _commandIndex = 0;
@@ -297,6 +298,7 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
     unawaited(_voiceChanges?.cancel());
     // Zamknięcie przerywa nagrywanie i usuwa plik tymczasowy.
     unawaited(_voice?.close());
+    _voiceFocus.dispose();
     _detach(widget.controller);
     unawaited(_settingsSubscription.cancel());
     unawaited(_suggestions.close());
@@ -648,6 +650,13 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
     if (!mounted) return;
     final previous = _voiceState;
     setState(() => _voiceState = state);
+    // Mikrofon znika z paska, więc fokus idzie na „zakończ”, a nie gdziekolwiek.
+    if (state.step == VoiceStep.recording &&
+        previous.step != VoiceStep.recording) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _voiceFocus.requestFocus();
+      });
+    }
     final problem = state.problem;
     if (problem != null && problem != previous.problem) {
       _showError(_voiceProblemText(context.l10n, problem));
@@ -922,6 +931,7 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
                       voice.step == VoiceStep.finishing,
                   onCancel: _cancelVoice,
                   onFinish: () => unawaited(_finishVoice()),
+                  finishFocusNode: _voiceFocus,
                 )
               : null,
           leadingActions: [
