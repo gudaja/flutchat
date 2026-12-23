@@ -136,6 +136,11 @@ Future<Account> openAccount(
 
   Future<void> startE2e() async {
     if (closed || e2eStopped || client == null) return;
+    // `E2E_Enable` jest zawsze w ustawieniach publicznych. Bez niego ustawień jeszcze nie ma
+    // (pierwsze logowanie, baza nie odpowiedziała): klient zostaje w `notStarted`, więc
+    // wiadomość z pokoju szyfrowanego czeka, zamiast dostać trwałą blokadę „pokój nie jest
+    // już szyfrowany” z propozycją wysłania jawnie.
+    if (!data.settings.values.containsKey('E2E_Enable')) return;
     await client.start(settings: E2eSettings.fromValues(data.settings.values));
   }
 

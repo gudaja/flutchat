@@ -100,7 +100,8 @@ void main() {
           .thenAnswer((_) async => ServerSettings(values));
 
   test('serwer bez E2EE: klient wyłączony, żadnych zapytań e2e.*', () async {
-    serverSettings({'UI_Use_Real_Name': false});
+    // Serwer zawsze podaje `E2E_Enable` w ustawieniach publicznych.
+    serverSettings({'UI_Use_Real_Name': false, 'E2E_Enable': false});
     final account = await open();
     await account.data.start();
     status.add(RealtimeStatus.connected);
@@ -108,6 +109,25 @@ void main() {
     expect(account.e2ee!.state.state, E2eState.disabled);
     expect(rest.e2eCalls, isEmpty);
     expect(await keys.read(), isNotNull);
+    await account.close();
+  });
+
+  test('zanim przyjdą ustawienia serwera, E2EE nie jest „wyłączone”: pokój '
+      'szyfrowany czeka zamiast proponować wysyłkę jawną', () async {
+    when(
+      () => serverApi.publicSettings(testServerUrl),
+    ).thenAnswer((_) => Future.error(const RcNetworkException('brak sieci')));
+    final account = await open();
+    await account.data.start();
+    status.add(RealtimeStatus.connected);
+    await settle();
+    expect(account.e2ee!.state.state, E2eState.notStarted);
+    expect(rest.e2eCalls, isEmpty);
+
+    serverSettings({'E2E_Enable': true});
+    status.add(RealtimeStatus.connected);
+    await settle();
+    expect(rest.e2eCalls, ['Symbol("fetchMyKeys")']);
     await account.close();
   });
 
