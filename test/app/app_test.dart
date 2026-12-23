@@ -1147,6 +1147,13 @@ void main() {
     expect(app.theme, same(app.darkTheme));
   });
 
+  testWidgets('obszary na żywo ogłaszane w całej aplikacji (A11Y-01)', (
+    tester,
+  ) async {
+    await pumpApp(tester, settle: false);
+    expect(find.byType(RcLiveRegionAnnouncer), findsOneWidget);
+  });
+
   testWidgets('zmiana motywu, czcionki i języka w preferencjach konta', (
     tester,
   ) async {

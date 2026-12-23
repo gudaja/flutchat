@@ -22,6 +22,7 @@ export 'package:rc_ui/src/components/rc_checkbox.dart' hide RcCheckMarkPainter;
 export 'package:rc_ui/src/components/rc_contextual_bar.dart';
 export 'package:rc_ui/src/components/rc_divider.dart';
 export 'package:rc_ui/src/components/rc_icon_button.dart';
+export 'package:rc_ui/src/components/rc_live_region_announcer.dart';
 export 'package:rc_ui/src/components/rc_menu.dart';
 export 'package:rc_ui/src/components/rc_modal.dart';
 export 'package:rc_ui/src/components/rc_password_field.dart';
