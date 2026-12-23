@@ -18,6 +18,7 @@ final class CatalogState {
     this.sort = DirectorySort.byName,
     this.entries = const [],
     this.total = 0,
+    this.fetched = 0,
     this.loading = true,
     this.loadingMore = false,
     this.canSeeEmails = false,
@@ -34,6 +35,11 @@ final class CatalogState {
   /// Liczba wszystkich wyników zapytania na serwerze.
   final int total;
 
+  /// Ile wierszy serwera już pobrano (przesunięcie następnej strony). Może być większe niż
+  /// [entries]: wiersz, który między stronami przesunął się na serwerze, pojawia się drugi
+  /// raz i jest pomijany.
+  final int fetched;
+
   /// Trwa pobieranie pierwszej strony (nowe zapytanie).
   final bool loading;
   final bool loadingMore;
@@ -42,7 +48,7 @@ final class CatalogState {
   final bool canSeeEmails;
   final Failure? failure;
 
-  bool get hasMore => entries.length < total;
+  bool get hasMore => fetched < total;
 
   /// Pola sortowania dostępne dla bieżącego rodzaju.
   Set<DirectorySortField> get sortFields => {
@@ -56,6 +62,7 @@ final class CatalogState {
     DirectorySort? sort,
     List<DirectoryEntry>? entries,
     int? total,
+    int? fetched,
     bool? loading,
     bool? loadingMore,
     bool? canSeeEmails,
@@ -66,6 +73,7 @@ final class CatalogState {
     sort: sort ?? this.sort,
     entries: entries ?? this.entries,
     total: total ?? this.total,
+    fetched: fetched ?? this.fetched,
     loading: loading ?? this.loading,
     loadingMore: loadingMore ?? this.loadingMore,
     canSeeEmails: canSeeEmails ?? this.canSeeEmails,
@@ -80,6 +88,7 @@ final class CatalogState {
       other.sort == sort &&
       listEquals(other.entries, entries) &&
       other.total == total &&
+      other.fetched == fetched &&
       other.loading == loading &&
       other.loadingMore == loadingMore &&
       other.canSeeEmails == canSeeEmails &&
@@ -92,6 +101,7 @@ final class CatalogState {
     sort,
     Object.hashAll(entries),
     total,
+    fetched,
     loading,
     loadingMore,
     canSeeEmails,
@@ -212,13 +222,14 @@ class CatalogCubit extends Cubit<CatalogState> {
 
   Future<void> _load({required bool reset}) async {
     final generation = reset ? ++_generation : _generation;
-    final offset = reset ? 0 : state.entries.length;
+    final offset = reset ? 0 : state.fetched;
     emit(
       state.copyWith(
         loading: reset,
         loadingMore: !reset,
         entries: reset ? const [] : null,
         total: reset ? 0 : null,
+        fetched: reset ? 0 : null,
         failure: () => null,
       ),
     );
@@ -231,10 +242,19 @@ class CatalogCubit extends Cubit<CatalogState> {
         count: pageSize,
       );
       if (isClosed || generation != _generation) return;
+      // Stronicowanie po przesunięciu: wiersze dodane lub usunięte na serwerze między
+      // stronami przesuwają resztę, więc ten sam wiersz może przyjść drugi raz.
+      final seen = {for (final entry in state.entries) entry.id};
+      final fetched = offset + page.entries.length;
       emit(
         state.copyWith(
-          entries: [...state.entries, ...page.entries],
-          total: page.total,
+          entries: [
+            ...state.entries,
+            ...page.entries.where((entry) => seen.add(entry.id)),
+          ],
+          fetched: fetched,
+          // Pusta strona kończy listę, nawet gdy liczba wyników jest już nieaktualna.
+          total: page.entries.isEmpty ? fetched : page.total,
           loading: false,
           loadingMore: false,
         ),
