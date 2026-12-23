@@ -231,6 +231,51 @@ void main() {
       },
     );
 
+    testWidgets('tekst wpisany w trakcie komendy zostaje w polu', (
+      tester,
+    ) async {
+      api.holdRuns = true;
+      await pump(tester);
+      await type(tester, '/poll Pytanie');
+      await key(tester, LogicalKeyboardKey.enter);
+      await type(tester, 'następna wiadomość');
+      api.runHolds.single.complete();
+      await tester.pump();
+      await tester.pump();
+      expect(controller(tester).text, 'następna wiadomość');
+    });
+
+    testWidgets('tekst wpisany w trakcie wyboru podglądu zostaje w polu', (
+      tester,
+    ) async {
+      final hold = Completer<void>();
+      api.previewRunHold = hold;
+      await pump(tester);
+      await type(tester, '/giphy kot');
+      await tester.pump();
+      api.previewReplies.last.complete(
+        const CommandPreview(
+          i18nTitle: 'Wyniki',
+          items: [
+            CommandPreviewItem(
+              id: 'a',
+              type: CommandPreviewType.text,
+              value: 'A',
+            ),
+          ],
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      await key(tester, LogicalKeyboardKey.enter);
+      expect(api.previewRuns, hasLength(1));
+      await type(tester, 'następna wiadomość');
+      hold.complete();
+      await tester.pump();
+      await tester.pump();
+      expect(controller(tester).text, 'następna wiadomość');
+    });
+
     testWidgets('nieznana komenda: tekst wraca do pola', (tester) async {
       await pump(tester);
       await type(tester, '/nieznana abc');

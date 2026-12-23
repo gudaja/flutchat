@@ -25,6 +25,9 @@ class FakeCommandsApi implements RcCommandsApi {
   final previewReplies = <Completer<CommandPreview?>>[];
   final previewRuns = <(SlashCommandCall, CommandPreviewItem)>[];
 
+  /// Gdy ustawione, `runCommandPreview` czeka na jego zakończenie.
+  Completer<void>? previewRunHold;
+
   @override
   Future<SlashCommandPage> commands({int offset = 0, int count = 50}) async {
     listCalls.add(offset);
@@ -65,6 +68,7 @@ class FakeCommandsApi implements RcCommandsApi {
     CommandPreviewItem item,
   ) async {
     previewRuns.add((call, item));
+    await previewRunHold?.future;
     if (previewRunError case final error?) throw error;
   }
 }

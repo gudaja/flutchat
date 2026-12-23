@@ -427,11 +427,18 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
     );
   }
 
+  /// Pole czyści się dopiero po komendzie (drugi Enter w trakcie nie może jej powtórzyć);
+  /// tekst wpisany w tym czasie zostaje.
+  void _clearIfUnchanged(String sent) {
+    if (_composer.state.text == sent) _composer.setText('');
+  }
+
   Future<void> _selectPreview(CommandPreviewItem item) async {
     final commands = _commands;
     if (commands == null) return;
+    final sent = _composer.state.text;
     final outcome = await commands.selectPreviewItem(item);
-    if (outcome is CommandHandled && mounted) _composer.setText('');
+    if (outcome is CommandHandled && mounted) _clearIfUnchanged(sent);
   }
 
   void _acceptSuggestion([int? index]) {
@@ -554,22 +561,24 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
     final editing = _composer.state.isEditing;
     final commands = _commands;
     if (!editing && commands != null && _composer.state.block == null) {
-      final outcome = await commands.submit(_composer.state.text);
+      final sent = _composer.state.text;
+      final outcome = await commands.submit(sent);
       if (!mounted) return;
       switch (outcome) {
         case CommandNotHandled():
           break;
         case CommandHandled(:final restoreText):
-          _composer.setText('');
-          // Komenda się nie wykonała: wpisany tekst wraca, jeśli pole jest nadal puste.
-          if (restoreText != null && _composer.state.text.isEmpty) {
+          // Komenda się nie wykonała: wpisany tekst zostaje albo wraca do pustego pola.
+          if (restoreText == null) {
+            _clearIfUnchanged(sent);
+          } else if (_composer.state.text.isEmpty) {
             _composer.setText(restoreText);
           }
           return;
         case CommandClientAction(action: ClientCommandSend(:final text)):
           _composer.setText(text);
         case CommandClientAction(action: final ClientCommandOpenRoom room):
-          _composer.setText('');
+          _clearIfUnchanged(sent);
           widget.onOpenRoom?.call(room);
           return;
       }
