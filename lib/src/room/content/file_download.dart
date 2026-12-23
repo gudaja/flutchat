@@ -23,8 +23,9 @@ enum DownloadPhase { idle, downloading, done, failed }
 /// jak oryginał), bez postępu.
 ///
 /// Trwa do końca albo do przerwania przyciskiem: kafelek przewinięty poza ekran, inny obraz
-/// w podglądzie i zamknięty podgląd go nie przerywają. Widżety biorą je przez [of], więc
-/// kafelek i podgląd tego samego pliku pokazują ten sam postęp, także po powrocie.
+/// w podglądzie i zamknięty podgląd go nie przerywają. Widżety biorą je przez
+/// [FileDownload.of], więc kafelek i podgląd tego samego pliku pokazują ten sam postęp,
+/// także po powrocie.
 final class FileDownload extends ChangeNotifier {
   FileDownload({
     required this.media,

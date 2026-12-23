@@ -5,6 +5,7 @@ import 'package:flutchat/src/session/account.dart';
 import 'package:flutter/foundation.dart';
 import 'package:rc_core/md.dart';
 import 'package:rc_core/rc_core.dart';
+import 'package:rc_rest/rc_rest.dart';
 import 'package:rc_ui/rc_ui.dart';
 
 /// Konto, ustawienia i akcje wspólne dla części jednej wiadomości.
@@ -24,12 +25,14 @@ final class ContentEnv {
   Session get session => account.session;
 
   /// Adres do otwarcia: tylko http(s), mailto i tel; ścieżka bez hosta (np. `message_link`
-  /// cytatu) względem serwera. Null dla innych schematów.
+  /// cytatu) względem serwera, także gdy pliki idą przez CDN. Null dla innych schematów.
   String? safeLink(String link) {
     final text = normalizeMdUrl(link);
     final uri = Uri.tryParse(text);
     if (uri == null) return null;
-    if (!uri.hasScheme) return media.urls.file(text)?.toString();
+    if (!uri.hasScheme) {
+      return ServerMediaUrls(session.baseUrl).file(text)?.toString();
+    }
     return _schemes.contains(uri.scheme.toLowerCase()) ? text : null;
   }
 

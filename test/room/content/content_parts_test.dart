@@ -1,14 +1,21 @@
+import 'package:flutchat/src/media/account_media.dart';
+import 'package:flutchat/src/media/media_cache.dart';
 import 'package:flutchat/src/media/server_image.dart';
 import 'package:flutchat/src/room/content/code_highlight.dart';
 import 'package:flutchat/src/room/content/content_env.dart';
 import 'package:flutchat/src/room/content/image_attachment.dart';
 import 'package:flutchat/src/room/content/message_parts.dart';
+import 'package:flutchat/src/session/account.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_ui/rc_ui.dart';
 
+import '../../helpers/fakes.dart';
+import '../../helpers/media_fakes.dart';
+import '../../helpers/thread_fakes.dart';
 import 'harness.dart';
 
 Map<String, Object?> _t(String text) => {'type': 'PLAIN_TEXT', 'value': text};
@@ -136,6 +143,42 @@ void main() {
       expect(env.safeLink('javascript:alert(1)'), isNull);
       expect(env.safeLink('ftp://example.com/plik'), isNull);
       expect(env.safeLink('file:///etc/passwd'), isNull);
+    });
+
+    test('ścieżka bez hosta prowadzi na serwer, nie na CDN plików', () {
+      final api = MockRestApi();
+      when(() => api.session).thenReturn(testSession());
+      final account = Account(
+        api: api,
+        realtime: MockRealtime(),
+        data: FakeAccountRepository(),
+        threads: FakeThreadRepository(),
+        operations: FakeMessageOperations(),
+        emojiStore: FakeEmojiRepository(),
+        openMedia: () => AccountMedia(
+          session: api.session,
+          api: api,
+          settings: () =>
+              const ServerSettings({'CDN_PREFIX': 'https://cdn.example.com'}),
+          client: FakeMediaClient(),
+          cache: MemoryMediaCache(),
+          clearImages: () {},
+        ),
+      );
+      final env = ContentEnv(
+        account: account,
+        useRealName: false,
+        actions: h.actions,
+      );
+      // Pliki idą przez CDN, ale link do wiadomości to strona serwera.
+      expect(
+        account.media.urls.file('/file-upload/F1/a.txt')?.host,
+        'cdn.example.com',
+      );
+      expect(
+        env.safeLink('/channel/general?msg=m1'),
+        'https://chat.example.com/channel/general?msg=m1',
+      );
     });
 
     testWidgets('link z treści trafia do akcji tylko z dozwolonym schematem', (
