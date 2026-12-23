@@ -479,6 +479,16 @@ void main() {
       expect(location(tester).path, '/pokoj/dm');
     });
 
+    testWidgets('nieznana ścieżka (np. wpisana na web): lista pokoi', (
+      tester,
+    ) async {
+      // Bez obsługi go_router pokazuje surowy, angielski ekran „GoException…”.
+      store = MemorySessionStore([testSession()]);
+      await pumpApp(tester, initialLocation: '/invite/abc');
+      expect(find.textContaining('GoException'), findsNothing);
+      expect(location(tester).path, Routes.rooms);
+    });
+
     testWidgets('nieznany kanał: lista pokoi', (tester) async {
       store = MemorySessionStore([testSession()]);
       await pumpApp(tester, initialLocation: '/channel/brak');
