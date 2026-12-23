@@ -263,7 +263,8 @@ final class InAppBanner {
   int get hashCode => Object.hash(target, title, body, senderUsername);
 
   @override
-  String toString() => 'InAppBanner($target, "$title", "$body")';
+  // Bez tytułu i treści: obiekt może trafić do logu albo raportu błędu.
+  String toString() => 'InAppBanner($target)';
 }
 
 /// Lokalne (na tym urządzeniu) ustawienia powiadomień.

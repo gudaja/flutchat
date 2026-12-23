@@ -1,3 +1,5 @@
+import 'package:flutchat/src/notifications/notification_models.dart';
+import 'package:flutchat/src/notifications/notification_platform.dart';
 import 'package:flutchat/src/notifications/notification_text.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -68,5 +70,31 @@ void main() {
   test('ucinanie nie rozcina emoji', () {
     final out = notificationPlainText('😀😀😀😀', limit: 3);
     expect(out, '😀😀…');
+  });
+
+  test('opis obiektów do logów bez tytułu i treści', () {
+    const target = NotificationTarget(accountKey: 'konto', rid: 'r1');
+    final described = [
+      const SystemNotification(
+        id: 1,
+        title: 'Tajny pokój',
+        body: 'hasło to kot',
+        payload: '{}',
+      ),
+      const InAppBanner(
+        target: target,
+        title: 'Tajny pokój',
+        body: 'hasło to kot',
+      ),
+      const NotificationResponse(
+        payload: '{}',
+        actionId: replyActionId,
+        input: 'hasło to kot',
+      ),
+    ].map((o) => '$o');
+    for (final text in described) {
+      expect(text, isNot(contains('hasło')));
+      expect(text, isNot(contains('Tajny')));
+    }
   });
 }

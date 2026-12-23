@@ -93,7 +93,8 @@ final class SystemNotification {
 
   @override
   String toString() =>
-      'SystemNotification($id, "$title", "$body", cicho: $silent, odpowiedź: $allowReply)';
+      // Bez tytułu i treści: obiekt może trafić do logu albo raportu błędu.
+      'SystemNotification($id, cicho: $silent, odpowiedź: $allowReply)';
 }
 
 /// Id akcji szybkiej odpowiedzi.
