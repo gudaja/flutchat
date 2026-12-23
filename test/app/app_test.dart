@@ -296,6 +296,33 @@ void main() {
     expect(find.widgetWithText(RcButton, 'Zaloguj'), findsOneWidget);
   });
 
+  testWidgets(
+    'ograniczenie ruchu: ekrany wejścia zmieniają się bez przejścia',
+    (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      when(() => api.publicSettings(any())).thenAnswer(
+        (_) async =>
+            const ServerSettings({'Accounts_RegistrationForm': 'Public'}),
+      );
+      stubServer();
+      await pumpApp(tester);
+      await tester.enterText(entry('Adres serwera'), 'chat.example.com');
+      await tester.testTextInput.receiveAction(TextInputAction.go);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Załóż konto'));
+      await tester.pump();
+      await tester.pump();
+      // Bez przejścia poprzednia strona od razu znika z ekranu.
+      expect(find.widgetWithText(RcButton, 'Zaloguj'), findsNothing);
+      expect(find.widgetWithText(RcButton, 'Załóż konto'), findsOneWidget);
+    },
+  );
+
   testWidgets('bez zgody serwera nie ma linków rejestracji i resetu', (
     tester,
   ) async {

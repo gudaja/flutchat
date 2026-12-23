@@ -5,6 +5,7 @@ import 'package:flutchat/src/app/account_services.dart';
 import 'package:flutchat/src/app/account_switcher.dart';
 import 'package:flutchat/src/app/debug_direction.dart';
 import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/app/reduced_motion.dart';
 import 'package:flutchat/src/app/router.dart';
 import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/app/theme.dart';
@@ -218,15 +219,17 @@ class _FlutchatAppState extends State<FlutchatApp> {
     );
     final language = settings.languageCode;
     final deps = widget.dependencies;
+    final still = MediaQuery.disableAnimationsOf(context);
     return MaterialApp.router(
       onGenerateTitle: (context) => context.l10n.appTitle,
-      theme: themes.theme,
-      darkTheme: themes.darkTheme,
-      highContrastTheme: themes.highContrastTheme,
+      theme: reduceMotion(themes.theme, disableAnimations: still),
+      darkTheme: reduceMotion(themes.darkTheme, disableAnimations: still),
+      highContrastTheme: reduceMotion(
+        themes.highContrastTheme,
+        disableAnimations: still,
+      ),
       themeMode: themes.themeMode,
-      themeAnimationDuration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : kThemeAnimationDuration,
+      themeAnimationDuration: still ? Duration.zero : kThemeAnimationDuration,
       locale: language == null ? null : Locale(language),
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: const [
