@@ -1,0 +1,234 @@
+[
+ {
+  "text": "\n+4bar _***_ ...  \"  <t:10:00> __]**_ 👍🏽_*",
+  "msg": "\n+4bar _***_ ...  \"  <t:10:00> __]**_ 👍🏽_*",
+  "ts": "2026-12-23T03:30:02.854Z",
+  "md": [
+   {
+    "type": "LINE_BREAK"
+   },
+   {
+    "type": "PARAGRAPH",
+    "value": [
+     {
+      "type": "PLAIN_TEXT",
+      "value": "+4bar "
+     },
+     {
+      "type": "ITALIC",
+      "value": [
+       {
+        "type": "PLAIN_TEXT",
+        "value": "*"
+       },
+       {
+        "type": "BOLD",
+        "value": [
+         {
+          "type": "PLAIN_TEXT",
+          "value": "_ ...  \"  "
+         },
+         {
+          "type": "TIMESTAMP",
+          "value": {
+           "timestamp": "0",
+           "format": "t"
+          },
+          "fallback": [
+           21,
+           30
+          ]
+         },
+         {
+          "type": "PLAIN_TEXT",
+          "value": " __]"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "PLAIN_TEXT",
+      "value": " "
+     },
+     {
+      "type": "EMOJI",
+      "unicode": "👍🏽"
+     },
+     {
+      "type": "PLAIN_TEXT",
+      "value": "_*"
+     }
+    ]
+   }
+  ],
+  "found": "f6-markdown-przeglad: czas bez strefy (<t:gg:mm>) serwer zapisuje jako 0"
+ },
+ {
+  "text": " jaźń jaźń ñandú\tĄę\t日本語\na.b@localhost.museum <t:10:00:00:t> $$ $$ ™️ \\>) :) ",
+  "msg": " jaźń jaźń ñandú\tĄę\t日本語\na.b@localhost.museum <t:10:00:00:t> $$ $$ ™️ \\>) :) ",
+  "ts": "2026-12-23T03:29:57.053Z",
+  "md": [
+   {
+    "type": "PARAGRAPH",
+    "value": [
+     {
+      "type": "PLAIN_TEXT",
+      "value": " jaźń jaźń ñandú\tĄę\t日本語"
+     }
+    ]
+   },
+   {
+    "type": "PARAGRAPH",
+    "value": [
+     {
+      "type": "PLAIN_TEXT",
+      "value": "a.b@localhost.museum "
+     },
+     {
+      "type": "TIMESTAMP",
+      "value": {
+       "timestamp": "0",
+       "format": "t"
+      },
+      "fallback": [
+       45,
+       59
+      ]
+     },
+     {
+      "type": "PLAIN_TEXT",
+      "value": " $$ $$ "
+     },
+     {
+      "type": "EMOJI",
+      "unicode": "™️"
+     },
+     {
+      "type": "PLAIN_TEXT",
+      "value": " \\>) "
+     },
+     {
+      "type": "EMOJI",
+      "value": {
+       "type": "PLAIN_TEXT",
+       "value": ":)"
+      },
+      "shortCode": "slight_smile"
+     },
+     {
+      "type": "PLAIN_TEXT",
+      "value": " "
+     }
+    ]
+   }
+  ],
+  "found": "f6-markdown-przeglad: czas bez strefy (<t:gg:mm>) serwer zapisuje jako 0"
+ },
+ {
+  "text": "<t:10:00:00>\r\n2) http://a-b.museum/a,b\" _  日本語\n2) 中文\n2) mailto:rocket.xn--p1ai/[x]\t***foo  日本語***",
+  "msg": "<t:10:00:00>\r\n2) http://a-b.museum/a,b\" _  日本語\n2) 中文\n2) mailto:rocket.xn--p1ai/[x]\t***foo  日本語***",
+  "ts": "2026-12-23T03:29:48.925Z",
+  "md": [
+   {
+    "type": "PARAGRAPH",
+    "value": [
+     {
+      "type": "TIMESTAMP",
+      "value": {
+       "timestamp": "0",
+       "format": "t"
+      },
+      "fallback": [
+       0,
+       12
+      ]
+     },
+     {
+      "type": "PLAIN_TEXT",
+      "value": "\r"
+     }
+    ]
+   },
+   {
+    "type": "PARAGRAPH",
+    "value": [
+     {
+      "type": "PLAIN_TEXT",
+      "value": "2) "
+     },
+     {
+      "type": "LINK",
+      "value": {
+       "src": {
+        "type": "PLAIN_TEXT",
+        "value": "http://a-b.museum/a,b"
+       },
+       "label": [
+        {
+         "type": "PLAIN_TEXT",
+         "value": "http://a-b.museum/a,b"
+        }
+       ]
+      }
+     },
+     {
+      "type": "PLAIN_TEXT",
+      "value": "\" _  日本語"
+     }
+    ]
+   },
+   {
+    "type": "PARAGRAPH",
+    "value": [
+     {
+      "type": "PLAIN_TEXT",
+      "value": "2) 中文"
+     }
+    ]
+   },
+   {
+    "type": "PARAGRAPH",
+    "value": [
+     {
+      "type": "PLAIN_TEXT",
+      "value": "2) mailto:"
+     },
+     {
+      "type": "LINK",
+      "value": {
+       "src": {
+        "type": "PLAIN_TEXT",
+        "value": "//rocket.xn--p1ai/[x]"
+       },
+       "label": [
+        {
+         "type": "PLAIN_TEXT",
+         "value": "rocket.xn--p1ai/[x]"
+        }
+       ]
+      }
+     },
+     {
+      "type": "PLAIN_TEXT",
+      "value": "\t*"
+     },
+     {
+      "type": "BOLD",
+      "value": [
+       {
+        "type": "PLAIN_TEXT",
+        "value": "foo  日本語"
+       }
+      ]
+     },
+     {
+      "type": "PLAIN_TEXT",
+      "value": "*"
+     }
+    ]
+   }
+  ],
+  "found": "f6-markdown-przeglad: czas bez strefy (<t:gg:mm>) serwer zapisuje jako 0"
+ }
+]

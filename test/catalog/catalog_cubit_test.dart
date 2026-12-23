@@ -86,6 +86,54 @@ void main() {
     expect(rest.directoryCalls, hasLength(2));
   });
 
+  test('następna strona w czasie opóźnienia wyszukiwania czeka', () async {
+    final cubit = await start();
+    cubit.setText('kanal1');
+    await cubit.loadMore();
+    // Strona nowego zapytania doklejona do wyników starego mieszałaby listy.
+    expect(rest.directoryCalls, hasLength(1));
+    expect(cubit.state.entries, hasLength(20));
+    clock.advance(const Duration(milliseconds: 300));
+    await pumpEventQueue();
+    expect(rest.directoryCalls.last.text, 'kanal1');
+    expect(rest.directoryCalls.last.offset, 0);
+  });
+
+  test(
+    'przesunięcie wyników między stronami: bez duplikatów i pętli',
+    () async {
+      final cubit = await start();
+      expect(cubit.state.entries, hasLength(20));
+      // Na serwerze przybyło 20 pokoi przed już pobranymi: następna strona to same powtórki.
+      final rooms = [
+        for (var i = 100; i < 120; i++) _room(i),
+        for (var i = 0; i < 30; i++) _room(i),
+      ];
+      rest.onDirectory = (type, text, sort, offset, count) => (
+        entries: rooms.skip(offset).take(count).toList(),
+        total: rooms.length,
+      );
+      await cubit.loadMore();
+      await cubit.loadMore();
+      final ids = cubit.state.entries.map((e) => e.id).toList();
+      expect(ids.toSet(), hasLength(ids.length), reason: 'bez powtórek');
+      expect(ids, hasLength(30));
+      expect(rest.directoryCalls.map((c) => c.offset), [0, 20, 40]);
+      expect(cubit.state.hasMore, isFalse);
+    },
+  );
+
+  test('pusta strona kończy listę mimo nieaktualnej liczby wyników', () async {
+    final cubit = await start();
+    // Pokoje usunięte między stronami: serwer podaje jeszcze starą liczbę.
+    rest.onDirectory = (type, text, sort, offset, count) =>
+        (entries: const <DirectoryEntry>[], total: 30);
+    await cubit.loadMore();
+    expect(cubit.state.hasMore, isFalse);
+    await cubit.loadMore();
+    expect(rest.directoryCalls, hasLength(2));
+  });
+
   test('spóźniona odpowiedź na stare zapytanie jest pomijana', () async {
     final slow = Completer<DirectoryPage>();
     final cubit = await start();

@@ -374,9 +374,9 @@ abstract interface class RcRestApi {
 
   /// `users.updateOwnBasicInfo`; zwraca profil po zmianie.
   ///
-  /// Kod metody `password` (SHA-256 hasła) i `totp` idzie w polu `currentPassword` ciała:
-  /// serwer sprawdza go pierwszą włączoną metodą użytkownika (TOTP), a bez niej hasłem. Dzięki
-  /// temu działa także w przeglądarce. Kod e-mail idzie nagłówkami.
+  /// Kod każdej metody (SHA-256 hasła, TOTP, e-mail) idzie w polu `currentPassword` ciała:
+  /// serwer sprawdza go pierwszą włączoną metodą użytkownika (TOTP, potem e-mail), a bez nich
+  /// hasłem, czyli metodą, o którą prosił. Dzięki temu działa także w przeglądarce.
   Future<UserProfile> updateProfile(
     ProfileChange change, {
     TwoFactorCode? twoFactor,

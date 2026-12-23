@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
 # Działa na komputerze agentów w tmux (uruchamia go zlec.sh): agent -> ewentualne wznowienie -> testy -> jedna naprawa -> testy.
-# przebieg.sh <nazwa> <model> <max-tur> <commit-bazowy>
+# przebieg.sh <nazwa> <model> <max-tur> <commit-bazowy|wznow>   wznow: ostatnia sesja zadania, ten sam worktree
 set -u
 N=$1 M=$2 T=$3 BASE=$4
 A=~/flutchat-agents W=$A/wt/$N L=$A/logi/$N.log SID=
 export PATH=$HOME/.local/bin:$HOME/fvm/versions/3.50.3/bin:$PATH
 cd "$W" || exit 1
+if [ "$BASE" = wznow ]; then
+  BASE=$(git merge-base HEAD origin/rozwoj) || exit 1
+  SID=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["session_id"])' "$(ls -t "$A/logi/$N".*.json | head -1)") || exit 1
+  sed -i 's/^KONIEC/(wcześniej) KONIEC/' "$L"
+fi
 
 krok() { # krok <etykieta> <tury> <plik promptu>
   local j=$A/logi/$N.$1.json args=()
@@ -32,10 +37,11 @@ testy() {
   local e=$?; echo "== $(date +%T) testy: kod $e" >>"$L"; return $e
 }
 
-krok realizacja "$T" "$A/zlecenia/$N.md"
+W2=60
+if [ -n "$SID" ]; then W2=$T; else krok realizacja "$T" "$A/zlecenia/$N.md"; fi
 if ! zakonczone && [ -n "$SID" ]; then
   echo "Kontynuuj $N od miejsca przerwania. Dokończ najważniejsze, zapisz raport i zrób commit GOTOWE $N albo NIE GOTOWE $N: powód." >"$A/zlecenia/$N.dalej.md"
-  krok wznowienie 60 "$A/zlecenia/$N.dalej.md"
+  krok wznowienie "$W2" "$A/zlecenia/$N.dalej.md"
 fi
 testy; TE=$?
 if [ $TE -ne 0 ] && [ -n "$SID" ]; then

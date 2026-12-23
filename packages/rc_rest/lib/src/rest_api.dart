@@ -8,7 +8,7 @@ import 'package:rc_rest/src/urls.dart';
 /// [RcRestApi] na dio dla jednej zalogowanej sesji.
 ///
 /// Uwierzytelnia nagłówkami `X-User-Id` i `X-Auth-Token`. Tokenu nie ma w adresach ani w komunikatach błędów.
-class DioRestApi implements RcRestApi {
+class DioRestApi implements RcRestApi, RcCommandsApi, RcUiKitApi {
   /// [dio] pozwala podać własnego klienta (np. z atrapą adaptera w testach). Bez niego powstaje nowy.
   ///
   /// `onUnauthorized` wywołuje się przy każdym odrzuceniu tokenu poza [logout]; wyjątek i tak leci dalej.
@@ -1063,6 +1063,84 @@ class DioRestApi implements RcRestApi {
       () => InviteRoom.fromJson(json['room']! as Json),
     );
   }
+
+  // --- f6-markdown-komendy: komendy slash i UiKit -------------------------------------
+  //
+  // Metody kontraktów [RcCommandsApi] i [RcUiKitApi] (osobnych od [RcRestApi], żeby nie
+  // zmieniać atrap w innych pakietach). Każde z tych żądań serwer odrzuca przy 429 przed
+  // wykonaniem, więc ponowienie po limicie (jak w całej klasie) nie wykonuje komendy dwa razy.
+
+  /// `commands.list`. Gdy serwer nie załadował jeszcze aplikacji, odpowiada bez listy
+  /// i z `appsLoaded: false`.
+  @override
+  Future<SlashCommandPage> commands({int offset = 0, int count = 50}) async {
+    const endpoint = 'commands.list';
+    final json = await _get(endpoint, _page(count, offset));
+    return _parse(endpoint, () {
+      final commands = [
+        for (final item in _list(json['commands']))
+          if (item['command'] is String) SlashCommand.fromJson(item),
+      ];
+      return (
+        commands: commands,
+        total: (json['total'] as num?)?.toInt() ?? offset + commands.length,
+        appsLoaded: json['appsLoaded'] != false,
+      );
+    });
+  }
+
+  @override
+  Future<void> runCommand(SlashCommandCall call) =>
+      _post('commands.run', call.toJson());
+
+  @override
+  Future<CommandPreview?> commandPreview(
+    String command,
+    String params,
+    String roomId,
+  ) async {
+    const endpoint = 'commands.preview';
+    final json = await _get(endpoint, {
+      'command': command,
+      'params': params,
+      'roomId': roomId,
+    });
+    return _parse(endpoint, () {
+      final preview = json['preview'];
+      return preview is Json ? CommandPreview.fromJson(preview) : null;
+    });
+  }
+
+  @override
+  Future<void> runCommandPreview(
+    SlashCommandCall call,
+    CommandPreviewItem item,
+  ) => _post('commands.preview', {
+    ...call.toJson(),
+    'previewItem': item.toJson(),
+  });
+
+  /// `POST /api/apps/ui.interaction/<appId>` (poza `/api/v1`).
+  @override
+  Future<UiKitServerInteraction?> sendBlockAction(
+    UiKitBlockAction action, {
+    required String triggerId,
+  }) async {
+    if (!isValidUiKitAppId(action.appId)) {
+      throw ArgumentError.value(action.appId, 'appId');
+    }
+    final json = await _call(
+      'POST',
+      serverUri(session.baseUrl, [
+        'api',
+        'apps',
+        'ui.interaction',
+        action.appId,
+      ]),
+      body: action.toJson(triggerId),
+    );
+    return UiKitServerInteraction.fromJson(json);
+  }
 }
 
 // --- Profil, 2FA, katalog i zaproszenia (zadanie f5-profil) --------------------------------
@@ -1075,22 +1153,19 @@ extension on DioRestApi {
     return _parse('me', () => UserProfile.fromJson(json));
   }
 
-  /// Kod hasła i TOTP w `currentPassword` (działa bez nagłówków, także w przeglądarce), kod
-  /// e-mail w nagłówkach. Po udanej zmianie profil z `me`: odpowiedź serwera nie ma usług
-  /// (`services`), więc nie wiadomo by z niej, czy konto ma hasło i 2FA.
+  /// Każdy kod w `currentPassword`, bez nagłówków `x-2fa-*`, których CORS serwera nie
+  /// przepuszcza: serwer sprawdza to pole pierwszą włączoną metodą użytkownika (TOTP, potem
+  /// e-mail), a bez nich hasłem, czyli tą samą metodą, o którą prosił w
+  /// [RcTwoFactorRequiredException]. Po udanej zmianie profil z `me`: odpowiedź serwera nie
+  /// ma usług (`services`), więc nie wiadomo by z niej, czy konto ma hasło i 2FA.
   Future<UserProfile> _updateProfile(
     ProfileChange change,
     TwoFactorCode? twoFactor,
   ) async {
-    final inBody = switch (twoFactor?.method) {
-      TwoFactorMethod.password || TwoFactorMethod.totp => twoFactor!.code,
-      _ => null,
-    };
     await _call(
       'POST',
       apiUri(session.baseUrl, 'users.updateOwnBasicInfo'),
-      body: change.toJson(currentPassword: inBody),
-      twoFactor: inBody == null ? twoFactor : null,
+      body: change.toJson(currentPassword: twoFactor?.code),
     );
     return _profile();
   }

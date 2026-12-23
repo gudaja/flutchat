@@ -145,8 +145,9 @@ final class TwoFactorState {
 ///
 /// Włączenie TOTP i wyłączenie kodów e-mail serwer chroni drugim składnikiem bez pamiętania
 /// wcześniejszej weryfikacji, więc obie kończą się zwykle [TwoFactorState.secondFactor]
-/// (hasło, a przy włączonym 2FA kod). Ten sam składnik idzie potem do potwierdzenia TOTP
-/// (`users.validateTotp` też go żąda); poza tym cubit go nie pamięta. Sekretu i kodów
+/// (hasło, a przy włączonym 2FA kod). Hasło idzie potem także do potwierdzenia TOTP
+/// (`users.validateTotp` też żąda składnika); kod e-mail jest jednorazowy, więc o kolejny
+/// serwer prosi sam. Poza tym cubit składnika nie pamięta. Sekretu i kodów
 /// zapasowych nie zapisuje ani nie loguje: są tylko w stanie, do [cancelEnrollment] albo
 /// [acknowledgeCodes].
 ///
@@ -173,8 +174,14 @@ class TwoFactorCubit extends Cubit<TwoFactorState> {
   /// Operacja czekająca na drugi składnik i jej kod z aplikacji.
   ({TwoFactorAction action, String code})? _pending;
 
-  /// Drugi składnik podany przy włączaniu TOTP, do potwierdzenia kodem.
+  /// Hasło (jako skrót) podane przy włączaniu TOTP, do potwierdzenia kodem. Tylko hasło:
+  /// kod e-mail serwer zużywa przy pierwszym użyciu, a powtórzony liczyłby się jako zła
+  /// próba (`Accounts_TwoFactorAuthentication_Max_Invalid_Email_Code_Attempts`).
   TwoFactorCode? _enrollment;
+
+  /// Numer bieżącego włączania TOTP: [cancelEnrollment] i [close] go zmieniają, więc
+  /// odpowiedź przerwanego włączania nie pokazuje sekretu ani nie zapamiętuje składnika.
+  var _enrollmentGeneration = 0;
 
   /// Numer bieżącego odczytu: starszy odczyt nie nadpisuje nowszego.
   var _generation = 0;
@@ -185,10 +192,24 @@ class TwoFactorCubit extends Cubit<TwoFactorState> {
     try {
       final profile = await _rest.profile();
       if (isClosed || generation != _generation) return;
+      // TOTP włączone gdzie indziej (inne urządzenie, sekret innego włączania): to włączanie
+      // już się nie uda, a sekret i hasło nie są potrzebne.
+      final stale =
+          profile.totpEnabled &&
+          state.setup != null &&
+          state.busy != TwoFactorAction.verifyTotp;
+      if (stale) {
+        _enrollment = null;
+        _enrollmentGeneration++;
+        if (_pending?.action == TwoFactorAction.verifyTotp) _pending = null;
+      }
       emit(
         state.copyWith(
           status: TwoFactorStatus.ready,
           profile: profile,
+          setup: stale ? () => null : null,
+          invalidCode: stale ? false : null,
+          secondFactor: stale && _pending == null ? () => null : null,
           remainingCodes: profile.totpEnabled ? null : () => null,
           failure: state.status == TwoFactorStatus.failed ? () => null : null,
         ),
@@ -240,6 +261,7 @@ class TwoFactorCubit extends Cubit<TwoFactorState> {
   /// Przerywa włączanie TOTP (sekret znika ze stanu; serwer i tak go nie włączy bez kodu).
   void cancelEnrollment() {
     _enrollment = null;
+    _enrollmentGeneration++;
     if (_pending?.action == TwoFactorAction.verifyTotp) _pending = null;
     emit(
       state.copyWith(
@@ -311,11 +333,21 @@ class TwoFactorCubit extends Cubit<TwoFactorState> {
         failure: () => null,
       ),
     );
+    final enrollment = _enrollmentGeneration;
+    // Włączanie przerwane w trakcie żądania: bez sekretu, prośby o składnik i błędu kodu.
+    // Udane potwierdzenie i tak pokazuje kody, bo serwer już włączył TOTP.
+    bool cancelled() =>
+        (action == TwoFactorAction.enableTotp ||
+            action == TwoFactorAction.verifyTotp) &&
+        enrollment != _enrollmentGeneration;
     try {
       switch (action) {
         case TwoFactorAction.enableTotp:
           final setup = await _rest.enableTotp(twoFactor: twoFactor);
-          _enrollment = twoFactor;
+          if (isClosed) return;
+          if (cancelled()) return _done();
+          _enrollment = null;
+          _remember(twoFactor);
           _done(setup: () => setup);
         case TwoFactorAction.verifyTotp:
           final codes = await _rest.verifyTotp(code, twoFactor: twoFactor);
@@ -343,6 +375,9 @@ class TwoFactorCubit extends Cubit<TwoFactorState> {
       }
     } on RcTwoFactorRequiredException catch (error) {
       if (isClosed) return;
+      if (cancelled()) return _done();
+      // Serwer odrzucił zapamiętane hasło (np. zmienione w trakcie): nie powtarzać go.
+      if (action == TwoFactorAction.verifyTotp) _enrollment = null;
       _pending = (action: action, code: code);
       emit(
         state.copyWith(
@@ -352,8 +387,11 @@ class TwoFactorCubit extends Cubit<TwoFactorState> {
       );
     } on RcException catch (error) {
       if (isClosed) return;
+      if (cancelled()) return _done();
       if (error is RcApiException &&
           error.code == ProfileErrorCodes.invalidTotp) {
+        // Drugi składnik przeszedł, zły był tylko kod z aplikacji.
+        if (action == TwoFactorAction.verifyTotp) _remember(twoFactor);
         _done(invalidCode: true);
         return;
       }
@@ -388,12 +426,21 @@ class TwoFactorCubit extends Cubit<TwoFactorState> {
     );
   }
 
+  /// Zapamiętuje składnik do potwierdzenia TOTP, jeśli to hasło i serwer je przyjął.
+  void _remember(TwoFactorCode? twoFactor) {
+    if (twoFactor == null) return;
+    _enrollment = twoFactor.method == TwoFactorMethod.password
+        ? twoFactor
+        : null;
+  }
+
   static String _clean(String code) => code.replaceAll(RegExp(r'\s'), '');
 
   @override
   Future<void> close() async {
     _pending = null;
     _enrollment = null;
+    _enrollmentGeneration++;
     await _events?.cancel();
     await _settings?.cancel();
     return super.close();

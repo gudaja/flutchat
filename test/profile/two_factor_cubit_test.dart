@@ -123,6 +123,161 @@ void main() {
     expect(cubit.state.canEnableTotp, isTrue);
   });
 
+  test(
+    'przerwanie w trakcie startTotp: sekret nie wraca, hasło nie zostaje',
+    () async {
+      var gate = Completer<void>();
+      rest.twoFactorHandlers['enableTotp'] = (_, code) async {
+        if (code == null && !gate.isCompleted) {
+          throw twoFactorRequired(TwoFactorMethod.password);
+        }
+        await gate.future;
+        return const TotpSetup(secret: 'SEKRET', url: 'otpauth://totp/x');
+      };
+      final cubit = await ready();
+      await cubit.startTotp();
+      final confirming = cubit.confirmSecondFactor('haslo');
+      await pumpEventQueue();
+      expect(cubit.state.busy, TwoFactorAction.enableTotp);
+      cubit.cancelEnrollment();
+      gate.complete();
+      await confirming;
+      expect(cubit.state.setup, isNull, reason: 'przerwane: bez sekretu');
+      expect(cubit.state.busy, isNull);
+      expect(cubit.state.canEnableTotp, isTrue);
+
+      // Następne włączenie nie dostaje hasła z przerwanego.
+      await cubit.startTotp();
+      expect(cubit.state.setup, isNotNull);
+      await cubit.verifyTotp('123456');
+      final verify = rest.twoFactorCalls.lastWhere(
+        (c) => c.value.startsWith('verifyTotp'),
+      );
+      expect(verify.value, 'verifyTotp:123456');
+      expect(verify.twoFactor, isNull);
+
+      // Odpowiedź po zamknięciu też niczego nie zostawia.
+      gate = Completer<void>();
+      rest.twoFactorHandlers['enableTotp'] = (_, code) async {
+        await gate.future;
+        return const TotpSetup(secret: 'S2', url: 'otpauth://totp/y');
+      };
+      rest.current = testProfile;
+      await cubit.refresh();
+      final starting = cubit.startTotp();
+      await pumpEventQueue();
+      await cubit.close();
+      gate.complete();
+      await starting;
+      expect(cubit.state.setup, isNull);
+    },
+  );
+
+  test(
+    'kod e-mail jest jednorazowy: potwierdzenie TOTP nie powtarza zużytego',
+    () async {
+      // Jak serwer: kod e-mail działa raz, zły kod liczy się do limitu prób.
+      final used = <String>{};
+      var invalidAttempts = 0;
+      void checkEmail(TwoFactorCode? code) {
+        if (code == null) throw twoFactorRequired(TwoFactorMethod.email);
+        if (code.method != TwoFactorMethod.email || !used.add(code.code)) {
+          invalidAttempts++;
+          throw twoFactorRequired(TwoFactorMethod.email, invalid: true);
+        }
+      }
+
+      rest
+        ..current = const UserProfile(
+          id: 'u1',
+          username: 'anna',
+          emails: [UserEmail('a@b.c', verified: true)],
+          emailTwoFactorEnabled: true,
+        )
+        ..twoFactorHandlers['enableTotp'] = (_, code) {
+          checkEmail(code);
+          return const TotpSetup(secret: 'S', url: 'otpauth://totp/x');
+        }
+        ..twoFactorHandlers['verifyTotp'] = (_, code) {
+          checkEmail(code);
+          return ['k'];
+        };
+      final cubit = await ready();
+      await cubit.startTotp();
+      await cubit.confirmSecondFactor('111111');
+      expect(cubit.state.setup, isNotNull);
+
+      await cubit.verifyTotp('123456');
+      expect(cubit.state.secondFactor?.method, TwoFactorMethod.email);
+      expect(cubit.state.secondFactor?.invalidCode, isFalse);
+      expect(invalidAttempts, 0);
+      await cubit.confirmSecondFactor('222222');
+      expect(cubit.state.backupCodes, ['k']);
+      expect(invalidAttempts, 0);
+    },
+  );
+
+  test(
+    'hasło podane ponownie przy potwierdzeniu TOTP zastępuje stare',
+    () async {
+      var password = 'stare';
+      void checkPassword(TwoFactorCode? code) {
+        if (code == null) throw twoFactorRequired(TwoFactorMethod.password);
+        if (code != TwoFactorCode.password(password)) {
+          throw twoFactorRequired(TwoFactorMethod.password, invalid: true);
+        }
+      }
+
+      rest
+        ..twoFactorHandlers['enableTotp'] = (_, code) {
+          checkPassword(code);
+          return const TotpSetup(secret: 'S', url: 'otpauth://totp/x');
+        }
+        ..twoFactorHandlers['verifyTotp'] = (totpCode, code) {
+          checkPassword(code);
+          if (totpCode != '123456') {
+            throw const RcApiException(
+              'bad',
+              code: ProfileErrorCodes.invalidTotp,
+            );
+          }
+          return ['k'];
+        };
+      final cubit = await ready();
+      await cubit.startTotp();
+      await cubit.confirmSecondFactor('stare');
+      // Hasło zmienione na innym urządzeniu w trakcie włączania.
+      password = 'nowe';
+      await cubit.verifyTotp('000000');
+      expect(cubit.state.secondFactor?.method, TwoFactorMethod.password);
+      await cubit.confirmSecondFactor('nowe');
+      expect(cubit.state.invalidCode, isTrue, reason: 'zły kod z aplikacji');
+      await cubit.verifyTotp('123456');
+      expect(cubit.state.secondFactor, isNull);
+      expect(cubit.state.backupCodes, ['k']);
+    },
+  );
+
+  test('TOTP włączone na innym urządzeniu kończy włączanie tutaj', () async {
+    final cubit = await ready();
+    await cubit.startTotp();
+    expect(cubit.state.setup, isNotNull);
+    rest.current = const UserProfile(
+      id: 'u1',
+      username: 'anna',
+      totpEnabled: true,
+    );
+    events.add(const OwnUserChanged({'services.totp.enabled': true}));
+    await pumpEventQueue();
+    expect(cubit.state.totpEnabled, isTrue);
+    expect(cubit.state.setup, isNull);
+    await cubit.verifyTotp('123456');
+    expect(
+      rest.twoFactorCalls.where((c) => c.value.startsWith('verify')),
+      isEmpty,
+    );
+  });
+
   group('z włączonym TOTP', () {
     setUp(() {
       rest.current = const UserProfile(
