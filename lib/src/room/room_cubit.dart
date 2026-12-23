@@ -556,7 +556,7 @@ class RoomCubit extends Cubit<RoomState> implements ComposerTarget {
       // Strona bez widocznych wiadomości (np. same ukryte systemowe) nie zmienia osi, więc
       // oś nie poprosi o następną, choć jej góra nadal jest widoczna.
       if (more &&
-          !identical(_messages, messages) &&
+          !listEquals(_messages, messages) &&
           listEquals(state.items, items)) {
         await loadOlder();
       }
