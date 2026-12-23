@@ -345,6 +345,17 @@ class E2eClient implements RoomHost {
         local = null;
         localKeys = null;
       }
+      if (local != null &&
+          local.randomPassword != null &&
+          (server.publicKey == null || server.privateKey == null)) {
+        // Losowego hasła nikt nie zapisał, a serwer nie ma kluczy: reset na innym urządzeniu
+        // (albo nieudany pierwszy zapis). Stara para nie wraca na serwer, bo cofnęłaby reset;
+        // nowa, jak w kliencie web, który przy wylogowaniu przez reset usuwa klucze lokalne.
+        log('start: serwer bez kluczy, lokalne z niezapisanym hasłem');
+        await step(_store.delete());
+        local = null;
+        localKeys = null;
+      }
       if (local == null && server.privateKey != null) {
         _setState(E2eState.enterPassword);
         return;

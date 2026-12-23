@@ -172,6 +172,24 @@ void main() {
     expect((await store.read())!.publicKey, other.publicKey);
   });
 
+  test('reset na innym urządzeniu przy niezapisanym losowym haśle: nowe klucze, stare nie wracają na serwer', () async {
+    // Losowe hasło niezapisane, więc po odrzuceniu tokenu klucze zostają na urządzeniu.
+    final store = MemoryE2eKeyStore();
+    final first = fakeClient(server, 'alice', store: store);
+    await first.start();
+    expect(first.state, E2eState.savePassword);
+    final old = server.keys['alice']!.publicKey;
+    // Reset w innym kliencie: serwer nie ma już kluczy (i wylogował sesje).
+    server.keys.remove('alice');
+
+    final client = fakeClient(server, 'alice', store: store);
+    await client.start();
+    expect(client.state, E2eState.savePassword);
+    final now = server.keys['alice']!.publicKey;
+    expect(now, isNot(old));
+    expect((await store.read())!.publicKey, now);
+  });
+
   test(
     'wyścig zapisu kluczy z innym urządzeniem: bierze klucze z serwera',
     () async {
