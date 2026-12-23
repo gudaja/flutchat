@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -343,5 +344,54 @@ void main() {
       await cubit.check(Uri.parse('https://a.pl'));
       expect(cubit.state.status, VersionSupportStatus.supported);
     });
+
+    test(
+      'zmiana konta: spóźniony wynik poprzedniego serwera nie nadpisuje nowego '
+      '(przegląd f7)',
+      () async {
+        final api = _GatedInfoApi();
+        final cubit = ServerSupportCubit(
+          ServerSupportChecker(api: api, clock: () => now),
+        );
+        addTearDown(cubit.close);
+        final slow = Uri.parse('https://stary.pl');
+        final fast = Uri.parse('https://nowy.pl');
+        final first = cubit.check(slow);
+        final second = cubit.check(fast);
+        // Nowy serwer nie ma listy (brak ostrzeżenia), stary ma wersję po końcu wsparcia.
+        api.gates[fast]!.complete({'version': '9.1.2', 'success': true});
+        await second;
+        expect(cubit.state, VersionSupport.unknown);
+        api.gates[slow]!.complete({...info, 'version': '1.0.0'});
+        await first;
+        expect(cubit.state, VersionSupport.unknown);
+      },
+    );
+
+    test(
+      'nowe sprawdzenie najpierw czyści baner poprzedniego serwera',
+      () async {
+        final api = _GatedInfoApi();
+        final cubit = ServerSupportCubit(
+          ServerSupportChecker(api: api, clock: () => now),
+        );
+        addTearDown(cubit.close);
+        final old = Uri.parse('https://stary.pl');
+        final pending = cubit.check(old);
+        api.gates[old]!.complete({...info, 'version': '1.0.0'});
+        await pending;
+        expect(cubit.state.status, VersionSupportStatus.unsupported);
+        unawaited(cubit.check(Uri.parse('https://nowy.pl')));
+        expect(cubit.state, VersionSupport.unknown);
+      },
+    );
   });
+}
+
+class _GatedInfoApi extends FakeExternalAuthApi {
+  final gates = <Uri, Completer<Json>>{};
+
+  @override
+  Future<Json> serverInfo(Uri baseUrl) =>
+      (gates[baseUrl] = Completer<Json>()).future;
 }

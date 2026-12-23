@@ -64,9 +64,16 @@ class ServerSupportCubit extends Cubit<VersionSupport> {
   ServerSupportCubit(this._checker) : super(VersionSupport.unknown);
 
   final ServerSupportChecker _checker;
+  int _check = 0;
 
+  /// Sprawdza [baseUrl] (po wejściu na konto i po każdej zmianie konta). Baner poprzedniego
+  /// serwera znika od razu, a spóźniony wynik wcześniejszego sprawdzenia jest pomijany.
   Future<void> check(Uri baseUrl) async {
+    final number = ++_check;
+    if (!isClosed && state != VersionSupport.unknown) {
+      emit(VersionSupport.unknown);
+    }
     final result = await _checker.check(baseUrl);
-    if (!isClosed) emit(result);
+    if (!isClosed && number == _check) emit(result);
   }
 }
