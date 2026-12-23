@@ -1151,6 +1151,162 @@ abstract class AppLocalizations {
   /// **'Spoiler, naciśnij, aby odsłonić'**
   String get messageBodySpoiler;
 
+  /// No description provided for @contentDownload.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pobierz'**
+  String get contentDownload;
+
+  /// No description provided for @contentDownloadCancel.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przerwij pobieranie'**
+  String get contentDownloadCancel;
+
+  /// No description provided for @contentDownloading.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pobieranie…'**
+  String get contentDownloading;
+
+  /// No description provided for @contentDownloadProgress.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pobieranie… {percent}%'**
+  String contentDownloadProgress(int percent);
+
+  /// No description provided for @contentDownloadDone.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zapisano'**
+  String get contentDownloadDone;
+
+  /// No description provided for @contentDownloadFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się pobrać pliku.'**
+  String get contentDownloadFailed;
+
+  /// No description provided for @contentImageFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się wczytać obrazu.'**
+  String get contentImageFailed;
+
+  /// No description provided for @contentImageRetry.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wczytaj ponownie'**
+  String get contentImageRetry;
+
+  /// No description provided for @contentCollapse.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zwiń'**
+  String get contentCollapse;
+
+  /// No description provided for @contentExpand.
+  ///
+  /// In pl, this message translates to:
+  /// **'Rozwiń'**
+  String get contentExpand;
+
+  /// No description provided for @contentLinkPreview.
+  ///
+  /// In pl, this message translates to:
+  /// **'Podgląd linku'**
+  String get contentLinkPreview;
+
+  /// No description provided for @contentGoToMessage.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przejdź do wiadomości'**
+  String get contentGoToMessage;
+
+  /// No description provided for @contentViewerPosition.
+  ///
+  /// In pl, this message translates to:
+  /// **'{index} z {count}'**
+  String contentViewerPosition(int index, int count);
+
+  /// No description provided for @contentViewerPrevious.
+  ///
+  /// In pl, this message translates to:
+  /// **'Poprzedni obraz'**
+  String get contentViewerPrevious;
+
+  /// No description provided for @contentViewerNext.
+  ///
+  /// In pl, this message translates to:
+  /// **'Następny obraz'**
+  String get contentViewerNext;
+
+  /// No description provided for @contentReactedBy.
+  ///
+  /// In pl, this message translates to:
+  /// **'Reakcja {emoji}: {names}'**
+  String contentReactedBy(String emoji, String names);
+
+  /// No description provided for @contentReactionYou.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ty'**
+  String get contentReactionYou;
+
+  /// No description provided for @contentReactionNames.
+  ///
+  /// In pl, this message translates to:
+  /// **'{first} i {last}'**
+  String contentReactionNames(String first, String last);
+
+  /// No description provided for @contentReactionMore.
+  ///
+  /// In pl, this message translates to:
+  /// **'{names} i {count, plural, one{jeszcze {count} osoba} few{jeszcze {count} osoby} many{jeszcze {count} osób} other{jeszcze {count} osoby}}'**
+  String contentReactionMore(String names, int count);
+
+  /// No description provided for @contentViewThread.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zobacz wątek'**
+  String get contentViewThread;
+
+  /// No description provided for @contentThreadReplies.
+  ///
+  /// In pl, this message translates to:
+  /// **'{count, plural, one{{count} odpowiedź} few{{count} odpowiedzi} many{{count} odpowiedzi} other{{count} odpowiedzi}}'**
+  String contentThreadReplies(int count);
+
+  /// No description provided for @contentFollowThread.
+  ///
+  /// In pl, this message translates to:
+  /// **'Obserwuj wątek'**
+  String get contentFollowThread;
+
+  /// No description provided for @contentUnfollowThread.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przestań obserwować wątek'**
+  String get contentUnfollowThread;
+
+  /// No description provided for @contentViewDiscussion.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zobacz dyskusję'**
+  String get contentViewDiscussion;
+
+  /// No description provided for @contentDiscussionMessages.
+  ///
+  /// In pl, this message translates to:
+  /// **'{count, plural, =0{Brak wiadomości} one{{count} wiadomość} few{{count} wiadomości} many{{count} wiadomości} other{{count} wiadomości}}'**
+  String contentDiscussionMessages(int count);
+
+  /// No description provided for @contentWithTime.
+  ///
+  /// In pl, this message translates to:
+  /// **'{text}, {time}'**
+  String contentWithTime(String text, String time);
+
   /// No description provided for @typingOne.
   ///
   /// In pl, this message translates to:

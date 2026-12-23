@@ -1,0 +1,222 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/media/account_media.dart';
+import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:rc_core/rc_core.dart';
+import 'package:rc_ui/rc_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+// Ikony w jednym miejscu: później może je zastąpić font ikon Rocket.Chat.
+abstract final class _Icons {
+  static const download = RcIcons.download;
+  static const cancel = RcIcons.cross;
+}
+
+enum DownloadPhase { idle, downloading, done, failed }
+
+/// Pobieranie jednego pliku z wiadomości: okno zapisu systemu, potem treść strumieniem,
+/// z postępem i przerwaniem. Na web przeglądarka pobiera plik z linku (z tokenem w adresie,
+/// jak oryginał), bez postępu.
+///
+/// Trwa do końca albo do przerwania przyciskiem: kafelek przewinięty poza ekran, inny obraz
+/// w podglądzie i zamknięty podgląd go nie przerywają. Widżety biorą je przez
+/// [FileDownload.of], więc kafelek i podgląd tego samego pliku pokazują ten sam postęp,
+/// także po powrocie.
+final class FileDownload extends ChangeNotifier {
+  FileDownload({
+    required this.media,
+    required this.link,
+    required this.fileName,
+    this.mimeType,
+  });
+
+  /// Wspólne pobieranie [link] na koncie [media].
+  factory FileDownload.of(
+    AccountMedia media,
+    String link, {
+    required String fileName,
+    String? mimeType,
+  }) {
+    final shared = _shared[media] ??= {};
+    if (shared[link]?.target case final existing?) return existing;
+    final created = FileDownload(
+      media: media,
+      link: link,
+      fileName: fileName,
+      mimeType: mimeType,
+    );
+    shared
+      ..removeWhere((_, ref) => ref.target == null)
+      ..[link] = WeakReference(created);
+    return created;
+  }
+
+  /// Słabe odwołania: nieużywane pobieranie znika z ostatnim widżetem, a trwające trzyma
+  /// przy życiu jego [start].
+  static final _shared = Expando<Map<String, WeakReference<FileDownload>>>();
+
+  final AccountMedia media;
+
+  /// `title_link` (albo inny adres pliku) z załącznika.
+  final String link;
+  final String fileName;
+  final String? mimeType;
+
+  DownloadPhase phase = DownloadPhase.idle;
+  int received = 0;
+  int? total;
+  RcCancelToken? _cancel;
+
+  /// Postęp 0–1; null, gdy serwer nie podał rozmiaru.
+  double? get progress {
+    final all = total;
+    return all == null || all <= 0 ? null : (received / all).clamp(0, 1);
+  }
+
+  bool get available => media.urls.file(link) != null;
+
+  void _set(DownloadPhase value) {
+    phase = value;
+    notifyListeners();
+  }
+
+  Future<void> start() async {
+    final url = media.urls.file(link);
+    if (url == null || phase == DownloadPhase.downloading) return;
+    if (kIsWeb) {
+      await launchUrl(media.urls.withCredentials(url, media.session));
+      return;
+    }
+    final cancel = _cancel = RcCancelToken();
+    try {
+      final saved = await _save(_body(url, cancel));
+      _set(saved == null ? DownloadPhase.idle : DownloadPhase.done);
+    } on RcCancelledException {
+      _set(DownloadPhase.idle);
+    } on Object {
+      _set(cancel.isCancelled ? DownloadPhase.idle : DownloadPhase.failed);
+    }
+  }
+
+  void cancel() => _cancel?.cancel();
+
+  /// Treść pobierana dopiero, gdy okno zapisu po nią sięgnie (po wyborze miejsca).
+  Stream<Uint8List> _body(Uri url, RcCancelToken cancel) async* {
+    received = 0;
+    total = null;
+    _set(DownloadPhase.downloading);
+    final response = await media.client.open(url, cancel: cancel);
+    total = response.length;
+    await for (final chunk in response.body.takeWhile(
+      (_) => !cancel.isCancelled,
+    )) {
+      received += chunk.length;
+      notifyListeners();
+      yield chunk is Uint8List ? chunk : Uint8List.fromList(chunk);
+    }
+    if (cancel.isCancelled) {
+      throw RcCancelledException('GET ${url.path}: przerwano');
+    }
+  }
+
+  Future<Uri?> _save(Stream<Uint8List> data) async {
+    final mime = mimeType ?? 'application/octet-stream';
+    if (FilePicker.supportsSaveFileFromStream) {
+      return FilePicker.saveFileFromStream(
+        fileName: fileName,
+        data: data,
+        mimeType: mime,
+      );
+    }
+    // Bez zapisu strumieniem okno potrzebuje od razu całej treści.
+    final bytes = BytesBuilder(copy: false);
+    await data.forEach(bytes.add);
+    return FilePicker.saveFile(
+      fileName: fileName,
+      bytes: bytes.takeBytes(),
+      mimeType: mime,
+    );
+  }
+}
+
+/// Stan pobierania jednym wierszem; null, gdy nic się nie dzieje.
+String? downloadStatusText(AppLocalizations l10n, FileDownload download) =>
+    switch (download.phase) {
+      DownloadPhase.idle => null,
+      DownloadPhase.downloading => switch (download.progress) {
+        final p? => l10n.contentDownloadProgress((p * 100).floor()),
+        null => l10n.contentDownloading,
+      },
+      DownloadPhase.done => l10n.contentDownloadDone,
+      DownloadPhase.failed => l10n.contentDownloadFailed,
+    };
+
+/// Przycisk pobrania, w trakcie pobierania przerwania.
+class DownloadButton extends StatelessWidget {
+  const DownloadButton({
+    required this.download,
+    this.size = RcIconButtonSize.normal,
+    super.key,
+  });
+
+  final FileDownload download;
+  final RcIconButtonSize size;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return ListenableBuilder(
+      listenable: download,
+      builder: (context, _) => download.phase == DownloadPhase.downloading
+          ? RcIconButton(
+              icon: _Icons.cancel,
+              semanticLabel: l10n.contentDownloadCancel,
+              size: size,
+              onPressed: download.cancel,
+            )
+          : RcIconButton(
+              icon: _Icons.download,
+              semanticLabel: l10n.contentDownload,
+              size: size,
+              onPressed: download.available ? download.start : null,
+            ),
+    );
+  }
+}
+
+/// Pasek postępu pobierania (na dole karty pliku); bez pobierania nie zajmuje miejsca.
+class DownloadProgressBar extends StatelessWidget {
+  const DownloadProgressBar({required this.download, super.key});
+
+  final FileDownload download;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = RcColors.of(context);
+    final m = RcMetrics.of(context);
+    return ListenableBuilder(
+      listenable: download,
+      builder: (context, _) {
+        if (download.phase != DownloadPhase.downloading) {
+          return const SizedBox.shrink();
+        }
+        return SizedBox(
+          height: m.borderMedium,
+          child: ColoredBox(
+            color: c.strokeExtraLight,
+            child: FractionallySizedBox(
+              alignment: AlignmentDirectional.centerStart,
+              // Bez rozmiaru pliku pasek jest pełny: widać, że coś trwa.
+              widthFactor: download.progress ?? 1,
+              child: ColoredBox(color: c.primary.background),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}

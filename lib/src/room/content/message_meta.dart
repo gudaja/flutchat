@@ -1,0 +1,202 @@
+import 'dart:async';
+
+import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/emoji/emoji_catalog.dart';
+import 'package:flutchat/src/emoji/emoji_catalog_cubit.dart';
+import 'package:flutchat/src/message_lists/message_list_cubit.dart';
+import 'package:flutchat/src/room/content/content_env.dart';
+import 'package:flutchat/src/room/text/date_texts.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:rc_core/rc_core.dart';
+import 'package:rc_ui/rc_ui.dart';
+
+// Ikony w jednym miejscu: później może je zastąpić font ikon Rocket.Chat.
+abstract final class _Icons {
+  static const discussion = RcIcons.discussion;
+}
+
+/// Ile osób z nazwy w podpowiedzi reakcji; reszta jako liczba.
+const _maxReactionNames = 10;
+
+/// Reakcje wiadomości; null, gdy nikt nie zareagował.
+Widget? messageReactions(Message message, ContentEnv env) {
+  final reactions = [
+    for (final MapEntry(key: code, value: reaction)
+        in message.reactions.entries)
+      if (code.trim().isNotEmpty && reaction.usernames.isNotEmpty)
+        (code: code, usernames: {...reaction.usernames}.toList()),
+  ];
+  if (reactions.isEmpty) return null;
+  return _Reactions(messageId: message.id, reactions: reactions, env: env);
+}
+
+class _Reactions extends StatelessWidget {
+  const _Reactions({
+    required this.messageId,
+    required this.reactions,
+    required this.env,
+  });
+
+  final String messageId;
+  final List<({String code, List<String> usernames})> reactions;
+  final ContentEnv env;
+
+  /// „Reakcja tada: Ty, bob i alice”: ja pierwszy, potem w kolejności serwera.
+  static String label(
+    AppLocalizations l10n,
+    String code,
+    List<String> usernames,
+    String me,
+  ) {
+    final names = [
+      if (usernames.contains(me)) l10n.contentReactionYou,
+      for (final name in usernames)
+        if (name != me) name,
+    ];
+    final shown = names.take(_maxReactionNames).toList();
+    final rest = names.length - shown.length;
+    final String list;
+    if (rest > 0) {
+      list = l10n.contentReactionMore(shown.join(', '), rest);
+    } else if (shown.length == 1) {
+      list = shown.single;
+    } else {
+      list = l10n.contentReactionNames(
+        shown.sublist(0, shown.length - 1).join(', '),
+        shown.last,
+      );
+    }
+    // Nazwa bez dwukropków: „Reakcja tada: Ty i bob”, nie „:tada::”.
+    final name = code.replaceAll(RegExp(r'^:|:$'), '');
+    return l10n.contentReactedBy(name, list);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final me = env.session.me.username;
+    final add = env.actions.onAddReaction;
+    return BlocBuilder<EmojiCatalogCubit, EmojiCatalog>(
+      bloc: env.account.emoji,
+      builder: (context, catalog) => RcReactionBar(
+        reactions: [
+          for (final r in reactions)
+            RcReaction(
+              shortCode: r.code,
+              count: r.usernames.length,
+              label: label(l10n, r.code, r.usernames, me),
+              mine: r.usernames.contains(me),
+            ),
+        ],
+        onToggle: (r) => env.actions.onReaction(messageId, r.shortCode),
+        onAdd: add == null ? null : () => add(messageId),
+        addLabel: l10n.messageTileAddReaction,
+        emojiResolver: emojiResolverFor(catalog, env.media),
+      ),
+    );
+  }
+}
+
+/// Podsumowanie wątku pod jego pierwszą wiadomością; null, gdy nie ma odpowiedzi.
+Widget? messageThread(Message message, ContentEnv env) =>
+    message.threadCount <= 0 || message.isThreadReply
+    ? null
+    : _ThreadSummary(message: message, env: env);
+
+/// Liczba z czasem ostatniej aktywności (jak na liście pokoi).
+String _withTime(AppLocalizations l10n, String text, DateTime? at) => at == null
+    ? text
+    : l10n.contentWithTime(
+        text,
+        roomListTimeText(l10n, at, now: DateTime.now()),
+      );
+
+class _ThreadSummary extends StatelessWidget {
+  const _ThreadSummary({required this.message, required this.env});
+
+  final Message message;
+  final ContentEnv env;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final open = env.actions.onOpenThread;
+    final following = message.threadParticipants.contains(env.session.userId);
+    return RcThreadSummaryRow(
+      openLabel: l10n.contentViewThread,
+      onOpen: open == null ? null : () => open(message.id),
+      repliesLabel: _withTime(
+        l10n,
+        l10n.contentThreadReplies(message.threadCount),
+        message.threadLastReplyAt,
+      ),
+      following: following,
+      followLabel: following
+          ? l10n.contentUnfollowThread
+          : l10n.contentFollowThread,
+      // Stan wraca z serwera razem z wiadomością; nieudana zmiana zostawia poprzedni.
+      onToggleFollow: open == null
+          ? null
+          : () => unawaited(
+              env.account.threads
+                  .setFollowing(message.id, following: !following)
+                  .catchError((Object _) {}),
+            ),
+    );
+  }
+}
+
+/// Kafelek dyskusji utworzonej w pokoju (`discussion-created`); null dla innych wiadomości.
+Widget? messageDiscussion(Message message, ContentEnv env) =>
+    switch (DiscussionTileData.of(message)) {
+      final data? => _DiscussionTile(data: data, env: env),
+      null => null,
+    };
+
+class _DiscussionTile extends StatelessWidget {
+  const _DiscussionTile({required this.data, required this.env});
+
+  final DiscussionTileData data;
+  final ContentEnv env;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final c = RcColors.of(context);
+    final m = RcMetrics.of(context);
+    final t = RcTypography.of(context);
+    return Wrap(
+      spacing: m.threadSummaryGap,
+      runSpacing: m.spacing(4),
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        RcButton(
+          onPressed: () => env.actions.onRoomMention(data.discussionRid),
+          variant: RcButtonVariant.secondary,
+          size: RcButtonSize.small,
+          child: Text(l10n.contentViewDiscussion),
+        ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(_Icons.discussion, size: m.iconSize, color: c.fontDefault),
+            SizedBox(width: m.spacing(4)),
+            Flexible(
+              child: Text(
+                _withTime(
+                  l10n,
+                  l10n.contentDiscussionMessages(data.messageCount),
+                  data.lastMessageAt,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: t.micro.copyWith(color: c.fontDefault),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}

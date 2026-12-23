@@ -683,6 +683,119 @@ class AppLocalizationsEn extends AppLocalizations {
   String get messageBodySpoiler => 'Spoiler, press to reveal';
 
   @override
+  String get contentDownload => 'Download';
+
+  @override
+  String get contentDownloadCancel => 'Cancel download';
+
+  @override
+  String get contentDownloading => 'Downloading…';
+
+  @override
+  String contentDownloadProgress(int percent) {
+    return 'Downloading… $percent%';
+  }
+
+  @override
+  String get contentDownloadDone => 'Saved';
+
+  @override
+  String get contentDownloadFailed => 'Couldn\'t download the file.';
+
+  @override
+  String get contentImageFailed => 'Couldn\'t load the image.';
+
+  @override
+  String get contentImageRetry => 'Reload';
+
+  @override
+  String get contentCollapse => 'Collapse';
+
+  @override
+  String get contentExpand => 'Expand';
+
+  @override
+  String get contentLinkPreview => 'Link preview';
+
+  @override
+  String get contentGoToMessage => 'Go to message';
+
+  @override
+  String contentViewerPosition(int index, int count) {
+    return '$index of $count';
+  }
+
+  @override
+  String get contentViewerPrevious => 'Previous image';
+
+  @override
+  String get contentViewerNext => 'Next image';
+
+  @override
+  String contentReactedBy(String emoji, String names) {
+    return '$names reacted with $emoji';
+  }
+
+  @override
+  String get contentReactionYou => 'You';
+
+  @override
+  String contentReactionNames(String first, String last) {
+    return '$first and $last';
+  }
+
+  @override
+  String contentReactionMore(String names, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count others',
+      one: '$count other',
+    );
+    return '$names and $_temp0';
+  }
+
+  @override
+  String get contentViewThread => 'View thread';
+
+  @override
+  String contentThreadReplies(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count replies',
+      one: '$count reply',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get contentFollowThread => 'Follow thread';
+
+  @override
+  String get contentUnfollowThread => 'Unfollow thread';
+
+  @override
+  String get contentViewDiscussion => 'View discussion';
+
+  @override
+  String contentDiscussionMessages(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count messages',
+      one: '$count message',
+      zero: 'No messages',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String contentWithTime(String text, String time) {
+    return '$text, $time';
+  }
+
+  @override
   String typingOne(String name) {
     return '$name is typing…';
   }

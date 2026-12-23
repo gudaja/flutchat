@@ -34,6 +34,7 @@ dependencies:
   rc_realtime: any
   rc_rest: any
   rc_ui: any
+  re_highlight: ^0.0.3
   shared_preferences: ^2.5.6
   tray_manager: ^0.9.2
   url_launcher: ^6.3.3
