@@ -1050,6 +1050,40 @@ void main() {
     });
   });
 
+  group('przypięcie z innej sesji', () {
+    test(
+      'wiadomość systemowa message_pinned uzupełnia otwarty pokój',
+      () async {
+        h = Harness();
+        h.server.addRoom('r1');
+        final a = h.server.post('r1', 'a');
+        await h.connect();
+        await h.messages.openRoom('r1');
+        // Jak serwer 9.1.2: przypięta wiadomość zmienia się bez zdarzenia, przychodzi tylko
+        // wiadomość systemowa, która nie wskazuje przypiętej.
+        h.server.messages[a.id] = a.copyWith(
+          pinned: true,
+          updatedAt: h.server.tickAfter(a.updatedAt),
+        );
+        final now = h.server.tick();
+        final pinnedNotice = Message(
+          id: 'sys-pin',
+          rid: 'r1',
+          text: '',
+          ts: now,
+          updatedAt: now,
+          author: other,
+          systemType: 'message_pinned',
+        );
+        h.server.messages[pinnedNotice.id] = pinnedNotice;
+        h.realtime.emit(MessageChanged(pinnedNotice));
+        await h.idle();
+        final timeline = await h.messages.watchTimeline('r1').first;
+        expect(timeline.singleWhere((m) => m.id == a.id).pinned, isTrue);
+      },
+    );
+  });
+
   group('historia', () {
     setUp(() async {
       h = Harness(

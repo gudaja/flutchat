@@ -240,6 +240,9 @@ class SyncEngine {
               await store.upsertMessages([current]);
             }
         }
+        if (message.systemType == 'message_pinned') {
+          _resyncOpenRoom(message.rid);
+        }
       case MessageDeleted(:final rid, :final id):
         await store.tombstone(rid, [id]);
       case MessagesDeleted(:final rid, :final ids) when ids.isNotEmpty:
@@ -281,6 +284,24 @@ class SyncEngine {
       default:
         break;
     }
+  }
+
+  /// Przypięcie z innej sesji: serwer zmienia przypiętą wiadomość bez zdarzenia, a wiadomość
+  /// systemowa jej nie wskazuje, więc otwarty pokój pobiera zmiany od znacznika.
+  void _resyncOpenRoom(String rid) {
+    if (!_openCounts.containsKey(rid) || !isConnected) {
+      return;
+    }
+    final epoch = _epoch;
+    unawaited(
+      track(() async {
+        try {
+          await _syncRoom(rid, epoch, force: true);
+        } on Object catch (error, stackTrace) {
+          _failed(epoch, error, stackTrace);
+        }
+      }),
+    );
   }
 
   // --- Uzupełnianie przez REST ---
