@@ -805,5 +805,38 @@
     }
   },
   "directoryStartConversation": "Rozpocznij rozmowę",
-  "directoryOpenFailed": "Nie udało się otworzyć rozmowy."
+  "directoryOpenFailed": "Nie udało się otworzyć rozmowy.",
+  "composerPlaceholder": "Wiadomość do {room}",
+  "@composerPlaceholder": {
+    "placeholders": {
+      "room": {
+        "type": "String"
+      }
+    }
+  },
+  "composerSend": "Wyślij",
+  "composerSendFailed": "Nie udało się wysłać wiadomości.",
+  "composerEditing": "Edytowanie wiadomości",
+  "composerEditingHint": "Esc anuluje · Enter zapisuje",
+  "composerToolbar": "Formatowanie",
+  "composerMoreFormatting": "Więcej formatowania",
+  "composerBold": "Pogrubienie",
+  "composerItalic": "Kursywa",
+  "composerStrike": "Przekreślenie",
+  "composerInlineCode": "Kod w tekście",
+  "composerCodeBlock": "Blok kodu",
+  "composerBulletedList": "Lista punktowana",
+  "composerNumberedList": "Lista numerowana",
+  "composerLink": "Link",
+  "composerCounter": "{length} / {max}",
+  "@composerCounter": {
+    "placeholders": {
+      "length": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  }
 }

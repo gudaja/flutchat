@@ -812,4 +812,56 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get directoryOpenFailed => 'Could not open the conversation.';
+
+  @override
+  String composerPlaceholder(String room) {
+    return 'Message $room';
+  }
+
+  @override
+  String get composerSend => 'Send';
+
+  @override
+  String get composerSendFailed => 'Could not send the message.';
+
+  @override
+  String get composerEditing => 'Editing message';
+
+  @override
+  String get composerEditingHint => 'Esc to cancel · Enter to save';
+
+  @override
+  String get composerToolbar => 'Formatting';
+
+  @override
+  String get composerMoreFormatting => 'More formatting';
+
+  @override
+  String get composerBold => 'Bold';
+
+  @override
+  String get composerItalic => 'Italic';
+
+  @override
+  String get composerStrike => 'Strikethrough';
+
+  @override
+  String get composerInlineCode => 'Inline code';
+
+  @override
+  String get composerCodeBlock => 'Code block';
+
+  @override
+  String get composerBulletedList => 'Bulleted list';
+
+  @override
+  String get composerNumberedList => 'Numbered list';
+
+  @override
+  String get composerLink => 'Link';
+
+  @override
+  String composerCounter(int length, int max) {
+    return '$length / $max';
+  }
 }
