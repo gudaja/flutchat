@@ -1,0 +1,293 @@
+// E2E-01: klucze użytkownika, hasło E2E, nowe urządzenie, zmiana hasła, reset, stany.
+
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:rc_core/rc_core.dart';
+import 'package:rc_e2ee/rc_e2ee.dart';
+import 'package:rc_e2ee/src/codec.dart';
+import 'package:rc_e2ee/src/crypto.dart';
+import 'package:test/test.dart';
+
+import 'support/clients.dart';
+import 'support/fake_server.dart';
+
+void main() {
+  late FakeE2eServer server;
+
+  setUp(() => server = FakeE2eServer());
+
+  test(
+    'pierwsze uruchomienie: nowe klucze, losowe hasło, zapis v2 na serwerze',
+    () async {
+      final store = MemoryE2eKeyStore();
+      final client = fakeClient(server, 'alice', store: store);
+      final states = <E2eState>[];
+      client.states.listen(states.add);
+      await client.start();
+
+      expect(states, [E2eState.loadingKeys, E2eState.savePassword]);
+      expect(client.isReady, isTrue);
+      final password = client.passwordToSave!;
+      expect(password.split(' '), hasLength(12));
+
+      final keys = server.keys['alice']!;
+      final stored = jsonDecode(keys.privateKey!) as Json;
+      expect(
+        stored.keys,
+        containsAll(['iv', 'ciphertext', 'salt', 'iterations']),
+      );
+      expect(stored['iterations'], 100000);
+      expect(stored['salt'], startsWith('v2:alice:'));
+      expect(decodeBase64(stored['iv']! as String), hasLength(12));
+      expect((jsonDecode(keys.publicKey!) as Json)['alg'], 'RSA-OAEP-256');
+
+      // Klucz na serwerze odszyfrowuje się losowym hasłem.
+      final private = await decryptPrivateKey(
+        keys.privateKey!,
+        password,
+        'alice',
+      );
+      expect((jsonDecode(private) as Json)['d'], isA<String>());
+      expect((await store.read())!.randomPassword, password);
+
+      await client.confirmPasswordSaved();
+      expect(client.state, E2eState.ready);
+      expect(client.passwordToSave, isNull);
+      expect((await store.read())!.randomPassword, isNull);
+    },
+  );
+
+  test('wyłączone na serwerze albo bez secure context: disabled', () async {
+    final off = fakeClient(server, 'alice', settings: const E2eSettings());
+    await off.start();
+    expect(off.state, E2eState.disabled);
+
+    final insecure = E2eClient(
+      api: server.api('alice'),
+      store: MemoryE2eKeyStore(),
+      secureContext: false,
+    );
+    await insecure.start();
+    expect(insecure.state, E2eState.disabled);
+    expect(server.keys, isEmpty);
+  });
+
+  test('nowe urządzenie: hasło, złe hasło nie zmienia stanu', () async {
+    final (first, password) = await readyClient(server, 'alice');
+    final store = MemoryE2eKeyStore();
+    final second = fakeClient(server, 'alice', store: store);
+    await second.start();
+    expect(second.state, E2eState.enterPassword);
+    expect(second.isReady, isFalse);
+
+    await expectLater(
+      second.enterPassword('zupełnie złe'),
+      throwsA(isA<E2eWrongPasswordException>()),
+    );
+    expect(second.state, E2eState.enterPassword);
+
+    await second.enterPassword(password);
+    expect(second.state, E2eState.ready);
+    expect((await store.read())!.publicKey, server.keys['alice']!.publicKey);
+    expect(first.isReady, isTrue);
+  });
+
+  test('zmiana hasła: stare przestaje działać, nowe działa', () async {
+    final (client, old) = await readyClient(server, 'alice');
+    await client.changePassword('nowe haslo E2E');
+    final device = fakeClient(server, 'alice');
+    await device.start();
+    await expectLater(
+      device.enterPassword(old),
+      throwsA(isA<E2eWrongPasswordException>()),
+    );
+    await device.enterPassword('nowe haslo E2E');
+    expect(device.state, E2eState.ready);
+  });
+
+  test('zmiana hasła w stanie savePassword kończy go', () async {
+    final client = fakeClient(server, 'alice');
+    await client.start();
+    expect(client.state, E2eState.savePassword);
+    await client.changePassword('moje haslo');
+    expect(client.state, E2eState.ready);
+    expect(client.passwordToSave, isNull);
+  });
+
+  test('hasło spoza Latin-1 odrzucone przed wysłaniem', () async {
+    final (client, _) = await readyClient(server, 'alice');
+    final before = server.keys['alice']!.privateKey;
+    await expectLater(
+      client.changePassword('zażółć'),
+      throwsA(isA<E2eInvalidPasswordException>()),
+    );
+    expect(server.keys['alice']!.privateKey, before);
+  });
+
+  test(r'odczyt klucza zapisanego w starym formacie v1 ($binary)', () async {
+    final pair = await UserKeyPair.generate();
+    // Zapis v1 jak stary klient web: PBKDF2(sól = userId, 1000), AES-256-CBC, iv ‖ ct.
+    final derived = await pbkdf2Sha256(
+      latin1Bytes('stare'),
+      latin1Bytes('bob'),
+      1000,
+    );
+    final iv = randomBytes(16);
+    final ct = await aesCbcEncrypt(
+      derived,
+      iv,
+      latin1Bytes(pair.privateKeyJwk),
+    );
+    server.keys['bob'] = E2eUserKeys(
+      publicKey: pair.publicKey,
+      privateKey: jsonEncode({
+        r'$binary': base64.encode(Uint8List.fromList([...iv, ...ct])),
+      }),
+    );
+    final client = fakeClient(server, 'bob');
+    await client.start();
+    expect(client.state, E2eState.enterPassword);
+    await client.enterPassword('stare');
+    expect(client.state, E2eState.ready);
+  });
+
+  test('lokalne klucze nieaktualne po resecie na innym urządzeniu', () async {
+    final store = MemoryE2eKeyStore();
+    await readyClient(server, 'alice', store: store);
+    // Inne urządzenie zresetowało klucze i zapisało nowe.
+    final other = await UserKeyPair.generate();
+    server.keys['alice'] = E2eUserKeys(
+      publicKey: other.publicKey,
+      privateKey: jsonEncode(
+        await encryptPrivateKey(other.privateKeyJwk, 'inne', 'alice'),
+      ),
+    );
+    final client = fakeClient(server, 'alice', store: store);
+    await client.start();
+    expect(client.state, E2eState.enterPassword);
+    expect(await store.read(), isNull);
+    await client.enterPassword('inne');
+    expect((await store.read())!.publicKey, other.publicKey);
+  });
+
+  test(
+    'wyścig zapisu kluczy z innym urządzeniem: bierze klucze z serwera',
+    () async {
+      final api = server.api('alice');
+      // Drugie urządzenie zapisuje klucze między fetchMyKeys a setUserPublicAndPrivateKeys.
+      final other = await UserKeyPair.generate();
+      final stored = jsonEncode(
+        await encryptPrivateKey(other.privateKeyJwk, 'drugie', 'alice'),
+      );
+      var injected = false;
+      final racing = _RacingApi(api, () {
+        if (injected) return;
+        injected = true;
+        server.keys['alice'] = E2eUserKeys(
+          publicKey: other.publicKey,
+          privateKey: stored,
+        );
+      });
+      final c = fakeClient(server, 'alice', api: racing);
+      await c.start();
+      expect(c.state, E2eState.enterPassword);
+      await c.enterPassword('drugie');
+      expect(c.state, E2eState.ready);
+    },
+  );
+
+  test('błąd sieci przy starcie: stan error, ponowny start działa', () async {
+    final api = server.api('alice')..offline = true;
+    final client = fakeClient(server, 'alice', api: api);
+    await client.start();
+    expect(client.state, E2eState.error);
+    api.offline = false;
+    await client.start();
+    expect(client.state, E2eState.savePassword);
+  });
+
+  test('reset kluczy: wymaga hasła konta, kasuje klucze, potem nowe', () async {
+    final store = MemoryE2eKeyStore();
+    final (client, _) = await readyClient(server, 'alice', store: store);
+    final oldPublic = server.keys['alice']!.publicKey;
+    await expectLater(
+      client.resetKeys(),
+      throwsA(isA<RcTwoFactorRequiredException>()),
+    );
+    expect(client.isReady, isTrue);
+    await client.resetKeys(twoFactor: TwoFactorCode.password('haslo konta'));
+    expect(client.state, E2eState.notStarted);
+    expect(server.keys['alice'], isNull);
+    expect(await store.read(), isNull);
+
+    await client.start();
+    expect(client.state, E2eState.savePassword);
+    expect(server.keys['alice']!.publicKey, isNot(oldPublic));
+  });
+
+  test('wylogowanie usuwa klucze z urządzenia', () async {
+    final store = MemoryE2eKeyStore();
+    final (client, _) = await readyClient(server, 'alice', store: store);
+    await client.stop();
+    expect(client.state, E2eState.disabled);
+    expect(await store.read(), isNull);
+  });
+
+  test('hasło i klucz prywatny nie trafiają do logów, wyjątków ani toString', () async {
+    final log = <String>[];
+    final store = MemoryE2eKeyStore();
+    final (client, password) = await readyClient(
+      server,
+      'alice',
+      store: store,
+      log: log,
+    );
+    final local = (await store.read())!;
+    final d = (jsonDecode(local.privateKey) as Json)['d']! as String;
+
+    final device = fakeClient(server, 'alice', log: log);
+    await device.start();
+    Object? error;
+    try {
+      await device.enterPassword('$password-zle');
+    } on E2eException catch (e) {
+      error = e;
+    }
+    final texts = [
+      ...log,
+      '$error',
+      '$client',
+      '$local',
+      '$store',
+      '${server.keys['alice']}',
+      '${await UserKeyPair.load(publicKey: local.publicKey, privateKey: local.privateKey)}',
+    ];
+    for (final text in texts) {
+      expect(text, isNot(contains(password)));
+      expect(text, isNot(contains(d)));
+    }
+  });
+}
+
+/// Wywołuje [beforeSet] tuż przed zapisem kluczy (symulacja wyścigu dwóch urządzeń).
+final class _RacingApi extends FakeE2eApi {
+  _RacingApi(FakeE2eApi inner, this.beforeSet)
+    : super(inner.server, inner.userId);
+
+  final void Function() beforeSet;
+
+  @override
+  Future<void> setUserKeys({
+    required String publicKey,
+    required String privateKey,
+    bool force = false,
+  }) {
+    beforeSet();
+    return super.setUserKeys(
+      publicKey: publicKey,
+      privateKey: privateKey,
+      force: force,
+    );
+  }
+}

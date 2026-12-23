@@ -7,7 +7,8 @@
 # (ostrzeżenia i infa są błędem) i testy każdego pakietu (pakiet główny oraz
 # członkowie pub workspace z sekcji `workspace:` w głównym pubspec.yaml).
 # Pakiety Fluttera testuje `flutter test`, czysto dartowe `dart test`.
-# Testy z tagami `live` i `golden` są domyślnie pomijane.
+# Testy z tagami `live`, `live-e2e` i `golden` są domyślnie pomijane. Testy `live-e2e`
+# (serwer z E2EE) same się pomijają bez zmiennej RC_E2E_URL.
 #
 # Wynik: tabela krok/wynik/czas, pełny log tylko kroków z błędem.
 # Kod wyjścia: 0 gdy wszystko OK, 1 gdy którykolwiek krok zawiódł, 2 przy złych
@@ -149,7 +150,7 @@ do_analyze() {
 }
 
 exclude_tags=()
-((live)) || exclude_tags+=(live)
+((live)) || exclude_tags+=(live live-e2e)
 ((golden)) || exclude_tags+=(golden)
 
 do_test() {

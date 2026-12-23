@@ -326,9 +326,16 @@ final class E2eRoomSession {
   Future<List<E2eSuggestedGroupKey>> encryptForUsers(
     List<E2eUserPublicKey> users,
   ) async {
+    if (!isReady) return const [];
+    return _encryptForUsers(users);
+  }
+
+  Future<List<E2eSuggestedGroupKey>> _encryptForUsers(
+    List<E2eUserPublicKey> users,
+  ) async {
     final key = _key;
     final id = keyId;
-    if (key == null || id == null || !isReady) return const [];
+    if (key == null || id == null) return const [];
     final out = <E2eSuggestedGroupKey>[];
     for (final user in users) {
       if (user.userId == _host.userId) continue;
@@ -365,7 +372,8 @@ final class E2eRoomSession {
     try {
       final users = await _host.api.usersOfRoomWithoutKey(rid);
       if (users.isEmpty) return;
-      final keys = await encryptForUsers(users);
+      // Także w trakcie tworzenia klucza (stan `creatingKeys`), jak w kliencie web.
+      final keys = await _encryptForUsers(users);
       if (keys.isEmpty) return;
       await _host.api.provideSuggestedGroupKeys({rid: keys});
     } on Object catch (error) {
