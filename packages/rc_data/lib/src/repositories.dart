@@ -47,9 +47,17 @@ class SyncedRoomRepository implements RoomRepository {
   final RcRestApi _rest;
   final SubscriptionOverlay _overlay;
 
-  /// Ukryte pokoje też, bo nakładka może je właśnie otwierać; filtr po nałożeniu zmian.
+  /// Nic przed pierwszym pobraniem listy z serwera: pusta baza nowego konta to brak danych,
+  /// a nie brak pokoi.
   @override
-  Stream<List<RoomEntry>> watchRooms() =>
+  Stream<List<RoomEntry>> watchRooms() => _store
+      .watchRoomListSynced()
+      .firstWhere((synced) => synced)
+      .asStream()
+      .asyncExpand((_) => _rooms());
+
+  /// Ukryte pokoje też, bo nakładka może je właśnie otwierać; filtr po nałożeniu zmian.
+  Stream<List<RoomEntry>> _rooms() =>
       overlaidEntries(_store.watchRoomEntries(includeHidden: true), _overlay)
           .map(
             (entries) =>

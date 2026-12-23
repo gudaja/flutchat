@@ -10,6 +10,10 @@ abstract final class MarkKeys {
   static const subscriptions = 'subscriptions';
   static const rooms = 'rooms';
 
+  /// Lista pokoi pobrana z serwera co najmniej raz. Wcześniej pusta baza nie znaczy, że
+  /// konto nie ma pokoi.
+  static const roomListSynced = 'roomListSynced';
+
   /// Dolna granica głównej osi pokoju: najstarsza wiadomość pobranej historii. Klucz ma
   /// postać `low:<rid>|<_id>`, a wartość to jej `ts` (patrz [LocalStore.mainLow]).
   static String roomLow(String rid) => 'low:$rid';
@@ -916,9 +920,24 @@ class LocalStore {
         subscriptions.updated.map((s) => s.updatedAt),
       );
       await _advanceMark(MarkKeys.rooms, rooms.updated.map((r) => r.updatedAt));
+      await db
+          .into(db.syncMarks)
+          .insertOnConflictUpdate(
+            SyncMarksCompanion.insert(key: MarkKeys.roomListSynced, value: 1),
+          );
     });
     return removed;
   }
+
+  /// Czy lista pokoi przyszła już z serwera. Znacznik subskrypcji też to znaczy: baza
+  /// sprzed [MarkKeys.roomListSynced] pokazuje zapamiętane pokoje także bez sieci.
+  Stream<bool> watchRoomListSynced() =>
+      (db.select(db.syncMarks)..where(
+            (m) =>
+                m.key.isIn([MarkKeys.roomListSynced, MarkKeys.subscriptions]),
+          ))
+          .watch()
+          .map((rows) => rows.isNotEmpty);
 
   Future<void> upsertSubscription(Subscription sub) =>
       _write((_) => _upsertSubscription(sub));

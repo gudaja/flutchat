@@ -540,13 +540,13 @@ void main() {
       h.realtime.connect();
       await pumpEventQueue(times: 50);
       expect(h.server.count('subscriptions'), 1);
-      expect(await h.rooms.watchRooms().first, isEmpty);
+      expect(await h.rooms.watchRoom('r1').first, isNull);
 
       // Bez czekania na ponowienie zdarzenia są już nakładane na żywo.
       final sub = h.server.subs['sub-r1']!;
       h.realtime.emit(SubscriptionChanged(sub));
       await pumpEventQueue();
-      expect(await h.rooms.watchRooms().first, hasLength(1));
+      expect(await h.rooms.watchRoom('r1').first, isNotNull);
 
       await h.idle();
       expect(h.server.count('subscriptions'), 2);
