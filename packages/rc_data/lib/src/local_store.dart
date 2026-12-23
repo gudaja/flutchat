@@ -789,38 +789,48 @@ class LocalStore {
   // --- Ponowienie odszyfrowania ---
 
   /// Wiadomości z serwera, które odszyfrują się po otrzymaniu kluczy (pokój [rid] albo
-  /// wszystkie).
-  Future<List<MessageRow>> retryableRows({String? rid}) =>
-      (db.select(db.messages)..where(
-            (m) =>
-                m.e2e.isIn(_retryableStates) &
-                m.delivery.equals(DeliveryStatus.sent.index) &
-                (rid == null ? const Constant(true) : m.rid.equals(rid)),
-          ))
+  /// wszystkie), porcjami: po `_id` większym niż [after], najwyżej [limit].
+  Future<List<MessageRow>> retryableRows({
+    String? rid,
+    String? after,
+    int? limit,
+  }) =>
+      (db.select(db.messages)
+            ..where(
+              (m) =>
+                  m.e2e.isIn(_retryableStates) &
+                  m.delivery.equals(DeliveryStatus.sent.index) &
+                  (rid == null ? const Constant(true) : m.rid.equals(rid)) &
+                  (after == null
+                      ? const Constant(true)
+                      : m.id.isBiggerThanValue(after)),
+            )
+            ..orderBy([(m) => OrderingTerm(expression: m.id)])
+            ..limit(limit ?? -1))
           .get();
 
   /// Zastępuje wiadomości nową wersją tylko wtedy, gdy wiersz się w międzyczasie nie zmienił
-  /// (nowsza wersja z serwera ma pierwszeństwo). Czas i położenie na osi zostają.
+  /// (nowsza wersja z serwera ma pierwszeństwo). Czas i położenie na osi zostają. Jedna
+  /// paczka poleceń: w przeglądarce każde polecenie to osobna wymiana z procesem bazy.
   Future<void> replaceProcessed(List<(MessageRow, Message)> pairs) =>
       _write((touched) async {
-        for (final (row, message) in pairs) {
-          final count =
-              await (db.update(db.messages)..where(
-                    (m) =>
-                        m.id.equals(row.id) &
-                        m.json.equals(row.json) &
-                        m.delivery.equals(row.delivery),
-                  ))
-                  .write(
-                    MessagesCompanion(
-                      json: Value(_encode(message)),
-                      e2e: Value(message.e2e?.index),
-                    ),
-                  );
-          if (count > 0) {
-            touched.add(row.rid);
+        if (pairs.isEmpty) return;
+        await db.batch((batch) {
+          for (final (row, message) in pairs) {
+            batch.update(
+              db.messages,
+              MessagesCompanion(
+                json: Value(_encode(message)),
+                e2e: Value(message.e2e?.index),
+              ),
+              where: (m) =>
+                  m.id.equals(row.id) &
+                  m.json.equals(row.json) &
+                  m.delivery.equals(row.delivery),
+            );
           }
-        }
+        });
+        touched.addAll(pairs.map((pair) => pair.$1.rid));
       });
 
   /// Pokoje, których ostatniej wiadomości nie dało się jeszcze odszyfrować.

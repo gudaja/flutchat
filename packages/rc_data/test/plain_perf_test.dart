@@ -1,7 +1,11 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_data/rc_data.dart';
+import 'package:rc_data/src/db/database.dart';
+import 'package:rc_data/src/e2ee/e2e_sync.dart';
 import 'package:rc_data/src/local_store.dart';
 import 'package:test/test.dart';
 
@@ -156,5 +160,63 @@ void main() {
       'zapis 1000: mediana ${writes[4] ~/ 1000} ms; '
       'odczyt i rozkodowanie osi 1000: mediana ${reads[4] ~/ 1000} ms',
     );
+  });
+
+  test('ponowne odszyfrowanie tysięcy wiadomości: porcjami, paczka poleceń na porcję', () async {
+    final counter = _Counter();
+    late FakeCipher cipher;
+    final h = Harness(
+      executor: NativeDatabase.memory().interceptWith(counter),
+      e2ee: (server) => cipher = FakeCipher(server),
+    );
+    addTearDown(h.dispose);
+    h.server.addRoom('r1', type: RoomType.privateGroup, encrypted: true);
+    await h.connect();
+    const count = 2000;
+    final base = DateTime.utc(2026);
+    final content = fakeEncrypt('k1', {'msg': 'tajne'});
+    await h.db.batch((batch) {
+      for (var i = 0; i < count; i++) {
+        final ts = base.add(Duration(seconds: i));
+        final message = Message(
+          id: 'm${i.toString().padLeft(5, '0')}',
+          rid: 'r1',
+          ts: ts,
+          updatedAt: ts,
+          author: const UserRef(id: 'u1', username: 'alice'),
+          systemType: 'e2e',
+          e2eContent: content,
+        );
+        batch.insert(
+          h.db.messages,
+          MessagesCompanion.insert(
+            id: message.id,
+            rid: 'r1',
+            ts: ts.millisecondsSinceEpoch,
+            showInChannel: false,
+            delivery: DeliveryStatus.sent.index,
+            json: jsonEncode(message.toJson()),
+            e2e: Value(E2eMessageState.waitingForKey.index),
+          ),
+        );
+      }
+    });
+
+    counter.count = 0;
+    cipher.giveKey('r1');
+    await h.account.whenDecrypted();
+    await h.idle();
+    final rows = await h.stored('r1');
+    expect(
+      rows.where((m) => m.e2e == E2eMessageState.encrypted),
+      hasLength(count),
+    );
+    expect(rows.first.text, 'tajne');
+    // Porcja to odczyt i jedna paczka zapisu, a nie polecenie na wiadomość.
+    final chunks = (count / E2eSync.retryChunk).ceil();
+    // ignore: avoid_print
+    print('polecenia bazy przy ponowieniu $count wiadomości: ${counter.count}');
+    expect(counter.count, lessThanOrEqualTo(2 * chunks + 6));
+    expect(h.errors, isEmpty);
   });
 }
