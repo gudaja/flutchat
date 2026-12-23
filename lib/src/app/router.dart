@@ -64,7 +64,7 @@ String? _redirect(
   String? bySession() => sessionRedirect(
     status: session.state.status,
     serverReady: server.state.status == ServerStatus.ready,
-    location: location,
+    location: withoutForeignAccount(session.state, location),
     adding: session.state.adding,
   );
   final first = bySession();
@@ -249,22 +249,37 @@ class _EntryWithCancel extends StatelessWidget {
     if (!cancellable) return child;
     final m = RcMetrics.of(context);
     final label = context.l10n.accountsBackToAccounts;
+    // Pasek nad ekranem, nie nakładka: ekran zaczyna się od komunikatów o sesji („Sesja
+    // wygasła”), a przycisk leżał na ich ikonie.
     return CallbackShortcuts(
       bindings: {const SingleActivator(LogicalKeyboardKey.escape): onCancel},
-      child: Stack(
+      child: Column(
         children: [
-          child,
-          SafeArea(
-            child: Padding(
-              padding: EdgeInsets.all(m.spacing(8)),
-              child: RcTooltip(
-                message: label,
-                child: RcIconButton(
-                  icon: RcIcons.arrowBack,
-                  semanticLabel: label,
-                  onPressed: onCancel,
+          ColoredBox(
+            color: RcColors.of(context).surfaceTint,
+            child: SafeArea(
+              bottom: false,
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Padding(
+                  padding: EdgeInsets.all(m.spacing(8)),
+                  child: RcTooltip(
+                    message: label,
+                    child: RcIconButton(
+                      icon: RcIcons.arrowBack,
+                      semanticLabel: label,
+                      onPressed: onCancel,
+                    ),
+                  ),
                 ),
               ),
+            ),
+          ),
+          Expanded(
+            child: MediaQuery.removePadding(
+              context: context,
+              removeTop: true,
+              child: child,
             ),
           ),
         ],

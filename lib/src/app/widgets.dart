@@ -95,7 +95,7 @@ class SessionNotices extends StatelessWidget {
               entry.key != state.activeKey)
             NoticeBar(
               icon: RcIcons.clock,
-              text: l10n.accountsExpiredNotice(entry.session.baseUrl.host),
+              text: l10n.accountsExpiredNotice(entry.session.baseUrl.authority),
             ),
         if (state.failure == SessionFailure.storage)
           NoticeBar(icon: RcIcons.circleExclamation, text: l10n.errorStorage),

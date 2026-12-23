@@ -67,7 +67,7 @@ final class _AccountView {
 
   String get detail =>
       '${entry.account?.me.value.username ?? entry.session.me.username}'
-      ' · ${entry.session.baseUrl.host}';
+      ' · ${entry.session.baseUrl.authority}';
 
   RcServerAttention get attention => switch (entry.status) {
     AccountEntryStatus.rejected => RcServerAttention.expired,
@@ -99,7 +99,11 @@ List<_AccountView> _views(BuildContext context) {
   );
   final summaries = [
     for (final entry in accounts)
-      overview?[entry.key] ?? AccountSummary(name: entry.session.baseUrl.host),
+      overview?[entry.key] ??
+          AccountSummary(
+            name:
+                overview?.nameOf(entry, accounts) ?? entry.session.baseUrl.host,
+          ),
   ];
   final marks = serverMarks([
     for (final (i, entry) in accounts.indexed)
@@ -172,26 +176,30 @@ List<String?> serverMarks(
             : fromHost(account.baseUrl);
       }(),
   ];
-  // Same porty (3000, 3100) mają tę samą pierwszą cyfrę: bez wspólnego początku litery
-  // kafli się różnią.
-  final ports = [
-    for (final mark in marks)
-      if (mark != null && RegExp(r'^\d+$').hasMatch(mark)) mark,
-  ];
-  if (ports.length < 2) return marks;
-  var common = 0;
-  while (ports.every(
-    (port) => port.length > common + 1 && port[common] == ports.first[common],
-  )) {
-    common++;
+  // Kafel pokazuje pierwszą literę znaku. Znaki o tej samej pierwszej literze (porty 3000
+  // i 3100, użytkownicy „jan.kowalski” i „jan.nowak”) tracą wspólny początek.
+  final groups = <String, Set<String>>{};
+  for (final mark in marks) {
+    if (mark == null || mark.isEmpty) continue;
+    (groups[mark[0].toLowerCase()] ??= {}).add(mark);
   }
-  return [
-    for (final mark in marks)
-      if (mark != null && ports.contains(mark))
-        mark.substring(common)
-      else
-        mark,
-  ];
+  final shortened = <String, String>{};
+  for (final group in groups.values) {
+    if (group.length < 2) continue;
+    final first = group.first.toLowerCase();
+    var common = 0;
+    while (group.every(
+      (mark) =>
+          mark.length > common + 1 &&
+          mark[common].toLowerCase() == first[common],
+    )) {
+      common++;
+    }
+    for (final mark in group) {
+      shortened[mark] = mark.substring(common);
+    }
+  }
+  return [for (final mark in marks) shortened[mark] ?? mark];
 }
 
 RcServerBarLabels _labels(BuildContext context) {

@@ -59,6 +59,26 @@ void main() {
         ['anna', 'bob'],
       );
     });
+
+    test('nazwy użytkowników o wspólnym początku: kafle z różnych liter', () {
+      // Kafel pokazuje pierwszą literę znaku, więc „jan.kowalski” i „jan.nowak” dawały dwa
+      // takie same „J”.
+      expect(
+        serverMarks([
+          _account('Firma', 'https://chat.firma.pl', 'jan.kowalski'),
+          _account('Firma', 'https://chat.firma.pl', 'jan.nowak'),
+          _account('Firma', 'https://chat.firma.pl', 'ewa'),
+        ]),
+        ['kowalski', 'nowak', 'ewa'],
+      );
+      expect(
+        serverMarks([
+          _account('Rocket.Chat', 'http://127.0.0.1:3000', 'f18app1'),
+          _account('Rocket.Chat', 'http://127.0.0.1:3000', 'f18app2'),
+        ]),
+        ['1', '2'],
+      );
+    });
   });
 
   group('logo serwera', () {

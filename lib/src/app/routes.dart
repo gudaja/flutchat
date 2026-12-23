@@ -145,6 +145,36 @@ AccountRoute accountRoute({
   return (redirect: null, activate: target.key);
 }
 
+/// [location] bez adresu innego konta niż aktywne (KS-06).
+///
+/// Wybranie konta z wygasłą sesją prowadzi do logowania z adresu poprzedniego konta, a jego
+/// parametr [Routes.accountParam] po zalogowaniu przełączał z powrotem na tamto konto. Taki
+/// adres (bieżący albo przekazany w [Routes.nextParam]) zamienia się wtedy na listę pokoi;
+/// ekran wejścia zostaje, tylko bez celu.
+Uri withoutForeignAccount(SessionState state, Uri location) {
+  final active = state.entry(state.activeKey ?? '');
+  // Tylko przy wejściu na logowanie; przy starcie adres innego konta to link do niego.
+  if (state.status != SessionStatus.tokenRejected ||
+      !state.multiple ||
+      active == null) {
+    return location;
+  }
+  final own = accountRouteId(active.session);
+  bool foreign(Uri? uri) {
+    final param = uri?.queryParameters[Routes.accountParam];
+    return param != null && param != own;
+  }
+
+  final next = location.queryParameters[Routes.nextParam];
+  if (!foreign(location) &&
+      !foreign(next == null ? null : Uri.tryParse(next))) {
+    return location;
+  }
+  return Uri(
+    path: _entryPaths.contains(location.path) ? location.path : Routes.rooms,
+  );
+}
+
 /// Przekierowanie zależne od sesji i wybranego serwera. Null: zostań.
 ///
 /// Przed wejściem na konto adres docelowy jest zapamiętywany w parametrze [Routes.nextParam],

@@ -104,7 +104,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 
 ### Konto i serwery
 
-- [ ] **KS-06** Wiele serwerów naraz (przełącznik, osobne sockety i tokeny, wspólny badge) _(M; po: F-02)_ Zrobione; zostały próby na żywo (web, utrata sieci, wysyłka i nagrywanie przy przełączaniu) i niewyjaśnione zamrożenie na Linuksie (f18).
+- [ ] **KS-06** Wiele serwerów naraz (przełącznik, osobne sockety i tokeny, wspólny badge) _(M; po: F-02)_ Zrobione; zamrożenie na Linuksie wyjaśnione i poprawione, próby web i utraty sieci zrobione (f18). Zostały próby przełączania w trakcie wysyłki, nagrywania, rozmowy i pierwszej synchronizacji (raport f18).
 - [x] **KS-08** Reset hasła _(S; po: KS-01)_
 
 ### Lista pokoi

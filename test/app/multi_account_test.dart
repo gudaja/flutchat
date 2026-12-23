@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutchat/src/app/app.dart';
 import 'package:flutchat/src/app/routes.dart';
+import 'package:flutchat/src/app/widgets.dart';
 import 'package:flutchat/src/external_login/external_login_factory.dart';
 import 'package:flutchat/src/notifications/app_notifications.dart';
 import 'package:flutchat/src/notifications/notification_models.dart';
@@ -473,10 +474,90 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(RcServerBar), findsNothing);
     expect(find.bySemanticsLabel('Wróć do kont'), findsOneWidget);
+    // Przycisk nie leży na komunikacie „Sesja wygasła” (na żywo zlewał się z jego ikoną).
+    final back = tester.getRect(find.bySemanticsLabel('Wróć do kont'));
+    final notices = find.byType(NoticeBar);
+    expect(notices, findsWidgets);
+    for (var i = 0; i < notices.evaluate().length; i++) {
+      expect(back.overlaps(tester.getRect(notices.at(i))), isFalse);
+    }
 
     await tester.tap(find.bySemanticsLabel('Wróć do kont'));
     await tester.pumpAndSettle();
     expect(tile('general'), findsOneWidget);
+  });
+
+  testWidgets('wygasła sesja: kafel zachowuje nazwę serwera i własny znak', (
+    tester,
+  ) async {
+    store = MemorySessionStore([firma, firma2, dom]);
+    stubDiscover(api);
+    await pumpApp(tester, prefs: {'ostatnie_konto': firma.accountKey});
+
+    accounts.tokenRejected[firma2.accountKey]!();
+    accounts.tokenRejected[dom.accountKey]!();
+    await tester.pumpAndSettle();
+
+    // Na żywo kafel odrzuconego konta dostawał sam host („127.0.0.1” → „1”) i pokazywał
+    // ten sam znak co kafel innego serwera.
+    final items = tester.widget<RcServerBar>(find.byType(RcServerBar)).items;
+    expect([for (final item in items) item.name], ['Firma', 'Firma', 'Dom']);
+    final letters = [
+      for (final item in items) (item.mark ?? item.name)[0].toUpperCase(),
+    ];
+    expect(letters.toSet(), hasLength(3), reason: '$letters');
+  });
+
+  testWidgets('dwa serwery pod jednym hostem: dymek i komunikat podają port', (
+    tester,
+  ) async {
+    // Na żywo: 127.0.0.1:3000 i 127.0.0.1:3100, ten sam użytkownik, dymek „anna · 127.0.0.1”.
+    final other = testSession(
+      userId: 'u4',
+      baseUrl: Uri.parse('https://chat.example.com:8443'),
+    );
+    accounts
+      ..roomsByKey[other.accountKey] = [testRoom('r7', 'inny')]
+      ..settingsByKey[other.accountKey] = const ServerSettings({
+        'Site_Name': 'Firma',
+      });
+    store = MemorySessionStore([firma, other]);
+    stubDiscover(api);
+    await pumpApp(tester, prefs: {'ostatnie_konto': firma.accountKey});
+
+    accounts.tokenRejected[other.accountKey]!();
+    await tester.pumpAndSettle();
+
+    final items = tester.widget<RcServerBar>(find.byType(RcServerBar)).items;
+    expect(items.last.detail, 'anna · chat.example.com:8443');
+    expect(items.first.detail, 'anna · chat.example.com');
+    expect(
+      find.textContaining('Sesja na chat.example.com:8443 wygasła'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('ponowne logowanie konta z wygasłą sesją zostaje na tym koncie', (
+    tester,
+  ) async {
+    store = MemorySessionStore([firma, dom]);
+    stubDiscover(api);
+    await pumpApp(tester, prefs: {'ostatnie_konto': firma.accountKey});
+    final cubit = session(tester);
+
+    accounts.tokenRejected[dom.accountKey]!();
+    await tester.pumpAndSettle();
+    await tester.tap(barItem('D'));
+    await tester.pumpAndSettle();
+    expect(cubit.state.activeKey, dom.accountKey);
+
+    // To samo, co ekran logowania robi po udanym logowaniu.
+    await cubit.signIn(dom);
+    await tester.pumpAndSettle();
+
+    expect(cubit.state.activeKey, dom.accountKey);
+    expect(tile('ogrod'), findsOneWidget);
+    expect(tile('general'), findsNothing);
   });
 }
 
