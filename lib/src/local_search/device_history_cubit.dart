@@ -11,6 +11,8 @@ final class DeviceHistoryState {
     this.progress = const ArchiveDownloadProgress(),
     this.usage,
     this.failed = false,
+    this.excluded = const {},
+    this.rooms = const [],
   });
 
   /// Zachowywanie wiadomości usuniętych po terminie; null przed odczytem.
@@ -23,16 +25,26 @@ final class DeviceHistoryState {
   /// Ostatnia zmiana się nie udała.
   final bool failed;
 
+  /// Pokoje wyłączone z pobierania (ARC-07).
+  final Set<String> excluded;
+
+  /// Pokoje konta, także ukryte, bez zaproszeń: lista wyłączeń.
+  final List<RoomEntry> rooms;
+
   DeviceHistoryState copyWith({
     bool? enabled,
     ArchiveDownloadProgress? progress,
     LocalStorageUsage? usage,
     bool? failed,
+    Set<String>? excluded,
+    List<RoomEntry>? rooms,
   }) => DeviceHistoryState(
     enabled: enabled ?? this.enabled,
     progress: progress ?? this.progress,
     usage: usage ?? this.usage,
     failed: failed ?? this.failed,
+    excluded: excluded ?? this.excluded,
+    rooms: rooms ?? this.rooms,
   );
 
   @override
@@ -41,16 +53,42 @@ final class DeviceHistoryState {
       other.enabled == enabled &&
       other.progress == progress &&
       other.usage == usage &&
-      other.failed == failed;
+      other.failed == failed &&
+      setEquals(other.excluded, excluded) &&
+      listEquals(other.rooms, rooms);
 
   @override
-  int get hashCode => Object.hash(enabled, progress, usage, failed);
+  int get hashCode => Object.hash(
+    enabled,
+    progress,
+    usage,
+    failed,
+    Object.hashAllUnordered(excluded),
+    Object.hashAll(rooms),
+  );
 }
 
 /// Ustawienia „Historia na tym urządzeniu”: archiwum (ARC-01), pobieranie historii z
-/// postępem, wstrzymaniem i wznowieniem (ARC-02) oraz zajęte miejsce.
+/// postępem, wstrzymaniem i wznowieniem (ARC-02), wyłączenia pokoi (ARC-07) oraz zajęte
+/// miejsce. `rooms`: pokoje konta (także ukryte) do listy wyłączeń.
 class DeviceHistoryCubit extends Cubit<DeviceHistoryState> {
-  DeviceHistoryCubit(this._archive) : super(const DeviceHistoryState()) {
+  DeviceHistoryCubit(this._archive, {Stream<List<RoomEntry>>? rooms})
+    : super(const DeviceHistoryState()) {
+    _excluded = _archive.watchExcluded().listen(
+      (excluded) => emit(state.copyWith(excluded: excluded)),
+      onError: (Object _) {},
+    );
+    _rooms = rooms?.listen(
+      (entries) => emit(
+        state.copyWith(
+          rooms: [
+            for (final entry in entries)
+              if (!entry.subscription.isInvite) entry,
+          ],
+        ),
+      ),
+      onError: (Object _) {},
+    );
     _enabled = _archive.watchEnabled().listen(
       (enabled) => emit(state.copyWith(enabled: enabled)),
       onError: (Object _) {},
@@ -65,6 +103,8 @@ class DeviceHistoryCubit extends Cubit<DeviceHistoryState> {
   final MessageArchive _archive;
   late final StreamSubscription<bool> _enabled;
   late final StreamSubscription<ArchiveDownloadProgress> _progress;
+  late final StreamSubscription<Set<String>> _excluded;
+  StreamSubscription<List<RoomEntry>>? _rooms;
 
   void _onProgress(ArchiveDownloadProgress progress) {
     // Pokój bywa już zapisany przez zwykłą synchronizację, wtedy pobieranie nic nie
@@ -108,6 +148,10 @@ class DeviceHistoryCubit extends Cubit<DeviceHistoryState> {
 
   Future<void> cancel() => _run(_archive.cancelDownload);
 
+  /// Wyłącza pokój z pobierania albo go przywraca; pobrane wiadomości zostają.
+  Future<void> setRoomExcluded(String rid, {required bool excluded}) =>
+      _run(() => _archive.setRoomExcluded(rid, excluded: excluded));
+
   /// Usuwa wiadomości, których serwer już nie ma.
   Future<void> clearArchived() async {
     await _run(_archive.clearArchived);
@@ -118,6 +162,8 @@ class DeviceHistoryCubit extends Cubit<DeviceHistoryState> {
   Future<void> close() async {
     await _enabled.cancel();
     await _progress.cancel();
+    await _excluded.cancel();
+    await _rooms?.cancel();
     return super.close();
   }
 }

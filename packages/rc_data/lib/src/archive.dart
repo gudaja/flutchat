@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart';
 import 'package:rc_core/rc_core.dart';
+import 'package:rc_data/src/archive_auto.dart';
 import 'package:rc_data/src/db/database.dart';
 import 'package:rc_data/src/local_store.dart';
 import 'package:rc_data/src/repositories.dart' show guard;
@@ -20,6 +21,12 @@ import 'package:rc_data/src/sync_engine.dart';
 /// z odpowiedziami w wątkach są potem uzgadniane z serwerem od znaczników zapisanych na
 /// początku pobierania (`chat.syncMessages`: zmiany, nowe wiadomości i usunięcia), po każdym
 /// połączeniu i co [SyncConfig.archiveReconcileInterval], pokój po pokoju w tym samym tempie.
+///
+/// Włączone archiwum samo zleca pobranie każdego pokoju konta (ARC-07, `archive_auto.dart`):
+/// po starcie i po każdej zmianie subskrypcji, bez zaproszeń i pokoi wyłączonych przez
+/// użytkownika ([ArchiveKeys.skip]). Pokoje pobiera od najbliższych utraty historii, a runda
+/// uzgadniania pomija pokoje bez zmian od poprzedniej, nie dłużej niż
+/// [SyncConfig.archiveFullCheckInterval].
 class SyncedMessageArchive implements MessageArchive {
   SyncedMessageArchive({
     required this._store,
@@ -62,6 +69,34 @@ class SyncedMessageArchive implements MessageArchive {
   Timer? _reconcileTimer;
   StreamSubscription<RealtimeStatus>? _status;
 
+  /// Pokoje wyłączone przez użytkownika ([ArchiveKeys.skip]).
+  final _excluded = <String>{};
+
+  /// Koniec ostatniej pełnej rundy uzgadniania.
+  DateTime? _checkedAt;
+
+  /// Bieżąca runda uzgadniania: czy objęła wszystkie pokoje bez błędu.
+  bool _round = false;
+  bool _roundFailed = false;
+
+  /// Kolejność pobierania ([planDownloads]) i chwila jej ułożenia.
+  List<String>? _order;
+  DateTime? _orderAt;
+
+  /// Obejmowanie nowych pokoi: zmiany subskrypcji, zaplanowane i trwające sprawdzenie.
+  StreamSubscription<Object?>? _subscriptionChanges;
+  bool _enrollDue = false;
+  Future<void>? _enrolling;
+
+  /// Pętla czeka na pracę (a nie odstęp między żądaniami).
+  bool _idleWaiting = false;
+
+  /// Na zmianę pobieranie i uzgadnianie, gdy czekają oba.
+  bool _alternate = false;
+
+  /// Coś czekało na pobranie: po końcu pobierania runda uzgadniania potwierdza aktualność.
+  bool _downloading = false;
+
   Future<void> _loaded = Future.value();
 
   /// Wczytuje zlecenia (przed startem synchronizacji).
@@ -71,6 +106,10 @@ class SyncedMessageArchive implements MessageArchive {
     _store.retention = (room) => RetentionPolicy.of(room, _settings());
     for (final row in await _rows().get()) {
       if (row.id == ArchiveKeys.paused) _paused = true;
+      if (row.id == ArchiveKeys.checked) {
+        _checkedAt = _time(int.tryParse(row.value));
+      }
+      if (_skipRid(row.id) case final rid?) _excluded.add(rid);
       final rid = _jobRid(row.id);
       final job = _Job.decode(row.value);
       if (rid != null && job != null) _jobs[rid] = job;
@@ -86,6 +125,14 @@ class SyncedMessageArchive implements MessageArchive {
     return id.startsWith(prefix) ? id.substring(prefix.length) : null;
   }
 
+  static String? _skipRid(String id) {
+    final prefix = ArchiveKeys.skip('');
+    return id.startsWith(prefix) ? id.substring(prefix.length) : null;
+  }
+
+  static DateTime? _time(int? ms) =>
+      ms == null ? null : DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
+
   @override
   Stream<bool> watchEnabled() => _rows()
       .watch()
@@ -93,8 +140,46 @@ class SyncedMessageArchive implements MessageArchive {
       .distinct();
 
   @override
-  Future<void> setEnabled({required bool enabled}) =>
-      guard(() => _put(ArchiveKeys.enabled, enabled ? 'true' : null));
+  Future<void> setEnabled({required bool enabled}) => guard(() async {
+    await _loaded;
+    await _put(ArchiveKeys.enabled, enabled ? 'true' : null);
+    if (enabled) {
+      _scheduleEnroll();
+    } else {
+      // Wyłączone archiwum nie pobiera: pobrane zostają jak zwykła pamięć podręczna.
+      await cancelDownload();
+    }
+  });
+
+  @override
+  Stream<Set<String>> watchExcluded() {
+    Set<String>? last;
+    return _rows()
+        .watch()
+        .map((rows) => {for (final row in rows) ?_skipRid(row.id)})
+        .where((rids) {
+          final same =
+              last != null &&
+              last!.length == rids.length &&
+              last!.containsAll(rids);
+          last = rids;
+          return !same;
+        });
+  }
+
+  @override
+  Future<void> setRoomExcluded(String rid, {required bool excluded}) =>
+      guard(() async {
+        await _loaded;
+        await _put(ArchiveKeys.skip(rid), excluded ? 'true' : null);
+        if (excluded) {
+          _excluded.add(rid);
+          await cancelDownload(rids: {rid});
+        } else {
+          _excluded.remove(rid);
+          _scheduleEnroll();
+        }
+      });
 
   @override
   Future<void> clearArchived() => guard(_store.clearArchived);
@@ -111,6 +196,7 @@ class SyncedMessageArchive implements MessageArchive {
         };
     for (final rid in targets) {
       if (_jobs.containsKey(rid)) continue;
+      if (rids == null && _excluded.contains(rid)) continue;
       final job = _Job();
       _jobs[rid] = job;
       await _put(ArchiveKeys.job(rid), job.encode());
@@ -190,6 +276,7 @@ class SyncedMessageArchive implements MessageArchive {
     },
     waitingForNetwork: _waitingForNetwork,
     paused: _paused,
+    checkedAt: _checkedAt,
   );
 
   void _emitProgress() {
@@ -199,8 +286,9 @@ class SyncedMessageArchive implements MessageArchive {
   /// Czy pobieranie i uzgadnianie nic nie robią. Do testów.
   bool get isIdle =>
       !_running ||
-      (!_busy && _paused) ||
-      (!_busy &&
+      (_enrolling == null && !_busy && _paused) ||
+      (_enrolling == null &&
+          !_busy &&
           !(_reconcileDue && _jobs.isNotEmpty) &&
           _toReconcile.isEmpty &&
           _jobs.values.every((job) => job.phase == ArchiveDownloadPhase.done));
@@ -221,7 +309,11 @@ class SyncedMessageArchive implements MessageArchive {
       _reconcileDue = true;
       _poke();
     });
+    _subscriptionChanges = _store.db
+        .tableUpdates(TableUpdateQuery.onTable(_store.db.subscriptions))
+        .listen((_) => _scheduleEnroll());
     _loop = _run();
+    _scheduleEnroll();
   }
 
   /// Zatrzymuje pracę w tle. Pętla czekająca na połączenie kończy się dopiero po
@@ -231,7 +323,10 @@ class SyncedMessageArchive implements MessageArchive {
     _running = false;
     _reconcileTimer?.cancel();
     await _status?.cancel();
+    await _subscriptionChanges?.cancel();
+    _subscriptionChanges = null;
     _poke();
+    await _enrolling;
   }
 
   Future<void> get stopped => _loop ?? Future.value();
@@ -240,6 +335,9 @@ class SyncedMessageArchive implements MessageArchive {
   void forget() {
     _jobs.clear();
     _paused = false;
+    _excluded.clear();
+    _checkedAt = null;
+    _order = null;
   }
 
   Future<void> close() async {
@@ -252,13 +350,170 @@ class SyncedMessageArchive implements MessageArchive {
     if (!_wake.isCompleted) _wake.complete();
   }
 
+  /// Budzi pętlę czekającą na pracę, ale nie skraca odstępu między żądaniami.
+  void _wakeIfIdle() {
+    if (_idleWaiting) _poke();
+  }
+
+  // --- Automat (ARC-07) ---
+
+  /// Sprawdza wkrótce, czy włączone archiwum obejmuje wszystkie pokoje konta.
+  void _scheduleEnroll() {
+    if (!_running) return;
+    _enrollDue = true;
+    _enrolling ??= _enrollAll();
+  }
+
+  Future<void> _enrollAll() async {
+    try {
+      await _loaded;
+      while (_enrollDue && _running) {
+        _enrollDue = false;
+        try {
+          await _enroll();
+        } on Object catch (error, stackTrace) {
+          if (!_store.isWiped) _onError(error, stackTrace);
+        }
+      }
+    } finally {
+      _enrolling = null;
+    }
+  }
+
+  /// Zleca pobranie pokoi konta, których jeszcze nie pobiera, i przestaje pobierać pokoje
+  /// opuszczone, zaproszenia i pokoje wyłączone (także w innej karcie przeglądarki).
+  Future<void> _enroll() async {
+    if (_store.isWiped) return;
+    final db = _store.db;
+    final enabled =
+        await (db.select(db.serverCache)..where(
+              (r) =>
+                  r.kind.equals(ArchiveKeys.kind) &
+                  r.id.equals(ArchiveKeys.enabled),
+            ))
+            .getSingleOrNull() !=
+        null;
+    if (!enabled) return;
+    final account = await accountRooms(
+      _store,
+      candidate: (rid) => !_jobs.containsKey(rid) && !_excluded.contains(rid),
+    );
+    final add = {
+      for (final rid in account.rooms)
+        if (!_jobs.containsKey(rid) &&
+            !_excluded.contains(rid) &&
+            !account.invites.contains(rid))
+          rid,
+    };
+    // Bez listy pokoi z serwera brak subskrypcji nie znaczy, że pokój opuszczono.
+    final listed = await _store.mark(MarkKeys.subscriptions) != null;
+    final drop = {
+      for (final rid in _jobs.keys)
+        if ((listed && !account.rooms.contains(rid)) ||
+            account.invites.contains(rid) ||
+            _excluded.contains(rid))
+          rid,
+    };
+    if (add.isNotEmpty) {
+      // Wpisy innej karty przeglądarki zostają: tę pracę prowadzi ona.
+      final rows = await _rows().get();
+      final taken = <String>{};
+      for (final row in rows) {
+        if (_jobRid(row.id) case final rid?) taken.add(rid);
+        if (_skipRid(row.id) case final rid?) {
+          _excluded.add(rid);
+          taken.add(rid);
+        }
+      }
+      add.removeAll(taken);
+      final jobs = {for (final rid in add) rid: _Job()};
+      if (jobs.isNotEmpty && !_store.isWiped && _running) {
+        await db.batch((batch) {
+          batch.insertAll(db.serverCache, [
+            for (final MapEntry(key: rid, value: job) in jobs.entries)
+              ServerCacheCompanion.insert(
+                kind: ArchiveKeys.kind,
+                id: ArchiveKeys.job(rid),
+                value: job.encode(),
+              ),
+          ], mode: InsertMode.insertOrIgnore);
+        });
+        _jobs.addAll(jobs);
+        _order = null;
+        _emitProgress();
+        _wakeIfIdle();
+      }
+    }
+    if (drop.isNotEmpty) await cancelDownload(rids: drop);
+  }
+
+  /// Następny pokój do pobrania według kolejki ([planDownloads]), układanej na nowo po
+  /// zmianie zleceń i co 10 minut (termin pokoju w toku tylko się przybliża).
+  Future<(String, _Job)> _next(List<(String, _Job)> pending) async {
+    if (pending.length == 1) return pending.first;
+    final now = _store.now();
+    var order = _order;
+    final at = _orderAt;
+    if (order == null ||
+        at == null ||
+        now.difference(at) > const Duration(minutes: 10)) {
+      try {
+        order = await planDownloads(_store, [for (final p in pending) p.$1]);
+      } on Object catch (error, stackTrace) {
+        if (!_store.isWiped) _onError(error, stackTrace);
+        order = const [];
+      }
+      _order = order;
+      _orderAt = now;
+    }
+    final byRid = {for (final p in pending) p.$1: p};
+    for (final rid in order) {
+      if (byRid[rid] case final next?) return next;
+    }
+    _order = null;
+    return pending.first;
+  }
+
+  /// Runda uzgadniania może pominąć pokój: nie ma znaczników (pobieranie nie ruszyło) albo
+  /// od ostatniego uzgodnienia subskrypcja i pokój się nie zmieniły i nie minęła doba. Tylko
+  /// po uzgodnieniu listy pokoi z serwerem w tym połączeniu.
+  Future<bool> _unchanged(String rid) async {
+    final job = _jobs[rid];
+    if (job == null || job.updated == null || job.deleted == null) return true;
+    final seen = job.seen;
+    final checked = _time(job.checkedAt);
+    if (seen == null || checked == null || !_engine.roomListLive) return false;
+    if (_store.now().difference(checked) >= _config.archiveFullCheckInterval) {
+      return false;
+    }
+    return await roomFingerprint(_store, rid) == seen;
+  }
+
+  /// Po zdjęciu pokoju z rundy: koniec rundy bez błędów przy pobranych wszystkich pokojach
+  /// zapisuje chwilę, w której historia była aktualna.
+  Future<void> _reconciled(String rid, {bool failed = false}) async {
+    _toReconcile.remove(rid);
+    if (failed) _roundFailed = true;
+    if (!_round || _toReconcile.isNotEmpty) return;
+    _round = false;
+    final complete =
+        !_roundFailed &&
+        _jobs.isNotEmpty &&
+        _jobs.values.every((job) => job.phase == ArchiveDownloadPhase.done);
+    _roundFailed = false;
+    if (!complete) return;
+    _checkedAt = _store.now();
+    await _put(ArchiveKeys.checked, '${_checkedAt!.millisecondsSinceEpoch}');
+    _emitProgress();
+  }
+
   Future<void> _run() async {
     while (_running) {
       if (_reconcileDue) {
         _reconcileDue = false;
-        _toReconcile.addAll(
-          _jobs.keys.where((rid) => !_toReconcile.contains(rid)),
-        );
+        final queued = _toReconcile.toSet();
+        _toReconcile.addAll(_jobs.keys.where((rid) => !queued.contains(rid)));
+        if (_toReconcile.isNotEmpty) _round = true;
       }
       _toReconcile.removeWhere((rid) => !_jobs.containsKey(rid));
       final pending = [
@@ -266,23 +521,56 @@ class SyncedMessageArchive implements MessageArchive {
           for (final MapEntry(key: rid, value: job) in _jobs.entries)
             if (job.phase != ArchiveDownloadPhase.done) (rid, job),
       ];
-      if (pending.isEmpty && (_paused || _toReconcile.isEmpty)) {
-        _wake = Completer<void>();
-        await _wake.future;
+      if (pending.isNotEmpty) {
+        _downloading = true;
+      } else if (_downloading && !_paused) {
+        _downloading = false;
+        _reconcileDue = true;
         continue;
       }
-      final download = pending.isNotEmpty;
-      final rid = download ? pending.first.$1 : _toReconcile.first;
+      if (pending.isEmpty && (_paused || _toReconcile.isEmpty)) {
+        if (_round) await _reconciled('');
+        _wake = Completer<void>();
+        _idleWaiting = true;
+        await _wake.future;
+        _idleWaiting = false;
+        continue;
+      }
+      // Długie pobieranie (np. setki pokoi) nie wstrzymuje uzgadniania pobranych.
+      final both = pending.isNotEmpty && _toReconcile.isNotEmpty;
+      if (both) _alternate = !_alternate;
+      final download = pending.isNotEmpty && !(both && _alternate);
+      final (rid, job) = download
+          ? await _next(pending)
+          : (_toReconcile.first, null);
+      if (!download) {
+        _busy = true;
+        try {
+          // Odcisk pokoju w bazie znaczy coś dopiero po uzgodnieniu listy pokoi.
+          await _whenConnected();
+          if (!_running) break;
+          if (!_engine.roomListLive) {
+            await _pause(_config.retryDelay);
+            continue;
+          }
+          if (await _unchanged(rid)) {
+            await _reconciled(rid);
+            continue;
+          }
+        } finally {
+          _busy = false;
+        }
+      }
       var delay = _config.archiveRequestDelay;
       _busy = true;
       try {
         await _whenConnected();
         if (!_running) break;
-        if (download) {
-          await _step(rid, pending.first.$2);
+        if (job != null) {
+          await _step(rid, job);
         } else {
           await _reconcile(rid);
-          _toReconcile.remove(rid);
+          await _reconciled(rid);
         }
       } on RcRateLimitedException catch (error) {
         delay = error.retryAfter ?? _config.archiveRateLimitWait;
@@ -298,14 +586,14 @@ class SyncedMessageArchive implements MessageArchive {
           // Odmowa serwera (np. brak dostępu do pokoju): ten pokój nie będzie pobierany.
           await _finish(rid);
         } else {
-          _toReconcile.remove(rid);
+          await _reconciled(rid, failed: true);
         }
       } on Object catch (error, stackTrace) {
         _onError(error, stackTrace);
         if (download) {
           await _finish(rid);
         } else {
-          _toReconcile.remove(rid);
+          await _reconciled(rid, failed: true);
         }
       } finally {
         _busy = false;
@@ -361,6 +649,12 @@ class SyncedMessageArchive implements MessageArchive {
         if (state == null) {
           await _finish(rid);
           return;
+        }
+        if (job.updated == null) {
+          // Znaczniki od tej chwili: pokój bez zmian od niej nie wymaga uzgodnienia.
+          job
+            ..seen = await roomFingerprint(_store, rid)
+            ..checkedAt = _store.now().millisecondsSinceEpoch;
         }
         job
           ..started = true
@@ -436,6 +730,8 @@ class SyncedMessageArchive implements MessageArchive {
       await cancelDownload(rids: {rid});
       return;
     }
+    final seen = await roomFingerprint(_store, rid);
+    final checkedAt = _store.now().millisecondsSinceEpoch;
     updated = await _changes(
       updated,
       (cursor) => _rest.updatedMessages(
@@ -472,7 +768,9 @@ class SyncedMessageArchive implements MessageArchive {
     );
     job
       ..updated = updated
-      ..deleted = deleted;
+      ..deleted = deleted
+      ..seen = seen
+      ..checkedAt = checkedAt;
     await _save(rid, job);
   }
 
@@ -565,6 +863,11 @@ class _Job {
   /// Pobrane wiadomości (postęp).
   int messages = 0;
 
+  /// Odcisk pokoju ([roomFingerprint]) i czas (ms) ostatniego uzgodnienia albo startu
+  /// pobierania: runda uzgadniania pomija pokój bez zmian od tej chwili.
+  String? seen;
+  int? checkedAt;
+
   String encode() => jsonEncode({
     'phase': phase.name,
     'started': started,
@@ -574,6 +877,8 @@ class _Job {
     'updated': updated,
     'deleted': deleted,
     'messages': messages,
+    'seen': seen,
+    'checkedAt': checkedAt,
   });
 
   static _Job? decode(String value) {
@@ -590,7 +895,9 @@ class _Job {
         ..offset = (json['offset'] as num?)?.toInt() ?? 0
         ..updated = (json['updated'] as num?)?.toInt()
         ..deleted = (json['deleted'] as num?)?.toInt()
-        ..messages = (json['messages'] as num?)?.toInt() ?? 0;
+        ..messages = (json['messages'] as num?)?.toInt() ?? 0
+        ..seen = json['seen'] as String?
+        ..checkedAt = (json['checkedAt'] as num?)?.toInt();
     } on Object {
       return null;
     }

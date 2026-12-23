@@ -338,6 +338,7 @@ class FakeServer implements RcRestApi {
       threadId: message.threadId,
     );
     _emit(MessageDeleted(message.rid, id));
+    _countChanged(message.rid);
     final threadId = message.threadId;
     final parent = threadId == null ? null : messages[threadId];
     if (threadId != null && parent != null) {
@@ -368,6 +369,17 @@ class FakeServer implements RcRestApi {
       );
     }
     _emit(MessagesDeleted(rid, ids: withIds ? ids : const []));
+    _countChanged(rid);
+  }
+
+  /// Jak serwer 9.1: usunięcie wiadomości zmienia licznik `msgs`, więc i `_updatedAt` pokoju
+  /// (edycja i reakcja starszej wiadomości pokoju nie zmieniają).
+  void _countChanged(String rid) {
+    final room = roomStore[rid];
+    if (room == null) return;
+    // Czas usunięcia, bez przesuwania zegara atrapy.
+    roomStore[rid] = room.copyWith(updatedAt: ms(clock));
+    _emit(RoomChanged(roomStore[rid]!));
   }
 
   /// Czyszczenie jak zadanie polityki przechowywania serwera 9.1.2 (`cronPruneMessages`):

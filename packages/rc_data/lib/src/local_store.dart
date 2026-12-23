@@ -17,6 +17,12 @@ abstract final class ArchiveKeys {
   /// Pobieranie wstrzymane (jest, gdy wstrzymane).
   static const paused = 'paused';
   static String job(String rid) => 'job:$rid';
+
+  /// Pokój wyłączony przez użytkownika z pobierania (ARC-07); zostaje po opuszczeniu pokoju.
+  static String skip(String rid) => 'skip:$rid';
+
+  /// Koniec ostatniej pełnej rundy uzgadniania (ms).
+  static const checked = 'checked';
 }
 
 /// Klucze znaczników listy pokoi w tabeli `SyncMarks`.

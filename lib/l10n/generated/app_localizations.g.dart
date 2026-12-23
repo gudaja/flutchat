@@ -8005,13 +8005,13 @@ abstract class AppLocalizations {
   /// No description provided for @deviceHistoryKeep.
   ///
   /// In pl, this message translates to:
-  /// **'Zachowuj wiadomości usuwane przez serwer po terminie'**
+  /// **'Zachowuj historię na tym urządzeniu'**
   String get deviceHistoryKeep;
 
   /// No description provided for @deviceHistoryKeepBody.
   ///
   /// In pl, this message translates to:
-  /// **'Organizacja może ustawić termin przechowywania: serwer usuwa wtedy starsze wiadomości. Po włączeniu takie wiadomości zostaną na tym urządzeniu. Kopia jest tylko tutaj, nie ma jej na serwerze ani na innych urządzeniach. Wiadomości usunięte ręcznie znikają jak dotąd.'**
+  /// **'Aplikacja sama pobiera wiadomości ze wszystkich pokoi konta, także szyfrowanych, razem z odpowiedziami w wątkach, i obejmuje pokoje dołączone później. Wiadomości, które serwer usunie po terminie, zostają tutaj, a usunięte ręcznie znikają jak dotąd. Pobieranie trwa tylko wtedy, gdy aplikacja działa, więc trzeba ją czasem uruchomić. Kopia jest tylko tutaj, nie ma jej na serwerze ani na innych urządzeniach, a wylogowanie ją usuwa.'**
   String get deviceHistoryKeepBody;
 
   /// No description provided for @deviceHistoryPolicy.
@@ -8085,6 +8085,102 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'Historia pobrana. Pobrane pokoje są uzgadniane z serwerem.'**
   String get deviceHistoryDone;
+
+  /// No description provided for @deviceHistoryEnableTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zachowywać historię na tym urządzeniu?'**
+  String get deviceHistoryEnableTitle;
+
+  /// No description provided for @deviceHistoryEnableBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Treść wiadomości, także z pokoi szyfrowanych, będzie zapisana na tym urządzeniu w bazie bez własnego szyfrowania. Może ją odczytać każdy, kto ma dostęp do plików tego użytkownika w systemie.'**
+  String get deviceHistoryEnableBody;
+
+  /// No description provided for @deviceHistoryEnableConfirm.
+  ///
+  /// In pl, this message translates to:
+  /// **'Włącz'**
+  String get deviceHistoryEnableConfirm;
+
+  /// No description provided for @deviceHistoryAuto.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pobieranie historii'**
+  String get deviceHistoryAuto;
+
+  /// No description provided for @deviceHistoryWorking.
+  ///
+  /// In pl, this message translates to:
+  /// **'Trwa pobieranie.'**
+  String get deviceHistoryWorking;
+
+  /// No description provided for @deviceHistoryUpToDate.
+  ///
+  /// In pl, this message translates to:
+  /// **'Historia aktualna, sprawdzona {date}.'**
+  String deviceHistoryUpToDate(String date);
+
+  /// No description provided for @deviceHistoryRooms.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pokoje'**
+  String get deviceHistoryRooms;
+
+  /// No description provided for @deviceHistoryRoomsBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wyłączenie pokoju zatrzymuje pobieranie jego historii. Wiadomości już pobrane zostają na urządzeniu.'**
+  String get deviceHistoryRoomsBody;
+
+  /// No description provided for @deviceHistoryRoomsSearch.
+  ///
+  /// In pl, this message translates to:
+  /// **'Szukaj pokoju'**
+  String get deviceHistoryRoomsSearch;
+
+  /// No description provided for @deviceHistoryRoomsEmpty.
+  ///
+  /// In pl, this message translates to:
+  /// **'Żaden pokój nie pasuje.'**
+  String get deviceHistoryRoomsEmpty;
+
+  /// No description provided for @deviceHistoryRoomsMore.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pokaż więcej'**
+  String get deviceHistoryRoomsMore;
+
+  /// No description provided for @deviceHistoryRoomDone.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pobrany'**
+  String get deviceHistoryRoomDone;
+
+  /// No description provided for @deviceHistoryRoomPending.
+  ///
+  /// In pl, this message translates to:
+  /// **'Czeka na pobranie'**
+  String get deviceHistoryRoomPending;
+
+  /// No description provided for @deviceHistoryRoomExcluded.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wyłączony, pobrane wiadomości zostają'**
+  String get deviceHistoryRoomExcluded;
+
+  /// No description provided for @roomInfoKeepHistory.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zachowuj historię tego pokoju na urządzeniu'**
+  String get roomInfoKeepHistory;
+
+  /// No description provided for @roomInfoKeepHistoryBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wyłączenie zatrzymuje pobieranie. Wiadomości już pobrane zostają na urządzeniu.'**
+  String get roomInfoKeepHistoryBody;
 
   /// No description provided for @deviceHistoryStorage.
   ///

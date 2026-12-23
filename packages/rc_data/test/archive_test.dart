@@ -28,6 +28,13 @@ void main() {
     await h.dispose();
   });
 
+  /// Archiwum włączone, a pokój `r1` wyłączony z pobierania (ARC-07): wiadomości zachowuje
+  /// tylko archiwum, bez uzgadniania przez pobieranie.
+  Future<void> enableWithoutDownload() async {
+    await h.account.archive.setRoomExcluded('r1', excluded: true);
+    await h.account.archive.setEnabled(enabled: true);
+  }
+
   /// Pokój `r1` z trzema starymi wiadomościami, otwarty, a potem czas mija ponad limit
   /// i pojawia się nowa wiadomość.
   Future<void> oldRoom({bool archive = true}) async {
@@ -35,7 +42,7 @@ void main() {
     for (final text in ['stara 1', 'stara 2', 'stara 3']) {
       h.server.post('r1', text);
     }
-    if (archive) await h.account.archive.setEnabled(enabled: true);
+    if (archive) await enableWithoutDownload();
     await h.connect();
     await h.messages.openRoom('r1');
     await h.idle();
@@ -354,7 +361,7 @@ void main() {
         final manual = h.server.post('r1', 'usunięta ręcznie');
         h.server.post('r1', 'stara 1');
         h.server.post('r1', 'stara 2');
-        await h.account.archive.setEnabled(enabled: true);
+        await enableWithoutDownload();
         await h.connect();
         await h.messages.openRoom('r1');
         await h.idle();
@@ -426,7 +433,7 @@ void main() {
         for (var i = 0; i < 10; i++) {
           h.server.post('r1', 'a$i');
         }
-        await h.account.archive.setEnabled(enabled: true);
+        await enableWithoutDownload();
         await h.connect();
         await h.messages.openRoom('r1');
         await h.idle();

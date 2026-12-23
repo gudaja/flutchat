@@ -4846,12 +4846,11 @@ class AppLocalizationsPl extends AppLocalizations {
   String get deviceHistoryTitle => 'Historia na tym urządzeniu';
 
   @override
-  String get deviceHistoryKeep =>
-      'Zachowuj wiadomości usuwane przez serwer po terminie';
+  String get deviceHistoryKeep => 'Zachowuj historię na tym urządzeniu';
 
   @override
   String get deviceHistoryKeepBody =>
-      'Organizacja może ustawić termin przechowywania: serwer usuwa wtedy starsze wiadomości. Po włączeniu takie wiadomości zostaną na tym urządzeniu. Kopia jest tylko tutaj, nie ma jej na serwerze ani na innych urządzeniach. Wiadomości usunięte ręcznie znikają jak dotąd.';
+      'Aplikacja sama pobiera wiadomości ze wszystkich pokoi konta, także szyfrowanych, razem z odpowiedziami w wątkach, i obejmuje pokoje dołączone później. Wiadomości, które serwer usunie po terminie, zostają tutaj, a usunięte ręcznie znikają jak dotąd. Pobieranie trwa tylko wtedy, gdy aplikacja działa, więc trzeba ją czasem uruchomić. Kopia jest tylko tutaj, nie ma jej na serwerze ani na innych urządzeniach, a wylogowanie ją usuwa.';
 
   @override
   String deviceHistoryPolicy(int days) {
@@ -4903,6 +4902,62 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get deviceHistoryDone =>
       'Historia pobrana. Pobrane pokoje są uzgadniane z serwerem.';
+
+  @override
+  String get deviceHistoryEnableTitle =>
+      'Zachowywać historię na tym urządzeniu?';
+
+  @override
+  String get deviceHistoryEnableBody =>
+      'Treść wiadomości, także z pokoi szyfrowanych, będzie zapisana na tym urządzeniu w bazie bez własnego szyfrowania. Może ją odczytać każdy, kto ma dostęp do plików tego użytkownika w systemie.';
+
+  @override
+  String get deviceHistoryEnableConfirm => 'Włącz';
+
+  @override
+  String get deviceHistoryAuto => 'Pobieranie historii';
+
+  @override
+  String get deviceHistoryWorking => 'Trwa pobieranie.';
+
+  @override
+  String deviceHistoryUpToDate(String date) {
+    return 'Historia aktualna, sprawdzona $date.';
+  }
+
+  @override
+  String get deviceHistoryRooms => 'Pokoje';
+
+  @override
+  String get deviceHistoryRoomsBody =>
+      'Wyłączenie pokoju zatrzymuje pobieranie jego historii. Wiadomości już pobrane zostają na urządzeniu.';
+
+  @override
+  String get deviceHistoryRoomsSearch => 'Szukaj pokoju';
+
+  @override
+  String get deviceHistoryRoomsEmpty => 'Żaden pokój nie pasuje.';
+
+  @override
+  String get deviceHistoryRoomsMore => 'Pokaż więcej';
+
+  @override
+  String get deviceHistoryRoomDone => 'Pobrany';
+
+  @override
+  String get deviceHistoryRoomPending => 'Czeka na pobranie';
+
+  @override
+  String get deviceHistoryRoomExcluded =>
+      'Wyłączony, pobrane wiadomości zostają';
+
+  @override
+  String get roomInfoKeepHistory =>
+      'Zachowuj historię tego pokoju na urządzeniu';
+
+  @override
+  String get roomInfoKeepHistoryBody =>
+      'Wyłączenie zatrzymuje pobieranie. Wiadomości już pobrane zostają na urządzeniu.';
 
   @override
   String get deviceHistoryStorage => 'Miejsce na urządzeniu';
