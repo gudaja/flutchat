@@ -23,6 +23,9 @@ class FakeNotificationPlatform implements NotificationPlatform {
   /// Następne [show] rzuci (np. demon powiadomień zniknął).
   bool failNextShow = false;
 
+  /// Gdy ustawione, [show] czeka na nie (powolna usługa, np. D-Bus).
+  Completer<void>? showGate;
+
   @override
   final NotificationCapabilities capabilities;
 
@@ -67,6 +70,7 @@ class FakeNotificationPlatform implements NotificationPlatform {
 
   @override
   Future<void> show(SystemNotification notification) async {
+    await showGate?.future;
     if (failNextShow) {
       failNextShow = false;
       throw StateError('brak usługi');

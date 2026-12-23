@@ -20,6 +20,7 @@ RoomEntry _room(
   RoomType type = RoomType.channel,
   bool alert = false,
   int unread = 0,
+  DateTime? lastSeen,
 }) => RoomEntry(
   subscription: Subscription(
     id: 's-$rid',
@@ -28,6 +29,7 @@ RoomEntry _room(
     name: rid,
     alert: alert,
     unread: unread,
+    lastSeen: lastSeen,
   ),
 );
 
@@ -74,6 +76,7 @@ final class _Harness {
           replies.add((rid, text, threadId)),
       lookupMessage: (id) async {
         lookups.add(id);
+        await lookupGate?.future;
         if (failLookup) throw StateError('brak sieci');
         return _messages[id];
       },
@@ -92,6 +95,9 @@ final class _Harness {
   final ValueNotifier<AppActivity> activityValue;
   final Map<String, Message> _messages;
   bool failLookup = false;
+
+  /// Gdy ustawione, pobieranie wiadomości czeka na nie.
+  Completer<void>? lookupGate;
   late final NotificationHub hub;
   late final NotificationCenter center;
   final events = StreamController<RealtimeEvent>(sync: true);
@@ -399,6 +405,66 @@ void main() {
         await h.close();
       },
     );
+  });
+
+  group('przeczytane na innym urządzeniu w trakcie', () {
+    final t0 = DateTime.utc(2026, 1, 1, 10);
+    final t1 = DateTime.utc(2026, 1, 1, 10, 5);
+
+    test('pokazywania: powiadomienie znika, gdy usługa skończy', () async {
+      final h = _Harness();
+      await h.init();
+      h.rooms.add([_room('r1', alert: true, lastSeen: t0)]);
+      final gate = h.platform.showGate = Completer<void>();
+      h.events.add(_event('r1'));
+      await pumpEventQueue();
+      h.rooms.add([_room('r1', lastSeen: t1)]);
+      gate.complete();
+      await h.center.idle;
+      await pumpEventQueue();
+      expect(h.platform.shown, hasLength(1));
+      expect(h.platform.visible, isEmpty);
+      await h.close();
+    });
+
+    test('pobierania wiadomości: bez powiadomienia', () async {
+      final h = _Harness(
+        messages: {
+          'm1': Message(
+            id: 'm1',
+            rid: 'r1',
+            ts: DateTime.utc(2026),
+            author: const UserRef(id: 'alice'),
+          ),
+        },
+      );
+      await h.init();
+      h.rooms.add([_room('r1', alert: true, lastSeen: t0)]);
+      final gate = h.lookupGate = Completer<void>();
+      h.events.add(_event('r1', messageText: null));
+      await pumpEventQueue();
+      expect(h.lookups, ['m1']);
+      h.rooms.add([_room('r1', alert: true, lastSeen: t1)]);
+      gate.complete();
+      await h.center.idle;
+      await pumpEventQueue();
+      expect(h.platform.shown, isEmpty);
+      expect(h.banners, isEmpty);
+      await h.close();
+    });
+
+    test('zanim pokój stał się nieprzeczytany na liście', () async {
+      // Zdarzenie przyszło przed zmianą subskrypcji; potem od razu „przeczytane”
+      // z nowszym `ls` (bez przejścia przez „nieprzeczytane”).
+      final h = _Harness();
+      await h.init();
+      h.rooms.add([_room('r1', lastSeen: t0)]);
+      await h.send(_event('r1'));
+      expect(h.platform.visible, hasLength(1));
+      h.rooms.add([_room('r1', lastSeen: t1)]);
+      expect(h.platform.visible, isEmpty);
+      await h.close();
+    });
   });
 
   group('wiadomość usunięta', () {

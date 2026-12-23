@@ -90,7 +90,9 @@ class NotificationCenter {
 
   final _handled = <String>{};
   final _roomsByRid = <String, RoomEntry>{};
-  final _wasUnread = <String, bool>{};
+
+  /// Ile razy pokój przeczytano (tu albo na innym urządzeniu) od startu.
+  final _reads = <String, int>{};
 
   /// Pokoje z widocznym powiadomieniem systemowym: ile wiadomości je zastąpiło.
   final _shown = <String, int>{};
@@ -137,9 +139,12 @@ class NotificationCenter {
         _enqueue(() async => _onDeleted(rid, ids));
         return;
       case final NotificationReceived n when n.rid.isNotEmpty:
+        // Odczyty liczymy od chwili, w której zdarzenie przyszło, nie od chwili obsługi.
+        final reads = _reads[n.rid] ?? 0;
         _enqueue(
           () => _handle(
             IncomingNotification.fromEvent(n, ownUsername: _ownUsername),
+            reads,
           ),
         );
       default:
@@ -175,7 +180,10 @@ class NotificationCenter {
     alreadyHandled: handled,
   );
 
-  Future<void> _handle(IncomingNotification incoming) async {
+  /// Czy pokój przeczytano (tu albo na innym urządzeniu), odkąd było [reads] odczytów.
+  bool _readSince(String rid, int reads) => (_reads[rid] ?? 0) != reads;
+
+  Future<void> _handle(IncomingNotification incoming, int reads) async {
     if (_closed) return;
     final handled = !_remember(incoming.dedupKey);
     var n = incoming;
@@ -191,6 +199,8 @@ class NotificationCenter {
       }
     }
     if (decision.skip != null) return;
+    // Przeczytane w czasie pobierania wiadomości: nie ma już o czym powiadamiać.
+    if (_readSince(n.rid, reads)) return;
 
     final target = NotificationTarget(
       accountKey: accountKey,
@@ -219,6 +229,12 @@ class NotificationCenter {
         ),
       );
       if (_closed) return;
+      if (shown && _readSince(n.rid, reads)) {
+        // Przeczytane w czasie pokazywania: zdjęcie z [_onRooms] mogło przyjść za wcześnie,
+        // a później nikt by go już nie zdjął.
+        unawaited(_hub.cancel(notificationIdFor(accountKey, n.rid)));
+        return;
+      }
       if (shown) {
         _shown[n.rid] = count;
         final id = n.messageId;
@@ -296,22 +312,31 @@ class NotificationCenter {
   void _onRooms(List<RoomEntry> rooms) {
     _rooms = rooms;
     final next = {for (final room in rooms) room.rid: room};
-    // Usuwamy po przejściu z „nieprzeczytane” na „przeczytane” albo po zniknięciu pokoju,
-    // który był na liście: sam stan „przeczytane” może jeszcze nie znać nowej wiadomości.
+    // Odczyt to przejście z „nieprzeczytane” na „przeczytane” albo przesunięcie `ls` (serwer
+    // przesuwa je tylko przy przeczytaniu): sam stan „przeczytane” może jeszcze nie znać nowej
+    // wiadomości, a zdarzenie powiadomienia mogło wyprzedzić zmianę subskrypcji.
+    for (final room in next.values) {
+      final before = _roomsByRid[room.rid];
+      if (before == null) continue;
+      final read =
+          (_isUnread(before) && !_isUnread(room)) ||
+          _seenLater(room.subscription.lastSeen, before.subscription.lastSeen);
+      if (!read) continue;
+      _reads[room.rid] = (_reads[room.rid] ?? 0) + 1;
+      if (_shown.containsKey(room.rid)) _cancel(room.rid);
+    }
+    // Wyjście z pokoju, który był na liście.
     for (final rid in _shown.keys.toList()) {
-      final was = _wasUnread[rid];
-      final room = next[rid];
-      if (was == null) continue;
-      if (room == null || (was && !_isUnread(room))) _cancel(rid);
+      if (_roomsByRid.containsKey(rid) && !next.containsKey(rid)) _cancel(rid);
     }
     _roomsByRid
       ..clear()
       ..addAll(next);
-    _wasUnread
-      ..clear()
-      ..addEntries(next.values.map((r) => MapEntry(r.rid, _isUnread(r))));
     _updateUnread();
   }
+
+  static bool _seenLater(DateTime? seen, DateTime? before) =>
+      seen != null && (before == null || seen.isAfter(before));
 
   static bool _isUnread(RoomEntry room) {
     final s = room.subscription;
