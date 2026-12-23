@@ -7814,7 +7814,7 @@ abstract class AppLocalizations {
   /// No description provided for @localSearchDownload.
   ///
   /// In pl, this message translates to:
-  /// **'Pobierz całą historię'**
+  /// **'Historia na tym urządzeniu'**
   String get localSearchDownload;
 
   /// No description provided for @localSearchStart.

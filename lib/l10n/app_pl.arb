@@ -1567,7 +1567,7 @@
   "localSearchRangeEmpty": "Na tym urządzeniu nie ma jeszcze wiadomości do przeszukania.",
   "localSearchIndexing": "Przygotowanie wyszukiwania: {count} wiadomości. Wyniki mogą być niepełne.",
   "@localSearchIndexing": {"placeholders": {"count": {"type": "int"}}},
-  "localSearchDownload": "Pobierz całą historię",
+  "localSearchDownload": "Historia na tym urządzeniu",
   "localSearchStart": "Wpisz tekst albo wybierz filtr.",
   "localSearchEmpty": "Brak wyników na tym urządzeniu.",
   "localSearchFailed": "Nie udało się przeszukać wiadomości.",

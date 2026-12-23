@@ -87,7 +87,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 
 ### Dostępność
 
-- [ ] **A11Y-01** Etykiety i kolejność czytania: test po ekranach gotowy; zostały próby na żywo z czytnikiem (AT-SPI na Linuksie, drzewo dostępności Chrome) oraz wskaźniki ładowania przy ograniczeniu ruchu _(M)_
+- [x] **A11Y-01** Etykiety `Semantics` i kolejność czytania: test po ekranach, próby z AT-SPI na Linuksie (reszta w NAP-43) _(M)_
 - [x] **A11Y-02** Skalowanie czcionki (textScaler), duże czcionki systemowe _(S)_
 
 ### i18n i RTL
@@ -289,7 +289,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 
 ### Motywy
 
-- [ ] **THM-03** Własne motywy: edytor, import i eksport JSON _(M)_
+- [x] **THM-03** Własne motywy: edytor, import i eksport JSON _(M)_
 - [x] **THM-04** Osobny motyw dla każdego serwera _(S; po: KS-06)_
 
 ## Etap 4: funkcje eksperckie
@@ -317,7 +317,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 
 ### Wyszukiwanie
 
-- [ ] **SRCH-05** Operatory wyszukiwania (`from:`, `has:`, `is:`, `before:`…) _(S; po: SRCH-01; [niepotwierdzone składnia])_
+- [x] **SRCH-05** Operatory wyszukiwania (`from:`, `has:`, `is:`, `before:`…) _(S; po: SRCH-01; [niepotwierdzone składnia])_
 
 ### Powiadomienia
 
@@ -409,6 +409,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 - [x] **NAP-39** Wiele kont: przełączanie i wylogowanie w trakcie wysyłki pliku, nagrywania, rozmowy wideo i pierwszej synchronizacji sprawdzone na żywo; droga powrotu, gdy wszystkie konta wygasły _(S; do KS-06)_
 - [x] **NAP-40** Po powrocie sieci ponowne połączenie trwa ok. 25 s; po starcie bez sieci znika plakietka roli przy wiadomościach _(S)_
 - [x] **NAP-41** Pasek hasła szyfrowania przy 320 px i tekście 200% zajmuje jedną trzecią okna i nie da się go zwinąć; okno wylogowania przy kilku kontach nie podaje, które konto _(S)_
+- [ ] **NAP-43** Dostępność: rozmowa w drzewie dostępności Chrome, ok. 40 ogłaszanych miejsc bez własnego węzła, polskie nazwy emoji w reakcjach dla czytnika _(S; do A11Y-01)_
 - [ ] **NAP-42** Rozmowa wideo w trakcie przełączania kont, sprawdzona na serwerze z dostawcą _(S; do CALL-01)_
 
 ### Lokalne archiwum i szukanie
@@ -423,7 +424,7 @@ bazę, więc może je zachować i przeszukiwać bez serwera.
 - [x] **ARC-05** Usunięta ręcznie wiadomość znika też z szukania, gdy jej pokój nie jest otwarty, a jej treść z pliku bazy (`secure_delete`, `secure-delete` w FTS5) _(M; najważniejsze; do ARC-01, SRCH-06)_
 - [x] **ARC-06** Szukanie i archiwum sprawdzone na żywo w przeglądarce i w pokoju szyfrowanym; własny zakres dat; wejście do historii z menu konta; znak przy wiadomościach systemowych _(S; do SRCH-06)_
 - [x] **ARC-07** Pełny automat: włączenie zachowywania historii samo pobiera wszystkie pokoje i obejmuje nowe (dołączone później, nowe rozmowy bezpośrednie), z możliwością wyłączenia pojedynczego pokoju _(S; do ARC-01, ARC-02)_
-- [ ] **ARC-08** Dopracowanie automatu: uzgadnianie po starcie najpierw w pokojach najbliższych terminu usunięcia; dobowe sprawdzenie rozłożone w czasie; przycisk „Pobierz całą historię” w szukaniu prowadzi do historii bez „Pobierz”, gdy automat działa; licznik pobranych z pierwszą stroną pokoju _(S; do ARC-07)_
+- [ ] **ARC-08** Dopracowanie automatu: uzgadnianie po starcie najpierw w pokojach najbliższych terminu usunięcia; dobowe sprawdzenie rozłożone w czasie; licznik pobranych z pierwszą stroną pokoju _(S; do ARC-07)_
 - [ ] **ARC-09** Historia pokoju, który użytkownik opuścił: dziś znika z urządzenia razem z pokojem _(S; decyzja użytkownika)_
 - [x] **SRCH-06** Szukanie lokalne we wszystkich pokojach, także szyfrowanych i bez sieci: indeks pełnotekstowy, fragmenty słów, bez znaczenia ogonków i wielkości liter, filtry osoby, pokoju, daty i plików _(L; po: SRCH-01)_
 

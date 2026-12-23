@@ -1562,7 +1562,7 @@
   "localSearchRangeEmpty": "There are no messages to search on this device yet.",
   "localSearchIndexing": "Preparing search: {count} messages. Results may be incomplete.",
   "@localSearchIndexing": {"placeholders": {"count": {"type": "int"}}},
-  "localSearchDownload": "Download full history",
+  "localSearchDownload": "History on this device",
   "localSearchStart": "Type text or choose a filter.",
   "localSearchEmpty": "No results on this device.",
   "localSearchFailed": "Couldn’t search messages.",

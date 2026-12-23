@@ -4657,7 +4657,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get localSearchDownload => 'Download full history';
+  String get localSearchDownload => 'History on this device';
 
   @override
   String get localSearchStart => 'Type text or choose a filter.';

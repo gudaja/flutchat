@@ -4722,7 +4722,7 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String get localSearchDownload => 'Pobierz całą historię';
+  String get localSearchDownload => 'Historia na tym urządzeniu';
 
   @override
   String get localSearchStart => 'Wpisz tekst albo wybierz filtr.';
