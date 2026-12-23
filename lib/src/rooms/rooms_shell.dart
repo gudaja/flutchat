@@ -456,50 +456,57 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
                     children: [
                       if (widget.accountHeader) const ServerSwitcherHeader(),
                       // Imię i awatar mogą się zmienić w trakcie pracy (NAP-15).
-                      ValueListenableBuilder<Me>(
-                        valueListenable: widget.account.me,
-                        builder: (context, own, _) => RoomListTopBar(
-                          me: own,
-                          media: widget.account.media,
-                          userApps: () =>
-                              userAppActionItems(context.l10n, widget.account),
-                          onUserApp: (choice) =>
-                              chooseUserAppAction(widget.account, choice),
-                          search: search,
-                          onToggleList: drawer
-                              ? () => _setDrawer(open: !_drawerOpen)
-                              : null,
-                          onHome: () => context.go(Routes.rooms),
-                          home: widget.home,
-                          onNewChat: widget.onNewChat,
-                          onCreate: widget.onCreate,
-                          onDirectory: () {
-                            _setDrawer(open: false);
-                            context.go(Routes.directory);
-                          },
-                          directory: widget.directory,
-                          onPreferences: () {
-                            _setDrawer(open: false);
-                            context.go(Routes.preferences);
-                          },
-                          onProfile: () {
-                            _setDrawer(open: false);
-                            context.go(Routes.profile);
-                          },
-                          onDeviceHistory: widget.account.archive == null
-                              ? null
-                              : () {
-                                  _setDrawer(open: false);
-                                  context.go(Routes.deviceHistory);
-                                },
-                          onAddAccount: () {
-                            _setDrawer(open: false);
-                            context.read<AccountSwitcher>().startAdding();
-                          },
-                          status: context.read<StatusCubit>(),
-                          onShortcuts: _shortcuts,
-                          onPreferenceChange: _savePreferences,
-                          e2ee: widget.account.e2ee,
+                      // Odstęp na pasek stanu bierze wtedy nagłówek kont nad paskiem.
+                      MediaQuery.removePadding(
+                        context: context,
+                        removeTop: widget.accountHeader,
+                        child: ValueListenableBuilder<Me>(
+                          valueListenable: widget.account.me,
+                          builder: (context, own, _) => RoomListTopBar(
+                            me: own,
+                            media: widget.account.media,
+                            userApps: () => userAppActionItems(
+                              context.l10n,
+                              widget.account,
+                            ),
+                            onUserApp: (choice) =>
+                                chooseUserAppAction(widget.account, choice),
+                            search: search,
+                            onToggleList: drawer
+                                ? () => _setDrawer(open: !_drawerOpen)
+                                : null,
+                            onHome: () => context.go(Routes.rooms),
+                            home: widget.home,
+                            onNewChat: widget.onNewChat,
+                            onCreate: widget.onCreate,
+                            onDirectory: () {
+                              _setDrawer(open: false);
+                              context.go(Routes.directory);
+                            },
+                            directory: widget.directory,
+                            onPreferences: () {
+                              _setDrawer(open: false);
+                              context.go(Routes.preferences);
+                            },
+                            onProfile: () {
+                              _setDrawer(open: false);
+                              context.go(Routes.profile);
+                            },
+                            onDeviceHistory: widget.account.archive == null
+                                ? null
+                                : () {
+                                    _setDrawer(open: false);
+                                    context.go(Routes.deviceHistory);
+                                  },
+                            onAddAccount: () {
+                              _setDrawer(open: false);
+                              context.read<AccountSwitcher>().startAdding();
+                            },
+                            status: context.read<StatusCubit>(),
+                            onShortcuts: _shortcuts,
+                            onPreferenceChange: _savePreferences,
+                            e2ee: widget.account.e2ee,
+                          ),
                         ),
                       ),
                       const SessionNotices(),

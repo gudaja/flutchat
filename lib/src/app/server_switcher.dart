@@ -228,12 +228,24 @@ class ServerSwitcherBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final switcher = context.read<AccountSwitcher>();
-    final session = context.read<SessionCubit>();
     final views = _views(context);
     final active = context.select<SessionCubit, String?>(
       (cubit) => cubit.state.activeKey,
     );
+    // Pasek stanu i wycięcie nad paskiem i obok niego: tło paska pod nimi, kafle poza nimi.
+    return RcNavScope(
+      child: Builder(
+        builder: (context) => ColoredBox(
+          color: RcNavTheme.of(context).surfaceDefault,
+          child: SafeArea(right: false, child: _bar(context, views, active)),
+        ),
+      ),
+    );
+  }
+
+  Widget _bar(BuildContext context, List<_AccountView> views, String? active) {
+    final switcher = context.read<AccountSwitcher>();
+    final session = context.read<SessionCubit>();
     return RcServerBar(
       items: [for (final view in views) view.item],
       selectedId: active,
@@ -274,7 +286,10 @@ class _ServerSwitcherHeaderState extends State<ServerSwitcherHeader> {
       (cubit) => cubit.state.activeKey,
     );
     final current = views.where((v) => v.entry.key == active).firstOrNull;
-    if (current == null) return const SizedBox.shrink();
+    // Górny pasek pod nagłówkiem nie bierze odstępu na pasek stanu, więc bierze go nagłówek.
+    if (current == null) {
+      return const SafeArea(bottom: false, child: SizedBox());
+    }
     // Nieprzeczytane w pozostałych kontach (bez wyciszonych): widać je bez rozwijania.
     final others = views
         .where((v) => v.entry.key != active && !v.muted)
@@ -294,61 +309,15 @@ class _ServerSwitcherHeaderState extends State<ServerSwitcherHeader> {
     return RcNavScope(
       child: ColoredBox(
         color: nav.surfaceDefault,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            RcTapTarget(
-              onTap: () => setState(() => _open = !_open),
-              semanticLabel: l10n.accountsSwitch(current.summary.name),
-              excludeVisualSemantics: true,
-              builder: (context, state) => Container(
-                color: state.hovered || state.focused ? nav.surfaceHover : null,
-                padding: EdgeInsets.symmetric(
-                  horizontal: m.spacing(16),
-                  vertical: m.spacing(8),
-                ),
-                child: Row(
-                  spacing: m.spacing(8),
-                  children: [
-                    RcAvatar(
-                      name: current.summary.name,
-                      size: avatar,
-                      kind: RcAvatarKind.group,
-                      image: current.image,
-                    ),
-                    Expanded(
-                      child: Text(
-                        current.summary.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: t.p2b.copyWith(color: nav.fontActive),
-                      ),
-                    ),
-                    if (!others.isEmpty && !_open && others.count > 0)
-                      RcBadge(
-                        label: others.label,
-                        variant: RcBadgeVariant.danger,
-                      )
-                    else if (!others.isEmpty && !_open)
-                      const RcBadge.small(variant: RcBadgeVariant.primary),
-                    Icon(
-                      _open ? RcIcons.chevronUp : RcIcons.chevronDown,
-                      size: m.iconSize,
-                      color: nav.fontDefault,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            if (_open) ...[
-              for (final view in views)
-                row(view, selected: view.entry.key == active),
+        // Nad górnym paskiem listy: odstęp na pasek stanu i wycięcie jest tutaj.
+        child: SafeArea(
+          bottom: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
               RcTapTarget(
-                onTap: () {
-                  setState(() => _open = false);
-                  switcher.startAdding();
-                },
-                semanticLabel: l10n.accountsAdd,
+                onTap: () => setState(() => _open = !_open),
+                semanticLabel: l10n.accountsSwitch(current.summary.name),
                 excludeVisualSemantics: true,
                 builder: (context, state) => Container(
                   color: state.hovered || state.focused
@@ -361,26 +330,78 @@ class _ServerSwitcherHeaderState extends State<ServerSwitcherHeader> {
                   child: Row(
                     spacing: m.spacing(8),
                     children: [
-                      SizedBox.square(
-                        dimension: avatar,
-                        child: Icon(
-                          RcIcons.plus,
-                          size: m.iconSize,
-                          color: nav.fontDefault,
-                        ),
+                      RcAvatar(
+                        name: current.summary.name,
+                        size: avatar,
+                        kind: RcAvatarKind.group,
+                        image: current.image,
                       ),
                       Expanded(
                         child: Text(
-                          l10n.accountsAdd,
-                          style: t.p2.copyWith(color: nav.fontDefault),
+                          current.summary.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: t.p2b.copyWith(color: nav.fontActive),
                         ),
+                      ),
+                      if (!others.isEmpty && !_open && others.count > 0)
+                        RcBadge(
+                          label: others.label,
+                          variant: RcBadgeVariant.danger,
+                        )
+                      else if (!others.isEmpty && !_open)
+                        const RcBadge.small(variant: RcBadgeVariant.primary),
+                      Icon(
+                        _open ? RcIcons.chevronUp : RcIcons.chevronDown,
+                        size: m.iconSize,
+                        color: nav.fontDefault,
                       ),
                     ],
                   ),
                 ),
               ),
+              if (_open) ...[
+                for (final view in views)
+                  row(view, selected: view.entry.key == active),
+                RcTapTarget(
+                  onTap: () {
+                    setState(() => _open = false);
+                    switcher.startAdding();
+                  },
+                  semanticLabel: l10n.accountsAdd,
+                  excludeVisualSemantics: true,
+                  builder: (context, state) => Container(
+                    color: state.hovered || state.focused
+                        ? nav.surfaceHover
+                        : null,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: m.spacing(16),
+                      vertical: m.spacing(8),
+                    ),
+                    child: Row(
+                      spacing: m.spacing(8),
+                      children: [
+                        SizedBox.square(
+                          dimension: avatar,
+                          child: Icon(
+                            RcIcons.plus,
+                            size: m.iconSize,
+                            color: nav.fontDefault,
+                          ),
+                        ),
+                        Expanded(
+                          child: Text(
+                            l10n.accountsAdd,
+                            style: t.p2.copyWith(color: nav.fontDefault),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

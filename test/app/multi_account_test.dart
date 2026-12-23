@@ -269,6 +269,40 @@ void main() {
     expect(find.bySemanticsLabel('Przełącz konto, teraz Dom'), findsOneWidget);
   });
 
+  // Android (f28): nazwa serwera leżała pod paskiem stanu, a odstęp na pasek stanu brał
+  // dopiero górny pasek listy pod nią.
+  testWidgets('wąskie okno: nazwa serwera pod paskiem stanu, bez drugiego '
+      'odstępu w górnym pasku', (tester) async {
+    store = MemorySessionStore([firma, dom]);
+    await pumpApp(
+      tester,
+      size: narrow,
+      prefs: {'ostatnie_konto': firma.accountKey},
+    );
+    final header = find.bySemanticsLabel('Przełącz konto, teraz Firma');
+    final barHeight = tester.getSize(find.byType(RcAppTopBar)).height;
+
+    tester.view.padding = const FakeViewPadding(top: 40);
+    addTearDown(tester.view.resetPadding);
+    await tester.pumpAndSettle();
+
+    expect(tester.getTopLeft(header).dy, greaterThanOrEqualTo(40));
+    expect(tester.getSize(find.byType(RcAppTopBar)).height, barHeight);
+    expect(
+      tester.getTopLeft(find.byType(RcAppTopBar)).dy,
+      tester.getBottomLeft(header).dy,
+    );
+  });
+
+  testWidgets('szerokie okno: pasek kont pod paskiem stanu', (tester) async {
+    store = MemorySessionStore([firma, dom]);
+    tester.view.padding = const FakeViewPadding(top: 40);
+    addTearDown(tester.view.resetPadding);
+    await pumpApp(tester, prefs: {'ostatnie_konto': firma.accountKey});
+
+    expect(tester.getTopLeft(barItem('F')).dy, greaterThanOrEqualTo(40));
+  });
+
   testWidgets('wylogowanie konta w tle z menu: aktywne działa dalej', (
     tester,
   ) async {
