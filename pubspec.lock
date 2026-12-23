@@ -1602,7 +1602,7 @@ packages:
     source: hosted
     version: "3.0.3"
   webcrypto:
-    dependency: transitive
+    dependency: "direct main"
     description:
       name: webcrypto
       sha256: "218a9848047b56785bbd97369cb62449b29da8a14b65fd993fcb173b340226ae"
