@@ -101,6 +101,43 @@ void main() {
       expect(cubit.state.focusRequests, 1);
     });
 
+    test('otwarte wyniki: usunięta znika, zmieniona dostaje nową treść, '
+        'niepasująca wypada', () async {
+      cubit.setText('raport');
+      await settle();
+      await cubit.loadMore();
+      expect(cubit.state.hits.map((h) => h.message.id), ['a', 'b']);
+
+      search.change(
+        'a',
+        message: message(
+          'a',
+          text: 'Zażółć raport poprawiony',
+          after: const Duration(days: 1),
+        ),
+      );
+      await settle();
+      await settle();
+      expect(cubit.state.hits.first.message.text, 'Zażółć raport poprawiony');
+
+      search.change('b');
+      await settle();
+      await settle();
+      expect(cubit.state.hits.map((h) => h.message.id), ['a']);
+
+      search.change(
+        'a',
+        message: message(
+          'a',
+          text: 'bez słowa',
+          after: const Duration(days: 1),
+        ),
+      );
+      await settle();
+      await settle();
+      expect(cubit.state.hits, isEmpty);
+    });
+
     test('konto bez szukania lokalnego', () async {
       final none = MessageSearchCubit(null, delay: noDelay);
       addTearDown(none.close);
@@ -193,6 +230,25 @@ void main() {
         expect(search.state.hasMore, isTrue);
         await search.loadMore();
         expect(search.state.hasMore, isFalse);
+      },
+    );
+
+    test(
+      'wynik z urządzenia usunięty z bazy znika, wynik serwera zostaje',
+      () async {
+        serverFinds([message('s1', text: 'raport tylko na serwerze')]);
+        final search = cubit()..search('raport');
+        await settle();
+        await search.loadMore();
+        expect(search.state.results.map((r) => r.message.id), [
+          'a',
+          'arch',
+          's1',
+        ]);
+        local.change('arch');
+        await settle();
+        await settle();
+        expect(search.state.results.map((r) => r.message.id), ['a', 's1']);
       },
     );
 

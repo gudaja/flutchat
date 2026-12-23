@@ -949,6 +949,47 @@ class SyncEngine {
     }),
   );
 
+  /// Czy pokój dostaje zdarzenia na żywo (otwarty i uzupełniony w tym połączeniu).
+  bool isLive(String rid) => _liveRooms.contains(rid);
+
+  /// Jedna strona usunięć pokoju (`chat.syncMessages`) od jego znacznika usunięć albo od
+  /// [cursor] poprzedniej strony, bez obserwowania pokoju: zdarzenie `deleteMessage`
+  /// dociera tylko z pokoi obserwowanych. Przesuwa znacznik usunięć pokoju. Zwraca kursor
+  /// następnej strony albo null, gdy to ostatnia (albo pokój nie ma stanu synchronizacji).
+  Future<String?> checkDeleted(String rid, {String? cursor}) => track(() async {
+    String? next;
+    await _locked(_roomKey(rid), () async {
+      final state = await store.roomSync(rid);
+      final from = state?.deletedCursor ?? state?.updatedCursor;
+      if (state == null || from == null) return;
+      final start = cursor ?? '${from - config.overlap.inMilliseconds}';
+      final page = await rest.deletedMessages(
+        rid,
+        cursor: start,
+        count: config.syncPageSize,
+      );
+      await store.tombstone(
+        rid,
+        page.deleted.map((d) => d.id),
+        deletedAt: {for (final d in page.deleted) d.id: d.deletedAt},
+      );
+      var newest = from;
+      for (final deleted in page.deleted) {
+        newest = max(newest, deleted.deletedAt.millisecondsSinceEpoch);
+      }
+      if (newest > from) {
+        await store.saveRoomSync(rid, (
+          updatedCursor: state.updatedCursor,
+          deletedCursor: newest,
+          olderCursor: state.olderCursor,
+          hasOlder: state.hasOlder,
+        ));
+      }
+      if (page.next case final more? when more != start) next = more;
+    });
+    return next;
+  });
+
   // --- Okna skoku do wiadomości ---
 
   /// Otwiera okno wokół wiadomości ([MessageWindow]). Pokój bez stanu synchronizacji najpierw

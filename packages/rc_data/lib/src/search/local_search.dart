@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:drift/drift.dart';
 import 'package:rc_core/rc_core.dart';
@@ -21,12 +22,16 @@ class SyncedLocalSearch implements LocalMessageSearch {
     required this._ready,
     required this._config,
     required this._onError,
+    this._onResults,
   });
 
   final LocalStore _store;
   final Future<void> _ready;
   final SyncConfig _config;
   final ErrorReporter _onError;
+
+  /// Pokoje z wyników [search], np. do sprawdzenia usunięć na serwerze.
+  final void Function(Set<String> rids)? _onResults;
   final _state = StreamController<SearchIndexState>.broadcast();
   var _current = const SearchIndexState(ready: false);
   bool _building = false;
@@ -44,6 +49,55 @@ class SyncedLocalSearch implements LocalMessageSearch {
     // Strona mieści się w jednym zapytaniu `IN` o wiadomości.
     final size = limit.clamp(1, 200);
     final terms = searchTerms(query.text);
+    final rows = await _select(
+      query,
+      terms,
+      before: next == null ? null : int.tryParse(next),
+      limit: size + 1,
+    );
+    final page = rows.take(size).toList();
+    final hits = await _hits([for (final row in page) row.id], terms);
+    _onResults?.call({for (final hit in hits) hit.message.rid});
+    return MessageSearchPage(
+      hits,
+      next: rows.length > size ? '${page.last.docid}' : null,
+    );
+  });
+
+  @override
+  Future<List<MessageSearchHit>> recheck(
+    MessageSearchQuery query,
+    List<MessageSearchHit> hits,
+  ) => guard(() async {
+    await _ready;
+    if (hits.isEmpty) return const [];
+    final terms = searchTerms(query.text);
+    final ids = [for (final hit in hits) hit.message.id];
+    final found = <String>{};
+    for (var i = 0; i < ids.length; i += 200) {
+      final chunk = ids.sublist(i, min(i + 200, ids.length));
+      for (final row in await _select(query, terms, ids: chunk)) {
+        found.add(row.id);
+      }
+    }
+    return _hits([
+      for (final id in ids)
+        if (found.contains(id)) id,
+    ], terms);
+  });
+
+  @override
+  Stream<Set<String>?> watchChanges() => _store.messageChanges;
+
+  /// Dokumenty pasujące do [query] od najnowszego: przed [before] (`docid`), najwyżej
+  /// [limit] albo tylko spośród wiadomości [ids].
+  Future<List<({String id, int docid})>> _select(
+    MessageSearchQuery query,
+    List<String> terms, {
+    int? before,
+    int? limit,
+    List<String>? ids,
+  }) async {
     // Trygramy liczą znaki, nie jednostki UTF-16 (emoji to dwie jednostki).
     bool trigrams(String term) => term.runes.length >= 3;
     final indexed = [
@@ -68,12 +122,17 @@ class SyncedLocalSearch implements LocalMessageSearch {
 
     range('>=', _docid(query.from));
     range('<', _docid(query.to));
-    range('<', next == null ? null : int.tryParse(next));
-    if (query.rids case final rids?) {
-      if (rids.isEmpty) return const MessageSearchPage([]);
-      where.add('d.rid IN (${List.filled(rids.length, '?').join(', ')})');
-      args.addAll(rids);
+    range('<', before);
+    void isIn(String column, Iterable<String> values) {
+      where.add('$column IN (${List.filled(values.length, '?').join(', ')})');
+      args.addAll(values);
     }
+
+    if (query.rids case final rids?) {
+      if (rids.isEmpty) return const [];
+      isIn('d.rid', rids);
+    }
+    if (ids != null) isIn('d.message_id', ids);
     if (query.authorId case final author?) {
       where.add('d.author_id = ?');
       args.add(author);
@@ -100,27 +159,36 @@ class SyncedLocalSearch implements LocalMessageSearch {
         .customSelect(
           'SELECT d.message_id AS id, d.docid AS docid FROM $from'
           '${where.isEmpty ? '' : ' WHERE ${where.join(' AND ')}'} '
-          'ORDER BY $docid DESC LIMIT ?',
+          'ORDER BY $docid DESC${limit == null ? '' : ' LIMIT ?'}',
           variables: [
-            for (final arg in [...args, size + 1]) Variable(arg),
+            for (final arg in [...args, ?limit]) Variable(arg),
           ],
           readsFrom: {_db.searchDocs, _db.messageFts},
         )
         .get();
-    final page = rows.take(size).toList();
-    final ids = [for (final row in page) row.read<String>('id')];
+    return [
+      for (final row in rows)
+        (id: row.read<String>('id'), docid: row.read<int>('docid')),
+    ];
+  }
+
+  /// Trafienia wiadomości [ids] w tej kolejności (bez tych, których już nie ma).
+  Future<List<MessageSearchHit>> _hits(
+    List<String> ids,
+    List<String> terms,
+  ) async {
     final messages = {
       for (final row in await (_db.select(
         _db.messages,
       )..where((m) => m.id.isIn(ids))).get())
         row.id: decodeMessage(row),
     };
-    return MessageSearchPage([
+    return [
       for (final id in ids)
         if (messages[id] case final message?)
           MessageSearchHit(message, searchHighlights(message, terms)),
-    ], next: rows.length > size ? '${page.last.read<int>('docid')}' : null);
-  });
+    ];
+  }
 
   @override
   Future<DateTime?> oldest({Set<String>? rids}) => guard(() async {

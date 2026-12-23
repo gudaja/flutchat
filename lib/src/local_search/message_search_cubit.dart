@@ -161,6 +161,7 @@ class MessageSearchCubit extends Cubit<MessageSearchState> {
   }) : _now = now ?? DateTime.now,
        super(const MessageSearchState()) {
     _index = _search?.watchIndex().listen(_onIndex, onError: (Object _) {});
+    _changes = _search?.watchChanges().listen(_onChanged);
     unawaited(_loadOldest());
   }
 
@@ -173,7 +174,9 @@ class MessageSearchCubit extends Cubit<MessageSearchState> {
   final int pageSize;
 
   StreamSubscription<SearchIndexState>? _index;
+  StreamSubscription<Set<String>?>? _changes;
   Timer? _debounce;
+  Timer? _recheck;
   int _generation = 0;
   String? _next;
 
@@ -186,6 +189,34 @@ class MessageSearchCubit extends Cubit<MessageSearchState> {
     // Indeks zbudowany w tle: wyniki mogły być niepełne.
     if (finished && state.status != MessageSearchStatus.idle) {
       unawaited(refresh());
+    }
+  }
+
+  /// Wiadomość z wyników zniknęła z bazy albo się zmieniła (np. usunięta na serwerze, co
+  /// wykryło sprawdzenie po szukaniu): wyniki odświeżają się bez zmiany miejsca na liście.
+  void _onChanged(Set<String>? rids) {
+    if (state.status != MessageSearchStatus.ready ||
+        (rids != null &&
+            !state.hits.any((h) => rids.contains(h.message.rid)))) {
+      return;
+    }
+    _recheck?.cancel();
+    _recheck = Timer(delay, () => unawaited(_recheckHits()));
+  }
+
+  Future<void> _recheckHits() async {
+    final search = _search;
+    final hits = state.hits;
+    if (search == null || hits.isEmpty) return;
+    final generation = _generation;
+    try {
+      final fresh = await search.recheck(_query(), hits);
+      if (isClosed || generation != _generation) return;
+      // Kolejna strona doszła w trakcie: jeszcze raz z nią.
+      if (!identical(hits, state.hits)) return _onChanged(null);
+      emit(state.copyWith(hits: fresh));
+    } on RcException catch (error) {
+      debugPrint('Odświeżenie wyników: ${error.runtimeType}');
     }
   }
 
@@ -336,7 +367,9 @@ class MessageSearchCubit extends Cubit<MessageSearchState> {
   @override
   Future<void> close() async {
     _debounce?.cancel();
+    _recheck?.cancel();
     await _index?.cancel();
+    await _changes?.cancel();
     return super.close();
   }
 }

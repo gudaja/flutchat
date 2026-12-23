@@ -18,6 +18,9 @@ class SyncConfig {
     this.archiveReconcileInterval = const Duration(hours: 1),
     this.searchIndexBatch = 500,
     this.searchIndexDelay = const Duration(milliseconds: 20),
+    this.backgroundSyncRequests = 5,
+    this.backgroundSyncWindow = const Duration(minutes: 1),
+    this.deletionCheckFreshness = const Duration(minutes: 2),
   });
 
   /// Zakładka: synchronizacja zaczyna się tyle przed znacznikiem, bo kursory serwera są ostre.
@@ -71,4 +74,15 @@ class SyncConfig {
 
   /// Przerwa między porcjami budowy indeksu.
   final Duration searchIndexDelay;
+
+  /// Żądania `chat.syncMessages` w tle (uzgadnianie archiwum, sprawdzanie usunięć
+  /// w pokojach z wyników szukania) na [backgroundSyncWindow], wspólnie. Domyślny limit
+  /// Rocket.Chat to 10 żądań na minutę na ścieżkę i adres: połowa zostaje bieżącej
+  /// synchronizacji.
+  final int backgroundSyncRequests;
+  final Duration backgroundSyncWindow;
+
+  /// Pokój sprawdzony pod kątem usunięć dla wyników szukania nie jest sprawdzany ponownie
+  /// przez ten czas.
+  final Duration deletionCheckFreshness;
 }

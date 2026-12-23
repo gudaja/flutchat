@@ -262,11 +262,25 @@ final class SearchIndexState {
 /// Szukanie wiadomości w lokalnej bazie konta (wszystkie pokoje, także szyfrowane po
 /// odszyfrowaniu i zachowane w archiwum), bez sieci. Metody rzucają wyłącznie `RcException`.
 abstract interface class LocalMessageSearch {
+  /// Strona trafień. Potem w tle sprawdza na serwerze usunięcia w pokojach z wyników, których
+  /// nikt nie obserwuje (zdarzenia usunięcia przychodzą tylko z obserwowanych): usunięte
+  /// znikają z bazy, co ogłasza [watchChanges]. Bez sieci wyniki z bazy zostają.
   Future<MessageSearchPage> search(
     MessageSearchQuery query, {
     String? next,
     int limit = 30,
   });
+
+  /// Zmiany wiadomości w bazie: pokoje, których dotyczyły (null: wszystkie). Po nich
+  /// pokazane trafienia warto odświeżyć przez [recheck].
+  Stream<Set<String>?> watchChanges();
+
+  /// Bieżąca postać trafień [hits] zapytania [query] w tej samej kolejności: bez wiadomości,
+  /// których nie ma już w bazie albo które przestały pasować, z nową treścią zmienionych.
+  Future<List<MessageSearchHit>> recheck(
+    MessageSearchQuery query,
+    List<MessageSearchHit> hits,
+  );
 
   /// Stan indeksu: najpierw bieżący, potem zmiany.
   Stream<SearchIndexState> watchIndex();

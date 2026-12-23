@@ -17,6 +17,7 @@ export 'fake_server.dart';
 const fastConfig = SyncConfig(
   retryDelay: Duration(milliseconds: 5),
   roomWatchWait: Duration(milliseconds: 50),
+  backgroundSyncRequests: 1000,
 );
 
 /// Konto na bazie w pamięci, serwerze w pamięci i atrapie połączenia.
