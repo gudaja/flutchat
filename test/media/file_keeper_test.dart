@@ -204,6 +204,21 @@ void main() {
     expect(network.requests, isEmpty);
   });
 
+  test('kopie pokoju, którego historię usunięto z urządzenia, znikają '
+      '(ARC-09)', () async {
+    serve([_message('m2', 2), _message('m1', 1)]);
+    start();
+    await settle();
+    await keeper.stop();
+
+    archive
+      ..withFiles = []
+      ..forgotten = {'r1'};
+    start();
+    await settle();
+    expect(keptIds(), isEmpty);
+  });
+
   test('zatrzymanie nie czeka na odpięcie od usługi sieci, które się '
       'nie kończy', () async {
     final hanging = StreamController<bool>(

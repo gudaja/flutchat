@@ -132,6 +132,14 @@ String messagePreview(
   );
 }
 
+/// Wiadomość jest tylko na urządzeniu, bo serwer usunął ją po terminie. Zachowanej przy
+/// opuszczeniu pokoju ([leftAt], ARC-09) tak nie opisujemy: cały pokój jest kopią.
+bool archivedByServer(Message message, {DateTime? leftAt}) =>
+    switch (message.archivedAt) {
+      null => false,
+      final at => leftAt == null || !at.isAtSameMomentAs(leftAt),
+    };
+
 /// Opis wiadomości dla czytnika ekranu (etykieta `Semantics`): autor i godzina, treść
 /// z opisem załączników, liczba odpowiedzi w wątku, reakcje, edycja i stan wysyłki.
 /// Wiadomość systemowa: jej tekst i godzina.
@@ -139,6 +147,7 @@ String messageSemanticsLabel(
   AppLocalizations l10n,
   Message message, {
   bool useRealName = false,
+  DateTime? leftAt,
   LocalTime toLocal = deviceLocalTime,
   MessageDateFormats formats = const MessageDateFormats(),
 }) {
@@ -174,7 +183,7 @@ String messageSemanticsLabel(
         ].join(', '),
       ),
     if (message.isEdited) l10n.a11yEdited,
-    if (message.archivedAt != null) l10n.messageTileArchived,
+    if (archivedByServer(message, leftAt: leftAt)) l10n.messageTileArchived,
     switch (message.delivery) {
       DeliveryStatus.sent => '',
       DeliveryStatus.pending => l10n.a11ySending,

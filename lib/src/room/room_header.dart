@@ -257,6 +257,24 @@ class _RoomHeaderBarState extends State<RoomHeaderBar> {
     );
     if (unavailable) return const SizedBox.shrink();
     if (entry == null) return const RcRoomHeader(title: '');
+    // Opuszczony pokój (ARC-09): tylko panele działające na danych z urządzenia, bez
+    // ulubionych, rozmów, aplikacji i pokoju nadrzędnego (wszystko to pyta serwer).
+    if (rules.isLeft) {
+      return RcRoomHeader(
+        title: entry.title(useRealName: useRealName),
+        icon: roomTypeIcon(entry),
+        actions: [
+          for (final panel in headerRoomPanels(widget.panels, rules))
+            RcIconButton(
+              icon: panel.icon,
+              semanticLabel: panel.label(l10n),
+              active: panel.id == widget.activePanel,
+              focusNode: _node(panel.id),
+              onPressed: () => widget.onPanel(panel, _node(panel.id)),
+            ),
+        ],
+      );
+    }
     final favorite = entry.subscription.favorite;
     final actions = headerRoomPanels(widget.panels, rules);
     final shown = RcContextualBarLayout.besideContent(context)

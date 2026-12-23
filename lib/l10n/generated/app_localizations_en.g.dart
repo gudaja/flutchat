@@ -2243,6 +2243,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get writeBlockLeft =>
+      'You left this room. This is only the history kept on this device.';
+
+  @override
   String get writeBlockArchived => 'This room is archived.';
 
   @override
@@ -4770,6 +4774,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'This room is encrypted, so search covers only messages on this device.';
 
   @override
+  String get localSearchRoomLeft =>
+      'You left this room, so search covers only messages on this device.';
+
+  @override
   String get localSearchOffline => 'Offline: results only from this device.';
 
   @override
@@ -4963,7 +4971,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String deviceHistoryUsage(String messages, String archived, String size) {
-    return 'Messages: $messages, including kept after the retention period: $archived. Account data takes $size.';
+    return 'Messages: $messages, including kept after the retention period or from rooms you left: $archived. Account data takes $size.';
   }
 
   @override
@@ -4974,7 +4982,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deviceHistoryClearBody =>
-      'Messages the server no longer has will be removed from this device for good. They can’t be recovered.';
+      'Messages the server no longer has and the history of rooms you left will be removed from this device for good. They can’t be recovered.';
 
   @override
   String get deviceHistoryClearConfirm => 'Delete';
@@ -5157,6 +5165,52 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deviceHistoryFailed => 'Couldn’t make the change.';
+
+  @override
+  String get deviceHistoryLeft => 'Rooms you left';
+
+  @override
+  String get deviceHistoryLeftBody =>
+      'A room’s history stays on this device after you leave it, until you delete it. It is no longer reconciled with the server, and it merges with the room’s history if you rejoin.';
+
+  @override
+  String deviceHistoryLeftRoom(String date, String count) {
+    return 'Left on $date. Messages: $count.';
+  }
+
+  @override
+  String leftRoomSuffix(String name) {
+    return '$name (left)';
+  }
+
+  @override
+  String leftRoomBanner(String date) {
+    return 'History copy on this device. You left this room on $date.';
+  }
+
+  @override
+  String get leftRoomOpen => 'Open';
+
+  @override
+  String get leftRoomDelete => 'Delete history';
+
+  @override
+  String get leftRoomDeleteTitle => 'Delete room history?';
+
+  @override
+  String leftRoomDeleteBody(String name) {
+    return 'Messages, threads and file copies of “$name” will be removed from this device for good. They can’t be recovered.';
+  }
+
+  @override
+  String get leftRoomDeleteConfirm => 'Delete';
+
+  @override
+  String get leftRoomForget => 'Also delete the history from this device';
+
+  @override
+  String get leftRoomKept =>
+      'This room’s history will stay on this device, under “History on this device”.';
 
   @override
   String get themeCustomNew => 'New theme';

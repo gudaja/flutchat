@@ -2270,6 +2270,10 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
+  String get writeBlockLeft =>
+      'Opuszczono ten pokój. To tylko historia zapisana na tym urządzeniu.';
+
+  @override
   String get writeBlockArchived => 'Ten pokój jest zarchiwizowany.';
 
   @override
@@ -4837,6 +4841,10 @@ class AppLocalizationsPl extends AppLocalizations {
       'Pokój jest szyfrowany, więc szukanie obejmuje tylko wiadomości na tym urządzeniu.';
 
   @override
+  String get localSearchRoomLeft =>
+      'Pokój opuszczono, więc szukanie obejmuje tylko wiadomości na tym urządzeniu.';
+
+  @override
   String get localSearchOffline =>
       'Bez połączenia: wyniki tylko z tego urządzenia.';
 
@@ -5037,7 +5045,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String deviceHistoryUsage(String messages, String archived, String size) {
-    return 'Wiadomości: $messages, w tym zachowanych po terminie: $archived. Dane konta zajmują $size.';
+    return 'Wiadomości: $messages, w tym zachowanych po terminie albo z opuszczonych pokoi: $archived. Dane konta zajmują $size.';
   }
 
   @override
@@ -5048,7 +5056,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get deviceHistoryClearBody =>
-      'Wiadomości, których serwer już nie ma, znikną z tego urządzenia na zawsze. Nie da się ich odzyskać.';
+      'Wiadomości, których serwer już nie ma, i historia opuszczonych pokoi znikną z tego urządzenia na zawsze. Nie da się ich odzyskać.';
 
   @override
   String get deviceHistoryClearConfirm => 'Usuń';
@@ -5234,6 +5242,52 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get deviceHistoryFailed => 'Nie udało się wykonać zmiany.';
+
+  @override
+  String get deviceHistoryLeft => 'Opuszczone pokoje';
+
+  @override
+  String get deviceHistoryLeftBody =>
+      'Historia pokoju zostaje na tym urządzeniu także po wyjściu z niego, dopóki jej nie usuniesz. Nie jest już uzgadniana z serwerem, a po powrocie do pokoju łączy się z jego historią.';
+
+  @override
+  String deviceHistoryLeftRoom(String date, String count) {
+    return 'Opuszczono $date. Wiadomości: $count.';
+  }
+
+  @override
+  String leftRoomSuffix(String name) {
+    return '$name (opuszczony)';
+  }
+
+  @override
+  String leftRoomBanner(String date) {
+    return 'Kopia historii na tym urządzeniu. Pokój opuszczono $date.';
+  }
+
+  @override
+  String get leftRoomOpen => 'Otwórz';
+
+  @override
+  String get leftRoomDelete => 'Usuń historię';
+
+  @override
+  String get leftRoomDeleteTitle => 'Usunąć historię pokoju?';
+
+  @override
+  String leftRoomDeleteBody(String name) {
+    return 'Wiadomości, wątki i kopie plików pokoju „$name” znikną z tego urządzenia na zawsze. Nie da się ich odzyskać.';
+  }
+
+  @override
+  String get leftRoomDeleteConfirm => 'Usuń';
+
+  @override
+  String get leftRoomForget => 'Usuń też historię z tego urządzenia';
+
+  @override
+  String get leftRoomKept =>
+      'Historia tego pokoju zostanie na tym urządzeniu, w „Historia na tym urządzeniu”.';
 
   @override
   String get themeCustomNew => 'Nowy motyw';

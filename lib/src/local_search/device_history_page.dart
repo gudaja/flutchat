@@ -8,6 +8,7 @@ import 'package:flutchat/src/local_search/archive_transfer_section.dart';
 import 'package:flutchat/src/local_search/device_files_section.dart';
 import 'package:flutchat/src/local_search/device_history_cubit.dart';
 import 'package:flutchat/src/local_search/device_history_rooms.dart';
+import 'package:flutchat/src/local_search/left_rooms_section.dart';
 import 'package:flutchat/src/preferences/preference_fields.dart';
 import 'package:flutchat/src/profile/account_nav.dart';
 import 'package:flutchat/src/room/content/file_card.dart';
@@ -40,8 +41,9 @@ int? retentionDays(ServerSettings settings) {
 /// `/konto/historia`: „Historia na tym urządzeniu”. Zachowywanie historii (domyślnie
 /// wyłączone): włączone samo pobiera wszystkie pokoje (ARC-07) z postępem, stanem
 /// „aktualna”, wstrzymaniem i listą pokoi z wyłączeniami. Pobieranie wybranych pokoi bez
-/// zachowywania (sprzed ARC-07) zostaje z „Pobierz”. Kopie plików, przeniesienie historii
-/// na inne urządzenie, zajęte miejsce i usunięcie zachowanych wiadomości.
+/// zachowywania (sprzed ARC-07) zostaje z „Pobierz”. Opuszczone pokoje (ARC-09), kopie
+/// plików, przeniesienie historii na inne urządzenie, zajęte miejsce i usunięcie
+/// zachowanych wiadomości.
 class DeviceHistoryPage extends StatelessWidget {
   const DeviceHistoryPage({
     this.web = kIsWeb,
@@ -75,6 +77,7 @@ class DeviceHistoryPage extends StatelessWidget {
             activity: media.keeper?.activity,
           ),
         ),
+        BlocProvider(create: (_) => LeftRoomsCubit(archive)),
         BlocProvider(
           create: (_) => ArchiveTransferCubit(
             ArchiveTransfer(
@@ -195,6 +198,12 @@ class _HistoryView extends StatelessWidget {
           ),
           SizedBox(height: m.spacing(16)),
           const _Download(),
+          const AccountDivider(),
+        ],
+        if (context.select<LeftRoomsCubit, bool>(
+          (cubit) => cubit.state.isNotEmpty,
+        )) ...[
+          const LeftRoomsSection(),
           const AccountDivider(),
         ],
         if (web || files) ...[

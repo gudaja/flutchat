@@ -47,6 +47,7 @@ final class RoomPanel {
     this.visible = _always,
     this.badge,
     this.takesFocus = true,
+    this.local = false,
   });
 
   /// Człon adresu: `/pokoj/<rid>/<id>`.
@@ -72,7 +73,11 @@ final class RoomPanel {
   /// Null, dopóki panel nie ma treści: wtedy jest niewidoczny.
   final RoomPanelBuilder? builder;
 
-  bool availableIn(RoomRules rules) => builder != null && visible(rules);
+  /// Działa na danych z urządzenia, więc także w opuszczonym pokoju (ARC-09).
+  final bool local;
+
+  bool availableIn(RoomRules rules) =>
+      builder != null && visible(rules) && (local || !rules.isLeft);
 
   static bool _always(RoomRules rules) => true;
 }

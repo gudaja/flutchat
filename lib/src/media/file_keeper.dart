@@ -167,7 +167,8 @@ class FileKeeper {
 
   bool get _active => _enabled && _settings.mode != KeptFilesMode.off;
 
-  /// Usuwa kopie wiadomości, które urządzenie zna jako usunięte (ręcznie).
+  /// Usuwa kopie wiadomości, które urządzenie zna jako usunięte (ręcznie), i kopie pokoi,
+  /// których historii już na urządzeniu nie ma (np. usuniętej po opuszczeniu, ARC-09).
   Future<void> _forgetDeleted() async {
     final byMessage = <String, List<String>>{};
     for (final file in _kept.entries) {
@@ -175,7 +176,14 @@ class FileKeeper {
     }
     if (byMessage.isEmpty) return;
     final deleted = await _archive.deletedMessages(byMessage.keys.toSet());
-    await _kept.remove([for (final id in deleted) ...byMessage[id]!]);
+    final rooms = await _archive.forgottenRooms({
+      for (final file in _kept.entries) file.rid,
+    });
+    await _kept.remove({
+      for (final id in deleted) ...byMessage[id]!,
+      for (final file in _kept.entries)
+        if (rooms.contains(file.rid)) file.key,
+    });
   }
 
   /// Usuwa kopie z najstarszych wiadomości, aż zmieszczą się w limicie.

@@ -135,6 +135,7 @@ final roomPanels = <RoomPanel>[
     icon: RcIcons.magnifier,
     label: (l10n) => l10n.roomPanelSearch,
     order: 5,
+    local: true,
     builder: searchPanel,
   ),
   RoomPanel(
@@ -197,6 +198,7 @@ final roomPanels = <RoomPanel>[
     icon: RcIcons.thread,
     label: (l10n) => l10n.roomPanelThread,
     visible: (rules) => rules.settings.threadsEnabled,
+    local: true,
     builder: threadPanel,
   ),
   RoomPanel(

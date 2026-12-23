@@ -9,6 +9,7 @@ import 'package:flutchat/src/room/room_cubit.dart';
 import 'package:flutchat/src/room/room_scope.dart';
 import 'package:flutchat/src/room_info/panel_parts.dart';
 import 'package:flutchat/src/room_info/room_info_cubit.dart';
+import 'package:flutchat/src/rooms/leave_dialog.dart';
 import 'package:flutchat/src/rooms/room_list_pane.dart';
 import 'package:flutchat/src/session/account.dart';
 import 'package:flutchat/src/teams/team_actions.dart';
@@ -184,15 +185,15 @@ class _RoomInfoPanelState extends State<RoomInfoPanel> {
       case _Action.convertToChannel:
         return;
       case _Action.leave:
-        if (!await confirmAction(
+        final forget = await confirmLeave(
           context,
+          archive: _account.archive,
           title: l10n.roomInfoLeaveTitle,
           body: l10n.roomInfoLeaveBody(name),
           confirm: l10n.roomInfoLeave,
-        )) {
-          return;
-        }
-        if (await _cubit.leave()) router.go(Routes.rooms);
+        );
+        if (forget == null) return;
+        if (await _cubit.leave(forgetHistory: forget)) router.go(Routes.rooms);
       case _Action.archive || _Action.unarchive:
         final archive = action == _Action.archive;
         if (!await confirmAction(

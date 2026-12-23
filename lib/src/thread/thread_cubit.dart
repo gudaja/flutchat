@@ -5,6 +5,7 @@ import 'package:flutchat/src/permissions/permissions.dart';
 import 'package:flutchat/src/permissions/room_rules.dart';
 import 'package:flutchat/src/room/clock.dart';
 import 'package:flutchat/src/room/composer_cubit.dart';
+import 'package:flutchat/src/room/left_entry.dart';
 import 'package:flutchat/src/room/message_host.dart';
 import 'package:flutchat/src/room/room_cubit.dart';
 import 'package:flutchat/src/room/timeline.dart';
@@ -160,6 +161,7 @@ class ThreadCubit extends Cubit<ThreadState> implements MessageHost {
     this._clock = const SystemRoomClock(),
     this._toLocal = deviceLocalTime,
     this.markReadInterval = const Duration(seconds: 2),
+    Stream<List<LeftRoom>>? leftRooms,
   }) : _threadId = threadId,
        _account = account,
        _threads = threads,
@@ -174,7 +176,11 @@ class ThreadCubit extends Cubit<ThreadState> implements MessageHost {
        ) {
     _opening = _open();
     _subscriptions.addAll([
-      account.rooms.watchRoom(rid).listen(_onEntry, onError: _onReadError),
+      watchRoomOrLeft(
+        account.rooms,
+        rid,
+        leftRooms,
+      ).listen(_onEntry, onError: _onReadError),
       threads
           .watchThread(rid, threadId)
           .listen(_onSnapshot, onError: _onReadError),
@@ -255,13 +261,16 @@ class ThreadCubit extends Cubit<ThreadState> implements MessageHost {
 
   // --- Dane wejściowe -------------------------------------------------------
 
-  void _onEntry(RoomEntry? entry) {
+  /// Opuszczony pokój (ARC-09): wątek tylko do czytania, bez oznaczania jako przeczytany.
+  void _onEntry(RoomOrLeft value) {
+    final (:entry, :leftAt) = value;
+    final member = leftAt == null ? entry : null;
     _entryLoaded = true;
     emit(
       state.copyWith(
-        rules: state.rules.copyWithEntry(entry),
-        unread: entry?.isThreadUnread(threadId) ?? false,
-        mentioned: entry?.isThreadMentioned(threadId) ?? false,
+        rules: state.rules.copyWithEntry(entry, leftAt: leftAt),
+        unread: member?.isThreadUnread(threadId) ?? false,
+        mentioned: member?.isThreadMentioned(threadId) ?? false,
       ),
     );
     _rebuild();

@@ -42,7 +42,9 @@ class _LocalRoomSearchPanelState extends State<LocalRoomSearchPanel> {
       local: widget.search,
       rest: scope.account.api,
       rid: widget.args.rid,
-      localOnly: () => _encrypted(scope.room.state),
+      // Opuszczony pokój (ARC-09) jest tylko na urządzeniu.
+      localOnly: () =>
+          _encrypted(scope.room.state) || scope.room.state.rules.isLeft,
     );
   }();
 
@@ -69,15 +71,18 @@ class _LocalRoomSearchPanelState extends State<LocalRoomSearchPanel> {
       icon: RcIcons.magnifier,
       onClose: widget.args.close,
       closeLabel: l10n.close,
-      child: BlocSelector<RoomCubit, RoomState, bool>(
+      child: BlocSelector<RoomCubit, RoomState, (bool, bool)>(
         bloc: scope.room,
-        selector: _encrypted,
-        builder: (context, encrypted) =>
+        selector: (room) => (_encrypted(room), room.rules.isLeft),
+        builder: (context, room) =>
             BlocBuilder<RoomMessageSearchCubit, RoomSearchState>(
               bloc: _cubit,
               builder: (context, state) {
                 final oldest = state.oldest;
-                final scopeNote = encrypted
+                final (encrypted, left) = room;
+                final scopeNote = left
+                    ? l10n.localSearchRoomLeft
+                    : encrypted
                     ? l10n.localSearchRoomEncrypted
                     : state.offline
                     ? l10n.localSearchOffline
@@ -159,6 +164,7 @@ class _LocalRoomSearchPanelState extends State<LocalRoomSearchPanel> {
             media: scope.account.media,
             roomName: room,
             showRoom: false,
+            leftAt: scope.room.rules.leftAt,
             useRealName: scope.useRealName,
             formats: scope.formats,
             toLocal: scope.toLocal,

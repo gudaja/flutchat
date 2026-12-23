@@ -330,8 +330,12 @@ class RoomInfoCubit extends Cubit<RoomInfoState> {
       _run(RoomInfoAction.markUnread, () => _rooms.markUnread(rid));
 
   /// Opuszcza pokój; po sukcesie [RoomInfoState.left].
-  Future<bool> leave() async {
-    final done = await _run(RoomInfoAction.leave, () => _operations.leave(rid));
+  /// [forgetHistory]: usuwa też historię pokoju z urządzenia (ARC-09).
+  Future<bool> leave({bool forgetHistory = false}) async {
+    final done = await _run(
+      RoomInfoAction.leave,
+      () => _operations.leave(rid, forgetHistory: forgetHistory),
+    );
     if (done && !isClosed) emit(state.copyWith(left: true));
     return done;
   }
