@@ -1,3 +1,5 @@
+import 'package:flutchat/src/account_access/invite_flow.dart';
+import 'package:flutchat/src/account_access/invite_link.dart';
 import 'package:flutchat/src/app/app.dart';
 import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/directory/new_chat_dialog.dart';
@@ -5,7 +7,9 @@ import 'package:flutchat/src/external_login/external_login_factory.dart';
 import 'package:flutchat/src/storage/settings_store.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:rc_core/rc_core.dart';
@@ -282,6 +286,55 @@ void main() {
     expect(find.text('Załóż konto'), findsNothing);
     expect(find.text('Nie pamiętasz hasła?'), findsNothing);
   });
+
+  testWidgets(
+    'zaproszenie: logowanie i powrót do zaproszenia dołącza do pokoju',
+    (tester) async {
+      stubServer();
+      when(
+        () => api.login(
+          any(),
+          user: any(named: 'user'),
+          password: any(named: 'password'),
+          twoFactorCode: any(named: 'twoFactorCode'),
+        ),
+      ).thenAnswer((_) async => testSession());
+      when(() => api.validateInviteToken(any(), any()))
+          .thenAnswer((_) async => true);
+      accounts
+        ..rooms.current = [general, testRoom('r9', 'projekt')]
+        ..stubApi = (rest) => when(() => rest.useInvite(any())).thenAnswer(
+          (_) async => const InviteRoom(
+            rid: 'r9',
+            type: RoomType.channel,
+            name: 'projekt',
+          ),
+        );
+      await pumpApp(tester);
+
+      final context = tester.element(find.byType(Scaffold).first);
+      context.read<InviteFlow>().start(
+        InviteLink(server: testServerUrl, token: 'tok123'),
+        serverConfirmed: true,
+      );
+      GoRouter.of(context).go(Routes.invite);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(RcButton, 'Zaloguj się i dołącz'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(entry('Nazwa użytkownika lub e-mail'), 'anna');
+      await tester.enterText(entry('Hasło'), 'haslo');
+      await tester.tap(find.widgetWithText(RcButton, 'Zaloguj'));
+      await tester.pumpAndSettle();
+
+      verify(() => accounts.created.single.api.useInvite('tok123')).called(1);
+      expect(find.text('projekt'), findsWidgets);
+      expect(
+        find.text('Nie ma tu jeszcze wiadomości. Napisz pierwszą.'),
+        findsOneWidget,
+      );
+    },
+  );
 
   testWidgets('Tab przechodzi po polach logowania i przycisku', (tester) async {
     stubServer();

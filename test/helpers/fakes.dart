@@ -306,6 +306,9 @@ class FakeAccounts {
   /// Pliki i awatary serwera (wspólne dla kont).
   final media = FakeMediaClient();
 
+  /// Dodatkowe odpowiedzi klienta REST nowego konta (np. `useInvite`), zanim konto ruszy.
+  void Function(MockRestApi api)? stubApi;
+
   Future<Account> call(
     Session session, {
     required void Function() onTokenRejected,
@@ -316,6 +319,7 @@ class FakeAccounts {
     when(api.logout).thenAnswer((_) async {});
     when(() => api.presence(any())).thenAnswer((_) async => presence);
     when(api.permissions).thenAnswer((_) async => {});
+    stubApi?.call(api);
     final realtime = MockRealtime();
     when(() => realtime.statusChanges)
         .thenAnswer((_) => Stream.value(RealtimeStatus.connected));

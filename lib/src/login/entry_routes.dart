@@ -1,3 +1,4 @@
+import 'package:flutchat/src/account_access/invite_page.dart';
 import 'package:flutchat/src/account_access/password_reset_page.dart';
 import 'package:flutchat/src/account_access/registration_page.dart';
 import 'package:flutchat/src/app/routes.dart';
@@ -37,3 +38,20 @@ Widget register(BuildContext context, GoRouterState state) => RegistrationPage(
 
 Widget passwordReset(BuildContext context, GoRouterState state) =>
     PasswordResetPage(onBack: () => context.go(_keepNext(state, Routes.login)));
+
+/// Wejście na konto z ekranu zaproszenia wraca na niego ([InvitePage] dołącza sam).
+final _backToInvite = {Routes.nextParam: Routes.invite};
+
+Widget invite(BuildContext context, GoRouterState state) => InvitePage(
+  onSignIn: () => context.go(
+    Uri(path: Routes.login, queryParameters: _backToInvite).toString(),
+  ),
+  onRegister: (token) => context.go(
+    Uri(
+      path: Routes.register,
+      queryParameters: {..._backToInvite, Routes.secretParam: token},
+    ).toString(),
+  ),
+  onJoined: (room) => context.go(Routes.room(room.rid)),
+  onClose: () => context.go(Routes.rooms),
+);

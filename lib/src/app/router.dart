@@ -34,6 +34,7 @@ GoRouter createRouter({
     GoRoute(path: Routes.login, builder: entry_routes.login),
     GoRoute(path: Routes.register, builder: entry_routes.register),
     GoRoute(path: Routes.passwordReset, builder: entry_routes.passwordReset),
+    GoRoute(path: Routes.invite, builder: entry_routes.invite),
     ShellRoute(
       builder: (context, state, child) => RoomsShell(
         selectedRid: state.pathParameters['rid'],

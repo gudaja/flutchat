@@ -1,3 +1,4 @@
+import 'package:flutchat/src/account_access/invite_flow.dart';
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/app/router.dart';
 import 'package:flutchat/src/app/routes.dart';
@@ -100,6 +101,9 @@ class _FlutchatAppState extends State<FlutchatApp> {
         BlocProvider.value(value: _settings),
         BlocProvider.value(value: _server),
         BlocProvider.value(value: _session),
+        BlocProvider(
+          create: (_) => InviteFlow(api: widget.dependencies.serverApi),
+        ),
       ],
       child: BlocListener<SessionCubit, SessionState>(
         // Po odrzuceniu tokenu wracamy do logowania na tym samym serwerze.

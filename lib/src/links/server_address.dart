@@ -47,6 +47,25 @@ String serverKey(Uri uri) {
   return '${uri.host.toLowerCase()}$port/$path';
 }
 
+/// Adres serwera do pokazania w oknach zgody: host z portem i podścieżką, bez końcowego `/`.
+/// Punycode (`xn--…`) zostaje bez zamiany na Unicode, żeby homograf nie udawał znanej
+/// nazwy; `http://` na początku zdradza połączenie bez szyfrowania.
+String serverLabel(Uri uri) {
+  final key = serverKey(uri);
+  final trimmed = key.endsWith('/') ? key.substring(0, key.length - 1) : key;
+  final host = uri.host.toLowerCase();
+  final label = host.contains(':')
+      ? '[$host]${trimmed.substring(host.length)}'
+      : trimmed;
+  return uri.scheme.toLowerCase() == 'http' ? 'http://$label' : label;
+}
+
+/// [serverLabel] do wstawienia w zdanie: bez łamania wiersza po `-` i `/` (łącznik wyrazów
+/// U+2060), żeby adres w oknie zgody był w całości w jednym wierszu, a nie np. „xn--” na końcu
+/// linii i reszta w następnej.
+String serverLabelInline(Uri uri) =>
+    serverLabel(uri).replaceAllMapped(RegExp('[-/]'), (m) => '${m[0]}\u2060');
+
 /// Ten sam serwer według [serverKey].
 bool sameServer(Uri a, Uri b) => serverKey(a) == serverKey(b);
 
