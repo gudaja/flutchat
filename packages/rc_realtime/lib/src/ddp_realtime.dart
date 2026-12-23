@@ -164,6 +164,9 @@ class DdpRealtime implements RcRealtime {
       'notification',
       'userData',
       'force_logout',
+      // Wiadomości efemeryczne (odpowiedzi komend) i odpowiedzi aplikacji UiKit.
+      'message',
+      'uiInteraction',
     ]) {
       _addSub('stream-notify-user', '$uid/$event');
     }

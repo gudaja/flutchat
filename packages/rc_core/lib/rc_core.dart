@@ -2,6 +2,7 @@
 library;
 
 export 'src/cancellation.dart';
+export 'src/contracts/commands.dart';
 export 'src/contracts/media.dart';
 export 'src/contracts/message_operations.dart';
 export 'src/contracts/realtime.dart';
@@ -10,10 +11,12 @@ export 'src/contracts/rest_api.dart';
 export 'src/contracts/room_operations.dart';
 export 'src/contracts/session_store.dart';
 export 'src/contracts/threads.dart';
+export 'src/contracts/uikit.dart';
 export 'src/errors.dart';
 export 'src/ids.dart';
 export 'src/json.dart';
 export 'src/models/account_access.dart';
+export 'src/models/commands.dart';
 export 'src/models/directory.dart';
 export 'src/models/media.dart';
 export 'src/models/message.dart';
@@ -23,5 +26,6 @@ export 'src/models/room.dart';
 export 'src/models/room_admin.dart';
 export 'src/models/server.dart';
 export 'src/models/session.dart';
+export 'src/models/uikit.dart';
 export 'src/models/user.dart';
 export 'src/two_factor.dart';

@@ -7,6 +7,8 @@ library;
 import 'package:rc_core/src/md/message_blocks.dart';
 import 'package:rc_core/src/md/plain_text.dart';
 
+export 'src/md/markdown_options.dart';
+export 'src/md/markdown_parser.dart' show markdownStepBudget, markdownToMd;
 export 'src/md/message_blocks.dart';
 export 'src/md/nodes.dart';
 export 'src/md/parser.dart';

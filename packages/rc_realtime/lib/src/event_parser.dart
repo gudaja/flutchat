@@ -165,9 +165,25 @@ StreamItem? _notifyUser(String eventName, List<Object?> args) {
       );
     case 'force_logout':
       return const ForceLogoutItem();
+    case 'message':
+      return EventItem(EphemeralMessageReceived(_ephemeral(_map(args.first))));
+    case 'uiInteraction':
+      final interaction = UiKitServerInteraction.fromJson(args.first);
+      return interaction == null
+          ? null
+          : EventItem(UiKitInteractionReceived(interaction));
   }
   return null;
 }
+
+/// Wiadomość efemeryczna z `<uid>/message`. Serwer dokłada `_id`, `ts` i nadawcę
+/// `rocket.cat`; brakujące pola uzupełniamy tak samo, żeby nie gubić komunikatu.
+Message _ephemeral(Map<String, Object?> data) => Message.fromJson({
+  '_id': 'ephemeral-${DateTime.now().microsecondsSinceEpoch}',
+  'ts': DateTime.now().toUtc().toIso8601String(),
+  'u': const {'_id': 'rocket.cat', 'username': 'rocket.cat'},
+  ...data,
+});
 
 StreamItem? _notifyLogged(String eventName, List<Object?> args) {
   if (args.isEmpty) return null;
