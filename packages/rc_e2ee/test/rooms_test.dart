@@ -186,6 +186,67 @@ void main() {
     },
   );
 
+  test('sugestia innego klucza pod id, które już mam: odrzucona, mój E2EKey bez zmian', () async {
+    final (alice, _) = await readyClient(server, 'alice');
+    final bobApi = server.api('bob');
+    final (bob, bobPassword) = await readyClient(server, 'bob', api: bobApi);
+    server.createRoom('r1', ['alice', 'bob']);
+    await syncAll(server, {'alice': alice, 'bob': bob});
+    final keyId = server.rooms['r1']!.e2eKeyId!;
+    final bobKey = server.sub('r1', 'bob')!.e2eKey;
+    final accepted = bobApi.count('e2e.acceptSuggestedGroupKey');
+
+    // Ktoś podsuwa Bobowi inny klucz pod tym samym id. Przyjęcie (accept) kazałoby
+    // serwerowi zapisać go jako E2EKey Boba: nowe urządzenie Boba szyfrowałoby nim.
+    final forged = await RoomKey.generate();
+    server.sub('r1', 'bob')!.suggestedKey = await wrapForUser(
+      keyId,
+      forged.jwkString,
+      server.keys['bob']!.publicKey!,
+    );
+    await syncClient(bob, server, 'bob');
+    expect(bobApi.count('e2e.acceptSuggestedGroupKey'), accepted);
+    expect(server.sub('r1', 'bob')!.e2eKey, bobKey);
+    final m = await send(alice, 'r1', 'dalej działa');
+    expect(await decryptedText(bob, m), 'dalej działa');
+
+    final device = fakeClient(server, 'bob');
+    await device.start();
+    await device.enterPassword(bobPassword);
+    await syncClient(device, server, 'bob');
+    expect(await decryptedText(device, m), 'dalej działa');
+  });
+
+  test(
+    'oldRoomKeys z id bieżącego klucza nie przesłania bieżącego klucza',
+    () async {
+      final (alice, _) = await readyClient(server, 'alice');
+      final (bob, _) = await readyClient(server, 'bob');
+      server.createRoom('r1', ['alice', 'bob']);
+      await syncAll(server, {'alice': alice, 'bob': bob});
+      final keyId = server.rooms['r1']!.e2eKeyId!;
+      final m = await send(alice, 'r1', 'prawdziwa');
+
+      // Ktoś (członek przez suggestedOldRoomKeys albo serwer) dopisuje „stary” klucz pod id
+      // bieżącego klucza.
+      final forged = await RoomKey.generate();
+      server.sub('r1', 'bob')!.oldRoomKeys = [
+        E2eOldRoomKey(
+          e2eKeyId: keyId,
+          e2eKey: await wrapForUser(
+            keyId,
+            forged.jwkString,
+            server.keys['bob']!.publicKey!,
+          ),
+        ).toJson(),
+      ];
+      await syncClient(bob, server, 'bob');
+      expect(await decryptedText(bob, m), 'prawdziwa');
+      final later = await send(alice, 'r1', 'dalej');
+      expect(await decryptedText(bob, later), 'dalej');
+    },
+  );
+
   test('bez gotowych kluczy użytkownika sugestia nie jest odrzucana', () async {
     final (alice, password) = await readyClient(server, 'bob');
     server.createRoom('r1', ['bob', 'alice']);
@@ -237,6 +298,40 @@ void main() {
     expect(await decryptedText(device, after), 'po rotacji');
   });
 
+  test('rotacja: pokój z nowym kluczem przed subskrypcją nie przyjmuje starego E2EKey jako nowego', () async {
+    final (alice, _) = await readyClient(server, 'alice');
+    final (bob, _) = await readyClient(server, 'bob');
+    final (carol, _) = await readyClient(server, 'carol');
+    server.createRoom('r1', ['alice', 'bob', 'carol']);
+    final clients = {'alice': alice, 'bob': bob, 'carol': carol};
+    await syncAll(server, clients);
+    final oldKey = server.rooms['r1']!.e2eKeyId!;
+    expect(bob.roomKeyId('r1'), oldKey);
+
+    // Carol wychodzi, Alicja rotuje klucz, żeby Carol nie czytała nowych wiadomości.
+    server.removeMember('r1', 'carol');
+    await alice.resetRoomKey('r1');
+    final newKey = server.rooms['r1']!.e2eKeyId!;
+
+    // Bob dostaje najpierw zdarzenie pokoju (nowe e2eKeyId), a zmiana subskrypcji
+    // (usunięty E2EKey) jeszcze nie doszła: w pamięci ma stary E2EKey.
+    bob.updateRoom(E2eRoomInfo.fromRoomJson(server.rooms['r1']!.toJson())!);
+    await bob.idle();
+    expect(bob.roomKeyId('r1'), newKey);
+    expect(bob.roomState('r1'), isNot(E2eRoomState.ready));
+    expect(
+      await bob.prepareText('r1', 'nie starym kluczem'),
+      isA<E2eSendBlocked>(),
+    );
+
+    // Po dojściu subskrypcji i rozdaniu klucza Bob szyfruje nowym kluczem.
+    await syncAll(server, {'alice': alice, 'bob': bob});
+    expect(bob.roomState('r1'), E2eRoomState.ready);
+    final late = await send(bob, 'r1', 'po rotacji');
+    expect(await decryptedText(alice, late), 'po rotacji');
+    expect(await carol.decryptMessage(late), isA<E2eUndecryptable>());
+  });
+
   test('rotacja bez uprawnienia: błąd, klucz bez zmian', () async {
     final (alice, _) = await readyClient(server, 'alice');
     server.createRoom('r1', ['alice']);
@@ -272,6 +367,16 @@ void main() {
     await alice.setRoomEncrypted('r1', encrypted: false);
     await syncAll(server, clients);
     expect(await alice.prepareText('r1', 'znowu jawna'), isA<E2eSendPlain>());
+    // Bob nie wyłączał szyfrowania sam: dopóki nie potwierdzi, nie wysyła jawnie.
+    expect(
+      await bob.prepareText('r1', 'znowu jawna'),
+      isA<E2eSendBlocked>().having(
+        (b) => b.reason,
+        'reason',
+        E2eBlockReason.encryptionDisabled,
+      ),
+    );
+    bob.allowPlaintext('r1');
     expect(await bob.prepareText('r1', 'znowu jawna'), isA<E2eSendPlain>());
     // Historia z czasu szyfrowania nadal się odszyfrowuje.
     expect(await decryptedText(alice, secret), 'tajna');
@@ -280,6 +385,72 @@ void main() {
     await syncAll(server, clients);
     expect(await alice.prepareText('r1', 'x'), isA<E2eSendEncrypted>());
   });
+
+  test('serwer nagle zgłasza encrypted: false: bez potwierdzenia nic nie idzie jawnie', () async {
+    final (alice, _) = await readyClient(server, 'alice');
+    final bobApi = server.api('bob');
+    final (bob, _) = await readyClient(server, 'bob', api: bobApi);
+    server.createRoom('r1', ['alice', 'bob']);
+    await syncAll(server, {'alice': alice, 'bob': bob});
+    final sent = await send(bob, 'r1', 'pierwsza');
+
+    // Złośliwy albo pomylony serwer: pokój „nieszyfrowany” bez niczyjej zmiany ustawień.
+    server.rooms['r1']!.encrypted = false;
+    await syncClient(bob, server, 'bob');
+    final decision = await bob.prepareText('r1', 'tajne dalej');
+    expect(
+      decision,
+      isA<E2eSendBlocked>().having(
+        (b) => b.reason,
+        'reason',
+        E2eBlockReason.encryptionDisabled,
+      ),
+    );
+    await expectLater(
+      bob.sendText(id: newRcId(), rid: 'r1', text: 'tajne dalej'),
+      throwsA(isA<E2eBlockedException>()),
+    );
+    await expectLater(
+      bob.editText(rid: 'r1', id: sent['_id']! as String, text: 'tajne'),
+      throwsA(isA<E2eBlockedException>()),
+    );
+    expect(server.traffic.where((r) => r.body.contains('tajne')), isEmpty);
+
+    // Ponowne włączenie zdejmuje blokadę.
+    server.rooms['r1']!.encrypted = true;
+    await syncClient(bob, server, 'bob');
+    expect(await bob.prepareText('r1', 'x'), isA<E2eSendEncrypted>());
+  });
+
+  test(
+    'pokój szyfrowany o nieznanym typie albo bez secure context: blokada',
+    () async {
+      final (alice, _) = await readyClient(server, 'alice');
+      alice.updateRoom(
+        E2eRoomInfo.fromRoomJson({'_id': 'x1', 'encrypted': true})!,
+      );
+      expect(await alice.prepareText('x1', 'tajne'), isA<E2eSendBlocked>());
+
+      server.createRoom('r1', ['alice']);
+      await syncClient(alice, server, 'alice');
+      final insecure = E2eClient(
+        api: server.api('alice'),
+        store: MemoryE2eKeyStore(),
+        secureContext: false,
+        distributionInterval: Duration.zero,
+      );
+      await insecure.start();
+      expect(insecure.state, E2eState.disabled);
+      insecure.updateRoom(
+        E2eRoomInfo.fromRoomJson(server.rooms['r1']!.toJson())!,
+      );
+      expect(await insecure.prepareText('r1', 'tajne'), isA<E2eSendBlocked>());
+      await expectLater(
+        insecure.sendText(id: 'm', rid: 'r1', text: 'tajne'),
+        throwsA(isA<E2eBlockedException>()),
+      );
+    },
+  );
 
   test('pokój publiczny nie jest szyfrowany', () async {
     final (alice, _) = await readyClient(server, 'alice');

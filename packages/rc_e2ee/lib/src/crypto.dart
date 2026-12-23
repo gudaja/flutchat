@@ -228,7 +228,9 @@ final class UserKeyPair {
     );
   }
 
-  /// Wczytuje parę z JWK (napisy). Zły klucz to [E2eFormatException].
+  /// Wczytuje parę z JWK (napisy). Zły klucz to [E2eFormatException], także klucz publiczny,
+  /// który nie pasuje do prywatnego (inne `n` albo `e`): serwer, który go podmieni, inaczej
+  /// dostałby moje klucze pokoi zaszyfrowane kluczem atakującego.
   static Future<UserKeyPair> load({
     required String publicKey,
     required String privateKey,
@@ -236,6 +238,14 @@ final class UserKeyPair {
     final jwk = decodeJsonObject(privateKey);
     if (jwk['kty'] != 'RSA' || jwk['d'] is! String) {
       throw const E2eFormatException('zły klucz prywatny');
+    }
+    final public = decodeJsonObject(publicKey);
+    if (public['n'] is! String ||
+        public['n'] != jwk['n'] ||
+        public['e'] != jwk['e']) {
+      throw const E2eFormatException(
+        'klucz publiczny nie pasuje do prywatnego',
+      );
     }
     final RsaOaepPrivateKey key;
     try {

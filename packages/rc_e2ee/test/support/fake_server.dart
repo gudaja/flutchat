@@ -328,9 +328,14 @@ class FakeE2eApi implements RcE2eApi {
       throw const RcForbiddenException('forbidden', code: 'error-forbidden');
     }
     final room = _room(rid);
-    final oldId = room.e2eKeyId;
+    final oldId = room.e2eKeyId ?? _error('error-room-not-encrypted');
+    // Jak `resetRoomKey` serwera 9.1.2: tylko subskrypcje z E2EKey albo E2ESuggestedKey;
+    // obecny klucz idzie do oldRoomKeys (najwyżej 10), sugestie znikają, pozostali trafiają do
+    // kolejki (bez sprawdzania klucza publicznego, najwyżej 50).
+    final queue = <String>[];
     for (final MapEntry(key: uid, value: sub) in server.subs[rid]!.entries) {
-      if (oldId != null && sub.e2eKey != null) {
+      if (sub.e2eKey == null && sub.suggestedKey == null) continue;
+      if (sub.e2eKey != null) {
         sub.oldRoomKeys = [
           {
             'e2eKeyId': oldId,
@@ -340,16 +345,17 @@ class FakeE2eApi implements RcE2eApi {
           ...sub.oldRoomKeys,
         ].take(10).toList();
       }
-      if (uid == userId) {
-        sub.e2eKey = e2eKey;
-      } else {
-        sub.e2eKey = null;
-        if (server.keys[uid]?.publicKey != null) {
-          room.waiting[uid] = DateTime.now().toUtc();
-        }
-      }
+      sub
+        ..e2eKey = null
+        ..suggestedKey = null
+        ..suggestedOldRoomKeys = null;
+      if (uid != userId && queue.length < 50) queue.add(uid);
     }
+    room.waiting
+      ..clear()
+      ..addAll({for (final uid in queue) uid: DateTime.now().toUtc()});
     room.e2eKeyId = e2eKeyId;
+    server.sub(rid, userId)?.e2eKey = e2eKey;
     server._changed();
   }
 

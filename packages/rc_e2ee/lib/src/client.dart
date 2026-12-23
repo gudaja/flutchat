@@ -64,7 +64,7 @@ sealed class E2eOutgoing {
   const E2eOutgoing();
 }
 
-/// Wyślij zwykłą wiadomością: pokój nie jest szyfrowany, E2EE wyłączone albo komenda `/`.
+/// Wyślij zwykłą wiadomością: pokój nie jest szyfrowany albo E2EE jest wyłączone.
 final class E2eSendPlain extends E2eOutgoing {
   const E2eSendPlain();
 }
@@ -133,12 +133,21 @@ class E2eClient implements RoomHost {
   Timer? _distribution;
   bool _distributing = false;
 
+  /// Zwiększana przy [stop], [resetKeys] i [dispose]. Operacja, która zaczęła się w innej
+  /// epoce, po każdym `await` kończy się bez zapisu kluczy i bez zmiany stanu (wylogowanie w
+  /// trakcie startu nie może przywrócić klucza prywatnego na urządzenie).
+  int _epoch = 0;
+
   final _rooms = <String, E2eRoomInfo>{};
   final _subs = <String, E2eSubscriptionKeys>{};
   final _sessions = <String, E2eRoomSession>{};
   final _pending = <String, Set<String>>{};
   final _handledSuggested = <String, String>{};
   final _rejections = <String, int>{};
+
+  /// Pokoje, które w tej sesji były szyfrowane, a serwer zgłosił je jako nieszyfrowane, choć
+  /// ten klient szyfrowania nie wyłączał. Wysyłka jawna czeka na [allowPlaintext].
+  final _encryptionDropped = <String>{};
   final _tasks = <Future<void>>{};
   final _random = Random();
 
@@ -206,6 +215,10 @@ class E2eClient implements RoomHost {
   /// [E2eState.error], po którym można wywołać [start] jeszcze raz.
   Future<void> start({E2eSettings? settings}) async {
     if (settings != null) _settings = settings;
+    await _start(retryKeysRace: true);
+  }
+
+  Future<void> _start({required bool retryKeysRace}) async {
     if (_state != E2eState.notStarted &&
         _state != E2eState.error &&
         _state != E2eState.disabled) {
@@ -216,64 +229,91 @@ class E2eClient implements RoomHost {
       return;
     }
     _setState(E2eState.loadingKeys);
+    final epoch = _epoch;
+    Future<T> step<T>(Future<T> operation) => _inEpoch(epoch, operation);
+    var wrote = false;
     try {
-      var local = await _store.read();
-      final server = await _api.fetchMyKeys();
+      var local = await step(_store.read());
+      final server = await step(_api.fetchMyKeys());
       _serverKeys = server;
       if (local != null &&
           server.publicKey != null &&
           !_samePublicKey(local.publicKey, server.publicKey!)) {
         // Klucze zmieniono na innym urządzeniu (reset): lokalne są nieaktualne.
         log('start: lokalne klucze nieaktualne');
-        await _store.delete();
+        await step(_store.delete());
         local = null;
       }
       if (local == null && server.privateKey != null) {
         _setState(E2eState.enterPassword);
         return;
       }
+      final UserKeyPair keys;
+      String? randomPassword;
       if (local != null) {
-        _keys = await UserKeyPair.load(
-          publicKey: local.publicKey,
-          privateKey: local.privateKey,
+        keys = await step(
+          UserKeyPair.load(
+            publicKey: local.publicKey,
+            privateKey: local.privateKey,
+          ),
         );
-        _randomPassword = local.randomPassword;
+        randomPassword = local.randomPassword;
       } else {
-        final keys = await UserKeyPair.generate();
-        _keys = keys;
+        keys = await step(UserKeyPair.generate());
         local = E2eLocalKeys(
           publicKey: keys.publicKey,
           privateKey: keys.privateKeyJwk,
         );
-        await _store.write(local);
-        await _api.requestSubscriptionKeys();
+        wrote = true;
+        await step(_store.write(local));
+        await step(_api.requestSubscriptionKeys());
       }
+      _keys = keys;
+      _randomPassword = randomPassword;
       if (server.publicKey == null || server.privateKey == null) {
         final password = generatePassphrase();
-        await _store.write(local.withRandomPassword(password));
+        wrote = true;
+        await step(_store.write(local.withRandomPassword(password)));
         _randomPassword = password;
         try {
-          await _persist(password);
+          await step(_persist(password));
         } on RcApiException catch (error) {
-          if (error.code != E2eErrorCodes.keysAlreadySet) rethrow;
+          // Jedno ponowienie: serwer, który ciągle odpowiada „klucze już są”, a ich nie
+          // oddaje, nie może zapętlić startu (każda próba to nowa para RSA).
+          if (error.code != E2eErrorCodes.keysAlreadySet || !retryKeysRace) {
+            rethrow;
+          }
           // Inne urządzenie zapisało klucze w tym samym czasie: bierzemy tamte.
           log('start: klucze zapisane gdzie indziej');
-          await _store.delete();
+          await step(_store.delete());
           _keys = null;
           _randomPassword = null;
           _setState(E2eState.notStarted);
-          return await start();
+          return await _start(retryKeysRace: false);
         }
       }
       _setState(
         _randomPassword != null ? E2eState.savePassword : E2eState.ready,
       );
       _onReady();
+    } on _Stopped {
+      log('start: przerwany przez zatrzymanie');
+      // Zapis mógł skończyć się już po usunięciu kluczy przez [stop].
+      if (wrote) await _store.delete();
     } on Object catch (error) {
       log('start: ${_kind(error)}');
       _keys = null;
       _setState(E2eState.error);
     }
+  }
+
+  /// Czeka na [operation]; gdy w międzyczasie klient został zatrzymany ([_epoch] inna niż
+  /// [epoch]), rzuca [_Stopped].
+  Future<T> _inEpoch<T>(int epoch, Future<T> operation) async {
+    if (epoch != _epoch) throw const _Stopped();
+    final result = await operation;
+    if (epoch != _epoch) throw const _Stopped();
+    return result;
   }
 
   bool _samePublicKey(String a, String b) {
@@ -305,25 +345,36 @@ class E2eClient implements RoomHost {
     if (_state != E2eState.enterPassword || server?.privateKey == null) {
       throw const E2eNotReadyException('klient nie czeka na hasło');
     }
-    final privateKey = await decryptPrivateKey(
-      server!.privateKey!,
-      password,
-      _api.userId,
-    );
-    final publicKey =
-        server.publicKey ?? UserKeyPair.publicFromPrivate(privateKey);
+    final epoch = _epoch;
     try {
-      _keys = await UserKeyPair.load(
-        publicKey: publicKey,
-        privateKey: privateKey,
+      final privateKey = await _inEpoch(
+        epoch,
+        decryptPrivateKey(server!.privateKey!, password, _api.userId),
       );
-    } on E2eFormatException {
-      _setState(E2eState.error);
-      rethrow;
+      final publicKey =
+          server.publicKey ?? UserKeyPair.publicFromPrivate(privateKey);
+      final UserKeyPair keys;
+      try {
+        keys = await _inEpoch(
+          epoch,
+          UserKeyPair.load(publicKey: publicKey, privateKey: privateKey),
+        );
+      } on E2eFormatException {
+        _setState(E2eState.error);
+        rethrow;
+      }
+      await _inEpoch(
+        epoch,
+        _store.write(
+          E2eLocalKeys(publicKey: publicKey, privateKey: privateKey),
+        ),
+      );
+      _keys = keys;
+    } on _Stopped {
+      // Wylogowanie w trakcie: zapis mógł się skończyć po usunięciu kluczy.
+      await _store.delete();
+      throw const E2eNotReadyException('klient zatrzymany');
     }
-    await _store.write(
-      E2eLocalKeys(publicKey: publicKey, privateKey: privateKey),
-    );
     _setState(E2eState.ready);
     _onReady();
   }
@@ -331,8 +382,14 @@ class E2eClient implements RoomHost {
   /// Użytkownik zapisał losowe hasło (`SAVE_PASSWORD` → `READY`).
   Future<void> confirmPasswordSaved() async {
     if (_state != E2eState.savePassword) return;
+    final epoch = _epoch;
     final local = await _store.read();
+    if (epoch != _epoch) return;
     if (local != null) await _store.write(local.withoutRandomPassword());
+    if (epoch != _epoch) {
+      await _store.delete();
+      return;
+    }
     _randomPassword = null;
     _setState(E2eState.ready);
   }
@@ -347,10 +404,16 @@ class E2eClient implements RoomHost {
     if (!isReady || _keys == null) {
       throw const E2eNotReadyException('klucze nie są gotowe');
     }
+    final epoch = _epoch;
     await _persist(newPassword, force: true);
-    if (_randomPassword != null) {
+    if (_randomPassword != null && epoch == _epoch) {
       final local = await _store.read();
+      if (epoch != _epoch) return;
       if (local != null) await _store.write(local.withoutRandomPassword());
+      if (epoch != _epoch) {
+        await _store.delete();
+        return;
+      }
       _randomPassword = null;
       _setState(E2eState.ready);
     }
@@ -375,6 +438,7 @@ class E2eClient implements RoomHost {
   }
 
   void _clearKeys() {
+    _epoch++;
     _distribution?.cancel();
     _distribution = null;
     _keys = null;
@@ -458,6 +522,13 @@ class E2eClient implements RoomHost {
 
   /// Pola E2EE pokoju z synchronizacji albo zdarzenia `rooms-changed`.
   void updateRoom(E2eRoomInfo room) {
+    final before = _rooms[room.rid];
+    if (room.encrypted) {
+      _encryptionDropped.remove(room.rid);
+    } else if (before != null && before.encrypted) {
+      log('updateRoom ${room.rid}: szyfrowanie wyłączone');
+      _encryptionDropped.add(room.rid);
+    }
     _rooms[room.rid] = room;
     _syncRoom(room.rid);
   }
@@ -468,6 +539,10 @@ class E2eClient implements RoomHost {
     _syncRoom(sub.rid);
   }
 
+  /// Użytkownik potwierdził, że w pokoju [rid] z wyłączonym szyfrowaniem chce pisać jawnie
+  /// (po [E2eBlockReason.encryptionDisabled]).
+  void allowPlaintext(String rid) => _encryptionDropped.remove(rid);
+
   /// Pokój zniknął z listy (wyjście, usunięcie): klucze tego pokoju znikają z pamięci.
   void removeRoom(String rid) {
     _rooms.remove(rid);
@@ -476,6 +551,7 @@ class E2eClient implements RoomHost {
     _pending.remove(rid);
     _handledSuggested.remove(rid);
     _rejections.remove(rid);
+    _encryptionDropped.remove(rid);
   }
 
   /// Synchronizuje sesję pokoju z polami pokoju i subskrypcji (`onSubscriptionChanged` i
@@ -619,6 +695,8 @@ class E2eClient implements RoomHost {
     await _api.setRoomEncrypted(rid, encrypted: encrypted);
     final room = _rooms[rid] ?? await _api.roomInfo(rid);
     updateRoom(room.copyWith(encrypted: encrypted));
+    // Wyłączenie przez tego klienta: użytkownik wie, że pisze jawnie.
+    _encryptionDropped.remove(rid);
   }
 
   // --- Wiadomości (E2E-03) -------------------------------------------------------------------
@@ -763,16 +841,32 @@ class E2eClient implements RoomHost {
   ///
   /// Wyłączone E2EE na serwerze: zwykła wysyłka. Pokój nieznany klientowi: blokada (aplikacja
   /// musi przekazać [updateRoom], zanim pozwoli pisać).
+  ///
+  /// Różnica wobec klienta web: tekst zaczynający się od `/` też jest szyfrowany. Komendy idą
+  /// przez `commands.run`, a tu trafia tylko wiadomość (np. nieznana komenda przy
+  /// `Message_AllowUnrecognizedSlashCommand`, ścieżka pliku, edycja), której nie wolno
+  /// wysłać jawnie; serwer przy `chat.update` nawet jej nie odrzuca.
   E2eOutgoing? _plainOrBlocked(String rid, String text) {
-    if (_state == E2eState.disabled || !_settings.enabled) {
-      return const E2eSendPlain();
-    }
     final room = _rooms[rid];
-    if (room == null) return const E2eSendBlocked(E2eBlockReason.unknownRoom);
-    if (!room.encrypted || !room.supportsEncryption) {
-      return const E2eSendPlain();
+    if (!_settings.enabled) return const E2eSendPlain();
+    if (_state == E2eState.disabled) {
+      // Bez secure context (np. web po http) pokój szyfrowany nie dostaje tekstu jawnego.
+      return room != null && room.encrypted && !_secureContext
+          ? const E2eSendBlocked(E2eBlockReason.notReady)
+          : const E2eSendPlain();
     }
-    if (text.startsWith('/')) return const E2eSendPlain();
+    if (room == null) return const E2eSendBlocked(E2eBlockReason.unknownRoom);
+    if (!room.encrypted) {
+      return _encryptionDropped.contains(rid)
+          ? const E2eSendBlocked(E2eBlockReason.encryptionDisabled)
+          : const E2eSendPlain();
+    }
+    if (!room.supportsEncryption) {
+      // Pokój „szyfrowany” bez znanego typu (np. niepełne dane): nie zgadujemy.
+      return room.type == RoomType.unknown
+          ? const E2eSendBlocked(E2eBlockReason.unknownRoom)
+          : const E2eSendPlain();
+    }
     if (!isReady) return const E2eSendBlocked(E2eBlockReason.notReady);
     final session = _sessions[rid];
     if (session == null || !session.isReady) {
@@ -856,6 +950,11 @@ class E2eClient implements RoomHost {
         return true;
     }
   }
+}
+
+/// Operację przerwało zatrzymanie klienta ([E2eClient.stop], [E2eClient.resetKeys]).
+final class _Stopped implements Exception {
+  const _Stopped();
 }
 
 /// Powód nieudanego odszyfrowania w obrębie klienta.

@@ -188,8 +188,11 @@ final class E2eRoomSession {
     }
   }
 
-  /// Importuje klucz pokoju z `PrefixedBase64` (`importGroupKey`). [expectedKeyId] odrzuca
-  /// klucz o innym id (nieaktualny klucz zaproponowany przez kogoś po resecie).
+  /// Importuje klucz pokoju z `PrefixedBase64` (`importGroupKey`). Klucz o id (prefiksie)
+  /// innym niż oczekiwane jest odrzucany: [expectedKeyId], a bez niego bieżące id sesji albo
+  /// `e2eKeyId` pokoju. Inaczej nieaktualny `E2EKey` (np. subskrypcja sprzed rotacji, która
+  /// doszła po zdarzeniu pokoju) zostałby przyjęty pod nowym id i nowe wiadomości szły
+  /// starym kluczem, który zna wyrzucony członek.
   Future<bool> importGroupKey(String groupKey, {String? expectedKeyId}) async {
     final keys = _host.userKeys;
     if (keys == null) return false;
@@ -199,8 +202,15 @@ final class E2eRoomSession {
     } on E2eFormatException {
       return false;
     }
-    if (_key != null && keyId == kid) return true;
-    if (expectedKeyId != null && kid.isNotEmpty && kid != expectedKeyId) {
+    final current = _key;
+    if (current != null && keyId == kid) {
+      // Ten sam id: przyjmuję tylko ten sam klucz. Inny pod znanym id (np. podsunięty jako
+      // sugestia) po `acceptSuggestedGroupKey` zastąpiłby mój E2EKey na serwerze.
+      return _isSameKey(keys, groupKey, current);
+    }
+    final expected = expectedKeyId ?? keyId ?? _host.roomInfo(rid)?.e2eKeyId;
+    if (expected != null && kid.isNotEmpty && kid != expected) {
+      _host.log('importGroupKey: klucz o innym id niż pokoju');
       return false;
     }
     try {
@@ -216,6 +226,23 @@ final class E2eRoomSession {
       _host.log('importGroupKey: ${_kind(error)}');
       return false;
     }
+  }
+
+  Future<bool> _isSameKey(
+    UserKeyPair keys,
+    String groupKey,
+    RoomKey current,
+  ) async {
+    try {
+      final unwrapped = await keys.unwrap(groupKey);
+      final other = decodeJsonObject(unwrapped.jwkString);
+      final mine = decodeJsonObject(current.jwkString);
+      if (other['k'] is String && other['k'] == mine['k']) return true;
+      _host.log('importGroupKey: inny klucz pod znanym id');
+    } on Object catch (error) {
+      _host.log('importGroupKey: ${_kind(error)}');
+    }
+    return false;
   }
 
   Future<bool> _createGroupKey() async {
@@ -299,7 +326,9 @@ final class E2eRoomSession {
     final sub = _host.subscriptionKeys(rid);
     if (keys == null || sub == null) return;
     for (final old in sub.oldRoomKeys) {
-      if (_oldKeys.containsKey(old.e2eKeyId)) continue;
+      // Stary klucz pod id bieżącego (np. podsunięty w suggestedOldRoomKeys) nie może go
+      // przesłonić.
+      if (_oldKeys.containsKey(old.e2eKeyId) || old.e2eKeyId == keyId) continue;
       try {
         final unwrapped = await keys.unwrap(old.e2eKey);
         _oldKeys[old.e2eKeyId] = await RoomKey.fromJwkString(
@@ -397,8 +426,13 @@ final class E2eRoomSession {
   }
 
   /// Odszyfrowuje treść kluczem o id `kid` (stary klucz albo bieżący, jak w kliencie web).
+  /// Id bieżącego klucza zawsze oznacza bieżący klucz.
   Future<Json> decrypt(DecodedContent content) async {
-    final key = _oldKeys[content.kid] ?? _key;
+    final current = content.kid == keyId ? _key : null;
+    if (content.kid == keyId && current == null) {
+      throw const _NoKey(E2eFailureReason.waitingForKey);
+    }
+    final key = current ?? _oldKeys[content.kid] ?? _key;
     if (key == null) throw const _NoKey(E2eFailureReason.waitingForKey);
     try {
       return await decryptJson(key, content);

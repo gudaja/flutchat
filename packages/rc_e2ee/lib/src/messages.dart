@@ -106,16 +106,40 @@ final class E2eUndecryptable extends E2eDecryption {
       reason != E2eFailureReason.unsupported;
 }
 
-/// Wiadomość szyfrowana bez treści do pokazania: pusty `msg`, bez załączników serwera.
-Json undecryptableMessage(Json raw) =>
-    {...raw, 'msg': '', 'attachments': const <Object?>[]}..remove('md');
+/// Pola treści, które w wiadomości szyfrowanej mogą pochodzić tylko z odszyfrowanego
+/// `content`. Te same pola w jawnej części dołożył serwer (np. podgląd linku `urls`, plik o
+/// zmyślonej nazwie, bloki z przyciskami): nie mogą wyglądać na treść od nadawcy.
+const _contentFields = [
+  'msg',
+  'attachments',
+  'md',
+  'urls',
+  'file',
+  'files',
+  'blocks',
+];
 
-/// Wiadomość z odszyfrowaną treścią.
+Json _envelope(Json raw) =>
+    {...raw}..removeWhere((k, _) => _contentFields.contains(k));
+
+/// Wiadomość szyfrowana bez treści do pokazania: pusty `msg`, bez załączników, podglądów
+/// linków i plików z jawnej części serwera.
+Json undecryptableMessage(Json raw) => {
+  ..._envelope(raw),
+  'msg': '',
+  'attachments': const <Object?>[],
+};
+
+/// Wiadomość z odszyfrowaną treścią; z jawnej części serwera zostają tylko metadane (autor,
+/// czas, wątek, reakcje itd.).
 Json decryptedMessage(Json raw, Json decrypted) {
   final clean = sanitizeDecrypted(decrypted);
-  return {...raw, 'attachments': const <Object?>[], ...clean, 'e2e': 'done'}
-    ..remove('md')
-    ..remove('content');
+  return {
+    ..._envelope(raw),
+    'attachments': const <Object?>[],
+    ...clean,
+    'e2e': 'done',
+  }..remove('content');
 }
 
 /// Wzmianki do `e2eMentions` jak `MentionsParser` klienta web: najpierw usuwa linki

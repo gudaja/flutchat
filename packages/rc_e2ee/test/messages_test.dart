@@ -71,10 +71,32 @@ void main() {
     },
   );
 
-  test('komenda / idzie jawnie, jak w kliencie web', () async {
-    expect(await alice.prepareText('r1', '/leave'), isA<E2eSendPlain>());
-    expect(await alice.sendText(id: 'x', rid: 'r1', text: '/topic a'), isNull);
-  });
+  test(
+    'tekst zaczynający się od / w pokoju szyfrowanym nie idzie jawnie',
+    () async {
+      // Komendy idą przez `commands.run` (CommandsCubit), nie przez wysyłkę wiadomości. Tekst,
+      // który trafia tutaj, to wiadomość: np. nieznana komenda przy
+      // `Message_AllowUnrecognizedSlashCommand` albo ścieżka pliku.
+      expect(
+        await alice.prepareText('r1', '/tmp/tajne.txt'),
+        isA<E2eSendEncrypted>(),
+      );
+      final sent = await alice.sendText(
+        id: newRcId(),
+        rid: 'r1',
+        text: '/nieznana tajne dane',
+      );
+      expect(sent, isNotNull);
+      expect(await decryptedText(bob, sent!), '/nieznana tajne dane');
+      final edited = await alice.editText(
+        rid: 'r1',
+        id: sent['_id']! as String,
+        text: '/inna tajna treść',
+      );
+      expect(edited, isTrue);
+      expect(server.traffic.where((r) => r.body.contains('tajn')), isEmpty);
+    },
+  );
 
   test('pokój nieznany albo bez klucza: blokada, nigdy jawnie', () async {
     expect(
@@ -182,6 +204,45 @@ void main() {
       {'title': 'plik.txt', 'type': 'file'},
     ]);
   });
+
+  test(
+    'cytaty: wiele linków nie mnoży zapytań (limit i bez powtórzeń)',
+    () async {
+      final aliceApi = server.api('alice');
+      final reader = fakeClient(server, 'alice', api: aliceApi);
+      await reader.start();
+      await reader.enterPassword(alicePassword);
+      await syncClient(reader, server, 'alice');
+      const site = 'http://chat.example:3000';
+      // Każda cytowana wiadomość sama cytuje 30 innych: bez limitu 30 + 30 * 30 zapytań.
+      final leaves = [for (var i = 0; i < 30; i++) await send(bob, 'liść $i')];
+      final links = [
+        for (final m in leaves) '[ ]($site/group/r1?msg=${m['_id']})',
+      ].join(' ');
+      final middles = [
+        for (var i = 0; i < 30; i++) await send(bob, '$links $i'),
+      ];
+      final top = await send(
+        bob,
+        [
+          for (final m in middles) ...[
+            '[ ]($site/group/r1?msg=${m['_id']})',
+            '[ ]($site/group/r1?msg=${m['_id']})',
+          ],
+        ].join(' '),
+      );
+      final decrypted = (await reader.decryptMessage(top)).message;
+      final before = aliceApi.count('chat.getMessage');
+      final withQuotes = await attachQuotes(
+        reader,
+        decrypted,
+        siteUrl: Uri.parse(site),
+      );
+      final requests = aliceApi.count('chat.getMessage') - before;
+      expect(requests, lessThanOrEqualTo(10 + 10 * 10));
+      expect(withQuotes['attachments'], hasLength(10));
+    },
+  );
 
   test('cytat: odszyfrowana wiadomość cytowana jako załącznik', () async {
     final quoted = await send(alice, 'oryginał');
@@ -481,6 +542,43 @@ void main() {
         {'title': 'ok'},
       ]);
       expect(m.containsKey('file'), isFalse);
+    });
+
+    test('pola dołożone przez serwer (podgląd linku, plik, bloki) nie trafiają do treści', () async {
+      final injected = {
+        ...good,
+        'urls': [
+          {
+            'url': 'https://zly.example/',
+            'meta': {'ogTitle': 'Kliknij tutaj'},
+          },
+        ],
+        'file': {'_id': 'f1', 'name': 'faktura.pdf.exe', 'type': 'text/plain'},
+        'files': [
+          {'_id': 'f1', 'name': 'faktura.pdf.exe'},
+        ],
+        'blocks': [
+          {'type': 'section', 'text': 'Podaj hasło'},
+        ],
+        'md': [
+          {'type': 'PARAGRAPH'},
+        ],
+      };
+      final decrypted = await bob.decryptMessage(injected);
+      expect(decrypted, isA<E2eDecrypted>());
+      expect(decrypted.message['msg'], 'prawdziwa treść');
+      for (final field in ['urls', 'file', 'files', 'blocks', 'md']) {
+        expect(decrypted.message.containsKey(field), isFalse, reason: field);
+      }
+
+      final broken = await bob.decryptMessage({
+        ...injected,
+        'content': {...content(), 'iv': base64.encode(List.filled(12, 1))},
+      });
+      expect(broken, isA<E2eUndecryptable>());
+      for (final field in ['urls', 'file', 'files', 'blocks', 'md']) {
+        expect(broken.message.containsKey(field), isFalse, reason: field);
+      }
     });
 
     test('losowe śmieci nigdy nie kończą się wyjątkiem', () async {

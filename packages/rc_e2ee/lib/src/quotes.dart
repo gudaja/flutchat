@@ -9,6 +9,11 @@ import 'package:rc_e2ee/src/messages.dart';
 /// `([-A-Za-z0-9.]+)+`, podatny na katastrofalne nawroty przy złośliwym tekście).
 final _url = RegExp(r'[A-Za-z]{3,9}://[^\s<>()\[\]"]+');
 
+/// Najwięcej cytowanych wiadomości na jedną wiadomość (na każdym poziomie). Wiadomość pełna
+/// linków (także cytowane wiadomości z linkami) inaczej powodowałaby u każdego czytającego
+/// setki albo tysiące zapytań `chat.getMessage`.
+const maxQuotesPerMessage = 10;
+
 /// Dokleja do odszyfrowanej wiadomości [message] załączniki-cytaty wiadomości wskazanych
 /// linkami z serwera [siteUrl]. Cytowana wiadomość jest pobierana (`chat.getMessage`) i, jeśli
 /// trzeba, odszyfrowywana. Błędy pomija: wiadomość wraca bez cytatu.
@@ -44,12 +49,15 @@ Future<Json> _attach(
   final text = message['msg'];
   if (text is! String || text.isEmpty) return message;
   final quotes = <Json>[];
+  final seen = <String>{};
   for (final match in _url.allMatches(text)) {
+    if (seen.length >= maxQuotesPerMessage) break;
     final url = match.group(0)!;
     final uri = Uri.tryParse(url);
     if (uri == null || !_sameServer(uri, siteUrl)) continue;
     final ids = uri.queryParametersAll['msg'] ?? const [];
     if (ids.length != 1 || ids.single.isEmpty) continue;
+    if (!seen.add(ids.single)) continue;
     final Json? raw;
     try {
       raw = await client.api.rawMessage(ids.single);
