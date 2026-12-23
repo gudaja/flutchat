@@ -2,12 +2,16 @@
 """Atrapa usług pulpitu na sesji D-Bus do testów na żywo (integration_test/linux_*).
 
     python3 test/helpers/fake_desktop_bus.py <log.jsonl> [--no-notifications] [--no-tray]
+        [--text-scale SKALA]
 
 Udaje:
 - demona powiadomień `org.freedesktop.Notifications` (Notify, CloseNotification, sygnały
   ActionInvoked i NotificationClosed),
 - obserwatora zasobnika `org.kde.StatusNotifierWatcher` (rejestracja ikon StatusNotifierItem),
-- słuchacza `com.canonical.Unity.LauncherEntry` (licznik w doku).
+- słuchacza `com.canonical.Unity.LauncherEntry` (licznik w doku),
+- z `--text-scale` portal ustawień `org.freedesktop.portal.Settings` z powiększeniem tekstu
+  (`text-scaling-factor`). Flutter na Linuksie czyta je z portalu, a bez portalu zostaje przy
+  100% (gsettings nie pomaga, bo silnik uznaje portal za dostępny, zanim o coś zapyta).
 
 Każde zdarzenie to wiersz JSON w pliku logu. Sterowanie z testu (interfejs `org.flutchat.TestBus`
 na /org/freedesktop/Notifications): `Invoke(u id, s action)` udaje kliknięcie (akcja `default`),
@@ -27,6 +31,9 @@ NOTIFY_IFACE = 'org.freedesktop.Notifications'
 NOTIFY_PATH = '/org/freedesktop/Notifications'
 WATCHER_IFACE = 'org.kde.StatusNotifierWatcher'
 TEST_IFACE = 'org.flutchat.TestBus'
+PORTAL_NAME = 'org.freedesktop.portal.Desktop'
+PORTAL_PATH = '/org/freedesktop/portal/desktop'
+SETTINGS_IFACE = 'org.freedesktop.portal.Settings'
 
 
 def plain(value):
@@ -147,6 +154,58 @@ class Watcher(dbus.service.Object):
         }
 
 
+class PortalSettings(dbus.service.Object):
+    def __init__(self, bus, log, text_scale):
+        super().__init__(bus, PORTAL_PATH)
+        self.log = log
+        # Silnik czyta każdy klucz osobno i przy braku któregoś rezygnuje z portalu.
+        self.values = {
+            'org.freedesktop.appearance': {'color-scheme': dbus.UInt32(0)},
+            'org.gnome.desktop.a11y.interface': {'high-contrast': dbus.Boolean(False)},
+            'org.gnome.desktop.interface': {
+                'clock-format': dbus.String('24h'),
+                'cursor-blink': dbus.Boolean(True),
+                'cursor-blink-time': dbus.Int32(1200),
+                'cursor-size': dbus.Int32(24),
+                'enable-animations': dbus.Boolean(True),
+                'gtk-theme': dbus.String('Adwaita'),
+                'text-scaling-factor': dbus.Double(text_scale),
+            },
+        }
+
+    @dbus.service.method(SETTINGS_IFACE, in_signature='as', out_signature='a{sa{sv}}')
+    def ReadAll(self, namespaces):
+        self.log.write(event='PortalReadAll', namespaces=plain(namespaces))
+        return dbus.Dictionary({
+            ns: dbus.Dictionary(keys, signature='sv')
+            for ns, keys in self.values.items()
+            if not namespaces or ns in namespaces
+        }, signature='sa{sv}')
+
+    @dbus.service.method(SETTINGS_IFACE, in_signature='ss', out_signature='v')
+    def Read(self, namespace, key):
+        self.log.write(event='PortalRead', namespace=str(namespace), key=str(key))
+        try:
+            value = self.values[namespace][key]
+        except KeyError:
+            raise dbus.exceptions.DBusException(
+                'brak ustawienia', name='org.freedesktop.portal.Error.NotFound')
+        # Jak prawdziwy portal: `Read` zwraca wartość opakowaną dwa razy (v w v).
+        return type(value)(value, variant_level=2)
+
+    @dbus.service.signal(SETTINGS_IFACE, signature='ssv')
+    def SettingChanged(self, namespace, key, value):
+        pass
+
+    @dbus.service.method(dbus.PROPERTIES_IFACE, in_signature='ss', out_signature='v')
+    def Get(self, interface, prop):
+        return self.GetAll(interface)[prop]
+
+    @dbus.service.method(dbus.PROPERTIES_IFACE, in_signature='s', out_signature='a{sv}')
+    def GetAll(self, interface):
+        return {'version': dbus.UInt32(2)}
+
+
 def main():
     args = sys.argv[1:]
     log = Log(args[0])
@@ -159,6 +218,10 @@ def main():
     if '--no-tray' not in args:
         keep.append(dbus.service.BusName(WATCHER_IFACE, bus))
         keep.append(Watcher(bus, log))
+    if '--text-scale' in args:
+        scale = float(args[args.index('--text-scale') + 1])
+        keep.append(dbus.service.BusName(PORTAL_NAME, bus))
+        keep.append(PortalSettings(bus, log, scale))
 
     def launcher(uri, props, sender=None):
         log.write(event='Launcher', uri=str(uri), props=plain(props))

@@ -11,7 +11,8 @@
 #   quit                          zamyka aplikację, pęk kluczy, szynę i Xvfb
 #   sound-stop / sound-cont       SIGSTOP / SIGCONT własnego PipeWire (SOUND_SERVER=pipewire)
 # Atrapa usług pulpitu (powiadomienia, zasobnik): test/helpers/fake_desktop_bus.py, log
-# KATALOG/bus.jsonl; NO_DESKTOP_BUS=1 ją wyłącza.
+# KATALOG/bus.jsonl; NO_DESKTOP_BUS=1 ją wyłącza. TEXT_SCALE=2 dodaje portal ustawień
+# z powiększeniem tekstu (jak „Duży tekst” w ustawieniach pulpitu).
 # Po MAKS_SEKUND (domyślnie 900) sesja kończy się sama. Aplikacja startuje z biblioteką
 # KATALOG/../bin/ptracer.so, jeśli istnieje (prctl PR_SET_PTRACER_ANY), żeby gdb mógł się
 # podłączyć dopiero po zamrożeniu mimo kernel.yama.ptrace_scope=1.
@@ -89,7 +90,8 @@ EOF
 fi
 desk=""
 if [[ ${NO_DESKTOP_BUS:-0} != 1 ]]; then
-  python3 "$root/test/helpers/fake_desktop_bus.py" "$dir/bus.jsonl" >"$dir/bus.log" 2>&1 &
+  python3 "$root/test/helpers/fake_desktop_bus.py" "$dir/bus.jsonl" \
+    ${TEXT_SCALE:+--text-scale "$TEXT_SCALE"} >"$dir/bus.log" 2>&1 &
   desk=$!
 fi
 echo "keyring=$keyring desk=$desk pipewire=$pw wireplumber=$wp" >"$dir/session.env"
