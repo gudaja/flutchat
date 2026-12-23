@@ -103,6 +103,20 @@ void main() {
       expect(links.parse('nie link'), isNull);
     });
 
+    test('nazwa z nawiasami, spacją i polskimi literami wraca z cytatu', () {
+      for (final name in ['x(y)', 'a b', 'zażółć', 'a)b']) {
+        final link = links.permalink(
+          Room(id: 'r1', type: RoomType.channel, name: name),
+          msg,
+        );
+        // Nawias zamykający kończyłby link w `[ ](…)`.
+        expect(link, isNot(contains(')')), reason: name);
+        expect(links.linksIn(quoteText([link], 'treść')), [
+          MessageLink(roomPath: 'channel', roomName: name, messageId: 'm1'),
+        ], reason: name);
+      }
+    });
+
     test('linki w treści cytatu', () {
       const text =
           '[ ](https://chat.example.com/channel/a?msg=1) '

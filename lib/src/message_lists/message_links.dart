@@ -74,6 +74,9 @@ final class MessageLinks {
   };
 
   /// Link do [message] w pokoju [room]. Rozmowa bezpośrednia i pokój bez nazwy: `rid`.
+  ///
+  /// Nawiasy w nazwie są kodowane (`%28`, `%29`): `Uri` ich nie koduje, a nawias zamykający
+  /// kończyłby link w cytacie `[ ](…)`. Serwer bierze z linku tylko host i `msg`.
   String permalink(Room room, Message message) {
     final name = room.type == RoomType.direct || (room.name ?? '').isEmpty
         ? room.id
@@ -85,7 +88,9 @@ final class MessageLinks {
     ];
     return _base
         .replace(pathSegments: segments, queryParameters: {'msg': message.id})
-        .toString();
+        .toString()
+        .replaceAll('(', '%28')
+        .replaceAll(')', '%29');
   }
 
   /// Link do wiadomości na tym serwerze (host `Site_Url` albo adresu serwera), inaczej null.
