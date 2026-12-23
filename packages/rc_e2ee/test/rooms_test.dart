@@ -306,6 +306,16 @@ void main() {
     await alice.setRoomEncrypted('r1', encrypted: false);
     await syncAll(server, clients);
     expect(await alice.prepareText('r1', 'znowu jawna'), isA<E2eSendPlain>());
+    // Bob nie wyłączał szyfrowania sam: dopóki nie potwierdzi, nie wysyła jawnie.
+    expect(
+      await bob.prepareText('r1', 'znowu jawna'),
+      isA<E2eSendBlocked>().having(
+        (b) => b.reason,
+        'reason',
+        E2eBlockReason.encryptionDisabled,
+      ),
+    );
+    bob.allowPlaintext('r1');
     expect(await bob.prepareText('r1', 'znowu jawna'), isA<E2eSendPlain>());
     // Historia z czasu szyfrowania nadal się odszyfrowuje.
     expect(await decryptedText(alice, secret), 'tajna');
@@ -314,6 +324,72 @@ void main() {
     await syncAll(server, clients);
     expect(await alice.prepareText('r1', 'x'), isA<E2eSendEncrypted>());
   });
+
+  test('serwer nagle zgłasza encrypted: false: bez potwierdzenia nic nie idzie jawnie', () async {
+    final (alice, _) = await readyClient(server, 'alice');
+    final bobApi = server.api('bob');
+    final (bob, _) = await readyClient(server, 'bob', api: bobApi);
+    server.createRoom('r1', ['alice', 'bob']);
+    await syncAll(server, {'alice': alice, 'bob': bob});
+    final sent = await send(bob, 'r1', 'pierwsza');
+
+    // Złośliwy albo pomylony serwer: pokój „nieszyfrowany” bez niczyjej zmiany ustawień.
+    server.rooms['r1']!.encrypted = false;
+    await syncClient(bob, server, 'bob');
+    final decision = await bob.prepareText('r1', 'tajne dalej');
+    expect(
+      decision,
+      isA<E2eSendBlocked>().having(
+        (b) => b.reason,
+        'reason',
+        E2eBlockReason.encryptionDisabled,
+      ),
+    );
+    await expectLater(
+      bob.sendText(id: newRcId(), rid: 'r1', text: 'tajne dalej'),
+      throwsA(isA<E2eBlockedException>()),
+    );
+    await expectLater(
+      bob.editText(rid: 'r1', id: sent['_id']! as String, text: 'tajne'),
+      throwsA(isA<E2eBlockedException>()),
+    );
+    expect(server.traffic.where((r) => r.body.contains('tajne')), isEmpty);
+
+    // Ponowne włączenie zdejmuje blokadę.
+    server.rooms['r1']!.encrypted = true;
+    await syncClient(bob, server, 'bob');
+    expect(await bob.prepareText('r1', 'x'), isA<E2eSendEncrypted>());
+  });
+
+  test(
+    'pokój szyfrowany o nieznanym typie albo bez secure context: blokada',
+    () async {
+      final (alice, _) = await readyClient(server, 'alice');
+      alice.updateRoom(
+        E2eRoomInfo.fromRoomJson({'_id': 'x1', 'encrypted': true})!,
+      );
+      expect(await alice.prepareText('x1', 'tajne'), isA<E2eSendBlocked>());
+
+      server.createRoom('r1', ['alice']);
+      await syncClient(alice, server, 'alice');
+      final insecure = E2eClient(
+        api: server.api('alice'),
+        store: MemoryE2eKeyStore(),
+        secureContext: false,
+        distributionInterval: Duration.zero,
+      );
+      await insecure.start();
+      expect(insecure.state, E2eState.disabled);
+      insecure.updateRoom(
+        E2eRoomInfo.fromRoomJson(server.rooms['r1']!.toJson())!,
+      );
+      expect(await insecure.prepareText('r1', 'tajne'), isA<E2eSendBlocked>());
+      await expectLater(
+        insecure.sendText(id: 'm', rid: 'r1', text: 'tajne'),
+        throwsA(isA<E2eBlockedException>()),
+      );
+    },
+  );
 
   test('pokój publiczny nie jest szyfrowany', () async {
     final (alice, _) = await readyClient(server, 'alice');

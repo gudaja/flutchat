@@ -144,6 +144,10 @@ class E2eClient implements RoomHost {
   final _pending = <String, Set<String>>{};
   final _handledSuggested = <String, String>{};
   final _rejections = <String, int>{};
+
+  /// Pokoje, które w tej sesji były szyfrowane, a serwer zgłosił je jako nieszyfrowane, choć
+  /// ten klient szyfrowania nie wyłączał. Wysyłka jawna czeka na [allowPlaintext].
+  final _encryptionDropped = <String>{};
   final _tasks = <Future<void>>{};
   final _random = Random();
 
@@ -510,6 +514,13 @@ class E2eClient implements RoomHost {
 
   /// Pola E2EE pokoju z synchronizacji albo zdarzenia `rooms-changed`.
   void updateRoom(E2eRoomInfo room) {
+    final before = _rooms[room.rid];
+    if (room.encrypted) {
+      _encryptionDropped.remove(room.rid);
+    } else if (before != null && before.encrypted) {
+      log('updateRoom ${room.rid}: szyfrowanie wyłączone');
+      _encryptionDropped.add(room.rid);
+    }
     _rooms[room.rid] = room;
     _syncRoom(room.rid);
   }
@@ -520,6 +531,10 @@ class E2eClient implements RoomHost {
     _syncRoom(sub.rid);
   }
 
+  /// Użytkownik potwierdził, że w pokoju [rid] z wyłączonym szyfrowaniem chce pisać jawnie
+  /// (po [E2eBlockReason.encryptionDisabled]).
+  void allowPlaintext(String rid) => _encryptionDropped.remove(rid);
+
   /// Pokój zniknął z listy (wyjście, usunięcie): klucze tego pokoju znikają z pamięci.
   void removeRoom(String rid) {
     _rooms.remove(rid);
@@ -528,6 +543,7 @@ class E2eClient implements RoomHost {
     _pending.remove(rid);
     _handledSuggested.remove(rid);
     _rejections.remove(rid);
+    _encryptionDropped.remove(rid);
   }
 
   /// Synchronizuje sesję pokoju z polami pokoju i subskrypcji (`onSubscriptionChanged` i
@@ -671,6 +687,8 @@ class E2eClient implements RoomHost {
     await _api.setRoomEncrypted(rid, encrypted: encrypted);
     final room = _rooms[rid] ?? await _api.roomInfo(rid);
     updateRoom(room.copyWith(encrypted: encrypted));
+    // Wyłączenie przez tego klienta: użytkownik wie, że pisze jawnie.
+    _encryptionDropped.remove(rid);
   }
 
   // --- Wiadomości (E2E-03) -------------------------------------------------------------------
@@ -821,13 +839,25 @@ class E2eClient implements RoomHost {
   /// `Message_AllowUnrecognizedSlashCommand`, ścieżka pliku, edycja), której nie wolno
   /// wysłać jawnie; serwer przy `chat.update` nawet jej nie odrzuca.
   E2eOutgoing? _plainOrBlocked(String rid, String text) {
-    if (_state == E2eState.disabled || !_settings.enabled) {
-      return const E2eSendPlain();
-    }
     final room = _rooms[rid];
+    if (!_settings.enabled) return const E2eSendPlain();
+    if (_state == E2eState.disabled) {
+      // Bez secure context (np. web po http) pokój szyfrowany nie dostaje tekstu jawnego.
+      return room != null && room.encrypted && !_secureContext
+          ? const E2eSendBlocked(E2eBlockReason.notReady)
+          : const E2eSendPlain();
+    }
     if (room == null) return const E2eSendBlocked(E2eBlockReason.unknownRoom);
-    if (!room.encrypted || !room.supportsEncryption) {
-      return const E2eSendPlain();
+    if (!room.encrypted) {
+      return _encryptionDropped.contains(rid)
+          ? const E2eSendBlocked(E2eBlockReason.encryptionDisabled)
+          : const E2eSendPlain();
+    }
+    if (!room.supportsEncryption) {
+      // Pokój „szyfrowany” bez znanego typu (np. niepełne dane): nie zgadujemy.
+      return room.type == RoomType.unknown
+          ? const E2eSendBlocked(E2eBlockReason.unknownRoom)
+          : const E2eSendPlain();
     }
     if (!isReady) return const E2eSendBlocked(E2eBlockReason.notReady);
     final session = _sessions[rid];

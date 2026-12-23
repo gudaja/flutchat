@@ -78,4 +78,9 @@ enum E2eBlockReason {
   /// Serwer nie pozwala szyfrować plików (`E2E_Enable_Encrypt_Files`), a jawnych w pokoju
   /// szyfrowanym nie wysyłamy.
   filesDisabled,
+
+  /// Pokój był w tej sesji szyfrowany, a teraz serwer zgłasza go jako nieszyfrowany, choć
+  /// ten klient szyfrowania nie wyłączał. Jawnie dopiero po potwierdzeniu użytkownika
+  /// (`E2eClient.allowPlaintext`): serwer mógł skłamać.
+  encryptionDisabled,
 }
