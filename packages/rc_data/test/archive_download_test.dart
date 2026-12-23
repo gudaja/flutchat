@@ -378,6 +378,8 @@ void main() {
           archiveRequestDelay: delay,
         ),
       );
+      // Oba pokoje zmienione w przerwie: runda uzgadnia oba (pokój bez zmian pomija).
+      h.server.post('r1', 'w przerwie');
       final watch = Stopwatch()..start();
       final times = <Duration>[];
       h.server.during = (method) {

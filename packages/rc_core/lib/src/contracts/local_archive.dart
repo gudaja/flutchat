@@ -8,9 +8,20 @@ abstract interface class MessageArchive {
   /// Czy archiwum jest włączone (domyślnie nie): najpierw stan bieżący, potem zmiany.
   Stream<bool> watchEnabled();
 
-  /// Wyłączenie zatrzymuje archiwizację nowych wiadomości; zachowane zostają do
-  /// [clearArchived] albo wylogowania.
+  /// Włączone archiwum samo pobiera i uzgadnia historię wszystkich pokoi konta (bez
+  /// zaproszeń i pokoi wyłączonych przez [setRoomExcluded]), także dołączonych później.
+  /// Wyłączenie zatrzymuje archiwizację nowych wiadomości i pobieranie; zachowane i pobrane
+  /// wiadomości zostają do [clearArchived] albo wylogowania.
   Future<void> setEnabled({required bool enabled});
+
+  /// Pokoje wyłączone z pobierania przez [setRoomExcluded]: najpierw stan bieżący, potem
+  /// zmiany.
+  Stream<Set<String>> watchExcluded();
+
+  /// Wyłącza pokój [rid] z pobierania i uzgadniania albo go przywraca. Wybór jest trwały:
+  /// zostaje po ponownym dołączeniu do pokoju i po wyłączeniu i włączeniu archiwum. Pobrane
+  /// wiadomości zostają.
+  Future<void> setRoomExcluded(String rid, {required bool excluded});
 
   /// Usuwa z urządzenia wiadomości zachowane przez archiwum.
   Future<void> clearArchived();
@@ -107,6 +118,7 @@ final class ArchiveDownloadProgress {
     this.rooms = const {},
     this.waitingForNetwork = false,
     this.paused = false,
+    this.checkedAt,
   });
 
   /// Pokoje objęte pobieraniem (także już pobrane).
@@ -117,6 +129,10 @@ final class ArchiveDownloadProgress {
 
   /// Pobieranie wstrzymane ([MessageArchive.setDownloadPaused]).
   final bool paused;
+
+  /// Koniec ostatniej rundy uzgadniania, po której wszystkie pobrane pokoje były zgodne
+  /// z serwerem; null, gdy jeszcze jej nie było.
+  final DateTime? checkedAt;
 
   int get roomsDone =>
       rooms.values.where((r) => r.phase == ArchiveDownloadPhase.done).length;
@@ -131,6 +147,7 @@ final class ArchiveDownloadProgress {
       other is ArchiveDownloadProgress &&
       other.waitingForNetwork == waitingForNetwork &&
       other.paused == paused &&
+      other.checkedAt == checkedAt &&
       other.rooms.length == rooms.length &&
       rooms.entries.every((e) => other.rooms[e.key] == e.value);
 
@@ -138,13 +155,15 @@ final class ArchiveDownloadProgress {
   int get hashCode => Object.hash(
     waitingForNetwork,
     paused,
+    checkedAt,
     Object.hashAllUnordered(rooms.values),
   );
 
   @override
   String toString() =>
       'ArchiveDownloadProgress($roomsDone/${rooms.length}, $messages, '
-      'czeka na sieć: $waitingForNetwork, wstrzymane: $paused)';
+      'czeka na sieć: $waitingForNetwork, wstrzymane: $paused, '
+      'sprawdzone: $checkedAt)';
 }
 
 /// Zapytanie szukania lokalnego. [text] to słowa w dowolnej kolejności (każde musi wystąpić,

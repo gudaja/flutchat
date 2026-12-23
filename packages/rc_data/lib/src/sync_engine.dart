@@ -80,6 +80,9 @@ class SyncEngine {
 
   bool get isConnected => _running && _status == RealtimeStatus.connected;
 
+  /// Lista pokoi w bazie jest uzgodniona z serwerem w bieżącym połączeniu.
+  bool get roomListLive => isConnected && _listLive;
+
   /// Wywoływane przy każdym wejściu w [RealtimeStatus.connected] (np. wysyłka kolejki).
   void Function()? onConnected;
 
