@@ -4,6 +4,10 @@ import 'dart:math' as math;
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/e2ee/screens/e2ee_media.dart';
 import 'package:flutchat/src/media/account_media.dart';
+import 'package:flutchat/src/room/content/kit_status.dart';
+import 'package:flutchat/src/room/content/playback.dart';
+import 'package:flutchat/src/room/content/playback_factory_stub.dart'
+    if (dart.library.io) 'package:flutchat/src/room/content/playback_factory_io.dart';
 import 'package:flutchat/src/room/content/player_options_stub.dart'
     if (dart.library.io) 'package:flutchat/src/room/content/player_options_io.dart';
 import 'package:flutter/foundation.dart';
@@ -15,78 +19,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_ui/rc_ui.dart';
 
-/// Stan odtwarzania pliku z wiadomości.
-@immutable
-final class PlaybackStatus {
-  const PlaybackStatus({
-    this.playing = false,
-    this.loading = false,
-    this.failed = false,
-    this.position = Duration.zero,
-    this.duration = Duration.zero,
-    this.rate = 1,
-  });
-
-  final bool playing;
-
-  /// Wczytywanie albo buforowanie.
-  final bool loading;
-  final bool failed;
-  final Duration position;
-  final Duration duration;
-
-  /// Prędkość odtwarzania (1 = zwykła).
-  final double rate;
-
-  PlaybackStatus copyWith({
-    bool? playing,
-    bool? loading,
-    bool? failed,
-    Duration? position,
-    Duration? duration,
-    double? rate,
-  }) => PlaybackStatus(
-    playing: playing ?? this.playing,
-    loading: loading ?? this.loading,
-    failed: failed ?? this.failed,
-    position: position ?? this.position,
-    duration: duration ?? this.duration,
-    rate: rate ?? this.rate,
-  );
-
-  @override
-  bool operator ==(Object other) =>
-      other is PlaybackStatus &&
-      other.playing == playing &&
-      other.loading == loading &&
-      other.failed == failed &&
-      other.position == position &&
-      other.duration == duration &&
-      other.rate == rate;
-
-  @override
-  int get hashCode =>
-      Object.hash(playing, loading, failed, position, duration, rate);
-}
-
-/// Odtwarzacz jednego pliku (w aplikacji media_kit, w testach atrapa).
-abstract interface class MediaPlayback {
-  ValueListenable<PlaybackStatus> get status;
-
-  /// Otwiera [url] z nagłówkami [headers]; z [play] zaczyna odtwarzać, bez niego
-  /// zatrzymuje się na pierwszej klatce.
-  Future<void> open(Uri url, {Map<String, String> headers, bool play});
-  Future<void> play();
-  Future<void> pause();
-  Future<void> seek(Duration position);
-  Future<void> setRate(double rate);
-
-  /// Obraz wideo (tylko odtwarzacz utworzony z `video: true`).
-  Widget video(BuildContext context);
-  Future<void> dispose();
-}
-
-typedef MediaPlaybackFactory = MediaPlayback Function({required bool video});
+export 'package:flutchat/src/room/content/playback.dart';
 
 /// Odtwarzacze dostępne na tej platformie; null: pliki dźwięku i wideo są kartami pliku.
 /// Ustawia je [initMediaPlayback] (w testach atrapa).
@@ -97,7 +30,8 @@ MediaPlaybackFactory? mediaPlaybackFactory;
 void initMediaPlayback() {
   try {
     MediaKit.ensureInitialized();
-    mediaPlaybackFactory = _KitPlayback.new;
+    mediaPlaybackFactory =
+        isolatedPlaybackFactory(defaultTargetPlatform) ?? _KitPlayback.new;
   } on Object catch (error) {
     debugPrint('Odtwarzacz niedostępny: ${error.runtimeType}');
   }
@@ -107,34 +41,7 @@ final class _KitPlayback implements MediaPlayback {
   _KitPlayback({required bool video}) {
     unawaited(configurePlayer(_player));
     _controller = video ? VideoController(_player) : null;
-    final stream = _player.stream;
-    _subscriptions.addAll([
-      stream.playing.listen((v) => _set(_status.value.copyWith(playing: v))),
-      stream.buffering.listen((v) => _set(_status.value.copyWith(loading: v))),
-      stream.position.listen((v) => _set(_status.value.copyWith(position: v))),
-      // Plik z długością się wczytał: wcześniejszy błąd nie był końcem (np. brak
-      // urządzenia dźwięku, a mpv gra dalej bez dźwięku).
-      stream.duration.listen(
-        (v) => _set(
-          _status.value.copyWith(
-            duration: v,
-            failed: v > Duration.zero ? false : null,
-          ),
-        ),
-      ),
-      stream.rate.listen((v) => _set(_status.value.copyWith(rate: v))),
-      stream.error.listen((_) {
-        if (_status.value.duration == Duration.zero) {
-          _set(_status.value.copyWith(failed: true, loading: false));
-        }
-      }),
-      stream.completed.listen((done) {
-        // Po końcu od początku, gotowy do ponownego odtworzenia.
-        if (done) {
-          unawaited(_player.pause().then((_) => _player.seek(Duration.zero)));
-        }
-      }),
-    ]);
+    _subscriptions.addAll(bindKitStatus(_player, _status));
   }
 
   final _player = Player();

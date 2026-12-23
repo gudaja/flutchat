@@ -1,5 +1,6 @@
 import 'package:flutchat/src/notifications/app_activity.dart';
 import 'package:flutchat/src/notifications/sound_worker.dart';
+import 'package:flutchat/src/room/content/kit_playback_engine.dart';
 import 'package:flutchat/src/room/content/media_player.dart';
 import 'package:flutchat/src/room/content/player_options_stub.dart'
     if (dart.library.io) 'package:flutchat/src/room/content/player_options_io.dart';
@@ -38,6 +39,8 @@ class KitSoundPlayer implements NotificationSoundPlayer {
 
 /// Odtwarzacz media_kit dla [SoundWorker]; tworzony w izolacie, który z niego korzysta.
 SoundEngine kitSoundEngine() {
+  // W wersji debug inaczej zamknąłby odtwarzacze z izolatów odtwarzaczy w rozmowie.
+  forgetMediaKitReferences();
   MediaKit.ensureInitialized();
   return _KitSoundEngine();
 }
