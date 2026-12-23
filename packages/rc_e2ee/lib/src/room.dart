@@ -202,7 +202,12 @@ final class E2eRoomSession {
     } on E2eFormatException {
       return false;
     }
-    if (_key != null && keyId == kid) return true;
+    final current = _key;
+    if (current != null && keyId == kid) {
+      // Ten sam id: przyjmuję tylko ten sam klucz. Inny pod znanym id (np. podsunięty jako
+      // sugestia) po `acceptSuggestedGroupKey` zastąpiłby mój E2EKey na serwerze.
+      return _isSameKey(keys, groupKey, current);
+    }
     final expected = expectedKeyId ?? keyId ?? _host.roomInfo(rid)?.e2eKeyId;
     if (expected != null && kid.isNotEmpty && kid != expected) {
       _host.log('importGroupKey: klucz o innym id niż pokoju');
@@ -221,6 +226,23 @@ final class E2eRoomSession {
       _host.log('importGroupKey: ${_kind(error)}');
       return false;
     }
+  }
+
+  Future<bool> _isSameKey(
+    UserKeyPair keys,
+    String groupKey,
+    RoomKey current,
+  ) async {
+    try {
+      final unwrapped = await keys.unwrap(groupKey);
+      final other = decodeJsonObject(unwrapped.jwkString);
+      final mine = decodeJsonObject(current.jwkString);
+      if (other['k'] is String && other['k'] == mine['k']) return true;
+      _host.log('importGroupKey: inny klucz pod znanym id');
+    } on Object catch (error) {
+      _host.log('importGroupKey: ${_kind(error)}');
+    }
+    return false;
   }
 
   Future<bool> _createGroupKey() async {

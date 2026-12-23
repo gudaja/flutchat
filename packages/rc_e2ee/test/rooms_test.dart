@@ -186,6 +186,37 @@ void main() {
     },
   );
 
+  test('sugestia innego klucza pod id, które już mam: odrzucona, mój E2EKey bez zmian', () async {
+    final (alice, _) = await readyClient(server, 'alice');
+    final bobApi = server.api('bob');
+    final (bob, bobPassword) = await readyClient(server, 'bob', api: bobApi);
+    server.createRoom('r1', ['alice', 'bob']);
+    await syncAll(server, {'alice': alice, 'bob': bob});
+    final keyId = server.rooms['r1']!.e2eKeyId!;
+    final bobKey = server.sub('r1', 'bob')!.e2eKey;
+    final accepted = bobApi.count('e2e.acceptSuggestedGroupKey');
+
+    // Ktoś podsuwa Bobowi inny klucz pod tym samym id. Przyjęcie (accept) kazałoby
+    // serwerowi zapisać go jako E2EKey Boba: nowe urządzenie Boba szyfrowałoby nim.
+    final forged = await RoomKey.generate();
+    server.sub('r1', 'bob')!.suggestedKey = await wrapForUser(
+      keyId,
+      forged.jwkString,
+      server.keys['bob']!.publicKey!,
+    );
+    await syncClient(bob, server, 'bob');
+    expect(bobApi.count('e2e.acceptSuggestedGroupKey'), accepted);
+    expect(server.sub('r1', 'bob')!.e2eKey, bobKey);
+    final m = await send(alice, 'r1', 'dalej działa');
+    expect(await decryptedText(bob, m), 'dalej działa');
+
+    final device = fakeClient(server, 'bob');
+    await device.start();
+    await device.enterPassword(bobPassword);
+    await syncClient(device, server, 'bob');
+    expect(await decryptedText(device, m), 'dalej działa');
+  });
+
   test('bez gotowych kluczy użytkownika sugestia nie jest odrzucana', () async {
     final (alice, password) = await readyClient(server, 'bob');
     server.createRoom('r1', ['bob', 'alice']);
