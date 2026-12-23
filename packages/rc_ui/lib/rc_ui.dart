@@ -1,9 +1,8 @@
 /// Motywy, komponenty i renderer wiadomości.
 library;
 
-    show CachedNetworkImageProvider;
-
 export 'package:cached_network_image/cached_network_image.dart'
+    show CachedNetworkImageProvider;
 export 'package:rc_ui/src/components/composer/rc_composer.dart';
 export 'package:rc_ui/src/components/composer/rc_composer_format.dart';
 export 'package:rc_ui/src/components/composer/rc_typing_indicator.dart';

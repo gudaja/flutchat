@@ -87,7 +87,6 @@ void main() {
         };
       });
 
-  Finder field(String label) => find.widgetWithText(TextField, label);
   final search = find.descendant(
     of: find.byType(RcSearchField),
     matching: find.byType(TextField),

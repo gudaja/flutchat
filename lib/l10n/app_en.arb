@@ -6,6 +6,7 @@
   "cancel": "Cancel",
   "close": "Close",
   "back": "Back",
+
   "serverTitle": "Connect to a server",
   "serverAddressLabel": "Server address",
   "serverAddressHint": "e.g. chat.company.com",
@@ -13,25 +14,11 @@
   "serverChecking": "Checking the server…",
   "serverInsecure": "This connection is not encrypted (http). Your password and messages could be seen on the network.",
   "serverVersionOutdated": "This server runs version {version}, older than supported ({minimum}). Some features may not work.",
-  "@serverVersionOutdated": {
-    "placeholders": {
-      "version": {
-        "type": "String"
-      },
-      "minimum": {
-        "type": "String"
-      }
-    }
-  },
+  "@serverVersionOutdated": {"placeholders": {"version": {"type": "String"}, "minimum": {"type": "String"}}},
   "serverVersionUnknown": "Couldn't recognise the server version.",
   "serverLogoLabel": "{name} server logo",
-  "@serverLogoLabel": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
+  "@serverLogoLabel": {"placeholders": {"name": {"type": "String"}}},
+
   "loginTitle": "Sign in",
   "loginChangeServer": "Change server",
   "loginUserLabel": "Username or email",
@@ -41,6 +28,7 @@
   "loginSubmit": "Sign in",
   "loginSigningIn": "Signing in…",
   "loginSessionExpired": "Your session has expired. Please sign in again.",
+
   "twoFactorTitle": "Two-factor authentication",
   "twoFactorTotp": "Enter the code from your authenticator app.",
   "twoFactorEmail": "Enter the code sent to you by email.",
@@ -50,6 +38,7 @@
   "twoFactorVerify": "Verify",
   "twoFactorResend": "Send the code again",
   "twoFactorChecking": "Checking the code…",
+
   "errorEmptyAddress": "Enter the server address.",
   "errorInvalidAddress": "This is not a valid server address.",
   "errorEmptyCredentials": "Enter your username and password.",
@@ -60,35 +49,19 @@
   "errorInvalidCode": "Wrong code. Please try again.",
   "errorRateLimited": "Too many attempts. Please try again in a moment.",
   "errorRateLimitedSeconds": "{seconds, plural, one{Too many attempts. Please try again in {seconds} second.} other{Too many attempts. Please try again in {seconds} seconds.}}",
-  "@errorRateLimitedSeconds": {
-    "placeholders": {
-      "seconds": {
-        "type": "int"
-      }
-    }
-  },
+  "@errorRateLimitedSeconds": {"placeholders": {"seconds": {"type": "int"}}},
   "errorForbidden": "You are not allowed to do this.",
   "errorServer": "The server rejected the request.",
   "errorServerCode": "The server rejected the request ({code}).",
-  "@errorServerCode": {
-    "placeholders": {
-      "code": {
-        "type": "String"
-      }
-    }
-  },
+  "@errorServerCode": {"placeholders": {"code": {"type": "String"}}},
   "errorSessionOpen": "Could not open the account on this device.",
   "errorStorage": "Could not read the saved session. Please sign in again.",
+
   "sessionNotPersistent": "The system password store is unavailable. The session will be forgotten when the app closes.",
+
   "roomsSearch": "Search rooms",
   "roomsSearchShortcut": "Search rooms ({shortcut})",
-  "@roomsSearchShortcut": {
-    "placeholders": {
-      "shortcut": {
-        "type": "String"
-      }
-    }
-  },
+  "@roomsSearchShortcut": {"placeholders": {"shortcut": {"type": "String"}}},
   "roomsSearchClear": "Clear search",
   "roomsGroupFavorites": "Favorites",
   "roomsGroupTeams": "Teams",
@@ -100,13 +73,7 @@
   "roomsHideList": "Close room list",
   "roomsNewChat": "New chat",
   "roomsAccount": "Account: {name}",
-  "@roomsAccount": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
+  "@roomsAccount": {"placeholders": {"name": {"type": "String"}}},
   "roomsGroupMention": "Group mentioned",
   "roomsPresenceOnline": "Online",
   "roomsPresenceAway": "Away",
@@ -114,27 +81,16 @@
   "roomsPresenceOffline": "Offline",
   "roomsEmpty": "You are not a member of any room yet.",
   "roomsNoMatches": "No rooms match “{query}”.",
-  "@roomsNoMatches": {
-    "placeholders": {
-      "query": {
-        "type": "String"
-      }
-    }
-  },
+  "@roomsNoMatches": {"placeholders": {"query": {"type": "String"}}},
   "roomsLoadFailed": "Could not load rooms.",
   "roomUnread": "{count, plural, one{{count} unread message} other{{count} unread messages}}",
-  "@roomUnread": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@roomUnread": {"placeholders": {"count": {"type": "int"}}},
   "roomNewMessages": "New messages",
   "roomMention": "You were mentioned",
   "roomSelect": "Select a room from the list.",
   "roomNotFound": "Room not found, or you are not a member.",
   "roomComingSoon": "The conversation view is being prepared.",
+
   "settingsTitle": "Settings",
   "settingsTheme": "Theme",
   "themeSystem": "System",
@@ -146,476 +102,115 @@
   "languageSystem": "System",
   "languagePolish": "Polski",
   "languageEnglish": "English",
+
   "logout": "Sign out",
   "logoutConfirmTitle": "Sign out?",
   "logoutConfirmBody": "The account data will be removed from this device.",
+
   "sysUserJoined": "{user} joined the channel",
-  "@sysUserJoined": {
-    "placeholders": {
-      "user": {
-        "type": "String"
-      }
-    }
-  },
+  "@sysUserJoined": {"placeholders": {"user": {"type": "String"}}},
   "sysUserLeft": "{user} left the channel",
-  "@sysUserLeft": {
-    "placeholders": {
-      "user": {
-        "type": "String"
-      }
-    }
-  },
+  "@sysUserLeft": {"placeholders": {"user": {"type": "String"}}},
   "sysUserJoinedConversation": "{user} joined the conversation",
-  "@sysUserJoinedConversation": {
-    "placeholders": {
-      "user": {
-        "type": "String"
-      }
-    }
-  },
+  "@sysUserJoinedConversation": {"placeholders": {"user": {"type": "String"}}},
   "sysUserJoinedTeam": "{user} joined this team",
-  "@sysUserJoinedTeam": {
-    "placeholders": {
-      "user": {
-        "type": "String"
-      }
-    }
-  },
+  "@sysUserJoinedTeam": {"placeholders": {"user": {"type": "String"}}},
   "sysUserLeftTeam": "{user} left this team",
-  "@sysUserLeftTeam": {
-    "placeholders": {
-      "user": {
-        "type": "String"
-      }
-    }
-  },
+  "@sysUserLeftTeam": {"placeholders": {"user": {"type": "String"}}},
   "sysUserAdded": "{user} added {target}",
-  "@sysUserAdded": {
-    "placeholders": {
-      "user": {
-        "type": "String"
-      },
-      "target": {
-        "type": "String"
-      }
-    }
-  },
+  "@sysUserAdded": {"placeholders": {"user": {"type": "String"}, "target": {"type": "String"}}},
   "sysUserInvited": "{user} invited {target} to the room",
-  "@sysUserInvited": {
-    "placeholders": {
-      "user": {
-        "type": "String"
-      },
-      "target": {
-        "type": "String"
-      }
-    }
-  },
+  "@sysUserInvited": {"placeholders": {"user": {"type": "String"}, "target": {"type": "String"}}},
   "sysUserRejectedInvitation": "{user} rejected the invitation to the room",
-  "@sysUserRejectedInvitation": {
-    "placeholders": {
-      "user": {
-        "type": "String"
-      }
-    }
-  },
+  "@sysUserRejectedInvitation": {"placeholders": {"user": {"type": "String"}}},
   "sysUserRemoved": "{user} removed {target}",
-  "@sysUserRemoved": {
-    "placeholders": {
-      "user": {
-        "type": "String"
-      },
-      "target": {
-        "type": "String"
-      }
-    }
-  },
+  "@sysUserRemoved": {"placeholders": {"user": {"type": "String"}, "target": {"type": "String"}}},
   "sysRoomRenamed": "{user} changed the room name to {name}",
-  "@sysRoomRenamed": {
-    "placeholders": {
-      "user": {
-        "type": "String"
-      },
-      "name": {
-        "type": "String"
-      }
-    }
-  },
+  "@sysRoomRenamed": {"placeholders": {"user": {"type": "String"}, "name": {"type": "String"}}},
   "sysWelcome": "Welcome, {user}.",
-  "@sysWelcome": {
-    "placeholders": {
-      "user": {
-        "type": "String"
-      }
-    }
-  },
+  "@sysWelcome": {"placeholders": {"user": {"type": "String"}}},
   "sysMessageRemoved": "Message removed",
   "sysUserAddedToTeam": "{user} added @{target} to this team",
-  "@sysUserAddedToTeam": {
-    "placeholders": {
-      "user": {
-        "type": "String"
-      },
-      "target": {
-        "type": "String"
-      }
-    }
-  },
+  "@sysUserAddedToTeam": {"placeholders": {"user": {"type": "String"}, "target": {"type": "String"}}},
   "sysUserRemovedFromTeam": "{user} removed @{target} from this team",
-  "@sysUserRemovedFromTeam": {
-    "placeholders": {
-      "user": {
-        "type": "String"
-      },
-      "target": {
-        "type": "String"
-      }
-    }
-  },
+  "@sysUserRemovedFromTeam": {"placeholders": {"user": {"type": "String"}, "target": {"type": "String"}}},
   "sysRoomConvertedToTeam": "{user} converted #{room} to a team",
-  "@sysRoomConvertedToTeam": {
-    "placeholders": {
-      "user": {
-        "type": "String"
-      },
-      "room": {
-        "type": "String"
-      }
-    }
-  },
+  "@sysRoomConvertedToTeam": {"placeholders": {"user": {"type": "String"}, "room": {"type": "String"}}},
   "sysRoomConvertedToChannel": "{user} converted #{room} to a channel",
-  "@sysRoomConvertedToChannel": {
-    "placeholders": {
-      "user": {
-        "type": "String"
-      },
-      "room": {
-        "type": "String"
-      }
-    }
-  },
+  "@sysRoomConvertedToChannel": {"placeholders": {"user": {"type": "String"}, "room": {"type": "String"}}},
   "sysRoomRemovedFromTeam": "{user} removed #{room} from this team",
-  "@sysRoomRemovedFromTeam": {
-    "placeholders": {
-      "user": {
-        "type": "String"
-      },
-      "room": {
-        "type": "String"
-      }
-    }
-  },
+  "@sysRoomRemovedFromTeam": {"placeholders": {"user": {"type": "String"}, "room": {"type": "String"}}},
   "sysRoomDeletedFromTeam": "{user} deleted #{room}",
-  "@sysRoomDeletedFromTeam": {
-    "placeholders": {
-      "user": {
-        "type": "String"
-      },
-      "room": {
-        "type": "String"
-      }
-    }
-  },
+  "@sysRoomDeletedFromTeam": {"placeholders": {"user": {"type": "String"}, "room": {"type": "String"}}},
   "sysRoomAddedToTeam": "{user} added #{room} to this team",
-  "@sysRoomAddedToTeam": {
-    "placeholders": {
-      "user": {
-        "type": "String"
-      },
-      "room": {
-        "type": "String"
-      }
-    }
-  },
+  "@sysRoomAddedToTeam": {"placeholders": {"user": {"type": "String"}, "room": {"type": "String"}}},
   "sysUserMuted": "{user} muted {target}",
-  "@sysUserMuted": {
-    "placeholders": {
-      "user": {
-        "type": "String"
-      },
-      "target": {
-        "type": "String"
-      }
-    }
-  },
+  "@sysUserMuted": {"placeholders": {"user": {"type": "String"}, "target": {"type": "String"}}},
   "sysUserUnmuted": "{user} unmuted {target}",
-  "@sysUserUnmuted": {
-    "placeholders": {
-      "user": {
-        "type": "String"
-      },
-      "target": {
-        "type": "String"
-      }
-    }
-  },
+  "@sysUserUnmuted": {"placeholders": {"user": {"type": "String"}, "target": {"type": "String"}}},
   "sysUserBanned": "{user} banned {target}",
-  "@sysUserBanned": {
-    "placeholders": {
-      "user": {
-        "type": "String"
-      },
-      "target": {
-        "type": "String"
-      }
-    }
-  },
+  "@sysUserBanned": {"placeholders": {"user": {"type": "String"}, "target": {"type": "String"}}},
   "sysUserUnbanned": "{user} unbanned {target}",
-  "@sysUserUnbanned": {
-    "placeholders": {
-      "user": {
-        "type": "String"
-      },
-      "target": {
-        "type": "String"
-      }
-    }
-  },
+  "@sysUserUnbanned": {"placeholders": {"user": {"type": "String"}, "target": {"type": "String"}}},
   "sysRoleAdded": "{user} set {target} as {role}",
-  "@sysRoleAdded": {
-    "placeholders": {
-      "user": {
-        "type": "String"
-      },
-      "target": {
-        "type": "String"
-      },
-      "role": {
-        "type": "String"
-      }
-    }
-  },
+  "@sysRoleAdded": {"placeholders": {"user": {"type": "String"}, "target": {"type": "String"}, "role": {"type": "String"}}},
   "sysRoleRemoved": "{user} removed {target} as {role}",
-  "@sysRoleRemoved": {
-    "placeholders": {
-      "user": {
-        "type": "String"
-      },
-      "target": {
-        "type": "String"
-      },
-      "role": {
-        "type": "String"
-      }
-    }
-  },
+  "@sysRoleRemoved": {"placeholders": {"user": {"type": "String"}, "target": {"type": "String"}, "role": {"type": "String"}}},
   "sysRoleAddedUnknown": "{user} gave a new role to {target}",
-  "@sysRoleAddedUnknown": {
-    "placeholders": {
-      "user": {
-        "type": "String"
-      },
-      "target": {
-        "type": "String"
-      }
-    }
-  },
+  "@sysRoleAddedUnknown": {"placeholders": {"user": {"type": "String"}, "target": {"type": "String"}}},
   "sysRoleRemovedUnknown": "{user} removed a role from {target}",
-  "@sysRoleRemovedUnknown": {
-    "placeholders": {
-      "user": {
-        "type": "String"
-      },
-      "target": {
-        "type": "String"
-      }
-    }
-  },
+  "@sysRoleRemovedUnknown": {"placeholders": {"user": {"type": "String"}, "target": {"type": "String"}}},
   "roleOwner": "owner",
   "roleModerator": "moderator",
   "roleLeader": "leader",
   "sysRoomArchived": "{user} archived the room",
-  "@sysRoomArchived": {
-    "placeholders": {
-      "user": {
-        "type": "String"
-      }
-    }
-  },
+  "@sysRoomArchived": {"placeholders": {"user": {"type": "String"}}},
   "sysRoomUnarchived": "{user} unarchived the room",
-  "@sysRoomUnarchived": {
-    "placeholders": {
-      "user": {
-        "type": "String"
-      }
-    }
-  },
+  "@sysRoomUnarchived": {"placeholders": {"user": {"type": "String"}}},
   "sysRoomSetReadOnly": "{user} set the room to read-only",
-  "@sysRoomSetReadOnly": {
-    "placeholders": {
-      "user": {
-        "type": "String"
-      }
-    }
-  },
+  "@sysRoomSetReadOnly": {"placeholders": {"user": {"type": "String"}}},
   "sysRoomRemovedReadOnly": "{user} removed the read-only permission",
-  "@sysRoomRemovedReadOnly": {
-    "placeholders": {
-      "user": {
-        "type": "String"
-      }
-    }
-  },
+  "@sysRoomRemovedReadOnly": {"placeholders": {"user": {"type": "String"}}},
   "sysRoomAllowedReacting": "{user} allowed reactions",
-  "@sysRoomAllowedReacting": {
-    "placeholders": {
-      "user": {
-        "type": "String"
-      }
-    }
-  },
+  "@sysRoomAllowedReacting": {"placeholders": {"user": {"type": "String"}}},
   "sysRoomDisallowedReacting": "{user} disallowed reactions",
-  "@sysRoomDisallowedReacting": {
-    "placeholders": {
-      "user": {
-        "type": "String"
-      }
-    }
-  },
+  "@sysRoomDisallowedReacting": {"placeholders": {"user": {"type": "String"}}},
   "sysRoomTypeChanged": "{user} changed the room to {type}",
-  "@sysRoomTypeChanged": {
-    "placeholders": {
-      "user": {
-        "type": "String"
-      },
-      "type": {
-        "type": "String"
-      }
-    }
-  },
+  "@sysRoomTypeChanged": {"placeholders": {"user": {"type": "String"}, "type": {"type": "String"}}},
   "sysRoomTypeChangedUnknown": "{user} changed the room type",
-  "@sysRoomTypeChangedUnknown": {
-    "placeholders": {
-      "user": {
-        "type": "String"
-      }
-    }
-  },
+  "@sysRoomTypeChangedUnknown": {"placeholders": {"user": {"type": "String"}}},
   "sysRoomTypePublic": "public",
   "sysRoomTypePrivate": "private",
   "sysRoomTopicChanged": "{user} changed the room topic to: {topic}",
-  "@sysRoomTopicChanged": {
-    "placeholders": {
-      "user": {
-        "type": "String"
-      },
-      "topic": {
-        "type": "String"
-      }
-    }
-  },
+  "@sysRoomTopicChanged": {"placeholders": {"user": {"type": "String"}, "topic": {"type": "String"}}},
   "sysRoomDescriptionChanged": "{user} changed the room description to: {description}",
-  "@sysRoomDescriptionChanged": {
-    "placeholders": {
-      "user": {
-        "type": "String"
-      },
-      "description": {
-        "type": "String"
-      }
-    }
-  },
+  "@sysRoomDescriptionChanged": {"placeholders": {"user": {"type": "String"}, "description": {"type": "String"}}},
   "sysRoomAnnouncementChanged": "{user} changed the room announcement to: {announcement}",
-  "@sysRoomAnnouncementChanged": {
-    "placeholders": {
-      "user": {
-        "type": "String"
-      },
-      "announcement": {
-        "type": "String"
-      }
-    }
-  },
+  "@sysRoomAnnouncementChanged": {"placeholders": {"user": {"type": "String"}, "announcement": {"type": "String"}}},
   "sysNone": "(none)",
   "sysRoomAvatarChanged": "{user} changed the room avatar",
-  "@sysRoomAvatarChanged": {
-    "placeholders": {
-      "user": {
-        "type": "String"
-      }
-    }
-  },
+  "@sysRoomAvatarChanged": {"placeholders": {"user": {"type": "String"}}},
   "sysE2eEnabled": "{user} enabled E2E encryption for this room",
-  "@sysE2eEnabled": {
-    "placeholders": {
-      "user": {
-        "type": "String"
-      }
-    }
-  },
+  "@sysE2eEnabled": {"placeholders": {"user": {"type": "String"}}},
   "sysE2eDisabled": "{user} disabled E2E encryption for this room",
-  "@sysE2eDisabled": {
-    "placeholders": {
-      "user": {
-        "type": "String"
-      }
-    }
-  },
+  "@sysE2eDisabled": {"placeholders": {"user": {"type": "String"}}},
   "sysMessagePinned": "{user} pinned a message",
-  "@sysMessagePinned": {
-    "placeholders": {
-      "user": {
-        "type": "String"
-      }
-    }
-  },
+  "@sysMessagePinned": {"placeholders": {"user": {"type": "String"}}},
   "sysDiscussionCreated": "{user} started a discussion: {name}",
-  "@sysDiscussionCreated": {
-    "placeholders": {
-      "user": {
-        "type": "String"
-      },
-      "name": {
-        "type": "String"
-      }
-    }
-  },
+  "@sysDiscussionCreated": {"placeholders": {"user": {"type": "String"}, "name": {"type": "String"}}},
   "sysDiscussionCreatedUnnamed": "{user} started a discussion",
-  "@sysDiscussionCreatedUnnamed": {
-    "placeholders": {
-      "user": {
-        "type": "String"
-      }
-    }
-  },
+  "@sysDiscussionCreatedUnnamed": {"placeholders": {"user": {"type": "String"}}},
   "sysVideoConference": "{user} started a conference call",
-  "@sysVideoConference": {
-    "placeholders": {
-      "user": {
-        "type": "String"
-      }
-    }
-  },
+  "@sysVideoConference": {"placeholders": {"user": {"type": "String"}}},
   "sysEncrypted": "Encrypted message",
   "sysAbacRemovedUser": "{user} was removed by ABAC",
-  "@sysAbacRemovedUser": {
-    "placeholders": {
-      "user": {
-        "type": "String"
-      }
-    }
-  },
+  "@sysAbacRemovedUser": {"placeholders": {"user": {"type": "String"}}},
   "sysAbacRemovedUsers": "{user} changed the room attributes, and {count, plural, one{{count} member was} other{{count} members were}} removed by ABAC",
-  "@sysAbacRemovedUsers": {
-    "placeholders": {
-      "user": {
-        "type": "String"
-      },
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@sysAbacRemovedUsers": {"placeholders": {"user": {"type": "String"}, "count": {"type": "int"}}},
   "sysLivechatStarted": "Chat started",
   "sysLivechatClosed": "Conversation closed",
   "sysLivechatClosedComment": "Conversation closed: {comment}",
-  "@sysLivechatClosedComment": {
-    "placeholders": {
-      "comment": {
-        "type": "String"
-      }
-    }
-  },
+  "@sysLivechatClosedComment": {"placeholders": {"comment": {"type": "String"}}},
   "sysLivechatVideoCall": "New video call request",
   "sysLivechatNavigation": "New visitor navigation",
   "sysLivechatTransfer": "Chat transferred",
@@ -625,47 +220,19 @@
   "sysOmnichannelPriority": "Priority changed",
   "sysOmnichannelSla": "SLA policy changed",
   "sysUnknown": "System message",
+
   "dateToday": "Today",
   "dateYesterday": "Yesterday",
   "messageEdited": "edited",
   "messageEditedToday": "Edited today at {time}",
-  "@messageEditedToday": {
-    "placeholders": {
-      "time": {
-        "type": "String"
-      }
-    }
-  },
+  "@messageEditedToday": {"placeholders": {"time": {"type": "String"}}},
   "messageEditedYesterday": "Edited yesterday at {time}",
-  "@messageEditedYesterday": {
-    "placeholders": {
-      "time": {
-        "type": "String"
-      }
-    }
-  },
+  "@messageEditedYesterday": {"placeholders": {"time": {"type": "String"}}},
   "messageEditedOn": "Edited {date} at {time}",
-  "@messageEditedOn": {
-    "placeholders": {
-      "date": {
-        "type": "String"
-      },
-      "time": {
-        "type": "String"
-      }
-    }
-  },
+  "@messageEditedOn": {"placeholders": {"date": {"type": "String"}, "time": {"type": "String"}}},
   "messageEditedBy": "{edited} by {user}",
-  "@messageEditedBy": {
-    "placeholders": {
-      "edited": {
-        "type": "String"
-      },
-      "user": {
-        "type": "String"
-      }
-    }
-  },
+  "@messageEditedBy": {"placeholders": {"edited": {"type": "String"}, "user": {"type": "String"}}},
+
   "messageTileAddReaction": "Add reaction",
   "messageTileQuote": "Quote",
   "messageTileReplyInThread": "Reply in thread",
@@ -677,58 +244,22 @@
   "messageTilePinned": "Pinned",
   "messageTileStarred": "Starred",
   "messageTileUnread": "Unread messages",
+
   "typingOne": "{name} is typing…",
-  "@typingOne": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
+  "@typingOne": {"placeholders": {"name": {"type": "String"}}},
   "typingTwo": "{first} and {second} are typing…",
-  "@typingTwo": {
-    "placeholders": {
-      "first": {
-        "type": "String"
-      },
-      "second": {
-        "type": "String"
-      }
-    }
-  },
+  "@typingTwo": {"placeholders": {"first": {"type": "String"}, "second": {"type": "String"}}},
   "typingThree": "{first}, {second} and {third} are typing…",
-  "@typingThree": {
-    "placeholders": {
-      "first": {
-        "type": "String"
-      },
-      "second": {
-        "type": "String"
-      },
-      "third": {
-        "type": "String"
-      }
-    }
-  },
+  "@typingThree": {"placeholders": {"first": {"type": "String"}, "second": {"type": "String"}, "third": {"type": "String"}}},
   "typingMany": "{first}, {second} and {count, plural, one{{count} other} other{{count} others}} are typing…",
-  "@typingMany": {
-    "placeholders": {
-      "first": {
-        "type": "String"
-      },
-      "second": {
-        "type": "String"
-      },
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@typingMany": {"placeholders": {"first": {"type": "String"}, "second": {"type": "String"}, "count": {"type": "int"}}},
+
   "writeBlockArchived": "This room is archived.",
   "writeBlockBlockedByMe": "You blocked this user. Unblock them to send messages.",
   "writeBlockBlockedByOther": "You cannot send messages to this user.",
   "writeBlockReadOnly": "This room is read-only.",
   "writeBlockMuted": "You have been muted in this room.",
+
   "actionRetryFailed": "Could not send the message.",
   "actionDiscardFailed": "Could not discard the unsent message.",
   "actionEditFailed": "Could not save the changes.",
@@ -737,66 +268,23 @@
   "errorMessageTooLong": "The message is too long.",
   "errorEditingBlocked": "This message can no longer be edited.",
   "errorDeletingBlocked": "This message can no longer be deleted.",
+
   "previewNoMessages": "No messages yet",
   "previewYou": "You: {text}",
-  "@previewYou": {
-    "placeholders": {
-      "text": {
-        "type": "String"
-      }
-    }
-  },
+  "@previewYou": {"placeholders": {"text": {"type": "String"}}},
   "previewAuthor": "{author}: {text}",
-  "@previewAuthor": {
-    "placeholders": {
-      "author": {
-        "type": "String"
-      },
-      "text": {
-        "type": "String"
-      }
-    }
-  },
+  "@previewAuthor": {"placeholders": {"author": {"type": "String"}, "text": {"type": "String"}}},
   "previewAttachment": "Sent an attachment",
   "previewMessage": "Message",
+
   "a11yAuthorTime": "{author}, {time}",
-  "@a11yAuthorTime": {
-    "placeholders": {
-      "author": {
-        "type": "String"
-      },
-      "time": {
-        "type": "String"
-      }
-    }
-  },
+  "@a11yAuthorTime": {"placeholders": {"author": {"type": "String"}, "time": {"type": "String"}}},
   "a11yReactions": "Reactions: {list}",
-  "@a11yReactions": {
-    "placeholders": {
-      "list": {
-        "type": "String"
-      }
-    }
-  },
+  "@a11yReactions": {"placeholders": {"list": {"type": "String"}}},
   "a11yReaction": "{emoji}: {count, plural, one{{count} person} other{{count} people}}",
-  "@a11yReaction": {
-    "placeholders": {
-      "emoji": {
-        "type": "String"
-      },
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@a11yReaction": {"placeholders": {"emoji": {"type": "String"}, "count": {"type": "int"}}},
   "a11yThreadReplies": "{count, plural, one{{count} thread reply} other{{count} thread replies}}",
-  "@a11yThreadReplies": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@a11yThreadReplies": {"placeholders": {"count": {"type": "int"}}},
   "a11yEdited": "Edited",
   "a11ySending": "Sending",
   "a11yNotSent": "Not sent",
@@ -806,16 +294,8 @@
   "a11yFile": "File",
   "a11yQuote": "Quote",
   "a11yAttachmentNamed": "{kind}: {name}",
-  "@a11yAttachmentNamed": {
-    "placeholders": {
-      "kind": {
-        "type": "String"
-      },
-      "name": {
-        "type": "String"
-      }
-    }
-  },
+  "@a11yAttachmentNamed": {"placeholders": {"kind": {"type": "String"}, "name": {"type": "String"}}},
+
   "directorySearchHint": "Search people and rooms",
   "directorySectionMyRooms": "My rooms",
   "directorySectionPeople": "People",
@@ -823,43 +303,19 @@
   "directoryEmptyQuery": "Type the name of a person or room.",
   "directorySearching": "Searching…",
   "directoryNoResults": "No results for “{query}”.",
-  "@directoryNoResults": {
-    "placeholders": {
-      "query": {
-        "type": "String"
-      }
-    }
-  },
+  "@directoryNoResults": {"placeholders": {"query": {"type": "String"}}},
   "directorySearchFailed": "Search failed.",
   "directorySelected": "{count, plural, one{{count} person selected} other{{count} people selected}}",
-  "@directorySelected": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@directorySelected": {"placeholders": {"count": {"type": "int"}}},
   "directoryLimit": "A group conversation can include at most {count, plural, one{{count} other person} other{{count} other people}}.",
-  "@directoryLimit": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@directoryLimit": {"placeholders": {"count": {"type": "int"}}},
   "directoryStartConversation": "Start conversation",
   "directoryOpenFailed": "Could not open the conversation.",
   "directoryTitle": "New conversation",
   "directoryClearSearch": "Clear",
   "directoryHelp": "Select one person to message them directly, or several to start a group conversation.",
   "composerPlaceholder": "Message {room}",
-  "@composerPlaceholder": {
-    "placeholders": {
-      "room": {
-        "type": "String"
-      }
-    }
-  },
+  "@composerPlaceholder": {"placeholders": {"room": {"type": "String"}}},
   "composerSend": "Send",
   "composerSendFailed": "Could not send the message.",
   "composerEditing": "Editing message",
@@ -875,14 +331,5 @@
   "composerNumberedList": "Numbered list",
   "composerLink": "Link",
   "composerCounter": "{length} / {max}",
-  "@composerCounter": {
-    "placeholders": {
-      "length": {
-        "type": "int"
-      },
-      "max": {
-        "type": "int"
-      }
-    }
-  }
+  "@composerCounter": {"placeholders": {"length": {"type": "int"}, "max": {"type": "int"}}}
 }
