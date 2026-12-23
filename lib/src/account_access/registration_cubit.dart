@@ -400,7 +400,7 @@ class RegistrationCubit extends Cubit<RegistrationState> {
 
   static RegistrationError? _registrationError(RcException error) {
     if (error is! RcApiException) return null;
-    switch (error.code) {
+    switch (_code(error)) {
       case AccountAccessErrorCodes.registrationDisabled:
         return RegistrationError.disabled;
       case AccountAccessErrorCodes.registrationSecret:
@@ -430,4 +430,15 @@ class RegistrationCubit extends Cubit<RegistrationState> {
     }
     return null;
   }
+
+  /// Kod odmowy. Część błędów `users.register` (np. pole własne) serwer odsyła jako
+  /// `errorType: Meteor.Error` z właściwym kodem w `error`, więc klient REST podaje wtedy
+  /// `Meteor.Error`, a kod jest dopiero w opisie.
+  static String? _code(RcApiException error) {
+    if (error.code != _meteorError) return error.code;
+    return _errorCode.firstMatch(error.message)?.group(0);
+  }
+
+  static const _meteorError = 'Meteor.Error';
+  static final _errorCode = RegExp(r'error-[a-z0-9-]+');
 }

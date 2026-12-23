@@ -275,6 +275,28 @@ void main() {
       expect(c.state.submitting, isFalse);
       expect(c.state.outcome, isNull);
     });
+
+    // Odpowiedzi Rocket.Chat 9.1.2 sprawdzone na żywym serwerze (tak je mapuje klient REST).
+    for (final (error, expected) in [
+      // Pole własne: `API.v1.failure` z `errorType: Meteor.Error`, kod w `error`.
+      (
+        const RcApiException(
+          'POST /api/v1/users.register: HTTP 400 [Meteor.Error]: '
+          'error-user-registration-custom-field',
+          code: 'Meteor.Error',
+          statusCode: 400,
+        ),
+        RegistrationError.customField,
+      ),
+    ]) {
+      test('odmowa serwera ${error.code} rozpoznana', () async {
+        api.onRegister = (_) => throw error;
+        final c = cubit(settings: _settings());
+        fill(c);
+        await c.submit();
+        expect(c.state.error, expected);
+      });
+    }
   });
 
   group('PasswordResetCubit', () {
