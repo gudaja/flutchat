@@ -82,14 +82,27 @@ MessageParts buildMessageParts(
 /// Bloki treści bez znaczników cytatów `[ ](link)`: cytat pokazuje załącznik, a pusty link
 /// byłby tylko podkreśloną spacją.
 List<MdBlock> _bodyBlocks(Message message, ContentEnv env) {
-  final blocks = messageBlocks(message);
   final quoted = {for (final a in message.attachments) ?a.messageLink};
   final links = MessageLinks(siteUrl: '', serverUrl: env.session.baseUrl);
+  bool isQuoteLink(String url) =>
+      quoted.contains(url) || links.parse(url) != null;
+  // Wysyłana wiadomość nie ma jeszcze `md` z serwera i idzie jako zwykły tekst, więc
+  // znacznik jest w nim dosłownie; w kolejce bez sieci wisiałby tak długo.
+  final blocks = messageBlocks(
+    message.md?.isNotEmpty ?? false
+        ? message
+        : message.copyWith(
+            text: message.text.replaceAllMapped(
+              _quoteMarker,
+              (m) => isQuoteLink(m[1]!) ? '' : m[0]!,
+            ),
+          ),
+  );
   bool isMarker(MdInline node) =>
       node is MdLink &&
       node.label.isNotEmpty &&
       node.label.every((l) => l is MdText && l.text.trim().isEmpty) &&
-      (quoted.contains(node.url) || links.parse(node.url) != null);
+      isQuoteLink(node.url);
   if (!blocks.any((b) => b is MdParagraph && b.children.any(isMarker))) {
     return blocks;
   }
@@ -105,6 +118,9 @@ List<MdBlock> _bodyBlocks(Message message, ContentEnv env) {
         MdParagraph(rest),
   ];
 }
+
+/// Znacznik cytatu w tekście, jak go wstawia pole pisania: `[ ](link)` i odstęp po nim.
+final _quoteMarker = RegExp(r'\[ \]\(([^()\s]+)\)\s*');
 
 /// Akapit bez odstępów na początku (zostają po usuniętym znaczniku cytatu).
 List<MdInline> _trimStart(List<MdInline> nodes) {

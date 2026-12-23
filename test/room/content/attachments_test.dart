@@ -520,6 +520,26 @@ void main() {
       ]);
     });
 
+    testWidgets('wysyłana (bez md z serwera): znacznik [ ](link) też znika', (
+      tester,
+    ) async {
+      await h.pump(
+        tester,
+        message(
+          text:
+              '[ ](https://chat.example.com/channel/general?msg=q1)\n'
+              'cytuję to [ ](https://example.com/x)',
+        ),
+      );
+      final body = tester
+          .widgetList<RcMessageBody>(find.byType(RcMessageBody))
+          .first;
+      expect(allText(tester), isNot(contains('chat.example.com')));
+      expect(body.blocks.single, isA<MdParagraph>());
+      // Obcy adres to nie cytat: zostaje.
+      expect(allText(tester), contains('cytuję to [ ](https://example.com/x)'));
+    });
+
     testWidgets('awatar autora z author_icon, nie z wyświetlanej nazwy', (
       tester,
     ) async {
