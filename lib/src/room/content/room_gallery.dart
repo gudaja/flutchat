@@ -1,3 +1,4 @@
+import 'package:flutchat/src/e2ee/screens/e2ee_media.dart';
 import 'package:flutchat/src/media/account_media.dart';
 import 'package:flutchat/src/media/image_preview.dart';
 import 'package:flutchat/src/room/content/image_attachment.dart';
@@ -155,7 +156,7 @@ class RoomGallery extends ChangeNotifier {
 /// Obraz podglądu z pliku pokoju: bez miniatury serwera, więc oryginał w obu rolach.
 GalleryImage galleryImageOfFile(AccountMedia media, RoomFile file) {
   final link = file.url ?? '';
-  final image = media.attachmentImage(link);
+  final image = roomFileImage(media, file);
   return GalleryImage(
     title: file.name,
     image: AttachmentImage(link: link),
@@ -163,5 +164,6 @@ GalleryImage galleryImageOfFile(AccountMedia media, RoomFile file) {
     full: image,
     link: link,
     mimeType: file.type,
+    secret: roomFileSecretLoader(file),
   );
 }

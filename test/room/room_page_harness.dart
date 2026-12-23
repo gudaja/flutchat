@@ -1,5 +1,6 @@
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/app/routes.dart';
+import 'package:flutchat/src/e2ee/e2ee_cubit.dart';
 import 'package:flutchat/src/room/panels/room_panels.dart';
 import 'package:flutchat/src/room/room_page.dart';
 import 'package:flutchat/src/rooms/room_list_cubit.dart';
@@ -169,6 +170,9 @@ final class RoomPageDeps {
   /// Akcje UiKit aplikacji; null: bloki bez akcji.
   RcUiKitApi? uiKit;
 
+  /// Klucze E2EE konta; null: konto bez E2EE.
+  E2eeCubit? e2ee;
+
   /// Obrazy pokoju na serwerze (galeria podglądu); domyślnie brak.
   Future<FilePage> Function(Invocation invocation) roomImages = (_) async =>
       (files: const <RoomFile>[], total: 0);
@@ -218,6 +222,10 @@ final class RoomPageDeps {
             moderation: moderation,
             teams: teams,
             invites: teams,
+            openE2ee: switch (e2ee) {
+              final e2ee? => () => e2ee,
+              null => null,
+            },
           ),
     );
     await session.restore();

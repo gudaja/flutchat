@@ -198,6 +198,39 @@ void main() {
     expect(create.state.encrypted, isFalse);
   });
 
+  test('E2E_Enabled_Default_PrivateRooms: grupa zaczyna szyfrowana', () {
+    final create = cubit(
+      settings: const ServerSettings({
+        'E2E_Enable': true,
+        'E2E_Enabled_Default_PrivateRooms': true,
+      }),
+    );
+    expect(create.state.encrypted, isTrue);
+    expect(create.encryptionForced, isFalse);
+    create.setEncrypted(encrypted: false);
+    expect(create.state.encrypted, isFalse);
+    create
+      ..setPrivate(private: false)
+      ..setPrivate(private: true);
+    expect(create.state.encrypted, isTrue);
+    expect(cubit().state.encrypted, isFalse);
+  });
+
+  test('wymuszone szyfrowanie grup: nie da się wyłączyć', () {
+    final create = cubit(
+      settings: const ServerSettings({
+        'E2E_Enable': true,
+        'E2E_Force_Encryption_For_Private_Rooms': true,
+      }),
+    );
+    expect(create.encryptionForced, isTrue);
+    expect(create.state.encrypted, isTrue);
+    create.setEncrypted(encrypted: false);
+    expect(create.state.encrypted, isTrue);
+    create.setPrivate(private: false);
+    expect(create.state.encrypted, isFalse);
+  });
+
   test('przed pobraniem uprawnień nie wolno tworzyć', () {
     final created = CreateRoomCubit(operations: ops, me: adminMe);
     addTearDown(created.close);

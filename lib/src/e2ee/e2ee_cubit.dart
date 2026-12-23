@@ -32,6 +32,7 @@ final class E2eeStatus {
     this.busy = false,
     this.failure,
     this.twoFactor,
+    this.keysPersistent = true,
   });
 
   /// Stan kluczy użytkownika ([E2eState]).
@@ -48,6 +49,10 @@ final class E2eeStatus {
   /// Wyzwanie drugiego składnika przy [E2eeFailure.twoFactorRequired].
   final RcTwoFactorRequiredException? twoFactor;
 
+  /// Fałsz, gdy klucze są tylko w pamięci (brak systemowego magazynu haseł): po zamknięciu
+  /// programu trzeba podać hasło E2E, a niezapisane losowe hasło przepada.
+  final bool keysPersistent;
+
   /// Szyfrowanie działa (wiadomości i pliki w pokojach szyfrowanych).
   bool get isReady => state == E2eState.ready || state == E2eState.savePassword;
 
@@ -60,12 +65,14 @@ final class E2eeStatus {
     bool? busy,
     E2eeFailure? failure,
     RcTwoFactorRequiredException? twoFactor,
+    bool? keysPersistent,
   }) => E2eeStatus(
     state: state ?? this.state,
     passwordToSave: passwordToSave,
     busy: busy ?? this.busy,
     failure: failure,
     twoFactor: twoFactor,
+    keysPersistent: keysPersistent ?? this.keysPersistent,
   );
 
   @override
@@ -75,31 +82,50 @@ final class E2eeStatus {
       other.passwordToSave == passwordToSave &&
       other.busy == busy &&
       other.failure == failure &&
-      identical(other.twoFactor, twoFactor);
+      identical(other.twoFactor, twoFactor) &&
+      other.keysPersistent == keysPersistent;
 
   @override
-  int get hashCode =>
-      Object.hash(state, passwordToSave, busy, failure, twoFactor);
+  int get hashCode => Object.hash(
+    state,
+    passwordToSave,
+    busy,
+    failure,
+    twoFactor,
+    keysPersistent,
+  );
 
+  // Bez hasła: stan trafia do logów błędów i komunikatów testów.
   @override
   String toString() =>
-      'E2eeStatus(${state.name}, busy: $busy, failure: ${failure?.name})';
+      'E2eeStatus(${state.name}, busy: $busy, failure: ${failure?.name}, '
+      'persistent: $keysPersistent)';
 }
 
 /// Klucze E2EE konta dla ekranów: stan, hasło do zapisania, podanie hasła na nowym urządzeniu,
-/// zmiana hasła, reset kluczy, stan klucza pokoju i zgoda na jawną wysyłkę.
+/// zmiana hasła, reset kluczy, stan klucza pokoju, prośba o klucz, szyfrowanie pokoju i zgoda
+/// na jawną wysyłkę.
 ///
-/// Klient E2EE ([E2eClient]) należy do konta; cubit go nie zamyka.
+/// Klient E2EE ([E2eClient]) należy do konta; cubit go nie zamyka. Parametr `keysPersistent` mówi, czy
+/// magazyn kluczy przetrwa zamknięcie programu (sprawdzane przy każdej zmianie stanu, bo
+/// magazyn może przejść na pamięć po błędzie zapisu).
 class E2eeCubit extends Cubit<E2eeStatus> {
-  E2eeCubit(this._client, {required this._allowPlaintext})
-    : super(E2eeStatus(state: _client.state)) {
+  E2eeCubit(
+    this._client, {
+    required this._allowPlaintext,
+    bool Function()? keysPersistent,
+  }) : _keysPersistent = keysPersistent ?? _alwaysPersistent,
+       super(E2eeStatus(state: _client.state)) {
     _emitClient();
     _subscription = _client.states.listen((_) => _emitClient());
   }
 
   final E2eClient _client;
   final Future<void> Function(String rid) _allowPlaintext;
+  final bool Function() _keysPersistent;
   late final StreamSubscription<E2eState> _subscription;
+
+  static bool _alwaysPersistent() => true;
 
   void _emitClient() {
     if (isClosed) return;
@@ -109,6 +135,7 @@ class E2eeCubit extends Cubit<E2eeStatus> {
         passwordToSave: _client.passwordToSave,
         failure: state.failure,
         twoFactor: state.twoFactor,
+        keysPersistent: _keysPersistent(),
       ),
     );
   }
@@ -147,6 +174,20 @@ class E2eeCubit extends Cubit<E2eeStatus> {
   /// (`E2eSendBlockReason.encryptionDisabled`).
   Future<void> allowPlaintext(String rid) => _allowPlaintext(rid);
 
+  /// Włącza albo wyłącza szyfrowanie pokoju [rid] (`rooms.saveRoomSettings`). Rzuca
+  /// [RcException] (np. brak uprawnień albo [E2eErrorCodes.encryptedRoomsEnforced]).
+  Future<void> setRoomEncrypted(String rid, {required bool encrypted}) =>
+      _client.setRoomEncrypted(rid, encrypted: encrypted);
+
+  /// Prosi pozostałych członków o klucz pokoju [rid] (stan [E2eRoomState.waitingKeys]).
+  /// Bez klucza pokoju albo połączenia nic nie robi.
+  Future<void> requestRoomKey(String rid) async {
+    // Bez klucza sesja pokoju nie zna jeszcze id: bierzemy id klucza z pokoju.
+    final keyId = _client.roomInfo(rid)?.e2eKeyId ?? _client.roomKeyId(rid);
+    if (keyId == null) return;
+    await _client.requestRoomKey(rid, keyId);
+  }
+
   Future<void> _run(Future<void> Function() action) async {
     if (state.busy) return;
     emit(state._copy(busy: true, passwordToSave: _client.passwordToSave));
@@ -176,6 +217,7 @@ class E2eeCubit extends Cubit<E2eeStatus> {
         busy: false,
         failure: failure,
         twoFactor: twoFactor,
+        keysPersistent: _keysPersistent(),
       ),
     );
   }

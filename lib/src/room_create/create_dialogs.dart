@@ -4,6 +4,7 @@ import 'package:flutchat/src/app/failures.dart';
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/directory/new_chat_dialog.dart';
+import 'package:flutchat/src/e2ee/screens/e2ee_room.dart';
 import 'package:flutchat/src/permissions/room_admin_rules.dart';
 import 'package:flutchat/src/room_create/create_room_cubit.dart';
 import 'package:flutchat/src/room_create/user_picker_cubit.dart';
@@ -97,11 +98,15 @@ Future<void> showCreate(BuildContext context, CreateKind kind) async {
   if (kind == CreateKind.direct) return showNewChat(context);
   final account = context.read<SessionCubit>().state.account;
   if (account == null) return;
-  final rooms = context.read<RoomListCubit>().state.rooms;
+  final RoomListState(:rooms, :settings) = context.read<RoomListCubit>().state;
   final rid = await showRcModal<String>(
     context: context,
     builder: (_) => kind == CreateKind.discussion
-        ? CreateDiscussionDialog(account: account, rooms: rooms)
+        ? CreateDiscussionDialog(
+            account: account,
+            rooms: rooms,
+            settings: settings,
+          )
         : CreateRoomDialog(account: account, team: kind == CreateKind.team),
   );
   if (rid != null && context.mounted) context.go(Routes.room(rid));
@@ -304,8 +309,13 @@ class _CreateRoomDialogState extends State<CreateRoomDialog> {
                   SizedBox(height: m.spacing(16)),
                   ToggleRow(
                     label: l10n.createEncrypted,
+                    description: _cubit.encryptionForced
+                        ? l10n.e2eCreateEnforced
+                        : l10n.e2eCreateEncryptedHint,
                     value: state.encrypted,
-                    onChanged: (value) => _cubit.setEncrypted(encrypted: value),
+                    onChanged: _cubit.encryptionForced
+                        ? null
+                        : (value) => _cubit.setEncrypted(encrypted: value),
                   ),
                 ],
               ],
@@ -353,6 +363,7 @@ Future<void> showCreateDiscussion(
     builder: (_) => CreateDiscussionDialog(
       account: account,
       rooms: [?entry],
+      settings: settings,
       parentRid: parentRid,
       parentTitle: entry?.title(useRealName: settings.useRealName) ?? parentRid,
       message: message,
@@ -368,6 +379,7 @@ class CreateDiscussionDialog extends StatefulWidget {
   const CreateDiscussionDialog({
     required this.account,
     required this.rooms,
+    this.settings = const ServerSettings({}),
     this.parentRid,
     this.parentTitle,
     this.message,
@@ -378,6 +390,9 @@ class CreateDiscussionDialog extends StatefulWidget {
 
   /// Moje pokoje do wyboru pokoju nadrzędnego.
   final List<RoomEntry> rooms;
+
+  /// Ustawienia serwera: od nich zależy, czy pokój nadrzędny jest szyfrowany.
+  final ServerSettings settings;
 
   /// Stały pokój nadrzędny; null: do wyboru z [rooms].
   final String? parentRid;
@@ -441,6 +456,13 @@ class _CreateDiscussionDialogState extends State<CreateDiscussionDialog> {
     ].take(6).toList();
   }
 
+  /// Pokój nadrzędny jest szyfrowany: serwer odrzuca pierwszą wiadomość (`reply`), więc
+  /// pole jest wyłączone, jak w oryginale.
+  bool get _encrypted => isEncryptedRoom(
+    widget.rooms.where((e) => e.rid == _parent?.$1).firstOrNull,
+    widget.settings,
+  );
+
   bool get _canSubmit =>
       !_submitting && _parent != null && _name.text.trim().isNotEmpty;
 
@@ -456,7 +478,9 @@ class _CreateDiscussionDialogState extends State<CreateDiscussionDialog> {
         parentRid: parent.$1,
         name: _name.text.trim(),
         parentMessageId: widget.message?.id,
-        reply: _message.text.trim().isEmpty ? null : _message.text.trim(),
+        reply: _encrypted || _message.text.trim().isEmpty
+            ? null
+            : _message.text.trim(),
         users: [for (final user in _picker.state.selectedUsers) ?user.username],
       );
       if (mounted) Navigator.pop(context, rid);
@@ -595,7 +619,10 @@ class _CreateDiscussionDialogState extends State<CreateDiscussionDialog> {
           RcTextField(
             controller: _message,
             label: l10n.createDiscussionMessage,
-            description: l10n.createDiscussionMessageHint,
+            enabled: !_encrypted,
+            description: _encrypted
+                ? l10n.e2eDiscussionFirstMessageDisabled
+                : l10n.createDiscussionMessageHint,
             maxLines: 4,
             minLines: 2,
           ),

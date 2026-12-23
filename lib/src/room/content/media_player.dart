@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/e2ee/screens/e2ee_media.dart';
 import 'package:flutchat/src/media/account_media.dart';
 import 'package:flutchat/src/room/content/player_options_stub.dart'
     if (dart.library.io) 'package:flutchat/src/room/content/player_options_io.dart';
@@ -214,6 +215,8 @@ class MessageMediaPlayer extends StatefulWidget {
     required this.title,
     required this.video,
     this.factory,
+    this.secret,
+    this.mimeType,
     super.key,
   });
 
@@ -221,6 +224,11 @@ class MessageMediaPlayer extends StatefulWidget {
   final String link;
   final String title;
   final bool video;
+
+  /// Klucz pliku szyfrowanego end-to-end: odtwarzacz dostaje plik odszyfrowany (adres na
+  /// serwerze to szyfrogram), typ z [mimeType].
+  final E2eSecretLoader? secret;
+  final String? mimeType;
 
   /// Odtwarzacz; domyślnie [mediaPlaybackFactory].
   final MediaPlaybackFactory? factory;
@@ -238,10 +246,18 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
 
   MediaPlayback? _playback;
 
+  /// Odszyfrowany plik w odtwarzaczu; usuwany razem z nim.
+  DecryptedMedia? _decrypted;
+
   @override
   void dispose() {
     if (_current == this) _current = null;
-    unawaited(_playback?.dispose());
+    final playback = _playback;
+    final decrypted = _decrypted;
+    unawaited(() async {
+      await playback?.dispose();
+      await decrypted?.dispose();
+    }());
     super.dispose();
   }
 
@@ -265,10 +281,65 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
     if (create == null || url == null) return;
     final playback = create(video: widget.video);
     setState(() => _playback = playback);
-    final (target, headers) = await _source(url);
+    final (Uri, Map<String, String>) source;
+    if (widget.secret case final secret?) {
+      final decrypted = await _decrypt(url, secret);
+      if (decrypted == null) {
+        if (mounted) setState(() => _playback = null);
+        unawaited(playback.dispose());
+        return;
+      }
+      if (!mounted) {
+        unawaited(decrypted.dispose());
+        return;
+      }
+      _decrypted = decrypted;
+      source = (decrypted.uri, const <String, String>{});
+    } else {
+      source = await _source(url);
+    }
     if (!mounted) return;
-    await playback.open(target, headers: headers);
+    await playback.open(source.$1, headers: source.$2);
   }
+
+  /// Pobiera i odszyfrowuje plik; błąd pokazuje pod odtwarzaczem i zwraca null.
+  Future<DecryptedMedia?> _decrypt(Uri url, E2eSecretLoader secret) async {
+    setState(() {
+      _error = null;
+      _decrypting = true;
+    });
+    try {
+      // Bez klucza pliku (załącznik bez `encryption`) nie ma czego odszyfrować.
+      final key = await secret();
+      if (key != null) {
+        return await openDecryptedMedia(
+          widget.media,
+          url,
+          key,
+          mimeType: widget.mimeType,
+        );
+      }
+      if (mounted) setState(() => _error = context.l10n.e2eFileUnavailable);
+      return null;
+    } on Object catch (error) {
+      if (mounted) {
+        setState(
+          () => _error =
+              e2eFileErrorText(context.l10n, error) ??
+              context.l10n.e2eFileUnavailable,
+        );
+      }
+      return null;
+    } finally {
+      if (mounted) setState(() => _decrypting = false);
+    }
+  }
+
+  /// Błąd odszyfrowania pliku do odtworzenia.
+  String? _error;
+
+  /// Plik szyfrowany pobiera się i odszyfrowuje przed odtworzeniem.
+  bool _decrypting = false;
 
   /// Adres i nagłówki dla odtwarzacza. Poza przeglądarką odtwarzacz sam idzie za
   /// przekierowaniami i wysyła nagłówki do każdego hosta (np. podpisany adres S3), więc
@@ -300,9 +371,10 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
   @override
   Widget build(BuildContext context) {
     final playback = _playback;
-    final controls = playback == null
+    final error = _error;
+    Widget controls = playback == null || _decrypting
         ? _Controls(
-            status: const PlaybackStatus(),
+            status: PlaybackStatus(loading: _decrypting),
             title: widget.title,
             onToggle: _toggle,
           )
@@ -316,6 +388,23 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
               onRate: () => playback.setRate(nextPlaybackRate(status.rate)),
             ),
           );
+    if (error != null) {
+      final t = RcTypography.of(context);
+      controls = Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          controls,
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              error,
+              style: t.c1.copyWith(color: RcColors.of(context).fontDanger),
+            ),
+          ),
+        ],
+      );
+    }
     if (!widget.video) return _Frame(child: controls);
     final m = RcMetrics.of(context);
     final c = RcColors.of(context);

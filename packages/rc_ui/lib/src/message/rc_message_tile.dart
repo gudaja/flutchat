@@ -81,6 +81,7 @@ class RcMessageTile extends StatefulWidget {
     this.timeTooltip,
     this.editedLabel,
     this.pinnedLabel,
+    this.encryptedLabel,
     this.starredLabel,
     this.highlighted = false,
     this.editing = false,
@@ -142,6 +143,10 @@ class RcMessageTile extends StatefulWidget {
 
   /// Wiadomość oznaczona gwiazdką: ikona z podpowiedzią.
   final String? starredLabel;
+
+  /// Wiadomość zaszyfrowana end-to-end: klucz z podpowiedzią (pierwszy ze znaczników,
+  /// jak w oryginale).
+  final String? encryptedLabel;
 
   /// Wyróżnienie (np. po przejściu do wiadomości z wyszukiwania).
   final bool highlighted;
@@ -587,6 +592,7 @@ class _RcMessageTileState extends State<RcMessageTile> {
 
   List<Widget> _indicators(RcColors c, RcMetrics m) => [
     for (final (label, icon) in [
+      (widget.encryptedLabel, RcIcons.key),
       (widget.editedLabel, RcIcons.edit),
       (widget.pinnedLabel, RcIcons.pin),
       (widget.starredLabel, RcIcons.starFilled),

@@ -60,6 +60,7 @@ RoomEntry roomEntry({
   bool broadcast = false,
   List<String> uids = const [],
   bool withRoom = true,
+  bool encrypted = false,
 }) => RoomEntry(
   subscription: Subscription(
     id: 'sub-$rid',
@@ -87,6 +88,7 @@ RoomEntry roomEntry({
           unmuted: unmuted,
           broadcast: broadcast,
           uids: uids,
+          encrypted: encrypted,
         )
       : null,
 );

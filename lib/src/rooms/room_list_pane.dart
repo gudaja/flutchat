@@ -1,4 +1,5 @@
 import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/e2ee/screens/e2ee_room.dart';
 import 'package:flutchat/src/media/account_media.dart';
 import 'package:flutchat/src/room/text/texts.dart';
 import 'package:flutchat/src/rooms/room_list_cubit.dart';
@@ -255,6 +256,9 @@ class _RoomRow extends StatelessWidget {
           ),
         );
     final title = entry.title(useRealName: useRealName);
+    final encrypted = context.select<RoomListCubit, bool>(
+      (cubit) => isEncryptedRoom(entry, cubit.state.settings),
+    );
     final extended = config.density == RcRoomTileDensity.extended;
     final subscription = entry.subscription;
     final count = unreadCount(entry);
@@ -262,6 +266,7 @@ class _RoomRow extends StatelessWidget {
     final semantics = [
       title,
       if (subscription.isInvite) l10n.roomInvited,
+      if (encrypted) l10n.e2eeEncrypted,
       if (presence != null) presenceLabel(l10n, presence),
       if (!subscription.hideMentionStatus && subscription.userMentions > 0)
         l10n.roomMention
@@ -276,6 +281,7 @@ class _RoomRow extends StatelessWidget {
       density: config.density,
       // Zaproszenie (RL-15): koperta zamiast ikony typu, jak `InvitationBadge`.
       icon: subscription.isInvite ? RcIcons.mail : roomTypeIcon(entry),
+      titleIcon: encrypted ? RcIcons.key : null,
       presence: status,
       avatarName: config.showAvatars ? _avatarName(entry, parent) : null,
       avatarImage: config.showAvatars

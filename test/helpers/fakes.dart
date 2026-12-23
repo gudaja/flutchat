@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutchat/src/e2ee/e2ee_cubit.dart';
 import 'package:flutchat/src/media/account_media.dart';
 import 'package:flutchat/src/media/media_cache.dart';
 import 'package:flutchat/src/session/account.dart';
@@ -292,8 +293,10 @@ Account testAccount({
   Future<void> Function()? onClose,
   RcCommandsApi? commands,
   RcUiKitApi? uiKit,
+  E2eeCubit Function()? openE2ee,
 }) => Account(
   api: api,
+  openE2ee: openE2ee,
   realtime: realtime,
   data: data,
   commands: commands,
@@ -328,6 +331,9 @@ class FakeAccounts {
   /// Pokoje, które znajduje wyszukiwarka serwera (`spotlight`).
   List<Room> spotlightRooms = const [];
 
+  /// Klucze E2EE kolejnych kont; null: konta bez E2EE.
+  E2eeCubit Function()? e2ee;
+
   /// Pliki i awatary serwera (wspólne dla kont).
   final media = FakeMediaClient();
 
@@ -359,6 +365,7 @@ class FakeAccounts {
       data: data,
       mediaClient: media,
       log: data.calls,
+      openE2ee: e2ee,
       onClose: () async {
         data.calls.add('close');
         await closing?.future;

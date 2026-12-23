@@ -1,4 +1,5 @@
 import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/e2ee/screens/e2ee_texts.dart';
 import 'package:flutchat/src/room/clock.dart';
 import 'package:flutchat/src/room/text/date_texts.dart';
 import 'package:flutchat/src/room/text/system_messages.dart';
@@ -105,8 +106,10 @@ String messagePreview(
   if (message.isSystem) {
     return systemMessageText(l10n, message, useRealName: useRealName);
   }
+  // Odszyfrowana wiadomość E2EE dalej ma `t: "e2e"`: wtedy jej treść, jak w oryginale.
   final text = switch (message.systemType) {
-    'e2e' => l10n.sysEncrypted,
+    'e2e' when message.e2e == null || message.isUndecryptable =>
+      l10n.sysEncrypted,
     _ => switch (messagePlainText(l10n, message, toLocal: toLocal)) {
       final String text when text.isNotEmpty => text,
       _ when message.attachments.isNotEmpty || message.files.isNotEmpty =>
@@ -148,10 +151,12 @@ String messageSemanticsLabel(
   }
   final parts = [
     l10n.a11yAuthorTime(authorName(message, useRealName: useRealName), time),
-    if (message.systemType == 'e2e')
-      l10n.sysEncrypted
+    if (message.systemType == 'e2e' &&
+        (message.e2e == null || message.isUndecryptable))
+      e2eMessageStateText(l10n, message.e2e) ?? l10n.sysEncrypted
     else
       messagePlainText(l10n, message, toLocal: toLocal),
+    if (message.e2e == E2eMessageState.encrypted) l10n.e2eMsgEncrypted,
     for (final attachment in message.attachments)
       ..._attachmentLabel(l10n, attachment),
     if (message.threadCount > 0) l10n.a11yThreadReplies(message.threadCount),
@@ -170,6 +175,7 @@ String messageSemanticsLabel(
       DeliveryStatus.failed => l10n.a11yNotSent,
       DeliveryStatus.waiting => l10n.a11yWaiting,
     },
+    if (message.sendBlock case final reason?) e2eSendBlockText(l10n, reason),
   ];
   return _sentences(parts);
 }

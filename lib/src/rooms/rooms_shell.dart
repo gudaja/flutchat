@@ -1,6 +1,7 @@
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/app/widgets.dart';
+import 'package:flutchat/src/e2ee/screens/e2ee_banner.dart';
 import 'package:flutchat/src/first_sync/first_sync_gate.dart';
 import 'package:flutchat/src/preferences/status_cubit.dart';
 import 'package:flutchat/src/profile/account_nav.dart';
@@ -307,9 +308,11 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
                     },
                     status: context.read<StatusCubit>(),
                     onPreferenceChange: _savePreferences,
+                    e2ee: widget.account.e2ee,
                   ),
                   const SessionNotices(),
                   ServerSupportBanner(account: widget.account),
+                  E2eeBanner(cubit: widget.account.e2ee),
                   AppSurfaces(
                     account: widget.account,
                     selectedRid: widget.selectedRid,

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/e2ee/screens/e2ee_message.dart';
 import 'package:flutchat/src/permissions/room_rules.dart';
 import 'package:flutchat/src/room/content/message_parts.dart';
 import 'package:flutchat/src/room/message_actions.dart';
@@ -212,6 +213,11 @@ class _MessageEntryState extends State<_MessageEntry> {
         );
     final failed = message.delivery == DeliveryStatus.failed;
     final idle = !state.busy;
+    // Zatrzymana przez szyfrowanie: powód i akcje zamiast „Czeka na sieć” i „Nie wysłano”.
+    final block = message.delivery == DeliveryStatus.sent
+        ? null
+        : message.sendBlock;
+    final e2ee = scope.account.e2ee;
     final roles = continuation
         ? const <String>[]
         : context.select<RoomRolesCubit, List<String>>(
@@ -255,15 +261,18 @@ class _MessageEntryState extends State<_MessageEntry> {
       starredLabel: message.starred.any((user) => user.id == scope.myId)
           ? l10n.messageTileStarred
           : null,
+      encryptedLabel: message.e2e == E2eMessageState.encrypted
+          ? l10n.e2eMsgEncrypted
+          : null,
       editing: state.editing,
       highlighted: state.highlighted,
       pending:
           message.delivery == DeliveryStatus.pending ||
           message.delivery == DeliveryStatus.waiting,
-      waitingLabel: message.delivery == DeliveryStatus.waiting
+      waitingLabel: message.delivery == DeliveryStatus.waiting && block == null
           ? l10n.messageTileWaiting
           : null,
-      failure: failed
+      failure: failed && block == null
           ? RcMessageFailure(
               label: l10n.messageTileNotSent,
               retryLabel: l10n.messageTileRetry,
@@ -276,7 +285,24 @@ class _MessageEntryState extends State<_MessageEntry> {
           ? _IgnoredBody(onShow: () => setState(() => _shown = true))
           : parts.body,
       attachments: hidden ? null : parts.attachments,
-      linkPreview: hidden ? null : parts.linkPreview,
+      // Niewysłana wiadomość nie ma podglądu linku z serwera, więc powód stoi w jego miejscu.
+      linkPreview: block != null
+          ? E2eSendBlockNotice(
+              reason: block,
+              failed: failed,
+              onRetry: idle ? () => room.retry(message.id) : null,
+              onDiscard: idle ? () => room.discard(message.id) : null,
+              onSendUnencrypted: idle && e2ee != null
+                  ? () => confirmSendUnencrypted(
+                      context,
+                      cubit: e2ee,
+                      rid: message.rid,
+                    )
+                  : null,
+            )
+          : hidden
+          ? null
+          : parts.linkPreview,
       reactions: hidden ? null : parts.reactions,
       thread: hidden ? null : _metrics(context, scope, message, parts.thread),
       actions: idle ? messageToolbarActions(context, scope, message) : const [],

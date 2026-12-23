@@ -1,4 +1,5 @@
 import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/e2ee/screens/e2ee_media.dart';
 import 'package:flutchat/src/media/account_media.dart';
 import 'package:flutchat/src/room/content/file_download.dart';
 import 'package:intl/intl.dart';
@@ -62,6 +63,7 @@ class FileCard extends StatefulWidget {
     this.size,
     this.format,
     this.mimeType,
+    this.secret,
     super.key,
   });
 
@@ -71,6 +73,9 @@ class FileCard extends StatefulWidget {
   final int? size;
   final String? format;
   final String? mimeType;
+
+  /// Klucz pliku szyfrowanego end-to-end: pobranie zapisuje plik odszyfrowany.
+  final E2eSecretLoader? secret;
 
   @override
   State<FileCard> createState() => _FileCardState();
@@ -84,6 +89,7 @@ class _FileCardState extends State<FileCard> {
     widget.link,
     fileName: widget.title,
     mimeType: widget.mimeType,
+    secret: widget.secret,
   );
 
   @override

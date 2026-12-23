@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/e2ee/screens/e2ee_media.dart';
 import 'package:flutchat/src/media/account_media.dart';
 import 'package:flutchat/src/media/image_preview.dart';
 import 'package:flutchat/src/room/content/file_download.dart';
@@ -37,6 +38,7 @@ final class GalleryImage {
     required this.full,
     this.link,
     this.mimeType,
+    this.secret,
   });
 
   /// Nazwa pliku albo opis obrazu.
@@ -52,6 +54,9 @@ final class GalleryImage {
   /// Adres do pobrania.
   final String? link;
   final String? mimeType;
+
+  /// Klucz obrazu szyfrowanego end-to-end: pobranie zapisuje plik odszyfrowany.
+  final E2eSecretLoader? secret;
 }
 
 /// Obraz w wiadomości w polu o wymiarach z serwera (w granicach motywu), więc wczytanie
@@ -203,7 +208,7 @@ class _AttachmentImageBoxState extends State<AttachmentImageBox> {
                             ? const SizedBox.shrink()
                             : ColoredBox(color: c.surfaceNeutral, child: child),
                         errorBuilder: (context, error, stack) =>
-                            _ImageError(onRetry: _retry),
+                            _ImageError(error: error, onRetry: _retry),
                       ),
                   ],
                 ),
@@ -218,8 +223,9 @@ class _AttachmentImageBoxState extends State<AttachmentImageBox> {
 
 /// Błąd wczytania w miejscu obrazu: ikona, komunikat i ponowienie, zmniejszone do pola.
 class _ImageError extends StatelessWidget {
-  const _ImageError({required this.onRetry});
+  const _ImageError({required this.error, required this.onRetry});
 
+  final Object error;
   final VoidCallback onRetry;
 
   @override
@@ -240,7 +246,7 @@ class _ImageError extends StatelessWidget {
             children: [
               Icon(_Icons.failed, size: m.iconSize, color: c.fontSecondaryInfo),
               Text(
-                l10n.contentImageFailed,
+                e2eFileErrorText(l10n, error) ?? l10n.contentImageFailed,
                 style: t.c1.copyWith(color: c.fontSecondaryInfo),
               ),
               RcButton(
@@ -333,6 +339,7 @@ class _ImageViewerState extends State<ImageViewer> {
       link,
       fileName: image.title,
       mimeType: image.mimeType,
+      secret: image.secret,
     ),
     null => null,
   };
@@ -523,7 +530,8 @@ class _ViewerImage extends StatelessWidget {
         errorBuilder: (context, error, stack) => thumb == null || thumb == full
             ? Center(
                 child: Text(
-                  context.l10n.contentImageFailed,
+                  e2eFileErrorText(context.l10n, error) ??
+                      context.l10n.contentImageFailed,
                   style: RcTypography.of(context).p2
                       .copyWith(color: RcColors.of(context).fontDefault),
                 ),

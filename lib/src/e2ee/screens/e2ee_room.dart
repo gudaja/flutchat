@@ -1,0 +1,337 @@
+import 'dart:async';
+
+import 'package:flutchat/src/app/failures.dart';
+import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/e2ee/e2ee_cubit.dart';
+import 'package:flutchat/src/e2ee/screens/e2ee_dialogs.dart';
+import 'package:flutchat/src/permissions/room_rules.dart';
+import 'package:flutchat/src/room/room_cubit.dart';
+import 'package:flutchat/src/rooms/room_list_cubit.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:rc_core/rc_core.dart';
+import 'package:rc_e2ee/rc_e2ee.dart';
+import 'package:rc_ui/rc_ui.dart';
+
+/// Szyfrowanie end-to-end włączone na serwerze (`E2E_Enable`).
+bool e2eeEnabledOn(ServerSettings settings) => settings.flag('E2E_Enable');
+
+/// Pokój pokazywany jako szyfrowany: serwer z E2EE i pokój z `encrypted` (jak `Encrypted`
+/// w nagłówku oryginału).
+bool isEncryptedRoom(RoomEntry? entry, ServerSettings settings) =>
+    (entry?.room?.encrypted ?? false) && e2eeEnabledOn(settings);
+
+/// Znak szyfrowania w nagłówku pokoju: klucz w kolorze sukcesu z podpowiedzią „Zaszyfrowany”.
+class E2eeRoomIndicator extends StatelessWidget {
+  const E2eeRoomIndicator({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final label = context.l10n.e2eeEncrypted;
+    final m = RcMetrics.of(context);
+    // Podpowiedź jest też opisem dla czytnika ekranu.
+    return RcTooltip(
+      message: label,
+      child: Icon(
+        RcIcons.key,
+        size: m.iconSizeSmall,
+        color: RcColors.of(context).statusFontOnSuccess,
+      ),
+    );
+  }
+}
+
+/// Czy w pokoju można włączyć albo wyłączyć szyfrowanie (`useE2EERoomAction` oryginału):
+/// serwer z E2EE, rozmowa bezpośrednia albo grupa prywatna (także zespół i dyskusja),
+/// w rozmowie bezpośredniej każdy, w grupie z `edit-room` i `toggle-room-e2e-encryption`,
+/// a włączenie tylko z gotowymi kluczami. Wymuszonego szyfrowania grup nie da się wyłączyć.
+bool canToggleRoomEncryption({
+  required RoomRules rules,
+  required ServerSettings settings,
+  required E2eState? e2ee,
+}) {
+  final entry = rules.entry;
+  if (entry == null || e2ee == null || !e2eeEnabledOn(settings)) return false;
+  final encrypted = entry.room?.encrypted ?? false;
+  final permitted = switch (entry.type) {
+    RoomType.direct => true,
+    RoomType.privateGroup =>
+      rules.has('edit-room') && rules.has('toggle-room-e2e-encryption'),
+    _ => false,
+  };
+  final ready = e2ee == E2eState.ready || e2ee == E2eState.savePassword;
+  final forced =
+      entry.type == RoomType.privateGroup &&
+      settings.flag('E2E_Force_Encryption_For_Private_Rooms');
+  return permitted && (encrypted ? !forced : ready);
+}
+
+/// Pytanie i zmiana szyfrowania pokoju z komunikatem o wyniku (`EnableE2EEModal`,
+/// `BaseDisableE2EEModal` i komunikaty oryginału).
+Future<void> toggleRoomEncryption(
+  BuildContext context, {
+  required E2eeCubit cubit,
+  required String rid,
+  required String roomName,
+  required bool encrypted,
+}) async {
+  final l10n = context.l10n;
+  final enable = !encrypted;
+  final confirmed = await showRcModal<bool>(
+    context: context,
+    builder: (context) => RcModal(
+      title: enable ? l10n.e2eeEnableTitle : l10n.e2eeDisableTitle,
+      closeLabel: l10n.close,
+      actions: [
+        RcButton(
+          variant: RcButtonVariant.secondary,
+          size: RcButtonSize.medium,
+          onPressed: () => Navigator.pop(context, false),
+          child: Text(l10n.cancel),
+        ),
+        RcButton(
+          variant: enable ? RcButtonVariant.primary : RcButtonVariant.danger,
+          size: RcButtonSize.medium,
+          onPressed: () => Navigator.pop(context, true),
+          child: Text(
+            enable ? l10n.e2eeEnableConfirm : l10n.e2eeDisableConfirm,
+          ),
+        ),
+      ],
+      child: Text(enable ? l10n.e2eeEnableBody : l10n.e2eeDisableBody),
+    ),
+  );
+  if (!(confirmed ?? false) || !context.mounted) return;
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  String text;
+  try {
+    await cubit.setRoomEncrypted(rid, encrypted: enable);
+    text = enable
+        ? l10n.e2eeEnabledForRoom(roomName)
+        : l10n.e2eeDisabledForRoom(roomName);
+  } on RcApiException catch (error) {
+    text = error.code == E2eErrorCodes.encryptedRoomsEnforced
+        ? l10n.e2eeEnforced
+        : '${l10n.e2eeToggleFailed} ${failureMessage(l10n, Failure.fromRc(error))}';
+  } on RcException catch (error) {
+    text =
+        '${l10n.e2eeToggleFailed} ${failureMessage(l10n, Failure.fromRc(error))}';
+  } on E2eException {
+    text = l10n.e2eeToggleFailed;
+  }
+  messenger?.showSnackBar(SnackBar(content: Text(text)));
+}
+
+/// Co zasłania pokój szyfrowany, którego nie da się czytać (`RoomE2EESetup` oryginału).
+enum E2eeRoomBlock {
+  /// Losowe hasło nie jest jeszcze zapisane.
+  savePassword,
+
+  /// Trzeba podać hasło E2E.
+  enterPassword,
+
+  /// Pokój ma klucz, ale ja go jeszcze nie dostałem.
+  waitingKeys,
+}
+
+/// Blokada pokoju jak w oryginale: tylko pokój szyfrowany ([encrypted]) na serwerze z E2EE,
+/// gdy serwer nie przyjmuje wiadomości jawnych (`E2E_Allow_Unencrypted_Messages`).
+E2eeRoomBlock? e2eeRoomBlock({
+  required bool encrypted,
+  required ServerSettings settings,
+  required E2eState state,
+  required E2eRoomState? roomState,
+}) {
+  if (!encrypted ||
+      !e2eeEnabledOn(settings) ||
+      settings.flag('E2E_Allow_Unencrypted_Messages')) {
+    return null;
+  }
+  return switch (state) {
+    E2eState.savePassword => E2eeRoomBlock.savePassword,
+    E2eState.enterPassword => E2eeRoomBlock.enterPassword,
+    _ when roomState == E2eRoomState.waitingKeys => E2eeRoomBlock.waitingKeys,
+    _ => null,
+  };
+}
+
+/// Pokój szyfrowany bez dostępu zamiast osi i pola wiadomości: „zapisz hasło”, „podaj hasło”
+/// (z przyciskiem otwierającym okno) albo „sprawdź później”, gdy klucz pokoju musi przyjść od
+/// innego członka (z ponowną prośbą o klucz). W pozostałych stanach pokazuje [child].
+///
+/// Pokój i ustawienia bierze z `RoomCubit` i `RoomListCubit` nad sobą.
+class E2eeRoomGate extends StatefulWidget {
+  const E2eeRoomGate({
+    required this.cubit,
+    required this.rid,
+    required this.child,
+    super.key,
+  });
+
+  /// Null: konto bez E2EE (zawsze [child]).
+  final E2eeCubit? cubit;
+  final String rid;
+  final Widget child;
+
+  @override
+  State<E2eeRoomGate> createState() => _E2eeRoomGateState();
+}
+
+class _E2eeRoomGateState extends State<E2eeRoomGate> {
+  Stream<E2eRoomState?>? _room;
+
+  @override
+  void initState() {
+    super.initState();
+    _room = widget.cubit?.watchRoom(widget.rid);
+  }
+
+  @override
+  void didUpdateWidget(E2eeRoomGate oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.cubit != widget.cubit || oldWidget.rid != widget.rid) {
+      _room = widget.cubit?.watchRoom(widget.rid);
+    }
+  }
+
+  Future<void> _requestKey(E2eeCubit cubit) async {
+    await cubit.requestRoomKey(widget.rid);
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(
+      context,
+    )?.showSnackBar(SnackBar(content: Text(context.l10n.e2eeRoomKeyRequested)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cubit = widget.cubit;
+    final (encrypted, roomName) = context.select<RoomCubit, (bool, String)>((
+      room,
+    ) {
+      final entry = room.state.rules.entry;
+      return (
+        entry?.room?.encrypted ?? false,
+        entry?.title(useRealName: room.state.useRealName) ?? '',
+      );
+    });
+    final settings = context.select<RoomListCubit, ServerSettings>(
+      (list) => list.state.settings,
+    );
+    if (cubit == null || !encrypted || !e2eeEnabledOn(settings)) {
+      return widget.child;
+    }
+    return BlocBuilder<E2eeCubit, E2eeStatus>(
+      bloc: cubit,
+      buildWhen: (previous, current) => previous.state != current.state,
+      builder: (context, status) => StreamBuilder<E2eRoomState?>(
+        stream: _room,
+        builder: (context, room) {
+          final block = e2eeRoomBlock(
+            encrypted: encrypted,
+            settings: settings,
+            state: status.state,
+            roomState: room.data,
+          );
+          if (block == null) return widget.child;
+          return E2eeRoomBlockedView(
+            block: block,
+            roomName: roomName,
+            onAction: block == E2eeRoomBlock.waitingKeys
+                ? () => unawaited(_requestKey(cubit))
+                : () => unawaited(showE2eeDialogFor(context, cubit)),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Ekran zasłaniający pokój: ikona, tytuł, opis i przycisk.
+class E2eeRoomBlockedView extends StatelessWidget {
+  const E2eeRoomBlockedView({
+    required this.block,
+    required this.roomName,
+    required this.onAction,
+    super.key,
+  });
+
+  final E2eeRoomBlock block;
+  final String roomName;
+  final VoidCallback onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final c = RcColors.of(context);
+    final m = RcMetrics.of(context);
+    final t = RcTypography.of(context);
+    final (icon, title, subtitle, button) = switch (block) {
+      E2eeRoomBlock.savePassword => (
+        RcIcons.key,
+        l10n.e2eeRoomIsEncrypted(roomName),
+        l10n.e2eeRoomSaveToAccess,
+        l10n.e2eeSaveTitle,
+      ),
+      E2eeRoomBlock.enterPassword => (
+        RcIcons.key,
+        l10n.e2eeRoomIsEncrypted(roomName),
+        l10n.e2eeRoomEnterToAccess,
+        l10n.e2eeEnterTitle,
+      ),
+      E2eeRoomBlock.waitingKeys => (
+        RcIcons.clock,
+        l10n.e2eeRoomCheckBack,
+        l10n.e2eeRoomWaitingKeys(roomName),
+        l10n.e2eeRoomRequestKey,
+      ),
+    };
+    return Center(
+      child: SingleChildScrollView(
+        padding: EdgeInsets.all(m.spacing(24)),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: m.spacing(12),
+          children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: c.surfaceTint,
+                shape: BoxShape.circle,
+              ),
+              child: Padding(
+                padding: EdgeInsets.all(m.spacing(16)),
+                child: Icon(
+                  icon,
+                  size: m.iconSize * 2,
+                  color: c.fontSecondaryInfo,
+                ),
+              ),
+            ),
+            Semantics(
+              header: true,
+              liveRegion: true,
+              child: Text(
+                title,
+                textAlign: TextAlign.center,
+                style: t.h4.copyWith(color: c.fontTitlesLabels),
+              ),
+            ),
+            Text(
+              subtitle,
+              textAlign: TextAlign.center,
+              style: t.p2.copyWith(color: c.fontSecondaryInfo),
+            ),
+            RcButton(
+              variant: block == E2eeRoomBlock.waitingKeys
+                  ? RcButtonVariant.secondary
+                  : RcButtonVariant.primary,
+              size: RcButtonSize.medium,
+              autofocus: true,
+              onPressed: onAction,
+              child: Text(button),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

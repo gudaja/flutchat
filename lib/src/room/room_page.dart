@@ -8,6 +8,7 @@ import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/commands/command_texts.dart';
 import 'package:flutchat/src/commands/commands_cubit.dart';
 import 'package:flutchat/src/commands/slash_commands.dart';
+import 'package:flutchat/src/e2ee/screens/e2ee_room.dart';
 import 'package:flutchat/src/message_lists/jump_cubit.dart';
 import 'package:flutchat/src/message_lists/message_links.dart';
 import 'package:flutchat/src/room/clock.dart';
@@ -837,20 +838,25 @@ class _RoomScreenState extends State<_RoomScreen> {
           ),
         );
       case RoomStatus.ready:
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(child: RoomTimeline(commands: _commands)),
-            SafeArea(
-              top: false,
-              child: ComposerBar(
-                controller: _composerControl,
-                acceptsDrops: false,
-                commands: _commands,
-                onOpenRoom: (room) => unawaited(_openNamedRoom(room)),
+        // Pokój szyfrowany bez hasła albo klucza: ekran zamiast rozmowy, jak w oryginale.
+        return E2eeRoomGate(
+          cubit: _account.e2ee,
+          rid: widget.rid,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: RoomTimeline(commands: _commands)),
+              SafeArea(
+                top: false,
+                child: ComposerBar(
+                  controller: _composerControl,
+                  acceptsDrops: false,
+                  commands: _commands,
+                  onOpenRoom: (room) => unawaited(_openNamedRoom(room)),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         );
     }
   }

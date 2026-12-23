@@ -3,10 +3,12 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/e2ee/screens/e2ee_media.dart';
 import 'package:flutchat/src/media/account_media.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/rc_core.dart';
+import 'package:rc_e2ee/rc_e2ee.dart';
 import 'package:rc_ui/rc_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -32,6 +34,7 @@ final class FileDownload extends ChangeNotifier {
     required this.link,
     required this.fileName,
     this.mimeType,
+    this.secret,
   });
 
   /// Wspólne pobieranie [link] na koncie [media].
@@ -40,6 +43,7 @@ final class FileDownload extends ChangeNotifier {
     String link, {
     required String fileName,
     String? mimeType,
+    E2eSecretLoader? secret,
   }) {
     final shared = _shared[media] ??= {};
     if (shared[link]?.target case final existing?) return existing;
@@ -48,6 +52,7 @@ final class FileDownload extends ChangeNotifier {
       link: link,
       fileName: fileName,
       mimeType: mimeType,
+      secret: secret,
     );
     shared
       ..removeWhere((_, ref) => ref.target == null)
@@ -65,6 +70,13 @@ final class FileDownload extends ChangeNotifier {
   final String link;
   final String fileName;
   final String? mimeType;
+
+  /// Klucz pliku szyfrowanego end-to-end: zapisany plik jest odszyfrowany, a na web nie idzie
+  /// przez przeglądarkę (pobrałaby szyfrogram).
+  final E2eSecretLoader? secret;
+
+  /// Ostatnie pobranie przerwał błąd odszyfrowania (plik uszkodzony albo podmieniony).
+  bool corrupted = false;
 
   DownloadPhase phase = DownloadPhase.idle;
   int received = 0;
@@ -87,16 +99,27 @@ final class FileDownload extends ChangeNotifier {
   Future<void> start() async {
     final url = media.urls.file(link);
     if (url == null || phase == DownloadPhase.downloading) return;
-    if (kIsWeb) {
+    final secret = this.secret;
+    if (kIsWeb && secret == null) {
       await launchUrl(media.urls.withCredentials(url, media.session));
       return;
     }
     final cancel = _cancel = RcCancelToken();
+    corrupted = false;
     try {
-      final saved = await _save(_body(url, cancel));
-      _set(saved == null ? DownloadPhase.idle : DownloadPhase.done);
+      final key = await secret?.call();
+      // Skrót sprawdza strumień na końcu; błąd usuwa nowy plik (`saveFileFromStream`).
+      final body = key == null
+          ? _body(url, cancel)
+          : decryptFileStream(_body(url, cancel), key);
+      final saved = await _save(body);
+      // Na web okno zapisu nie zwraca miejsca: plik idzie do pobranych przeglądarki.
+      _set(saved == null && !kIsWeb ? DownloadPhase.idle : DownloadPhase.done);
     } on RcCancelledException {
       _set(DownloadPhase.idle);
+    } on E2eException {
+      corrupted = true;
+      _set(DownloadPhase.failed);
     } on Object {
       _set(cancel.isCancelled ? DownloadPhase.idle : DownloadPhase.failed);
     }
@@ -152,6 +175,7 @@ String? downloadStatusText(AppLocalizations l10n, FileDownload download) =>
         null => l10n.contentDownloading,
       },
       DownloadPhase.done => l10n.contentDownloadDone,
+      DownloadPhase.failed when download.corrupted => l10n.e2eFileCorrupted,
       DownloadPhase.failed => l10n.contentDownloadFailed,
     };
 

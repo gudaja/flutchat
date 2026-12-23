@@ -164,6 +164,57 @@ void main() {
         ),
         'anna: Zaszyfrowana wiadomość',
       );
+      // Odszyfrowana wiadomość E2EE (dalej `t: "e2e"`) pokazuje treść.
+      expect(
+        preview(
+          _entry(
+            RoomType.channel,
+            last: message(
+              author: anna,
+              type: 'e2e',
+              text: 'tajny plan',
+            ).copyWith(e2e: E2eMessageState.encrypted),
+          ),
+        ),
+        'anna: tajny plan',
+      );
+      expect(
+        preview(
+          _entry(
+            RoomType.channel,
+            last: message(
+              author: anna,
+              type: 'e2e',
+            ).copyWith(e2e: E2eMessageState.waitingForKey),
+          ),
+        ),
+        'anna: Zaszyfrowana wiadomość',
+      );
+    });
+
+    test('opis dla czytnika: treść odszyfrowana, stan nieodszyfrowanej i '
+        'powód blokady wysyłki', () {
+      String label(Message m) => messageSemanticsLabel(pl, m);
+      final decrypted = message(
+        type: 'e2e',
+        text: 'tajny plan',
+      ).copyWith(e2e: E2eMessageState.encrypted);
+      expect(label(decrypted), contains('tajny plan'));
+      expect(label(decrypted), contains('Zaszyfrowana end-to-end'));
+      expect(label(decrypted), isNot(contains('Zaszyfrowana wiadomość')));
+      expect(
+        label(message(type: 'e2e').copyWith(e2e: E2eMessageState.unknownKey)),
+        contains('Wiadomość zaszyfrowana kluczem, którego nie masz'),
+      );
+      expect(
+        label(
+          message(
+            text: 'czeka',
+            delivery: DeliveryStatus.waiting,
+          ).copyWith(sendBlock: E2eSendBlockReason.waitingForKey),
+        ),
+        contains('Wyślę po otrzymaniu klucza szyfrowania pokoju'),
+      );
     });
 
     test('bez md: zwykły tekst jednym wierszem', () {

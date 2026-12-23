@@ -49,6 +49,7 @@ void main() {
   late MockRealtime realtime;
   late StreamController<RealtimeEvent> events;
   late List<String> opened;
+  ServerSettings? serverSettings;
 
   setUpAll(() => registerFallbackValue(<String>{}));
 
@@ -64,6 +65,7 @@ void main() {
     when(() => rest.presence(any()))
         .thenAnswer((_) async => {'p1': UserPresence.away});
     peersCubit = null;
+    serverSettings = null;
     opened = [];
   });
 
@@ -79,7 +81,7 @@ void main() {
   late MemoryPreferences accountPreferences;
 
   RoomListCubit list() => cubit ??= RoomListCubit(
-    FakeAccountRepository(rooms: rooms),
+    FakeAccountRepository(rooms: rooms, settings: serverSettings),
     preferences: accountPreferences,
   );
 
@@ -526,6 +528,44 @@ void main() {
       ),
     );
     expect(tileOf(tester, 'alert').semanticLabel, 'alert, Nowe wiadomości');
+  });
+
+  testWidgets('szyfrowany pokój: klucz za tytułem i w opisie dla czytnika', (
+    tester,
+  ) async {
+    RoomEntry secret(String rid, {required bool encrypted}) => room(
+      rid,
+      type: RoomType.privateGroup,
+      details: Room(id: rid, type: RoomType.privateGroup, encrypted: encrypted),
+    );
+    rooms.current = [
+      secret('tajny', encrypted: true),
+      secret('jawny', encrypted: false),
+    ];
+    serverSettings = const ServerSettings({'E2E_Enable': true});
+    await pumpList(tester);
+
+    expect(tileOf(tester, 'tajny').titleIcon, RcIcons.key);
+    expect(tileOf(tester, 'tajny').semanticLabel, 'tajny, Zaszyfrowany');
+    expect(tileOf(tester, 'jawny').titleIcon, isNull);
+    expect(tileOf(tester, 'jawny').semanticLabel, 'jawny');
+  });
+
+  testWidgets('serwer bez E2EE: pokój z flagą nie ma klucza', (tester) async {
+    rooms.current = [
+      room(
+        'tajny',
+        type: RoomType.privateGroup,
+        details: const Room(
+          id: 'tajny',
+          type: RoomType.privateGroup,
+          encrypted: true,
+        ),
+      ),
+    ];
+    await pumpList(tester);
+
+    expect(tileOf(tester, 'tajny').titleIcon, isNull);
   });
 
   testWidgets('klawiatura: strzałki między wierszami, Enter otwiera', (

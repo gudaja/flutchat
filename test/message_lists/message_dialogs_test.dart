@@ -1,3 +1,4 @@
+import 'package:flutchat/src/e2ee/e2ee_cubit.dart';
 import 'package:flutchat/src/message_lists/forward_dialog.dart';
 import 'package:flutchat/src/room_create/create_dialogs.dart';
 import 'package:flutter/gestures.dart';
@@ -7,8 +8,10 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:rc_core/rc_core.dart';
+import 'package:rc_e2ee/rc_e2ee.dart';
 import 'package:rc_ui/rc_ui.dart';
 
+import '../e2ee/e2ee_fakes.dart';
 import '../room/fakes.dart';
 import '../room/room_page_harness.dart';
 
@@ -173,6 +176,43 @@ void main() {
         router.routerDelegate.currentConfiguration.uri.path,
         '/pokoj/dyskusja',
       );
+    });
+
+    testWidgets('pokój szyfrowany: pole pierwszej wiadomości wyłączone', (
+      tester,
+    ) async {
+      deps =
+          RoomPageDeps(
+              rooms: [
+                roomEntry(roles: ['owner'], encrypted: true),
+              ],
+              messages: conversation(4),
+              settings: const ServerSettings({'E2E_Enable': true}),
+            )
+            ..permissions = {
+              'start-discussion': {'owner'},
+            }
+            ..e2ee = FakeE2eeCubit(const E2eeStatus(state: E2eState.ready));
+      await pump(tester);
+      await menu(tester, 'Wiadomość 2', 'Rozpocznij dyskusję');
+      expect(
+        find.text(
+          'W tej dyskusji można wysyłać wiadomości szyfrowane end-to-end '
+          'dopiero po jej utworzeniu.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<RcTextField>(find.widgetWithText(RcTextField, 'Wiadomość'))
+            .enabled,
+        isFalse,
+      );
+      tester.testTextInput.enterText('Plan');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(RcButton, 'Utwórz'));
+      await tester.pumpAndSettle();
+      expect(deps.operations.calls, contains('discussion r1 Plan m2  '));
     });
 
     testWidgets('błąd zostawia okno z komunikatem', (tester) async {

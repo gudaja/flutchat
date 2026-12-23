@@ -1,5 +1,6 @@
 import 'package:flutchat/src/app/failures.dart';
 import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/e2ee/screens/e2ee_texts.dart';
 import 'package:flutchat/src/permissions/room_rules.dart';
 import 'package:flutchat/src/room/room_cubit.dart';
 
@@ -44,6 +45,11 @@ String roomActionFailureText(AppLocalizations l10n, RoomActionFailure failure) {
     MessageAction.delete => l10n.actionDeleteFailed,
     MessageAction.react => l10n.actionReactFailed,
   };
+  if (failure.e2eBlock case final reason?) {
+    return failure.action == MessageAction.edit
+        ? e2eEditBlockedText(l10n, reason)
+        : '$what ${e2eBlockReasonText(l10n, reason)}';
+  }
   return '$what ${messageFailureReason(l10n, failure.failure)}';
 }
 

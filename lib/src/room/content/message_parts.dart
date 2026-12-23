@@ -1,3 +1,4 @@
+import 'package:flutchat/src/e2ee/screens/e2ee_message.dart';
 import 'package:flutchat/src/message_lists/message_links.dart';
 import 'package:flutchat/src/room/content/attachments.dart';
 import 'package:flutchat/src/room/content/content_body.dart';
@@ -90,6 +91,14 @@ MessageParts buildMessageParts(
     highlight: highlight,
     message: message,
   );
+  // Szyfrogramu nie pokazujemy: tylko stan odszyfrowania, reakcje i wątek.
+  if (message.isUndecryptable || message.needsDecryption) {
+    return MessageParts(
+      body: E2eUndecryptableBody(state: message.e2e),
+      reactions: messageReactions(message, env, canAdd: canReact),
+      thread: messageThread(message, env) ?? messageDiscussion(message, env),
+    );
+  }
   return MessageParts(
     // Jak `RoomMessageContent` w oryginale: wiadomość z blokami UiKit pokazuje bloki
     // zamiast tekstu (np. rozmowa wideo ma w tekście tylko nazwę dla wątku i powiadomień).

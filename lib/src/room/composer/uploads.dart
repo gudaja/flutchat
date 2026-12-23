@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/e2ee/screens/e2ee_texts.dart';
 import 'package:flutchat/src/media/media_source.dart';
 import 'package:flutchat/src/media/upload_manager.dart';
 import 'package:flutchat/src/media/uploads_cubit.dart';
@@ -53,7 +54,12 @@ String uploadStatusText(
   ),
   UploadPhase.confirming || UploadPhase.done => l10n.uploadConfirming,
   UploadPhase.uncertain => l10n.uploadUncertain,
-  UploadPhase.failed => l10n.uploadFailed,
+  UploadPhase.failed => switch (task.error) {
+    // Pokój szyfrowany bez gotowych kluczy: plik nie wyszedł, „Ponów” po starcie E2EE.
+    RcE2eBlockedException(:final reason) =>
+      '${l10n.uploadFailed} ${e2eBlockReasonText(l10n, reason)}',
+    _ => l10n.uploadFailed,
+  },
   UploadPhase.cancelled => l10n.uploadCancelled,
   UploadPhase.rejected => uploadRejectionText(
     l10n,

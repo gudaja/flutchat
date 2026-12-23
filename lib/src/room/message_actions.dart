@@ -176,7 +176,7 @@ List<RcMessageAction> messageToolbarActions(
         // Ekran stawia listę przy kursorze albo przycisku z fokusem.
         onPressed: () => scope.quickReactions(message.id),
       ),
-    if (rules.canQuote(message) && rules.canPost)
+    if (rules.canQuote(message) && rules.canPost && _readable(message))
       RcMessageAction(
         icon: RcIcons.quote,
         label: l10n.messageTileQuote,
@@ -190,6 +190,10 @@ List<RcMessageAction> messageToolbarActions(
       ),
   ];
 }
+
+/// Wiadomość szyfrowana bez odszyfrowanej treści nie da się cytować ani przekazać.
+bool _readable(Message message) =>
+    !message.isUndecryptable && !message.needsDecryption;
 
 void _quote(RoomScopeData scope, Message message) {
   final room = scope.target.rules.entry?.room;
@@ -230,7 +234,10 @@ Future<void> showMessageMenu(
           item(_Action.retry, l10n.messageTileRetry, RcIcons.refresh),
         if (actions.contains(MessageAction.edit))
           item(_Action.edit, l10n.messageMenuEdit, RcIcons.edit),
-        if (room != null && rules.canQuote(message) && rules.canPost)
+        if (room != null &&
+            rules.canQuote(message) &&
+            rules.canPost &&
+            _readable(message))
           item(_Action.quote, l10n.messageTileQuote, RcIcons.quote),
         if (scope.onOpenThread != null && rules.canReplyInThread(message))
           item(
@@ -261,7 +268,7 @@ Future<void> showMessageMenu(
     ),
     RcMenuSection(
       items: [
-        if (room != null && rules.canQuote(message))
+        if (room != null && rules.canQuote(message) && _readable(message))
           item(_Action.forward, l10n.messageMenuForward, RcIcons.share),
         if (room != null && rules.canQuote(message))
           item(_Action.copyLink, l10n.messageMenuCopyLink, RcIcons.link),

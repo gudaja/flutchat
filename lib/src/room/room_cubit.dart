@@ -51,24 +51,34 @@ enum MessageAction {
 /// Jednorazowe zdarzenie dla ekranu: operacja na wiadomości się nie udała. Lista się nie zmienia.
 @immutable
 final class RoomActionFailure {
-  const RoomActionFailure(this.action, this.messageId, this.failure);
+  const RoomActionFailure(
+    this.action,
+    this.messageId,
+    this.failure, {
+    this.e2eBlock,
+  });
 
   final MessageAction action;
   final String messageId;
   final Failure failure;
+
+  /// Operację zatrzymało szyfrowanie end-to-end (`RcE2eBlockedException`), z tego powodu.
+  final E2eSendBlockReason? e2eBlock;
 
   @override
   bool operator ==(Object other) =>
       other is RoomActionFailure &&
       other.action == action &&
       other.messageId == messageId &&
-      other.failure == failure;
+      other.failure == failure &&
+      other.e2eBlock == e2eBlock;
 
   @override
-  int get hashCode => Object.hash(action, messageId, failure);
+  int get hashCode => Object.hash(action, messageId, failure, e2eBlock);
 
   @override
-  String toString() => 'RoomActionFailure($action, $messageId, $failure)';
+  String toString() =>
+      'RoomActionFailure($action, $messageId, $failure, e2e: $e2eBlock)';
 }
 
 @immutable
@@ -630,12 +640,23 @@ class RoomCubit extends Cubit<RoomState> implements MessageHost {
     final now = _clock.now();
     return {
       if (rules.canRetry(message)) MessageAction.retry,
-      if (rules.canDiscard(message)) MessageAction.discard,
-      if (rules.canEdit(message, now)) MessageAction.edit,
+      if (rules.canDiscard(message) || _e2eBlockedOwn(message))
+        MessageAction.discard,
+      // Bez odszyfrowanej treści nowa zgubiłaby oryginał (rc_data i tak odmawia).
+      if (rules.canEdit(message, now) && _readable(message)) MessageAction.edit,
       if (rules.canDelete(message, now)) MessageAction.delete,
       if (rules.canReact(message)) MessageAction.react,
     };
   }
+
+  /// Własna wiadomość zatrzymana przez szyfrowanie (także czekająca) da się odrzucić.
+  bool _e2eBlockedOwn(Message message) =>
+      message.sendBlock != null &&
+      message.delivery != DeliveryStatus.sent &&
+      message.author.id == _me.id;
+
+  static bool _readable(Message message) =>
+      !message.isUndecryptable && !message.needsDecryption;
 
   /// Najnowsza własna wiadomość, którą wolno edytować (strzałka w górę w pustym polu).
   @override
@@ -643,7 +664,9 @@ class RoomCubit extends Cubit<RoomState> implements MessageHost {
     final now = _clock.now();
     for (final message in _messages) {
       if (message.author.id == _me.id && !message.isThreadReply) {
-        if (state.rules.canEdit(message, now)) return message;
+        if (state.rules.canEdit(message, now) && _readable(message)) {
+          return message;
+        }
       }
     }
     return null;
@@ -719,7 +742,12 @@ class RoomCubit extends Cubit<RoomState> implements MessageHost {
     } on RcException catch (error) {
       if (!_closing) {
         _failures.add(
-          RoomActionFailure(action, messageId, Failure.fromRc(error)),
+          RoomActionFailure(
+            action,
+            messageId,
+            Failure.fromRc(error),
+            e2eBlock: error is RcE2eBlockedException ? error.reason : null,
+          ),
         );
       }
       return false;
