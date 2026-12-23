@@ -286,13 +286,36 @@ void main() {
       expect((event.username, event.etag), ('r-ddp-u2', 'Bee22Rs85RujdF3o6'));
     });
 
+    test('updateEmojiCustom: pierwsze bez _id, drugie z emoji', () {
+      final events = _frames(
+        fixture,
+        'updateEmojiCustom',
+      ).map(_event).cast<CustomEmojiChanged>().toList();
+      expect(events, hasLength(2));
+      expect(events.first.emoji, isNull);
+      final emoji = events.last.emoji!;
+      expect(
+        (emoji.id, emoji.name, emoji.extension, emoji.etag),
+        ('6b2ae30ddc182f7c2617562f', 'r-ddp-emoji', 'png', 'a149af'),
+      );
+      expect(emoji.aliases, isEmpty);
+    });
+
+    test('deleteEmojiCustom: id i nazwa', () {
+      final event = _event(
+        _frames(fixture, 'deleteEmojiCustom').single,
+      ) as CustomEmojiDeleted;
+      expect(
+        (event.id, event.name),
+        ('6b2ae447dc182f7c26175737', 'r-ddp-emoji2'),
+      );
+    });
+
     test('pozostałe zdarzenia nie mają odpowiednika w kontrakcie', () {
       for (final key in [
         'user-status',
         'roles-change',
         'updateCustomUserStatus',
-        'updateEmojiCustom',
-        'deleteEmojiCustom',
         'deleteCustomUserStatus',
         'Users:Deleted',
       ]) {

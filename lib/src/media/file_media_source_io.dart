@@ -33,25 +33,39 @@ final class _FileMediaSource implements MediaSource {
 
 /// Zapisuje strumień do pliku [path] przez plik tymczasowy `<path>.part`: gotowy plik pojawia
 /// się dopiero po całym pobraniu, a błąd albo przerwanie usuwa plik tymczasowy.
+///
+/// Plik jest otwierany przed czytaniem strumienia, więc zła ścieżka albo brak prawa zapisu od razu
+/// kończy się [FileSystemException] (strumień jest wtedy porzucany). Każdy kawałek jest zapisywany
+/// przed odczytem następnego: treść nie gromadzi się w pamięci.
 Future<void> saveStreamToFile(
   Stream<List<int>> data,
   String path, {
   void Function(int received)? onChunk,
 }) async {
   final part = File('$path.part');
-  final sink = part.openWrite();
+  final RandomAccessFile file;
+  try {
+    file = await part.open(mode: FileMode.write);
+  } on Object {
+    // Odpowiedź, której nikt nie przeczyta, zamyka się dopiero po porzuceniu strumienia.
+    await data
+        .listen(null, onError: (Object _) {}, cancelOnError: true)
+        .cancel()
+        .catchError((Object _) {});
+    rethrow;
+  }
   var received = 0;
   try {
     await for (final chunk in data) {
-      sink.add(chunk);
+      await file.writeFrom(chunk);
       received += chunk.length;
       onChunk?.call(received);
     }
-    await sink.flush();
-    await sink.close();
+    await file.flush();
+    await file.close();
     await part.rename(path);
   } on Object {
-    await sink.close().catchError((Object _) {});
+    await file.close().then<void>((_) {}, onError: (Object _) {});
     if (part.existsSync()) await part.delete();
     rethrow;
   }

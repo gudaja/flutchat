@@ -157,6 +157,26 @@ void main() {
       }
     });
 
+    test('CDN po http przy serwerze po https jest pomijany', () {
+      final https = ServerMediaUrls(
+        Uri.parse('https://firma.pl'),
+        cdnPrefix: 'http://cdn.firma.pl',
+      );
+      expect(https.cdn, isNull);
+      final file = https.file('/file-upload/ID/x.png')!;
+      expect(file.toString(), 'https://firma.pl/file-upload/ID/x.png');
+      expect(
+        https.isTrusted(Uri.parse('http://cdn.firma.pl/file-upload/ID/x.png')),
+        isFalse,
+      );
+      // Serwer po http: CDN po http nie obniża niczego.
+      final http = ServerMediaUrls(
+        Uri.parse('http://firma.lan'),
+        cdnPrefix: 'http://cdn.firma.lan',
+      );
+      expect(http.cdn.toString(), 'http://cdn.firma.lan');
+    });
+
     test('obrazek własnego emoji z etag', () {
       const emoji = CustomEmoji(
         id: 'E',
@@ -367,6 +387,67 @@ void main() {
         isNull,
       );
     });
+
+    test('Content-Disposition: inne kodowanie i złe UTF-8 bez wyjątku', () {
+      // Poprawne RFC 5987 w ISO-8859-1: dekodowanie jak UTF-8 rzucało FormatException.
+      expect(
+        contentDispositionFileName(
+          "attachment; filename*=ISO-8859-1''caf%E9.txt",
+        ),
+        'café.txt',
+      );
+      // Złe UTF-8: zostaje nazwa z filename albo nic.
+      expect(
+        contentDispositionFileName(
+          "attachment; filename=\"b.txt\"; filename*=UTF-8''caf%E9.txt",
+        ),
+        'b.txt',
+      );
+      expect(
+        contentDispositionFileName("attachment; filename*=UTF-8''caf%E9.txt"),
+        isNull,
+      );
+      expect(
+        contentDispositionFileName("attachment; filename*=KOI8-R''%C1.txt"),
+        isNull,
+      );
+    });
+
+    test('Content-Disposition: nazwa bezpieczna na każdym systemie', () {
+      String? name(String encoded) =>
+          contentDispositionFileName("attachment; filename*=UTF-8''$encoded");
+      // Strumień ADS w Windows.
+      expect(name('C%3Aevil.exe'), 'C_evil.exe');
+      // Odwrócenie kierunku tekstu udające inne rozszerzenie.
+      expect(name('%E2%80%AEtxt.exe'), 'txt.exe');
+      // NUL i inne znaki sterujące.
+      expect(name('a%00b%0A.txt'), 'ab.txt');
+      expect(name('a%3Cb%3E%22%7C%3F%2A.txt'), 'a_b_____.txt');
+      // Końcowe kropki i spacje, nazwy zarezerwowane Windows.
+      expect(name('raport.txt.%20.'), 'raport.txt');
+      expect(name('CON'), '_CON');
+      expect(name('nul.txt'), '_nul.txt');
+      expect(name('com1.tar.gz'), '_com1.tar.gz');
+      expect(name('console.txt'), 'console.txt');
+      expect(name('%00%E2%80%AE'), isNull);
+      expect(name('...'), isNull);
+    });
+
+    test('open: nagłówek z innym kodowaniem nie przerywa pobrania', () async {
+      final media = client(
+        (_) => _bytes(
+          [1],
+          headers: {
+            'content-disposition': [
+              "attachment; filename*=ISO-8859-1''caf%E9.txt",
+            ],
+          },
+        ),
+      );
+      final response = await media.open(urls.file('/file-upload/F/a')!);
+      expect(response.fileName, 'café.txt');
+      await response.body.drain<void>();
+    });
   });
 
   group('DioRestApi: pliki i emoji', () {
@@ -424,6 +505,25 @@ void main() {
         expect(request.bytes, containsAllInOrder(const [1, 2, 3, 4]));
         expect(progress, isNotEmpty);
         expect(progress.last.$1, progress.last.$2);
+      },
+    );
+
+    test(
+      'uploadMedia: typ bez podtypu ze źródła nie rzuca FormatException',
+      () async {
+        serve((_) => uploaded);
+        final file = await api.uploadMedia(
+          'R1',
+          fileName: 'a.png',
+          length: 1,
+          mimeType: 'image',
+          read: () => Stream.value(const [1]),
+        );
+        expect(file.id, 'F1');
+        expect(
+          latin1.decode(adapter.requests.single.bytes),
+          contains('content-type: image/png'),
+        );
       },
     );
 

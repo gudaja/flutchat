@@ -4,6 +4,10 @@ import 'dart:io';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:rc_core/rc_core.dart';
+import 'package:rc_data/rc_data.dart';
+import 'package:rc_data/src/custom_emoji_store.dart';
+import 'package:rc_data/src/custom_emoji_sync.dart';
+import 'package:rc_data/src/local_store.dart';
 import 'package:test/test.dart';
 
 import 'support/harness.dart';
@@ -171,5 +175,142 @@ void main() {
     await close(h);
     final again = open();
     expect(await again.account.recentEmoji(), ['thumbsup', 'parrot', 'smile']);
+  });
+
+  group('CustomEmojiSync: wylogowanie, zamknięcie, długa przerwa', () {
+    late LocalStore store;
+    late FakeServer server;
+    late List<Object> errors;
+    final syncs = <CustomEmojiSync>[];
+
+    setUp(() {
+      store = LocalStore(RcDatabase(NativeDatabase.memory()));
+      server = FakeServer();
+      errors = [];
+    });
+
+    tearDown(() async {
+      for (final sync in syncs) {
+        await sync.close();
+      }
+      syncs.clear();
+      await store.close();
+    });
+
+    CustomEmojiSync create({DateTime Function()? now}) {
+      final sync = CustomEmojiSync(
+        rest: server,
+        realtime: FakeRealtime(),
+        store: store,
+        onError: (error, _) => errors.add(error),
+        now: now,
+      );
+      syncs.add(sync);
+      return sync;
+    }
+
+    Future<void> settle() async {
+      for (var i = 0; i < 20; i++) {
+        await Future<void>.delayed(Duration.zero);
+      }
+    }
+
+    test('wylogowanie w trakcie wczytywania nie przywraca emoji', () async {
+      await store.applyCustomEmoji(
+        updated: [const CustomEmoji(id: 'E1', name: 'stare', extension: 'png')],
+        syncedUntil: DateTime.utc(2026),
+      );
+      final sync = create()..forget();
+      await sync.restored;
+      expect(sync.current, isEmpty);
+      expect(await sync.watch().first, isEmpty);
+    });
+
+    test('watch anulowany przed wczytaniem nie zostawia słuchacza', () async {
+      final sync = create();
+      final sub = sync.watch().listen((_) {});
+      await sub.cancel();
+      await sync.restored;
+      await settle();
+      expect(sync.hasWatchers, isFalse);
+    });
+
+    test(
+      'po wylogowaniu odświeżenie czekające w kolejce nie wysyła zapytania',
+      () async {
+        final gate = Completer<void>();
+        server
+          ..putEmoji('E1', 'a')
+          ..gates['customEmojis'] = gate.future;
+        final sync = create();
+        final running = sync.refresh();
+        await until(() => server.emojiCalls.length == 1);
+        final pending = sync.refresh();
+        sync.forget();
+        gate.complete();
+        await running;
+        await pending;
+        await settle();
+        expect(server.emojiCalls, hasLength(1));
+        expect(sync.current, isEmpty);
+      },
+    );
+
+    test(
+      'zamknięcie w trakcie odświeżenia: bez zapisu i bez zapytań',
+      () async {
+        final gate = Completer<void>();
+        server
+          ..putEmoji('E1', 'a')
+          ..gates['customEmojis'] = gate.future;
+        final sync = create();
+        syncs.remove(sync);
+        final running = sync.refresh();
+        await until(() => server.emojiCalls.length == 1);
+        final pending = sync.refresh();
+        await sync.close();
+        await store.close();
+        gate.complete();
+        await running;
+        await pending;
+        await settle();
+        expect(server.emojiCalls, hasLength(1));
+        expect(errors, isEmpty);
+        store = LocalStore(RcDatabase(NativeDatabase.memory()));
+      },
+    );
+
+    test('po przerwie dłuższej niż kosz serwera pobiera pełną listę', () async {
+      var now = DateTime.utc(2026, 12, 2);
+      server
+        ..putEmoji('E1', 'parrot')
+        ..putEmoji('E2', 'kot');
+      final sync = create(now: () => now);
+      await sync.refresh();
+      expect(server.emojiCalls, ['']);
+
+      // Krótka przerwa: przyrostowo.
+      now = now.add(const Duration(days: 10));
+      await sync.refresh();
+      expect(server.emojiCalls.last, isNotEmpty);
+
+      // 45 dni bez aplikacji: usunięcie wypadło już z kosza serwera.
+      server
+        ..deleteEmoji('E1')
+        ..emojiTrash.clear();
+      now = now.add(const Duration(days: 45));
+      await sync.refresh();
+      expect(server.emojiCalls.last, '');
+      expect(names(sync.current), {'kot'});
+
+      // Czas ostatniego pobrania jest w bazie: po ponownym otwarciu znów przyrostowo.
+      await sync.close();
+      syncs.remove(sync);
+      final again = create(now: () => now.add(const Duration(days: 1)));
+      await again.refresh();
+      expect(server.emojiCalls.last, isNotEmpty);
+      expect(names(again.current), {'kot'});
+      expect((await store.readCustomEmoji()).emojis.map((e) => e.id), ['E2']);
+    });
   });
 }

@@ -220,11 +220,19 @@ final class FileUploadRules {
 /// `application/octet-stream`, z rozszerzenia nazwy, a w końcu `application/octet-stream`.
 String effectiveMimeType(String fileName, String? mimeType) {
   final given = mimeType?.split(';').first.trim().toLowerCase();
-  if (given != null && given.isNotEmpty && given != _octetStream) return given;
+  // Typ bez podtypu albo ze spacją (np. `image`, `a/b c`) nie nadaje się do nagłówka.
+  if (given != null &&
+      given != _octetStream &&
+      _mimeTypePattern.hasMatch(given)) {
+    return given;
+  }
   return mimeTypeForFileName(fileName) ?? _octetStream;
 }
 
 const _octetStream = 'application/octet-stream';
+
+/// `typ/podtyp` ze znaków dozwolonych w tokenie HTTP (RFC 9110).
+final _mimeTypePattern = RegExp(r"^[\w!#$%&'*+.^`|~-]+/[\w!#$%&'*+.^`|~-]+$");
 
 /// Typ MIME z rozszerzenia nazwy pliku; null dla nieznanego.
 String? mimeTypeForFileName(String fileName) {

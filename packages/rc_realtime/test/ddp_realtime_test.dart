@@ -125,6 +125,8 @@ void main() {
           'stream-notify-user|$_uid/userData',
           'stream-notify-user|$_uid/force_logout',
           'stream-notify-logged|updateAvatar',
+          'stream-notify-logged|updateEmojiCustom',
+          'stream-notify-logged|deleteEmojiCustom',
           'stream-notify-all|public-settings-changed',
         });
         expect(subs.first['params'], [

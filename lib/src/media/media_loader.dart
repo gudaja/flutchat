@@ -53,13 +53,20 @@ final class LoadedMedia {
 /// SVG, to obraz zastępczy z inicjałem: zapamiętany jako „brak zdjęcia” i zgłaszany jako
 /// [AvatarPhotoMissing]. Błędy nie są zapamiętywane. Jednoczesne żądania tego samego adresu
 /// (bez własnego przerwania) dzielą jedno pobranie.
+///
+/// Awatar i emoji bez `etag` w adresie (np. awatar autora wiadomości) mogą się zmienić pod tym
+/// samym adresem, więc ich zapamiętana wersja (także „brak zdjęcia”) jest ważna [unversionedMaxAge];
+/// starsza jest pobierana od nowa, a przy błędzie sieci zostaje stara. Pliki z wiadomości się nie
+/// zmieniają.
 class MediaLoader {
   MediaLoader({
     required this.accountKey,
     required this.client,
     required this.cache,
     this.maxBytes = 64 * 1024 * 1024,
-  });
+    this.unversionedMaxAge = const Duration(hours: 1),
+    DateTime Function()? now,
+  }) : _now = now ?? DateTime.now;
 
   /// Konto, do którego należy pamięć (część klucza obrazu w pamięci Fluttera).
   final String accountKey;
@@ -69,7 +76,22 @@ class MediaLoader {
   /// Największy obraz trzymany w pamięci.
   final int maxBytes;
 
+  /// Ważność zapamiętanego awatara albo emoji bez `etag` w adresie.
+  final Duration unversionedMaxAge;
+  final DateTime Function() _now;
+
   final _inFlight = <String, Future<CachedMedia>>{};
+  final _active = <RcCancelToken>{};
+  bool _closed = false;
+
+  /// Przerywa trwające pobrania; kolejne [load] kończą się [RcCancelledException] (konto
+  /// zamknięte albo wylogowane: nic z niego nie trafi już do pamięci obrazów).
+  void close() {
+    _closed = true;
+    for (final token in _active.toList()) {
+      token.cancel();
+    }
+  }
 
   /// Rzuca [RcException], [AvatarPhotoMissing] albo [MediaTooLarge].
   Future<LoadedMedia> load(
@@ -79,6 +101,7 @@ class MediaLoader {
     RcCancelToken? cancel,
   }) async {
     final key = ServerMediaUrls.cacheKey(url);
+    _throwIfClosed(url);
     final CachedMedia media;
     if (cancel == null && onProgress == null) {
       final shared = _inFlight[key];
@@ -96,6 +119,7 @@ class MediaLoader {
     } else {
       media = await _cachedOrFetched(key, url, kind, onProgress, cancel);
     }
+    _throwIfClosed(url);
     if (media.isNoPhoto) throw const AvatarPhotoMissing();
     return LoadedMedia(media.bytes, contentType: media.contentType);
   }
@@ -108,18 +132,52 @@ class MediaLoader {
     RcCancelToken? cancel,
   ) async {
     final cached = await cache.read(key);
-    if (cached != null) return cached;
-    final response = await client.open(url, cancel: cancel);
+    if (cached != null && _isFresh(cached, url, kind)) return cached;
+    _throwIfClosed(url);
+    // Przerywany przez [cancel] albo [close].
+    final token = RcCancelToken();
+    if (cancel != null) {
+      if (cancel.isCancelled) token.cancel();
+      unawaited(cancel.whenCancelled.then((_) => token.cancel()));
+    }
+    _active.add(token);
+    try {
+      return await _fetch(key, url, kind, cached, onProgress, token);
+    } finally {
+      _active.remove(token);
+    }
+  }
+
+  Future<CachedMedia> _fetch(
+    String key,
+    Uri url,
+    ServerImageKind kind,
+    CachedMedia? cached,
+    void Function(int received, int? total)? onProgress,
+    RcCancelToken cancel,
+  ) async {
+    final MediaResponse response;
+    try {
+      response = await client.open(url, cancel: cancel);
+    } on RcCancelledException {
+      rethrow;
+    } on RcNetworkException {
+      // Bez sieci lepsza starsza wersja niż żadna.
+      if (cached != null) return cached;
+      rethrow;
+    }
     if (kind == ServerImageKind.avatar &&
         response.contentType == 'image/svg+xml') {
-      unawaited(response.body.drain<void>().catchError((Object _) {}));
-      final none = CachedMedia.noPhoto();
+      _discard(response.body);
+      _throwIfClosed(url);
+      final none = CachedMedia.noPhoto(storedAt: _now());
       await cache.write(key, none);
       return none;
     }
     final total = response.length;
     if (total != null && total > maxBytes) {
-      unawaited(response.body.drain<void>().catchError((Object _) {}));
+      // Bez czytania reszty: przerwanie odczytu zamyka połączenie.
+      _discard(response.body);
       throw MediaTooLarge(maxBytes);
     }
     final builder = BytesBuilder(copy: false);
@@ -128,11 +186,33 @@ class MediaLoader {
       if (builder.length > maxBytes) throw MediaTooLarge(maxBytes);
       onProgress?.call(builder.length, total);
     }
+    _throwIfClosed(url);
     final media = CachedMedia(
       builder.takeBytes(),
       contentType: response.contentType,
+      storedAt: _now(),
     );
     await cache.write(key, media);
     return media;
+  }
+
+  bool _isFresh(CachedMedia media, Uri url, ServerImageKind kind) {
+    if (kind == ServerImageKind.attachment) return true;
+    if (url.queryParameters.containsKey('etag')) return true;
+    final storedAt = media.storedAt;
+    return storedAt != null && _now().difference(storedAt) < unversionedMaxAge;
+  }
+
+  void _throwIfClosed(Uri url) {
+    if (_closed) throw RcCancelledException('GET ${url.path}: konto zamknięte');
+  }
+
+  static void _discard(Stream<List<int>> body) {
+    unawaited(
+      body
+          .listen(null, onError: (Object _) {}, cancelOnError: true)
+          .cancel()
+          .catchError((Object _) {}),
+    );
   }
 }

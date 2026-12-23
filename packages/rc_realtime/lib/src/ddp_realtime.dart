@@ -161,6 +161,8 @@ class DdpRealtime implements RcRealtime {
       _addSub('stream-notify-user', '$uid/$event');
     }
     _addSub('stream-notify-logged', 'updateAvatar');
+    _addSub('stream-notify-logged', 'updateEmojiCustom');
+    _addSub('stream-notify-logged', 'deleteEmojiCustom');
     _addSub('stream-notify-all', 'public-settings-changed');
   }
 

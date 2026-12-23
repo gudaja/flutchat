@@ -41,6 +41,9 @@ Future<DownloadResult> downloadTo(
 /// Pobiera plik do [path] (poza web) przez plik tymczasowy `<path>.part`: gotowy plik pojawia
 /// się dopiero po całym pobraniu, a błąd albo przerwanie go nie zostawia. Na web pobieraniem
 /// zajmuje się przeglądarka (adres z `ServerMediaUrls.withCredentials`).
+///
+/// Rzuca [RcException] (pobranie) albo `FileSystemException` (zapis, np. brak katalogu albo
+/// prawa zapisu; wtedy od razu, przed pobraniem treści).
 Future<DownloadResult> downloadToFile(
   RcMediaClient client,
   Uri url,

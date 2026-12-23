@@ -15,14 +15,17 @@ sealed class EmojiGlyph {
 
 /// Emoji Unicode z tabeli `package:rc_core/emoji.dart`.
 final class UnicodeEmojiGlyph extends EmojiGlyph {
-  const UnicodeEmojiGlyph(this.emoji);
+  const UnicodeEmojiGlyph(this.emoji, {this._code});
 
   final Emoji emoji;
+  final String? _code;
 
   String get char => emoji.char;
 
+  /// Kod, pod którym katalog daje ten znak: zwykle `emoji.code`, a gdy ten kod zajmuje własne
+  /// emoji serwera, kolejny kod znaku (np. `satisfied` dla 😆 przy własnym `laughing`).
   @override
-  String get code => emoji.code;
+  String get code => _code ?? emoji.code;
 
   @override
   bool operator ==(Object other) =>
@@ -98,18 +101,40 @@ final class EmojiCatalog {
   final Uri Function(CustomEmoji emoji)? _imageUrl;
   final Map<String, CustomEmoji> _customByCode;
 
-  static String _bare(String code) =>
-      code.trim().replaceAll(RegExp(r'^:+|:+$'), '');
+  static final _colons = RegExp(r'^:+|:+$');
+
+  static String _bare(String code) => code.trim().replaceAll(_colons, '');
+
+  /// Czy [code] wskazuje na własne emoji serwera (a nie na znak Unicode).
+  bool _shadowed(String code) =>
+      _imageUrl != null && _customByCode.containsKey(code);
+
+  /// Kod, pod którym [emoji] jest dostępne: pierwszy jego kod, który nie należy do własnego
+  /// emoji serwera i w tabeli wskazuje na ten znak. Null, gdy wszystkie są zajęte.
+  String? _unicodeCode(Emoji emoji) {
+    for (final code in emoji.codes) {
+      if (!_shadowed(code) && EmojiTable.byCode(code)?.char == emoji.char) {
+        return code;
+      }
+    }
+    return null;
+  }
+
+  UnicodeEmojiGlyph? _unicodeGlyph(Emoji emoji) {
+    final code = _unicodeCode(emoji);
+    return code == null ? null : UnicodeEmojiGlyph(emoji, code: code);
+  }
 
   /// Emoji dla kodu (z dwukropkami albo bez); null, gdy nieznany. Własne emoji serwera ma
-  /// pierwszeństwo; jego alias daje obrazek emoji, na które wskazuje.
+  /// pierwszeństwo; jego alias daje obrazek emoji, na które wskazuje. Dla każdego glifu z katalogu
+  /// `resolve(glyph.code) == glyph`.
   EmojiGlyph? resolve(String code) {
     final bare = _bare(code);
     if (bare.isEmpty) return null;
     final custom = _customGlyph(bare);
     if (custom != null) return custom;
     final emoji = EmojiTable.byCode(bare);
-    return emoji == null ? null : UnicodeEmojiGlyph(emoji);
+    return emoji == null ? null : _unicodeGlyph(emoji);
   }
 
   CustomEmojiGlyph? _customGlyph(String code) {
@@ -125,18 +150,23 @@ final class EmojiCatalog {
     _ => null,
   };
 
-  /// Kod (bez dwukropków) dla znaku emoji, np. 👍 → `thumbsup`; null dla innych znaków.
-  String? codeOf(String char) => EmojiTable.byChar(char)?.code;
+  /// Kod (bez dwukropków) dla znaku emoji, np. 👍 → `thumbsup`; null dla innych znaków i dla
+  /// znaku, którego wszystkie kody zajmują własne emoji serwera. Kod zajęty przez własne emoji
+  /// jest pomijany (reakcja nim dałaby obrazek, a nie ten znak).
+  String? codeOf(String char) {
+    final emoji = EmojiTable.byChar(char);
+    return emoji == null ? null : _unicodeCode(emoji);
+  }
 
   /// Ostatnio używane, które nadal istnieją.
-  List<EmojiGlyph> get recent => [
+  late final List<EmojiGlyph> recent = List.unmodifiable([
     for (final code in recentCodes) ?resolve(code),
-  ];
+  ]);
 
   /// Własne emoji serwera jako glify (dla zakładki w wyborze emoji).
-  List<CustomEmojiGlyph> get customGlyphs => [
+  late final List<CustomEmojiGlyph> customGlyphs = List.unmodifiable([
     for (final emoji in custom) ?_customGlyph(emoji.name),
-  ];
+  ]);
 
   /// Emoji, których kod pasuje do [query] (bez dwukropków, bez wielkości liter).
   ///
@@ -147,34 +177,38 @@ final class EmojiCatalog {
     final q = _bare(query).toLowerCase();
     if (q.isEmpty || limit <= 0) return const [];
     final recentRank = {for (final (i, code) in recentCodes.indexed) code: i};
-    final found = <({int rank, int order, EmojiGlyph glyph})>[];
+    final found = <({int rank, int recent, int order, EmojiGlyph glyph})>[];
 
-    void consider(String code, EmojiGlyph Function() glyph, int order) {
+    // Glif (z adresem obrazka) powstaje tylko dla pasującego kodu.
+    void consider(String code, EmojiGlyph? Function() build, int order) {
       final rank = _matchRank(code.toLowerCase(), q);
-      if (rank != null) found.add((rank: rank, order: order, glyph: glyph()));
+      if (rank == null) return;
+      final glyph = build();
+      if (glyph == null) return;
+      final recent = recentRank[glyph.code] ?? recentCodes.length;
+      found.add((rank: rank, recent: recent, order: order, glyph: glyph));
     }
 
     var order = 0;
-    for (final emoji in custom) {
-      for (final code in emoji.codes) {
-        final glyph = _customGlyph(code);
-        if (glyph == null) continue;
-        consider(code, () => glyph, order++);
+    if (_imageUrl != null) {
+      for (final emoji in custom) {
+        for (final code in emoji.codes) {
+          consider(code, () => _customGlyph(code), order++);
+        }
       }
     }
     for (final emoji in EmojiTable.all) {
+      UnicodeEmojiGlyph? glyph;
       for (final code in emoji.codes) {
         // Kod zajęty przez własne emoji serwera wskazuje na nie, a nie na Unicode.
-        if (_customByCode.containsKey(code) && _imageUrl != null) continue;
-        consider(code, () => UnicodeEmojiGlyph(emoji), 100000 + order++);
+        if (_shadowed(code)) continue;
+        consider(code, () => glyph ??= _unicodeGlyph(emoji), 100000 + order++);
       }
     }
     found.sort((a, b) {
       final byRank = a.rank.compareTo(b.rank);
       if (byRank != 0) return byRank;
-      final ra = recentRank[a.glyph.code] ?? recentCodes.length;
-      final rb = recentRank[b.glyph.code] ?? recentCodes.length;
-      if (ra != rb) return ra.compareTo(rb);
+      if (a.recent != b.recent) return a.recent.compareTo(b.recent);
       return a.order.compareTo(b.order);
     });
     final result = <EmojiGlyph>[];

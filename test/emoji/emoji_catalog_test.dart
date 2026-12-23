@@ -91,6 +91,85 @@ void main() {
       },
     );
 
+    test('znak, którego pierwszy kod zajmuje własne emoji, ma kod kolejny', () {
+      // 😆 ma kody `laughing` i `satisfied`; `laughing` należy do własnego emoji.
+      const laughing = CustomEmoji(
+        id: 'E3',
+        name: 'laughing',
+        extension: 'png',
+      );
+      final shadowed = EmojiCatalog(custom: const [laughing], imageUrl: _url);
+      final found = shadowed
+          .search('satisfied')
+          .whereType<UnicodeEmojiGlyph>()
+          .singleWhere((g) => g.char == '😆');
+      expect(found.code, 'satisfied');
+      expect(found.shortcode, ':satisfied:');
+      // Niezmiennik: kod glifu prowadzi z powrotem do tego samego glifu.
+      expect(shadowed.resolve(found.code), found);
+      expect(shadowed.codeOf('😆'), 'satisfied');
+      expect(shadowed.resolve('laughing'), isA<CustomEmojiGlyph>());
+      expect(shadowed.withUsed(found.code).recent.first, found);
+
+      // Wszystkie kody zajęte: znaku nie da się wskazać kodem.
+      const both = CustomEmoji(
+        id: 'E4',
+        name: 'laughing',
+        aliases: ['satisfied'],
+        extension: 'png',
+      );
+      final all = EmojiCatalog(custom: const [both], imageUrl: _url);
+      expect(all.codeOf('😆'), isNull);
+      expect(
+        all.search('laugh').whereType<UnicodeEmojiGlyph>().map((g) => g.char),
+        isNot(contains('😆')),
+      );
+    });
+
+    test('każdy glif wyszukiwania wraca przez resolve do siebie', () {
+      const laughing = CustomEmoji(
+        id: 'E3',
+        name: 'laughing',
+        extension: 'png',
+      );
+      final shadowed = EmojiCatalog(
+        custom: const [laughing, _smile, _parrot],
+        imageUrl: _url,
+      );
+      for (final query in ['a', 'e', 'smile', 'laugh', 'heart', 'thumb']) {
+        for (final glyph in shadowed.search(query, limit: 500)) {
+          expect(shadowed.resolve(glyph.code), glyph, reason: glyph.code);
+        }
+      }
+    });
+
+    test('adresy obrazków tylko dla pasujących emoji i raz na katalog', () {
+      var urls = 0;
+      final many = EmojiCatalog(
+        custom: [
+          for (var i = 0; i < 300; i++)
+            CustomEmoji(
+              id: 'C$i',
+              name: 'wlasne_$i',
+              aliases: ['alias_$i'],
+              extension: 'png',
+            ),
+        ],
+        imageUrl: (emoji) {
+          urls++;
+          return _url(emoji);
+        },
+      );
+      expect(many.search('zzz_nic_nie_pasuje'), isEmpty);
+      expect(urls, 0);
+      expect(many.search('wlasne_12'), hasLength(11));
+      expect(urls, 11);
+      urls = 0;
+      expect(many.customGlyphs, hasLength(300));
+      expect(many.customGlyphs, hasLength(300));
+      expect(urls, 300);
+    });
+
     test('ostatnio używane: tylko istniejące, nowe na początku, bez powtórzeń, z limitem', () {
       expect(catalog.recent.map((g) => g.code), ['thumbsup', 'parrot']);
       final used = catalog.withUsed(':parrot:').withUsed('smile');

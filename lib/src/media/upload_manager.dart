@@ -200,7 +200,8 @@ class UploadManager {
       phase: rejection == null ? UploadPhase.queued : UploadPhase.rejected,
       rejection: rejection,
     );
-    _tasks[task.id] = _Entry(task, source);
+    // Odrzucone nie będzie wysyłane: bez trzymania treści (na web to bajty całego pliku).
+    _tasks[task.id] = _Entry(task, rejection == null ? source : null);
     _notify();
     _pump(rid);
     return task;
@@ -218,11 +219,16 @@ class UploadManager {
     return true;
   }
 
-  /// Ponawia nieudaną, przerwaną albo niepewną wysyłkę (kolejka pokoju).
+  /// Ponawia nieudaną, przerwaną albo niepewną wysyłkę (kolejka pokoju). Gdy potwierdzenie mogło
+  /// się udać (także po przerwaniu ponowienia niepewnej), najpierw sprawdza zmiany pokoju.
   bool retry(String id) {
     final entry = _tasks[id];
     if (entry == null || !entry.task.canRetry) return false;
-    if (entry.task.phase != UploadPhase.uncertain) entry.uploaded = null;
+    if (!entry.unsure) {
+      entry
+        ..uploaded = null
+        ..searchFrom = null;
+    }
     entry.retrying = true;
     _update(
       entry,
@@ -260,8 +266,13 @@ class UploadManager {
   void _update(_Entry entry, UploadTask task) {
     if (!identical(_tasks[task.id], entry)) return;
     entry.task = task;
+    if (task.phase == UploadPhase.done) entry.source = null;
     _notify();
   }
+
+  /// Czy zadanie trzyma jeszcze źródło pliku (zakończone już nie).
+  @visibleForTesting
+  bool holdsSource(String id) => _tasks[id]?.source != null;
 
   /// Uruchamia kolejną wysyłkę pokoju, jeśli żadna w nim nie trwa.
   void _pump(String rid) {
@@ -287,8 +298,13 @@ class UploadManager {
       // Ponowienie niepewnego potwierdzenia: najpierw sprawdzamy, czy wiadomość już jest.
       _update(entry, entry.task._copy(phase: UploadPhase.confirming));
       try {
-        final found = await _findMessage(entry.task, uploaded);
+        final found = await _findMessage(
+          entry.task,
+          uploaded,
+          entry.searchFrom,
+        );
         if (found != null) {
+          entry.unsure = false;
           _update(
             entry,
             entry.task._copy(phase: UploadPhase.done, message: found),
@@ -316,7 +332,7 @@ class UploadManager {
           fileName: entry.task.fileName,
           length: entry.task.size,
           mimeType: entry.task.mimeType,
-          read: entry.source.openRead,
+          read: entry.source!.openRead,
           cancel: cancel,
           onProgress: (sent, total) => _progress(entry, sent, total),
         );
@@ -336,15 +352,25 @@ class UploadManager {
       if (entry.task.phase == UploadPhase.cancelled) return;
       entry.uploaded = uploaded;
     }
+    // Bez czasu serwera (web) początek szukania liczymy przed potwierdzeniem: później nowe
+    // wiadomości mogłyby przesunąć go za wiadomość z plikiem.
+    if (uploaded.serverTime == null && entry.searchFrom == null) {
+      try {
+        entry.searchFrom = await _searchStart(entry.task.rid, uploaded);
+      } on RcException {
+        // Policzymy przy szukaniu.
+      }
+    }
     await _confirm(entry, uploaded);
   }
 
   void _progress(_Entry entry, int sent, int total) {
     final task = entry.task;
     if (task.phase != UploadPhase.uploading) return;
-    // Bez zalewu stanów: zmiana co najmniej o 1% albo koniec.
+    // Bez zalewu stanów: zmiana co najmniej o 1% albo koniec. Mniej niż dotąd oznacza wysyłanie
+    // od nowa (np. po 429), więc też idzie od razu.
     final step = total ~/ 100;
-    if (sent < total && sent - task.sent < step) return;
+    if (sent >= task.sent && sent < total && sent - task.sent < step) return;
     _update(entry, task._copy(sent: sent, total: total));
   }
 
@@ -359,15 +385,28 @@ class UploadManager {
         description: task.description,
         threadId: task.threadId,
       );
-      entry.uploaded = null;
+      entry
+        ..uploaded = null
+        ..unsure = false;
       _update(entry, task._copy(phase: UploadPhase.done, message: message));
-    } on RcNetworkException catch (error) {
+    } on RcException catch (error) {
+      if (_isRefusal(error)) {
+        // Wyraźna odmowa serwera: wiadomość nie powstała. Ponowienie wyśle plik od nowa.
+        entry
+          ..uploaded = null
+          ..unsure = false;
+        _update(entry, task._copy(phase: UploadPhase.failed, error: error));
+        return;
+      }
+      entry.unsure = true;
       _update(entry, task._copy(phase: UploadPhase.uncertain, error: error));
       // Od razu próbujemy się dowiedzieć; brak wiadomości zostawia stan niepewny.
       try {
-        final found = await _findMessage(task, uploaded);
+        final found = await _findMessage(task, uploaded, entry.searchFrom);
         if (found != null) {
-          entry.uploaded = null;
+          entry
+            ..uploaded = null
+            ..unsure = false;
           _update(
             entry,
             entry.task._copy(phase: UploadPhase.done, message: found),
@@ -376,20 +415,37 @@ class UploadManager {
       } on RcException {
         // Zostaje niepewne; użytkownik ponowi.
       }
-    } on RcException catch (error) {
-      // Odmowa serwera: wiadomość nie powstała. Ponowienie wyśle plik od nowa.
-      entry.uploaded = null;
-      _update(entry, task._copy(phase: UploadPhase.failed, error: error));
     }
   }
 
-  /// Wiadomość z plikiem [uploaded] w zmianach pokoju; null, gdy jej nie ma.
+  /// Czy po tym błędzie wiadomość na pewno nie powstała: odpowiedź 4xx (odmowa, brak prawa,
+  /// nieważny token, limit). Błąd sieci, 5xx i nieczytelna odpowiedź 2xx (wiadomość mogła
+  /// powstać) to stan niepewny.
+  static bool _isRefusal(RcException error) => switch (error) {
+    RcNetworkException() => false,
+    RcApiException(:final statusCode?) => statusCode >= 400 && statusCode < 500,
+    RcApiException() => false,
+    RcForbiddenException() ||
+    RcUnauthorizedException() ||
+    RcRateLimitedException() ||
+    RcTwoFactorRequiredException() ||
+    RcNotAServerException() => true,
+  };
+
+  /// Wiadomość z plikiem [uploaded] w zmianach pokoju; null, gdy jej nie ma. Rzuca
+  /// [RcException], gdy nie wiadomo (błąd albo zmian więcej niż [maxSearchPages] stron).
   ///
   /// Od czasu serwera z odpowiedzi `rooms.media` (minus 2 s zapasu); gdy go nie ma (web nie
-  /// udostępnia nagłówka `Date`), od najstarszej z najnowszych wiadomości pokoju. Zmiany pokoju
-  /// obejmują też odpowiedzi w wątkach.
-  Future<Message?> _findMessage(UploadTask task, UploadedFile uploaded) async {
-    var cursor = await _searchStart(task.rid, uploaded);
+  /// udostępnia nagłówka `Date`), od [from] policzonego przed potwierdzeniem albo od najstarszej
+  /// z najnowszych wiadomości pokoju. Zmiany pokoju obejmują też odpowiedzi w wątkach.
+  Future<Message?> _findMessage(
+    UploadTask task,
+    UploadedFile uploaded, [
+    String? from,
+  ]) async {
+    var cursor = uploaded.serverTime == null && from != null
+        ? from
+        : await _searchStart(task.rid, uploaded);
     for (var page = 0; page < maxSearchPages; page++) {
       final changes = await _api.updatedMessages(task.rid, cursor: cursor);
       for (final message in changes.updated) {
@@ -399,7 +455,9 @@ class UploadManager {
       if (next == null || next == cursor) return null;
       cursor = next;
     }
-    return null;
+    throw const RcApiException(
+      'chat.syncMessages: wiadomości z plikiem nie ma w $maxSearchPages stronach zmian',
+    );
   }
 
   Future<String> _searchStart(String rid, UploadedFile uploaded) async {
@@ -424,10 +482,19 @@ final class _Entry {
   _Entry(this.task, this.source);
 
   UploadTask task;
-  final MediaSource source;
+
+  /// Treść do wysłania; null, gdy zadanie już jej nie potrzebuje (wysłane albo odrzucone).
+  MediaSource? source;
 
   /// Plik już na serwerze, jeszcze bez potwierdzonej wiadomości.
   UploadedFile? uploaded;
+
+  /// Potwierdzenie [uploaded] mogło się udać (stan niepewny, także po przerwaniu jego ponowienia):
+  /// ponowienie najpierw szuka wiadomości i nie wysyła pliku od nowa.
+  bool unsure = false;
+
+  /// Początek szukania wiadomości bez czasu serwera, policzony przed potwierdzeniem.
+  String? searchFrom;
   RcCancelToken? cancel;
 
   /// Kolejne przetworzenie to ponowienie przez użytkownika.

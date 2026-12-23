@@ -117,6 +117,97 @@ void main() {
     });
   });
 
+  group('MediaLoader: przerwanie, ważność, za duży plik', () {
+    test('za duży: treść nie jest doczytywana, tylko porzucana', () async {
+      final url = urls.file('/file-upload/F/ogromny.gif')!;
+      var cancelled = false;
+      var listened = false;
+      final body = StreamController<List<int>>(
+        onListen: () => listened = true,
+        onCancel: () => cancelled = true,
+      );
+      final big = _StreamClient(
+        (_) => MediaResponse(body: body.stream, length: 300 * 1024 * 1024),
+      );
+      final loader = MediaLoader(
+        accountKey: 'a',
+        client: big,
+        cache: cache,
+        maxBytes: 1000,
+      );
+      await expectLater(loader.load(url), throwsA(isA<MediaTooLarge>()));
+      await Future<void>.delayed(Duration.zero);
+      expect(listened, isTrue);
+      // `drain` słuchałby do końca (300 MB) bez przerwania.
+      expect(cancelled, isTrue);
+    });
+
+    test('close przerywa trwające pobranie i nic nie zapisuje', () async {
+      final url = urls.file('/file-upload/F/a.png')!;
+      client
+        ..serve(url, FakeMedia(tinyPng))
+        ..gate = Completer<void>();
+      final loading = loader.load(url);
+      final withCancel = loader.load(url, cancel: RcCancelToken());
+      await Future<void>.delayed(Duration.zero);
+      loader.close();
+      client.gate!.complete();
+      await expectLater(loading, throwsA(isA<RcCancelledException>()));
+      await expectLater(withCancel, throwsA(isA<RcCancelledException>()));
+      expect(await cache.read(ServerMediaUrls.cacheKey(url)), isNull);
+      await expectLater(loader.load(url), throwsA(isA<RcCancelledException>()));
+    });
+
+    test('awatar bez etag jest pobierany od nowa po czasie ważności', () async {
+      var now = DateTime(2026, 12, 23, 12);
+      final loader = MediaLoader(
+        accountKey: 'a',
+        client: client,
+        cache: cache,
+        now: () => now,
+      );
+      final noEtag = urls.userAvatar('bob', devicePixels: 64);
+      final withEtag = urls.userAvatar('bob', devicePixels: 64, etag: 'E1');
+      client
+        ..serve(noEtag, FakeMedia.svg())
+        ..serve(withEtag, FakeMedia(tinyPng));
+      await expectLater(
+        loader.load(noEtag, kind: ServerImageKind.avatar),
+        throwsA(isA<AvatarPhotoMissing>()),
+      );
+      await loader.load(withEtag, kind: ServerImageKind.avatar);
+      expect(client.requests, hasLength(2));
+
+      // W czasie ważności z pamięci.
+      now = now.add(const Duration(minutes: 30));
+      await expectLater(
+        loader.load(noEtag, kind: ServerImageKind.avatar),
+        throwsA(isA<AvatarPhotoMissing>()),
+      );
+      expect(client.requests, hasLength(2));
+
+      // Po czasie ważności od nowa: B ustawił zdjęcie.
+      now = now.add(const Duration(hours: 1));
+      client.serve(noEtag, FakeMedia(tinyPng));
+      expect(
+        (await loader.load(noEtag, kind: ServerImageKind.avatar)).bytes,
+        tinyPng,
+      );
+      // Adres z etag i załącznik się nie zmieniają.
+      await loader.load(withEtag, kind: ServerImageKind.avatar);
+      expect(client.requests, hasLength(3));
+
+      // Bez sieci zostaje starsza wersja.
+      now = now.add(const Duration(hours: 2));
+      client.serve(noEtag, const RcNetworkException('brak sieci'));
+      expect(
+        (await loader.load(noEtag, kind: ServerImageKind.avatar)).bytes,
+        tinyPng,
+      );
+      expect(client.requests, hasLength(4));
+    });
+  });
+
   group('ServerImage', () {
     test('równość: konto i adres bez tokenu', () {
       final other = MediaLoader(
@@ -138,6 +229,38 @@ void main() {
         ServerImage(loader, withToken).toString(),
         isNot(contains('rc_token')),
       );
+    });
+
+    testWidgets('błąd nie zostaje w pamięci obrazów Fluttera', (tester) async {
+      final url = urls.file('/file-upload/F/a.png')!;
+      client.serve(url, const RcNetworkException('brak sieci'));
+      Future<Object?> resolve() async {
+        final done = Completer<Object?>();
+        ServerImage(loader, url)
+            .resolve(ImageConfiguration.empty)
+            .addListener(
+              ImageStreamListener(
+                (image, _) => done.complete(image),
+                onError: (error, _) => done.complete(error),
+              ),
+            );
+        return done.future;
+      }
+
+      await tester.runAsync(() async {
+        expect(await resolve(), isA<RcNetworkException>());
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        expect(
+          PaintingBinding.instance.imageCache.containsKey(
+            ServerImage(loader, url),
+          ),
+          isFalse,
+        );
+        // Sieć wróciła: ten sam klucz pobiera od nowa.
+        client.serve(url, FakeMedia(tinyPng));
+        expect(await resolve(), isA<ImageInfo>());
+      });
+      expect(client.requests, hasLength(2));
     });
 
     testWidgets('zdjęcie się rysuje, brak zdjęcia daje errorBuilder', (
@@ -296,9 +419,40 @@ void main() {
         downloadToFile(client, url, second),
         throwsA(isA<RcForbiddenException>()),
       );
+
+      // Zła ścieżka: błąd od razu (a nie nieobsłużony błąd w strefie i czekanie bez końca),
+      // także gdy treść przychodzi z sieci po chwili.
+      var cancelled = false;
+      final slow = StreamController<List<int>>(
+        onCancel: () => cancelled = true,
+      );
+      Timer(const Duration(milliseconds: 50), () => slow.add([1, 2, 3]));
+      await expectLater(
+        downloadToFile(
+          _StreamClient((_) => MediaResponse(body: slow.stream)),
+          url,
+          '${dir.path}/brak/katalogu/plik.pdf',
+        ).timeout(const Duration(seconds: 5)),
+        throwsA(isA<FileSystemException>()),
+      );
+      expect(cancelled, isTrue);
       expect(dir.listSync().map((e) => e.uri.pathSegments.last), [
         'raport.pdf',
       ]);
     });
   });
+}
+
+/// Klient z odpowiedzią budowaną przez test (np. strumień kontrolowany przez test).
+final class _StreamClient implements RcMediaClient {
+  _StreamClient(this.respond);
+
+  final MediaResponse Function(Uri url) respond;
+
+  @override
+  bool isTrusted(Uri url) => true;
+
+  @override
+  Future<MediaResponse> open(Uri url, {RcCancelToken? cancel}) async =>
+      respond(url);
 }
