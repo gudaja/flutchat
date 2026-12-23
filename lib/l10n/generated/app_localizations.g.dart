@@ -239,6 +239,12 @@ abstract class AppLocalizations {
   /// **'Sesja wygasła. Zaloguj się ponownie.'**
   String get loginSessionExpired;
 
+  /// No description provided for @loginE2eKeysReset.
+  ///
+  /// In pl, this message translates to:
+  /// **'Klucze szyfrowania zostały zresetowane, a serwer wylogował wszystkie sesje konta. Zaloguj się ponownie.'**
+  String get loginE2eKeysReset;
+
   /// No description provided for @twoFactorTitle.
   ///
   /// In pl, this message translates to:

@@ -126,6 +126,9 @@ final class Account {
   E2eeCubit? get e2ee =>
       _e2ee ??= _openE2ee == null ? null : _create<E2eeCubit>(_openE2ee);
 
+  /// Klucze E2EE zresetowano w tej sesji: serwer wylogował wtedy wszystkie sesje konta.
+  bool get e2eKeysWereReset => _e2ee?.keysWereReset ?? false;
+
   OwnUser? _me;
 
   /// Imię, nazwa i awatar zalogowanego użytkownika na bieżąco; [session] ma je z logowania.

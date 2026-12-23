@@ -87,6 +87,10 @@ class AppLocalizationsPl extends AppLocalizations {
   String get loginSessionExpired => 'Sesja wygasła. Zaloguj się ponownie.';
 
   @override
+  String get loginE2eKeysReset =>
+      'Klucze szyfrowania zostały zresetowane, a serwer wylogował wszystkie sesje konta. Zaloguj się ponownie.';
+
+  @override
   String get twoFactorTitle => 'Weryfikacja dwuetapowa';
 
   @override

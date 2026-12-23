@@ -113,9 +113,13 @@ class FakeE2eeCubit extends Cubit<E2eeStatus> implements E2eeCubit {
           twoFactor: challenge,
         );
       }
+      keysWereReset = true;
       return _with(state: E2eState.notStarted);
     });
   }
+
+  @override
+  bool keysWereReset = false;
 
   @override
   Future<void> retry() => _run('retry', () => _with(state: E2eState.ready));

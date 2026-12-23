@@ -162,10 +162,17 @@ class E2eeCubit extends Cubit<E2eeStatus> {
 
   /// Usuwa klucze użytkownika na serwerze i tworzy nowe. Wiadomości zaszyfrowane starymi
   /// kluczami zostają nieczytelne. [twoFactor]: kod po [E2eeFailure.twoFactorRequired].
+  ///
+  /// Serwer przy tym wylogowuje wszystkie sesje konta, więc zwykle zaraz potem przychodzi
+  /// odrzucenie tokenu; [keysWereReset] mówi, skąd się wzięło (NAP-25).
   Future<void> resetKeys({TwoFactorCode? twoFactor}) => _run(() async {
     await _client.resetKeys(twoFactor: twoFactor);
+    keysWereReset = true;
     await _client.start();
   });
+
+  /// Klucze konta zresetowano w tej sesji ([resetKeys]).
+  bool keysWereReset = false;
 
   /// Ponowny start po błędzie ([E2eState.error]).
   Future<void> retry() => _run(_client.start);

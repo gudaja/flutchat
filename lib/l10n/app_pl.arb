@@ -28,6 +28,7 @@
   "loginSubmit": "Zaloguj",
   "loginSigningIn": "Logowanie…",
   "loginSessionExpired": "Sesja wygasła. Zaloguj się ponownie.",
+  "loginE2eKeysReset": "Klucze szyfrowania zostały zresetowane, a serwer wylogował wszystkie sesje konta. Zaloguj się ponownie.",
 
   "twoFactorTitle": "Weryfikacja dwuetapowa",
   "twoFactorTotp": "Wpisz kod z aplikacji uwierzytelniającej.",

@@ -7,6 +7,7 @@ import 'package:flutchat/src/app/app.dart';
 import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/catalog/catalog_page.dart';
 import 'package:flutchat/src/directory/new_chat_dialog.dart';
+import 'package:flutchat/src/e2ee/e2ee_cubit.dart';
 import 'package:flutchat/src/external_login/external_login_factory.dart';
 import 'package:flutchat/src/links/link_hub.dart';
 import 'package:flutchat/src/links/link_source.dart';
@@ -23,9 +24,11 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:rc_core/rc_core.dart';
+import 'package:rc_e2ee/rc_e2ee.dart';
 import 'package:rc_ui/rc_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../e2ee/e2ee_fakes.dart';
 import '../helpers/external_login_fakes.dart';
 import '../helpers/fakes.dart';
 import '../helpers/notification_fakes.dart';
@@ -1003,6 +1006,27 @@ void main() {
           .text,
       'anna',
     );
+  });
+
+  testWidgets('reset kluczy E2EE wylogowuje: komunikat o resecie (NAP-25)', (
+    tester,
+  ) async {
+    stubServer();
+    final e2ee = FakeE2eeCubit(const E2eeStatus(state: E2eState.ready));
+    accounts.e2ee = () => e2ee;
+    store = MemorySessionStore([testSession()]);
+    await pumpApp(tester);
+
+    await accounts.created.single.e2ee!.resetKeys();
+    // Serwer wylogował wszystkie sesje konta.
+    accounts.tokenRejected[testSession().accountKey]!();
+    await tester.pumpAndSettle();
+
+    expect(
+      find.textContaining('Klucze szyfrowania zostały zresetowane'),
+      findsOneWidget,
+    );
+    expect(find.text('Sesja wygasła. Zaloguj się ponownie.'), findsNothing);
   });
 
   testWidgets('wylogowanie po przywróceniu sesji: logowanie na tym serwerze', (

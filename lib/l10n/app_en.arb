@@ -28,6 +28,7 @@
   "loginSubmit": "Sign in",
   "loginSigningIn": "Signing in…",
   "loginSessionExpired": "Your session has expired. Please sign in again.",
+  "loginE2eKeysReset": "Your encryption keys were reset and the server signed out all sessions of this account. Log in again.",
 
   "twoFactorTitle": "Two-factor authentication",
   "twoFactorTotp": "Enter the code from your authenticator app.",

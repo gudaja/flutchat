@@ -88,6 +88,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Your session has expired. Please sign in again.';
 
   @override
+  String get loginE2eKeysReset =>
+      'Your encryption keys were reset and the server signed out all sessions of this account. Log in again.';
+
+  @override
   String get twoFactorTitle => 'Two-factor authentication';
 
   @override

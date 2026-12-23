@@ -33,6 +33,7 @@ final class SessionState {
     this.rejected,
     this.persistent = true,
     this.failure,
+    this.keysReset = false,
   });
 
   final SessionStatus status;
@@ -47,6 +48,10 @@ final class SessionState {
   final bool persistent;
   final SessionFailure? failure;
 
+  /// Token odrzucony po resecie kluczy E2EE w tej sesji (serwer wylogowuje wtedy wszystkie
+  /// sesje): ekran logowania mówi o resecie zamiast o wygaśnięciu sesji.
+  final bool keysReset;
+
   @override
   bool operator ==(Object other) =>
       other is SessionState &&
@@ -54,11 +59,12 @@ final class SessionState {
       identical(other.account, account) &&
       other.rejected == rejected &&
       other.persistent == persistent &&
-      other.failure == failure;
+      other.failure == failure &&
+      other.keysReset == keysReset;
 
   @override
   int get hashCode =>
-      Object.hash(status, account, rejected, persistent, failure);
+      Object.hash(status, account, rejected, persistent, failure, keysReset);
 
   @override
   String toString() =>
@@ -242,6 +248,7 @@ class SessionCubit extends Cubit<SessionState> {
         status: SessionStatus.tokenRejected,
         rejected: account.session,
         persistent: _persistent,
+        keysReset: account.e2eKeysWereReset,
       ),
     );
     // Przed zamknięciem konta: ponowne logowanie w tym czasie zapisze nowy token pod tym samym kluczem.
