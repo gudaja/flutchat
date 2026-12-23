@@ -297,8 +297,9 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 ### Konto i serwery
 
 - [ ] **KS-10** OAuth / SAML / CAS (webview + `credentialToken`) _(L; po: KS-02)_
+      OAuth gotowy i sprawdzony na żywo; zostały SAML i CAS (raport f11).
 - [x] **KS-11** Ustawienie username po OAuth _(S; po: KS-10)_
-- [ ] **KS-13** Certyfikaty: self-signed / klienta (mTLS) _(M; po: F-01)_
+- [x] **KS-13** Certyfikaty: self-signed / klienta (mTLS) _(M; po: F-01)_
 - [x] **KS-16** Usunięcie własnego konta _(S)_
 
 ### Lista pokoi
@@ -309,7 +310,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 ### Media i pliki
 
 - [ ] **MED-08** Nagrywanie wideo _(M; po: MED-01)_
-- [ ] **MED-11** Auto-pobieranie mediów wg sieci _(S)_
+- [x] **MED-11** Auto-pobieranie mediów wg sieci _(S)_
 
 ### Zespoły (Teams)
 
@@ -404,13 +405,13 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 - [x] **NAP-34** Web: prawy przycisk pokazuje też menu przeglądarki _(S)_
 - [x] **NAP-35** „Przejdź do najnowszych” zostaje po dojechaniu kółkiem do końca okna skoku _(S)_
 - [x] **NAP-36** Serwer czyszczący po terminie same pliki (`deleteMessageBulk` z `filesOnly`) usuwa u nas całe wiadomości zamiast podmienić załącznik na „plik usunięty” _(S)_
-- [ ] **NAP-37** Pole wiadomości: Enter zjedzony przez metodę wprowadzania GTK zmienia znaczenie następnego Shift+Enter (opis w raporcie f22) _(S)_
+- [x] **NAP-37** Pole wiadomości: Enter zjedzony przez metodę wprowadzania GTK zmienia znaczenie następnego Shift+Enter (opis w raporcie f22) _(S)_
 - [x] **NAP-38** Linux: filmy i nagrania w rozmowie tworzą odtwarzacz w głównym izolacie, więc przy braku albo zawieszeniu serwera dźwięku mogą zamrozić aplikację jak dawniej powiadomienia _(M; najważniejsze)_
 - [x] **NAP-39** Wiele kont: przełączanie i wylogowanie w trakcie wysyłki pliku, nagrywania, rozmowy wideo i pierwszej synchronizacji sprawdzone na żywo; droga powrotu, gdy wszystkie konta wygasły _(S; do KS-06)_
 - [x] **NAP-40** Po powrocie sieci ponowne połączenie trwa ok. 25 s; po starcie bez sieci znika plakietka roli przy wiadomościach _(S)_
 - [x] **NAP-41** Pasek hasła szyfrowania przy 320 px i tekście 200% zajmuje jedną trzecią okna i nie da się go zwinąć; okno wylogowania przy kilku kontach nie podaje, które konto _(S)_
 - [ ] **NAP-44** Android: powiadomienie o wiadomościach z przerwy w połączeniu w tle, otwieranie zapisanego pliku, układ od krawędzi do krawędzi na Androidzie 15+, wideo sprawdzone na telefonie, biała ikona powiadomień, drobiazgi z raportu f28 _(M)_
-- [ ] **NAP-43** Dostępność: rozmowa w drzewie dostępności Chrome, ok. 40 ogłaszanych miejsc bez własnego węzła, polskie nazwy emoji w reakcjach dla czytnika _(S; do A11Y-01)_
+- [ ] **NAP-43** Dostępność: polskie nazwy emoji w reakcjach dla czytnika (drzewo dostępności Chrome i ogłaszane miejsca gotowe, raport f29) _(S; do A11Y-01)_
 - [ ] **NAP-42** Rozmowa wideo w trakcie przełączania kont, sprawdzona na serwerze z dostawcą _(S; do CALL-01)_
 
 ### Lokalne archiwum i szukanie

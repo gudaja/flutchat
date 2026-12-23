@@ -92,6 +92,8 @@ final class MediaRelay {
       for (var hop = 0; ; hop++) {
         final outgoing = await http.openUrl(request.method, url);
         outgoing.followRedirects = false;
+        // Bez gzip: klient rozpakowałby treść, a długość i zakresy dotyczą skompresowanej.
+        outgoing.headers.set(HttpHeaders.acceptEncodingHeader, 'identity');
         final sameTarget =
             url.scheme == entry.target.scheme &&
             url.host == entry.target.host &&
