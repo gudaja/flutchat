@@ -179,22 +179,6 @@ class E2eeRoomGate extends StatefulWidget {
 }
 
 class _E2eeRoomGateState extends State<E2eeRoomGate> {
-  Stream<E2eRoomState?>? _room;
-
-  @override
-  void initState() {
-    super.initState();
-    _room = widget.cubit?.watchRoom(widget.rid);
-  }
-
-  @override
-  void didUpdateWidget(E2eeRoomGate oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.cubit != widget.cubit || oldWidget.rid != widget.rid) {
-      _room = widget.cubit?.watchRoom(widget.rid);
-    }
-  }
-
   Future<void> _requestKey(E2eeCubit cubit) async {
     await cubit.requestRoomKey(widget.rid);
     if (!mounted) return;
@@ -224,14 +208,15 @@ class _E2eeRoomGateState extends State<E2eeRoomGate> {
     return BlocBuilder<E2eeCubit, E2eeStatus>(
       bloc: cubit,
       buildWhen: (previous, current) => previous.state != current.state,
-      builder: (context, status) => StreamBuilder<E2eRoomState?>(
-        stream: _room,
-        builder: (context, room) {
+      builder: (context, status) => _RoomKeyState(
+        cubit: cubit,
+        rid: widget.rid,
+        builder: (context, roomState) {
           final block = e2eeRoomBlock(
             encrypted: encrypted,
             settings: settings,
             state: status.state,
-            roomState: room.data,
+            roomState: roomState,
           );
           if (block == null) return widget.child;
           return E2eeRoomBlockedView(
@@ -360,7 +345,7 @@ bool showE2eeUnencryptedHint({
 
 /// [showE2eeUnencryptedHint] nad polem wiadomości pokoju albo wątku. Pokój, ustawienia
 /// i edycję bierze z `RoomCubit`, `RoomListCubit` i `ComposerCubit` nad sobą.
-class E2eeUnencryptedHint extends StatefulWidget {
+class E2eeUnencryptedHint extends StatelessWidget {
   const E2eeUnencryptedHint({
     required this.cubit,
     required this.rid,
@@ -370,27 +355,6 @@ class E2eeUnencryptedHint extends StatefulWidget {
   /// Null: konto bez E2EE (nic nie pokazuje).
   final E2eeCubit? cubit;
   final String rid;
-
-  @override
-  State<E2eeUnencryptedHint> createState() => _E2eeUnencryptedHintState();
-}
-
-class _E2eeUnencryptedHintState extends State<E2eeUnencryptedHint> {
-  Stream<E2eRoomState?>? _room;
-
-  @override
-  void initState() {
-    super.initState();
-    _room = widget.cubit?.watchRoom(widget.rid);
-  }
-
-  @override
-  void didUpdateWidget(E2eeUnencryptedHint oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.cubit != widget.cubit || oldWidget.rid != widget.rid) {
-      _room = widget.cubit?.watchRoom(widget.rid);
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -406,16 +370,18 @@ class _E2eeUnencryptedHintState extends State<E2eeUnencryptedHint> {
     final editing = context.select<ComposerCubit, bool>(
       (composer) => composer.state.isEditing,
     );
-    if (widget.cubit == null || !encrypted || !e2eeEnabledOn(settings)) {
+    final cubit = this.cubit;
+    if (cubit == null || !encrypted || !e2eeEnabledOn(settings)) {
       return const SizedBox.shrink();
     }
-    return StreamBuilder<E2eRoomState?>(
-      stream: _room,
-      builder: (context, room) {
+    return _RoomKeyState(
+      cubit: cubit,
+      rid: rid,
+      builder: (context, roomState) {
         final visible = showE2eeUnencryptedHint(
           encrypted: encrypted,
           settings: settings,
-          roomState: room.data,
+          roomState: roomState,
           editing: editing,
           canPost: canPost,
         );
@@ -454,4 +420,39 @@ class _E2eeUnencryptedHintState extends State<E2eeUnencryptedHint> {
       },
     );
   }
+}
+
+/// Stan klucza pokoju z [E2eeCubit.watchRoom]. Strumienia można słuchać tylko raz, więc każde
+/// zamontowanie (np. po wyłączeniu i ponownym włączeniu szyfrowania pokoju) bierze nowy.
+class _RoomKeyState extends StatefulWidget {
+  const _RoomKeyState({
+    required this.cubit,
+    required this.rid,
+    required this.builder,
+  });
+
+  final E2eeCubit cubit;
+  final String rid;
+  final Widget Function(BuildContext context, E2eRoomState? state) builder;
+
+  @override
+  State<_RoomKeyState> createState() => _RoomKeyStateState();
+}
+
+class _RoomKeyStateState extends State<_RoomKeyState> {
+  late Stream<E2eRoomState?> _room = widget.cubit.watchRoom(widget.rid);
+
+  @override
+  void didUpdateWidget(_RoomKeyState oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.cubit != widget.cubit || oldWidget.rid != widget.rid) {
+      _room = widget.cubit.watchRoom(widget.rid);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<E2eRoomState?>(
+    stream: _room,
+    builder: (context, room) => widget.builder(context, room.data),
+  );
 }
