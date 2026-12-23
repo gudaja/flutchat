@@ -4,6 +4,10 @@ import 'package:rc_core/emoji.dart';
 const notificationTextLimit = 300;
 
 final _fence = RegExp(r'```[^\n]*\n?');
+// `||ukryte||` i blok `||\n…\n||` z parsera wiadomości RC: treść zastępujemy znakiem, żeby
+// powiadomienie nie ujawniało tego, co w rozmowie trzeba kliknąć.
+final _spoiler = RegExp(r'\|\|[\s\S]+?\|\|');
+const _spoilerMark = '░░░';
 final _rcLink = RegExp(r'<((?:https?|mailto):[^|>\s]+)\|([^>]+)>');
 final _mdLink = RegExp(r'!?\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)');
 final _tag = RegExp(r'</?[a-zA-Z][^<>]*>');
@@ -32,6 +36,7 @@ final _emphases = [
 /// a klient web pokazuje go po `stripTags`.
 String notificationPlainText(String text, {int limit = notificationTextLimit}) {
   var out = text
+      .replaceAll(_spoiler, _spoilerMark)
       .replaceAll(_fence, ' ')
       .replaceAllMapped(_rcLink, (m) => m[2]!)
       .replaceAllMapped(_mdLink, (m) => m[1]!.isEmpty ? m[2]! : m[1]!)

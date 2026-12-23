@@ -31,6 +31,15 @@ void main() {
     ),
     ('wiele wierszy w jeden', 'a\n\n  b\tc', 'a b c'),
     ('adres zostaje', 'https://x.pl/a_b_c', 'https://x.pl/a_b_c'),
+    (
+      'spoiler nie ujawnia treści',
+      'bob: zabójcą jest ||lokaj||!',
+      'bob: zabójcą jest ░░░!',
+    ),
+    ('spoiler z formatowaniem', 'a ||*tajne* :smile:|| b', 'a ░░░ b'),
+    ('spoiler blokowy', 'koniec:\n||\nlokaj\ni ogrodnik\n||', 'koniec: ░░░'),
+    ('dwa spoilery', '||x|| i ||y||', '░░░ i ░░░'),
+    ('niezamknięty spoiler zostaje', 'a || b', 'a || b'),
   ];
   for (final (name, input, expected) in rows) {
     test(name, () => expect(notificationPlainText(input), expected));
@@ -39,6 +48,11 @@ void main() {
   test('długi tekst kończy się wielokropkiem', () {
     final out = notificationPlainText('a' * 500, limit: 10);
     expect(out, 'aaaaaaaaa…');
+  });
+
+  test('spoiler na granicy ucięcia też ukryty', () {
+    final out = notificationPlainText('${'a' * 8} ||tajemnica||', limit: 15);
+    expect(out, isNot(contains('taj')));
   });
 
   test('ucinanie nie rozcina emoji', () {
