@@ -249,7 +249,7 @@ class EmojiPicker extends StatefulWidget {
   State<EmojiPicker> createState() => _EmojiPickerState();
 }
 
-// Szukanie także po nazwach emoji, wczytywanych przy pierwszej potrzebie.
+// Szukanie i etykiety komórek także po nazwach emoji, wczytywanych przy pierwszej potrzebie.
 class _EmojiPickerState extends State<EmojiPicker> with EmojiNamesListener {
   final _search = TextEditingController();
   late final _searchFocus = FocusNode(
@@ -665,7 +665,15 @@ class _CellState extends State<_Cell> {
       container: true,
       button: true,
       selected: widget.active,
-      label: glyph.code.replaceAll('_', ' '),
+      label:
+          switch (glyph) {
+            UnicodeEmojiGlyph(:final char) => EmojiNames.instance.nameOf(
+              char,
+              context.l10n.localeName,
+            ),
+            CustomEmojiGlyph() => null,
+          } ??
+          glyph.code.replaceAll('_', ' '),
       onTap: widget.onTap,
       child: MouseRegion(
         cursor: SystemMouseCursors.click,

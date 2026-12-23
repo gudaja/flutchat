@@ -817,7 +817,11 @@ void main() {
         tester.widget<TextField>(pickerField()).focusNode!.hasFocus,
         isFalse,
       );
-      await tester.tap(find.bySemanticsLabel('grinning').first);
+      // Komórka czytana nazwą emoji w języku aplikacji, nie kodem.
+      expect(find.bySemanticsLabel('grinning'), findsNothing);
+      await tester.tap(
+        find.bySemanticsLabel('szeroko uśmiechnięta twarz').first,
+      );
       await tester.pumpAndSettle();
       expect(controller(tester).text, ':grinning: ');
     });
