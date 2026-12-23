@@ -224,6 +224,19 @@ void main() {
       expect(location(), Routes.room('dm'));
     });
 
+    testWidgets('rozmowa bezpośrednia po rid (adres klienta web)', (
+      tester,
+    ) async {
+      // Klient web i odnośniki do wiadomości mają `direct/<rid>`, nie login.
+      accounts.rooms.current = [
+        general,
+        testRoom('Dola1', 'ola', type: RoomType.direct),
+      ];
+      await pump(tester, store: signedIn());
+      await open(tester, 'https://chat.example.com/direct/Dola1');
+      expect(location(), Routes.room('Dola1'));
+    });
+
     testWidgets('nieznany pokój: komunikat', (tester) async {
       await pump(tester, store: signedIn());
       await open(

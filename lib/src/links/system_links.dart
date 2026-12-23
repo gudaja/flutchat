@@ -367,9 +367,6 @@ class _SystemLinksState extends State<SystemLinks> {
   Future<String?> _findRoom(Account account, RoomDeepLink link) async {
     final name = link.name;
     if (name == null || name.isEmpty) return null;
-    if (link.kind == RoomLinkKind.direct) {
-      return account.data.rooms.openDirectMessage([name]);
-    }
     final List<RoomEntry> rooms;
     try {
       rooms = await account.data.rooms.watchRooms().first.timeout(
@@ -377,6 +374,16 @@ class _SystemLinksState extends State<SystemLinks> {
       );
     } on TimeoutException {
       return null;
+    }
+    if (link.kind == RoomLinkKind.direct) {
+      // Klient web podaje `direct/<rid>`, starsze linki login rozmówcy.
+      for (final entry in rooms) {
+        if (entry.type == RoomType.direct &&
+            (entry.rid == name || entry.subscription.name == name)) {
+          return entry.rid;
+        }
+      }
+      return account.data.rooms.openDirectMessage([name]);
     }
     // Nazwa jest unikalna wśród kanałów i grup prywatnych; typ z linku tylko podpowiada
     // (zdarzają się linki `channel/` do grup prywatnych).
