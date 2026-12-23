@@ -31,7 +31,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 
 ### Konto i serwery
 
-- [ ] **KS-01** Dodanie serwera (walidacja URL, `/api/info`, nazwa/logo workspace) _(S; po: F-07)_
+- [x] **KS-01** Dodanie serwera (walidacja URL, `/api/info`, nazwa/logo workspace) _(S; po: F-07)_
       Działa w aplikacji; zostało narysowanie logo serwera i ostrzeżenie o starej wersji (dane już są).
 - [x] **KS-02** Logowanie loginem/e-mailem i hasłem _(S; po: F-01)_
 - [ ] **KS-04** Utrzymanie sesji (bezpieczny magazyn tokenu, `resume` w DDP) _(S; po: F-02)_
@@ -47,17 +47,17 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 
 ### Konto i serwery
 
-- [ ] **KS-03** 2FA przy logowaniu (TOTP; e-mail wyłączony na serwerze) _(M; po: KS-02)_
+- [x] **KS-03** 2FA przy logowaniu (TOTP; e-mail wyłączony na serwerze) _(M; po: KS-02)_
       Gotowe na atrapach; do sprawdzenia na serwerze z kontem, które ma TOTP.
 - [x] **KS-05** Wylogowanie (tylko własny token) _(S; po: KS-02)_
 
 ### Lista pokoi
 
-- [ ] **RL-01** Lista subskrypcji z nazwą, typem (`c`, `p`, `d`, `l`), ostatnią wiadomością _(M; po: F-06)_
+- [x] **RL-01** Lista subskrypcji z nazwą, typem (`c`, `p`, `d`, `l`), ostatnią wiadomością _(M; po: F-06)_
 - [x] **RL-02** Aktualizacje w czasie rzeczywistym _(M; po: F-02)_
-- [ ] **RL-03** Liczniki: `unread`, `userMentions`, `groupMentions`, `alert`, `tunread*` _(S; po: RL-01)_
+- [x] **RL-03** Liczniki: `unread`, `userMentions`, `groupMentions`, `alert`, `tunread*` _(S; po: RL-01)_
 - [ ] **RL-07** Oznacz jako przeczytany / nieprzeczytany _(S; po: RL-01)_
-- [ ] **RL-08** Filtr/szukajka po nazwie na liście _(S; po: RL-01)_
+- [x] **RL-08** Filtr/szukajka po nazwie na liście _(S; po: RL-01)_
 - [ ] **RL-09** Nowy DM i grupowy DM _(S; po: SRCH-02)_
 - [ ] **RL-12** Awatary pokoi i użytkowników _(S; po: F-01)_
 
