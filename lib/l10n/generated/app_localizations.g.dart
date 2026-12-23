@@ -5122,6 +5122,606 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'Sprawdź połączenie z serwerem {host} i spróbuj ponownie albo wyloguj się.'**
   String firstSyncFailedBody(String host);
+
+  /// No description provided for @roomPanelTeamChannels.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kanały zespołu'**
+  String get roomPanelTeamChannels;
+
+  /// No description provided for @teamChannelsSearch.
+  ///
+  /// In pl, this message translates to:
+  /// **'Szukaj kanałów'**
+  String get teamChannelsSearch;
+
+  /// No description provided for @teamChannelsSearchClear.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wyczyść szukanie'**
+  String get teamChannelsSearchClear;
+
+  /// No description provided for @teamChannelsFilter.
+  ///
+  /// In pl, this message translates to:
+  /// **'Filtr kanałów'**
+  String get teamChannelsFilter;
+
+  /// No description provided for @teamChannelsAll.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wszystkie'**
+  String get teamChannelsAll;
+
+  /// No description provided for @teamChannelsAutoJoin.
+  ///
+  /// In pl, this message translates to:
+  /// **'Automatyczne dołączanie'**
+  String get teamChannelsAutoJoin;
+
+  /// No description provided for @teamChannelsAutoJoinTag.
+  ///
+  /// In pl, this message translates to:
+  /// **'Autodołączanie'**
+  String get teamChannelsAutoJoinTag;
+
+  /// No description provided for @teamChannelsShowing.
+  ///
+  /// In pl, this message translates to:
+  /// **'Widoczne: {count} z {total}'**
+  String teamChannelsShowing(int count, int total);
+
+  /// No description provided for @teamChannelsEmpty.
+  ///
+  /// In pl, this message translates to:
+  /// **'Brak kanałów w tym zespole'**
+  String get teamChannelsEmpty;
+
+  /// No description provided for @teamChannelsLoadFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się wczytać kanałów zespołu'**
+  String get teamChannelsLoadFailed;
+
+  /// No description provided for @teamChannelsAddExisting.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dodaj istniejące'**
+  String get teamChannelsAddExisting;
+
+  /// No description provided for @teamChannelsCreate.
+  ///
+  /// In pl, this message translates to:
+  /// **'Utwórz nowy'**
+  String get teamChannelsCreate;
+
+  /// No description provided for @teamChannelsActions.
+  ///
+  /// In pl, this message translates to:
+  /// **'Akcje kanału {name}'**
+  String teamChannelsActions(String name);
+
+  /// No description provided for @teamChannelPublic.
+  ///
+  /// In pl, this message translates to:
+  /// **'kanał publiczny'**
+  String get teamChannelPublic;
+
+  /// No description provided for @teamChannelPrivate.
+  ///
+  /// In pl, this message translates to:
+  /// **'kanał prywatny'**
+  String get teamChannelPrivate;
+
+  /// No description provided for @teamChannelsRemove.
+  ///
+  /// In pl, this message translates to:
+  /// **'Usuń z zespołu'**
+  String get teamChannelsRemove;
+
+  /// No description provided for @teamChannelsRemoveTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Usunąć kanał z zespołu?'**
+  String get teamChannelsRemoveTitle;
+
+  /// No description provided for @teamChannelsRemoveBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kanał {name} wróci do przestrzeni roboczej i nie zostanie usunięty.'**
+  String teamChannelsRemoveBody(String name);
+
+  /// No description provided for @teamChannelsDelete.
+  ///
+  /// In pl, this message translates to:
+  /// **'Usuń kanał'**
+  String get teamChannelsDelete;
+
+  /// No description provided for @teamChannelsDeleteTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Usunąć kanał?'**
+  String get teamChannelsDeleteTitle;
+
+  /// No description provided for @teamChannelsDeleteBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kanał {name} i wszystkie jego wiadomości zostaną usunięte. Tego nie da się cofnąć.'**
+  String teamChannelsDeleteBody(String name);
+
+  /// No description provided for @teamChannelsRemoved.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kanał {name} usunięty z zespołu'**
+  String teamChannelsRemoved(String name);
+
+  /// No description provided for @teamChannelsDeleted.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kanał {name} został usunięty'**
+  String teamChannelsDeleted(String name);
+
+  /// No description provided for @teamChannelsAutoJoinOn.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nowi członkowie zespołu dołączą do {name} automatycznie'**
+  String teamChannelsAutoJoinOn(String name);
+
+  /// No description provided for @teamChannelsAutoJoinOff.
+  ///
+  /// In pl, this message translates to:
+  /// **'Automatyczne dołączanie do {name} wyłączone'**
+  String teamChannelsAutoJoinOff(String name);
+
+  /// No description provided for @teamChannelsAdded.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kanały zostały dodane'**
+  String get teamChannelsAdded;
+
+  /// No description provided for @teamChannelsCreated.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kanał został utworzony w zespole'**
+  String get teamChannelsCreated;
+
+  /// No description provided for @teamAddExistingTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dodaj istniejące kanały'**
+  String get teamAddExistingTitle;
+
+  /// No description provided for @teamAddExistingLabel.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kanały'**
+  String get teamAddExistingLabel;
+
+  /// No description provided for @teamAddExistingHint.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nazwa kanału, którego jesteś właścicielem'**
+  String get teamAddExistingHint;
+
+  /// No description provided for @teamAddExistingNone.
+  ///
+  /// In pl, this message translates to:
+  /// **'Brak pasujących kanałów'**
+  String get teamAddExistingNone;
+
+  /// No description provided for @teamAddExistingAdd.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dodaj'**
+  String get teamAddExistingAdd;
+
+  /// No description provided for @teamAddExistingUnselect.
+  ///
+  /// In pl, this message translates to:
+  /// **'Usuń {name} z wybranych'**
+  String teamAddExistingUnselect(String name);
+
+  /// No description provided for @teamErrorLastOwner.
+  ///
+  /// In pl, this message translates to:
+  /// **'Jesteś ostatnim właścicielem zespołu. Wyznacz innego właściciela, zanim go opuścisz.'**
+  String get teamErrorLastOwner;
+
+  /// No description provided for @teamErrorLastOwnerMember.
+  ///
+  /// In pl, this message translates to:
+  /// **'To ostatni właściciel zespołu. Najpierw wyznacz innego właściciela.'**
+  String get teamErrorLastOwnerMember;
+
+  /// No description provided for @teamErrorAlreadyInTeam.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ten kanał jest już w zespole'**
+  String get teamErrorAlreadyInTeam;
+
+  /// No description provided for @teamErrorNoOwnerChannel.
+  ///
+  /// In pl, this message translates to:
+  /// **'Tylko właściciele mogą dodać ten kanał do zespołu'**
+  String get teamErrorNoOwnerChannel;
+
+  /// No description provided for @teamErrorNotFound.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ten zespół już nie istnieje'**
+  String get teamErrorNotFound;
+
+  /// No description provided for @teamErrorPrivate.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ten zespół jest prywatny i nie należysz do niego'**
+  String get teamErrorPrivate;
+
+  /// No description provided for @teamParentLink.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przejdź do zespołu {name}'**
+  String teamParentLink(String name);
+
+  /// No description provided for @roomInfoViewChannels.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wyświetl kanały'**
+  String get roomInfoViewChannels;
+
+  /// No description provided for @roomInfoConvertToTeam.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zamień w zespół'**
+  String get roomInfoConvertToTeam;
+
+  /// No description provided for @roomInfoConvertToTeamBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zamieniasz ten kanał w zespół. Wszyscy członkowie zostaną zachowani.'**
+  String get roomInfoConvertToTeamBody;
+
+  /// No description provided for @roomInfoConvertedToTeam.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kanał zamieniony w zespół'**
+  String get roomInfoConvertedToTeam;
+
+  /// No description provided for @roomInfoMoveToTeam.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przenieś do zespołu'**
+  String get roomInfoMoveToTeam;
+
+  /// No description provided for @roomInfoConvertToChannel.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zamień w kanał'**
+  String get roomInfoConvertToChannel;
+
+  /// No description provided for @teamConfirmTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Potwierdzenie'**
+  String get teamConfirmTitle;
+
+  /// No description provided for @teamContinue.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dalej'**
+  String get teamContinue;
+
+  /// No description provided for @teamBack.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wstecz'**
+  String get teamBack;
+
+  /// No description provided for @teamYes.
+  ///
+  /// In pl, this message translates to:
+  /// **'Tak'**
+  String get teamYes;
+
+  /// No description provided for @teamMoveTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wybierz zespół'**
+  String get teamMoveTitle;
+
+  /// No description provided for @teamMoveDescription1.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kanał przeniesiony do zespołu trafia do kontekstu zespołu. Jego członkowie spoza zespołu zachowają dostęp do kanału, ale nie zostaną członkami zespołu.'**
+  String get teamMoveDescription1;
+
+  /// No description provided for @teamMoveDescription2.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kanałem nadal zarządzają jego właściciele.'**
+  String get teamMoveDescription2;
+
+  /// No description provided for @teamMoveDescription3.
+  ///
+  /// In pl, this message translates to:
+  /// **'Członkowie zespołu, nawet jego właściciele, nie widzą treści kanału, jeśli do niego nie należą.'**
+  String get teamMoveDescription3;
+
+  /// No description provided for @teamMoveDescription4.
+  ///
+  /// In pl, this message translates to:
+  /// **'Właściciel zespołu będzie mógł usuwać członków z kanału.'**
+  String get teamMoveDescription4;
+
+  /// No description provided for @teamMoveTeamLabel.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zespół'**
+  String get teamMoveTeamLabel;
+
+  /// No description provided for @teamMoveSearchHint.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nazwa zespołu'**
+  String get teamMoveSearchHint;
+
+  /// No description provided for @teamMoveNone.
+  ///
+  /// In pl, this message translates to:
+  /// **'Brak pasujących zespołów'**
+  String get teamMoveNone;
+
+  /// No description provided for @teamMoveConfirmBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Czy po przeczytaniu powyższych informacji przenieść kanał do zespołu {name}?'**
+  String teamMoveConfirmBody(String name);
+
+  /// No description provided for @teamMoved.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kanał przeniesiony do zespołu'**
+  String get teamMoved;
+
+  /// No description provided for @teamChannelName.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nazwa kanału'**
+  String get teamChannelName;
+
+  /// No description provided for @teamJoinedAt.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dołączono'**
+  String get teamJoinedAt;
+
+  /// No description provided for @teamMembersCount.
+  ///
+  /// In pl, this message translates to:
+  /// **'Członkowie'**
+  String get teamMembersCount;
+
+  /// No description provided for @teamSelectAll.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zaznacz wszystkie'**
+  String get teamSelectAll;
+
+  /// No description provided for @teamChannelLastOwner.
+  ///
+  /// In pl, this message translates to:
+  /// **'Jesteś ostatnim właścicielem tego kanału. Po opuszczeniu zespołu kanał zostanie w zespole, a ty zarządzasz nim spoza zespołu.'**
+  String get teamChannelLastOwner;
+
+  /// No description provided for @teamMemberLastOwner.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ta osoba jest ostatnim właścicielem tego kanału.'**
+  String get teamMemberLastOwner;
+
+  /// No description provided for @teamLeaveTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Opuść zespół'**
+  String get teamLeaveTitle;
+
+  /// No description provided for @teamLeaveChooseBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wybierz kanały zespołu, które chcesz opuścić.'**
+  String get teamLeaveChooseBody;
+
+  /// No description provided for @teamLeaveConfirmBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Opuszczasz ten zespół.'**
+  String get teamLeaveConfirmBody;
+
+  /// No description provided for @teamLeave.
+  ///
+  /// In pl, this message translates to:
+  /// **'Opuść'**
+  String get teamLeave;
+
+  /// No description provided for @teamLeft.
+  ///
+  /// In pl, this message translates to:
+  /// **'Opuszczono zespół'**
+  String get teamLeft;
+
+  /// No description provided for @teamConvertTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zamiana zespołu w kanał'**
+  String get teamConvertTitle;
+
+  /// No description provided for @teamConvertChooseBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zaznacz kanały zespołu, które chcesz usunąć. Niezaznaczone wrócą do przestrzeni roboczej, a publiczne pozostaną widoczne dla wszystkich.'**
+  String get teamConvertChooseBody;
+
+  /// No description provided for @teamConvertConfirmBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zamieniasz ten zespół w kanał.'**
+  String get teamConvertConfirmBody;
+
+  /// No description provided for @teamConvert.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zamień'**
+  String get teamConvert;
+
+  /// No description provided for @teamConverted.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zespół zamieniony w kanał'**
+  String get teamConverted;
+
+  /// No description provided for @teamDeleteChooseTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'A co z kanałami?'**
+  String get teamDeleteChooseTitle;
+
+  /// No description provided for @teamDeleteChooseWarning.
+  ///
+  /// In pl, this message translates to:
+  /// **'Tego nie da się cofnąć.'**
+  String get teamDeleteChooseWarning;
+
+  /// No description provided for @teamDeleteChooseBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Po usunięciu zespołu znikną cała jego treść i ustawienia. Zaznacz kanały, które chcesz usunąć; pozostałe wrócą do przestrzeni roboczej, a publiczne pozostaną widoczne dla wszystkich.'**
+  String get teamDeleteChooseBody;
+
+  /// No description provided for @teamDeleteConfirmBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zespół {name} i wszystkie jego wiadomości zostaną usunięte. Tego nie da się cofnąć.'**
+  String teamDeleteConfirmBody(String name);
+
+  /// No description provided for @teamDeletedChannels.
+  ///
+  /// In pl, this message translates to:
+  /// **'Te kanały zostaną usunięte:'**
+  String get teamDeletedChannels;
+
+  /// No description provided for @teamKeptChannels.
+  ///
+  /// In pl, this message translates to:
+  /// **'Te kanały wrócą do przestrzeni roboczej:'**
+  String get teamKeptChannels;
+
+  /// No description provided for @teamDeleteConfirm.
+  ///
+  /// In pl, this message translates to:
+  /// **'Tak, usuń'**
+  String get teamDeleteConfirm;
+
+  /// No description provided for @teamDeleted.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zespół został usunięty'**
+  String get teamDeleted;
+
+  /// No description provided for @teamChannelsLoading.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wczytywanie kanałów zespołu…'**
+  String get teamChannelsLoading;
+
+  /// No description provided for @memberRemoveFromTeam.
+  ///
+  /// In pl, this message translates to:
+  /// **'Usuń z zespołu'**
+  String get memberRemoveFromTeam;
+
+  /// No description provided for @teamRemoveMemberTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Usuwanie członka'**
+  String get teamRemoveMemberTitle;
+
+  /// No description provided for @teamRemoveMemberChooseBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wybierz kanały, z których użytkownik ma zostać usunięty.'**
+  String get teamRemoveMemberChooseBody;
+
+  /// No description provided for @teamRemoveMemberConfirmBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Usuwasz {name} z tego zespołu.'**
+  String teamRemoveMemberConfirmBody(String name);
+
+  /// No description provided for @teamRemove.
+  ///
+  /// In pl, this message translates to:
+  /// **'Usuń'**
+  String get teamRemove;
+
+  /// No description provided for @teamMemberRemoved.
+  ///
+  /// In pl, this message translates to:
+  /// **'Użytkownik został usunięty z zespołu'**
+  String get teamMemberRemoved;
+
+  /// No description provided for @roomInviteTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zaproszenie do rozmowy'**
+  String get roomInviteTitle;
+
+  /// No description provided for @roomInviteBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Masz zaproszenie do rozmowy od'**
+  String get roomInviteBody;
+
+  /// No description provided for @roomInviteAccept.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przyjmij'**
+  String get roomInviteAccept;
+
+  /// No description provided for @roomInviteReject.
+  ///
+  /// In pl, this message translates to:
+  /// **'Odrzuć'**
+  String get roomInviteReject;
+
+  /// No description provided for @roomInviteRejectTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Odrzucić zaproszenie?'**
+  String get roomInviteRejectTitle;
+
+  /// No description provided for @roomInviteRejectDmBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Odrzucasz zaproszenie do rozmowy z {user}. Tego nie da się cofnąć.'**
+  String roomInviteRejectDmBody(String user);
+
+  /// No description provided for @roomInviteRejectRoomBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Odrzucasz zaproszenie od {user} do {room}. Tego nie da się cofnąć.'**
+  String roomInviteRejectRoomBody(String user, String room);
+
+  /// No description provided for @roomInviteFrom.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zaproszenie od {user}'**
+  String roomInviteFrom(String user);
+
+  /// No description provided for @roomInvited.
+  ///
+  /// In pl, this message translates to:
+  /// **'zaproszenie'**
+  String get roomInvited;
 }
 
 class _AppLocalizationsDelegate

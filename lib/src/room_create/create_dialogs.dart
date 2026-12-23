@@ -108,11 +108,22 @@ Future<void> showCreate(BuildContext context, CreateKind kind) async {
 
 /// Okno „Utwórz kanał” albo „Utwórz zespół” (`CreateChannelModal`, `CreateTeamModal`):
 /// nazwa sprawdzana na bieżąco, temat, osoby, prywatność i ustawienia zaawansowane.
+///
+/// Z [teamId] to „Utwórz nowy” z panelu kanałów zespołu: kanał powstaje w zespole, a typ
+/// zależy od uprawnień w głównym pokoju zespołu ([teamRoles]: moje role w nim).
 class CreateRoomDialog extends StatefulWidget {
-  const CreateRoomDialog({required this.account, this.team = false, super.key});
+  const CreateRoomDialog({
+    required this.account,
+    this.team = false,
+    this.teamId,
+    this.teamRoles = const [],
+    super.key,
+  });
 
   final Account account;
   final bool team;
+  final String? teamId;
+  final List<String> teamRoles;
 
   @override
   State<CreateRoomDialog> createState() => _CreateRoomDialogState();
@@ -125,6 +136,8 @@ class _CreateRoomDialogState extends State<CreateRoomDialog> {
     permissions: widget.account.permissions,
     settingsChanges: widget.account.data.watchSettings(),
     team: widget.team,
+    teamId: widget.teamId,
+    teamRoles: widget.teamRoles,
   );
   late final UserPickerCubit _picker = UserPickerCubit(
     rest: widget.account.api,

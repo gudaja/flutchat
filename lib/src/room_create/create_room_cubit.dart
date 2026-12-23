@@ -167,6 +167,8 @@ class CreateRoomCubit extends Cubit<CreateRoomState> {
     Stream<ServerSettings>? settingsChanges,
     this.checkDelay = const Duration(milliseconds: 400),
     bool team = false,
+    this.teamId,
+    List<String>? teamRoles,
   }) : _settings = settings,
        super(
          _initial(
@@ -174,6 +176,7 @@ class CreateRoomCubit extends Cubit<CreateRoomState> {
              me: me,
              permissions: permissions?.state ?? Permissions.unknown,
              settings: RoomAdminSettings.from(settings),
+             teamRoles: teamId == null ? null : (teamRoles ?? const []),
            ),
            team: team,
          ),
@@ -196,6 +199,11 @@ class CreateRoomCubit extends Cubit<CreateRoomState> {
   );
 
   final Duration checkDelay;
+
+  /// Zespół, w którym powstaje kanał (`extraData.teamId`); null: zwykły pokój. Typ według
+  /// `create-team-channel` / `create-team-group` w głównym pokoju zespołu ([CreateRoomRules]
+  /// z rolami w nim).
+  final String? teamId;
   final RoomOperations _operations;
   ServerSettings _settings;
   final _subscriptions = <StreamSubscription<Object?>>[];
@@ -207,6 +215,7 @@ class CreateRoomCubit extends Cubit<CreateRoomState> {
       me: state.rules.me,
       permissions: permissions,
       settings: state.rules.settings,
+      teamRoles: state.rules.teamRoles,
     );
     var private = state.private;
     if (!state.team &&
@@ -229,6 +238,7 @@ class CreateRoomCubit extends Cubit<CreateRoomState> {
       me: state.rules.me,
       permissions: state.rules.permissions,
       settings: RoomAdminSettings.from(settings),
+      teamRoles: state.rules.teamRoles,
     );
     emit(
       state.copyWith(
@@ -328,6 +338,7 @@ class CreateRoomCubit extends Cubit<CreateRoomState> {
       encrypted: state.encrypted,
       topic: state.topic.trim().isEmpty ? null : state.topic.trim(),
       team: state.team,
+      teamId: teamId,
       members: [
         for (final m in state.members)
           if (m.username != null) m.username!,

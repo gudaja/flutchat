@@ -3075,4 +3075,351 @@ class AppLocalizationsPl extends AppLocalizations {
   String firstSyncFailedBody(String host) {
     return 'Sprawdź połączenie z serwerem $host i spróbuj ponownie albo wyloguj się.';
   }
+
+  @override
+  String get roomPanelTeamChannels => 'Kanały zespołu';
+
+  @override
+  String get teamChannelsSearch => 'Szukaj kanałów';
+
+  @override
+  String get teamChannelsSearchClear => 'Wyczyść szukanie';
+
+  @override
+  String get teamChannelsFilter => 'Filtr kanałów';
+
+  @override
+  String get teamChannelsAll => 'Wszystkie';
+
+  @override
+  String get teamChannelsAutoJoin => 'Automatyczne dołączanie';
+
+  @override
+  String get teamChannelsAutoJoinTag => 'Autodołączanie';
+
+  @override
+  String teamChannelsShowing(int count, int total) {
+    return 'Widoczne: $count z $total';
+  }
+
+  @override
+  String get teamChannelsEmpty => 'Brak kanałów w tym zespole';
+
+  @override
+  String get teamChannelsLoadFailed => 'Nie udało się wczytać kanałów zespołu';
+
+  @override
+  String get teamChannelsAddExisting => 'Dodaj istniejące';
+
+  @override
+  String get teamChannelsCreate => 'Utwórz nowy';
+
+  @override
+  String teamChannelsActions(String name) {
+    return 'Akcje kanału $name';
+  }
+
+  @override
+  String get teamChannelPublic => 'kanał publiczny';
+
+  @override
+  String get teamChannelPrivate => 'kanał prywatny';
+
+  @override
+  String get teamChannelsRemove => 'Usuń z zespołu';
+
+  @override
+  String get teamChannelsRemoveTitle => 'Usunąć kanał z zespołu?';
+
+  @override
+  String teamChannelsRemoveBody(String name) {
+    return 'Kanał $name wróci do przestrzeni roboczej i nie zostanie usunięty.';
+  }
+
+  @override
+  String get teamChannelsDelete => 'Usuń kanał';
+
+  @override
+  String get teamChannelsDeleteTitle => 'Usunąć kanał?';
+
+  @override
+  String teamChannelsDeleteBody(String name) {
+    return 'Kanał $name i wszystkie jego wiadomości zostaną usunięte. Tego nie da się cofnąć.';
+  }
+
+  @override
+  String teamChannelsRemoved(String name) {
+    return 'Kanał $name usunięty z zespołu';
+  }
+
+  @override
+  String teamChannelsDeleted(String name) {
+    return 'Kanał $name został usunięty';
+  }
+
+  @override
+  String teamChannelsAutoJoinOn(String name) {
+    return 'Nowi członkowie zespołu dołączą do $name automatycznie';
+  }
+
+  @override
+  String teamChannelsAutoJoinOff(String name) {
+    return 'Automatyczne dołączanie do $name wyłączone';
+  }
+
+  @override
+  String get teamChannelsAdded => 'Kanały zostały dodane';
+
+  @override
+  String get teamChannelsCreated => 'Kanał został utworzony w zespole';
+
+  @override
+  String get teamAddExistingTitle => 'Dodaj istniejące kanały';
+
+  @override
+  String get teamAddExistingLabel => 'Kanały';
+
+  @override
+  String get teamAddExistingHint => 'Nazwa kanału, którego jesteś właścicielem';
+
+  @override
+  String get teamAddExistingNone => 'Brak pasujących kanałów';
+
+  @override
+  String get teamAddExistingAdd => 'Dodaj';
+
+  @override
+  String teamAddExistingUnselect(String name) {
+    return 'Usuń $name z wybranych';
+  }
+
+  @override
+  String get teamErrorLastOwner =>
+      'Jesteś ostatnim właścicielem zespołu. Wyznacz innego właściciela, zanim go opuścisz.';
+
+  @override
+  String get teamErrorLastOwnerMember =>
+      'To ostatni właściciel zespołu. Najpierw wyznacz innego właściciela.';
+
+  @override
+  String get teamErrorAlreadyInTeam => 'Ten kanał jest już w zespole';
+
+  @override
+  String get teamErrorNoOwnerChannel =>
+      'Tylko właściciele mogą dodać ten kanał do zespołu';
+
+  @override
+  String get teamErrorNotFound => 'Ten zespół już nie istnieje';
+
+  @override
+  String get teamErrorPrivate =>
+      'Ten zespół jest prywatny i nie należysz do niego';
+
+  @override
+  String teamParentLink(String name) {
+    return 'Przejdź do zespołu $name';
+  }
+
+  @override
+  String get roomInfoViewChannels => 'Wyświetl kanały';
+
+  @override
+  String get roomInfoConvertToTeam => 'Zamień w zespół';
+
+  @override
+  String get roomInfoConvertToTeamBody =>
+      'Zamieniasz ten kanał w zespół. Wszyscy członkowie zostaną zachowani.';
+
+  @override
+  String get roomInfoConvertedToTeam => 'Kanał zamieniony w zespół';
+
+  @override
+  String get roomInfoMoveToTeam => 'Przenieś do zespołu';
+
+  @override
+  String get roomInfoConvertToChannel => 'Zamień w kanał';
+
+  @override
+  String get teamConfirmTitle => 'Potwierdzenie';
+
+  @override
+  String get teamContinue => 'Dalej';
+
+  @override
+  String get teamBack => 'Wstecz';
+
+  @override
+  String get teamYes => 'Tak';
+
+  @override
+  String get teamMoveTitle => 'Wybierz zespół';
+
+  @override
+  String get teamMoveDescription1 =>
+      'Kanał przeniesiony do zespołu trafia do kontekstu zespołu. Jego członkowie spoza zespołu zachowają dostęp do kanału, ale nie zostaną członkami zespołu.';
+
+  @override
+  String get teamMoveDescription2 =>
+      'Kanałem nadal zarządzają jego właściciele.';
+
+  @override
+  String get teamMoveDescription3 =>
+      'Członkowie zespołu, nawet jego właściciele, nie widzą treści kanału, jeśli do niego nie należą.';
+
+  @override
+  String get teamMoveDescription4 =>
+      'Właściciel zespołu będzie mógł usuwać członków z kanału.';
+
+  @override
+  String get teamMoveTeamLabel => 'Zespół';
+
+  @override
+  String get teamMoveSearchHint => 'Nazwa zespołu';
+
+  @override
+  String get teamMoveNone => 'Brak pasujących zespołów';
+
+  @override
+  String teamMoveConfirmBody(String name) {
+    return 'Czy po przeczytaniu powyższych informacji przenieść kanał do zespołu $name?';
+  }
+
+  @override
+  String get teamMoved => 'Kanał przeniesiony do zespołu';
+
+  @override
+  String get teamChannelName => 'Nazwa kanału';
+
+  @override
+  String get teamJoinedAt => 'Dołączono';
+
+  @override
+  String get teamMembersCount => 'Członkowie';
+
+  @override
+  String get teamSelectAll => 'Zaznacz wszystkie';
+
+  @override
+  String get teamChannelLastOwner =>
+      'Jesteś ostatnim właścicielem tego kanału. Po opuszczeniu zespołu kanał zostanie w zespole, a ty zarządzasz nim spoza zespołu.';
+
+  @override
+  String get teamMemberLastOwner =>
+      'Ta osoba jest ostatnim właścicielem tego kanału.';
+
+  @override
+  String get teamLeaveTitle => 'Opuść zespół';
+
+  @override
+  String get teamLeaveChooseBody =>
+      'Wybierz kanały zespołu, które chcesz opuścić.';
+
+  @override
+  String get teamLeaveConfirmBody => 'Opuszczasz ten zespół.';
+
+  @override
+  String get teamLeave => 'Opuść';
+
+  @override
+  String get teamLeft => 'Opuszczono zespół';
+
+  @override
+  String get teamConvertTitle => 'Zamiana zespołu w kanał';
+
+  @override
+  String get teamConvertChooseBody =>
+      'Zaznacz kanały zespołu, które chcesz usunąć. Niezaznaczone wrócą do przestrzeni roboczej, a publiczne pozostaną widoczne dla wszystkich.';
+
+  @override
+  String get teamConvertConfirmBody => 'Zamieniasz ten zespół w kanał.';
+
+  @override
+  String get teamConvert => 'Zamień';
+
+  @override
+  String get teamConverted => 'Zespół zamieniony w kanał';
+
+  @override
+  String get teamDeleteChooseTitle => 'A co z kanałami?';
+
+  @override
+  String get teamDeleteChooseWarning => 'Tego nie da się cofnąć.';
+
+  @override
+  String get teamDeleteChooseBody =>
+      'Po usunięciu zespołu znikną cała jego treść i ustawienia. Zaznacz kanały, które chcesz usunąć; pozostałe wrócą do przestrzeni roboczej, a publiczne pozostaną widoczne dla wszystkich.';
+
+  @override
+  String teamDeleteConfirmBody(String name) {
+    return 'Zespół $name i wszystkie jego wiadomości zostaną usunięte. Tego nie da się cofnąć.';
+  }
+
+  @override
+  String get teamDeletedChannels => 'Te kanały zostaną usunięte:';
+
+  @override
+  String get teamKeptChannels => 'Te kanały wrócą do przestrzeni roboczej:';
+
+  @override
+  String get teamDeleteConfirm => 'Tak, usuń';
+
+  @override
+  String get teamDeleted => 'Zespół został usunięty';
+
+  @override
+  String get teamChannelsLoading => 'Wczytywanie kanałów zespołu…';
+
+  @override
+  String get memberRemoveFromTeam => 'Usuń z zespołu';
+
+  @override
+  String get teamRemoveMemberTitle => 'Usuwanie członka';
+
+  @override
+  String get teamRemoveMemberChooseBody =>
+      'Wybierz kanały, z których użytkownik ma zostać usunięty.';
+
+  @override
+  String teamRemoveMemberConfirmBody(String name) {
+    return 'Usuwasz $name z tego zespołu.';
+  }
+
+  @override
+  String get teamRemove => 'Usuń';
+
+  @override
+  String get teamMemberRemoved => 'Użytkownik został usunięty z zespołu';
+
+  @override
+  String get roomInviteTitle => 'Zaproszenie do rozmowy';
+
+  @override
+  String get roomInviteBody => 'Masz zaproszenie do rozmowy od';
+
+  @override
+  String get roomInviteAccept => 'Przyjmij';
+
+  @override
+  String get roomInviteReject => 'Odrzuć';
+
+  @override
+  String get roomInviteRejectTitle => 'Odrzucić zaproszenie?';
+
+  @override
+  String roomInviteRejectDmBody(String user) {
+    return 'Odrzucasz zaproszenie do rozmowy z $user. Tego nie da się cofnąć.';
+  }
+
+  @override
+  String roomInviteRejectRoomBody(String user, String room) {
+    return 'Odrzucasz zaproszenie od $user do $room. Tego nie da się cofnąć.';
+  }
+
+  @override
+  String roomInviteFrom(String user) {
+    return 'Zaproszenie od $user';
+  }
+
+  @override
+  String get roomInvited => 'zaproszenie';
 }
