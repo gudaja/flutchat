@@ -118,11 +118,14 @@ List<RoomEntry> sortRooms(
   return [for (final item in keyed) item.room];
 }
 
-/// Nieprzeczytany w sensie sekcji „Nieprzeczytane”: alert albo licznik, chyba że użytkownik
-/// ukrył stan nieprzeczytania w tym pokoju (jak `useRoomList` w kliencie web).
+/// Nieprzeczytany w sensie sekcji „Nieprzeczytane”: alert, licznik albo nieprzeczytane wątki,
+/// chyba że użytkownik ukrył stan nieprzeczytania w tym pokoju (jak `isUnreadRoom` w kliencie
+/// web).
 bool _unreadForSection(RoomEntry room) =>
     !room.subscription.hideUnreadStatus &&
-    (room.subscription.alert || room.subscription.unread > 0);
+    (room.subscription.alert ||
+        room.subscription.unread > 0 ||
+        room.subscription.unreadThreads.isNotEmpty);
 
 /// Sekcja, do której trafia pokój: pierwsza pasująca z kolejności oryginału (nieprzeczytane,
 /// ulubione, zespoły, dyskusje, kanały, rozmowy bezpośrednie, pozostałe).
