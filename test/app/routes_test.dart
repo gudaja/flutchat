@@ -97,7 +97,7 @@ void main() {
       });
 
       test('cel przechodzi przez wybór serwera i logowanie', () {
-        final atServer = redirect(status, '/pokoj/abc');
+        final atServer = redirect(status, '/start?dalej=%2Fpokoj%2Fabc');
         expect(next(atServer), '/pokoj/abc');
         final atLogin = redirect(status, atServer!, serverReady: true);
         expect(Uri.parse(atLogin!).path, Routes.login);
@@ -106,6 +106,26 @@ void main() {
       });
     });
   }
+
+  group('po wylogowaniu', () {
+    test('następne konto nie trafia do ostatniego pokoju poprzedniego', () {
+      // Wylogowanie na /pokoj/<rid>: pokój należy do poprzedniego konta.
+      expect(
+        redirect(SessionStatus.loggedOut, '/pokoj/abc', serverReady: true),
+        Routes.login,
+      );
+      expect(redirect(SessionStatus.loggedOut, '/pokoj/abc'), Routes.server);
+    });
+
+    test('odrzucony token: po ponownym zalogowaniu z powrotem w pokoju', () {
+      final atLogin = redirect(
+        SessionStatus.tokenRejected,
+        '/pokoj/abc',
+        serverReady: true,
+      );
+      expect(next(atLogin), '/pokoj/abc');
+    });
+  });
 
   group('rejestracja, reset hasła i zaproszenie', () {
     for (final status in [

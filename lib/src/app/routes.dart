@@ -65,7 +65,12 @@ String? sessionRedirect({
   required Uri location,
 }) {
   final path = location.path;
-  final next = _next(location);
+  // Po wylogowaniu bieżący pokój należy do poprzedniego konta: następne nie powinno do niego
+  // trafiać (ani poznawać jego `rid`). Zostaje tylko cel przekazany z ekranów wejścia, np.
+  // link z zimnego startu. Po odrzuconym tokenie wraca zwykle to samo konto, więc pokój zostaje.
+  final next = status == SessionStatus.loggedOut && !_entryPaths.contains(path)
+      ? null
+      : _next(location);
   switch (status) {
     case SessionStatus.restoring:
       return path == Routes.start ? null : _with(Routes.start, next);
