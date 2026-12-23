@@ -138,6 +138,14 @@ class AppLocalizationsPl extends AppLocalizations {
       'Nieprawidłowa nazwa użytkownika lub hasło.';
 
   @override
+  String get loginNotActivated =>
+      'Konto czeka na zatwierdzenie przez administratora. Spróbuj później albo skontaktuj się z administratorem.';
+
+  @override
+  String get loginEmailNotVerified =>
+      'Potwierdź adres e-mail: kliknij link w liście od serwera, potem zaloguj się ponownie.';
+
+  @override
   String get errorInvalidCode => 'Nieprawidłowy kod. Spróbuj ponownie.';
 
   @override

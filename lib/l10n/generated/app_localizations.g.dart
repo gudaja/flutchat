@@ -335,6 +335,18 @@ abstract class AppLocalizations {
   /// **'Nieprawidłowa nazwa użytkownika lub hasło.'**
   String get errorBadCredentials;
 
+  /// No description provided for @loginNotActivated.
+  ///
+  /// In pl, this message translates to:
+  /// **'Konto czeka na zatwierdzenie przez administratora. Spróbuj później albo skontaktuj się z administratorem.'**
+  String get loginNotActivated;
+
+  /// No description provided for @loginEmailNotVerified.
+  ///
+  /// In pl, this message translates to:
+  /// **'Potwierdź adres e-mail: kliknij link w liście od serwera, potem zaloguj się ponownie.'**
+  String get loginEmailNotVerified;
+
   /// No description provided for @errorInvalidCode.
   ///
   /// In pl, this message translates to:

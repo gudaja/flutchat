@@ -218,6 +218,40 @@ void main() {
       expect(hasFocusWithin(password), isTrue);
     });
 
+    for (final (code, text) in [
+      (
+        'error-user-is-not-activated',
+        'Konto czeka na zatwierdzenie przez administratora.',
+      ),
+      ('error-invalid-email', 'Potwierdź adres e-mail'),
+    ]) {
+      testWidgets('konto niezatwierdzone albo niepotwierdzone: $code', (
+        tester,
+      ) async {
+        when(
+          () => deps.api.login(
+            any(),
+            user: any(named: 'user'),
+            password: any(named: 'password'),
+            twoFactorCode: any(named: 'twoFactorCode'),
+          ),
+        ).thenThrow(
+          RcUnauthorizedException('POST /api/v1/login: HTTP 401 [$code]: x'),
+        );
+        await pump(tester);
+        await tester.enterText(user, 'anna');
+        await tester.enterText(password, 'haslo');
+        await tester.tap(find.text('Zaloguj'));
+        await tester.pump();
+        await tester.pump();
+        expect(find.textContaining(text), findsOneWidget);
+        expect(
+          find.text('Nieprawidłowa nazwa użytkownika lub hasło.'),
+          findsNothing,
+        );
+      });
+    }
+
     testWidgets('w czasie logowania pola i przyciski są wyłączone', (
       tester,
     ) async {

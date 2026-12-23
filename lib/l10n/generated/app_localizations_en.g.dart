@@ -139,6 +139,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get errorBadCredentials => 'Wrong username or password.';
 
   @override
+  String get loginNotActivated =>
+      'Your account is waiting for administrator approval. Try again later or contact the administrator.';
+
+  @override
+  String get loginEmailNotVerified =>
+      'Please verify your email address: open the link in the email from the server, then sign in again.';
+
+  @override
   String get errorInvalidCode => 'Wrong code. Please try again.';
 
   @override

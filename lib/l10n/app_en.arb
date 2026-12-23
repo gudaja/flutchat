@@ -46,6 +46,8 @@
   "errorNetwork": "Cannot reach the server. Check the address and your network.",
   "errorNotAServer": "There is no Rocket.Chat server at this address.",
   "errorBadCredentials": "Wrong username or password.",
+  "loginNotActivated": "Your account is waiting for administrator approval. Try again later or contact the administrator.",
+  "loginEmailNotVerified": "Please verify your email address: open the link in the email from the server, then sign in again.",
   "errorInvalidCode": "Wrong code. Please try again.",
   "errorRateLimited": "Too many attempts. Please try again in a moment.",
   "errorRateLimitedSeconds": "{seconds, plural, one{Too many attempts. Please try again in {seconds} second.} other{Too many attempts. Please try again in {seconds} seconds.}}",

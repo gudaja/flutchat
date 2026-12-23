@@ -46,6 +46,8 @@
   "errorNetwork": "Brak połączenia z serwerem. Sprawdź adres i sieć.",
   "errorNotAServer": "Pod tym adresem nie działa serwer Rocket.Chat.",
   "errorBadCredentials": "Nieprawidłowa nazwa użytkownika lub hasło.",
+  "loginNotActivated": "Konto czeka na zatwierdzenie przez administratora. Spróbuj później albo skontaktuj się z administratorem.",
+  "loginEmailNotVerified": "Potwierdź adres e-mail: kliknij link w liście od serwera, potem zaloguj się ponownie.",
   "errorInvalidCode": "Nieprawidłowy kod. Spróbuj ponownie.",
   "errorRateLimited": "Zbyt wiele prób. Spróbuj ponownie za chwilę.",
   "errorRateLimitedSeconds": "{seconds, plural, one{Zbyt wiele prób. Spróbuj ponownie za {seconds} sekundę.} few{Zbyt wiele prób. Spróbuj ponownie za {seconds} sekundy.} many{Zbyt wiele prób. Spróbuj ponownie za {seconds} sekund.} other{Zbyt wiele prób. Spróbuj ponownie za {seconds} sekundy.}}",
