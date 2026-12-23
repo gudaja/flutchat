@@ -860,6 +860,9 @@ Future<String?> _materialDate(BuildContext context, String? initial) async {
 /// Pole tekstowe. W wiadomości wartość idzie do aplikacji po Enter. W formularzu (blok
 /// `input` okna albo panelu) każda zmiana trafia do stanu, Enter wysyła formularz, a akcję
 /// wysyłają tylko `on_character_entered` (przy każdej zmianie) i `on_enter_pressed`.
+/// Wysokość pola `multiline` w wierszach: `TextAreaInput rows={6}` w fuselage-ui-kit.
+const _multilineRows = 6;
+
 class _TextInput extends StatefulWidget {
   const _TextInput({
     required this.input,
@@ -932,6 +935,7 @@ class _TextInputState extends State<_TextInput> {
         },
         errorText: scope.errors[input.actionId],
         maxLines: input.multiline ? null : 1,
+        minLines: input.multiline ? _multilineRows : null,
         keyboardType: switch (input.kind) {
           UiKitTextInputKind.number => TextInputType.numberWithOptions(
             decimal: input.decimalAllowed,

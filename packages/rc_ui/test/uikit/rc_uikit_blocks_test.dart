@@ -282,4 +282,23 @@ void main() {
       expect(actions, ['size s', 'size m']);
     },
   );
+
+  testWidgets('plain_text_input multiline: od razu kilka wierszy jak w web', (
+    tester,
+  ) async {
+    Json input(String id, {bool multiline = false}) => {
+      'type': 'input',
+      'blockId': id,
+      'label': plain(id),
+      'element': {
+        'type': 'plain_text_input',
+        'actionId': id,
+        'multiline': multiline,
+      },
+    };
+    await pump(tester, blocks([input('one'), input('many', multiline: true)]));
+    final one = tester.getSize(find.byType(RcTextField).first).height;
+    final many = tester.getSize(find.byType(RcTextField).last).height;
+    expect(many, greaterThan(one * 3));
+  });
 }
