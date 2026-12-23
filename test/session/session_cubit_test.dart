@@ -145,6 +145,8 @@ void main() {
         'wipe',
         'wipe media',
         'close',
+        // Baza przeglądarki konta znika dopiero po zamknięciu (NAP-16).
+        'delete database',
       ]);
       expect(store.sessions, isEmpty);
       expect(remembered.last, isNull);
@@ -195,16 +197,94 @@ void main() {
     final statuses = <SessionStatus>[];
     final subscription = cubit.stream.listen((s) => statuses.add(s.status));
 
-    await cubit.deleteAccount(() async {
+    final started = await cubit.deleteAccount(() async {
       // Serwer usunął konto: token przestaje działać jeszcze przed odpowiedzią.
       accounts.tokenRejected[testSession().accountKey]!();
     });
+    expect(started, isTrue);
     await subscription.cancel();
 
     expect(statuses, [SessionStatus.loggedOut]);
     expect(dataOf(accounts.created.single).calls, contains('wipe'));
     expect(store.sessions, isEmpty);
     await cubit.close();
+  });
+
+  test('odrzucony token zostawia bazę konta', () async {
+    store = MemorySessionStore([testSession()]);
+    final cubit = build();
+    await cubit.restore();
+
+    accounts.tokenRejected[testSession().accountKey]!();
+    await Future<void>.delayed(Duration.zero);
+    await cubit.close();
+
+    expect(
+      dataOf(accounts.created.single).calls,
+      isNot(contains('delete database')),
+    );
+  });
+
+  test(
+    'usunięcie konta w trakcie wylogowania: jasny wynik, bez żądania',
+    () async {
+      store = MemorySessionStore([testSession()]);
+      final closing = accounts.closing = Completer<void>();
+      final cubit = build();
+      await cubit.restore();
+      // Wylogowanie czeka na zamknięcie konta; w tym czasie ktoś prosi o usunięcie.
+      when(accounts.created.single.api.logout)
+          .thenAnswer((_) => Future.delayed(const Duration(milliseconds: 10)));
+      final logout = cubit.logOut();
+      var called = false;
+
+      final started = await cubit.deleteAccount(() async => called = true);
+
+      expect(started, isFalse);
+      expect(called, isFalse);
+      closing.complete();
+      await logout;
+      expect(
+        await cubit.deleteAccount(() async => called = true),
+        isFalse,
+        reason: 'po wylogowaniu nie ma konta',
+      );
+      expect(called, isFalse);
+      await cubit.close();
+    },
+  );
+
+  test('nowe imię i awatar trafiają do zapamiętanej sesji (NAP-15)', () async {
+    store = MemorySessionStore([testSession()]);
+    final cubit = build();
+    await cubit.restore();
+    final account = cubit.state.account!;
+    // Najpierw odświeżenie po połączeniu, żeby nie nadpisało zmiany.
+    await pumpEventQueue();
+
+    account.me.value = account.me.value.copyWith(
+      name: 'Anna Nowak',
+      avatarETag: 'e2',
+    );
+    await Future<void>.delayed(Duration.zero);
+
+    final saved = store.sessions.values.single.me;
+    expect(saved.name, 'Anna Nowak');
+    expect(saved.avatarETag, 'e2');
+    await cubit.close();
+  });
+
+  test('drugie zamknięcie (Zakończ, potem koniec aplikacji) nie zamyka konta '
+      'ponownie', () async {
+    store = MemorySessionStore([testSession()]);
+    final cubit = build();
+    await cubit.restore();
+    final data = dataOf(cubit.state.account!);
+
+    await cubit.close();
+    await cubit.close();
+
+    expect(data.calls.where((c) => c == 'close'), hasLength(1));
   });
 
   test('usunięcie konta odrzucone przez serwer zostawia sesję', () async {
@@ -337,6 +417,7 @@ void main() {
       'wipe',
       'wipe media',
       'close',
+      'delete database',
     ]);
     expect(cubit.state.status, SessionStatus.loggedOut);
   });

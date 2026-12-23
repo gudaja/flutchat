@@ -4,6 +4,9 @@ import 'dart:ui';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// Najmniejsze okno na komputerze, jak w kliencie Electron (`minWidth`, `minHeight`).
+const minimumWindowSize = Size(400, 400);
+
 /// Położenie i rozmiar okna do przywrócenia przy następnym starcie.
 @immutable
 final class WindowPlacement {

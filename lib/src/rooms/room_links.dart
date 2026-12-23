@@ -92,7 +92,7 @@ String roomLinkLocation(String rid, {String? messageId, String? threadId}) {
 }
 
 /// Adres w aplikacji dla linku web do pokoju (SYS-06), z `?msg=` do wiadomości. Nieznany
-/// pokój: lista pokoi.
+/// pokój: komunikat jak `RoomNotFound` oryginału.
 Future<String> resolveRoomLink(
   Account account,
   RoomLinkKind kind,
@@ -101,6 +101,6 @@ Future<String> resolveRoomLink(
 }) async {
   final rid = await findLinkedRoom(account, kind, name);
   return rid == null
-      ? Routes.rooms
+      ? Routes.roomNotFound
       : roomLinkLocation(rid, messageId: messageId);
 }

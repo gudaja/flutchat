@@ -182,6 +182,9 @@ abstract interface class NotificationPlatform {
   /// Fałsz: usługa nie działa (np. Linux bez demona powiadomień, przeglądarka bez API).
   Future<bool> initialize(NotificationTexts texts);
 
+  /// Napisy w nowym języku (zmiana języka bez ponownego uruchomienia).
+  void updateTexts(NotificationTexts texts);
+
   Future<NotificationPermission> checkPermission();
 
   /// Pyta o zgodę. W przeglądarce tylko w obsłudze kliknięcia użytkownika.

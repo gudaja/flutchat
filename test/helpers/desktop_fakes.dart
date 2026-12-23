@@ -17,6 +17,8 @@ class FakeShellWindow implements ShellWindow {
   bool isFocused = true;
   bool destroyed = false;
   int centered = 0;
+  @override
+  Size minimumSize = Size.zero;
   final _listeners = <void Function(ShellWindowEvent)>[];
 
   @override
@@ -74,6 +76,7 @@ class FakeShellTray implements ShellTray {
   Uint8List? lastIcon;
   int icons = 0;
   String? lastTooltip;
+  String? lastTitle;
   List<TrayMenuEntry> lastMenu = const [];
   bool disposed = false;
 
@@ -91,6 +94,9 @@ class FakeShellTray implements ShellTray {
 
   @override
   set tooltip(String value) => lastTooltip = value;
+
+  @override
+  set title(String value) => lastTitle = value;
 
   @override
   set menu(List<TrayMenuEntry> entries) => lastMenu = entries;

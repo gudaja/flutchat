@@ -61,6 +61,9 @@ class NativeShellWindow implements ShellWindow {
   void center() => _window.center();
 
   @override
+  set minimumSize(Size value) => _window.minimumSize = value.toNative();
+
+  @override
   bool get isMaximized => _window.isMaximized;
 
   @override
@@ -135,6 +138,9 @@ class NativeShellTray implements ShellTray {
 
   @override
   set tooltip(String value) => _icon?.setTooltip(value);
+
+  @override
+  set title(String value) => _icon?.setTitle(value.isEmpty ? null : value);
 
   @override
   set menu(List<TrayMenuEntry> entries) {

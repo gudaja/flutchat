@@ -62,6 +62,7 @@ class ProfilePage extends StatelessWidget {
           ownAccount: own != null,
           allowDeleteAccount:
               snapshot.data?.flag('Accounts_AllowDeleteOwnAccount') ?? false,
+          messageErasureType: snapshot.data?.values['Message_ErasureType'],
           leaveGuard: leaveGuard,
         ),
       ),
@@ -75,6 +76,7 @@ class ProfileView extends StatefulWidget {
     this.media,
     this.ownAccount = false,
     this.allowDeleteAccount = false,
+    this.messageErasureType,
     this.leaveGuard,
     this.picker = const PlatformMediaPicker(),
     super.key,
@@ -88,6 +90,9 @@ class ProfileView extends StatefulWidget {
 
   /// `Accounts_AllowDeleteOwnAccount`.
   final bool allowDeleteAccount;
+
+  /// `Message_ErasureType`: treść ostrzeżenia przed usunięciem konta.
+  final Object? messageErasureType;
   final AccountLeaveGuard? leaveGuard;
   final MediaPicker picker;
 
@@ -188,7 +193,12 @@ class _ProfileViewState extends State<ProfileView> {
           : null,
       children: [
         if (failure != null) ...[
-          FailureText(profileFailureText(l10n, failure)),
+          FailureText(switch (state.customFieldRejection) {
+            final rejection? => l10n.registerCustomFieldRejectedField(
+              rejection.field.title,
+            ),
+            null => profileFailureText(l10n, failure),
+          }),
           SizedBox(height: m.spacing(16)),
         ],
         _AvatarEditor(
@@ -213,6 +223,7 @@ class _ProfileViewState extends State<ProfileView> {
                     context,
                     context.read<OwnAccountCubit>(),
                     hasPassword: state.profile?.hasPassword ?? true,
+                    erasureType: widget.messageErasureType,
                   ),
                   child: Text(l10n.accountDelete),
                 ),
@@ -239,6 +250,7 @@ String profileFailureText(AppLocalizations l10n, Failure failure) =>
         maxNicknameLength,
       ),
       ProfileErrorCodes.invalidAvatarUrl => l10n.accountAvatarInvalidUrl,
+      AccountAccessErrorCodes.customField => l10n.registerCustomFieldRejected,
       _ => failureMessage(l10n, failure),
     };
 
@@ -688,32 +700,59 @@ class _EmailField extends StatelessWidget {
   }
 }
 
-class _CustomField extends StatelessWidget {
+/// Pole własne serwera z etykietą z ustawień (`label`, jak w oryginale) i błędem przy polu,
+/// także wtedy, gdy zapis odrzucił serwer (NAP-04); pole odrzucone przez serwer dostaje fokus.
+class _CustomField extends StatefulWidget {
   const _CustomField(this.field);
 
   final CustomFieldDefinition field;
 
   @override
+  State<_CustomField> createState() => _CustomFieldState();
+}
+
+class _CustomFieldState extends State<_CustomField> {
+  final _focus = FocusNode();
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final field = widget.field;
     final l10n = context.l10n;
     final state = context.watch<ProfileCubit>().state;
     final cubit = context.read<ProfileCubit>();
     final enabled = state.rules.profile;
-    final error = switch (state.customFieldErrors[field.name]) {
-      null => null,
+    final rejection = state.customFieldRejection?.field.name == field.name
+        ? state.customFieldRejection
+        : null;
+    String text(CustomFieldError? error, {int? limit}) => switch (error) {
+      null => '',
       CustomFieldError.required => l10n.accountRequired,
       CustomFieldError.notAnOption => l10n.accountCustomChoose,
       CustomFieldError.tooShort => l10n.accountCustomTooShort(
-        field.minLength ?? 0,
+        limit ?? field.minLength ?? 0,
       ),
-      CustomFieldError.tooLong => l10n.accountTooLong(field.maxLength ?? 0),
+      CustomFieldError.tooLong => l10n.accountTooLong(
+        limit ?? field.maxLength ?? 0,
+      ),
     };
+    final error = rejection != null
+        ? text(rejection.error, limit: rejection.limit)
+        : state.customFieldErrors[field.name] == null
+        ? null
+        : text(state.customFieldErrors[field.name]);
+    final Widget input;
     if (field.type == CustomFieldType.select) {
-      return Column(
+      input = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           PreferenceSelect<String>(
-            label: field.name,
+            label: field.title,
             value: state.customField(field),
             options: [for (final option in field.options) (option, option)],
             onChanged: enabled
@@ -723,17 +762,26 @@ class _CustomField extends StatelessWidget {
           if (error != null) FailureText(error),
         ],
       );
+    } else {
+      input = SyncedText(
+        value: state.customField(field),
+        builder: (context, controller) => RcTextField(
+          controller: controller,
+          focusNode: _focus,
+          label: field.title,
+          isRequired: field.required,
+          errorText: error,
+          enabled: enabled,
+          onChanged: (value) => cubit.setCustomField(field.name, value),
+        ),
+      );
     }
-    return SyncedText(
-      value: state.customField(field),
-      builder: (context, controller) => RcTextField(
-        controller: controller,
-        label: field.name,
-        isRequired: field.required,
-        errorText: error,
-        enabled: enabled,
-        onChanged: (value) => cubit.setCustomField(field.name, value),
-      ),
+    return BlocListener<ProfileCubit, ProfileState>(
+      listenWhen: (previous, current) =>
+          current.customFieldRejection?.field.name == field.name &&
+          previous.customFieldRejection != current.customFieldRejection,
+      listener: (context, state) => _focus.requestFocus(),
+      child: input,
     );
   }
 }

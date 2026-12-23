@@ -36,9 +36,18 @@ abstract interface class NotificationSoundPlayer {
   void play(String sound, double volume);
 }
 
-/// Dźwięk ostrzeżenia systemu. Dźwięków Rocket.Chat (`chime`, `beep`, …) nie odtwarzamy, bo
-/// wymagałyby biblioteki audio spoza zaakceptowanej listy; wybrany dźwięk i głośność decydują
-/// tylko o tym, czy w ogóle zagrać.
+/// Adres dźwięku Rocket.Chat na serwerze (`/sounds/<id>.mp3`), jak w kliencie web.
+Uri serverSoundUrl(Uri serverUrl, String sound) {
+  final base = serverUrl.path.endsWith('/')
+      ? serverUrl.path
+      : '${serverUrl.path}/';
+  return serverUrl.replace(
+    path: '${base}sounds/${Uri.encodeComponent(sound)}.mp3',
+  );
+}
+
+/// Dźwięk ostrzeżenia systemu, gdy nie ma odtwarzacza (np. brak libmpv na Linuksie): wybrany
+/// dźwięk i głośność decydują tylko o tym, czy w ogóle zagrać.
 class SystemAlertSound implements NotificationSoundPlayer {
   const SystemAlertSound();
 

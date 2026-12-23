@@ -141,7 +141,7 @@ class SessionCubit extends Cubit<SessionState> {
       _emitIfOpen(
         SessionState(status: SessionStatus.loggedOut, persistent: _persistent),
       );
-      await _close(account);
+      await _close(account, deleteDatabase: true);
     } finally {
       _loggingOut = false;
     }
@@ -149,9 +149,10 @@ class SessionCubit extends Cubit<SessionState> {
 
   /// Usunięcie własnego konta (KS-16): [delete] woła serwer, a po sukcesie jak [logOut]. Do
   /// tego czasu odrzucenie tokenu (konto już usunięte) nie zostawia danych na urządzeniu.
-  /// Błąd [delete] leci dalej, a sesja zostaje.
-  Future<void> deleteAccount(Future<void> Function() delete) async {
-    if (state.account == null || _loggingOut) return;
+  /// Błąd [delete] leci dalej, a sesja zostaje. Fałsz: [delete] nie ruszyło, bo konta już nie
+  /// ma albo właśnie trwa wylogowanie.
+  Future<bool> deleteAccount(Future<void> Function() delete) async {
+    if (state.account == null || _loggingOut) return false;
     _loggingOut = true;
     try {
       await delete();
@@ -159,6 +160,7 @@ class SessionCubit extends Cubit<SessionState> {
       _loggingOut = false;
     }
     await logOut();
+    return true;
   }
 
   bool get _persistent => switch (_store) {
@@ -204,8 +206,20 @@ class SessionCubit extends Cubit<SessionState> {
         persistent: _persistent,
       ),
     );
+    account.me.addListener(() => unawaited(_rememberMe(account)));
     unawaited(_start(account));
     return true;
+  }
+
+  /// Nowe imię, nazwa albo awatar trafiają do zapamiętanej sesji, żeby po ponownym
+  /// uruchomieniu od razu były aktualne.
+  Future<void> _rememberMe(Account account) async {
+    if (!identical(state.account, account) || _loggingOut) return;
+    try {
+      await _store.write(account.session.copyWith(me: account.me.value));
+    } on Exception {
+      // Dane odświeżą się i tak przy następnym połączeniu.
+    }
   }
 
   Future<void> _start(Account account) async {
@@ -235,9 +249,19 @@ class SessionCubit extends Cubit<SessionState> {
     await _close(account);
   }
 
-  /// Zwalnia konto po zmianie stanu, gdy ekrany przestały już z niego korzystać.
-  Future<void> _close(Account account) =>
-      _closing = _closing.then((_) => _ignoreRc(account.close));
+  /// Zwalnia konto po zmianie stanu, gdy ekrany przestały już z niego korzystać. Kolejne
+  /// otwarcie czeka także na usunięcie bazy ([deleteDatabase]), żeby nie trafić na usuwaną.
+  Future<void> _close(Account account, {bool deleteDatabase = false}) =>
+      _closing = _closing.then((_) async {
+        await _ignoreRc(account.close);
+        if (!deleteDatabase) return;
+        try {
+          await account.deleteDatabase();
+        } on Object catch (error) {
+          // Dane są już usunięte z bazy ([Account.wipe]); zostaje najwyżej pusta baza.
+          debugPrint('Usuwanie bazy konta: ${error.runtimeType}');
+        }
+      });
 
   Future<void> _deleteStored(String accountKey) async {
     try {

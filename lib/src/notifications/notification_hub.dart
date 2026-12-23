@@ -29,7 +29,7 @@ class NotificationHub {
        _clock = clock ?? DateTime.now;
 
   final NotificationPlatform _platform;
-  final NotificationTexts _texts;
+  NotificationTexts _texts;
   final void Function(String message) _log;
   final DateTime Function() _clock;
 
@@ -59,6 +59,13 @@ class NotificationHub {
       _available &&
       permission.value == NotificationPermission.granted &&
       (_retryAt == null || !_clock().isBefore(_retryAt!));
+
+  /// Napisy w nowym języku dla kolejnych powiadomień (kategorie macOS i iOS zostają do
+  /// ponownego uruchomienia, bo system zapamiętuje je przy starcie).
+  void updateTexts(NotificationTexts texts) {
+    _texts = texts;
+    if (_initialized != null) _platform.updateTexts(texts);
+  }
 
   /// Uruchamia platformę, odczytuje zgodę i kliknięcie, które uruchomiło aplikację.
   /// Kolejne wywołania czekają na pierwsze. Nie rzuca.

@@ -263,6 +263,9 @@ MyApplication* my_application_new() {
   // corresponding .desktop file. This ensures better integration by allowing
   // the application to be recognized beyond its binary name.
   g_set_prgname(APPLICATION_ID);
+  // Bez nazwy GLib podaje identyfikator, a ikona w zasobniku (Title elementu SNI) i lista
+  // aplikacji w panelu pokazywały „io.github.gudaja.flutchat” (NAP-17).
+  g_set_application_name("flutchat");
 
   return MY_APPLICATION(g_object_new(
       my_application_get_type(), "application-id", APPLICATION_ID, "flags",

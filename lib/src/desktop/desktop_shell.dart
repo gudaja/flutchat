@@ -9,6 +9,14 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import 'package:rc_core/rc_core.dart';
 
+/// Statusy w menu zasobnika w kolejności oryginału.
+const trayStatuses = [
+  UserPresence.online,
+  UserPresence.away,
+  UserPresence.busy,
+  UserPresence.offline,
+];
+
 /// Okno i zasobnik aplikacji na Linuksie, Windows i macOS: przywracanie położenia i rozmiaru
 /// okna, ikona w zasobniku ze stanem nieprzeczytanych i menu (status, pokaż/ukryj, zakończ),
 /// zamykanie do zasobnika (opcja; bez zasobnika okno zamyka się normalnie) i zwracanie uwagi.
@@ -24,15 +32,18 @@ class DesktopShell {
     required this._trayAvailable,
     NotificationTexts? texts,
     this._presence,
+    this._statuses,
     this._onStatusSelected,
     this._onQuit,
+    TargetPlatform? platform,
     this._screens = logicalScreenSizes,
     this._minimumSize = Size.zero,
     this._saveDelay = const Duration(milliseconds: 500),
     this._showPoll = const Duration(milliseconds: 100),
     this._quitTimeout = const Duration(seconds: 5),
     this._renderIcon = _render,
-  }) : _texts = texts ?? NotificationTexts.polish;
+  }) : _texts = texts ?? NotificationTexts.polish,
+       _platform = platform ?? defaultTargetPlatform;
 
   static Future<Uint8List> _render(UnreadSummary u, TrayIconStyle s) =>
       renderTrayIcon(u, s);
@@ -47,6 +58,11 @@ class DesktopShell {
   final Future<bool> Function() _trayAvailable;
   NotificationTexts _texts;
   final ValueListenable<UserPresence?>? _presence;
+
+  /// Statusy do wyboru w menu (bez „niewidocznego”, gdy serwer go nie pozwala); null:
+  /// wszystkie.
+  final ValueListenable<List<UserPresence>>? _statuses;
+  final TargetPlatform _platform;
   final void Function(UserPresence presence)? _onStatusSelected;
   final Future<void> Function()? _onQuit;
   final List<Size> Function() _screens;
@@ -72,12 +88,14 @@ class DesktopShell {
   /// Przywraca położenie okna i tworzy ikonę w zasobniku. Wołać raz, przed pokazaniem okna
   /// albo zaraz po starcie.
   Future<void> start() async {
+    if (_minimumSize != Size.zero) _window.minimumSize = _minimumSize;
     _restorePlacement();
     _window.addListener(_onWindowEvent);
     if (await _trayAvailable() && _tray.create(onClick: toggleWindow)) {
       _hasTray = true;
       _unread.addListener(_updateTray);
       _presence?.addListener(_updateMenu);
+      _statuses?.addListener(_updateMenu);
       _updateMenu();
       await _updateTray();
     }
@@ -221,6 +239,10 @@ class DesktopShell {
       ..tooltip = unread.isEmpty
           ? _texts.appName
           : '${_texts.appName}: ${_texts.trayUnread(unread.label)}';
+    // Jak klient Electron: liczba obok ikony w pasku menu macOS (tylko liczba, bez kropki).
+    if (_platform == TargetPlatform.macOS) {
+      _tray.title = unread.count > 0 ? unread.label : '';
+    }
   }
 
   void _updateMenu() {
@@ -235,12 +257,7 @@ class DesktopShell {
       if (onStatus != null) ...[
         const TrayMenuSeparator(),
         TrayMenuSubmenu(_texts.trayStatus, [
-          for (final value in const [
-            UserPresence.online,
-            UserPresence.away,
-            UserPresence.busy,
-            UserPresence.offline,
-          ])
+          for (final value in _statuses?.value ?? trayStatuses)
             TrayMenuAction(
               _texts.status(value),
               () => onStatus(value),
@@ -260,6 +277,7 @@ class DesktopShell {
     if (_hasTray) {
       _unread.removeListener(_updateTray);
       _presence?.removeListener(_updateMenu);
+      _statuses?.removeListener(_updateMenu);
       _tray.dispose();
       _hasTray = false;
     }

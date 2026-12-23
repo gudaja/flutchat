@@ -353,28 +353,52 @@ class BackupCodesDialog extends StatelessWidget {
 /// Usunięcie własnego konta (KS-16): hasło albo nazwa użytkownika, potem przy pokojach bez
 /// innego właściciela druga zgoda z ich listą (`ConfirmOwnerChangeModal`). Wpisany składnik
 /// żyje tylko do końca tych dwóch okien. Po sukcesie sesja wylogowuje się sama.
+///
+/// [erasureType] to `Message_ErasureType` serwera: od niego zależy, co stanie się
+/// z wiadomościami, więc i treść ostrzeżenia (`Delete_User_Warning_<typ>` oryginału).
 Future<void> showDeleteAccountDialog(
   BuildContext context,
   OwnAccountCubit cubit, {
   required bool hasPassword,
+  Object? erasureType,
 }) async {
   final pending = await showRcModal<(DeleteNeedsRelinquish, String)>(
     context: context,
-    builder: (_) => DeleteAccountDialog(cubit, hasPassword: hasPassword),
+    builder: (_) => DeleteAccountDialog(
+      cubit,
+      hasPassword: hasPassword,
+      erasureType: erasureType,
+    ),
   );
   if (pending == null || !context.mounted) return;
   await showRcModal<void>(
     context: context,
-    builder: (_) => _RelinquishDialog(cubit, pending.$1, pending.$2),
+    builder: (_) =>
+        _RelinquishDialog(cubit, pending.$1, pending.$2, erasureType),
   );
 }
 
+/// Ostrzeżenie przed usunięciem konta według `Message_ErasureType` (domyślnie `Delete`, jak
+/// w oryginale).
+String deleteAccountWarning(AppLocalizations l10n, Object? erasureType) =>
+    switch (erasureType) {
+      'Keep' => l10n.accountDeleteWarningKeep,
+      'Unlink' => l10n.accountDeleteWarningUnlink,
+      _ => l10n.accountDeleteWarningDelete,
+    };
+
 /// Pierwsze okno usuwania konta; wynik: pokoje bez innego właściciela i wpisany składnik.
 class DeleteAccountDialog extends StatefulWidget {
-  const DeleteAccountDialog(this.cubit, {required this.hasPassword, super.key});
+  const DeleteAccountDialog(
+    this.cubit, {
+    required this.hasPassword,
+    this.erasureType,
+    super.key,
+  });
 
   final OwnAccountCubit cubit;
   final bool hasPassword;
+  final Object? erasureType;
 
   @override
   State<DeleteAccountDialog> createState() => _DeleteAccountDialogState();
@@ -411,6 +435,8 @@ class _DeleteAccountDialogState extends State<DeleteAccountDialog> {
         );
         // Enter zdejmuje fokus z pola; po błędzie wraca on do niego.
         _focus.requestFocus();
+      case DeleteNotStarted():
+        setState(() => _error = l10n.accountDeleteNotStarted);
       case DeleteFailed(:final failure):
         setState(() => _error = failureMessage(l10n, failure));
         _focus.requestFocus();
@@ -452,7 +478,7 @@ class _DeleteAccountDialogState extends State<DeleteAccountDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(l10n.accountDeleteWarning),
+            Text(deleteAccountWarning(l10n, widget.erasureType)),
             SizedBox(height: m.spacing(16)),
             if (widget.hasPassword)
               RcPasswordField(
@@ -490,11 +516,17 @@ class _DeleteAccountDialogState extends State<DeleteAccountDialog> {
 }
 
 class _RelinquishDialog extends StatefulWidget {
-  const _RelinquishDialog(this.cubit, this.rooms, this.credential);
+  const _RelinquishDialog(
+    this.cubit,
+    this.rooms,
+    this.credential,
+    this.erasureType,
+  );
 
   final OwnAccountCubit cubit;
   final DeleteNeedsRelinquish rooms;
   final String credential;
+  final Object? erasureType;
 
   @override
   State<_RelinquishDialog> createState() => _RelinquishDialogState();
@@ -515,6 +547,8 @@ class _RelinquishDialogState extends State<_RelinquishDialog> {
         Navigator.pop(context);
       case DeleteCredentialRejected() || DeleteNeedsRelinquish():
         setState(() => _error = l10n.errorBadCredentials);
+      case DeleteNotStarted():
+        setState(() => _error = l10n.accountDeleteNotStarted);
       case DeleteFailed(:final failure):
         setState(() => _error = failureMessage(l10n, failure));
     }
@@ -552,7 +586,7 @@ class _RelinquishDialogState extends State<_RelinquishDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(l10n.accountDeleteWarning),
+            Text(deleteAccountWarning(l10n, widget.erasureType)),
             if (changeOwner.isNotEmpty) ...[
               SizedBox(height: m.spacing(16)),
               Text(l10n.accountDeleteChangeOwner(changeOwner.join(', '))),

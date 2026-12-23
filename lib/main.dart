@@ -5,6 +5,7 @@ import 'package:flutchat/src/app/app.dart';
 import 'package:flutchat/src/app/licenses.dart';
 import 'package:flutchat/src/desktop/desktop_integration.dart';
 import 'package:flutchat/src/desktop/tray_icon_painter.dart';
+import 'package:flutchat/src/desktop/window_placement.dart';
 import 'package:flutchat/src/e2ee/screens/e2ee_media.dart';
 import 'package:flutchat/src/links/link_hub.dart';
 import 'package:flutchat/src/links/link_source.dart';
@@ -77,8 +78,13 @@ Future<void> main() async {
       unread: notifications.badges,
       texts: notifications.texts.value,
       presence: notifications.presence,
+      statuses: notifications.statuses,
       onStatusSelected: (presence) =>
           notifications.onStatusSelected?.call(presence),
+      // „Zakończ” z zasobnika i zamknięcie okna bez zasobnika: konta zamykają bazę
+      // i połączenie, zanim proces się skończy.
+      onQuit: () async => notifications.closeAccounts?.call(),
+      minimumSize: minimumWindowSize,
       style: TrayIconStyle(
         foreground: colors.strokeHighlight,
         badgeBackground: colors.badgeLevel4,

@@ -294,25 +294,35 @@ Account testAccount({
   RcCommandsApi? commands,
   RcUiKitApi? uiKit,
   E2eeCubit Function()? openE2ee,
-}) => Account(
-  api: api,
-  openE2ee: openE2ee,
-  realtime: realtime,
-  data: data,
-  commands: commands,
-  uiKit: uiKit,
-  threads: threads ?? FakeThreadRepository(),
-  operations: operations ?? FakeMessageOperations(),
-  roomOperations: roomOperations ?? FakeRoomOperations(),
-  moderation: moderation ?? FakeModerationApi(),
-  teams: teams,
-  invites: invites,
-  emojiStore: emoji ?? FakeEmojiRepository(),
-  openMedia: () =>
-      testMedia(api.session, api: api, client: mediaClient, cache: mediaCache),
-  wipeClosedMedia: () async => log?.add('wipe media'),
-  onClose: onClose,
-);
+  Future<void> Function()? deleteDatabase,
+}) {
+  // Dane konta odświeżane po połączeniu (`Account.me`): atrapa oddaje te z logowania.
+  if (api is MockRestApi) when(api.me).thenAnswer((_) async => api.session.me);
+  return Account(
+    api: api,
+    openE2ee: openE2ee,
+    realtime: realtime,
+    data: data,
+    commands: commands,
+    uiKit: uiKit,
+    threads: threads ?? FakeThreadRepository(),
+    operations: operations ?? FakeMessageOperations(),
+    roomOperations: roomOperations ?? FakeRoomOperations(),
+    moderation: moderation ?? FakeModerationApi(),
+    teams: teams,
+    invites: invites,
+    emojiStore: emoji ?? FakeEmojiRepository(),
+    openMedia: () => testMedia(
+      api.session,
+      api: api,
+      client: mediaClient,
+      cache: mediaCache,
+    ),
+    wipeClosedMedia: () async => log?.add('wipe media'),
+    onClose: onClose,
+    deleteDatabase: deleteDatabase,
+  );
+}
 
 /// Fabryka kont z atrapami; zapamiętuje utworzone konta i wywołania zwrotne.
 class FakeAccounts {
@@ -340,6 +350,9 @@ class FakeAccounts {
   /// Dodatkowe odpowiedzi klienta REST nowego konta (np. `useInvite`), zanim konto ruszy.
   void Function(MockRestApi api)? stubApi;
 
+  /// Zdarzenia czasu rzeczywistego wszystkich kont.
+  final events = StreamController<RealtimeEvent>.broadcast();
+
   Future<Account> call(
     Session session, {
     required void Function() onTokenRejected,
@@ -357,7 +370,7 @@ class FakeAccounts {
     final realtime = MockRealtime();
     when(() => realtime.statusChanges)
         .thenAnswer((_) => Stream.value(RealtimeStatus.connected));
-    when(() => realtime.events).thenAnswer((_) => const Stream.empty());
+    when(() => realtime.events).thenAnswer((_) => events.stream);
     final data = FakeAccountRepository(rooms: rooms, settings: settings);
     final account = testAccount(
       api: api,
@@ -370,6 +383,7 @@ class FakeAccounts {
         data.calls.add('close');
         await closing?.future;
       },
+      deleteDatabase: () async => data.calls.add('delete database'),
     );
     created.add(account);
     tokenRejected[session.accountKey] = onTokenRejected;

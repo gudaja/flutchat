@@ -81,6 +81,28 @@ class LocalNotificationsPlatform implements NotificationPlatform {
     return true;
   }
 
+  @override
+  void updateTexts(NotificationTexts texts) {
+    _texts = texts;
+    // Istniejący kanał Androida zmienia nazwę tylko przy ponownym utworzeniu z tym samym id.
+    if (_platform == TargetPlatform.android) {
+      unawaited(
+        _plugin
+            .resolvePlatformSpecificImplementation<
+              fln.AndroidFlutterLocalNotificationsPlugin
+            >()
+            ?.createNotificationChannel(
+              fln.AndroidNotificationChannel(
+                androidChannelId,
+                texts.channelName,
+                description: texts.channelDescription,
+                importance: fln.Importance.high,
+              ),
+            ),
+      );
+    }
+  }
+
   Future<bool> _initializePlugin(NotificationTexts texts) async {
     final ok = await _plugin.initialize(
       settings: fln.InitializationSettings(

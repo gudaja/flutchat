@@ -638,6 +638,28 @@ void main() {
       );
     });
 
+    test('odmowa serwera przy polu: które pole i dlaczego (NAP-04)', () async {
+      rest.onUpdate = (change, code) => throw const RcApiException(
+        'x',
+        code: AccountAccessErrorCodes.customField,
+        serverReason: 'Min length of field pokoj 3',
+      );
+      final cubit = await ready(serverSettings: fields);
+      cubit.setCustomField('pokoj', '7');
+
+      expect(await cubit.save(), ProfileSaveResult.failed);
+      final rejection = cubit.state.customFieldRejection!;
+      expect(rejection.field.name, 'pokoj');
+      expect(rejection.error, CustomFieldError.tooShort);
+      expect(rejection.limit, 3);
+
+      // Inne pole nie gasi odmowy; poprawka tego pola tak.
+      cubit.setCustomField('dzial', 'HR');
+      expect(cubit.state.customFieldRejection, isNotNull);
+      cubit.setCustomField('pokoj', '101');
+      expect(cubit.state.customFieldRejection, isNull);
+    });
+
     test('po zapisie pola idą za profilem', () async {
       rest.onUpdate = (change, code) => UserProfile(
         id: 'u1',

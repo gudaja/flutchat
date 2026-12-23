@@ -123,6 +123,7 @@ final class ProfileState {
     this.avatarDraft,
     this.customFieldDefinitions = const [],
     this.customFields = const {},
+    this.customFieldRejection,
   });
 
   final ProfileStatus status;
@@ -167,6 +168,10 @@ final class ProfileState {
   /// Pola własne serwera (`Accounts_CustomFields`) i ich wartości w formularzu.
   final List<CustomFieldDefinition> customFieldDefinitions;
   final Map<String, String> customFields;
+
+  /// Ostatni zapis odrzucony przez serwer z powodu tego pola własnego (NAP-04); znika przy
+  /// zmianie pola i przy kolejnym zapisie.
+  final CustomFieldRejection? customFieldRejection;
 
   /// Wartość pola własnego w profilu (albo domyślna, gdy profil jej nie ma).
   String savedCustomField(CustomFieldDefinition field) =>
@@ -282,6 +287,7 @@ final class ProfileState {
     AvatarDraft? Function()? avatarDraft,
     List<CustomFieldDefinition>? customFieldDefinitions,
     Map<String, String>? customFields,
+    CustomFieldRejection? Function()? customFieldRejection,
   }) => ProfileState(
     status: status ?? this.status,
     profile: profile ?? this.profile,
@@ -305,6 +311,9 @@ final class ProfileState {
     customFieldDefinitions:
         customFieldDefinitions ?? this.customFieldDefinitions,
     customFields: customFields ?? this.customFields,
+    customFieldRejection: customFieldRejection == null
+        ? this.customFieldRejection
+        : customFieldRejection(),
   );
 
   @override
@@ -330,7 +339,8 @@ final class ProfileState {
       other.avatarRevision == avatarRevision &&
       other.avatarDraft == avatarDraft &&
       listEquals(other.customFieldDefinitions, customFieldDefinitions) &&
-      mapEquals(other.customFields, customFields);
+      mapEquals(other.customFields, customFields) &&
+      other.customFieldRejection == customFieldRejection;
 
   @override
   int get hashCode => Object.hashAll([
@@ -355,6 +365,7 @@ final class ProfileState {
     avatarDraft,
     Object.hashAll(customFieldDefinitions),
     Object.hashAllUnordered(customFields.entries.map((e) => (e.key, e.value))),
+    customFieldRejection,
   ]);
 
   /// Bez haseł.
@@ -524,8 +535,14 @@ class ProfileCubit extends Cubit<ProfileState> {
   void setConfirmPassword(String value) =>
       emit(state.copyWith(confirmPassword: value));
 
-  void setCustomField(String name, String value) =>
-      emit(state.copyWith(customFields: {...state.customFields, name: value}));
+  void setCustomField(String name, String value) => emit(
+    state.copyWith(
+      customFields: {...state.customFields, name: value},
+      customFieldRejection: state.customFieldRejection?.field.name == name
+          ? () => null
+          : null,
+    ),
+  );
 
   void setUsername(String value) {
     if (value == state.username) return;
@@ -661,7 +678,13 @@ class ProfileCubit extends Cubit<ProfileState> {
 
   Future<ProfileSaveResult> _send(TwoFactorCode? code) async {
     final change = _pending!;
-    emit(state.copyWith(saving: true, failure: () => null));
+    emit(
+      state.copyWith(
+        saving: true,
+        failure: () => null,
+        customFieldRejection: () => null,
+      ),
+    );
     try {
       final profile = await _rest.updateProfile(change, twoFactor: code);
       if (isClosed) return ProfileSaveResult.saved;
@@ -696,6 +719,17 @@ class ProfileCubit extends Cubit<ProfileState> {
           saving: false,
           secondFactor: () => null,
           failure: () => Failure.fromRc(error),
+          customFieldRejection: () => switch (error) {
+            RcApiException(
+              code: AccountAccessErrorCodes.customField,
+              :final serverReason,
+            ) =>
+              CustomFieldRejection.parse(
+                serverReason,
+                state.customFieldDefinitions,
+              ),
+            _ => null,
+          },
         ),
       );
       // Serwer zapisuje pola po kolei (nazwa, opis, pseudonim, e-mail, hasło), więc błąd

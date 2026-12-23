@@ -1,6 +1,9 @@
 import 'package:flutchat/src/media/media_source.dart';
+import 'package:flutchat/src/profile/own_account_cubit.dart';
 import 'package:flutchat/src/profile/profile_cubit.dart';
+import 'package:flutchat/src/profile/profile_page.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/rc_core.dart';
@@ -26,10 +29,16 @@ void main() {
     double scale = 1,
     bool allowDelete = true,
     MediaPicker? picker,
+    Object? erasureType,
   }) async {
     await tester.pumpWidget(
       accountApp(
-        profileScreen(deps, allowDelete: allowDelete, picker: picker),
+        profileScreen(
+          deps,
+          allowDelete: allowDelete,
+          picker: picker,
+          erasureType: erasureType,
+        ),
         scale: scale,
       ),
     );
@@ -326,6 +335,68 @@ void main() {
     },
   );
 
+  for (final (type, warning) in [
+    (null, 'Konto i wszystkie Twoje wiadomości zostaną usunięte.'),
+    ('Delete', 'Konto i wszystkie Twoje wiadomości zostaną usunięte.'),
+    ('Keep', 'Twoje wiadomości pozostaną widoczne.'),
+    ('Unlink', 'z Twoich wiadomości zniknie nazwa autora.'),
+  ]) {
+    testWidgets('ostrzeżenie przed usunięciem zależy od Message_ErasureType: '
+        '$type', (tester) async {
+      await open(tester, erasureType: type);
+      await tapVisible(tester, find.text('Usuń moje konto'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining(warning), findsOneWidget);
+    });
+  }
+
+  testWidgets(
+    'usunięcie konta w trakcie wylogowania: komunikat, okno zostaje',
+    (tester) async {
+      final busy = OwnAccountCubit(
+        api: deps.own,
+        runDeletion: (_) async => false,
+      );
+      addTearDown(busy.close);
+      await tester.pumpWidget(
+        accountApp(
+          MultiBlocProvider(
+            providers: [
+              BlocProvider.value(value: deps.profile),
+              BlocProvider.value(value: busy),
+            ],
+            child: ProfileView(
+              ownAccount: true,
+              allowDeleteAccount: true,
+              leaveGuard: deps.guard,
+              picker: FakePicker(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tapVisible(tester, find.text('Usuń moje konto'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(RcPasswordField),
+          matching: find.byType(EditableText),
+        ),
+        'dobre',
+      );
+      await tester.pump();
+      await tester.tap(find.widgetWithText(RcButton, 'Usuń konto'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Trwa wylogowanie, więc konta nie usunięto.'),
+        findsOneWidget,
+      );
+      expect(find.byType(RcModal), findsOneWidget);
+    },
+  );
+
   testWidgets('usunięcie konta: po złym haśle fokus wraca do pola', (
     tester,
   ) async {
@@ -349,6 +420,50 @@ void main() {
 
     expect(find.text('Nieprawidłowe hasło.'), findsOneWidget);
     expect(tester.widget<EditableText>(password).focusNode.hasFocus, isTrue);
+  });
+
+  testWidgets('pole własne: etykieta serwera i odmowa przy polu (NAP-04)', (
+    tester,
+  ) async {
+    deps.dispose();
+    deps = AccountDeps(
+      settings: ServerSettings({
+        ...testProfileSettings.values,
+        'Accounts_CustomFields':
+            '{"pokoj":{"type":"text","label":"Numer pokoju","maxLength":9}}',
+      }),
+    );
+    deps.rest.onUpdate = (change, code) => throw const RcApiException(
+      'x',
+      code: 'error-user-registration-custom-field',
+      serverReason: 'Min length of field pokoj 3',
+    );
+    await open(tester);
+
+    expect(_field('Numer pokoju'), findsOneWidget);
+    expect(_field('pokoj'), findsNothing);
+    await tester.enterText(_input('Numer pokoju'), '7');
+    await tester.pumpAndSettle();
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.tap(find.text('Zapisz zmiany'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Serwer odrzucił pole „Numer pokoju”.'), findsOneWidget);
+    expect(
+      tester.widget<RcTextField>(_field('Numer pokoju')).errorText,
+      'Co najmniej 3 znaków.',
+    );
+    expect(
+      tester.widget<EditableText>(_input('Numer pokoju')).focusNode.hasFocus,
+      isTrue,
+    );
+
+    await tester.enterText(_input('Numer pokoju'), '701');
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<RcTextField>(_field('Numer pokoju')).errorText,
+      isNull,
+    );
   });
 
   testWidgets('niezapisane zmiany: pytanie przed wyjściem', (tester) async {

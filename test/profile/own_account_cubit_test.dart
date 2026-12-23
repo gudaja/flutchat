@@ -18,6 +18,7 @@ void main() {
       runDeletion: (delete) async {
         await delete();
         deletions.add('wylogowanie');
+        return true;
       },
     );
   });
@@ -28,6 +29,15 @@ void main() {
     expect(api.calls, ['delete:false']);
     expect(deletions, ['wylogowanie']);
     expect(cubit.state, isNull);
+  });
+
+  test('usunięcie w trakcie wylogowania: jasny wynik zamiast ciszy', () async {
+    final busy = OwnAccountCubit(api: api, runDeletion: (_) async => false);
+    addTearDown(busy.close);
+
+    expect(await busy.deleteAccount('haslo'), isA<DeleteNotStarted>());
+    expect(api.calls, isEmpty);
+    expect(busy.state, isNull);
   });
 
   test('usunięcie: zły składnik i błąd sieci bez wylogowania', () async {

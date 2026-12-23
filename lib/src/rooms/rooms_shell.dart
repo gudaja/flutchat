@@ -282,33 +282,37 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  RoomListTopBar(
-                    me: me,
-                    media: widget.account.media,
-                    search: search,
-                    onToggleList: drawer
-                        ? () => _setDrawer(open: !_drawerOpen)
-                        : null,
-                    onHome: () => context.go(Routes.rooms),
-                    home: widget.home,
-                    onNewChat: widget.onNewChat,
-                    onCreate: widget.onCreate,
-                    onDirectory: () {
-                      _setDrawer(open: false);
-                      context.go(Routes.directory);
-                    },
-                    directory: widget.directory,
-                    onPreferences: () {
-                      _setDrawer(open: false);
-                      context.go(Routes.preferences);
-                    },
-                    onProfile: () {
-                      _setDrawer(open: false);
-                      context.go(Routes.profile);
-                    },
-                    status: context.read<StatusCubit>(),
-                    onPreferenceChange: _savePreferences,
-                    e2ee: widget.account.e2ee,
+                  // Imię i awatar mogą się zmienić w trakcie pracy (NAP-15).
+                  ValueListenableBuilder<Me>(
+                    valueListenable: widget.account.me,
+                    builder: (context, own, _) => RoomListTopBar(
+                      me: own,
+                      media: widget.account.media,
+                      search: search,
+                      onToggleList: drawer
+                          ? () => _setDrawer(open: !_drawerOpen)
+                          : null,
+                      onHome: () => context.go(Routes.rooms),
+                      home: widget.home,
+                      onNewChat: widget.onNewChat,
+                      onCreate: widget.onCreate,
+                      onDirectory: () {
+                        _setDrawer(open: false);
+                        context.go(Routes.directory);
+                      },
+                      directory: widget.directory,
+                      onPreferences: () {
+                        _setDrawer(open: false);
+                        context.go(Routes.preferences);
+                      },
+                      onProfile: () {
+                        _setDrawer(open: false);
+                        context.go(Routes.profile);
+                      },
+                      status: context.read<StatusCubit>(),
+                      onPreferenceChange: _savePreferences,
+                      e2ee: widget.account.e2ee,
+                    ),
                   ),
                   const SessionNotices(),
                   ServerSupportBanner(account: widget.account),

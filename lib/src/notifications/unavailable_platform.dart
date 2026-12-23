@@ -12,6 +12,9 @@ class UnavailableNotificationPlatform implements NotificationPlatform {
   Future<bool> initialize(NotificationTexts texts) async => false;
 
   @override
+  void updateTexts(NotificationTexts texts) {}
+
+  @override
   Future<NotificationPermission> checkPermission() async =>
       NotificationPermission.unavailable;
 

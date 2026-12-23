@@ -160,20 +160,23 @@ void main() {
       expect(roomLinkLocation('r1', messageId: ''), '/pokoj/r1');
     });
 
-    test('resolveRoomLink: nieznany pokój to lista pokoi', () async {
-      expect(
-        await resolveRoomLink(
-          account,
-          RoomLinkKind.channel,
-          'ogolny',
-          messageId: 'm2',
-        ),
-        '/pokoj/rC?msg=m2',
-      );
-      expect(
-        await resolveRoomLink(account, RoomLinkKind.group, 'brak'),
-        '/pokoje',
-      );
-    });
+    test(
+      'resolveRoomLink: nieznany pokój to komunikat o braku pokoju',
+      () async {
+        expect(
+          await resolveRoomLink(
+            account,
+            RoomLinkKind.channel,
+            'ogolny',
+            messageId: 'm2',
+          ),
+          '/pokoj/rC?msg=m2',
+        );
+        expect(
+          await resolveRoomLink(account, RoomLinkKind.group, 'brak'),
+          '/pokoj-nieznany',
+        );
+      },
+    );
   });
 }

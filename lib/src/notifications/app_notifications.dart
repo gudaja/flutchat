@@ -49,6 +49,14 @@ class AppNotifications {
   /// Status bieżącego konta dla menu zasobnika.
   final ValueNotifier<UserPresence?> presence = ValueNotifier(null);
 
+  /// Statusy, które serwer bieżącego konta pozwala wybrać (`Accounts_AllowInvisibleStatusOption`).
+  final ValueNotifier<List<UserPresence>> statuses = ValueNotifier(
+    trayStatuses,
+  );
+
+  /// Zamknięcie kont przed końcem procesu (Zakończ w zasobniku); ustawia je aplikacja.
+  Future<void> Function()? closeAccounts;
+
   /// Zmiana statusu z menu zasobnika; ustawia ją bieżące konto.
   void Function(UserPresence presence)? onStatusSelected;
 
@@ -61,6 +69,7 @@ class AppNotifications {
     _l10n = l10n;
     final value = notificationTexts(l10n);
     texts.value = value;
+    hub.updateTexts(value);
     shell?.update(texts: value);
   }
 
