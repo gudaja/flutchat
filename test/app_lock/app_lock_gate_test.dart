@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutchat/src/app_lock/app_lock_controller.dart';
 import 'package:flutchat/src/app_lock/app_lock_store.dart';
+import 'package:flutchat/src/app_lock/lock_policy.dart';
 import 'package:flutchat/src/app_lock/lock_screen.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -98,6 +101,71 @@ void main() {
       await finish(tester, lock);
     },
   );
+
+  testWidgets('po złym kodzie kursor wraca do pola', (tester) async {
+    // Zapis licznika prób trwa dłużej niż klatka: pole zdąży się wyłączyć,
+    // jak przy prawdziwym PBKDF2.
+    final store = _HeldStore();
+    final lock = AppLockController(store: store, iterations: 10);
+    await tester.runAsync(() async {
+      final setup = AppLockController(store: store, iterations: 10);
+      await setup.load();
+      await setup.setPin(pin);
+      setup.dispose();
+      await lock.load();
+    });
+    await pumpRtlApp(tester, direction: TextDirection.ltr, appLock: lock);
+
+    store.hold = Completer<void>();
+    await tester.enterText(find.byType(TextField).first, '000000');
+    await settle(tester, () => store.waiting);
+    expect(
+      tester.widget<TextField>(find.byType(TextField).first).enabled,
+      isFalse,
+    );
+    store.hold!.complete();
+    await settle(
+      tester,
+      () => find.textContaining('Zły kod PIN').evaluate().isNotEmpty,
+    );
+
+    expect(find.textContaining('Zły kod PIN'), findsOneWidget);
+    final field = tester.widget<EditableText>(find.byType(EditableText));
+    expect(field.focusNode.hasFocus, isTrue);
+    await finish(tester, lock);
+  });
+
+  testWidgets('po przerwie za złe kody kursor wraca do pola', (tester) async {
+    var now = DateTime.utc(2026, 12, 24, 12);
+    final store = MemoryAppLockStore();
+    final lock = AppLockController(
+      store: store,
+      clock: () => now,
+      iterations: 10,
+    );
+    await tester.runAsync(() async {
+      await lock.load();
+      await lock.setPin(pin);
+      lock.lockNow();
+      for (var i = 0; i <= freeAttempts; i++) {
+        await lock.unlock('000000');
+      }
+    });
+    expect(lock.retryAt, isNotNull);
+    await pumpRtlApp(tester, direction: TextDirection.ltr, appLock: lock);
+    expect(
+      tester.widget<TextField>(find.byType(TextField).first).enabled,
+      isFalse,
+    );
+
+    now = lock.retryAt!.add(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+
+    final field = tester.widget<EditableText>(find.byType(EditableText));
+    expect(field.focusNode.hasFocus, isTrue);
+    await finish(tester, lock);
+  });
 
   testWidgets('skrót klawiszowy i menu konta blokują aplikację', (
     tester,
@@ -228,4 +296,31 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
     await finish(tester, lock);
   });
+}
+
+/// Pamięć blokady, której zapis czeka na [hold], gdy jest ustawione.
+final class _HeldStore implements AppLockStore {
+  AppLockRecord? _record;
+  Completer<void>? hold;
+  bool waiting = false;
+
+  @override
+  Future<bool> get available async => true;
+
+  @override
+  Future<AppLockRecord?> read() async => _record;
+
+  @override
+  Future<void> write(AppLockRecord record) async {
+    final wait = hold;
+    if (wait != null) {
+      waiting = true;
+      await wait.future;
+      waiting = false;
+    }
+    _record = record;
+  }
+
+  @override
+  Future<void> delete() async => _record = null;
 }

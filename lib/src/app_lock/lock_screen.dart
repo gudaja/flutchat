@@ -222,7 +222,7 @@ class _LockPageState extends State<_LockPage> {
         _tick?.cancel();
         _tick = null;
         setState(() => _error = null);
-        _focus.requestFocus();
+        _focusAfterRebuild();
       } else {
         setState(() {});
       }
@@ -250,7 +250,14 @@ class _LockPageState extends State<_LockPage> {
       };
     });
     _startTicking();
-    if (_lock.retryAt == null) _focus.requestFocus();
+    if (_lock.retryAt == null) _focusAfterRebuild();
+  }
+
+  /// Pole przyjmie kursor dopiero po przebudowie, gdy znów jest włączone.
+  void _focusAfterRebuild() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focus.requestFocus();
+    });
   }
 
   String? _waitText(AppLocalizations l10n) {
