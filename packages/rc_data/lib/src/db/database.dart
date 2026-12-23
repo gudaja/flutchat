@@ -98,10 +98,20 @@ class RcDatabase extends _$RcDatabase {
     },
   );
 
-  /// Usuwa wszystkie dane konta.
-  Future<void> deleteEverything() => transaction(() async {
-    for (final table in allTables) {
-      await delete(table).go();
+  /// Usuwa wszystkie dane konta, także z wolnych stron pliku: bez tego treść usuniętych
+  /// wierszy (np. odszyfrowanych wiadomości) zostaje na dysku po wylogowaniu.
+  Future<void> deleteEverything() async {
+    await customStatement('PRAGMA secure_delete = ON');
+    await transaction(() async {
+      for (final table in allTables) {
+        await delete(table).go();
+      }
+    });
+    try {
+      // Zmniejsza plik; z innym otwartym połączeniem się nie uda, a dane są już wyzerowane.
+      await customStatement('VACUUM');
+    } on Object {
+      // secure_delete wystarcza.
     }
-  });
+  }
 }
