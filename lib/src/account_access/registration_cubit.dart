@@ -411,7 +411,7 @@ class RegistrationCubit extends Cubit<RegistrationState> {
         return RegistrationError.passwordPolicy;
       case AccountAccessErrorCodes.invalidEmail:
         return RegistrationError.emailInvalid;
-      case AccountAccessErrorCodes.invalidDomain:
+      case AccountAccessErrorCodes.invalidDomain || _blockedDomain:
         return RegistrationError.emailDomain;
     }
     // Te odmowy serwer wysyła bez kodu, tylko z tekstem.
@@ -440,5 +440,9 @@ class RegistrationCubit extends Cubit<RegistrationState> {
   }
 
   static const _meteorError = 'Meteor.Error';
+
+  /// Domena z listy zablokowanych (`Accounts_BlockedDomainsList` i domyślna lista adresów
+  /// jednorazowych); `error-invalid-domain` to domena spoza listy dozwolonych.
+  static const _blockedDomain = 'error-email-domain-blacklisted';
   static final _errorCode = RegExp(r'error-[a-z0-9-]+');
 }

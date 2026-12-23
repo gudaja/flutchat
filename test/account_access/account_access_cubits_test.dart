@@ -288,6 +288,16 @@ void main() {
         ),
         RegistrationError.customField,
       ),
+      // Domena z listy zablokowanych (także domyślnej listy adresów jednorazowych).
+      (
+        const RcApiException(
+          'POST /api/v1/users.register: HTTP 400 '
+          '[error-email-domain-blacklisted]: Email domain is blacklisted',
+          code: 'error-email-domain-blacklisted',
+          statusCode: 400,
+        ),
+        RegistrationError.emailDomain,
+      ),
     ]) {
       test('odmowa serwera ${error.code} rozpoznana', () async {
         api.onRegister = (_) => throw error;
