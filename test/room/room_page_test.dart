@@ -1352,6 +1352,32 @@ void main() {
       await tester.pumpAndSettle();
       expect(focusedMessage(tester), contains('Wiadomość 0'));
     });
+
+    for (final scale in [1.5, 2.0]) {
+      testWidgets(
+        'skala $scale, szerokość 320: strzałki i wiadomość w widoku',
+        (tester) async {
+          deps = RoomPageDeps(messages: conversation(12))
+            ..data.messages.hasOlder = false;
+          await pump(tester, size: const Size(320, 700), textScale: scale);
+          await press(tester, LogicalKeyboardKey.tab, shift: true);
+          expect(focusedMessage(tester), contains('Wiadomość 11'));
+          for (var i = 0; i < 5; i++) {
+            await press(tester, LogicalKeyboardKey.arrowUp);
+          }
+          expect(focusedMessage(tester), contains('Wiadomość 6'));
+          final focused = find.byWidgetPredicate(
+            (w) =>
+                w is RcMessageTile && (w.focusNode?.hasPrimaryFocus ?? false),
+          );
+          final list = tester.getRect(find.byType(CustomScrollView));
+          expect(tester.getRect(focused).top, greaterThanOrEqualTo(list.top));
+          await press(tester, LogicalKeyboardKey.end);
+          expect(focusedMessage(tester), contains('Wiadomość 11'));
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
   });
 
   group('klawiatura', () {
