@@ -94,6 +94,9 @@ class NotificationCenter {
 
   /// Pokoje z widocznym powiadomieniem systemowym: ile wiadomości je zastąpiło.
   final _shown = <String, int>{};
+
+  /// Wiadomość, której treść widać w powiadomieniu pokoju.
+  final _shownMessage = <String, String>{};
   List<RoomEntry> _rooms = const [];
   var _preferences = UserPreferences.empty;
   var _presence = UserPresence.online;
@@ -125,16 +128,35 @@ class NotificationCenter {
   Future<void> get idle => _queue;
 
   void _onEvent(RealtimeEvent event) {
-    if (event is! NotificationReceived || event.rid.isEmpty) return;
-    _queue = _queue
-        .then(
-          (_) => _handle(
-            IncomingNotification.fromEvent(event, ownUsername: _ownUsername),
+    // Po kolejce: usunięcie w trakcie pokazywania dotyczy już pokazanego powiadomienia.
+    switch (event) {
+      case MessageDeleted(:final rid, :final id):
+        _enqueue(() async => _onDeleted(rid, [id]));
+        return;
+      case MessagesDeleted(:final rid, :final ids):
+        _enqueue(() async => _onDeleted(rid, ids));
+        return;
+      case final NotificationReceived n when n.rid.isNotEmpty:
+        _enqueue(
+          () => _handle(
+            IncomingNotification.fromEvent(n, ownUsername: _ownUsername),
           ),
-        )
-        .catchError((Object error) {
-          _log('Powiadomienie: ${error.runtimeType}');
-        });
+        );
+      default:
+    }
+  }
+
+  void _enqueue(Future<void> Function() action) {
+    _queue = _queue.then((_) => action()).catchError((Object error) {
+      _log('Powiadomienie: ${error.runtimeType}');
+    });
+  }
+
+  /// Usunięta wiadomość, której treść jest w widocznym powiadomieniu: zdejmujemy je.
+  void _onDeleted(String rid, List<String> ids) {
+    if (_closed) return;
+    final shown = _shownMessage[rid];
+    if (shown != null && ids.contains(shown)) _cancel(rid);
   }
 
   NotificationContext _context(
@@ -159,8 +181,10 @@ class NotificationCenter {
     var n = incoming;
     var decision = decideNotification(_context(n, handled: handled));
     if (_needsLookup(n, decision)) {
-      final (_, message) = await _lookup(n.messageId!);
+      final (answered, message) = await _lookup(n.messageId!);
       if (_closed) return;
+      // Wiadomość usunięta, zanim powiadomienie się pokazało: nie pokazujemy jej treści.
+      if (answered && message == null) return;
       if (message != null) {
         n = n.withMessage(message, ownUserId: _ownUserId);
         decision = decideNotification(_context(n));
@@ -197,6 +221,12 @@ class NotificationCenter {
       if (_closed) return;
       if (shown) {
         _shown[n.rid] = count;
+        final id = n.messageId;
+        if (id != null) {
+          _shownMessage[n.rid] = id;
+        } else {
+          _shownMessage.remove(n.rid);
+        }
       } else {
         presentation = NotificationPresentation.banner;
       }
@@ -308,6 +338,7 @@ class NotificationCenter {
 
   void _cancel(String rid) {
     _shown.remove(rid);
+    _shownMessage.remove(rid);
     unawaited(_hub.cancel(notificationIdFor(accountKey, rid)));
   }
 

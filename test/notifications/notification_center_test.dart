@@ -37,7 +37,7 @@ NotificationReceived _event(
   String sender = 'alice',
   String text = 'alice: *cześć*',
   String? threadId,
-  String? messageText,
+  String? messageText = 'cześć',
   RoomType? roomType = RoomType.channel,
 }) => NotificationReceived(
   rid: rid,
@@ -56,7 +56,7 @@ final class _Harness {
     this.activity = AppActivity.hidden,
     NotificationOptions options = const NotificationOptions(),
     this._messages = const {},
-    String? ownUsername,
+    String? ownUsername = 'ja',
   }) : platform = platform ?? FakeNotificationPlatform(),
        options = ValueNotifier(options),
        activityValue = ValueNotifier(activity) {
@@ -310,7 +310,7 @@ void main() {
       () async {
         final h = _Harness(messages: {'m1': reply});
         await h.init();
-        await h.send(_event('r1', threadId: 't1'));
+        await h.send(_event('r1', threadId: 't1', messageText: null));
         final target = NotificationPayload.decode(
           h.platform.shown.single.payload,
         )!;
@@ -399,6 +399,42 @@ void main() {
         await h.close();
       },
     );
+  });
+
+  group('wiadomość usunięta', () {
+    test('przed pokazaniem: bez powiadomienia z jej treścią', () async {
+      // Bez nazwy użytkownika wzmianka jest nieznana, więc centrum pyta o wiadomość,
+      // a serwer odpowiada, że jej nie ma.
+      final h = _Harness(ownUsername: 'ja');
+      await h.init();
+      await h.send(_event('r1', messageText: null));
+      expect(h.lookups, ['m1']);
+      expect(h.platform.shown, isEmpty);
+      expect(h.banners, isEmpty);
+      await h.close();
+    });
+
+    test('po pokazaniu: powiadomienie z jej treścią znika', () async {
+      final h = _Harness(ownUsername: 'ja');
+      await h.init();
+      h.rooms.add([_room('r1', alert: true)]);
+      await h.send(_event('r1', messageText: 'ups'));
+      expect(h.platform.visible, hasLength(1));
+      await h.send(const MessageDeleted('r1', 'inna'));
+      expect(h.platform.visible, hasLength(1));
+      await h.send(const MessageDeleted('r1', 'm1'));
+      expect(h.platform.visible, isEmpty);
+      await h.close();
+    });
+
+    test('po pokazaniu: usunięcie zbiorcze', () async {
+      final h = _Harness(ownUsername: 'ja');
+      await h.init();
+      await h.send(_event('r1', messageText: 'ups'));
+      await h.send(const MessagesDeleted('r1', ids: ['m0', 'm1']));
+      expect(h.platform.visible, isEmpty);
+      await h.close();
+    });
   });
 
   group('usuwanie', () {
@@ -514,7 +550,7 @@ void main() {
         },
       );
       await h.init();
-      await h.send(_event('r1'));
+      await h.send(_event('r1', threadId: 't1'));
       h.platform.reply(h.platform.shown.single, '  jasne  ');
       await pumpEventQueue();
       expect(h.replies, [('r1', 'jasne', 't1')]);
