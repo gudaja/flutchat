@@ -24,11 +24,16 @@ Future<void> main() async {
   server.listen((request) async {
     write('http ${request.uri.path}');
     if (request.uri.path == '/home') {
-      // Jak strona serwera po logowaniu: przekierowanie skryptem do aplikacji.
+      // Jak strona serwera po logowaniu: klient web RC trzyma token sesji w localStorage
+      // (`Meteor.loginToken`) i ciasteczku `rc_token`, potem przekierowuje skryptem do
+      // aplikacji tym samym tokenem.
       request.response
         ..headers.contentType = ContentType.html
         ..write(
-          '<script>location.href="rocketchat://auth?host=${base.host}%3A'
+          '<script> '
+          'localStorage.setItem("Meteor.loginToken","atrapa-tokenu"); '
+          'document.cookie="rc_token=atrapa-tokenu; max-age=86400; path=/"; '
+          'location.href="rocketchat://auth?host=${base.host}%3A'
           '${base.port}&token=atrapa-tokenu&userId=uAtrapa";</script>',
         );
     } else {
@@ -51,6 +56,9 @@ Future<void> main() async {
   } on Object catch (error) {
     write('error ${error.runtimeType}');
   }
+  // WebKit czyści dane stron asynchronicznie, a FlutterWebAuthenticator robi to drugi raz po 3 s
+  // (pamięć podręczna HTTP); skrypt sprawdzenia zabija aplikację zaraz po „done”.
+  await Future<void>.delayed(const Duration(seconds: 4));
   await server.close(force: true);
   write('done');
 }
