@@ -359,6 +359,47 @@ void main() {
       );
     });
 
+    test(
+      'błąd po potwierdzeniu kończy zapis: bez okna i starego hasła',
+      () async {
+        rest.onUpdate = (change, code) {
+          if (code == null) throw twoFactorRequired(TwoFactorMethod.password);
+          throw const RcApiException(
+            'same',
+            code: ProfileErrorCodes.samePassword,
+          );
+        };
+        final cubit = await ready();
+        cubit
+          ..setNewPassword('PierwszeHaslo1!')
+          ..setConfirmPassword('PierwszeHaslo1!');
+        expect(await cubit.save(), ProfileSaveResult.secondFactorRequired);
+        expect(
+          await cubit.confirmSecondFactor('haslo'),
+          ProfileSaveResult.failed,
+        );
+        expect(cubit.state.secondFactor, isNull);
+        expect(
+          cubit.state.failure,
+          const Failure(
+            FailureKind.server,
+            code: ProfileErrorCodes.samePassword,
+          ),
+        );
+        // Ponowne potwierdzenie nie wysyła starej zmiany; zapis zaczyna się od nowa.
+        cubit
+          ..setNewPassword('DrugieHaslo2!')
+          ..setConfirmPassword('DrugieHaslo2!');
+        expect(
+          await cubit.confirmSecondFactor('haslo'),
+          ProfileSaveResult.invalid,
+        );
+        expect(rest.updates, hasLength(2));
+        expect(await cubit.save(), ProfileSaveResult.secondFactorRequired);
+        expect(rest.updates.last.value.newPassword, 'DrugieHaslo2!');
+      },
+    );
+
     test('drugi zapis w trakcie pierwszego jest pomijany', () async {
       final gate = Completer<void>();
       rest.onUpdate = (change, _) async {

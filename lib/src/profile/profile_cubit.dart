@@ -548,7 +548,16 @@ class ProfileCubit extends Cubit<ProfileState> {
       return ProfileSaveResult.secondFactorRequired;
     } on RcException catch (error) {
       if (isClosed) return ProfileSaveResult.failed;
-      emit(state.copyWith(saving: false, failure: () => Failure.fromRc(error)));
+      // Zapis się skończył: zmiana (z nowym hasłem) nie czeka już na potwierdzenie, a okno
+      // znika. Ponowne potwierdzenie wysłałoby starą zmianę zamiast poprawionego formularza.
+      _pending = null;
+      emit(
+        state.copyWith(
+          saving: false,
+          secondFactor: () => null,
+          failure: () => Failure.fromRc(error),
+        ),
+      );
       // Serwer zapisuje pola po kolei (nazwa, opis, pseudonim, e-mail, hasło), więc błąd
       // dalszego pola zostawia wcześniejsze zapisane, a zdarzenia `userData` wtedy nie ma.
       unawaited(_load());
