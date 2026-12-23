@@ -199,7 +199,8 @@ class CatalogCubit extends Cubit<CatalogState> {
   /// Następna strona (przy końcu listy).
   Future<void> loadMore() async {
     if (state.loading || state.loadingMore || !state.hasMore) return;
-    if (state.failure != null) return;
+    // Nowe zapytanie czeka na opóźnienie: jego strona nie pasuje do pokazanych wyników.
+    if (state.failure != null || _debounceTimer != null) return;
     await _load(reset: false);
   }
 

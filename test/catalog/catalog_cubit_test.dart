@@ -86,6 +86,19 @@ void main() {
     expect(rest.directoryCalls, hasLength(2));
   });
 
+  test('następna strona w czasie opóźnienia wyszukiwania czeka', () async {
+    final cubit = await start();
+    cubit.setText('kanal1');
+    await cubit.loadMore();
+    // Strona nowego zapytania doklejona do wyników starego mieszałaby listy.
+    expect(rest.directoryCalls, hasLength(1));
+    expect(cubit.state.entries, hasLength(20));
+    clock.advance(const Duration(milliseconds: 300));
+    await pumpEventQueue();
+    expect(rest.directoryCalls.last.text, 'kanal1');
+    expect(rest.directoryCalls.last.offset, 0);
+  });
+
   test('spóźniona odpowiedź na stare zapytanie jest pomijana', () async {
     final slow = Completer<DirectoryPage>();
     final cubit = await start();
