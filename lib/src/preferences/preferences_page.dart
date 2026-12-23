@@ -5,6 +5,8 @@ import 'package:flutchat/src/notifications/notification_platform.dart';
 import 'package:flutchat/src/preferences/appearance_sync.dart';
 import 'package:flutchat/src/preferences/preference_fields.dart';
 import 'package:flutchat/src/preferences/preferences_cubit.dart';
+import 'package:flutchat/src/preferences/theme_editor_controller.dart';
+import 'package:flutchat/src/preferences/theme_editor_page.dart';
 import 'package:flutchat/src/session/account.dart';
 import 'package:flutchat/src/session/session_cubit.dart';
 import 'package:flutchat/src/settings/settings_cubit.dart';
@@ -146,10 +148,14 @@ class _AppearanceSection extends StatelessWidget {
       initiallyExpanded: true,
       children: [
         _ThemeChoice(
-          value: settings.themeMode,
-          onChanged: (mode) => appearance != null
-              ? appearance.setThemeMode(mode)
-              : local.setThemeMode(mode),
+          settings: settings,
+          onChanged: (mode) async {
+            await (appearance != null
+                ? appearance.setThemeMode(mode)
+                : local.setThemeMode(mode));
+            await local.selectCustomTheme(null);
+          },
+          onCustom: local.selectCustomTheme,
         ),
         PreferenceSelect<double>(
           label: l10n.preferencesFontSize,
@@ -195,11 +201,92 @@ String themeName(AppLocalizations l10n, AppThemeMode mode) => switch (mode) {
 };
 
 /// Wybór motywu: karty z podglądem w barwach motywu; wybór działa od razu w całej aplikacji.
-class _ThemeChoice extends StatelessWidget {
-  const _ThemeChoice({required this.value, required this.onChanged});
+/// Za wbudowanymi motywy własne (THM-03) i przyciski: nowy (kopia widocznego motywu),
+/// import pliku i edycja wybranego.
+class _ThemeChoice extends StatefulWidget {
+  const _ThemeChoice({
+    required this.settings,
+    required this.onChanged,
+    required this.onCustom,
+  });
 
-  final AppThemeMode value;
+  final AppSettings settings;
   final ValueChanged<AppThemeMode> onChanged;
+  final ValueChanged<String> onCustom;
+
+  @override
+  State<_ThemeChoice> createState() => _ThemeChoiceState();
+}
+
+class _ThemeChoiceState extends State<_ThemeChoice> {
+  /// Wynik importu (sukces albo zrozumiały błąd).
+  String? _status;
+  bool _statusError = false;
+
+  bool get _dark => MediaQuery.platformBrightnessOf(context) == Brightness.dark;
+
+  /// Nowy motyw: kopia wybranego motywu własnego albo widocznego wbudowanego.
+  Future<void> _create() async {
+    final l10n = context.l10n;
+    final settings = widget.settings;
+    final active = settings.activeCustomTheme;
+    final base =
+        active?.base ?? previewTheme(settings.themeMode, systemDark: _dark).id;
+    final theme = RcCustomTheme(
+      id: newCustomThemeId(),
+      name: _copyName(
+        l10n,
+        active?.name ?? themeName(l10n, settings.themeMode),
+      ),
+      base: base,
+      colors: active?.colors ?? const {},
+    );
+    await _edit(theme, select: true);
+  }
+
+  String _copyName(AppLocalizations l10n, String name) {
+    final copy = l10n.themeCustomCopyName(name);
+    return copy.length <= rcThemeNameMaxLength
+        ? copy
+        : copy.substring(0, rcThemeNameMaxLength).trim();
+  }
+
+  Future<void> _edit(RcCustomTheme theme, {bool select = false}) async {
+    final settings = context.read<SettingsCubit>();
+    final files = ThemeFilesScope.of(context);
+    if (select) {
+      await settings.saveCustomTheme(theme);
+      widget.onCustom(theme.id);
+    }
+    if (!mounted) return;
+    await openThemeEditor(context, theme, files: files);
+  }
+
+  Future<void> _import() async {
+    final l10n = context.l10n;
+    final settings = context.read<SettingsCubit>();
+    final files = ThemeFilesScope.of(context);
+    String status;
+    var error = true;
+    try {
+      final bytes = await files.pick(maxBytes: rcThemeFileMaxBytes);
+      if (bytes == null) return;
+      final theme = RcCustomTheme.decode(bytes, id: newCustomThemeId());
+      await settings.saveCustomTheme(theme);
+      widget.onCustom(theme.id);
+      status = l10n.themeImported(theme.name);
+      error = false;
+    } on RcThemeFileException catch (e) {
+      status = '${l10n.themeImportFailedTitle}. ${themeFileErrorText(l10n, e)}';
+    } on Exception {
+      status = '${l10n.themeImportFailedTitle}. ${l10n.themeImportReadFailed}';
+    }
+    if (!mounted) return;
+    setState(() {
+      _status = status;
+      _statusError = error;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -207,7 +294,8 @@ class _ThemeChoice extends StatelessWidget {
     final c = RcColors.of(context);
     final m = RcMetrics.of(context);
     final t = RcTypography.of(context);
-    final dark = MediaQuery.platformBrightnessOf(context) == Brightness.dark;
+    final settings = widget.settings;
+    final active = settings.activeCustomTheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -226,13 +314,58 @@ class _ThemeChoice extends StatelessWidget {
               for (final mode in AppThemeMode.values)
                 _ThemeCard(
                   name: themeName(l10n, mode),
-                  preview: previewTheme(mode, systemDark: dark),
-                  selected: mode == value,
-                  onTap: () => onChanged(mode),
+                  preview: previewTheme(mode, systemDark: _dark),
+                  selected: active == null && mode == settings.themeMode,
+                  onTap: () => widget.onChanged(mode),
+                ),
+              for (final theme in settings.customThemes)
+                _ThemeCard(
+                  name: theme.name,
+                  preview: RcThemes.custom(theme),
+                  selected: active?.id == theme.id,
+                  onTap: () => widget.onCustom(theme.id),
                 ),
             ],
           ),
         ),
+        SizedBox(height: m.spacing(12)),
+        Wrap(
+          spacing: m.spacing(8),
+          runSpacing: m.spacing(8),
+          children: [
+            RcButton(
+              variant: RcButtonVariant.secondary,
+              size: RcButtonSize.small,
+              onPressed: _create,
+              child: Text(l10n.themeCustomNew),
+            ),
+            RcButton(
+              variant: RcButtonVariant.secondary,
+              size: RcButtonSize.small,
+              onPressed: _import,
+              child: Text(l10n.themeCustomImport),
+            ),
+            if (active != null)
+              RcButton(
+                variant: RcButtonVariant.secondary,
+                size: RcButtonSize.small,
+                onPressed: () => _edit(active),
+                child: Text(l10n.themeCustomEdit),
+              ),
+          ],
+        ),
+        if (_status case final status?) ...[
+          SizedBox(height: m.spacing(8)),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              status,
+              style: t.p2.copyWith(
+                color: _statusError ? c.fontDanger : c.fontDefault,
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }

@@ -6,6 +6,7 @@ import 'package:flutchat/src/notifications/app_notifications.dart';
 import 'package:flutchat/src/notifications/notification_platform.dart';
 import 'package:flutchat/src/preferences/appearance_sync.dart';
 import 'package:flutchat/src/preferences/preferences_page.dart';
+import 'package:flutchat/src/preferences/theme_editor_page.dart';
 import 'package:flutchat/src/session/account.dart';
 import 'package:flutchat/src/session/session_cubit.dart';
 import 'package:flutchat/src/settings/settings_cubit.dart';
@@ -61,27 +62,33 @@ class PreferencesDeps {
 }
 
 /// Strona preferencji w aplikacji z motywem [theme].
-Widget preferencesApp(PreferencesDeps deps, {RcThemeBundle? theme}) =>
-    MultiBlocProvider(
-      providers: [
-        BlocProvider.value(value: deps.session),
-        BlocProvider.value(value: deps.settings),
+Widget preferencesApp(
+  PreferencesDeps deps, {
+  RcThemeBundle? theme,
+  ThemeFiles? files,
+}) => ThemeFilesScope(
+  files: files ?? const PlatformThemeFiles(),
+  child: MultiBlocProvider(
+    providers: [
+      BlocProvider.value(value: deps.session),
+      BlocProvider.value(value: deps.settings),
+    ],
+    child: MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: buildThemeData(theme ?? RcThemes.light()),
+      themeAnimationDuration: Duration.zero,
+      locale: const Locale('pl'),
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
       ],
-      child: MaterialApp(
-        debugShowCheckedModeBanner: false,
-        theme: buildThemeData(theme ?? RcThemes.light()),
-        themeAnimationDuration: Duration.zero,
-        locale: const Locale('pl'),
-        supportedLocales: AppLocalizations.supportedLocales,
-        localizationsDelegates: const [
-          AppLocalizations.delegate,
-          ...GlobalMaterialLocalizations.delegates,
-        ],
-        home: AccountServicesScope(
-          appearance: deps.appearance,
-          notifications: deps.notifications,
-          center: null,
-          child: const Scaffold(body: PreferencesPage()),
-        ),
+      home: AccountServicesScope(
+        appearance: deps.appearance,
+        notifications: deps.notifications,
+        center: null,
+        child: const Scaffold(body: PreferencesPage()),
       ),
-    );
+    ),
+  ),
+);

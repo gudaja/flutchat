@@ -8253,6 +8253,366 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'Nie udało się wykonać zmiany.'**
   String get deviceHistoryFailed;
+
+  /// No description provided for @themeCustomNew.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nowy motyw'**
+  String get themeCustomNew;
+
+  /// No description provided for @themeCustomImport.
+  ///
+  /// In pl, this message translates to:
+  /// **'Importuj motyw…'**
+  String get themeCustomImport;
+
+  /// No description provided for @themeCustomEdit.
+  ///
+  /// In pl, this message translates to:
+  /// **'Edytuj motyw'**
+  String get themeCustomEdit;
+
+  /// No description provided for @themeCustomCopyName.
+  ///
+  /// In pl, this message translates to:
+  /// **'{name} (kopia)'**
+  String themeCustomCopyName(String name);
+
+  /// No description provided for @themeEditorTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Edytor motywu'**
+  String get themeEditorTitle;
+
+  /// No description provided for @themeEditorBack.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wróć do ustawień'**
+  String get themeEditorBack;
+
+  /// No description provided for @themeEditorName.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nazwa motywu'**
+  String get themeEditorName;
+
+  /// No description provided for @themeEditorNameInvalid.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nazwa musi mieć od 1 do {max} znaków.'**
+  String themeEditorNameInvalid(int max);
+
+  /// No description provided for @themeEditorBase.
+  ///
+  /// In pl, this message translates to:
+  /// **'Na podstawie motywu: {name}. Kolory bez zmian biorą wartość z niego.'**
+  String themeEditorBase(String name);
+
+  /// No description provided for @themeEditorUndo.
+  ///
+  /// In pl, this message translates to:
+  /// **'Cofnij'**
+  String get themeEditorUndo;
+
+  /// No description provided for @themeEditorRedo.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ponów'**
+  String get themeEditorRedo;
+
+  /// No description provided for @themeEditorReset.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przywróć wartość {token}'**
+  String themeEditorReset(String token);
+
+  /// No description provided for @themeEditorExport.
+  ///
+  /// In pl, this message translates to:
+  /// **'Eksportuj…'**
+  String get themeEditorExport;
+
+  /// No description provided for @themeEditorExported.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zapisano plik motywu.'**
+  String get themeEditorExported;
+
+  /// No description provided for @themeEditorExportFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się zapisać pliku.'**
+  String get themeEditorExportFailed;
+
+  /// No description provided for @themeEditorDelete.
+  ///
+  /// In pl, this message translates to:
+  /// **'Usuń motyw'**
+  String get themeEditorDelete;
+
+  /// No description provided for @themeEditorDeleteTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Usunąć motyw „{name}”?'**
+  String themeEditorDeleteTitle(String name);
+
+  /// No description provided for @themeEditorDeleteBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Motyw zniknie z tego urządzenia dla wszystkich kont. Wyeksportowany wcześniej plik zostaje.'**
+  String get themeEditorDeleteBody;
+
+  /// No description provided for @themeEditorDeleteConfirm.
+  ///
+  /// In pl, this message translates to:
+  /// **'Usuń'**
+  String get themeEditorDeleteConfirm;
+
+  /// No description provided for @themeEditorPreview.
+  ///
+  /// In pl, this message translates to:
+  /// **'Podgląd'**
+  String get themeEditorPreview;
+
+  /// No description provided for @themeEditorContrastTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Za mały kontrast po zmianach'**
+  String get themeEditorContrastTitle;
+
+  /// No description provided for @themeEditorContrastPair.
+  ///
+  /// In pl, this message translates to:
+  /// **'{pair}: {ratio}:1, wymagane {required}:1'**
+  String themeEditorContrastPair(String pair, String ratio, String required);
+
+  /// No description provided for @themeEditorColor.
+  ///
+  /// In pl, this message translates to:
+  /// **'{token}: {value}'**
+  String themeEditorColor(String token, String value);
+
+  /// No description provided for @themeEditorChanged.
+  ///
+  /// In pl, this message translates to:
+  /// **'zmieniony'**
+  String get themeEditorChanged;
+
+  /// No description provided for @themeEditorPickTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kolor: {token}'**
+  String themeEditorPickTitle(String token);
+
+  /// No description provided for @themeEditorHue.
+  ///
+  /// In pl, this message translates to:
+  /// **'Odcień'**
+  String get themeEditorHue;
+
+  /// No description provided for @themeEditorSaturation.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nasycenie'**
+  String get themeEditorSaturation;
+
+  /// No description provided for @themeEditorBrightness.
+  ///
+  /// In pl, this message translates to:
+  /// **'Jasność'**
+  String get themeEditorBrightness;
+
+  /// No description provided for @themeEditorOpacity.
+  ///
+  /// In pl, this message translates to:
+  /// **'Krycie'**
+  String get themeEditorOpacity;
+
+  /// No description provided for @themeEditorHex.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kod koloru'**
+  String get themeEditorHex;
+
+  /// No description provided for @themeEditorHexHint.
+  ///
+  /// In pl, this message translates to:
+  /// **'#RRGGBB albo #RRGGBBAA'**
+  String get themeEditorHexHint;
+
+  /// No description provided for @themeEditorHexInvalid.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wpisz kolor jako #RRGGBB albo #RRGGBBAA.'**
+  String get themeEditorHexInvalid;
+
+  /// No description provided for @themeEditorApply.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zastosuj'**
+  String get themeEditorApply;
+
+  /// No description provided for @themeGroupSurface.
+  ///
+  /// In pl, this message translates to:
+  /// **'Tła'**
+  String get themeGroupSurface;
+
+  /// No description provided for @themeGroupStroke.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ramki'**
+  String get themeGroupStroke;
+
+  /// No description provided for @themeGroupFont.
+  ///
+  /// In pl, this message translates to:
+  /// **'Tekst'**
+  String get themeGroupFont;
+
+  /// No description provided for @themeGroupStatus.
+  ///
+  /// In pl, this message translates to:
+  /// **'Komunikaty i statusy'**
+  String get themeGroupStatus;
+
+  /// No description provided for @themeGroupBadge.
+  ///
+  /// In pl, this message translates to:
+  /// **'Plakietki'**
+  String get themeGroupBadge;
+
+  /// No description provided for @themeGroupPresence.
+  ///
+  /// In pl, this message translates to:
+  /// **'Obecność'**
+  String get themeGroupPresence;
+
+  /// No description provided for @themeGroupShadow.
+  ///
+  /// In pl, this message translates to:
+  /// **'Cienie i fokus'**
+  String get themeGroupShadow;
+
+  /// No description provided for @themeGroupButton.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przyciski'**
+  String get themeGroupButton;
+
+  /// No description provided for @themeGroupNav.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nawigacja'**
+  String get themeGroupNav;
+
+  /// No description provided for @themeGroupCode.
+  ///
+  /// In pl, this message translates to:
+  /// **'Blok kodu'**
+  String get themeGroupCode;
+
+  /// No description provided for @themeImportFailedTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się zaimportować motywu'**
+  String get themeImportFailedTitle;
+
+  /// No description provided for @themeImportTooLarge.
+  ///
+  /// In pl, this message translates to:
+  /// **'Plik jest za duży: motyw ma najwyżej {max} KB.'**
+  String themeImportTooLarge(int max);
+
+  /// No description provided for @themeImportNotJson.
+  ///
+  /// In pl, this message translates to:
+  /// **'To nie jest plik JSON.'**
+  String get themeImportNotJson;
+
+  /// No description provided for @themeImportNotTheme.
+  ///
+  /// In pl, this message translates to:
+  /// **'To nie jest plik motywu flutchat.'**
+  String get themeImportNotTheme;
+
+  /// No description provided for @themeImportNewer.
+  ///
+  /// In pl, this message translates to:
+  /// **'Plik pochodzi z nowszej wersji aplikacji. Zaktualizuj aplikację, żeby go otworzyć.'**
+  String get themeImportNewer;
+
+  /// No description provided for @themeImportBadName.
+  ///
+  /// In pl, this message translates to:
+  /// **'Motyw nie ma poprawnej nazwy (od 1 do {max} znaków).'**
+  String themeImportBadName(int max);
+
+  /// No description provided for @themeImportBadBase.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nieznany motyw bazowy „{base}”.'**
+  String themeImportBadBase(String base);
+
+  /// No description provided for @themeImportUnknownToken.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nieznany kolor „{token}”. Plik jest uszkodzony albo pochodzi z innej aplikacji.'**
+  String themeImportUnknownToken(String token);
+
+  /// No description provided for @themeImportBadColor.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zły zapis koloru „{token}”: użyj #RRGGBB albo #RRGGBBAA.'**
+  String themeImportBadColor(String token);
+
+  /// No description provided for @themeImportReadFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się odczytać pliku.'**
+  String get themeImportReadFailed;
+
+  /// No description provided for @themeImported.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zaimportowano motyw „{name}”.'**
+  String themeImported(String name);
+
+  /// No description provided for @themePreviewRoom.
+  ///
+  /// In pl, this message translates to:
+  /// **'projekt'**
+  String get themePreviewRoom;
+
+  /// No description provided for @themePreviewFirst.
+  ///
+  /// In pl, this message translates to:
+  /// **'Cześć! Sprawdzasz nowy motyw?'**
+  String get themePreviewFirst;
+
+  /// No description provided for @themePreviewSecond.
+  ///
+  /// In pl, this message translates to:
+  /// **'Tak, kod i odnośniki też mają swoje kolory:'**
+  String get themePreviewSecond;
+
+  /// No description provided for @themePreviewLink.
+  ///
+  /// In pl, this message translates to:
+  /// **'dokumentacja'**
+  String get themePreviewLink;
+
+  /// No description provided for @themePreviewSend.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wyślij'**
+  String get themePreviewSend;
+
+  /// No description provided for @themePreviewMention.
+  ///
+  /// In pl, this message translates to:
+  /// **'wzmianka'**
+  String get themePreviewMention;
 }
 
 class _AppLocalizationsDelegate
