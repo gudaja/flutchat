@@ -846,6 +846,7 @@ class _RoomScreenState extends State<_RoomScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(child: RoomTimeline(commands: _commands)),
+              E2eeUnencryptedHint(cubit: _account.e2ee, rid: widget.rid),
               SafeArea(
                 top: false,
                 child: ComposerBar(

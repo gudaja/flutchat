@@ -1,4 +1,5 @@
 import 'package:flutchat/src/e2ee/e2ee_cubit.dart';
+import 'package:flutchat/src/e2ee/screens/e2ee_media.dart';
 import 'package:flutchat/src/emoji/emoji_catalog_cubit.dart';
 import 'package:flutchat/src/media/account_media.dart';
 import 'package:flutchat/src/media/media_cache.dart' as cache;
@@ -196,6 +197,7 @@ final class Account {
         await (_wipeClosedMedia?.call() ??
             cache.wipeMediaCache(session.accountKey));
       }
+      await deleteDecryptedMedia();
     }
   }
 

@@ -5,6 +5,7 @@ import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/e2ee/e2ee_cubit.dart';
 import 'package:flutchat/src/e2ee/screens/e2ee_dialogs.dart';
 import 'package:flutchat/src/permissions/room_rules.dart';
+import 'package:flutchat/src/room/composer_cubit.dart';
 import 'package:flutchat/src/room/room_cubit.dart';
 import 'package:flutchat/src/rooms/room_list_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -178,22 +179,6 @@ class E2eeRoomGate extends StatefulWidget {
 }
 
 class _E2eeRoomGateState extends State<E2eeRoomGate> {
-  Stream<E2eRoomState?>? _room;
-
-  @override
-  void initState() {
-    super.initState();
-    _room = widget.cubit?.watchRoom(widget.rid);
-  }
-
-  @override
-  void didUpdateWidget(E2eeRoomGate oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.cubit != widget.cubit || oldWidget.rid != widget.rid) {
-      _room = widget.cubit?.watchRoom(widget.rid);
-    }
-  }
-
   Future<void> _requestKey(E2eeCubit cubit) async {
     await cubit.requestRoomKey(widget.rid);
     if (!mounted) return;
@@ -223,14 +208,15 @@ class _E2eeRoomGateState extends State<E2eeRoomGate> {
     return BlocBuilder<E2eeCubit, E2eeStatus>(
       bloc: cubit,
       buildWhen: (previous, current) => previous.state != current.state,
-      builder: (context, status) => StreamBuilder<E2eRoomState?>(
-        stream: _room,
-        builder: (context, room) {
+      builder: (context, status) => _RoomKeyState(
+        cubit: cubit,
+        rid: widget.rid,
+        builder: (context, roomState) {
           final block = e2eeRoomBlock(
             encrypted: encrypted,
             settings: settings,
             state: status.state,
-            roomState: room.data,
+            roomState: roomState,
           );
           if (block == null) return widget.child;
           return E2eeRoomBlockedView(
@@ -334,4 +320,139 @@ class E2eeRoomBlockedView extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Podpowiedź nad polem wiadomości (`E2EE_Composer_Unencrypted_Message` oryginału): serwer
+/// pozwala na wiadomości bez szyfrowania, a pokój szyfrowany nie ma jeszcze gotowego klucza.
+/// Oryginał w tej chwili wysłałby wiadomość jawnie; nasz klient nigdy tego nie robi, więc
+/// podpowiedź mówi, że wiadomość poczeka i wyjdzie zaszyfrowana. Nie przy edycji ani bez
+/// prawa pisania, jak w oryginale.
+bool showE2eeUnencryptedHint({
+  required bool encrypted,
+  required ServerSettings settings,
+  required E2eRoomState? roomState,
+  required bool editing,
+  required bool canPost,
+}) =>
+    encrypted &&
+    e2eeEnabledOn(settings) &&
+    settings.flag('E2E_Allow_Unencrypted_Messages') &&
+    roomState != null &&
+    roomState != E2eRoomState.ready &&
+    roomState != E2eRoomState.disabled &&
+    !editing &&
+    canPost;
+
+/// [showE2eeUnencryptedHint] nad polem wiadomości pokoju albo wątku. Pokój, ustawienia
+/// i edycję bierze z `RoomCubit`, `RoomListCubit` i `ComposerCubit` nad sobą.
+class E2eeUnencryptedHint extends StatelessWidget {
+  const E2eeUnencryptedHint({
+    required this.cubit,
+    required this.rid,
+    super.key,
+  });
+
+  /// Null: konto bez E2EE (nic nie pokazuje).
+  final E2eeCubit? cubit;
+  final String rid;
+
+  @override
+  Widget build(BuildContext context) {
+    final (encrypted, canPost) = context.select<RoomCubit, (bool, bool)>(
+      (room) => (
+        room.state.rules.entry?.room?.encrypted ?? false,
+        room.state.rules.canPost,
+      ),
+    );
+    final settings = context.select<RoomListCubit, ServerSettings>(
+      (list) => list.state.settings,
+    );
+    final editing = context.select<ComposerCubit, bool>(
+      (composer) => composer.state.isEditing,
+    );
+    final cubit = this.cubit;
+    if (cubit == null || !encrypted || !e2eeEnabledOn(settings)) {
+      return const SizedBox.shrink();
+    }
+    return _RoomKeyState(
+      cubit: cubit,
+      rid: rid,
+      builder: (context, roomState) {
+        final visible = showE2eeUnencryptedHint(
+          encrypted: encrypted,
+          settings: settings,
+          roomState: roomState,
+          editing: editing,
+          canPost: canPost,
+        );
+        if (!visible) return const SizedBox.shrink();
+        final c = RcColors.of(context);
+        final m = RcMetrics.of(context);
+        final t = RcTypography.of(context);
+        return Padding(
+          padding: EdgeInsets.fromLTRB(
+            m.spacing(24),
+            m.spacing(4),
+            m.spacing(24),
+            0,
+          ),
+          child: Semantics(
+            liveRegion: true,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  RcIcons.key,
+                  size: m.iconSizeSmall,
+                  color: c.fontSecondaryInfo,
+                ),
+                SizedBox(width: m.spacing(4)),
+                Expanded(
+                  child: Text(
+                    context.l10n.e2eeComposerNotReady,
+                    style: t.c1.copyWith(color: c.fontSecondaryInfo),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Stan klucza pokoju z [E2eeCubit.watchRoom]. Strumienia można słuchać tylko raz, więc każde
+/// zamontowanie (np. po wyłączeniu i ponownym włączeniu szyfrowania pokoju) bierze nowy.
+class _RoomKeyState extends StatefulWidget {
+  const _RoomKeyState({
+    required this.cubit,
+    required this.rid,
+    required this.builder,
+  });
+
+  final E2eeCubit cubit;
+  final String rid;
+  final Widget Function(BuildContext context, E2eRoomState? state) builder;
+
+  @override
+  State<_RoomKeyState> createState() => _RoomKeyStateState();
+}
+
+class _RoomKeyStateState extends State<_RoomKeyState> {
+  late Stream<E2eRoomState?> _room = widget.cubit.watchRoom(widget.rid);
+
+  @override
+  void didUpdateWidget(_RoomKeyState oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.cubit != widget.cubit || oldWidget.rid != widget.rid) {
+      _room = widget.cubit.watchRoom(widget.rid);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<E2eRoomState?>(
+    stream: _room,
+    builder: (context, room) => widget.builder(context, room.data),
+  );
 }

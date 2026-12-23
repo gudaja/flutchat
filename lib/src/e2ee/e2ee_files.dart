@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_data/rc_data.dart' show sendBlockReason;
@@ -10,9 +12,12 @@ import 'package:rc_e2ee/rc_e2ee.dart';
 abstract interface class EncryptedUpload {}
 
 final class _E2eUpload implements EncryptedUpload {
-  const _E2eUpload(this.file);
+  const _E2eUpload(this.file, this.imageSize);
 
   final E2eFileUpload file;
+
+  /// Wymiary obrazu do `image_dimensions` (serwer nie zobaczy ich w szyfrogramie).
+  final ImageSize? imageSize;
 
   @override
   String toString() => 'EncryptedUpload(${file.length} B)';
@@ -50,15 +55,59 @@ abstract interface class UploadEncryption {
   });
 }
 
+/// Szerokość i wysokość obrazu w pikselach.
+typedef ImageSize = ({int width, int height});
+
+/// Odczytuje wymiary obrazu z jego bajtów; null, gdy to nie obraz albo jest za duży.
+typedef ImageSizeReader = Future<ImageSize?> Function(
+  int length,
+  Stream<List<int>> Function() read,
+);
+
+/// Największy obraz, którego wymiary czytamy przy wysyłce do pokoju szyfrowanego.
+const maxImageSizeProbe = 32 * 1024 * 1024;
+
+/// Wymiary obrazu z nagłówka (`ImageDescriptor`, bez dekodowania pikseli), jak
+/// `getHeightAndWidthFromDataUrl` klienta web.
+Future<ImageSize?> readImageSize(
+  int length,
+  Stream<List<int>> Function() read,
+) async {
+  if (length > maxImageSizeProbe) return null;
+  try {
+    final bytes = BytesBuilder(copy: false);
+    await for (final chunk in read()) {
+      bytes.add(chunk);
+      if (bytes.length > maxImageSizeProbe) return null;
+    }
+    final buffer = await ui.ImmutableBuffer.fromUint8List(bytes.takeBytes());
+    try {
+      final descriptor = await ui.ImageDescriptor.encoded(buffer);
+      final size = (width: descriptor.width, height: descriptor.height);
+      descriptor.dispose();
+      return size.width > 0 && size.height > 0 ? size : null;
+    } finally {
+      buffer.dispose();
+    }
+  } on Object {
+    return null;
+  }
+}
+
 /// [UploadEncryption] na kliencie E2EE konta.
 final class E2eUploadEncryption implements UploadEncryption {
-  E2eUploadEncryption(this._client, this._api, {required this._transform})
-    : _files = E2eFiles(_client, _api);
+  E2eUploadEncryption(
+    this._client,
+    this._api, {
+    required this._transform,
+    this._imageSize = readImageSize,
+  }) : _files = E2eFiles(_client, _api);
 
   final E2eClient _client;
   final RcE2eApi _api;
   final MessagesTransform _transform;
   final E2eFiles _files;
+  final ImageSizeReader _imageSize;
 
   @override
   Future<EncryptedUpload?> prepare(
@@ -89,6 +138,8 @@ final class E2eUploadEncryption implements UploadEncryption {
           length: length,
           read: read,
         ),
+        // Bez wymiarów klient web rysuje obraz w złych proporcjach.
+        mimeType.startsWith('image/') ? await _imageSize(length, read) : null,
       );
     } on E2eBlockedException catch (error) {
       throw RcE2eBlockedException(sendBlockReason(error.reason));
@@ -134,7 +185,9 @@ final class E2eUploadEncryption implements UploadEncryption {
     String? description,
     String? threadId,
   }) async {
-    final file = (upload as _E2eUpload).file;
+    final prepared = upload as _E2eUpload;
+    final file = prepared.file;
+    final size = prepared.imageSize;
     final record = {
       '_id': uploaded.id,
       'name': file.name,
@@ -150,6 +203,9 @@ final class E2eUploadEncryption implements UploadEncryption {
             file,
             url: uploaded.url,
             fileId: uploaded.id,
+            imageDimensions: size == null
+                ? null
+                : {'width': size.width, 'height': size.height},
             description: description,
           ),
         ],
@@ -208,8 +264,10 @@ Json encryptedFileAttachment(
     '${kind}_size': upload.length,
     if (kind == 'image' && imageDimensions != null)
       'image_dimensions': imageDimensions,
+    // Opis jest podpisem jak w pokoju zwykłym (serwer daje tam `description`); przy
+    // obrazie także tekstem alternatywnym, jak `altText` klienta web.
     if (kind == 'image' && description != null) 'image_alt': description,
-    if (kind != 'image' && description != null) 'description': description,
+    'description': ?description,
   };
 }
 

@@ -4110,6 +4110,13 @@ class AppLocalizationsPl extends AppLocalizations {
   String get e2eePasswordsDiffer => 'Hasła się różnią';
 
   @override
+  String get e2eePasswordPolicy => 'Hasło szyfrowania nie spełnia wymagań.';
+
+  @override
+  String get e2eeComposerNotReady =>
+      'Szyfrowanie tego pokoju nie jest jeszcze gotowe. Wiadomości poczekają i wyjdą zaszyfrowane, gdy przyjdzie klucz.';
+
+  @override
   String get e2eeChangeSave => 'Zapisz zmiany';
 
   @override

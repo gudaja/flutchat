@@ -6833,6 +6833,18 @@ abstract class AppLocalizations {
   /// **'Hasła się różnią'**
   String get e2eePasswordsDiffer;
 
+  /// No description provided for @e2eePasswordPolicy.
+  ///
+  /// In pl, this message translates to:
+  /// **'Hasło szyfrowania nie spełnia wymagań.'**
+  String get e2eePasswordPolicy;
+
+  /// No description provided for @e2eeComposerNotReady.
+  ///
+  /// In pl, this message translates to:
+  /// **'Szyfrowanie tego pokoju nie jest jeszcze gotowe. Wiadomości poczekają i wyjdą zaszyfrowane, gdy przyjdzie klucz.'**
+  String get e2eeComposerNotReady;
+
   /// No description provided for @e2eeChangeSave.
   ///
   /// In pl, this message translates to:

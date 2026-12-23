@@ -476,19 +476,32 @@ class ThreadCubit extends Cubit<ThreadState> implements MessageHost {
     final now = _clock.now();
     return {
       if (rules.canRetry(message)) MessageAction.retry,
-      if (rules.canDiscard(message)) MessageAction.discard,
-      if (rules.canEdit(message, now)) MessageAction.edit,
+      if (rules.canDiscard(message) || _e2eBlockedOwn(message))
+        MessageAction.discard,
+      // Bez odszyfrowanej treści nowa zgubiłaby oryginał (rc_data i tak odmawia).
+      if (rules.canEdit(message, now) && _readable(message)) MessageAction.edit,
       if (rules.canDelete(message, now)) MessageAction.delete,
       if (rules.canReact(message)) MessageAction.react,
     };
   }
+
+  /// Własna odpowiedź zatrzymana przez szyfrowanie (także czekająca) da się odrzucić.
+  bool _e2eBlockedOwn(Message message) =>
+      message.sendBlock != null &&
+      message.delivery != DeliveryStatus.sent &&
+      message.author.id == _me.id;
+
+  static bool _readable(Message message) =>
+      !message.isUndecryptable && !message.needsDecryption;
 
   /// Najnowsza własna odpowiedź w wątku, którą wolno edytować.
   @override
   Message? lastEditableOwnMessage() {
     final now = _clock.now();
     for (final message in _replies.reversed) {
-      if (message.author.id == _me.id && state.rules.canEdit(message, now)) {
+      if (message.author.id == _me.id &&
+          state.rules.canEdit(message, now) &&
+          _readable(message)) {
         return message;
       }
     }
@@ -561,7 +574,12 @@ class ThreadCubit extends Cubit<ThreadState> implements MessageHost {
     } on RcException catch (error) {
       if (!_closing) {
         _failures.add(
-          RoomActionFailure(action, messageId, Failure.fromRc(error)),
+          RoomActionFailure(
+            action,
+            messageId,
+            Failure.fromRc(error),
+            e2eBlock: error is RcE2eBlockedException ? error.reason : null,
+          ),
         );
       }
       return false;

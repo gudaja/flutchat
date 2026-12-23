@@ -224,6 +224,81 @@ void main() {
     expect(failures.single.action, MessageAction.edit);
   });
 
+  group('szyfrowanie end-to-end', () {
+    final readable = message(
+      'jawna',
+      author: me,
+      threadId: 'p',
+      systemType: 'e2e',
+      after: minute,
+    ).copyWith(e2e: E2eMessageState.encrypted);
+    final locked = message(
+      'zamknieta',
+      author: me,
+      text: '',
+      threadId: 'p',
+      systemType: 'e2e',
+      after: minute * 2,
+    ).copyWith(e2e: E2eMessageState.waitingForKey);
+    final raw = message(
+      'surowa',
+      author: me,
+      text: '',
+      threadId: 'p',
+      systemType: 'e2e',
+      after: minute * 3,
+    );
+    final waiting = message(
+      'czeka',
+      author: me,
+      threadId: 'p',
+      after: minute * 4,
+      delivery: DeliveryStatus.waiting,
+    ).copyWith(sendBlock: E2eSendBlockReason.waitingForKey);
+    final foreignWaiting = message(
+      'cudza',
+      threadId: 'p',
+      after: minute * 5,
+      delivery: DeliveryStatus.waiting,
+    ).copyWith(sendBlock: E2eSendBlockReason.waitingForKey);
+
+    setUp(
+      () => threads.snapshot = snapshot(
+        replies: [readable, raw, locked, waiting, foreignWaiting],
+      ),
+    );
+
+    test('bez odszyfrowanej treści nie ma edycji', () async {
+      final cubit = await create();
+      expect(cubit.actionsFor(readable), contains(MessageAction.edit));
+      expect(cubit.actionsFor(locked), isNot(contains(MessageAction.edit)));
+      expect(cubit.actionsFor(raw), isNot(contains(MessageAction.edit)));
+      expect(cubit.lastEditableOwnMessage(), readable);
+    });
+
+    test('własną odpowiedź czekającą na szyfrowanie można odrzucić', () async {
+      final cubit = await create();
+      expect(cubit.actionsFor(waiting), {MessageAction.discard});
+      expect(cubit.actionsFor(foreignWaiting), isEmpty);
+      expect(await cubit.discard('czeka'), isTrue);
+      expect(account.messages.calls.last, 'discard czeka');
+    });
+
+    test('edycja zatrzymana przez szyfrowanie podaje powód', () async {
+      final cubit = await create();
+      final failures = <RoomActionFailure>[];
+      final subscription = cubit.failures.listen(failures.add);
+      account.messages.error = const RcE2eBlockedException(
+        E2eSendBlockReason.notReady,
+      );
+      expect(await cubit.edit('jawna', 'x'), isFalse);
+      await settle();
+      expect(failures.single.e2eBlock, E2eSendBlockReason.notReady);
+      expect(failures.single.action, MessageAction.edit);
+      await subscription.cancel();
+    });
+  });
+
   group('pole wiadomości wątku', () {
     late ThreadCubit cubit;
     late ComposerDrafts drafts;

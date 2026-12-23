@@ -4061,6 +4061,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get e2eePasswordsDiffer => 'Passwords do not match';
 
   @override
+  String get e2eePasswordPolicy =>
+      'The encryption password doesn\'t meet the requirements.';
+
+  @override
+  String get e2eeComposerNotReady =>
+      'Encryption for this room isn\'t ready yet. Messages will wait and go out encrypted once the key arrives.';
+
+  @override
   String get e2eeChangeSave => 'Save changes';
 
   @override

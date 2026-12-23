@@ -1376,6 +1376,8 @@
   "e2eeNewPassword": "New E2EE password",
   "e2eeConfirmPassword": "Confirm new E2EE password",
   "e2eePasswordsDiffer": "Passwords do not match",
+  "e2eePasswordPolicy": "The encryption password doesn't meet the requirements.",
+  "e2eeComposerNotReady": "Encryption for this room isn't ready yet. Messages will wait and go out encrypted once the key arrives.",
   "e2eeChangeSave": "Save changes",
   "e2eeChangeDone": "Your encryption password was changed",
   "e2eeResetTitle": "Reset E2EE password",

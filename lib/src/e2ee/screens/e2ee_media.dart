@@ -56,6 +56,12 @@ String? e2eFileErrorText(AppLocalizations l10n, Object error) =>
       _ => null,
     };
 
+/// Przy starcie aplikacji: usuwa odszyfrowane pliki po poprzednim zamknięciu albo awarii.
+Future<void> sweepDecryptedMedia() => sweepE2eTemp();
+
+/// Przy wylogowaniu: usuwa odszyfrowane pliki odtwarzacza tego procesu.
+Future<void> deleteDecryptedMedia() => deleteE2eTempFiles();
+
 /// Odszyfrowany plik dla odtwarzacza. Poza web plik tymczasowy (gotowy dopiero po
 /// sprawdzeniu skrótu), w przeglądarce adres `data:` z pamięci. [dispose] go usuwa.
 final class DecryptedMedia {

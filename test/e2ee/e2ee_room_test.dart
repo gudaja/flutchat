@@ -81,6 +81,40 @@ void main() {
       handle.dispose();
     });
 
+    testWidgets('kanał zespołu: nazwa zespołu i klucz na 320 px, tekst 200%', (
+      tester,
+    ) async {
+      final base = roomEntry(type: RoomType.privateGroup, encrypted: true);
+      final deps = RoomPageDeps(
+        rooms: [
+          RoomEntry(
+            subscription: base.subscription,
+            room: base.room!.copyWith(teamId: 't1', teamMain: false),
+          ),
+          roomEntry(rid: 'tr', type: RoomType.privateGroup),
+        ],
+        settings: _e2eOn,
+      )..e2ee = FakeE2eeCubit(const E2eeStatus(state: E2eState.ready));
+      deps.teams.teams['t1'] = const Team(
+        id: 't1',
+        name: 'zespol-z-bardzo-dluga-nazwa-ktora-sie-nie-miesci',
+        roomId: 'tr',
+        private: true,
+      );
+      await deps.start();
+      for (final scale in [1.0, 2.0]) {
+        setView(tester, const Size(320, 640), textScale: scale);
+        await tester.pumpWidget(roomApp(deps));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: 'tekst $scale');
+        expect(_headerKey(), findsOneWidget);
+        expect(
+          find.textContaining('zespol-z-bardzo', findRichText: true),
+          findsOneWidget,
+        );
+      }
+    });
+
     testWidgets('bez E2E_Enable i w pokoju zwykłym bez klucza', (tester) async {
       await _pump(tester, _deps(settings: const ServerSettings({})));
       expect(_headerKey(), findsNothing);
@@ -200,6 +234,38 @@ void main() {
       expect(find.byType(E2eeRoomBlockedView), findsNothing);
     });
 
+    testWidgets('szyfrowanie wyłączone i znów włączone przy otwartym pokoju', (
+      tester,
+    ) async {
+      // Strumień stanu klucza da się słuchać tylko raz: po powrocie szyfrowania
+      // bramka i podpowiedź muszą wziąć nowy.
+      const allowPlain = ServerSettings({
+        'E2E_Enable': true,
+        'E2E_Allow_Unencrypted_Messages': true,
+      });
+      for (final settings in [_e2eOn, allowPlain]) {
+        final deps = _deps(settings: settings);
+        _cubit(deps).setRoom('r1', E2eRoomState.waitingKeys);
+        await _pump(tester, deps);
+        deps.data.rooms.emit([roomEntry(type: RoomType.privateGroup)]);
+        await tester.pumpAndSettle();
+        expect(find.text('Odszyfrowana treść'), findsOneWidget);
+        deps.data.rooms.emit([
+          roomEntry(type: RoomType.privateGroup, encrypted: true),
+        ]);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        if (settings == _e2eOn) {
+          expect(find.text('Sprawdź później'), findsOneWidget);
+        } else {
+          expect(
+            find.textContaining('nie jest jeszcze gotowe'),
+            findsOneWidget,
+          );
+        }
+      }
+    });
+
     testWidgets('tekst 200% na 320 px bez przepełnień', (tester) async {
       final deps = _deps();
       _cubit(deps).setRoom('r1', E2eRoomState.waitingKeys);
@@ -209,6 +275,76 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Sprawdź później'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('podpowiedź nad polem wiadomości', () {
+    const allowPlain = ServerSettings({
+      'E2E_Enable': true,
+      'E2E_Allow_Unencrypted_Messages': true,
+    });
+    const hint = 'Szyfrowanie tego pokoju nie jest jeszcze gotowe';
+
+    testWidgets('serwer przyjmuje jawne, pokój bez klucza: podpowiedź, potem '
+        'znika po kluczu', (tester) async {
+      final deps = _deps(settings: allowPlain);
+      _cubit(deps).setRoom('r1', E2eRoomState.waitingKeys);
+      await _pump(tester, deps);
+      expect(find.textContaining(hint), findsOneWidget);
+      expect(find.byType(RcComposer), findsOneWidget);
+
+      _cubit(deps).setRoom('r1', E2eRoomState.ready);
+      await tester.pumpAndSettle();
+      expect(find.textContaining(hint), findsNothing);
+    });
+
+    testWidgets(
+      'bez zgody serwera na jawne i w pokoju zwykłym: bez podpowiedzi',
+      (tester) async {
+        final strict = _deps();
+        _cubit(strict).setRoom('r1', E2eRoomState.establishing);
+        await _pump(tester, strict);
+        expect(find.textContaining(hint), findsNothing);
+
+        final plain = _deps(settings: allowPlain, encrypted: false);
+        _cubit(plain).setRoom('r1', E2eRoomState.disabled);
+        await _pump(tester, plain);
+        expect(find.textContaining(hint), findsNothing);
+      },
+    );
+
+    testWidgets('tekst 200% na 320 px bez przepełnień', (tester) async {
+      final deps = _deps(settings: allowPlain);
+      _cubit(deps).setRoom('r1', E2eRoomState.waitingKeys);
+      await deps.start();
+      setView(tester, const Size(320, 640), textScale: 2);
+      await tester.pumpWidget(roomApp(deps));
+      await tester.pumpAndSettle();
+      expect(find.textContaining(hint), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    test('warunki jak w oryginale: nie przy edycji ani bez prawa pisania', () {
+      bool show({
+        E2eRoomState? state = E2eRoomState.waitingKeys,
+        bool editing = false,
+        bool canPost = true,
+        ServerSettings settings = allowPlain,
+      }) => showE2eeUnencryptedHint(
+        encrypted: true,
+        settings: settings,
+        roomState: state,
+        editing: editing,
+        canPost: canPost,
+      );
+      expect(show(), isTrue);
+      expect(show(state: E2eRoomState.establishing), isTrue);
+      expect(show(state: E2eRoomState.ready), isFalse);
+      expect(show(state: E2eRoomState.disabled), isFalse);
+      expect(show(state: null), isFalse);
+      expect(show(editing: true), isFalse);
+      expect(show(canPost: false), isFalse);
+      expect(show(settings: _e2eOn), isFalse);
     });
   });
 

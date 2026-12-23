@@ -5,6 +5,7 @@ import 'package:flutchat/src/app/app.dart';
 import 'package:flutchat/src/app/licenses.dart';
 import 'package:flutchat/src/desktop/desktop_integration.dart';
 import 'package:flutchat/src/desktop/tray_icon_painter.dart';
+import 'package:flutchat/src/e2ee/screens/e2ee_media.dart';
 import 'package:flutchat/src/links/link_hub.dart';
 import 'package:flutchat/src/links/link_source.dart';
 import 'package:flutchat/src/notifications/app_badge.dart';
@@ -27,6 +28,8 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   registerAssetLicenses();
   initMediaPlayback();
+  // Odszyfrowane pliki odtwarzacza zostawione przez zamknięcie albo awarię.
+  unawaited(sweepDecryptedMedia());
   // Linki systemowe jak najwcześniej, żeby nie zgubić linku z zimnego startu.
   final links = LinkHub(source: kIsWeb ? null : AppLinksSource());
   // Ustawienia przed pierwszą klatką, żeby nie mignął zły motyw ani język.

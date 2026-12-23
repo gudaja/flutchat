@@ -222,7 +222,11 @@ class _RoomHeaderBarState extends State<RoomHeaderBar> {
           ? Row(
               mainAxisSize: MainAxisSize.min,
               spacing: RcMetrics.of(context).spacing(8),
-              children: [?parent, const E2eeRoomIndicator()],
+              // Długa nazwa zespołu albo pokoju nadrzędnego skraca się, klucz zostaje.
+              children: [
+                if (parent != null) Flexible(child: parent),
+                const E2eeRoomIndicator(),
+              ],
             )
           : parent,
       leading: [

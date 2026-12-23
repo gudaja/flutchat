@@ -672,26 +672,26 @@ void main() {
         of: find.byType(RcModal),
         matching: find.byType(TextField),
       );
-      await tester.enterText(fields.at(0), 'nowe haslo');
-      await tester.enterText(fields.at(1), 'inne haslo');
+      await tester.enterText(fields.at(0), 'Nowe-Haslo-Szyfrowania-2026-abc!');
+      await tester.enterText(fields.at(1), 'Inne-Haslo-Szyfrowania-2026-abc!');
       await tester.tap(find.text('Zapisz zmiany'));
       await tester.pumpAndSettle();
       expect(find.text('Hasła się różnią'), findsOneWidget);
       expect(e2ee.calls, isEmpty);
 
-      await tester.enterText(fields.at(1), 'nowe haslo');
-      await tester.enterText(fields.at(0), 'nowe hasło');
-      await tester.enterText(fields.at(1), 'nowe hasło');
+      await tester.enterText(fields.at(1), 'Nowe-Haslo-Szyfrowania-2026-abc!');
+      await tester.enterText(fields.at(0), 'Nowe-Hasło-Szyfrowania-2026-abc!');
+      await tester.enterText(fields.at(1), 'Nowe-Hasło-Szyfrowania-2026-abc!');
       await tester.tap(find.text('Zapisz zmiany'));
       await tester.pumpAndSettle();
       // „ł” spoza Latin-1: klient web by go nie przyjął.
       expect(find.textContaining('alfabetu łacińskiego'), findsOneWidget);
 
-      await tester.enterText(fields.at(0), 'nowe haslo');
-      await tester.enterText(fields.at(1), 'nowe haslo');
+      await tester.enterText(fields.at(0), 'Nowe-Haslo-Szyfrowania-2026-abc!');
+      await tester.enterText(fields.at(1), 'Nowe-Haslo-Szyfrowania-2026-abc!');
       await tester.tap(find.text('Zapisz zmiany'));
       await tester.pumpAndSettle();
-      expect(e2ee.calls, ['changePassword:10']);
+      expect(e2ee.calls, ['changePassword:32']);
       expect(find.text('Hasło szyfrowania zostało zmienione'), findsOneWidget);
     });
 
