@@ -5,6 +5,9 @@ import 'package:rc_core/rc_core.dart';
 /// Powód, dla którego w pokoju nie można pisać. Kolejność wartości to pierwszeństwo:
 /// gdy powodów jest kilka, pokazujemy pierwszy.
 enum WriteBlock {
+  /// Pokój opuszczony: to tylko historia zostawiona na urządzeniu (ARC-09).
+  left,
+
   /// Pokój zarchiwizowany.
   archived,
 
@@ -130,20 +133,28 @@ final class RoomRules {
     this.entry,
     this.permissions = Permissions.unknown,
     this.settings = const MessageEditSettings(),
+    this.leftAt,
   });
 
   final Me me;
+
+  /// Chwila opuszczenia pokoju, gdy [entry] to historia opuszczonego pokoju (ARC-09):
+  /// wtedy żadna operacja serwera nie jest dostępna.
+  final DateTime? leftAt;
+
+  bool get isLeft => leftAt != null;
 
   /// Subskrypcja i pokój; brak oznacza, że nic nie wiadomo o pokoju.
   final RoomEntry? entry;
   final Permissions permissions;
   final MessageEditSettings settings;
 
-  RoomRules copyWithEntry(RoomEntry? entry) => RoomRules(
+  RoomRules copyWithEntry(RoomEntry? entry, {DateTime? leftAt}) => RoomRules(
     me: me,
     entry: entry,
     permissions: permissions,
     settings: settings,
+    leftAt: leftAt,
   );
 
   RoomRules copyWithPermissions(Permissions permissions) => RoomRules(
@@ -151,6 +162,7 @@ final class RoomRules {
     entry: entry,
     permissions: permissions,
     settings: settings,
+    leftAt: leftAt,
   );
 
   RoomRules copyWithSettings(MessageEditSettings settings) => RoomRules(
@@ -158,7 +170,11 @@ final class RoomRules {
     entry: entry,
     permissions: permissions,
     settings: settings,
+    leftAt: leftAt,
   );
+
+  /// Członek pokoju: pokój znany i nie opuszczony.
+  bool get _member => entry != null && !isLeft;
 
   Room? get _room => entry?.room;
   Subscription? get _subscription => entry?.subscription;
@@ -178,6 +194,7 @@ final class RoomRules {
   WriteBlock? get writeBlock {
     final room = _room;
     final subscription = _subscription;
+    if (isLeft) return WriteBlock.left;
     if ((room?.archived ?? false) || (subscription?.archived ?? false)) {
       return WriteBlock.archived;
     }
@@ -257,7 +274,7 @@ final class RoomRules {
   /// archiwum ani trybu tylko do odczytu, a web pokazuje „Odepnij” także w archiwum.
   bool canPin(Message message) =>
       _isRegular(message) &&
-      entry != null &&
+      _member &&
       !_isOmnichannel &&
       (message.pinned || canPost) &&
       settings.allowPinning &&
@@ -265,7 +282,7 @@ final class RoomRules {
 
   /// Gwiazdka: `Message_AllowStarring`, dowolny członek pokoju.
   bool canStar(Message message) =>
-      _isRegular(message) && settings.allowStarring && entry != null;
+      _isRegular(message) && settings.allowStarring && _member;
 
   /// Nieprzeczytane od wiadomości: tylko cudza (serwer odrzuca własne), członek pokoju spoza
   /// omnichannel (jak web). Serwer przestawia znacznik przeczytania głównej osi pokoju, więc
@@ -273,16 +290,13 @@ final class RoomRules {
   bool canMarkUnread(Message message) =>
       _isRegular(message) &&
       !_isOwn(message) &&
-      entry != null &&
+      _member &&
       !_isOmnichannel &&
       (message.threadId == null || message.showInChannel);
 
   /// Zgłoszenie: cudza wiadomość, członek pokoju spoza omnichannel (jak web).
   bool canReport(Message message) =>
-      _isRegular(message) &&
-      !_isOwn(message) &&
-      entry != null &&
-      !_isOmnichannel;
+      _isRegular(message) && !_isOwn(message) && _member && !_isOmnichannel;
 
   /// Odpowiedź w wątku: `Threads_enabled` i można pisać. Dla odpowiedzi (np. pokazanej na
   /// kanale) też: ekran otwiera wtedy wątek `message.threadId ?? message.id` (serwer i tak
@@ -315,10 +329,11 @@ final class RoomRules {
       other.me == me &&
       other.entry == entry &&
       other.permissions == permissions &&
-      other.settings == settings;
+      other.settings == settings &&
+      other.leftAt == leftAt;
 
   @override
-  int get hashCode => Object.hash(me, entry, permissions, settings);
+  int get hashCode => Object.hash(me, entry, permissions, settings, leftAt);
 
   @override
   String toString() => 'RoomRules(${entry?.rid}, $permissions, $settings)';

@@ -227,20 +227,26 @@ class SyncedRoomOperations implements RoomOperations {
   });
 
   @override
-  Future<void> leave(String rid) => guard(() async {
-    await _ready;
-    await _overlay.run(
-      rid,
-      (s) => s.copyWith(open: false),
-      () => _rest.leaveRoom(rid),
-      confirm: () async {
-        final local = await _store.subscriptionFor(rid);
-        if (local != null) {
-          await _store.removeSubscription(local.subscription.id, rid: rid);
-        }
-      },
-    );
-  });
+  Future<void> leave(String rid, {bool forgetHistory = false}) =>
+      guard(() async {
+        await _ready;
+        await _overlay.run(
+          rid,
+          (s) => s.copyWith(open: false),
+          () => _rest.leaveRoom(rid),
+          confirm: () async {
+            if (forgetHistory) {
+              // Także historia zostawiona już po zdarzeniu z serwera (ARC-09).
+              await _store.forgetRoom(rid);
+              return;
+            }
+            final local = await _store.subscriptionFor(rid);
+            if (local != null) {
+              await _store.removeSubscription(local.subscription.id, rid: rid);
+            }
+          },
+        );
+      });
 
   @override
   Future<void> join(String rid, {String? joinCode}) => guard(() async {

@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:flutchat/src/app/failures.dart';
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/app/routes.dart';
+import 'package:flutchat/src/local_search/left_rooms_section.dart';
 import 'package:flutchat/src/local_search/message_search_cubit.dart';
 import 'package:flutchat/src/local_search/search_hit_tile.dart';
 import 'package:flutchat/src/local_search/search_operators.dart';
 import 'package:flutchat/src/room/clock.dart';
+import 'package:flutchat/src/room/left_room.dart';
 import 'package:flutchat/src/room/panels/lists/message_list_panel.dart';
 import 'package:flutchat/src/room/panels/room_panels.dart';
 import 'package:flutchat/src/room/text/texts.dart';
@@ -60,11 +62,15 @@ class LocalSearchPage extends StatelessWidget {
       (cubit) => cubit.state.account,
     );
     if (account == null) return const SizedBox.shrink();
-    return _SearchView(
+    // Opuszczone pokoje z historią na urządzeniu (ARC-09) też są przeszukiwane.
+    return BlocProvider(
       key: ObjectKey(account),
-      account: account,
-      initialText: initialText,
-      toLocal: toLocal,
+      create: (_) => LeftRoomsCubit(account.archive),
+      child: _SearchView(
+        account: account,
+        initialText: initialText,
+        toLocal: toLocal,
+      ),
     );
   }
 }
@@ -74,7 +80,6 @@ class _SearchView extends StatefulWidget {
     required this.account,
     required this.initialText,
     required this.toLocal,
-    super.key,
   });
 
   final Account account;
@@ -94,9 +99,13 @@ class _SearchViewState extends State<_SearchView> {
     if (_cubit.takeFocusRequest()) _focus.requestFocus();
   }
 
-  /// Pokoje konta do operatora `w:`: nazwa i imię i nazwisko (rozmowy bezpośrednie).
+  /// Pokoje konta i opuszczone do operatora `w:`: nazwa i imię i nazwisko (rozmowy
+  /// bezpośrednie).
   List<SearchRoom> _rooms() {
-    final rooms = context.read<RoomListCubit>().state.rooms;
+    final rooms = [
+      ...context.read<RoomListCubit>().state.rooms,
+      for (final left in context.read<LeftRoomsCubit>().state) left.entry,
+    ];
     return [
       for (final entry in rooms) ...{
         for (final real in [true, false])
@@ -538,10 +547,19 @@ Future<_Picked<UserRef>?> _pickPerson(
 Future<_Picked<SearchRoom>?> _pickRoom(BuildContext context, bool useRealName) {
   final l10n = context.l10n;
   final rooms = context.read<RoomListCubit>().state.rooms;
-  final icons = {for (final entry in rooms) entry.rid: roomTypeIcon(entry)};
+  final left = context.read<LeftRoomsCubit>().state;
+  final icons = {
+    for (final entry in [...rooms, for (final room in left) room.entry])
+      entry.rid: roomTypeIcon(entry),
+  };
   final all = [
     for (final entry in rooms)
       (rid: entry.rid, name: entry.title(useRealName: useRealName)),
+    for (final room in left)
+      (
+        rid: room.rid,
+        name: leftRoomName(l10n, room.entry.title(useRealName: useRealName)),
+      ),
   ]..sort((a, b) => searchKey(a.name).compareTo(searchKey(b.name)));
   return showRcModal<_Picked<SearchRoom>>(
     context: context,
@@ -767,12 +785,22 @@ class _SuggestionsState extends State<_Suggestions> {
       ];
     } else {
       final key = searchKey(token.value);
+      final l10n = context.l10n;
       final rooms = context.read<RoomListCubit>().state.rooms;
+      final left = context.read<LeftRoomsCubit>().state;
       items = [
         for (final entry in rooms)
           if (entry.title(useRealName: useRealName) case final name
               when searchKey(name).contains(key))
             (label: name, value: name, icon: roomTypeIcon(entry)),
+        for (final room in left)
+          if (room.entry.title(useRealName: useRealName) case final name
+              when searchKey(name).contains(key))
+            (
+              label: leftRoomName(l10n, name),
+              value: name,
+              icon: roomTypeIcon(room.entry),
+            ),
       ].take(_limit).toList();
     }
     if (!mounted || generation != _generation) return;
@@ -910,6 +938,9 @@ class _Results extends StatelessWidget {
     final state = context.watch<MessageSearchCubit>().state;
     final list = context.watch<RoomListCubit>().state;
     final rooms = {for (final entry in list.rooms) entry.rid: entry};
+    final left = {
+      for (final room in context.watch<LeftRoomsCubit>().state) room.rid: room,
+    };
     final Widget body = switch (state.status) {
       MessageSearchStatus.idle => const _Cheatsheet(),
       MessageSearchStatus.loading => Center(
@@ -939,15 +970,20 @@ class _Results extends StatelessWidget {
         itemBuilder: (context, i) {
           final hit = state.hits[i];
           final message = hit.message;
-          final entry = rooms[message.rid];
+          final leftRoom = rooms.containsKey(message.rid)
+              ? null
+              : left[message.rid];
+          final entry = rooms[message.rid] ?? leftRoom?.entry;
+          final name =
+              entry?.title(useRealName: list.useRealName) ?? message.rid;
           return SearchHitTile(
             key: ValueKey(message.id),
             message: message,
             highlights: hit.highlights,
             media: account.media,
-            roomName:
-                entry?.title(useRealName: list.useRealName) ?? message.rid,
+            roomName: leftRoom == null ? name : leftRoomName(l10n, name),
             roomIcon: entry == null ? null : roomTypeIcon(entry),
+            leftAt: leftRoom?.leftAt,
             useRealName: list.useRealName,
             formats: formats,
             toLocal: toLocal,

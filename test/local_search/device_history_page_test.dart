@@ -394,7 +394,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       find.text(
-        'Wiadomości: 12\u00a0500, w tym zachowanych po terminie: 300. '
+        'Wiadomości: 12\u00a0500, w tym zachowanych po terminie albo z opuszczonych '
+        'pokoi: 300. '
         'Dane konta zajmują 5 MB.',
       ),
       findsOneWidget,
@@ -413,7 +414,7 @@ void main() {
     await tester.tap(find.widgetWithText(RcButton, 'Usuń'));
     await tester.pumpAndSettle();
     expect(deps.archive.calls, ['clear']);
-    expect(find.textContaining('zachowanych po terminie: 0.'), findsOneWidget);
+    expect(find.textContaining('z opuszczonych pokoi: 0.'), findsOneWidget);
     expect(tester.widget<RcButton>(clear).onPressed, isNull);
   });
 

@@ -4,15 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'obszary_na_zywo.dart';
 
-/// Pliki, które równolegle zmienia inny zespół (historia na urządzeniu); `container: true`
-/// dopisze ten zespół. Każdy nowy wpis wymaga powodu w komentarzu.
-const liveRegionExceptions = {
-  // Inny zespół zmienia te pliki (historia na urządzeniu).
-  'lib/src/local_search/device_history_page.dart',
-  // Inny zespół zmienia te pliki (historia na urządzeniu).
-  'lib/src/local_search/device_history_rooms.dart',
-};
-
 void main() {
   test('obszar na żywo bez container jest naruszeniem', () {
     const src = '''
@@ -35,10 +26,7 @@ MergeSemantics(child: Text(g));
 
   test('lib/ i packages/rc_ui/lib/: obszary na żywo z container', () {
     final root = Directory.current.path;
-    final found = scanLiveRegions(root, [
-      'lib',
-      'packages/rc_ui/lib',
-    ], skip: liveRegionExceptions);
+    final found = scanLiveRegions(root, ['lib', 'packages/rc_ui/lib']);
     expect(found, isEmpty, reason: found.join('\n'));
   });
 }

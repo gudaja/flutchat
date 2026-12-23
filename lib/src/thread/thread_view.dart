@@ -63,6 +63,7 @@ class _ThreadViewState extends State<ThreadView> {
       permissions: account.permissions,
       clock: scope.clock,
       toLocal: scope.toLocal,
+      leftRooms: account.archive?.watchLeftRooms(),
     );
     _composer = ComposerCubit(
       room: _thread,
@@ -175,7 +176,8 @@ class _ThreadViewState extends State<ThreadView> {
           buildWhen: (previous, current) =>
               previous.parent != current.parent ||
               previous.following != current.following ||
-              previous.status != current.status,
+              previous.status != current.status ||
+              previous.rules.isLeft != current.rules.isLeft,
           builder: (context, state) {
             final parent = state.parent;
             final archived = parent?.archivedAt != null;
@@ -190,7 +192,9 @@ class _ThreadViewState extends State<ThreadView> {
               onClose: widget.args.close,
               closeLabel: l10n.close,
               actions: [
-                if (state.status == ThreadStatus.ready && !archived)
+                if (state.status == ThreadStatus.ready &&
+                    !archived &&
+                    !state.rules.isLeft)
                   RcIconButton(
                     icon: state.following ? RcIcons.bell : RcIcons.bellOff,
                     semanticLabel: state.following
@@ -202,7 +206,12 @@ class _ThreadViewState extends State<ThreadView> {
                     ),
                   ),
               ],
-              child: _body(context, state.status, archived: archived),
+              child: _body(
+                context,
+                state.status,
+                archived: archived,
+                left: state.rules.isLeft,
+              ),
             );
           },
         ),
@@ -211,11 +220,13 @@ class _ThreadViewState extends State<ThreadView> {
   }
 
   /// [archived]: wiadomości początkowej nie ma już na serwerze, który przyjąłby odpowiedź
-  /// do niej, choć nikt poza tym urządzeniem by jej nie zobaczył.
+  /// do niej, choć nikt poza tym urządzeniem by jej nie zobaczył. [left]: wątek
+  /// opuszczonego pokoju (ARC-09).
   Widget _body(
     BuildContext context,
     ThreadStatus status, {
     required bool archived,
+    required bool left,
   }) {
     final l10n = context.l10n;
     switch (status) {
@@ -232,8 +243,13 @@ class _ThreadViewState extends State<ThreadView> {
             Expanded(
               child: _ThreadTimeline(thread: _thread, commands: _commands),
             ),
-            if (archived)
-              SafeArea(top: false, child: _Notice(text: l10n.threadArchived))
+            if (archived || left)
+              SafeArea(
+                top: false,
+                child: _Notice(
+                  text: left ? l10n.writeBlockLeft : l10n.threadArchived,
+                ),
+              )
             else ...[
               const _ShowInChannel(),
               E2eeUnencryptedHint(

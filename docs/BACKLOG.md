@@ -426,8 +426,9 @@ bazę, więc może je zachować i przeszukiwać bez serwera.
 - [x] **ARC-05** Usunięta ręcznie wiadomość znika też z szukania, gdy jej pokój nie jest otwarty, a jej treść z pliku bazy (`secure_delete`, `secure-delete` w FTS5) _(M; najważniejsze; do ARC-01, SRCH-06)_
 - [x] **ARC-06** Szukanie i archiwum sprawdzone na żywo w przeglądarce i w pokoju szyfrowanym; własny zakres dat; wejście do historii z menu konta; znak przy wiadomościach systemowych _(S; do SRCH-06)_
 - [x] **ARC-07** Pełny automat: włączenie zachowywania historii samo pobiera wszystkie pokoje i obejmuje nowe (dołączone później, nowe rozmowy bezpośrednie), z możliwością wyłączenia pojedynczego pokoju _(S; do ARC-01, ARC-02)_
-- [ ] **ARC-08** Dopracowanie automatu: uzgadnianie po starcie najpierw w pokojach najbliższych terminu usunięcia; dobowe sprawdzenie rozłożone w czasie; licznik pobranych z pierwszą stroną pokoju _(S; do ARC-07)_
-- [ ] **ARC-09** Historia opuszczonego pokoju zostaje na urządzeniu, dopóki użytkownik jej nie usunie (decyzja z 2026-12-23) _(M; do ARC-07)_
+- [x] **ARC-08** Dopracowanie automatu: uzgadnianie po starcie najpierw w pokojach najbliższych terminu usunięcia; dobowe sprawdzenie rozłożone w czasie; licznik pobranych z pierwszą stroną pokoju _(S; do ARC-07)_
+- [x] **ARC-09** Historia opuszczonego pokoju zostaje na urządzeniu, dopóki użytkownik jej nie usunie (decyzja z 2026-12-23) _(M; do ARC-07)_
+- [ ] **ARC-11** Opuszczone pokoje, reszta: odpowiedzi w wątkach bezpieczne przy powrocie do pokoju (możliwy wyścig z zapominaniem wątków bez okna) i w pokoju wyłączonym z zachowywania; przywrócenie pliku, w którym pokój był dołączony, a tu jest opuszczony, bez osieroconych danych; wątek, przyciski aplikacji i wideo w wiadomościach archiwalnych bez żądań do serwera; skasowanie pokoju opuszczonego dawniej niż 30 dni; licznik bez powtórzeń _(M; do ARC-09)_
 - [ ] **ARC-10** Kopie plików w trwałym katalogu aplikacji (dziś w pamięci podręcznej, którą Android, iOS i macOS mogą wyczyścić); pliki z pokoi szyfrowanych po przywróceniu historii; plik bazy konta usuwany przy wylogowaniu na Linuksie _(M; do ARC-03, ARC-04)_
 - [x] **SRCH-06** Szukanie lokalne we wszystkich pokojach, także szyfrowanych i bez sieci: indeks pełnotekstowy, fragmenty słów, bez znaczenia ogonków i wielkości liter, filtry osoby, pokoju, daty i plików _(L; po: SRCH-01)_
 

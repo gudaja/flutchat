@@ -17,6 +17,7 @@ import 'package:flutchat/src/room/composer_bar.dart';
 import 'package:flutchat/src/room/composer_cubit.dart';
 import 'package:flutchat/src/room/content/content_env.dart';
 import 'package:flutchat/src/room/content/message_parts.dart';
+import 'package:flutchat/src/room/left_room.dart';
 import 'package:flutchat/src/room/message_actions.dart';
 import 'package:flutchat/src/room/panels/room_panels.dart';
 import 'package:flutchat/src/room/room_cubit.dart';
@@ -29,6 +30,7 @@ import 'package:flutchat/src/room/timeline.dart';
 import 'package:flutchat/src/room_create/room_invite_view.dart';
 import 'package:flutchat/src/room_create/room_preview_view.dart';
 import 'package:flutchat/src/room_info/announcement_bar.dart';
+import 'package:flutchat/src/room_info/panel_parts.dart' show showActionFailure;
 import 'package:flutchat/src/room_info/room_roles_cubit.dart';
 import 'package:flutchat/src/rooms/room_list_cubit.dart';
 import 'package:flutchat/src/session/account.dart';
@@ -190,7 +192,10 @@ class _RoomScreenState extends State<_RoomScreen> {
   /// Strona obrazów pokoju dla galerii podglądu.
   Future<FilePage> _roomImages(int offset, int count) {
     final type = _room.state.entry?.type;
-    if (type == null) return Future.value((files: <RoomFile>[], total: 0));
+    // Opuszczony pokój (ARC-09): bez żądań do serwera, galeria ma tylko otwarty obraz.
+    if (type == null || _room.state.rules.isLeft) {
+      return Future.value((files: <RoomFile>[], total: 0));
+    }
     return _account.api.roomFiles(
       widget.rid,
       type,
@@ -300,6 +305,7 @@ class _RoomScreenState extends State<_RoomScreen> {
       operations: account.roomOperations,
       clock: widget.clock,
       toLocal: widget.toLocal,
+      leftRooms: account.archive?.watchLeftRooms(),
     );
     _composer = ComposerCubit(
       room: _room,
@@ -332,22 +338,43 @@ class _RoomScreenState extends State<_RoomScreen> {
               (item) => item.message,
             ),
           ),
+      // Pierwsze pobranie dopiero, gdy wiadomo, że pokój nie jest opuszczony (ARC-09).
+      fetchNow: false,
     );
+    _rolesFetched = false;
     // Role pobrane bez sieci (start bez połączenia) przychodzą po jego powrocie; inaczej
     // plakietki ról przy wiadomościach nie wróciłyby do zamknięcia pokoju (NAP-40).
     // Pierwsze zdarzenie `statusChanges` to stan bieżący; odświeżamy dopiero na przejściu.
     bool? connected;
     _connection = account.realtime.statusChanges.listen((status) {
       final now = status == RealtimeStatus.connected;
-      if (now && connected == false) unawaited(_roles.refresh());
+      if (now && connected == false && !_room.state.rules.isLeft) {
+        unawaited(_roles.refresh());
+      }
       connected = now;
     });
     // Przed polem pisania: dostępność komend zależy od szyfrowania pokoju.
-    _roomChanges = _room.stream.listen((_) => _syncCommands());
+    _roomChanges = _room.stream.listen((state) {
+      _syncCommands();
+      _fetchRoles(state);
+    });
     _syncCommands();
   }
 
   void _syncCommands() => syncCommands(_commands, _settings, _room.state.entry);
+
+  bool _rolesFetched = false;
+
+  /// Opuszczony pokój nie pyta serwera o role: historia jest tylko na urządzeniu.
+  void _fetchRoles(RoomState state) {
+    if (_rolesFetched ||
+        state.status == RoomStatus.loading ||
+        state.rules.isLeft) {
+      return;
+    }
+    _rolesFetched = true;
+    unawaited(_roles.refresh());
+  }
 
   /// Najpierw pole (kończy „pisze…”), potem pokój, który zamyka pokój w repozytorium.
   /// Czy cubity pokoju są otwarte; zamknięcie w trakcie `_reopen` nie może się
@@ -419,6 +446,25 @@ class _RoomScreenState extends State<_RoomScreen> {
 
   ServerSettings? _scopeSettings;
 
+  /// Ekran pokazuje historię opuszczonego pokoju.
+  bool _left = false;
+
+  /// Do opuszczonego kanału publicznego bez hasła można wrócić z jego kopii; po dołączeniu
+  /// ekran otwiera zwykły pokój ([_onStatus]).
+  bool get _canJoinLeft {
+    final entry = _room.state.entry;
+    return entry?.type == RoomType.channel &&
+        !(entry?.room?.joinCodeRequired ?? false);
+  }
+
+  Future<void> _joinLeft() async {
+    try {
+      await _account.roomOperations.join(widget.rid);
+    } on RcException catch (error) {
+      if (mounted) showActionFailure(context, error);
+    }
+  }
+
   void _notify(String text) =>
       ScaffoldMessenger.maybeOf(context)
           ?.showSnackBar(SnackBar(content: Text(text)));
@@ -430,6 +476,15 @@ class _RoomScreenState extends State<_RoomScreen> {
   /// Na desktopie po wejściu do pokoju można od razu pisać, jak w oryginale (chyba że
   /// fokus ma już otwarty panel).
   void _onStatus(BuildContext context, RoomState state) {
+    // Powrót do opuszczonego pokoju na tym ekranie: zwykły pokój otwiera się od nowa, bo
+    // opuszczonego repozytorium nie otwierało (bez synchronizacji).
+    final left = state.rules.isLeft;
+    final rejoined = _left && !left && state.status == RoomStatus.ready;
+    _left = left;
+    if (rejoined) {
+      unawaited(_reopen());
+      return;
+    }
     if (_composerFocused || state.status != RoomStatus.ready) return;
     _composerFocused = true;
     if (RcMetrics.of(context).isTouch) return;
@@ -783,12 +838,19 @@ class _RoomScreenState extends State<_RoomScreen> {
                                 Expanded(
                                   child: BlocConsumer<RoomCubit, RoomState>(
                                     listenWhen: (previous, current) =>
-                                        previous.status != current.status,
+                                        previous.status != current.status ||
+                                        previous.rules.leftAt !=
+                                            current.rules.leftAt,
                                     listener: _onStatus,
                                     buildWhen: (previous, current) =>
-                                        previous.status != current.status,
-                                    builder: (context, state) =>
-                                        _body(context, state.status),
+                                        previous.status != current.status ||
+                                        previous.rules.leftAt !=
+                                            current.rules.leftAt,
+                                    builder: (context, state) => _body(
+                                      context,
+                                      state.status,
+                                      state.rules.leftAt,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -860,7 +922,7 @@ class _RoomScreenState extends State<_RoomScreen> {
     );
   }
 
-  Widget _body(BuildContext context, RoomStatus status) {
+  Widget _body(BuildContext context, RoomStatus status, DateTime? leftAt) {
     final l10n = context.l10n;
     switch (status) {
       case RoomStatus.loading:
@@ -889,6 +951,21 @@ class _RoomScreenState extends State<_RoomScreen> {
             onPressed: () => unawaited(_reopen()),
             child: Text(l10n.retry),
           ),
+        );
+      case RoomStatus.ready when leftAt != null:
+        // Opuszczony pokój (ARC-09): odszyfrowana kopia z urządzenia, bez pola wiadomości.
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: RoomTimeline(commands: _commands)),
+            SafeArea(
+              top: false,
+              child: LeftRoomBar(
+                leftAt: widget.toLocal(leftAt),
+                onJoin: _canJoinLeft ? () => unawaited(_joinLeft()) : null,
+              ),
+            ),
+          ],
         );
       case RoomStatus.ready:
         // Pokój szyfrowany bez hasła albo klucza: ekran zamiast rozmowy, jak w oryginale.
@@ -923,9 +1000,11 @@ class _ConnectionBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final status = context.select<RoomCubit, RealtimeStatus>(
-      (cubit) => cubit.state.connection,
+    final (status, left) = context.select<RoomCubit, (RealtimeStatus, bool)>(
+      (cubit) => (cubit.state.connection, cubit.state.rules.isLeft),
     );
+    // Opuszczony pokój (ARC-09) nie zależy od połączenia.
+    if (left) return const SizedBox.shrink();
     final text = switch (status) {
       RealtimeStatus.connecting => l10n.roomConnecting,
       RealtimeStatus.waiting => l10n.roomOffline,

@@ -103,10 +103,15 @@ class SearchHitTile extends StatelessWidget {
     this.useRealName = false,
     this.formats = const MessageDateFormats(),
     this.toLocal = deviceLocalTime,
+    this.leftAt,
     super.key,
   });
 
   final Message message;
+
+  /// Chwila opuszczenia pokoju wiadomości (ARC-09): zachowana wtedy nie jest „usunięta przez
+  /// serwer po terminie”.
+  final DateTime? leftAt;
   final List<SearchHighlight> highlights;
   final AccountMedia media;
 
@@ -145,7 +150,7 @@ class SearchHitTile extends StatelessWidget {
       _ranges(highlights, SearchField.text),
     );
     final secondary = t.c1.copyWith(color: c.fontSecondaryInfo);
-    final archived = message.archivedAt != null;
+    final archived = archivedByServer(message, leftAt: leftAt);
     final extras = _extras();
     final username = author.username;
     return RcTapTarget(

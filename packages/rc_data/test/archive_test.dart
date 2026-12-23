@@ -226,8 +226,8 @@ void main() {
       expect(all.messages.last.archivedAt, isNotNull);
     });
 
-    test('wiadomości, które zniknęły z bazy bez znacznika usunięcia (np. pokój '
-        'opuszczony): ich kopie też do usunięcia', () async {
+    test('kopie plików opuszczonego pokoju zostają; po usunięciu jego historii '
+        '(bez znaczników usunięcia) są do usunięcia', () async {
       h = Harness(settings: retention);
       final m = await withFile();
       final old = h.server.post('r1', 'stara');
@@ -241,8 +241,13 @@ void main() {
       final archive = h.account.archive;
       expect(await archive.missingMessages({m.id, old.id, other.id}), isEmpty);
 
-      // Usunięcie z pokoju kasuje dane pokoju razem ze znacznikami usunięcia.
       h.server.kick('r1');
+      await h.idle();
+      expect(await h.local(m.id), isNotNull);
+      expect(await archive.missingMessages({m.id, old.id, other.id}), isEmpty);
+
+      // Usunięcie historii kasuje dane pokoju razem ze znacznikami usunięcia.
+      await archive.deleteLeftRoom('r1');
       await h.idle();
       expect(await h.local(m.id), isNull);
       expect(await archive.missingMessages({m.id, old.id, other.id}), {
@@ -828,14 +833,22 @@ void main() {
       expect(await h.db.select(h.db.serverCache).get(), isEmpty);
     });
 
-    test('wyjście z pokoju usuwa jego archiwum razem z pokojem', () async {
-      h = Harness(settings: retention);
-      await oldRoom();
-      await pruneOld();
-      h.server.kick('r1');
-      await h.idle();
-      expect(await h.stored('r1'), isEmpty);
-    });
+    test(
+      'wyjście z pokoju zostawia jego archiwum (ARC-09), skasowanie pokoju je '
+      'usuwa',
+      () async {
+        h = Harness(settings: retention);
+        await oldRoom();
+        await pruneOld();
+        final stored = await h.stored('r1');
+        h.server.kick('r1');
+        await h.idle();
+        expect(await h.stored('r1'), hasLength(stored.length));
+        h.server.deleteRoom('r1');
+        await h.idle();
+        expect(await h.stored('r1'), isEmpty);
+      },
+    );
 
     test('wątek usunięty po terminie zostaje z odpowiedziami', () async {
       h = Harness(

@@ -169,6 +169,21 @@ class FakeServer implements RcRestApi {
     _emit(SubscriptionRemoved(id: sub.id, rid: rid));
   }
 
+  /// Usuwa pokój z serwera (`rooms.delete`, także usunięcie zespołu): najpierw subskrypcje,
+  /// potem wiadomości i pokój, jak `deleteRoom` serwera 9.1.2. Bez [roomEvent] zdarzenie
+  /// usunięcia pokoju nie dociera (użytkownik nie należał już do pokoju).
+  void deleteRoom(String rid, {bool roomEvent = true}) {
+    for (final sub in subs.values.where((s) => s.rid == rid).toList()) {
+      subs.remove(sub.id);
+      removedSubs[sub.id] = tick();
+      _emit(SubscriptionRemoved(id: sub.id, rid: rid));
+    }
+    messages.removeWhere((_, m) => m.rid == rid);
+    roomStore.remove(rid);
+    removedRooms[rid] = tick();
+    if (roomEvent) _emit(RoomRemoved(rid));
+  }
+
   Message post(
     String rid,
     String text, {

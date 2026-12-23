@@ -23,6 +23,7 @@ class SyncConfig {
     this.backgroundSyncRequests = 5,
     this.backgroundSyncWindow = const Duration(minutes: 1),
     this.deletionCheckFreshness = const Duration(minutes: 2),
+    this.removedRoomCheckDelay = const Duration(seconds: 2),
   });
 
   /// Zakładka: synchronizacja zaczyna się tyle przed znacznikiem, bo kursory serwera są ostre.
@@ -95,4 +96,9 @@ class SyncConfig {
   /// Pokój sprawdzony pod kątem usunięć dla wyników szukania nie jest sprawdzany ponownie
   /// przez ten czas.
   final Duration deletionCheckFreshness;
+
+  /// Po usunięciu subskrypcji z zachowaniem historii (ARC-09) lista pokoi sprawdza po tym
+  /// czasie, czy pokój skasowano: serwer 9.1.2 przy skasowaniu pokoju wysyła tylko
+  /// usunięcie subskrypcji, a pokój usuwa chwilę później.
+  final Duration removedRoomCheckDelay;
 }

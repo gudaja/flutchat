@@ -4,6 +4,7 @@ import 'package:flutchat/src/app/failures.dart';
 import 'package:flutchat/src/permissions/permissions.dart';
 import 'package:flutchat/src/permissions/room_rules.dart';
 import 'package:flutchat/src/room/clock.dart';
+import 'package:flutchat/src/room/left_entry.dart';
 import 'package:flutchat/src/room/message_host.dart';
 import 'package:flutchat/src/room/presence_registry.dart';
 import 'package:flutchat/src/room/timeline.dart';
@@ -196,7 +197,9 @@ typedef RoomVisibility = ({bool onTop, bool appActive, bool atBottom});
 /// Oś rozmowy jednego pokoju: wiadomości z bazy, separatory, „pisze…”, obecność rozmówcy,
 /// doczytywanie historii, oznaczanie jako przeczytany i operacje na wiadomościach.
 ///
-/// Otwiera pokój w repozytorium przy utworzeniu i zamyka przy [close].
+/// Otwiera pokój w repozytorium przy utworzeniu i zamyka przy [close]. Z listą opuszczonych
+/// pokoi (`leftRooms`) pokój bez subskrypcji może być historią opuszczonego pokoju (ARC-09): tylko do czytania, bez
+/// oznaczania jako przeczytany, obecności i innych żądań do serwera.
 class RoomCubit extends Cubit<RoomState> implements MessageHost {
   RoomCubit({
     required AccountRepository account,
@@ -210,6 +213,7 @@ class RoomCubit extends Cubit<RoomState> implements MessageHost {
     this._clock = const SystemRoomClock(),
     this._toLocal = deviceLocalTime,
     this.markReadInterval = const Duration(seconds: 2),
+    Stream<List<LeftRoom>>? leftRooms,
   }) : _account = account,
        _session = session,
        super(
@@ -222,7 +226,11 @@ class RoomCubit extends Cubit<RoomState> implements MessageHost {
        ) {
     _opening = _open();
     _subscriptions.addAll([
-      account.rooms.watchRoom(rid).listen(_onEntry, onError: _onEntryError),
+      watchRoomOrLeft(
+        account.rooms,
+        rid,
+        leftRooms,
+      ).listen(_onEntry, onError: _onEntryError),
       account.messages
           .watchTimeline(rid)
           .listen(_onMessages, onError: _onMessagesError),
@@ -320,18 +328,20 @@ class RoomCubit extends Cubit<RoomState> implements MessageHost {
 
   // --- Dane wejściowe -------------------------------------------------------
 
-  void _onEntry(RoomEntry? entry) {
+  void _onEntry(RoomOrLeft value) {
+    final (:entry, :leftAt) = value;
     _entryLoaded = true;
     _entryFailed = false;
+    final member = leftAt == null ? entry : null;
     // Jak w kliencie web: otwarty ukryty pokój wraca na listę. Tylko przy otwarciu, żeby
     // ukrycie pokoju, który jest właśnie otwarty, nie cofało się od razu.
-    if (entry != null && !_hiddenChecked) {
+    if (member != null && !_hiddenChecked) {
       _hiddenChecked = true;
-      if (!entry.subscription.open) unawaited(_reopenHidden());
+      if (!member.subscription.open) unawaited(_reopenHidden());
     }
-    if (entry != null && !_boundaryFixed) _fixBoundary(entry.subscription);
-    _setPeer(entry);
-    _emitRules(state.rules.copyWithEntry(entry));
+    if (member != null && !_boundaryFixed) _fixBoundary(member.subscription);
+    _setPeer(member);
+    _emitRules(state.rules.copyWithEntry(entry, leftAt: leftAt));
     _maybeMarkRead();
   }
 
@@ -525,7 +535,7 @@ class RoomCubit extends Cubit<RoomState> implements MessageHost {
   /// raz na [markReadInterval]. Po oznaczeniu repozytorium zeruje liczniki subskrypcji, więc
   /// zdarzenie po naszym oznaczeniu nie wywołuje kolejnego.
   void _maybeMarkRead() {
-    if (_closing || !_reading) return;
+    if (_closing || !_reading || state.rules.isLeft) return;
     final subscription = state.entry?.subscription;
     if (subscription == null || !_hasUnread(subscription)) return;
     if (_markingRead) {

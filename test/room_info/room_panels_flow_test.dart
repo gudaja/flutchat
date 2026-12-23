@@ -197,6 +197,35 @@ void main() {
       expect(deps.roomOperations.calls, contains('leave r1'));
       expect(location(), Routes.rooms);
     });
+
+    testWidgets('wyjście przy zachowywaniu historii: historia zostaje, chyba że '
+        'zaznaczono jej usunięcie (ARC-09)', (tester) async {
+      setUpDeps(roles: const []);
+      deps.archive = FakeArchive()..enabled = true;
+      await pump(tester, panel: RoomPanelIds.info);
+
+      await tester.tap(find.widgetWithText(RcButton, 'Opuść'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'Historia tego pokoju zostanie na tym urządzeniu, w „Historia na tym '
+          'urządzeniu”.',
+        ),
+        findsOneWidget,
+      );
+      final checkbox = find.widgetWithText(
+        RcCheckbox,
+        'Usuń też historię z tego urządzenia',
+      );
+      expect(tester.widget<RcCheckbox>(checkbox).value, isFalse);
+      await tester.tap(checkbox);
+      await tester.pumpAndSettle();
+      expect(tester.widget<RcCheckbox>(checkbox).value, isTrue);
+      await confirm(tester, 'Opuść');
+
+      expect(deps.roomOperations.calls, contains('leave r1 forget'));
+      expect(location(), Routes.rooms);
+    });
   });
 
   group('członkowie', () {

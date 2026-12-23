@@ -49,11 +49,12 @@ class RoomRolesCubit extends Cubit<RoomRolesState> {
     required this.rid,
     required RcRoomModerationApi? api,
     Stream<Iterable<Message>>? systemMessages,
+    bool fetchNow = true,
   }) : _api = api,
        super(const RoomRolesState()) {
     if (api == null) return;
     _subscription = systemMessages?.listen(_onMessages);
-    unawaited(refresh());
+    if (fetchNow) unawaited(refresh());
   }
 
   final String rid;

@@ -4037,6 +4037,12 @@ abstract class AppLocalizations {
   /// **'{first}, {second} i {count, plural, one{jeszcze {count} osoba} few{jeszcze {count} osoby} many{jeszcze {count} osób} other{jeszcze {count} osoby}} piszą…'**
   String typingMany(String first, String second, int count);
 
+  /// No description provided for @writeBlockLeft.
+  ///
+  /// In pl, this message translates to:
+  /// **'Opuszczono ten pokój. To tylko historia zapisana na tym urządzeniu.'**
+  String get writeBlockLeft;
+
   /// No description provided for @writeBlockArchived.
   ///
   /// In pl, this message translates to:
@@ -8266,6 +8272,12 @@ abstract class AppLocalizations {
   /// **'Pokój jest szyfrowany, więc szukanie obejmuje tylko wiadomości na tym urządzeniu.'**
   String get localSearchRoomEncrypted;
 
+  /// No description provided for @localSearchRoomLeft.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pokój opuszczono, więc szukanie obejmuje tylko wiadomości na tym urządzeniu.'**
+  String get localSearchRoomLeft;
+
   /// No description provided for @localSearchOffline.
   ///
   /// In pl, this message translates to:
@@ -8599,7 +8611,7 @@ abstract class AppLocalizations {
   /// No description provided for @deviceHistoryUsage.
   ///
   /// In pl, this message translates to:
-  /// **'Wiadomości: {messages}, w tym zachowanych po terminie: {archived}. Dane konta zajmują {size}.'**
+  /// **'Wiadomości: {messages}, w tym zachowanych po terminie albo z opuszczonych pokoi: {archived}. Dane konta zajmują {size}.'**
   String deviceHistoryUsage(String messages, String archived, String size);
 
   /// No description provided for @deviceHistoryClear.
@@ -8617,7 +8629,7 @@ abstract class AppLocalizations {
   /// No description provided for @deviceHistoryClearBody.
   ///
   /// In pl, this message translates to:
-  /// **'Wiadomości, których serwer już nie ma, znikną z tego urządzenia na zawsze. Nie da się ich odzyskać.'**
+  /// **'Wiadomości, których serwer już nie ma, i historia opuszczonych pokoi znikną z tego urządzenia na zawsze. Nie da się ich odzyskać.'**
   String get deviceHistoryClearBody;
 
   /// No description provided for @deviceHistoryClearConfirm.
@@ -8907,6 +8919,78 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'Nie udało się wykonać zmiany.'**
   String get deviceHistoryFailed;
+
+  /// No description provided for @deviceHistoryLeft.
+  ///
+  /// In pl, this message translates to:
+  /// **'Opuszczone pokoje'**
+  String get deviceHistoryLeft;
+
+  /// No description provided for @deviceHistoryLeftBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Historia pokoju zostaje na tym urządzeniu także po wyjściu z niego, dopóki jej nie usuniesz. Nie jest już uzgadniana z serwerem, a po powrocie do pokoju łączy się z jego historią.'**
+  String get deviceHistoryLeftBody;
+
+  /// No description provided for @deviceHistoryLeftRoom.
+  ///
+  /// In pl, this message translates to:
+  /// **'Opuszczono {date}. Wiadomości: {count}.'**
+  String deviceHistoryLeftRoom(String date, String count);
+
+  /// No description provided for @leftRoomSuffix.
+  ///
+  /// In pl, this message translates to:
+  /// **'{name} (opuszczony)'**
+  String leftRoomSuffix(String name);
+
+  /// No description provided for @leftRoomBanner.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kopia historii na tym urządzeniu. Pokój opuszczono {date}.'**
+  String leftRoomBanner(String date);
+
+  /// No description provided for @leftRoomOpen.
+  ///
+  /// In pl, this message translates to:
+  /// **'Otwórz'**
+  String get leftRoomOpen;
+
+  /// No description provided for @leftRoomDelete.
+  ///
+  /// In pl, this message translates to:
+  /// **'Usuń historię'**
+  String get leftRoomDelete;
+
+  /// No description provided for @leftRoomDeleteTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Usunąć historię pokoju?'**
+  String get leftRoomDeleteTitle;
+
+  /// No description provided for @leftRoomDeleteBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wiadomości, wątki i kopie plików pokoju „{name}” znikną z tego urządzenia na zawsze. Nie da się ich odzyskać.'**
+  String leftRoomDeleteBody(String name);
+
+  /// No description provided for @leftRoomDeleteConfirm.
+  ///
+  /// In pl, this message translates to:
+  /// **'Usuń'**
+  String get leftRoomDeleteConfirm;
+
+  /// No description provided for @leftRoomForget.
+  ///
+  /// In pl, this message translates to:
+  /// **'Usuń też historię z tego urządzenia'**
+  String get leftRoomForget;
+
+  /// No description provided for @leftRoomKept.
+  ///
+  /// In pl, this message translates to:
+  /// **'Historia tego pokoju zostanie na tym urządzeniu, w „Historia na tym urządzeniu”.'**
+  String get leftRoomKept;
 
   /// No description provided for @themeCustomNew.
   ///

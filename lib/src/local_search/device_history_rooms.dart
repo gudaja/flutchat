@@ -75,6 +75,7 @@ class _DeviceHistoryRoomsState extends State<DeviceHistoryRooms> {
           Padding(
             padding: EdgeInsetsDirectional.symmetric(vertical: m.spacing(8)),
             child: Semantics(
+              container: true,
               liveRegion: true,
               child: Text(
                 l10n.deviceHistoryRoomsEmpty,

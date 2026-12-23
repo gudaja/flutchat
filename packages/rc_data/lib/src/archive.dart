@@ -185,6 +185,17 @@ class SyncedMessageArchive implements MessageArchive {
   Future<void> clearArchived() => guard(_store.clearArchived);
 
   @override
+  Stream<List<LeftRoom>> watchLeftRooms() => _store.watchLeftRooms();
+
+  @override
+  Future<void> deleteLeftRoom(String rid) => guard(() async {
+    if (await _store.isLeftRoom(rid)) await _store.forgetRoom(rid);
+  });
+
+  /// Chwile opuszczenia pokoi z przywracanego eksportu, do których to urządzenie należy.
+  final _joinedLeft = <String, int>{};
+
+  @override
   Future<void> download({Set<String>? rids}) => guard(() async {
     await _loaded;
     final targets =
@@ -309,6 +320,9 @@ class SyncedMessageArchive implements MessageArchive {
       }
     }
     if (rooms.isNotEmpty) yield ArchiveBatch(rooms: rooms);
+    // Opuszczone pokoje przed wiadomościami: przywracanie wiadomości ich potrzebuje.
+    final left = await guard(_store.exportLeft);
+    if (left.isNotEmpty) yield ArchiveBatch(left: left);
     String? after;
     while (true) {
       final rows = await guard(() => _store.exportMessages(after, size));
@@ -352,9 +366,12 @@ class SyncedMessageArchive implements MessageArchive {
     final rooms = [
       for (final entry in batch.rooms) RoomRow.fromJson(entry['room']! as Json),
     ];
+    if (batch.left.isNotEmpty) {
+      _joinedLeft.addAll(await _store.restoreLeft(batch.left));
+    }
     final added = await _store.restoreRows(rooms, [
       for (final row in batch.messages) MessageRow.fromJson(row),
-    ]);
+    ], joined: _joinedLeft);
     // Przywrócone wiadomości mają zostać, także gdy serwer usunie je po terminie.
     if (batch.messages.isNotEmpty) {
       await _put(ArchiveKeys.enabled, 'true');
@@ -519,6 +536,14 @@ class SyncedMessageArchive implements MessageArchive {
   /// opuszczone, zaproszenia i pokoje wyłączone (także w innej karcie przeglądarki).
   Future<void> _enroll() async {
     if (_store.isWiped) return;
+    // Powrót do opuszczonego pokoju (ARC-09): zlecenie i znaczniki z chwili opuszczenia
+    // scalają zachowaną historię z serwerem.
+    final rejoined = <String, _Job>{};
+    for (final rid in await _store.rejoinedRooms()) {
+      if (await _store.takeRejoined(rid) case final info?) {
+        rejoined[rid] = _Job.rejoined(info);
+      }
+    }
     final db = _store.db;
     final enabled =
         await (db.select(db.serverCache)..where(
@@ -561,7 +586,7 @@ class SyncedMessageArchive implements MessageArchive {
         }
       }
       add.removeAll(taken);
-      final jobs = {for (final rid in add) rid: _Job()};
+      final jobs = {for (final rid in add) rid: rejoined[rid] ?? _Job()};
       if (jobs.isNotEmpty && !_store.isWiped && _running) {
         await db.batch((batch) {
           batch.insertAll(db.serverCache, [
@@ -574,6 +599,8 @@ class SyncedMessageArchive implements MessageArchive {
           ], mode: InsertMode.insertOrIgnore);
         });
         _jobs.addAll(jobs);
+        // Zmiany i usunięcia z czasu nieobecności uzgadnia od razu, nie w następnej rundzie.
+        _toReconcile.addAll(jobs.keys.where(rejoined.containsKey));
         _order = null;
         _emitProgress();
         _wakeIfIdle();
@@ -618,6 +645,37 @@ class SyncedMessageArchive implements MessageArchive {
     return pending.first;
   }
 
+  /// Runda uzgadniania najpierw bierze pokoje, którym najbliżej do usunięcia wiadomości
+  /// przez serwer ([planDownloads]): po dłuższej przerwie (np. po starcie) to, co zaraz
+  /// zniknie, jest uzgadniane, zanim zniknie.
+  Future<void> _orderRound() async {
+    if (_toReconcile.length < 2) return;
+    try {
+      final order = await planDownloads(_store, _toReconcile);
+      _toReconcile
+        ..clear()
+        ..addAll(order);
+    } on Object catch (error, stackTrace) {
+      if (!_store.isWiped) _onError(error, stackTrace);
+    }
+  }
+
+  /// Pełne sprawdzenie pokoju bez zmian ([_unchanged]) raz na
+  /// [SyncConfig.archiveFullCheckInterval], po minięciu stałej dla pokoju pory w tym
+  /// okresie: pokoje sprawdzone w jednej rundzie (np. pierwszej po starcie) rozkładają się
+  /// na kolejne rundy, zamiast co dobę przychodzić naraz, i żaden nie jest sprawdzany
+  /// częściej.
+  bool _fullCheckDue(String rid, DateTime checked) {
+    var hash = 0;
+    for (final unit in rid.codeUnits) {
+      hash = (hash * 31 + unit) & 0x3fffffff;
+    }
+    final interval = _config.archiveFullCheckInterval.inMilliseconds;
+    final phase = hash % interval;
+    int period(DateTime at) => (at.millisecondsSinceEpoch - phase) ~/ interval;
+    return period(_store.now()) > period(checked);
+  }
+
   /// Runda uzgadniania może pominąć pokój: nie ma znaczników (pobieranie nie ruszyło) albo
   /// od ostatniego uzgodnienia subskrypcja i pokój się nie zmieniły i nie minęła doba. Tylko
   /// po uzgodnieniu listy pokoi z serwerem w tym połączeniu.
@@ -627,9 +685,7 @@ class SyncedMessageArchive implements MessageArchive {
     final seen = job.seen;
     final checked = _time(job.checkedAt);
     if (seen == null || checked == null || !_engine.roomListLive) return false;
-    if (_store.now().difference(checked) >= _config.archiveFullCheckInterval) {
-      return false;
-    }
+    if (_fullCheckDue(rid, checked)) return false;
     return await roomFingerprint(_store, rid) == seen;
   }
 
@@ -657,7 +713,10 @@ class SyncedMessageArchive implements MessageArchive {
         _reconcileDue = false;
         final queued = _toReconcile.toSet();
         _toReconcile.addAll(_jobs.keys.where((rid) => !queued.contains(rid)));
-        if (_toReconcile.isNotEmpty) _round = true;
+        if (_toReconcile.isNotEmpty) {
+          _round = true;
+          await _orderRound();
+        }
       }
       _toReconcile.removeWhere((rid) => !_jobs.containsKey(rid));
       final pending = [
@@ -802,6 +861,8 @@ class SyncedMessageArchive implements MessageArchive {
         }
         job
           ..started = true
+          // Pierwsza strona (z otwarcia pokoju albo pobrana teraz) też jest pobraną historią.
+          ..messages += await _timelineMessages(rid)
           ..older = state.hasOlder ? state.olderCursor : null
           ..updated ??= state.updatedCursor
           ..deleted ??= state.deletedCursor ?? state.updatedCursor;
@@ -852,6 +913,20 @@ class SyncedMessageArchive implements MessageArchive {
         return;
     }
     await _save(rid, job);
+  }
+
+  /// Wiadomości osi pokoju w bazie, które serwer jeszcze ma.
+  Future<int> _timelineMessages(String rid) async {
+    final db = _store.db;
+    final row = await db
+        .customSelect(
+          'SELECT count(*) AS n FROM messages WHERE rid = ? AND delivery = ? '
+          'AND archived_at IS NULL AND (thread_id IS NULL OR show_in_channel)',
+          variables: [Variable(rid), Variable(DeliveryStatus.sent.index)],
+          readsFrom: {db.messages},
+        )
+        .getSingle();
+    return row.read<int>('n');
   }
 
   Future<void> _startThreads(String rid, _Job job) async {
@@ -1028,6 +1103,21 @@ class _Job {
     'checkedAt': checkedAt,
     'partial': partial,
   });
+
+  /// Zlecenie po powrocie do opuszczonego pokoju ([LocalStore.takeRejoined]): to sprzed
+  /// opuszczenia, a bez niego nowe ze znacznikami uzgadniania z chwili opuszczenia (zmiany
+  /// i usunięcia z czasu nieobecności).
+  static _Job rejoined(Json info) {
+    int? time(String key) => (info[key] as num?)?.toInt();
+    final job = switch (info['job']) {
+      final String value => decode(value),
+      _ => null,
+    };
+    return (job ?? _Job())
+      ..seen = null
+      ..updated ??= time('updated')
+      ..deleted ??= time('deleted') ?? time('updated');
+  }
 
   static _Job? decode(String value) {
     try {

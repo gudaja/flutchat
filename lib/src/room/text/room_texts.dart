@@ -43,6 +43,7 @@ String? _typingText(AppLocalizations l10n, List<String> names) =>
 /// Dlaczego nie można pisać; tekst zamiast pola wiadomości.
 String writeBlockText(AppLocalizations l10n, WriteBlock block) =>
     switch (block) {
+      WriteBlock.left => l10n.writeBlockLeft,
       WriteBlock.archived => l10n.writeBlockArchived,
       WriteBlock.blockedByMe => l10n.writeBlockBlockedByMe,
       WriteBlock.blockedByOther => l10n.writeBlockBlockedByOther,

@@ -2,6 +2,9 @@
 
 Stan: gotowe; `tool/check.sh --live --golden` przechodzi,
 próba na żywo warstwy danych i aplikacji Linux na jednorazowym serwerze przeszła.
+Dopisane później: historia opuszczonego pokoju zostaje na urządzeniu (ARC-09) oraz kolejność
+rundy uzgadniania, rozłożone dobowe sprawdzenie i licznik z pierwszą stroną (ARC-08), sekcja
+„ARC-09 i ARC-08”.
 
 ## Jak działa
 
@@ -19,11 +22,9 @@ haczyki.
   zmianie subskrypcji. Sprawdzenie po zwykłej zmianie subskrypcji to jedno zapytanie o kolumnę
   `rid`; treść subskrypcji czyta tylko dla pokoi jeszcze nieobjętych. Zlecenia zapisuje jedną
   paczką `insertOrIgnore`, więc nie nadpisuje postępu prowadzonego przez inną kartę przeglądarki.
-- **Pokój opuszczony** (po uzgodnieniu listy pokoi z serwerem) i zaproszenie tracą zlecenie od
-  razu. Jego historię usuwa z urządzenia już istniejący kod: `LocalStore._deleteRoomData`
-  usuwa przy zniknięciu subskrypcji pokój, wszystkie jego wiadomości, także te zachowane po
-  terminie, kosz, stan synchronizacji i znaczniki. Tego nie zmieniałem. Wybór „wyłączony” dla
-  tego pokoju zostaje.
+- **Pokój opuszczony** traci zlecenie od razu, a przy włączonym zachowywaniu jego historia
+  zostaje na urządzeniu (ARC-09, sekcja „ARC-09 i ARC-08”). Zaproszenie traci zlecenie od
+  razu. Wybór „wyłączony” dla pokoju zostaje.
 - **Wyłączenie pokoju** (`setRoomExcluded`, wpis `archive/skip:<rid>`): usuwa zlecenie, a pobrane
   wiadomości zostają jak zwykła pamięć podręczna. Wybór jest trwały: zostaje po ponownym
   dołączeniu i po wyłączeniu i włączeniu całości. Znika dopiero przy wylogowaniu razem z
@@ -242,31 +243,33 @@ zależy od czasu (czeka 50 ms na ponowienie po 20 ms) i nie włącza archiwum. O
    urządzenie mogło je pobrać.
 2. Po starcie runda uzgadnia zmienione pokoje po kolei: 2 żądania i ok. 24 s na pokój, przy
    budżecie 5 `chat.syncMessages` na minutę. Przy setkach zmienionych pokoi ostatni dochodzi
-   po godzinach. Wiadomość wysłana tuż przed upływem terminu (np. 3 miesiące minus kilka
-   godzin) w pokoju z końca kolejki może zostać usunięta wcześniej. Runda nie ma kolejności
-   według terminu, ma ją tylko pierwsze pobranie.
+   po godzinach. Runda idzie teraz według terminu utraty, jak pierwsze pobranie (ARC-08), więc
+   pokój bliski terminu jest na początku. Pokoje z tym samym terminem (z dokładnością do doby)
+   mogą jednak dalej czekać godzinami.
 3. Pierwsze pobranie dużego konta trwa godziny (patrz pomiary). Z ruchliwych pokoi czekających
    w kolejce serwer w tym czasie dalej usuwa najstarsze wiadomości. Kolejność to ogranicza,
    ale tempo zostaje.
 4. Pokój wyłączony: nowych wiadomości się nie zbiera (zgodnie z wyborem).
-5. Pokój opuszczony: jego historia znika z urządzenia razem z pokojem (zachowanie sprzed zmiany).
+5. Pokój opuszczony: historia zostaje (ARC-09), ale tylko do chwili wyjścia. Zmian w pokoju
+   po wyjściu urządzenie nie widzi. Wiadomości z czasu nieobecności dochodzą dopiero po
+   powrocie do pokoju, jeśli serwer jeszcze je ma.
 6. Edycja albo reakcja starszej wiadomości w pokoju bez innych zmian dochodzi najpóźniej po
    dobie. Jeśli serwer usunie wiadomość wcześniej, zostaje jej poprzednia wersja.
 7. W przeglądarce: włączenie w innej karcie ta karta zobaczy przy najbliższej zmianie
    subskrypcji albo po przeładowaniu. Przeglądarka może sama usunąć dane (ostrzeżenie na
    ekranie było już wcześniej).
-8. Dobowe sprawdzenie wszystkich pokoi skupia się w jednej rundzie, bo pokoje pobrane jednego
-   dnia razem przekraczają dobę. Przy 500 pokojach to kilka godzin pracy w tle raz na dobę.
+8. Dobowe sprawdzenie jest rozłożone (ARC-08): każdy pokój ma stałą porę w dobie, zależną od
+   jego id, i jest sprawdzany raz na dobę po jej minięciu. Pokoje pobrane jednego dnia nie
+   wpadają więc razem w jedną rundę.
 
 ## Czego nie zrobiłem
 
 - Strona szukania (`local_search_page.dart`, poza zakresem plików) ma nadal przycisk „Pobierz
   całą historię”, który prowadzi do ekranu historii. Przy działającym automacie warto go ukryć
   albo zmienić na „Historia na tym urządzeniu”.
-- Licznik „pobrane wiadomości” liczy tylko strony pobrane przez archiwum, bez pierwszej
-  strony pokoju z `ensureRoomState`. Małe pokoje pokazują więc 0 pobranych (tak było i przed
-  zmianą).
-- Runda uzgadniania nie układa pokoi według terminu (punkt 2 ograniczeń).
+- Licznik „pobrane wiadomości” obejmuje teraz pierwszą stronę pokoju (ARC-08). Wiadomość
+  pobrana dwa razy (strony zachodzą na siebie) liczy się dwa razy, więc licznik może być
+  trochę większy niż liczba wiadomości.
 - Pokoje szyfrowane sprawdziłem testami na atrapie, nie na żywo (próba wymagałaby kluczy E2EE).
 - Nie zmieniałem `docs/BACKLOG.md` (poza zakresem plików).
 
@@ -274,3 +277,133 @@ zależy od czasu (czeka 50 ms na ponowienie po 20 ms) i nie włącza archiwum. O
 
 - **ARC-07** Pełny automat: włączenie zachowywania historii samo pobiera wszystkie pokoje i
   obejmuje nowe, z możliwością wyłączenia pojedynczego pokoju.
+
+## ARC-09 i ARC-08
+
+### Historia opuszczonego pokoju (ARC-09)
+
+**Dane** (`packages/rc_data`): przy zniknięciu subskrypcji z włączonym zachowywaniem
+`LocalStore` nie kasuje pokoju, tylko zapisuje wpis `archive/left:<rid>` (chwila wyjścia,
+subskrypcja, pokój bez ostatniej wiadomości, stan zlecenia). Wiadomości pokoju dostają
+`archivedAt` = chwila wyjścia, więc żadne uzgadnianie ich nie usunie. Pokój znika z listy,
+liczników, zleceń i rundy. `SyncEngine` nie otwiera go, nie pobiera historii ani okien przy
+skoku do wiadomości (starsze strony czyta tylko z bazy). Czy pokój jest opuszczony, sprawdza
+zbiór w pamięci, odświeżany po zapisie tabeli `server_cache`, więc zwykłe pokoje nie mają
+dodatkowych zapytań (`plain_perf_test` bez zmian).
+
+- Wyjście tutaj, wyrzucenie, wyjście na innym urządzeniu i przy zamkniętej aplikacji działają
+  tak samo, bo wszystkie kończą się zniknięciem subskrypcji (zdarzenie albo lista pokoi).
+- **Skasowanie pokoju** usuwa historię. Serwer 9.1.2 wysyła przy `rooms.delete` tylko
+  usunięcie subskrypcji, jak przy wyjściu. Dlatego `removedRoomCheckDelay` (2 s) po takim
+  zdarzeniu silnik pobiera zmiany listy pokoi (`rooms.get` z `remove`) i kasuje pokoje z tej
+  listy. Skasowanie pokoju już opuszczonego wychodzi przy najbliższej synchronizacji listy.
+- **Powrót do pokoju**: wpis znika, zlecenie wraca jako pobrane (bez pobierania od nowa) i od
+  razu idzie do uzgadniania: zmiany i usunięcia od chwili wyjścia trafiają na urządzenie.
+- **Szyfrowanie**: odszyfrowana treść zostaje, nieodszyfrowane wiadomości i klucz pokoju
+  znikają. Wpis opuszczonego pokoju (a z nim eksport) nie ma kluczy pokoju (`E2EKey`,
+  `E2ESuggestedKey`, `oldRoomKeys`, `suggestedOldRoomKeys`) ani szkiców.
+- **Usuń historię** (`deleteLeftRoom`), wyjście z zaznaczonym „Usuń też historię”, wylogowanie
+  i usunięcie zachowanych kasują wpis i wiadomości. Kopie plików z tych pokoi usuwa
+  `FileKeeper` (`missingMessages`). Eksport i przywracanie przenoszą opuszczone pokoje
+  (`ArchiveBatch.left`).
+
+**Aplikacja**:
+
+- „Historia na tym urządzeniu”: sekcja „Opuszczone pokoje” (nazwa, data wyjścia, liczba
+  wiadomości, „Otwórz” i „Usuń historię” z potwierdzeniem). Pokazuje się tylko, gdy są takie
+  pokoje.
+- Ekran pokoju: oś z bazy i pasek „Kopia historii na tym urządzeniu. Pokój opuszczono …” w
+  miejscu pola pisania. W nagłówku zostają tylko szukanie i wątki. Menu wiadomości ma samo
+  kopiowanie. Bez oznaczania jako przeczytany, obecności, ról, paska połączenia i
+  obserwowania wątków. Opuszczony kanał publiczny (bez kodu dołączenia) ma na pasku
+  „Dołącz”, bo katalog i odnośniki otwierają ten sam widok. Powrót do pokoju na otwartym
+  ekranie otwiera zwykły pokój.
+- Szukanie: opuszczone pokoje są w wynikach z dopiskiem „(opuszczony)”, w filtrze pokoju i w
+  `w:`. Szukanie w panelu opuszczonego pokoju działa tylko na urządzeniu.
+- Okno wyjścia przy włączonym zachowywaniu mówi, że historia zostanie, i ma pole „Usuń też
+  historię z tego urządzenia” (domyślnie odznaczone).
+
+### Uzgadnianie (ARC-08)
+
+- Runda układa zmienione pokoje według terminu utraty (`planDownloads`), jak pierwsze
+  pobranie.
+- Pełne sprawdzenie pokoju bez zmian jest raz na dobę, o stałej porze wyliczonej z id
+  pokoju.
+- Licznik „pobrane wiadomości” dolicza pierwszą stronę pokoju (wiadomości osi bez
+  archiwalnych).
+
+### Co zmienia pokój na serwerze przy wyjściu (9.1.2)
+
+| zdarzenie | strumień użytkownika | `rooms.get` `remove` |
+|---|---|---|
+| `rooms.leave`, wyrzucenie | usunięta subskrypcja | nie |
+| `rooms.delete` | usunięta subskrypcja (bez usunięcia pokoju) | tak |
+| `teams.delete` | zmiana pokoju i usunięta subskrypcja | tak |
+| skasowanie pokoju już opuszczonego | nic | tak, do 30 dni (kosz) |
+
+### Próba na żywo aplikacji Linux
+
+Serwer jednorazowy 9.1.2 (własny projekt compose, na koniec usunięty z wolumenami), własny
+Xvfb przez `linux_live_session.sh`, renderowanie bez Impellera. Konta i pokoje z prefiksem
+testu, na koniec usunięte.
+
+| krok | wynik |
+|---|---|
+| włączenie zachowywania, 5 pokoi po 30 wiadomości | „Pokoje: 5 z 5, pobrane wiadomości: 150” (licznik z pierwszą stroną) |
+| wyjście z kanału z okna (pole odznaczone) | kanał znika z listy, w „Opuszczone pokoje” 31 wiadomości (z wiadomością o wyjściu) |
+| wyrzucenie z grupy przez właściciela | grupa w „Opuszczone pokoje”, 30 wiadomości |
+| skasowanie grupy na serwerze | znika z listy i z urządzenia, nie ma jej w „Opuszczone pokoje” |
+| wyrzucenie przy zamkniętej aplikacji | po starcie pokój w „Opuszczone pokoje” |
+| „Otwórz” | oś z paskiem i datą wyjścia, tylko szukanie w nagłówku, menu wiadomości z samym kopiowaniem |
+| szukanie | wyniki z „(opuszczony)”, filtr pokoju z czterema opuszczonymi, `w:f30a-kanal` |
+| serwer zatrzymany | opuszczony kanał otwiera się, skok do wyniku i „Przejdź do najnowszych” działają |
+| powrót do pokoju (zaproszenie), w czasie nieobecności usunięta wiadomość i nowa | pokój wraca na listę, usuniętej nie ma, nowa jest |
+| wyjście z zaznaczonym „Usuń też historię” | pokoju nie ma w „Opuszczone pokoje” |
+| „Usuń historię” | pokój znika z sekcji |
+| skasowanie pokoju już opuszczonego, restart | pokój znika z sekcji |
+| wylogowanie | baza konta pusta, także wpisy `left:` |
+
+Próba znalazła błąd: opuszczony kanał pytał serwer o role (`rooms.roles`) przy otwarciu i po
+powrocie połączenia. Poprawione w `room_page.dart`: role pobierają się dopiero, gdy wiadomo,
+że pokój nie jest opuszczony.
+
+Druga próba (przegląd, osobny serwer jednorazowy i konta `f30r-`) dodatkowo:
+
+| krok | wynik |
+|---|---|
+| wyjście z kanału, kanał z katalogu | widok opuszczonego kanału z „Dołącz”, po dołączeniu zwykły pokój bez powtórzeń |
+| czyszczenie przez serwer (krótki termin tylko na serwerze jednorazowym) przy opuszczonym kanale, potem zaproszenie | 12 wyczyszczonych wiadomości zostaje jako archiwalne, nowa dochodzi, bez powtórzeń |
+| „Usuń historię”, wyjście z „Usuń też historię” | w pliku bazy nie ma treści tych pokoi |
+
+Przegląd poprawił: klucze pokoju i szkice we wpisie opuszczonego pokoju (i w eksporcie),
+brak „Dołącz” (z katalogu otwierał się tylko widok opuszczonego kanału), dzwonek
+obserwowania wątku w opuszczonym pokoju (żądanie do serwera) i pełne sprawdzenie częstsze niż
+raz na dobę.
+
+### Testy ARC-09 i ARC-08
+
+- `packages/rc_data/test/archive_left_test.dart` (13): wyjście bez żądań do pokoju,
+  usunięcie przez kogoś (także przy wyłączonej aplikacji), bez zachowywania jak dotąd, pokój
+  wyłączony, szyfrowanie, skasowanie pokoju (zdarzenie i lista pokoi), powrót ze scaleniem,
+  „Usuń historię”, wyjście z „Usuń też historię”, usunięcie zachowanych, pliki, eksport i
+  przywracanie, wylogowanie.
+- `archive_auto_test.dart`: wyjście zostawia historię, kolejność rundy, rozłożone sprawdzenie,
+  licznik z pierwszą stroną.
+- `test/room/left_room_test.dart`, `test/local_search/left_rooms_test.dart`: ekran pokoju,
+  sekcja, szukanie, okno wyjścia, klawiatura, czytnik ekranu, 320 px i tekst ×1,5 i ×2.
+- `test/local_search/left_rooms_golden_test.dart`: 5 motywów × desktop/dotyk (sekcja, ekran
+  pokoju, okno wyjścia).
+- `room_panels_flow_test.dart` (wyjście z zaznaczonym polem), `file_keeper_test.dart`
+  (kopie plików zapomnianych pokoi).
+
+### Ograniczenia ARC-09
+
+- Obrazy w opuszczonym pokoju bez kopii pliku na urządzeniu ładują się dalej z adresu na
+  serwerze (o ile serwer je wyda). Awatary tak samo.
+- Pokój wyłączony z zachowywania też zostaje po wyjściu (to, co już było w bazie).
+- Skasowanie pokoju już opuszczonego aplikacja rozpoznaje tylko przez `remove` z `rooms.get`.
+  Serwer trzyma je w koszu 30 dni. Po dłuższej przerwie historia skasowanego pokoju zostaje
+  jak opuszczonego.
+- „Dołącz” jest tylko w opuszczonym kanale publicznym bez kodu dołączenia. Do grupy
+  prywatnej albo kanału z kodem wraca się przez zaproszenie.
+

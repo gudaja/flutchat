@@ -292,7 +292,7 @@ class _MessageEntryState extends State<_MessageEntry> {
       encryptedLabel: message.e2e == E2eMessageState.encrypted
           ? l10n.e2eMsgEncrypted
           : null,
-      archivedLabel: message.archivedAt != null
+      archivedLabel: archivedByServer(message, leftAt: scope.room.rules.leftAt)
           ? l10n.messageTileArchived
           : kept != null
           ? l10n.messageTileKeptFiles
@@ -360,6 +360,7 @@ class _MessageEntryState extends State<_MessageEntry> {
                 l10n,
                 kept == null ? message : message.copyWith(attachments: kept),
                 useRealName: useRealName,
+                leftAt: scope.room.rules.leftAt,
                 toLocal: scope.toLocal,
                 formats: scope.formats,
               ),
@@ -623,7 +624,7 @@ class _SystemEntry extends StatelessWidget {
       ),
       time: time,
       timeTooltip: _timeTooltip(l10n, scope, message.ts, time),
-      archivedLabel: message.archivedAt != null
+      archivedLabel: archivedByServer(message, leftAt: scope.room.rules.leftAt)
           ? l10n.messageTileArchived
           : null,
     );

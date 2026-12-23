@@ -5,7 +5,7 @@ import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/permissions/live_menu.dart';
 import 'package:flutchat/src/permissions/room_admin_rules.dart';
 import 'package:flutchat/src/permissions/room_rules.dart';
-import 'package:flutchat/src/room_info/panel_parts.dart';
+import 'package:flutchat/src/rooms/leave_dialog.dart';
 import 'package:flutchat/src/session/account.dart';
 import 'package:flutchat/src/teams/team_actions.dart';
 import 'package:flutchat/src/uikit/app_action_menus.dart';
@@ -216,18 +216,19 @@ Future<void> _leave(
     }
     return;
   }
-  final confirmed = await confirmAction(
+  final forget = await confirmLeave(
     context,
+    archive: account.archive,
     title: l10n.roomMenuConfirmTitle,
     body: entry.type == RoomType.privateGroup
         ? l10n.roomMenuLeaveGroup(title)
         : l10n.roomMenuLeaveChannel(title),
     confirm: l10n.roomMenuLeave,
   );
-  if (!confirmed || !context.mounted) return;
+  if (forget == null || !context.mounted) return;
   final messenger = ScaffoldMessenger.maybeOf(context);
   try {
-    await account.roomOperations.leave(entry.rid);
+    await account.roomOperations.leave(entry.rid, forgetHistory: forget);
     if (open) closeRoom();
   } on RcException catch (error) {
     final text =

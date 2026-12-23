@@ -179,7 +179,8 @@ class FileKeeper {
 
   bool get _active => _enabled && _settings.mode != KeptFilesMode.off;
 
-  /// Usuwa kopie wiadomości, których nie ma już na urządzeniu (np. usuniętych ręcznie).
+  /// Usuwa kopie wiadomości, których nie ma już na urządzeniu: usuniętych ręcznie, ze skasowanego
+  /// pokoju albo z usuniętej historii opuszczonego (ARC-09).
   Future<void> _forgetDeleted() async {
     final byMessage = <String, List<String>>{};
     for (final file in _kept.entries) {
