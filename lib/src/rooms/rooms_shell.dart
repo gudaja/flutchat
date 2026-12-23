@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutchat/src/app/account_switcher.dart';
 import 'package:flutchat/src/app/failures.dart';
 import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/app/layout.dart';
 import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/app/server_switcher.dart';
 import 'package:flutchat/src/app/widgets.dart';
@@ -358,6 +359,8 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
     final l10n = context.l10n;
     final drawer = RcRoomListPane.usesDrawer(context);
     final drawerOpen = drawer && _drawerOpen;
+    // Pole szukania jest w górnym pasku: z fokusem w nim pasek zostaje.
+    final crowded = keyboardCrowded(context) && !_searchFocus.hasFocus;
     final apple = appleShortcuts;
     final search = RcSearchField(
       controller: _query,
@@ -454,61 +457,81 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (widget.accountHeader) const ServerSwitcherHeader(),
-                      // Imię i awatar mogą się zmienić w trakcie pracy (NAP-15).
-                      // Odstęp na pasek stanu bierze wtedy nagłówek kont nad paskiem.
-                      MediaQuery.removePadding(
-                        context: context,
-                        removeTop: widget.accountHeader,
-                        child: ValueListenableBuilder<Me>(
-                          valueListenable: widget.account.me,
-                          builder: (context, own, _) => RoomListTopBar(
-                            me: own,
-                            media: widget.account.media,
-                            userApps: () => userAppActionItems(
-                              context.l10n,
-                              widget.account,
-                            ),
-                            onUserApp: (choice) =>
-                                chooseUserAppAction(widget.account, choice),
-                            search: search,
-                            onToggleList: drawer
-                                ? () => _setDrawer(open: !_drawerOpen)
-                                : null,
-                            onHome: () => context.go(Routes.rooms),
-                            home: widget.home,
-                            onNewChat: widget.onNewChat,
-                            onCreate: widget.onCreate,
-                            onDirectory: () {
-                              _setDrawer(open: false);
-                              context.go(Routes.directory);
-                            },
-                            directory: widget.directory,
-                            onPreferences: () {
-                              _setDrawer(open: false);
-                              context.go(Routes.preferences);
-                            },
-                            onProfile: () {
-                              _setDrawer(open: false);
-                              context.go(Routes.profile);
-                            },
-                            onDeviceHistory: widget.account.archive == null
-                                ? null
-                                : () {
+                      // Przy klawiaturze w niskim oknie paski się chowają (bez wyjmowania
+                      // z drzewa); odstęp na pasek stanu bierze wtedy pusty SafeArea.
+                      Visibility(
+                        visible: !crowded,
+                        maintainState: true,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (widget.accountHeader)
+                              const ServerSwitcherHeader(),
+                            // Imię i awatar mogą się zmienić w trakcie pracy (NAP-15).
+                            // Odstęp na pasek stanu bierze wtedy nagłówek kont nad paskiem.
+                            MediaQuery.removePadding(
+                              context: context,
+                              removeTop: widget.accountHeader,
+                              child: ValueListenableBuilder<Me>(
+                                valueListenable: widget.account.me,
+                                builder: (context, own, _) => RoomListTopBar(
+                                  me: own,
+                                  media: widget.account.media,
+                                  userApps: () => userAppActionItems(
+                                    context.l10n,
+                                    widget.account,
+                                  ),
+                                  onUserApp: (choice) => chooseUserAppAction(
+                                    widget.account,
+                                    choice,
+                                  ),
+                                  search: search,
+                                  onToggleList: drawer
+                                      ? () => _setDrawer(open: !_drawerOpen)
+                                      : null,
+                                  onHome: () => context.go(Routes.rooms),
+                                  home: widget.home,
+                                  onNewChat: widget.onNewChat,
+                                  onCreate: widget.onCreate,
+                                  onDirectory: () {
                                     _setDrawer(open: false);
-                                    context.go(Routes.deviceHistory);
+                                    context.go(Routes.directory);
                                   },
-                            onAddAccount: () {
-                              _setDrawer(open: false);
-                              context.read<AccountSwitcher>().startAdding();
-                            },
-                            status: context.read<StatusCubit>(),
-                            onShortcuts: _shortcuts,
-                            onPreferenceChange: _savePreferences,
-                            e2ee: widget.account.e2ee,
-                          ),
+                                  directory: widget.directory,
+                                  onPreferences: () {
+                                    _setDrawer(open: false);
+                                    context.go(Routes.preferences);
+                                  },
+                                  onProfile: () {
+                                    _setDrawer(open: false);
+                                    context.go(Routes.profile);
+                                  },
+                                  onDeviceHistory:
+                                      widget.account.archive == null
+                                      ? null
+                                      : () {
+                                          _setDrawer(open: false);
+                                          context.go(Routes.deviceHistory);
+                                        },
+                                  onAddAccount: () {
+                                    _setDrawer(open: false);
+                                    context
+                                        .read<AccountSwitcher>()
+                                        .startAdding();
+                                  },
+                                  status: context.read<StatusCubit>(),
+                                  onShortcuts: _shortcuts,
+                                  onPreferenceChange: _savePreferences,
+                                  e2ee: widget.account.e2ee,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
+                      if (crowded)
+                        const SafeArea(bottom: false, child: SizedBox()),
                       const SessionNotices(),
                       ServerSupportBanner(account: widget.account),
                       E2eeBanner(cubit: widget.account.e2ee),

@@ -14,6 +14,7 @@ import 'package:flutchat/src/links/link_source.dart';
 import 'package:flutchat/src/notifications/app_notifications.dart';
 import 'package:flutchat/src/notifications/notification_models.dart';
 import 'package:flutchat/src/notifications/unread_badge.dart';
+import 'package:flutchat/src/room/room_header.dart';
 import 'package:flutchat/src/settings/settings_cubit.dart';
 import 'package:flutchat/src/storage/settings_store.dart';
 import 'package:flutter/gestures.dart';
@@ -970,6 +971,59 @@ void main() {
       });
     }
   }
+
+  // Android (f28): telefon w poziomie i podział ekranu. Klawiatura zostawiała mniej miejsca
+  // niż górne paski i nagłówek pokoju razem, więc pole wiadomości lądowało pod klawiaturą.
+  for (final size in [const Size(800, 400), const Size(400, 500)]) {
+    testWidgets('okno $size z klawiaturą: paski chowają się, pole widoczne', (
+      tester,
+    ) async {
+      store = MemorySessionStore([testSession()]);
+      await pumpApp(tester, size: size, initialLocation: Routes.room('r2'));
+      final composer = find.descendant(
+        of: find.byType(RcComposer),
+        matching: find.byType(EditableText),
+      );
+      await tester.enterText(composer, 'szkic');
+      const keyboard = 250.0;
+      tester.view.viewInsets = const FakeViewPadding(bottom: keyboard);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(RcAppTopBar), findsNothing);
+      expect(find.byType(RoomHeaderBar), findsNothing);
+      final field = tester.getRect(composer);
+      expect(field.top, greaterThanOrEqualTo(0));
+      expect(field.bottom, lessThanOrEqualTo(size.height - keyboard));
+      expect(tester.widget<EditableText>(composer).focusNode.hasFocus, isTrue);
+      expect(find.text('szkic'), findsOneWidget);
+
+      tester.view.resetViewInsets();
+      await tester.pumpAndSettle();
+      expect(find.byType(RcAppTopBar), findsOneWidget);
+      expect(find.byType(RoomHeaderBar), findsOneWidget);
+      expect(find.text('szkic'), findsOneWidget);
+    });
+  }
+
+  testWidgets('niskie okno z klawiaturą w polu szukania: górny pasek zostaje', (
+    tester,
+  ) async {
+    store = MemorySessionStore([testSession()]);
+    // Wyższe okno: pod klawiaturą zostaje mniej niż próg, ale pokój mieści się pod paskiem.
+    await pumpApp(
+      tester,
+      size: const Size(800, 600),
+      initialLocation: Routes.room('r2'),
+    );
+    await tester.tap(search);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 250);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(RcAppTopBar), findsOneWidget);
+    expect(searchFocused(tester), isTrue);
+  });
 
   testWidgets('„wstecz” z oknem nad otwartą szufladą zamyka najpierw okno', (
     tester,

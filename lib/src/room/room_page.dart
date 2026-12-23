@@ -751,11 +751,16 @@ class _RoomScreenState extends State<_RoomScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                RoomHeaderBar(
-                  account: _account,
-                  panels: widget.panels,
-                  activePanel: panel?.id,
-                  onPanel: _togglePanel,
+                // Klawiatura w niskim oknie: nagłówek chowa się, żeby pole zostało nad nią.
+                Visibility(
+                  visible: !keyboardCrowded(context),
+                  maintainState: true,
+                  child: RoomHeaderBar(
+                    account: _account,
+                    panels: widget.panels,
+                    activePanel: panel?.id,
+                    onPanel: _togglePanel,
+                  ),
                 ),
                 const _ConnectionBar(),
                 Expanded(
