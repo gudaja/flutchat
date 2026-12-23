@@ -1446,4 +1446,449 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get uploadDescriptionHint => 'Opis pliku (opcjonalnie)';
+
+  @override
+  String get loginForgotPassword => 'Nie pamiętasz hasła?';
+
+  @override
+  String get loginNewHere => 'Pierwszy raz tutaj?';
+
+  @override
+  String get loginCreateAccount => 'Załóż konto';
+
+  @override
+  String get loginOr => 'lub';
+
+  @override
+  String externalLoginContinueWith(String service) {
+    return 'Kontynuuj przez $service';
+  }
+
+  @override
+  String get externalLoginSaml => 'logowanie jednokrotne (SAML)';
+
+  @override
+  String get externalLoginCas => 'CAS';
+
+  @override
+  String get externalLoginOtherMethod => 'Inna metoda logowania w przeglądarce';
+
+  @override
+  String get externalLoginWaiting => 'Dokończ logowanie w oknie przeglądarki';
+
+  @override
+  String get externalLoginWaitingHint =>
+      'Po zalogowaniu wrócisz tutaj automatycznie.';
+
+  @override
+  String get externalLoginAbort => 'Przerwij';
+
+  @override
+  String get externalLoginUnsupported =>
+      'Logowanie przez zewnętrzne usługi nie jest dostępne w przeglądarce.';
+
+  @override
+  String get externalLoginServicesUnavailable =>
+      'Nie udało się pobrać metod logowania.';
+
+  @override
+  String get externalLoginBrowserUnavailable =>
+      'Nie można otworzyć okna logowania.';
+
+  @override
+  String get externalLoginCancelled => 'Logowanie przerwane.';
+
+  @override
+  String get externalLoginInvalidCallback =>
+      'Serwer zwrócił nieprawidłową odpowiedź.';
+
+  @override
+  String get externalLoginHostMismatch =>
+      'Odpowiedź przyszła z innego serwera i została odrzucona.';
+
+  @override
+  String get externalLoginRejected => 'Serwer odrzucił logowanie.';
+
+  @override
+  String get externalLoginFailed => 'Logowanie nie powiodło się.';
+
+  @override
+  String signedInAs(String name, String username, String host) {
+    return 'Zalogowano jako $name (@$username) na $host';
+  }
+
+  @override
+  String signedInAsUsername(String username, String host) {
+    return 'Zalogowano jako @$username na $host';
+  }
+
+  @override
+  String get usernameTitle => 'Wybierz nazwę użytkownika';
+
+  @override
+  String get usernameHint =>
+      'Konto nie ma jeszcze nazwy użytkownika. Wybierz ją, aby dokończyć logowanie.';
+
+  @override
+  String get usernameLabel => 'Nazwa użytkownika';
+
+  @override
+  String get usernameSave => 'Zapisz i zaloguj';
+
+  @override
+  String get usernameSaving => 'Zapisywanie…';
+
+  @override
+  String get usernameEmpty => 'Podaj nazwę użytkownika.';
+
+  @override
+  String get usernameInvalid =>
+      'Nazwa zawiera niedozwolone znaki albo jest zablokowana.';
+
+  @override
+  String get usernameTaken => 'Ta nazwa jest zajęta.';
+
+  @override
+  String get registerTitle => 'Załóż konto';
+
+  @override
+  String get registerName => 'Imię i nazwisko';
+
+  @override
+  String get registerEmail => 'E-mail';
+
+  @override
+  String get registerConfirmPassword => 'Powtórz hasło';
+
+  @override
+  String get registerReason => 'Dlaczego chcesz dołączyć?';
+
+  @override
+  String get registerSubmit => 'Załóż konto';
+
+  @override
+  String get registerSubmitting => 'Zakładanie konta…';
+
+  @override
+  String get registerBackToLogin => 'Wróć do logowania';
+
+  @override
+  String get registerHaveAccount => 'Masz już konto?';
+
+  @override
+  String get registerDisabled => 'Rejestracja jest wyłączona.';
+
+  @override
+  String get registerSecretOnly =>
+      'Konto można założyć tylko z linku od administratora albo z zaproszenia.';
+
+  @override
+  String get registerLoadFailed => 'Nie udało się pobrać ustawień rejestracji.';
+
+  @override
+  String get registerRequired => 'Pole wymagane.';
+
+  @override
+  String get registerUsernameInvalid =>
+      'Niedozwolone znaki w nazwie użytkownika.';
+
+  @override
+  String get registerUsernameTaken => 'Ta nazwa jest zajęta.';
+
+  @override
+  String get registerEmailInvalid => 'Nieprawidłowy adres e-mail.';
+
+  @override
+  String get registerEmailTaken => 'Ten adres jest już używany.';
+
+  @override
+  String get registerEmailDomain => 'Ta domena nie jest dozwolona.';
+
+  @override
+  String get registerNameInvalid => 'Imię zawiera niedozwolone znaki.';
+
+  @override
+  String get registerPasswordsDontMatch => 'Hasła się różnią.';
+
+  @override
+  String get registerPasswordPolicy => 'Hasło nie spełnia zasad serwera.';
+
+  @override
+  String get registerSecretInvalid => 'Link rejestracyjny jest nieważny.';
+
+  @override
+  String get registerCustomFieldRejected => 'Serwer odrzucił pola dodatkowe.';
+
+  @override
+  String get registerDisabledNow => 'Rejestracja została właśnie wyłączona.';
+
+  @override
+  String get registerChooseOption => 'Wybierz jedną z opcji.';
+
+  @override
+  String registerTooShort(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Co najmniej $count znaku.',
+      many: 'Co najmniej $count znaków.',
+      few: 'Co najmniej $count znaki.',
+      one: 'Co najmniej $count znak.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String registerTooLong(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Najwyżej $count znaku.',
+      many: 'Najwyżej $count znaków.',
+      few: 'Najwyżej $count znaki.',
+      one: 'Najwyżej $count znak.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get registerDoneTitle => 'Konto założone';
+
+  @override
+  String get registerAwaitingApproval =>
+      'Konto czeka na zatwierdzenie przez administratora. Zaloguj się, gdy zostanie zatwierdzone.';
+
+  @override
+  String get registerVerifyEmail =>
+      'Sprawdź skrzynkę i kliknij link w wiadomości, aby potwierdzić adres e-mail. Potem się zaloguj.';
+
+  @override
+  String get registerSignInManually =>
+      'Konto zostało założone. Zaloguj się, aby kontynuować.';
+
+  @override
+  String get passwordRulesTitle => 'Hasło musi spełniać zasady:';
+
+  @override
+  String passwordRuleMinLength(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'co najmniej $count znaku',
+      many: 'co najmniej $count znaków',
+      few: 'co najmniej $count znaki',
+      one: 'co najmniej $count znak',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String passwordRuleMaxLength(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'najwyżej $count znaku',
+      many: 'najwyżej $count znaków',
+      few: 'najwyżej $count znaki',
+      one: 'najwyżej $count znak',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String passwordRuleRepeating(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'najwyżej $count takiego samego znaku z rzędu',
+      many: 'najwyżej $count takich samych znaków z rzędu',
+      few: 'najwyżej $count takie same znaki z rzędu',
+      one: 'bez powtórzeń tego samego znaku z rzędu',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get passwordRuleLowercase => 'mała litera';
+
+  @override
+  String get passwordRuleUppercase => 'wielka litera';
+
+  @override
+  String get passwordRuleNumber => 'cyfra';
+
+  @override
+  String get passwordRuleSpecial => 'znak specjalny';
+
+  @override
+  String passwordRuleMet(String rule) {
+    return '$rule: spełnione';
+  }
+
+  @override
+  String passwordRuleUnmet(String rule) {
+    return '$rule: niespełnione';
+  }
+
+  @override
+  String get resetTitle => 'Nie pamiętasz hasła?';
+
+  @override
+  String get resetBody =>
+      'Podaj adres e-mail konta. Wyślemy na niego link do ustawienia nowego hasła.';
+
+  @override
+  String get resetSend => 'Wyślij link';
+
+  @override
+  String get resetSending => 'Wysyłanie…';
+
+  @override
+  String get resetSent =>
+      'Jeśli konto z tym adresem istnieje, wysłaliśmy na nie link do zmiany hasła.';
+
+  @override
+  String get resetSendAgain => 'Wyślij ponownie';
+
+  @override
+  String get resetUnavailable => 'Reset hasła jest wyłączony na tym serwerze.';
+
+  @override
+  String get inviteTitle => 'Zaproszenie';
+
+  @override
+  String inviteForeignServer(String host) {
+    return 'Zaproszenie prowadzi do serwera $host, którego nie ma w aplikacji. Sprawdzić zaproszenie na tym serwerze?';
+  }
+
+  @override
+  String get inviteCheck => 'Sprawdź zaproszenie';
+
+  @override
+  String get inviteValidating => 'Sprawdzanie zaproszenia…';
+
+  @override
+  String inviteValid(String host) {
+    return 'Zaproszenie do pokoju na serwerze $host jest ważne.';
+  }
+
+  @override
+  String get inviteSignIn => 'Zaloguj się i dołącz';
+
+  @override
+  String get inviteRegister => 'Załóż konto i dołącz';
+
+  @override
+  String get inviteJoin => 'Dołącz';
+
+  @override
+  String get inviteJoining => 'Dołączanie…';
+
+  @override
+  String inviteOtherAccount(String host, String current) {
+    return 'Zaproszenie dotyczy serwera $host, a bieżące konto jest na $current. Aplikacja obsługuje jedno konto naraz: wyloguj się, aby z niego skorzystać.';
+  }
+
+  @override
+  String get inviteInvalid =>
+      'Zaproszenie jest nieważne, wygasło albo zostało już wykorzystane.';
+
+  @override
+  String get inviteBanned =>
+      'Masz blokadę w tym pokoju, więc nie możesz do niego dołączyć.';
+
+  @override
+  String get inviteFailed => 'Nie udało się sprawdzić zaproszenia.';
+
+  @override
+  String get inviteJoinFailed => 'Nie udało się dołączyć do pokoju.';
+
+  @override
+  String get linkConfirmServerTitle => 'Otworzyć link z innego serwera?';
+
+  @override
+  String linkConfirmServerBody(String host) {
+    return 'Link prowadzi do serwera $host, którego nie ma w aplikacji. Otwórz go tylko, jeśli ufasz temu serwerowi.';
+  }
+
+  @override
+  String get linkConfirmLoginTitle => 'Zalogować się z linku?';
+
+  @override
+  String linkConfirmLoginBody(String host) {
+    return 'Link zaloguje cię na serwerze $host. Kontynuuj tylko wtedy, gdy wiesz, skąd pochodzi.';
+  }
+
+  @override
+  String get linkServerKnown => 'Ten serwer jest już w aplikacji.';
+
+  @override
+  String get linkServerUnknown => 'Tego serwera nie ma w aplikacji.';
+
+  @override
+  String get linkOpen => 'Otwórz';
+
+  @override
+  String get linkSignIn => 'Zaloguj';
+
+  @override
+  String get linkInvalid => 'Nieprawidłowy link.';
+
+  @override
+  String linkWaitingForLogin(String host) {
+    return 'Zaloguj się na $host, aby otworzyć link.';
+  }
+
+  @override
+  String linkOtherServer(String host, String current) {
+    return 'Link prowadzi do serwera $host, a bieżące konto jest na $current. Aplikacja obsługuje jedno konto naraz: wyloguj się i zaloguj na $host, aby go otworzyć.';
+  }
+
+  @override
+  String linkLoginWhileSignedIn(String host) {
+    return 'Link logowania na $host pominięty, bo konto jest już otwarte. Najpierw się wyloguj.';
+  }
+
+  @override
+  String get linkRoomNotFound =>
+      'Nie należysz do tego pokoju albo on nie istnieje.';
+
+  @override
+  String get linkOpenFailed => 'Nie udało się otworzyć linku.';
+
+  @override
+  String serverSupportEnding(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'Wsparcie tej wersji serwera kończy się za $days dnia.',
+      many: 'Wsparcie tej wersji serwera kończy się za $days dni.',
+      few: 'Wsparcie tej wersji serwera kończy się za $days dni.',
+      one: 'Wsparcie tej wersji serwera kończy się za $days dzień.',
+      zero: 'Wsparcie tej wersji serwera kończy się dzisiaj.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get serverSupportEndingSoon =>
+      'Wsparcie tej wersji serwera wkrótce się skończy.';
+
+  @override
+  String get serverSupportUnsupported =>
+      'Ta wersja serwera nie jest już wspierana. Poproś administratora o aktualizację.';
+
+  @override
+  String get serverSupportLearnMore => 'Więcej informacji';
+
+  @override
+  String get serverSupportDismiss => 'Zamknij ostrzeżenie';
+
+  @override
+  String get firstSyncFailedTitle => 'Nie udało się pobrać danych konta';
+
+  @override
+  String firstSyncFailedBody(String host) {
+    return 'Sprawdź połączenie z serwerem $host i spróbuj ponownie albo wyloguj się.';
+  }
 }

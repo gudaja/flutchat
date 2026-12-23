@@ -193,7 +193,7 @@ class ExternalLoginCubit extends Cubit<ExternalLoginState> {
   final Uri _baseUrl;
   final Future<bool> Function(Session session) _onSession;
   final RcRestApi Function(Session session) _restFor;
-  final ServerSettings _settings;
+  ServerSettings _settings;
   final LoginClient _client;
   final Random? _random;
 
@@ -208,6 +208,10 @@ class ExternalLoginCubit extends Cubit<ExternalLoginState> {
 
   /// Czy logowanie zewnętrzne działa na tej platformie.
   bool get isSupported => _authenticator.isSupported;
+
+  /// Ustawienia publiczne serwera, gdy przyszły po utworzeniu cubitu (ekran logowania pobiera
+  /// je równolegle). Wołać przed [loadServices]: od nich zależą CAS, `Site_Url` i wzór nazwy.
+  void useSettings(ServerSettings settings) => _settings = settings;
 
   Future<void> loadServices() async {
     if (state.busy || state.step == ExternalLoginStep.loading) return;

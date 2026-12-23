@@ -1,6 +1,7 @@
 import 'package:flutchat/src/app/app.dart';
 import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/directory/new_chat_dialog.dart';
+import 'package:flutchat/src/external_login/external_login_factory.dart';
 import 'package:flutchat/src/storage/settings_store.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -11,6 +12,7 @@ import 'package:rc_core/rc_core.dart';
 import 'package:rc_ui/rc_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../helpers/external_login_fakes.dart';
 import '../helpers/fakes.dart';
 
 const narrow = Size(400, 800);
@@ -29,6 +31,8 @@ void main() {
 
   setUp(() {
     api = MockServerApi();
+    when(() => api.publicSettings(any()))
+        .thenAnswer((_) async => const ServerSettings({}));
     store = MemorySessionStore();
     accounts = FakeAccounts()..rooms.current = [general, lodz, news];
   });
@@ -49,6 +53,10 @@ void main() {
     await tester.pumpWidget(
       FlutchatApp(
         initialLocation: initialLocation,
+        externalLogin: ExternalLoginFactory(
+          api: FakeExternalAuthApi(),
+          authenticator: FakeWebAuthenticator(),
+        ),
         dependencies: AppDependencies(
           serverApi: api,
           sessionStore: store,

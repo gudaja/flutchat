@@ -1416,4 +1416,439 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get uploadDescriptionHint => 'File description (optional)';
+
+  @override
+  String get loginForgotPassword => 'Forgot your password?';
+
+  @override
+  String get loginNewHere => 'New here?';
+
+  @override
+  String get loginCreateAccount => 'Create an account';
+
+  @override
+  String get loginOr => 'or';
+
+  @override
+  String externalLoginContinueWith(String service) {
+    return 'Continue with $service';
+  }
+
+  @override
+  String get externalLoginSaml => 'single sign-on (SAML)';
+
+  @override
+  String get externalLoginCas => 'CAS';
+
+  @override
+  String get externalLoginOtherMethod => 'Other sign-in method in browser';
+
+  @override
+  String get externalLoginWaiting => 'Finish signing in in the browser window';
+
+  @override
+  String get externalLoginWaitingHint =>
+      'You\'ll come back here automatically after signing in.';
+
+  @override
+  String get externalLoginAbort => 'Stop';
+
+  @override
+  String get externalLoginUnsupported =>
+      'Sign-in with external services isn\'t available in the browser.';
+
+  @override
+  String get externalLoginServicesUnavailable =>
+      'Couldn\'t load sign-in methods.';
+
+  @override
+  String get externalLoginBrowserUnavailable =>
+      'Can\'t open the sign-in window.';
+
+  @override
+  String get externalLoginCancelled => 'Sign-in cancelled.';
+
+  @override
+  String get externalLoginInvalidCallback =>
+      'The server returned an invalid response.';
+
+  @override
+  String get externalLoginHostMismatch =>
+      'The response came from a different server and was rejected.';
+
+  @override
+  String get externalLoginRejected => 'The server rejected the sign-in.';
+
+  @override
+  String get externalLoginFailed => 'Sign-in failed.';
+
+  @override
+  String signedInAs(String name, String username, String host) {
+    return 'Signed in as $name (@$username) on $host';
+  }
+
+  @override
+  String signedInAsUsername(String username, String host) {
+    return 'Signed in as @$username on $host';
+  }
+
+  @override
+  String get usernameTitle => 'Choose a username';
+
+  @override
+  String get usernameHint =>
+      'This account doesn\'t have a username yet. Choose one to finish signing in.';
+
+  @override
+  String get usernameLabel => 'Username';
+
+  @override
+  String get usernameSave => 'Save and sign in';
+
+  @override
+  String get usernameSaving => 'Saving…';
+
+  @override
+  String get usernameEmpty => 'Enter a username.';
+
+  @override
+  String get usernameInvalid =>
+      'The username contains invalid characters or is blocked.';
+
+  @override
+  String get usernameTaken => 'This username is taken.';
+
+  @override
+  String get registerTitle => 'Create an account';
+
+  @override
+  String get registerName => 'Name';
+
+  @override
+  String get registerEmail => 'Email';
+
+  @override
+  String get registerConfirmPassword => 'Confirm password';
+
+  @override
+  String get registerReason => 'Why do you want to join?';
+
+  @override
+  String get registerSubmit => 'Create account';
+
+  @override
+  String get registerSubmitting => 'Creating account…';
+
+  @override
+  String get registerBackToLogin => 'Back to sign in';
+
+  @override
+  String get registerHaveAccount => 'Already have an account?';
+
+  @override
+  String get registerDisabled => 'Registration is disabled.';
+
+  @override
+  String get registerSecretOnly =>
+      'Accounts can only be created with a link from the administrator or an invitation.';
+
+  @override
+  String get registerLoadFailed => 'Couldn\'t load registration settings.';
+
+  @override
+  String get registerRequired => 'Required field.';
+
+  @override
+  String get registerUsernameInvalid =>
+      'The username contains invalid characters.';
+
+  @override
+  String get registerUsernameTaken => 'This username is taken.';
+
+  @override
+  String get registerEmailInvalid => 'Invalid email address.';
+
+  @override
+  String get registerEmailTaken => 'This email is already in use.';
+
+  @override
+  String get registerEmailDomain => 'This domain isn\'t allowed.';
+
+  @override
+  String get registerNameInvalid => 'The name contains invalid characters.';
+
+  @override
+  String get registerPasswordsDontMatch => 'Passwords don\'t match.';
+
+  @override
+  String get registerPasswordPolicy =>
+      'The password doesn\'t meet the server rules.';
+
+  @override
+  String get registerSecretInvalid => 'The registration link is invalid.';
+
+  @override
+  String get registerCustomFieldRejected =>
+      'The server rejected the additional fields.';
+
+  @override
+  String get registerDisabledNow => 'Registration has just been disabled.';
+
+  @override
+  String get registerChooseOption => 'Choose one of the options.';
+
+  @override
+  String registerTooShort(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'At least $count characters.',
+      one: 'At least $count character.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String registerTooLong(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'At most $count characters.',
+      one: 'At most $count character.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get registerDoneTitle => 'Account created';
+
+  @override
+  String get registerAwaitingApproval =>
+      'Your account is waiting for administrator approval. Sign in once it\'s approved.';
+
+  @override
+  String get registerVerifyEmail =>
+      'Check your inbox and click the link in the email to verify your address. Then sign in.';
+
+  @override
+  String get registerSignInManually =>
+      'Your account has been created. Sign in to continue.';
+
+  @override
+  String get passwordRulesTitle => 'The password must meet these rules:';
+
+  @override
+  String passwordRuleMinLength(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'at least $count characters',
+      one: 'at least $count character',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String passwordRuleMaxLength(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'at most $count characters',
+      one: 'at most $count character',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String passwordRuleRepeating(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'at most $count repeated characters in a row',
+      one: 'no repeated characters in a row',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get passwordRuleLowercase => 'a lowercase letter';
+
+  @override
+  String get passwordRuleUppercase => 'an uppercase letter';
+
+  @override
+  String get passwordRuleNumber => 'a number';
+
+  @override
+  String get passwordRuleSpecial => 'a special character';
+
+  @override
+  String passwordRuleMet(String rule) {
+    return '$rule: met';
+  }
+
+  @override
+  String passwordRuleUnmet(String rule) {
+    return '$rule: not met';
+  }
+
+  @override
+  String get resetTitle => 'Forgot your password?';
+
+  @override
+  String get resetBody =>
+      'Enter the email address of your account. We\'ll send a link to set a new password.';
+
+  @override
+  String get resetSend => 'Send link';
+
+  @override
+  String get resetSending => 'Sending…';
+
+  @override
+  String get resetSent =>
+      'If an account with this email exists, we\'ve sent a password reset link to it.';
+
+  @override
+  String get resetSendAgain => 'Send again';
+
+  @override
+  String get resetUnavailable => 'Password reset is disabled on this server.';
+
+  @override
+  String get inviteTitle => 'Invitation';
+
+  @override
+  String inviteForeignServer(String host) {
+    return 'This invitation leads to $host, which isn\'t in the app. Check the invitation on this server?';
+  }
+
+  @override
+  String get inviteCheck => 'Check invitation';
+
+  @override
+  String get inviteValidating => 'Checking the invitation…';
+
+  @override
+  String inviteValid(String host) {
+    return 'The invitation to a room on $host is valid.';
+  }
+
+  @override
+  String get inviteSignIn => 'Sign in and join';
+
+  @override
+  String get inviteRegister => 'Create an account and join';
+
+  @override
+  String get inviteJoin => 'Join';
+
+  @override
+  String get inviteJoining => 'Joining…';
+
+  @override
+  String inviteOtherAccount(String host, String current) {
+    return 'This invitation is for $host, but you\'re signed in to $current. The app supports one account at a time: sign out to use it.';
+  }
+
+  @override
+  String get inviteInvalid =>
+      'This invitation is invalid, expired or already used.';
+
+  @override
+  String get inviteBanned =>
+      'You\'re banned from this room, so you can\'t join it.';
+
+  @override
+  String get inviteFailed => 'Couldn\'t check the invitation.';
+
+  @override
+  String get inviteJoinFailed => 'Couldn\'t join the room.';
+
+  @override
+  String get linkConfirmServerTitle => 'Open a link from another server?';
+
+  @override
+  String linkConfirmServerBody(String host) {
+    return 'This link points to $host, which isn\'t in the app. Open it only if you trust this server.';
+  }
+
+  @override
+  String get linkConfirmLoginTitle => 'Sign in from a link?';
+
+  @override
+  String linkConfirmLoginBody(String host) {
+    return 'This link will sign you in to $host. Continue only if you opened it yourself.';
+  }
+
+  @override
+  String get linkServerKnown => 'This server is already in the app.';
+
+  @override
+  String get linkServerUnknown => 'This server isn\'t in the app.';
+
+  @override
+  String get linkOpen => 'Open';
+
+  @override
+  String get linkSignIn => 'Sign in';
+
+  @override
+  String get linkInvalid => 'Invalid link.';
+
+  @override
+  String linkWaitingForLogin(String host) {
+    return 'Sign in to $host to open the link.';
+  }
+
+  @override
+  String linkOtherServer(String host, String current) {
+    return 'This link points to $host, but you\'re signed in to $current. The app supports one account at a time: sign out and sign in to $host to open it.';
+  }
+
+  @override
+  String linkLoginWhileSignedIn(String host) {
+    return 'Sign-in link for $host ignored: you\'re already signed in. Sign out first.';
+  }
+
+  @override
+  String get linkRoomNotFound =>
+      'You\'re not a member of this room or it doesn\'t exist.';
+
+  @override
+  String get linkOpenFailed => 'Couldn\'t open the link.';
+
+  @override
+  String serverSupportEnding(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'Support for this server version ends in $days days.',
+      one: 'Support for this server version ends in $days day.',
+      zero: 'Support for this server version ends today.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get serverSupportEndingSoon =>
+      'Support for this server version ends soon.';
+
+  @override
+  String get serverSupportUnsupported =>
+      'This server version is no longer supported. Ask your administrator to update it.';
+
+  @override
+  String get serverSupportLearnMore => 'Learn more';
+
+  @override
+  String get serverSupportDismiss => 'Dismiss warning';
+
+  @override
+  String get firstSyncFailedTitle => 'Couldn\'t load your account data';
+
+  @override
+  String firstSyncFailedBody(String host) {
+    return 'Check the connection to $host and try again, or sign out.';
+  }
 }

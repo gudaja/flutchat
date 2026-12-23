@@ -2326,6 +2326,678 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'Opis pliku (opcjonalnie)'**
   String get uploadDescriptionHint;
+
+  /// No description provided for @loginForgotPassword.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie pamiętasz hasła?'**
+  String get loginForgotPassword;
+
+  /// No description provided for @loginNewHere.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pierwszy raz tutaj?'**
+  String get loginNewHere;
+
+  /// No description provided for @loginCreateAccount.
+  ///
+  /// In pl, this message translates to:
+  /// **'Załóż konto'**
+  String get loginCreateAccount;
+
+  /// No description provided for @loginOr.
+  ///
+  /// In pl, this message translates to:
+  /// **'lub'**
+  String get loginOr;
+
+  /// No description provided for @externalLoginContinueWith.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kontynuuj przez {service}'**
+  String externalLoginContinueWith(String service);
+
+  /// No description provided for @externalLoginSaml.
+  ///
+  /// In pl, this message translates to:
+  /// **'logowanie jednokrotne (SAML)'**
+  String get externalLoginSaml;
+
+  /// No description provided for @externalLoginCas.
+  ///
+  /// In pl, this message translates to:
+  /// **'CAS'**
+  String get externalLoginCas;
+
+  /// No description provided for @externalLoginOtherMethod.
+  ///
+  /// In pl, this message translates to:
+  /// **'Inna metoda logowania w przeglądarce'**
+  String get externalLoginOtherMethod;
+
+  /// No description provided for @externalLoginWaiting.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dokończ logowanie w oknie przeglądarki'**
+  String get externalLoginWaiting;
+
+  /// No description provided for @externalLoginWaitingHint.
+  ///
+  /// In pl, this message translates to:
+  /// **'Po zalogowaniu wrócisz tutaj automatycznie.'**
+  String get externalLoginWaitingHint;
+
+  /// No description provided for @externalLoginAbort.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przerwij'**
+  String get externalLoginAbort;
+
+  /// No description provided for @externalLoginUnsupported.
+  ///
+  /// In pl, this message translates to:
+  /// **'Logowanie przez zewnętrzne usługi nie jest dostępne w przeglądarce.'**
+  String get externalLoginUnsupported;
+
+  /// No description provided for @externalLoginServicesUnavailable.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się pobrać metod logowania.'**
+  String get externalLoginServicesUnavailable;
+
+  /// No description provided for @externalLoginBrowserUnavailable.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie można otworzyć okna logowania.'**
+  String get externalLoginBrowserUnavailable;
+
+  /// No description provided for @externalLoginCancelled.
+  ///
+  /// In pl, this message translates to:
+  /// **'Logowanie przerwane.'**
+  String get externalLoginCancelled;
+
+  /// No description provided for @externalLoginInvalidCallback.
+  ///
+  /// In pl, this message translates to:
+  /// **'Serwer zwrócił nieprawidłową odpowiedź.'**
+  String get externalLoginInvalidCallback;
+
+  /// No description provided for @externalLoginHostMismatch.
+  ///
+  /// In pl, this message translates to:
+  /// **'Odpowiedź przyszła z innego serwera i została odrzucona.'**
+  String get externalLoginHostMismatch;
+
+  /// No description provided for @externalLoginRejected.
+  ///
+  /// In pl, this message translates to:
+  /// **'Serwer odrzucił logowanie.'**
+  String get externalLoginRejected;
+
+  /// No description provided for @externalLoginFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Logowanie nie powiodło się.'**
+  String get externalLoginFailed;
+
+  /// No description provided for @signedInAs.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zalogowano jako {name} (@{username}) na {host}'**
+  String signedInAs(String name, String username, String host);
+
+  /// No description provided for @signedInAsUsername.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zalogowano jako @{username} na {host}'**
+  String signedInAsUsername(String username, String host);
+
+  /// No description provided for @usernameTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wybierz nazwę użytkownika'**
+  String get usernameTitle;
+
+  /// No description provided for @usernameHint.
+  ///
+  /// In pl, this message translates to:
+  /// **'Konto nie ma jeszcze nazwy użytkownika. Wybierz ją, aby dokończyć logowanie.'**
+  String get usernameHint;
+
+  /// No description provided for @usernameLabel.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nazwa użytkownika'**
+  String get usernameLabel;
+
+  /// No description provided for @usernameSave.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zapisz i zaloguj'**
+  String get usernameSave;
+
+  /// No description provided for @usernameSaving.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zapisywanie…'**
+  String get usernameSaving;
+
+  /// No description provided for @usernameEmpty.
+  ///
+  /// In pl, this message translates to:
+  /// **'Podaj nazwę użytkownika.'**
+  String get usernameEmpty;
+
+  /// No description provided for @usernameInvalid.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nazwa zawiera niedozwolone znaki albo jest zablokowana.'**
+  String get usernameInvalid;
+
+  /// No description provided for @usernameTaken.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ta nazwa jest zajęta.'**
+  String get usernameTaken;
+
+  /// No description provided for @registerTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Załóż konto'**
+  String get registerTitle;
+
+  /// No description provided for @registerName.
+  ///
+  /// In pl, this message translates to:
+  /// **'Imię i nazwisko'**
+  String get registerName;
+
+  /// No description provided for @registerEmail.
+  ///
+  /// In pl, this message translates to:
+  /// **'E-mail'**
+  String get registerEmail;
+
+  /// No description provided for @registerConfirmPassword.
+  ///
+  /// In pl, this message translates to:
+  /// **'Powtórz hasło'**
+  String get registerConfirmPassword;
+
+  /// No description provided for @registerReason.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dlaczego chcesz dołączyć?'**
+  String get registerReason;
+
+  /// No description provided for @registerSubmit.
+  ///
+  /// In pl, this message translates to:
+  /// **'Załóż konto'**
+  String get registerSubmit;
+
+  /// No description provided for @registerSubmitting.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zakładanie konta…'**
+  String get registerSubmitting;
+
+  /// No description provided for @registerBackToLogin.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wróć do logowania'**
+  String get registerBackToLogin;
+
+  /// No description provided for @registerHaveAccount.
+  ///
+  /// In pl, this message translates to:
+  /// **'Masz już konto?'**
+  String get registerHaveAccount;
+
+  /// No description provided for @registerDisabled.
+  ///
+  /// In pl, this message translates to:
+  /// **'Rejestracja jest wyłączona.'**
+  String get registerDisabled;
+
+  /// No description provided for @registerSecretOnly.
+  ///
+  /// In pl, this message translates to:
+  /// **'Konto można założyć tylko z linku od administratora albo z zaproszenia.'**
+  String get registerSecretOnly;
+
+  /// No description provided for @registerLoadFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się pobrać ustawień rejestracji.'**
+  String get registerLoadFailed;
+
+  /// No description provided for @registerRequired.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pole wymagane.'**
+  String get registerRequired;
+
+  /// No description provided for @registerUsernameInvalid.
+  ///
+  /// In pl, this message translates to:
+  /// **'Niedozwolone znaki w nazwie użytkownika.'**
+  String get registerUsernameInvalid;
+
+  /// No description provided for @registerUsernameTaken.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ta nazwa jest zajęta.'**
+  String get registerUsernameTaken;
+
+  /// No description provided for @registerEmailInvalid.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nieprawidłowy adres e-mail.'**
+  String get registerEmailInvalid;
+
+  /// No description provided for @registerEmailTaken.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ten adres jest już używany.'**
+  String get registerEmailTaken;
+
+  /// No description provided for @registerEmailDomain.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ta domena nie jest dozwolona.'**
+  String get registerEmailDomain;
+
+  /// No description provided for @registerNameInvalid.
+  ///
+  /// In pl, this message translates to:
+  /// **'Imię zawiera niedozwolone znaki.'**
+  String get registerNameInvalid;
+
+  /// No description provided for @registerPasswordsDontMatch.
+  ///
+  /// In pl, this message translates to:
+  /// **'Hasła się różnią.'**
+  String get registerPasswordsDontMatch;
+
+  /// No description provided for @registerPasswordPolicy.
+  ///
+  /// In pl, this message translates to:
+  /// **'Hasło nie spełnia zasad serwera.'**
+  String get registerPasswordPolicy;
+
+  /// No description provided for @registerSecretInvalid.
+  ///
+  /// In pl, this message translates to:
+  /// **'Link rejestracyjny jest nieważny.'**
+  String get registerSecretInvalid;
+
+  /// No description provided for @registerCustomFieldRejected.
+  ///
+  /// In pl, this message translates to:
+  /// **'Serwer odrzucił pola dodatkowe.'**
+  String get registerCustomFieldRejected;
+
+  /// No description provided for @registerDisabledNow.
+  ///
+  /// In pl, this message translates to:
+  /// **'Rejestracja została właśnie wyłączona.'**
+  String get registerDisabledNow;
+
+  /// No description provided for @registerChooseOption.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wybierz jedną z opcji.'**
+  String get registerChooseOption;
+
+  /// No description provided for @registerTooShort.
+  ///
+  /// In pl, this message translates to:
+  /// **'{count, plural, one{Co najmniej {count} znak.} few{Co najmniej {count} znaki.} many{Co najmniej {count} znaków.} other{Co najmniej {count} znaku.}}'**
+  String registerTooShort(int count);
+
+  /// No description provided for @registerTooLong.
+  ///
+  /// In pl, this message translates to:
+  /// **'{count, plural, one{Najwyżej {count} znak.} few{Najwyżej {count} znaki.} many{Najwyżej {count} znaków.} other{Najwyżej {count} znaku.}}'**
+  String registerTooLong(int count);
+
+  /// No description provided for @registerDoneTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Konto założone'**
+  String get registerDoneTitle;
+
+  /// No description provided for @registerAwaitingApproval.
+  ///
+  /// In pl, this message translates to:
+  /// **'Konto czeka na zatwierdzenie przez administratora. Zaloguj się, gdy zostanie zatwierdzone.'**
+  String get registerAwaitingApproval;
+
+  /// No description provided for @registerVerifyEmail.
+  ///
+  /// In pl, this message translates to:
+  /// **'Sprawdź skrzynkę i kliknij link w wiadomości, aby potwierdzić adres e-mail. Potem się zaloguj.'**
+  String get registerVerifyEmail;
+
+  /// No description provided for @registerSignInManually.
+  ///
+  /// In pl, this message translates to:
+  /// **'Konto zostało założone. Zaloguj się, aby kontynuować.'**
+  String get registerSignInManually;
+
+  /// No description provided for @passwordRulesTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Hasło musi spełniać zasady:'**
+  String get passwordRulesTitle;
+
+  /// No description provided for @passwordRuleMinLength.
+  ///
+  /// In pl, this message translates to:
+  /// **'{count, plural, one{co najmniej {count} znak} few{co najmniej {count} znaki} many{co najmniej {count} znaków} other{co najmniej {count} znaku}}'**
+  String passwordRuleMinLength(int count);
+
+  /// No description provided for @passwordRuleMaxLength.
+  ///
+  /// In pl, this message translates to:
+  /// **'{count, plural, one{najwyżej {count} znak} few{najwyżej {count} znaki} many{najwyżej {count} znaków} other{najwyżej {count} znaku}}'**
+  String passwordRuleMaxLength(int count);
+
+  /// No description provided for @passwordRuleRepeating.
+  ///
+  /// In pl, this message translates to:
+  /// **'{count, plural, one{bez powtórzeń tego samego znaku z rzędu} few{najwyżej {count} takie same znaki z rzędu} many{najwyżej {count} takich samych znaków z rzędu} other{najwyżej {count} takiego samego znaku z rzędu}}'**
+  String passwordRuleRepeating(int count);
+
+  /// No description provided for @passwordRuleLowercase.
+  ///
+  /// In pl, this message translates to:
+  /// **'mała litera'**
+  String get passwordRuleLowercase;
+
+  /// No description provided for @passwordRuleUppercase.
+  ///
+  /// In pl, this message translates to:
+  /// **'wielka litera'**
+  String get passwordRuleUppercase;
+
+  /// No description provided for @passwordRuleNumber.
+  ///
+  /// In pl, this message translates to:
+  /// **'cyfra'**
+  String get passwordRuleNumber;
+
+  /// No description provided for @passwordRuleSpecial.
+  ///
+  /// In pl, this message translates to:
+  /// **'znak specjalny'**
+  String get passwordRuleSpecial;
+
+  /// No description provided for @passwordRuleMet.
+  ///
+  /// In pl, this message translates to:
+  /// **'{rule}: spełnione'**
+  String passwordRuleMet(String rule);
+
+  /// No description provided for @passwordRuleUnmet.
+  ///
+  /// In pl, this message translates to:
+  /// **'{rule}: niespełnione'**
+  String passwordRuleUnmet(String rule);
+
+  /// No description provided for @resetTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie pamiętasz hasła?'**
+  String get resetTitle;
+
+  /// No description provided for @resetBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Podaj adres e-mail konta. Wyślemy na niego link do ustawienia nowego hasła.'**
+  String get resetBody;
+
+  /// No description provided for @resetSend.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wyślij link'**
+  String get resetSend;
+
+  /// No description provided for @resetSending.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wysyłanie…'**
+  String get resetSending;
+
+  /// No description provided for @resetSent.
+  ///
+  /// In pl, this message translates to:
+  /// **'Jeśli konto z tym adresem istnieje, wysłaliśmy na nie link do zmiany hasła.'**
+  String get resetSent;
+
+  /// No description provided for @resetSendAgain.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wyślij ponownie'**
+  String get resetSendAgain;
+
+  /// No description provided for @resetUnavailable.
+  ///
+  /// In pl, this message translates to:
+  /// **'Reset hasła jest wyłączony na tym serwerze.'**
+  String get resetUnavailable;
+
+  /// No description provided for @inviteTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zaproszenie'**
+  String get inviteTitle;
+
+  /// No description provided for @inviteForeignServer.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zaproszenie prowadzi do serwera {host}, którego nie ma w aplikacji. Sprawdzić zaproszenie na tym serwerze?'**
+  String inviteForeignServer(String host);
+
+  /// No description provided for @inviteCheck.
+  ///
+  /// In pl, this message translates to:
+  /// **'Sprawdź zaproszenie'**
+  String get inviteCheck;
+
+  /// No description provided for @inviteValidating.
+  ///
+  /// In pl, this message translates to:
+  /// **'Sprawdzanie zaproszenia…'**
+  String get inviteValidating;
+
+  /// No description provided for @inviteValid.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zaproszenie do pokoju na serwerze {host} jest ważne.'**
+  String inviteValid(String host);
+
+  /// No description provided for @inviteSignIn.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zaloguj się i dołącz'**
+  String get inviteSignIn;
+
+  /// No description provided for @inviteRegister.
+  ///
+  /// In pl, this message translates to:
+  /// **'Załóż konto i dołącz'**
+  String get inviteRegister;
+
+  /// No description provided for @inviteJoin.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dołącz'**
+  String get inviteJoin;
+
+  /// No description provided for @inviteJoining.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dołączanie…'**
+  String get inviteJoining;
+
+  /// No description provided for @inviteOtherAccount.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zaproszenie dotyczy serwera {host}, a bieżące konto jest na {current}. Aplikacja obsługuje jedno konto naraz: wyloguj się, aby z niego skorzystać.'**
+  String inviteOtherAccount(String host, String current);
+
+  /// No description provided for @inviteInvalid.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zaproszenie jest nieważne, wygasło albo zostało już wykorzystane.'**
+  String get inviteInvalid;
+
+  /// No description provided for @inviteBanned.
+  ///
+  /// In pl, this message translates to:
+  /// **'Masz blokadę w tym pokoju, więc nie możesz do niego dołączyć.'**
+  String get inviteBanned;
+
+  /// No description provided for @inviteFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się sprawdzić zaproszenia.'**
+  String get inviteFailed;
+
+  /// No description provided for @inviteJoinFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się dołączyć do pokoju.'**
+  String get inviteJoinFailed;
+
+  /// No description provided for @linkConfirmServerTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Otworzyć link z innego serwera?'**
+  String get linkConfirmServerTitle;
+
+  /// No description provided for @linkConfirmServerBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Link prowadzi do serwera {host}, którego nie ma w aplikacji. Otwórz go tylko, jeśli ufasz temu serwerowi.'**
+  String linkConfirmServerBody(String host);
+
+  /// No description provided for @linkConfirmLoginTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zalogować się z linku?'**
+  String get linkConfirmLoginTitle;
+
+  /// No description provided for @linkConfirmLoginBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Link zaloguje cię na serwerze {host}. Kontynuuj tylko wtedy, gdy wiesz, skąd pochodzi.'**
+  String linkConfirmLoginBody(String host);
+
+  /// No description provided for @linkServerKnown.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ten serwer jest już w aplikacji.'**
+  String get linkServerKnown;
+
+  /// No description provided for @linkServerUnknown.
+  ///
+  /// In pl, this message translates to:
+  /// **'Tego serwera nie ma w aplikacji.'**
+  String get linkServerUnknown;
+
+  /// No description provided for @linkOpen.
+  ///
+  /// In pl, this message translates to:
+  /// **'Otwórz'**
+  String get linkOpen;
+
+  /// No description provided for @linkSignIn.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zaloguj'**
+  String get linkSignIn;
+
+  /// No description provided for @linkInvalid.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nieprawidłowy link.'**
+  String get linkInvalid;
+
+  /// No description provided for @linkWaitingForLogin.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zaloguj się na {host}, aby otworzyć link.'**
+  String linkWaitingForLogin(String host);
+
+  /// No description provided for @linkOtherServer.
+  ///
+  /// In pl, this message translates to:
+  /// **'Link prowadzi do serwera {host}, a bieżące konto jest na {current}. Aplikacja obsługuje jedno konto naraz: wyloguj się i zaloguj na {host}, aby go otworzyć.'**
+  String linkOtherServer(String host, String current);
+
+  /// No description provided for @linkLoginWhileSignedIn.
+  ///
+  /// In pl, this message translates to:
+  /// **'Link logowania na {host} pominięty, bo konto jest już otwarte. Najpierw się wyloguj.'**
+  String linkLoginWhileSignedIn(String host);
+
+  /// No description provided for @linkRoomNotFound.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie należysz do tego pokoju albo on nie istnieje.'**
+  String get linkRoomNotFound;
+
+  /// No description provided for @linkOpenFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się otworzyć linku.'**
+  String get linkOpenFailed;
+
+  /// No description provided for @serverSupportEnding.
+  ///
+  /// In pl, this message translates to:
+  /// **'{days, plural, =0{Wsparcie tej wersji serwera kończy się dzisiaj.} one{Wsparcie tej wersji serwera kończy się za {days} dzień.} few{Wsparcie tej wersji serwera kończy się za {days} dni.} many{Wsparcie tej wersji serwera kończy się za {days} dni.} other{Wsparcie tej wersji serwera kończy się za {days} dnia.}}'**
+  String serverSupportEnding(int days);
+
+  /// No description provided for @serverSupportEndingSoon.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wsparcie tej wersji serwera wkrótce się skończy.'**
+  String get serverSupportEndingSoon;
+
+  /// No description provided for @serverSupportUnsupported.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ta wersja serwera nie jest już wspierana. Poproś administratora o aktualizację.'**
+  String get serverSupportUnsupported;
+
+  /// No description provided for @serverSupportLearnMore.
+  ///
+  /// In pl, this message translates to:
+  /// **'Więcej informacji'**
+  String get serverSupportLearnMore;
+
+  /// No description provided for @serverSupportDismiss.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zamknij ostrzeżenie'**
+  String get serverSupportDismiss;
+
+  /// No description provided for @firstSyncFailedTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się pobrać danych konta'**
+  String get firstSyncFailedTitle;
+
+  /// No description provided for @firstSyncFailedBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Sprawdź połączenie z serwerem {host} i spróbuj ponownie albo wyloguj się.'**
+  String firstSyncFailedBody(String host);
 }
 
 class _AppLocalizationsDelegate

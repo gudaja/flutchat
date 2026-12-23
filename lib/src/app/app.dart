@@ -2,6 +2,7 @@ import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/app/router.dart';
 import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/app/theme.dart';
+import 'package:flutchat/src/external_login/external_login_factory.dart';
 import 'package:flutchat/src/server/server_cubit.dart';
 import 'package:flutchat/src/session/account.dart';
 import 'package:flutchat/src/session/session_cubit.dart';
@@ -31,10 +32,14 @@ class FlutchatApp extends StatefulWidget {
   const FlutchatApp({
     required this.dependencies,
     this.initialLocation = Routes.rooms,
+    this.externalLogin = const ExternalLoginFactory(),
     super.key,
   });
 
   final AppDependencies dependencies;
+
+  /// Logowanie przez usługi zewnętrzne (f9-ekrany-wejscia); testy podają atrapy.
+  final ExternalLoginFactory externalLogin;
 
   /// Początkowy adres (poza web, gdzie decyduje pasek adresu).
   final String initialLocation;
@@ -88,6 +93,7 @@ class _FlutchatAppState extends State<FlutchatApp> {
       RepositoryProvider<RcServerApi>.value(
         value: widget.dependencies.serverApi,
       ),
+      RepositoryProvider.value(value: widget.externalLogin),
     ],
     child: MultiBlocProvider(
       providers: [

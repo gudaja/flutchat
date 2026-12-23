@@ -85,7 +85,7 @@ class _Brand extends StatelessWidget {
 }
 
 /// Rodzaj komunikatu na ekranie wejścia.
-enum EntryNoticeKind { warning, error }
+enum EntryNoticeKind { warning, error, info }
 
 /// Komunikat nad formularzem albo w nim: ostrzeżenie w ramce koloru ostrzeżeń
 /// albo błąd czerwonym tekstem. Czytnik ekranu odczytuje go od razu po pojawieniu się.
@@ -101,22 +101,30 @@ class EntryNotice extends StatelessWidget {
     final m = RcMetrics.of(context);
     final t = RcTypography.of(context);
     final warning = kind == EntryNoticeKind.warning;
+    final (icon, iconColor, textColor) = switch (kind) {
+      EntryNoticeKind.warning => (
+        RcIcons.warning,
+        c.statusFontOnWarning,
+        c.statusFontOnWarning2,
+      ),
+      EntryNoticeKind.error => (
+        RcIcons.errorCircle,
+        c.fontDanger,
+        c.fontDanger,
+      ),
+      EntryNoticeKind.info => (
+        RcIcons.info,
+        c.fontSecondaryInfo,
+        c.fontSecondaryInfo,
+      ),
+    };
     final content = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(
-          warning ? RcIcons.warning : RcIcons.errorCircle,
-          size: m.iconSize,
-          color: warning ? c.statusFontOnWarning : c.fontDanger,
-        ),
+        Icon(icon, size: m.iconSize, color: iconColor),
         SizedBox(width: m.spacing(8)),
         Expanded(
-          child: Text(
-            text,
-            style: t.p2.copyWith(
-              color: warning ? c.statusFontOnWarning2 : c.fontDanger,
-            ),
-          ),
+          child: Text(text, style: t.p2.copyWith(color: textColor)),
         ),
       ],
     );
@@ -156,6 +164,120 @@ class EntryButtons extends StatelessWidget {
       runSpacing: m.modalButtonGap,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: children,
+    );
+  }
+}
+
+/// Link tekstowy ekranów wejścia („Nie pamiętasz hasła?”, „Załóż konto”): kolor linków
+/// z motywu, podkreślenie pod myszą i przy fokusie z klawiatury, Enter i Spacja go otwierają.
+class EntryLink extends StatelessWidget {
+  const EntryLink({
+    required this.text,
+    required this.onPressed,
+    this.focusNode,
+    super.key,
+  });
+
+  final String text;
+
+  /// Null wyłącza link (np. w czasie logowania).
+  final VoidCallback? onPressed;
+  final FocusNode? focusNode;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = RcColors.of(context);
+    final m = RcMetrics.of(context);
+    final t = RcTypography.of(context);
+    return Semantics(
+      link: true,
+      child: RcTapTarget(
+        onTap: onPressed,
+        button: false,
+        focusNode: focusNode,
+        builder: (context, state) {
+          final highlight = state.enabled && (state.hovered || state.focused);
+          return DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(m.radiusSmall),
+              border: Border.all(
+                // Ramka zawsze zajmuje miejsce, a widać ją tylko przy fokusie.
+                color: state.focused
+                    ? c.strokeHighlight
+                    : c.strokeHighlight.withValues(alpha: 0),
+                width: m.borderDefault,
+              ),
+            ),
+            child: Text(
+              text,
+              style: t.p2m.copyWith(
+                color: state.enabled ? c.fontInfo : c.fontDisabled,
+                decoration: highlight ? TextDecoration.underline : null,
+                decorationColor: c.fontInfo,
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Pozioma linia z tekstem pośrodku („lub”) między formularzem a innymi metodami.
+class EntryDivider extends StatelessWidget {
+  const EntryDivider(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = RcColors.of(context);
+    final m = RcMetrics.of(context);
+    final t = RcTypography.of(context);
+    return Row(
+      children: [
+        const Expanded(child: RcDivider()),
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: m.spacing(8)),
+          child: Text(text, style: t.c1.copyWith(color: c.fontSecondaryInfo)),
+        ),
+        const Expanded(child: RcDivider()),
+      ],
+    );
+  }
+}
+
+/// Wskaźnik postępu z opisem dla czytnika ekranu i tekstem obok.
+class EntryProgress extends StatelessWidget {
+  const EntryProgress(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = RcColors.of(context);
+    final m = RcMetrics.of(context);
+    final t = RcTypography.of(context);
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      label: text,
+      excludeSemantics: true,
+      child: Row(
+        children: [
+          SizedBox.square(
+            dimension: m.iconSize,
+            child: CircularProgressIndicator(
+              strokeWidth: m.borderMedium,
+              color: c.fontInfo,
+            ),
+          ),
+          SizedBox(width: m.spacing(8)),
+          Expanded(
+            child: Text(text, style: t.p2.copyWith(color: c.fontDefault)),
+          ),
+        ],
+      ),
     );
   }
 }
