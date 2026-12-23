@@ -114,6 +114,15 @@ void main() {
           text: 'faktura',
           rids: {'r3'},
         ),
+        'słowo bez słowa': const MessageSearchQuery(
+          text: 'projekt',
+          exclude: ['jutro'],
+        ),
+        'słowo bez krótkiego': const MessageSearchQuery(
+          text: 'projekt',
+          exclude: ['ok'],
+        ),
+        'samo wykluczenie': const MessageSearchQuery(exclude: ['projekt']),
         'pliki': const MessageSearchQuery(hasFile: true),
         'przypięte rzadkie': const MessageSearchQuery(
           text: 'zażółć',
