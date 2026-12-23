@@ -1,0 +1,89 @@
+import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/emoji/emoji_catalog.dart';
+import 'package:flutchat/src/emoji/emoji_catalog_cubit.dart';
+import 'package:flutchat/src/room/content/code_highlight.dart';
+import 'package:flutchat/src/room/content/content_env.dart';
+import 'package:flutchat/src/room/text/message_texts.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:rc_core/md.dart';
+import 'package:rc_ui/rc_ui.dart';
+
+/// Treść (wiadomości, cytatu, opisu pliku) z emoji konta, które zmieniają się na żywo,
+/// i kolorowaniem kodu, gdy wczytają się gramatyki.
+class ContentBody extends StatefulWidget {
+  const ContentBody({required this.blocks, required this.env, super.key});
+
+  final List<MdBlock> blocks;
+  final ContentEnv env;
+
+  @override
+  State<ContentBody> createState() => _ContentBodyState();
+}
+
+class _ContentBodyState extends State<ContentBody> {
+  RcMessageBodyOptions? _options;
+  List<Object?> _optionsFrom = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadGrammars();
+  }
+
+  @override
+  void didUpdateWidget(ContentBody oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.blocks, widget.blocks)) _loadGrammars();
+  }
+
+  void _loadGrammars() {
+    if (CodeHighlighting.isReady || !hasHighlightableCode(widget.blocks)) {
+      return;
+    }
+    CodeHighlighting.load().then((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  /// Te same ustawienia, dopóki nie zmieni się nic, od czego zależą: treść nie musi się
+  /// wtedy budować od nowa.
+  RcMessageBodyOptions _optionsFor(EmojiCatalog catalog) {
+    final l10n = context.l10n;
+    final env = widget.env;
+    final highlighting = CodeHighlighting.isReady;
+    final inputs = [l10n, catalog, env, highlighting];
+    final cached = _options;
+    if (cached != null && listEquals(inputs, _optionsFrom)) return cached;
+    _optionsFrom = inputs;
+    final session = env.session;
+    final actions = env.actions;
+    return _options = RcMessageBodyOptions(
+      labels: RcMessageBodyLabels(
+        copyCode: l10n.messageBodyCopyCode,
+        spoiler: l10n.messageBodySpoiler,
+      ),
+      myUserId: session.userId,
+      myUsername: session.me.username,
+      useRealName: env.useRealName,
+      onLinkTap: env.openLink,
+      onUserMentionTap: (mention) => actions.onUserMention(mention.username),
+      onChannelMentionTap: (mention) =>
+          actions.onRoomMention(mention.channel?.id ?? mention.name),
+      emojiResolver: emojiResolverFor(catalog, env.media),
+      formatTimestamp: (timestamp) => timestampText(l10n, timestamp),
+      codeHighlighter: highlighting
+          ? CodeHighlighting.highlight
+          : rcPlainCodeHighlighter,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      BlocBuilder<EmojiCatalogCubit, EmojiCatalog>(
+        bloc: widget.env.account.emoji,
+        builder: (context, catalog) =>
+            RcMessageBody(blocks: widget.blocks, options: _optionsFor(catalog)),
+      );
+}

@@ -1,0 +1,177 @@
+import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/media/account_media.dart';
+import 'package:flutchat/src/room/content/file_download.dart';
+import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:rc_ui/rc_ui.dart';
+
+// Ikony w jednym miejscu: później może je zastąpić font ikon Rocket.Chat.
+abstract final class _Icons {
+  static const image = RcIcons.image;
+  static const audio = RcIcons.filesAudio;
+  static const video = RcIcons.filesVideo;
+  static const archive = RcIcons.filesZip;
+  static const sheet = RcIcons.fileSheets;
+  static const document = RcIcons.fileDocument;
+  static const other = RcIcons.fileGeneric;
+
+  static IconData of(String? mimeType, String name) {
+    final type = mimeType?.toLowerCase() ?? '';
+    final ext = name.contains('.') ? name.split('.').last.toLowerCase() : '';
+    if (type.startsWith('image/')) return image;
+    if (type.startsWith('audio/')) return audio;
+    if (type.startsWith('video/')) return video;
+    return switch (ext) {
+      'zip' || 'rar' || '7z' || 'gz' || 'tar' || 'bz2' || 'xz' => archive,
+      'xls' || 'xlsx' || 'ods' || 'csv' => sheet,
+      'pdf' || 'doc' || 'docx' || 'odt' || 'rtf' || 'txt' || 'md' => document,
+      _ => other,
+    };
+  }
+}
+
+/// Rozmiar pliku jak w oryginale (podstawa 1024), z liczbą w formacie języka.
+String fileSizeText(String locale, int bytes) {
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  var value = bytes.toDouble();
+  var unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit++;
+  }
+  return '${NumberFormat('#,##0.#', locale).format(value)} ${units[unit]}';
+}
+
+/// Rozmiar i format pliku jednym tekstem, np. „14 B · TXT”.
+String fileDetailsText(String locale, {int? size, String? format}) => [
+  if (size != null && size >= 0) fileSizeText(locale, size),
+  if (format != null && format.trim().isNotEmpty) format.trim().toUpperCase(),
+].join(' · ');
+
+/// Plik z wiadomości (także dźwięk i wideo, na razie bez odtwarzacza): ikona typu, nazwa,
+/// rozmiar i pobieranie z postępem. Wysokość nie zmienia się w trakcie pobierania.
+class FileCard extends StatefulWidget {
+  const FileCard({
+    required this.media,
+    required this.title,
+    required this.link,
+    this.size,
+    this.format,
+    this.mimeType,
+    super.key,
+  });
+
+  final AccountMedia media;
+  final String title;
+  final String link;
+  final int? size;
+  final String? format;
+  final String? mimeType;
+
+  @override
+  State<FileCard> createState() => _FileCardState();
+}
+
+class _FileCardState extends State<FileCard> {
+  late FileDownload _download = _create();
+
+  FileDownload _create() => FileDownload(
+    media: widget.media,
+    link: widget.link,
+    fileName: widget.title,
+    mimeType: widget.mimeType,
+  );
+
+  @override
+  void didUpdateWidget(FileCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.link != widget.link || oldWidget.media != widget.media) {
+      _download.dispose();
+      _download = _create();
+    }
+  }
+
+  @override
+  void dispose() {
+    _download.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final c = RcColors.of(context);
+    final m = RcMetrics.of(context);
+    final t = RcTypography.of(context);
+    final radius = BorderRadius.circular(m.radiusMedium);
+    final details = fileDetailsText(
+      l10n.localeName,
+      size: widget.size,
+      format: widget.format,
+    );
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: m.linkPreviewWidth),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: c.surfaceTint,
+          borderRadius: radius,
+          border: Border.all(color: c.strokeExtraLight, width: m.borderDefault),
+        ),
+        child: ClipRRect(
+          borderRadius: radius,
+          child: Stack(
+            children: [
+              Padding(
+                padding: m.linkPreviewPadding,
+                child: Row(
+                  spacing: m.spacing(8),
+                  children: [
+                    Icon(
+                      _Icons.of(widget.mimeType, widget.title),
+                      size: m.filePreviewIcon,
+                      color: c.fontSecondaryInfo,
+                    ),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            widget.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: t.p2.copyWith(color: c.fontTitlesLabels),
+                          ),
+                          ListenableBuilder(
+                            listenable: _download,
+                            builder: (context, _) => Text(
+                              downloadStatusText(l10n, _download) ?? details,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: t.c1.copyWith(
+                                color: _download.phase == DownloadPhase.failed
+                                    ? c.fontDanger
+                                    : c.fontSecondaryInfo,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    DownloadButton(download: _download),
+                  ],
+                ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: DownloadProgressBar(download: _download),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

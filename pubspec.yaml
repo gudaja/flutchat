@@ -14,6 +14,7 @@ dependencies:
   connectivity_plus: ^7.3.2
   drift: ^2.36.0
   drift_flutter: ^0.3.1
+  file_picker: ^13.6.3
   flutter:
     sdk: flutter
   flutter_bloc: ^9.1.4
@@ -29,6 +30,7 @@ dependencies:
   rc_realtime: any
   rc_rest: any
   rc_ui: any
+  re_highlight: ^0.0.3
   shared_preferences: ^2.5.6
   url_launcher: ^6.3.3
 

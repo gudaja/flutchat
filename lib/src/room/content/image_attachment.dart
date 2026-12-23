@@ -1,0 +1,454 @@
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/media/account_media.dart';
+import 'package:flutchat/src/media/image_preview.dart';
+import 'package:flutchat/src/room/content/file_download.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:rc_ui/rc_ui.dart';
+
+// Ikony w jednym miejscu: później może je zastąpić font ikon Rocket.Chat.
+abstract final class _Icons {
+  static const failed = RcIcons.warning;
+  static const close = RcIcons.cross;
+  static const previous = RcIcons.chevronLeftBig;
+  static const next = RcIcons.chevronRightBig;
+}
+
+/// Największe powiększenie w podglądzie pełnoekranowym i krok klawiszy `+`/`-`.
+const _maxZoom = 8.0;
+const _zoomStep = 1.5;
+
+/// Obraz z wiadomości do miniatury i podglądu pełnoekranowego.
+@immutable
+final class GalleryImage {
+  const GalleryImage({
+    required this.title,
+    required this.image,
+    required this.thumb,
+    required this.full,
+    this.link,
+    this.mimeType,
+  });
+
+  /// Nazwa pliku albo opis obrazu.
+  final String title;
+  final AttachmentImage image;
+
+  /// Obraz pod `image_url` (miniatura serwera albo mały oryginał).
+  final ImageProvider? thumb;
+
+  /// Oryginał (`title_link`) do podglądu; bez niego miniatura.
+  final ImageProvider? full;
+
+  /// Adres do pobrania.
+  final String? link;
+  final String? mimeType;
+}
+
+/// Obraz w wiadomości w polu o wymiarach z serwera (w granicach motywu), więc wczytanie
+/// nie zmienia wysokości wiadomości. Do tego czasu rozmyty podgląd `image_preview`,
+/// po błędzie przycisk ponowienia. Dotknięcie otwiera [onOpen].
+class AttachmentImageBox extends StatefulWidget {
+  const AttachmentImageBox({
+    required this.image,
+    required this.label,
+    this.onOpen,
+    super.key,
+  });
+
+  final GalleryImage image;
+
+  /// Opis dla czytnika ekranu.
+  final String label;
+  final VoidCallback? onOpen;
+
+  @override
+  State<AttachmentImageBox> createState() => _AttachmentImageBoxState();
+}
+
+class _AttachmentImageBoxState extends State<AttachmentImageBox> {
+  int _attempt = 0;
+
+  void _retry() {
+    widget.image.thumb?.evict();
+    setState(() => _attempt++);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = RcColors.of(context);
+    final m = RcMetrics.of(context);
+    final image = widget.image;
+    final preview = image.image.previewImage;
+    final thumb = image.thumb;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final size = image.image.placeholderSize(
+          maxWidth: math.min(constraints.maxWidth, m.attachmentImageMaxWidth),
+          maxHeight: m.attachmentImageMaxHeight,
+          fallbackSide: m.attachmentImageFallback,
+        );
+        final radius = BorderRadius.circular(m.radiusMedium);
+        return SizedBox.fromSize(
+          size: size,
+          child: RcTapTarget(
+            onTap: widget.onOpen,
+            semanticLabel: widget.label,
+            button: widget.onOpen != null,
+            expandHitArea: false,
+            excludeVisualSemantics: true,
+            builder: (context, state) => DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration: BoxDecoration(
+                borderRadius: radius,
+                border: state.focused
+                    ? Border.all(
+                        color: c.strokeHighlight,
+                        width: m.focusRingWidth,
+                      )
+                    : null,
+              ),
+              child: ClipRRect(
+                borderRadius: radius,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    ColoredBox(color: c.surfaceNeutral),
+                    if (preview != null)
+                      ImageFiltered(
+                        imageFilter: ui.ImageFilter.blur(
+                          sigmaX: m.imagePreviewBlur,
+                          sigmaY: m.imagePreviewBlur,
+                        ),
+                        child: Image(
+                          image: preview,
+                          fit: BoxFit.cover,
+                          excludeFromSemantics: true,
+                        ),
+                      ),
+                    if (thumb != null)
+                      Image(
+                        key: ValueKey(_attempt),
+                        image: thumb,
+                        fit: BoxFit.contain,
+                        excludeFromSemantics: true,
+                        // Wczytany obraz zakrywa podgląd także tam, gdzie jest przezroczysty.
+                        frameBuilder: (context, child, frame, sync) =>
+                            frame == null && !sync
+                            ? const SizedBox.shrink()
+                            : ColoredBox(color: c.surfaceNeutral, child: child),
+                        errorBuilder: (context, error, stack) =>
+                            _ImageError(onRetry: _retry),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Błąd wczytania w miejscu obrazu: ikona, komunikat i ponowienie, zmniejszone do pola.
+class _ImageError extends StatelessWidget {
+  const _ImageError({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final c = RcColors.of(context);
+    final m = RcMetrics.of(context);
+    final t = RcTypography.of(context);
+    return ColoredBox(
+      color: c.surfaceNeutral,
+      child: Padding(
+        padding: EdgeInsets.all(m.spacing(4)),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            spacing: m.spacing(4),
+            children: [
+              Icon(_Icons.failed, size: m.iconSize, color: c.fontSecondaryInfo),
+              Text(
+                l10n.contentImageFailed,
+                style: t.c1.copyWith(color: c.fontSecondaryInfo),
+              ),
+              RcButton(
+                onPressed: onRetry,
+                variant: RcButtonVariant.secondary,
+                size: RcButtonSize.small,
+                child: Text(l10n.contentImageRetry),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Podgląd pełnoekranowy obrazów jednej wiadomości, od [index].
+Future<void> showImageViewer(
+  BuildContext context, {
+  required List<GalleryImage> images,
+  required int index,
+  required AccountMedia media,
+}) => Navigator.of(context, rootNavigator: true).push(
+  PageRouteBuilder<void>(
+    pageBuilder: (context, _, _) =>
+        ImageViewer(images: images, initialIndex: index, media: media),
+    transitionDuration: Duration.zero,
+    reverseTransitionDuration: Duration.zero,
+  ),
+);
+
+/// Obraz na cały ekran: powiększanie gestem, kółkiem i klawiszami `+`, `-`, `0`, strzałki
+/// między obrazami wiadomości, Esc zamyka, pobranie oryginału.
+class ImageViewer extends StatefulWidget {
+  const ImageViewer({
+    required this.images,
+    required this.initialIndex,
+    required this.media,
+    super.key,
+  });
+
+  final List<GalleryImage> images;
+  final int initialIndex;
+  final AccountMedia media;
+
+  @override
+  State<ImageViewer> createState() => _ImageViewerState();
+}
+
+class _ImageViewerState extends State<ImageViewer> {
+  late int _index = widget.initialIndex.clamp(0, widget.images.length - 1);
+  final _zoom = TransformationController();
+  Size _viewport = Size.zero;
+  FileDownload? _download;
+
+  GalleryImage get _image => widget.images[_index];
+
+  @override
+  void initState() {
+    super.initState();
+    _download = _downloadFor(_image);
+  }
+
+  FileDownload? _downloadFor(GalleryImage image) => switch (image.link) {
+    final link? => FileDownload(
+      media: widget.media,
+      link: link,
+      fileName: image.title,
+      mimeType: image.mimeType,
+    ),
+    null => null,
+  };
+
+  @override
+  void dispose() {
+    _zoom.dispose();
+    _download?.dispose();
+    super.dispose();
+  }
+
+  void _go(int delta) {
+    final next = _index + delta;
+    if (next < 0 || next >= widget.images.length) return;
+    setState(() {
+      _index = next;
+      _zoom.value = Matrix4.identity();
+      _download?.dispose();
+      _download = _downloadFor(_image);
+    });
+  }
+
+  /// Powiększenie wokół środka widoku.
+  void _scale(double factor) {
+    final current = _zoom.value.getMaxScaleOnAxis();
+    final target = (current * factor).clamp(1.0, _maxZoom);
+    if (target == 1) {
+      _zoom.value = Matrix4.identity();
+      return;
+    }
+    final k = target / current;
+    final center = _viewport.center(Offset.zero);
+    _zoom.value = Matrix4.identity()
+      ..translateByDouble(center.dx, center.dy, 0, 1)
+      ..scaleByDouble(k, k, 1, 1)
+      ..translateByDouble(-center.dx, -center.dy, 0, 1)
+      ..multiply(_zoom.value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final count = widget.images.length;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.escape): () =>
+            Navigator.of(context).maybePop(),
+        const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
+            _go(rtl ? 1 : -1),
+        const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
+            _go(rtl ? -1 : 1),
+        const CharacterActivator('+'): () => _scale(_zoomStep),
+        const CharacterActivator('='): () => _scale(_zoomStep),
+        const CharacterActivator('-'): () => _scale(1 / _zoomStep),
+        const CharacterActivator('0'): () => _scale(0),
+      },
+      child: Focus(
+        autofocus: true,
+        child: RcNavScope(
+          child: Builder(
+            builder: (context) {
+              final c = RcColors.of(context);
+              final m = RcMetrics.of(context);
+              final t = RcTypography.of(context);
+              final download = _download;
+              return ColoredBox(
+                color: c.surfaceRoom,
+                child: SafeArea(
+                  child: Column(
+                    children: [
+                      Padding(
+                        padding: m.topBarPadding,
+                        child: Row(
+                          spacing: m.spacing(4),
+                          children: [
+                            Expanded(
+                              child: Text(
+                                count > 1
+                                    ? '${_image.title} · ${l10n.contentViewerPosition(_index + 1, count)}'
+                                    : _image.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: t.p2b.copyWith(
+                                  color: c.fontTitlesLabels,
+                                ),
+                              ),
+                            ),
+                            if (download != null) ...[
+                              ListenableBuilder(
+                                listenable: download,
+                                builder: (context, _) => Text(
+                                  downloadStatusText(l10n, download) ?? '',
+                                  style: t.c1.copyWith(color: c.fontDefault),
+                                ),
+                              ),
+                              DownloadButton(download: download),
+                            ],
+                            RcIconButton(
+                              icon: _Icons.close,
+                              semanticLabel: l10n.close,
+                              onPressed: () => Navigator.of(context).maybePop(),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Expanded(
+                        child: Stack(
+                          children: [
+                            LayoutBuilder(
+                              builder: (context, constraints) {
+                                _viewport = constraints.biggest;
+                                return InteractiveViewer(
+                                  transformationController: _zoom,
+                                  maxScale: _maxZoom,
+                                  child: SizedBox.expand(
+                                    child: _ViewerImage(
+                                      key: ValueKey(_index),
+                                      image: _image,
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                            if (count > 1) ...[
+                              Align(
+                                alignment: AlignmentDirectional.centerStart,
+                                child: Padding(
+                                  padding: EdgeInsets.all(m.spacing(8)),
+                                  child: RcIconButton(
+                                    icon: _Icons.previous,
+                                    semanticLabel: l10n.contentViewerPrevious,
+                                    onPressed: _index > 0
+                                        ? () => _go(-1)
+                                        : null,
+                                  ),
+                                ),
+                              ),
+                              Align(
+                                alignment: AlignmentDirectional.centerEnd,
+                                child: Padding(
+                                  padding: EdgeInsets.all(m.spacing(8)),
+                                  child: RcIconButton(
+                                    icon: _Icons.next,
+                                    semanticLabel: l10n.contentViewerNext,
+                                    onPressed: _index < count - 1
+                                        ? () => _go(1)
+                                        : null,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Oryginał bez powiększania ponad naturalny rozmiar; do jego wczytania (i po błędzie)
+/// miniatura.
+class _ViewerImage extends StatelessWidget {
+  const _ViewerImage({required this.image, super.key});
+
+  final GalleryImage image;
+
+  @override
+  Widget build(BuildContext context) {
+    final thumb = image.thumb;
+    Widget fallback(BuildContext context) => thumb == null
+        ? const SizedBox.shrink()
+        : Image(image: thumb, fit: BoxFit.contain, excludeFromSemantics: true);
+    final full = image.full ?? thumb;
+    if (full == null) return fallback(context);
+    return Semantics(
+      label: image.title,
+      image: true,
+      child: Image(
+        image: full,
+        fit: BoxFit.scaleDown,
+        excludeFromSemantics: true,
+        frameBuilder: (context, child, frame, sync) =>
+            frame == null && !sync ? fallback(context) : child,
+        errorBuilder: (context, error, stack) => thumb == null || thumb == full
+            ? Center(
+                child: Text(
+                  context.l10n.contentImageFailed,
+                  style: RcTypography.of(context).p2
+                      .copyWith(color: RcColors.of(context).fontDefault),
+                ),
+              )
+            : fallback(context),
+      ),
+    );
+  }
+}

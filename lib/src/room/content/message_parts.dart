@@ -1,14 +1,13 @@
-import 'package:flutchat/src/app/l10n.dart';
-import 'package:flutchat/src/emoji/emoji_catalog.dart';
-import 'package:flutchat/src/emoji/emoji_catalog_cubit.dart';
-import 'package:flutchat/src/room/text/message_texts.dart';
+import 'package:flutchat/src/message_lists/message_links.dart';
+import 'package:flutchat/src/room/content/attachments.dart';
+import 'package:flutchat/src/room/content/content_body.dart';
+import 'package:flutchat/src/room/content/content_env.dart';
+import 'package:flutchat/src/room/content/link_previews.dart';
+import 'package:flutchat/src/room/content/message_meta.dart';
 import 'package:flutchat/src/session/account.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/md.dart';
 import 'package:rc_core/rc_core.dart';
-import 'package:rc_ui/rc_ui.dart';
 
 /// Reakcje użytkownika na elementy treści wiadomości. Ekran tworzy jeden obiekt na pokój.
 @immutable
@@ -57,91 +56,66 @@ final class MessageParts {
   final Widget? thread;
 }
 
-/// Części wiadomości [message] do kafelka. Treść korzysta z emoji konta i zmienia się razem
-/// z ich listą.
+/// Części wiadomości [message] do kafelka. Treść, cytaty i reakcje korzystają z emoji konta
+/// i zmieniają się razem z ich listą.
 MessageParts buildMessageParts(
   BuildContext context,
   Message message, {
   required Account account,
   required bool useRealName,
   required MessagePartsActions actions,
-}) => MessageParts(
-  body: _MessageBody(
-    blocks: messageBlocks(message),
+}) {
+  final env = ContentEnv(
     account: account,
     useRealName: useRealName,
     actions: actions,
-  ),
-);
-
-class _MessageBody extends StatefulWidget {
-  const _MessageBody({
-    required this.blocks,
-    required this.account,
-    required this.useRealName,
-    required this.actions,
-  });
-
-  final List<MdBlock> blocks;
-  final Account account;
-  final bool useRealName;
-  final MessagePartsActions actions;
-
-  @override
-  State<_MessageBody> createState() => _MessageBodyState();
+  );
+  return MessageParts(
+    body: ContentBody(blocks: _bodyBlocks(message, env), env: env),
+    attachments: messageAttachments(message, env),
+    linkPreview: messageLinkPreviews(message, env),
+    reactions: messageReactions(message, env),
+    thread: messageThread(message, env) ?? messageDiscussion(message, env),
+  );
 }
 
-class _MessageBodyState extends State<_MessageBody> {
-  RcMessageBodyOptions? _options;
-  List<Object?> _optionsFrom = const [];
-
-  /// Te same ustawienia, dopóki nie zmieni się nic, od czego zależą: treść nie musi się
-  /// wtedy budować od nowa.
-  RcMessageBodyOptions _optionsFor(EmojiCatalog catalog) {
-    final l10n = context.l10n;
-    final inputs = [
-      l10n,
-      catalog,
-      widget.account,
-      widget.useRealName,
-      widget.actions,
-    ];
-    final cached = _options;
-    if (cached != null && listEquals(inputs, _optionsFrom)) return cached;
-    _optionsFrom = inputs;
-    final session = widget.account.session;
-    final actions = widget.actions;
-    final media = widget.account.media;
-    return _options = RcMessageBodyOptions(
-      labels: RcMessageBodyLabels(
-        copyCode: l10n.messageBodyCopyCode,
-        spoiler: l10n.messageBodySpoiler,
-      ),
-      myUserId: session.userId,
-      myUsername: session.me.username,
-      useRealName: widget.useRealName,
-      onLinkTap: actions.onLink,
-      onUserMentionTap: (mention) => actions.onUserMention(mention.username),
-      onChannelMentionTap: (mention) =>
-          actions.onRoomMention(mention.channel?.id ?? mention.name),
-      emojiResolver: RcEmojiResolver(
-        (code) => switch (catalog.resolve(code)) {
-          UnicodeEmojiGlyph(:final char) => RcUnicodeEmoji(char),
-          CustomEmojiGlyph(:final emoji) => RcImageEmoji(
-            media.customEmoji(emoji),
-          ),
-          null => null,
-        },
-      ),
-      formatTimestamp: (timestamp) => timestampText(l10n, timestamp),
-    );
+/// Bloki treści bez znaczników cytatów `[ ](link)`: cytat pokazuje załącznik, a pusty link
+/// byłby tylko podkreśloną spacją.
+List<MdBlock> _bodyBlocks(Message message, ContentEnv env) {
+  final blocks = messageBlocks(message);
+  final quoted = {for (final a in message.attachments) ?a.messageLink};
+  final links = MessageLinks(siteUrl: '', serverUrl: env.session.baseUrl);
+  bool isMarker(MdInline node) =>
+      node is MdLink &&
+      node.label.isNotEmpty &&
+      node.label.every((l) => l is MdText && l.text.trim().isEmpty) &&
+      (quoted.contains(node.url) || links.parse(node.url) != null);
+  if (!blocks.any((b) => b is MdParagraph && b.children.any(isMarker))) {
+    return blocks;
   }
+  return [
+    for (final block in blocks)
+      if (block is! MdParagraph || !block.children.any(isMarker))
+        block
+      else if (_trimStart([
+            for (final node in block.children)
+              if (!isMarker(node)) node,
+          ])
+          case final rest when rest.isNotEmpty)
+        MdParagraph(rest),
+  ];
+}
 
-  @override
-  Widget build(BuildContext context) =>
-      BlocBuilder<EmojiCatalogCubit, EmojiCatalog>(
-        bloc: widget.account.emoji,
-        builder: (context, catalog) =>
-            RcMessageBody(blocks: widget.blocks, options: _optionsFor(catalog)),
-      );
+/// Akapit bez odstępów na początku (zostają po usuniętym znaczniku cytatu).
+List<MdInline> _trimStart(List<MdInline> nodes) {
+  final rest = [...nodes];
+  while (rest.isNotEmpty && rest.first is MdText) {
+    final text = (rest.first as MdText).text.trimLeft();
+    if (text.isNotEmpty) {
+      rest[0] = MdText(text);
+      break;
+    }
+    rest.removeAt(0);
+  }
+  return rest;
 }

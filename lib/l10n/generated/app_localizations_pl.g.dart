@@ -689,6 +689,125 @@ class AppLocalizationsPl extends AppLocalizations {
   String get messageBodySpoiler => 'Spoiler, naciśnij, aby odsłonić';
 
   @override
+  String get contentDownload => 'Pobierz';
+
+  @override
+  String get contentDownloadCancel => 'Przerwij pobieranie';
+
+  @override
+  String get contentDownloading => 'Pobieranie…';
+
+  @override
+  String contentDownloadProgress(int percent) {
+    return 'Pobieranie… $percent%';
+  }
+
+  @override
+  String get contentDownloadDone => 'Zapisano';
+
+  @override
+  String get contentDownloadFailed => 'Nie udało się pobrać pliku.';
+
+  @override
+  String get contentImageFailed => 'Nie udało się wczytać obrazu.';
+
+  @override
+  String get contentImageRetry => 'Wczytaj ponownie';
+
+  @override
+  String get contentCollapse => 'Zwiń';
+
+  @override
+  String get contentExpand => 'Rozwiń';
+
+  @override
+  String get contentLinkPreview => 'Podgląd linku';
+
+  @override
+  String get contentGoToMessage => 'Przejdź do wiadomości';
+
+  @override
+  String contentViewerPosition(int index, int count) {
+    return '$index z $count';
+  }
+
+  @override
+  String get contentViewerPrevious => 'Poprzedni obraz';
+
+  @override
+  String get contentViewerNext => 'Następny obraz';
+
+  @override
+  String contentReactedBy(String emoji, String names) {
+    return 'Reakcja $emoji: $names';
+  }
+
+  @override
+  String get contentReactionYou => 'Ty';
+
+  @override
+  String contentReactionNames(String first, String last) {
+    return '$first i $last';
+  }
+
+  @override
+  String contentReactionMore(String names, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'jeszcze $count osoby',
+      many: 'jeszcze $count osób',
+      few: 'jeszcze $count osoby',
+      one: 'jeszcze $count osoba',
+    );
+    return '$names i $_temp0';
+  }
+
+  @override
+  String get contentViewThread => 'Zobacz wątek';
+
+  @override
+  String contentThreadReplies(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count odpowiedzi',
+      many: '$count odpowiedzi',
+      few: '$count odpowiedzi',
+      one: '$count odpowiedź',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get contentFollowThread => 'Obserwuj wątek';
+
+  @override
+  String get contentUnfollowThread => 'Przestań obserwować wątek';
+
+  @override
+  String get contentViewDiscussion => 'Zobacz dyskusję';
+
+  @override
+  String contentDiscussionMessages(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count wiadomości',
+      many: '$count wiadomości',
+      few: '$count wiadomości',
+      one: '$count wiadomość',
+      zero: 'Brak wiadomości',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String contentWithTime(String text, String time) {
+    return '$text, $time';
+  }
+
+  @override
   String typingOne(String name) {
     return '$name pisze…';
   }

@@ -160,6 +160,15 @@ enum RcDim {
   linkPreviewPaddingV(10),
   linkPreviewPaddingH(16),
   threadSummaryGap(8),
+  // Obraz w wiadomości: w granicach miniatury serwera 480×360, bez wymiarów
+  // kwadrat 200 (min. wysokość obrazu w kliencie RN).
+  attachmentImageMaxWidth(480),
+  attachmentImageMaxHeight(360),
+  attachmentImageFallback(200),
+  // Rozmycie podglądu `image_preview`, zanim przyjdzie obraz.
+  imagePreviewBlur(8, scales: false),
+  // Ikona typu w karcie pliku (`MessageGenericPreviewIcon`).
+  filePreviewIcon(32),
 
   // Kompozytor
   composerFooterHeight(112),
@@ -384,6 +393,11 @@ final class RcMetrics extends ThemeExtension<RcMetrics> {
   EdgeInsets get linkPreviewPadding =>
       _sym(RcDim.linkPreviewPaddingV, RcDim.linkPreviewPaddingH);
   double get threadSummaryGap => this[RcDim.threadSummaryGap];
+  double get attachmentImageMaxWidth => this[RcDim.attachmentImageMaxWidth];
+  double get attachmentImageMaxHeight => this[RcDim.attachmentImageMaxHeight];
+  double get attachmentImageFallback => this[RcDim.attachmentImageFallback];
+  double get imagePreviewBlur => this[RcDim.imagePreviewBlur];
+  double get filePreviewIcon => this[RcDim.filePreviewIcon];
 
   // Kompozytor
   double get composerFooterHeight => this[RcDim.composerFooterHeight];
