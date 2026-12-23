@@ -64,6 +64,10 @@ typedef AppStoragePaths = ({
 
   /// Pamięć podręczna sprzed ARC-10 (z kopiami w podkatalogach `kept` kont).
   String legacyCache,
+
+  /// Katalog dokumentów aplikacji (`path_provider`), w którym drift trzyma bazy kont na
+  /// Androidzie, iOS i macOS; null na Linuksie i Windows (tam `databaseDirectoryFor`).
+  String? documents,
 });
 
 /// Miejsca plików bez `path_provider` (zależność tylko pośrednia), z katalogu tymczasowego
@@ -108,6 +112,7 @@ AppStoragePaths appStoragePaths({
 
   String? cache;
   String? data;
+  String? documents;
   var legacy = temp;
   switch (system) {
     case 'linux':
@@ -125,15 +130,15 @@ AppStoragePaths appStoragePaths({
     case 'android':
       final app = parent(temp);
       cache = '$app${sep}cache';
-      data = '$app${sep}app_flutter';
+      data = documents = '$app${sep}app_flutter';
     case 'ios':
       final container = parent(temp);
       cache = '$container${sep}Library${sep}Caches';
-      data = '$container${sep}Documents';
+      data = documents = '$container${sep}Documents';
     case 'macos':
       if (home != null) {
         cache = '$home${sep}Library${sep}Caches';
-        data = '$home${sep}Documents';
+        data = documents = '$home${sep}Documents';
       }
   }
   String under(String base, String name) => '$base${sep}flutchat$sep$name';
@@ -141,6 +146,7 @@ AppStoragePaths appStoragePaths({
     cache: under(cache ?? temp, 'media'),
     kept: under(data ?? temp, 'kopie'),
     legacyCache: under(legacy, 'media'),
+    documents: documents,
   );
 }
 
