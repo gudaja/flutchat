@@ -58,9 +58,8 @@ void main() {
                       child: ClipRect(
                         child: Builder(
                           builder: (context) => MediaQuery(
-                            data: MediaQuery.of(
-                              context,
-                            ).copyWith(size: frame.size),
+                            data: MediaQuery.of(context)
+                                .copyWith(size: frame.size),
                             child: Navigator(
                               onGenerateRoute: (_) => PageRouteBuilder<void>(
                                 pageBuilder: (_, _, _) => screens[i].page(
