@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutchat/src/app/app.dart';
 import 'package:flutchat/src/app/routes.dart';
+import 'package:flutchat/src/app/widgets.dart';
 import 'package:flutchat/src/external_login/external_login_factory.dart';
 import 'package:flutchat/src/notifications/app_notifications.dart';
 import 'package:flutchat/src/notifications/notification_models.dart';
@@ -473,6 +474,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(RcServerBar), findsNothing);
     expect(find.bySemanticsLabel('Wróć do kont'), findsOneWidget);
+    // Przycisk nie leży na komunikacie „Sesja wygasła” (na żywo zlewał się z jego ikoną).
+    final back = tester.getRect(find.bySemanticsLabel('Wróć do kont'));
+    final notices = find.byType(NoticeBar);
+    expect(notices, findsWidgets);
+    for (var i = 0; i < notices.evaluate().length; i++) {
+      expect(back.overlaps(tester.getRect(notices.at(i))), isFalse);
+    }
 
     await tester.tap(find.bySemanticsLabel('Wróć do kont'));
     await tester.pumpAndSettle();
