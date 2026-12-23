@@ -9,7 +9,6 @@ import 'package:flutchat/src/notifications/app_notifications.dart';
 import 'package:flutchat/src/notifications/notification_models.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
