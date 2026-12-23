@@ -68,18 +68,14 @@ void main() {
       await alice!.runCommand(
         SlashCommandCall(command: 'topic', params: 'temat f6', roomId: rid!),
       );
-      final info = await _get(alice!.session, 'groups.info', {'roomId': rid!});
+      final info = await _get(alice!.session, 'groups.info', {'roomId': rid});
       expect((info['group']! as Json)['topic'], 'temat f6');
     });
 
     test('commands.run: nieznana komenda i zły wątek', () async {
       await expectLater(
         alice!.runCommand(
-          SlashCommandCall(
-            command: 'nie-ma-${newRcId()}',
-            params: '',
-            roomId: rid!,
-          ),
+          SlashCommandCall(command: 'nie-ma-${newRcId()}', roomId: rid!),
         ),
         throwsA(
           isA<RcApiException>().having(
@@ -93,7 +89,6 @@ void main() {
         alice!.runCommand(
           SlashCommandCall(
             command: 'shrug',
-            params: '',
             roomId: rid!,
             threadId: 'nie-ma-takiego',
           ),

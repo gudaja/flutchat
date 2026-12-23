@@ -4,7 +4,7 @@ import 'package:test/test.dart';
 void main() {
   group('SlashCommand.fromJson', () {
     test('uprawnienie jako napis i jako lista (commands.list 9.1.2)', () {
-      final one = SlashCommand.fromJson({
+      final one = SlashCommand.fromJson(const {
         'command': 'archive',
         'params': '#channel',
         'description': 'Archive',
@@ -13,7 +13,7 @@ void main() {
         'providesPreview': false,
       });
       expect(one.permissions, ['archive-room']);
-      final many = SlashCommand.fromJson({
+      final many = SlashCommand.fromJson(const {
         'command': 'kick',
         'permission': ['remove-user', 'kick-user'],
         'providesPreview': true,
@@ -222,10 +222,8 @@ void main() {
       expect(UiKitServerInteraction.fromJson({'success': true}), isNull);
       expect(UiKitServerInteraction.fromJson(null), isNull);
       expect(
-        UiKitServerInteraction.fromJson({
-          'type': 'nowy.typ',
-          'triggerId': 't',
-        })!.type,
+        UiKitServerInteraction.fromJson({'type': 'nowy.typ', 'triggerId': 't'})!
+            .type,
         UiKitInteractionType.unknown,
       );
     });

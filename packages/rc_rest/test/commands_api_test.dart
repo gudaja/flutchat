@@ -97,9 +97,7 @@ void main() {
         }, status: 400),
       );
       await expectLater(
-        api.runCommand(
-          const SlashCommandCall(command: 'nie-ma', params: '', roomId: 'R1'),
-        ),
+        api.runCommand(const SlashCommandCall(command: 'nie-ma', roomId: 'R1')),
         throwsA(
           isA<RcApiException>().having(
             (e) => e.message,

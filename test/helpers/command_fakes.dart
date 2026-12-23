@@ -12,8 +12,8 @@ class FakeCommandsApi implements RcCommandsApi {
 
   /// Kolejne odpowiedzi `appsLoaded` (po wyczerpaniu: true).
   final appsLoaded = <bool>[];
-  Object? listError;
-  Object? runError;
+  Exception? listError;
+  Exception? runError;
   final listCalls = <int>[];
   final runs = <SlashCommandCall>[];
   final previewCalls = <(String, String, String)>[];
