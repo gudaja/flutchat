@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/md.dart';
 import 'package:rc_ui/src/components/rc_browser_context_menu.dart';
 import 'package:rc_ui/src/message/md_render_context.dart';
+import 'package:rc_ui/src/message/rc_bidi.dart';
 import 'package:rc_ui/src/message/rc_emoji.dart';
 import 'package:rc_ui/src/message/rc_inline_code.dart';
 import 'package:rc_ui/src/theme/rc_typography.dart';
@@ -36,6 +37,13 @@ class MdParagraphText extends StatefulWidget {
 class _MdTextState extends State<MdParagraphText> {
   final _textKey = GlobalKey();
   _Spans? _spans;
+
+  /// Kierunek akapitu z pierwszego silnego znaku (jak `dir="auto"`
+  /// w oryginale); null bez silnego znaku.
+  late TextDirection? _ownDirection = _detectDirection();
+
+  TextDirection? _detectDirection() =>
+      rcFirstStrongDirection(plainText([MdParagraph(widget.inlines)]));
   final _nodes = <FocusNode>[];
   int? _focused;
 
@@ -44,7 +52,10 @@ class _MdTextState extends State<MdParagraphText> {
     super.didUpdateWidget(oldWidget);
     // RcMessageBody buduje nowe widżety tylko przy zmianie danych, motywu
     // albo odsłonięciu spoilera, więc tu nie trzeba porównywać pól.
-    if (!identical(oldWidget, widget)) _invalidate();
+    if (!identical(oldWidget, widget)) {
+      _invalidate();
+      _ownDirection = _detectDirection();
+    }
   }
 
   @override
@@ -94,8 +105,14 @@ class _MdTextState extends State<MdParagraphText> {
 
   @override
   Widget build(BuildContext context) {
-    final spans = _spans ??= _Spans(widget.context, widget.firstSpoilerId)
-      ..inlines(widget.inlines, _InlineStyle(widget.style));
+    final ambient = Directionality.of(context);
+    final direction = _ownDirection ?? ambient;
+    if (_spans != null && _spans!.direction != direction) _invalidate();
+    final spans = _spans ??= _Spans(
+      widget.context,
+      widget.firstSpoilerId,
+      direction,
+    )..inlines(widget.inlines, _InlineStyle(widget.style));
     _syncNodes(spans.targets.length);
 
     Widget result = Text.rich(
@@ -107,9 +124,13 @@ class _MdTextState extends State<MdParagraphText> {
     if (spans.targets.isEmpty) {
       // W kafelku tekst czyta etykieta wiadomości; czytnik dostaje tylko
       // elementy klikalne.
-      return MessageTileScope.contains(context)
-          ? ExcludeSemantics(child: result)
-          : result;
+      return _directional(
+        ambient,
+        direction,
+        MessageTileScope.contains(context)
+            ? ExcludeSemantics(child: result)
+            : result,
+      );
     }
 
     final focused = _focused;
@@ -147,8 +168,22 @@ class _MdTextState extends State<MdParagraphText> {
         ),
       );
     }
-    return FocusTraversalGroup(policy: OrderedTraversalPolicy(), child: result);
+    return _directional(
+      ambient,
+      direction,
+      FocusTraversalGroup(policy: OrderedTraversalPolicy(), child: result),
+    );
   }
+
+  /// Akapit w kierunku innym niż otoczenie: [Directionality] obejmuje też
+  /// wstawki (kod w linii, emoji) i wyrównuje tekst do jego początku.
+  static Widget _directional(
+    TextDirection ambient,
+    TextDirection direction,
+    Widget child,
+  ) => direction == ambient
+      ? child
+      : Directionality(textDirection: direction, child: child);
 }
 
 /// Fragment tekstu, który da się aktywować klawiaturą.
@@ -189,10 +224,13 @@ final class _InlineStyle {
 ///
 /// Przesunięcia liczymy jak [RenderParagraph]: [WidgetSpan] to jeden znak.
 final class _Spans {
-  _Spans(this.ctx, this.spoilerId);
+  _Spans(this.ctx, this.spoilerId, this.direction);
 
   final MdRenderContext ctx;
   int spoilerId;
+
+  /// Kierunek akapitu; w akapicie od prawej adresy są wstawką od lewej.
+  final TextDirection direction;
   final spans = <InlineSpan>[];
   final targets = <_Target>[];
   final recognizers = <GestureRecognizer>[];
@@ -360,8 +398,13 @@ final class _Spans {
         );
       case MdLink(:final url, :final label):
         final content = label.isEmpty ? [MdText(url)] : label;
+        // Sam adres w akapicie od prawej: wstawka od lewej (tylko w widoku,
+        // nie w etykiecie przekazywanej dalej).
+        final shown = label.isEmpty
+            ? [MdText(rcLtrIsolate(url, direction))]
+            : label;
         if (!node.clickable) {
-          inlines(content, s);
+          inlines(shown, s);
         } else {
           final linkStyle = s.text.copyWith(
             color: c.fontInfo,
@@ -381,7 +424,7 @@ final class _Spans {
                   ),
             s.withText(linkStyle),
             mention: false,
-            body: (s) => inlines(content, s),
+            body: (s) => inlines(shown, s),
           );
         }
       case MdImage(:final url, :final alt):

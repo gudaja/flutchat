@@ -341,7 +341,7 @@ Future<void> showMessageMenu(
               item(
                 _Action.replyPrivately,
                 l10n.messageMenuReplyPrivately,
-                RcIcons.replyDirectly,
+                RcDirectionalIcons.replyDirectly,
               ),
           ],
         ),

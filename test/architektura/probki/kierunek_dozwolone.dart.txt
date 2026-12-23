@@ -1,0 +1,43 @@
+// Próbka bez naruszeń bramki kierunku. W komentarzu: Alignment.centerLeft,
+// EdgeInsets.only(left: 4), TextAlign.left, RcIcons.send.
+import 'package:material_ui/material_ui.dart';
+import 'package:rc_ui/rc_ui.dart';
+
+class Dobre extends StatelessWidget {
+  const Dobre({super.key});
+
+  static const opis = 'Alignment.centerLeft i Positioned(left: 0)';
+
+  @override
+  Widget build(BuildContext context) {
+    final m = RcMetrics.of(context);
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    return Column(
+      children: [
+        Padding(padding: EdgeInsets.only(top: m.spacing(4), bottom: m.x)),
+        Padding(padding: EdgeInsets.only(left: m.x, right: m.x)),
+        Padding(padding: EdgeInsets.fromLTRB(m.a, 0, m.a, m.b)),
+        Padding(padding: EdgeInsetsDirectional.only(start: m.a)),
+        Padding(padding: EdgeInsetsDirectional.fromSTEB(m.a, 0, m.b, 0)),
+        Align(alignment: AlignmentDirectional.centerStart),
+        Align(alignment: Alignment.center),
+        Align(alignment: Alignment.topCenter),
+        Text('a', textAlign: TextAlign.start),
+        Stack(children: [Positioned(left: 0, right: 0, top: 0, child: x)]),
+        Stack(children: [PositionedDirectional(end: 0, child: x)]),
+        DecoratedBox(decoration: BoxDecoration(borderRadius: BorderRadius.only(topLeft: r, topRight: r))),
+        DecoratedBox(decoration: BoxDecoration(borderRadius: BorderRadiusDirectional.only(topStart: r))),
+        DecoratedBox(decoration: BoxDecoration(border: Border(bottom: side))),
+        DecoratedBox(decoration: BoxDecoration(border: Border(left: side, right: side))),
+        DecoratedBox(decoration: BoxDecoration(border: BorderDirectional(start: side))),
+        Text('b', textDirection: Directionality.of(context)),
+        Icon(RcDirectionalIcons.send),
+        Icon(RcIcons.chevronDown),
+        Icon(RcIcons.play),
+        // rc-kierunek-ok: kod zawsze od lewej
+        Text('c', textDirection: TextDirection.ltr),
+        Icon(rtl ? RcIcons.chevronLeft : RcIcons.chevronRight), // rc-kierunek-ok: wybór wprost
+      ],
+    );
+  }
+}

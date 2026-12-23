@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rc_ui/src/components/rc_icon_button.dart';
 import 'package:rc_ui/src/theme/generated/rc_colors.g.dart';
 import 'package:rc_ui/src/theme/generated/rc_icons.g.dart';
+import 'package:rc_ui/src/theme/rc_directional_icons.dart';
 import 'package:rc_ui/src/theme/rc_metrics.dart';
 import 'package:rc_ui/src/theme/rc_typography.dart';
 
@@ -75,7 +76,7 @@ class RcContextualBar extends StatelessWidget {
               children: [
                 if (back != null) ...[
                   RcIconButton(
-                    icon: RcIcons.arrowBack,
+                    icon: RcDirectionalIcons.arrowBack,
                     semanticLabel: backLabel!,
                     onPressed: back,
                   ),

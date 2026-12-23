@@ -120,6 +120,7 @@ class RcIconButton extends StatelessWidget {
       clipBehavior: Clip.none,
       children: [
         button,
+        // rc-kierunek-ok: środek badge na rogu; strona wybrana wprost z kierunku
         Positioned(
           left: rtl ? inset : box - inset,
           top: inset,

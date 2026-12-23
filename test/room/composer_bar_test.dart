@@ -97,6 +97,7 @@ void main() {
     (RoomCubit, ComposerCubit)? reuse,
     String? threadId,
     VoiceRecorderCubit Function(VoiceLimits limits) voiceRecorder = recordVoice,
+    TextDirection direction = TextDirection.ltr,
   }) async {
     var (room, composer) = reuse ?? cubits(rid, permissions);
     ThreadCubit? thread;
@@ -133,6 +134,8 @@ void main() {
         theme: buildThemeData(
           RcThemes.byId(theme, metrics: RcMetrics.forProfile(profile))!,
         ),
+        builder: (context, child) =>
+            Directionality(textDirection: direction, child: child!),
         locale: const Locale('pl'),
         supportedLocales: AppLocalizations.supportedLocales,
         localizationsDelegates: const [
@@ -730,6 +733,21 @@ void main() {
       await key(tester, LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(find.byType(EmojiPicker), findsNothing);
+      expect(controller(tester).text, ':upside_down: ');
+    });
+
+    testWidgets('od prawej do lewej strzałki w bok idą za odbitą siatką', (
+      tester,
+    ) async {
+      await pump(tester, direction: TextDirection.rtl);
+      await openPicker(tester);
+      await key(tester, LogicalKeyboardKey.arrowDown);
+      // Następne emoji leży na lewo od pierwszego.
+      await key(tester, LogicalKeyboardKey.arrowLeft);
+      await key(tester, LogicalKeyboardKey.arrowDown);
+      await key(tester, LogicalKeyboardKey.arrowRight);
+      await key(tester, LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
       expect(controller(tester).text, ':upside_down: ');
     });
 

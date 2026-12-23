@@ -440,9 +440,13 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
         ? commandPreviewItems(_commands!.state.preview)
         : const <CommandPreviewItem>[];
     if (previewItems.isNotEmpty) {
+      // Pozycje stoją w wierszu; od prawej do lewej następna leży na lewo.
+      final rtl = Directionality.of(context) == TextDirection.rtl;
       final step = switch (key) {
-        LogicalKeyboardKey.arrowDown || LogicalKeyboardKey.arrowRight => 1,
-        LogicalKeyboardKey.arrowUp || LogicalKeyboardKey.arrowLeft => -1,
+        LogicalKeyboardKey.arrowDown => 1,
+        LogicalKeyboardKey.arrowUp => -1,
+        LogicalKeyboardKey.arrowRight => rtl ? -1 : 1,
+        LogicalKeyboardKey.arrowLeft => rtl ? 1 : -1,
         _ => 0,
       };
       // Strzałki w bok przesuwają kursor w polu, dopóki żadna pozycja nie jest wybrana.
@@ -912,8 +916,13 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
                 BlocSelector<ThreadCubit, ThreadState, List<String>>(
                   bloc: thread,
                   selector: (state) => state.typing,
-                  builder: (context, names) =>
-                      RcTypingIndicator(text: typingText(l10n, names)),
+                  builder: (context, names) => RcTypingIndicator(
+                    text: typingText(
+                      l10n,
+                      names,
+                      direction: Directionality.of(context),
+                    ),
+                  ),
                 )
               else
                 BlocSelector<RoomCubit, RoomState, List<String>>(
@@ -927,10 +936,20 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
                         builder: (context, running) => RcTypingIndicator(
                           text: running
                               ? l10n.commandRunning
-                              : typingText(l10n, names),
+                              : typingText(
+                                  l10n,
+                                  names,
+                                  direction: Directionality.of(context),
+                                ),
                         ),
                       ),
-                    null => RcTypingIndicator(text: typingText(l10n, names)),
+                    null => RcTypingIndicator(
+                      text: typingText(
+                        l10n,
+                        names,
+                        direction: Directionality.of(context),
+                      ),
+                    ),
                   },
                 ),
             ],
@@ -1046,6 +1065,8 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
         alignment: AlignmentDirectional.topStart,
         child: CompositedTransformFollower(
           link: _link,
+          // Warstwa ma szerokość pola, więc lewy róg to też prawy.
+          // rc-kierunek-ok: CompositedTransformFollower przyjmuje tylko Alignment
           followerAnchor: Alignment.bottomLeft,
           offset: Offset(0, -m.spacing(4)),
           child: SizedBox(

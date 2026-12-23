@@ -60,6 +60,7 @@ void main() {
     double textScale = 1,
     RcInputProfile profile = RcInputProfile.desktop,
     bool load = true,
+    TextDirection direction = TextDirection.ltr,
   }) async {
     final room = RoomCubit(
       account: account,
@@ -91,6 +92,8 @@ void main() {
         theme: buildThemeData(
           RcThemes.byId('light', metrics: RcMetrics.forProfile(profile))!,
         ),
+        builder: (context, child) =>
+            Directionality(textDirection: direction, child: child!),
         locale: const Locale('pl'),
         supportedLocales: AppLocalizations.supportedLocales,
         localizationsDelegates: const [
@@ -370,6 +373,35 @@ void main() {
       expect(api.previewRuns.single.$2.id, 'b');
       expect(controller(tester).text, isEmpty);
       expect(sends(), isEmpty);
+    });
+
+    testWidgets('od prawej do lewej strzałki w bok idą za odbitym wierszem', (
+      tester,
+    ) async {
+      await pump(tester, direction: TextDirection.rtl);
+      await type(tester, '/giphy kot');
+      await tester.pump();
+      api.previewReplies.last.complete(
+        const CommandPreview(
+          i18nTitle: 'Wyniki',
+          items: [
+            ...items,
+            CommandPreviewItem(
+              id: 'c',
+              type: CommandPreviewType.text,
+              value: 'Trzeci',
+            ),
+          ],
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      // Druga pozycja, potem w lewo, czyli dalej w odbitym wierszu: trzecia.
+      await key(tester, LogicalKeyboardKey.arrowDown);
+      await key(tester, LogicalKeyboardKey.arrowLeft);
+      await key(tester, LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(api.previewRuns.single.$2.id, 'c');
     });
 
     testWidgets('kliknięcie wybiera; Esc chowa podgląd', (tester) async {

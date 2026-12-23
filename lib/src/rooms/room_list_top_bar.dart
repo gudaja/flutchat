@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/app/server_switcher.dart';
 import 'package:flutchat/src/e2ee/e2ee_cubit.dart';
 import 'package:flutchat/src/e2ee/screens/e2ee_dialogs.dart';
 import 'package:flutchat/src/e2ee/screens/logout_risks.dart';
@@ -725,6 +726,13 @@ class _AccountButton extends StatelessWidget {
   Future<void> _confirmLogout(BuildContext context) async {
     final l10n = context.l10n;
     final session = context.read<SessionCubit>();
+    // Przy kilku kontach okno mówi, które konto się wyloguje (NAP-41).
+    if (session.state case SessionState(
+      multiple: true,
+      activeKey: final key?,
+    )) {
+      return confirmAccountLogout(context, key);
+    }
     final account = session.state.account;
     // Niezapisane hasło E2E i niewysłane wiadomości przepadają razem z danymi konta.
     final risks = account == null

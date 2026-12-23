@@ -298,4 +298,33 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('tekst 200% na 320 px: baner zajmuje mniej niż trzecią część '
+      'okna, a opis da się zwinąć (NAP-41)', (tester) async {
+    setView(tester, const Size(320, 640), textScale: 2);
+    final handle = tester.ensureSemantics();
+    final cubit = FakeE2eeCubit.savePassword();
+    await tester.pumpWidget(_app(cubit));
+    final bar = find.byType(E2eeBannerBar);
+    expect(tester.getSize(bar).height, lessThanOrEqualTo(640 / 3));
+    expect(_text('Kliknij, żeby zobaczyć'), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('Zwiń'));
+    await tester.pumpAndSettle();
+    expect(_text('Kliknij, żeby zobaczyć'), findsNothing);
+    expect(_text('Zapisz nowe hasło szyfrowania'), findsOneWidget);
+    final collapsed = tester.getSize(bar).height;
+
+    await tester.tap(find.bySemanticsLabel('Rozwiń'));
+    await tester.pumpAndSettle();
+    expect(_text('Kliknij, żeby zobaczyć'), findsOneWidget);
+    expect(tester.getSize(bar).height, greaterThan(collapsed));
+
+    // Tytuł nadal otwiera okno z hasłem.
+    await tester.tap(_text('Zapisz nowe hasło szyfrowania'));
+    await tester.pumpAndSettle();
+    expect(find.byType(RcModal), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    handle.dispose();
+  });
 }

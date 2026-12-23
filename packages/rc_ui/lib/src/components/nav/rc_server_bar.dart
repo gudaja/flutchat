@@ -281,7 +281,7 @@ class _ServerTile extends StatelessWidget {
               SizedBox(
                 width: m.spacing(8),
                 child: Align(
-                  alignment: Alignment.centerLeft,
+                  alignment: AlignmentDirectional.centerStart,
                   child: AnimatedContainer(
                     duration: MediaQuery.disableAnimationsOf(context)
                         ? Duration.zero
@@ -294,8 +294,8 @@ class _ServerTile extends StatelessWidget {
                         : 0,
                     decoration: BoxDecoration(
                       color: nav.fontActive,
-                      borderRadius: BorderRadius.horizontal(
-                        right: Radius.circular(m.radiusFull),
+                      borderRadius: BorderRadiusDirectional.horizontal(
+                        end: Radius.circular(m.radiusFull),
                       ),
                     ),
                   ),
@@ -316,15 +316,15 @@ class _ServerTile extends StatelessWidget {
                   children: [
                     avatar,
                     if (badge != null)
-                      Positioned(
+                      PositionedDirectional(
                         top: -m.spacing(4),
-                        right: -m.spacing(4),
+                        end: -m.spacing(4),
                         child: badge,
                       ),
                     if (corner != null)
-                      Positioned(
+                      PositionedDirectional(
                         bottom: -m.spacing(6),
-                        right: -m.spacing(6),
+                        end: -m.spacing(6),
                         child: DecoratedBox(
                           decoration: BoxDecoration(
                             color: nav.surfaceDefault,

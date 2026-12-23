@@ -100,6 +100,41 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('podpowiedź powtarzająca nazwę pola czytana raz', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      _app(
+        const Column(
+          children: [
+            RcSearchField(
+              clearLabel: 'Wyczyść',
+              label: 'Szukaj',
+              placeholder: 'Szukaj',
+            ),
+            RcSearchField(
+              clearLabel: 'Wyczyść',
+              label: 'Szukaj pokoju',
+              placeholder: 'Szukaj pokoju (Ctrl+K)',
+            ),
+            RcSearchField(
+              clearLabel: 'Wyczyść',
+              label: 'Wątki',
+              placeholder: 'Szukaj',
+            ),
+          ],
+        ),
+      ),
+    );
+    final labels = [
+      for (final field in find.byType(TextField).evaluate())
+        tester.getSemantics(find.byWidget(field.widget)).label,
+    ];
+    expect(labels, ['Szukaj', 'Szukaj pokoju', 'Wątki\nSzukaj']);
+    // Podpowiedź nadal widać.
+    expect(find.text('Szukaj pokoju (Ctrl+K)'), findsOneWidget);
+    handle.dispose();
+  });
+
   testWidgets('małe pole: wysokość 28 jak w pasku nawigacji', (tester) async {
     await tester.pumpWidget(
       _app(

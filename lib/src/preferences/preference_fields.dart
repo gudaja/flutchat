@@ -37,46 +37,47 @@ class _PreferenceSectionState extends State<PreferenceSection> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Jak w oryginale: przycisk ze stanem rozwinięcia, a w nim nagłówek. Węzeł z obiema
-          // rolami przeglądarka dostaje jako sam nagłówek, bez przycisku i stanu.
-          RcTapTarget(
-            onTap: () => setState(() => _expanded = !_expanded),
-            builder: (context, state) => Semantics(
-              expanded: _expanded,
-              child: Container(
-                padding: EdgeInsets.symmetric(
-                  horizontal: m.spacing(8),
-                  vertical: gap,
-                ),
-                color: state.hovered ? c.surfaceHover : null,
-                foregroundDecoration: state.focused
-                    ? BoxDecoration(
-                        border: Border.all(
-                          color: c.strokeHighlight,
-                          width: m.focusRingWidth,
-                        ),
-                      )
-                    : null,
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Semantics(
-                        container: true,
-                        header: true,
+          // Nagłówek, a w nim przycisk ze stanem rozwinięcia, który bierze nazwę z tekstu
+          // (akordeon WAI-ARIA). Węzeł z obiema rolami przeglądarka dostaje jako sam
+          // nagłówek, a przycisk z osobnym nagłówkiem w środku nie ma nazwy (AT-SPI).
+          Semantics(
+            container: true,
+            header: true,
+            child: RcTapTarget(
+              onTap: () => setState(() => _expanded = !_expanded),
+              builder: (context, state) => Semantics(
+                expanded: _expanded,
+                child: Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: m.spacing(8),
+                    vertical: gap,
+                  ),
+                  color: state.hovered ? c.surfaceHover : null,
+                  foregroundDecoration: state.focused
+                      ? BoxDecoration(
+                          border: Border.all(
+                            color: c.strokeHighlight,
+                            width: m.focusRingWidth,
+                          ),
+                        )
+                      : null,
+                  child: Row(
+                    children: [
+                      Expanded(
                         child: Text(
                           widget.title,
                           style: t.h4.copyWith(color: c.fontTitlesLabels),
                         ),
                       ),
-                    ),
-                    ExcludeSemantics(
-                      child: Icon(
-                        _expanded ? RcIcons.chevronUp : RcIcons.chevronDown,
-                        size: m.iconSize,
-                        color: c.fontDefault,
+                      ExcludeSemantics(
+                        child: Icon(
+                          _expanded ? RcIcons.chevronUp : RcIcons.chevronDown,
+                          size: m.iconSize,
+                          color: c.fontDefault,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),

@@ -77,9 +77,9 @@ class _RcCodeBlockState extends State<RcCodeBlock> {
     if (widget.copyable) {
       final visible = m.isTouch || _hovered || _buttonFocused;
       children.add(
-        Positioned(
+        PositionedDirectional(
           top: m.spacing(4),
-          right: m.spacing(4),
+          end: m.spacing(4),
           child: Opacity(
             opacity: visible ? 1 : 0,
             alwaysIncludeSemantics: true,
@@ -99,19 +99,25 @@ class _RcCodeBlockState extends State<RcCodeBlock> {
       );
     }
 
-    return DefaultTextStyle(
-      style: t.monoBlock.copyWith(color: code.text),
-      child: MouseRegion(
-        onEnter: (_) => setState(() => _hovered = true),
-        onExit: (_) => setState(() => _hovered = false),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: code.background,
-            border: Border.all(color: code.border, width: m.borderDefault),
-          ),
-          child: Padding(
-            padding: EdgeInsets.all(m.borderDefault),
-            child: Stack(children: children),
+    // Kod zawsze od lewej, także w układzie od prawej do lewej (jak `dir="ltr"`
+    // bloku kodu w oryginale); przycisk kopiowania zostaje po prawej.
+    return Directionality(
+      // rc-kierunek-ok: kod zawsze od lewej do prawej
+      textDirection: TextDirection.ltr,
+      child: DefaultTextStyle(
+        style: t.monoBlock.copyWith(color: code.text),
+        child: MouseRegion(
+          onEnter: (_) => setState(() => _hovered = true),
+          onExit: (_) => setState(() => _hovered = false),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: code.background,
+              border: Border.all(color: code.border, width: m.borderDefault),
+            ),
+            child: Padding(
+              padding: EdgeInsets.all(m.borderDefault),
+              child: Stack(children: children),
+            ),
           ),
         ),
       ),

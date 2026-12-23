@@ -10,6 +10,7 @@ import 'package:rc_ui/src/components/rc_tap_target.dart';
 import 'package:rc_ui/src/theme/generated/rc_colors.g.dart';
 import 'package:rc_ui/src/theme/generated/rc_icons.g.dart';
 import 'package:rc_ui/src/theme/rc_component_colors.dart';
+import 'package:rc_ui/src/theme/rc_directional_icons.dart';
 import 'package:rc_ui/src/theme/rc_metrics.dart';
 import 'package:rc_ui/src/theme/rc_shadows.dart';
 import 'package:rc_ui/src/theme/rc_typography.dart';
@@ -839,7 +840,7 @@ class _SendButton extends StatelessWidget {
               )
             : null,
         child: Icon(
-          RcIcons.send,
+          RcDirectionalIcons.send,
           size: m.iconSize,
           color: state.enabled ? v.font : c.secondary.fontDisabled,
         ),

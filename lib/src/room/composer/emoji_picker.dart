@@ -323,14 +323,22 @@ class _EmojiPickerState extends State<EmojiPicker> {
     }
     final key = event.logicalKey;
     final last = grid.glyphs.length - 1;
+    // Siatka od prawej do lewej: następne emoji leży na lewo.
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final forward = rtl
+        ? LogicalKeyboardKey.arrowLeft
+        : LogicalKeyboardKey.arrowRight;
+    final back = rtl
+        ? LogicalKeyboardKey.arrowRight
+        : LogicalKeyboardKey.arrowLeft;
     int? next;
     if (key == LogicalKeyboardKey.arrowDown) {
       next = _active < 0 ? 0 : grid.vertical(_active, 1);
     } else if (key == LogicalKeyboardKey.arrowUp && _active >= 0) {
       next = grid.vertical(_active, -1);
-    } else if (key == LogicalKeyboardKey.arrowRight && _active >= 0) {
+    } else if (key == forward && _active >= 0) {
       next = _active < last ? _active + 1 : last;
-    } else if (key == LogicalKeyboardKey.arrowLeft && _active >= 0) {
+    } else if (key == back && _active >= 0) {
       next = _active > 0 ? _active - 1 : 0;
     } else if ((key == LogicalKeyboardKey.enter ||
             key == LogicalKeyboardKey.numpadEnter) &&

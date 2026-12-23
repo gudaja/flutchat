@@ -35,7 +35,12 @@ class RcInlineCode extends StatelessWidget {
         ),
         child: Padding(
           padding: m.inlineCodePadding + EdgeInsets.all(m.borderDefault),
-          child: Text(text, textHeightBehavior: _tight),
+          child: Text(
+            text,
+            textHeightBehavior: _tight,
+            // rc-kierunek-ok: kod zawsze od lewej, także w akapicie od prawej
+            textDirection: TextDirection.ltr,
+          ),
         ),
       ),
     );

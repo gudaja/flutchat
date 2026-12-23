@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_ui/src/components/rc_status_bullet.dart';
+import 'package:rc_ui/src/message/rc_bidi.dart';
 import 'package:rc_ui/src/theme/generated/rc_colors.g.dart';
 import 'package:rc_ui/src/theme/rc_metrics.dart';
 import 'package:rc_ui/src/theme/rc_typography.dart';
@@ -100,7 +101,8 @@ class RcRoomHeader extends StatelessWidget {
                           label: [title, ?presenceLabel].join(', '),
                           excludeSemantics: true,
                           child: Text(
-                            title,
+                            // Wstawka (jak `<bdi>`) przy nazwie w innym kierunku.
+                            rcBidiIsolate(title, Directionality.of(context)),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: t.h4.copyWith(color: c.fontTitlesLabels),

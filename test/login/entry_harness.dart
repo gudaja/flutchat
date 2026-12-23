@@ -97,18 +97,24 @@ Widget entryProviders(EntryDeps deps, Widget child) => MultiBlocProvider(
 );
 
 /// Aplikacja testowa z motywem i polskim językiem.
-Widget testApp(Widget home, {RcThemeBundle? theme}) => MaterialApp(
-  debugShowCheckedModeBanner: false,
-  theme: buildThemeData(theme ?? RcThemes.light()),
-  themeAnimationDuration: Duration.zero,
-  locale: const Locale('pl'),
-  supportedLocales: AppLocalizations.supportedLocales,
-  localizationsDelegates: const [
-    AppLocalizations.delegate,
-    ...GlobalMaterialLocalizations.delegates,
-  ],
-  home: home,
-);
+/// [direction] wymusza kierunek interfejsu (bez tłumaczeń od prawej do lewej).
+Widget testApp(Widget home, {RcThemeBundle? theme, TextDirection? direction}) =>
+    MaterialApp(
+      debugShowCheckedModeBanner: false,
+      builder: direction == null
+          ? null
+          : (context, child) =>
+                Directionality(textDirection: direction, child: child!),
+      theme: buildThemeData(theme ?? RcThemes.light()),
+      themeAnimationDuration: Duration.zero,
+      locale: const Locale('pl'),
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
+      ],
+      home: home,
+    );
 
 /// Aplikacja testowa z cubitami ekranów wejścia nad [home].
 Widget entryApp(EntryDeps deps, Widget home, {RcThemeBundle? theme}) =>

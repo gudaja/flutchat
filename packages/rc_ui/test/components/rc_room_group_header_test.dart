@@ -59,23 +59,26 @@ void main() {
       ),
     );
     expect(find.byIcon(RcIcons.chevronDown), findsOneWidget);
-    // Nagłówek to osobny węzeł w przycisku: jeden węzeł z obiema rolami przeglądarka
-    // pokazuje jako sam nagłówek, bez stanu rozwinięcia.
-    final heading = tester.getSemantics(find.text('Kanały'));
+    // Nagłówek z przyciskiem w środku (akordeon WAI-ARIA): przycisk ma nazwę grupy
+    // i stan rozwinięcia, a jeden węzeł z obiema rolami przeglądarka pokazałaby
+    // jako sam nagłówek, bez stanu rozwinięcia.
+    final button = tester.getSemantics(find.text('Kanały'));
     expect(
-      heading,
-      isSemantics(label: 'Kanały', isHeader: true, isButton: false),
+      button,
+      isSemantics(label: 'Kanały', isHeader: false, isButton: true),
     );
-    var data = heading.parent!.getSemanticsData();
-    expect(data.flagsCollection.isHeader, isFalse);
-    expect(data.flagsCollection.isButton, isTrue);
+    var data = button.getSemanticsData();
     expect(data.flagsCollection.isExpanded, Tristate.isTrue);
+    final heading = button.parent!.getSemanticsData();
+    expect(heading.flagsCollection.isHeader, isTrue);
+    expect(heading.flagsCollection.isButton, isFalse);
+    expect(heading.label, isEmpty);
 
     await tester.tap(find.byType(RcRoomGroupHeader));
     await tester.pump();
     expect(expanded, isFalse);
-    expect(find.byIcon(RcIcons.chevronRight), findsOneWidget);
-    data = tester.getSemantics(find.text('Kanały')).parent!.getSemanticsData();
+    expect(find.byIcon(RcDirectionalIcons.chevronRight), findsOneWidget);
+    data = tester.getSemantics(find.text('Kanały')).getSemanticsData();
     expect(data.flagsCollection.isExpanded, Tristate.isFalse);
 
     await focus(tester, node);

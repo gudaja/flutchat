@@ -1,0 +1,36 @@
+// Próbka z naruszeniami bramki kierunku. Każda linia z naruszeniem ma
+// komentarz z identyfikatorem reguły.
+import 'package:material_ui/material_ui.dart';
+import 'package:rc_ui/rc_ui.dart';
+
+class Zle extends StatelessWidget {
+  const Zle({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final m = RcMetrics.of(context);
+    return Column(
+      children: [
+        Padding(padding: EdgeInsets.only(left: m.spacing(4))), // oczekiwane: edgeinsets-only
+        Padding(padding: EdgeInsets.only(top: m.x, right: m.x)), // oczekiwane: edgeinsets-only
+        Padding(padding: EdgeInsets.only(left: m.a, right: m.b)), // oczekiwane: edgeinsets-only
+        Padding(padding: EdgeInsets.fromLTRB(m.a, 0, m.b, 0)), // oczekiwane: edgeinsets-ltrb
+        Align(alignment: Alignment.centerLeft), // oczekiwane: alignment
+        Align(alignment: Alignment.bottomRight), // oczekiwane: alignment
+        Text('a', textAlign: TextAlign.left), // oczekiwane: textalign
+        Text('b', textAlign: TextAlign.right), // oczekiwane: textalign
+        Stack(children: [Positioned(right: 0, child: x)]), // oczekiwane: positioned
+        Stack(children: [Positioned(left: m.a, right: m.b, child: x)]), // oczekiwane: positioned
+        DecoratedBox(decoration: BoxDecoration(borderRadius: BorderRadius.only(topLeft: r))), // oczekiwane: borderradius
+        DecoratedBox(decoration: BoxDecoration(borderRadius: BorderRadius.horizontal(right: r))), // oczekiwane: borderradius
+        DecoratedBox(decoration: BoxDecoration(border: Border(left: side))), // oczekiwane: border
+        Text('c', textDirection: TextDirection.ltr), // oczekiwane: textdirection
+        Icon(RcIcons.chevronRight), // oczekiwane: ikona
+        Icon(RcIcons.send), // oczekiwane: ikona
+        Icon(RcIcons.arrowBack), // oczekiwane: ikona
+        // rc-kierunek-ok:
+        Align(alignment: Alignment.topLeft), // oczekiwane: alignment
+      ],
+    );
+  }
+}
