@@ -67,7 +67,7 @@ final class _AccountView {
 
   String get detail =>
       '${entry.account?.me.value.username ?? entry.session.me.username}'
-      ' · ${entry.session.baseUrl.host}';
+      ' · ${entry.session.baseUrl.authority}';
 
   RcServerAttention get attention => switch (entry.status) {
     AccountEntryStatus.rejected => RcServerAttention.expired,

@@ -508,6 +508,35 @@ void main() {
     expect(letters.toSet(), hasLength(3), reason: '$letters');
   });
 
+  testWidgets('dwa serwery pod jednym hostem: dymek i komunikat podają port', (
+    tester,
+  ) async {
+    // Na żywo: 127.0.0.1:3000 i 127.0.0.1:3100, ten sam użytkownik, dymek „anna · 127.0.0.1”.
+    final other = testSession(
+      userId: 'u4',
+      baseUrl: Uri.parse('https://chat.example.com:8443'),
+    );
+    accounts
+      ..roomsByKey[other.accountKey] = [testRoom('r7', 'inny')]
+      ..settingsByKey[other.accountKey] = const ServerSettings({
+        'Site_Name': 'Firma',
+      });
+    store = MemorySessionStore([firma, other]);
+    stubDiscover(api);
+    await pumpApp(tester, prefs: {'ostatnie_konto': firma.accountKey});
+
+    accounts.tokenRejected[other.accountKey]!();
+    await tester.pumpAndSettle();
+
+    final items = tester.widget<RcServerBar>(find.byType(RcServerBar)).items;
+    expect(items.last.detail, 'anna · chat.example.com:8443');
+    expect(items.first.detail, 'anna · chat.example.com');
+    expect(
+      find.textContaining('Sesja na chat.example.com:8443 wygasła'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('ponowne logowanie konta z wygasłą sesją zostaje na tym koncie', (
     tester,
   ) async {
