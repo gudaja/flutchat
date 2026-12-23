@@ -8,10 +8,12 @@ import 'podstawy_support.dart';
 
 RcAppTopBar _bar({
   bool search = true,
+  bool searchBelow = false,
   RcPresence? presence = RcPresence.online,
   ValueChanged<BuildContext>? onAccount,
   FocusNode? accountFocus,
 }) => RcAppTopBar(
+  searchBelow: searchBelow,
   leading: [
     RcIconButton(
       icon: RcIcons.burgerMenu,
@@ -52,6 +54,20 @@ Widget _app(
 );
 
 void main() {
+  testWidgets('pole pod przyciskami: drugi wiersz na całą szerokość', (
+    tester,
+  ) async {
+    useFixedView(tester, size: const Size(320, 600));
+    await tester.pumpWidget(_app(_bar(searchBelow: true), width: 320));
+
+    final field = tester.getRect(find.byType(RcSearchField));
+    final account = tester.getRect(find.byType(RcAccountButton));
+    expect(field.top, greaterThan(account.bottom));
+    expect(field.width, 320 - 2 * 16);
+    expect(account.right, 320 - 16);
+    expect(tester.takeException(), isNull);
+  });
+
   group('wymiary (§3.2)', () {
     testWidgets('wys. 45 z linią 1 u dołu, padding 8/16, przyciski co 8', (
       tester,

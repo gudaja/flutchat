@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_ui/src/components/rc_action_sheet.dart';
 import 'package:rc_ui/src/theme/generated/rc_colors.g.dart';
+import 'package:rc_ui/src/theme/generated/rc_icons.g.dart';
 import 'package:rc_ui/src/theme/rc_metrics.dart';
 import 'package:rc_ui/src/theme/rc_shadows.dart';
 import 'package:rc_ui/src/theme/rc_typography.dart';
@@ -19,11 +20,20 @@ final class RcMenuItem<T> {
     this.icon,
     this.danger = false,
     this.enabled = true,
+    this.leading,
+    this.selected,
   });
 
   final T value;
   final String label;
   final IconData? icon;
+
+  /// Widżet przed tekstem zamiast [icon] (np. kropka statusu).
+  final Widget? leading;
+
+  /// Pozycja wyboru (opcja albo przełącznik): `true` rysuje znacznik na końcu,
+  /// `false` zostawia na niego miejsce; czytnik ekranu ogłasza stan zaznaczenia.
+  final bool? selected;
 
   /// Akcja nieodwracalna (np. „Zgłoś”, „Usuń”): tekst i ikona `fontDanger`.
   final bool danger;
@@ -523,11 +533,26 @@ class _RcMenuItemTileState extends State<RcMenuItemTile> {
           : null,
       child: Row(
         children: [
-          if (item.icon != null) ...[
+          if (item.leading case final leading?) ...[
+            SizedBox.square(
+              dimension: m.iconSize,
+              child: Center(child: leading),
+            ),
+            SizedBox(width: m.menuItemGap),
+          ] else if (item.icon != null) ...[
             Icon(item.icon, size: m.iconSize, color: color),
             SizedBox(width: m.menuItemGap),
           ],
-          Flexible(child: Text(item.label, style: style)),
+          if (item.selected == null)
+            Flexible(child: Text(item.label, style: style))
+          else ...[
+            Expanded(child: Text(item.label, style: style)),
+            SizedBox(width: m.menuItemGap),
+            if (item.selected!)
+              Icon(RcIcons.check, size: m.iconSize, color: c.fontInfo)
+            else
+              SizedBox(width: m.iconSize),
+          ],
         ],
       ),
     );
@@ -537,6 +562,7 @@ class _RcMenuItemTileState extends State<RcMenuItemTile> {
       container: true,
       button: true,
       enabled: enabled,
+      checked: item.selected,
       child: FocusableActionDetector(
         enabled: enabled,
         focusNode: widget.focusNode,

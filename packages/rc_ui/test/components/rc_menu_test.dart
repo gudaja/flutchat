@@ -1,4 +1,4 @@
-import 'dart:ui' show SemanticsAction, SemanticsRole, Tristate;
+import 'dart:ui' show CheckedState, SemanticsAction, SemanticsRole, Tristate;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -468,6 +468,69 @@ void main() {
       expect(header.flagsCollection.isHeader, isTrue);
       handle.dispose();
     });
+  });
+
+  testWidgets('pozycje do wyboru: znacznik i stan „zaznaczone”, własny '
+      'widżet zamiast ikony', (tester) async {
+    final handle = tester.ensureSemantics();
+    await _pump(
+      tester,
+      const _Screen(
+        results: [],
+        sections: [
+          RcMenuSection(
+            title: 'Sortuj według',
+            items: [
+              RcMenuItem(
+                value: 'aktywnosc',
+                label: 'Aktywności',
+                selected: true,
+              ),
+              RcMenuItem(value: 'nazwa', label: 'Nazwy', selected: false),
+              RcMenuItem(
+                value: 'zajety',
+                label: 'Zajęty',
+                leading: RcStatusBullet(status: RcPresence.busy),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+    await _open(tester);
+
+    CheckedState checked(String label) => tester
+        .getSemantics(_tile(label))
+        .getSemanticsData()
+        .flagsCollection
+        .isChecked;
+    expect(checked('Aktywności'), CheckedState.isTrue);
+    expect(checked('Nazwy'), CheckedState.isFalse);
+    expect(checked('Zajęty'), CheckedState.none);
+    expect(
+      find.descendant(
+        of: _tile('Aktywności'),
+        matching: find.byIcon(RcIcons.check),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: _tile('Nazwy'), matching: find.byIcon(RcIcons.check)),
+      findsNothing,
+    );
+    // Etykiety pozycji do wyboru zaczynają się w jednej linii, znacznik czy nie.
+    expect(
+      tester.getTopLeft(find.text('Aktywności')).dx,
+      tester.getTopLeft(find.text('Nazwy')).dx,
+    );
+    expect(
+      find.descendant(
+        of: _tile('Zajęty'),
+        matching: find.byType(RcStatusBullet),
+      ),
+      findsOneWidget,
+    );
+    handle.dispose();
   });
 
   group('arkusz', () {

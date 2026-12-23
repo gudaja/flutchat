@@ -17,8 +17,13 @@ class RcAppTopBar extends StatelessWidget {
     this.leading = const [],
     this.search,
     this.trailing = const [],
+    this.searchBelow = false,
     super.key,
   });
+
+  /// Pole szukania w drugim wierszu, na całą szerokość: na wąskim oknie albo przy
+  /// dużym tekście obok przycisków zostałoby za mało miejsca.
+  final bool searchBelow;
 
   /// Zwykle `RcIconButton` (menu, nowa rozmowa).
   final List<Widget> leading;
@@ -63,30 +68,45 @@ class RcAppTopBar extends StatelessWidget {
                 ),
                 child: Padding(
                   padding: m.topBarPadding,
-                  child: Row(
-                    children: [
-                      ...spaced(leading),
-                      Expanded(
-                        child: field == null
-                            ? const SizedBox.shrink()
-                            : Padding(
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: m.spacing(8),
-                                ),
-                                child: Align(
-                                  heightFactor: 1,
-                                  child: ConstrainedBox(
-                                    constraints: BoxConstraints(
-                                      maxWidth: m.topBarSearchMaxWidth,
+                  child: searchBelow && field != null
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              children: [
+                                ...spaced(leading),
+                                const Spacer(),
+                                ...spaced(trailing),
+                              ],
+                            ),
+                            SizedBox(height: m.spacing(8)),
+                            field,
+                          ],
+                        )
+                      : Row(
+                          children: [
+                            ...spaced(leading),
+                            Expanded(
+                              child: field == null
+                                  ? const SizedBox.shrink()
+                                  : Padding(
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: m.spacing(8),
+                                      ),
+                                      child: Align(
+                                        heightFactor: 1,
+                                        child: ConstrainedBox(
+                                          constraints: BoxConstraints(
+                                            maxWidth: m.topBarSearchMaxWidth,
+                                          ),
+                                          child: field,
+                                        ),
+                                      ),
                                     ),
-                                    child: field,
-                                  ),
-                                ),
-                              ),
-                      ),
-                      ...spaced(trailing),
-                    ],
-                  ),
+                            ),
+                            ...spaced(trailing),
+                          ],
+                        ),
                 ),
               ),
             ),
