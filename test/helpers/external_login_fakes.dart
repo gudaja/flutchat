@@ -14,6 +14,12 @@ class FakeExternalAuthApi implements RcExternalAuthApi {
   String? suggestion;
   Json info = const {'version': '9.1', 'success': true};
 
+  /// Gdy ustawione, `loginWithCredential` czeka na nie przed odpowiedzią (wyścigi).
+  Completer<void>? loginGate;
+
+  /// Gdy ustawione, `usernameSuggestion` czeka na nie przed odpowiedzią (wyścigi).
+  Completer<void>? suggestionGate;
+
   @override
   Future<Json> serverInfo(Uri baseUrl) async => info;
 
@@ -30,13 +36,17 @@ class FakeExternalAuthApi implements RcExternalAuthApi {
     String? twoFactorCode,
   }) async {
     logins.add((baseUrl: baseUrl, credential: credential, code: twoFactorCode));
+    await loginGate?.future;
     final next = responses.removeAt(0);
     if (next is Session) return next;
     throw next as Exception;
   }
 
   @override
-  Future<String?> usernameSuggestion(Session session) async => suggestion;
+  Future<String?> usernameSuggestion(Session session) async {
+    await suggestionGate?.future;
+    return suggestion;
+  }
 }
 
 /// [WebAuthenticator] z ręcznie kończonym wynikiem: test decyduje, kiedy i czym okno się zamyka.

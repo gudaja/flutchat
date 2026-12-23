@@ -348,9 +348,14 @@ class ExternalLoginCubit extends Cubit<ExternalLoginState> {
       return;
     }
     emit(state.copyWith(busy: true, problem: () => null, failure: () => null));
+    final number = _attempt;
+    // Rezygnacja w trakcie ([cancel]) wylogowała już tę sesję: nic więcej z nią nie robimy.
+    bool abandoned() => !_current(number) || !identical(_pending, session);
     final rest = _restFor(session);
     try {
-      if (!await rest.usernameAvailable(name)) {
+      final available = await rest.usernameAvailable(name);
+      if (abandoned()) return;
+      if (!available) {
         _emitIfOpen(
           state.copyWith(
             busy: false,
@@ -361,6 +366,7 @@ class ExternalLoginCubit extends Cubit<ExternalLoginState> {
       }
       await rest.updateProfile(ProfileChange(username: name));
     } on RcException catch (error) {
+      if (abandoned()) return;
       final code = error is RcApiException ? error.code : null;
       _emitIfOpen(
         state.copyWith(
@@ -375,7 +381,7 @@ class ExternalLoginCubit extends Cubit<ExternalLoginState> {
       );
       return;
     }
-    if (isClosed) return;
+    if (abandoned()) return;
     _pending = null;
     await _open(session.copyWith(me: session.me.copyWith(username: name)));
   }
@@ -425,7 +431,7 @@ class ExternalLoginCubit extends Cubit<ExternalLoginState> {
       );
       if (!_current(number)) return;
       if (session.me.username.isEmpty) {
-        await _askUsername(session);
+        await _askUsername(session, number);
         return;
       }
       await _open(session);
@@ -449,7 +455,7 @@ class ExternalLoginCubit extends Cubit<ExternalLoginState> {
     }
   }
 
-  Future<void> _askUsername(Session session) async {
+  Future<void> _askUsername(Session session, int number) async {
     _pending = session;
     String? suggestion;
     try {
@@ -457,6 +463,8 @@ class ExternalLoginCubit extends Cubit<ExternalLoginState> {
     } on RcException {
       // Bez propozycji użytkownik wpisze nazwę sam.
     }
+    // Rezygnacja albo zamknięcie w trakcie: sesja już wylogowana, krok nazwy nie wraca.
+    if (!_current(number)) return;
     _emitIfOpen(
       state.copyWith(
         step: ExternalLoginStep.username,
