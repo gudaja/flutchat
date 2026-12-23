@@ -177,26 +177,33 @@ List<String?> serverMarks(
       }(),
   ];
   // Kafel pokazuje pierwszą literę znaku. Znaki o tej samej pierwszej literze (porty 3000
-  // i 3100, użytkownicy „jan.kowalski” i „jan.nowak”) tracą wspólny początek.
-  final groups = <String, Set<String>>{};
-  for (final mark in marks) {
-    if (mark == null || mark.isEmpty) continue;
-    (groups[mark[0].toLowerCase()] ??= {}).add(mark);
-  }
-  final shortened = <String, String>{};
-  for (final group in groups.values) {
-    if (group.length < 2) continue;
-    final first = group.first.toLowerCase();
-    var common = 0;
-    while (group.every(
-      (mark) =>
-          mark.length > common + 1 &&
-          mark[common].toLowerCase() == first[common],
-    )) {
-      common++;
+  // i 3100, użytkownicy „jan.kowalski” i „jan.nowak”) tracą wspólny początek, a gdy po tym
+  // nadal część zaczyna się tak samo (3207, 3100 i 3200 → „207” i „200”), skracanie się powtarza.
+  final shortened = {for (final mark in marks.nonNulls) mark: mark};
+  for (var changed = true; changed;) {
+    changed = false;
+    final groups = <String, List<String>>{};
+    for (final MapEntry(key: mark, value: short) in shortened.entries) {
+      if (short.isEmpty) continue;
+      (groups[short[0].toLowerCase()] ??= []).add(mark);
     }
-    for (final mark in group) {
-      shortened[mark] = mark.substring(common);
+    for (final group in groups.values) {
+      if (group.length < 2) continue;
+      final shorts = [for (final mark in group) shortened[mark]!];
+      final first = shorts.first.toLowerCase();
+      var common = 0;
+      while (shorts.every(
+        (short) =>
+            short.length > common + 1 &&
+            short[common].toLowerCase() == first[common],
+      )) {
+        common++;
+      }
+      if (common == 0) continue;
+      changed = true;
+      for (final mark in group) {
+        shortened[mark] = shortened[mark]!.substring(common);
+      }
     }
   }
   return [for (final mark in marks) shortened[mark] ?? mark];
