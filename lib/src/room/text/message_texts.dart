@@ -128,7 +128,7 @@ String messageSemanticsLabel(
     else
       messagePlainText(l10n, message, toLocal: toLocal),
     for (final attachment in message.attachments)
-      _attachmentLabel(l10n, attachment),
+      ..._attachmentLabel(l10n, attachment),
     if (message.threadCount > 0) l10n.a11yThreadReplies(message.threadCount),
     if (message.reactions.isNotEmpty)
       l10n.a11yReactions(
@@ -154,7 +154,9 @@ final _whitespace = RegExp(r'\s+');
 String _oneLine(String? text) =>
     (text ?? '').replaceAll(_whitespace, ' ').trim();
 
-String _attachmentLabel(AppLocalizations l10n, Attachment attachment) {
+/// Opis załącznika: widoczny opis pliku (stoi nad nim, więc czytany pierwszy), potem rodzaj
+/// i nazwa.
+List<String> _attachmentLabel(AppLocalizations l10n, Attachment attachment) {
   String named(String kind, List<String?> names) {
     final name = names.map(_oneLine).where((n) => n.isNotEmpty).firstOrNull;
     return name == null ? kind : l10n.a11yAttachmentNamed(kind, name);
@@ -163,33 +165,47 @@ String _attachmentLabel(AppLocalizations l10n, Attachment attachment) {
   if (attachment.isQuote) {
     final text = _oneLine(attachment.text);
     final author = _oneLine(attachment.authorName);
-    return named(l10n.a11yQuote, [
-      if (author.isNotEmpty && text.isNotEmpty)
-        l10n.previewAuthor(author, text)
-      else
-        text,
-    ]);
+    return [
+      named(l10n.a11yQuote, [
+        if (author.isNotEmpty && text.isNotEmpty)
+          l10n.previewAuthor(author, text)
+        else
+          text,
+      ]),
+    ];
   }
+  final description = _oneLine(attachment.description);
   if (attachment.imageUrl != null) {
-    return named(l10n.a11yImage, [
-      attachment.imageAlt,
-      attachment.description,
-      attachment.title,
-    ]);
+    return [
+      description,
+      named(l10n.a11yImage, [attachment.imageAlt, attachment.title]),
+    ];
   }
   if (attachment.audioUrl != null) {
-    return named(l10n.a11yAudio, [attachment.description, attachment.title]);
+    return [
+      description,
+      named(l10n.a11yAudio, [attachment.title]),
+    ];
   }
   if (attachment.videoUrl != null) {
-    return named(l10n.a11yVideo, [attachment.description, attachment.title]);
+    return [
+      description,
+      named(l10n.a11yVideo, [attachment.title]),
+    ];
   }
   if (attachment.type == 'file' || attachment.titleLink != null) {
-    return named(l10n.a11yFile, [attachment.title, attachment.description]);
+    return [
+      description,
+      named(l10n.a11yFile, [attachment.title]),
+    ];
   }
   // Karta z integracji: sam tytuł albo tekst.
-  return _oneLine(attachment.title).isNotEmpty
-      ? _oneLine(attachment.title)
-      : _oneLine(attachment.text);
+  return [
+    if (_oneLine(attachment.title).isNotEmpty)
+      _oneLine(attachment.title)
+    else
+      _oneLine(attachment.text),
+  ];
 }
 
 /// `:thumbsup:` → `thumbsup`, `:white_check_mark:` → `white check mark`.

@@ -289,6 +289,41 @@ void main() {
       );
     });
 
+    test('widoczny opis pliku przed rodzajem i nazwą', () {
+      final m = message(
+        attachments: const [
+          Attachment(
+            type: 'file',
+            title: 'notatka.txt',
+            titleLink: '/f/1',
+            description: 'Opis\nnotatki',
+          ),
+          Attachment(
+            title: 'nagranie.ogg',
+            audioUrl: '/f/2',
+            description: 'Dźwięk',
+          ),
+          Attachment(
+            title: 'film.mp4',
+            videoUrl: '/f/3',
+            description: 'Film z wycieczki',
+          ),
+          Attachment(
+            title: 'kot.png',
+            imageUrl: '/f/4',
+            imageAlt: 'Zdjęcie kota',
+            description: 'Mój kot',
+          ),
+        ],
+      );
+      expect(
+        label(m),
+        'jan, 15:05. Opis notatki. Plik: notatka.txt. Dźwięk. '
+        'Nagranie dźwiękowe: nagranie.ogg. Film z wycieczki. Wideo: film.mp4. '
+        'Mój kot. Obraz: Zdjęcie kota.',
+      );
+    });
+
     test('wiadomość systemowa i usunięta', () {
       expect(label(message(type: 'uj')), 'jan dołącza do kanału, 15:05');
       expect(label(message(type: 'rm')), 'Wiadomość usunięta, 15:05');
