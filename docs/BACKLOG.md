@@ -385,7 +385,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
       Pasek konta i sesja odświeżają się na żywo; zostały miejsca czytające `session.me` (własna nazwa w powiadomieniach, reakcjach, treści i polu wiadomości).
 - [x] **NAP-16** Web: fonty i CanvasKit z sieci Google zamiast z aplikacji, IndexedDB zostaje po wylogowaniu, nieznany kanał w adresie bez komunikatu _(M)_
 - [x] **NAP-17** Pulpit: `onQuit` i `minimumSize` niepodpięte w `main.dart`, tytuł ikony w zasobniku, status „niewidoczny” wbrew ustawieniu serwera, język powiadomień po zmianie języka _(S)_
-- [ ] **NAP-18** Wątek i odpowiedzi: edycja wiadomości nieczytelnej w wątku, odpowiedź prywatna jako cytat w polu, panel edycji otwiera się ponownie po powrocie roli, jedno nagranie głosu naraz _(S)_
+- [ ] **NAP-18** Panel edycji pokoju otwiera się ponownie po powrocie roli _(S)_
 - [x] **NAP-19** Status obecności członków nie odświeża się w panelu _(S)_
 - [x] **NAP-20** Klawiatura: strzałkami po wiadomościach (jeden przystanek Tab) _(M; do A11Y-03)_
 - [x] **NAP-21** Zamiana zespołu w kanał: inni członkowie widzą stary stan do ponownego pobrania pokoju _(S)_
@@ -393,21 +393,21 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 - [x] **NAP-23** Podgląd pokoju bez akcji w nagłówku (informacje, członkowie) _(S)_
 - [x] **NAP-24** Start bez sieci pokazuje błąd szyfrowania, choć klucze są lokalnie _(M)_
 - [x] **NAP-25** Rotacja klucza pokoju z aplikacji („Reset E2E key”) i jasny komunikat po resecie kluczy konta zamiast „Sesja wygasła” _(S)_
-- [ ] **NAP-26** Nagrania głosowe: sprzątanie plików tymczasowych (`sweepVoiceTemp`) nie jest wywoływane _(S)_
+- [x] **NAP-26** Nagrania głosowe: sprzątanie plików tymczasowych (`sweepVoiceTemp`) nie jest wywoływane _(S)_
 - [x] **NAP-27** Zdjęcia z obrotem EXIF mają zamienione wymiary w zaszyfrowanym załączniku _(S)_
-- [ ] **NAP-28** Oznaczenie „pokazane też w kanale” przy odpowiedzi z wątku; ikona grupy prywatnej w części miejsc to `#`; licznik rośnie przy otwartym pokoju _(S)_
+- [x] **NAP-28** Oznaczenie „pokazane też w kanale” przy odpowiedzi z wątku; ikona grupy prywatnej w części miejsc to `#`; licznik rośnie przy otwartym pokoju _(S)_
 - [ ] **NAP-29** Web: brak zapasowego kroju dla pisma chińskiego, japońskiego, koreańskiego i arabskiego _(S; decyzja o rozmiarze pobierania)_
 - [x] **NAP-30** Zmiana uprawnień roli nie dociera na żywo (`permissions-changed`), dopiero po ponownym uruchomieniu _(S)_
 - [x] **NAP-31** Bloki aplikacji: `time_picker`, `linear_scale`, `callout`, `conditional`, data w formacie języka, rozmiar obrazka, „Pokaż więcej” przy wielu przyciskach _(M; do UIK-01)_
 - [x] **NAP-32** Przyciski aplikacji w menu pokoju na liście (`roomSideBarAction`) _(S)_
-- [ ] **NAP-33** Kolejka zmian pokoju (nieprzeczytany, ulubiony, ukryj) bez sieci ginie po zamknięciu aplikacji _(S)_
+- [x] **NAP-33** Kolejka zmian pokoju (nieprzeczytany, ulubiony, ukryj) bez sieci ginie po zamknięciu aplikacji _(S)_
 - [x] **NAP-34** Web: prawy przycisk pokazuje też menu przeglądarki _(S)_
-- [ ] **NAP-35** „Przejdź do najnowszych” zostaje po dojechaniu kółkiem do końca okna skoku _(S)_
+- [x] **NAP-35** „Przejdź do najnowszych” zostaje po dojechaniu kółkiem do końca okna skoku _(S)_
 - [x] **NAP-36** Serwer czyszczący po terminie same pliki (`deleteMessageBulk` z `filesOnly`) usuwa u nas całe wiadomości zamiast podmienić załącznik na „plik usunięty” _(S)_
-- [ ] **NAP-37** Pole wiadomości: Enter zjedzony przez metodę wprowadzania GTK zmienia znaczenie następnego Shift+Enter; szybkie reakcje mają obok znaku zbędny kod; cytat i podglądy tekstowe pokazują surowe `:smile:` _(S)_
+- [ ] **NAP-37** Pole wiadomości: Enter zjedzony przez metodę wprowadzania GTK zmienia znaczenie następnego Shift+Enter (opis w raporcie f22) _(S)_
 - [x] **NAP-38** Linux: filmy i nagrania w rozmowie tworzą odtwarzacz w głównym izolacie, więc przy braku albo zawieszeniu serwera dźwięku mogą zamrozić aplikację jak dawniej powiadomienia _(M; najważniejsze)_
 - [x] **NAP-39** Wiele kont: przełączanie i wylogowanie w trakcie wysyłki pliku, nagrywania, rozmowy wideo i pierwszej synchronizacji sprawdzone na żywo; droga powrotu, gdy wszystkie konta wygasły _(S; do KS-06)_
-- [ ] **NAP-40** Po powrocie sieci ponowne połączenie trwa ok. 25 s; po starcie bez sieci znika plakietka roli przy wiadomościach _(S)_
+- [x] **NAP-40** Po powrocie sieci ponowne połączenie trwa ok. 25 s; po starcie bez sieci znika plakietka roli przy wiadomościach _(S)_
 - [ ] **NAP-41** Pasek hasła szyfrowania przy 320 px i tekście 200% zajmuje jedną trzecią okna i nie da się go zwinąć; okno wylogowania przy kilku kontach nie podaje, które konto _(S)_
 - [ ] **NAP-42** Rozmowa wideo w trakcie przełączania kont, sprawdzona na serwerze z dostawcą _(S; do CALL-01)_
 

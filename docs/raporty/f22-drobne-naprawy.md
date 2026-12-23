@@ -71,10 +71,11 @@ Każdy wymaga próby z prawdziwą metodą wprowadzania (IBus/Fcitx), której na 
 
 ## Decyzje
 
-- **NAP-28, okno bez fokusu:** pokój czyta się także przy `inactive`. Web 9.1.2 w oknie
-  bez fokusu nie oznacza przeczytania (alert zostaje do powrotu fokusu). Zlecenie mówi
-  jednak, że licznik nie może rosnąć przy otwartym i widocznym pokoju, więc to świadoma
-  różnica. `thread_view.dart` (poza zakresem) ma tę samą logikę i zostało bez zmian.
+- **NAP-28, okno bez fokusu:** zmiana z tego zlecenia (czytanie także przy `inactive`)
+  została wycofana przy scalaniu. Web 9.1.2 w oknie bez fokusu nie oznacza przeczytania
+  i aplikacja robi tak samo: licznik i powiadomienie zostają do powrotu fokusu.
+- **NAP-28, ikona grupy prywatnej:** dwa brakujące miejsca w `room_create` poprawione przy
+  scalaniu.
 - **NAP-28, oznaczenie w panelu wątku:** w panelu wątku oznaczenia nie ma, jak w web.
 - **NAP-33, ulubiony i ukrycie:** są zawsze wysyłane, chyba że serwer ma już tę wartość.
   Serwer nie ma czasów dla pojedynczych pól, a `_updatedAt` subskrypcji zmienia się też od
