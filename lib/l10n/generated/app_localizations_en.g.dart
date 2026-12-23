@@ -271,7 +271,45 @@ class AppLocalizationsEn extends AppLocalizations {
   String get roomNotFound => 'Room not found, or you are not a member.';
 
   @override
-  String get roomComingSoon => 'The conversation view is being prepared.';
+  String get roomBack => 'Back to rooms';
+
+  @override
+  String get roomFavoriteAdd => 'Add to favorites';
+
+  @override
+  String get roomFavoriteRemove => 'Remove from favorites';
+
+  @override
+  String get roomLoadFailed => 'Could not load the conversation.';
+
+  @override
+  String get roomEmpty => 'No messages yet. Write the first one.';
+
+  @override
+  String get roomHistoryStart => 'Start of the conversation';
+
+  @override
+  String get roomHistoryFailed => 'Could not load older messages.';
+
+  @override
+  String get roomConnecting => 'Connecting…';
+
+  @override
+  String get roomOffline => 'No connection. Reconnecting…';
+
+  @override
+  String get roomJumpToRecent => 'Jump to recent messages';
+
+  @override
+  String roomNewMessagesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count new messages',
+      one: '$count new message',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get settingsTitle => 'Settings';
@@ -675,6 +713,76 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get messageTileUnread => 'Unread messages';
+
+  @override
+  String get messageMenuLabel => 'Message actions';
+
+  @override
+  String get messageMenuQuickReactions => 'Quick reactions';
+
+  @override
+  String get messageMenuEdit => 'Edit';
+
+  @override
+  String get messageMenuCopyText => 'Copy text';
+
+  @override
+  String get messageMenuCopyLink => 'Copy link';
+
+  @override
+  String get messageMenuCopied => 'Copied to clipboard.';
+
+  @override
+  String get messageMenuPin => 'Pin';
+
+  @override
+  String get messageMenuUnpin => 'Unpin';
+
+  @override
+  String get messageMenuStar => 'Star';
+
+  @override
+  String get messageMenuUnstar => 'Unstar';
+
+  @override
+  String get messageMenuMarkUnread => 'Mark unread';
+
+  @override
+  String get messageMenuReplyPrivately => 'Reply privately';
+
+  @override
+  String get messageMenuReport => 'Report';
+
+  @override
+  String get messageMenuDeleteTitle => 'Delete message?';
+
+  @override
+  String get messageMenuDeleteBody =>
+      'The message will disappear for everyone. This cannot be undone.';
+
+  @override
+  String get messageMenuReportTitle => 'Report message';
+
+  @override
+  String get messageMenuReportReason => 'Reason for reporting';
+
+  @override
+  String get messageMenuReported => 'Report sent.';
+
+  @override
+  String get messageMenuPinFailed => 'Could not change the pin.';
+
+  @override
+  String get messageMenuStarFailed => 'Could not change the star.';
+
+  @override
+  String get messageMenuUnreadFailed => 'Could not mark as unread.';
+
+  @override
+  String get messageMenuReportFailed => 'Could not send the report.';
+
+  @override
+  String get messageMenuOpenFailed => 'Could not open the conversation.';
 
   @override
   String get messageBodyCopyCode => 'Copy code';

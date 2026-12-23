@@ -171,9 +171,12 @@ void main() {
       // Pokój na wąskim oknie zamyka szufladę; powrót przyciskiem ją otwiera.
       await tester.tap(tile('Łódź'));
       await tester.pumpAndSettle();
-      expect(find.text('Widok rozmowy jest w przygotowaniu.'), findsOneWidget);
+      expect(
+        find.text('Nie ma tu jeszcze wiadomości. Napisz pierwszą.'),
+        findsOneWidget,
+      );
       expect(roomList, findsNothing);
-      await tester.tap(find.byType(BackButton));
+      await tester.tap(find.bySemanticsLabel('Wróć do listy pokoi'));
       await tester.pumpAndSettle();
       expect(tile('Łódź'), findsOneWidget);
       expect(tile('general'), findsNothing, reason: 'filtr przetrwał');
@@ -262,7 +265,10 @@ void main() {
     await pumpApp(tester, initialLocation: Routes.room('r2'));
 
     expect(find.text('Łódź'), findsOneWidget);
-    expect(find.text('Widok rozmowy jest w przygotowaniu.'), findsOneWidget);
+    expect(
+      find.text('Nie ma tu jeszcze wiadomości. Napisz pierwszą.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('nieznany pokój', (tester) async {
@@ -286,8 +292,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(roomList, findsNWidgets(3));
-    expect(find.text('Widok rozmowy jest w przygotowaniu.'), findsOneWidget);
-    expect(find.byType(BackButton), findsNothing);
+    expect(
+      find.text('Nie ma tu jeszcze wiadomości. Napisz pierwszą.'),
+      findsOneWidget,
+    );
+    expect(find.bySemanticsLabel('Wróć do listy pokoi'), findsNothing);
     expect(tester.widget<RcRoomTile>(tile('Łódź')).selected, isTrue);
     expect(tester.widget<RcRoomTile>(tile('general')).selected, isFalse);
   });
@@ -300,7 +309,7 @@ void main() {
     tester.view.physicalSize = narrow;
     await tester.pumpAndSettle();
     expect(roomList, findsNothing);
-    expect(find.byType(BackButton), findsOneWidget);
+    expect(find.bySemanticsLabel('Wróć do listy pokoi'), findsOneWidget);
   });
 
   testWidgets('Esc w pokoju na wąskim oknie wraca do listy', (tester) async {
@@ -374,7 +383,10 @@ void main() {
     await tester.tapAt(Offset(narrow.width - 10, narrow.height / 2));
     await tester.pumpAndSettle();
     expect(roomList, findsNothing);
-    expect(find.text('Widok rozmowy jest w przygotowaniu.'), findsOneWidget);
+    expect(
+      find.text('Nie ma tu jeszcze wiadomości. Napisz pierwszą.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('wąskie okno: pole szukania w górnym pasku, pisanie otwiera '
@@ -442,7 +454,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(roomList, findsNothing);
-    expect(find.text('Widok rozmowy jest w przygotowaniu.'), findsOneWidget);
+    expect(
+      find.text('Nie ma tu jeszcze wiadomości. Napisz pierwszą.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('„wstecz” z oknem nad otwartą szufladą zamyka najpierw okno', (

@@ -262,7 +262,7 @@ class _RoomRow extends StatelessWidget {
     final status = presence == null ? null : rcPresence(presence);
     final semantics = [
       title,
-      if (presence != null) _presenceLabel(l10n, presence),
+      if (presence != null) presenceLabel(l10n, presence),
       if (!subscription.hideMentionStatus && subscription.userMentions > 0)
         l10n.roomMention
       else if (!subscription.hideMentionStatus &&
@@ -274,7 +274,7 @@ class _RoomRow extends StatelessWidget {
     return RcRoomTile(
       title: title,
       density: config.density,
-      icon: _icon(entry),
+      icon: roomTypeIcon(entry),
       presence: status,
       avatarName: config.showAvatars ? _avatarName(entry, parent) : null,
       avatarImage: config.showAvatars
@@ -362,32 +362,33 @@ class _RoomRow extends StatelessWidget {
     if (mentions && s.groupMentions > 0) return RcBadgeVariant.warning;
     return RcBadgeVariant.secondary;
   }
-
-  static IconData _icon(RoomEntry entry) {
-    final room = entry.room;
-    final private = entry.type == RoomType.privateGroup;
-    if (room?.teamMain ?? false) {
-      return private ? RcIcons.teamLock : RcIcons.team;
-    }
-    if (room?.parentRoomId != null) return RcIcons.discussion;
-    return switch (entry.type) {
-      RoomType.channel => RcIcons.hash,
-      RoomType.privateGroup => RcIcons.hashLock,
-      RoomType.direct =>
-        (room?.uids.length ?? 0) > 2 ? RcIcons.team : RcIcons.at,
-      RoomType.omnichannel => RcIcons.omnichannel,
-      RoomType.unknown => RcIcons.balloon,
-    };
-  }
-
-  static String _presenceLabel(AppLocalizations l10n, UserPresence presence) =>
-      switch (presence) {
-        UserPresence.online => l10n.roomsPresenceOnline,
-        UserPresence.away => l10n.roomsPresenceAway,
-        UserPresence.busy => l10n.roomsPresenceBusy,
-        UserPresence.offline => l10n.roomsPresenceOffline,
-      };
 }
+
+/// Ikona typu pokoju: kanał, grupa prywatna, zespół, dyskusja, rozmowa bezpośrednia.
+IconData roomTypeIcon(RoomEntry entry) {
+  final room = entry.room;
+  final private = entry.type == RoomType.privateGroup;
+  if (room?.teamMain ?? false) {
+    return private ? RcIcons.teamLock : RcIcons.team;
+  }
+  if (room?.parentRoomId != null) return RcIcons.discussion;
+  return switch (entry.type) {
+    RoomType.channel => RcIcons.hash,
+    RoomType.privateGroup => RcIcons.hashLock,
+    RoomType.direct => (room?.uids.length ?? 0) > 2 ? RcIcons.team : RcIcons.at,
+    RoomType.omnichannel => RcIcons.omnichannel,
+    RoomType.unknown => RcIcons.balloon,
+  };
+}
+
+/// Nazwa statusu obecności, np. dla czytnika ekranu.
+String presenceLabel(AppLocalizations l10n, UserPresence presence) =>
+    switch (presence) {
+      UserPresence.online => l10n.roomsPresenceOnline,
+      UserPresence.away => l10n.roomsPresenceAway,
+      UserPresence.busy => l10n.roomsPresenceBusy,
+      UserPresence.offline => l10n.roomsPresenceOffline,
+    };
 
 /// Komunikat zamiast listy (pusta, brak wyników, błąd).
 class _Message extends StatelessWidget {

@@ -275,7 +275,47 @@ class AppLocalizationsPl extends AppLocalizations {
       'Nie znaleziono pokoju albo nie należysz do niego.';
 
   @override
-  String get roomComingSoon => 'Widok rozmowy jest w przygotowaniu.';
+  String get roomBack => 'Wróć do listy pokoi';
+
+  @override
+  String get roomFavoriteAdd => 'Dodaj do ulubionych';
+
+  @override
+  String get roomFavoriteRemove => 'Usuń z ulubionych';
+
+  @override
+  String get roomLoadFailed => 'Nie udało się wczytać rozmowy.';
+
+  @override
+  String get roomEmpty => 'Nie ma tu jeszcze wiadomości. Napisz pierwszą.';
+
+  @override
+  String get roomHistoryStart => 'Początek rozmowy';
+
+  @override
+  String get roomHistoryFailed => 'Nie udało się wczytać starszych wiadomości.';
+
+  @override
+  String get roomConnecting => 'Łączenie…';
+
+  @override
+  String get roomOffline => 'Brak połączenia. Próbujemy połączyć ponownie…';
+
+  @override
+  String get roomJumpToRecent => 'Przejdź do najnowszych';
+
+  @override
+  String roomNewMessagesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count nowej wiadomości',
+      many: '$count nowych wiadomości',
+      few: '$count nowe wiadomości',
+      one: '$count nowa wiadomość',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get settingsTitle => 'Ustawienia';
@@ -681,6 +721,77 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get messageTileUnread => 'Nieprzeczytane wiadomości';
+
+  @override
+  String get messageMenuLabel => 'Akcje wiadomości';
+
+  @override
+  String get messageMenuQuickReactions => 'Szybkie reakcje';
+
+  @override
+  String get messageMenuEdit => 'Edytuj';
+
+  @override
+  String get messageMenuCopyText => 'Kopiuj tekst';
+
+  @override
+  String get messageMenuCopyLink => 'Kopiuj link';
+
+  @override
+  String get messageMenuCopied => 'Skopiowano do schowka.';
+
+  @override
+  String get messageMenuPin => 'Przypnij';
+
+  @override
+  String get messageMenuUnpin => 'Odepnij';
+
+  @override
+  String get messageMenuStar => 'Dodaj gwiazdkę';
+
+  @override
+  String get messageMenuUnstar => 'Usuń gwiazdkę';
+
+  @override
+  String get messageMenuMarkUnread => 'Oznacz jako nieprzeczytane';
+
+  @override
+  String get messageMenuReplyPrivately => 'Odpowiedz prywatnie';
+
+  @override
+  String get messageMenuReport => 'Zgłoś';
+
+  @override
+  String get messageMenuDeleteTitle => 'Usunąć wiadomość?';
+
+  @override
+  String get messageMenuDeleteBody =>
+      'Wiadomość zniknie dla wszystkich. Tego nie można cofnąć.';
+
+  @override
+  String get messageMenuReportTitle => 'Zgłoś wiadomość';
+
+  @override
+  String get messageMenuReportReason => 'Powód zgłoszenia';
+
+  @override
+  String get messageMenuReported => 'Zgłoszenie wysłane.';
+
+  @override
+  String get messageMenuPinFailed => 'Nie udało się zmienić przypięcia.';
+
+  @override
+  String get messageMenuStarFailed => 'Nie udało się zmienić gwiazdki.';
+
+  @override
+  String get messageMenuUnreadFailed =>
+      'Nie udało się oznaczyć jako nieprzeczytane.';
+
+  @override
+  String get messageMenuReportFailed => 'Nie udało się wysłać zgłoszenia.';
+
+  @override
+  String get messageMenuOpenFailed => 'Nie udało się otworzyć rozmowy.';
 
   @override
   String get messageBodyCopyCode => 'Kopiuj kod';

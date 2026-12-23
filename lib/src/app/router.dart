@@ -4,7 +4,7 @@ import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/app/start_page.dart';
 import 'package:flutchat/src/directory/new_chat_dialog.dart';
 import 'package:flutchat/src/login/login_page.dart';
-import 'package:flutchat/src/rooms/room_page.dart';
+import 'package:flutchat/src/room/room_page.dart';
 import 'package:flutchat/src/rooms/rooms_shell.dart';
 import 'package:flutchat/src/server/server_cubit.dart';
 import 'package:flutchat/src/server/server_page.dart';

@@ -545,11 +545,71 @@ abstract class AppLocalizations {
   /// **'Nie znaleziono pokoju albo nie należysz do niego.'**
   String get roomNotFound;
 
-  /// No description provided for @roomComingSoon.
+  /// No description provided for @roomBack.
   ///
   /// In pl, this message translates to:
-  /// **'Widok rozmowy jest w przygotowaniu.'**
-  String get roomComingSoon;
+  /// **'Wróć do listy pokoi'**
+  String get roomBack;
+
+  /// No description provided for @roomFavoriteAdd.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dodaj do ulubionych'**
+  String get roomFavoriteAdd;
+
+  /// No description provided for @roomFavoriteRemove.
+  ///
+  /// In pl, this message translates to:
+  /// **'Usuń z ulubionych'**
+  String get roomFavoriteRemove;
+
+  /// No description provided for @roomLoadFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się wczytać rozmowy.'**
+  String get roomLoadFailed;
+
+  /// No description provided for @roomEmpty.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie ma tu jeszcze wiadomości. Napisz pierwszą.'**
+  String get roomEmpty;
+
+  /// No description provided for @roomHistoryStart.
+  ///
+  /// In pl, this message translates to:
+  /// **'Początek rozmowy'**
+  String get roomHistoryStart;
+
+  /// No description provided for @roomHistoryFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się wczytać starszych wiadomości.'**
+  String get roomHistoryFailed;
+
+  /// No description provided for @roomConnecting.
+  ///
+  /// In pl, this message translates to:
+  /// **'Łączenie…'**
+  String get roomConnecting;
+
+  /// No description provided for @roomOffline.
+  ///
+  /// In pl, this message translates to:
+  /// **'Brak połączenia. Próbujemy połączyć ponownie…'**
+  String get roomOffline;
+
+  /// No description provided for @roomJumpToRecent.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przejdź do najnowszych'**
+  String get roomJumpToRecent;
+
+  /// No description provided for @roomNewMessagesCount.
+  ///
+  /// In pl, this message translates to:
+  /// **'{count, plural, one{{count} nowa wiadomość} few{{count} nowe wiadomości} many{{count} nowych wiadomości} other{{count} nowej wiadomości}}'**
+  String roomNewMessagesCount(int count);
 
   /// No description provided for @settingsTitle.
   ///
@@ -1138,6 +1198,144 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'Nieprzeczytane wiadomości'**
   String get messageTileUnread;
+
+  /// No description provided for @messageMenuLabel.
+  ///
+  /// In pl, this message translates to:
+  /// **'Akcje wiadomości'**
+  String get messageMenuLabel;
+
+  /// No description provided for @messageMenuQuickReactions.
+  ///
+  /// In pl, this message translates to:
+  /// **'Szybkie reakcje'**
+  String get messageMenuQuickReactions;
+
+  /// No description provided for @messageMenuEdit.
+  ///
+  /// In pl, this message translates to:
+  /// **'Edytuj'**
+  String get messageMenuEdit;
+
+  /// No description provided for @messageMenuCopyText.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kopiuj tekst'**
+  String get messageMenuCopyText;
+
+  /// No description provided for @messageMenuCopyLink.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kopiuj link'**
+  String get messageMenuCopyLink;
+
+  /// No description provided for @messageMenuCopied.
+  ///
+  /// In pl, this message translates to:
+  /// **'Skopiowano do schowka.'**
+  String get messageMenuCopied;
+
+  /// No description provided for @messageMenuPin.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przypnij'**
+  String get messageMenuPin;
+
+  /// No description provided for @messageMenuUnpin.
+  ///
+  /// In pl, this message translates to:
+  /// **'Odepnij'**
+  String get messageMenuUnpin;
+
+  /// No description provided for @messageMenuStar.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dodaj gwiazdkę'**
+  String get messageMenuStar;
+
+  /// No description provided for @messageMenuUnstar.
+  ///
+  /// In pl, this message translates to:
+  /// **'Usuń gwiazdkę'**
+  String get messageMenuUnstar;
+
+  /// No description provided for @messageMenuMarkUnread.
+  ///
+  /// In pl, this message translates to:
+  /// **'Oznacz jako nieprzeczytane'**
+  String get messageMenuMarkUnread;
+
+  /// No description provided for @messageMenuReplyPrivately.
+  ///
+  /// In pl, this message translates to:
+  /// **'Odpowiedz prywatnie'**
+  String get messageMenuReplyPrivately;
+
+  /// No description provided for @messageMenuReport.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zgłoś'**
+  String get messageMenuReport;
+
+  /// No description provided for @messageMenuDeleteTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Usunąć wiadomość?'**
+  String get messageMenuDeleteTitle;
+
+  /// No description provided for @messageMenuDeleteBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wiadomość zniknie dla wszystkich. Tego nie można cofnąć.'**
+  String get messageMenuDeleteBody;
+
+  /// No description provided for @messageMenuReportTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zgłoś wiadomość'**
+  String get messageMenuReportTitle;
+
+  /// No description provided for @messageMenuReportReason.
+  ///
+  /// In pl, this message translates to:
+  /// **'Powód zgłoszenia'**
+  String get messageMenuReportReason;
+
+  /// No description provided for @messageMenuReported.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zgłoszenie wysłane.'**
+  String get messageMenuReported;
+
+  /// No description provided for @messageMenuPinFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się zmienić przypięcia.'**
+  String get messageMenuPinFailed;
+
+  /// No description provided for @messageMenuStarFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się zmienić gwiazdki.'**
+  String get messageMenuStarFailed;
+
+  /// No description provided for @messageMenuUnreadFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się oznaczyć jako nieprzeczytane.'**
+  String get messageMenuUnreadFailed;
+
+  /// No description provided for @messageMenuReportFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się wysłać zgłoszenia.'**
+  String get messageMenuReportFailed;
+
+  /// No description provided for @messageMenuOpenFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się otworzyć rozmowy.'**
+  String get messageMenuOpenFailed;
 
   /// No description provided for @messageBodyCopyCode.
   ///

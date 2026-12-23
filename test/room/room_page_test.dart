@@ -1,0 +1,848 @@
+import 'package:flutchat/src/room/composer_cubit.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:rc_core/rc_core.dart';
+import 'package:rc_ui/rc_ui.dart';
+
+import 'fakes.dart';
+import 'room_page_harness.dart';
+
+const _wide = Size(1000, 700);
+const _narrow = Size(390, 700);
+
+void main() {
+  late RoomPageDeps deps;
+
+  void view(WidgetTester tester, Size size, {double textScale = 1}) {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = size;
+    tester.platformDispatcher.textScaleFactorTestValue = textScale;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  }
+
+  Future<void> pump(
+    WidgetTester tester, {
+    Size size = _wide,
+    double textScale = 1,
+    RcInputProfile profile = RcInputProfile.desktop,
+    bool threads = false,
+    String rid = 'r1',
+  }) async {
+    view(tester, size, textScale: textScale);
+    await deps.start();
+    await tester.pumpWidget(
+      roomApp(
+        deps,
+        rid: rid,
+        theme: RcThemes.light(metrics: RcMetrics.forProfile(profile)),
+        threads: threads,
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  ComposerCubit composer(WidgetTester tester) =>
+      BlocProvider.of<ComposerCubit>(tester.element(find.byType(RcRoomHeader)));
+
+  ScrollPosition position(WidgetTester tester) => tester
+      .state<ScrollableState>(
+        find.descendant(
+          of: find.byType(CustomScrollView),
+          matching: find.byType(Scrollable),
+        ),
+      )
+      .position;
+
+  Finder tile(String text) =>
+      find.ancestor(of: find.text(text), matching: find.byType(RcMessageTile));
+
+  Future<void> openMenu(WidgetTester tester, String text) async {
+    final gesture = await tester.startGesture(
+      tester.getCenter(tile(text)),
+      kind: PointerDeviceKind.mouse,
+      buttons: kSecondaryMouseButton,
+    );
+    await gesture.up();
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> choose(WidgetTester tester, String label) async {
+    await tester.tap(find.text(label).last);
+    await tester.pumpAndSettle();
+  }
+
+  String? snackbar(WidgetTester tester) => find
+      .descendant(of: find.byType(SnackBar), matching: find.byType(Text))
+      .evaluate()
+      .map((e) => (e.widget as Text).data)
+      .firstOrNull;
+
+  setUp(() => deps = RoomPageDeps(messages: conversation(6)));
+
+  group('stany', () {
+    testWidgets('oś z wiadomościami, nagłówek i pole', (tester) async {
+      deps = RoomPageDeps(
+        rooms: [
+          roomEntry().copyWith(
+            room: const Room(
+              id: 'r1',
+              type: RoomType.channel,
+              name: 'r1',
+              topic: 'Temat pokoju',
+            ),
+          ),
+        ],
+        messages: conversation(3),
+      );
+      deps.data.messages.hasOlder = false;
+      await pump(tester);
+      expect(find.text('r1'), findsOneWidget);
+      expect(find.text('Temat pokoju'), findsOneWidget);
+      expect(find.text('Wiadomość 0'), findsOneWidget);
+      expect(find.text('Wiadomość 2'), findsOneWidget);
+      expect(find.text('Dzisiaj'), findsOneWidget);
+      expect(find.text('Początek rozmowy'), findsOneWidget);
+      expect(find.byType(RcComposer), findsOneWidget);
+    });
+
+    testWidgets('pusta rozmowa', (tester) async {
+      deps = RoomPageDeps()..data.messages.hasOlder = false;
+      await pump(tester);
+      expect(
+        find.text('Nie ma tu jeszcze wiadomości. Napisz pierwszą.'),
+        findsOneWidget,
+      );
+      expect(find.byType(RcComposer), findsOneWidget);
+    });
+
+    testWidgets('brak pokoju', (tester) async {
+      deps = RoomPageDeps(rooms: []);
+      await pump(tester);
+      expect(
+        find.text('Nie znaleziono pokoju albo nie należysz do niego.'),
+        findsOneWidget,
+      );
+      expect(find.byType(RcComposer), findsNothing);
+    });
+
+    testWidgets('błąd odczytu: ponów otwiera pokój od nowa', (tester) async {
+      await pump(tester);
+      deps.data.messages.fail(Exception('baza'));
+      await tester.pumpAndSettle();
+      expect(find.text('Nie udało się wczytać rozmowy.'), findsOneWidget);
+      deps.data.messages.calls.clear();
+
+      await tester.tap(find.text('Spróbuj ponownie'));
+      await tester.pumpAndSettle();
+      expect(find.text('Wiadomość 0'), findsOneWidget);
+      expect(deps.data.messages.calls, contains('open r1'));
+    });
+
+    testWidgets('bez prawa pisania: powód zamiast pola', (tester) async {
+      deps = RoomPageDeps(
+        rooms: [roomEntry(readOnly: true)],
+        messages: conversation(2),
+      );
+      await pump(tester);
+      expect(find.text('Ten pokój jest tylko do odczytu.'), findsOneWidget);
+    });
+  });
+
+  group('nagłówek i połączenie', () {
+    testWidgets('rozmowa bezpośrednia: obecność rozmówcy', (tester) async {
+      deps = RoomPageDeps(
+        rooms: [
+          roomEntry(rid: 'd1', type: RoomType.direct, uids: [meId, bob.id]),
+        ],
+        messages: conversation(2),
+      )..presence = {bob.id: UserPresence.online};
+      await pump(tester, rid: 'd1');
+      expect(find.bySemanticsLabel('d1, Online'), findsOneWidget);
+      expect(find.byType(RcStatusBullet), findsOneWidget);
+    });
+
+    testWidgets('gwiazdka dodaje pokój do ulubionych', (tester) async {
+      await pump(tester);
+      await tester.tap(find.bySemanticsLabel('Dodaj do ulubionych'));
+      await tester.pump();
+      expect(deps.rooms.favorites, ['r1 true']);
+    });
+
+    testWidgets('pasek łączenia i braku połączenia', (tester) async {
+      await pump(tester);
+      expect(find.text('Łączenie…'), findsNothing);
+      deps.realtime.setStatus(RealtimeStatus.connecting);
+      await tester.pumpAndSettle();
+      expect(find.text('Łączenie…'), findsOneWidget);
+      deps.realtime.setStatus(RealtimeStatus.waiting);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Brak połączenia. Próbujemy połączyć ponownie…'),
+        findsOneWidget,
+      );
+      deps.realtime.setStatus(RealtimeStatus.connected);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Brak połączenia'), findsNothing);
+    });
+
+    testWidgets('wąskie okno: wstecz i Esc wracają do listy', (tester) async {
+      await pump(tester, size: _narrow, profile: RcInputProfile.touch);
+      await tester.tap(find.bySemanticsLabel('Wróć do listy pokoi'));
+      await tester.pumpAndSettle();
+      expect(find.text('lista pokoi'), findsOneWidget);
+    });
+
+    testWidgets('wąskie okno: Esc wraca do listy', (tester) async {
+      await pump(tester, size: _narrow);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text('lista pokoi'), findsOneWidget);
+    });
+
+    testWidgets('szerokie okno: bez przycisku powrotu, Esc zostaje', (
+      tester,
+    ) async {
+      await pump(tester);
+      expect(find.bySemanticsLabel('Wróć do listy pokoi'), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(RcRoomHeader), findsOneWidget);
+    });
+  });
+
+  group('wiadomości', () {
+    testWidgets('systemowa, edytowana, przypięta, z gwiazdką', (tester) async {
+      deps = RoomPageDeps(
+        messages: [
+          message(
+            'e',
+            text: 'poprawiona',
+            after: const Duration(minutes: 3),
+          ).copyWith(
+            editedAt: t0.add(const Duration(minutes: 4)),
+            pinned: true,
+            starred: [me],
+          ),
+          message('s', systemType: 'uj', after: const Duration(minutes: 2)),
+          message('a', text: 'pierwsza', after: const Duration(minutes: 1)),
+        ],
+      );
+      await pump(tester);
+      final edited = tester.widget<RcMessageTile>(tile('poprawiona'));
+      expect(edited.editedLabel, 'Edytowano dzisiaj o 10:04');
+      expect(edited.pinnedLabel, 'Przypięta');
+      expect(edited.starredLabel, 'Oznaczona gwiazdką');
+      expect(edited.time, '10:03');
+      expect(find.byType(RcSystemMessageTile), findsOneWidget);
+    });
+
+    testWidgets('nieudana wysyłka: ponów i usuń', (tester) async {
+      deps = RoomPageDeps(
+        messages: [
+          message('f', author: me, delivery: DeliveryStatus.failed),
+          message(
+            'p',
+            author: me,
+            delivery: DeliveryStatus.pending,
+            after: const Duration(seconds: -1),
+          ),
+        ],
+      );
+      await pump(tester);
+      expect(find.text('Nie wysłano'), findsOneWidget);
+      expect(tester.widget<RcMessageTile>(tile('treść p')).pending, isTrue);
+      await tester.tap(find.widgetWithText(RcButton, 'Ponów'));
+      await tester.pump();
+      expect(deps.data.messages.calls, contains('retry f'));
+      await tester.tap(find.widgetWithText(RcButton, 'Usuń'));
+      await tester.pump();
+      expect(deps.data.messages.calls, contains('discard f'));
+    });
+
+    testWidgets('separator nieprzeczytanych nad pierwszą nową', (tester) async {
+      deps = RoomPageDeps(
+        rooms: [
+          roomEntry(unread: 1, lastSeen: t0.add(const Duration(minutes: 1))),
+        ],
+        messages: conversation(6),
+      );
+      await pump(tester);
+      expect(find.text('Nieprzeczytane wiadomości'), findsOneWidget);
+    });
+  });
+
+  group('przewijanie', () {
+    setUp(() => deps = RoomPageDeps(messages: conversation(60)));
+
+    testWidgets('start na dole, doczytanie przy górze bez skoku', (
+      tester,
+    ) async {
+      await pump(tester);
+      expect(position(tester).pixels, 0);
+      expect(find.text('Wiadomość 59'), findsOneWidget);
+      expect(deps.data.messages.calls.where((c) => c == 'older r1'), isEmpty);
+
+      position(tester).jumpTo(position(tester).maxScrollExtent);
+      await tester.pumpAndSettle();
+      expect(deps.data.messages.calls, contains('older r1'));
+      final before = tester.getTopLeft(tile('Wiadomość 1'));
+
+      deps.data.messages.setTimeline([
+        ...deps.data.messages.timeline,
+        ...conversation(
+          5,
+          prefix: 'old',
+        ).map((m) => m.copyWith(ts: m.ts.subtract(const Duration(hours: 1)))),
+      ]);
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(tile('Wiadomość 1')), before);
+    });
+
+    testWidgets('na dole nowa wiadomość zostaje widoczna', (tester) async {
+      await pump(tester);
+      deps.data.messages.setTimeline([
+        message('nowa', text: 'Świeża', after: const Duration(hours: 1)),
+        ...deps.data.messages.timeline,
+      ]);
+      await tester.pumpAndSettle();
+      expect(position(tester).pixels, 0);
+      expect(find.text('Świeża'), findsOneWidget);
+      expect(find.text('Przejdź do najnowszych'), findsNothing);
+    });
+
+    testWidgets('wyżej nowa wiadomość nie przesuwa osi; przycisk na dół', (
+      tester,
+    ) async {
+      await pump(tester);
+      position(tester).jumpTo(400);
+      await tester.pumpAndSettle();
+      expect(find.text('Przejdź do najnowszych'), findsOneWidget);
+      final visible = find.text('Wiadomość 52');
+      final before = tester.getTopLeft(visible);
+
+      deps.data.messages.setTimeline([
+        message('nowa', text: 'Świeża', after: const Duration(hours: 1)),
+        ...deps.data.messages.timeline,
+      ]);
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(visible), before);
+      expect(find.text('1 nowa wiadomość'), findsOneWidget);
+
+      await tester.tap(find.text('1 nowa wiadomość'));
+      await tester.pumpAndSettle();
+      expect(find.text('Świeża'), findsOneWidget);
+      expect(find.text('Przejdź do najnowszych'), findsNothing);
+    });
+
+    testWidgets('własna wysłana wiadomość przewija na dół', (tester) async {
+      await pump(tester);
+      position(tester).jumpTo(400);
+      await tester.pumpAndSettle();
+      deps.data.messages.setTimeline([
+        message(
+          'moja',
+          author: me,
+          text: 'Moja nowa',
+          after: const Duration(hours: 1),
+          delivery: DeliveryStatus.pending,
+        ),
+        ...deps.data.messages.timeline,
+      ]);
+      await tester.pumpAndSettle();
+      expect(find.text('Moja nowa'), findsOneWidget);
+      expect(position(tester).pixels, 0);
+    });
+
+    testWidgets('pasek akcji wiadomości przycięty do osi, nie nad nagłówkiem', (
+      tester,
+    ) async {
+      await pump(tester);
+      final listTop = tester.getTopLeft(find.byType(CustomScrollView)).dy;
+      // Kafelek częściowo schowany pod górną krawędzią osi.
+      position(tester).jumpTo(400);
+      await tester.pumpAndSettle();
+      final top = tester.getTopLeft(tile('Wiadomość 44')).dy;
+      position(tester).jumpTo(400 + listTop - 10 - top);
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(tile('Wiadomość 44')).dy, lessThan(listTop));
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(location: Offset.zero);
+      await mouse.moveTo(
+        Offset(tester.getCenter(tile('Wiadomość 44')).dx, listTop + 4),
+      );
+      await tester.pumpAndSettle();
+      final toolbar = find.byType(RcMessageHoverToolbar);
+      expect(toolbar, findsOneWidget);
+      final above = tester.getCenter(toolbar);
+      expect(above.dy, lessThan(listTop));
+
+      // Nad nagłówkiem trafia się w nagłówek, nie w pasek wiadomości.
+      final box = tester.renderObject(toolbar);
+      final hits = tester.hitTestOnBinding(above).path.map((e) => e.target);
+      expect(hits, isNot(contains(box)));
+    });
+
+    testWidgets('PageUp i PageDown przewijają oś z fokusem na wiadomości', (
+      tester,
+    ) async {
+      await pump(tester);
+      Focus.of(tester.element(find.text('Wiadomość 55'))).requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.pageUp);
+      await tester.pumpAndSettle();
+      final up = position(tester).pixels;
+      expect(up, greaterThan(200));
+      await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
+      await tester.pumpAndSettle();
+      expect(position(tester).pixels, lessThan(up));
+    });
+  });
+
+  group('przeczytane', () {
+    setUp(
+      () => deps = RoomPageDeps(
+        rooms: [roomEntry(unread: 3)],
+        messages: conversation(60),
+      ),
+    );
+
+    void unreadAgain() => deps.data.rooms.emit([roomEntry(unread: 4)]);
+
+    testWidgets('na dole widocznej rozmowy pokój jest przeczytany', (
+      tester,
+    ) async {
+      await pump(tester);
+      expect(deps.data.rooms.markReadCalls, 1);
+    });
+
+    testWidgets('wyżej na osi nie oznacza; powrót na dół oznacza', (
+      tester,
+    ) async {
+      await pump(tester);
+      position(tester).jumpTo(400);
+      await tester.pumpAndSettle();
+      unreadAgain();
+      deps.clock.advance(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(deps.data.rooms.markReadCalls, 1);
+
+      position(tester).jumpTo(0);
+      await tester.pumpAndSettle();
+      expect(deps.data.rooms.markReadCalls, 2);
+    });
+
+    testWidgets('aplikacja w tle nie oznacza', (tester) async {
+      await pump(tester);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      unreadAgain();
+      deps.clock.advance(const Duration(seconds: 5));
+      await tester.pump();
+      expect(deps.data.rooms.markReadCalls, 1);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(deps.data.rooms.markReadCalls, 2);
+    });
+  });
+
+  group('menu wiadomości', () {
+    setUp(
+      () => deps =
+          RoomPageDeps(
+              rooms: [
+                roomEntry(roles: ['owner']),
+              ],
+              messages: conversation(4),
+            )
+            ..permissions = {
+              'pin-message': {'owner'},
+              'delete-own-message': {'owner'},
+            },
+    );
+
+    testWidgets('pozycje według reguł: własna i cudza', (tester) async {
+      await pump(tester);
+      await openMenu(tester, 'Wiadomość 3');
+      for (final label in [
+        'Edytuj',
+        'Cytuj',
+        'Kopiuj link',
+        'Kopiuj tekst',
+        'Przypnij',
+        'Dodaj gwiazdkę',
+        'Usuń',
+      ]) {
+        expect(find.text(label), findsOneWidget, reason: label);
+      }
+      expect(find.text('Zgłoś'), findsNothing);
+      expect(find.text('Oznacz jako nieprzeczytane'), findsNothing);
+      expect(find.text('Odpowiedz w wątku'), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+
+      await openMenu(tester, 'Wiadomość 2');
+      expect(find.text('Zgłoś'), findsOneWidget);
+      expect(find.text('Oznacz jako nieprzeczytane'), findsOneWidget);
+      expect(find.text('Edytuj'), findsNothing);
+      expect(find.text('Usuń'), findsNothing);
+    });
+
+    testWidgets('szybka reakcja', (tester) async {
+      await pump(tester);
+      await openMenu(tester, 'Wiadomość 2');
+      expect(find.text('Szybkie reakcje'), findsOneWidget);
+      await choose(tester, '👍  :thumbsup:');
+      expect(deps.data.messages.calls, contains('react m2 :thumbsup:'));
+    });
+
+    testWidgets('reakcja z paska: lista przy przycisku, także z klawiatury', (
+      tester,
+    ) async {
+      await pump(tester);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(location: tester.getCenter(tile('Wiadomość 1')));
+      await tester.pumpAndSettle();
+      final button = find.descendant(
+        of: find.byType(RcMessageHoverToolbar),
+        matching: find.byIcon(RcIcons.emojiPlus),
+      );
+      final at = tester.getCenter(button);
+      await mouse.moveTo(at);
+      await mouse.down(at);
+      await mouse.up();
+      await tester.pumpAndSettle();
+      Rect menu() => tester.getRect(
+        find.ancestor(
+          of: find.text('Szybkie reakcje'),
+          matching: find.byType(RcMenuPanel<Object>),
+        ),
+      );
+      expect(menu().left, lessThanOrEqualTo(at.dx));
+      expect(menu().right, greaterThanOrEqualTo(at.dx));
+      expect(menu().top, closeTo(at.dy, 24));
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+
+      // Z klawiatury lista staje przy przycisku z fokusem, nie przy myszy.
+      await mouse.moveTo(tester.getCenter(tile('Wiadomość 3')));
+      await tester.pumpAndSettle();
+      final focused = find.descendant(
+        of: find.byType(RcMessageHoverToolbar),
+        matching: find.byIcon(RcIcons.emojiPlus),
+      );
+      Focus.of(tester.element(focused)).requestFocus();
+      await tester.pump();
+      final key = tester.getRect(focused);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      // Pod przyciskiem albo, gdy brak miejsca, nad nim.
+      final gap = [
+        (menu().top - key.bottom).abs(),
+        (menu().bottom - key.top).abs(),
+      ].reduce((a, b) => a < b ? a : b);
+      expect(gap, lessThan(24));
+      await choose(tester, '👍  :thumbsup:');
+      expect(deps.data.messages.calls, contains('react m3 :thumbsup:'));
+    });
+
+    testWidgets('edycja wchodzi do pola z fokusem', (tester) async {
+      await pump(tester);
+      await openMenu(tester, 'Wiadomość 3');
+      await choose(tester, 'Edytuj');
+      expect(composer(tester).state.editing?.id, 'm3');
+      expect(tester.widget<RcMessageTile>(tile('Wiadomość 3')).editing, isTrue);
+      final field = tester.widget<EditableText>(find.byType(EditableText));
+      expect(field.focusNode.hasFocus, isTrue);
+    });
+
+    testWidgets('usuwanie po potwierdzeniu', (tester) async {
+      await pump(tester);
+      await openMenu(tester, 'Wiadomość 3');
+      await choose(tester, 'Usuń');
+      expect(find.text('Usunąć wiadomość?'), findsOneWidget);
+      await tester.tap(find.widgetWithText(RcButton, 'Anuluj'));
+      await tester.pumpAndSettle();
+      expect(deps.data.messages.calls, isNot(contains('delete m3')));
+
+      await openMenu(tester, 'Wiadomość 3');
+      await choose(tester, 'Usuń');
+      await tester.tap(find.widgetWithText(RcButton, 'Usuń'));
+      await tester.pumpAndSettle();
+      expect(deps.data.messages.calls, contains('delete m3'));
+    });
+
+    testWidgets('kopiuj tekst i link', (tester) async {
+      final copied = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied.add((call.arguments as Map)['text'] as String);
+          }
+          return null;
+        },
+      );
+      await pump(tester);
+      await openMenu(tester, 'Wiadomość 2');
+      await choose(tester, 'Kopiuj tekst');
+      expect(snackbar(tester), 'Skopiowano do schowka.');
+      await openMenu(tester, 'Wiadomość 2');
+      await choose(tester, 'Kopiuj link');
+      expect(copied, [
+        'Wiadomość 2',
+        'https://chat.example.com/channel/r1?msg=m2',
+      ]);
+    });
+
+    testWidgets('cytat trafia do pola', (tester) async {
+      await pump(tester);
+      await openMenu(tester, 'Wiadomość 2');
+      await choose(tester, 'Cytuj');
+      expect(composer(tester).state.quotes, [
+        'https://chat.example.com/channel/r1?msg=m2',
+      ]);
+    });
+
+    testWidgets('przypnij, gwiazdka; błąd jako komunikat', (tester) async {
+      await pump(tester);
+      await openMenu(tester, 'Wiadomość 2');
+      await choose(tester, 'Przypnij');
+      await openMenu(tester, 'Wiadomość 2');
+      await choose(tester, 'Dodaj gwiazdkę');
+      expect(deps.operations.calls, ['pin m2 true', 'star m2 true']);
+
+      deps.operations.error = const RcNetworkException('offline');
+      await openMenu(tester, 'Wiadomość 2');
+      await choose(tester, 'Przypnij');
+      expect(
+        snackbar(tester),
+        startsWith('Nie udało się zmienić przypięcia. Brak połączenia'),
+      );
+    });
+
+    testWidgets('nieprzeczytane od tej zamyka pokój', (tester) async {
+      await pump(tester);
+      await openMenu(tester, 'Wiadomość 2');
+      await choose(tester, 'Oznacz jako nieprzeczytane');
+      expect(deps.operations.calls, ['unread m2']);
+      expect(find.text('lista pokoi'), findsOneWidget);
+    });
+
+    testWidgets('zgłoszenie z powodem', (tester) async {
+      await pump(tester);
+      await openMenu(tester, 'Wiadomość 2');
+      await choose(tester, 'Zgłoś');
+      expect(find.text('Zgłoś wiadomość'), findsOneWidget);
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(RcModal),
+          matching: find.byType(TextField),
+        ),
+        'spam',
+      );
+      await tester.pump();
+      await tester.tap(find.widgetWithText(RcButton, 'Zgłoś'));
+      await tester.pumpAndSettle();
+      expect(deps.operations.calls, ['report m2 spam']);
+      expect(snackbar(tester), 'Zgłoszenie wysłane.');
+    });
+
+    testWidgets('wątek tylko z wywołaniem', (tester) async {
+      await pump(tester, threads: true);
+      await openMenu(tester, 'Wiadomość 2');
+      await choose(tester, 'Odpowiedz w wątku');
+      expect(deps.threads, ['m2']);
+    });
+
+    testWidgets('błąd operacji pokoju jako komunikat', (tester) async {
+      await pump(tester);
+      deps.data.messages.error = const RcNetworkException('offline');
+      await openMenu(tester, 'Wiadomość 2');
+      await choose(tester, '👍  :thumbsup:');
+      expect(snackbar(tester), startsWith('Nie udało się zmienić reakcji.'));
+    });
+
+    testWidgets('dotyk: przytrzymanie otwiera arkusz', (tester) async {
+      await pump(tester, size: _narrow, profile: RcInputProfile.touch);
+      await tester.longPress(tile('Wiadomość 2'));
+      await tester.pumpAndSettle();
+      expect(find.byType(RcActionSheet), findsOneWidget);
+      expect(find.text('Kopiuj tekst'), findsOneWidget);
+    });
+
+    testWidgets('rozgłoszenie: odpowiedź prywatna z cytatem', (tester) async {
+      deps = RoomPageDeps(
+        rooms: [
+          roomEntry(readOnly: true).copyWith(
+            room: const Room(
+              id: 'r1',
+              type: RoomType.channel,
+              name: 'r1',
+              readOnly: true,
+              broadcast: true,
+            ),
+          ),
+        ],
+        messages: conversation(2),
+      );
+      await pump(tester);
+      await openMenu(tester, 'Wiadomość 0');
+      await choose(tester, 'Odpowiedz prywatnie');
+      expect(deps.rooms.directs, [
+        ['bob'],
+      ]);
+      expect(
+        deps.account.drafts.read(draftKey('dm-bob', null)),
+        '[ ](https://chat.example.com/channel/r1?msg=m0)\n',
+      );
+    });
+  });
+
+  group('klawiatura', () {
+    testWidgets('desktop: fokus w polu po wejściu', (tester) async {
+      await pump(tester);
+      final field = tester.widget<EditableText>(find.byType(EditableText));
+      expect(field.focusNode.hasFocus, isTrue);
+    });
+
+    testWidgets('dotyk: bez klawiatury na start', (tester) async {
+      await pump(tester, size: _narrow, profile: RcInputProfile.touch);
+      final field = tester.widget<EditableText>(find.byType(EditableText));
+      expect(field.focusNode.hasFocus, isFalse);
+    });
+
+    testWidgets('strzałka w górę edytuje ostatnią własną, Esc anuluje', (
+      tester,
+    ) async {
+      await pump(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pump();
+      expect(composer(tester).state.editing?.id, 'm5');
+      expect(tester.widget<RcMessageTile>(tile('Wiadomość 5')).editing, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      expect(composer(tester).state.isEditing, isFalse);
+    });
+  });
+
+  group('czytnik ekranu', () {
+    testWidgets('wiadomość ma jedną etykietę z autorem i godziną', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await pump(tester);
+      expect(find.bySemanticsLabel('bob, 10:00. Wiadomość 0.'), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets('nowe cudze wiadomości ogłaszane zbiorczo', (tester) async {
+      final announced = <String>[];
+      tester.binding.defaultBinaryMessenger
+          .setMockDecodedMessageHandler<Object?>(SystemChannels.accessibility, (
+            message,
+          ) async {
+            final map = message! as Map<Object?, Object?>;
+            if (map['type'] == 'announce') {
+              announced.add((map['data']! as Map)['message'] as String);
+            }
+            return null;
+          });
+      await pump(tester);
+      final timeline = deps.data.messages.timeline;
+      deps.data.messages.setTimeline([
+        message('n1', text: 'Hej', after: const Duration(hours: 1)),
+        ...timeline,
+      ]);
+      await tester.pump(const Duration(seconds: 1));
+      expect(announced, ['bob, 11:00. Hej.']);
+
+      deps.data.messages.setTimeline([
+        message('n4', author: me, after: const Duration(hours: 1, minutes: 4)),
+        message('n3', after: const Duration(hours: 1, minutes: 3)),
+        message('n2', after: const Duration(hours: 1, minutes: 2)),
+        ...deps.data.messages.timeline,
+      ]);
+      await tester.pump();
+      deps.data.messages.setTimeline([
+        message('n5', author: ewa, after: const Duration(hours: 1, minutes: 5)),
+        ...deps.data.messages.timeline,
+      ]);
+      await tester.pump(const Duration(seconds: 1));
+      expect(announced, ['bob, 11:00. Hej.', '3 nowe wiadomości']);
+      await tester.pumpAndSettle();
+    });
+  });
+
+  group('skala tekstu i wąskie okno', () {
+    for (final scale in [1.5, 2.0]) {
+      for (final width in [320.0, 1000.0]) {
+        testWidgets('skala $scale, szerokość $width bez przepełnień', (
+          tester,
+        ) async {
+          deps = RoomPageDeps(
+            rooms: [
+              roomEntry().copyWith(
+                room: const Room(
+                  id: 'r1',
+                  type: RoomType.channel,
+                  name: 'r1',
+                  topic: 'Bardzo długi temat pokoju, który się nie zmieści',
+                ),
+              ),
+            ],
+            messages: [
+              message('f', author: me, delivery: DeliveryStatus.failed),
+              ...conversation(4),
+            ],
+          );
+          await pump(
+            tester,
+            size: Size(width, 700),
+            textScale: scale,
+            profile: width < 400
+                ? RcInputProfile.touch
+                : RcInputProfile.desktop,
+          );
+          expect(tester.takeException(), isNull);
+          expect(find.byType(RcRoomHeader), findsOneWidget);
+          await openMenu(tester, 'Wiadomość 2');
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
+  });
+
+  group('wydajność', () {
+    testWidgets('5000 wiadomości: budowane tylko widoczne, nowa przebudowuje '
+        'jeden kafelek', (tester) async {
+      deps = RoomPageDeps(messages: conversation(5000));
+      await pump(tester);
+      final built = find.byType(RcMessageTile, skipOffstage: false);
+      expect(built.evaluate().length, lessThan(40));
+
+      var rebuilt = 0;
+      debugOnRebuildDirtyWidget = (element, _) {
+        if (element.widget is RcMessageTile) rebuilt++;
+      };
+      addTearDown(() => debugOnRebuildDirtyWidget = null);
+      deps.data.messages.setTimeline([
+        message('nowa', text: 'Świeża', after: const Duration(days: 1)),
+        ...deps.data.messages.timeline,
+      ]);
+      await tester.pumpAndSettle();
+      expect(find.text('Świeża'), findsOneWidget);
+      expect(rebuilt, 1);
+    });
+  });
+}
