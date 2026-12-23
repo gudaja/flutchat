@@ -148,6 +148,35 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
+  testWidgets('otwarte menu „więcej” zmienia przyciski aplikacji od razu po '
+      'zmianie uprawnienia na serwerze', (tester) async {
+    await pump(
+      tester,
+      buttons: [
+        const AppActionButton(
+          appId: 'app-1',
+          actionId: 'summarize',
+          context: AppActionContext.roomAction,
+          labelI18n: 'summarize',
+          hasOnePermission: ['f17-perm'],
+        ),
+      ],
+    );
+    await tester.tap(action('Opcje'));
+    await tester.pumpAndSettle();
+    expect(find.text('Podsumuj'), findsNothing);
+
+    deps.realtime.emit(const PermissionChanged('f17-perm', {'user'}));
+    await tester.pumpAndSettle();
+    expect(find.text('Podsumuj'), findsOneWidget);
+
+    deps.realtime.emit(const PermissionChanged('f17-perm', null));
+    await tester.pumpAndSettle();
+    expect(find.text('Podsumuj'), findsNothing);
+    // Reszta menu zostaje otwarta.
+    expect(find.byType(RcMenuPanel<Object>), findsOneWidget);
+  });
+
   testWidgets('przycisk aplikacji w menu wiadomości i w polu pisania', (
     tester,
   ) async {
