@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
+import 'package:rc_ui/rc_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Wygląd wybrany przez użytkownika.
@@ -23,9 +26,32 @@ final class AppSettings {
     this.accountOrder = const [],
     this.mutedAccounts = const {},
     this.serverThemes = const {},
+    this.customThemes = const [],
+    this.customTheme,
   });
 
   final AppThemeMode themeMode;
+
+  /// Motywy własne (THM-03): na urządzeniu, wspólne dla wszystkich kont.
+  final List<RcCustomTheme> customThemes;
+
+  /// Wybrany motyw własny (id z [customThemes]); null albo nieznany: [themeMode].
+  final String? customTheme;
+
+  /// Wybrany motyw własny, jeśli istnieje.
+  RcCustomTheme? get activeCustomTheme {
+    for (final theme in customThemes) {
+      if (theme.id == customTheme) return theme;
+    }
+    return null;
+  }
+
+  /// Motyw własny ekranu dla serwera [baseUrl]: motyw wybrany dla serwera (THM-04) ma
+  /// pierwszeństwo, więc wtedy null.
+  RcCustomTheme? customThemeFor(Uri? baseUrl) =>
+      baseUrl != null && serverThemes.containsKey(serverThemeKey(baseUrl))
+      ? null
+      : activeCustomTheme;
 
   /// Rozmiar czcionki i całego interfejsu (preferencja `fontSize`): 1 to 100%.
   final double fontScale;
@@ -60,6 +86,8 @@ final class AppSettings {
     List<String>? accountOrder,
     Set<String>? mutedAccounts,
     Map<String, AppThemeMode>? serverThemes,
+    List<RcCustomTheme>? customThemes,
+    String? Function()? customTheme,
   }) => AppSettings(
     themeMode: themeMode ?? this.themeMode,
     languageCode: languageCode == null ? this.languageCode : languageCode(),
@@ -69,6 +97,8 @@ final class AppSettings {
     accountOrder: accountOrder ?? this.accountOrder,
     mutedAccounts: mutedAccounts ?? this.mutedAccounts,
     serverThemes: serverThemes ?? this.serverThemes,
+    customThemes: customThemes ?? this.customThemes,
+    customTheme: customTheme == null ? this.customTheme : customTheme(),
   );
 
   @override
@@ -81,7 +111,9 @@ final class AppSettings {
       other.fontScale == fontScale &&
       listEquals(other.accountOrder, accountOrder) &&
       setEquals(other.mutedAccounts, mutedAccounts) &&
-      mapEquals(other.serverThemes, serverThemes);
+      mapEquals(other.serverThemes, serverThemes) &&
+      listEquals(other.customThemes, customThemes) &&
+      other.customTheme == customTheme;
 
   @override
   int get hashCode => Object.hash(
@@ -93,13 +125,15 @@ final class AppSettings {
     Object.hashAll(accountOrder),
     Object.hashAllUnordered(mutedAccounts),
     Object.hashAllUnordered(serverThemes.entries.map((e) => (e.key, e.value))),
+    Object.hashAll(customThemes),
+    customTheme,
   );
 
   @override
   String toString() =>
       'AppSettings($themeMode, $languageCode, $lastServer, $lastAccount, '
       '$fontScale, order: ${accountOrder.length}, muted: ${mutedAccounts.length}, '
-      'serverThemes: $serverThemes)';
+      'serverThemes: $serverThemes, custom: ${customThemes.length} $customTheme)';
 }
 
 /// Klucz serwera dla motywu (WYG-24): adres bez końcowego `/`.
@@ -126,6 +160,8 @@ final class SettingsStore {
   static const _serverThemesKey = 'motywy_serwerow';
   static const _lastLocationKey = 'ostatni_adres.';
   static const _supportNoticeKey = 'ostrzezenie_wersji.';
+  static const _customThemesKey = 'motywy_wlasne';
+  static const _customThemeKey = 'motyw_wlasny';
 
   final SharedPreferences _prefs;
 
@@ -152,7 +188,30 @@ final class SettingsStore {
         for (final entry in _strings(_serverThemesKey))
           if (_serverTheme(entry) case (final key, final mode)) key: mode,
       },
+      customThemes: List.unmodifiable(_customThemes()),
+      customTheme: _string(_customThemeKey),
     );
+  }
+
+  /// Motywy własne: każdy wpis to plik motywu z polem `id`. Uszkodzone wpisy i powtórzone
+  /// id są pomijane, bo zapis wraca z tego samego formatu co import.
+  List<RcCustomTheme> _customThemes() {
+    final out = <RcCustomTheme>[];
+    for (final entry in _strings(_customThemesKey)) {
+      try {
+        final json = jsonDecode(entry);
+        final id = json is Map<String, Object?> ? json['id'] : null;
+        if (id is! String || id.isEmpty || out.any((t) => t.id == id)) {
+          continue;
+        }
+        out.add(RcCustomTheme.fromJson(json, id: id));
+      } on FormatException {
+        continue;
+      } on RcThemeFileException {
+        continue;
+      }
+    }
+    return out;
   }
 
   /// Wpis `<tryb> <adres>`; adres jest na końcu, bo może zawierać dowolne znaki.
@@ -180,6 +239,11 @@ final class SettingsStore {
             '${value.name} $key',
         ]..sort(),
       ),
+      _setList(_customThemesKey, [
+        for (final theme in settings.customThemes)
+          jsonEncode({'id': theme.id, ...theme.toJson()}),
+      ]),
+      _set(_customThemeKey, settings.customTheme),
     ]);
   }
 

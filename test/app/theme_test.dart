@@ -42,4 +42,24 @@ void main() {
     expect(target(TargetPlatform.iOS), target(TargetPlatform.android));
     expect(target(TargetPlatform.windows), target(TargetPlatform.linux));
   });
+
+  test('motyw własny zastępuje tryb i nie zależy od systemu (THM-03)', () {
+    const custom = RcCustomTheme(
+      id: 'w',
+      name: 'W',
+      base: 'light',
+      colors: {'surface-room': Color(0xFF101820)},
+    );
+    final themes = themesFor(AppThemeMode.system, custom: custom);
+    expect(themes.themeMode, ThemeMode.dark);
+    expect(themes.highContrastTheme, isNull);
+    expect(colorsOf(themes.theme).surfaceRoom, const Color(0xFF101820));
+    expect(themes.darkTheme, same(themes.theme));
+    final plain = themesFor(
+      AppThemeMode.dark,
+      custom: const RcCustomTheme(id: 'j', name: 'J', base: 'light'),
+    );
+    expect(plain.themeMode, ThemeMode.light);
+    expect(colorsOf(plain.theme), RcThemes.light().colors);
+  });
 }

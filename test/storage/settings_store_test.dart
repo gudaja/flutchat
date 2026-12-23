@@ -1,5 +1,9 @@
+import 'dart:convert';
+
 import 'package:flutchat/src/storage/settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:rc_ui/rc_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -131,6 +135,62 @@ void main() {
         'ending 2027-06-20T08:00Z',
       );
       expect(store.supportNotice('https://b.pl'), isNull);
+    });
+  });
+
+  group('motywy własne (THM-03)', () {
+    const dark = RcCustomTheme(
+      id: 'w1',
+      name: 'Nocny',
+      base: 'dark',
+      colors: {'surface-room': Color(0xFF101820)},
+    );
+    const light = RcCustomTheme(id: 'w2', name: 'Jasny 2', base: 'light');
+
+    test('lista i wybór przetrwają zapis', () async {
+      final store = await storeWith({});
+      const settings = AppSettings(
+        customThemes: [dark, light],
+        customTheme: 'w1',
+      );
+      await store.write(settings);
+      final read = SettingsStore(await SharedPreferences.getInstance()).read();
+      expect(read, settings);
+      expect(read.activeCustomTheme, dark);
+    });
+
+    test('uszkodzone wpisy i powtórzone id są pomijane', () async {
+      final store = await storeWith({
+        'motywy_wlasne': [
+          'nie json',
+          '{"id": "x"}',
+          '{"format": "flutchat-theme", "version": 1, "name": "Bez id"}',
+          jsonEncode({
+            'id': 'a',
+            'format': 'flutchat-theme',
+            'version': 1,
+            'name': 'A',
+            'colors': {'nieznany': '#000000'},
+          }),
+          '{"id": "b", "format": "flutchat-theme", "version": 1, "name": "B"}',
+          '{"id": "b", "format": "flutchat-theme", "version": 1, "name": "B2"}',
+        ],
+        'motyw_wlasny': 'zniknal',
+      });
+      final read = store.read();
+      expect(read.customThemes.map((t) => t.name), ['B']);
+      expect(read.activeCustomTheme, isNull);
+    });
+
+    test('motyw serwera ma pierwszeństwo przed własnym', () {
+      const settings = AppSettings(
+        customThemes: [dark],
+        customTheme: 'w1',
+        serverThemes: {'https://a.pl': AppThemeMode.light},
+      );
+      expect(settings.customThemeFor(Uri.parse('https://a.pl')), isNull);
+      expect(settings.customThemeFor(Uri.parse('https://b.pl')), dark);
+      expect(settings.customThemeFor(null), dark);
     });
   });
 }

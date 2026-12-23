@@ -28,15 +28,29 @@ RcInputProfile inputProfileFor(TargetPlatform platform) => switch (platform) {
 /// nie zależy od systemu, a przy ciemnym systemie z wysokim kontrastem zostaje motyw ciemny.
 ///
 /// [fontScale] (preferencja rozmiaru czcionki) powiększa wszystkie wymiary; tekst rośnie
-/// przez [scaledTextScaler].
+/// przez [scaledTextScaler]. Motyw własny [custom] (THM-03) zastępuje [mode] i nie zależy
+/// od systemu.
 AppThemes themesFor(
   AppThemeMode mode, {
   TargetPlatform? platform,
   double fontScale = 1,
+  RcCustomTheme? custom,
 }) {
   final metrics = RcMetrics.forProfile(
     inputProfileFor(platform ?? defaultTargetPlatform),
   ).scaled(fontScale);
+  if (custom != null) {
+    final bundle = RcThemes.custom(custom, metrics: metrics);
+    final theme = buildThemeData(bundle);
+    return (
+      theme: theme,
+      darkTheme: theme,
+      highContrastTheme: null,
+      themeMode: bundle.brightness == Brightness.dark
+          ? ThemeMode.dark
+          : ThemeMode.light,
+    );
+  }
   ThemeData light() => buildThemeData(RcThemes.light(metrics: metrics));
   ThemeData dark() => buildThemeData(RcThemes.dark(metrics: metrics));
   ThemeData highContrast() =>

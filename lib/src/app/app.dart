@@ -192,6 +192,8 @@ class _FlutchatAppState extends State<FlutchatApp> {
           builder: (context, server) => BlocBuilder<SettingsCubit, AppSettings>(
             buildWhen: (previous, current) =>
                 previous.themeFor(server) != current.themeFor(server) ||
+                previous.customThemeFor(server) !=
+                    current.customThemeFor(server) ||
                 previous.languageCode != current.languageCode ||
                 previous.fontScale != current.fontScale,
             builder: (context, settings) => _app(context, settings, server),
@@ -219,6 +221,7 @@ class _FlutchatAppState extends State<FlutchatApp> {
     final themes = themesFor(
       settings.themeFor(server),
       fontScale: settings.fontScale,
+      custom: settings.customThemeFor(server),
     );
     final language = settings.languageCode;
     final deps = widget.dependencies;
