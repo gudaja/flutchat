@@ -161,11 +161,13 @@ void main() {
     expect(playback.status.value.loading, isFalse);
     expect(IsolatedPlayback.stuckWorkers, 1);
     final failedAt = ticks;
-    expect(failedAt, greaterThanOrEqualTo(8));
+    // Zatrzymany izolat główny dałby najwyżej jedno tyknięcie (zegar pomija zaległe);
+    // próg z zapasem na obciążony komputer, na wolnym wychodzi 10.
+    expect(failedAt, greaterThanOrEqualTo(4));
 
     // Gdy izolat wróci, przyjmuje „dispose” i się zamyka.
     await _until(() => IsolatedPlayback.stuckWorkers == 0);
-    expect(ticks, greaterThan(30));
+    expect(ticks, greaterThan(12));
     await playback.dispose();
   });
 
