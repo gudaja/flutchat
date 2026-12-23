@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:rc_core/rc_core.dart';
+import 'package:rc_ui/rc_ui.dart';
 
 import '../room/room_page_harness.dart';
 import '../room_create/create_harness.dart';
@@ -175,6 +176,50 @@ void main() {
     await tester.drag(find.byType(ListView), const Offset(0, -3000));
     await tester.pumpAndSettle();
     expect(calls.map((call) => call.split(' ').last), ['0', '25', '50']);
+  });
+
+  testWidgets(
+    'moje zespoły: kanały, członkowie, wejście do zespołu (TEAM-06)',
+    (tester) async {
+      deps.teams.mine = [
+        TeamSummary(
+          id: 't1',
+          name: 'ekipa',
+          roomId: 'rTeam',
+          channels: 4,
+          members: 12,
+          createdAt: _created,
+        ),
+      ];
+      await pump(tester);
+      await tester.tap(find.bySemanticsLabel('Moje zespoły'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('ekipa'), findsOneWidget);
+      // Zakładka „Kanały” i kolumna liczby kanałów.
+      expect(find.text('Kanały'), findsNWidgets(2));
+      expect(find.text('Członkowie'), findsOneWidget);
+      expect(find.text('4'), findsOneWidget);
+      expect(find.text('12'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('^ekipa, 4, 12')), findsOneWidget);
+      expect(find.byIcon(RcIcons.team), findsOneWidget);
+
+      await tester.tap(find.text('ekipa'));
+      await tester.pumpAndSettle();
+      expect(location(), '/pokoj/rTeam');
+    },
+  );
+
+  testWidgets('moje zespoły: stan pusty i błąd z ponowieniem', (tester) async {
+    deps.teams.errors['myTeams'] = const RcNetworkException('brak sieci');
+    await pump(tester);
+    await tester.tap(find.bySemanticsLabel('Moje zespoły'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(RcButton, 'Spróbuj ponownie'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(RcButton, 'Spróbuj ponownie'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nie należysz do żadnego zespołu.'), findsOneWidget);
   });
 
   for (final scale in [1.5, 2.0]) {

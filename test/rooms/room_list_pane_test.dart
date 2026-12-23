@@ -377,6 +377,20 @@ void main() {
     expect(tile.badge, '1');
     expect(tile.semanticLabel, startsWith('zaproszony, zaproszenie, '));
     expect(tileOf(tester, 'bez-zapraszajacego').icon, RcIcons.hash);
+    // Grupa zaproszeń na samej górze listy.
+    final headers = tester
+        .widgetList<RcRoomGroupHeader>(find.byType(RcRoomGroupHeader))
+        .map((h) => h.title)
+        .toList();
+    expect(headers.first, 'Zaproszenia');
+    expect(
+      tester.getTopLeft(find.text('Zaproszenia')).dy,
+      lessThan(tester.getTopLeft(find.text('zaproszony')).dy),
+    );
+    expect(
+      tester.getTopLeft(find.text('zaproszony')).dy,
+      lessThan(tester.getTopLeft(find.text('bez-zapraszajacego')).dy),
+    );
   });
 
   testWidgets('rozmowa: obecność rozmówcy z serwera i ze zdarzeń', (

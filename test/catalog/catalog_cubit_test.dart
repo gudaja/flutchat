@@ -8,6 +8,7 @@ import 'package:rc_core/rc_core.dart';
 
 import '../helpers/profile_fakes.dart';
 import '../helpers/room_admin_fakes.dart' show FakePermissions;
+import '../helpers/team_fakes.dart';
 import '../room/fakes.dart' show FakeClock;
 
 DirectoryRoom _room(int i) =>
@@ -37,11 +38,13 @@ void main() {
   Future<CatalogCubit> start({
     ServerSettings? settings,
     List<String> roles = const ['user'],
+    RcTeamsApi? teams,
   }) async {
     final cubit = CatalogCubit(
       rest: rest,
       permissions: permissions,
       userRoles: roles,
+      teams: teams,
       settings: settings,
       clock: clock,
       pageSize: 20,
@@ -201,5 +204,102 @@ void main() {
     await cubit.retry();
     expect(cubit.state.failure, isNull);
     expect(cubit.state.entries, hasLength(30));
+  });
+
+  group('moje zespoły (TEAM-06)', () {
+    final created = DateTime.utc(2026, 3, 4);
+    TeamSummary team(int i, {int members = 1, bool private = false}) =>
+        TeamSummary(
+          id: 't$i',
+          name: 'zespol$i',
+          roomId: 'r$i',
+          private: private,
+          channels: i,
+          members: members,
+          createdAt: created.add(Duration(days: i)),
+        );
+
+    test('wszystkie strony teams.list jako wiersze zespołów', () async {
+      final teams = FakeTeamsApi()
+        ..mine = [for (var i = 0; i < 120; i++) team(i, members: 120 - i)];
+      final cubit = await start(teams: teams);
+      expect(cubit.canListMyTeams, isTrue);
+      cubit.showMyTeams();
+      await pumpEventQueue();
+
+      expect(teams.calls, ['myTeams 0', 'myTeams 50', 'myTeams 100']);
+      expect(cubit.state.myTeams, isTrue);
+      expect(cubit.state.type, DirectoryType.teams);
+      expect(cubit.state.entries, hasLength(120));
+      expect(cubit.state.hasMore, isFalse);
+      final first = cubit.state.entries.first as DirectoryRoom;
+      expect(first.id, 'r0', reason: 'wejście do głównego pokoju');
+      expect(first.teamMain, isTrue);
+      expect(first.teamId, 't0');
+      expect(first.roomsCount, 0);
+      expect(first.usersCount, 120);
+      expect(first.createdAt, created);
+      // Zmiana zakładki wraca do katalogu serwera.
+      cubit.setType(DirectoryType.channels);
+      await pumpEventQueue();
+      expect(cubit.state.myTeams, isFalse);
+      expect(rest.directoryCalls.last.type, DirectoryType.channels);
+    });
+
+    test('szukanie i sortowanie na miejscu, bez zapytań', () async {
+      final teams = FakeTeamsApi()
+        ..mine = [
+          team(1, members: 5),
+          team(2, members: 9, private: true),
+          const TeamSummary(id: 'x', name: 'Żółwie', roomId: 'rx'),
+        ];
+      final cubit = await start(teams: teams);
+      cubit.showMyTeams();
+      await pumpEventQueue();
+      List<String?> names() => [
+        for (final e in cubit.state.entries) (e as DirectoryRoom).name,
+      ];
+      expect(names(), ['zespol1', 'zespol2', 'Żółwie']);
+      expect(
+        (cubit.state.entries[1] as DirectoryRoom).type,
+        RoomType.privateGroup,
+      );
+
+      cubit.setText('zolw');
+      expect(names(), ['Żółwie'], reason: 'bez ogonków i wielkości liter');
+      cubit.setText('');
+      cubit.toggleSort(DirectorySortField.usersCount);
+      expect(names(), ['Żółwie', 'zespol1', 'zespol2']);
+      cubit.toggleSort(DirectorySortField.usersCount);
+      expect(names(), ['zespol2', 'zespol1', 'Żółwie']);
+      cubit.toggleSort(DirectorySortField.createdAt);
+      expect(names().first, 'Żółwie', reason: 'bez daty na początku');
+      clock.advance(const Duration(seconds: 1));
+      await pumpEventQueue();
+      expect(teams.calls, ['myTeams 0']);
+      expect(rest.directoryCalls, hasLength(1), reason: 'tylko start');
+    });
+
+    test('stan pusty, błąd i ponowienie', () async {
+      final teams = FakeTeamsApi()
+        ..errors['myTeams'] = const RcNetworkException('brak sieci');
+      final cubit = await start(teams: teams);
+      cubit.showMyTeams();
+      await pumpEventQueue();
+      expect(cubit.state.failure, const Failure(FailureKind.network));
+      expect(cubit.state.entries, isEmpty);
+
+      await cubit.retry();
+      expect(cubit.state.failure, isNull);
+      expect(cubit.state.loading, isFalse);
+      expect(cubit.state.entries, isEmpty);
+    });
+
+    test('bez klienta zespołów: zakładki nie ma', () async {
+      final cubit = await start();
+      expect(cubit.canListMyTeams, isFalse);
+      cubit.showMyTeams();
+      expect(cubit.state.myTeams, isFalse);
+    });
   });
 }

@@ -70,17 +70,19 @@ class _ForwardFormState extends State<ForwardForm> {
   }
 
   /// Pokoje z mojej listy po nazwie; osoby dopisuje [UserPickerCubit] (bez tych, z którymi
-  /// mam już rozmowę na liście).
+  /// mam już rozmowę na liście). Bez pokoi z nieprzyjętym zaproszeniem (RL-15): do nich
+  /// nic nie wysyłamy przed przyjęciem.
   List<Recipient> _rooms(String query) {
     final text = query.trim().toLowerCase();
     return [
       for (final entry in widget.rooms)
-        if (entry
-                .title(useRealName: widget.useRealName)
-                .toLowerCase()
-                .contains(text) ||
-            entry.subscription.name.toLowerCase().contains(text))
-          Recipient.room(entry, useRealName: widget.useRealName),
+        if (!entry.subscription.isInvite)
+          if (entry
+                  .title(useRealName: widget.useRealName)
+                  .toLowerCase()
+                  .contains(text) ||
+              entry.subscription.name.toLowerCase().contains(text))
+            Recipient.room(entry, useRealName: widget.useRealName),
     ];
   }
 

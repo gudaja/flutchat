@@ -120,5 +120,17 @@ void main() {
       await store.setLastLocation('a@https://a.pl', null);
       expect(store.lastLocation('a@https://a.pl'), isNull);
     });
+
+    test('zamknięte ostrzeżenie o wersji serwera (KS-12)', () async {
+      final store = await storeWith({});
+      expect(store.supportNotice('https://a.pl'), isNull);
+      await store.setSupportNotice('https://a.pl', 'ending 2027-06-20T08:00Z');
+      expect(
+        SettingsStore(await SharedPreferences.getInstance())
+            .supportNotice('https://a.pl'),
+        'ending 2027-06-20T08:00Z',
+      );
+      expect(store.supportNotice('https://b.pl'), isNull);
+    });
   });
 }

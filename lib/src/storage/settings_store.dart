@@ -125,6 +125,7 @@ final class SettingsStore {
   static const _mutedKey = 'wyciszone_konta';
   static const _serverThemesKey = 'motywy_serwerow';
   static const _lastLocationKey = 'ostatni_adres.';
+  static const _supportNoticeKey = 'ostrzezenie_wersji.';
 
   final SharedPreferences _prefs;
 
@@ -195,6 +196,12 @@ final class SettingsStore {
 
   Future<void> setAppearanceSync(String accountKey, String value) =>
       _prefs.setString('$_appearanceSyncKey$accountKey', value);
+
+  /// Zamknięte ostrzeżenie o wersji serwera [server] (KS-12): `<stan> <czas ISO>`.
+  String? supportNotice(String server) => _string('$_supportNoticeKey$server');
+
+  Future<void> setSupportNotice(String server, String value) =>
+      _prefs.setString('$_supportNoticeKey$server', value);
 
   // Inny typ pod kluczem (np. po ręcznej edycji pliku) traktujemy jak brak wartości.
   String? _string(String key) => switch (_prefs.get(key)) {

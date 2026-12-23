@@ -263,6 +263,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get roomsLoadFailed => 'Could not load rooms.';
 
   @override
+  String get roomsGroupInvites => 'Invites';
+
+  @override
   String get roomsGroupUnread => 'Unread';
 
   @override
@@ -822,6 +825,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notificationHiddenContent => 'New message';
+
+  @override
+  String notificationInvite(String inviter) {
+    return '$inviter invited you to a conversation';
+  }
+
+  @override
+  String get notificationInviteHidden => 'New invitation to a conversation';
 
   @override
   String get notificationReply => 'Reply';
@@ -3300,6 +3311,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get catalogSearchClear => 'Clear search';
+
+  @override
+  String get catalogMyTeams => 'My teams';
+
+  @override
+  String get catalogMyTeamsEmpty => 'You are not a member of any team.';
 
   @override
   String get catalogEmpty => 'No results';

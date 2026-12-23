@@ -179,6 +179,64 @@ final class TeamRoom {
 /// Strona kanałów zespołu i ich liczba na serwerze.
 typedef TeamRoomPage = ({List<TeamRoom> rooms, int total});
 
+/// Zespół użytkownika z listy `teams.list` (TEAM-06): z liczbą kanałów (bez głównego
+/// pokoju) i członków, które serwer dolicza do każdego zespołu.
+@immutable
+final class TeamSummary {
+  const TeamSummary({
+    required this.id,
+    required this.name,
+    required this.roomId,
+    this.private = false,
+    this.channels = 0,
+    this.members = 0,
+    this.createdAt,
+  });
+
+  factory TeamSummary.fromJson(Json json) => TeamSummary(
+    id: json['_id']! as String,
+    name: json['name'] as String? ?? '',
+    roomId: json['roomId']! as String,
+    private: json['type'] == 1,
+    channels: (json['rooms'] as num?)?.toInt() ?? 0,
+    members: (json['numberOfUsers'] as num?)?.toInt() ?? 0,
+    createdAt: parseRcDate(json['createdAt']),
+  );
+
+  final String id;
+  final String name;
+
+  /// Główny pokój zespołu: do niego prowadzi wejście w zespół.
+  final String roomId;
+  final bool private;
+
+  /// Kanały zespołu bez głównego pokoju (`Rooms.countByTeamId`).
+  final int channels;
+  final int members;
+  final DateTime? createdAt;
+
+  @override
+  bool operator ==(Object other) =>
+      other is TeamSummary &&
+      other.id == id &&
+      other.name == name &&
+      other.roomId == roomId &&
+      other.private == private &&
+      other.channels == channels &&
+      other.members == members &&
+      other.createdAt == createdAt;
+
+  @override
+  int get hashCode =>
+      Object.hash(id, name, roomId, private, channels, members, createdAt);
+
+  @override
+  String toString() => 'TeamSummary($id, $name)';
+}
+
+/// Strona zespołów użytkownika i ich liczba na serwerze.
+typedef TeamSummaryPage = ({List<TeamSummary> teams, int total});
+
 /// Filtr listy kanałów zespołu (`type` w `teams.listRooms`).
 enum TeamRoomFilter { all, autoJoin }
 

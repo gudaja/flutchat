@@ -8,6 +8,9 @@ abstract interface class RcTeamsApi {
   /// Zespół po id (`teams.info`).
   Future<Team> teamInfo(String teamId);
 
+  /// Zespoły, do których należę (`teams.list`, TEAM-06), z liczbą kanałów i członków.
+  Future<TeamSummaryPage> myTeams({int offset, int count});
+
   /// Kanały zespołu (`teams.listRooms`) bez głównego pokoju; [filter] szuka po nazwie.
   /// Kanały prywatne, do których nie należę, serwer pokazuje tylko z
   /// `view-all-team-channels`.

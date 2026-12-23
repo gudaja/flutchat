@@ -157,6 +157,27 @@ void main() {
       );
     });
 
+    testWidgets('bez pokoi z nieprzyjętym zaproszeniem (RL-15)', (
+      tester,
+    ) async {
+      final invited = roomEntry(rid: 'zaproszenie-pokoj');
+      deps.rooms.current = [
+        ...deps.rooms.current,
+        invited.copyWith(
+          subscription: invited.subscription.copyWith(
+            status: SubscriptionStatus.invited,
+            inviter: const UserRef(id: 'u9', username: 'ewa'),
+          ),
+        ),
+      ];
+      await pump(tester);
+      await menu(tester, 'Wiadomość 2', 'Przekaż');
+      await tester.enterText(field('Osoba albo pokój'), 'zaproszenie');
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('Dodaj zaproszenie-pokoj'), findsNothing);
+    });
+
     testWidgets('usunięcie adresata', (tester) async {
       await pump(tester);
       await menu(tester, 'Wiadomość 2', 'Przekaż');

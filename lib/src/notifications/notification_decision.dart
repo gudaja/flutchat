@@ -152,7 +152,7 @@ NotificationDecision decideNotification(NotificationContext c) {
     return const NotificationDecision.skip(NotificationSkip.busy);
   }
   final subscription = c.room?.subscription;
-  if (subscription != null && subscription.isInvite) {
+  if (subscription != null && subscription.isInvite && !n.invitation) {
     return const NotificationDecision.skip(NotificationSkip.invite);
   }
   if (subscription != null && subscription.disableNotifications) {

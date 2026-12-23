@@ -125,6 +125,9 @@ enum ThreadToChannel {
 
 /// Sekcja listy pokoi przy grupowaniu (`sidebarSectionsOrder`), w kolejności domyślnej.
 enum RoomSectionKind {
+  /// Zaproszenia do pokoi czekające na odpowiedź (RL-15): zawsze na górze, poza kolejnością
+  /// z preferencji ([UserPreferences.sectionsOrder] jej nie zawiera).
+  invites('Invites'),
   unread('Unread'),
   favorites('Favorites'),
   teams('Teams'),
@@ -190,19 +193,24 @@ final class UserPreferences {
       _flag(PreferenceKeys.sidebarDisplayAvatar, true);
 
   /// Kolejność sekcji listy pokoi; brakujące sekcje dochodzą na końcu w kolejności domyślnej.
+  /// Bez [RoomSectionKind.invites], które są zawsze na górze.
   List<RoomSectionKind> get sectionsOrder {
     final order = <RoomSectionKind>[];
     if (raw[PreferenceKeys.sidebarSectionsOrder]
         case final List<Object?> list) {
       for (final item in list) {
         final kind = RoomSectionKind.parse(item);
-        if (kind != null && !order.contains(kind)) order.add(kind);
+        if (kind != null &&
+            kind != RoomSectionKind.invites &&
+            !order.contains(kind)) {
+          order.add(kind);
+        }
       }
     }
     return [
       ...order,
       for (final kind in RoomSectionKind.values)
-        if (!order.contains(kind)) kind,
+        if (kind != RoomSectionKind.invites && !order.contains(kind)) kind,
     ];
   }
 

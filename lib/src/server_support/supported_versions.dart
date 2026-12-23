@@ -12,6 +12,8 @@ final class SupportMessage {
     required this.subtitle,
     required this.description,
     this.link = '',
+    this.roles = const [],
+    this.params = const {},
   });
 
   static SupportMessage? fromJson(Object? json) => switch (json) {
@@ -23,6 +25,17 @@ final class SupportMessage {
         subtitle: _text(json['subtitle']),
         description: _text(json['description']),
         link: _text(json['link']),
+        roles: [
+          if (json['roles'] case final List<Object?> roles)
+            for (final role in roles)
+              if (role is String) role,
+        ],
+        params: {
+          if (json['params'] case final Map<Object?, Object?> params)
+            for (final MapEntry(:key, :value) in params.entries)
+              if (key is String && (value is String || value is num))
+                key: '$value',
+        },
       ),
     _ => null,
   };
@@ -34,6 +47,16 @@ final class SupportMessage {
   final String description;
   final String link;
 
+  /// Role, dla których jest komunikat (np. `admin`); pusta lista: dla wszystkich.
+  final List<String> roles;
+
+  /// Wartości do `{{nazwa}}` w tekstach komunikatu (np. `minimumSupportedVersion`).
+  final Map<String, String> params;
+
+  /// Komunikat dotyczy użytkownika z rolami [userRoles] (null: role nieznane, wszystkie).
+  bool appliesTo(Iterable<String>? userRoles) =>
+      userRoles == null || roles.isEmpty || roles.any(userRoles.contains);
+
   @override
   bool operator ==(Object other) =>
       other is SupportMessage &&
@@ -41,11 +64,20 @@ final class SupportMessage {
       other.title == title &&
       other.subtitle == subtitle &&
       other.description == description &&
-      other.link == link;
+      other.link == link &&
+      listEquals(other.roles, roles) &&
+      mapEquals(other.params, params);
 
   @override
-  int get hashCode =>
-      Object.hash(remainingDays, title, subtitle, description, link);
+  int get hashCode => Object.hash(
+    remainingDays,
+    title,
+    subtitle,
+    description,
+    link,
+    Object.hashAll(roles),
+    Object.hashAllUnordered(params.entries.map((e) => (e.key, e.value))),
+  );
 }
 
 /// Wersja z listy: `version` (np. `9.1.2`) i koniec wsparcia.
@@ -244,8 +276,9 @@ final class VersionSupport {
   final Map<String, Map<String, String>> i18n;
 
   /// Tekst komunikatu w języku [language] (inaczej angielski), z podstawionymi
-  /// `{{instance_version}}`, `{{instance_domain}}` i `{{remaining_days}}`. Klucz bez
-  /// tłumaczenia zostaje kluczem; ekran może zamiast tego pokazać własny tekst.
+  /// parametrami komunikatu ([SupportMessage.params]), `{{instance_version}}`,
+  /// `{{instance_domain}}` i `{{remaining_days}}`. Klucz bez tłumaczenia zostaje kluczem;
+  /// ekran może zamiast tego pokazać własny tekst.
   String text(
     String key, {
     required String language,
@@ -253,7 +286,11 @@ final class VersionSupport {
     String domain = '',
   }) {
     final dictionary = i18n[language] ?? i18n['en'] ?? const {};
-    final template = dictionary[key] ?? key;
+    var template = dictionary[key] ?? key;
+    for (final MapEntry(key: name, :value)
+        in (message?.params ?? const <String, String>{}).entries) {
+      template = template.replaceAll('{{$name}}', value);
+    }
     return template
         .replaceAll('{{instance_version}}', version)
         .replaceAll('{{instance_domain}}', domain)
@@ -283,6 +320,10 @@ const supportWarningPeriod = Duration(days: 30);
 
 /// Ocena wersji [serverVersion] (np. `9.1` z `/api/info`) według [data] na chwilę [now].
 ///
+/// Komunikaty z rolami (w 9.1 lista ma je tylko dla `admin`) dostaje tylko użytkownik
+/// z jedną z nich ([roles]; null: bez sprawdzania ról). Pozostali dostają tę samą ocenę
+/// z własnym tekstem aplikacji.
+///
 /// Algorytm jak w kliencie mobilnym (`checkSupportedVersions.ts`): pierwsza wersja z listy
 /// o tym samym `major.minor` (wyjątki mają pierwszeństwo), komunikat z najmniejszym progiem
 /// `remainingDays`, który już obowiązuje; brak wersji na liście albo data w przeszłości to
@@ -293,19 +334,24 @@ VersionSupport evaluateSupportedVersions(
   required String serverVersion,
   required DateTime now,
   Duration warningPeriod = supportWarningPeriod,
+  Iterable<String>? roles,
 }) {
   final minor = _majorMinor(serverVersion);
   if (minor == null) return VersionSupport.unknown;
   bool matches(SupportedVersion v) => _majorMinor(v.version) == minor;
   final exception = data.exceptions.where(matches).firstOrNull;
   final version = data.versions.where(matches).firstOrNull;
-  final messages = exception != null
+  final listed = exception != null
       ? (exception.messages.isNotEmpty
             ? exception.messages
             : data.exceptionMessages)
       : (version?.messages.isNotEmpty ?? false)
       ? version!.messages
       : data.messages;
+  final messages = [
+    for (final message in listed)
+      if (message.appliesTo(roles)) message,
+  ];
   final expiration = exception?.expiration ?? version?.expiration;
 
   if (expiration == null || expiration.isBefore(now)) {

@@ -35,6 +35,50 @@ void main() {
       [r.method, r.endpoint, r.body ?? r.uri.queryParameters],
   ];
 
+  test(
+    'moje zespoły (teams.list): strona, liczby kanałów i członków',
+    () async {
+      ok({
+        'total': 2,
+        'count': 2,
+        'offset': 0,
+        'teams': [
+          {
+            '_id': 'T1',
+            'name': 'ekipa',
+            'type': 0,
+            'roomId': 'R1',
+            'createdAt': '2026-11-02T08:30:00.000Z',
+            'rooms': 3,
+            'numberOfUsers': 7,
+          },
+          {'_id': 'T2', 'name': 'tajni', 'type': 1, 'roomId': 'R2'},
+        ],
+      });
+      final page = await api.myTeams(offset: 50);
+      expect(requests(), [
+        [
+          'GET',
+          'teams.list',
+          {'count': '50', 'offset': '50'},
+        ],
+      ]);
+      expect(page.total, 2);
+      final [first, second] = page.teams;
+      expect(first.id, 'T1');
+      expect(first.name, 'ekipa');
+      expect(first.roomId, 'R1');
+      expect(first.private, isFalse);
+      expect(first.channels, 3);
+      expect(first.members, 7);
+      expect(first.createdAt, DateTime.utc(2026, 11, 2, 8, 30));
+      expect(second.private, isTrue);
+      expect(second.channels, 0);
+      expect(second.members, 0);
+      expect(second.createdAt, isNull);
+    },
+  );
+
   test('kanały zespołu: filtr, autoJoin, strona i pola kanału', () async {
     ok({
       'total': 3,

@@ -16,7 +16,11 @@ void main() {
     expect(prefs.viewMode, SidebarViewMode.medium);
     expect(prefs.themeAppearance, 'auto');
     expect(prefs.idleTimeLimit, const Duration(minutes: 5));
-    expect(prefs.sectionsOrder, RoomSectionKind.values);
+    // Zaproszenia są zawsze na górze, poza kolejnością z preferencji.
+    expect(prefs.sectionsOrder, [
+      for (final kind in RoomSectionKind.values)
+        if (kind != RoomSectionKind.invites) kind,
+    ]);
   });
 
   test('wartości z /me', () {

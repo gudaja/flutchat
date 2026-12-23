@@ -5,6 +5,7 @@ import 'package:flutchat/src/external_login/external_login_factory.dart';
 import 'package:flutchat/src/server_support/server_support_cubit.dart';
 import 'package:flutchat/src/server_support/supported_versions.dart';
 import 'package:flutchat/src/session/account.dart';
+import 'package:flutchat/src/settings/settings_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_ui/rc_ui.dart';
@@ -18,7 +19,10 @@ Future<bool> _launchExternal(Uri url) =>
 
 /// Ostrzeżenie o wersji serwera (KS-12) nad listą pokoi: kończące się wsparcie albo wersja
 /// niewspierana. Tekst z podpisanej listy wersji (w języku aplikacji), inaczej własny;
-/// link tylko `http`/`https`. Zawsze da się je zamknąć (do zmiany konta), nigdy nie blokuje.
+/// komunikaty z rolami (np. tylko `admin`) widzi tylko użytkownik z taką rolą. Link tylko
+/// `http`/`https`. Zawsze da się je zamknąć, nigdy nie blokuje: zamknięte wraca po dobie
+/// ([SupportNoticeMemory], także po ponownym uruchomieniu) albo od razu, gdy wsparcie się
+/// skończy. Otwarta aplikacja sprawdza serwer ponownie co dobę.
 ///
 /// Klienta `/api/info` bierze z [ExternalLoginFactory]; bez niej (testy innych ekranów)
 /// nic nie sprawdza.
@@ -26,6 +30,8 @@ class ServerSupportBanner extends StatefulWidget {
   const ServerSupportBanner({
     required this.account,
     this.checker,
+    this.memory,
+    this.clock,
     this.launch = _launchExternal,
     super.key,
   });
@@ -34,15 +40,40 @@ class ServerSupportBanner extends StatefulWidget {
 
   /// Null: sprawdzanie klientem z [ExternalLoginFactory] (testy podają własne).
   final ServerSupportChecker? checker;
+
+  /// Null: ustawienia urządzenia ([SettingsCubit]), bez nich pamięć procesu.
+  final SupportNoticeMemory? memory;
+
+  /// Zegar urządzenia do przerwy po zamknięciu; null: [DateTime.now].
+  final DateTime Function()? clock;
   final SupportLinkLauncher launch;
 
   @override
   State<ServerSupportBanner> createState() => _ServerSupportBannerState();
 }
 
+/// Zapas bez magazynu ustawień: zamknięcie pamiętane do końca procesu.
+final _processMemory = MemorySupportNoticeMemory();
+
+/// Co ile otwarta aplikacja sprawdza serwer ponownie.
+const supportRecheckInterval = Duration(days: 1);
+
 class _ServerSupportBannerState extends State<ServerSupportBanner> {
   ServerSupportCubit? _cubit;
-  bool _dismissed = false;
+  Timer? _recheck;
+  late final SupportNoticeMemory _memory =
+      widget.memory ??
+      switch (context.read<SettingsCubit?>()) {
+        final SettingsCubit settings => SettingsSupportNoticeMemory(settings),
+        null => _processMemory,
+      };
+
+  /// Zamknięte w tej chwili (zapis do pamięci bywa asynchroniczny).
+  VersionSupportStatus? _dismissed;
+
+  DateTime _now() => (widget.clock ?? DateTime.now)();
+
+  String get _server => widget.account.session.baseUrl.toString();
 
   @override
   void initState() {
@@ -56,6 +87,10 @@ class _ServerSupportBannerState extends State<ServerSupportBanner> {
     if (checker != null) {
       _cubit = ServerSupportCubit(checker);
       _check();
+      _recheck = Timer.periodic(
+        supportRecheckInterval,
+        (_) => _check(keep: true),
+      );
     }
   }
 
@@ -63,18 +98,30 @@ class _ServerSupportBannerState extends State<ServerSupportBanner> {
   void didUpdateWidget(ServerSupportBanner oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.account, widget.account)) {
-      _dismissed = false;
+      _dismissed = null;
       _check();
     }
   }
 
   @override
   void dispose() {
+    _recheck?.cancel();
     unawaited(_cubit?.close());
     super.dispose();
   }
 
-  void _check() => unawaited(_cubit?.check(widget.account.session.baseUrl));
+  void _check({bool keep = false}) => unawaited(
+    _cubit?.check(
+      widget.account.session.baseUrl,
+      roles: widget.account.session.me.roles,
+      keep: keep,
+    ),
+  );
+
+  void _dismiss(VersionSupportStatus status) {
+    _memory.dismiss(_server, status, _now());
+    setState(() => _dismissed = status);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -83,14 +130,19 @@ class _ServerSupportBannerState extends State<ServerSupportBanner> {
     return BlocBuilder<ServerSupportCubit, VersionSupport>(
       bloc: cubit,
       builder: (context, support) {
+        final status = support.status;
         final shown =
-            support.status == VersionSupportStatus.ending ||
-            support.status == VersionSupportStatus.unsupported;
-        if (!shown || _dismissed) return const SizedBox.shrink();
+            status == VersionSupportStatus.ending ||
+            status == VersionSupportStatus.unsupported;
+        if (!shown ||
+            _dismissed == status ||
+            _memory.hidden(_server, status, now: _now())) {
+          return const SizedBox.shrink();
+        }
         return ServerSupportNotice(
           support: support,
           domain: widget.account.session.baseUrl.host,
-          onDismiss: () => setState(() => _dismissed = true),
+          onDismiss: () => _dismiss(status),
           onOpenLink: (url) async {
             final opened = await widget.launch(url);
             if (!opened && context.mounted) {

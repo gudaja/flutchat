@@ -64,6 +64,12 @@ class SettingsCubit extends Cubit<AppSettings> {
     ),
   );
 
+  /// Zamknięte ostrzeżenie o wersji serwera (KS-12); poza stanem, bo nie zmienia wyglądu.
+  String? supportNotice(String server) => _store.supportNotice(server);
+
+  Future<void> setSupportNotice(String server, String value) =>
+      _store.setSupportNotice(server, value);
+
   Future<void> _update(AppSettings next) async {
     if (next == state || isClosed) return;
     emit(next);

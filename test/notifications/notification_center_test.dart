@@ -715,6 +715,90 @@ void main() {
     });
   });
 
+  group('zaproszenie do pokoju (RL-15)', () {
+    RoomEntry invite(String rid, {RoomType type = RoomType.privateGroup}) {
+      final room = _room(rid, type: type, unread: 1);
+      return RoomEntry(
+        subscription: room.subscription.copyWith(
+          status: SubscriptionStatus.invited,
+          inviter: const UserRef(id: 'u2', username: 'ewa', name: 'Ewa Nowak'),
+          userMentions: 1,
+        ),
+      );
+    }
+
+    test(
+      'nowe zaproszenie: powiadomienie z zapraszającym, bez treści pokoju',
+      () async {
+        final h = _Harness();
+        await h.init();
+        h.rooms.add([_room('r1')]);
+        h.rooms.add([_room('r1'), invite('zespol')]);
+        await h.center.idle;
+        await pumpEventQueue();
+
+        final n = h.platform.shown.single;
+        expect(n.title, 'zespol');
+        expect(n.body, 'Ewa Nowak zaprasza do rozmowy');
+        expect(
+          n.allowReply,
+          isFalse,
+          reason: 'bez odpowiedzi przed przyjęciem',
+        );
+        expect(
+          NotificationPayload.decode(n.payload),
+          const NotificationTarget(accountKey: _account, rid: 'zespol'),
+        );
+        expect(h.attention, 1);
+
+        // Ta sama lista drugi raz (np. inna zmiana subskrypcji): bez powtórki.
+        h.rooms.add([_room('r1'), invite('zespol')]);
+        await h.center.idle;
+        await pumpEventQueue();
+        expect(h.platform.shown, hasLength(1));
+        await h.close();
+      },
+    );
+
+    test('zaproszenia z pierwszego wczytania listy: bez powiadomień', () async {
+      final h = _Harness();
+      await h.init();
+      // Start z bazy i pierwsza synchronizacja świeżego konta (pusta lista przed nią).
+      h.rooms.add([invite('stare')]);
+      h.rooms.add([]);
+      h.rooms.add([invite('stare'), invite('tez-stare')]);
+      await h.center.idle;
+      await pumpEventQueue();
+      expect(h.platform.shown, isEmpty);
+      await h.close();
+    });
+
+    test('wyciszony serwer: bez powiadomienia', () async {
+      final h = _Harness()..muted = true;
+      await h.init();
+      h.rooms.add([_room('r1')]);
+      h.rooms.add([_room('r1'), invite('a')]);
+      await h.center.idle;
+      await pumpEventQueue();
+      expect(h.platform.shown, isEmpty);
+      await h.close();
+    });
+
+    test('przyjęte na innym urządzeniu: powiadomienie znika', () async {
+      final h = _Harness();
+      await h.init();
+      h.rooms.add([_room('r1')]);
+      h.rooms.add([_room('r1'), invite('zespol')]);
+      await h.center.idle;
+      await pumpEventQueue();
+      expect(h.platform.visible, hasLength(1));
+      h.rooms.add([_room('r1'), _room('zespol', type: RoomType.privateGroup)]);
+      await pumpEventQueue();
+      expect(h.platform.cancelled, [notificationIdFor(_account, 'zespol')]);
+      await h.close();
+    });
+  });
+
   group('kliknięcie i odpowiedź', () {
     test(
       'kliknięcie: przejście do pokoju, powiadomienie znika, okno się pokazuje',

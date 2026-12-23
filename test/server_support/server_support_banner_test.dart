@@ -235,15 +235,22 @@ void main() {
     Future<void> pumpBanner(
       WidgetTester tester,
       Account account,
-      ServerSupportChecker checker,
-    ) async {
+      ServerSupportChecker checker, {
+      SupportNoticeMemory? memory,
+      DateTime Function()? clock,
+    }) async {
       setView(tester, const Size(800, 400));
       await tester.pumpWidget(
         testApp(
           Scaffold(
             body: Column(
               children: [
-                ServerSupportBanner(account: account, checker: checker),
+                ServerSupportBanner(
+                  account: account,
+                  checker: checker,
+                  memory: memory,
+                  clock: clock,
+                ),
               ],
             ),
           ),
@@ -285,5 +292,79 @@ void main() {
       await pumpBanner(tester, second, check);
       expect(find.byType(ServerSupportNotice), findsOneWidget);
     });
+
+    testWidgets(
+      'zamknięte zostaje ukryte po ponownym starcie, do następnej doby',
+      (tester) async {
+        final memory = MemorySupportNoticeMemory();
+        var now = DateTime.utc(2027, 8, 1, 9);
+        final check = checker(DateTime.utc(2027, 8));
+        final first = await account(tester);
+        await pumpBanner(
+          tester,
+          first,
+          check,
+          memory: memory,
+          clock: () => now,
+        );
+        await tester.tap(find.bySemanticsLabel('Zamknij ostrzeżenie'));
+        await tester.pump();
+
+        // Nowy ekran (ponowne uruchomienie) kilka godzin później: nadal ukryte.
+        await tester.pumpWidget(const SizedBox());
+        now = now.add(const Duration(hours: 5));
+        await pumpBanner(
+          tester,
+          first,
+          check,
+          memory: memory,
+          clock: () => now,
+        );
+        expect(find.byType(ServerSupportNotice), findsNothing);
+
+        // Po dobie ostrzeżenie wraca.
+        await tester.pumpWidget(const SizedBox());
+        now = now.add(const Duration(hours: 20));
+        await pumpBanner(
+          tester,
+          first,
+          check,
+          memory: memory,
+          clock: () => now,
+        );
+        expect(find.byType(ServerSupportNotice), findsOneWidget);
+      },
+    );
+
+    testWidgets('aplikacja otwarta dłużej niż dobę: sprawdzenie od nowa', (
+      tester,
+    ) async {
+      final api = FakeExternalAuthApi()..info = info;
+      var checks = 0;
+      final counting = ServerSupportChecker(
+        api: _CountingApi(api, () => checks++),
+        clock: () => DateTime.utc(2026, 12, 23),
+      );
+      await pumpBanner(tester, await account(tester), counting);
+      expect(checks, 1);
+      await tester.pump(const Duration(hours: 25));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 200)),
+      );
+      expect(checks, 2);
+    });
   });
+}
+
+class _CountingApi extends FakeExternalAuthApi {
+  _CountingApi(this._inner, this._onCall);
+
+  final FakeExternalAuthApi _inner;
+  final void Function() _onCall;
+
+  @override
+  Future<Json> serverInfo(Uri baseUrl) {
+    _onCall();
+    return _inner.serverInfo(baseUrl);
+  }
 }

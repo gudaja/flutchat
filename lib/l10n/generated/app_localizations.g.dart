@@ -539,6 +539,12 @@ abstract class AppLocalizations {
   /// **'Nie udało się wczytać pokoi.'**
   String get roomsLoadFailed;
 
+  /// No description provided for @roomsGroupInvites.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zaproszenia'**
+  String get roomsGroupInvites;
+
   /// No description provided for @roomsGroupUnread.
   ///
   /// In pl, this message translates to:
@@ -1522,6 +1528,18 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'Nowa wiadomość'**
   String get notificationHiddenContent;
+
+  /// No description provided for @notificationInvite.
+  ///
+  /// In pl, this message translates to:
+  /// **'{inviter} zaprasza do rozmowy'**
+  String notificationInvite(String inviter);
+
+  /// No description provided for @notificationInviteHidden.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nowe zaproszenie do rozmowy'**
+  String get notificationInviteHidden;
 
   /// No description provided for @notificationReply.
   ///
@@ -5584,6 +5602,18 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'Wyczyść wyszukiwanie'**
   String get catalogSearchClear;
+
+  /// No description provided for @catalogMyTeams.
+  ///
+  /// In pl, this message translates to:
+  /// **'Moje zespoły'**
+  String get catalogMyTeams;
+
+  /// No description provided for @catalogMyTeamsEmpty.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie należysz do żadnego zespołu.'**
+  String get catalogMyTeamsEmpty;
 
   /// No description provided for @catalogEmpty.
   ///

@@ -23,6 +23,16 @@ final class RoomSection {
       'RoomSection(${kind.name}: ${rooms.map((e) => e.rid).join(', ')})';
 }
 
+const _defaultSections = [
+  RoomSectionKind.unread,
+  RoomSectionKind.favorites,
+  RoomSectionKind.teams,
+  RoomSectionKind.discussions,
+  RoomSectionKind.channels,
+  RoomSectionKind.directMessages,
+  RoomSectionKind.conversations,
+];
+
 /// Jak lista pokoi ma być ułożona: preferencje użytkownika i ustawienia serwera.
 @immutable
 final class RoomListOrder {
@@ -31,7 +41,7 @@ final class RoomListOrder {
     this.groupByType = true,
     this.showUnread = false,
     this.showFavorites = true,
-    this.sectionsOrder = RoomSectionKind.values,
+    this.sectionsOrder = _defaultSections,
     this.useRealName = false,
     this.discussionsEnabled = true,
   });
@@ -64,6 +74,8 @@ final class RoomListOrder {
 
   /// Ulubione w osobnej sekcji.
   final bool showFavorites;
+
+  /// Kolejność sekcji; [RoomSectionKind.invites] i tak jest zawsze pierwsza.
   final List<RoomSectionKind> sectionsOrder;
   final bool useRealName;
   final bool discussionsEnabled;
@@ -127,9 +139,15 @@ bool _unreadForSection(RoomEntry room) =>
         room.subscription.unread > 0 ||
         room.subscription.unreadThreads.isNotEmpty);
 
-/// Sekcja, do której trafia pokój: pierwsza pasująca z kolejności oryginału (nieprzeczytane,
-/// ulubione, zespoły, dyskusje, kanały, rozmowy bezpośrednie, pozostałe).
+/// Sekcja, do której trafia pokój: zaproszenia, potem pierwsza pasująca z kolejności
+/// oryginału (nieprzeczytane, ulubione, zespoły, dyskusje, kanały, rozmowy bezpośrednie,
+/// pozostałe).
+///
+/// Web 9.1.2 nie ma osobnej sekcji zaproszeń (zaproszenie ma `unread: 1`, więc trafia do
+/// „Nieprzeczytanych”, jeśli są włączone). Osobna sekcja na górze nie pozwala przeoczyć
+/// zaproszenia, które czeka na decyzję. Nieznany status subskrypcji nic nie zmienia.
 RoomSectionKind sectionOf(RoomEntry room, RoomListOrder order) {
+  if (room.subscription.isInvite) return RoomSectionKind.invites;
   if (order.showUnread && _unreadForSection(room)) {
     return RoomSectionKind.unread;
   }
@@ -163,7 +181,10 @@ List<RoomSection> groupRooms(Iterable<RoomEntry> rooms, RoomListOrder order) {
     (buckets[sectionOf(room, order)] ??= []).add(room);
   }
   return [
-    for (final kind in order.sectionsOrder)
+    for (final kind in [
+      RoomSectionKind.invites,
+      ...order.sectionsOrder.where((k) => k != RoomSectionKind.invites),
+    ])
       if (buckets[kind] case final list? when list.isNotEmpty)
         RoomSection(
           kind,

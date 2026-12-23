@@ -19,7 +19,9 @@ import 'package:rc_ui/rc_ui.dart';
 /// Katalog (`/katalog`, SRCH-03, `DirectoryPage` oryginału): zakładki kanałów,
 /// użytkowników i zespołów, wyszukiwanie, sortowanie nagłówkiem kolumny i doczytywanie
 /// przy końcu listy. Kanał otwiera pokój (bez członkostwa: podgląd z „Dołącz”), osoba
-/// rozmowę bezpośrednią.
+/// rozmowę bezpośrednią. Dodatkowa zakładka „Moje zespoły” (TEAM-06, `teams.list`): web
+/// 9.1.2 nie ma osobnego widoku zespołów użytkownika (tylko grupę „Zespoły” na liście
+/// pokoi i zakładkę zespołów w katalogu, z publicznymi zespołami serwera).
 class CatalogPage extends StatelessWidget {
   const CatalogPage({this.toLocal = deviceLocalTime, super.key});
 
@@ -37,6 +39,7 @@ class CatalogPage extends StatelessWidget {
         rest: account.api,
         permissions: account.permissions,
         userRoles: account.session.me.roles,
+        teams: account.teams,
         // Domyślna zakładka z ustawień zapamiętanych przy otwarciu konta.
         settings: switch (account.data) {
           final SyncedAccount data => data.settings,
@@ -70,6 +73,12 @@ class _CatalogViewState extends State<_CatalogView> {
   void _setType(DirectoryType type) {
     _search.clear();
     final cubit = context.read<CatalogCubit>()..setType(type);
+    if (cubit.state.text.isNotEmpty) cubit.setText('');
+  }
+
+  void _showMyTeams() {
+    _search.clear();
+    final cubit = context.read<CatalogCubit>()..showMyTeams();
     if (cubit.state.text.isNotEmpty) cubit.setText('');
   }
 
@@ -147,7 +156,12 @@ class _CatalogViewState extends State<_CatalogView> {
               ),
               Padding(
                 padding: padding.copyWith(top: m.spacing(16)),
-                child: _Tabs(selected: state.type, onSelect: _setType),
+                child: _Tabs(
+                  selected: state.type,
+                  myTeams: state.myTeams,
+                  onSelect: _setType,
+                  onMyTeams: cubit.canListMyTeams ? _showMyTeams : null,
+                ),
               ),
               Padding(
                 padding: padding.copyWith(
@@ -200,9 +214,11 @@ class _CatalogViewState extends State<_CatalogView> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                failure == null
-                    ? l10n.catalogEmpty
-                    : failureMessage(l10n, failure),
+                failure != null
+                    ? failureMessage(l10n, failure)
+                    : state.myTeams && state.text.trim().isEmpty
+                    ? l10n.catalogMyTeamsEmpty
+                    : l10n.catalogEmpty,
                 textAlign: TextAlign.center,
                 style: t.p2.copyWith(color: c.fontSecondaryInfo),
               ),
@@ -316,19 +332,26 @@ enum _ColumnKind {
 /// Kolumna tabeli i pole sortowania; null, gdy serwer nie sortuje po niej.
 typedef _Column = (_ColumnKind kind, DirectorySortField? sort);
 
-/// Zakładki rodzaju katalogu (`Tabs` oryginału): podkreślona wybrana.
+/// Zakładki rodzaju katalogu (`Tabs` oryginału): podkreślona wybrana. Ostatnia, „Moje
+/// zespoły”, tylko gdy jest [onMyTeams].
 class _Tabs extends StatelessWidget {
-  const _Tabs({required this.selected, required this.onSelect});
+  const _Tabs({
+    required this.selected,
+    required this.myTeams,
+    required this.onSelect,
+    this.onMyTeams,
+  });
 
   final DirectoryType selected;
+  final bool myTeams;
   final ValueChanged<DirectoryType> onSelect;
+  final VoidCallback? onMyTeams;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final c = RcColors.of(context);
     final m = RcMetrics.of(context);
-    final t = RcTypography.of(context);
     return DecoratedBox(
       decoration: BoxDecoration(
         border: Border(
@@ -341,41 +364,60 @@ class _Tabs extends StatelessWidget {
         child: Wrap(
           children: [
             for (final type in DirectoryType.values)
-              RcTapTarget(
+              _Tab(
+                label: _typeLabel(l10n, type),
+                active: !myTeams && type == selected,
                 onTap: () => onSelect(type),
-                selected: type == selected,
-                semanticLabel: _typeLabel(l10n, type),
-                excludeVisualSemantics: true,
-                builder: (context, state) {
-                  final active = type == selected;
-                  return Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: m.spacing(12),
-                      vertical: m.spacing(8),
-                    ),
-                    decoration: BoxDecoration(
-                      color: state.hovered || state.focused
-                          ? c.surfaceHover
-                          : null,
-                      border: Border(
-                        bottom: BorderSide(
-                          color: active
-                              ? c.strokeHighlight
-                              : Colors.transparent,
-                          width: m.borderLarge,
-                        ),
-                      ),
-                    ),
-                    child: Text(
-                      _typeLabel(l10n, type),
-                      style: t.p2m.copyWith(
-                        color: active ? c.fontTitlesLabels : c.fontHint,
-                      ),
-                    ),
-                  );
-                },
+              ),
+            if (onMyTeams case final onMyTeams?)
+              _Tab(
+                label: l10n.catalogMyTeams,
+                active: myTeams,
+                onTap: onMyTeams,
               ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Tab extends StatelessWidget {
+  const _Tab({required this.label, required this.active, required this.onTap});
+
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = RcColors.of(context);
+    final m = RcMetrics.of(context);
+    final t = RcTypography.of(context);
+    return RcTapTarget(
+      onTap: onTap,
+      selected: active,
+      semanticLabel: label,
+      excludeVisualSemantics: true,
+      builder: (context, state) => Container(
+        padding: EdgeInsetsDirectional.symmetric(
+          horizontal: m.spacing(12),
+          vertical: m.spacing(8),
+        ),
+        decoration: BoxDecoration(
+          color: state.hovered || state.focused ? c.surfaceHover : null,
+          border: Border(
+            bottom: BorderSide(
+              color: active ? c.strokeHighlight : Colors.transparent,
+              width: m.borderLarge,
+            ),
+          ),
+        ),
+        child: Text(
+          label,
+          style: t.p2m.copyWith(
+            color: active ? c.fontTitlesLabels : c.fontHint,
+          ),
         ),
       ),
     );
