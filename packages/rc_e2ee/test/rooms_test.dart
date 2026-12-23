@@ -332,6 +332,31 @@ void main() {
     expect(await carol.decryptMessage(late), isA<E2eUndecryptable>());
   });
 
+  test('reset klucza bez klucza pokoju (czekam na klucz), jak w web', () async {
+    final (alice, _) = await readyClient(server, 'alice');
+    server.createRoom('r1', ['alice']);
+    await syncClient(alice, server, 'alice');
+    final oldKey = server.rooms['r1']!.e2eKeyId!;
+    server.addMember('r1', 'bob');
+    final (bob, _) = await readyClient(server, 'bob');
+    server.rooms['r1']!.waiting.clear(); // nikt nie odda klucza
+    await syncClient(bob, server, 'bob');
+    expect(bob.roomState('r1'), E2eRoomState.waitingKeys);
+
+    await bob.resetRoomKey('r1');
+    final newKey = server.rooms['r1']!.e2eKeyId!;
+    expect(newKey, isNot(oldKey));
+    expect(bob.roomState('r1'), E2eRoomState.ready);
+    final sent = await send(bob, 'r1', 'po resecie');
+    expect((sent['content']! as Json)['kid'], newKey);
+
+    // Alicja (miała klucz) czeka w kolejce i dostaje nowy od Boba.
+    expect(server.rooms['r1']!.waiting.keys, ['alice']);
+    await syncAll(server, {'alice': alice, 'bob': bob});
+    expect(alice.roomKeyId('r1'), newKey);
+    expect(await decryptedText(alice, sent), 'po resecie');
+  });
+
   test('rotacja bez uprawnienia: błąd, klucz bez zmian', () async {
     final (alice, _) = await readyClient(server, 'alice');
     server.createRoom('r1', ['alice']);

@@ -7079,6 +7079,54 @@ abstract class AppLocalizations {
   /// **'Serwer wymaga szyfrowania pokoi prywatnych.'**
   String get e2eeEnforced;
 
+  /// No description provided for @e2eeResetRoomKeyHint.
+  ///
+  /// In pl, this message translates to:
+  /// **'Jeśli nikt nie ma dostępu do zaszyfrowanych treści, możesz zamiast tego zresetować klucze szyfrowania.'**
+  String get e2eeResetRoomKeyHint;
+
+  /// No description provided for @e2eeResetRoomKeyTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zresetuj klucze szyfrowania'**
+  String get e2eeResetRoomKeyTitle;
+
+  /// No description provided for @e2eeResetRoomKeyDescription.
+  ///
+  /// In pl, this message translates to:
+  /// **'Reset kluczy zostawia szyfrowanie włączone, ale dostęp do wcześniej zaszyfrowanych treści może przepaść.'**
+  String get e2eeResetRoomKeyDescription;
+
+  /// No description provided for @e2eeResetRoomKeyButton.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zresetuj klucze szyfrowania pokoju'**
+  String get e2eeResetRoomKeyButton;
+
+  /// No description provided for @e2eeResetRoomKeyModalBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Reset kluczy zalecamy tylko wtedy, gdy żaden członek pokoju nie ma ważnego klucza, który przywróciłby dostęp do wcześniejszych treści. Wszyscy członkowie mogą stracić dostęp do wcześniej zaszyfrowanych treści. Zachowaj ostrożność.'**
+  String get e2eeResetRoomKeyModalBody;
+
+  /// No description provided for @e2eeResetRoomKeyIrreversible.
+  ///
+  /// In pl, this message translates to:
+  /// **'Tej operacji nie można cofnąć.'**
+  String get e2eeResetRoomKeyIrreversible;
+
+  /// No description provided for @e2eeResetRoomKeyDone.
+  ///
+  /// In pl, this message translates to:
+  /// **'Klucze szyfrowania zresetowane'**
+  String get e2eeResetRoomKeyDone;
+
+  /// No description provided for @e2eeResetRoomKeyFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się zresetować kluczy szyfrowania.'**
+  String get e2eeResetRoomKeyFailed;
+
   /// No description provided for @e2eMsgEncrypted.
   ///
   /// In pl, this message translates to:

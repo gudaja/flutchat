@@ -131,6 +131,19 @@ class FakeE2eeCubit extends Cubit<E2eeStatus> implements E2eeCubit {
   }
 
   @override
+  E2eRoomState? roomState(String rid) => roomStateNow[rid];
+
+  /// Następny reset klucza pokoju kończy się tym błędem.
+  Exception? resetRoomKeyError;
+
+  @override
+  Future<void> resetRoomKey(String rid) async {
+    calls.add('resetRoomKey:$rid');
+    if (resetRoomKeyError case final error?) throw error;
+    setRoom(rid, E2eRoomState.ready);
+  }
+
+  @override
   Future<void> requestRoomKey(String rid) async =>
       calls.add('requestRoomKey:$rid');
 

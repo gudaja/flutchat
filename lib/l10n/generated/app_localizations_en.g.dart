@@ -4204,6 +4204,33 @@ class AppLocalizationsEn extends AppLocalizations {
   String get e2eeEnforced => 'The server enforces encryption of private rooms.';
 
   @override
+  String get e2eeResetRoomKeyHint =>
+      'If no one is able to access the encrypted content you can reset encryption keys instead.';
+
+  @override
+  String get e2eeResetRoomKeyTitle => 'Reset encryption keys';
+
+  @override
+  String get e2eeResetRoomKeyDescription =>
+      'Resetting encryption keys will keep encryption enabled but access to previously encrypted content may be lost.';
+
+  @override
+  String get e2eeResetRoomKeyButton => 'Reset room encryption keys';
+
+  @override
+  String get e2eeResetRoomKeyModalBody =>
+      'Resetting encryption keys is only recommended if no room member has a valid key to regain access to the previously encrypted content. All members may lose access to previously encrypted content. Proceed with caution.';
+
+  @override
+  String get e2eeResetRoomKeyIrreversible => 'This action cannot be undone.';
+
+  @override
+  String get e2eeResetRoomKeyDone => 'Encryption keys reset';
+
+  @override
+  String get e2eeResetRoomKeyFailed => 'Encryption keys reset failed.';
+
+  @override
   String get e2eMsgEncrypted => 'End-to-end encrypted';
 
   @override

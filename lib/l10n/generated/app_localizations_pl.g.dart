@@ -4252,6 +4252,34 @@ class AppLocalizationsPl extends AppLocalizations {
   String get e2eeEnforced => 'Serwer wymaga szyfrowania pokoi prywatnych.';
 
   @override
+  String get e2eeResetRoomKeyHint =>
+      'Jeśli nikt nie ma dostępu do zaszyfrowanych treści, możesz zamiast tego zresetować klucze szyfrowania.';
+
+  @override
+  String get e2eeResetRoomKeyTitle => 'Zresetuj klucze szyfrowania';
+
+  @override
+  String get e2eeResetRoomKeyDescription =>
+      'Reset kluczy zostawia szyfrowanie włączone, ale dostęp do wcześniej zaszyfrowanych treści może przepaść.';
+
+  @override
+  String get e2eeResetRoomKeyButton => 'Zresetuj klucze szyfrowania pokoju';
+
+  @override
+  String get e2eeResetRoomKeyModalBody =>
+      'Reset kluczy zalecamy tylko wtedy, gdy żaden członek pokoju nie ma ważnego klucza, który przywróciłby dostęp do wcześniejszych treści. Wszyscy członkowie mogą stracić dostęp do wcześniej zaszyfrowanych treści. Zachowaj ostrożność.';
+
+  @override
+  String get e2eeResetRoomKeyIrreversible => 'Tej operacji nie można cofnąć.';
+
+  @override
+  String get e2eeResetRoomKeyDone => 'Klucze szyfrowania zresetowane';
+
+  @override
+  String get e2eeResetRoomKeyFailed =>
+      'Nie udało się zresetować kluczy szyfrowania.';
+
+  @override
   String get e2eMsgEncrypted => 'Zaszyfrowana end-to-end';
 
   @override

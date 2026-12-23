@@ -179,6 +179,14 @@ class E2eeCubit extends Cubit<E2eeStatus> {
   Future<void> setRoomEncrypted(String rid, {required bool encrypted}) =>
       _client.setRoomEncrypted(rid, encrypted: encrypted);
 
+  /// Bieżący stan klucza pokoju [rid] (null: pokój nieznany klientowi albo nieszyfrowany).
+  E2eRoomState? roomState(String rid) => _client.roomState(rid);
+
+  /// Nowy klucz pokoju [rid] (`e2e.resetRoomKey`, NAP-25); pozostali członkowie z kluczem
+  /// dostaną go z kolejki serwera. Rzuca [RcException] (np. brak uprawnień) albo
+  /// [E2eNotReadyException].
+  Future<void> resetRoomKey(String rid) => _client.resetRoomKey(rid);
+
   /// Prosi pozostałych członków o klucz pokoju [rid] (stan [E2eRoomState.waitingKeys]).
   /// Bez klucza pokoju albo połączenia nic nie robi.
   Future<void> requestRoomKey(String rid) async {
