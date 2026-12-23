@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_ui/rc_ui.dart';
 
+import '../../helpers/media_fakes.dart';
 import 'harness.dart';
 
 /// Odtwarzacz w pamięci: zapisuje wywołania, stan ustawia test.
@@ -101,6 +102,12 @@ void main() {
 
   Finder play(String name) => find.bySemanticsLabel('Odtwórz $name');
 
+  /// Plik [name] na serwerze testowym (z przekierowaniem do [redirectedTo]).
+  void serve(String name, {Uri? redirectedTo}) => h.media.serve(
+    Uri.parse('https://chat.example.com/file-upload/A$name/$name'),
+    FakeMedia([1], contentType: 'audio/ogg', redirectedTo: redirectedTo),
+  );
+
   testWidgets('bez odtwarzacza na platformie dźwięk to karta pliku', (
     tester,
   ) async {
@@ -113,9 +120,11 @@ void main() {
   testWidgets('plik pobiera się dopiero po Odtwórz, z ciasteczkiem sesji', (
     tester,
   ) async {
+    serve('a.ogg');
     await h.pump(tester, message(attachments: [_audio('a.ogg')]));
     expect(find.byType(MessageMediaPlayer), findsOneWidget);
     expect(log, isEmpty);
+    expect(h.media.requests, isEmpty);
 
     await tester.tap(play('a.ogg'));
     await tester.pump();
@@ -130,6 +139,27 @@ void main() {
     await tester.tap(play('a.ogg'));
     await tester.pump();
     expect(log, ['open /file-upload/Aa.ogg/a.ogg', 'pause', 'play']);
+  });
+
+  testWidgets('przekierowanie do obcego hosta: odtwarzacz bez ciasteczka', (
+    tester,
+  ) async {
+    // Odtwarzacz sam idzie za przekierowaniem i wysyła nagłówki do każdego hosta, więc
+    // dostaje od razu adres celu, a ciasteczko tylko, gdy cel jest serwerem.
+    final s3 = Uri.parse('https://s3.obcy.pl/bucket/a.ogg?sig=1');
+    serve('a.ogg', redirectedTo: s3);
+    await h.pump(tester, message(attachments: [_audio('a.ogg')]));
+    await tester.tap(play('a.ogg'));
+    await tester.pump();
+    expect(log, ['open /bucket/a.ogg']);
+    expect(players.single.headers, isEmpty);
+  });
+
+  testWidgets('plik niedostępny: odtwarzacz bez ciasteczka', (tester) async {
+    await h.pump(tester, message(attachments: [_audio('a.ogg')]));
+    await tester.tap(play('a.ogg'));
+    await tester.pump();
+    expect(players.single.headers, isEmpty);
   });
 
   testWidgets('naraz gra jeden: drugi wstrzymuje pierwszy', (tester) async {

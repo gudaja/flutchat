@@ -9,6 +9,7 @@ final class MediaResponse {
     this.contentType,
     this.length,
     this.fileName,
+    this.url,
   });
 
   /// Treść; można ją czytać tylko raz. Błąd w trakcie czytania to [RcException].
@@ -22,6 +23,9 @@ final class MediaResponse {
 
   /// Nazwa z nagłówka `Content-Disposition`; null, gdy jej nie ma.
   final String? fileName;
+
+  /// Adres, spod którego przyszła treść (po przekierowaniach, bez tokenu); null, gdy nieznany.
+  final Uri? url;
 }
 
 /// Pobieranie plików, awatarów i obrazków emoji z serwera.

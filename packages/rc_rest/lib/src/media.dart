@@ -271,6 +271,7 @@ final class DioMediaClient implements RcMediaClient {
         fileName: contentDispositionFileName(
           response.headers.value('content-disposition'),
         ),
+        url: current,
       );
     }
     throw RcApiException('GET ${url.path}: za dużo przekierowań');

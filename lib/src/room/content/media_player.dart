@@ -10,6 +10,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
+import 'package:rc_core/rc_core.dart';
 import 'package:rc_ui/rc_ui.dart';
 
 /// Stan odtwarzania pliku z wiadomości.
@@ -204,7 +205,8 @@ String playbackTimeText(Duration time) {
 /// Odtwarzacz dźwięku albo wideo z wiadomości (MED-04, MED-05): odtwórz i wstrzymaj, pasek
 /// przewijania, czas i prędkość. Plik zaczyna się pobierać dopiero po pierwszym
 /// „Odtwórz”; naraz gra tylko jeden odtwarzacz. Dane logowania idą w nagłówku (w
-/// przeglądarce, która nagłówków nie przyjmie, w adresie) i tylko do serwera.
+/// przeglądarce, która nagłówków nie przyjmie, w adresie) i tylko do serwera, także po
+/// przekierowaniu.
 class MessageMediaPlayer extends StatefulWidget {
   const MessageMediaPlayer({
     required this.media,
@@ -263,16 +265,36 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
     if (create == null || url == null) return;
     final playback = create(video: widget.video);
     setState(() => _playback = playback);
-    final urls = widget.media.urls;
-    final session = widget.media.session;
-    final trusted = urls.isTrusted(url);
-    await playback.open(
-      kIsWeb ? urls.withCredentials(url, session) : url,
-      headers: {
-        if (trusted && !kIsWeb)
-          'Cookie': 'rc_uid=${session.userId}; rc_token=${session.authToken}',
-      },
-    );
+    final (target, headers) = await _source(url);
+    if (!mounted) return;
+    await playback.open(target, headers: headers);
+  }
+
+  /// Adres i nagłówki dla odtwarzacza. Poza przeglądarką odtwarzacz sam idzie za
+  /// przekierowaniami i wysyła nagłówki do każdego hosta (np. podpisany adres S3), więc
+  /// przekierowania przechodzi wcześniej klient plików konta, a ciasteczko sesji dostaje
+  /// tylko serwer docelowy. Plik niedostępny: bez ciasteczka (odtwarzacz pokaże błąd).
+  Future<(Uri, Map<String, String>)> _source(Uri url) async {
+    final media = widget.media;
+    final urls = media.urls;
+    final session = media.session;
+    if (kIsWeb) {
+      return (urls.withCredentials(url, session), const <String, String>{});
+    }
+    try {
+      final response = await media.client.open(url);
+      unawaited(response.body.listen(null).cancel());
+      final target = response.url ?? url;
+      return (
+        target,
+        {
+          if (urls.isTrusted(target))
+            'Cookie': 'rc_uid=${session.userId}; rc_token=${session.authToken}',
+        },
+      );
+    } on RcException {
+      return (url, const <String, String>{});
+    }
   }
 
   @override

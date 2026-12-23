@@ -302,6 +302,7 @@ void main() {
         });
         final response = await media.open(urls.file('/file-upload/F/a.png')!);
         expect(await response.body.expand((c) => c).toList(), [9]);
+        expect(response.url.toString(), 'https://firma.pl/chat/inny.png');
         expect(adapter.requests.map((r) => r.uri.host), [
           'firma.pl',
           's3.obcy.pl',
