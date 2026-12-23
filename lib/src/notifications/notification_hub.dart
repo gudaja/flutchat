@@ -71,8 +71,11 @@ class NotificationHub {
       _platform.checkPermission,
       NotificationPermission.unavailable,
     );
-    final launch = await _guard(_platform.launchResponse, null);
-    if (launch != null) _route(launch);
+    final launch = await _guard(
+      _platform.launchResponses,
+      const <NotificationResponse>[],
+    );
+    launch.forEach(_route);
   }
 
   /// Prosi o zgodę. Tam, gdzie wolno to zrobić tylko po działaniu użytkownika (przeglądarka),

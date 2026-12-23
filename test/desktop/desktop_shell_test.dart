@@ -1,0 +1,352 @@
+import 'dart:ui';
+
+import 'package:flutchat/src/desktop/desktop_ports.dart';
+import 'package:flutchat/src/desktop/desktop_shell.dart';
+import 'package:flutchat/src/desktop/tray_icon_painter.dart';
+import 'package:flutchat/src/desktop/window_placement.dart';
+import 'package:flutchat/src/notifications/notification_texts.dart';
+import 'package:flutchat/src/notifications/unread_badge.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart' show TextStyle;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:rc_core/rc_core.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../helpers/desktop_fakes.dart';
+
+final _texts = NotificationTexts.polish;
+
+// Kolory atrapy motywu; rysowanie ikony w tych testach jest podmienione.
+const _style = TrayIconStyle(
+  foreground: Color.from(alpha: 1, red: 0, green: 0, blue: 0),
+  badgeBackground: Color.from(alpha: 1, red: 1, green: 0, blue: 0),
+  badgeForeground: Color.from(alpha: 1, red: 1, green: 1, blue: 1),
+  label: TextStyle(),
+);
+
+final class _Harness {
+  _Harness({
+    this.trayAvailable = true,
+    bool trayAccepts = true,
+    bool closeToTray = false,
+  }) : tray = FakeShellTray(accepts: trayAccepts),
+       closeToTray = ValueNotifier(closeToTray);
+
+  final bool trayAvailable;
+  final screens = const [Size(1920, 1080)];
+  final window = FakeShellWindow();
+  final FakeShellTray tray;
+  final attention = FakeShellAttention();
+  final ValueNotifier<bool> closeToTray;
+  final unread = ValueNotifier(UnreadSummary.none);
+  final presence = ValueNotifier<UserPresence?>(UserPresence.online);
+  final statuses = <UserPresence>[];
+  final rendered = <UnreadSummary>[];
+  int quits = 0;
+  late WindowPlacementStore store;
+  late DesktopShell shell;
+
+  Future<void> start({Map<String, Object> prefs = const {}}) async {
+    SharedPreferences.setMockInitialValues(prefs);
+    store = WindowPlacementStore(await SharedPreferences.getInstance());
+    shell = DesktopShell(
+      window: window,
+      tray: tray,
+      attention: attention,
+      placements: store,
+      closeToTray: closeToTray,
+      unread: unread,
+      style: _style,
+      trayAvailable: () async => trayAvailable,
+      presence: presence,
+      onStatusSelected: statuses.add,
+      onQuit: () async => quits++,
+      screens: () => screens,
+      minimumSize: const Size(360, 480),
+      saveDelay: const Duration(milliseconds: 10),
+      renderIcon: (u, s) async {
+        rendered.add(u);
+        return Uint8List.fromList([u.count]);
+      },
+    );
+    await shell.start();
+  }
+}
+
+String _saved(WindowPlacement p) =>
+    '{"x":${p.bounds.left},"y":${p.bounds.top},'
+    '"w":${p.bounds.width},"h":${p.bounds.height},"max":${p.maximized}}';
+
+void main() {
+  group('położenie okna', () {
+    test('przywraca zapisane położenie, rozmiar i maksymalizację', () async {
+      final h = _Harness();
+      await h.start(
+        prefs: {
+          'okno.polozenie': _saved(
+            const WindowPlacement(
+              Rect.fromLTWH(100, 50, 1000, 700),
+              maximized: true,
+            ),
+          ),
+        },
+      );
+      expect(h.window.bounds, const Rect.fromLTWH(100, 50, 1000, 700));
+      expect(h.window.isMaximized, isTrue);
+      expect(h.window.centered, 0);
+    });
+
+    test(
+      'okno poza ekranami (odłączony monitor): rozmiar zostaje, okno na środku',
+      () async {
+        final h = _Harness();
+        await h.start(
+          prefs: {
+            'okno.polozenie': _saved(
+              const WindowPlacement(Rect.fromLTWH(4000, 100, 900, 600)),
+            ),
+          },
+        );
+        expect(h.window.bounds!.size, const Size(900, 600));
+        expect(h.window.centered, 1);
+      },
+    );
+
+    test('bez zapisu okno zostaje takie, jak je otworzył system', () async {
+      final h = _Harness();
+      await h.start();
+      expect(h.window.bounds, const Rect.fromLTWH(10, 10, 800, 600));
+    });
+
+    test(
+      'zapisuje po przesunięciu (z opóźnieniem) i przy zamknięciu',
+      () async {
+        final h = _Harness();
+        await h.start();
+        h.window.bounds = const Rect.fromLTWH(30, 40, 900, 650);
+        h.window.emit(const ShellWindowChanged());
+        expect(h.store.read(), isNull);
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+        expect(
+          h.store.read(),
+          const WindowPlacement(Rect.fromLTWH(30, 40, 900, 650)),
+        );
+
+        h.window.bounds = const Rect.fromLTWH(0, 0, 1920, 1080);
+        h.window.isMaximized = true;
+        h.window.requestClose();
+        expect(
+          h.store.read(),
+          const WindowPlacement(
+            Rect.fromLTWH(30, 40, 900, 650),
+            maximized: true,
+          ),
+          reason: 'po maksymalizacji zostaje rozmiar sprzed niej',
+        );
+      },
+    );
+  });
+
+  group('zamykanie', () {
+    test('domyślnie zamknięcie zamyka okno', () async {
+      final h = _Harness();
+      await h.start();
+      expect(h.window.requestClose(), isFalse);
+      expect(h.window.destroyed, isTrue);
+    });
+
+    test('z opcją: chowa do zasobnika', () async {
+      final h = _Harness(closeToTray: true);
+      await h.start();
+      expect(h.window.requestClose(), isTrue);
+      expect(h.window.isVisible, isFalse);
+      expect(h.tray.labels.first, _texts.trayShow);
+    });
+
+    test('z opcją, ale bez zasobnika: okno zamyka się normalnie', () async {
+      final h = _Harness(closeToTray: true, trayAvailable: false);
+      await h.start();
+      expect(h.shell.hasTray, isFalse);
+      expect(h.window.requestClose(), isFalse);
+    });
+
+    test('system nie przyjął ikony: jak bez zasobnika', () async {
+      final h = _Harness(closeToTray: true, trayAccepts: false);
+      await h.start();
+      expect(h.shell.hasTray, isFalse);
+      expect(h.window.requestClose(), isFalse);
+    });
+
+    test('Zakończ z menu: koniec mimo zamykania do zasobnika', () async {
+      final h = _Harness(closeToTray: true);
+      await h.start();
+      h.tray.action(_texts.trayQuit).onSelected();
+      await pumpEventQueue();
+      expect(h.quits, 1);
+      expect(h.window.destroyed, isTrue);
+      expect(h.tray.disposed, isTrue);
+      expect(h.window.listenerCount, 0);
+    });
+  });
+
+  group('zasobnik', () {
+    test('menu: pokaż/ukryj, status, zakończ', () async {
+      final h = _Harness();
+      await h.start();
+      expect(h.tray.labels, [
+        _texts.trayHide,
+        '—',
+        '${_texts.trayStatus}…',
+        '—',
+        _texts.trayQuit,
+      ]);
+      expect(h.tray.action(_texts.statusOnline).checked, isTrue);
+      expect(h.tray.action(_texts.statusBusy).checked, isFalse);
+    });
+
+    test('wybór statusu i odświeżenie zaznaczenia', () async {
+      final h = _Harness();
+      await h.start();
+      h.tray.action(_texts.statusBusy).onSelected();
+      expect(h.statuses, [UserPresence.busy]);
+      h.presence.value = UserPresence.busy;
+      expect(h.tray.action(_texts.statusBusy).checked, isTrue);
+      expect(h.tray.action(_texts.statusOnline).checked, isFalse);
+    });
+
+    test('ukryj i pokaż z menu', () async {
+      final h = _Harness();
+      await h.start();
+      h.tray.action(_texts.trayHide).onSelected();
+      expect(h.window.isVisible, isFalse);
+      h.tray.action(_texts.trayShow).onSelected();
+      expect(h.window.isVisible, isTrue);
+    });
+
+    test('kliknięcie ikony: schowane okno wraca, aktywne się chowa', () async {
+      final h = _Harness();
+      await h.start();
+      h.tray.onClick!();
+      expect(h.window.isVisible, isFalse);
+      h.tray.onClick!();
+      expect(h.window.isVisible, isTrue);
+      h.window.isFocused = false;
+      h.tray.onClick!();
+      expect(
+        h.window.isVisible,
+        isTrue,
+        reason: 'okno pod innymi wychodzi na wierzch',
+      );
+      expect(h.window.isFocused, isTrue);
+    });
+
+    test('ikona i podpowiedź ze stanem nieprzeczytanych', () async {
+      final h = _Harness();
+      await h.start();
+      expect(h.tray.lastTooltip, _texts.appName);
+      h.unread.value = const UnreadSummary(count: 3, alert: true);
+      await pumpEventQueue();
+      expect(h.rendered.last, const UnreadSummary(count: 3, alert: true));
+      expect(h.tray.lastIcon, [3]);
+      expect(
+        h.tray.lastTooltip,
+        '${_texts.appName}: ${_texts.trayUnread('3')}',
+      );
+      h.unread.value = UnreadSummary.none;
+      await pumpEventQueue();
+      expect(h.tray.lastTooltip, _texts.appName);
+    });
+  });
+
+  group('zwrócenie uwagi', () {
+    test('tylko gdy okno nie jest aktywne; fokus je kończy', () async {
+      final h = _Harness();
+      await h.start();
+      await h.shell.drawAttention();
+      expect(h.attention.requested, 0);
+      h.window.isFocused = false;
+      await h.shell.drawAttention();
+      expect(h.attention.requested, 1);
+      h.window.emit(const ShellWindowFocused());
+      expect(h.attention.stopped, 1);
+    });
+  });
+
+  group('WindowPlacement.fit', () {
+    const screens = [Size(1920, 1080), Size(1280, 1024)];
+    final rows = <(String, Rect, bool, Size)>[
+      (
+        'mieści się',
+        const Rect.fromLTWH(100, 100, 800, 600),
+        true,
+        const Size(800, 600),
+      ),
+      (
+        'na drugim ekranie',
+        const Rect.fromLTWH(2000, 100, 800, 600),
+        true,
+        const Size(800, 600),
+      ),
+      (
+        'za mały: minimum',
+        const Rect.fromLTWH(100, 100, 100, 100),
+        true,
+        const Size(360, 480),
+      ),
+      (
+        'za duży: największy ekran',
+        const Rect.fromLTWH(0, 0, 5000, 3000),
+        true,
+        const Size(1920, 1080),
+      ),
+      (
+        'w prawo poza ekrany',
+        const Rect.fromLTWH(3190, 100, 800, 600),
+        false,
+        const Size(800, 600),
+      ),
+      (
+        'w lewo poza ekrany',
+        const Rect.fromLTWH(-900, 100, 800, 600),
+        false,
+        const Size(800, 600),
+      ),
+      (
+        'pasek tytułu nad ekranem',
+        const Rect.fromLTWH(100, -300, 800, 600),
+        false,
+        const Size(800, 600),
+      ),
+      (
+        'pod ekranem',
+        const Rect.fromLTWH(100, 1070, 800, 600),
+        false,
+        const Size(800, 600),
+      ),
+    ];
+    for (final (name, rect, keeps, size) in rows) {
+      test(name, () {
+        final fitted = WindowPlacement(rect)
+            .fit(screens, minimumSize: const Size(360, 480));
+        expect(fitted.keepsPosition, keeps);
+        expect(fitted.bounds.size, size);
+        if (keeps) expect(fitted.bounds.topLeft, rect.topLeft);
+      });
+    }
+
+    test('uszkodzony zapis', () {
+      expect(WindowPlacement.fromJson({'x': 1}), isNull);
+      expect(
+        WindowPlacement.fromJson({'x': 0, 'y': 0, 'w': -5, 'h': 10}),
+        isNull,
+      );
+      expect(WindowPlacement.fromJson('x'), isNull);
+    });
+
+    test('magazyn: zły tekst to brak zapisu', () async {
+      SharedPreferences.setMockInitialValues({'okno.polozenie': '{zepsute'});
+      final store = WindowPlacementStore(await SharedPreferences.getInstance());
+      expect(store.read(), isNull);
+    });
+  });
+}

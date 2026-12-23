@@ -9,6 +9,12 @@ FlutterWindow::FlutterWindow(const flutter::DartProject& project)
 
 FlutterWindow::~FlutterWindow() {}
 
+UINT FlutterWindow::ActivateMessage() {
+  static const UINT message =
+      ::RegisterWindowMessageW(L"io.github.gudaja.flutchat.activate");
+  return message;
+}
+
 bool FlutterWindow::OnCreate() {
   if (!Win32Window::OnCreate()) {
     return false;
@@ -59,6 +65,13 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     if (result) {
       return *result;
     }
+  }
+
+  // Druga kopia aplikacji: pokaż to okno (main.cpp).
+  if (message == ActivateMessage()) {
+    ::ShowWindow(hwnd, ::IsIconic(hwnd) ? SW_RESTORE : SW_SHOW);
+    ::SetForegroundWindow(hwnd);
+    return 0;
   }
 
   switch (message) {

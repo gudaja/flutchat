@@ -1,0 +1,217 @@
+import 'dart:async';
+
+import 'package:flutchat/src/desktop/desktop_ports.dart';
+import 'package:flutchat/src/desktop/tray_icon_painter.dart';
+import 'package:flutchat/src/desktop/window_placement.dart';
+import 'package:flutchat/src/notifications/notification_texts.dart';
+import 'package:flutchat/src/notifications/unread_badge.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart';
+import 'package:rc_core/rc_core.dart';
+
+/// Okno i zasobnik aplikacji na Linuksie, Windows i macOS: przywracanie położenia i rozmiaru
+/// okna, ikona w zasobniku ze stanem nieprzeczytanych i menu (status, pokaż/ukryj, zakończ),
+/// zamykanie do zasobnika (opcja; bez zasobnika okno zamyka się normalnie) i zwracanie uwagi.
+class DesktopShell {
+  DesktopShell({
+    required this._window,
+    required this._tray,
+    required this._attention,
+    required this._placements,
+    required this._closeToTray,
+    required this._unread,
+    required this._style,
+    required this._trayAvailable,
+    NotificationTexts? texts,
+    this._presence,
+    this._onStatusSelected,
+    this._onQuit,
+    this._screens = logicalScreenSizes,
+    this._minimumSize = Size.zero,
+    this._saveDelay = const Duration(milliseconds: 500),
+    this._renderIcon = _render,
+  }) : _texts = texts ?? NotificationTexts.polish;
+
+  static Future<Uint8List> _render(UnreadSummary u, TrayIconStyle s) =>
+      renderTrayIcon(u, s);
+
+  final ShellWindow _window;
+  final ShellTray _tray;
+  final ShellAttention _attention;
+  final WindowPlacementStore _placements;
+  final ValueListenable<bool> _closeToTray;
+  final ValueListenable<UnreadSummary> _unread;
+  TrayIconStyle _style;
+  final Future<bool> Function() _trayAvailable;
+  NotificationTexts _texts;
+  final ValueListenable<UserPresence?>? _presence;
+  final void Function(UserPresence presence)? _onStatusSelected;
+  final Future<void> Function()? _onQuit;
+  final List<Size> Function() _screens;
+  final Size _minimumSize;
+  final Duration _saveDelay;
+  final Future<Uint8List> Function(UnreadSummary, TrayIconStyle) _renderIcon;
+
+  bool _hasTray = false;
+  bool _quitting = false;
+  Timer? _saveTimer;
+  Rect? _lastNormalBounds;
+  int _iconVersion = 0;
+
+  /// Czy ikona w zasobniku działa (a więc czy zamykanie do niego jest możliwe).
+  bool get hasTray => _hasTray;
+
+  /// Przywraca położenie okna i tworzy ikonę w zasobniku. Wołać raz, przed pokazaniem okna
+  /// albo zaraz po starcie.
+  Future<void> start() async {
+    _restorePlacement();
+    _window.addListener(_onWindowEvent);
+    if (await _trayAvailable() && _tray.create(onClick: toggleWindow)) {
+      _hasTray = true;
+      _unread.addListener(_updateTray);
+      _presence?.addListener(_updateMenu);
+      _updateMenu();
+      await _updateTray();
+    }
+  }
+
+  void _restorePlacement() {
+    final saved = _placements.read();
+    if (saved == null) return;
+    final placement = saved.fit(_screens(), minimumSize: _minimumSize);
+    _window.bounds = placement.bounds;
+    if (!placement.keepsPosition) _window.center();
+    _lastNormalBounds = _window.bounds;
+    if (placement.maximized) _window.maximize();
+  }
+
+  void _onWindowEvent(ShellWindowEvent event) {
+    switch (event) {
+      case ShellWindowChanged():
+        _saveTimer?.cancel();
+        _saveTimer = Timer(_saveDelay, savePlacement);
+      case ShellWindowFocused():
+        unawaited(_attention.stopAttention());
+      case ShellWindowCloseRequested(:final cancel):
+        if (_quitting) return;
+        if (_hasTray && _closeToTray.value) {
+          cancel();
+          hideWindow();
+        } else {
+          // Zwykłe zamknięcie: zapisujemy położenie, zanim okno zniknie.
+          savePlacement();
+        }
+    }
+  }
+
+  /// Zapisuje bieżące położenie (rozmiar sprzed maksymalizacji zostaje zapamiętany).
+  void savePlacement() {
+    _saveTimer?.cancel();
+    final maximized = _window.isMaximized;
+    final bounds = _window.bounds;
+    if (!maximized && bounds != null) _lastNormalBounds = bounds;
+    final normal = _lastNormalBounds ?? bounds;
+    if (normal == null) return;
+    unawaited(_placements.write(WindowPlacement(normal, maximized: maximized)));
+  }
+
+  void showWindow() {
+    _window.show();
+    _updateMenu();
+  }
+
+  void hideWindow() {
+    savePlacement();
+    _window.hide();
+    _updateMenu();
+  }
+
+  /// Kliknięcie ikony: pokazuje schowane albo nieaktywne okno, chowa okno na wierzchu.
+  void toggleWindow() {
+    if (_window.isVisible && _window.isFocused) {
+      hideWindow();
+    } else {
+      showWindow();
+    }
+  }
+
+  /// Zwraca uwagę na okno (wzmianka, rozmowa bezpośrednia), gdy nie jest aktywne.
+  Future<void> drawAttention() async {
+    if (_window.isVisible && _window.isFocused) return;
+    await _attention.requestAttention();
+  }
+
+  /// Zmiana języka albo motywu.
+  void update({NotificationTexts? texts, TrayIconStyle? style}) {
+    if (texts != null) _texts = texts;
+    if (style != null) _style = style;
+    if (!_hasTray) return;
+    _updateMenu();
+    unawaited(_updateTray());
+  }
+
+  /// Kończy aplikację: zapisuje okno, usuwa ikonę i zamyka okno mimo zamykania do zasobnika.
+  Future<void> quit() async {
+    if (_quitting) return;
+    _quitting = true;
+    savePlacement();
+    await _onQuit?.call();
+    dispose();
+    _window.destroy();
+  }
+
+  Future<void> _updateTray() async {
+    if (!_hasTray) return;
+    final unread = _unread.value;
+    final version = ++_iconVersion;
+    final png = await _renderIcon(unread, _style);
+    // Starsze rysowanie, które skończyło się później, nie nadpisuje nowszego.
+    if (version != _iconVersion || !_hasTray) return;
+    _tray
+      ..icon = png
+      ..tooltip = unread.isEmpty
+          ? _texts.appName
+          : '${_texts.appName}: ${_texts.trayUnread(unread.label)}';
+  }
+
+  void _updateMenu() {
+    if (!_hasTray) return;
+    final presence = _presence?.value;
+    final onStatus = _onStatusSelected;
+    _tray.menu = [
+      TrayMenuAction(
+        _window.isVisible ? _texts.trayHide : _texts.trayShow,
+        () => _window.isVisible ? hideWindow() : showWindow(),
+      ),
+      if (onStatus != null) ...[
+        const TrayMenuSeparator(),
+        TrayMenuSubmenu(_texts.trayStatus, [
+          for (final value in const [
+            UserPresence.online,
+            UserPresence.away,
+            UserPresence.busy,
+            UserPresence.offline,
+          ])
+            TrayMenuAction(
+              _texts.status(value),
+              () => onStatus(value),
+              checked: value == presence,
+            ),
+        ]),
+      ],
+      const TrayMenuSeparator(),
+      TrayMenuAction(_texts.trayQuit, () => unawaited(quit())),
+    ];
+  }
+
+  void dispose() {
+    _saveTimer?.cancel();
+    _window.removeListener(_onWindowEvent);
+    if (_hasTray) {
+      _unread.removeListener(_updateTray);
+      _presence?.removeListener(_updateMenu);
+      _tray.dispose();
+      _hasTray = false;
+    }
+  }
+}

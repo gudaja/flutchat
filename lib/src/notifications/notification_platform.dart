@@ -193,6 +193,7 @@ abstract interface class NotificationPlatform {
   /// Kliknięcia i odpowiedzi, gdy aplikacja działa.
   Stream<NotificationResponse> get responses;
 
-  /// Kliknięcie, które uruchomiło aplikację; null, gdy start był zwykły.
-  Future<NotificationResponse?> launchResponse();
+  /// Kliknięcie, które uruchomiło aplikację, i odpowiedzi zapisane, gdy aplikacja nie
+  /// działała; pusta lista przy zwykłym starcie.
+  Future<List<NotificationResponse>> launchResponses();
 }

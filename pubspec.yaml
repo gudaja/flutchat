@@ -52,3 +52,5 @@ flutter:
   uses-material-design: true
   assets:
     - packages/rc_core/src/emoji/LICENSE-emojibase.txt
+    # Nakładki licznika na pasku zadań Windows (lib/src/notifications/app_badge_io.dart).
+    - assets/badge/

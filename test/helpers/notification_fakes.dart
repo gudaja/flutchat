@@ -85,7 +85,7 @@ class FakeNotificationPlatform implements NotificationPlatform {
   Stream<NotificationResponse> get responses => _responses.stream;
 
   @override
-  Future<NotificationResponse?> launchResponse() async => launch;
+  Future<List<NotificationResponse>> launchResponses() async => [?launch];
 }
 
 /// Zapisuje zagrane dźwięki.
