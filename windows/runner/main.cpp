@@ -2,8 +2,30 @@
 #include <flutter/flutter_view_controller.h>
 #include <windows.h>
 
+#include <cstdlib>
+#include <cwchar>
+
 #include "flutter_window.h"
 #include "utils.h"
+
+namespace {
+
+// Jedna uruchomiona kopia. Wersja debug pozwala na wiele kopii (uruchomienia
+// deweloperskie i testowe); FLUTCHAT_SINGLE_INSTANCE=1 włącza, =0 wyłącza to
+// zachowanie w każdej wersji.
+bool SingleInstance() {
+  wchar_t value[8] = {};
+  const DWORD length =
+      ::GetEnvironmentVariableW(L"FLUTCHAT_SINGLE_INSTANCE", value, 8);
+  if (length > 0 && length < 8) return std::wcscmp(value, L"0") != 0;
+#ifdef _DEBUG
+  return false;
+#else
+  return true;
+#endif
+}
+
+}  // namespace
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command) {
@@ -11,6 +33,17 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   // new console when running with a debugger.
   if (!::AttachConsole(ATTACH_PARENT_PROCESS) && ::IsDebuggerPresent()) {
     CreateAndAttachConsole();
+  }
+
+  // Druga kopia prosi pierwszą o pokazanie okna (także schowanego do
+  // zasobnika) i kończy pracę. Mutex zwalnia system przy końcu procesu.
+  if (SingleInstance()) {
+    ::CreateMutexW(nullptr, TRUE, L"Local\\io.github.gudaja.flutchat");
+    if (::GetLastError() == ERROR_ALREADY_EXISTS) {
+      ::AllowSetForegroundWindow(ASFW_ANY);
+      ::PostMessageW(HWND_BROADCAST, FlutterWindow::ActivateMessage(), 0, 0);
+      return EXIT_SUCCESS;
+    }
   }
 
   // Initialize COM, so that it is available for use in the library and/or

@@ -15,6 +15,9 @@ class FlutterWindow : public Win32Window {
   explicit FlutterWindow(const flutter::DartProject& project);
   virtual ~FlutterWindow();
 
+  // Komunikat, którym druga kopia aplikacji prosi o pokazanie okna.
+  static UINT ActivateMessage();
+
  protected:
   // Win32Window:
   bool OnCreate() override;

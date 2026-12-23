@@ -2,11 +2,16 @@
 
 #include <flutter_linux/flutter_linux.h>
 
+#include <cstdlib>
+#include <cstring>
+
 #include "flutter/generated_plugin_registrant.h"
 
 struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
+  GtkWindow* window;
+  FlMethodChannel* desktop_channel;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
@@ -16,12 +21,118 @@ static void first_frame_cb(MyApplication* self, FlView* view) {
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
 }
 
+// --- Kanał flutchat/desktop (lib/src/desktop/desktop_channel.dart) ---------
+
+// Czy panel przyjmuje ikony StatusNotifierItem (zasobnik). Bez niego ikona
+// tray_manager jest niewidoczna, więc zamykanie do zasobnika byłoby pułapką.
+static gboolean tray_available() {
+  g_autoptr(GError) error = nullptr;
+  g_autoptr(GDBusConnection) bus =
+      g_bus_get_sync(G_BUS_TYPE_SESSION, nullptr, &error);
+  if (bus == nullptr) return FALSE;
+  g_autoptr(GVariant) reply = g_dbus_connection_call_sync(
+      bus, "org.freedesktop.DBus", "/org/freedesktop/DBus",
+      "org.freedesktop.DBus", "NameHasOwner",
+      g_variant_new("(s)", "org.kde.StatusNotifierWatcher"),
+      G_VARIANT_TYPE("(b)"), G_DBUS_CALL_FLAGS_NONE, 1000, nullptr, &error);
+  if (reply == nullptr) return FALSE;
+  gboolean has_owner = FALSE;
+  g_variant_get(reply, "(b)", &has_owner);
+  return has_owner;
+}
+
+// Licznik i wyróżnienie ikony w doku (com.canonical.Unity.LauncherEntry:
+// Ubuntu Dock, Dash to Dock, KDE Plasma, Plank).
+static void set_launcher_entry(gint64 count, gboolean count_visible,
+                               gboolean urgent) {
+  g_autoptr(GError) error = nullptr;
+  g_autoptr(GDBusConnection) bus =
+      g_bus_get_sync(G_BUS_TYPE_SESSION, nullptr, &error);
+  if (bus == nullptr) return;
+  GVariantBuilder props;
+  g_variant_builder_init(&props, G_VARIANT_TYPE("a{sv}"));
+  g_variant_builder_add(&props, "{sv}", "count", g_variant_new_int64(count));
+  g_variant_builder_add(&props, "{sv}", "count-visible",
+                        g_variant_new_boolean(count_visible));
+  g_variant_builder_add(&props, "{sv}", "urgent",
+                        g_variant_new_boolean(urgent));
+  g_dbus_connection_emit_signal(
+      bus, nullptr, "/io/github/gudaja/flutchat/LauncherEntry",
+      "com.canonical.Unity.LauncherEntry", "Update",
+      g_variant_new("(sa{sv})", "application://" APPLICATION_ID ".desktop",
+                    &props),
+      &error);
+}
+
+static gboolean focus_in_cb(GtkWidget* widget, GdkEvent* event,
+                            gpointer user_data) {
+  gtk_window_set_urgency_hint(GTK_WINDOW(widget), FALSE);
+  return FALSE;
+}
+
+static FlValue* lookup(FlValue* args, const gchar* key) {
+  if (args == nullptr || fl_value_get_type(args) != FL_VALUE_TYPE_MAP) {
+    return nullptr;
+  }
+  return fl_value_lookup_string(args, key);
+}
+
+static void desktop_method_cb(FlMethodChannel* channel, FlMethodCall* call,
+                              gpointer user_data) {
+  MyApplication* self = MY_APPLICATION(user_data);
+  const gchar* method = fl_method_call_get_name(call);
+  FlValue* args = fl_method_call_get_args(call);
+  g_autoptr(FlMethodResponse) response = nullptr;
+  if (strcmp(method, "trayAvailable") == 0) {
+    response = FL_METHOD_RESPONSE(
+        fl_method_success_response_new(fl_value_new_bool(tray_available())));
+  } else if (strcmp(method, "requestAttention") == 0) {
+    // Schowane okno może nadal uchodzić za aktywne (bez zdarzenia utraty fokusu).
+    if (self->window != nullptr &&
+        !(gtk_widget_get_visible(GTK_WIDGET(self->window)) &&
+          gtk_window_is_active(self->window))) {
+      gtk_window_set_urgency_hint(self->window, TRUE);
+    }
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+  } else if (strcmp(method, "setLauncherEntry") == 0) {
+    FlValue* count = lookup(args, "count");
+    FlValue* visible = lookup(args, "countVisible");
+    FlValue* urgent = lookup(args, "urgent");
+    set_launcher_entry(
+        count != nullptr && fl_value_get_type(count) == FL_VALUE_TYPE_INT
+            ? fl_value_get_int(count)
+            : 0,
+        visible != nullptr && fl_value_get_type(visible) == FL_VALUE_TYPE_BOOL &&
+            fl_value_get_bool(visible),
+        urgent != nullptr && fl_value_get_type(urgent) == FL_VALUE_TYPE_BOOL &&
+            fl_value_get_bool(urgent));
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+  } else {
+    response = FL_METHOD_RESPONSE(fl_method_not_implemented_response_new());
+  }
+  fl_method_call_respond(call, response, nullptr);
+}
+
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
 
+  // Druga kopia aplikacji (przy jednej uruchomionej kopii) aktywuje pierwszą:
+  // zamiast nowego okna pokazujemy istniejące, także schowane do zasobnika.
+  if (self->window != nullptr) {
+    gtk_widget_show(GTK_WIDGET(self->window));
+    gtk_window_present(self->window);
+    if (self->desktop_channel != nullptr) {
+      fl_method_channel_invoke_method(self->desktop_channel, "activated",
+                                      nullptr, nullptr, nullptr, nullptr);
+    }
+    return;
+  }
+
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
+  self->window = window;
+  g_signal_connect(window, "focus-in-event", G_CALLBACK(focus_in_cb), nullptr);
   gtk_window_set_default_size(window, 1280, 720);
 
   // If you want to use a header bar, uncomment the following lines.
@@ -55,6 +166,14 @@ static void my_application_activate(GApplication* application) {
   gtk_widget_realize(GTK_WIDGET(view));
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
+
+  FlEngine* engine = fl_view_get_engine(view);
+  g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
+  self->desktop_channel = fl_method_channel_new(
+      fl_engine_get_binary_messenger(engine), "flutchat/desktop",
+      FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(
+      self->desktop_channel, desktop_method_cb, self, nullptr);
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
@@ -102,6 +221,7 @@ static void my_application_shutdown(GApplication* application) {
 static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
+  g_clear_object(&self->desktop_channel);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }
 
@@ -116,6 +236,20 @@ static void my_application_class_init(MyApplicationClass* klass) {
 
 static void my_application_init(MyApplication* self) {}
 
+// Jedna uruchomiona kopia (GApplication na D-Bus): druga aktywuje pierwszą
+// i kończy pracę. Wersja debug pozwala na wiele kopii, żeby uruchomienia
+// deweloperskie i testowe na wspólnej sesji D-Bus nie zamykały się nawzajem.
+// FLUTCHAT_SINGLE_INSTANCE=1 włącza, =0 wyłącza to zachowanie w każdej wersji.
+static gboolean single_instance() {
+  const gchar* env = g_getenv("FLUTCHAT_SINGLE_INSTANCE");
+  if (env != nullptr && env[0] != '\0') return strcmp(env, "0") != 0;
+#ifdef NDEBUG
+  return TRUE;
+#else
+  return FALSE;
+#endif
+}
+
 MyApplication* my_application_new() {
   // Set the program name to the application ID, which helps various systems
   // like GTK and desktop environments map this running application to its
@@ -123,7 +257,9 @@ MyApplication* my_application_new() {
   // the application to be recognized beyond its binary name.
   g_set_prgname(APPLICATION_ID);
 
-  return MY_APPLICATION(g_object_new(my_application_get_type(),
-                                     "application-id", APPLICATION_ID, "flags",
-                                     G_APPLICATION_NON_UNIQUE, nullptr));
+  return MY_APPLICATION(g_object_new(
+      my_application_get_type(), "application-id", APPLICATION_ID, "flags",
+      single_instance() ? G_APPLICATION_DEFAULT_FLAGS
+                        : G_APPLICATION_NON_UNIQUE,
+      nullptr));
 }
