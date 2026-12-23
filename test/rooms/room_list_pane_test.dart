@@ -371,14 +371,58 @@ void main() {
           parentRoomId: 'k',
         ),
       ),
+      room(
+        'sierota',
+        sub: (s) => s.copyWith(name: 'abc987', friendlyName: 'Bez rodzica'),
+        details: const Room(
+          id: 'sierota',
+          type: RoomType.privateGroup,
+          parentRoomId: 'nieznany',
+        ),
+      ),
     ];
     await pumpList(tester);
 
-    // Rozmowa: login rozmówcy, pokój: nazwa systemowa, dyskusja: nazwa wyświetlana.
+    // Rozmowa: login rozmówcy, pokój: nazwa systemowa. Dyskusja bez własnego obrazu
+    // dostaje od serwera awatar pokoju nadrzędnego (`getRoomAndAvatarFile`).
     expect(tileOf(tester, 'jan.nowak').avatarName, 'jan.nowak');
     expect(tileOf(tester, 'Kanał').avatarName, 'kanal');
-    expect(tileOf(tester, 'Dyskusja').avatarName, 'Dyskusja');
+    expect(tileOf(tester, 'Dyskusja').avatarName, 'kanal');
+    expect(tileOf(tester, 'Dyskusja').avatarImage, isNull);
+    // Pokoju nadrzędnego nie ma na liście: zostaje nazwa dyskusji.
+    expect(tileOf(tester, 'Bez rodzica').avatarName, 'Bez rodzica');
   });
+
+  testWidgets(
+    'dyskusja bez własnego obrazu pokazuje obraz pokoju nadrzędnego',
+    (tester) async {
+      rooms.current = [
+        room(
+          'k',
+          sub: (s) => s.copyWith(name: 'kanal'),
+          details: const Room(
+            id: 'k',
+            type: RoomType.channel,
+            avatarETag: 'e9',
+          ),
+        ),
+        room(
+          'dysk',
+          sub: (s) => s.copyWith(name: 'xyz123', friendlyName: 'Dyskusja'),
+          details: const Room(
+            id: 'dysk',
+            type: RoomType.privateGroup,
+            parentRoomId: 'k',
+          ),
+        ),
+      ];
+      await pumpList(tester);
+
+      final image = tileOf(tester, 'Dyskusja').avatarImage! as ServerImage;
+      expect(image.url.path, '/avatar/room/k');
+      expect(image.url.queryParameters['etag'], 'e9');
+    },
+  );
 
   testWidgets('preferencje: rozszerzony widok z podglądem, bez awatarów', (
     tester,

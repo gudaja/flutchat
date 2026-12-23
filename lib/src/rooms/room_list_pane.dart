@@ -236,11 +236,23 @@ class _RoomRow extends StatelessWidget {
     final l10n = context.l10n;
     final peer = directPeerId(entry, config.myId);
     final avatarKey = peer != null ? entry.subscription.name : rid;
-    final (presence, peerEtag) = context
-        .select<RoomListPeersCubit, (UserPresence?, String?)>(
+    // Dyskusja bez własnego obrazu ma od serwera awatar pokoju nadrzędnego
+    // (`getRoomAndAvatarFile`): jego obraz albo inicjał z jego nazwy.
+    final prid = entry.room?.parentRoomId;
+    final parent = prid == null
+        ? null
+        : context.select<RoomListCubit, (String, String?)?>((cubit) {
+            final parent = cubit.state.entry(prid);
+            return parent == null
+                ? null
+                : (parent.subscription.name, parent.room?.avatarETag);
+          });
+    final (presence, peerEtag, parentEtag) = context
+        .select<RoomListPeersCubit, (UserPresence?, String?, String?)>(
           (cubit) => (
             peer == null ? null : cubit.state.presence[peer],
             cubit.state.avatarEtags[avatarKey],
+            prid == null ? null : cubit.state.avatarEtags[prid],
           ),
         );
     final title = entry.title(useRealName: useRealName);
@@ -264,9 +276,16 @@ class _RoomRow extends StatelessWidget {
       density: config.density,
       icon: _icon(entry),
       presence: status,
-      avatarName: config.showAvatars ? _avatarName(entry) : null,
+      avatarName: config.showAvatars ? _avatarName(entry, parent) : null,
       avatarImage: config.showAvatars
-          ? _avatar(context, config, entry, peer, peerEtag)
+          ? _avatar(
+              context,
+              config,
+              entry,
+              peer,
+              peerEtag,
+              parent == null ? null : (prid!, parentEtag ?? parent.$2),
+            )
           : null,
       avatarKind: peer != null
           ? RcAvatarKind.user
@@ -299,6 +318,7 @@ class _RoomRow extends StatelessWidget {
     RoomEntry entry,
     String? peer,
     String? changedEtag,
+    (String rid, String? etag)? parent,
   ) {
     final size = RcRoomTile.avatarSizeOf(context, config.density);
     final ratio = MediaQuery.devicePixelRatioOf(context);
@@ -311,11 +331,14 @@ class _RoomRow extends StatelessWidget {
       );
     }
     // Bez etagu pokój nie ma własnego obrazu (serwer odda SVG z inicjałem).
-    final etag = changedEtag ?? entry.room?.avatarETag;
+    final own = changedEtag ?? entry.room?.avatarETag;
+    final (rid, etag) = own == null && parent != null
+        ? parent
+        : (entry.rid, own);
     return etag == null
         ? null
         : config.media.roomAvatar(
-            entry.rid,
+            rid,
             size: size,
             devicePixelRatio: ratio,
             etag: etag,
@@ -323,11 +346,12 @@ class _RoomRow extends StatelessWidget {
   }
 
   /// Nazwa, z której serwer rysuje awatar bez zdjęcia (`roomCoordinator.roomName`): login
-  /// rozmówcy albo nazwa pokoju, a dla dyskusji jej nazwa wyświetlana.
-  static String _avatarName(RoomEntry entry) {
+  /// rozmówcy, nazwa pokoju, a dla dyskusji nazwa pokoju nadrzędnego. Gdy tego nie ma na
+  /// liście, nazwa wyświetlana dyskusji.
+  static String _avatarName(RoomEntry entry, (String, String?)? parent) {
     final s = entry.subscription;
-    final discussion = entry.room?.parentRoomId != null;
-    return discussion ? s.friendlyName ?? s.name : s.name;
+    if (entry.room?.parentRoomId == null) return s.name;
+    return parent?.$1 ?? s.friendlyName ?? s.name;
   }
 
   /// Kolor plakietki jak w oryginale: wzmianka o mnie, wątki, wzmianka o grupie.
