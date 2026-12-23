@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
@@ -60,11 +61,33 @@ class _RcRoomListPaneState extends State<RcRoomListPane>
     value: widget.drawerOpen ? 1 : 0,
   );
   final _scope = FocusScopeNode(debugLabel: 'RcRoomListPane');
+  bool _focusOnScreenAfterClose = false;
 
   @override
   void initState() {
     super.initState();
+    _scope.addListener(_onScopeFocus);
     if (widget.drawerOpen) _focusDrawerLater();
+  }
+
+  /// Zamknięta szuflada oddaje fokus zakresowi trasy. Gdy treść nie ma czego
+  /// wziąć do fokusu (np. sama zachęta), Tab utknąłby w pustym zakresie, więc
+  /// fokus idzie na pierwszy element ekranu (zwykle przycisk listy). Po
+  /// mikrozadaniu: inni słuchacze tej samej zmiany fokusu mogą go jeszcze
+  /// przestawić.
+  void _onScopeFocus() {
+    if (!_focusOnScreenAfterClose || _scope.hasFocus) return;
+    _focusOnScreenAfterClose = false;
+    scheduleMicrotask(() {
+      if (!mounted ||
+          widget.drawerOpen ||
+          FocusManager.instance.primaryFocus is! FocusScopeNode) {
+        return;
+      }
+      FocusTraversalGroup.of(context)
+          .findFirstFocus(FocusScope.of(context), ignoreCurrentFocus: true)
+          ?.requestFocus();
+    });
   }
 
   /// Fokus do otwartej szuflady (po klatce, gdy przestała być wyłączona
@@ -91,6 +114,11 @@ class _RcRoomListPaneState extends State<RcRoomListPane>
     super.didUpdateWidget(oldWidget);
     if (widget.drawerOpen == oldWidget.drawerOpen) return;
     if (widget.drawerOpen) _focusDrawerLater();
+    _focusOnScreenAfterClose =
+        !widget.drawerOpen &&
+        _scope.hasFocus &&
+        RcRoomListPane.usesDrawer(context) &&
+        FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
     if (MediaQuery.disableAnimationsOf(context)) {
       _controller.value = widget.drawerOpen ? 1 : 0;
     } else if (widget.drawerOpen) {
@@ -103,7 +131,9 @@ class _RcRoomListPaneState extends State<RcRoomListPane>
   @override
   void dispose() {
     _controller.dispose();
-    _scope.dispose();
+    _scope
+      ..removeListener(_onScopeFocus)
+      ..dispose();
     super.dispose();
   }
 

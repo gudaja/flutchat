@@ -31,9 +31,10 @@ Widget _pane({
   bool open = false,
   VoidCallback? onDismiss,
   Widget list = const SizedBox.expand(key: _listKey),
+  Widget content = const _Counter(key: _contentKey),
 }) => RcRoomListPane(
   list: list,
-  content: const _Counter(key: _contentKey),
+  content: content,
   drawerOpen: open,
   onDismiss: onDismiss,
   dismissLabel: 'Zamknij listę',
@@ -170,6 +171,69 @@ void main() {
       expect(middle, inExclusiveRange(-280, 0));
       await tester.pumpAndSettle();
       expect(tester.getRect(find.byKey(_listKey)).left, 0);
+    });
+
+    testWidgets('po zamknięciu Esc fokus wraca na ekran', (tester) async {
+      useKeyboardFocusHighlight();
+      final back = testFocusNode();
+      var open = false;
+      useFixedView(tester, size: const Size(400, 600));
+      // Jak w aplikacji: „wstecz” w pokoju (własny nawigator treści) zamienia
+      // stronę i otwiera szufladę, więc fokus nie ma dokąd wrócić.
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildThemeData(RcThemes.light()),
+          home: Material(
+            child: StatefulBuilder(
+              builder: (context, setState) => Column(
+                children: [
+                  TextButton(onPressed: () {}, child: const Text('menu')),
+                  Expanded(
+                    child: _pane(
+                      open: open,
+                      onDismiss: () => setState(() => open = false),
+                      list: TextButton(
+                        onPressed: () {},
+                        child: const Text('pokój'),
+                      ),
+                      content: Navigator(
+                        pages: [
+                          MaterialPage<void>(
+                            key: ValueKey(open),
+                            child: open
+                                ? const SizedBox.expand()
+                                : TextButton(
+                                    focusNode: back,
+                                    onPressed: () =>
+                                        setState(() => open = true),
+                                    child: const Text('wstecz'),
+                                  ),
+                          ),
+                        ],
+                        onDidRemovePage: (_) {},
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await focus(tester, back);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.text('pokój'), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text('pokój'), findsNothing);
+      // Fokus na pierwszym elemencie ekranu, nie w pustym zakresie trasy.
+      expect(FocusManager.instance.primaryFocus, isNot(isA<FocusScopeNode>()));
+      expect(
+        Focus.of(tester.element(find.text('menu'))).hasPrimaryFocus,
+        isTrue,
+      );
     });
 
     testWidgets('semantyka: zasłona to przycisk zamknięcia', (tester) async {

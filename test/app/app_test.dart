@@ -301,6 +301,52 @@ void main() {
     expect(roomList, findsNWidgets(3));
   });
 
+  testWidgets('Esc zamyka szufladę, a Tab dalej przenosi fokus', (
+    tester,
+  ) async {
+    store = MemorySessionStore([testSession()]);
+    await pumpApp(tester, initialLocation: Routes.room('r2'));
+    // Esc w pokoju wraca do listy w szufladzie, drugi Esc ją zamyka.
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(roomList, findsNothing);
+
+    final before = FocusManager.instance.primaryFocus;
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    final after = FocusManager.instance.primaryFocus;
+    expect(after, isNot(same(before)), reason: 'Tab nie może utknąć');
+    expect(after, isNot(isA<FocusScopeNode>()));
+
+    // Fokus jest w oknie, więc Ctrl+K działa.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    expect(roomList, findsNWidgets(3));
+  });
+
+  testWidgets('pokój wybrany klawiaturą z szuflady: Esc wraca do listy', (
+    tester,
+  ) async {
+    store = MemorySessionStore([testSession()]);
+    await pumpApp(tester);
+    // Pole szukania, nagłówek grupy, pierwszy pokój.
+    for (var i = 0; i < 3; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+    }
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(roomList, findsNothing);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(roomList, findsNWidgets(3));
+  });
+
   testWidgets('wąskie okno: szuflada z listy w pokoju, zasłona ją zamyka', (
     tester,
   ) async {
