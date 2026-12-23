@@ -46,7 +46,7 @@ final class MessageListState {
 
   final MessageListStatus status;
 
-  /// Od najnowszej, jak zwraca serwer.
+  /// W kolejności serwera: przypięte od najstarszej, pozostałe listy od najnowszej.
   final List<Message> messages;
   final bool hasMore;
 

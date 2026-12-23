@@ -233,14 +233,15 @@ abstract interface class RcRestApi {
   /// `chat.reportMessage`.
   Future<void> reportMessage(String messageId, String description);
 
-  /// Przypięte w pokoju, od najnowszej (`chat.getPinnedMessages`).
+  /// Przypięte w pokoju (`chat.getPinnedMessages`) od najstarszej wiadomości: serwer nie
+  /// sortuje (kolejność zapisu wiadomości, nie przypięcia) i nie przyjmuje `sort`.
   Future<MessagePage> pinnedMessages(
     String rid, {
     int count = 25,
     int offset = 0,
   });
 
-  /// Oznaczone przeze mnie gwiazdką w pokoju (`chat.getStarredMessages`).
+  /// Oznaczone przeze mnie gwiazdką w pokoju (`chat.getStarredMessages`), od najnowszej.
   Future<MessagePage> starredMessages(
     String rid, {
     int count = 25,

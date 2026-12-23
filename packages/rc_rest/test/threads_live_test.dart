@@ -173,6 +173,27 @@ void main() {
       await bob!.pinMessage(target.id, pinned: false);
       expect((await alice!.pinnedMessages(rid!)).total, 0);
 
+      // Kolejność: przypięte od najstarszej wiadomości (serwer nie sortuje), niezależnie od
+      // kolejności przypinania; gwiazdki od najnowszej.
+      final older = await _send(bob!, rid!, 'starsza przypięta');
+      final newer = await _send(bob!, rid!, 'nowsza przypięta');
+      for (final message in [newer, older]) {
+        await bob!.pinMessage(message.id, pinned: true);
+        await alice!.starMessage(message.id, starred: true);
+      }
+      expect((await alice!.pinnedMessages(rid!)).messages.map((m) => m.id), [
+        older.id,
+        newer.id,
+      ]);
+      expect((await alice!.starredMessages(rid!)).messages.map((m) => m.id), [
+        newer.id,
+        older.id,
+      ]);
+      for (final message in [newer, older]) {
+        await bob!.pinMessage(message.id, pinned: false);
+        await alice!.starMessage(message.id, starred: false);
+      }
+
       await alice!.starMessage(target.id, starred: true);
       expect((await alice!.message(target.id))!.starred.map((u) => u.id), [
         alice!.session.userId,
