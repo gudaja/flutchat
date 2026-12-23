@@ -42,7 +42,6 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 ### Fundament (przekrój)
 
 - [x] **F-05** Uprawnienia i role do bramkowania UI (edit/delete/pin/mention-all…) _(M; po: F-04)_
-      Reguły i pobieranie gotowe; zostało podłączenie do ekranu rozmowy.
 - [x] **F-06** Lokalny cache (pokoje, subskrypcje, wiadomości) i delta-sync _(L; po: F-01)_
 
 ### Konto i serwery
@@ -67,7 +66,6 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 - [x] **MSG-02** Nowe/zmienione wiadomości na żywo _(M; po: F-02)_
 - [x] **MSG-03** Wysyłka tekstu (optymistyczna, z własnym `_id`) _(S; po: MSG-02)_
 - [x] **MSG-04** Renderer AST `md` (rozdz. 4.2), z linkami, wzmiankami, emoji, kodem _(L; w etapie 1 podstawowe elementy, komplet w etapie 2)_
-      Drzewo treści z `md` gotowe; został widżet.
 - [x] **MSG-06** Grupowanie, separatory dni, separator „nowe wiadomości” (`ls` w subskrypcji) _(S; po: MSG-01)_
 - [x] **MSG-07** Edycja _(S; po: MSG-03)_
 - [x] **MSG-08** Usuwanie _(S; po: MSG-02)_
@@ -144,7 +142,8 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 - [x] **MED-03** Podgląd pełnoekranowy, zoom, galeria obrazów pokoju _(M; po: MED-02)_
 - [x] **MED-04** Odtwarzacz audio (ogg/opus, mp3) _(M; po: MED-02)_
 - [ ] **MED-06** Pobieranie/zapis pliku, otwieranie w systemie _(S)_
-- [x] **MED-10** Aparat i galeria (mobile), wybór plików (desktop) _(S; po: MED-01)_
+- [ ] **MED-10** Aparat i galeria (mobile), wybór plików (desktop) _(S; po: MED-01)_
+      Wybór plików na pulpicie działa; aparat i galeria na telefonie wymagają biblioteki (np. `image_picker`).
 
 ### Wątki
 
@@ -365,7 +364,8 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 - [x] **NAP-01** Pobieranie zmian: strona, na której wszystkie wiadomości mają ten sam `_updatedAt`, nie przesuwa kursora (`rc_rest`, `updatedMessages`) _(M)_
 - [x] **NAP-02** E2EE: zamknięcie konta w trakcie nieudanego startu szyfrowania rzuca `Bad state` (`rc_e2ee`, `client.dart`) _(S)_
 - [x] **NAP-03** Okno logowania zewnętrznego: strona dostawcy może podsunąć token innego konta; sprawdzić, czy konto ma wybraną usługę _(S; po: KS-10)_
-- [x] **NAP-04** Etykieta i tekst błędu pól własnych z serwera przy rejestracji i w profilu _(S)_
+- [ ] **NAP-04** Etykieta i tekst błędu pól własnych z serwera przy rejestracji i w profilu _(S)_
+      Rejestracja gotowa; został ekran profilu.
 - [x] **NAP-05** `RcModal` przy 320 px i tekście 200%: łamanie słów i hosta, ostrzeżenie pod zgięciem _(S)_
 - [x] **NAP-06** Połączenie na żywo przy opóźnieniu ok. 5 s nie zdąża się zestawić (`rc_realtime`, limit 10 s) _(S)_
 - [ ] **NAP-07** Enter zaraz po szybkim pisaniu wysyła tekst bez ostatnich liter i zostawia go w polu _(S; najważniejsze)_
