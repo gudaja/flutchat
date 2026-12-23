@@ -371,7 +371,9 @@ List<String> _audit(WidgetTester tester, {required bool touch}) {
     final data = node.getSemanticsData();
     if (data.flagsCollection.isHidden) return;
     if (data.flagsCollection.isLiveRegion && _tooWide(node)) {
-      problems.add('obszar na żywo obejmuje pole, nagłówek albo przycisk: $node');
+      problems.add(
+        'obszar na żywo obejmuje pole, nagłówek albo przycisk: $node',
+      );
     }
     final lines = data.label.split('\n').where((l) => l.trim().isNotEmpty);
     if (lines.length != lines.toSet().length) {
