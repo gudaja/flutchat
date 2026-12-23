@@ -224,11 +224,13 @@ void main() {
       // Drugi proces z blokadą fcntl, jak RandomAccessFile.lock w drugiej kopii.
       final other = await Process.start('python3', [
         '-c',
-        'import fcntl, sys\n'
-            'f = open(sys.argv[1], "a")\n'
-            'fcntl.lockf(f, fcntl.LOCK_EX)\n'
-            'print("ok", flush=True)\n'
-            'sys.stdin.read()',
+        [
+          'import fcntl, sys',
+          'f = open(sys.argv[1], "a")',
+          'fcntl.lockf(f, fcntl.LOCK_EX)',
+          'print("ok", flush=True)',
+          'sys.stdin.read()',
+        ].join('\n'),
         lock.path,
       ]);
       addTearDown(other.kill);

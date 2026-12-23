@@ -332,10 +332,11 @@ class _RoomScreenState extends State<_RoomScreen> {
     );
     // Role pobrane bez sieci (start bez połączenia) przychodzą po jego powrocie; inaczej
     // plakietki ról przy wiadomościach nie wróciłyby do zamknięcia pokoju (NAP-40).
-    var connected = account.realtime.status == RealtimeStatus.connected;
+    // Pierwsze zdarzenie `statusChanges` to stan bieżący; odświeżamy dopiero na przejściu.
+    bool? connected;
     _connection = account.realtime.statusChanges.listen((status) {
       final now = status == RealtimeStatus.connected;
-      if (now && !connected) unawaited(_roles.refresh());
+      if (now && connected == false) unawaited(_roles.refresh());
       connected = now;
     });
     // Przed polem pisania: dostępność komend zależy od szyfrowania pokoju.
