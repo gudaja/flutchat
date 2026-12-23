@@ -4,6 +4,7 @@
   rc_fixture.py setup  STAN URL=ENV [URL=ENV ...]   konta app1, app2, nadawca i pokój na każdym serwerze
   rc_fixture.py burst  STAN [n] [odstęp_s] [0,1]    seria wzmianek do kont (wszystkich serwerów) naraz
   rc_fixture.py creds  STAN INDEKS                  login i hasło konta aplikacji (dla potoku do aplikacji)
+  rc_fixture.py revoke STAN INDEKS [ROLA]           unieważnia tokeny konta (odrzucony token)
   rc_fixture.py cleanup STAN                        usuwa utworzone konta i pokoje
 
 Plik ENV to `.env` serwera (czytany, nie wypisywany). STAN ma prawa 600 i zawiera hasła
@@ -124,6 +125,16 @@ def creds(path, index, role='app1'):
     sys.stdout.write(f"{server['url']}\n{user['username']}\n{user['password']}\n")
 
 
+def revoke(path, index, role='app1'):
+    """Unieważnia wszystkie tokeny konta (aplikacja dostanie 401), bez zmiany hasła."""
+    server = load(path)['servers'][int(index)]
+    user = next(u for u in server['users'] if u['role'] == role)
+    auth = login(server['url'], user['username'], user['password'])
+    call(server['url'], 'POST', 'users.removeOtherTokens', {}, auth=auth)
+    call(server['url'], 'POST', 'logout', {}, auth=auth)
+    print('unieważnione', user['username'])
+
+
 def cleanup(path):
     state = load(path)
     for server in state['servers']:
@@ -154,6 +165,8 @@ if __name__ == '__main__':
               rest[2] if len(rest) > 2 else None)
     elif cmd == 'creds':
         creds(path, *rest)
+    elif cmd == 'revoke':
+        revoke(path, *rest)
     elif cmd == 'cleanup':
         cleanup(path)
     else:
