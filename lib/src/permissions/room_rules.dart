@@ -162,6 +162,11 @@ final class RoomRules {
   Room? get _room => entry?.room;
   Subscription? get _subscription => entry?.subscription;
 
+  /// Pokój omnichannel (`l`): web nie pokazuje w nim m.in. przypinania, „nieprzeczytane od
+  /// tej”, zgłoszenia ani dyskusji.
+  bool get _isOmnichannel =>
+      (_room?.type ?? _subscription?.type) == RoomType.omnichannel;
+
   bool has(String permission) => permissions.has(
     permission,
     userRoles: me.roles,
@@ -244,11 +249,14 @@ final class RoomRules {
   }
 
   /// Przypięcie i odpięcie: `Message_AllowPinning` i `pin-message` (serwer: `pinMessage`,
-  /// odmowa 403 `error-action-not-allowed`). Tylko wiadomość z treścią, w pokoju, do którego
-  /// można pisać.
+  /// odmowa 403 `error-action-not-allowed`), członek pokoju spoza omnichannel (jak web).
+  /// Przypięcie tylko w pokoju, do którego można pisać. Odpięcie zawsze: serwer nie sprawdza
+  /// archiwum ani trybu tylko do odczytu, a web pokazuje „Odepnij” także w archiwum.
   bool canPin(Message message) =>
       _isRegular(message) &&
-      canPost &&
+      entry != null &&
+      !_isOmnichannel &&
+      (message.pinned || canPost) &&
       settings.allowPinning &&
       has(MessagePermissionIds.pinMessage);
 
@@ -256,12 +264,22 @@ final class RoomRules {
   bool canStar(Message message) =>
       _isRegular(message) && settings.allowStarring && entry != null;
 
-  /// Nieprzeczytane od wiadomości: tylko cudza (serwer odrzuca własne).
+  /// Nieprzeczytane od wiadomości: tylko cudza (serwer odrzuca własne), członek pokoju spoza
+  /// omnichannel (jak web). Serwer przestawia znacznik przeczytania głównej osi pokoju, więc
+  /// odpowiedź w wątku tylko wtedy, gdy jest też na kanale (`tshow`).
   bool canMarkUnread(Message message) =>
-      _isRegular(message) && !_isOwn(message) && entry != null;
+      _isRegular(message) &&
+      !_isOwn(message) &&
+      entry != null &&
+      !_isOmnichannel &&
+      (message.threadId == null || message.showInChannel);
 
-  /// Zgłoszenie: cudza wiadomość.
-  bool canReport(Message message) => _isRegular(message) && !_isOwn(message);
+  /// Zgłoszenie: cudza wiadomość, członek pokoju spoza omnichannel (jak web).
+  bool canReport(Message message) =>
+      _isRegular(message) &&
+      !_isOwn(message) &&
+      entry != null &&
+      !_isOmnichannel;
 
   /// Odpowiedź w wątku: `Threads_enabled` i można pisać. Dla odpowiedzi (np. pokazanej na
   /// kanale) też: ekran otwiera wtedy wątek `message.threadId ?? message.id` (serwer i tak
@@ -270,9 +288,12 @@ final class RoomRules {
       _isRegular(message) && canPost && settings.threadsEnabled;
 
   /// Nowa dyskusja w pokoju: `Discussion_enabled` i `start-discussion` albo
-  /// `start-discussion-other-user`; nie w samej dyskusji ani w zarchiwizowanym pokoju.
+  /// `start-discussion-other-user`; nie w samej dyskusji, w zarchiwizowanym pokoju ani w
+  /// omnichannel. Pokój musi być wczytany: inaczej nie wiadomo, czy to nie dyskusja.
   bool get canStartDiscussion =>
       settings.discussionEnabled &&
+      _room != null &&
+      !_isOmnichannel &&
       canPost &&
       _room?.parentRoomId == null &&
       (has(MessagePermissionIds.startDiscussion) ||
