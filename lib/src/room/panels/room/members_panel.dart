@@ -43,6 +43,8 @@ class _MembersPanelState extends State<MembersPanel> {
   late final RoomMembersCubit _cubit = RoomMembersCubit(
     rid: widget.args.rid,
     operations: _account.roomOperations,
+    events: _account.realtime.events,
+    status: _account.realtime.statusChanges,
   );
   final _search = TextEditingController();
   final _searchFocus = FocusNode(debugLabel: 'Szukaj członków');
