@@ -1030,6 +1030,7 @@ class _TogglesState extends State<_Toggles> {
           else
             RcCheckbox(
               value: _values.contains(option.value),
+              radio: widget.toggle.kind == UiKitToggleKind.radio,
               onChanged: enabled
                   ? (on) => _set(option.value, on ?? false)
                   : null,

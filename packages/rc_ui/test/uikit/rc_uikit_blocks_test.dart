@@ -247,4 +247,39 @@ void main() {
     expect(markdown.dx, greaterThan(image.dx));
     expect(plainText.dx, greaterThan(markdown.dx));
   });
+
+  testWidgets(
+    'radio_button: okrągłe pola w grupie wykluczającej, bez odznaczania',
+    (tester) async {
+      await pump(tester, [
+        ...blocks([
+          {
+            'type': 'actions',
+            'elements': [
+              {
+                'type': 'radio_button',
+                'actionId': 'size',
+                'options': [
+                  {'text': plain('S'), 'value': 's'},
+                  {'text': plain('M'), 'value': 'm'},
+                ],
+              },
+            ],
+          },
+        ]),
+      ]);
+      final handle = tester.ensureSemantics();
+      final node = tester.getSemantics(find.byType(RcCheckbox).first);
+      expect(node.flagsCollection.isInMutuallyExclusiveGroup, isTrue);
+      handle.dispose();
+      await tester.tap(find.text('S'));
+      await tester.pump();
+      await tester.tap(find.text('S'));
+      await tester.pump();
+      await tester.tap(find.text('M'));
+      await tester.pump();
+      // Ponowne kliknięcie wybranego radia nic nie wysyła (jak `change` w przeglądarce).
+      expect(actions, ['size s', 'size m']);
+    },
+  );
 }
