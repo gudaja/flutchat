@@ -105,6 +105,9 @@
   "@roomAnnouncementLabel": {"placeholders": {"text": {"type": "String"}}},
   "roomUserInfoOf": "Informacje o {name}",
   "@roomUserInfoOf": {"placeholders": {"name": {"type": "String"}}},
+  "roomMessageIgnored": "Wiadomość zignorowana",
+  "roomMessageIgnoredLabel": "{name}: wiadomość zignorowana",
+  "@roomMessageIgnoredLabel": {"placeholders": {"name": {"type": "String"}}},
 
   "roomPanelInfo": "Informacje o pokoju",
   "roomPanelUser": "Informacje o użytkowniku",

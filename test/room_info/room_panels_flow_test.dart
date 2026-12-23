@@ -428,6 +428,50 @@ void main() {
     });
   });
 
+  group('ignorowanie', () {
+    RoomEntry ignoring(RoomEntry entry, List<String> ids) =>
+        entry.copyWith(subscription: entry.subscription.copyWith(ignored: ids));
+
+    testWidgets('wiadomość ignorowanej osoby zwinięta; klik ją pokazuje', (
+      tester,
+    ) async {
+      setUpDeps();
+      final entry = deps.rooms.current.single;
+      await pump(tester);
+      expect(find.text('Wiadomość 0'), findsOneWidget);
+
+      // Zmiana subskrypcji (np. „Ignoruj” w karcie) działa od razu.
+      deps.rooms.emit([
+        ignoring(entry, [bob.id]),
+      ]);
+      await tester.pumpAndSettle();
+      expect(find.text('Wiadomość 0'), findsNothing);
+      expect(find.text('Wiadomość 1'), findsOneWidget);
+      expect(find.bySemanticsLabel('Wiadomość zignorowana'), findsOneWidget);
+
+      await tester.tap(find.text('Wiadomość zignorowana'));
+      await tester.pumpAndSettle();
+      expect(find.text('Wiadomość 0'), findsOneWidget);
+    });
+
+    testWidgets('zwiniętą wiadomość pokazuje Enter z klawiatury', (
+      tester,
+    ) async {
+      setUpDeps();
+      deps.rooms.current = [
+        ignoring(deps.rooms.current.single, [bob.id]),
+      ];
+      await pump(tester);
+
+      Focus.of(tester.element(find.text('Wiadomość zignorowana')))
+          .requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.text('Wiadomość 0'), findsOneWidget);
+    });
+  });
+
   group('ogłoszenie', () {
     testWidgets('pasek nad rozmową otwiera pełny tekst; Enter z klawiatury', (
       tester,

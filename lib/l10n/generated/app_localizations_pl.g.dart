@@ -328,6 +328,14 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
+  String get roomMessageIgnored => 'Wiadomość zignorowana';
+
+  @override
+  String roomMessageIgnoredLabel(String name) {
+    return '$name: wiadomość zignorowana';
+  }
+
+  @override
   String get roomPanelInfo => 'Informacje o pokoju';
 
   @override

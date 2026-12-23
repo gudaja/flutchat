@@ -126,7 +126,7 @@ String _timeTooltip(
   time,
 ].join(' ');
 
-class _MessageEntry extends StatelessWidget {
+class _MessageEntry extends StatefulWidget {
   const _MessageEntry({
     required this.message,
     required this.continuation,
@@ -138,7 +138,18 @@ class _MessageEntry extends StatelessWidget {
   final OpenMessageMenu onMenu;
 
   @override
+  State<_MessageEntry> createState() => _MessageEntryState();
+}
+
+class _MessageEntryState extends State<_MessageEntry> {
+  /// Wiadomość ignorowanej osoby pokazana na żądanie (`IgnoredContent` oryginału).
+  bool _shown = false;
+
+  @override
   Widget build(BuildContext context) {
+    final message = widget.message;
+    final continuation = widget.continuation;
+    final onMenu = widget.onMenu;
     final l10n = context.l10n;
     final scope = RoomScope.of(context);
     final m = RcMetrics.of(context);
@@ -164,6 +175,15 @@ class _MessageEntry extends StatelessWidget {
       actions: scope.partsActions,
       canReact: room.state.rules.canReact(message),
     );
+    final hidden =
+        !_shown &&
+        context.select<RoomCubit, bool>(
+          (cubit) =>
+              cubit.state.rules.entry?.subscription.ignored.contains(
+                message.author.id,
+              ) ??
+              false,
+        );
     final failed = message.delivery == DeliveryStatus.failed;
     final idle = !state.busy;
     final roles = continuation
@@ -225,23 +245,72 @@ class _MessageEntry extends StatelessWidget {
               onDelete: idle ? () => room.discard(message.id) : null,
             )
           : null,
-      body: parts.body,
-      attachments: parts.attachments,
-      linkPreview: parts.linkPreview,
-      reactions: parts.reactions,
-      thread: parts.thread,
+      body: hidden
+          ? _IgnoredBody(onShow: () => setState(() => _shown = true))
+          : parts.body,
+      attachments: hidden ? null : parts.attachments,
+      linkPreview: hidden ? null : parts.linkPreview,
+      reactions: hidden ? null : parts.reactions,
+      thread: hidden ? null : parts.thread,
       actions: idle ? messageToolbarActions(context, scope, message) : const [],
       menuLabel: l10n.messageTileMore,
       onMenu: idle
           ? (anchor, kind) => onMenu(context, message, anchor, kind)
           : null,
       menuOpen: state.menuOpen,
-      semanticLabel: messageSemanticsLabel(
-        l10n,
-        message,
-        useRealName: useRealName,
-        toLocal: scope.toLocal,
-        formats: scope.formats,
+      semanticLabel: hidden
+          ? l10n.roomMessageIgnoredLabel(name)
+          : messageSemanticsLabel(
+              l10n,
+              message,
+              useRealName: useRealName,
+              toLocal: scope.toLocal,
+              formats: scope.formats,
+            ),
+    );
+  }
+}
+
+/// Treść zastępcza wiadomości ignorowanej osoby; kliknięcie albo Enter ją pokazuje.
+class _IgnoredBody extends StatelessWidget {
+  const _IgnoredBody({required this.onShow});
+
+  final VoidCallback onShow;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = RcColors.of(context);
+    final m = RcMetrics.of(context);
+    final t = RcTypography.of(context);
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: RcTapTarget(
+        onTap: onShow,
+        expandHitArea: false,
+        builder: (context, state) => DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(m.radiusSmall),
+            border: state.focused
+                ? Border.all(color: c.strokeHighlight, width: m.borderDefault)
+                : null,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                RcIcons.chevronRight,
+                size: m.iconSizeSmall,
+                color: c.fontHint,
+              ),
+              Flexible(
+                child: Text(
+                  context.l10n.roomMessageIgnored,
+                  style: t.c2.copyWith(color: c.fontHint),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

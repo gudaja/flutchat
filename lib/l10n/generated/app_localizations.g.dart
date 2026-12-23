@@ -623,6 +623,18 @@ abstract class AppLocalizations {
   /// **'Informacje o {name}'**
   String roomUserInfoOf(String name);
 
+  /// No description provided for @roomMessageIgnored.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wiadomość zignorowana'**
+  String get roomMessageIgnored;
+
+  /// No description provided for @roomMessageIgnoredLabel.
+  ///
+  /// In pl, this message translates to:
+  /// **'{name}: wiadomość zignorowana'**
+  String roomMessageIgnoredLabel(String name);
+
   /// No description provided for @roomPanelInfo.
   ///
   /// In pl, this message translates to:
