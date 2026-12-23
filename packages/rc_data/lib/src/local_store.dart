@@ -230,7 +230,52 @@ class LocalStore {
     final touched = <String>{};
     await db.transaction(() => action(touched));
     _notify(touched);
+    if (_unindexedMany) {
+      _unindexedMany = false;
+      onUnindexedMany?.call();
+    }
   }
+
+  /// Usunięcie dokumentów szukania pojedynczo z opcją `secure-delete` FTS5 przepisuje strony
+  /// indeksu każdego słowa (pomiar na 200 000 wiadomości: ok. 2,5 ms na dokument, 30 s na
+  /// pokój z 10 000), a scalenie całego indeksu trwa ok. 1 s. Od tylu dokumentów naraz
+  /// indeks dostaje zwykłe znaczniki usunięcia, a stare wpisy usuwa potem scalenie w tle
+  /// ([searchMergeMark], [onUnindexedMany]).
+  static const unindexManyFrom = 200;
+
+  /// Wywoływane po zapisie, który usunął wiele dokumentów szukania: indeks trzeba scalić.
+  void Function()? onUnindexedMany;
+  bool _unindexedMany = false;
+
+  /// Usuwa ([delete], w transakcji) około [docs] dokumentów szukania.
+  Future<void> _unindex(int docs, Future<void> Function() delete) async {
+    if (docs < unindexManyFrom) return delete();
+    Future<void> secure(int value) => db.customStatement(
+      "INSERT INTO message_fts (message_fts, rank) VALUES ('secure-delete', ?)",
+      [value],
+    );
+    await secure(0);
+    await delete();
+    await secure(1);
+    await db.customStatement(
+      'INSERT OR REPLACE INTO server_cache (kind, id, value) VALUES (?, ?, ?)',
+      [
+        searchMergeMark.kind,
+        searchMergeMark.id,
+        '${DateTime.now().microsecondsSinceEpoch}',
+      ],
+    );
+    _unindexedMany = true;
+  }
+
+  Future<int> _roomDocs(String rid) async =>
+      (await db
+              .customSelect(
+                'SELECT count(*) AS n FROM search_docs WHERE rid = ?',
+                variables: [Variable(rid)],
+              )
+              .getSingle())
+          .read<int>('n');
 
   // --- Wiadomości ---
 
@@ -892,15 +937,18 @@ class LocalStore {
       if (policy != null) {
         await _archiveExpired(rid, policy, (m) => m.id.isIn(list), touched);
       }
-      final removed =
-          await (db.delete(db.messages)..where(
-                (m) =>
-                    m.rid.equals(rid) &
-                    m.id.isIn(list) &
-                    m.delivery.equals(DeliveryStatus.sent.index) &
-                    m.archivedAt.isNull(),
-              ))
-              .go();
+      var removed = 0;
+      await _unindex(list.length, () async {
+        removed =
+            await (db.delete(db.messages)..where(
+                  (m) =>
+                      m.rid.equals(rid) &
+                      m.id.isIn(list) &
+                      m.delivery.equals(DeliveryStatus.sent.index) &
+                      m.archivedAt.isNull(),
+                ))
+                .go();
+      });
       if (removed > 0) {
         touched.add(rid);
       }
@@ -992,7 +1040,16 @@ class LocalStore {
               ..where(db.messages.archivedAt.isNotNull()))
             .map((row) => row.read(db.messages.rid)!)
             .get();
-    await (db.delete(db.messages)..where((m) => m.archivedAt.isNotNull())).go();
+    final archived = await db
+        .customSelect(
+          'SELECT count(*) AS n FROM messages WHERE archived_at IS NOT NULL',
+        )
+        .getSingle();
+    await _unindex(
+      archived.read<int>('n'),
+      () =>
+          (db.delete(db.messages)..where((m) => m.archivedAt.isNotNull())).go(),
+    );
     touched.addAll(rids);
   });
 
@@ -1329,19 +1386,22 @@ class LocalStore {
             _pruneCutoff(prunedBefore, policy)
         ? prunedBefore
         : null;
-    await _write((touched) async {
-      for (final id in ids) {
-        await _tombstoneOne(rid, id, deletedAt?[id], touched, (row) {
-          if (row.archivedAt != null) return !manual;
-          if (policy == null) return false;
-          final at = deletedAt?[id];
-          final cutoff = pruned ?? at?.subtract(policy.maxAge);
-          return cutoff != null &&
-              row.ts <= cutoff.millisecondsSinceEpoch &&
-              policy.covers(decodeMessage(row));
-        });
-      }
-    });
+    final list = ids.toList();
+    await _write(
+      (touched) => _unindex(list.length, () async {
+        for (final id in list) {
+          await _tombstoneOne(rid, id, deletedAt?[id], touched, (row) {
+            if (row.archivedAt != null) return !manual;
+            if (policy == null) return false;
+            final at = deletedAt?[id];
+            final cutoff = pruned ?? at?.subtract(policy.maxAge);
+            return cutoff != null &&
+                row.ts <= cutoff.millisecondsSinceEpoch &&
+                policy.covers(decodeMessage(row));
+          });
+        }
+      }),
+    );
   }
 
   Future<void> _tombstoneOne(
@@ -1419,22 +1479,24 @@ class LocalStore {
         );
       }
       if (!kept) {
-        await (db.delete(db.messages)..where((m) {
-              var condition =
-                  m.rid.equals(rid) &
-                  m.delivery.equals(DeliveryStatus.sent.index) &
-                  m.archivedAt.isNull();
-              for (final range in keep) {
-                condition =
-                    condition &
-                    (_onTimeline(m) &
-                            _notBefore(m, range.low) &
-                            _notAfter(m, range.high))
-                        .not();
-              }
-              return condition;
-            }))
-            .go();
+        await _unindex(await _roomDocs(rid), () async {
+          await (db.delete(db.messages)..where((m) {
+                var condition =
+                    m.rid.equals(rid) &
+                    m.delivery.equals(DeliveryStatus.sent.index) &
+                    m.archivedAt.isNull();
+                for (final range in keep) {
+                  condition =
+                      condition &
+                      (_onTimeline(m) &
+                              _notBefore(m, range.low) &
+                              _notAfter(m, range.high))
+                          .not();
+                }
+                return condition;
+              }))
+              .go();
+        });
       }
       await (db.delete(
         db.roomSyncStates,
@@ -1576,9 +1638,12 @@ class LocalStore {
   Future<void> _deleteRoomData(String rid, Set<String> touched) async {
     await (db.delete(db.subscriptions)..where((s) => s.rid.equals(rid))).go();
     await (db.delete(db.rooms)..where((r) => r.id.equals(rid))).go();
-    final removed = await (db.delete(
-      db.messages,
-    )..where((m) => m.rid.equals(rid))).go();
+    var removed = 0;
+    await _unindex(await _roomDocs(rid), () async {
+      removed = await (db.delete(
+        db.messages,
+      )..where((m) => m.rid.equals(rid))).go();
+    });
     await (db.delete(db.tombstones)..where((t) => t.rid.equals(rid))).go();
     await (db.delete(db.roomSyncStates)..where((s) => s.rid.equals(rid))).go();
     await _deleteRoomMarks(rid);

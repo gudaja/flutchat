@@ -101,6 +101,16 @@ migrationSteps = {
 /// wersją 4 trwa; wartość to JSON z `_id` ostatniej zaindeksowanej (pusty napis na początku).
 const searchBuildMark = (kind: 'search', id: 'build');
 
+/// Wpis `server_cache` obecny, dopóki czyszczenie pliku bazy sprzed włączenia bezpiecznego
+/// usuwania (ARC-05) trwa: indeks szukania bez wpisów usuniętych dokumentów i wolne strony
+/// bez treści usuniętych wierszy.
+const searchScrubMark = (kind: 'search', id: 'scrub');
+
+/// Wpis `server_cache` obecny, gdy indeks szukania ma znaczniki usunięcia po usunięciu
+/// wielu dokumentów naraz (`LocalStore.unindexManyFrom`): stare wpisy usunie scalenie
+/// indeksu w tle. Wartość odróżnia kolejne takie usunięcia.
+const searchMergeMark = (kind: 'search', id: 'merge');
+
 Future<bool> _exists(Migrator m, String from, List<Object> args) async =>
     (await m.database
             .customSelect(
@@ -143,6 +153,31 @@ class RcDatabase extends _$RcDatabase {
         }
         await step(m, this);
       }
+    },
+    beforeOpen: (details) async {
+      // Usunięte wiersze (np. ręcznie usunięte albo odszyfrowane wiadomości) są zerowane
+      // w pliku. FAST zostawiłoby je na stronach zwolnionych w całości (lista wolnych
+      // stron), a te zwalnia każde większe usunięcie, np. czyszczenie pokoju.
+      await customStatement('PRAGMA secure_delete = ON');
+      if (details.versionNow < 4) return;
+      // Indeks pełnotekstowy usuwa wpisy usuniętych dokumentów zamiast dopisywać znaczniki
+      // usunięcia (stare wpisy zostawałyby w pliku do scalenia segmentów).
+      final secure = await customSelect(
+        "SELECT 1 FROM message_fts_config WHERE k = 'secure-delete' AND v = 1",
+      ).get();
+      if (secure.isNotEmpty) return;
+      if (!details.wasCreated) {
+        // Baza sprzed tej zmiany: stare wpisy indeksu i wolne strony czyści raz w tle
+        // szukanie lokalne.
+        await customStatement(
+          'INSERT OR IGNORE INTO server_cache (kind, id, value) '
+          'VALUES (?, ?, ?)',
+          [searchScrubMark.kind, searchScrubMark.id, '""'],
+        );
+      }
+      await customStatement(
+        "INSERT INTO message_fts (message_fts, rank) VALUES ('secure-delete', 1)",
+      );
     },
   );
 

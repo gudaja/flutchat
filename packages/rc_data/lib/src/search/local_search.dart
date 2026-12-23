@@ -23,7 +23,9 @@ class SyncedLocalSearch implements LocalMessageSearch {
     required this._config,
     required this._onError,
     this._onResults,
-  });
+  }) {
+    _store.onUnindexedMany = purge;
+  }
 
   final LocalStore _store;
   final Future<void> _ready;
@@ -281,7 +283,7 @@ class SyncedLocalSearch implements LocalMessageSearch {
         if (batch == null) {
           await _store.saveSearchBuildCursor(null);
           _emit(SearchIndexState(ready: true, indexed: indexed));
-          return;
+          break;
         }
         indexed += batch.count;
         await _store.saveSearchBuildCursor(batch.last);
@@ -289,6 +291,7 @@ class SyncedLocalSearch implements LocalMessageSearch {
         after = batch.last;
         await Future<void>.delayed(_config.searchIndexDelay);
       }
+      purge();
     } on Object catch (error, stackTrace) {
       _onError(error, stackTrace);
     } finally {
@@ -296,10 +299,129 @@ class SyncedLocalSearch implements LocalMessageSearch {
     }
   }
 
+  Future<void>? _purging;
+  bool _purgeAgain = false;
+
+  /// Zakończenie scalania indeksu w tle ([purge]). Do testów.
+  Future<void> get purged => _purging ?? Future.value();
+
+  /// Usuwa z pliku bazy stare wpisy indeksu szukania: po usunięciu wielu dokumentów naraz
+  /// ([searchMergeMark]) i raz w bazie sprzed bezpiecznego usuwania ([searchScrubMark]), tu
+  /// także treść z wolnych stron. Porcjami po [SyncConfig.searchScrubPages] stron
+  /// z przerwami, więc baza nie jest zajęta na długo; przerwane rusza po restarcie.
+  void purge() {
+    if (_purging != null) {
+      _purgeAgain = true;
+      return;
+    }
+    _purging = _purge().whenComplete(() => _purging = null);
+  }
+
+  Future<void> _purge() async {
+    bool going() => !_closed && !_store.isWiped;
+    try {
+      do {
+        _purgeAgain = false;
+        final scrub = await _store.scrubPending();
+        final merge = await _store.mergeMark();
+        if (!scrub && merge == null) return;
+        // Pierwsze scalanie z ujemnym rozmiarem obejmuje wszystkie poziomy indeksu,
+        // kolejne kończą to samo scalanie (dokumentacja FTS5, polecenie `merge`).
+        var pages = -_config.searchScrubPages;
+        while (going() && await _store.mergeSearchIndex(pages)) {
+          pages = _config.searchScrubPages;
+          await Future<void>.delayed(_config.searchIndexDelay);
+        }
+        while (scrub &&
+            going() &&
+            await _store.zeroFreePages(_config.searchScrubPages)) {
+          await Future<void>.delayed(_config.searchIndexDelay);
+        }
+        if (going()) await _store.finishPurge(scrub: scrub, merge: merge);
+      } while (_purgeAgain && going());
+    } on Object catch (error, stackTrace) {
+      _onError(error, stackTrace);
+    }
+  }
+
   Future<void> close() async {
     _closed = true;
     await _state.close();
   }
+}
+
+/// Scalanie indeksu i czyszczenie pliku bazy ([searchScrubMark], [searchMergeMark]).
+extension SearchPurgeStore on LocalStore {
+  Expression<bool> _mark(
+    $ServerCacheTable r,
+    ({String kind, String id}) mark,
+  ) => r.kind.equals(mark.kind) & r.id.equals(mark.id);
+
+  Future<bool> scrubPending() async =>
+      await (db.select(
+        db.serverCache,
+      )..where((r) => _mark(r, searchScrubMark))).getSingleOrNull() !=
+      null;
+
+  /// Wartość [searchMergeMark] albo null.
+  Future<String?> mergeMark() async => (await (db.select(
+    db.serverCache,
+  )..where((r) => _mark(r, searchMergeMark))).getSingleOrNull())?.value;
+
+  /// Usuwa znaczniki: [searchMergeMark] tylko z wartością [merge], bo nowsze usunięcie
+  /// wymaga kolejnego scalenia.
+  Future<void> finishPurge({required bool scrub, String? merge}) async {
+    if (scrub) {
+      await db.customStatement('DROP TABLE IF EXISTS search_scrub');
+      await (db.delete(
+        db.serverCache,
+      )..where((r) => _mark(r, searchScrubMark))).go();
+    }
+    if (merge != null) {
+      await (db.delete(
+        db.serverCache,
+      )..where((r) => _mark(r, searchMergeMark) & r.value.equals(merge))).go();
+    }
+  }
+
+  Future<int> _pragma(String name) async =>
+      (await db.customSelect('PRAGMA $name').getSingle()).data.values.first
+          as int;
+
+  /// Krok scalania indeksu szukania (około [pages] stron). Czy coś scalił.
+  Future<bool> mergeSearchIndex(int pages) => db.transaction(() async {
+    Future<int> changes() async =>
+        (await db.customSelect('SELECT total_changes() AS n').getSingle())
+            .read<int>('n');
+    final before = await changes();
+    await db.customStatement(
+      "INSERT INTO message_fts (message_fts, rank) VALUES ('merge', ?)",
+      [pages],
+    );
+    // Według dokumentacji FTS5 mniej niż dwie zmiany oznaczają, że nie było czego scalać.
+    return await changes() - before >= 2;
+  });
+
+  /// Nadpisuje zerami do [pages] wolnych stron: wiersz z zerowym blobem zajmuje je, a po
+  /// zajęciu wszystkich tabela znika (z `secure_delete` zwolnione strony są zerowane).
+  /// Czy zostały jeszcze strony do nadpisania.
+  Future<bool> zeroFreePages(int pages) => db.transaction(() async {
+    final free = await _pragma('freelist_count');
+    if (free > 0) {
+      await db.customStatement(
+        'CREATE TABLE IF NOT EXISTS search_scrub (data BLOB)',
+      );
+      // Strona przepełnienia mieści rozmiar strony bez 4 bajtów wskaźnika.
+      await db.customStatement(
+        'INSERT INTO search_scrub (data) VALUES (zeroblob(?))',
+        [min(free, pages) * (await _pragma('page_size') - 4)],
+      );
+      // Bez ubytku wolnych stron plik by tylko rósł.
+      if (await _pragma('freelist_count') < free) return true;
+    }
+    await db.customStatement('DROP TABLE IF EXISTS search_scrub');
+    return false;
+  });
 }
 
 /// Miejsce budowy indeksu w `server_cache` ([searchBuildMark]).

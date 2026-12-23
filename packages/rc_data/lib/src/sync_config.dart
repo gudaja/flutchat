@@ -18,6 +18,7 @@ class SyncConfig {
     this.archiveReconcileInterval = const Duration(hours: 1),
     this.searchIndexBatch = 500,
     this.searchIndexDelay = const Duration(milliseconds: 20),
+    this.searchScrubPages = 256,
     this.backgroundSyncRequests = 5,
     this.backgroundSyncWindow = const Duration(minutes: 1),
     this.deletionCheckFreshness = const Duration(minutes: 2),
@@ -72,8 +73,11 @@ class SyncConfig {
   /// Wiadomości na porcję budowy indeksu szukania dla danych sprzed jego powstania.
   final int searchIndexBatch;
 
-  /// Przerwa między porcjami budowy indeksu.
+  /// Przerwa między porcjami budowy indeksu (także jednorazowego czyszczenia pliku bazy).
   final Duration searchIndexDelay;
+
+  /// Strony na porcję jednorazowego czyszczenia pliku bazy sprzed bezpiecznego usuwania.
+  final int searchScrubPages;
 
   /// Żądania `chat.syncMessages` w tle (uzgadnianie archiwum, sprawdzanie usunięć
   /// w pokojach z wyników szukania) na [backgroundSyncWindow], wspólnie. Domyślny limit

@@ -387,6 +387,8 @@ void main() {
           expect(await db.select(db.serverCache).get(), const [
             v4.ServerCacheData(kind: 'draft', id: 'R1', value: '{}'),
             v4.ServerCacheData(kind: 'search', id: 'build', value: '""'),
+            // Jednorazowe czyszczenie pliku sprzed bezpiecznego usuwania (ARC-05).
+            v4.ServerCacheData(kind: 'search', id: 'scrub', value: '""'),
           ]);
 
           // Indeks i wyzwalacze działają po migracji.
