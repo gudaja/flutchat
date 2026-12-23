@@ -233,6 +233,56 @@ void main() {
     expect(tile('nowosci'), findsOneWidget);
   });
 
+  testWidgets('linki z karty logowania prowadzą do rejestracji i resetu', (
+    tester,
+  ) async {
+    when(() => api.publicSettings(any())).thenAnswer(
+      (_) async => const ServerSettings({
+        'Accounts_RegistrationForm': 'Public',
+        'Accounts_PasswordReset': true,
+      }),
+    );
+    stubServer();
+    await pumpApp(tester);
+    await tester.enterText(entry('Adres serwera'), 'chat.example.com');
+    await tester.testTextInput.receiveAction(TextInputAction.go);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Załóż konto'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(RcButton, 'Załóż konto'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Nie pamiętasz hasła?'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(RcButton, 'Wyślij link'), findsOneWidget);
+    await tester.tap(find.widgetWithText(RcButton, 'Wróć do logowania'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(RcButton, 'Zaloguj'), findsOneWidget);
+  });
+
+  testWidgets('bez zgody serwera nie ma linków rejestracji i resetu', (
+    tester,
+  ) async {
+    when(() => api.publicSettings(any())).thenAnswer(
+      (_) async => const ServerSettings({
+        'Accounts_RegistrationForm': 'Disabled',
+        'Accounts_RegistrationForm_LinkReplacementText': '',
+        'Accounts_PasswordReset': false,
+      }),
+    );
+    stubServer();
+    await pumpApp(tester);
+    await tester.enterText(entry('Adres serwera'), 'chat.example.com');
+    await tester.testTextInput.receiveAction(TextInputAction.go);
+    await tester.pumpAndSettle();
+
+    expect(find.widgetWithText(RcButton, 'Zaloguj'), findsOneWidget);
+    expect(find.text('Załóż konto'), findsNothing);
+    expect(find.text('Nie pamiętasz hasła?'), findsNothing);
+  });
+
   testWidgets('Tab przechodzi po polach logowania i przycisku', (tester) async {
     stubServer();
     await pumpApp(tester);
@@ -254,7 +304,8 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
     expect(focusedWithin(entry('Hasło')), isTrue);
-    // Dalej przycisk pokazania hasła i przycisk logowania.
+    // Dalej przycisk pokazania hasła, link „Nie pamiętasz hasła?” i przycisk logowania.
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
