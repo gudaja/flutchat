@@ -13,6 +13,7 @@ import 'package:flutchat/src/room/room_cubit.dart';
 import 'package:flutchat/src/thread/thread_cubit.dart';
 import 'package:flutchat/src/voice/voice_recorder_cubit.dart';
 import 'package:flutchat/src/voice/voice_recorder_engine.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -281,6 +282,94 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Wyślij'));
       await tester.pump();
       expect(sends(), ['send r1 hej']);
+    });
+
+    testWidgets('Enter tuż po literze, przed nową klatką, wysyła całość', (
+      tester,
+    ) async {
+      await pump(tester);
+      await focusField(tester);
+      tester.testTextInput.updateEditingValue(
+        const TextEditingValue(
+          text: 'hej',
+          selection: TextSelection.collapsed(offset: 3),
+        ),
+      );
+      // Bez pump: przycisk wysyłania jest jeszcze z pustego pola.
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(sends(), ['send r1 hej']);
+      expect(controller(tester).text, '');
+    });
+
+    testWidgets(
+      'Linux: spóźniony stan metody wprowadzania nie przywraca wysłanego',
+      (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        await pump(tester);
+        await focusField(tester);
+        void update(String text) => tester.testTextInput.updateEditingValue(
+          TextEditingValue(
+            text: text,
+            selection: TextSelection.collapsed(offset: text.length),
+          ),
+        );
+        update('hej');
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.testTextInput.receiveAction(TextInputAction.unspecified);
+        await tester.pump();
+        expect(sends(), ['send r1 hej']);
+        expect(controller(tester).text, '');
+        // Metoda wprowadzania nie dostała jeszcze pustego pola i dopisuje kolejne litery.
+        update('hejn');
+        update('hejno');
+        await tester.pump();
+        expect(controller(tester).text, 'no');
+        expect(controller(tester).selection.baseOffset, 2);
+        // Stan po pustym polu idzie bez zmian.
+        update('now');
+        await tester.pump();
+        expect(controller(tester).text, 'now');
+        update('nowa');
+        await tester.pump();
+        expect(controller(tester).text, 'nowa');
+        debugDefaultTargetPlatformOverride = null;
+      },
+    );
+
+    testWidgets('Enter zaraz po Ctrl+V wysyła tekst z wklejonym', (
+      tester,
+    ) async {
+      final clipboard = Completer<Object?>();
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) => switch (call.method) {
+          'Clipboard.getData' => clipboard.future,
+          'Clipboard.hasStrings' => Future.value({'value': true}),
+          _ => Future.value(),
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      await pump(tester);
+      await focusField(tester);
+      await tester.enterText(find.byType(TextField), 'tekst ');
+      await tester.pump();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyV);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(sends(), isEmpty);
+      clipboard.complete({'text': 'wklejony'});
+      await tester.pumpAndSettle();
+      expect(sends(), ['send r1 tekst wklejony']);
+      expect(controller(tester).text, '');
     });
 
     testWidgets('nieudana wysyłka: komunikat i tekst wraca do pola', (

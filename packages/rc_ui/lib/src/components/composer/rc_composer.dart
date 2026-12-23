@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_ui/src/components/composer/rc_composer_format.dart';
@@ -104,7 +104,9 @@ IconData _formatIcon(RcFormat format) => switch (format) {
 ///
 /// Klawiatura w polu: Enter wysyła (z Shift, Ctrl, Alt albo Cmd nowa
 /// linia), na dotyku Enter daje nową linię; w trakcie składania znaków
-/// (IME) Enter należy do metody wprowadzania. Strzałka w górę w pustym polu
+/// (IME) Enter należy do metody wprowadzania. Na Linuksie Enter idzie przez
+/// metodę wprowadzania (akcja pola), bo tam zdarzenia klawiszy wyprzedzają
+/// tekst wcześniejszych klawiszy. Strzałka w górę w pustym polu
 /// woła [onEditLast], Esc w edycji [onCancelEditing], Ctrl+B, Ctrl+I
 /// i Ctrl+Shift+X (Cmd na macOS i iOS) formatują zaznaczenie.
 ///
@@ -119,6 +121,7 @@ class RcComposer extends StatefulWidget {
     required this.labels,
     required this.placeholder,
     required this.onSend,
+    this.canSend = true,
     this.editing = false,
     this.onCancelEditing,
     this.onEditLast,
@@ -143,8 +146,14 @@ class RcComposer extends StatefulWidget {
   /// Tekst w pustym polu, także etykieta pola dla czytnika ekranu.
   final String placeholder;
 
-  /// `null`: nie ma czego wysłać (przycisk nieaktywny, Enter nic nie robi).
+  /// Wysłanie z przycisku i z klawisza Enter; `null`: wysłać nie można
+  /// (przycisk nieaktywny, Enter nic nie robi).
   final VoidCallback? onSend;
+
+  /// Czy jest co wysłać (przycisk aktywny). Enter woła [onSend] także przy
+  /// fałszu: ta wartość jest z ostatniej budowy, a tekst w polu mógł się od
+  /// niej zmienić, więc treść sprawdza rodzic.
+  final bool canSend;
 
   /// Pole zmienia istniejącą wiadomość: tło `statusBackgroundWarning2`,
   /// znacznik nad polem i przycisk anulowania.
@@ -188,8 +197,133 @@ class RcComposer extends StatefulWidget {
   /// ([leadingActions], [trailingActions]) wyłącza sam rodzic.
   final bool toolbarEnabled;
 
+  /// Zmiana tekstu pola [focusNode] jak od użytkownika (np. wybrana podpowiedź): pole
+  /// przewija się do kursora, a późniejszy stan metody wprowadzania jej nie cofa. Fałsz,
+  /// gdy pole nie jest w [RcComposer].
+  static bool edit(FocusNode focusNode, TextEditingValue value) {
+    final state = focusNode.context
+        ?.findAncestorStateOfType<_RcComposerState>();
+    state?._edit(value);
+    return state != null;
+  }
+
   @override
   State<RcComposer> createState() => _RcComposerState();
+}
+
+/// Metoda wprowadzania na Linuksie dowiaduje się o zmianie pola z opóźnieniem i w tym czasie
+/// przysyła stan sprzed niej z kolejnymi literami. Wtedy pole wyczyszczone po wysłaniu
+/// dostałoby z powrotem wysłany tekst, a nowa linia znikałaby razem z literami wpisanymi
+/// zaraz po niej. Taki stan przenosimy na bieżący tekst: zostają tylko dopisane litery.
+class _InputLagGuard extends TextInputFormatter {
+  /// Ostatni stan od metody wprowadzania.
+  TextEditingValue? _remote;
+
+  /// Teksty wysłane do metody wprowadzania, których jeszcze nie potwierdziła; jej
+  /// następny stan może wyjść od każdego z nich.
+  final _sent = <String>[];
+
+  /// Tekst pola po ostatniej zmianie, która przeszła przez formater.
+  String? _last;
+
+  /// Zmiana z aplikacji (nie od metody wprowadzania); ta też przechodzi przez formatery.
+  bool local = false;
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    // Pole zmienione z pominięciem formatera (np. wyczyszczone po wysłaniu).
+    if (_last != null && oldValue.text != _last) _remember(oldValue.text);
+    final result = _format(oldValue, newValue);
+    if (local || result.text != newValue.text) _remember(result.text);
+    _last = result.text;
+    return result;
+  }
+
+  void _remember(String text) {
+    _sent.add(text);
+    if (_sent.length > 16) _sent.removeAt(0);
+  }
+
+  TextEditingValue _format(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    if (local) return newValue;
+    final remote = _remote?.text;
+    _remote = newValue;
+    // Pole i metoda wprowadzania są zgodne albo trwa składanie znaków.
+    if (remote == null ||
+        remote == oldValue.text ||
+        newValue.composing.isValid && !newValue.composing.isCollapsed) {
+      return newValue;
+    }
+    final text = newValue.text;
+    if (text == remote) return oldValue;
+    var base = remote;
+    var at = _insertedAt(remote, text);
+    // Stan, który zna już zmianę pola, zawiera bieżący tekst w całości.
+    if (at != null &&
+        oldValue.text.length >= remote.length &&
+        _insertedAt(oldValue.text, text) != null) {
+      return newValue;
+    }
+    if (at == null) {
+      // Usunięcie w samym polu.
+      if (_insertedAt(text, oldValue.text) != null) return newValue;
+      // Stan wyszedł od bieżącego tekstu albo od któregoś z wysłanych: od tego,
+      // do którego dopisano najmniej (metoda wprowadzania dopisuje po literze).
+      final candidates = [..._sent, oldValue.text];
+      var i = -1;
+      for (var j = 0; j < candidates.length; j++) {
+        if (_insertedAt(candidates[j], text) != null &&
+            (i < 0 || candidates[j].length >= candidates[i].length)) {
+          i = j;
+        }
+      }
+      if (i < 0 || i == candidates.length - 1) return newValue;
+      base = candidates[i];
+      _sent.removeRange(0, i);
+      at = _insertedAt(base, text)!;
+    }
+    final inserted = text.substring(at, at + text.length - base.length);
+    final current = oldValue.text;
+    var prefix = 0;
+    while (prefix < base.length &&
+        prefix < current.length &&
+        base.codeUnitAt(prefix) == current.codeUnitAt(prefix)) {
+      prefix++;
+    }
+    var suffix = 0;
+    while (suffix < base.length - prefix &&
+        suffix < current.length - prefix &&
+        base.codeUnitAt(base.length - 1 - suffix) ==
+            current.codeUnitAt(current.length - 1 - suffix)) {
+      suffix++;
+    }
+    // Litery za zmienionym miejscem idą za zmianę (za nową linię, w puste pole).
+    final offset = at >= base.length - suffix
+        ? at + current.length - base.length
+        : at <= prefix
+        ? at
+        : current.length - suffix;
+    return TextEditingValue(
+      text: current.replaceRange(offset, offset, inserted),
+      selection: TextSelection.collapsed(offset: offset + inserted.length),
+    );
+  }
+
+  /// Miejsce, w którym [to] ma wstawiony tekst względem [from]; null, gdy to inna zmiana.
+  static int? _insertedAt(String from, String to) {
+    if (to.length <= from.length) return null;
+    var at = 0;
+    while (at < from.length && from.codeUnitAt(at) == to.codeUnitAt(at)) {
+      at++;
+    }
+    return to.endsWith(from.substring(at)) ? at : null;
+  }
 }
 
 class _RcComposerState extends State<RcComposer> {
@@ -249,14 +383,16 @@ class _RcComposerState extends State<RcComposer> {
 
     if (key == LogicalKeyboardKey.enter ||
         key == LogicalKeyboardKey.numpadEnter) {
-      final sendOnEnter = widget.sendOnEnter ?? !RcMetrics.of(context).isTouch;
-      if (!sendOnEnter) return KeyEventResult.ignored;
+      if (!_sendOnEnter) return KeyEventResult.ignored;
+      if (_enterThroughInput) {
+        // Akcja pola przyjdzie po tekście klawiszy wciśniętych przed Enter;
+        // wtedy [_onInputAction] wyśle albo wstawi nową linię.
+        _dropStaleEnters();
+        _enters.add((newLine: modified, at: DateTime.now()));
+        return KeyEventResult.ignored;
+      }
       if (modified) {
-        // Nowa linia sami: tak samo na każdej platformie i w przeglądarce.
-        final s = value.selection.isValid
-            ? value.selection
-            : TextSelection.collapsed(offset: value.text.length);
-        _edit(value.replaced(s, '\n'));
+        _newLine();
       } else {
         widget.onSend?.call();
       }
@@ -292,6 +428,50 @@ class _RcComposerState extends State<RcComposer> {
     return KeyEventResult.ignored;
   }
 
+  bool get _sendOnEnter => widget.sendOnEnter ?? !RcMetrics.of(context).isTouch;
+
+  /// Linux (GTK) wysyła zdarzenie klawisza do aplikacji od razu, a tekst
+  /// klawisza dopiero po jej odpowiedzi. Enter obsłużony w aplikacji
+  /// wyprzedza więc tekst szybko wpisanych liter (wysyłka bez końcówki, która
+  /// potem wraca do pola). Enter przepuszczony do metody wprowadzania wraca
+  /// jako akcja pola w kolejności z tekstem.
+  bool get _enterThroughInput =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.linux && _sendOnEnter;
+
+  final _lagGuard = _InputLagGuard();
+
+  /// Enter przepuszczone do metody wprowadzania, od najstarszego (z
+  /// modyfikatorem: nowa linia). Akcja przychodzi zaraz po klawiszu; Enter
+  /// bez akcji (zjedzone przez metodę wprowadzania przy składaniu znaków)
+  /// po [_enterAction] nie może przypisać swojego rodzaju kolejnemu.
+  final _enters = <({bool newLine, DateTime at})>[];
+
+  static const _enterAction = Duration(seconds: 1);
+
+  void _dropStaleEnters() {
+    final now = DateTime.now();
+    _enters.removeWhere((e) => now.difference(e.at) > _enterAction);
+  }
+
+  void _onInputAction() {
+    _dropStaleEnters();
+    final newLine = _enters.isNotEmpty && _enters.removeAt(0).newLine;
+    if (newLine) {
+      _newLine();
+    } else {
+      widget.onSend?.call();
+    }
+  }
+
+  /// Nowa linia sami: tak samo na każdej platformie i w przeglądarce.
+  void _newLine() {
+    final value = widget.controller.value;
+    final s = value.selection.isValid
+        ? value.selection
+        : TextSelection.collapsed(offset: value.text.length);
+    _edit(value.replaced(s, '\n'));
+  }
+
   List<RcFormat> get _formats => [
     for (final f in RcFormat.values)
       if (f != RcFormat.katex || widget.onKatex != null) f,
@@ -317,7 +497,12 @@ class _RcComposerState extends State<RcComposer> {
     if (field == null) {
       widget.controller.value = value;
     } else {
-      field.userUpdateTextEditingValue(value, SelectionChangedCause.keyboard);
+      _lagGuard.local = true;
+      try {
+        field.userUpdateTextEditingValue(value, SelectionChangedCause.keyboard);
+      } finally {
+        _lagGuard.local = false;
+      }
     }
   }
 
@@ -436,7 +621,15 @@ class _RcComposerState extends State<RcComposer> {
                 minLines: 1,
                 maxLines: null,
                 keyboardType: TextInputType.multiline,
-                textInputAction: TextInputAction.newline,
+                // Akcja bez zdjęcia fokusu: „send” restartuje połączenie
+                // z metodą wprowadzania, a litery wpisane w tym czasie giną.
+                textInputAction: _enterThroughInput
+                    ? TextInputAction.unspecified
+                    : TextInputAction.newline,
+                // Bez domyślnego zakończenia edycji (zdjęcie fokusu).
+                onEditingComplete: () {},
+                onSubmitted: (_) => _onInputAction(),
+                inputFormatters: _enterThroughInput ? [_lagGuard] : null,
                 textCapitalization: TextCapitalization.sentences,
                 style: style,
                 cursorColor: c.strokeHighlight,
@@ -519,7 +712,10 @@ class _RcComposerState extends State<RcComposer> {
                 size: RcButtonSize.small,
                 child: Text(widget.labels.cancelEditing),
               ),
-            _SendButton(label: widget.labels.send, onPressed: widget.onSend),
+            _SendButton(
+              label: widget.labels.send,
+              onPressed: widget.canSend ? widget.onSend : null,
+            ),
           ],
         ),
       ),
