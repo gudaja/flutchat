@@ -426,4 +426,21 @@ void main() {
     await pumpEventQueue();
     expect(c.state.ephemeral.map((m) => m.id), ['e1']);
   });
+
+  test('pole wątku tylko z jego tmid, pole pokoju bez wątków', () async {
+    final room = cubit();
+    final thread = cubit(threadId: 't1');
+    Message eph(String id, String? tmid) => message(id).copyWith(
+      author: const UserRef(id: 'rocket.cat', username: 'rocket.cat'),
+      threadId: tmid,
+    );
+    events
+      ..add(EphemeralMessageReceived(eph('e1', null)))
+      ..add(EphemeralMessageReceived(eph('e2', 't1')))
+      ..add(EphemeralMessageReceived(eph('e3', 't2')));
+    await pumpEventQueue();
+    expect(thread.state.ephemeral.map((m) => m.id), ['e2']);
+    // Jak oś oryginału: wiadomości wątków (także efemeryczne) nie trafiają na oś pokoju.
+    expect(room.state.ephemeral.map((m) => m.id), ['e1']);
+  });
 }

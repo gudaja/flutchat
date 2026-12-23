@@ -56,6 +56,8 @@ RoomEntry roomEntry({
   bool readOnly = false,
   bool reactWhenReadOnly = false,
   List<String> muted = const [],
+  List<String> unmuted = const [],
+  bool broadcast = false,
   List<String> uids = const [],
   bool withRoom = true,
 }) => RoomEntry(
@@ -82,6 +84,8 @@ RoomEntry roomEntry({
           reactWhenReadOnly: reactWhenReadOnly,
           archived: archived,
           muted: muted,
+          unmuted: unmuted,
+          broadcast: broadcast,
           uids: uids,
         )
       : null,

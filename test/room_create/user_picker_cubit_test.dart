@@ -6,6 +6,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:rc_core/rc_core.dart';
 
 import '../helpers/fakes.dart';
+import '../room/fakes.dart';
 
 const _bob = UserRef(id: 'u2', username: 'bob');
 const _bolek = UserRef(id: 'u3', username: 'bolek');
@@ -38,14 +39,14 @@ void main() {
     final picker = cubit()..search('bo');
     expect(picker.state.searching, isTrue);
     await settle();
-    expect(picker.state.suggestions, [_bob, _bolek]);
-    picker.select(_bob);
-    expect(picker.state.selected, [_bob]);
-    expect(picker.state.suggestions, [_bolek]);
+    expect(picker.state.suggestions.map((r) => r.user), [_bob, _bolek]);
+    picker.select(Recipient.user(_bob));
+    expect(picker.state.selectedUsers, [_bob]);
+    expect(picker.state.suggestions.map((r) => r.user), [_bolek]);
     picker
-      ..select(_bob)
-      ..select(_me);
-    expect(picker.state.selected, [_bob]);
+      ..select(Recipient.user(_bob))
+      ..select(Recipient.user(_me));
+    expect(picker.state.selectedUsers, [_bob]);
     picker.unselect('u2');
     expect(picker.state.selected, isEmpty);
   });
@@ -59,10 +60,10 @@ void main() {
     await settle();
     picker.search('bol');
     await settle();
-    expect(picker.state.suggestions, [_bolek]);
+    expect(picker.state.suggestions.map((r) => r.user), [_bolek]);
     slow.complete((users: [_bob], rooms: <Room>[]));
     await pumpEventQueue();
-    expect(picker.state.suggestions, [_bolek]);
+    expect(picker.state.suggestions.map((r) => r.user), [_bolek]);
   });
 
   test('puste zapytanie czyści bez serwera; błąd w stanie', () async {
@@ -79,4 +80,42 @@ void main() {
     expect(picker.state.query, '');
     expect(picker.state.failure, isNull);
   });
+
+  test(
+    'z pokojami: pokoje przed osobami, bez osoby z rozmową na liście',
+    () async {
+      final room = roomEntry(rid: 'bob', type: RoomType.direct);
+      final team = roomEntry(rid: 'bocian');
+      final picker = UserPickerCubit(
+        rest: rest,
+        myId: 'me',
+        searchDelay: const Duration(milliseconds: 10),
+        rooms: (query) => [
+          for (final entry in [room, team])
+            Recipient.room(entry, useRealName: false),
+        ],
+      );
+      addTearDown(picker.close);
+      when(() => rest.spotlight('@bo'))
+          .thenAnswer((_) async => (users: [_bob, _bolek], rooms: <Room>[]));
+      picker.search('bo');
+      await settle();
+      expect(picker.state.suggestions.map((r) => r.id), [
+        'bob',
+        'bocian',
+        'u3',
+      ]);
+      picker.select(picker.state.suggestions.first);
+      expect(picker.state.selected.single.rid, 'bob');
+      expect(picker.state.selectedUsers, isEmpty);
+
+      // Błąd serwera: pokoje zostają.
+      when(() => rest.spotlight('@boc'))
+          .thenThrow(const RcNetworkException('x'));
+      picker.search('boc');
+      await settle();
+      expect(picker.state.suggestions.map((r) => r.id), ['bocian']);
+      expect(picker.state.failure, isNotNull);
+    },
+  );
 }

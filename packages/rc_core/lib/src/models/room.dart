@@ -41,6 +41,9 @@ abstract class Room with _$Room {
     @Default(false) bool encrypted,
     @Default(<String>[]) List<String> muted,
 
+    /// Mogą pisać w pokoju tylko do odczytu (`unmuted`).
+    @Default(<String>[]) List<String> unmuted,
+
     /// Dołączenie wymaga hasła (`joinCodeRequired`, tylko w `rooms.info`).
     @Default(false) bool joinCodeRequired,
 

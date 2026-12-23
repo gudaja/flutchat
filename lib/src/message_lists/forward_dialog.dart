@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/message_lists/message_links.dart';
-import 'package:flutchat/src/message_lists/recipient_picker.dart';
+import 'package:flutchat/src/room_create/user_picker_cubit.dart';
+import 'package:flutchat/src/room_create/user_picker_field.dart';
 import 'package:flutchat/src/session/account.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_ui/rc_ui.dart';
@@ -51,15 +55,25 @@ class ForwardForm extends StatefulWidget {
 }
 
 class _ForwardFormState extends State<ForwardForm> {
-  List<Recipient> _to = const [];
+  late final _picker = UserPickerCubit(
+    rest: widget.account.api,
+    myId: widget.account.session.userId,
+    rooms: _rooms,
+  );
   bool _busy = false;
   List<String> _failed = const [];
 
-  /// Pokoje z mojej listy po nazwie, potem osoby z serwera (bez tych, z którymi mam już
-  /// rozmowę na liście).
-  Future<List<Recipient>> _search(String query) async {
+  @override
+  void dispose() {
+    unawaited(_picker.close());
+    super.dispose();
+  }
+
+  /// Pokoje z mojej listy po nazwie; osoby dopisuje [UserPickerCubit] (bez tych, z którymi
+  /// mam już rozmowę na liście).
+  List<Recipient> _rooms(String query) {
     final text = query.trim().toLowerCase();
-    final rooms = [
+    return [
       for (final entry in widget.rooms)
         if (entry
                 .title(useRealName: widget.useRealName)
@@ -68,24 +82,18 @@ class _ForwardFormState extends State<ForwardForm> {
             entry.subscription.name.toLowerCase().contains(text))
           Recipient.room(entry, useRealName: widget.useRealName),
     ];
-    final names = {for (final r in rooms) r.label};
-    final people = await searchPeople(widget.account, query);
-    return [
-      ...rooms.take(5),
-      for (final person in people)
-        if (!names.contains(person.label)) person,
-    ];
   }
 
   Future<void> _send() async {
-    if (_to.isEmpty || _busy) return;
+    final to = _picker.state.selected;
+    if (to.isEmpty || _busy) return;
     setState(() {
       _busy = true;
       _failed = const [];
     });
     final text = quoteText([widget.permalink], '');
     final failed = <Recipient>[];
-    for (final recipient in _to) {
+    for (final recipient in to) {
       try {
         final rid =
             recipient.rid ??
@@ -103,9 +111,9 @@ class _ForwardFormState extends State<ForwardForm> {
       Navigator.of(context).pop(true);
       return;
     }
+    _picker.setSelected(failed);
     setState(() {
       _busy = false;
-      _to = failed;
       _failed = [for (final r in failed) r.label];
     });
   }
@@ -125,9 +133,13 @@ class _ForwardFormState extends State<ForwardForm> {
           onPressed: () => Navigator.of(context).pop(),
           child: Text(l10n.cancel),
         ),
-        RcButton(
-          onPressed: _to.isEmpty || _busy ? null : _send,
-          child: Text(l10n.forwardSend),
+        BlocSelector<UserPickerCubit, UserPickerState, bool>(
+          bloc: _picker,
+          selector: (state) => state.selected.isEmpty,
+          builder: (context, empty) => RcButton(
+            onPressed: empty || _busy ? null : _send,
+            child: Text(l10n.forwardSend),
+          ),
         ),
       ],
       child: Column(
@@ -135,14 +147,12 @@ class _ForwardFormState extends State<ForwardForm> {
         mainAxisSize: MainAxisSize.min,
         spacing: m.spacing(16),
         children: [
-          RecipientPicker(
+          UserPickerField(
+            cubit: _picker,
+            media: widget.account.media,
             label: l10n.forwardTo,
             placeholder: l10n.forwardToHint,
-            removeLabel: l10n.forwardRemove,
-            search: _search,
-            selected: _to,
             autofocus: true,
-            onChanged: (to) => setState(() => _to = to),
           ),
           if (_failed.isNotEmpty)
             Semantics(

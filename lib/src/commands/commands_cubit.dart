@@ -238,8 +238,11 @@ class CommandsCubit extends Cubit<CommandsState> {
          CommandsState(commands: mergeCommands(const []), enabled: enabled),
        ) {
     _events = events?.listen((event) {
+      // Pole wątku bierze tylko wiadomości z jego `tmid`, pole pokoju tylko bez wątku: oś
+      // pokoju, jak w oryginale, nie pokazuje wiadomości wątków.
       if (event is EphemeralMessageReceived &&
           event.message.rid == roomId &&
+          event.message.threadId == threadId &&
           !_closing) {
         _addEphemeral(event.message);
       }

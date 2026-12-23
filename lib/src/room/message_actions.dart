@@ -2,7 +2,6 @@ import 'package:flutchat/src/app/failures.dart';
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/emoji/emoji_catalog.dart';
-import 'package:flutchat/src/message_lists/discussion_dialog.dart';
 import 'package:flutchat/src/message_lists/forward_dialog.dart';
 import 'package:flutchat/src/message_lists/message_links.dart';
 import 'package:flutchat/src/room/composer/emoji_picker.dart';
@@ -10,6 +9,7 @@ import 'package:flutchat/src/room/composer_cubit.dart';
 import 'package:flutchat/src/room/room_cubit.dart';
 import 'package:flutchat/src/room/room_scope.dart';
 import 'package:flutchat/src/room/text/room_texts.dart';
+import 'package:flutchat/src/room_create/create_dialogs.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -370,7 +370,7 @@ Future<void> _run(
       scope.onOpenThread?.call(message.id);
     case _Action.replyPrivately:
       if (room == null) return;
-      await _replyPrivately(context, scope, room, message);
+      await replyPrivately(context, scope, room, message);
     case _Action.pin:
       await attempt(
         l10n.messageMenuPinFailed,
@@ -412,8 +412,9 @@ Future<void> _run(
   }
 }
 
-/// Rozmowa z autorem z cytatem wiadomości w polu (szkic tej rozmowy).
-Future<void> _replyPrivately(
+/// Rozmowa z autorem z cytatem wiadomości w polu (szkic tej rozmowy): „Odpowiedz”
+/// w pokoju rozgłoszeniowym.
+Future<void> replyPrivately(
   BuildContext context,
   RoomScopeData scope,
   Room room,

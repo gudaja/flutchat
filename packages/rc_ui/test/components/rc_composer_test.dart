@@ -46,6 +46,7 @@ class ComposerSample extends StatefulWidget {
     this.blockedReason,
     this.maxLength,
     this.canSend,
+    this.recording = false,
     super.key,
   });
 
@@ -56,6 +57,9 @@ class ComposerSample extends StatefulWidget {
   final String? blockedReason;
   final int? maxLength;
   final bool? canSend;
+
+  /// Nagrywanie wiadomości głosowej zamiast pola (pasek nieaktywny).
+  final bool recording;
 
   @override
   State<ComposerSample> createState() => _ComposerSampleState();
@@ -85,11 +89,22 @@ class _ComposerSampleState extends State<ComposerSample> {
       maxLength: widget.maxLength,
       leadingActions: composerLeading(),
       trailingActions: composerTrailing(),
+      toolbarEnabled: !widget.recording,
+      recorder: widget.recording
+          ? RcVoiceRecorder(
+              time: '00:07',
+              label: 'Recording voice message',
+              cancelLabel: 'Cancel recording',
+              finishLabel: 'Finish recording',
+              onCancel: () {},
+              onFinish: () {},
+            )
+          : null,
     ),
   );
 }
 
-/// Wiersze siatki golden: puste, z tekstem, edycja, limit, wąskie, blokada.
+/// Wiersze siatki golden: puste, z tekstem, edycja, limit, wąskie, blokada, nagrywanie.
 final composerGoldenRows = [
   GoldenRow('pusty', (s, n) => ComposerSample(focusNode: n)),
   GoldenRow(
@@ -123,6 +138,10 @@ final composerGoldenRows = [
     (s, n) =>
         ComposerSample(focusNode: n, blockedReason: 'This room is read only'),
   ),
+  GoldenRow(
+    'nagrywanie',
+    (s, n) => ComposerSample(focusNode: n, recording: true),
+  ),
 ];
 
 const composerGoldenStates = [GoldenState.normal, GoldenState.focus];
@@ -152,6 +171,10 @@ Future<_Harness> _pump(
   Widget? attachments,
   double textScale = 1,
   bool actions = true,
+  VoidCallback? onLink,
+  VoidCallback? onKatex,
+  Widget? recorder,
+  bool toolbarEnabled = true,
 }) async {
   final controller = TextEditingController(text: text);
   addTearDown(controller.dispose);
@@ -182,6 +205,10 @@ Future<_Harness> _pump(
             sendOnEnter: sendOnEnter,
             leadingActions: actions ? composerLeading() : const [],
             trailingActions: actions ? composerTrailing() : const [],
+            onLink: onLink,
+            onKatex: onKatex,
+            recorder: recorder,
+            toolbarEnabled: toolbarEnabled,
           ),
         ),
       ),
@@ -306,6 +333,88 @@ void main() {
         const TextSelection(baseOffset: 1, extentOffset: 4),
       );
       expect(h.focusNode.hasFocus, isTrue);
+    });
+
+    testWidgets('najwęższy: całe formatowanie w ⋯, akcje zostają na pasku', (
+      tester,
+    ) async {
+      final h = await _pump(
+        tester,
+        width: 240,
+        text: 'abc',
+        profile: RcInputProfile.touch,
+      );
+      expect(_button('Bold'), findsNothing);
+      expect(_button('Attach'), findsOneWidget);
+      expect(tester.getRect(_button('Attach')).right, lessThan(240));
+
+      h.controller.selection = const TextSelection(
+        baseOffset: 0,
+        extentOffset: 3,
+      );
+      await tester.tap(_button('More formatting'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Bold'));
+      await tester.pumpAndSettle();
+      expect(h.controller.text, '*abc*');
+    });
+
+    testWidgets('KaTeX tylko z onKatex, na końcu formatowania', (tester) async {
+      await _pump(tester);
+      expect(_button('KaTeX'), findsNothing);
+      var katex = 0;
+      await _pump(tester, width: 700, onKatex: () => katex++);
+      expect(
+        tester.getCenter(_button('KaTeX')).dx,
+        greaterThan(tester.getCenter(_button('Link')).dx),
+      );
+      expect(
+        tester.getCenter(_button('KaTeX')).dx,
+        lessThan(tester.getCenter(_button('Attach')).dx),
+      );
+      await tester.tap(_button('KaTeX'));
+      expect(katex, 1);
+    });
+
+    testWidgets('wąski: KaTeX w menu ⋯', (tester) async {
+      var katex = 0;
+      await _pump(tester, width: 320, onKatex: () => katex++);
+      await tester.tap(_button('More formatting'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('KaTeX'));
+      await tester.pumpAndSettle();
+      expect(katex, 1);
+    });
+
+    testWidgets('link z onLink pyta rodzica zamiast wstawiać []()', (
+      tester,
+    ) async {
+      var asked = 0;
+      final h = await _pump(tester, text: 'abc', onLink: () => asked++);
+      await tester.tap(_button('Link'));
+      await tester.pump();
+      expect(asked, 1);
+      expect(h.controller.text, 'abc');
+    });
+
+    testWidgets('nagrywanie: zamiast pola, formatowanie i skróty nieaktywne', (
+      tester,
+    ) async {
+      final h = await _pump(
+        tester,
+        text: 'abc',
+        recorder: const SizedBox(height: 52, child: Text('00:03')),
+        toolbarEnabled: false,
+      );
+      expect(find.byType(TextField), findsNothing);
+      expect(find.text('00:03'), findsOneWidget);
+      await tester.tap(_button('Bold'));
+      await tester.pump();
+      expect(h.controller.text, 'abc');
+      expect(
+        tester.getSemantics(_button('Bold')),
+        isSemantics(hasEnabledState: true, isEnabled: false),
+      );
     });
 
     testWidgets('przycisk formatowania nie zabiera fokusu polu', (

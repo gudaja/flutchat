@@ -1,5 +1,5 @@
-import 'package:flutchat/src/message_lists/discussion_dialog.dart';
 import 'package:flutchat/src/message_lists/forward_dialog.dart';
+import 'package:flutchat/src/room_create/create_dialogs.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -85,7 +85,7 @@ void main() {
     await tester.enterText(field(fieldLabel), query);
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
-    await tester.tap(find.bySemanticsLabel(choice).last);
+    await tester.tap(find.bySemanticsLabel('Dodaj $choice').last);
     await tester.pumpAndSettle();
   }
 
@@ -104,12 +104,12 @@ void main() {
       expect(tester.widget<RcButton>(send).onPressed, isNull);
 
       await pickRecipient(tester, 'Osoba albo pokój', 'zes', 'zespol');
-      await pickRecipient(tester, 'Osoba albo pokój', 'bo', 'bob');
+      await pickRecipient(tester, 'Osoba albo pokój', 'bo', 'Bob Kowal');
       // Siebie nie ma w podpowiedziach.
       await tester.enterText(field('Osoba albo pokój'), 'an');
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pumpAndSettle();
-      expect(find.bySemanticsLabel('anna'), findsNothing);
+      expect(find.bySemanticsLabel('Dodaj anna'), findsNothing);
 
       await tester.tap(send);
       await tester.pumpAndSettle();
@@ -142,9 +142,9 @@ void main() {
       await pump(tester);
       await menu(tester, 'Wiadomość 2', 'Przekaż');
       await pickRecipient(tester, 'Osoba albo pokój', 'zes', 'zespol');
-      await tester.tap(find.bySemanticsLabel('Usuń: zespol'));
+      await tester.tap(find.bySemanticsLabel('Usuń zespol'));
       await tester.pumpAndSettle();
-      expect(find.widgetWithText(RcTag, 'zespol'), findsNothing);
+      expect(find.widgetWithText(RcTag, 'zespol  ✕'), findsNothing);
     });
   });
 
@@ -154,14 +154,14 @@ void main() {
     ) async {
       await pump(tester);
       await menu(tester, 'Wiadomość 2', 'Rozpocznij dyskusję');
-      expect(find.byType(CreateDiscussionForm), findsOneWidget);
+      expect(find.byType(CreateDiscussionDialog), findsOneWidget);
       expect(find.text('Z wiadomości: Wiadomość 2'), findsOneWidget);
       final create = find.widgetWithText(RcButton, 'Utwórz');
       expect(tester.widget<RcButton>(create).onPressed, isNull);
       // Nazwa ma fokus od razu.
       tester.testTextInput.enterText('Plan');
       await tester.pump();
-      await pickRecipient(tester, 'Członkowie', 'bo', 'bob');
+      await pickRecipient(tester, 'Członkowie', 'bo', 'Bob Kowal');
       await tester.enterText(field('Wiadomość'), 'Jak to zrobić?');
       await tester.tap(create);
       await tester.pumpAndSettle();
@@ -184,7 +184,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.tap(find.widgetWithText(RcButton, 'Utwórz'));
       await tester.pumpAndSettle();
-      expect(find.byType(CreateDiscussionForm), findsOneWidget);
+      expect(find.byType(CreateDiscussionDialog), findsOneWidget);
       expect(
         find.textContaining('Nie udało się utworzyć dyskusji.'),
         findsOneWidget,
@@ -216,7 +216,7 @@ void main() {
       ) async {
         await pump(tester, size: Size(width, 700), textScale: scale);
         await menu(tester, 'Wiadomość 2', 'Rozpocznij dyskusję');
-        expect(find.byType(CreateDiscussionForm), findsOneWidget);
+        expect(find.byType(CreateDiscussionDialog), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
     }

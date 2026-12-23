@@ -1003,6 +1003,43 @@ void main() {
         '[ ](https://chat.example.com/channel/r1?msg=m0)\n',
       );
     });
+
+    testWidgets(
+      'rozgłoszenie: „Odpowiedz” pod cudzymi wiadomościami, bez pola pisania',
+      (tester) async {
+        deps = RoomPageDeps(
+          rooms: [roomEntry(readOnly: true, broadcast: true)],
+          messages: conversation(2),
+        );
+        await pump(tester);
+        // Wiadomość 0 jest od boba, 1 moja: przycisk tylko raz.
+        final reply = find.widgetWithText(RcButton, 'Odpowiedz');
+        expect(reply, findsOneWidget);
+        expect(
+          find.descendant(of: tile('Wiadomość 0'), matching: reply),
+          findsOneWidget,
+        );
+        expect(find.text('Ten pokój jest tylko do odczytu.'), findsOneWidget);
+
+        await tester.tap(reply);
+        await tester.pumpAndSettle();
+        expect(deps.rooms.directs, [
+          ['bob'],
+        ]);
+        expect(
+          deps.account.drafts.read(draftKey('dm-bob', null)),
+          '[ ](https://chat.example.com/channel/r1?msg=m0)\n',
+        );
+      },
+    );
+
+    testWidgets('zwykły pokój: bez „Odpowiedz” pod wiadomością', (
+      tester,
+    ) async {
+      deps = RoomPageDeps(messages: conversation(2));
+      await pump(tester);
+      expect(find.widgetWithText(RcButton, 'Odpowiedz'), findsNothing);
+    });
   });
 
   group('linki', () {

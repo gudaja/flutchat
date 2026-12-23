@@ -1,7 +1,10 @@
 import 'dart:async';
 
 import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/commands/command_texts.dart';
+import 'package:flutchat/src/commands/commands_cubit.dart';
 import 'package:flutchat/src/message_lists/jump_cubit.dart';
+import 'package:flutchat/src/room/composer/commands.dart';
 import 'package:flutchat/src/room/composer_bar.dart';
 import 'package:flutchat/src/room/composer_cubit.dart';
 import 'package:flutchat/src/room/content/message_parts.dart';
@@ -37,6 +40,9 @@ class ThreadView extends StatefulWidget {
 class _ThreadViewState extends State<ThreadView> {
   late final ThreadCubit _thread;
   late final ComposerCubit _composer;
+
+  /// Komendy slash pola wątku (`tmid` wątku); null, gdy konto ich nie obsługuje.
+  late final CommandsCubit? _commands;
   final _composerControl = ComposerBarController();
   final _subscriptions = <StreamSubscription<Object?>>[];
   RoomScopeData? _scope;
@@ -63,7 +69,21 @@ class _ThreadViewState extends State<ThreadView> {
       realtime: account.realtime,
       drafts: account.drafts,
     );
+    _commands = composerCommands(
+      account,
+      scope.room,
+      threadId: widget.args.param,
+      clock: scope.clock,
+    );
+    var settings = const ServerSettings({});
+    void sync() => syncCommands(_commands, settings, scope.room.state.entry);
+    sync();
     _subscriptions.addAll([
+      scope.room.stream.listen((_) => sync()),
+      account.data.watchSettings().listen((value) {
+        settings = value;
+        sync();
+      }, onError: (Object _) {}),
       _thread.failures.listen((failure) {
         if (mounted) _notify(roomActionFailureText(context.l10n, failure));
       }),
@@ -81,6 +101,7 @@ class _ThreadViewState extends State<ThreadView> {
       unawaited(subscription.cancel());
     }
     final thread = _thread;
+    unawaited(_commands?.close());
     unawaited(_composer.close().whenComplete(thread.close));
     super.dispose();
   }
@@ -141,6 +162,7 @@ class _ThreadViewState extends State<ThreadView> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final scope = _scopeFor(RoomScope.of(context));
+    _commands?.texts = CommandTexts(l10n.localeName);
     return MultiBlocProvider(
       providers: [
         BlocProvider.value(value: _thread),
@@ -199,11 +221,18 @@ class _ThreadViewState extends State<ThreadView> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(child: _ThreadTimeline(thread: _thread)),
+            Expanded(
+              child: _ThreadTimeline(thread: _thread, commands: _commands),
+            ),
             const _ShowInChannel(),
             SafeArea(
               top: false,
-              child: ComposerBar(controller: _composerControl, thread: _thread),
+              child: ComposerBar(
+                controller: _composerControl,
+                thread: _thread,
+                commands: _commands,
+                onOpenRoom: RoomScope.of(context).onOpenNamedRoom,
+              ),
             ),
           ],
         );
@@ -250,9 +279,12 @@ class _ShowInChannel extends StatelessWidget {
 /// Odpowiedzi od najnowszej na dole, nad nimi wiadomość początkowa. Jak oś pokoju: kotwica
 /// (najnowsza albo wiadomość, do której przechodzimy) zostaje na miejscu przy doczytywaniu.
 class _ThreadTimeline extends StatefulWidget {
-  const _ThreadTimeline({required this.thread});
+  const _ThreadTimeline({required this.thread, required this.commands});
 
   final ThreadCubit thread;
+
+  /// Wiadomości komend widoczne tylko dla mnie wplecione w odpowiedzi.
+  final CommandsCubit? commands;
 
   @override
   State<_ThreadTimeline> createState() => _ThreadTimelineState();
@@ -272,9 +304,18 @@ class _ThreadTimelineState extends State<_ThreadTimeline> {
 
   ThreadCubit get _thread => widget.thread;
 
+  List<Message> _ephemeral = const [];
+  StreamSubscription<CommandsState>? _commandChanges;
+
   @override
   void initState() {
     super.initState();
+    _ephemeral = widget.commands?.state.ephemeral ?? const [];
+    _commandChanges = widget.commands?.stream.listen((state) {
+      if (!identical(state.ephemeral, _ephemeral)) {
+        setState(() => _ephemeral = state.ephemeral);
+      }
+    });
     final lifecycle = WidgetsBinding.instance.lifecycleState;
     _appActive = lifecycle == null || lifecycle == AppLifecycleState.resumed;
     _lifecycle = AppLifecycleListener(
@@ -303,6 +344,7 @@ class _ThreadTimelineState extends State<_ThreadTimeline> {
 
   @override
   void dispose() {
+    unawaited(_commandChanges?.cancel());
     _lifecycle.dispose();
     _scroll.dispose();
     super.dispose();
@@ -413,12 +455,14 @@ class _ThreadTimelineState extends State<_ThreadTimeline> {
           );
     // Dzień jest nad wiadomością początkową, jak w oryginale: ten sam nad pierwszą
     // odpowiedzią byłby powtórką.
-    final items =
-        state.history == HistoryStatus.complete &&
-            parentDay != null &&
-            state.items.lastOrNull == parentDay
-        ? state.items.sublist(0, state.items.length - 1)
-        : state.items;
+    final items = withEphemeral(
+      state.history == HistoryStatus.complete &&
+              parentDay != null &&
+              state.items.lastOrNull == parentDay
+          ? state.items.sublist(0, state.items.length - 1)
+          : state.items,
+      _ephemeral,
+    );
     final found = _anchor == null
         ? -1
         : items.indexWhere((item) => item.key == _anchor);
@@ -532,6 +576,7 @@ class _ThreadTimelineState extends State<_ThreadTimeline> {
     key: ValueKey(key ?? item.key),
     item: item,
     onMenu: _openMenu,
+    onDismiss: widget.commands?.dismissEphemeral,
   );
 }
 

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_ui/rc_ui.dart';
 
+import '../helpers/command_fakes.dart';
 import '../helpers/thread_fakes.dart';
 import '../room/fakes.dart';
 import '../room/room_page_harness.dart';
@@ -320,6 +321,57 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(router.routerDelegate.currentConfiguration.uri.path, '/pokoj/r1');
+  });
+
+  group('komendy slash w wątku', () {
+    late FakeCommandsApi api;
+
+    setUp(() {
+      api = FakeCommandsApi(
+        serverCommands: const [
+          SlashCommand(command: 'poll', appId: 'poll-app'),
+        ],
+      );
+      deps.commands = api;
+    });
+
+    testWidgets('lista nad polem wątku i wykonanie z tmid wątku', (
+      tester,
+    ) async {
+      await pump(tester);
+      await tester.enterText(threadField, '/po');
+      await tester.pumpAndSettle();
+      expect(find.textContaining('/poll'), findsWidgets);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      await tester.enterText(threadField, '/poll Pytanie');
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      final call = api.runs.single;
+      expect(
+        (call.command, call.params.trim(), call.threadId),
+        ('poll', 'Pytanie', 'p1'),
+      );
+      expect(tester.widget<TextField>(threadField).controller!.text, isEmpty);
+      // Czas na odpowiedź aplikacji (UiKit) mija po 5 s.
+      await tester.pump(const Duration(seconds: 6));
+    });
+
+    testWidgets('nieznana komenda: komunikat tylko dla mnie w wątku', (
+      tester,
+    ) async {
+      await pump(tester);
+      await tester.enterText(threadField, '/nieznana abc');
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(api.runs, isEmpty);
+      expect(inBar(find.text('Widoczne tylko dla Ciebie')), findsOneWidget);
+      await tester.tap(inBar(find.widgetWithText(RcButton, 'Zamknij')));
+      await tester.pumpAndSettle();
+      expect(inBar(find.text('Widoczne tylko dla Ciebie')), findsNothing);
+    });
   });
 }
 

@@ -1,11 +1,56 @@
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/commands/command_texts.dart';
 import 'package:flutchat/src/commands/commands_cubit.dart';
+import 'package:flutchat/src/room/clock.dart';
 import 'package:flutchat/src/room/composer/suggestions.dart';
+import 'package:flutchat/src/room/room_cubit.dart';
 import 'package:flutchat/src/session/account.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_ui/rc_ui.dart';
+
+/// Komendy slash pola pokoju [room] albo jego wątku [threadId]; null, gdy konto ich nie
+/// obsługuje. Uprawnienia komend są z reguł pokoju; [syncCommands] dopasowuje resztę.
+CommandsCubit? composerCommands(
+  Account account,
+  RoomCubit room, {
+  String? threadId,
+  RoomClock clock = const SystemRoomClock(),
+}) {
+  final api = account.commands;
+  if (api == null) return null;
+  return CommandsCubit(
+    api: api,
+    roomId: room.rid,
+    threadId: threadId,
+    texts: const CommandTexts('en'),
+    hasPermission: (permissions) => permissions.any(room.state.rules.has),
+    events: account.realtime.events,
+    triggers: account.uiKitTriggers,
+    clock: clock,
+  )..load();
+}
+
+/// Ustawienia serwera i pokoju dla komend. W pokoju E2E komendy działają tylko, gdy serwer
+/// pozwala na wiadomości nieszyfrowane (jak web). Bez wczytanych ustawień zaszyfrowany pokój
+/// nie wykonuje komend; pokój jeszcze nieznany też nie (mógłby być szyfrowany, a komenda idzie
+/// do serwera jawnym tekstem).
+void syncCommands(
+  CommandsCubit? commands,
+  ServerSettings settings,
+  RoomEntry? entry,
+) {
+  if (commands == null || commands.isClosed) return;
+  final encrypted = entry?.room?.encrypted ?? false;
+  commands
+    ..allowUnrecognized = settings.flag('Message_AllowUnrecognizedSlashCommand')
+    ..setEnabled(
+      enabled:
+          entry != null && !encrypted ||
+          !settings.flag('E2E_Enable', orElse: true) ||
+          settings.flag('E2E_Allow_Unencrypted_Messages'),
+    );
+}
 
 /// Podpowiedzi komend jako lista nad polem (jak `@` i `#`), z tekstami w języku interfejsu.
 SuggestionsState commandSuggestionsState(

@@ -1163,6 +1163,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get messageTileReplyInThread => 'Odpowiedz w wątku';
 
   @override
+  String get messageTileReply => 'Odpowiedz';
+
+  @override
   String get messageTileForward => 'Przekaż';
 
   @override
@@ -1367,9 +1370,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String get discussionNew => 'Nowa dyskusja';
 
   @override
-  String get discussionCreateTitle => 'Utwórz dyskusję';
-
-  @override
   String get discussionParent => 'Pokój nadrzędny';
 
   @override
@@ -1378,33 +1378,9 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String get discussionName => 'Nazwa';
-
-  @override
-  String get discussionMembers => 'Członkowie';
-
-  @override
-  String get discussionMembersHint => 'Wpisz nazwę osoby';
-
-  @override
-  String get discussionMessage => 'Wiadomość';
-
-  @override
-  String get discussionMessageHint =>
-      'Dyskusja zwykle zaczyna się od pytania, np. „Jak dodać zdjęcie?”';
-
-  @override
   String discussionFromMessage(String text) {
     return 'Z wiadomości: $text';
   }
-
-  @override
-  String discussionRemoveMember(String name) {
-    return 'Usuń: $name';
-  }
-
-  @override
-  String get discussionCreate => 'Utwórz';
 
   @override
   String get discussionCreateFailed => 'Nie udało się utworzyć dyskusji.';
@@ -1417,11 +1393,6 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get forwardToHint => 'Wpisz nazwę osoby albo pokoju';
-
-  @override
-  String forwardRemove(String name) {
-    return 'Usuń: $name';
-  }
 
   @override
   String get forwardSend => 'Przekaż';
@@ -1940,6 +1911,74 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get composerPickFailed => 'Nie udało się odczytać plików.';
+
+  @override
+  String get composerLinkTitle => 'Dodaj link';
+
+  @override
+  String get composerLinkText => 'Tekst';
+
+  @override
+  String get composerLinkUrl => 'Adres URL';
+
+  @override
+  String get composerLinkUrlRequired => 'Podaj adres';
+
+  @override
+  String get composerLinkUrlInvalid => 'Nieprawidłowy adres';
+
+  @override
+  String get composerLinkAdd => 'Dodaj';
+
+  @override
+  String get voiceRecord => 'Wiadomość głosowa';
+
+  @override
+  String get voiceRecorder => 'Nagrywanie wiadomości głosowej';
+
+  @override
+  String get voiceCancel => 'Anuluj nagrywanie';
+
+  @override
+  String get voiceFinish => 'Zakończ nagrywanie i wyślij';
+
+  @override
+  String get voiceRecordingDisabled =>
+      'Nagrywanie wiadomości głosowych jest wyłączone';
+
+  @override
+  String get voiceUploadDisabled => 'Wysyłanie plików jest wyłączone';
+
+  @override
+  String get voiceTypeNotAllowed => 'Serwer nie przyjmuje nagrań';
+
+  @override
+  String get voicePermissionDenied => 'Potrzebny dostęp do mikrofonu';
+
+  @override
+  String get voicePermissionPermanentlyDenied =>
+      'Dostęp do mikrofonu jest wyłączony. Włącz go w ustawieniach systemu.';
+
+  @override
+  String get voiceUnavailable => 'Nagrywanie niedostępne na tym urządzeniu';
+
+  @override
+  String get voiceUnavailableLinux =>
+      'Nagrywanie niedostępne: potrzebne są programy parecord i pactl (pakiet pulseaudio-utils) oraz ffmpeg, a także działający serwer dźwięku.';
+
+  @override
+  String get voiceTooShort => 'Nagranie jest za krótkie';
+
+  @override
+  String get voiceTooLarge => 'Nagranie przekracza limit rozmiaru pliku';
+
+  @override
+  String get voiceLimitReached =>
+      'Osiągnięto limit nagrania. Wyślij je albo odrzuć.';
+
+  @override
+  String get voiceInterrupted =>
+      'Nagrywanie przerwane. Wyślij nagranie albo je odrzuć.';
 
   @override
   String get emojiPicker => 'Wybór emoji';

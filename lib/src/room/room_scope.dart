@@ -1,3 +1,4 @@
+import 'package:flutchat/src/commands/slash_commands.dart';
 import 'package:flutchat/src/message_lists/message_links.dart';
 import 'package:flutchat/src/room/clock.dart';
 import 'package:flutchat/src/room/composer_cubit.dart';
@@ -29,6 +30,7 @@ final class RoomScopeData {
     this.onOpenThread,
     this.host,
     this.onUser,
+    this.onOpenNamedRoom,
   });
 
   final Account account;
@@ -54,6 +56,9 @@ final class RoomScopeData {
 
   /// Karta użytkownika o danym loginie (awatar, nazwa); null: bez karty.
   final void Function(String username)? onUser;
+
+  /// `/open` i podobne komendy: pokój po nazwie; null: komenda nic nie otwiera.
+  final void Function(ClientCommandOpenRoom room)? onOpenNamedRoom;
 
   /// Gdzie są wiadomości kafelków; null: pokój ([room]).
   final MessageHost? host;
@@ -82,6 +87,7 @@ final class RoomScopeData {
     focusComposer: focusComposer,
     quickReactions: quickReactions,
     onUser: onUser,
+    onOpenNamedRoom: onOpenNamedRoom,
     host: thread,
   );
 
