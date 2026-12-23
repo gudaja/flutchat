@@ -235,9 +235,11 @@ final class RoomAdminRules {
 
   // --- Członkowie ---
 
-  /// Lista członków: w pokoju broadcast tylko z `view-broadcast-member-list`.
+  /// Lista członków: w pokoju broadcast tylko z `view-broadcast-member-list`. Nie w
+  /// omnichannel: `rooms.membersOrderedByRole` odpowiada `error-room-type-not-supported`.
   bool get canViewMembers =>
       (isMember || canPreview) &&
+      _type != RoomType.omnichannel &&
       (!(_room?.broadcast ?? false) ||
           has(RoomPermissionIds.viewBroadcastMemberList));
 

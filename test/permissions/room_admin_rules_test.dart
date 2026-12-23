@@ -191,6 +191,14 @@ void main() {
     );
   });
 
+  test(
+    'członkowie: nie w omnichannel (serwer: error-room-type-not-supported)',
+    () {
+      expect(_rules(type: RoomType.direct).canViewMembers, isTrue);
+      expect(_rules(type: RoomType.omnichannel).canViewMembers, isFalse);
+    },
+  );
+
   test('archiwum: odarchiwizowanie zależy od unarchive-room', () {
     final rules = _rules(
       roomRoles: ['owner'],
