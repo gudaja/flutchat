@@ -596,7 +596,7 @@ abstract class AppLocalizations {
   /// No description provided for @roomOffline.
   ///
   /// In pl, this message translates to:
-  /// **'Brak połączenia. Wiadomości wyślemy, gdy wróci.'**
+  /// **'Brak połączenia. Próbujemy połączyć ponownie…'**
   String get roomOffline;
 
   /// No description provided for @roomJumpToRecent.

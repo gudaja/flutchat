@@ -97,7 +97,7 @@
   "roomHistoryStart": "Start of the conversation",
   "roomHistoryFailed": "Could not load older messages.",
   "roomConnecting": "Connecting…",
-  "roomOffline": "No connection. Messages will be sent when it is back.",
+  "roomOffline": "No connection. Reconnecting…",
   "roomJumpToRecent": "Jump to recent messages",
   "roomNewMessagesCount": "{count, plural, one{{count} new message} other{{count} new messages}}",
   "@roomNewMessagesCount": {"placeholders": {"count": {"type": "int"}}},

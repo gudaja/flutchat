@@ -299,7 +299,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get roomConnecting => 'Łączenie…';
 
   @override
-  String get roomOffline => 'Brak połączenia. Wiadomości wyślemy, gdy wróci.';
+  String get roomOffline => 'Brak połączenia. Próbujemy połączyć ponownie…';
 
   @override
   String get roomJumpToRecent => 'Przejdź do najnowszych';

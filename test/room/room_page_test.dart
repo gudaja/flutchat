@@ -182,7 +182,7 @@ void main() {
       deps.realtime.setStatus(RealtimeStatus.waiting);
       await tester.pumpAndSettle();
       expect(
-        find.text('Brak połączenia. Wiadomości wyślemy, gdy wróci.'),
+        find.text('Brak połączenia. Próbujemy połączyć ponownie…'),
         findsOneWidget,
       );
       deps.realtime.setStatus(RealtimeStatus.connected);

@@ -295,8 +295,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get roomConnecting => 'Connecting…';
 
   @override
-  String get roomOffline =>
-      'No connection. Messages will be sent when it is back.';
+  String get roomOffline => 'No connection. Reconnecting…';
 
   @override
   String get roomJumpToRecent => 'Jump to recent messages';
