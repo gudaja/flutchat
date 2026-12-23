@@ -226,4 +226,121 @@ void main() {
       serverApi.close();
     }
   });
+
+  test(
+    'odrzucony token przy niezapisanym haśle E2E: po ponownym logowaniu to samo hasło',
+    skip: skip,
+    () async {
+      driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+      final serverApi = DioServerApi();
+      final base = (await serverApi.discover(_url!)).baseUrl;
+      final admin = DioRestApi(
+        await serverApi.login(
+          base,
+          user: _adminUser!,
+          password: _adminPassword!,
+        ),
+      );
+      final run = DateTime.now().millisecondsSinceEpoch.toRadixString(36);
+      final random = Random.secure();
+      final username = 'e2e-app-$run-token';
+      final password =
+          'Pw-${List.generate(16, (_) => random.nextInt(36).toRadixString(36)).join()}';
+      final keys = MemoryE2eKeyStore();
+      String? userId;
+      Account? account;
+
+      Future<Json> post(Session session, String endpoint, Json body) async {
+        final http = HttpClient();
+        try {
+          final request = await http.postUrl(apiUri(base, endpoint));
+          request.headers
+            ..contentType = ContentType.json
+            ..set('X-User-Id', session.userId)
+            ..set('X-Auth-Token', session.authToken);
+          request.write(jsonEncode(body));
+          final response = await request.close();
+          final text = await response.transform(utf8.decoder).join();
+          if (response.statusCode >= 300) {
+            throw StateError('$endpoint: HTTP ${response.statusCode}');
+          }
+          return text.isEmpty ? const {} : jsonDecode(text) as Json;
+        } finally {
+          http.close(force: true);
+        }
+      }
+
+      Future<Account> open(Session session, void Function() rejected) async {
+        final opened = await openAccount(
+          session,
+          serverApi: serverApi,
+          onTokenRejected: rejected,
+          executor: NativeDatabase.memory(),
+          e2eKeys: keys,
+        );
+        await opened.data.start();
+        await _eventually(
+          'klucze E2EE',
+          () async => opened.e2ee!.state.state == E2eState.savePassword,
+        );
+        return opened;
+      }
+
+      try {
+        final created = await post(admin.session, 'users.create', {
+          'username': username,
+          'name': 'E2E token',
+          'email': '$username@example.com',
+          'password': password,
+          'verified': true,
+        });
+        userId = (created['user']! as Json)['_id']! as String;
+        final first = await serverApi.login(
+          base,
+          user: username,
+          password: password,
+        );
+        var rejections = 0;
+        account = await open(first, () => rejections++);
+        final toSave = account.e2ee!.state.passwordToSave!;
+
+        // Sesja kończy się na serwerze (np. wylogowanie z innego miejsca), a użytkownik
+        // jeszcze nie zapisał hasła: serwer ma klucz prywatny zaszyfrowany tylko nim.
+        await post(first, 'logout', {});
+        await expectLater(account.api.me(), throwsA(anything));
+        await _eventually('odrzucony token', () async => rejections > 0);
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+        // Porównanie bez wypisywania hasła w razie błędu.
+        expect(
+          (await keys.read())?.randomPassword == toSave,
+          isTrue,
+          reason: 'losowe hasło zostaje na urządzeniu',
+        );
+        await account.close();
+        account = null;
+
+        final second = await serverApi.login(
+          base,
+          user: username,
+          password: password,
+        );
+        account = await open(second, () => fail('Token odrzucony'));
+        expect(
+          account.e2ee!.state.passwordToSave == toSave,
+          isTrue,
+          reason: 'to samo hasło do zapisania po ponownym logowaniu',
+        );
+      } finally {
+        await account?.close();
+        if (userId != null) {
+          await post(admin.session, 'users.delete', {
+            'userId': userId,
+            'confirmRelinquish': true,
+          }).catchError((Object _) => const <String, Object?>{});
+        }
+        admin.close();
+        serverApi.close();
+      }
+    },
+  );
 }
