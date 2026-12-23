@@ -458,6 +458,28 @@ void main() {
       expect(rest.intersection(early), isEmpty);
     });
 
+    test('rozłożone pełne sprawdzenie nie jest częstsze niż raz na dobę '
+        '(ARC-08)', () async {
+      h = Harness(config: config);
+      final rids = [for (var i = 0; i < 12; i++) 'p$i'];
+      for (final rid in rids) {
+        room(rid, count: 2);
+      }
+      await archive().setEnabled(enabled: true);
+      await h.connect();
+      expect(await round(), isEmpty);
+
+      // Pięć „dób” (po 10 s) w rundach co dziesiątą część doby.
+      final checks = {for (final rid in rids) rid: 0};
+      for (var i = 0; i < 50; i++) {
+        h.server.clock += 1000;
+        for (final rid in await round()) {
+          checks[rid] = checks[rid]! + 1;
+        }
+      }
+      expect(checks.values.toSet(), {5});
+    });
+
     test('runda po przerwie zaczyna od pokoju, któremu najbliżej do usunięcia '
         'wiadomości przez serwer (ARC-08)', () async {
       const day = Duration.millisecondsPerDay;

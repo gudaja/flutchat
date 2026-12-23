@@ -637,17 +637,20 @@ class SyncedMessageArchive implements MessageArchive {
     }
   }
 
-  /// Pełne sprawdzenie pokoju bez zmian ([_unchanged]) przychodzi po czasie z przedziału
-  /// od połowy do całości [SyncConfig.archiveFullCheckInterval], stałym dla pokoju: pokoje
-  /// sprawdzone w jednej rundzie (np. pierwszej po starcie) rozkładają się na kolejne
-  /// rundy, zamiast co dobę przychodzić naraz.
-  Duration _fullCheckAfter(String rid) {
+  /// Pełne sprawdzenie pokoju bez zmian ([_unchanged]) raz na
+  /// [SyncConfig.archiveFullCheckInterval], po minięciu stałej dla pokoju pory w tym
+  /// okresie: pokoje sprawdzone w jednej rundzie (np. pierwszej po starcie) rozkładają się
+  /// na kolejne rundy, zamiast co dobę przychodzić naraz, i żaden nie jest sprawdzany
+  /// częściej.
+  bool _fullCheckDue(String rid, DateTime checked) {
     var hash = 0;
     for (final unit in rid.codeUnits) {
       hash = (hash * 31 + unit) & 0x3fffffff;
     }
-    final interval = _config.archiveFullCheckInterval;
-    return interval - interval * ((hash % 1000) / 2000);
+    final interval = _config.archiveFullCheckInterval.inMilliseconds;
+    final phase = hash % interval;
+    int period(DateTime at) => (at.millisecondsSinceEpoch - phase) ~/ interval;
+    return period(_store.now()) > period(checked);
   }
 
   /// Runda uzgadniania może pominąć pokój: nie ma znaczników (pobieranie nie ruszyło) albo
@@ -659,9 +662,7 @@ class SyncedMessageArchive implements MessageArchive {
     final seen = job.seen;
     final checked = _time(job.checkedAt);
     if (seen == null || checked == null || !_engine.roomListLive) return false;
-    if (_store.now().difference(checked) >= _fullCheckAfter(rid)) {
-      return false;
-    }
+    if (_fullCheckDue(rid, checked)) return false;
     return await roomFingerprint(_store, rid) == seen;
   }
 
