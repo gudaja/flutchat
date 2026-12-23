@@ -112,8 +112,10 @@ class FileKeeper {
     _running = false;
     _timer?.cancel();
     _current?.cancel();
+    // Bez czekania: odpięcie od usługi sieci systemu (connectivity_plus na Linuksie) potrafi
+    // nie skończyć się nigdy, a na zatrzymanie czeka wylogowanie.
     for (final s in _subscriptions) {
-      await s.cancel();
+      s.cancel().ignore();
     }
     _subscriptions.clear();
     if (!_wake.isCompleted) _wake.complete();

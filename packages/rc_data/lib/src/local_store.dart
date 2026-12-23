@@ -458,6 +458,7 @@ class LocalStore {
     // Odczyty i zapis całej paczki naraz: w przeglądarce każde zapytanie to osobna wymiana
     // komunikatów z procesem bazy, więc zapytania na wiadomość opóźniały stronę historii o sekundy.
     final ids = {for (final m in list) m.id};
+    bool? keepFiles;
     final tombstoned = <String>{};
     final stored = <String, MessageRow>{};
     for (final chunk in _chunks(ids)) {
@@ -510,9 +511,21 @@ class LocalStore {
           : message;
       // Załączniki sprzed usunięcia plików zna tylko to urządzenie: zostają, a z serwera
       // nie są przyjmowane.
-      final pruned = current != null && current.json.contains(_prunedKey)
+      var pruned = current != null && current.json.contains(_prunedKey)
           ? decodeMessage(current).prunedAttachments
           : null;
+      // Serwer usunął same pliki, gdy pokoju nikt nie obserwował (bez zdarzenia): nowa
+      // wersja ma „plik usunięty” w miejscu pliku, który zna zapisana.
+      if (pruned == null &&
+          current != null &&
+          incoming.attachments.any((a) => a.type == 'removed-file') &&
+          !incoming.attachments.any((a) => a.type == 'file')) {
+        final before = decodeMessage(current).attachments;
+        if (before.any((a) => a.type == 'file') &&
+            (keepFiles ??= await _archiveEntry(ArchiveKeys.enabled))) {
+          pruned = before;
+        }
+      }
       if (pruned != null || incoming.prunedAttachments != null) {
         incoming = incoming.copyWith(prunedAttachments: pruned);
       }

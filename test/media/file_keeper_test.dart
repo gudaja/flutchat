@@ -204,6 +204,23 @@ void main() {
     expect(network.requests, isEmpty);
   });
 
+  test('zatrzymanie nie czeka na odpięcie od usługi sieci, które się '
+      'nie kończy', () async {
+    final hanging = StreamController<bool>(
+      onCancel: () => Completer<void>().future,
+    );
+    keeper = FileKeeper(
+      archive: archive,
+      kept: kept,
+      network: network,
+      urls: _urls,
+      metered: hanging.stream,
+      delay: Duration.zero,
+    )..start();
+    await settle();
+    await keeper.stop().timeout(const Duration(seconds: 5));
+  });
+
   test(
     'plik, którego nie ma na serwerze, nie jest pobierany w kółko',
     () async {
