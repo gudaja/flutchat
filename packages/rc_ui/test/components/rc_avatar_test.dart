@@ -40,108 +40,69 @@ Color _fill(WidgetTester tester) => tester
     .color;
 
 void main() {
-  group('inicjał', () {
-    test('pierwsza litera albo cyfra, wielka', () {
-      expect(RcAvatar.initialOf('alice'), 'A');
-      expect(RcAvatar.initialOf('łukasz'), 'Ł');
-      expect(RcAvatar.initialOf('@bob'), 'B');
-      expect(RcAvatar.initialOf('  _#general'), 'G');
-      expect(RcAvatar.initialOf('42-team'), '4');
-      expect(RcAvatar.initialOf('Ölçer'), 'Ö');
-    });
+  group('jak obraz zastępczy serwera', () {
+    // Odczytane z `/avatar/<nazwa>` serwera testowego Rocket.Chat 9.1.2
+    // (`fill` prostokąta i tekst SVG); `general` z `/avatar/room/GENERAL`.
+    const server = {
+      'a': (0xFF7F1B9F, 'A'),
+      'ab': (0xFFB68D00, 'A'),
+      'abc': (0xFFE26D0E, 'A'),
+      'abcd': (0xFF10529E, 'A'),
+      'alice': (0xFF6C727A, 'A'),
+      'abcdef': (0xFF158D65, 'A'),
+      'xyz-abc': (0xFF7F1B9F, 'X'),
+      'abcdefghijkl': (0xFF158D65, 'A'),
+      'bob': (0xFFE26D0E, 'B'),
+      'zz': (0xFFB68D00, 'Z'),
+      '123': (0xFFE26D0E, '1'),
+      '_x': (0xFFB68D00, '_'),
+      'general': (0xFF7F1B9F, 'G'),
+    };
 
-    test('emoji, flagi, ZWJ i pary surogatów zostają w całości', () {
-      expect(RcAvatar.initialOf('👨‍👩‍👧 rodzina'), '👨‍👩‍👧');
-      expect(RcAvatar.initialOf('🇵🇱 kadra'), '🇵🇱');
-      expect(RcAvatar.initialOf('👍🏽ok'), '👍🏽');
-      expect(RcAvatar.initialOf('😀'), '😀');
-      // Litera spoza BMP (para surogatów) i litera ze znakiem łączącym.
-      expect(RcAvatar.initialOf('𝒜lpha'), '𝒜');
-      expect(RcAvatar.initialOf('e\u0301clair'), 'E\u0301');
-      expect(RcAvatar.initialOf('#😀'), '😀');
-    });
-
-    test('jeden znak także po zmianie wielkości liter', () {
-      expect(RcAvatar.initialOf('ßtraße'), 'ß');
-    });
-
-    test('pusty, gdy nie ma znaku na inicjał', () {
-      expect(RcAvatar.initialOf(''), '');
-      expect(RcAvatar.initialOf('  '), '');
-      expect(RcAvatar.initialOf('#_-.'), '');
-      expect(RcAvatar.initialOf('\u200F\u00A0«»'), '');
-    });
-
-    test('pomija niewidoczne znaki i interpunkcję spoza ASCII', () {
-      // Znaki kierunku tekstu, twarde i szerokie spacje, BOM, samotny znak
-      // łączący: inaczej awatar miałby pusty albo mylący inicjał.
-      expect(RcAvatar.initialOf('\u200Ebob'), 'B');
-      expect(RcAvatar.initialOf('\u00A0bob'), 'B');
-      expect(RcAvatar.initialOf('\u3000李'), '李');
-      expect(RcAvatar.initialOf('\uFEFFx'), 'X');
-      expect(RcAvatar.initialOf('\u0301abc'), 'A');
-      expect(RcAvatar.initialOf('«zespół»'), 'Z');
-      expect(RcAvatar.initialOf('¿qué?'), 'Q');
-      // Symbole spoza ASCII (emoji) nadal są inicjałem.
-      expect(RcAvatar.initialOf('\u200E😀'), '😀');
-      expect(RcAvatar.initialOf('#️⃣ kanał'), '#️⃣');
-    });
-  });
-
-  group('kolor z nazwy', () {
-    test('stały i w zakresie palety', () {
-      // Wartości zapisane na sztywno: zmiana algorytmu zmieniłaby kolory
-      // wszystkich użytkowników.
-      expect(RcAvatar.colorIndexOf('alice', 7), 6);
-      expect(RcAvatar.colorIndexOf('bob', 7), 4);
-      expect(RcAvatar.colorIndexOf('carol', 7), isNot(4));
-      expect(RcAvatar.colorIndexOf('', 7), 0);
-      for (var i = 0; i < 200; i++) {
-        final index = RcAvatar.colorIndexOf('user$i', 7);
-        expect(index, inInclusiveRange(0, 6));
-      }
-    });
-
-    test('nazwy rozkładają się na całą paletę', () {
-      final used = {
-        for (var i = 0; i < 100; i++) RcAvatar.colorIndexOf('user$i', 7),
-      };
-      expect(used, hasLength(7));
-    });
-
-    test('inicjał ma kontrast co najmniej 4,5 w każdej palecie', () {
-      for (final (name, palette) in [
-        ('light', rcPaletteLight),
-        ('dark', rcPaletteDark),
-        ('high-contrast', rcPaletteHighContrast),
-        ('black', rcPaletteBlack),
-        ('nav', rcPaletteNav),
-      ]) {
-        final colors = RcAvatar.palette(palette);
-        for (var i = 0; i < colors.length; i++) {
-          final sample = [for (var k = 0; k < 400; k++) 'n$k']
-              .firstWhere((n) => RcAvatar.colorIndexOf(n, colors.length) == i);
-          final (bg, fg) = RcAvatar.colorsFor(sample, palette);
-          expect(bg, colors[i]);
-          expect(
-            contrastRatio(fg, bg),
-            greaterThanOrEqualTo(4.5),
-            reason: '$name, kolor $i',
-          );
+    for (final MapEntry(key: name, value: (color, letter)) in server.entries) {
+      testWidgets('$name → $letter na #${color.toRadixString(16)}', (
+        tester,
+      ) async {
+        for (final theme in [RcThemes.light(), RcThemes.black()]) {
+          await tester.pumpWidget(rcApp(theme, RcAvatar(name: name, size: 28)));
+          expect(_fill(tester), Color(color));
+          final text = tester.widget<Text>(_initial);
+          expect(text.data, letter);
+          expect(text.style!.color, const Color(0xFFFFFFFF));
         }
-      }
+      });
+    }
+
+    test('inicjał: pierwszy znak wielką literą, emoji w całości', () {
+      expect(RcAvatar.initialOf('łukasz'), 'Ł');
+      expect(RcAvatar.initialOf('@bob'), '@');
+      expect(RcAvatar.initialOf(' x'), ' ');
+      expect(RcAvatar.initialOf('😀 ok'), '😀');
+      expect(RcAvatar.initialOf(''), '');
     });
 
-    testWidgets('tło z palety, inicjał w kolorze o lepszym kontraście', (
+    test('kolor z długości nazwy w jednostkach UTF-16', () {
+      expect(RcAvatar.colorIndexOf('😀', 6), 2);
+      expect(RcAvatar.colorIndexOf('', 6), 0);
+      expect(RcAvatar.colorIndexOf('abcdefg', 6), 1);
+    });
+
+    testWidgets('inicjał: bok / 1,6, zwykła grubość, bez skali tekstu', (
       tester,
     ) async {
-      await tester.pumpWidget(
-        rcApp(RcThemes.light(), const RcAvatar(name: 'alice', size: 28)),
-      );
-      final (bg, fg) = RcAvatar.colorsFor('alice', rcPaletteLight);
-      expect(_fill(tester), bg);
-      expect(tester.widget<Text>(_initial).style!.color, fg);
-      expect(tester.widget<Text>(_initial).data, 'A');
+      for (final size in [16.0, 28.0, 36.0, 124.0]) {
+        await tester.pumpWidget(
+          rcApp(
+            RcThemes.light(),
+            RcAvatar(name: 'alice', size: size),
+            textScale: 2,
+          ),
+        );
+        final text = tester.widget<Text>(_initial);
+        expect(text.style!.fontSize, size / 1.6, reason: '$size');
+        expect(text.style!.fontWeight, FontWeight.normal);
+        expect(text.textScaler, TextScaler.noScaling);
+      }
     });
   });
 
@@ -193,36 +154,13 @@ void main() {
       expect(path.contains(const Offset(1.5, 1.5)), isTrue);
     });
 
-    testWidgets('typografia inicjału rośnie z rozmiarem', (tester) async {
-      final t = RcTypography.standard();
-      for (final (size, style) in [
-        (16.0, t.micro),
-        (20.0, t.c2),
-        (24.0, t.p2b),
-        (28.0, t.h4),
-        (36.0, t.h3),
-        (40.0, t.h2),
-        (48.0, t.h1),
-        (124.0, t.hero),
-      ]) {
-        await tester.pumpWidget(
-          rcApp(RcThemes.light(), RcAvatar(name: 'alice', size: size)),
-        );
-        expect(
-          tester.widget<Text>(_initial).style!.fontSize,
-          style.fontSize,
-          reason: '$size',
-        );
-      }
-    });
-
     testWidgets('duża skala tekstu: inicjał mieści się w awatarze', (
       tester,
     ) async {
       await tester.pumpWidget(
         rcApp(
           RcThemes.light(),
-          const RcAvatar(name: '👨‍👩‍👧 rodzina', size: 16),
+          const RcAvatar(name: 'ßtraße', size: 16),
           textScale: 2,
         ),
       );
@@ -243,7 +181,7 @@ void main() {
       final icons = <IconData?>{};
       for (final kind in RcAvatarKind.values) {
         await tester.pumpWidget(
-          rcApp(RcThemes.dark(), RcAvatar(name: '#', size: 28, kind: kind)),
+          rcApp(RcThemes.dark(), RcAvatar(name: '', size: 28, kind: kind)),
         );
         expect(_fill(tester), rcPaletteDark.surfaceNeutral);
         final icon = tester.widget<Icon>(find.byType(Icon));
@@ -418,7 +356,7 @@ final rcAvatarGoldenRows = [
       spacing: 8,
       children: [
         for (final kind in RcAvatarKind.values)
-          RcAvatar(name: '#', size: 28, kind: kind),
+          RcAvatar(name: '', size: 28, kind: kind),
       ],
     ),
   ),

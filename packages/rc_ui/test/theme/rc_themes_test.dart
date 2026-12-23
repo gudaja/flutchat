@@ -369,6 +369,22 @@ void main() {
       final (_, _, inside) = await pumpScope(tester, RcThemes.black());
       expect(inside.surfaceSidebar, const Color(0xFF000000));
     });
+
+    testWidgets('zmiana motywu nie gubi stanu poddrzewa', (tester) async {
+      // W black treść ma już paletę nawigacji, w light nie: drzewo musi
+      // zostać takie samo.
+      Widget app(RcThemeBundle bundle) => Theme(
+        data: buildThemeData(bundle),
+        child: const RcNavScope(child: _Stateful()),
+      );
+      await tester.pumpWidget(app(RcThemes.light()));
+      final state = tester.state(find.byType(_Stateful));
+
+      await tester.pumpWidget(app(RcThemes.black()));
+      expect(tester.state(find.byType(_Stateful)), same(state));
+      await tester.pumpWidget(app(RcThemes.dark()));
+      expect(tester.state(find.byType(_Stateful)), same(state));
+    });
   });
 
   test('RcCodeColors: copyWith i lerp', () {
@@ -400,4 +416,16 @@ void main() {
     expect(a.copyWith(id: 'x'), isNot(a));
     expect(RcThemes.light(), a);
   });
+}
+
+class _Stateful extends StatefulWidget {
+  const _Stateful();
+
+  @override
+  State<_Stateful> createState() => _StatefulState();
+}
+
+class _StatefulState extends State<_Stateful> {
+  @override
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }

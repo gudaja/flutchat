@@ -2,12 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rc_ui/src/components/rc_text_field.dart';
 import 'package:rc_ui/src/theme/generated/rc_icons.g.dart';
 
-/// Ikony pola hasła w jednym miejscu (później font ikon).
-abstract final class _Icons {
-  static const show = RcIcons.eye;
-  static const hide = RcIcons.eyeOff;
-}
-
 /// Pole hasła z przyciskiem pokazywania treści.
 ///
 /// Domyślnie podpowiada menedżerom haseł [AutofillHints.password]; przy
@@ -79,7 +73,8 @@ class _RcPasswordFieldState extends State<RcPasswordField> {
     onChanged: widget.onChanged,
     onSubmitted: widget.onSubmitted,
     trailing: RcFieldButton(
-      icon: _visible ? _Icons.hide : _Icons.show,
+      // Jak `PasswordInput` w fuselage: ikona pokazuje stan, ukryte to `eye-off`.
+      icon: _visible ? RcIcons.eye : RcIcons.eyeOff,
       semanticLabel: _visible ? widget.hideLabel : widget.showLabel,
       onPressed: widget.enabled
           ? () => setState(() => _visible = !_visible)

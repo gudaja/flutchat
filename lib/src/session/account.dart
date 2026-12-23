@@ -1,15 +1,24 @@
+import 'package:flutchat/src/emoji/emoji_catalog_cubit.dart';
+import 'package:flutchat/src/media/account_media.dart';
+import 'package:flutchat/src/media/media_cache.dart' as cache;
 import 'package:flutchat/src/permissions/permissions_cubit.dart';
 import 'package:flutchat/src/room/composer_cubit.dart';
 import 'package:flutchat/src/room/presence_registry.dart';
 import 'package:rc_core/rc_core.dart';
 
-/// Zalogowane konto złożone przez aplikację: klient REST, połączenie na żywo i dane z synchronizacją.
+/// Zalogowane konto złożone przez aplikację: klient REST, połączenie na żywo, dane
+/// z synchronizacją oraz wspólne dla wszystkich ekranów pliki, emoji i uprawnienia.
 final class Account {
   Account({
     required this.api,
     required this.realtime,
     required this.data,
+    required this.threads,
+    required this.operations,
+    required this._emojiStore,
+    required this._openMedia,
     this.permissionsCache,
+    this._wipeClosedMedia,
     this._onClose,
   });
 
@@ -19,19 +28,46 @@ final class Account {
   final RcRealtime realtime;
   final AccountRepository data;
 
+  /// Wątki: okno odpowiedzi, przeczytanie i obserwowanie.
+  final ThreadRepository threads;
+
+  /// Przypinanie, gwiazdki, zgłoszenia, dyskusje i skok do wiadomości.
+  final MessageOperations operations;
+
   /// Role uprawnień zapamiętane w bazie konta, dla `PermissionsCubit`. Null, gdy konto ich
   /// nie przechowuje (np. w testach).
   final PermissionsCache? permissionsCache;
+  final EmojiRepository _emojiStore;
+  final AccountMedia Function() _openMedia;
+  final Future<void> Function()? _wipeClosedMedia;
   final Future<void> Function()? _onClose;
 
   PermissionsCubit? _permissions;
+  EmojiCatalogCubit? _emoji;
+  AccountMedia? _media;
+  bool _closed = false;
+
+  T _create<T>(T Function() create) => _closed
+      ? throw StateError('Konto ${session.accountKey} jest zamknięte')
+      : create();
 
   /// Uprawnienia konta, jedne dla wszystkich ekranów. Powstają przy pierwszym użyciu:
   /// połączenie podaje nowemu słuchaczowi bieżący stan, więc nic nie umyka.
-  PermissionsCubit get permissions => _permissions ??= PermissionsCubit(
-    rest: api,
-    realtime: realtime,
-    cache: permissionsCache,
+  PermissionsCubit get permissions =>
+      _permissions ??= _create<PermissionsCubit>(
+        () => PermissionsCubit(
+          rest: api,
+          realtime: realtime,
+          cache: permissionsCache,
+        ),
+      );
+
+  /// Pliki i obrazy konta (awatary, załączniki, wysyłki), z pamięcią podręczną konta.
+  AccountMedia get media => _media ??= _create<AccountMedia>(_openMedia);
+
+  /// Emoji Unicode, własne emoji serwera i ostatnio używane.
+  EmojiCatalogCubit get emoji => _emoji ??= _create<EmojiCatalogCubit>(
+    () => EmojiCatalogCubit(_emojiStore, imageUrl: media.urls.customEmoji),
   );
 
   /// Wspólny zbiór śledzonej obecności (lista pokoi i rozmowy).
@@ -42,9 +78,29 @@ final class Account {
 
   Session get session => api.session;
 
-  /// Zatrzymuje synchronizację i zwalnia bazę oraz połączenia. Konta nie można potem używać.
+  /// Po wylogowaniu: usuwa z urządzenia dane konta i jego pliki. Pamięć plików znika także
+  /// wtedy, gdy w tej sesji nikt ich nie otworzył. Rzuca [RcException] z [data].
+  Future<void> wipe() async {
+    try {
+      await data.wipe();
+    } finally {
+      final media = _media;
+      if (media != null) {
+        await media.wipe();
+      } else {
+        await (_wipeClosedMedia?.call() ??
+            cache.wipeMediaCache(session.accountKey));
+      }
+    }
+  }
+
+  /// Zamyka najpierw to, co korzysta z danych (emoji, uprawnienia, wysyłki), potem
+  /// synchronizację, bazę i połączenia. Konto nie tworzy potem nowych obiektów.
   Future<void> close() async {
+    _closed = true;
+    await _emoji?.close();
     await _permissions?.close();
+    await _media?.close();
     await (_onClose?.call() ?? data.stop());
   }
 }

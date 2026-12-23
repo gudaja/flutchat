@@ -19,6 +19,7 @@ class RcRoomListPane extends StatefulWidget {
     required this.list,
     required this.content,
     this.drawerOpen = false,
+    this.focusOnOpen = true,
     this.onDismiss,
     this.dismissLabel,
     super.key,
@@ -30,6 +31,10 @@ class RcRoomListPane extends StatefulWidget {
 
   /// Szuflada otwarta (tylko na wąskim oknie).
   final bool drawerOpen;
+
+  /// Czy otwarta szuflada bierze fokus. Fałsz, gdy otwiera ją pisanie w polu
+  /// szukania poza szufladą: fokus zostaje wtedy w polu.
+  final bool focusOnOpen;
   final VoidCallback? onDismiss;
 
   /// Etykieta zasłony dla czytnika ekranu (np. „Zamknij listę pokoi”).
@@ -97,6 +102,7 @@ class _RcRoomListPaneState extends State<RcRoomListPane>
   void _focusDrawerLater() => WidgetsBinding.instance.addPostFrameCallback((_) {
     if (!mounted ||
         !widget.drawerOpen ||
+        !widget.focusOnOpen ||
         !RcRoomListPane.usesDrawer(context) ||
         _scope.hasFocus) {
       return;

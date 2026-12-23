@@ -52,8 +52,11 @@ class RoomListPeersCubit extends Cubit<RoomListPeersState> {
   }) : super(const RoomListPeersState()) {
     _subscriptions = [
       realtime.statusChanges.listen((status) {
-        // Po zerwaniu zdarzenia mogły przepaść, więc stan od nowa.
-        if (status == RealtimeStatus.connected) unawaited(_load(_ids));
+        final was = _connected;
+        _connected = status == RealtimeStatus.connected;
+        // Po zerwaniu zdarzenia mogły przepaść, więc stan od nowa. Przed połączeniem nie
+        // pytamy wcale: pierwsze połączenie i tak pobierze wszystkich naraz.
+        if (_connected && !was) unawaited(_load(_ids));
       }),
       realtime.events.listen(_onEvent),
     ];
@@ -64,6 +67,7 @@ class RoomListPeersCubit extends Cubit<RoomListPeersState> {
   final String _myId;
   late final List<StreamSubscription<Object?>> _subscriptions;
   Set<String> _ids = const {};
+  bool _connected = false;
   void Function()? _release;
 
   /// Śledzi rozmówców z [rooms]; wołane przy każdej zmianie listy.
@@ -76,7 +80,7 @@ class RoomListPeersCubit extends Cubit<RoomListPeersState> {
     _release = _registry.watch(ids);
     previous?.call();
     _ids = ids;
-    unawaited(_load(added));
+    if (_connected) unawaited(_load(added));
   }
 
   Future<void> _load(Set<String> ids) async {

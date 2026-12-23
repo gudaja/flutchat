@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutchat/l10n/generated/app_localizations.g.dart';
 import 'package:flutchat/src/app/theme.dart';
+import 'package:flutchat/src/media/server_image.dart';
 import 'package:flutchat/src/room/presence_registry.dart';
-import 'package:flutchat/src/rooms/room_list_avatars.dart';
 import 'package:flutchat/src/rooms/room_list_cubit.dart';
 import 'package:flutchat/src/rooms/room_list_pane.dart';
 import 'package:flutchat/src/rooms/room_list_peers.dart';
@@ -57,7 +57,8 @@ void main() {
     rest = MockRestApi();
     realtime = MockRealtime();
     events = StreamController.broadcast();
-    when(() => realtime.statusChanges).thenAnswer((_) => const Stream.empty());
+    when(() => realtime.statusChanges)
+        .thenAnswer((_) => Stream.value(RealtimeStatus.connected));
     when(() => realtime.events).thenAnswer((_) => events.stream);
     when(() => rest.presence(any()))
         .thenAnswer((_) async => {'p1': UserPresence.away});
@@ -83,7 +84,7 @@ void main() {
     registry: PresenceRegistry(realtime),
     myId: myId,
   );
-  final avatars = RoomListAvatars(testSession());
+  final media = testMedia(testSession());
   final theme = themesFor(
     AppThemeMode.light,
     platform: TargetPlatform.linux,
@@ -134,7 +135,7 @@ void main() {
                       child: RoomListPane(
                         selectedRid: selectedRid,
                         me: me,
-                        avatars: avatars,
+                        media: media,
                         onOpen: opened.add,
                       ),
                     ),
@@ -330,15 +331,98 @@ void main() {
     ];
     await pumpList(tester);
 
-    String? url(String title) => switch (tileOf(tester, title).avatarImage) {
-      final CachedNetworkImageProvider image => Uri.parse(image.url).path,
+    Uri? url(String title) => switch (tileOf(tester, title).avatarImage) {
+      final ServerImage image => image.url,
       _ => null,
     };
-    expect(url('jan'), '/avatar/jan');
+    expect(url('jan')!.path, '/avatar/jan');
     expect(url('bez'), isNull);
-    expect(url('z'), '/avatar/room/z');
+    expect(url('z')!.path, '/avatar/room/z');
+    expect(url('z')!.queryParameters['etag'], 'e1');
+    // Dane logowania nie trafiają do adresu (poza web idą w cookie).
+    expect(url('jan')!.query, isNot(contains('rc_token')));
     expect(tileOf(tester, 'bez').avatarName, 'bez');
   });
+
+  testWidgets('awatar bez zdjęcia z tej nazwy, z której rysuje go serwer', (
+    tester,
+  ) async {
+    rooms.current = [
+      const RoomEntry(
+        subscription: Subscription(
+          id: 's-d',
+          rid: 'p2$myId',
+          type: RoomType.direct,
+          name: 'jan.nowak',
+          friendlyName: 'Jan Nowak',
+        ),
+        room: Room(id: 'p2$myId', type: RoomType.direct, uids: [myId, 'p2']),
+      ),
+      room(
+        'k',
+        sub: (s) => s.copyWith(name: 'kanal', friendlyName: 'Kanał'),
+      ),
+      room(
+        'dysk',
+        sub: (s) => s.copyWith(name: 'xyz123', friendlyName: 'Dyskusja'),
+        details: const Room(
+          id: 'dysk',
+          type: RoomType.privateGroup,
+          parentRoomId: 'k',
+        ),
+      ),
+      room(
+        'sierota',
+        sub: (s) => s.copyWith(name: 'abc987', friendlyName: 'Bez rodzica'),
+        details: const Room(
+          id: 'sierota',
+          type: RoomType.privateGroup,
+          parentRoomId: 'nieznany',
+        ),
+      ),
+    ];
+    await pumpList(tester);
+
+    // Rozmowa: login rozmówcy, pokój: nazwa systemowa. Dyskusja bez własnego obrazu
+    // dostaje od serwera awatar pokoju nadrzędnego (`getRoomAndAvatarFile`).
+    expect(tileOf(tester, 'jan.nowak').avatarName, 'jan.nowak');
+    expect(tileOf(tester, 'Kanał').avatarName, 'kanal');
+    expect(tileOf(tester, 'Dyskusja').avatarName, 'kanal');
+    expect(tileOf(tester, 'Dyskusja').avatarImage, isNull);
+    // Pokoju nadrzędnego nie ma na liście: zostaje nazwa dyskusji.
+    expect(tileOf(tester, 'Bez rodzica').avatarName, 'Bez rodzica');
+  });
+
+  testWidgets(
+    'dyskusja bez własnego obrazu pokazuje obraz pokoju nadrzędnego',
+    (tester) async {
+      rooms.current = [
+        room(
+          'k',
+          sub: (s) => s.copyWith(name: 'kanal'),
+          details: const Room(
+            id: 'k',
+            type: RoomType.channel,
+            avatarETag: 'e9',
+          ),
+        ),
+        room(
+          'dysk',
+          sub: (s) => s.copyWith(name: 'xyz123', friendlyName: 'Dyskusja'),
+          details: const Room(
+            id: 'dysk',
+            type: RoomType.privateGroup,
+            parentRoomId: 'k',
+          ),
+        ),
+      ];
+      await pumpList(tester);
+
+      final image = tileOf(tester, 'Dyskusja').avatarImage! as ServerImage;
+      expect(image.url.path, '/avatar/room/k');
+      expect(image.url.queryParameters['etag'], 'e9');
+    },
+  );
 
   testWidgets('preferencje: rozszerzony widok z podglądem, bez awatarów', (
     tester,

@@ -1139,6 +1139,18 @@ abstract class AppLocalizations {
   /// **'Nieprzeczytane wiadomości'**
   String get messageTileUnread;
 
+  /// No description provided for @messageBodyCopyCode.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kopiuj kod'**
+  String get messageBodyCopyCode;
+
+  /// No description provided for @messageBodySpoiler.
+  ///
+  /// In pl, this message translates to:
+  /// **'Spoiler, naciśnij, aby odsłonić'**
+  String get messageBodySpoiler;
+
   /// No description provided for @typingOne.
   ///
   /// In pl, this message translates to:

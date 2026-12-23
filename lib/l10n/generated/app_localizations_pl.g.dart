@@ -683,6 +683,12 @@ class AppLocalizationsPl extends AppLocalizations {
   String get messageTileUnread => 'Nieprzeczytane wiadomości';
 
   @override
+  String get messageBodyCopyCode => 'Kopiuj kod';
+
+  @override
+  String get messageBodySpoiler => 'Spoiler, naciśnij, aby odsłonić';
+
+  @override
   String typingOne(String name) {
     return '$name pisze…';
   }

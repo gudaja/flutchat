@@ -54,6 +54,12 @@ void main() {
 
   tearDown(() => cubit.close());
 
+  /// Połączenie gotowe, jak przy zwykłej pracy.
+  Future<void> connect() async {
+    status.add(RealtimeStatus.connected);
+    await pumpEventQueue();
+  }
+
   group('directPeerId', () {
     test('z uczestników pokoju', () {
       expect(directPeerId(direct('x', uids: [me, 'p1']), me), 'p1');
@@ -71,6 +77,7 @@ void main() {
   });
 
   test('śledzi rozmówców i siebie, pobiera ich obecność', () async {
+    await connect();
     cubit.track([
       direct('d1', uids: [me, 'p1']),
       testRoom('c', 'general'),
@@ -87,6 +94,7 @@ void main() {
   test(
     'ta sama lista nie pyta serwera drugi raz, nowa pyta tylko o nowych',
     () async {
+      await connect();
       final first = [
         direct('d1', uids: [me, 'p1']),
       ];
@@ -124,15 +132,42 @@ void main() {
   });
 
   test('po ponownym połączeniu pobiera obecność od nowa', () async {
+    await connect();
     cubit.track([
       direct('d1', uids: [me, 'p1']),
     ]);
     await pumpEventQueue();
 
-    status.add(RealtimeStatus.connected);
+    status
+      ..add(RealtimeStatus.waiting)
+      ..add(RealtimeStatus.connected);
     await pumpEventQueue();
 
     verify(() => rest.presence({me, 'p1'})).called(2);
+  });
+
+  test('przy starcie pyta o obecność raz', () async {
+    // Połączenie podaje nowemu słuchaczowi stan bieżący dopiero po wpisaniu listy.
+    cubit.track([
+      direct('d1', uids: [me, 'p1']),
+    ]);
+    await connect();
+
+    verify(() => rest.presence({me, 'p1'})).called(1);
+    expect(cubit.state.presence['p1'], UserPresence.away);
+  });
+
+  test('przed połączeniem nie pyta, po połączeniu pyta o wszystkich', () async {
+    status.add(RealtimeStatus.connecting);
+    await pumpEventQueue();
+    cubit.track([
+      direct('d1', uids: [me, 'p1']),
+    ]);
+    await pumpEventQueue();
+    verifyNever(() => rest.presence(any()));
+
+    await connect();
+    verify(() => rest.presence({me, 'p1'})).called(1);
   });
 
   test('zamknięcie zwalnia śledzonych', () async {

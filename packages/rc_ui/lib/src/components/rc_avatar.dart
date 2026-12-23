@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_ui/src/components/rc_status_bullet.dart';
-import 'package:rc_ui/src/theme/contrast.dart';
 import 'package:rc_ui/src/theme/generated/rc_colors.g.dart';
 import 'package:rc_ui/src/theme/generated/rc_icons.g.dart';
+import 'package:rc_ui/src/theme/rc_component_colors.dart';
 import 'package:rc_ui/src/theme/rc_metrics.dart';
 import 'package:rc_ui/src/theme/rc_typography.dart';
 
@@ -19,8 +19,8 @@ const _kindIcons = {
 /// Awatar użytkownika, pokoju albo grupy (`fuselage/components/Avatar`).
 ///
 /// Obraz przychodzi jako [ImageProvider] (rc_ui nie zna sieci ani tokenów
-/// sesji). Do czasu wczytania i po błędzie widać inicjał na kolorze
-/// wyliczonym z [name]. Promień zależy od rozmiaru jak w fuselage:
+/// sesji). Do czasu wczytania i po błędzie (np. awatar bez zdjęcia) widać
+/// inicjał na kolorze z [name], tak jak w obrazie zastępczym serwera. Promień zależy od rozmiaru jak w fuselage:
 /// poniżej 20 → 2, 20–48 → 4, większe → 8 (rozmiar liczony bez `uiScale`).
 class RcAvatar extends StatelessWidget {
   const RcAvatar({
@@ -33,7 +33,8 @@ class RcAvatar extends StatelessWidget {
     super.key,
   });
 
-  /// Nazwa (użytkownika albo pokoju): źródło inicjału i koloru.
+  /// Nazwa, z której serwer rysuje obraz zastępczy (login użytkownika, nazwa
+  /// pokoju): źródło inicjału i koloru.
   final String name;
 
   /// Bok w px logicznych, zwykle z `RcMetrics` (np. `messageAvatar`).
@@ -48,76 +49,24 @@ class RcAvatar extends StatelessWidget {
   /// pomijany, bo zwykle obok stoi nazwa.
   final String? semanticLabel;
 
-  /// Pierwszy znak nazwy, który nadaje się na inicjał, wielką literą.
-  ///
-  /// Pomija spacje, znaki niewidoczne, interpunkcję i symbole ASCII (np. `@`,
-  /// `#`, `_`); symbole spoza ASCII (emoji) zostają inicjałem. Dzieli
-  /// tekst na grafemy, więc emoji, flagi, sekwencje ZWJ i litery ze znakami
-  /// łączącymi zostają w całości. Pusty, gdy nie ma takiego znaku.
-  static String initialOf(String name) {
-    for (final grapheme in name.characters) {
-      if (_skipped(grapheme)) continue;
-      final upper = grapheme.toUpperCase();
-      // „ß” daje „SS”: wtedy zostawiamy oryginał, żeby był jeden znak.
-      return upper.characters.length == 1 ? upper : grapheme;
-    }
-    return '';
-  }
+  /// Inicjał jak w SVG serwera (`renderSVGLetters`): pierwszy znak nazwy
+  /// wielką literą, także cyfra, `_` czy `@`. Serwer bierze jedną jednostkę
+  /// UTF-16; tu cały znak, żeby emoji spoza BMP dało się narysować. Pusty
+  /// dla pustej nazwy.
+  static String initialOf(String name) =>
+      name.isEmpty ? '' : String.fromCharCode(name.runes.first).toUpperCase();
 
-  static bool _skipped(String grapheme) {
-    final unit = grapheme.codeUnitAt(0);
-    if (unit < 0x80) {
-      final isAsciiLetterOrDigit =
-          (unit >= 0x30 && unit <= 0x39) ||
-          (unit >= 0x41 && unit <= 0x5A) ||
-          (unit >= 0x61 && unit <= 0x7A);
-      // Dłuższy grafem z ASCII na początku to np. emoji „#️⃣”.
-      return grapheme.length == 1 && !isAsciiLetterOrDigit;
-    }
-    // Twarde spacje, znaki kierunku tekstu, BOM i samotne znaki łączące są
-    // niewidoczne: inicjał z nich dałby pusty awatar.
-    return !_initialStart.hasMatch(grapheme);
-  }
+  /// Indeks koloru tła dla [name] w palecie o [count] kolorach: długość nazwy
+  /// w jednostkach UTF-16 modulo [count], jak `getAvatarColor` serwera.
+  static int colorIndexOf(String name, int count) => name.length % count;
 
-  /// Litera, cyfra albo symbol (np. emoji) na początku grafemu.
-  static final _initialStart = RegExp(r'^[\p{L}\p{N}\p{S}]', unicode: true);
-
-  /// Tła inicjałów: kolory motywu, na których jasny albo ciemny tekst ma
-  /// co najmniej 4,5:1 w każdym motywie wbudowanym i w palecie nawigacji.
-  static List<Color> palette(RcColors c) => [
-    c.primary.background,
-    c.success.background,
-    c.danger.background,
-    c.surfaceFeatured,
-    c.badgeLevel3,
-    c.statusFontOnWarning,
-    c.badgeLevel1,
-  ];
-
-  /// Indeks koloru dla [name] w palecie o [count] kolorach.
-  ///
-  /// Stały między platformami i uruchomieniami (nie `String.hashCode`).
-  static int colorIndexOf(String name, int count) {
-    var hash = 0;
-    for (final rune in name.runes) {
-      hash = (hash * 31 + rune) & 0x3FFFFFFF;
-    }
-    return hash % count;
-  }
-
-  /// Tło i kolor inicjału dla [name] w palecie [c].
+  /// Tło i kolor inicjału dla [name] z ról motywu [c].
   static (Color background, Color foreground) colorsFor(
     String name,
-    RcColors c,
+    RcComponentColors c,
   ) {
-    final colors = palette(c);
-    final background = colors[colorIndexOf(name, colors.length)];
-    final foreground =
-        contrastRatio(c.fontPureWhite, background) >=
-            contrastRatio(c.fontPureBlack, background)
-        ? c.fontPureWhite
-        : c.fontPureBlack;
-    return (background, foreground);
+    final colors = c.avatarBackgrounds;
+    return (colors[colorIndexOf(name, colors.length)], c.avatarInitial);
   }
 
   @override
@@ -217,38 +166,28 @@ class _Fallback extends StatelessWidget {
         color: c.fontSecondaryInfo,
       );
     } else {
-      final (bg, fg) = RcAvatar.colorsFor(name, c);
+      final (bg, fg) = RcAvatar.colorsFor(name, RcComponentColors.of(context));
       background = bg;
-      // Inicjał ok. 0,57 boku, jak w SVG serwera (wycinek element-czlonka:
-      // 28 px i wersaliki 12 px).
-      final style = base < 20
-          ? t.micro
-          : base < 24
-          ? t.c2
-          : base < 28
-          ? t.p2b
-          : base < 36
-          ? t.h4
-          : base < 40
-          ? t.h3
-          : base < 48
-          ? t.h2
-          : base < 64
-          ? t.h1
-          : t.hero;
+      // Jak w SVG serwera: zwykła grubość, bok / 1,6, bez skali tekstu.
       mark = Text(
         initial,
         maxLines: 1,
         softWrap: false,
         textAlign: TextAlign.center,
-        style: style.copyWith(color: fg),
+        textScaler: TextScaler.noScaling,
+        style: t.p2.copyWith(
+          color: fg,
+          fontSize: size * m.avatarInitialRatio,
+          fontWeight: FontWeight.normal,
+          height: 1,
+        ),
       );
     }
     return ColoredBox(
       color: background,
       child: SizedBox.square(
         dimension: size,
-        // Duża skala tekstu nie może wypchnąć inicjału poza awatar.
+        // Dwa znaki („SS” z „ß”) nie mogą wyjść poza awatar.
         child: Center(
           child: FittedBox(fit: BoxFit.scaleDown, child: mark),
         ),

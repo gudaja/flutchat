@@ -677,6 +677,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get messageTileUnread => 'Unread messages';
 
   @override
+  String get messageBodyCopyCode => 'Copy code';
+
+  @override
+  String get messageBodySpoiler => 'Spoiler, press to reveal';
+
+  @override
   String typingOne(String name) {
     return '$name is typing…';
   }
