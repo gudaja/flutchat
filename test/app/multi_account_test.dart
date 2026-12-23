@@ -310,6 +310,24 @@ void main() {
     expect(tile('ogrod'), findsOneWidget);
   });
 
+  testWidgets('wylogowanie z menu konta przy kilku kontach podaje konto', (
+    tester,
+  ) async {
+    store = MemorySessionStore([firma, dom]);
+    await pumpApp(tester, prefs: {'ostatnie_konto': firma.accountKey});
+
+    await tester.tap(find.byType(RcAccountButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Wyloguj'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Wylogować się?'), findsOneWidget);
+    expect(find.textContaining('(anna)'), findsOneWidget);
+    await tester.tap(find.widgetWithText(RcButton, 'Wyloguj'));
+    await tester.pumpAndSettle();
+    expect(session(tester).state.account!.session, dom);
+  });
+
   testWidgets('motyw serwera zmienia się z kontem (THM-04)', (tester) async {
     store = MemorySessionStore([firma, dom]);
     await pumpApp(
