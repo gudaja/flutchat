@@ -60,6 +60,7 @@ class _RoomTimelineState extends State<RoomTimeline> {
 
   final _toAnnounce = <Message>[];
   Timer? _announceTimer;
+  Timer? _midnight;
 
   @override
   void initState() {
@@ -89,10 +90,36 @@ class _RoomTimelineState extends State<RoomTimeline> {
       _onTop = onTop;
       _reportVisibility();
     }
+    if (_midnight == null) _scheduleMidnight();
+  }
+
+  /// O północy „Dzisiaj” w separatorach dnia staje się „Wczoraj”: kafelki separatorów
+  /// budują się wtedy od nowa.
+  void _scheduleMidnight() {
+    final scope = context.getInheritedWidgetOfExactType<RoomScope>()!.data;
+    final wall = scope.toLocal(scope.clock.now());
+    // Czas ścienny jako UTC: odstęp do północy w strefie liczenia dni.
+    final now = DateTime.utc(
+      wall.year,
+      wall.month,
+      wall.day,
+      wall.hour,
+      wall.minute,
+      wall.second,
+      wall.millisecond,
+      wall.microsecond,
+    );
+    final midnight = DateTime.utc(wall.year, wall.month, wall.day + 1);
+    _midnight = scope.clock.timer(midnight.difference(now), () {
+      if (!mounted) return;
+      setState(() => _entries.removeWhere((_, e) => e.$1 is DaySeparator));
+      _scheduleMidnight();
+    });
   }
 
   @override
   void dispose() {
+    _midnight?.cancel();
     _announceTimer?.cancel();
     _lifecycle.dispose();
     _scroll.dispose();

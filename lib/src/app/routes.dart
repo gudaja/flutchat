@@ -8,10 +8,22 @@ abstract final class Routes {
   static const rooms = '/pokoje';
   static const roomPattern = '/pokoj/:rid';
 
+  /// Pokój z otwartym panelem bocznym (`RoomPanel.id`), np. `/pokoj/abc/watki`.
+  static const roomPanelPattern = '/pokoj/:rid/:panel';
+
+  /// Panel z parametrem, np. wątek: `/pokoj/abc/watek/<id wiadomości>`.
+  static const roomPanelParamPattern = '/pokoj/:rid/:panel/:param';
+
   /// Parametr z adresem, do którego wrócić po wejściu na konto.
   static const nextParam = 'dalej';
 
   static String room(String rid) => '/pokoj/${Uri.encodeComponent(rid)}';
+
+  static String roomPanel(String rid, String panel, [String? param]) => [
+    room(rid),
+    Uri.encodeComponent(panel),
+    if (param != null) Uri.encodeComponent(param),
+  ].join('/');
 }
 
 /// Przekierowanie zależne od sesji i wybranego serwera. Null: zostań.

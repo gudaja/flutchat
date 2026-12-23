@@ -38,13 +38,15 @@ class _ContentBodyState extends State<ContentBody> {
     if (!identical(oldWidget.blocks, widget.blocks)) _loadGrammars();
   }
 
+  /// Bez gramatyk kod zostaje zwykłym tekstem; kolejny blok kodu spróbuje je wczytać
+  /// jeszcze raz.
   void _loadGrammars() {
     if (CodeHighlighting.isReady || !hasHighlightableCode(widget.blocks)) {
       return;
     }
     CodeHighlighting.load().then((_) {
       if (mounted) setState(() {});
-    });
+    }, onError: (Object _) {});
   }
 
   /// Te same ustawienia, dopóki nie zmieni się nic, od czego zależą: treść nie musi się
@@ -83,6 +85,7 @@ class _ContentBodyState extends State<ContentBody> {
   Widget build(BuildContext context) =>
       BlocBuilder<EmojiCatalogCubit, EmojiCatalog>(
         bloc: widget.env.account.emoji,
+        buildWhen: customEmojiChanged,
         builder: (context, catalog) =>
             RcMessageBody(blocks: widget.blocks, options: _optionsFor(catalog)),
       );

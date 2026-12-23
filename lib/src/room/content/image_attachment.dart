@@ -17,6 +17,10 @@ abstract final class _Icons {
   static const next = RcIcons.chevronRightBig;
 }
 
+/// Najmniejsza gęstość pikseli, w jakiej dekodujemy miniatury: obraz zostaje ostry także
+/// po przeniesieniu okna na ekran o większej gęstości.
+const _minDecodeRatio = 2.0;
+
 /// Największe powiększenie w podglądzie pełnoekranowym i krok klawiszy `+`/`-`.
 const _maxZoom = 8.0;
 const _zoomStep = 1.5;
@@ -71,10 +75,37 @@ class AttachmentImageBox extends StatefulWidget {
 
 class _AttachmentImageBoxState extends State<AttachmentImageBox> {
   int _attempt = 0;
+  ImageProvider? _decoded;
 
   void _retry() {
     widget.image.thumb?.evict();
+    _decoded?.evict();
     setState(() => _attempt++);
+  }
+
+  /// Miniatura dekodowana do największego pola, w jakim może stanąć (nie do bieżącej
+  /// szerokości: zmiana okna nie wczytuje jej od nowa). Animacja GIF zostaje.
+  ImageProvider? _thumb(BuildContext context, RcMetrics m) {
+    final thumb = widget.image.thumb;
+    if (thumb == null) return null;
+    final box = widget.image.image.placeholderSize(
+      maxWidth: m.attachmentImageMaxWidth,
+      maxHeight: m.attachmentImageMaxHeight,
+      fallbackSide: m.attachmentImageFallback,
+    );
+    final ratio = math.max(
+      MediaQuery.devicePixelRatioOf(context),
+      _minDecodeRatio,
+    );
+    final size = box * ratio;
+    return _decoded = size.isFinite && !size.isEmpty
+        ? ResizeImage(
+            thumb,
+            width: size.width.ceil(),
+            height: size.height.ceil(),
+            policy: ResizeImagePolicy.fit,
+          )
+        : thumb;
   }
 
   @override
@@ -83,7 +114,7 @@ class _AttachmentImageBoxState extends State<AttachmentImageBox> {
     final m = RcMetrics.of(context);
     final image = widget.image;
     final preview = image.image.previewImage;
-    final thumb = image.thumb;
+    final thumb = _thumb(context, m);
     return LayoutBuilder(
       builder: (context, constraints) {
         final maxWidth = math.min(

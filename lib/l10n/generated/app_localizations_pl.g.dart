@@ -218,6 +218,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get roomsNewChat => 'Nowa rozmowa';
 
   @override
+  String get roomsHome => 'Strona główna';
+
+  @override
   String roomsAccount(String name) {
     return 'Konto: $name';
   }
@@ -275,9 +278,6 @@ class AppLocalizationsPl extends AppLocalizations {
       'Nie znaleziono pokoju albo nie należysz do niego.';
 
   @override
-  String get roomBack => 'Wróć do listy pokoi';
-
-  @override
   String get roomFavoriteAdd => 'Dodaj do ulubionych';
 
   @override
@@ -316,6 +316,67 @@ class AppLocalizationsPl extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get roomPanelInfo => 'Informacje o pokoju';
+
+  @override
+  String get roomPanelUser => 'Informacje o użytkowniku';
+
+  @override
+  String get roomPanelThreads => 'Wątki';
+
+  @override
+  String roomPanelThreadsUnread(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count nieprzeczytanego wątku',
+      many: '$count nieprzeczytanych wątków',
+      few: '$count nieprzeczytane wątki',
+      one: '$count nieprzeczytany wątek',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get roomPanelThread => 'Wątek';
+
+  @override
+  String get roomPanelDiscussions => 'Dyskusje';
+
+  @override
+  String get roomPanelSearch => 'Szukaj wiadomości';
+
+  @override
+  String get roomPanelMentions => 'Wzmianki';
+
+  @override
+  String get roomPanelMembers => 'Członkowie';
+
+  @override
+  String get roomPanelAddMembers => 'Dodaj członków';
+
+  @override
+  String get roomPanelFiles => 'Pliki';
+
+  @override
+  String get roomPanelPinned => 'Przypięte wiadomości';
+
+  @override
+  String get roomPanelStarred => 'Wiadomości z gwiazdką';
+
+  @override
+  String get roomPanelNotifications => 'Ustawienia powiadomień';
+
+  @override
+  String get roomPanelEdit => 'Edytuj pokój';
+
+  @override
+  String get roomPanelMore => 'Opcje';
+
+  @override
+  String get roomPanelBack => 'Wstecz';
 
   @override
   String get settingsTitle => 'Ustawienia';
@@ -727,6 +788,9 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get messageMenuQuickReactions => 'Szybkie reakcje';
+
+  @override
+  String get messageMenuOtherReaction => 'Inna reakcja…';
 
   @override
   String get messageMenuEdit => 'Edytuj';

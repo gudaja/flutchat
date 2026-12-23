@@ -24,14 +24,27 @@ abstract final class CodeHighlighting {
 
   static bool get isReady => _engine != null;
 
-  /// Ładuje gramatyki; kolejne wywołania czekają na to samo ładowanie.
-  static Future<void> load() => _loading ??= grammars.loadLibrary().then((_) {
-    _engine = Highlight();
-    _aliases = {
-      for (final MapEntry(:key, :value) in grammars.builtinAllLanguages.entries)
-        for (final alias in [key, ...?value.aliases]) alias.toLowerCase(): key,
-    };
-  });
+  /// Wczytanie części programu z gramatykami (do zastąpienia w testach).
+  @visibleForTesting
+  static Future<void> Function() loadLibrary = grammars.loadLibrary;
+
+  /// Ładuje gramatyki; kolejne wywołania czekają na to samo ładowanie. Po błędzie (np. brak
+  /// sieci przy pobieraniu części programu na web) następne wywołanie próbuje od nowa.
+  static Future<void> load() => _loading ??= loadLibrary().then(
+    (_) {
+      _engine = Highlight();
+      _aliases = {
+        for (final MapEntry(:key, :value)
+            in grammars.builtinAllLanguages.entries)
+          for (final alias in [key, ...?value.aliases])
+            alias.toLowerCase(): key,
+      };
+    },
+    onError: (Object error, StackTrace stack) {
+      _loading = null;
+      Error.throwWithStackTrace(error, stack);
+    },
+  );
 
   /// Czy blok w tym języku da się pokolorować (po wczytaniu gramatyk także sprawdza, czy
   /// język jest znany). `none` to blok bez języka.

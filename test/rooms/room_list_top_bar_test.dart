@@ -39,6 +39,8 @@ void main() {
     WidgetTester tester, {
     VoidCallback? onNewChat,
     VoidCallback? onToggleList,
+    VoidCallback? onHome,
+    bool home = false,
     double width = 800,
     double textScale = 1,
   }) async {
@@ -98,6 +100,8 @@ void main() {
                     ),
                     onToggleList: onToggleList,
                     onNewChat: onNewChat,
+                    onHome: onHome,
+                    home: home,
                   ),
                 ],
               ),
@@ -152,6 +156,53 @@ void main() {
     expect(toggles, 1);
   });
 
+  testWidgets('lista, kreska, strona główna i „+” po lewej od szukania', (
+    tester,
+  ) async {
+    var homes = 0;
+    await pumpBar(
+      tester,
+      onToggleList: () {},
+      onHome: () => homes++,
+      home: true,
+      onNewChat: () {},
+    );
+    final home = find.bySemanticsLabel('Strona główna');
+    final search = tester.getRect(find.byType(RcSearchField));
+    final list = tester.getRect(showList());
+    final homeRect = tester.getRect(home);
+    final plus = tester.getRect(newChat());
+    expect(list.right, lessThan(homeRect.left));
+    expect(homeRect.right, lessThanOrEqualTo(plus.left));
+    expect(plus.right, lessThanOrEqualTo(search.left));
+    // Kreska 1 × 20 między przyciskiem listy a stroną główną (zrzut 03).
+    final line = find.byWidgetPredicate(
+      (widget) =>
+          widget is ColoredBox &&
+          widget.color ==
+              RcNavTheme.of(tester.element(showList())).colors.strokeMedium,
+    );
+    final lineRect = tester.getRect(line);
+    expect(lineRect.size, const Size(1, 20));
+    expect(lineRect.left, greaterThan(list.right));
+    expect(lineRect.right, lessThan(homeRect.left));
+    expect(
+      tester
+          .widget<RcIconButton>(
+            find.ancestor(of: home, matching: find.byType(RcIconButton)),
+          )
+          .active,
+      isTrue,
+    );
+    await tester.tap(home);
+    expect(homes, 1);
+  });
+
+  testWidgets('bez onHome nie ma strony głównej', (tester) async {
+    await pumpBar(tester, onNewChat: () {});
+    expect(find.bySemanticsLabel('Strona główna'), findsNothing);
+  });
+
   testWidgets('bez onToggleList nie ma przycisku listy', (tester) async {
     await pumpBar(tester);
     expect(showList(), findsNothing);
@@ -190,6 +241,7 @@ void main() {
         textScale: scale,
         onNewChat: () {},
         onToggleList: () {},
+        onHome: () {},
       );
       expect(tester.takeException(), isNull);
     });

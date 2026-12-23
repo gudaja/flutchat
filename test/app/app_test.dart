@@ -176,7 +176,7 @@ void main() {
         findsOneWidget,
       );
       expect(roomList, findsNothing);
-      await tester.tap(find.bySemanticsLabel('Wróć do listy pokoi'));
+      await tester.tap(find.bySemanticsLabel('Pokaż listę pokoi'));
       await tester.pumpAndSettle();
       expect(tile('Łódź'), findsOneWidget);
       expect(tile('general'), findsNothing, reason: 'filtr przetrwał');
@@ -296,7 +296,7 @@ void main() {
       find.text('Nie ma tu jeszcze wiadomości. Napisz pierwszą.'),
       findsOneWidget,
     );
-    expect(find.bySemanticsLabel('Wróć do listy pokoi'), findsNothing);
+    expect(find.bySemanticsLabel('Pokaż listę pokoi'), findsNothing);
     expect(tester.widget<RcRoomTile>(tile('Łódź')).selected, isTrue);
     expect(tester.widget<RcRoomTile>(tile('general')).selected, isFalse);
   });
@@ -309,7 +309,23 @@ void main() {
     tester.view.physicalSize = narrow;
     await tester.pumpAndSettle();
     expect(roomList, findsNothing);
-    expect(find.bySemanticsLabel('Wróć do listy pokoi'), findsOneWidget);
+    expect(find.bySemanticsLabel('Pokaż listę pokoi'), findsOneWidget);
+  });
+
+  testWidgets('adres panelu otwiera pokój (panel bez treści ukryty)', (
+    tester,
+  ) async {
+    store = MemorySessionStore([testSession()]);
+    await pumpApp(
+      tester,
+      size: wide,
+      initialLocation: Routes.roomPanel('r2', 'watek', 'm1'),
+    );
+    expect(
+      find.text('Nie ma tu jeszcze wiadomości. Napisz pierwszą.'),
+      findsOneWidget,
+    );
+    expect(find.byType(RcContextualBar), findsNothing);
   });
 
   testWidgets('Esc w pokoju na wąskim oknie wraca do listy', (tester) async {

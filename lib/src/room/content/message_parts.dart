@@ -57,13 +57,14 @@ final class MessageParts {
 }
 
 /// Części wiadomości [message] do kafelka. Treść, cytaty i reakcje korzystają z emoji konta
-/// i zmieniają się razem z ich listą.
+/// i zmieniają się razem z ich listą. Bez [canReact] przy reakcjach nie ma „+”.
 MessageParts buildMessageParts(
   BuildContext context,
   Message message, {
   required Account account,
   required bool useRealName,
   required MessagePartsActions actions,
+  bool canReact = true,
 }) {
   final env = ContentEnv(
     account: account,
@@ -74,7 +75,7 @@ MessageParts buildMessageParts(
     body: ContentBody(blocks: _bodyBlocks(message, env), env: env),
     attachments: messageAttachments(message, env),
     linkPreview: messageLinkPreviews(message, env),
-    reactions: messageReactions(message, env),
+    reactions: messageReactions(message, env, canAdd: canReact),
     thread: messageThread(message, env) ?? messageDiscussion(message, env),
   );
 }

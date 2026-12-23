@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:desktop_drop/desktop_drop.dart';
+
 import 'package:flutchat/src/app/failures.dart';
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/app/layout.dart';
@@ -10,6 +12,7 @@ import 'package:flutchat/src/room/composer_bar.dart';
 import 'package:flutchat/src/room/composer_cubit.dart';
 import 'package:flutchat/src/room/content/message_parts.dart';
 import 'package:flutchat/src/room/message_actions.dart';
+import 'package:flutchat/src/room/panels/room_panels.dart';
 import 'package:flutchat/src/room/room_cubit.dart';
 import 'package:flutchat/src/room/room_header.dart';
 import 'package:flutchat/src/room/room_scope.dart';
@@ -28,14 +31,18 @@ import 'package:rc_core/rc_core.dart';
 import 'package:rc_ui/rc_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-/// Ekran rozmowy: nagłówek, pasek połączenia, oś wiadomości i pole wiadomości.
+/// Ekran rozmowy: nagłówek, pasek połączenia, oś wiadomości, pole wiadomości i panel boczny.
 ///
 /// Cubity pokoju powstają dla konta z sesji i znikają razem z ekranem (klucz trasy to
-/// `rid`). [clock] i [toLocal] są do testów; [onOpenThread] otwiera wątek (null chowa
-/// akcje wątku).
+/// `rid`). Otwarty panel jest w adresie ([panel], [panelParam]); panel niedostępny
+/// w pokoju albo bez treści się nie pokazuje. [clock] i [toLocal] są do testów;
+/// [onOpenThread] zastępuje otwieranie wątku w panelu (bez obu nie ma akcji wątku).
 class RoomPage extends StatelessWidget {
   const RoomPage({
     required this.rid,
+    this.panel,
+    this.panelParam,
+    this.panels,
     this.clock = const SystemRoomClock(),
     this.toLocal = deviceLocalTime,
     this.onOpenThread,
@@ -43,6 +50,13 @@ class RoomPage extends StatelessWidget {
   });
 
   final String rid;
+
+  /// Id otwartego panelu ([RoomPanel.id]) i jego parametr z adresu.
+  final String? panel;
+  final String? panelParam;
+
+  /// Panele boczne; domyślnie [roomPanels].
+  final List<RoomPanel>? panels;
   final RoomClock clock;
   final LocalTime toLocal;
   final void Function(String messageId)? onOpenThread;
@@ -58,6 +72,9 @@ class RoomPage extends StatelessWidget {
       key: ObjectKey(account),
       account: account,
       rid: rid,
+      panel: panel,
+      panelParam: panelParam,
+      panels: panels ?? roomPanels,
       clock: clock,
       toLocal: toLocal,
       onOpenThread: onOpenThread,
@@ -69,6 +86,9 @@ class _RoomScreen extends StatefulWidget {
   const _RoomScreen({
     required this.account,
     required this.rid,
+    required this.panel,
+    required this.panelParam,
+    required this.panels,
     required this.clock,
     required this.toLocal,
     required this.onOpenThread,
@@ -77,6 +97,9 @@ class _RoomScreen extends StatefulWidget {
 
   final Account account;
   final String rid;
+  final String? panel;
+  final String? panelParam;
+  final List<RoomPanel> panels;
   final RoomClock clock;
   final LocalTime toLocal;
   final void Function(String messageId)? onOpenThread;
@@ -92,8 +115,17 @@ class _RoomScreenState extends State<_RoomScreen> {
   late final StreamSubscription<ServerSettings> _settingsChanges;
   ServerSettings _settings = const ServerSettings({});
   RoomScopeData? _scope;
-  final _composerKey = GlobalKey(debugLabel: 'pole wiadomości');
+  final _composerControl = ComposerBarController();
   bool _composerFocused = false;
+  bool _dragging = false;
+
+  final _panelScope = FocusScopeNode(debugLabel: 'Panel boczny pokoju');
+
+  /// Panel na ekranie (id i parametr); jego zmiana przenosi fokus.
+  String? _shownPanel;
+
+  /// Co otworzyło panel: po zamknięciu wraca tam fokus.
+  FocusNode? _panelOpener;
 
   /// Miejsce ostatniego naciśnięcia: przy nim staje menu reakcji. Klawisz je zeruje,
   /// bo wtedy menu staje przy przycisku z fokusem.
@@ -104,9 +136,18 @@ class _RoomScreenState extends State<_RoomScreen> {
     onLink: (url) => unawaited(_openLink(url)),
     onUserMention: (username) => unawaited(_openDirect(username)),
     onRoomMention: _openRoom,
-    onOpenThread: widget.onOpenThread,
+    onOpenThread: _onOpenThread,
     onAddReaction: _addReaction,
   );
+
+  /// Wątek w panelu, gdy panel wątku ma treść; inaczej tylko z [RoomPage.onOpenThread].
+  late final void Function(String messageId)? _onOpenThread =
+      widget.onOpenThread ??
+      (widget.panels.any(
+            (p) => p.id == RoomPanelIds.thread && p.builder != null,
+          )
+          ? (id) => _openPanel(RoomPanelIds.thread, param: id)
+          : null);
 
   Account get _account => widget.account;
 
@@ -124,6 +165,7 @@ class _RoomScreenState extends State<_RoomScreen> {
   @override
   void dispose() {
     unawaited(_settingsChanges.cancel());
+    _panelScope.dispose();
     _close();
     super.dispose();
   }
@@ -182,8 +224,9 @@ class _RoomScreenState extends State<_RoomScreen> {
       clock: widget.clock,
       toLocal: widget.toLocal,
       partsActions: _partsActions,
-      focusComposer: _focusComposer,
-      onOpenThread: widget.onOpenThread,
+      focusComposer: _composerControl.focus,
+      quickReactions: _quickReactions,
+      onOpenThread: _onOpenThread,
     );
   }
 
@@ -197,35 +240,79 @@ class _RoomScreenState extends State<_RoomScreen> {
     if (mounted) _notify(roomActionFailureText(context.l10n, failure));
   }
 
-  /// Fokus w polu wiadomości. Pole jest w cudzym widżecie bez dostępu do węzła fokusu,
-  /// więc szukamy w nim pola tekstowego.
-  void _focusComposer() {
-    var found = false;
-    void visit(Element element) {
-      if (found) return;
-      final widget = element.widget;
-      if (widget is EditableText) {
-        found = true;
-        widget.focusNode.requestFocus();
-        return;
-      }
-      element.visitChildren(visit);
-    }
-
-    _composerKey.currentContext?.visitChildElements(visit);
-  }
-
-  /// Na desktopie po wejściu do pokoju można od razu pisać, jak w oryginale.
+  /// Na desktopie po wejściu do pokoju można od razu pisać, jak w oryginale (chyba że
+  /// fokus ma już otwarty panel).
   void _onStatus(BuildContext context, RoomState state) {
     if (_composerFocused || state.status != RoomStatus.ready) return;
     _composerFocused = true;
     if (RcMetrics.of(context).isTouch) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _focusComposer();
+      if (mounted && !_panelScope.hasFocus) _composerControl.focus();
     });
   }
 
   void _back() => context.go(Routes.rooms);
+
+  /// Otwiera panel; [opener] dostanie fokus po zamknięciu (domyślnie bieżący fokus).
+  void _openPanel(String id, {String? param, FocusNode? opener}) {
+    _panelOpener = opener ?? FocusManager.instance.primaryFocus;
+    context.go(Routes.roomPanel(widget.rid, id, param));
+  }
+
+  /// Akcja nagłówka: otwiera panel, a otwarty zamyka (jak w oryginale).
+  void _togglePanel(RoomPanel panel, FocusNode opener) {
+    if (panel.id == widget.panel) {
+      _closePanel();
+    } else {
+      _openPanel(panel.id, opener: opener);
+    }
+  }
+
+  void _closePanel() => context.go(Routes.room(widget.rid));
+
+  /// Fokus przy zmianie panelu: do otwartego panelu, a po zamknięciu tam, skąd go otwarto
+  /// (bez tego do pola wiadomości). Przy klawiaturze na pierwszy element panelu, przy
+  /// dotyku na sam panel, żeby nie otwierać klawiatury ekranowej.
+  void _onPanelShown(String? shown) {
+    if (shown == _shownPanel) return;
+    final opened = shown != null;
+    final previous = _shownPanel;
+    _shownPanel = shown;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (opened) {
+        final keyboard =
+            FocusManager.instance.highlightMode ==
+            FocusHighlightMode.traditional;
+        final first = keyboard
+            ? FocusTraversalGroup.of(context).findFirstFocus(_panelScope)
+            : null;
+        (first ?? _panelScope).requestFocus();
+        return;
+      }
+      if (previous == null) return;
+      final opener = _panelOpener;
+      _panelOpener = null;
+      if (opener != null && opener.context != null && opener.canRequestFocus) {
+        opener.requestFocus();
+      } else if (!RcMetrics.of(context).isTouch) {
+        _composerControl.focus();
+      }
+    });
+  }
+
+  void _onDragEntered() {
+    if (_composerControl.canAttach) setState(() => _dragging = true);
+  }
+
+  void _onDragExited() {
+    if (_dragging) setState(() => _dragging = false);
+  }
+
+  Future<void> _onDrop(DropDoneDetails details) async {
+    _onDragExited();
+    await _composerControl.drop(details);
+  }
 
   Future<void> _openLink(String url) async {
     final uri = Uri.tryParse(url);
@@ -257,29 +344,53 @@ class _RoomScreenState extends State<_RoomScreen> {
     if (entry != null) context.go(Routes.room(entry.rid));
   }
 
-  void _addReaction(String messageId) {
-    final message = _room.state.items
-        .whereType<MessageItem>()
-        .map((item) => item.message)
-        .where((message) => message.id == messageId)
-        .firstOrNull;
+  Message? _message(String id) => _room.state.items
+      .whereType<MessageItem>()
+      .map((item) => item.message)
+      .where((message) => message.id == id)
+      .firstOrNull;
+
+  /// Przy ostatnim naciśnięciu albo przy przycisku z fokusem.
+  Rect? get _menuAnchor => switch (_lastPointer) {
+    final pointer? => pointer & Size.zero,
+    null => FocusManager.instance.primaryFocus?.rect,
+  };
+
+  /// Szybkie reakcje z paska akcji.
+  void _quickReactions(String messageId) {
+    final message = _message(messageId);
     if (message == null) return;
     unawaited(
-      showReactionMenu(
-        context,
-        _scopeData(),
-        message,
-        anchor: switch (_lastPointer) {
-          final pointer? => pointer & Size.zero,
-          null => FocusManager.instance.primaryFocus?.rect,
-        },
-      ),
+      showReactionMenu(context, _scopeData(), message, anchor: _menuAnchor),
     );
   }
 
+  /// Dymek „+” przy reakcjach: od razu pełny wybór emoji, jak w oryginale.
+  void _addReaction(String messageId) {
+    final message = _message(messageId);
+    if (message == null) return;
+    unawaited(
+      showReactionPicker(context, _scopeData(), message, anchor: _menuAnchor),
+    );
+  }
+
+  RoomPanel? _panelIn(RoomState state) =>
+      availableRoomPanel(widget.panels, widget.panel, state.rules);
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => BlocBuilder<RoomCubit, RoomState>(
+    bloc: _room,
+    buildWhen: (previous, current) => _panelIn(previous) != _panelIn(current),
+    // Bieżący stan, nie ostatni przepuszczony przez `buildWhen`: panel z adresu mógł się
+    // zmienić od tamtej pory.
+    builder: (context, _) => _screen(context, _panelIn(_room.state)),
+  );
+
+  Widget _screen(BuildContext context, RoomPanel? panel) {
     final wide = isWideLayout(context);
+    final open = panel != null;
+    _onPanelShown(open ? '${panel.id}/${widget.panelParam}' : null);
+    final covered = open && !RcContextualBarLayout.besideContent(context);
     final page = MultiBlocProvider(
       providers: [
         BlocProvider.value(value: _room),
@@ -294,16 +405,60 @@ class _RoomScreenState extends State<_RoomScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                RoomHeaderBar(account: _account, onBack: wide ? null : _back),
+                RoomHeaderBar(
+                  account: _account,
+                  panels: widget.panels,
+                  activePanel: panel?.id,
+                  onPanel: _togglePanel,
+                ),
                 const _ConnectionBar(),
                 Expanded(
-                  child: BlocConsumer<RoomCubit, RoomState>(
-                    listenWhen: (previous, current) =>
-                        previous.status != current.status,
-                    listener: _onStatus,
-                    buildWhen: (previous, current) =>
-                        previous.status != current.status,
-                    builder: (context, state) => _body(context, state.status),
+                  child: RcContextualBarLayout(
+                    // Pliki upuszczone na rozmowę idą do pola wiadomości, jak
+                    // w oryginale; panel nad rozmową przyjmuje je sam.
+                    content: DropTarget(
+                      enable: !covered,
+                      onDragEntered: (_) => _onDragEntered(),
+                      onDragExited: (_) => _onDragExited(),
+                      onDragDone: (details) => unawaited(_onDrop(details)),
+                      child: Stack(
+                        children: [
+                          Positioned.fill(
+                            child: BlocConsumer<RoomCubit, RoomState>(
+                              listenWhen: (previous, current) =>
+                                  previous.status != current.status,
+                              listener: _onStatus,
+                              buildWhen: (previous, current) =>
+                                  previous.status != current.status,
+                              builder: (context, state) =>
+                                  _body(context, state.status),
+                            ),
+                          ),
+                          if (_dragging)
+                            const Positioned.fill(child: ComposerDropHint()),
+                        ],
+                      ),
+                    ),
+                    bar: panel == null
+                        ? null
+                        : FocusScope(
+                            node: _panelScope,
+                            child: Builder(
+                              builder: (context) => panel.builder!(
+                                context,
+                                RoomPanelArgs(
+                                  rid: widget.rid,
+                                  param: widget.panelParam,
+                                  close: _closePanel,
+                                  open: (id, {param}) => _openPanel(
+                                    id,
+                                    param: param,
+                                    opener: _panelOpener,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
                   ),
                 ),
               ],
@@ -312,16 +467,25 @@ class _RoomScreenState extends State<_RoomScreen> {
         ),
       ),
     );
-    // Na wąskim oknie pokój zastępuje listę: systemowe „wstecz” i Esc wracają do niej.
-    // Drzewo jest to samo przy obu szerokościach, więc zmiana okna nie gubi stanu osi.
+    // Na wąskim oknie pokój zastępuje listę: systemowe „wstecz” i Esc wracają do niej,
+    // a przy otwartym panelu najpierw go zamykają. Drzewo jest to samo przy obu
+    // szerokościach, więc zmiana okna nie gubi stanu osi.
     return PopScope(
-      canPop: wide,
+      canPop: wide && !open,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && !wide) _back();
+        if (didPop) return;
+        if (open) {
+          _closePanel();
+        } else if (!wide) {
+          _back();
+        }
       },
       child: CallbackShortcuts(
         bindings: {
-          if (!wide) const SingleActivator(LogicalKeyboardKey.escape): _back,
+          if (open)
+            const SingleActivator(LogicalKeyboardKey.escape): _closePanel
+          else if (!wide)
+            const SingleActivator(LogicalKeyboardKey.escape): _back,
         },
         child: Focus(
           autofocus: !wide,
@@ -358,7 +522,13 @@ class _RoomScreenState extends State<_RoomScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const Expanded(child: RoomTimeline()),
-            SafeArea(top: false, child: ComposerBar(key: _composerKey)),
+            SafeArea(
+              top: false,
+              child: ComposerBar(
+                controller: _composerControl,
+                acceptsDrops: false,
+              ),
+            ),
           ],
         );
     }

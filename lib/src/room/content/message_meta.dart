@@ -19,8 +19,12 @@ abstract final class _Icons {
 /// Ile osób z nazwy w podpowiedzi reakcji; reszta jako liczba.
 const _maxReactionNames = 10;
 
-/// Reakcje wiadomości; null, gdy nikt nie zareagował.
-Widget? messageReactions(Message message, ContentEnv env) {
+/// Reakcje wiadomości; null, gdy nikt nie zareagował. [canAdd] pokazuje „+”.
+Widget? messageReactions(
+  Message message,
+  ContentEnv env, {
+  bool canAdd = true,
+}) {
   final reactions = [
     for (final MapEntry(key: code, value: reaction)
         in message.reactions.entries)
@@ -28,7 +32,12 @@ Widget? messageReactions(Message message, ContentEnv env) {
         (code: code, usernames: {...reaction.usernames}.toList()),
   ];
   if (reactions.isEmpty) return null;
-  return _Reactions(messageId: message.id, reactions: reactions, env: env);
+  return _Reactions(
+    messageId: message.id,
+    reactions: reactions,
+    env: env,
+    canAdd: canAdd,
+  );
 }
 
 class _Reactions extends StatelessWidget {
@@ -36,11 +45,13 @@ class _Reactions extends StatelessWidget {
     required this.messageId,
     required this.reactions,
     required this.env,
+    required this.canAdd,
   });
 
   final String messageId;
   final List<({String code, List<String> usernames})> reactions;
   final ContentEnv env;
+  final bool canAdd;
 
   /// „Reakcja tada: Ty, bob i alice”: ja pierwszy, potem w kolejności serwera.
   static String label(
@@ -76,9 +87,10 @@ class _Reactions extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final me = env.session.me.username;
-    final add = env.actions.onAddReaction;
+    final add = canAdd ? env.actions.onAddReaction : null;
     return BlocBuilder<EmojiCatalogCubit, EmojiCatalog>(
       bloc: env.account.emoji,
+      buildWhen: customEmojiChanged,
       builder: (context, catalog) => RcReactionBar(
         reactions: [
           for (final r in reactions)

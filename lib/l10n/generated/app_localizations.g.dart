@@ -461,6 +461,12 @@ abstract class AppLocalizations {
   /// **'Nowa rozmowa'**
   String get roomsNewChat;
 
+  /// No description provided for @roomsHome.
+  ///
+  /// In pl, this message translates to:
+  /// **'Strona główna'**
+  String get roomsHome;
+
   /// No description provided for @roomsAccount.
   ///
   /// In pl, this message translates to:
@@ -545,12 +551,6 @@ abstract class AppLocalizations {
   /// **'Nie znaleziono pokoju albo nie należysz do niego.'**
   String get roomNotFound;
 
-  /// No description provided for @roomBack.
-  ///
-  /// In pl, this message translates to:
-  /// **'Wróć do listy pokoi'**
-  String get roomBack;
-
   /// No description provided for @roomFavoriteAdd.
   ///
   /// In pl, this message translates to:
@@ -610,6 +610,108 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'{count, plural, one{{count} nowa wiadomość} few{{count} nowe wiadomości} many{{count} nowych wiadomości} other{{count} nowej wiadomości}}'**
   String roomNewMessagesCount(int count);
+
+  /// No description provided for @roomPanelInfo.
+  ///
+  /// In pl, this message translates to:
+  /// **'Informacje o pokoju'**
+  String get roomPanelInfo;
+
+  /// No description provided for @roomPanelUser.
+  ///
+  /// In pl, this message translates to:
+  /// **'Informacje o użytkowniku'**
+  String get roomPanelUser;
+
+  /// No description provided for @roomPanelThreads.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wątki'**
+  String get roomPanelThreads;
+
+  /// No description provided for @roomPanelThreadsUnread.
+  ///
+  /// In pl, this message translates to:
+  /// **'{count, plural, one{{count} nieprzeczytany wątek} few{{count} nieprzeczytane wątki} many{{count} nieprzeczytanych wątków} other{{count} nieprzeczytanego wątku}}'**
+  String roomPanelThreadsUnread(int count);
+
+  /// No description provided for @roomPanelThread.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wątek'**
+  String get roomPanelThread;
+
+  /// No description provided for @roomPanelDiscussions.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dyskusje'**
+  String get roomPanelDiscussions;
+
+  /// No description provided for @roomPanelSearch.
+  ///
+  /// In pl, this message translates to:
+  /// **'Szukaj wiadomości'**
+  String get roomPanelSearch;
+
+  /// No description provided for @roomPanelMentions.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wzmianki'**
+  String get roomPanelMentions;
+
+  /// No description provided for @roomPanelMembers.
+  ///
+  /// In pl, this message translates to:
+  /// **'Członkowie'**
+  String get roomPanelMembers;
+
+  /// No description provided for @roomPanelAddMembers.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dodaj członków'**
+  String get roomPanelAddMembers;
+
+  /// No description provided for @roomPanelFiles.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pliki'**
+  String get roomPanelFiles;
+
+  /// No description provided for @roomPanelPinned.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przypięte wiadomości'**
+  String get roomPanelPinned;
+
+  /// No description provided for @roomPanelStarred.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wiadomości z gwiazdką'**
+  String get roomPanelStarred;
+
+  /// No description provided for @roomPanelNotifications.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ustawienia powiadomień'**
+  String get roomPanelNotifications;
+
+  /// No description provided for @roomPanelEdit.
+  ///
+  /// In pl, this message translates to:
+  /// **'Edytuj pokój'**
+  String get roomPanelEdit;
+
+  /// No description provided for @roomPanelMore.
+  ///
+  /// In pl, this message translates to:
+  /// **'Opcje'**
+  String get roomPanelMore;
+
+  /// No description provided for @roomPanelBack.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wstecz'**
+  String get roomPanelBack;
 
   /// No description provided for @settingsTitle.
   ///
@@ -1210,6 +1312,12 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'Szybkie reakcje'**
   String get messageMenuQuickReactions;
+
+  /// No description provided for @messageMenuOtherReaction.
+  ///
+  /// In pl, this message translates to:
+  /// **'Inna reakcja…'**
+  String get messageMenuOtherReaction;
 
   /// No description provided for @messageMenuEdit.
   ///

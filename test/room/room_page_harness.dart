@@ -1,4 +1,6 @@
-import 'package:flutchat/l10n/generated/app_localizations.g.dart';
+import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/app/routes.dart';
+import 'package:flutchat/src/room/panels/room_panels.dart';
 import 'package:flutchat/src/room/room_page.dart';
 import 'package:flutchat/src/rooms/room_list_cubit.dart';
 import 'package:flutchat/src/session/account.dart';
@@ -100,14 +102,25 @@ final class RoomPageDeps {
   }
 
   /// Ekran pokoju [rid] z cubitami sesji i listy (bez nawigacji).
-  Widget page({String rid = 'r1', bool threads = false}) => MultiBlocProvider(
+  Widget page({
+    String rid = 'r1',
+    bool threads = false,
+    String? panel,
+    String? panelParam,
+    List<RoomPanel>? panels,
+  }) => MultiBlocProvider(
     providers: [
       BlocProvider.value(value: session),
       BlocProvider.value(value: roomList),
     ],
     child: Scaffold(
       body: RoomPage(
+        // Jak w aplikacji: inny pokój to nowy ekran.
+        key: ValueKey(rid),
         rid: rid,
+        panel: panel,
+        panelParam: panelParam,
+        panels: panels,
         clock: clock,
         toLocal: utc,
         onOpenThread: threads ? this.threads.add : null,
@@ -116,27 +129,47 @@ final class RoomPageDeps {
   );
 }
 
-/// Aplikacja z listą pod `/pokoje` i pokojem pod `/pokoj/:rid`.
+/// Aplikacja z listą pod `/pokoje` i pokojem pod `/pokoj/:rid` (także z panelem
+/// `/pokoj/:rid/:panel/:param`, jak w aplikacji: ta sama strona). Router w [router].
 Widget roomApp(
   RoomPageDeps deps, {
   String rid = 'r1',
+  String? location,
   RcThemeBundle? theme,
   bool threads = false,
+  List<RoomPanel>? panels,
+  void Function(GoRouter router)? router,
 }) {
-  final router = GoRouter(
-    initialLocation: '/pokoj/$rid',
+  Page<void> room(BuildContext context, GoRouterState state) {
+    final rid = state.pathParameters['rid']!;
+    return NoTransitionPage(
+      key: ValueKey('pokoj/$rid'),
+      child: deps.page(
+        rid: rid,
+        threads: threads,
+        panel: state.pathParameters['panel'],
+        panelParam: state.pathParameters['param'],
+        panels: panels,
+      ),
+    );
+  }
+
+  final goRouter = GoRouter(
+    initialLocation: location ?? Routes.room(rid),
     routes: [
       GoRoute(
         path: '/pokoje',
         builder: (_, _) => const Scaffold(body: Text('lista pokoi')),
       ),
-      GoRoute(
-        path: '/pokoj/:rid',
-        builder: (_, state) =>
-            deps.page(rid: state.pathParameters['rid']!, threads: threads),
-      ),
+      for (final path in [
+        Routes.roomPattern,
+        Routes.roomPanelPattern,
+        Routes.roomPanelParamPattern,
+      ])
+        GoRoute(path: path, pageBuilder: room),
     ],
   );
+  router?.call(goRouter);
   return MaterialApp.router(
     debugShowCheckedModeBanner: false,
     theme: buildThemeData(theme ?? RcThemes.light()),
@@ -147,7 +180,7 @@ Widget roomApp(
       AppLocalizations.delegate,
       ...GlobalMaterialLocalizations.delegates,
     ],
-    routerConfig: router,
+    routerConfig: goRouter,
   );
 }
 
@@ -159,5 +192,35 @@ List<Message> conversation(int count, {String prefix = 'm'}) => [
       author: i.isEven ? bob : me,
       after: Duration(minutes: i),
       text: 'Wiadomość $i',
+    ),
+];
+
+/// Panele [panels] z treścią w `RcContextualBar` (w aplikacji jeszcze jej nie mają):
+/// tytuł i ikona z rejestru, zamknięcie i [body].
+List<RoomPanel> panelsWithContent(
+  List<RoomPanel> panels, {
+  required Widget Function(
+    BuildContext context,
+    RoomPanel panel,
+    RoomPanelArgs args,
+  )
+  body,
+}) => [
+  for (final panel in panels)
+    RoomPanel(
+      id: panel.id,
+      icon: panel.icon,
+      label: panel.label,
+      order: panel.order,
+      section: panel.section,
+      visible: panel.visible,
+      badge: panel.badge,
+      builder: (context, args) => RcContextualBar(
+        title: panel.label(context.l10n),
+        icon: panel.icon,
+        onClose: args.close,
+        closeLabel: context.l10n.close,
+        child: body(context, panel, args),
+      ),
     ),
 ];

@@ -24,6 +24,7 @@ final class RoomScopeData {
     required this.toLocal,
     required this.partsActions,
     required this.focusComposer,
+    required this.quickReactions,
     this.onOpenThread,
   });
 
@@ -41,6 +42,9 @@ final class RoomScopeData {
 
   /// Przenosi fokus do pola wiadomości (np. po „Edytuj” albo „Cytuj”).
   final VoidCallback focusComposer;
+
+  /// Szybkie reakcje wiadomości o danym id przy kursorze albo przycisku z fokusem.
+  final void Function(String messageId) quickReactions;
 
   /// Wątek wiadomości o danym id (odpowiedź w wątku); null chowa akcje wątku.
   final void Function(String messageId)? onOpenThread;

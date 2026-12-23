@@ -263,3 +263,8 @@ final class EmojiCatalog {
   int get hashCode =>
       Object.hash(Object.hashAll(custom), Object.hashAll(recentCodes));
 }
+
+/// Czy zmienił się wygląd emoji w treści: własne emoji serwera. Ostatnio używane zmieniają
+/// się przy każdym użyciu emoji, a treść od nich nie zależy.
+bool customEmojiChanged(EmojiCatalog previous, EmojiCatalog current) =>
+    !listEquals(previous.custom, current.custom);

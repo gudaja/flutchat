@@ -186,6 +186,8 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
                     onToggleList: drawer
                         ? () => _setDrawer(open: !_drawerOpen)
                         : null,
+                    onHome: () => context.go(Routes.rooms),
+                    home: widget.selectedRid == null,
                     onNewChat: widget.onNewChat,
                   ),
                   const SessionNotices(),

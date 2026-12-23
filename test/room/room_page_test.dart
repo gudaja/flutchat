@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:flutchat/src/room/composer/emoji_picker.dart';
 import 'package:flutchat/src/room/composer_cubit.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -110,6 +113,24 @@ void main() {
       expect(find.byType(RcComposer), findsOneWidget);
     });
 
+    testWidgets('o północy „Dzisiaj” staje się „Wczoraj”', (tester) async {
+      deps = RoomPageDeps(messages: conversation(3))
+        ..data.messages.hasOlder = false;
+      await pump(tester);
+      expect(find.text('Dzisiaj'), findsOneWidget);
+      deps.clock.advance(const Duration(hours: 11, minutes: 59));
+      await tester.pump();
+      expect(find.text('Dzisiaj'), findsOneWidget);
+      deps.clock.advance(const Duration(minutes: 1));
+      await tester.pump();
+      expect(find.text('Dzisiaj'), findsNothing);
+      expect(find.text('Wczoraj'), findsOneWidget);
+      // Następna północ też odświeża.
+      deps.clock.advance(const Duration(days: 1));
+      await tester.pump();
+      expect(find.text('Wczoraj'), findsNothing);
+    });
+
     testWidgets('pusta rozmowa', (tester) async {
       deps = RoomPageDeps()..data.messages.hasOlder = false;
       await pump(tester);
@@ -190,11 +211,20 @@ void main() {
       expect(find.textContaining('Brak połączenia'), findsNothing);
     });
 
-    testWidgets('wąskie okno: wstecz i Esc wracają do listy', (tester) async {
+    testWidgets('wąskie okno: bez przycisku powrotu w nagłówku', (
+      tester,
+    ) async {
+      // Oryginał nie ma powrotu w nagłówku; do listy prowadzi górny pasek.
       await pump(tester, size: _narrow, profile: RcInputProfile.touch);
-      await tester.tap(find.bySemanticsLabel('Wróć do listy pokoi'));
-      await tester.pumpAndSettle();
-      expect(find.text('lista pokoi'), findsOneWidget);
+      final header = find.byType(RcRoomHeader);
+      expect(
+        find.descendant(of: header, matching: find.byIcon(RcIcons.arrowBack)),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: header, matching: find.byType(RcAvatar)),
+        findsNothing,
+      );
     });
 
     testWidgets('wąskie okno: Esc wraca do listy', (tester) async {
@@ -204,11 +234,8 @@ void main() {
       expect(find.text('lista pokoi'), findsOneWidget);
     });
 
-    testWidgets('szerokie okno: bez przycisku powrotu, Esc zostaje', (
-      tester,
-    ) async {
+    testWidgets('szerokie okno: Esc zostaje w pokoju', (tester) async {
       await pump(tester);
-      expect(find.bySemanticsLabel('Wróć do listy pokoi'), findsNothing);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(find.byType(RcRoomHeader), findsOneWidget);
@@ -505,6 +532,91 @@ void main() {
       expect(deps.data.messages.calls, contains('react m2 :thumbsup:'));
     });
 
+    Finder pickerField() => find.descendant(
+      of: find.byType(EmojiPicker),
+      matching: find.byType(TextField),
+    );
+
+    Future<void> pickThumbsUp(WidgetTester tester) async {
+      expect(find.byType(EmojiPicker), findsOneWidget);
+      await tester.enterText(pickerField(), 'thumbsup');
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.byType(EmojiPicker), findsNothing);
+    }
+
+    testWidgets('inna reakcja z menu wiadomości: pełny wybór emoji', (
+      tester,
+    ) async {
+      await pump(tester);
+      await openMenu(tester, 'Wiadomość 2');
+      await choose(tester, 'Inna reakcja…');
+      await pickThumbsUp(tester);
+      expect(deps.data.messages.calls, contains('react m2 :thumbsup:'));
+    });
+
+    testWidgets('inna reakcja z listy paska akcji', (tester) async {
+      await pump(tester);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(location: tester.getCenter(tile('Wiadomość 1')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(RcMessageHoverToolbar),
+          matching: find.byIcon(RcIcons.emojiPlus),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Szybkie reakcje'), findsOneWidget);
+      await choose(tester, 'Inna reakcja…');
+      await pickThumbsUp(tester);
+      expect(deps.data.messages.calls, contains('react m1 :thumbsup:'));
+    });
+
+    testWidgets('„+” przy reakcjach otwiera od razu pełny wybór', (
+      tester,
+    ) async {
+      deps = RoomPageDeps(
+        messages: [
+          message(
+            'r',
+            text: 'z reakcją',
+            reactions: const {
+              ':smile:': Reaction(usernames: ['bob']),
+            },
+          ),
+        ],
+      );
+      await pump(tester);
+      await tester.tap(find.byType(RcAddReactionChip));
+      await tester.pumpAndSettle();
+      expect(find.text('Szybkie reakcje'), findsNothing);
+      await pickThumbsUp(tester);
+      expect(deps.data.messages.calls, contains('react r :thumbsup:'));
+    });
+
+    testWidgets('bez prawa do reakcji nie ma „+” przy reakcjach', (
+      tester,
+    ) async {
+      deps = RoomPageDeps(
+        rooms: [roomEntry(archived: true)],
+        messages: [
+          message(
+            'r',
+            text: 'z reakcją',
+            reactions: const {
+              ':smile:': Reaction(usernames: ['bob']),
+            },
+          ),
+        ],
+      );
+      await pump(tester);
+      expect(find.byType(RcReactionChip), findsOneWidget);
+      expect(find.byType(RcAddReactionChip), findsNothing);
+    });
+
     testWidgets('reakcja z paska: lista przy przycisku, także z klawiatury', (
       tester,
     ) async {
@@ -706,6 +818,51 @@ void main() {
         deps.account.drafts.read(draftKey('dm-bob', null)),
         '[ ](https://chat.example.com/channel/r1?msg=m0)\n',
       );
+    });
+  });
+
+  group('upuszczanie plików', () {
+    Future<void> platform(WidgetTester tester, String method, Object args) =>
+        tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+          'desktop_drop',
+          const StandardMethodCodec().encodeMethodCall(
+            MethodCall(method, args),
+          ),
+          (_) {},
+        );
+
+    testWidgets('plik upuszczony na rozmowę trafia do pola wiadomości', (
+      tester,
+    ) async {
+      final dir = Directory.systemTemp.createTempSync('upuszczenie');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final file = File('${dir.path}/notatka.txt')..writeAsStringSync('abc');
+      await pump(tester);
+      final at = tester.getCenter(tile('Wiadomość 2'));
+      await platform(tester, 'entered', [at.dx, at.dy]);
+      await tester.pump();
+      expect(find.text('Upuść pliki, aby je wysłać'), findsOneWidget);
+      await tester.runAsync(() async {
+        await platform(tester, 'performOperation', [file.path]);
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+      expect(find.text('Upuść pliki, aby je wysłać'), findsNothing);
+      // Jedno okno wysyłki: pole wiadomości samo już nie przyjmuje plików.
+      expect(find.text('notatka.txt'), findsOneWidget);
+    });
+
+    testWidgets('w pokoju bez pisania nie ma podpowiedzi', (tester) async {
+      deps = RoomPageDeps(
+        rooms: [roomEntry(archived: true)],
+        messages: conversation(6),
+      );
+      await pump(tester);
+      final at = tester.getCenter(tile('Wiadomość 2'));
+      await platform(tester, 'entered', [at.dx, at.dy]);
+      await tester.pump();
+      expect(find.text('Upuść pliki, aby je wysłać'), findsNothing);
+      await platform(tester, 'exited', [at.dx, at.dy]);
     });
   });
 

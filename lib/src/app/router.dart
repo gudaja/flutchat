@@ -44,20 +44,31 @@ GoRouter createRouter({
           pageBuilder: (_, state) =>
               NoTransitionPage(key: state.pageKey, child: const RoomsHome()),
         ),
-        GoRoute(
-          path: Routes.roomPattern,
-          pageBuilder: (_, state) {
-            final rid = state.pathParameters['rid'] ?? '';
-            return NoTransitionPage(
-              key: state.pageKey,
-              child: RoomPage(key: ValueKey(rid), rid: rid),
-            );
-          },
-        ),
+        for (final path in [
+          Routes.roomPattern,
+          Routes.roomPanelPattern,
+          Routes.roomPanelParamPattern,
+        ])
+          GoRoute(path: path, pageBuilder: _roomPage),
       ],
     ),
   ],
 );
+
+/// Pokój z panelem i bez niego to ta sama strona (klucz z `rid`): otwarcie panelu nie
+/// buduje osi ani pola pisania od nowa.
+Page<void> _roomPage(BuildContext context, GoRouterState state) {
+  final rid = state.pathParameters['rid'] ?? '';
+  return NoTransitionPage(
+    key: ValueKey('pokoj/$rid'),
+    child: RoomPage(
+      key: ValueKey(rid),
+      rid: rid,
+      panel: state.pathParameters['panel'],
+      panelParam: state.pathParameters['param'],
+    ),
+  );
+}
 
 /// Powiadamia router o każdej zmianie stanu podanych cubitów.
 class _CubitsListenable extends ChangeNotifier {

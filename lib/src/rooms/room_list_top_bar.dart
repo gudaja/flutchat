@@ -9,7 +9,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_ui/rc_ui.dart';
 
-/// Górny pasek nad listą pokoi i treścią (`navbar` oryginału).
+/// Górny pasek nad listą pokoi i treścią (`navbar` oryginału, zrzuty 02 i 03): przycisk
+/// listy z kreską (wąskie okno), strona główna, „+”, pole szukania i konto.
 class RoomListTopBar extends StatelessWidget {
   const RoomListTopBar({
     required this.me,
@@ -17,6 +18,8 @@ class RoomListTopBar extends StatelessWidget {
     required this.search,
     required this.onToggleList,
     required this.onNewChat,
+    this.onHome,
+    this.home = false,
     super.key,
   });
 
@@ -30,25 +33,61 @@ class RoomListTopBar extends StatelessWidget {
   /// Null chowa przycisk „Nowa rozmowa”.
   final VoidCallback? onNewChat;
 
+  /// Strona główna (`/pokoje`); null chowa przycisk.
+  final VoidCallback? onHome;
+
+  /// Strona główna jest otwarta: przycisk jest wciśnięty.
+  final bool home;
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final toggle = onToggleList;
     final newChat = onNewChat;
+    final goHome = onHome;
     return RcAppTopBar(
-      leading: [if (toggle != null) _ListButton(onPressed: toggle)],
-      search: search,
-      trailing: [
+      leading: [
+        if (toggle != null) ...[
+          _ListButton(onPressed: toggle),
+          const _Separator(),
+        ],
+        if (goHome != null)
+          RcIconButton(
+            icon: RcIcons.home,
+            semanticLabel: l10n.roomsHome,
+            active: home,
+            onPressed: goHome,
+          ),
         if (newChat != null)
           RcIconButton(
             icon: RcIcons.plus,
             semanticLabel: l10n.roomsNewChat,
             onPressed: newChat,
           ),
+      ],
+      search: search,
+      trailing: [
         // Okna ustawień i wylogowania z kontekstu paska, spoza RcNavScope: inaczej
         // przejęłyby paletę nawigacji.
         _AccountButton(me: me, media: media, dialogContext: context),
       ],
+    );
+  }
+}
+
+/// Pionowa kreska za przyciskiem listy (`NavBarDivider`).
+class _Separator extends StatelessWidget {
+  const _Separator();
+
+  @override
+  Widget build(BuildContext context) {
+    final m = RcMetrics.of(context);
+    return ExcludeSemantics(
+      child: SizedBox(
+        width: m.borderDefault,
+        height: m.iconSize,
+        child: ColoredBox(color: RcNavTheme.of(context).colors.strokeMedium),
+      ),
     );
   }
 }

@@ -88,11 +88,15 @@ void main() {
 
         expect(tester.getSize(box), const Size(64, 48));
         expect(tester.getRect(find.byType(Scaffold)), before);
-        final server = tester
+        final resized = tester
             .widgetList<Image>(find.byType(Image))
             .map((i) => i.image)
-            .whereType<ServerImage>()
+            .whereType<ResizeImage>()
             .single;
+        // Dekodowany do pola miniatury w gęstości co najmniej 2, nie w pełnym rozmiarze.
+        expect((resized.width, resized.height), (128, 96));
+        expect(resized.policy, ResizeImagePolicy.fit);
+        final server = resized.imageProvider as ServerImage;
         expect(server.url.path, '/file-upload/F1/zdjecie.png');
       },
     );

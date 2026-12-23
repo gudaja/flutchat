@@ -72,7 +72,7 @@ void main() {
     expect(tester.getSize(card).width, 250);
   });
 
-  testWidgets('bez tytułu pokazuje adres; nieudany obraz znika', (
+  testWidgets('bez tytułu pokazuje adres; nieudany obraz zostawia miejsce', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -87,9 +87,10 @@ void main() {
     await tester.pump();
     expect(tester.takeException(), isNull);
     expect(find.text('https://example.com/a'), findsOneWidget);
+    // Wysokość jak przy wczytanym obrazie: wiadomość nie zmienia rozmiaru.
     expect(
       tester.getSize(find.byType(RcLinkPreviewCard)).height,
-      lessThan(RcMetrics.desktop().linkPreviewImageHeight),
+      greaterThan(RcMetrics.desktop().linkPreviewImageHeight),
     );
   });
 
