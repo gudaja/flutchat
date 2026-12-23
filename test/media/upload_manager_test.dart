@@ -484,6 +484,14 @@ void main() {
       return fileMediaSource(file.path);
     }
 
+    // Plik z dysku czyta się prawdziwym wejściem-wyjściem: kilka obrotów pętli zdarzeń
+    // nie zawsze wystarcza (pod obciążeniem test przechodził albo nie).
+    Future<void> until(bool Function() done) async {
+      for (var i = 0; i < 500 && !done(); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+    }
+
     test(
       'wysyłka przerwana przez sieć rusza sama po powrocie połączenia',
       () async {
@@ -491,12 +499,12 @@ void main() {
         connection.add(RealtimeStatus.connected);
         api.uploadError = const RcNetworkException('brak sieci');
         final added = uploads.add('r', await disk('a.txt'));
-        await settle();
+        await until(() => uploads.tasks.single.phase == UploadPhase.failed);
         expect(uploads.tasks.single.phase, UploadPhase.failed);
         connection
           ..add(RealtimeStatus.connecting)
           ..add(RealtimeStatus.connected);
-        await settle();
+        await until(() => uploads.tasks.single.phase == UploadPhase.done);
         expect(uploads.tasks.single.phase, UploadPhase.done);
         expect(api.messages, hasLength(1));
         expect(pending.saved.containsKey(added.id), isFalse);
@@ -560,7 +568,7 @@ void main() {
           ..uploadError = null
           ..calls.clear();
         final second = open();
-        await settle();
+        await until(() => second.tasks.any((t) => t.phase == UploadPhase.done));
         expect(second.tasks.map((t) => t.fileName), ['a.txt']);
         final restored = second.tasks.single;
         expect(restored.phase, UploadPhase.done);
@@ -582,14 +590,14 @@ void main() {
           ..confirmError = const RcNetworkException('zerwane po wykonaniu')
           ..searchError = const RcNetworkException('bez sieci');
         first.add('r', await disk('a.txt'));
-        await settle();
+        await until(() => first.tasks.single.phase == UploadPhase.uncertain);
         expect(first.tasks.single.phase, UploadPhase.uncertain);
         expect(pending.saved.values.single['fileId'], 'F1');
         await first.close();
 
         api.calls.clear();
         final second = open();
-        await settle();
+        await until(() => second.tasks.any((t) => t.phase == UploadPhase.done));
         expect(second.tasks.single.phase, UploadPhase.done);
         expect(api.messages, hasLength(1));
         expect(api.calls, everyElement(startsWith('updated')));

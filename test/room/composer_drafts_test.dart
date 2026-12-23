@@ -161,15 +161,18 @@ void main() {
     expect(api.calls, isEmpty);
   });
 
-  test('subskrypcja bez zapisanego pokoju: szkic czeka na urządzeniu', () async {
-    final drafts = await open([roomEntry(withRoom: false)]);
-    drafts
-      ..write('r1', 'pokój może być szyfrowany')
-      ..flush('r1');
-    await later();
-    expect(api.calls, isEmpty);
-    expect(store.saved['r1']?.text, 'pokój może być szyfrowany');
-  });
+  test(
+    'subskrypcja bez zapisanego pokoju: szkic czeka na urządzeniu',
+    () async {
+      final drafts = await open([roomEntry(withRoom: false)]);
+      drafts
+        ..write('r1', 'pokój może być szyfrowany')
+        ..flush('r1');
+      await later();
+      expect(api.calls, isEmpty);
+      expect(store.saved['r1']?.text, 'pokój może być szyfrowany');
+    },
+  );
 
   test('szkic z serwera, gdy na urządzeniu go nie ma', () async {
     final drafts = await open([
