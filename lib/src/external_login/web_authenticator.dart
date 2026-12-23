@@ -67,13 +67,13 @@ class FlutterWebAuthenticator implements WebAuthenticator {
       );
     }
     final String result;
+    _running++;
     try {
       result = await FlutterWebAuth2.authenticate(
         url: url.toString(),
         callbackUrlScheme: callbackScheme,
       );
     } on PlatformException catch (error) {
-      await _clearDesktopWebviewTwice();
       if (error.code == 'CANCELED' || error.code == 'CANCELLED') {
         throw const WebAuthCancelled();
       }
@@ -84,8 +84,10 @@ class FlutterWebAuthenticator implements WebAuthenticator {
       throw const WebAuthUnavailable('brak WebView');
     } on MissingPluginException catch (_) {
       throw const WebAuthUnavailable('brak wtyczki');
+    } finally {
+      _running--;
+      await _clearDesktopWebviewTwice();
     }
-    await _clearDesktopWebviewTwice();
     final uri = Uri.tryParse(result);
     if (uri == null) {
       throw const WebAuthUnavailable('nieczytelny adres powrotu');
@@ -97,6 +99,10 @@ class FlutterWebAuthenticator implements WebAuthenticator {
   /// bezpośrednia, więc bez importu jej klas): metoda `clearAll` zamyka okna i czyści wszystkie
   /// dane stron domyślnego profilu WebKitGTK.
   static const _desktopWebview = MethodChannel('desktop_webview_window');
+
+  /// Trwające próby logowania. `clearAll` zamyka wszystkie okna, więc czyszczenie po jednej
+  /// próbie zamknęłoby okno następnej; czyści dopiero ostatnia kończąca się próba.
+  static int _running = 0;
 
   /// Linux: profil WebKitGTK okna logowania jest trwały (katalog danych aplikacji), a klient web
   /// Rocket.Chat trzyma w `localStorage` token sesji, ten sam, który aplikacja dostaje w linku
@@ -113,6 +119,7 @@ class FlutterWebAuthenticator implements WebAuthenticator {
 
   static Future<void> _clearDesktopWebview() async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.linux) return;
+    if (_running > 0) return;
     try {
       await _desktopWebview.invokeMethod<void>('clearAll');
     } on PlatformException {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutchat/src/external_login/web_authenticator.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -13,7 +15,7 @@ void main() {
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   late List<String> webviewCalls;
-  late Object? Function() authResult;
+  late FutureOr<Object?> Function() authResult;
 
   setUp(() {
     webviewCalls = [];
@@ -21,7 +23,7 @@ void main() {
     messenger
       ..setMockMethodCallHandler(auth, (call) async {
         if (call.method != 'authenticate') return null;
-        final result = authResult();
+        final result = await authResult();
         if (result is Exception) throw result;
         return result;
       })
@@ -61,8 +63,30 @@ void main() {
       authResult = () => PlatformException(code: 'CANCELED');
       await expectLater(authenticate(), throwsA(isA<WebAuthCancelled>()));
       expect(webviewCalls, ['clearAll']);
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(webviewCalls, ['clearAll', 'clearAll']);
     },
   );
+
+  test('Linux: czyszczenie nie zamyka okna następnej próby', () async {
+    // Natywne `clearAll` najpierw zamyka wszystkie okna logowania. Spóźnione czyszczenie po
+    // przerwanej próbie zamykało okno próby rozpoczętej zaraz po niej.
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    authResult = () => PlatformException(code: 'CANCELED');
+    await expectLater(authenticate(), throwsA(isA<WebAuthCancelled>()));
+    expect(webviewCalls, ['clearAll']);
+
+    final window = Completer<Object?>();
+    authResult = () => window.future;
+    final second = authenticate();
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(webviewCalls, ['clearAll'], reason: 'okno drugiej próby otwarte');
+
+    window.complete('rocketchat://auth?host=x&token=TOKEN12345&userId=u1');
+    expect((await second).host, 'auth');
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(webviewCalls, ['clearAll', 'clearAll', 'clearAll']);
+  });
 
   test('inny błąd wtyczki: WebAuthUnavailable bez adresu', () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;
