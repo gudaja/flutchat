@@ -33,6 +33,30 @@ List<AppActionButton> roomAppActions(
   );
 }
 
+/// Pozycje „Aplikacje” menu konta (`userDropdownAction`); wybór obsługuje
+/// [chooseUserAppAction]. Pusta lista, gdy konto nie obsługuje aplikacji.
+List<RcMenuItem<Object>> userAppActionItems(
+  AppLocalizations l10n,
+  Account account,
+) {
+  final apps = account.appActions;
+  if (apps == null || account.uiKitViews == null) return const [];
+  final buttons = visibleUserAppActions(
+    apps.state,
+    permissions: account.permissions.state,
+    userRoles: account.session.me.roles,
+  );
+  if (buttons.isEmpty) return const [];
+  return appActionsSection(l10n, account, buttons).items;
+}
+
+/// Wybrana pozycja menu konta z [userAppActionItems]: `actionButton` bez pokoju.
+void chooseUserAppAction(Account account, Object choice) {
+  if (choice is AppActionButton) {
+    unawaited(account.uiKitViews?.actionButton(choice));
+  }
+}
+
 /// Sekcja „Aplikacje” menu z przyciskami [buttons] (wartość pozycji to przycisk).
 RcMenuSection<Object> appActionsSection(
   AppLocalizations l10n,

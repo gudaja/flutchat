@@ -9,11 +9,15 @@ import 'package:rc_ui/src/theme/rc_typography.dart';
 ///
 /// [value] `null` to stan pośredni (tylko przy [tristate]). Z [label] cały
 /// wiersz jest klikalny, a tekst etykiety staje się etykietą dostępności.
+///
+/// [radio]: przycisk opcji fuselage (`RadioButton`): okrągły, z kropką, w grupie
+/// wykluczającej; kliknięcie wybranego nic nie zmienia.
 class RcCheckbox extends StatefulWidget {
   const RcCheckbox({
     required this.value,
     required this.onChanged,
     this.tristate = false,
+    this.radio = false,
     this.label,
     this.semanticLabel,
     this.focusNode,
@@ -28,6 +32,9 @@ class RcCheckbox extends StatefulWidget {
 
   /// Czy po zaznaczonym następuje stan pośredni (`true` → `null` → `false`).
   final bool tristate;
+
+  /// Przycisk opcji zamiast pola wyboru.
+  final bool radio;
 
   /// Etykieta obok pola (p2, `fontDefault`).
   final Widget? label;
@@ -53,6 +60,10 @@ class _RcCheckboxState extends State<RcCheckbox> {
   };
 
   void _toggle() {
+    if (widget.radio) {
+      if (widget.value != true) widget.onChanged?.call(true);
+      return;
+    }
     final next = switch (widget.value) {
       false => true,
       true => widget.tristate ? null : false,
@@ -109,14 +120,27 @@ class _RcCheckboxState extends State<RcCheckbox> {
       height: m.checkboxSize,
       decoration: BoxDecoration(
         color: fill,
-        borderRadius: BorderRadius.circular(m.radiusSmall),
+        borderRadius: BorderRadius.circular(
+          widget.radio ? m.checkboxSize / 2 : m.radiusSmall,
+        ),
         border: Border.all(color: border, width: m.borderDefault),
         boxShadow: enabled && _focused
             ? RcShadows.of(context)
                   .focusRing(c.shadowHighlight, width: m.focusRingWidth)
             : null,
       ),
-      child: checked
+      child: checked && widget.radio
+          ? Center(
+              child: Container(
+                width: m.checkboxSize / 2.5,
+                height: m.checkboxSize / 2.5,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: enabled ? p.font : p.fontDisabled,
+                ),
+              ),
+            )
+          : checked
           ? CustomPaint(
               painter: RcCheckMarkPainter(
                 indeterminate: widget.value == null,
@@ -157,6 +181,7 @@ class _RcCheckboxState extends State<RcCheckbox> {
       child: Semantics(
         checked: widget.value ?? false,
         mixed: widget.value == null,
+        inMutuallyExclusiveGroup: widget.radio,
         enabled: enabled,
         label: widget.semanticLabel,
         child: FocusableActionDetector(

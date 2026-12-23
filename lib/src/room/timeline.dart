@@ -75,6 +75,9 @@ final class MessageItem extends TimelineItem {
       'MessageItem(${message.id}${continuation ? ', ciąg dalszy' : ''})';
 }
 
+/// Typy z `t`, które web pokazuje jak zwykłą wiadomość, z autorem i treścią.
+const _messageLikeTypes = {'discussion-created', 'videoconf'};
+
 /// Wiadomość systemowa ([Message.isSystem]); tekst wybiera interfejs po [Message.systemType].
 final class SystemMessageItem extends TimelineItem {
   const SystemMessageItem(this.message);
@@ -256,9 +259,9 @@ List<TimelineItem> buildTimeline(
     final unread = message.id == unreadId;
     if (newDay) items.add(DaySeparator(day));
     if (unread) items.add(const UnreadSeparator());
-    // Utworzenie dyskusji serwer rejestruje jako zwykłą wiadomość (`system: false`): ma
-    // nagłówek autora i kafelek z wejściem do dyskusji.
-    if (message.isSystem && message.systemType != 'discussion-created') {
+    // Utworzenie dyskusji i rozmowę wideo serwer rejestruje jako zwykłe wiadomości
+    // (`system: false`): mają nagłówek autora i kafelek dyskusji albo blok rozmowy.
+    if (message.isSystem && !_messageLikeTypes.contains(message.systemType)) {
       items.add(SystemMessageItem(message));
     } else {
       final before = previous;

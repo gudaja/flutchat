@@ -1,0 +1,13 @@
+{
+    "f14_command_description": "Scenariusze testowe Flutchat (f14)",
+    "f14_command_params": "bloki | okno | panel | baner | efem",
+    "btn_roomAction": "f14: pokój",
+    "btn_messageAction": "f14: wiadomość",
+    "btn_messageBoxAction": "f14: pole wiadomości",
+    "btn_userDropdownAction": "f14: menu użytkownika",
+    "btn_roomSideBarAction": "f14: pasek boczny",
+    "btn_admin": "f14: tylko admin",
+    "btn_direct": "f14: tylko DM",
+    "btn_public": "f14: tylko kanał publiczny",
+    "btn_all_roles": "f14: admin i user"
+}

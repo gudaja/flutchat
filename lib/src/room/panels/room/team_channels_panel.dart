@@ -404,7 +404,9 @@ class _TeamChannelsPanelState extends State<TeamChannelsPanel> {
   }
 }
 
-/// Szukanie i filtr w jednym rzędzie (3:2), przy powiększonym tekście jedno pod drugim.
+/// Szukanie i filtr w jednym rzędzie, przy powiększonym tekście jedno pod drugim. Filtr ma
+/// szerokość swojego tekstu (najwyżej połowę rzędu), szukanie bierze resztę: przy 320 px
+/// stały podział ucinał „Wszystkie”.
 class _Filters extends StatelessWidget {
   const _Filters({required this.search, required this.filter});
 
@@ -424,12 +426,17 @@ class _Filters extends StatelessWidget {
         ],
       );
     }
-    return Row(
-      children: [
-        Expanded(flex: 3, child: search),
-        SizedBox(width: m.spacing(8)),
-        Expanded(flex: 2, child: filter),
-      ],
+    return LayoutBuilder(
+      builder: (context, box) => Row(
+        children: [
+          Expanded(child: search),
+          SizedBox(width: m.spacing(8)),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: box.maxWidth / 2),
+            child: IntrinsicWidth(child: filter),
+          ),
+        ],
+      ),
     );
   }
 }

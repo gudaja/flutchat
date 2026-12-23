@@ -12,6 +12,7 @@ import 'package:flutchat/src/rooms/room_list_top_bar.dart';
 import 'package:flutchat/src/server_support/server_support_banner.dart';
 import 'package:flutchat/src/session/account.dart';
 import 'package:flutchat/src/session/session_cubit.dart';
+import 'package:flutchat/src/uikit/app_action_menus.dart';
 import 'package:flutchat/src/uikit/app_surfaces.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -288,6 +289,10 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
                     builder: (context, own, _) => RoomListTopBar(
                       me: own,
                       media: widget.account.media,
+                      userApps: () =>
+                          userAppActionItems(context.l10n, widget.account),
+                      onUserApp: (choice) =>
+                          chooseUserAppAction(widget.account, choice),
                       search: search,
                       onToggleList: drawer
                           ? () => _setDrawer(open: !_drawerOpen)

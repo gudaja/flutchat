@@ -63,6 +63,8 @@ void main() {
     double fontScale = 1,
     E2eeCubit? e2ee,
     SessionCubit? sessionCubit,
+    List<RcMenuItem<Object>> Function()? userApps,
+    ValueChanged<Object>? onUserApp,
   }) async {
     tester.view
       ..physicalSize = Size(width, height)
@@ -132,6 +134,8 @@ void main() {
                     onPreferenceChange: onPreferenceChange,
                     status: status,
                     e2ee: e2ee,
+                    userApps: userApps,
+                    onUserApp: onUserApp,
                   ),
                 ],
               ),
@@ -356,6 +360,33 @@ void main() {
       await tester.tap(find.text('Preferencje'));
       await tester.pumpAndSettle();
       expect(opened, 1);
+    });
+
+    // Web 9.1.2 ma w menu konta sekcję „Aplikacje” z przyciskami userDropdownAction.
+    testWidgets('przyciski aplikacji w menu konta', (tester) async {
+      Object? chosen;
+      await pumpBar(
+        tester,
+        status: status,
+        height: 900,
+        userApps: () => const [
+          RcMenuItem(value: 'btn', label: 'F14 menu użytkownika'),
+        ],
+        onUserApp: (value) => chosen = value,
+      );
+      await openMenu(tester);
+      expect(find.text('Aplikacje'), findsOneWidget);
+      await tester.tap(find.text('F14 menu użytkownika'));
+      await tester.pumpAndSettle();
+      expect(chosen, 'btn');
+    });
+
+    testWidgets('bez przycisków aplikacji menu konta bez sekcji', (
+      tester,
+    ) async {
+      await pumpBar(tester, status: status, height: 900);
+      await openMenu(tester);
+      expect(find.text('Aplikacje'), findsNothing);
     });
 
     testWidgets('profil także bez zmiany profilu: tam wylogowanie z innych '

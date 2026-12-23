@@ -134,6 +134,40 @@ List<AppActionButton> visibleAppActions(
   String? messageContext,
 }) {
   if (room == null) return const [];
+  return _visibleAppActions(
+    state,
+    context,
+    room: room,
+    permissions: permissions,
+    userRoles: userRoles,
+    roomRoles: roomRoles,
+    messageContext: messageContext,
+  );
+}
+
+/// Przyciski `userDropdownAction` (menu konta): bez pokoju warunek typu pokoju nie
+/// obowiązuje (`applyButtonFilters` web bez pokoju), role i uprawnienia tak.
+List<AppActionButton> visibleUserAppActions(
+  AppActionsState state, {
+  required Permissions permissions,
+  required List<String> userRoles,
+}) => _visibleAppActions(
+  state,
+  AppActionContext.userDropdownAction,
+  room: null,
+  permissions: permissions,
+  userRoles: userRoles,
+);
+
+List<AppActionButton> _visibleAppActions(
+  AppActionsState state,
+  AppActionContext context, {
+  required Room? room,
+  required Permissions permissions,
+  required List<String> userRoles,
+  List<String> roomRoles = const [],
+  String? messageContext,
+}) {
   bool permitted(String permission) =>
       permissions.has(permission, userRoles: userRoles);
   // Znane id wygrywa z nazwą; nieznana wartość zostaje, jak w web.
@@ -148,7 +182,7 @@ List<AppActionButton> visibleAppActions(
           (messageContext == null ||
               (button.messageActionContexts?.contains(messageContext) ??
                   true)) &&
-          _roomMatches(button.roomTypes, room) &&
+          (room == null || _roomMatches(button.roomTypes, room)) &&
           (button.hasAllPermissions?.every(permitted) ?? true) &&
           (button.hasOnePermission?.any(permitted) ?? true) &&
           (button.hasAllRoles?.every(hasRole) ?? true) &&

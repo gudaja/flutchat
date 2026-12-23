@@ -1252,17 +1252,9 @@ class DioRestApi
     if (!isValidUiKitAppId(action.appId)) {
       throw ArgumentError.value(action.appId, 'appId');
     }
-    final json = await _call(
-      'POST',
-      serverUri(session.baseUrl, [
-        'api',
-        'apps',
-        'ui.interaction',
-        action.appId,
-      ]),
-      body: action.toJson(triggerId),
+    return UiKitServerInteraction.fromJson(
+      await _appsInteraction(action.appId, action.toJson(triggerId)),
     );
-    return UiKitServerInteraction.fromJson(json);
   }
 
   // --- Okna, panele i banery aplikacji oraz rozmowy wideo -----------------------------------
@@ -1278,12 +1270,35 @@ class DioRestApi
     if (!isValidUiKitAppId(appId)) {
       throw ArgumentError.value(appId, 'appId');
     }
-    final json = await _call(
-      'POST',
-      serverUri(session.baseUrl, ['api', 'apps', 'ui.interaction', appId]),
-      body: body,
-    );
-    return UiKitServerInteraction.fromJson(json);
+    return UiKitServerInteraction.fromJson(await _appsInteraction(appId, body));
+  }
+
+  /// `POST /api/apps/ui.interaction/<appId>`. Apps-Engine odpowiada na `viewErrorResponse`
+  /// i `errorResponse` statusem 200 z `success: false` (błędy pól albo brak odpowiedzi), więc
+  /// błędem jest tylko status spoza 2xx, nie samo `success: false`.
+  Future<Object?> _appsInteraction(String appId, Json body) async {
+    final uri = serverUri(session.baseUrl, [
+      'api',
+      'apps',
+      'ui.interaction',
+      appId,
+    ]);
+    try {
+      final response = await _http.send(
+        'POST',
+        uri,
+        body: body,
+        headers: _auth,
+        retry: true,
+      );
+      if (response.status < 200 || response.status >= 300) {
+        _http.checked('POST', uri, response);
+      }
+      return response.body;
+    } on RcUnauthorizedException {
+      _onUnauthorized?.call();
+      rethrow;
+    }
   }
 
   /// `GET /api/apps/<ścieżka>`; ciało bywa listą (`actionButtons`), więc bez [RcHttp.call].

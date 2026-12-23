@@ -59,3 +59,6 @@ docs/design/wzorce/
 
 # Lokalna konfiguracja maszyn
 tool/agents/lokalne.env
+
+# Tokeny pomocniczych skryptów testowych
+.tok-*

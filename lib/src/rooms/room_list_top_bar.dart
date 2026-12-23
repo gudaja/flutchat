@@ -37,6 +37,8 @@ class RoomListTopBar extends StatelessWidget {
     this.onPreferenceChange,
     this.status,
     this.e2ee,
+    this.userApps,
+    this.onUserApp,
     super.key,
   });
 
@@ -80,6 +82,11 @@ class RoomListTopBar extends StatelessWidget {
 
   /// Klucze E2EE w menu konta (hasło, zmiana, reset); null chowa te pozycje.
   final E2eeCubit? e2ee;
+
+  /// Przyciski aplikacji `userDropdownAction` w menu konta (sekcja „Aplikacje”, jak w web),
+  /// liczone przy otwarciu menu; wybór trafia do [onUserApp] z wartością pozycji.
+  final List<RcMenuItem<Object>> Function()? userApps;
+  final ValueChanged<Object>? onUserApp;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -173,6 +180,8 @@ class RoomListTopBar extends StatelessWidget {
             onPreferences: onPreferences,
             onProfile: onProfile,
             e2ee: e2ee,
+            userApps: userApps,
+            onUserApp: onUserApp,
           ),
         ],
       );
@@ -463,6 +472,8 @@ class _AccountButton extends StatelessWidget {
     required this.onPreferences,
     required this.onProfile,
     required this.e2ee,
+    required this.userApps,
+    required this.onUserApp,
   });
 
   final Me me;
@@ -472,6 +483,8 @@ class _AccountButton extends StatelessWidget {
   final VoidCallback? onPreferences;
   final VoidCallback? onProfile;
   final E2eeCubit? e2ee;
+  final List<RcMenuItem<Object>> Function()? userApps;
+  final ValueChanged<Object>? onUserApp;
 
   @override
   Widget build(BuildContext context) {
@@ -514,6 +527,7 @@ class _AccountButton extends StatelessWidget {
       orElse: true,
     );
     final presets = presetPresences(settings);
+    final apps = userApps?.call() ?? const <RcMenuItem<Object>>[];
     final choice = await showRcMenu<Object>(
       context: context,
       semanticLabel: l10n.roomsAccount(me.name ?? me.username),
@@ -566,6 +580,7 @@ class _AccountButton extends StatelessWidget {
           ],
         ),
         ?_e2eeSection(l10n),
+        if (apps.isNotEmpty) RcMenuSection(title: l10n.uiKitApps, items: apps),
         RcMenuSection(
           items: [
             // Także bez zmiany profilu, jak w oryginale: na stronie profilu jest wylogowanie
@@ -610,6 +625,8 @@ class _AccountButton extends StatelessWidget {
         await status?.setPresence(presence);
       case final CustomUserStatus custom:
         await status?.setCustom(custom);
+      case final Object app when apps.any((item) => item.value == app):
+        onUserApp?.call(app);
       case _:
     }
   }
