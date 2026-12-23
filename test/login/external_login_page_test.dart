@@ -1,6 +1,8 @@
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/external_login/external_login_cubit.dart';
 import 'package:flutchat/src/external_login/web_authenticator.dart';
+import 'package:flutchat/src/links/deep_link.dart';
+import 'package:flutchat/src/links/link_hub.dart';
 import 'package:flutchat/src/login/external_login_view.dart';
 import 'package:flutchat/src/login/login_page.dart';
 import 'package:flutchat/src/session/session_cubit.dart';
@@ -185,6 +187,42 @@ void main() {
       await settleLogin(tester);
       expect(deps.opened.single.me.username, 'jan');
       expect(deps.external.state.step, ExternalLoginStep.done);
+    });
+  });
+
+  group('link logowania z systemu', () {
+    AuthDeepLink authLink(String host) =>
+        parseDeepLink(callback(host: host))! as AuthDeepLink;
+
+    Future<LinkHub> pumpWithHub(WidgetTester tester, AuthDeepLink link) async {
+      final hub = LinkHub();
+      addTearDown(hub.close);
+      hub.pendingLogin.value = link;
+      setView(tester, const Size(800, 1000));
+      await deps.loadSettings();
+      await tester.pumpWidget(
+        RepositoryProvider.value(
+          value: hub,
+          child: entryApp(deps, LoginView(server: testServer)),
+        ),
+      );
+      return hub;
+    }
+
+    testWidgets('ekran tego serwera loguje linkiem po zgodzie', (tester) async {
+      deps.externalApi.responses.add(fakeSession(testServerUrl));
+      final hub = await pumpWithHub(tester, authLink('chat.example.com'));
+      await settleLogin(tester);
+      expect(hub.pendingLogin.value, isNull);
+      expect(deps.opened.single.me.username, 'jan');
+    });
+
+    testWidgets('link do innego serwera czeka na jego ekran', (tester) async {
+      final hub = await pumpWithHub(tester, authLink('obcy.example.org'));
+      await tester.pumpAndSettle();
+      expect(hub.pendingLogin.value, isNotNull);
+      expect(deps.opened, isEmpty);
+      expect(find.text('Zaloguj się'), findsOneWidget);
     });
   });
 

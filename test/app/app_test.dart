@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutchat/src/account_access/invite_flow.dart';
 import 'package:flutchat/src/account_access/invite_link.dart';
 import 'package:flutchat/src/app/app.dart';
 import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/directory/new_chat_dialog.dart';
 import 'package:flutchat/src/external_login/external_login_factory.dart';
+import 'package:flutchat/src/links/link_hub.dart';
+import 'package:flutchat/src/links/link_source.dart';
 import 'package:flutchat/src/storage/settings_store.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -47,6 +51,7 @@ void main() {
     Map<String, Object> prefs = const {'jezyk': 'pl'},
     String initialLocation = Routes.rooms,
     bool settle = true,
+    LinkHub? links,
   }) async {
     SharedPreferences.setMockInitialValues(prefs);
     final settings = SettingsStore(await SharedPreferences.getInstance());
@@ -57,6 +62,7 @@ void main() {
     await tester.pumpWidget(
       FlutchatApp(
         initialLocation: initialLocation,
+        links: links,
         externalLogin: ExternalLoginFactory(
           api: FakeExternalAuthApi(),
           authenticator: FakeWebAuthenticator(),
@@ -378,6 +384,23 @@ void main() {
     await pumpApp(tester, initialLocation: Routes.room('r2'));
 
     expect(find.text('Łódź'), findsOneWidget);
+    expect(
+      find.text('Nie ma tu jeszcze wiadomości. Napisz pierwszą.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('link systemowy z zimnego startu otwiera pokój', (tester) async {
+    store = MemorySessionStore([testSession()]);
+    final source = StreamController<Uri>.broadcast();
+    final links = LinkHub(source: _StreamSource(source.stream));
+    addTearDown(links.close);
+    source.add(
+      Uri.parse('rocketchat://room?host=chat.example.com&path=channel/lodz'),
+    );
+    await pumpApp(tester, links: links);
+
+    expect(find.text('Łódź'), findsWidgets);
     expect(
       find.text('Nie ma tu jeszcze wiadomości. Napisz pierwszą.'),
       findsOneWidget,
@@ -779,4 +802,11 @@ void main() {
       findsOneWidget,
     );
   });
+}
+
+class _StreamSource implements LinkSource {
+  _StreamSource(this.links);
+
+  @override
+  final Stream<Uri> links;
 }

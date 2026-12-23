@@ -4,6 +4,7 @@ import 'package:flutchat/src/app/failures.dart';
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/external_login/external_login_cubit.dart';
 import 'package:flutchat/src/external_login/external_login_factory.dart';
+import 'package:flutchat/src/links/link_hub.dart';
 import 'package:flutchat/src/login/entry_layout.dart';
 import 'package:flutchat/src/login/entry_settings_cubit.dart';
 import 'package:flutchat/src/login/external_login_view.dart';
@@ -99,11 +100,46 @@ class LoginView extends StatefulWidget {
 }
 
 class _LoginViewState extends State<LoginView> {
+  /// Linki systemowe; null w testach bez nich.
+  LinkHub? _links;
+
+  /// Link czeka, aż logowanie zewnętrzne skończy wczytywać usługi albo inną próbę.
+  StreamSubscription<ExternalLoginState>? _external;
+
   @override
   void initState() {
     super.initState();
     final settings = context.read<EntrySettingsCubit>().state;
     if (settings.resolved) _loadServices(settings);
+    _links = context.read<LinkHub?>();
+    if (_links != null) {
+      _links!.pendingLogin.addListener(_takeLink);
+      _external = context.read<ExternalLoginCubit>().stream.listen(
+        (_) => _takeLink(),
+      );
+      WidgetsBinding.instance.addPostFrameCallback((_) => _takeLink());
+    }
+  }
+
+  @override
+  void dispose() {
+    _links?.pendingLogin.removeListener(_takeLink);
+    unawaited(_external?.cancel());
+    super.dispose();
+  }
+
+  /// Link logowania z systemu (już potwierdzony w oknie zgody) dla tego serwera.
+  void _takeLink() {
+    if (!mounted) return;
+    final external = context.read<ExternalLoginCubit>();
+    final step = external.state.step;
+    if (external.state.busy ||
+        (step != ExternalLoginStep.idle &&
+            step != ExternalLoginStep.choosing)) {
+      return;
+    }
+    final link = _links?.takeLogin(widget.server.baseUrl);
+    if (link != null) unawaited(external.loginWithLink(link));
   }
 
   void _loadServices(EntrySettingsState settings) {

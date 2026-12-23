@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutchat/src/account_access/invite_flow.dart';
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/app/router.dart';
 import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/app/theme.dart';
 import 'package:flutchat/src/external_login/external_login_factory.dart';
+import 'package:flutchat/src/links/link_hub.dart';
+import 'package:flutchat/src/links/system_links.dart';
 import 'package:flutchat/src/server/server_cubit.dart';
 import 'package:flutchat/src/session/account.dart';
 import 'package:flutchat/src/session/session_cubit.dart';
@@ -34,6 +38,7 @@ class FlutchatApp extends StatefulWidget {
     required this.dependencies,
     this.initialLocation = Routes.rooms,
     this.externalLogin = const ExternalLoginFactory(),
+    this.links,
     super.key,
   });
 
@@ -41,6 +46,10 @@ class FlutchatApp extends StatefulWidget {
 
   /// Logowanie przez usługi zewnętrzne (f9-ekrany-wejscia); testy podają atrapy.
   final ExternalLoginFactory externalLogin;
+
+  /// Linki systemowe (f9-ekrany-wejscia); `main` tworzy je przed `runApp`, żeby nie zgubić
+  /// linku z zimnego startu. Null: własna kolejka bez źródła (testy).
+  final LinkHub? links;
 
   /// Początkowy adres (poza web, gdzie decyduje pasek adresu).
   final String initialLocation;
@@ -54,6 +63,7 @@ class _FlutchatAppState extends State<FlutchatApp> {
   late final ServerCubit _server;
   late final SessionCubit _session;
   late final GoRouter _router;
+  late final LinkHub _links = widget.links ?? LinkHub();
 
   @override
   void initState() {
@@ -81,6 +91,7 @@ class _FlutchatAppState extends State<FlutchatApp> {
 
   @override
   void dispose() {
+    if (widget.links == null) unawaited(_links.close());
     _router.dispose();
     _session.close();
     _server.close();
@@ -95,6 +106,7 @@ class _FlutchatAppState extends State<FlutchatApp> {
         value: widget.dependencies.serverApi,
       ),
       RepositoryProvider.value(value: widget.externalLogin),
+      RepositoryProvider.value(value: _links),
     ],
     child: MultiBlocProvider(
       providers: [
@@ -137,6 +149,12 @@ class _FlutchatAppState extends State<FlutchatApp> {
                 ...GlobalMaterialLocalizations.delegates,
               ],
               routerConfig: _router,
+              builder: (context, child) => SystemLinks(
+                hub: _links,
+                router: _router,
+                sessionStore: widget.dependencies.sessionStore,
+                child: child ?? const SizedBox.shrink(),
+              ),
             );
           },
         ),
