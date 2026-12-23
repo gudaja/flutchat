@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutchat/src/notifications/local_notifications_platform.dart';
@@ -16,6 +17,15 @@ class _PluginWithoutLaunch extends Fake
   @override
   Future<fln.NotificationAppLaunchDetails?> getNotificationAppLaunchDetails() =>
       throw UnimplementedError();
+}
+
+/// Zwykły start aplikacji (nie z powiadomienia).
+class _PluginNotLaunched extends Fake
+    implements fln.FlutterLocalNotificationsPlugin {
+  @override
+  Future<fln.NotificationAppLaunchDetails?>
+  getNotificationAppLaunchDetails() async =>
+      const fln.NotificationAppLaunchDetails(false);
 }
 
 /// Wtyczka, której połączenie z D-Bus pada w tle po starcie (Linux bez sesji D-Bus).
@@ -249,6 +259,56 @@ void main() {
     expect(at(TargetPlatform.linux).capabilities.asksPermission, isFalse);
     expect(at(TargetPlatform.android).capabilities.asksPermission, isTrue);
     expect(at(TargetPlatform.macOS).capabilities.asksPermission, isTrue);
+  });
+
+  group('Android: odpowiedź z tła, gdy aplikacja nie działa', () {
+    fln.NotificationResponse reply(String text) => fln.NotificationResponse(
+      notificationResponseType:
+          fln.NotificationResponseType.selectedNotificationAction,
+      actionId: replyActionId,
+      input: text,
+      payload: _payload,
+    );
+
+    LocalNotificationsPlatform android() => LocalNotificationsPlatform(
+      plugin: _PluginNotLaunched(),
+      platform: TargetPlatform.android,
+    );
+
+    setUp(TestWidgetsFlutterBinding.ensureInitialized);
+
+    test('zapisana odpowiedź trafia do aplikacji raz', () async {
+      SharedPreferences.setMockInitialValues({});
+      await notificationBackgroundHandler(reply('jasne'));
+      final platform = android();
+      expect(await platform.launchResponses(), [
+        const NotificationResponse(
+          payload: _payload,
+          actionId: replyActionId,
+          input: 'jasne',
+        ),
+      ]);
+      expect(
+        await platform.launchResponses(),
+        isEmpty,
+        reason: 'bez drugiego wysłania',
+      );
+    });
+
+    test('odpowiedź starsza niż doba przepada', () async {
+      final old = DateTime.now().subtract(const Duration(hours: 25));
+      SharedPreferences.setMockInitialValues({
+        'powiadomienia.oczekujace': [
+          jsonEncode({
+            'payload': _payload,
+            'actionId': replyActionId,
+            'input': 'stara',
+            'at': old.millisecondsSinceEpoch,
+          }),
+        ],
+      });
+      expect(await android().launchResponses(), isEmpty);
+    });
   });
 
   test(
