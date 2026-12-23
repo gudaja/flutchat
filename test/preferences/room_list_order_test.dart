@@ -338,6 +338,45 @@ void main() {
       },
     );
 
+    test('zaproszenia (RL-15) zawsze na górze, przed nieprzeczytanymi i '
+        'kolejnością z preferencji', () {
+      final invite = RoomEntry(
+        subscription: _bob.subscription.copyWith(
+          status: SubscriptionStatus.invited,
+          inviter: const UserRef(id: 'u2', username: 'ewa'),
+          unread: 1,
+          userMentions: 1,
+        ),
+        room: _bob.room,
+      );
+      final sections = groupRooms(
+        [_general, invite, _favorite],
+        const RoomListOrder(
+          showUnread: true,
+          sectionsOrder: [RoomSectionKind.channels, RoomSectionKind.favorites],
+        ),
+      );
+      expect(sections.map((s) => s.kind), [
+        RoomSectionKind.invites,
+        RoomSectionKind.channels,
+        RoomSectionKind.favorites,
+      ]);
+      expect(sections.first.rooms.single.rid, 'dm-bob');
+      // Bez grupowania według typu też osobno.
+      expect(
+        sectionOf(invite, const RoomListOrder(groupByType: false)),
+        RoomSectionKind.invites,
+      );
+    });
+
+    test('nieznany status subskrypcji: pokój według typu', () {
+      final odd = RoomEntry(
+        subscription: _general.subscription.copyWith(status: 'COS_NOWEGO'),
+        room: _general.room,
+      );
+      expect(sectionOf(odd, const RoomListOrder()), RoomSectionKind.channels);
+    });
+
     test('zarchiwizowane poza listą (jak getRoomCategory web)', () {
       final archived = RoomEntry(
         subscription: _general.subscription.copyWith(archived: true),

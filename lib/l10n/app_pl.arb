@@ -87,6 +87,7 @@
   "roomsNoMatches": "Brak pokoi pasujących do „{query}”.",
   "@roomsNoMatches": {"placeholders": {"query": {"type": "String"}}},
   "roomsLoadFailed": "Nie udało się wczytać pokoi.",
+  "roomsGroupInvites": "Zaproszenia",
   "roomsGroupUnread": "Nieprzeczytane",
   "roomsDisplay": "Wyświetlanie",
   "roomsActions": "Więcej akcji",

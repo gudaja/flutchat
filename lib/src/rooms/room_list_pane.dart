@@ -184,6 +184,7 @@ class _RoomListPaneState extends State<RoomListPane> {
 
   static String _groupTitle(AppLocalizations l10n, RoomSectionKind group) =>
       switch (group) {
+        RoomSectionKind.invites => l10n.roomsGroupInvites,
         RoomSectionKind.unread => l10n.roomsGroupUnread,
         RoomSectionKind.favorites => l10n.roomsGroupFavorites,
         RoomSectionKind.teams => l10n.roomsGroupTeams,

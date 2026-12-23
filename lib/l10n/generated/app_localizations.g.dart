@@ -539,6 +539,12 @@ abstract class AppLocalizations {
   /// **'Nie udało się wczytać pokoi.'**
   String get roomsLoadFailed;
 
+  /// No description provided for @roomsGroupInvites.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zaproszenia'**
+  String get roomsGroupInvites;
+
   /// No description provided for @roomsGroupUnread.
   ///
   /// In pl, this message translates to:

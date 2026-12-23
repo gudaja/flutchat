@@ -264,6 +264,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get roomsLoadFailed => 'Nie udało się wczytać pokoi.';
 
   @override
+  String get roomsGroupInvites => 'Zaproszenia';
+
+  @override
   String get roomsGroupUnread => 'Nieprzeczytane';
 
   @override

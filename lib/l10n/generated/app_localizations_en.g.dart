@@ -263,6 +263,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get roomsLoadFailed => 'Could not load rooms.';
 
   @override
+  String get roomsGroupInvites => 'Invites';
+
+  @override
   String get roomsGroupUnread => 'Unread';
 
   @override
