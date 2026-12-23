@@ -30,12 +30,28 @@ class _ContentBodyState extends State<ContentBody> {
   void initState() {
     super.initState();
     _loadGrammars();
+    widget.env.account.me.addListener(_meChanged);
   }
 
   @override
   void didUpdateWidget(ContentBody oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.blocks, widget.blocks)) _loadGrammars();
+    if (!identical(oldWidget.env.account.me, widget.env.account.me)) {
+      oldWidget.env.account.me.removeListener(_meChanged);
+      widget.env.account.me.addListener(_meChanged);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.env.account.me.removeListener(_meChanged);
+    super.dispose();
+  }
+
+  /// Nowa własna nazwa (NAP-15): wzmianki podświetlają się według niej.
+  void _meChanged() {
+    if (mounted) setState(() {});
   }
 
   /// Bez gramatyk kod zostaje zwykłym tekstem; kolejny blok kodu spróbuje je wczytać
@@ -55,7 +71,9 @@ class _ContentBodyState extends State<ContentBody> {
     final l10n = context.l10n;
     final env = widget.env;
     final highlighting = CodeHighlighting.isReady;
-    final inputs = [l10n, catalog, env, highlighting];
+    // Własna nazwa na bieżąco (NAP-15): zmiana nazwy podświetla wzmianki bez ponownego startu.
+    final myUsername = env.account.me.value.username;
+    final inputs = [l10n, catalog, env, highlighting, myUsername];
     final cached = _options;
     if (cached != null && listEquals(inputs, _optionsFrom)) return cached;
     _optionsFrom = inputs;
@@ -67,7 +85,7 @@ class _ContentBodyState extends State<ContentBody> {
         spoiler: l10n.messageBodySpoiler,
       ),
       myUserId: session.userId,
-      myUsername: session.me.username,
+      myUsername: myUsername,
       useRealName: env.useRealName,
       onLinkTap: (url, label) => env.openLink(url, label: label),
       onUserMentionTap: (mention) => actions.onUserMention(mention.username),

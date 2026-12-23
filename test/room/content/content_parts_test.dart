@@ -274,6 +274,28 @@ void main() {
       expect(h.calls, ['reakcja m1 :tada:', 'dodaj reakcję m1']);
     });
 
+    testWidgets('nowa własna nazwa zmienia „Ty” i wzmianki bez ponownego '
+        'otwarcia (NAP-15)', (tester) async {
+      await h.pump(
+        tester,
+        reacted({
+          ':tada:': ['ania'],
+        }),
+      );
+      RcMessageBody body() => tester.widget(find.byType(RcMessageBody));
+      expect(body().options.myUsername, 'anna');
+      expect(find.bySemanticsLabel('Reakcja tada: ania'), findsOneWidget);
+
+      final me = h.account.me;
+      me.value = me.value.copyWith(username: 'ania');
+      await tester.pumpAndSettle();
+
+      expect(body().options.myUsername, 'ania');
+      expect(find.bySemanticsLabel('Reakcja tada: Ty'), findsOneWidget);
+      final chip = tester.widget<RcReactionChip>(find.byType(RcReactionChip));
+      expect(chip.mine, isTrue);
+    });
+
     testWidgets('długa lista osób kończy się liczbą', (tester) async {
       await h.pump(
         tester,

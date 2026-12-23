@@ -181,7 +181,8 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
     canMention: (group) => _room.state.rules.has(
       group == GroupMentionSuggestion.all.name ? 'mention-all' : 'mention-here',
     ),
-    me: _account.session.me.username,
+    // Nazwa z chwili otwarcia pokoju, już po ewentualnej zmianie nazwy (NAP-15).
+    me: _account.me.value.username,
   );
   late UploadsCubit _uploads = _newUploads(_isDirect);
   final _portal = OverlayPortalController();

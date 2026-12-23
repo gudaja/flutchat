@@ -149,6 +149,10 @@ class FakeUploadApi extends Mock implements RcRestApi {
   /// Treść ostatnio wysłanego pliku.
   final uploadedBytes = <String, List<int>>{};
 
+  /// Dane konta po połączeniu: takie same jak z logowania.
+  @override
+  Future<Me> me() async => session.me;
+
   @override
   Future<UploadedFile> uploadMedia(
     String rid, {

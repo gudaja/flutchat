@@ -61,6 +61,8 @@ void main() {
     final api = MockRestApi();
     when(() => api.session).thenReturn(testSession());
     final realtime = MockRealtime();
+    when(() => realtime.statusChanges).thenAnswer((_) => const Stream.empty());
+    when(() => realtime.events).thenAnswer((_) => const Stream.empty());
     emoji = FakeEmojiRepository();
     final media = FakeMediaClient()
       ..serve(
