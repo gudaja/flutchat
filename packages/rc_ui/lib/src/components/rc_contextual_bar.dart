@@ -136,12 +136,14 @@ class RcContextualBar extends StatelessWidget {
 }
 
 /// Treść pokoju z panelem bocznym [bar] jak w oryginale (`LayoutProvider`):
-/// od [RcBreakpoints.lg] panel stoi obok treści i ma
-/// `RcMetrics.contextPanelWidth`, na węższym oknie przykrywa całą treść.
+/// od [RcBreakpoints.lg] panel stoi obok treści, od [RcBreakpoints.sm] do
+/// `lg` leży nad jej prawą częścią, a na węższym oknie przykrywa całą treść.
+/// Szerokość to `RcMetrics.contextPanelWidth`, od [RcBreakpoints.xl] 38%
+/// treści (`contextualBar: '38%'`).
 ///
 /// [content] zostaje w drzewie w tym samym miejscu bez względu na panel, więc
 /// otwarcie i zamknięcie nie gubi jego stanu (przewinięcia, wpisanego tekstu).
-/// Przykryta treść nie bierze fokusu i znika z drzewa czytnika ekranu.
+/// Całkiem przykryta treść nie bierze fokusu i znika z drzewa czytnika ekranu.
 class RcContextualBarLayout extends StatelessWidget {
   const RcContextualBarLayout({required this.content, this.bar, super.key});
 
@@ -149,6 +151,9 @@ class RcContextualBarLayout extends StatelessWidget {
 
   /// Zwykle [RcContextualBar]; null: sama treść.
   final Widget? bar;
+
+  /// Część treści, którą panel zajmuje od [RcBreakpoints.xl].
+  static const _wideShare = 0.38;
 
   /// Czy na tym oknie panel stoi obok treści (`contextualBarPosition`
   /// `relative`); zarazem próg, od którego akcje nagłówka pokoju są na wierzchu.
@@ -158,16 +163,20 @@ class RcContextualBarLayout extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final panel = bar;
+    final window = MediaQuery.sizeOf(context).width;
     final beside = besideContent(context);
-    final covered = panel != null && !beside;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final width = beside
-            ? math.min(
-                RcMetrics.of(context).contextPanelWidth,
-                constraints.maxWidth,
-              )
-            : constraints.maxWidth;
+        final available = constraints.maxWidth;
+        final width = window < RcBreakpoints.sm
+            ? available
+            : math.min(
+                window >= RcBreakpoints.xl
+                    ? available * _wideShare
+                    : RcMetrics.of(context).contextPanelWidth,
+                available,
+              );
+        final covered = panel != null && !beside && width >= available;
         return Stack(
           children: [
             PositionedDirectional(

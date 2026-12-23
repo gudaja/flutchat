@@ -212,7 +212,28 @@ void main() {
       );
     });
 
-    for (final width in [390.0, 768.0, 1023.0]) {
+    testWidgets('od 1280: panel 38% treści obok niej', (tester) async {
+      await pumpLayout(tester, width: 1600, open: true);
+      expect(tester.getRect(find.byType(RcContextualBar)).width, 608);
+      expect(tester.getRect(find.byType(ListView)).width, 1600 - 608);
+    });
+
+    for (final width in [600.0, 768.0, 1023.0]) {
+      testWidgets('okno $width: panel 380 nad treścią', (tester) async {
+        await pumpLayout(tester, width: width, open: true);
+        final bar = tester.getRect(find.byType(RcContextualBar));
+        expect(bar.width, 380);
+        expect(bar.right, width);
+        expect(tester.getRect(find.byType(ListView)).width, width);
+        // Widoczna część treści działa dalej.
+        final field = tester.widget<EditableText>(find.byType(EditableText));
+        field.focusNode.requestFocus();
+        await tester.pump();
+        expect(field.focusNode.hasFocus, isTrue);
+      });
+    }
+
+    for (final width in [390.0, 599.0]) {
       testWidgets('okno $width: panel przykrywa treść', (tester) async {
         final handle = tester.ensureSemantics();
         await pumpLayout(tester, width: width, open: true);
