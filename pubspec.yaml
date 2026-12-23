@@ -69,3 +69,5 @@ flutter:
     - packages/rc_core/src/emoji/LICENSE-emojibase.txt
     # Nakładki licznika na pasku zadań Windows (lib/src/notifications/app_badge_io.dart).
     - assets/badge/
+    # Nazwy emoji z emojibase-data (MIT), tool/gen_emoji_names.py (lib/src/emoji/emoji_names.dart).
+    - assets/emoji/
