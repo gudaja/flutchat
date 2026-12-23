@@ -476,9 +476,14 @@ class _RcMenuListState<T> extends State<RcMenuList<T>> {
           }(),
       ];
       if (section.compact) {
+        // Znak w rzędzie w tej samej kolumnie co ikony zwykłych pozycji.
+        final inset = math.max(
+          0.0,
+          m.menuItemPaddingH - (m.menuItemHeight - m.iconSize) / 2,
+        );
         children.add(
           Padding(
-            padding: EdgeInsets.symmetric(horizontal: m.menuItemPaddingH / 2),
+            padding: EdgeInsets.symmetric(horizontal: inset),
             child: Wrap(children: tiles),
           ),
         );
