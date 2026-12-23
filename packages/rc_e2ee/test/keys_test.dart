@@ -1,5 +1,6 @@
 // E2E-01: klucze użytkownika, hasło E2E, nowe urządzenie, zmiana hasła, reset, stany.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -234,6 +235,56 @@ void main() {
     expect(await store.read(), isNull);
   });
 
+  test('wylogowanie w trakcie startu: klucze nie wracają na urządzenie ani na serwer', () async {
+    final store = MemoryE2eKeyStore();
+    final gate = Completer<void>();
+    final api = _GatedApi(server.api('alice'), gate.future);
+    final client = fakeClient(server, 'alice', store: store, api: api);
+    final starting = client.start();
+    await Future<void>.delayed(Duration.zero);
+    expect(client.state, E2eState.loadingKeys);
+    await client.stop();
+    gate.complete();
+    await starting;
+    await client.idle();
+    expect(client.state, E2eState.disabled);
+    expect(client.isReady, isFalse);
+    expect(client.passwordToSave, isNull);
+    expect(await store.read(), isNull);
+    expect(api.count('e2e.setUserPublicAndPrivateKeys'), 0);
+  });
+
+  test('wylogowanie w trakcie wpisywania hasła: klucz prywatny nie zostaje na urządzeniu', () async {
+    final (_, password) = await readyClient(server, 'alice');
+    final store = MemoryE2eKeyStore();
+    final device = fakeClient(server, 'alice', store: store);
+    await device.start();
+    expect(device.state, E2eState.enterPassword);
+    final entering = device.enterPassword(password);
+    await device.stop();
+    await expectLater(entering, throwsA(isA<E2eNotReadyException>()));
+    expect(device.state, E2eState.disabled);
+    expect(device.isReady, isFalse);
+    expect(await store.read(), isNull);
+  });
+
+  test(
+    'wylogowanie w trakcie potwierdzania hasła: klucze nie wracają',
+    () async {
+      final store = _SlowReadStore();
+      final c = fakeClient(server, 'alice', store: store);
+      await c.start();
+      expect(c.state, E2eState.savePassword);
+      store.slow = true;
+      final confirming = c.confirmPasswordSaved();
+      await c.stop();
+      store.release();
+      await confirming;
+      expect(await store.read(), isNull);
+      expect(c.state, E2eState.disabled);
+    },
+  );
+
   test('hasło i klucz prywatny nie trafiają do logów, wyjątków ani toString', () async {
     final log = <String>[];
     final store = MemoryE2eKeyStore();
@@ -268,6 +319,41 @@ void main() {
       expect(text, isNot(contains(d)));
     }
   });
+}
+
+/// `e2e.fetchMyKeys` czeka na [gate] (operacja w toku podczas wylogowania).
+final class _GatedApi extends FakeE2eApi {
+  _GatedApi(FakeE2eApi inner, this.gate) : super(inner.server, inner.userId);
+
+  final Future<void> gate;
+
+  @override
+  Future<E2eUserKeys> fetchMyKeys() async {
+    await gate;
+    return super.fetchMyKeys();
+  }
+}
+
+/// Magazyn, którego odczyt czeka na [release], gdy [slow].
+final class _SlowReadStore implements E2eKeyStore {
+  final _inner = MemoryE2eKeyStore();
+  bool slow = false;
+  final _gate = Completer<void>();
+
+  void release() => _gate.complete();
+
+  @override
+  Future<E2eLocalKeys?> read() async {
+    final keys = await _inner.read();
+    if (slow) await _gate.future;
+    return keys;
+  }
+
+  @override
+  Future<void> write(E2eLocalKeys keys) => _inner.write(keys);
+
+  @override
+  Future<void> delete() => _inner.delete();
 }
 
 /// Wywołuje [beforeSet] tuż przed zapisem kluczy (symulacja wyścigu dwóch urządzeń).
