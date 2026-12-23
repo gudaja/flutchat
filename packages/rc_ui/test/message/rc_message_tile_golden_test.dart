@@ -22,7 +22,7 @@ void main() {
   goldenMatrixTests(
     'rc_system_message_tile',
     systemTileGoldenRows,
-    states: const [GoldenState.normal],
+    states: const [GoldenState.normal, GoldenState.focus],
   );
   goldenMatrixTests(
     'rc_message_hover_toolbar',

@@ -3197,11 +3197,35 @@ abstract class AppLocalizations {
   /// **'Zapisano'**
   String get contentDownloadDone;
 
+  /// No description provided for @contentDownloadDoneProgram.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zapisano. To program, uruchamiaj ostrożnie.'**
+  String get contentDownloadDoneProgram;
+
   /// No description provided for @contentDownloadFailed.
   ///
   /// In pl, this message translates to:
   /// **'Nie udało się pobrać pliku.'**
   String get contentDownloadFailed;
+
+  /// No description provided for @contentFileOpen.
+  ///
+  /// In pl, this message translates to:
+  /// **'Otwórz plik'**
+  String get contentFileOpen;
+
+  /// No description provided for @contentFileShowInFolder.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pokaż w folderze'**
+  String get contentFileShowInFolder;
+
+  /// No description provided for @contentFileOpenFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się otworzyć pliku.'**
+  String get contentFileOpenFailed;
 
   /// No description provided for @contentImageFailed.
   ///
@@ -3214,6 +3238,12 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'Wczytaj ponownie'**
   String get contentImageRetry;
+
+  /// No description provided for @contentImageUnsupported.
+  ///
+  /// In pl, this message translates to:
+  /// **'Podgląd niedostępny'**
+  String get contentImageUnsupported;
 
   /// No description provided for @contentCollapse.
   ///
@@ -3616,6 +3646,18 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'Nie udało się odtworzyć pliku.'**
   String get mediaFailed;
+
+  /// No description provided for @mediaFullScreen.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pełny ekran'**
+  String get mediaFullScreen;
+
+  /// No description provided for @mediaExitFullScreen.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zamknij pełny ekran'**
+  String get mediaExitFullScreen;
 
   /// No description provided for @typingOne.
   ///

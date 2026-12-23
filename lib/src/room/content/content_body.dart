@@ -3,6 +3,7 @@ import 'package:flutchat/src/emoji/emoji_catalog.dart';
 import 'package:flutchat/src/emoji/emoji_catalog_cubit.dart';
 import 'package:flutchat/src/room/content/code_highlight.dart';
 import 'package:flutchat/src/room/content/content_env.dart';
+import 'package:flutchat/src/room/room_scope.dart';
 import 'package:flutchat/src/room/text/message_texts.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -26,6 +27,9 @@ class _ContentBodyState extends State<ContentBody> {
   RcMessageBodyOptions? _options;
   List<Object?> _optionsFrom = const [];
 
+  /// Czy treść ma czas względny („za 2 minuty”); tylko taka odświeża się co minutę.
+  late bool _relative = _hasRelativeTime(widget.blocks);
+
   @override
   void initState() {
     super.initState();
@@ -35,7 +39,10 @@ class _ContentBodyState extends State<ContentBody> {
   @override
   void didUpdateWidget(ContentBody oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.blocks, widget.blocks)) _loadGrammars();
+    if (!identical(oldWidget.blocks, widget.blocks)) {
+      _relative = _hasRelativeTime(widget.blocks);
+      _loadGrammars();
+    }
   }
 
   /// Bez gramatyk kod zostaje zwykłym tekstem; kolejny blok kodu spróbuje je wczytać
@@ -55,7 +62,8 @@ class _ContentBodyState extends State<ContentBody> {
     final l10n = context.l10n;
     final env = widget.env;
     final highlighting = CodeHighlighting.isReady;
-    final inputs = [l10n, catalog, env, highlighting];
+    final now = _relative ? RoomScope.now(context) : null;
+    final inputs = [l10n, catalog, env, highlighting, now];
     final cached = _options;
     if (cached != null && listEquals(inputs, _optionsFrom)) return cached;
     _optionsFrom = inputs;
@@ -74,7 +82,7 @@ class _ContentBodyState extends State<ContentBody> {
       onChannelMentionTap: (mention) =>
           actions.onRoomMention(mention.channel?.id ?? mention.name),
       emojiResolver: emojiResolverFor(catalog, env.media),
-      formatTimestamp: (timestamp) => timestampText(l10n, timestamp),
+      formatTimestamp: (timestamp) => timestampText(l10n, timestamp, now: now),
       codeHighlighter: highlighting
           ? CodeHighlighting.highlight
           : rcPlainCodeHighlighter,
@@ -90,4 +98,16 @@ class _ContentBodyState extends State<ContentBody> {
         builder: (context, catalog) =>
             RcMessageBody(blocks: widget.blocks, options: _optionsFor(catalog)),
       );
+}
+
+bool _hasRelativeTime(Iterable<MdNode> nodes) {
+  final stack = [...nodes];
+  while (stack.isNotEmpty) {
+    final node = stack.removeLast();
+    if (node is MdTimestamp && node.format == MdTimestampFormat.relative) {
+      return true;
+    }
+    stack.addAll(node.childNodes);
+  }
+  return false;
 }

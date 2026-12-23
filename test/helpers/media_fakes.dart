@@ -40,6 +40,9 @@ class FakeMediaClient implements RcMediaClient {
   final responses = <String, Object>{};
   final requests = <Uri>[];
 
+  /// Tokeny przerwania kolejnych żądań (null: żądanie bez tokenu).
+  final cancels = <RcCancelToken?>[];
+
   /// Gdy ustawione, odpowiedź czeka na zakończenie (np. żeby sprawdzić dzielenie pobrań).
   Completer<void>? gate;
 
@@ -54,6 +57,7 @@ class FakeMediaClient implements RcMediaClient {
   @override
   Future<MediaResponse> open(Uri url, {RcCancelToken? cancel}) async {
     requests.add(url);
+    cancels.add(cancel);
     await gate?.future;
     if (cancel?.isCancelled ?? false) {
       throw RcCancelledException('GET ${url.path}: przerwano');

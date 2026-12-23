@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/room/panels/room_panels.dart';
 import 'package:flutter/gestures.dart';
@@ -252,6 +254,46 @@ void main() {
       expect(find.text('Stara 2'), findsNothing);
     });
 
+    testWidgets('strona przyszła przed końcem doczytywania: przy krawędzi '
+        'doczytuje dalej', (tester) async {
+      final done = Completer<void>();
+      window
+        ..pageDone = done.future
+        ..newer = windowOf([
+          message('s5', text: 'Stara 5', after: const Duration(days: -29)),
+          for (var i = 4; i >= 0; i--)
+            message(
+              's$i',
+              text: 'Stara $i',
+              after: Duration(days: -30, minutes: i),
+            ),
+        ], hasOlder: false);
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = _wide;
+      addTearDown(tester.view.reset);
+      await deps.start();
+      await tester.pumpWidget(
+        roomApp(
+          deps,
+          location: Routes.withMessage(Routes.room('r1'), 's2'),
+          router: (value) => router = value,
+        ),
+      );
+      // Wskaźnik doczytywania kręci się do końca strony, więc bez pumpAndSettle.
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(find.text('Stara 5'), findsOneWidget);
+      expect(window.calls.where((c) => c == 'newer'), hasLength(1));
+      done.complete();
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      // Dół okna nadal widać: kolejna strona.
+      expect(window.calls.where((c) => c == 'newer'), hasLength(2));
+    });
+
     testWidgets('w oknie menu wiadomości działa', (tester) async {
       await pump(tester, location: Routes.withMessage(Routes.room('r1'), 's2'));
       final gesture = await tester.startGesture(
@@ -332,6 +374,67 @@ void main() {
     expect(deps.threadData.calls, contains('older m5'));
     expect(onScreen(tester, 'Stara odpowiedź'), isTrue);
     expect(highlighted(tester, 'Stara odpowiedź'), isTrue);
+  });
+
+  group('przewijanie po skoku (NAP-13)', () {
+    setUp(() {
+      // Różne wysokości kafelków, jak w prawdziwej rozmowie.
+      deps = RoomPageDeps(
+        messages: [
+          for (final m in conversation(300))
+            m.copyWith(
+              text: [
+                m.text,
+                for (var i = 0; i < m.text.length % 7; i++) 'linia $i',
+              ].join('\n'),
+            ),
+        ],
+      );
+      deps.data.messages.hasOlder = false;
+      deps.operations.found['m100'] = message('m100');
+    });
+
+    Future<void> wheel(WidgetTester tester, double dy, int times) async {
+      final center = tester.getCenter(find.byType(CustomScrollView));
+      for (var i = 0; i < times; i++) {
+        tester.binding.handlePointerEvent(
+          PointerScrollEvent(position: center, scrollDelta: Offset(0, dy)),
+        );
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('szybkie kółko w górę i w dół dochodzi do końców osi', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        location: Routes.withMessage(Routes.room('r1'), 'm100'),
+      );
+      expect(onScreen(tester, 'Wiadomość 100'), isTrue);
+      await wheel(tester, 2000, 40);
+      expect(onScreen(tester, 'Wiadomość 299'), isTrue);
+      expect(recent, findsNothing);
+      await wheel(tester, -2000, 40);
+      expect(onScreen(tester, 'Wiadomość 0'), isTrue);
+      expect(find.text('Początek rozmowy'), findsOneWidget);
+    });
+
+    testWidgets('„Przejdź do najnowszych” po skoku i przewinięciu: sam dół', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        location: Routes.withMessage(Routes.room('r1'), 'm100'),
+      );
+      await wheel(tester, -2000, 40);
+      expect(onScreen(tester, 'Wiadomość 0'), isTrue);
+      await tester.tap(recent);
+      await tester.pumpAndSettle();
+      expect(onScreen(tester, 'Wiadomość 299'), isTrue);
+      expect(recent, findsNothing);
+    });
   });
 
   testWidgets('tekst powiększony dwukrotnie: cel na ekranie', (tester) async {

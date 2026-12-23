@@ -1,9 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutchat/src/media/server_image.dart';
 import 'package:flutchat/src/room/content/file_card.dart';
+import 'package:flutchat/src/room/content/file_download.dart';
 import 'package:flutchat/src/room/content/image_attachment.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -21,6 +24,9 @@ class _FakePicker extends FilePickerPlatform {
   /// Gdy ustawione, zapis czeka na nie przed czytaniem treści.
   Completer<void>? gate;
   bool cancelDialog = false;
+
+  /// Nazwa, którą użytkownik wpisał w oknie zapisu zamiast proponowanej.
+  String? renameTo;
 
   @override
   bool get supportsSaveFileFromStream => true;
@@ -44,8 +50,9 @@ class _FakePicker extends FilePickerPlatform {
       bytes.addAll(chunk);
       await gate?.future;
     }
-    saved[fileName] = bytes;
-    return Uri.file('/pobrane/$fileName');
+    final name = renameTo ?? fileName;
+    saved[name] = bytes;
+    return Uri.file('/pobrane/$name');
   }
 }
 
@@ -165,6 +172,53 @@ void main() {
       expect(find.text('Nie udało się wczytać obrazu.'), findsNothing);
       expect(requests(), before + 1);
       expect(tester.getSize(box), const Size(64, 48));
+    });
+
+    testWidgets('SVG rysuje się, a niebezpieczne SVG to plik bez podglądu', (
+      tester,
+    ) async {
+      const svg =
+          '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="48"> '
+          '<rect width="64" height="48" fill="#f00"/>';
+      h.media
+        ..serve(
+          _server.resolve('/file-upload/F1/dobry.svg'),
+          FakeMedia(utf8.encode('$svg</svg>'), contentType: 'image/svg+xml'),
+        )
+        ..serve(
+          _server.resolve('/file-upload/F1/zly.svg'),
+          FakeMedia(
+            utf8.encode('$svg<image href="https://example.com/x.png"/></svg>'),
+            contentType: 'image/svg+xml',
+          ),
+        );
+      // Rysowanie SVG kończy się w prawdziwym czasie, także gdy zaczęło się przy budowie.
+      await tester.runAsync(() async {
+        await h.pump(
+          tester,
+          message(
+            attachments: [
+              imageAttachment(name: 'dobry.svg'),
+              imageAttachment(name: 'zly.svg'),
+            ],
+          ),
+        );
+        for (var i = 0; i < 50; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+          await tester.pump();
+        }
+      });
+      await tester.pumpAndSettle();
+
+      expect(find.text('Nie udało się wczytać obrazu.'), findsNothing);
+      expect(find.text('Wczytaj ponownie'), findsNothing);
+      // Nazwa w nagłówku załącznika i w miejscu obrazu.
+      expect(find.text('zly.svg'), findsNWidgets(2));
+      expect(find.text('Podgląd niedostępny'), findsOneWidget);
+      final painted = tester
+          .widgetList<RawImage>(find.byType(RawImage))
+          .where((image) => image.image != null);
+      expect(painted, hasLength(1));
     });
 
     testWidgets('czytnik ekranu czyta opis obrazu', (tester) async {
@@ -431,6 +485,129 @@ void main() {
       expect(find.text('Zapisano'), findsOneWidget);
     });
 
+    group('po zapisie', () {
+      final launched = <String>[];
+      var opens = true;
+
+      setUp(() {
+        launched.clear();
+        opens = true;
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(
+              const MethodChannel('plugins.flutter.io/url_launcher'),
+              (call) async {
+                launched.add((call.arguments as Map)['url'] as String);
+                return opens;
+              },
+            );
+      });
+      tearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(
+              const MethodChannel('plugins.flutter.io/url_launcher'),
+              null,
+            ),
+      );
+
+      Future<void> download(WidgetTester tester, {String? name}) async {
+        final m = fixtureMessage('att-file');
+        final attachment = m.attachments.single;
+        h.media.serve(
+          _server.resolve(attachment.titleLink!),
+          FakeMedia(List.filled(14, 65)),
+        );
+        await h.pump(
+          tester,
+          m.copyWith(
+            attachments: [attachment.copyWith(title: name ?? attachment.title)],
+          ),
+        );
+        await tester.tap(find.bySemanticsLabel('Pobierz'));
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('na komputerze: otwórz plik i pokaż w folderze', (
+        tester,
+      ) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        await download(tester);
+        expect(find.text('Zapisano'), findsOneWidget);
+        expect(find.bySemanticsLabel('Pobierz'), findsNothing);
+
+        await tester.tap(find.bySemanticsLabel('Otwórz plik'));
+        await tester.pump();
+        await tester.tap(find.bySemanticsLabel('Pokaż w folderze'));
+        await tester.pump();
+        expect(launched, ['file:///pobrane/notatka.txt', 'file:///pobrane/']);
+        debugDefaultTargetPlatformOverride = null;
+      });
+
+      testWidgets('na telefonie tylko otwórz; błąd otwarcia widać', (
+        tester,
+      ) async {
+        opens = false;
+        await download(tester);
+        expect(find.bySemanticsLabel('Pokaż w folderze'), findsNothing);
+        await tester.tap(find.bySemanticsLabel('Otwórz plik'));
+        await tester.pumpAndSettle();
+        expect(launched, ['file:///pobrane/notatka.txt']);
+        expect(find.text('Nie udało się otworzyć pliku.'), findsOneWidget);
+      });
+
+      testWidgets('program: bez „Otwórz”, tylko folder i ostrzeżenie', (
+        tester,
+      ) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        await download(tester, name: 'instalator.EXE');
+        expect(find.bySemanticsLabel('Otwórz plik'), findsNothing);
+        expect(find.bySemanticsLabel('Pokaż w folderze'), findsOneWidget);
+        expect(
+          find.text('Zapisano. To program, uruchamiaj ostrożnie.'),
+          findsOneWidget,
+        );
+        debugDefaultTargetPlatformOverride = null;
+      });
+
+      // Windows zapisuje „a.exe.” i „a.exe ” jako „a.exe”.
+      for (final name in ['instalator.exe.', 'instalator.exe ', 'a.Exe. .']) {
+        testWidgets('program mimo końcowej kropki albo spacji: „$name”', (
+          tester,
+        ) async {
+          debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+          addTearDown(() => debugDefaultTargetPlatformOverride = null);
+          await download(tester, name: name);
+          expect(find.bySemanticsLabel('Otwórz plik'), findsNothing);
+          expect(
+            find.text('Zapisano. To program, uruchamiaj ostrożnie.'),
+            findsOneWidget,
+          );
+          debugDefaultTargetPlatformOverride = null;
+        });
+      }
+
+      testWidgets('liczy się nazwa zapisanego pliku, nie tylko załącznika', (
+        tester,
+      ) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        picker.renameTo = 'notatka.bat';
+        await download(tester);
+        expect(find.bySemanticsLabel('Otwórz plik'), findsNothing);
+        expect(find.bySemanticsLabel('Pokaż w folderze'), findsOneWidget);
+        debugDefaultTargetPlatformOverride = null;
+      });
+
+      test('typowe programy systemów', () {
+        for (final name in ['a.pif', 'a.scf', 'a.msc', 'a.chm', 'a.jnlp']) {
+          expect(isProgramFile(name), isTrue, reason: name);
+        }
+        expect(isProgramFile('raport.pdf'), isFalse);
+        expect(isProgramFile('bez rozszerzenia'), isFalse);
+      });
+    });
+
     testWidgets('przerwanie pobierania nie zapisuje pliku', (tester) async {
       final m = fixtureMessage('att-file');
       h.media
@@ -629,6 +806,47 @@ void main() {
 
       await tester.tap(find.text('Build #42 failed'));
       expect(h.calls, ['link https://example.com/build/42']);
+    });
+
+    testWidgets('pola w markdownie, pole bez wartości zwykłym tekstem', (
+      tester,
+    ) async {
+      await h.pump(
+        tester,
+        message(
+          attachments: [
+            const Attachment(
+              fields: [
+                {'title': 'Stan *ważny*', 'value': '*gotowe* i `kod`\n~stare~'},
+                {'title': 'Sam *tytuł*'},
+              ],
+            ),
+          ],
+        ),
+      );
+
+      final text = allText(tester);
+      expect(text, contains('Stan ważny'));
+      expect(text, isNot(contains('*gotowe*')));
+      expect(text, isNot(contains('`')));
+      expect(text, isNot(contains('~')));
+      // Każdy wiersz wartości osobno, jak w oryginale; kod w osobnym kafelku.
+      expect(text, contains('kod\nstare'));
+      expect(text, contains('Sam *tytuł*'));
+      bool bold(String word) =>
+          tester.widgetList<RichText>(find.byType(RichText)).any((w) {
+            var found = false;
+            w.text.visitChildren((span) {
+              if (span is TextSpan &&
+                  span.text == word &&
+                  (span.style?.fontWeight?.value ?? 0) >= 600) {
+                found = true;
+              }
+              return !found;
+            });
+            return found;
+          });
+      expect(bold('gotowe'), isTrue);
     });
 
     testWidgets('collapsed: najpierw sam tytuł', (tester) async {

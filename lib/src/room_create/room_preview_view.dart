@@ -5,6 +5,8 @@ import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/room/content/message_parts.dart';
 import 'package:flutchat/src/room/room_scope.dart';
 import 'package:flutchat/src/room/text/texts.dart';
+import 'package:flutchat/src/room/timeline.dart';
+import 'package:flutchat/src/room/timeline_tiles.dart';
 import 'package:flutchat/src/room_create/room_preview_cubit.dart';
 import 'package:flutchat/src/session/account.dart';
 import 'package:flutchat/src/teams/team_parent_link.dart';
@@ -127,13 +129,13 @@ class _RoomPreviewState extends State<RoomPreview> {
       return notice(l10n.roomJoinNoPreview);
     }
     if (state.messages.isEmpty) return notice(l10n.roomJoinEmpty);
-    final messages = state.messages;
+    final items = buildTimeline(state.messages, toLocal: _scope.toLocal);
     return ListView.builder(
       reverse: true,
       padding: EdgeInsets.symmetric(vertical: m.spacing(8)),
-      itemCount: messages.length + (state.hasOlder ? 1 : 0),
+      itemCount: items.length + (state.hasOlder ? 1 : 0),
       itemBuilder: (context, index) {
-        if (index == messages.length) {
+        if (index == items.length) {
           return Center(
             child: Padding(
               padding: EdgeInsets.all(m.spacing(8)),
@@ -148,7 +150,15 @@ class _RoomPreviewState extends State<RoomPreview> {
             ),
           );
         }
-        return _PreviewMessage(message: messages[index], scope: _scope);
+        return switch (items[index]) {
+          DaySeparator(:final day) => DayEntry(day: day),
+          MessageItem(:final message) ||
+          SystemMessageItem(:final message) ||
+          EphemeralItem(
+            :final message,
+          ) => _PreviewMessage(message: message, scope: _scope),
+          UnreadSeparator() => const SizedBox.shrink(),
+        };
       },
     );
   }

@@ -5,6 +5,7 @@ import 'package:flutchat/src/emoji/emoji_catalog.dart';
 import 'package:flutchat/src/emoji/emoji_catalog_cubit.dart';
 import 'package:flutchat/src/message_lists/message_list_cubit.dart';
 import 'package:flutchat/src/room/content/content_env.dart';
+import 'package:flutchat/src/room/room_scope.dart';
 import 'package:flutchat/src/room/text/date_texts.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
@@ -116,12 +117,13 @@ Widget? messageThread(Message message, ContentEnv env) =>
     ? null
     : _ThreadSummary(message: message, env: env);
 
-/// Liczba z czasem ostatniej aktywności (jak na liście pokoi).
-String _withTime(AppLocalizations l10n, String text, DateTime? at) => at == null
+/// Liczba z czasem ostatniej aktywności (jak na liście pokoi); „Wczoraj” zmienia się
+/// samo po północy.
+String _withTime(BuildContext context, String text, DateTime? at) => at == null
     ? text
-    : l10n.contentWithTime(
+    : context.l10n.contentWithTime(
         text,
-        roomListTimeText(l10n, at, now: DateTime.now()),
+        roomListTimeText(context.l10n, at, now: RoomScope.today(context)),
       );
 
 class _ThreadSummary extends StatelessWidget {
@@ -139,7 +141,7 @@ class _ThreadSummary extends StatelessWidget {
       openLabel: l10n.contentViewThread,
       onOpen: open == null ? null : () => open(message.id),
       repliesLabel: _withTime(
-        l10n,
+        context,
         l10n.contentThreadReplies(message.threadCount),
         message.threadLastReplyAt,
       ),
@@ -197,7 +199,7 @@ class _DiscussionTile extends StatelessWidget {
             Flexible(
               child: Text(
                 _withTime(
-                  l10n,
+                  context,
                   l10n.contentDiscussionMessages(data.messageCount),
                   data.lastMessageAt,
                 ),

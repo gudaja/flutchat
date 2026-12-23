@@ -26,6 +26,10 @@ class FakeMessageWindow implements MessageWindow {
   MessageWindowSnapshot? older;
   MessageWindowSnapshot? newer;
 
+  /// Strona kończy się dopiero po nim, choć jej wiadomości są już w migawce (jak w bazie,
+  /// która zapisuje stronę przed resztą pracy).
+  Future<void>? pageDone;
+
   void set(MessageWindowSnapshot snapshot) {
     _snapshot = snapshot;
     _changes.add(snapshot);
@@ -50,6 +54,7 @@ class FakeMessageWindow implements MessageWindow {
     calls.add('newer');
     final next = newer;
     if (next != null) set(next);
+    await pageDone;
     return next != null;
   }
 

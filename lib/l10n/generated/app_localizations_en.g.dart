@@ -1887,13 +1887,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String get contentDownloadDone => 'Saved';
 
   @override
+  String get contentDownloadDoneProgram =>
+      'Saved. This is a program, run it with care.';
+
+  @override
   String get contentDownloadFailed => 'Couldn\'t download the file.';
+
+  @override
+  String get contentFileOpen => 'Open file';
+
+  @override
+  String get contentFileShowInFolder => 'Show in folder';
+
+  @override
+  String get contentFileOpenFailed => 'Couldn\'t open the file.';
 
   @override
   String get contentImageFailed => 'Couldn\'t load the image.';
 
   @override
   String get contentImageRetry => 'Reload';
+
+  @override
+  String get contentImageUnsupported => 'Preview unavailable';
 
   @override
   String get contentCollapse => 'Collapse';
@@ -2149,6 +2165,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mediaFailed => 'Couldn\'t play the file.';
+
+  @override
+  String get mediaFullScreen => 'Full screen';
+
+  @override
+  String get mediaExitFullScreen => 'Exit full screen';
 
   @override
   String typingOne(String name) {

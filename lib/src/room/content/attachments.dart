@@ -9,6 +9,7 @@ import 'package:flutchat/src/room/content/file_download.dart';
 import 'package:flutchat/src/room/content/image_attachment.dart';
 import 'package:flutchat/src/room/content/media_player.dart';
 import 'package:flutchat/src/room/content/uikit_content.dart';
+import 'package:flutchat/src/room/room_scope.dart';
 import 'package:flutchat/src/room/text/date_texts.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/md.dart';
@@ -393,7 +394,11 @@ class _Quote extends StatelessWidget {
                   builder: (context, state) => Text(
                     ts == null
                         ? l10n.contentGoToMessage
-                        : roomListTimeText(l10n, ts, now: DateTime.now()),
+                        : roomListTimeText(
+                            l10n,
+                            ts,
+                            now: RoomScope.today(context),
+                          ),
                     style: t.c1.copyWith(
                       color: link == null ? c.fontSecondaryInfo : c.fontInfo,
                       decoration: state.hovered || state.focused
@@ -611,13 +616,31 @@ class _Fields extends StatelessWidget {
     final c = RcColors.of(context);
     final m = RcMetrics.of(context);
     final t = RcTypography.of(context);
+    final options = env.account.markdown.options;
+    // Jak w oryginale: tytuł i wartość w markdownie, a pole bez wartości zwykłym tekstem.
+    // Treść ma własny styl bazowy, więc pogrubienie tytułu idzie przez drzewo.
     Widget field(_Field f) => Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (f.title.isNotEmpty)
-          Text(f.title, style: t.p2b.copyWith(color: c.fontTitlesLabels)),
-        ContentBody(blocks: textBlocks(f.value), env: env),
+        if (f.title.isNotEmpty && f.value.isEmpty)
+          Text(f.title, style: t.p2b.copyWith(color: c.fontTitlesLabels))
+        else if (f.title.isNotEmpty)
+          ContentBody(
+            blocks: [
+              for (final block in markdownBlocks(f.title, options: options))
+                if (block is MdParagraph)
+                  MdParagraph([MdBold(block.children)])
+                else
+                  block,
+            ],
+            env: env,
+          ),
+        if (f.value.isNotEmpty)
+          ContentBody(
+            blocks: markdownBlocks(f.value, options: options),
+            env: env,
+          ),
       ],
     );
     final rows = <Widget>[];

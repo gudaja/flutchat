@@ -127,12 +127,21 @@ class FakeClock implements RoomClock {
     _now = target;
     _timers.removeWhere((t) => !t.isActive);
   }
+
+  /// Uśpienie komputera: zegar ścienny idzie naprzód, a liczniki (czas monotoniczny)
+  /// stoją, więc wszystkie spóźniają się o [duration].
+  void sleep(Duration duration) {
+    _now = _now.add(duration);
+    for (final timer in _timers) {
+      timer.due = timer.due.add(duration);
+    }
+  }
 }
 
 class _FakeTimer implements Timer {
   _FakeTimer(this.due, this._callback);
 
-  final DateTime due;
+  DateTime due;
   final void Function() _callback;
   bool _active = true;
 

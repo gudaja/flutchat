@@ -1905,13 +1905,29 @@ class AppLocalizationsPl extends AppLocalizations {
   String get contentDownloadDone => 'Zapisano';
 
   @override
+  String get contentDownloadDoneProgram =>
+      'Zapisano. To program, uruchamiaj ostrożnie.';
+
+  @override
   String get contentDownloadFailed => 'Nie udało się pobrać pliku.';
+
+  @override
+  String get contentFileOpen => 'Otwórz plik';
+
+  @override
+  String get contentFileShowInFolder => 'Pokaż w folderze';
+
+  @override
+  String get contentFileOpenFailed => 'Nie udało się otworzyć pliku.';
 
   @override
   String get contentImageFailed => 'Nie udało się wczytać obrazu.';
 
   @override
   String get contentImageRetry => 'Wczytaj ponownie';
+
+  @override
+  String get contentImageUnsupported => 'Podgląd niedostępny';
 
   @override
   String get contentCollapse => 'Zwiń';
@@ -2173,6 +2189,12 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get mediaFailed => 'Nie udało się odtworzyć pliku.';
+
+  @override
+  String get mediaFullScreen => 'Pełny ekran';
+
+  @override
+  String get mediaExitFullScreen => 'Zamknij pełny ekran';
 
   @override
   String typingOne(String name) {

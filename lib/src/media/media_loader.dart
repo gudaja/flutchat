@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutchat/src/media/media_cache.dart';
+import 'package:flutchat/src/media/svg_raster.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_e2ee/rc_e2ee.dart';
 import 'package:rc_rest/rc_rest.dart';
@@ -15,7 +16,7 @@ final class AvatarPhotoMissing implements Exception {
   String toString() => 'AvatarPhotoMissing';
 }
 
-/// Obraz w formacie, którego nie da się zdekodować jako bitmapy (np. SVG).
+/// Obraz w formacie, którego nie da się pokazać (np. niebezpieczne albo uszkodzone SVG).
 final class UnsupportedImageFormat implements Exception {
   const UnsupportedImageFormat(this.contentType);
 
@@ -45,7 +46,10 @@ final class LoadedMedia {
   final Uint8List bytes;
   final String? contentType;
 
-  bool get isSvg => contentType == 'image/svg+xml';
+  /// SVG także pod innym typem niż obrazowy (np. `text/plain` z serwera plików).
+  bool get isSvg =>
+      contentType == 'image/svg+xml' ||
+      (!(contentType?.startsWith('image/') ?? false) && looksLikeSvg(bytes));
 }
 
 /// Pobiera obrazy (awatary, załączniki, emoji) przez [RcMediaClient] z pamięcią podręczną konta.

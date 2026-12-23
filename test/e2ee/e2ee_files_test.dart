@@ -112,7 +112,11 @@ final class _FakePlayback implements MediaPlayback {
   ValueListenable<PlaybackStatus> get status => _status;
 
   @override
-  Future<void> open(Uri url, {Map<String, String> headers = const {}}) async {
+  Future<void> open(
+    Uri url, {
+    Map<String, String> headers = const {},
+    bool play = true,
+  }) async {
     opened.add(url);
     _status.value = const PlaybackStatus(playing: true);
   }

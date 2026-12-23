@@ -25,10 +25,14 @@ final class _FakePlayback implements MediaPlayback {
   ValueListenable<PlaybackStatus> get status => _status;
 
   @override
-  Future<void> open(Uri url, {Map<String, String> headers = const {}}) async {
+  Future<void> open(
+    Uri url, {
+    Map<String, String> headers = const {},
+    bool play = true,
+  }) async {
     this.headers = headers;
-    log.add('open ${url.path}');
-    set(const PlaybackStatus(playing: true, duration: Duration(seconds: 90)));
+    log.add('open ${url.path}${play ? '' : ' (pierwsza klatka)'}');
+    set(PlaybackStatus(playing: play, duration: const Duration(seconds: 90)));
   }
 
   @override
@@ -155,6 +159,17 @@ void main() {
     expect(players.single.headers, isEmpty);
   });
 
+  testWidgets('sprawdzenie adresu nie pobiera całego pliku', (tester) async {
+    // Strumień dio po anulowaniu subskrypcji czyta dalej, więc połączenie zamyka dopiero
+    // przerwanie żądania.
+    serve('a.ogg');
+    await h.pump(tester, message(attachments: [_audio('a.ogg')]));
+    await tester.tap(play('a.ogg'));
+    await tester.pump();
+    expect(log, ['open /file-upload/Aa.ogg/a.ogg']);
+    expect(h.media.cancels.single?.isCancelled, isTrue);
+  });
+
   testWidgets('plik niedostępny: odtwarzacz bez ciasteczka', (tester) async {
     await h.pump(tester, message(attachments: [_audio('a.ogg')]));
     await tester.tap(play('a.ogg'));
@@ -244,6 +259,93 @@ void main() {
     await tester.pump();
     expect(players.single.isVideo, isTrue);
     expect(find.byKey(const Key('obraz')), findsOneWidget);
+  });
+
+  testWidgets('wideo pokazuje pierwszą klatkę, gdy kafelek stoi na ekranie', (
+    tester,
+  ) async {
+    await h.pump(tester, message(attachments: [_video('f.mp4')]));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump();
+    expect(log, ['open /file-upload/Vf.mp4/f.mp4 (pierwsza klatka)']);
+    expect(find.byKey(const Key('obraz')), findsOneWidget);
+    expect(play('f.mp4'), findsOneWidget);
+
+    await tester.tap(play('f.mp4'));
+    await tester.pump();
+    expect(log.last, 'play');
+    expect(find.bySemanticsLabel('Wstrzymaj f.mp4'), findsOneWidget);
+  });
+
+  testWidgets('wideo na pełnym ekranie: klawisze i powrót', (tester) async {
+    await h.pump(tester, message(attachments: [_video('f.mp4')]));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump();
+
+    await tester.tap(find.bySemanticsLabel('Pełny ekran'));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Zamknij pełny ekran'), findsOneWidget);
+    // Ten sam odtwarzacz: obraz w wiadomości i na pełnym ekranie.
+    expect(players, hasLength(1));
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);
+    await tester.pump();
+    expect(log.last, 'play');
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump();
+    expect(log.last, 'seek 5');
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+    await tester.pump();
+    expect(log.last, 'pause');
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Zamknij pełny ekran'), findsNothing);
+    // Po kliknięciu myszą fokus wraca na przycisk, a nie na inną wiadomość osi.
+    expect(
+      FocusManager.instance.primaryFocus?.context
+          ?.findAncestorWidgetOfExactType<RcIconButton>()
+          ?.semanticLabel,
+      'Pełny ekran',
+    );
+  });
+
+  testWidgets('klawisze w odtwarzaczu: K, strzałki, F', (tester) async {
+    await h.pump(tester, message(attachments: [_video('f.mp4')]));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump();
+    for (var i = 0; i < 8; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      if (FocusManager.instance.primaryFocus?.context
+              ?.findAncestorWidgetOfExactType<RcIconButton>()
+              ?.semanticLabel ==
+          'Odtwórz f.mp4') {
+        break;
+      }
+    }
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+    await tester.pump();
+    expect(log.last, 'play');
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump();
+    expect(log.last, 'seek 5');
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pump();
+    expect(log.last, 'seek 0');
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Zamknij pełny ekran'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Zamknij pełny ekran'), findsNothing);
+    // Fokus wraca tam, gdzie był przed pełnym ekranem.
+    expect(
+      FocusManager.instance.primaryFocus?.context
+          ?.findAncestorWidgetOfExactType<RcIconButton>()
+          ?.semanticLabel,
+      'Wstrzymaj f.mp4',
+    );
   });
 
   for (final (scale, width) in [(1.0, 320.0), (1.5, 320.0), (2.0, 320.0)]) {

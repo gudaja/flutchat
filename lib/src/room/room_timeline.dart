@@ -11,6 +11,7 @@ import 'package:flutchat/src/room/room_cubit.dart';
 import 'package:flutchat/src/room/room_scope.dart';
 import 'package:flutchat/src/room/text/message_texts.dart';
 import 'package:flutchat/src/room/timeline.dart';
+import 'package:flutchat/src/room/timeline_keyboard.dart';
 import 'package:flutchat/src/room/timeline_tiles.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/semantics.dart';
@@ -47,7 +48,10 @@ class RoomTimeline extends StatefulWidget {
 }
 
 class _RoomTimelineState extends State<RoomTimeline> {
-  static const _centerKey = ValueKey('oś-kotwica');
+  /// Rośnie przy przestawieniu kotwicy w inne miejsce osi (skok do wiadomości, na dół, okno
+  /// historii): obie listy powstają wtedy od nowa. Inaczej zachowałyby położenia kafelków
+  /// sprzed przestawienia i szybkie przewijanie zatrzymywało się na starych granicach.
+  int _generation = 0;
 
   late final RoomCubit _room = context.read<RoomCubit>();
   late final JumpCubit _jump = context.read<JumpCubit>();
@@ -83,6 +87,11 @@ class _RoomTimelineState extends State<RoomTimeline> {
   /// Lista zmieniła się w trakcie doczytywania starszych.
   bool _grewWhileLoading = false;
 
+  /// Okno skoku dostało wiadomości przed końcem doczytywania strony: sprawdzenie krawędzi
+  /// trafiło wtedy na trwające doczytywanie, więc po nim trzeba je powtórzyć (kółko przy
+  /// krawędzi nie przewija, więc samo by go nie wywołało).
+  bool _windowGrew = false;
+
   bool _atBottom = true;
   bool _onTop = true;
   bool _appActive = true;
@@ -90,7 +99,23 @@ class _RoomTimelineState extends State<RoomTimeline> {
 
   final _toAnnounce = <Message>[];
   Timer? _announceTimer;
-  Timer? _midnight;
+
+  late final _keyboard = TimelineKeyboard(onMove: _move);
+
+  /// Przystanek Tab osi: przekazuje fokus na zapamiętaną albo najnowszą widoczną wiadomość.
+  final _entryNode = FocusNode(debugLabel: 'Oś rozmowy');
+
+  /// Przodek węzłów kafelków: czy fokus był na wiadomości.
+  final _area = FocusNode(
+    debugLabel: 'Wiadomości osi',
+    canRequestFocus: false,
+    skipTraversal: true,
+  );
+
+  /// Ostatni fokus poza przystankiem osi: Shift+Tab z wiadomości przechodzi przez przystanek
+  /// dalej wstecz, a nie z powrotem na wiadomość.
+  FocusNode? _lastFocus;
+  final _listKey = GlobalKey();
 
   @override
   void initState() {
@@ -103,6 +128,7 @@ class _RoomTimelineState extends State<RoomTimeline> {
         _reportVisibility();
       },
     );
+    FocusManager.instance.addListener(_onPrimaryFocus);
     _roomItems = _room.state.items;
     _ephemeralCount = widget.commands?.state.ephemeral.length ?? 0;
     _setItems(_merged());
@@ -124,40 +150,97 @@ class _RoomTimelineState extends State<RoomTimeline> {
       _onTop = onTop;
       _reportVisibility();
     }
-    if (_midnight == null) _scheduleMidnight();
-  }
-
-  /// O północy „Dzisiaj” w separatorach dnia staje się „Wczoraj”: kafelki separatorów
-  /// budują się wtedy od nowa.
-  void _scheduleMidnight() {
-    final scope = context.getInheritedWidgetOfExactType<RoomScope>()!.data;
-    final wall = scope.toLocal(scope.clock.now());
-    // Czas ścienny jako UTC: odstęp do północy w strefie liczenia dni.
-    final now = DateTime.utc(
-      wall.year,
-      wall.month,
-      wall.day,
-      wall.hour,
-      wall.minute,
-      wall.second,
-      wall.millisecond,
-      wall.microsecond,
-    );
-    final midnight = DateTime.utc(wall.year, wall.month, wall.day + 1);
-    _midnight = scope.clock.timer(midnight.difference(now), () {
-      if (!mounted) return;
-      setState(() => _entries.removeWhere((_, e) => e.$1 is DaySeparator));
-      _scheduleMidnight();
-    });
   }
 
   @override
   void dispose() {
-    _midnight?.cancel();
+    FocusManager.instance.removeListener(_onPrimaryFocus);
+    _entryNode.dispose();
+    _area.dispose();
     _announceTimer?.cancel();
     _lifecycle.dispose();
     _scroll.dispose();
     super.dispose();
+  }
+
+  void _onPrimaryFocus() {
+    final focus = FocusManager.instance.primaryFocus;
+    if (focus != _entryNode) _lastFocus = focus;
+  }
+
+  void _onEntryFocus(bool focused) {
+    if (!focused) return;
+    final last = _lastFocus;
+    if (last != null && last.ancestors.contains(_area)) {
+      _entryNode.previousFocus();
+      return;
+    }
+    final target = _entryTarget();
+    if (target != null) _focusItem(target);
+  }
+
+  /// Ostatnia wiadomość z fokusem, gdy jest na ekranie, inaczej najnowsza widoczna.
+  String? _entryTarget() {
+    final current = _keyboard.current;
+    if (current != null && _onScreen(current)) return current;
+    for (final item in _items) {
+      if (_isMessage(item) && _onScreen(item.key)) return item.key;
+    }
+    return _items.where(_isMessage).firstOrNull?.key;
+  }
+
+  static bool _isMessage(TimelineItem item) =>
+      item is MessageItem || item is SystemMessageItem || item is EphemeralItem;
+
+  bool _onScreen(String id) {
+    final box = _keyboard.nodeOf(id)?.context?.findRenderObject();
+    final view = _listKey.currentContext?.findRenderObject();
+    if (box is! RenderBox || view is! RenderBox || !box.attached) return false;
+    Rect global(RenderBox b) =>
+        MatrixUtils.transformRect(b.getTransformTo(null), Offset.zero & b.size);
+    return global(box).overlaps(global(view));
+  }
+
+  void _move(String from, TimelineMove move) {
+    final ids = [
+      for (final item in _items)
+        if (_isMessage(item)) item.key,
+    ];
+    final i = ids.indexOf(from);
+    if (i < 0) return;
+    final target = switch (move) {
+      TimelineMove.older => i + 1 < ids.length ? ids[i + 1] : null,
+      TimelineMove.newer => i > 0 ? ids[i - 1] : null,
+      TimelineMove.oldest => ids.last,
+      TimelineMove.newest => ids.first,
+    };
+    if (target != null && target != from) _focusItem(target);
+  }
+
+  /// Fokus na wiadomości [id], przewiniętej do widoku; kafelek spoza listy powstaje po
+  /// przestawieniu kotwicy i dostaje fokus, gdy się zbuduje.
+  void _focusItem(String id) {
+    _keyboard.current = id;
+    final context = _keyboard.nodeOf(id)?.context;
+    if (context != null) {
+      _keyboard.nodeOf(id)!.requestFocus();
+      // Cała wiadomość w widoku, a za wysoka od góry.
+      Scrollable.ensureVisible(
+        context,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+      );
+      Scrollable.ensureVisible(
+        context,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      );
+      return;
+    }
+    _keyboard.pending = id;
+    if (id == _items.firstOrNull?.key && !_inWindow) {
+      _jumpToRecent();
+    } else {
+      _centerOn(id);
+    }
   }
 
   List<TimelineItem> _merged() =>
@@ -231,6 +314,7 @@ class _RoomTimelineState extends State<RoomTimeline> {
         _setItems(items);
         if (!_indexes.containsKey(oldAnchor)) {
           _anchor = _nextKnown(previous, oldAnchor) ?? items.firstOrNull?.key;
+          _generation++;
         }
       });
       WidgetsBinding.instance.addPostFrameCallback((_) => _checkPosition());
@@ -263,6 +347,7 @@ class _RoomTimelineState extends State<RoomTimeline> {
         _newestAtJump = null;
       } else if (!_indexes.containsKey(oldAnchor)) {
         _anchor = _nextKnown(previous, oldAnchor) ?? items.firstOrNull?.key;
+        _generation++;
       }
     });
     if (follow) _jumpToEnd();
@@ -294,7 +379,10 @@ class _RoomTimelineState extends State<RoomTimeline> {
       unawaited(_jump.leave());
       return;
     }
-    setState(() => _anchor = _items.firstOrNull?.key);
+    setState(() {
+      _anchor = _items.firstOrNull?.key;
+      _generation++;
+    });
     _jumpToEnd();
     // Granice przewijania zmieniają się dopiero w układzie po skoku.
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkPosition());
@@ -310,16 +398,27 @@ class _RoomTimelineState extends State<RoomTimeline> {
     if (fresh && arrived) _jumpSerial = jump.serial;
     if (window != _inWindow) {
       _inWindow = window;
+      _generation++;
       // Okno połączone z osią: nowe są dopiero wiadomości nowsze od dzisiejszej osi.
       if (!window) _newestAtJump = _roomItems.firstOrNull?.key;
       _onItems(window ? jump.items : _merged());
     } else if (window && jump.items != _items) {
+      if (jump.loadingOlder || jump.loadingNewer) _windowGrew = true;
       _onItems(jump.items);
+    } else if (window &&
+        _windowGrew &&
+        !jump.loadingOlder &&
+        !jump.loadingNewer) {
+      _windowGrew = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _checkPosition());
     }
     if (!fresh || !arrived) return;
     _pendingCenter = null;
     if (jump.status == JumpStatus.idle) {
-      setState(() => _anchor = _items.firstOrNull?.key);
+      setState(() {
+        _anchor = _items.firstOrNull?.key;
+        _generation++;
+      });
       _jumpToEnd();
       WidgetsBinding.instance.addPostFrameCallback((_) => _checkPosition());
     } else if (jump.target case final target?) {
@@ -337,6 +436,7 @@ class _RoomTimelineState extends State<RoomTimeline> {
     _pendingCenter = null;
     setState(() {
       _anchor = key;
+      _generation++;
       // Bez wiadomości widocznych tylko dla mnie: zamknięta zniknęłaby razem z tą granicą.
       _newestAtJump = (_inWindow ? _items : _roomItems).firstOrNull?.key;
     });
@@ -401,7 +501,7 @@ class _RoomTimelineState extends State<RoomTimeline> {
     _announceTimer = null;
     if (!mounted || _toAnnounce.isEmpty) return;
     final l10n = context.l10n;
-    final scope = context.getInheritedWidgetOfExactType<RoomScope>()!.data;
+    final scope = RoomScope.read(context);
     final text = _toAnnounce.length == 1
         ? messageSemanticsLabel(
             l10n,
@@ -476,16 +576,19 @@ class _RoomTimelineState extends State<RoomTimeline> {
               .whereType<MessageItem>()
               .where((item) => item.message.author.id != _myId)
               .length;
+    final centerKey = ValueKey(('oś-kotwica', _generation));
     final list = NotificationListener<ScrollNotification>(
       onNotification: _onScroll,
       child: CustomScrollView(
+        key: _listKey,
         controller: _scroll,
         reverse: true,
-        center: _centerKey,
+        center: centerKey,
         slivers: [
           // Przed kotwicą listy są ułożone od niej w dół: pierwszy jest na samym dole.
           if (loadingNewer) const SliverToBoxAdapter(child: _WindowEdge()),
           SliverList(
+            key: ValueKey(('oś-nowsze', _generation)),
             delegate: SliverChildBuilderDelegate(
               (_, i) => _entry(items[anchor - 1 - i]),
               childCount: anchor,
@@ -496,7 +599,7 @@ class _RoomTimelineState extends State<RoomTimeline> {
             ),
           ),
           SliverList(
-            key: _centerKey,
+            key: centerKey,
             delegate: SliverChildBuilderDelegate(
               (_, i) => _entry(items[anchor + i]),
               childCount: items.length - anchor,
@@ -531,29 +634,50 @@ class _RoomTimelineState extends State<RoomTimeline> {
         editingId: editingId,
         menuId: _menuId,
         highlightedId: highlighted,
-        child: Stack(
-          children: [
-            // Pasek akcji kafelka (i podpowiedzi) w nakładce osi: przycięty do
-            // niej jak w oryginale, nie wchodzi na nagłówek ani pole.
-            Positioned.fill(child: Overlay.wrap(child: list)),
-            if (!_atBottom || _inWindow)
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: RcMetrics.of(context).spacing(8),
-                child: Center(
-                  child: RcButton(
-                    size: RcButtonSize.small,
-                    onPressed: _jumpToRecent,
-                    child: Text(
-                      unseen > 0
-                          ? context.l10n.roomNewMessagesCount(unseen)
-                          : context.l10n.roomJumpToRecent,
-                    ),
+        child: FocusTraversalGroup(
+          // Kolejność Tab: przystanek osi, wiadomość z fokusem (pozostałe są poza
+          // kolejnością) i „Przejdź do najnowszych”.
+          policy: WidgetOrderTraversalPolicy(),
+          child: Stack(
+            children: [
+              Focus(
+                focusNode: _entryNode,
+                skipTraversal: !items.any(_isMessage),
+                includeSemantics: false,
+                onFocusChange: _onEntryFocus,
+                child: const SizedBox.shrink(),
+              ),
+              // Pasek akcji kafelka (i podpowiedzi) w nakładce osi: przycięty do
+              // niej jak w oryginale, nie wchodzi na nagłówek ani pole.
+              Positioned.fill(
+                child: TimelineKeyboardScope(
+                  keyboard: _keyboard,
+                  child: Focus(
+                    focusNode: _area,
+                    includeSemantics: false,
+                    child: Overlay.wrap(child: list),
                   ),
                 ),
               ),
-          ],
+              if (!_atBottom || _inWindow)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: RcMetrics.of(context).spacing(8),
+                  child: Center(
+                    child: RcButton(
+                      size: RcButtonSize.small,
+                      onPressed: _jumpToRecent,
+                      child: Text(
+                        unseen > 0
+                            ? context.l10n.roomNewMessagesCount(unseen)
+                            : context.l10n.roomJumpToRecent,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

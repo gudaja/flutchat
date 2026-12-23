@@ -8,6 +8,7 @@ import 'package:flutchat/src/media/download.dart';
 import 'package:flutchat/src/media/media_cache.dart';
 import 'package:flutchat/src/media/media_loader.dart';
 import 'package:flutchat/src/media/server_image.dart';
+import 'package:flutchat/src/media/svg_raster.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/rc_core.dart';
@@ -307,6 +308,108 @@ void main() {
         ),
       );
       expect(painted.image, isNotNull);
+    });
+  });
+
+  group('SVG', () {
+    Uint8List svg(String body) => utf8.encode(
+      '<svg xmlns="http://www.w3.org/2000/svg" '
+      'xmlns:xlink="http://www.w3.org/1999/xlink" width="40" height="20">'
+      '$body</svg>',
+    );
+
+    test('bezpieczne przechodzi, niebezpieczne i za duże nie', () {
+      expect(
+        () => safeSvgText(
+          svg(
+            '<defs><linearGradient id="g"/></defs> '
+            '<rect width="40" height="20" fill="url(#g)"/><use href="#g"/> '
+            '<image href="data:image/png;base64,AAAA"/>',
+          ),
+        ),
+        returnsNormally,
+      );
+      for (final body in [
+        '<script>alert(1)</script>',
+        '<image href="https://example.com/a.png"/>',
+        '<image xlink:href="file:///etc/passwd"/>',
+        '<image href="data:image/svg+xml;base64,AAAA"/>',
+        '<rect style="fill: url(https://example.com/x)"/>',
+        '<foreignObject><p>html</p></foreignObject>',
+        '<a href="javascript:alert(1)"><rect/></a>',
+      ]) {
+        expect(
+          () => safeSvgText(svg(body)),
+          throwsA(isA<UnsupportedImageFormat>()),
+          reason: body,
+        );
+      }
+      expect(
+        () => safeSvgText(
+          utf8.encode(
+            '<?xml version="1.0"?><!DOCTYPE svg [<!ENTITY x "x">]><svg/>',
+          ),
+        ),
+        throwsA(isA<UnsupportedImageFormat>()),
+      );
+      expect(
+        () => safeSvgText(svg('<!--${'x' * maxSvgBytes}-->')),
+        throwsA(isA<UnsupportedImageFormat>()),
+      );
+    });
+
+    test('rozpoznane po treści, gdy serwer podał typ tekstowy', () {
+      expect(LoadedMedia(svg(''), contentType: 'text/plain').isSvg, isTrue);
+      expect(
+        LoadedMedia(utf8.encode('\uFEFF <?xml version="1.0"?>\n<svg/>')).isSvg,
+        isTrue,
+      );
+      expect(LoadedMedia(svg(''), contentType: 'image/png').isSvg, isFalse);
+      expect(LoadedMedia(tinyPng, contentType: 'text/plain').isSvg, isFalse);
+    });
+
+    testWidgets('bezpieczne rysuje się jako obraz, niebezpieczne daje błąd', (
+      tester,
+    ) async {
+      final good = urls.file('/file-upload/F/a.svg')!;
+      final bad = urls.file('/file-upload/F/b.svg')!;
+      client
+        ..serve(
+          good,
+          FakeMedia(
+            svg('<rect width="40" height="20"/>'),
+            contentType: 'text/plain',
+          ),
+        )
+        ..serve(
+          bad,
+          FakeMedia(
+            svg('<script>alert(1)</script>'),
+            contentType: 'image/svg+xml',
+          ),
+        );
+      Future<Object?> resolve(Uri url) {
+        final done = Completer<Object?>();
+        ServerImage(loader, url)
+            .resolve(ImageConfiguration.empty)
+            .addListener(
+              ImageStreamListener(
+                (image, _) => done.complete(image),
+                onError: (error, _) => done.complete(error),
+              ),
+            );
+        return done.future;
+      }
+
+      await tester.runAsync(() async {
+        final image = await resolve(good);
+        expect(image, isA<ImageInfo>());
+        // Proporcje z SVG, a rozmiar dość duży na podgląd.
+        final info = image! as ImageInfo;
+        expect(info.image.width, 2 * info.image.height);
+        expect(info.image.width, greaterThanOrEqualTo(512));
+        expect(await resolve(bad), isA<UnsupportedImageFormat>());
+      });
     });
   });
 
