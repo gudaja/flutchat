@@ -213,6 +213,9 @@ class EmptyMessageRepository implements MessageRepository {
 class FakeMessageOperations implements MessageOperations {
   final calls = <String>[];
 
+  /// Wywoływane w trakcie żądania „nieprzeczytane od tej”, np. by wysłać zdarzenie subskrypcji.
+  Future<void> Function()? onMarkUnread;
+
   @override
   Future<void> setPinned(String messageId, {required bool pinned}) async =>
       calls.add('pin $messageId $pinned');
@@ -222,8 +225,10 @@ class FakeMessageOperations implements MessageOperations {
       calls.add('star $messageId $starred');
 
   @override
-  Future<void> markUnreadFrom(String messageId) async =>
-      calls.add('unread $messageId');
+  Future<void> markUnreadFrom(String messageId) async {
+    calls.add('unread $messageId');
+    await onMarkUnread?.call();
+  }
 
   @override
   Future<void> report(String messageId, String description) async =>

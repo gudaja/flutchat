@@ -6,11 +6,13 @@ import 'package:intl/intl.dart';
 import 'package:rc_core/md.dart';
 import 'package:rc_core/rc_core.dart';
 
-/// Znacznik czasu z treści (`<t:…>`) jako tekst w języku i strefie czytelnika.
+/// Znacznik czasu z treści (`<t:…>`) jako tekst w języku i strefie czytelnika; format `R`
+/// względem [now] (domyślnie teraz).
 String timestampText(
   AppLocalizations l10n,
   MdTimestamp timestamp, {
   LocalTime toLocal = deviceLocalTime,
+  DateTime? now,
 }) {
   final locale = l10n.localeName;
   final wall = toLocal(timestamp.time);
@@ -21,10 +23,33 @@ String timestampText(
     MdTimestampFormat.longTime => DateFormat.jms(locale).format(wall),
     MdTimestampFormat.shortDate => DateFormat.yMd(locale).format(wall),
     MdTimestampFormat.longDate => DateFormat.yMMMMd(locale).format(wall),
-    MdTimestampFormat.shortDateTime ||
-    MdTimestampFormat.relative => both(DateFormat.yMMMMd(locale)),
+    MdTimestampFormat.shortDateTime => both(DateFormat.yMMMMd(locale)),
+    MdTimestampFormat.relative => relativeTimeText(
+      l10n,
+      timestamp.time,
+      now ?? DateTime.now(),
+    ),
     MdTimestampFormat.longDateTime => both(DateFormat.yMMMMEEEEd(locale)),
   };
+}
+
+/// Odległość [time] od [now] w największej pełnej jednostce, jak „2 godziny temu”
+/// albo „za 3 dni” w oryginale.
+String relativeTimeText(AppLocalizations l10n, DateTime time, DateTime now) {
+  final distance = time.difference(now);
+  final span = distance.abs();
+  final days = span.inDays;
+  final text = switch (span) {
+    _ when days >= 365 => l10n.relativeTimeYears(days ~/ 365),
+    _ when days >= 30 => l10n.relativeTimeMonths(days ~/ 30),
+    _ when days >= 1 => l10n.relativeTimeDays(days),
+    _ when span.inHours >= 1 => l10n.relativeTimeHours(span.inHours),
+    _ when span.inMinutes >= 1 => l10n.relativeTimeMinutes(span.inMinutes),
+    _ => l10n.relativeTimeSeconds(span.inSeconds),
+  };
+  return distance.isNegative
+      ? l10n.relativeTimeAgo(text)
+      : l10n.relativeTimeIn(text);
 }
 
 /// Treść zwykłej wiadomości jednym wierszem, bez składni (przez [plainText] z `rc_core`);

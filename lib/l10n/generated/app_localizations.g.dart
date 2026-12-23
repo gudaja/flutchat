@@ -1817,6 +1817,54 @@ abstract class AppLocalizations {
   /// **'{edited} przez {user}'**
   String messageEditedBy(String edited, String user);
 
+  /// No description provided for @relativeTimeAgo.
+  ///
+  /// In pl, this message translates to:
+  /// **'{time} temu'**
+  String relativeTimeAgo(String time);
+
+  /// No description provided for @relativeTimeIn.
+  ///
+  /// In pl, this message translates to:
+  /// **'za {time}'**
+  String relativeTimeIn(String time);
+
+  /// No description provided for @relativeTimeSeconds.
+  ///
+  /// In pl, this message translates to:
+  /// **'{count, plural, one{{count} sekundę} few{{count} sekundy} many{{count} sekund} other{{count} sekundy}}'**
+  String relativeTimeSeconds(int count);
+
+  /// No description provided for @relativeTimeMinutes.
+  ///
+  /// In pl, this message translates to:
+  /// **'{count, plural, one{{count} minutę} few{{count} minuty} many{{count} minut} other{{count} minuty}}'**
+  String relativeTimeMinutes(int count);
+
+  /// No description provided for @relativeTimeHours.
+  ///
+  /// In pl, this message translates to:
+  /// **'{count, plural, one{{count} godzinę} few{{count} godziny} many{{count} godzin} other{{count} godziny}}'**
+  String relativeTimeHours(int count);
+
+  /// No description provided for @relativeTimeDays.
+  ///
+  /// In pl, this message translates to:
+  /// **'{count, plural, one{{count} dzień} other{{count} dni}}'**
+  String relativeTimeDays(int count);
+
+  /// No description provided for @relativeTimeMonths.
+  ///
+  /// In pl, this message translates to:
+  /// **'{count, plural, one{{count} miesiąc} few{{count} miesiące} many{{count} miesięcy} other{{count} miesiąca}}'**
+  String relativeTimeMonths(int count);
+
+  /// No description provided for @relativeTimeYears.
+  ///
+  /// In pl, this message translates to:
+  /// **'{count, plural, one{{count} rok} few{{count} lata} many{{count} lat} other{{count} roku}}'**
+  String relativeTimeYears(int count);
+
   /// No description provided for @messageTileAddReaction.
   ///
   /// In pl, this message translates to:

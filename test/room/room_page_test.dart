@@ -884,6 +884,26 @@ void main() {
       expect(find.text('lista pokoi'), findsOneWidget);
     });
 
+    testWidgets(
+      'nieprzeczytane od tej: zdarzenie przed zamknięciem nie oznacza',
+      (tester) async {
+        await pump(tester);
+        final before = deps.data.rooms.markReadCalls;
+        // Serwer wysyła zdarzenie subskrypcji, zanim odpowie na żądanie.
+        deps.operations.onMarkUnread = () async {
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+          deps.data.rooms.emit([
+            roomEntry(roles: ['owner'], unread: 1),
+          ]);
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+        };
+        await openMenu(tester, 'Wiadomość 2');
+        await choose(tester, 'Oznacz jako nieprzeczytane');
+        expect(find.text('lista pokoi'), findsOneWidget);
+        expect(deps.data.rooms.markReadCalls, before);
+      },
+    );
+
     testWidgets('zgłoszenie z powodem', (tester) async {
       await pump(tester);
       await openMenu(tester, 'Wiadomość 2');
@@ -924,6 +944,37 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(RcActionSheet), findsOneWidget);
       expect(find.text('Kopiuj tekst'), findsOneWidget);
+    });
+
+    testWidgets('zwykły kanał: odpowiedź prywatna na cudzą wiadomość', (
+      tester,
+    ) async {
+      await pump(tester);
+      await openMenu(tester, 'Wiadomość 3');
+      expect(find.text('Odpowiedz prywatnie'), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      await openMenu(tester, 'Wiadomość 2');
+      await choose(tester, 'Odpowiedz prywatnie');
+      expect(deps.rooms.directs, [
+        ['bob'],
+      ]);
+      expect(
+        deps.account.drafts.read(draftKey('dm-bob', null)),
+        '[ ](https://chat.example.com/channel/r1?msg=m2)\n',
+      );
+    });
+
+    testWidgets('rozmowa bezpośrednia: bez odpowiedzi prywatnej', (
+      tester,
+    ) async {
+      deps = RoomPageDeps(
+        rooms: [roomEntry(type: RoomType.direct)],
+        messages: conversation(4),
+      );
+      await pump(tester);
+      await openMenu(tester, 'Wiadomość 2');
+      expect(find.text('Odpowiedz prywatnie'), findsNothing);
     });
 
     testWidgets('rozgłoszenie: odpowiedź prywatna z cytatem', (tester) async {

@@ -242,9 +242,11 @@ Future<void> showMessageMenu(
             l10n.messageMenuStartDiscussion,
             RcIcons.discussion,
           ),
-        // Pokój rozgłoszeniowy: odpowiedź tylko prywatna, z cytatem (MSG-22).
+        // Jak w oryginale poza rozmowami bezpośrednimi i omnichannel; w pokoju
+        // rozgłoszeniowym to jedyna odpowiedź (MSG-22).
         if (room != null &&
-            room.broadcast &&
+            room.type != RoomType.direct &&
+            room.type != RoomType.omnichannel &&
             regular &&
             author != null &&
             message.author.id != scope.myId)
@@ -381,11 +383,16 @@ Future<void> _run(
       );
     case _Action.markUnread:
       // Jak w oryginale pokój się zamyka: inaczej od razu znów byłby przeczytany.
+      scope.room.holdReading(hold: true);
       final done = await attempt(
         l10n.messageMenuUnreadFailed,
         () => operations.markUnreadFrom(id),
       );
-      if (done && context.mounted) context.go(Routes.rooms);
+      if (done && context.mounted) {
+        context.go(Routes.rooms);
+      } else {
+        scope.room.holdReading(hold: false);
+      }
     case _Action.retry:
       await scope.target.retry(id);
     case _Action.discard:
