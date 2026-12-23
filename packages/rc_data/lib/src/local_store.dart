@@ -1290,21 +1290,20 @@ class LocalStore {
     return added;
   }
 
-  /// Które z [ids] mają znacznik usunięcia i nie ma ich w bazie (archiwum ich nie zachowało).
-  Future<Set<String>> deletedMessages(Set<String> ids) async => {
-    for (final chunk in _chunks(ids))
-      for (final row
-          in await db
-              .customSelect(
-                'SELECT t.id FROM tombstones t WHERE t.id IN '
-                '(${List.filled(chunk.length, '?').join(', ')}) '
-                'AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.id = t.id)',
-                variables: [for (final id in chunk) Variable(id)],
-                readsFrom: {db.tombstones, db.messages},
-              )
-              .get())
-        row.read<String>('id'),
-  };
+  /// Których z [ids] nie ma w bazie (usunięte, także bez znacznika usunięcia, np. razem
+  /// z pokojem).
+  Future<Set<String>> missingMessages(Set<String> ids) async {
+    final missing = {...ids};
+    for (final chunk in _chunks(ids)) {
+      final query = db.selectOnly(db.messages)
+        ..addColumns([db.messages.id])
+        ..where(db.messages.id.isIn(chunk));
+      for (final row in await query.get()) {
+        missing.remove(row.read(db.messages.id));
+      }
+    }
+    return missing;
+  }
 
   /// Zapomina odpowiedzi z serwera w wątkach bez okna (poza pokazanymi na kanale): nie są
   /// nigdzie widoczne, a otwarcie wątku pobiera je od nowa. Bez okna nic ich nie uzgadnia

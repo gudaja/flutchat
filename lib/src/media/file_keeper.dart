@@ -21,8 +21,8 @@ enum KeeperActivity {
 /// po jednym pliku z wiadomości w bazie, od najnowszych, z przerwą [delay]. Nie pobiera w sieci
 /// komórkowej (`metered`), plików większych niż limit pliku ani ponad limit miejsca: wtedy
 /// najpierw usuwa kopie z najstarszych wiadomości, a gdy to za mało, pomija plik. Kopie
-/// wiadomości usuniętych ręcznie usuwa. Wznawia się samo: stan to kopie na dysku, więc po
-/// restarcie zaczyna od pierwszego brakującego pliku.
+/// wiadomości, których nie ma już na urządzeniu (np. usuniętych ręcznie), usuwa. Wznawia się
+/// samo: stan to kopie na dysku, więc po restarcie zaczyna od pierwszego brakującego pliku.
 class FileKeeper {
   FileKeeper({
     required this._archive,
@@ -167,14 +167,14 @@ class FileKeeper {
 
   bool get _active => _enabled && _settings.mode != KeptFilesMode.off;
 
-  /// Usuwa kopie wiadomości, które urządzenie zna jako usunięte (ręcznie).
+  /// Usuwa kopie wiadomości, których nie ma już na urządzeniu (np. usuniętych ręcznie).
   Future<void> _forgetDeleted() async {
     final byMessage = <String, List<String>>{};
     for (final file in _kept.entries) {
       (byMessage[file.messageId] ??= []).add(file.key);
     }
     if (byMessage.isEmpty) return;
-    final deleted = await _archive.deletedMessages(byMessage.keys.toSet());
+    final deleted = await _archive.missingMessages(byMessage.keys.toSet());
     await _kept.remove([for (final id in deleted) ...byMessage[id]!]);
   }
 

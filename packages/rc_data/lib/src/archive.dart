@@ -191,8 +191,8 @@ class SyncedMessageArchive implements MessageArchive {
       guard(() => _store.messagesWithFiles(next: next, limit: limit));
 
   @override
-  Future<Set<String>> deletedMessages(Set<String> ids) =>
-      guard(() => _store.deletedMessages(ids));
+  Future<Set<String>> missingMessages(Set<String> ids) =>
+      guard(() => _store.missingMessages(ids));
 
   @override
   Stream<ArchiveBatch> exportBatches({int size = 500}) async* {

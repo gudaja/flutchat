@@ -234,9 +234,9 @@ class FakeArchive implements MessageArchive {
     _files.add(settings);
   }
 
-  /// Wiadomości z plikami od najnowszej i usunięte ręcznie (dla kopii plików).
+  /// Wiadomości z plikami od najnowszej i te, których nie ma już w bazie (dla kopii plików).
   List<Message> withFiles = [];
-  Set<String> deleted = {};
+  Set<String> missing = {};
 
   @override
   Future<MessagesPage> messagesWithFiles({
@@ -252,8 +252,8 @@ class FakeArchive implements MessageArchive {
   }
 
   @override
-  Future<Set<String>> deletedMessages(Set<String> ids) async =>
-      ids.intersection(deleted);
+  Future<Set<String>> missingMessages(Set<String> ids) async =>
+      ids.intersection(missing);
 
   /// Porcje eksportu i przywrócone porcje (wiadomości po id: ponowne nic nie dodaje).
   List<ArchiveBatch> exported = const [];

@@ -46,9 +46,9 @@ abstract interface class MessageArchive {
   /// [next] z poprzedniej strony daje starsze.
   Future<MessagesPage> messagesWithFiles({String? next, int limit = 100});
 
-  /// Które z [ids] urządzenie zna jako usunięte (znacznik usunięcia bez wiadomości w bazie):
-  /// ich kopie plików trzeba usunąć.
-  Future<Set<String>> deletedMessages(Set<String> ids);
+  /// Których z [ids] nie ma już na urządzeniu (usunięte ręcznie, razem z pokojem, z wyczyszczonego
+  /// archiwum): ich kopie plików trzeba usunąć.
+  Future<Set<String>> missingMessages(Set<String> ids);
 
   /// Archiwum konta do przeniesienia na inne urządzenie (ARC-04), porcjami: najpierw pokoje
   /// potrzebne do pokazania wiadomości (ze znacznikami uzgadniania), potem wiadomości

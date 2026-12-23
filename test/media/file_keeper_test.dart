@@ -196,7 +196,7 @@ void main() {
 
     archive
       ..withFiles = [_message('m1', 1)]
-      ..deleted = {'m2'};
+      ..missing = {'m2'};
     network.requests.clear();
     start();
     await settle();

@@ -209,10 +209,38 @@ void main() {
       );
       h.server.remove(ids[1]);
       await h.idle();
-      expect(await archive.deletedMessages({...ids, 'nieznana'}), {ids[1]});
+      expect(await archive.missingMessages({...ids, 'nieznana'}), {
+        ids[1],
+        'nieznana',
+      });
       final all = await archive.messagesWithFiles();
       expect([for (final m in all.messages) m.text], ['c', 'a']);
       expect(all.messages.last.archivedAt, isNotNull);
+    });
+
+    test('wiadomości, które zniknęły z bazy bez znacznika usunięcia (np. pokój '
+        'opuszczony): ich kopie też do usunięcia', () async {
+      h = Harness(settings: retention);
+      final m = await withFile();
+      final old = h.server.post('r1', 'stara');
+      h.server.addRoom('r2');
+      final other = h.server.post('r2', 'w innym pokoju');
+      await h.account.archive.setEnabled(enabled: true);
+      await h.connect();
+      await h.messages.openRoom('r1');
+      await h.messages.openRoom('r2');
+      await h.idle();
+      final archive = h.account.archive;
+      expect(await archive.missingMessages({m.id, old.id, other.id}), isEmpty);
+
+      // Usunięcie z pokoju kasuje dane pokoju razem ze znacznikami usunięcia.
+      h.server.kick('r1');
+      await h.idle();
+      expect(await h.local(m.id), isNull);
+      expect(await archive.missingMessages({m.id, old.id, other.id}), {
+        m.id,
+        old.id,
+      });
     });
 
     test('ustawienia: domyślnie wyłączone, zmiana i odczyt', () async {
