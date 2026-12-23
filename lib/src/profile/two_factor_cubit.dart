@@ -176,6 +176,10 @@ class TwoFactorCubit extends Cubit<TwoFactorState> {
   /// Drugi składnik podany przy włączaniu TOTP, do potwierdzenia kodem.
   TwoFactorCode? _enrollment;
 
+  /// Numer bieżącego włączania TOTP: [cancelEnrollment] i [close] go zmieniają, więc
+  /// odpowiedź przerwanego włączania nie pokazuje sekretu ani nie zapamiętuje składnika.
+  var _enrollmentGeneration = 0;
+
   /// Numer bieżącego odczytu: starszy odczyt nie nadpisuje nowszego.
   var _generation = 0;
 
@@ -240,6 +244,7 @@ class TwoFactorCubit extends Cubit<TwoFactorState> {
   /// Przerywa włączanie TOTP (sekret znika ze stanu; serwer i tak go nie włączy bez kodu).
   void cancelEnrollment() {
     _enrollment = null;
+    _enrollmentGeneration++;
     if (_pending?.action == TwoFactorAction.verifyTotp) _pending = null;
     emit(
       state.copyWith(
@@ -311,10 +316,19 @@ class TwoFactorCubit extends Cubit<TwoFactorState> {
         failure: () => null,
       ),
     );
+    final enrollment = _enrollmentGeneration;
+    // Włączanie przerwane w trakcie żądania: bez sekretu, prośby o składnik i błędu kodu.
+    // Udane potwierdzenie i tak pokazuje kody, bo serwer już włączył TOTP.
+    bool cancelled() =>
+        (action == TwoFactorAction.enableTotp ||
+            action == TwoFactorAction.verifyTotp) &&
+        enrollment != _enrollmentGeneration;
     try {
       switch (action) {
         case TwoFactorAction.enableTotp:
           final setup = await _rest.enableTotp(twoFactor: twoFactor);
+          if (isClosed) return;
+          if (cancelled()) return _done();
           _enrollment = twoFactor;
           _done(setup: () => setup);
         case TwoFactorAction.verifyTotp:
@@ -343,6 +357,7 @@ class TwoFactorCubit extends Cubit<TwoFactorState> {
       }
     } on RcTwoFactorRequiredException catch (error) {
       if (isClosed) return;
+      if (cancelled()) return _done();
       _pending = (action: action, code: code);
       emit(
         state.copyWith(
@@ -352,6 +367,7 @@ class TwoFactorCubit extends Cubit<TwoFactorState> {
       );
     } on RcException catch (error) {
       if (isClosed) return;
+      if (cancelled()) return _done();
       if (error is RcApiException &&
           error.code == ProfileErrorCodes.invalidTotp) {
         _done(invalidCode: true);
@@ -394,6 +410,7 @@ class TwoFactorCubit extends Cubit<TwoFactorState> {
   Future<void> close() async {
     _pending = null;
     _enrollment = null;
+    _enrollmentGeneration++;
     await _events?.cancel();
     await _settings?.cancel();
     return super.close();

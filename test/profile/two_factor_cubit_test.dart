@@ -123,6 +123,56 @@ void main() {
     expect(cubit.state.canEnableTotp, isTrue);
   });
 
+  test(
+    'przerwanie w trakcie startTotp: sekret nie wraca, hasło nie zostaje',
+    () async {
+      var gate = Completer<void>();
+      rest.twoFactorHandlers['enableTotp'] = (_, code) async {
+        if (code == null && !gate.isCompleted) {
+          throw twoFactorRequired(TwoFactorMethod.password);
+        }
+        await gate.future;
+        return const TotpSetup(secret: 'SEKRET', url: 'otpauth://totp/x');
+      };
+      final cubit = await ready();
+      await cubit.startTotp();
+      final confirming = cubit.confirmSecondFactor('haslo');
+      await pumpEventQueue();
+      expect(cubit.state.busy, TwoFactorAction.enableTotp);
+      cubit.cancelEnrollment();
+      gate.complete();
+      await confirming;
+      expect(cubit.state.setup, isNull, reason: 'przerwane: bez sekretu');
+      expect(cubit.state.busy, isNull);
+      expect(cubit.state.canEnableTotp, isTrue);
+
+      // Następne włączenie nie dostaje hasła z przerwanego.
+      await cubit.startTotp();
+      expect(cubit.state.setup, isNotNull);
+      await cubit.verifyTotp('123456');
+      final verify = rest.twoFactorCalls.lastWhere(
+        (c) => c.value.startsWith('verifyTotp'),
+      );
+      expect(verify.value, 'verifyTotp:123456');
+      expect(verify.twoFactor, isNull);
+
+      // Odpowiedź po zamknięciu też niczego nie zostawia.
+      gate = Completer<void>();
+      rest.twoFactorHandlers['enableTotp'] = (_, code) async {
+        await gate.future;
+        return const TotpSetup(secret: 'S2', url: 'otpauth://totp/y');
+      };
+      rest.current = testProfile;
+      await cubit.refresh();
+      final starting = cubit.startTotp();
+      await pumpEventQueue();
+      await cubit.close();
+      gate.complete();
+      await starting;
+      expect(cubit.state.setup, isNull);
+    },
+  );
+
   group('z włączonym TOTP', () {
     setUp(() {
       rest.current = const UserProfile(
