@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutchat/src/media/media_loader.dart';
@@ -11,7 +12,8 @@ import 'package:rc_rest/rc_rest.dart';
 /// Klucz obrazu w pamięci Fluttera to konto i adres bez tokenu, więc ten sam obraz w dwóch
 /// miejscach jest dekodowany raz, a konta się nie mieszają. Błędy ([AvatarPhotoMissing],
 /// [UnsupportedImageFormat], `RcException`) trafiają do `errorBuilder` widżetu `Image`; `RcAvatar`
-/// rysuje wtedy inicjał.
+/// rysuje wtedy inicjał. Obraz zakończony błędem jest usuwany z pamięci obrazów Fluttera (jak
+/// w `NetworkImage`), więc kolejne rozwiązanie po powrocie sieci pobiera go od nowa.
 @immutable
 class ServerImage extends ImageProvider<ServerImage> {
   const ServerImage(
@@ -47,9 +49,15 @@ class ServerImage extends ImageProvider<ServerImage> {
     ServerImage key,
     ImageDecoderCallback decode,
   ) async {
-    final media = await key.loader.load(key.url, kind: key.kind);
-    if (media.isSvg) throw UnsupportedImageFormat(media.contentType);
-    return decode(await ui.ImmutableBuffer.fromUint8List(media.bytes));
+    try {
+      final media = await key.loader.load(key.url, kind: key.kind);
+      if (media.isSvg) throw UnsupportedImageFormat(media.contentType);
+      return await decode(await ui.ImmutableBuffer.fromUint8List(media.bytes));
+    } on Object {
+      // `ImageCache` trzymałby błąd pod tym kluczem do końca działania aplikacji.
+      scheduleMicrotask(() => PaintingBinding.instance.imageCache.evict(key));
+      rethrow;
+    }
   }
 
   @override

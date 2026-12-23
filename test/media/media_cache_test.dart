@@ -99,6 +99,68 @@ void main() {
     expect(await cache.read('k1'), isNull);
   });
 
+  test(
+    'wylogowanie w trakcie zapisu: zapis kończy się przed usunięciem',
+    () async {
+      final dir = Directory('${root.path}/konto');
+      final cache = DiskMediaCache(dir);
+      // Zapis przeszedł już sprawdzenie wylogowania i czeka na system plików.
+      final writing = cache.write('k', CachedMedia(bytes(100)));
+      final wiping = cache.wipe();
+      await writing;
+      await wiping;
+      expect(dir.existsSync(), isFalse);
+
+      // Katalog już był: zapis w toku nie może przetrwać usunięcia.
+      final second = DiskMediaCache(dir);
+      await second.write('a', CachedMedia(bytes(10)));
+      final late = second.write('b', CachedMedia(bytes(100)));
+      await second.wipe();
+      await late;
+      expect(dir.existsSync(), isFalse);
+    },
+  );
+
+  group('katalog prywatny', () {
+    int mode(FileSystemEntity entity) => entity.statSync().mode & 0x1ff;
+
+    test('nowy katalog konta ma prawa tylko właściciela', () async {
+      if (Platform.isWindows) return;
+      final dir = Directory('${root.path}/cache/konto');
+      await DiskMediaCache(dir).write('k', CachedMedia(bytes(3)));
+      expect(mode(dir), 0x1c0); // 0700
+      expect(dir.listSync(), hasLength(1));
+    });
+
+    test('katalog dostępny dla innych jest tworzony od nowa', () async {
+      if (Platform.isWindows) return;
+      final dir = Directory('${root.path}/konto')..createSync();
+      Process.runSync('chmod', ['777', dir.path]);
+      // Podłożony plik z poprawnym kluczem nie jest czytany.
+      final planted = DiskMediaCache(Directory('${root.path}/wzor'));
+      await planted.write('k', CachedMedia(bytes(3, 9)));
+      for (final f in Directory('${root.path}/wzor').listSync()) {
+        (f as File).copySync('${dir.path}/${f.uri.pathSegments.last}');
+      }
+      final cache = DiskMediaCache(dir);
+      expect(await cache.read('k'), isNull);
+      await cache.write('x', CachedMedia(bytes(3)));
+      expect(mode(dir), 0x1c0);
+      expect(await cache.read('k'), isNull);
+      expect((await cache.read('x'))!.bytes, bytes(3));
+    });
+
+    test('dowiązanie zamiast katalogu nie jest używane', () async {
+      if (Platform.isWindows) return;
+      final target = Directory('${root.path}/cudzy')..createSync();
+      final link = Link('${root.path}/konto')..createSync(target.path);
+      final cache = DiskMediaCache(Directory(link.path));
+      await cache.write('k', CachedMedia(bytes(3)));
+      expect(target.listSync(), isEmpty);
+      expect(await cache.read('k'), isNull);
+    });
+  });
+
   test('katalog pamięci użytkownika na Linuksie', () {
     if (!Platform.isLinux) return;
     expect(

@@ -247,7 +247,7 @@ class FakeUploadApi extends Mock implements RcRestApi {
       messages: [
         for (final m in messages.reversed)
           if (m.rid == rid && m.threadId == null) m,
-      ],
+      ].take(count).toList(),
       older: null,
       newer: null,
     );

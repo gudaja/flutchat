@@ -96,6 +96,20 @@ void main() {
     expect(effectiveMimeType('nieznany.xyz', null), 'application/octet-stream');
   });
 
+  test('typ ze źródła bez podtypu albo ze spacją jak brak typu', () {
+    // Taki typ rzucał FormatException przy budowie nagłówka części multipart.
+    expect(effectiveMimeType('a.png', 'image'), 'image/png');
+    expect(
+      effectiveMimeType('a.xyz', 'application/x-foo bar'),
+      'application/octet-stream',
+    );
+    expect(effectiveMimeType('a.png', '/png'), 'image/png');
+    expect(
+      effectiveMimeType('a', 'application/vnd.ms-excel'),
+      'application/vnd.ms-excel',
+    );
+  });
+
   test('CustomEmoji z JSON i z powrotem', () {
     final emoji = CustomEmoji.fromJson({
       '_id': 'E1',

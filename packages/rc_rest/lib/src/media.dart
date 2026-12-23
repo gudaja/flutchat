@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -16,6 +17,7 @@ const _isWeb = bool.fromEnvironment('dart.library.js_interop');
 /// Ścieżki z wiadomości (`/file-upload/…`) serwer zapisuje bez podkatalogu, w którym działa,
 /// więc są łączone z adresem serwera razem z podkatalogiem. Gdy ustawiono `CDN_PREFIX`, pliki
 /// idą przez CDN (jak w kliencie web: CDN + podkatalog + ścieżka); host CDN jest zaufany jak serwer.
+/// CDN po `http` przy serwerze po `https` jest pomijany: dane logowania szłyby otwartym tekstem.
 final class ServerMediaUrls {
   ServerMediaUrls(this.baseUrl, {String? cdnPrefix})
     : cdn = _cdn(cdnPrefix, baseUrl.scheme);
@@ -43,6 +45,8 @@ final class ServerMediaUrls {
         parsed.host.isEmpty) {
       return null;
     }
+    // Bez obniżenia z https do http: CDN dostaje te same dane logowania co serwer.
+    if (scheme == 'https' && parsed.scheme != 'https') return null;
     return Uri(
       scheme: parsed.scheme,
       host: parsed.host,
@@ -319,12 +323,16 @@ final class DioMediaClient implements RcMediaClient {
     return value == null || value.isEmpty ? null : value;
   }
 
-  /// Zamyka klienta HTTP.
-  void close() => _dio.close();
+  /// Zamyka klienta HTTP; [force] przerywa też trwające pobrania.
+  void close({bool force = false}) => _dio.close(force: force);
 }
 
-/// Nazwa pliku z nagłówka `Content-Disposition` (`filename*=UTF-8''…` ma pierwszeństwo przed
-/// `filename="…"`). Null, gdy jej nie ma. Ścieżka w nazwie jest odrzucana.
+/// Nazwa pliku z nagłówka `Content-Disposition` (`filename*=<kodowanie>''…` ma pierwszeństwo przed
+/// `filename="…"`). Null, gdy jej nie ma albo nic z niej nie zostaje. Nigdy nie rzuca.
+///
+/// Wynik nadaje się na nazwę pliku na każdym systemie: bez ścieżki, bez znaków sterujących
+/// i znaków kierunku tekstu, bez znaków zabronionych w Windows (`<>:"/\|?*`, zamienione na `_`),
+/// bez końcowych kropek i spacji i bez nazw zarezerwowanych Windows (`CON`, `NUL.txt`…).
 String? contentDispositionFileName(String? header) {
   if (header == null) return null;
   String? name;
@@ -332,18 +340,84 @@ String? contentDispositionFileName(String? header) {
     r"filename\*\s*=\s*([\w-]+)'[^']*'([^;]+)",
     caseSensitive: false,
   ).firstMatch(header);
-  final encoded = extended?.group(2)?.trim();
-  // Złe kodowanie procentowe (dekoder rzuciłby błąd) traktujemy jak brak nazwy.
-  if (encoded != null && !RegExp(r'%(?![0-9A-Fa-f]{2})').hasMatch(encoded)) {
-    name = Uri.decodeComponent(encoded);
+  if (extended != null) {
+    name = _decodeExtended(extended.group(1)!, extended.group(2)!.trim());
   }
   name ??= RegExp(
     r'filename\s*=\s*"([^"]*)"|filename\s*=\s*([^;]+)',
     caseSensitive: false,
   ).firstMatch(header)?.let((m) => (m.group(1) ?? m.group(2))?.trim());
   if (name == null) return null;
-  final base = name.split(RegExp(r'[/\\]')).last.trim();
-  return base.isEmpty || base == '.' || base == '..' ? null : base;
+  return safeFileName(name.split(RegExp(r'[/\\]')).last);
+}
+
+/// Wartość `filename*` (RFC 5987) w kodowaniu [charset] (`UTF-8` albo `ISO-8859-1`); null przy
+/// innym kodowaniu albo złej wartości.
+String? _decodeExtended(String charset, String encoded) {
+  final Encoding encoding;
+  switch (charset.toLowerCase()) {
+    case 'utf-8':
+      encoding = utf8;
+    case 'iso-8859-1':
+      encoding = latin1;
+    default:
+      return null;
+  }
+  try {
+    return _percentDecode(encoded, encoding);
+  } on FormatException {
+    return null;
+  }
+}
+
+final _hexByte = RegExp(r'^[0-9A-Fa-f]{2}$');
+
+String _percentDecode(String text, Encoding encoding) {
+  final bytes = <int>[];
+  for (var i = 0; i < text.length; i++) {
+    final c = text.codeUnitAt(i);
+    if (c == 0x25) {
+      final hex = i + 2 < text.length ? text.substring(i + 1, i + 3) : '';
+      if (!_hexByte.hasMatch(hex)) throw const FormatException('zły zapis %');
+      bytes.add(int.parse(hex, radix: 16));
+      i += 2;
+    } else if (c < 0x80) {
+      bytes.add(c);
+    } else {
+      throw const FormatException('znak spoza ASCII');
+    }
+  }
+  return encoding.decode(bytes);
+}
+
+const _windowsReserved = {
+  'con', 'prn', 'aux', 'nul', //
+  'com1', 'com2', 'com3', 'com4', 'com5', 'com6', 'com7', 'com8', 'com9',
+  'lpt1', 'lpt2', 'lpt3', 'lpt4', 'lpt5', 'lpt6', 'lpt7', 'lpt8', 'lpt9',
+};
+
+/// [name] jako bezpieczna nazwa pliku (bez katalogu); null, gdy nic z niej nie zostaje.
+///
+/// Znaki sterujące i znaki kierunku tekstu (np. U+202E, przez które `txt.exe` wygląda jak
+/// `exe.txt`) są usuwane, znaki zabronione w Windows zamieniane na `_`, końcowe kropki i spacje
+/// obcinane, a nazwa zarezerwowana w Windows dostaje `_` na początku.
+String? safeFileName(String name) {
+  var clean = name
+      .replaceAll(
+        RegExp(
+          '[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f'
+          '\u202a-\u202e\u2066-\u2069]',
+        ),
+        '',
+      )
+      .replaceAll(RegExp(r'[<>:"/\\|?*]'), '_')
+      .trim()
+      .replaceAll(RegExp(r'[. ]+$'), '');
+  if (clean.isEmpty) return null;
+  if (_windowsReserved.contains(clean.split('.').first.trim().toLowerCase())) {
+    clean = '_$clean';
+  }
+  return clean;
 }
 
 extension<T extends Object> on T {

@@ -5,12 +5,18 @@ import 'package:rc_core/rc_core.dart';
 import 'package:rc_data/src/db/database.dart';
 import 'package:rc_data/src/local_store.dart';
 
-/// Zapamiętane własne emoji serwera: lista i czas serwera, do którego są aktualne.
-typedef StoredCustomEmoji = ({List<CustomEmoji> emojis, DateTime? syncedUntil});
+/// Zapamiętane własne emoji serwera: lista, czas serwera, do którego są aktualne, i czas
+/// urządzenia ostatniego udanego pobrania.
+typedef StoredCustomEmoji = ({
+  List<CustomEmoji> emojis,
+  DateTime? syncedUntil,
+  DateTime? checkedAt,
+});
 
 /// Własne emoji i ostatnio używane emoji w tabeli `server_cache` (bez nowej wersji schematu):
-/// `kind` = `emoji` (klucz `_id`, wartość JSON emoji), `emoji-sync` (klucz `cursor`, czas w ms)
-/// i `emoji-recent` (klucz `list`, lista kodów).
+/// `kind` = `emoji` (klucz `_id`, wartość JSON emoji), `emoji-sync` (klucz `cursor`: czas serwera
+/// w ms; klucz `checked`: czas urządzenia ostatniego pobrania w ms) i `emoji-recent` (klucz
+/// `list`, lista kodów).
 extension CustomEmojiStore on LocalStore {
   static const _emoji = 'emoji';
   static const _sync = 'emoji-sync';
@@ -22,6 +28,7 @@ extension CustomEmojiStore on LocalStore {
     )..where((r) => r.kind.isIn([_emoji, _sync]))).get();
     final emojis = <CustomEmoji>[];
     DateTime? syncedUntil;
+    DateTime? checkedAt;
     for (final row in rows) {
       final Object? value;
       try {
@@ -30,13 +37,18 @@ extension CustomEmojiStore on LocalStore {
         continue;
       }
       if (row.kind == _sync && value is int) {
-        syncedUntil = DateTime.fromMillisecondsSinceEpoch(value, isUtc: true);
+        final time = DateTime.fromMillisecondsSinceEpoch(value, isUtc: true);
+        if (row.id == 'checked') {
+          checkedAt = time;
+        } else {
+          syncedUntil = time;
+        }
       } else if (row.kind == _emoji && value is Json) {
         final emoji = CustomEmoji.fromJson(value);
         if (emoji != null) emojis.add(emoji);
       }
     }
-    return (emojis: emojis, syncedUntil: syncedUntil);
+    return (emojis: emojis, syncedUntil: syncedUntil, checkedAt: checkedAt);
   }
 
   /// Nakłada zmiany. [replaceAll] usuwa najpierw wszystkie zapamiętane (pełna lista z serwera).
@@ -45,6 +57,7 @@ extension CustomEmojiStore on LocalStore {
     List<String> removedIds = const [],
     bool replaceAll = false,
     DateTime? syncedUntil,
+    DateTime? checkedAt,
   }) async {
     if (isWiped) return;
     await db.transaction(() async {
@@ -70,6 +83,12 @@ extension CustomEmojiStore on LocalStore {
               kind: _sync,
               id: 'cursor',
               value: jsonEncode(syncedUntil.millisecondsSinceEpoch),
+            ),
+          if (checkedAt != null)
+            ServerCacheCompanion.insert(
+              kind: _sync,
+              id: 'checked',
+              value: jsonEncode(checkedAt.millisecondsSinceEpoch),
             ),
         ]);
       });

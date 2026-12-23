@@ -91,14 +91,17 @@ final class AccountMedia {
   ImageProvider customEmoji(CustomEmoji emoji) =>
       ServerImage(loader, urls.customEmoji(emoji), kind: ServerImageKind.emoji);
 
-  /// Zatrzymuje wysyłki i zwalnia klienta HTTP. Pamięć na dysku zostaje.
+  /// Zatrzymuje wysyłki, przerywa pobierania obrazów i zwalnia klienta HTTP. Pamięć na dysku
+  /// zostaje.
   Future<void> close() async {
+    loader.close();
     await uploads.close();
-    _ownClient?.close();
+    _ownClient?.close(force: true);
   }
 
-  /// Po wylogowaniu: usuwa pamięć konta z dysku i obrazy z pamięci Fluttera (`clearImages`
-  /// z konstruktora zastępuje to drugie, np. w teście bez wiązania Fluttera).
+  /// Po wylogowaniu: usuwa pamięć konta z dysku (po zakończeniu zapisów w toku) i obrazy z pamięci
+  /// Fluttera (`clearImages` z konstruktora zastępuje to drugie, np. w teście bez wiązania
+  /// Fluttera). Przerwane pobrania kończą się błędem, więc nie trafią już do pamięci obrazów.
   Future<void> wipe() async {
     await close();
     await cache.wipe();

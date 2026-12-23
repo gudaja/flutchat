@@ -297,6 +297,146 @@ void main() {
     ]);
   });
 
+  test(
+    'przerwanie ponowienia niepewnej nie gubi pliku: bez drugiego przesłania',
+    () async {
+      api
+        ..confirmRefusal = const RcNetworkException('nie doszło')
+        ..searchError = const RcNetworkException('nadal bez sieci');
+      final first = manager.add('r', _file('a.txt'));
+      await settle();
+      expect(task(first.id).phase, UploadPhase.uncertain);
+      // Drugi plik pokoju jest w trakcie, więc ponowienie pierwszego czeka w kolejce.
+      api.uploadGate = Completer<void>();
+      manager.add('r', _file('b.txt'));
+      await settle();
+      expect(manager.retry(first.id), isTrue);
+      expect(task(first.id).phase, UploadPhase.queued);
+      expect(manager.cancel(first.id), isTrue);
+      expect(manager.retry(first.id), isTrue);
+      api.uploadGate!.complete();
+      await settle();
+      expect(task(first.id).phase, UploadPhase.done);
+      expect(api.calls.where((c) => c == 'upload r a.txt'), hasLength(1));
+      expect(
+        api.calls.where((c) => c.startsWith('confirm r F1')),
+        hasLength(2),
+      );
+      expect(
+        api.messages.where((m) => m.files.single.id != 'F2'),
+        hasLength(1),
+      );
+    },
+  );
+
+  for (final (name, error) in [
+    (
+      'nieczytelna odpowiedź 2xx',
+      const RcApiException('nieoczekiwany kształt'),
+    ),
+    ('HTTP 500', const RcApiException('HTTP 500', statusCode: 500)),
+    ('strona proxy z 200', const RcApiException('nie JSON', statusCode: 200)),
+  ]) {
+    test('$name przy potwierdzeniu to stan niepewny, nie odmowa', () async {
+      // Wiadomość powstała, ale klient dostał błąd inny niż błąd sieci.
+      api.confirmError = error;
+      final added = manager.add('r', _file('a.txt'));
+      await settle();
+      expect(task(added.id).phase, UploadPhase.done);
+      expect(api.messages, hasLength(1));
+      expect(api.calls.where((c) => c.startsWith('upload')), hasLength(1));
+    });
+  }
+
+  test('odmowa 4xx przy potwierdzeniu to błąd', () async {
+    api.confirmRefusal = const RcApiException('HTTP 400', statusCode: 400);
+    final added = manager.add('r', _file('a.txt'));
+    await settle();
+    expect(task(added.id).phase, UploadPhase.failed);
+  });
+
+  test(
+    'web: początek szukania sprzed potwierdzenia, nie z chwili ponowienia',
+    () async {
+      api
+        ..serverTime = null
+        ..confirmError = const RcNetworkException('zerwane po wykonaniu')
+        ..searchError = const RcNetworkException('chwilowo bez sieci');
+      final added = manager.add('r', _file('a.txt'));
+      await settle();
+      expect(task(added.id).phase, UploadPhase.uncertain);
+      // Zanim użytkownik ponowi, w pokoju przybywa 80 wiadomości.
+      for (var i = 0; i < 80; i++) {
+        final at = DateTime.utc(2026, 12, 22, 13, 0, 0, i);
+        api.messages.add(
+          Message(
+            id: 'N$i',
+            rid: 'r',
+            text: '$i',
+            ts: at,
+            updatedAt: at,
+            author: const UserRef(id: 'b', username: 'bob'),
+          ),
+        );
+      }
+      manager.retry(added.id);
+      await settle();
+      expect(task(added.id).phase, UploadPhase.done);
+      expect(api.calls.where((c) => c.startsWith('confirm')), hasLength(1));
+    },
+  );
+
+  test(
+    'zmian więcej niż limit stron: nadal niepewne, bez drugiego potwierdzenia',
+    () async {
+      final endless = _EndlessChangesApi()
+        ..confirmRefusal = const RcNetworkException('nie wiadomo');
+      final manager = UploadManager(api: endless, settings: () => settings);
+      addTearDown(manager.close);
+      final added = manager.add('r', _file('a.txt'));
+      await settle();
+      final id = added.id;
+      UploadTask current() => manager.tasks.firstWhere((t) => t.id == id);
+      expect(current().phase, UploadPhase.uncertain);
+      manager.retry(id);
+      for (var i = 0; i < 5; i++) {
+        await settle();
+      }
+      expect(current().phase, UploadPhase.uncertain);
+      expect(endless.calls.where((c) => c.startsWith('confirm')), hasLength(1));
+    },
+  );
+
+  test('postęp po wysyłaniu od nowa (po 429) nie stoi w miejscu', () async {
+    final restart = _RestartingUploadApi();
+    final manager = UploadManager(api: restart, settings: () => settings);
+    addTearDown(manager.close);
+    final sent = <int>[];
+    final sub = manager.watch('r').listen((tasks) {
+      for (final task in tasks) {
+        if (task.phase == UploadPhase.uploading) sent.add(task.sent);
+      }
+    });
+    manager.add('r', _file('a.txt'));
+    await settle();
+    await sub.cancel();
+    expect(sent, containsAllInOrder([800, 100, 200]));
+  });
+
+  test('zakończone i odrzucone zadania nie trzymają treści pliku', () async {
+    api.uploadError = const RcNetworkException('brak sieci');
+    final failed = manager.add('r', _file('a.txt'));
+    final rejected = manager.add('r', _file('b.txt', size: 1001));
+    await settle();
+    expect(task(failed.id).phase, UploadPhase.failed);
+    expect(manager.holdsSource(failed.id), isTrue);
+    expect(manager.holdsSource(rejected.id), isFalse);
+    manager.retry(failed.id);
+    await settle();
+    expect(task(failed.id).phase, UploadPhase.done);
+    expect(manager.holdsSource(failed.id), isFalse);
+  });
+
   test('potwierdzenia nie da się przerwać', () async {
     api.confirmGate = Completer<void>();
     final added = manager.add('r', _file('a.txt'));
@@ -341,6 +481,22 @@ void main() {
       },
     );
 
+    test('tekst dostaje pierwszy plik przyjęty przez zasady serwera', () async {
+      final cubit = UploadsCubit(manager, 'r');
+      final added = cubit.add(
+        [_file('film.mov', size: 1001), _file('zdjecie.jpg'), _file('c.txt')],
+        text: 'zobaczcie',
+        description: 'opis',
+      );
+      expect(added.first.phase, UploadPhase.rejected);
+      expect(added[1].text, 'zobaczcie');
+      expect(added[1].description, 'opis');
+      expect(added[2].text, isNull);
+      await settle();
+      expect(api.messages.map((m) => m.text), contains('zobaczcie'));
+      await cubit.close();
+    });
+
     test('oś pokoju i wątek widzą tylko swoje wysyłki', () async {
       final room = UploadsCubit(manager, 'r');
       final thread = UploadsCubit(manager, 'r', threadId: 'T');
@@ -365,4 +521,42 @@ void main() {
       await dm.close();
     });
   });
+}
+
+/// Zmiany pokoju bez końca (zawsze kolejna strona) i bez wiadomości z plikiem.
+class _EndlessChangesApi extends FakeUploadApi {
+  @override
+  Future<MessageChangesPage> updatedMessages(
+    String rid, {
+    required String cursor,
+    int count = 100,
+  }) async {
+    calls.add('updated $rid $cursor');
+    return (
+      updated: const <Message>[],
+      deleted: const <({String id, DateTime deletedAt})>[],
+      next: '${int.parse(cursor) + 1}',
+    );
+  }
+}
+
+/// Wysyłka, którą klient HTTP zaczyna od nowa w połowie (np. po 429).
+class _RestartingUploadApi extends FakeUploadApi {
+  @override
+  Future<UploadedFile> uploadMedia(
+    String rid, {
+    required String fileName,
+    required int length,
+    required Stream<List<int>> Function() read,
+    String? mimeType,
+    void Function(int sent, int total)? onProgress,
+    RcCancelToken? cancel,
+  }) async {
+    calls.add('upload $rid $fileName');
+    for (final sent in [400, 800, 100, 200, 300]) {
+      onProgress?.call(sent, 1000);
+      await Future<void>.delayed(Duration.zero);
+    }
+    return const UploadedFile(id: 'F1', url: '/file-upload/F1/a');
+  }
 }

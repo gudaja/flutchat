@@ -28,24 +28,31 @@ class UploadsCubit extends Cubit<List<UploadTask>> {
   final bool direct;
   late final StreamSubscription<List<UploadTask>> _subscription;
 
-  /// Dodaje pliki do kolejki. [text] i [description] dostaje tylko pierwszy plik (tak jak
-  /// w oryginale opis dotyczy jednego pliku). Zwraca zadania; odrzucone przez zasady serwera
-  /// mają [UploadPhase.rejected] i [UploadTask.rejection].
+  /// Dodaje pliki do kolejki. [text] i [description] dostaje tylko pierwszy plik przyjęty przez
+  /// zasady serwera (tak jak w oryginale opis dotyczy jednego pliku; tekst przy odrzuconym by
+  /// przepadł). Zwraca zadania; odrzucone przez zasady serwera mają [UploadPhase.rejected]
+  /// i [UploadTask.rejection].
   List<UploadTask> add(
     List<MediaSource> sources, {
     String? text,
     String? description,
-  }) => [
-    for (final (i, source) in sources.indexed)
-      _manager.add(
+  }) {
+    final tasks = <UploadTask>[];
+    var withText = true;
+    for (final source in sources) {
+      final task = _manager.add(
         rid,
         source,
         threadId: threadId,
-        text: i == 0 ? text : null,
-        description: i == 0 ? description : null,
+        text: withText ? text : null,
+        description: withText ? description : null,
         direct: direct,
-      ),
-  ];
+      );
+      if (task.phase != UploadPhase.rejected) withText = false;
+      tasks.add(task);
+    }
+    return tasks;
+  }
 
   bool retry(String id) => _manager.retry(id);
 

@@ -6,10 +6,11 @@ import 'package:flutchat/src/media/media_cache_stub.dart'
 
 /// Zapamiętana treść zasobu albo informacja, że awatar nie ma zdjęcia.
 final class CachedMedia {
-  const CachedMedia(this.bytes, {this.contentType}) : isNoPhoto = false;
+  const CachedMedia(this.bytes, {this.contentType, this.storedAt})
+    : isNoPhoto = false;
 
   /// Awatar bez zdjęcia (serwer podał obraz zastępczy z inicjałem).
-  CachedMedia.noPhoto()
+  CachedMedia.noPhoto({this.storedAt})
     : bytes = Uint8List(0),
       contentType = null,
       isNoPhoto = true;
@@ -17,6 +18,9 @@ final class CachedMedia {
   final Uint8List bytes;
   final String? contentType;
   final bool isNoPhoto;
+
+  /// Kiedy treść pobrano z serwera (do odświeżania adresów bez `etag`); null, gdy nieznane.
+  final DateTime? storedAt;
 }
 
 /// Pamięć podręczna plików i awatarów jednego konta. Klucz to adres bez tokenu

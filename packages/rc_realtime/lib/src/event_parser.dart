@@ -156,15 +156,31 @@ StreamItem? _notifyUser(String eventName, List<Object?> args) {
 }
 
 StreamItem? _notifyLogged(String eventName, List<Object?> args) {
-  if (eventName != 'updateAvatar') return null;
-  final data = _map(args.first);
-  return EventItem(
-    AvatarChanged(
-      username: data['username'] as String?,
-      rid: data['rid'] as String?,
-      etag: data['etag'] as String?,
-    ),
-  );
+  if (args.isEmpty) return null;
+  switch (eventName) {
+    case 'updateAvatar':
+      final data = _map(args.first);
+      return EventItem(
+        AvatarChanged(
+          username: data['username'] as String?,
+          rid: data['rid'] as String?,
+          etag: data['etag'] as String?,
+        ),
+      );
+    // Przy dodaniu serwer wysyła dwa zdarzenia; pierwsze nie ma `_id` (wtedy emoji jest null).
+    case 'updateEmojiCustom':
+      final data = _map(_map(args.first)['emojiData']);
+      return EventItem(CustomEmojiChanged(CustomEmoji.fromJson(data)));
+    case 'deleteEmojiCustom':
+      final data = _map(_map(args.first)['emojiData']);
+      return EventItem(
+        CustomEmojiDeleted(
+          id: data['_id']! as String,
+          name: data['name'] as String?,
+        ),
+      );
+  }
+  return null;
 }
 
 StreamItem? _notifyAll(String eventName, List<Object?> args) {

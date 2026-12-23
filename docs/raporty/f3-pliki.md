@@ -184,12 +184,7 @@ Wyniki: `tool/check.sh` **OK**; `tool/check.sh --live` (z `RC_URL=http://127.0.0
 
 ## Czego nie zrobiono
 
-- **Zdarzenia emoji na żywo:** `rc_realtime` nie subskrybuje `updateEmojiCustom`/`deleteEmojiCustom` (subskrybuje tylko
-  `updateAvatar` w `stream-notify-logged`), a pakiet jest poza moim zakresem. Typy zdarzeń są w `rc_core` i `rc_data` je obsługuje
-  (testy na atrapie). Do dopisania w `rc_realtime`: `_addSub('stream-notify-logged', 'updateEmojiCustom')` i `'deleteEmojiCustom'`
-  oraz parser: `args[0].emojiData` → `CustomEmojiChanged(CustomEmoji.fromJson(emojiData))` / `CustomEmojiDeleted(id:
-  emojiData._id, name: emojiData.name)` (ramki w `test/fixtures/ddp/stream-notify-logged.json`). Do tego czasu zmiany emoji
-  przychodzą po każdym ponownym połączeniu albo po `EmojiCatalogCubit.refresh()`.
+- ~~Zdarzenia emoji na żywo~~: zrobione po przeglądzie (niżej).
 - Złożenie w `lib/src/session` (`AccountMedia`, `EmojiCatalogCubit`, czyszczenie po wylogowaniu) i ekrany: poza zakresem,
   opis wyżej.
 - Implementacje `MediaPicker` (wybór, schowek, upuszczanie) i rysowanie SVG: wymagają zależności z listy, poza zakresem logiki.
@@ -201,3 +196,31 @@ Wyniki: `tool/check.sh` **OK**; `tool/check.sh --live` (z `RC_URL=http://127.0.0
   na kodzie sprzed moich zmian dla ziaren 201–1400 nie przechodzi dla ziaren **1248 i 1378** („po uzupełnieniu baza równa
   serwerowi”: lokalnie zostają wiadomości usunięte na serwerze). Ziarna 1–200 (te w repozytorium) przechodzą. Wiadomości i
   `sync_engine.dart` należą do f3-watki i fali 2, więc tylko to zgłaszam.
+
+## Poprawki po przeglądzie
+
+- `rc_realtime` subskrybuje `updateEmojiCustom` i `deleteEmojiCustom` (`stream-notify-logged`) i zamienia je na
+  `CustomEmojiChanged` (pierwsze zdarzenie dodania bez `_id` daje `null`) i `CustomEmojiDeleted`; testy na ramkach z
+  `test/fixtures/ddp/stream-notify-logged.json`.
+- `ServerMediaUrls`: `CDN_PREFIX` po `http` przy serwerze po `https` jest pomijany (dane logowania nie idą otwartym tekstem).
+- `contentDispositionFileName` nigdy nie rzuca (`filename*` w `ISO-8859-1`, złe UTF-8) i daje nazwę bezpieczną na każdym
+  systemie (`safeFileName`: bez znaków sterujących i kierunku tekstu, `<>:"/\|?*` → `_`, bez końcowych kropek i spacji,
+  nazwy zarezerwowane Windows z `_`).
+- `effectiveMimeType` traktuje typ bez podtypu albo ze spacją jak brak typu (wcześniej `MediaType.parse` rzucał
+  `FormatException` i zadanie wisiało w `uploading`).
+- `DiskMediaCache`: `wipe` czeka na zapisy w toku; katalog konta ma prawa 0700, nie może być dowiązaniem, a katalog
+  dostępny dla innych jest tworzony od nowa. Format pliku `FCM2` z czasem pobrania (stare pliki to brak w pamięci).
+- `MediaLoader`: awatar i emoji bez `etag` w adresie są ważne godzinę (`unversionedMaxAge`), potem pobierane od nowa
+  (bez sieci zostaje stara wersja); za duży plik jest porzucany bez doczytywania; `close()` przerywa pobrania.
+  `AccountMedia.close/wipe` zamyka loader i klienta (`force`), a `ServerImage` usuwa z `ImageCache` obraz zakończony błędem.
+- `saveStreamToFile` otwiera plik przed czytaniem strumienia: zła ścieżka to od razu `FileSystemException`.
+- `UploadManager`: stan „niepewny” przetrwa przerwanie ponowienia (bez drugiego przesłania pliku); niepewne jest każde
+  potwierdzenie bez wyraźnej odmowy 4xx (także 5xx i nieczytelna odpowiedź 2xx); bez czasu serwera początek szukania jest
+  liczony przed potwierdzeniem; przekroczenie `maxSearchPages` zostawia stan niepewny; postęp po wysyłaniu od nowa
+  (429) się nie zatrzymuje; zakończone i odrzucone zadania nie trzymają `MediaSource`.
+- `UploadsCubit.add`: tekst i opis dostaje pierwszy plik przyjęty przez zasady serwera.
+- `CustomEmojiSync`: wylogowanie w trakcie wczytywania nie przywraca emoji; po `forget`/`close` bez nowych zapytań i bez
+  zapisów; anulowany `watch` nie zostawia słuchacza; po przerwie dłuższej niż 25 dni (kosz serwera trzyma usunięcia
+  30 dni) pełne pobranie listy; czas ostatniego pobrania w `server_cache` (`emoji-sync`/`checked`).
+- `EmojiCatalog`: znak, którego pierwszy kod zajmuje własne emoji, ma kod kolejny (`resolve(glyph.code) == glyph`,
+  `codeOf`); wyszukiwanie buduje adresy tylko dla pasujących, `recent` i `customGlyphs` liczone raz.

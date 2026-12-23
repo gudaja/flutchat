@@ -24,8 +24,9 @@ String _accountDirectory(String accountKey, String? root) {
 }
 
 /// Katalog pamięci podręcznej aplikacji. Linux i Windows: katalog pamięci podręcznej
-/// użytkownika (nie wspólny `/tmp`, w którym pliki mogliby czytać inni użytkownicy); Android,
-/// iOS i macOS: katalog tymczasowy, który należy tylko do aplikacji.
+/// użytkownika; Android, iOS i macOS: katalog tymczasowy, który należy tylko do aplikacji. Gdy
+/// na Linuksie nie ma ani `XDG_CACHE_HOME`, ani `HOME`, zostaje wspólny katalog tymczasowy; katalog
+/// konta i tak jest prywatny (patrz [DiskMediaCache]).
 String mediaCacheRoot({Map<String, String>? environment}) {
   final env = environment ?? Platform.environment;
   final sep = Platform.pathSeparator;
@@ -48,6 +49,12 @@ String mediaCacheRoot({Map<String, String>? environment}) {
 /// Pamięć podręczna w plikach jednego katalogu. Nazwa pliku to skrót klucza, a w pliku jest
 /// też sam klucz (sprawdzany przy odczycie, więc kolizja skrótów nie podmieni treści).
 /// Po przekroczeniu [maxBytes] usuwa najdawniej używane pliki do 80% limitu.
+///
+/// Katalog jest prywatny: powstaje z prawami 0700 (poza Windows) i nie może być dowiązaniem.
+/// Katalog dostępny dla innych użytkowników (starszy albo podłożony, np. we wspólnym `/tmp`)
+/// jest usuwany i tworzony od nowa; gdy się nie da, pamięć nie jest używana.
+///
+/// [wipe] czeka na zapisy w toku, więc nic nie zostaje na dysku po wylogowaniu.
 final class DiskMediaCache implements MediaCache {
   DiskMediaCache(this.directory, {this.maxBytes = defaultMediaCacheBytes});
 
@@ -56,15 +63,16 @@ final class DiskMediaCache implements MediaCache {
   int? _size;
   bool _wiped = false;
   final _random = Random();
+  final _writes = <Future<void>>{};
 
-  static const _magic = [0x46, 0x43, 0x4D, 0x31]; // FCM1
+  static const _magic = [0x46, 0x43, 0x4D, 0x32]; // FCM2
 
   File _file(String key) =>
       File('${directory.path}${Platform.pathSeparator}${_hash(key)}.bin');
 
   @override
   Future<CachedMedia?> read(String key) async {
-    if (_wiped) return null;
+    if (_wiped || !_privateDirectory(create: false)) return null;
     final file = _file(key);
     final Uint8List data;
     try {
@@ -85,10 +93,16 @@ final class DiskMediaCache implements MediaCache {
   }
 
   @override
-  Future<void> write(String key, CachedMedia media) async {
-    if (_wiped) return;
+  Future<void> write(String key, CachedMedia media) {
+    if (_wiped) return Future.value();
+    final writing = _write(key, media);
+    _writes.add(writing);
+    return writing.whenComplete(() => _writes.remove(writing));
+  }
+
+  Future<void> _write(String key, CachedMedia media) async {
     try {
-      await directory.create(recursive: true);
+      if (!_privateDirectory(create: true)) return;
       _size ??= _measure();
       final file = _file(key);
       final temp = File('${file.path}.${_random.nextInt(1 << 32)}.tmp');
@@ -106,10 +120,48 @@ final class DiskMediaCache implements MediaCache {
   Future<void> wipe() async {
     _wiped = true;
     _size = 0;
+    // Zapis, który już ruszył, mógłby po usunięciu katalogu utworzyć go od nowa.
+    await Future.wait([for (final w in _writes) w.catchError((Object _) {})]);
     try {
       if (directory.existsSync()) await directory.delete(recursive: true);
     } on FileSystemException {
       // Katalogu już nie ma albo jest zajęty; ponowne wylogowanie spróbuje znowu.
+    }
+  }
+
+  /// Czy [directory] jest prywatnym katalogiem (nie dowiązaniem, poza Windows bez praw dla grupy
+  /// i innych). [create] tworzy go, a katalog dostępny dla innych usuwa i tworzy od nowa.
+  bool _privateDirectory({required bool create}) {
+    final path = directory.path;
+    var type = FileSystemEntity.typeSync(path, followLinks: false);
+    if (type == FileSystemEntityType.notFound) {
+      if (!create) return false;
+      _createPrivate();
+      type = FileSystemEntity.typeSync(path, followLinks: false);
+    }
+    if (type != FileSystemEntityType.directory) return false;
+    if (_isPrivate()) return true;
+    if (!create) return false;
+    directory.deleteSync(recursive: true);
+    _size = null;
+    _createPrivate();
+    return FileSystemEntity.typeSync(path, followLinks: false) ==
+            FileSystemEntityType.directory &&
+        _isPrivate();
+  }
+
+  bool _isPrivate() =>
+      Platform.isWindows || directory.statSync().mode & 0x3f == 0; // 0o077
+
+  /// Tworzy katalog z prawami 0700: katalog tymczasowy (`mkdtemp`) przemianowany na docelowy.
+  void _createPrivate() {
+    final parent = directory.parent..createSync(recursive: true);
+    final temp = parent.createTempSync('.new-');
+    try {
+      temp.renameSync(directory.path);
+    } on FileSystemException {
+      // Ktoś utworzył katalog w międzyczasie; sprawdzi go wywołujący.
+      temp.deleteSync(recursive: true);
     }
   }
 
@@ -149,6 +201,7 @@ final class DiskMediaCache implements MediaCache {
       ..add(_u32(keyBytes.length))
       ..add(keyBytes)
       ..addByte(media.isNoPhoto ? 1 : 0)
+      ..add(_u64((media.storedAt ?? DateTime.now()).millisecondsSinceEpoch))
       ..add(_u32(typeBytes.length))
       ..add(typeBytes)
       ..add(media.bytes);
@@ -184,10 +237,14 @@ final class DiskMediaCache implements MediaCache {
       return null;
     }
     final flags = take(1);
+    final stored = take(8);
     final typeLength = u32();
     final type = typeLength == null ? null : take(typeLength);
-    if (flags == null || type == null) return null;
-    if (flags[0] == 1) return CachedMedia.noPhoto();
+    if (flags == null || stored == null || type == null) return null;
+    final storedAt = DateTime.fromMillisecondsSinceEpoch(
+      stored.buffer.asByteData(stored.offsetInBytes, 8).getInt64(0),
+    );
+    if (flags[0] == 1) return CachedMedia.noPhoto(storedAt: storedAt);
     final String contentType;
     try {
       contentType = utf8.decode(type);
@@ -197,11 +254,15 @@ final class DiskMediaCache implements MediaCache {
     return CachedMedia(
       Uint8List.sublistView(data, offset),
       contentType: contentType.isEmpty ? null : contentType,
+      storedAt: storedAt,
     );
   }
 
   static Uint8List _u32(int value) =>
       Uint8List(4)..buffer.asByteData().setUint32(0, value);
+
+  static Uint8List _u64(int value) =>
+      Uint8List(8)..buffer.asByteData().setInt64(0, value);
 
   /// Dwa skróty FNV-1a (32 bity, wprost i od tyłu) jako 16 znaków szesnastkowych.
   static String _hash(String key) {
