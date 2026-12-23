@@ -327,6 +327,29 @@ bool _atEdge(Rect rect, Rect outer) =>
     rect.top - outer.top < 0.001 ||
     outer.bottom - rect.bottom < 0.001;
 
+/// Czy obszar na żywo (bez `container`) rozlał się na węzeł z polem tekstowym, nagłówkiem
+/// albo przyciskiem: czytnik ogłaszałby wtedy przy każdej zmianie cały ekran.
+bool _tooWide(SemanticsNode live) {
+  var found = false;
+  void visit(SemanticsNode node) {
+    final data = node.getSemanticsData();
+    if (data.flagsCollection.isTextField ||
+        data.flagsCollection.isHeader ||
+        (node != live && data.flagsCollection.isButton)) {
+      found = true;
+    }
+    if (!found) {
+      node.visitChildren((child) {
+        visit(child);
+        return !found;
+      });
+    }
+  }
+
+  visit(live);
+  return found;
+}
+
 /// Problemy dostępności na bieżącym ekranie.
 List<String> _audit(WidgetTester tester, {required bool touch}) {
   final problems = <String>[];
@@ -347,6 +370,9 @@ List<String> _audit(WidgetTester tester, {required bool touch}) {
     if (node.isMergedIntoParent || node.isInvisible) return;
     final data = node.getSemanticsData();
     if (data.flagsCollection.isHidden) return;
+    if (data.flagsCollection.isLiveRegion && _tooWide(node)) {
+      problems.add('obszar na żywo obejmuje pole, nagłówek albo przycisk: $node');
+    }
     final lines = data.label.split('\n').where((l) => l.trim().isNotEmpty);
     if (lines.length != lines.toSet().length) {
       problems.add('podwójne czytanie: "${data.label}"');

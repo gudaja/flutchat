@@ -21,7 +21,9 @@ class RcTypingIndicator extends StatelessWidget {
     final t = RcTypography.of(context);
     final style = t.c1.copyWith(color: RcColors.of(context).fontSecondaryInfo);
     final paddingV = m.spacing(2);
+    // Własny węzeł: bez niego flaga obszaru na żywo trafia na węzeł całej rozmowy.
     return Semantics(
+      container: true,
       liveRegion: true,
       child: Padding(
         padding: EdgeInsets.symmetric(vertical: paddingV),

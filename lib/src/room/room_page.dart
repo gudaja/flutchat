@@ -931,6 +931,7 @@ class _ConnectionBar extends StatelessWidget {
     final m = RcMetrics.of(context);
     final color = c.statusFontOnWarning2;
     return Semantics(
+      container: true,
       liveRegion: true,
       child: ColoredBox(
         color: c.statusBackgroundWarning2,
@@ -982,6 +983,7 @@ class _Notice extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Semantics(
+              container: true,
               liveRegion: error,
               child: Text(
                 text,
