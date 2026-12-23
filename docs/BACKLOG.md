@@ -19,7 +19,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 - [x] **INF-07** Podstawowe komponenty UI o wyglądzie podobnym do oryginału
 - [x] **INF-08** Szkielet aplikacji: nawigacja, układ na telefon i komputer, język polski i angielski
 - [x] **INF-09** CI na GitHubie: bramka i budowanie
-- [ ] **INF-10** Sprawdzenie budowania na iOS, macOS i Windows
+- [x] **INF-10** Sprawdzenie budowania na iOS, macOS i Windows  — 2026-12-23: Windows, macOS i iOS budują się w CI (debug, iOS bez podpisu); działanie na urządzeniach niesprawdzone
 
 ### Fundament (przekrój)
 
