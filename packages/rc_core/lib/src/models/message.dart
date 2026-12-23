@@ -139,6 +139,10 @@ abstract class Message with _$Message {
     /// Tylko od klienta.
     @JsonKey(includeFromJson: false, includeToJson: false)
     E2eSendBlockReason? sendBlock,
+
+    /// Kiedy serwer usunął wiadomość po terminie przechowywania, a lokalne archiwum ją
+    /// zachowało; null dla wiadomości, która jest na serwerze. Tylko od klienta.
+    @JsonKey(includeFromJson: false, includeToJson: false) DateTime? archivedAt,
   }) = _Message;
 
   const Message._();

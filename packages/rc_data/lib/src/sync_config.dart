@@ -12,6 +12,12 @@ class SyncConfig {
     this.threadPageSize = 50,
     this.threadPageOverlap = 3,
     this.sendQueueMaxAge = const Duration(hours: 24),
+    this.archivePageSize = 100,
+    this.archiveRequestDelay = const Duration(seconds: 1),
+    this.archiveRateLimitWait = const Duration(minutes: 1),
+    this.archiveReconcileInterval = const Duration(hours: 1),
+    this.searchIndexBatch = 500,
+    this.searchIndexDelay = const Duration(milliseconds: 20),
   });
 
   /// Zakładka: synchronizacja zaczyna się tyle przed znacznikiem, bo kursory serwera są ostre.
@@ -44,4 +50,24 @@ class SyncConfig {
   /// Jak długo wiadomość wysłana bez sieci czeka w kolejce (od chwili wysłania). Starsza staje
   /// się nieudana zamiast iść z dużym opóźnieniem, którego rozmówca by się nie spodziewał.
   final Duration sendQueueMaxAge;
+
+  /// Rozmiar strony pobierania historii przez archiwum (ARC-02).
+  final int archivePageSize;
+
+  /// Odstęp między żądaniami pobierania historii: wolne tempo nie przeszkadza serwerowi ani
+  /// bieżącej synchronizacji.
+  final Duration archiveRequestDelay;
+
+  /// Przerwa po odmowie z powodu limitu żądań, gdy serwer nie podał, ile czekać.
+  final Duration archiveRateLimitWait;
+
+  /// Co ile pobrane pokoje są uzgadniane z serwerem (zmiany i usunięcia); także po każdym
+  /// połączeniu.
+  final Duration archiveReconcileInterval;
+
+  /// Wiadomości na porcję budowy indeksu szukania dla danych sprzed jego powstania.
+  final int searchIndexBatch;
+
+  /// Przerwa między porcjami budowy indeksu.
+  final Duration searchIndexDelay;
 }

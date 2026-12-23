@@ -213,7 +213,7 @@ void main() {
     await h.account.start();
     final version = await h.db.customSelect('PRAGMA user_version').getSingle();
     expect(version.read<int>('user_version'), RcDatabase.currentSchemaVersion);
-    expect(h.db.schemaVersion, 3);
+    expect(h.db.schemaVersion, 4);
     final tables = await h.db
         .customSelect("SELECT name FROM sqlite_master WHERE type = 'table'")
         .map((row) => row.read<String>('name'))
@@ -228,6 +228,8 @@ void main() {
         'room_sync_states',
         'sync_marks',
         'server_cache',
+        'search_docs',
+        'message_fts',
       ]),
     );
   });

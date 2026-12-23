@@ -1,0 +1,515 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:drift/drift.dart';
+import 'package:rc_core/rc_core.dart';
+import 'package:rc_data/src/db/database.dart';
+import 'package:rc_data/src/local_store.dart';
+import 'package:rc_data/src/repositories.dart' show guard;
+import 'package:rc_data/src/sync_config.dart';
+import 'package:rc_data/src/sync_engine.dart';
+
+/// Lokalne archiwum konta (ARC-01) i pobieranie historii w tle (ARC-02).
+///
+/// Ustawienie i zlecenia pobierania są w `server_cache` (`kind` = `archive`), więc znikają
+/// razem z danymi konta przy wylogowaniu. Pobieranie idzie po jednym żądaniu, z przerwą
+/// [SyncConfig.archiveRequestDelay], czeka na połączenie i zwalnia po odmowie z powodu
+/// limitu żądań. Zaczyna od dolnej granicy osi pokoju (oś i jej znaczniki zostają bez
+/// zmian), więc pobrane wiadomości leżą pod osią, dopóki ta do nich nie dojdzie. Pokoje
+/// z odpowiedziami w wątkach są potem uzgadniane z serwerem od znaczników zapisanych na
+/// początku pobierania (`chat.syncMessages`, zmiany tylko znanych wiadomości i usunięcia),
+/// po każdym połączeniu i co [SyncConfig.archiveReconcileInterval].
+class SyncedMessageArchive implements MessageArchive {
+  SyncedMessageArchive({
+    required this._store,
+    required this._engine,
+    required this._rest,
+    required this._realtime,
+    required this._config,
+    required this._settings,
+    required this._onError,
+  });
+
+  final LocalStore _store;
+  final SyncEngine _engine;
+  final RcRestApi _rest;
+  final RcRealtime _realtime;
+  final SyncConfig _config;
+  final ServerSettings Function() _settings;
+  final ErrorReporter _onError;
+
+  static const _kind = 'archive';
+  static const _enabledId = 'enabled';
+  static const _jobPrefix = 'job:';
+
+  bool _enabled = false;
+  final _jobs = <String, _Job>{};
+  final _enabledChanges = StreamController<bool>.broadcast();
+  final _progressChanges =
+      StreamController<ArchiveDownloadProgress>.broadcast();
+  var _waitingForNetwork = false;
+
+  bool _running = false;
+  Future<void>? _loop;
+  Completer<void> _wake = Completer<void>();
+  bool _reconcileDue = false;
+  bool _busy = false;
+  Timer? _reconcileTimer;
+  StreamSubscription<RealtimeStatus>? _status;
+
+  Future<void> _loaded = Future.value();
+
+  /// Wczytuje ustawienie i zlecenia (przed startem synchronizacji).
+  Future<void> load() => _loaded = _load();
+
+  Future<void> _load() async {
+    final rows = await (_store.db.select(
+      _store.db.serverCache,
+    )..where((r) => r.kind.equals(_kind))).get();
+    for (final row in rows) {
+      if (row.id == _enabledId) {
+        _enabled = row.value == 'true';
+      } else if (row.id.startsWith(_jobPrefix)) {
+        final job = _Job.decode(row.value);
+        if (job != null) _jobs[row.id.substring(_jobPrefix.length)] = job;
+      }
+    }
+    _applyPolicy();
+    _store.keptRooms
+      ..clear()
+      ..addAll(_jobs.keys);
+  }
+
+  void _applyPolicy() => _store.archive = _enabled
+      ? (room) => RetentionPolicy.of(room, _settings())
+      : null;
+
+  @override
+  Stream<bool> watchEnabled() async* {
+    await _loaded;
+    yield _enabled;
+    yield* _enabledChanges.stream;
+  }
+
+  @override
+  Future<void> setEnabled({required bool enabled}) => guard(() async {
+    await _loaded;
+    await _put(_enabledId, enabled ? 'true' : null);
+    _enabled = enabled;
+    _applyPolicy();
+    if (!_enabledChanges.isClosed) _enabledChanges.add(enabled);
+  });
+
+  @override
+  Future<void> clearArchived() => guard(_store.clearArchived);
+
+  @override
+  Future<void> download({Set<String>? rids}) => guard(() async {
+    await _loaded;
+    final targets =
+        rids ??
+        {
+          for (final row
+              in await _store.db.select(_store.db.subscriptions).get())
+            row.rid,
+        };
+    for (final rid in targets) {
+      if (_jobs.containsKey(rid)) continue;
+      final job = _Job();
+      _jobs[rid] = job;
+      _store.keptRooms.add(rid);
+      await _save(rid, job);
+    }
+    _emitProgress();
+    _poke();
+  });
+
+  @override
+  Future<void> cancelDownload({Set<String>? rids}) => guard(() async {
+    await _loaded;
+    for (final rid in (rids ?? _jobs.keys).toList()) {
+      if (_jobs.remove(rid) == null) continue;
+      _store.keptRooms.remove(rid);
+      await _put('$_jobPrefix$rid', null);
+    }
+    _emitProgress();
+  });
+
+  @override
+  Stream<ArchiveDownloadProgress> watchDownload() async* {
+    await _loaded;
+    yield _progress;
+    yield* _progressChanges.stream;
+  }
+
+  ArchiveDownloadProgress get _progress => ArchiveDownloadProgress(
+    rooms: {
+      for (final MapEntry(key: rid, value: job) in _jobs.entries)
+        rid: RoomDownloadProgress(
+          rid: rid,
+          phase: job.phase,
+          messages: job.messages,
+          threadsLeft: job.threads.length,
+        ),
+    },
+    waitingForNetwork: _waitingForNetwork,
+  );
+
+  void _emitProgress() {
+    if (!_progressChanges.isClosed) _progressChanges.add(_progress);
+  }
+
+  /// Czy pobieranie i uzgadnianie nic nie robią. Do testów.
+  bool get isIdle =>
+      !_running ||
+      (!_busy &&
+          !(_reconcileDue && _jobs.isNotEmpty) &&
+          _jobs.values.every((job) => job.phase == ArchiveDownloadPhase.done));
+
+  // --- Praca w tle ---
+
+  void start() {
+    if (_running) return;
+    _running = true;
+    _reconcileDue = true;
+    _status = _realtime.statusChanges.listen((status) {
+      if (status == RealtimeStatus.connected) {
+        _reconcileDue = true;
+        _poke();
+      }
+    });
+    _reconcileTimer = Timer.periodic(_config.archiveReconcileInterval, (_) {
+      _reconcileDue = true;
+      _poke();
+    });
+    _loop = _run();
+  }
+
+  /// Zatrzymuje pracę w tle. Pętla czekająca na połączenie kończy się dopiero po
+  /// zatrzymaniu synchronizacji, więc konto czeka na [stopped] po niej.
+  Future<void> stop() async {
+    if (!_running) return;
+    _running = false;
+    _reconcileTimer?.cancel();
+    await _status?.cancel();
+    _poke();
+  }
+
+  Future<void> get stopped => _loop ?? Future.value();
+
+  /// Zapomina zlecenia (po usunięciu danych konta).
+  void forget() {
+    _jobs.clear();
+    _store.keptRooms.clear();
+    _enabled = false;
+    _applyPolicy();
+  }
+
+  Future<void> close() async {
+    await stop();
+    await stopped;
+    await _enabledChanges.close();
+    await _progressChanges.close();
+  }
+
+  void _poke() {
+    if (!_wake.isCompleted) _wake.complete();
+  }
+
+  Future<void> _run() async {
+    while (_running) {
+      final pending = [
+        for (final MapEntry(key: rid, value: job) in _jobs.entries)
+          if (job.phase != ArchiveDownloadPhase.done) (rid, job),
+      ];
+      if (pending.isEmpty && (!_reconcileDue || _jobs.isEmpty)) {
+        _reconcileDue = false;
+        _wake = Completer<void>();
+        await _wake.future;
+        continue;
+      }
+      var delay = _config.archiveRequestDelay;
+      _busy = true;
+      try {
+        if (pending.isNotEmpty) {
+          final (rid, job) = pending.first;
+          await _whenConnected();
+          if (!_running) break;
+          await _step(rid, job);
+        } else {
+          _reconcileDue = false;
+          for (final MapEntry(key: rid, value: job) in _jobs.entries.toList()) {
+            await _whenConnected();
+            if (!_running) break;
+            await _reconcile(rid, job);
+          }
+        }
+      } on RcRateLimitedException catch (error) {
+        delay = error.retryAfter ?? _config.archiveRateLimitWait;
+      } on RcNetworkException {
+        // Spróbuje ponownie po połączeniu.
+        _reconcileDue = _reconcileDue || pending.isEmpty;
+        delay = _config.retryDelay;
+      } on RcException {
+        // Odmowa serwera (np. brak dostępu do pokoju): ten pokój nie będzie pobierany.
+        if (pending.isNotEmpty) await _finish(pending.first.$1);
+      } on Object catch (error, stackTrace) {
+        _onError(error, stackTrace);
+        if (pending.isNotEmpty) await _finish(pending.first.$1);
+      } finally {
+        _busy = false;
+      }
+      await _pause(delay);
+    }
+  }
+
+  Future<void> _pause(Duration delay) async {
+    if (delay == Duration.zero) {
+      await Future<void>.delayed(Duration.zero);
+      return;
+    }
+    _wake = Completer<void>();
+    await Future.any([Future<void>.delayed(delay), _wake.future]);
+  }
+
+  Future<void> _whenConnected() async {
+    if (_engine.isConnected) return;
+    _waitingForNetwork = true;
+    _emitProgress();
+    try {
+      await _engine.whenConnected();
+    } on RcNetworkException {
+      // Zatrzymanie synchronizacji: pętla kończy się po sprawdzeniu `_running`.
+    } finally {
+      _waitingForNetwork = false;
+      _emitProgress();
+    }
+  }
+
+  Future<void> _finish(String rid) async {
+    final job = _jobs[rid];
+    if (job == null) return;
+    job
+      ..phase = ArchiveDownloadPhase.done
+      ..older = null
+      ..threads.clear();
+    await _save(rid, job);
+  }
+
+  /// Jeden krok pobierania pokoju: jedno żądanie.
+  Future<void> _step(String rid, _Job job) async {
+    if (!await _store.hasSubscription(rid) || await _store.isInvited(rid)) {
+      // Pokój opuszczony albo zaproszenie bez odpowiedzi.
+      await cancelDownload(rids: {rid});
+      return;
+    }
+    switch (job.phase) {
+      case ArchiveDownloadPhase.history when !job.started:
+        await _engine.ensureRoomState(rid);
+        final state = await _store.roomSync(rid);
+        if (state == null) {
+          await _finish(rid);
+          return;
+        }
+        job
+          ..started = true
+          ..older = state.hasOlder ? state.olderCursor : null
+          ..updated ??= state.updatedCursor
+          ..deleted ??= state.deletedCursor ?? state.updatedCursor;
+        if (job.older == null) await _startThreads(rid, job);
+      case ArchiveDownloadPhase.history:
+        final older = job.older;
+        final page = await _rest.history(
+          rid,
+          count: _config.archivePageSize,
+          older: older,
+        );
+        await _store.upsertMessages(page.messages, fromHistory: true);
+        job.messages += page.messages.length;
+        final more =
+            page.older != null &&
+            page.older != older &&
+            page.messages.isNotEmpty;
+        job.older = more ? page.older : null;
+        if (!more) await _startThreads(rid, job);
+      case ArchiveDownloadPhase.threads:
+        if (job.threads.isEmpty) {
+          job.phase = ArchiveDownloadPhase.done;
+          break;
+        }
+        final threadId = job.threads.first;
+        final page = await _rest.threadMessages(
+          threadId,
+          count: _config.archivePageSize,
+          offset: job.offset,
+          newestFirst: false,
+        );
+        final replies = [
+          for (final m in page.messages)
+            if (m.rid == rid) m,
+        ];
+        await _store.upsertMessages(replies, fromHistory: true);
+        job.messages += replies.length;
+        final read = job.offset + page.messages.length;
+        if (page.messages.length < _config.archivePageSize ||
+            (page.total != null && read >= page.total!)) {
+          job
+            ..threads.removeAt(0)
+            ..offset = 0;
+        } else {
+          job.offset = read;
+        }
+      case ArchiveDownloadPhase.done:
+        return;
+    }
+    await _save(rid, job);
+  }
+
+  Future<void> _startThreads(String rid, _Job job) async {
+    job
+      ..phase = ArchiveDownloadPhase.threads
+      ..offset = 0
+      ..threads.clear()
+      ..threads.addAll(await _store.threadParents(rid));
+  }
+
+  /// Uzgadnia pobrany pokój z serwerem od znaczników zlecenia.
+  Future<void> _reconcile(String rid, _Job job) async {
+    var updated = job.updated;
+    var deleted = job.deleted;
+    if (updated == null || deleted == null || !_jobs.containsKey(rid)) return;
+    updated = await _changes(
+      updated,
+      (cursor) => _rest.updatedMessages(
+        rid,
+        cursor: cursor,
+        count: _config.syncPageSize,
+      ),
+      (page) async {
+        await _store.upsertMessages(page.updated, onlyExisting: true);
+        return [
+          for (final m in page.updated)
+            (m.updatedAt ?? m.ts).millisecondsSinceEpoch,
+        ];
+      },
+    );
+    deleted = await _changes(
+      deleted,
+      (cursor) => _rest.deletedMessages(
+        rid,
+        cursor: cursor,
+        count: _config.syncPageSize,
+      ),
+      (page) async {
+        await _store.tombstone(
+          rid,
+          page.deleted.map((d) => d.id),
+          deletedAt: {for (final d in page.deleted) d.id: d.deletedAt},
+        );
+        return [
+          for (final d in page.deleted) d.deletedAt.millisecondsSinceEpoch,
+        ];
+      },
+    );
+    job
+      ..updated = updated
+      ..deleted = deleted;
+    await _save(rid, job);
+  }
+
+  /// Wszystkie strony `chat.syncMessages` od znacznika [from] z zakładką; zwraca nowy
+  /// znacznik (najpóźniejszy czas zmiany).
+  Future<int> _changes(
+    int from,
+    Future<MessageChangesPage> Function(String cursor) fetch,
+    Future<List<int>> Function(MessageChangesPage page) apply,
+  ) async {
+    var newest = from;
+    var cursor = '${from - _config.overlap.inMilliseconds}';
+    while (_running) {
+      final page = await fetch(cursor);
+      for (final time in await apply(page)) {
+        if (time > newest) newest = time;
+      }
+      final next = page.next;
+      if (next == null) break;
+      // Grupa o jednym czasie większa niż strona: dalej od następnego ms.
+      cursor = next == cursor ? '${(int.tryParse(cursor) ?? from) + 1}' : next;
+      await _pause(_config.archiveRequestDelay);
+    }
+    return newest;
+  }
+
+  Future<void> _save(String rid, _Job job) async {
+    if (!identical(_jobs[rid], job)) return;
+    await _put('$_jobPrefix$rid', job.encode());
+    _emitProgress();
+  }
+
+  Future<void> _put(String id, String? value) async {
+    if (_store.isWiped) return;
+    final db = _store.db;
+    if (value == null) {
+      await (db.delete(
+        db.serverCache,
+      )..where((r) => r.kind.equals(_kind) & r.id.equals(id))).go();
+      return;
+    }
+    await db
+        .into(db.serverCache)
+        .insertOnConflictUpdate(
+          ServerCacheCompanion.insert(kind: _kind, id: id, value: value),
+        );
+  }
+}
+
+/// Zlecenie pobierania pokoju.
+class _Job {
+  ArchiveDownloadPhase phase = ArchiveDownloadPhase.history;
+
+  /// Kursor starszej strony historii skopiowany z osi przy starcie.
+  bool started = false;
+  String? older;
+
+  /// Wątki do pobrania (pierwszy w toku od [offset]).
+  final threads = <String>[];
+  int offset = 0;
+
+  /// Znaczniki uzgadniania (`chat.syncMessages`), czas serwera w ms.
+  int? updated;
+  int? deleted;
+
+  /// Pobrane wiadomości (postęp).
+  int messages = 0;
+
+  String encode() => jsonEncode({
+    'phase': phase.name,
+    'started': started,
+    'older': older,
+    'threads': threads,
+    'offset': offset,
+    'updated': updated,
+    'deleted': deleted,
+    'messages': messages,
+  });
+
+  static _Job? decode(String value) {
+    try {
+      final json = jsonDecode(value) as Map<String, Object?>;
+      return _Job()
+        ..phase = ArchiveDownloadPhase.values.firstWhere(
+          (p) => p.name == json['phase'],
+          orElse: () => ArchiveDownloadPhase.history,
+        )
+        ..started = json['started'] == true
+        ..older = json['older'] as String?
+        ..threads.addAll((json['threads'] as List<Object?>? ?? []).cast())
+        ..offset = (json['offset'] as num?)?.toInt() ?? 0
+        ..updated = (json['updated'] as num?)?.toInt()
+        ..deleted = (json['deleted'] as num?)?.toInt()
+        ..messages = (json['messages'] as num?)?.toInt() ?? 0;
+    } on Object {
+      return null;
+    }
+  }
+}

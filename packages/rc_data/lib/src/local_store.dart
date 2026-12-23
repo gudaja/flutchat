@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_data/src/db/database.dart';
 import 'package:rc_data/src/e2ee/e2e_messages.dart';
+import 'package:rc_data/src/search/search_text.dart';
 
 /// Klucze znaczników listy pokoi w tabeli `SyncMarks`.
 abstract final class MarkKeys {
@@ -28,9 +29,14 @@ abstract final class MarkKeys {
   static String threadCursor(String rid, String threadId) =>
       'tsync:$rid:$threadId';
 
+  /// Dolna granica osi w lokalnym archiwum, gdy historia z serwera się skończyła
+  /// (`alow:<rid>|<_id>`, wartość `ts`; patrz [LocalStore.timelineLow]).
+  static String archiveLow(String rid) => 'alow:$rid';
+
   /// Przedrostki kluczy wszystkich znaczników wiadomości pokoju.
   static List<String> roomPrefixes(String rid) => [
     '${roomLow(rid)}|',
+    '${archiveLow(rid)}|',
     'thread:$rid:',
     'tsync:$rid:',
   ];
@@ -86,6 +92,10 @@ Message decodeMessage(MessageRow row) =>
       delivery: DeliveryStatus.values[row.delivery],
       e2e: _enumAt(E2eMessageState.values, row.e2e),
       sendBlock: _enumAt(E2eSendBlockReason.values, row.sendBlock),
+      archivedAt: switch (row.archivedAt) {
+        final int at => DateTime.fromMillisecondsSinceEpoch(at, isUtc: true),
+        null => null,
+      },
     );
 
 /// Wartość wyliczenia zapisana indeksem; nieznany indeks (np. z nowszej wersji) to null.
@@ -172,6 +182,25 @@ class LocalStore {
   /// E2EE. Null: wiadomości zapisywane tak, jak przyszły.
   E2eMessages? e2e;
 
+  /// Polityka przechowywania pokoju, gdy lokalne archiwum jest włączone (ARC-01); null:
+  /// archiwum wyłączone. Wiadomości usunięte przez serwer po terminie (patrz
+  /// [RetentionPolicy.expiredAt]) zostają wtedy w bazie z [MessageRow.archivedAt].
+  RetentionPolicy? Function(Room room)? archive;
+
+  /// Pokoje pobierane przez archiwum (ARC-02). Ich wiadomości uzgadnia pobieranie, więc
+  /// pobranie pokoju od nowa ich nie zapomina.
+  final keptRooms = <String>{};
+
+  /// Zegar urządzenia (testy podają czas serwera atrapy).
+  DateTime Function() now = DateTime.now;
+
+  /// Zapas przy rozpoznawaniu czyszczenia przez zadanie serwera w zdarzeniu na żywo: zegar
+  /// urządzenia i czas trwania zadania, które czyści pokoje po kolei.
+  Duration pruneSlack = const Duration(hours: 6);
+
+  /// Ile wiadomości archiwum odsłania jedna starsza strona osi.
+  int archivePageSize = 50;
+
   /// Po [wipe] zapisy są ignorowane, żeby spóźnione odpowiedzi nie przywróciły danych.
   bool _wiped = false;
 
@@ -209,9 +238,9 @@ class LocalStore {
       m.threadId.isNull() | m.showInChannel.equals(true);
 
   /// Główna oś pokoju od najnowszej; przy równym czasie decyduje `_id`. Wiadomości z serwera
-  /// tylko od dolnej granicy pobranej historii ([mainLow]), więc oś nie ma luk.
+  /// tylko od dolnej granicy pobranej historii ([timelineLow]), więc oś nie ma luk.
   Future<List<MessageRow>> timelineRows(String rid) async {
-    final low = await mainLow(rid);
+    final low = await timelineLow(rid);
     return (db.select(db.messages)
           ..where(
             (m) =>
@@ -327,7 +356,8 @@ class LocalStore {
                 (m) =>
                     m.rid.equals(rid) &
                     _onTimeline(m) &
-                    m.delivery.equals(DeliveryStatus.sent.index),
+                    m.delivery.equals(DeliveryStatus.sent.index) &
+                    m.archivedAt.isNull(),
               )
               ..orderBy([
                 (m) => OrderingTerm.asc(m.ts),
@@ -348,9 +378,13 @@ class LocalStore {
   /// Wiadomości szyfrowane są najpierw odszyfrowywane ([e2e]), poza transakcją. Wersja,
   /// której chwilowo nie da się odszyfrować, nie zastępuje treści zapisanej odszyfrowanej, jeśli
   /// szyfrogram jest ten sam.
+  ///
+  /// [onlyExisting]: tylko nowe wersje wiadomości, które są już w bazie (uzgadnianie
+  /// pobranej historii, które nie dodaje nowych).
   Future<void> upsertMessages(
     Iterable<Message> messages, {
     bool fromHistory = false,
+    bool onlyExisting = false,
   }) async {
     var list = messages.toList();
     if (list.isEmpty || _wiped) {
@@ -360,12 +394,17 @@ class LocalStore {
     if (e2e != null) {
       list = await e2e.process(list);
     }
-    await _upsertProcessed(list, fromHistory: fromHistory);
+    await _upsertProcessed(
+      list,
+      fromHistory: fromHistory,
+      onlyExisting: onlyExisting,
+    );
   }
 
   Future<void> _upsertProcessed(
     List<Message> list, {
     required bool fromHistory,
+    bool onlyExisting = false,
   }) => _write((touched) async {
     // Odczyty i zapis całej paczki naraz: w przeglądarce każde zapytanie to osobna wymiana
     // komunikatów z procesem bazy, więc zapytania na wiadomość opóźniały stronę historii o sekundy.
@@ -388,11 +427,15 @@ class LocalStore {
     }
     final boundaries = <String, Bound?>{};
     final rows = <String, MessageRow>{};
+    final written = <String, (Message, String)>{};
     for (final message in list) {
       if (tombstoned.contains(message.id)) {
         continue;
       }
       final current = rows[message.id] ?? stored[message.id];
+      if (current == null && onlyExisting) {
+        continue;
+      }
       final updatedAt = _ms(message.updatedAt);
       if (current != null &&
           current.delivery == DeliveryStatus.sent.index &&
@@ -426,7 +469,8 @@ class LocalStore {
           current.delivery == DeliveryStatus.sent.index &&
           current.rid == message.rid &&
           current.e2e == e2e &&
-          current.sendBlock == null) {
+          current.sendBlock == null &&
+          current.archivedAt == null) {
         continue;
       }
       if (current != null && current.rid != message.rid) {
@@ -443,14 +487,93 @@ class LocalStore {
         json: json,
         e2e: e2e,
       );
+      written[message.id] = (incoming, json);
       touched.add(message.rid);
     }
     if (rows.isNotEmpty) {
-      await db.batch(
-        (batch) => batch.insertAllOnConflictUpdate(db.messages, rows.values),
-      );
+      await db.batch((batch) {
+        batch.insertAllOnConflictUpdate(db.messages, rows.values);
+        _index(batch, written.values);
+      });
     }
   });
+
+  // --- Indeks szukania (SRCH-06) ---
+
+  static const _indexSql =
+      'INSERT OR IGNORE INTO search_docs '
+      '(docid, message_id, rid, author_id, flags, body) SELECT '
+      // Kolejne wolne miejsce w przedziale ms wiadomości: indeks zwraca trafienia od
+      // najnowszych bez sortowania. Przy 1024 wiadomościach z jednego ms kolejna trafia
+      // na zajęte miejsce i jest pomijana (OR IGNORE).
+      '(SELECT coalesce(max(docid) + 1, ?1) FROM search_docs '
+      'WHERE docid >= ?1 AND docid < ?1 + 1024), ?2, ?3, ?4, ?5, ?6 '
+      // Tylko gdy wiersz ma tę wersję: zapis warunkowy mógł przegrać z nowszą.
+      'WHERE EXISTS (SELECT 1 FROM messages WHERE id = ?2 AND json = ?7) '
+      'ON CONFLICT (message_id) DO UPDATE SET rid = excluded.rid, '
+      'author_id = excluded.author_id, flags = excluded.flags, '
+      'body = excluded.body';
+
+  /// Dokument szukania w miejscu `docid` (czas wiadomości razy 1024).
+  static const docidsPerMs = 1024;
+
+  /// Aktualizuje dokumenty szukania wiadomości zapisanych z JSON-em (w tej samej
+  /// transakcji). Wiadomość, której nie da się szukać (np. systemowa), znika z indeksu.
+  static void _index(Batch batch, Iterable<(Message, String)> messages) {
+    final gone = <String>[];
+    for (final (message, json) in messages) {
+      if (!searchable(message)) {
+        gone.add(message.id);
+        continue;
+      }
+      batch.customStatement(_indexSql, [
+        message.ts.millisecondsSinceEpoch * docidsPerMs,
+        message.id,
+        message.rid,
+        message.author.id,
+        searchFlags(message),
+        searchBody(message),
+        json,
+      ]);
+    }
+    for (final chunk in _chunks(gone)) {
+      batch.customStatement(
+        'DELETE FROM search_docs WHERE message_id IN '
+        '(${List.filled(chunk.length, '?').join(', ')})',
+        chunk,
+      );
+    }
+  }
+
+  /// Indeksuje wiadomości zapisane przed powstaniem indeksu (budowa w tle): porcja
+  /// najwyżej [limit] wiadomości z serwera o `_id` większym niż [after]. Zwraca ostatnie
+  /// `_id` porcji i jej wielkość albo null, gdy nic nie zostało.
+  Future<({String last, int count})?> indexBatch(
+    String after,
+    int limit,
+  ) async {
+    ({String last, int count})? result;
+    await _write((_) async {
+      final rows =
+          await (db.select(db.messages)
+                ..where(
+                  (m) =>
+                      m.id.isBiggerThanValue(after) &
+                      m.delivery.equals(DeliveryStatus.sent.index),
+                )
+                ..orderBy([(m) => OrderingTerm.asc(m.id)])
+                ..limit(limit))
+              .get();
+      if (rows.isEmpty) return;
+      result = (last: rows.last.id, count: rows.length);
+      await db.batch(
+        (batch) => _index(batch, [
+          for (final row in rows) (decodeMessage(row), row.json),
+        ]),
+      );
+    });
+    return result;
+  }
 
   /// Dolna granica głównej osi: `ts` najstarszej pobranej wiadomości, gdy na serwerze są
   /// starsze. Null: cała historia pobrana albo pokój bez stanu synchronizacji.
@@ -473,6 +596,145 @@ class LocalStore {
   Future<void> setMainLow(String rid, Bound? low) => _write(
     (touched) => _writeBound(MarkKeys.roomLow(rid), low, rid, touched),
   );
+
+  // --- Archiwum na osi ---
+
+  /// Dolna granica osi: [mainLow], a gdy historia z serwera się skończyła, granica w lokalnym
+  /// archiwum. Archiwum odsłania się stronami ([loadOlderArchived]); bez zapisanej granicy oś
+  /// pokazuje [archivePageSize] najnowszych wiadomości archiwum starszych niż historia
+  /// z serwera. Null: oś bez granicy.
+  Future<Bound?> timelineLow(String rid) async =>
+      await mainLow(rid) ??
+      await _readBound(MarkKeys.archiveLow(rid)) ??
+      await _archivePageLow(rid, null);
+
+  /// Granica strony archiwum pod [start] (null: pod najstarszą wiadomością z serwera na osi),
+  /// [firstBound], gdy strona sięga początku archiwum, albo null, gdy pod granicą nie ma
+  /// archiwum.
+  Future<Bound?> _archivePageLow(String rid, Bound? start) async {
+    var below = start;
+    if (below == null) {
+      final oldest =
+          await (db.select(db.messages)
+                ..where(
+                  (m) =>
+                      m.rid.equals(rid) &
+                      _onTimeline(m) &
+                      m.delivery.equals(DeliveryStatus.sent.index) &
+                      m.archivedAt.isNull(),
+                )
+                ..orderBy([
+                  (m) => OrderingTerm.asc(m.ts),
+                  (m) => OrderingTerm.asc(m.id),
+                ])
+                ..limit(1))
+              .getSingleOrNull();
+      below = oldest == null ? null : (ts: oldest.ts, id: oldest.id);
+    }
+    final page =
+        await (db.select(db.messages)
+              ..where(
+                (m) =>
+                    m.rid.equals(rid) &
+                    _onTimeline(m) &
+                    m.archivedAt.isNotNull() &
+                    (below == null
+                        ? const Constant(true)
+                        : _notAfter(m, below) &
+                              (m.ts.equals(below.ts) & m.id.equals(below.id))
+                                  .not()),
+              )
+              ..orderBy([
+                (m) => OrderingTerm.desc(m.ts),
+                (m) => OrderingTerm.desc(m.id),
+              ])
+              ..limit(archivePageSize + 1))
+            .get();
+    if (page.isEmpty) return below;
+    if (page.length <= archivePageSize) return firstBound;
+    final last = page[archivePageSize - 1];
+    return (ts: last.ts, id: last.id);
+  }
+
+  /// Odsłania na osi starszą stronę archiwum, gdy historia z serwera się skończyła. Zwraca,
+  /// czy pod nową granicą jest jeszcze archiwum.
+  Future<bool> loadOlderArchived(String rid) async {
+    final low = await timelineLow(rid);
+    if (low == null || low == firstBound) return false;
+    final next = await _archivePageLow(rid, low);
+    if (next == null || next == low) return false;
+    await _write(
+      (touched) => _writeBound(MarkKeys.archiveLow(rid), next, rid, touched),
+    );
+    return next != firstBound;
+  }
+
+  /// Czy pod dolną granicą osi jest archiwum do odsłonięcia (historia z serwera skończona).
+  Future<bool> hasOlderArchived(String rid) async {
+    if (await mainLow(rid) != null) return false;
+    final low = await timelineLow(rid);
+    return low != null &&
+        low != firstBound &&
+        await _archivePageLow(rid, low) != low;
+  }
+
+  /// Położenia najwyżej [count] wiadomości osi z serwera (także archiwalnych) za [from]:
+  /// starszych ([older]) albo nowszych, ale wcześniejszych niż [before]; po kolei od [from].
+  /// [more]: za nimi są kolejne.
+  Future<({List<Bound> bounds, bool more})> localTimelineBounds(
+    String rid, {
+    required Bound from,
+    required bool older,
+    required int count,
+    Bound? before,
+  }) async {
+    final rows =
+        await (db.selectOnly(db.messages)
+              ..addColumns([db.messages.ts, db.messages.id])
+              ..where(
+                db.messages.rid.equals(rid) &
+                    _onTimeline(db.messages) &
+                    db.messages.delivery.equals(DeliveryStatus.sent.index) &
+                    (older
+                        ? _notAfter(db.messages, from)
+                        : _notBefore(db.messages, from)) &
+                    (db.messages.ts.equals(from.ts) &
+                            db.messages.id.equals(from.id))
+                        .not() &
+                    (before == null
+                        ? const Constant(true)
+                        : _notAfter(db.messages, before) &
+                              (db.messages.ts.equals(before.ts) &
+                                      db.messages.id.equals(before.id))
+                                  .not()),
+              )
+              ..orderBy([
+                OrderingTerm(
+                  expression: db.messages.ts,
+                  mode: older ? OrderingMode.desc : OrderingMode.asc,
+                ),
+                OrderingTerm(
+                  expression: db.messages.id,
+                  mode: older ? OrderingMode.desc : OrderingMode.asc,
+                ),
+              ])
+              ..limit(count + 1))
+            .get();
+    final bounds = [
+      for (final row in rows.take(count))
+        (ts: row.read(db.messages.ts)!, id: row.read(db.messages.id)!),
+    ];
+    return (bounds: bounds, more: rows.length > count);
+  }
+
+  /// Odsłania archiwum na osi co najmniej do [bound] (skok do wiadomości archiwalnej).
+  Future<void> revealArchived(String rid, Bound bound) async {
+    final low = await timelineLow(rid);
+    if (low == null || compareBounds(bound, low) >= 0) return;
+    await _write(
+      (touched) => _writeBound(MarkKeys.archiveLow(rid), bound, rid, touched),
+    );
+  }
 
   /// Klucze zaczynające się od [prefix] (kończy się znakiem ASCII): zakres klucza głównego.
   /// `LIKE` przeglądałby całą tabelę przy każdym odczycie osi i wątku, a do tego nie
@@ -596,7 +858,12 @@ class LocalStore {
   Future<Map<String, int>> _sentTimes(Expression<bool> filter) async {
     final query = db.selectOnly(db.messages)
       ..addColumns([db.messages.id, db.messages.ts])
-      ..where(filter & db.messages.delivery.equals(DeliveryStatus.sent.index));
+      ..where(
+        filter &
+            db.messages.delivery.equals(DeliveryStatus.sent.index) &
+            // Wiadomości archiwum nie ma na serwerze, więc strony ich nie zastępują.
+            db.messages.archivedAt.isNull(),
+      );
     return {
       for (final row in await query.get())
         row.read(db.messages.id)!: row.read(db.messages.ts)!,
@@ -616,25 +883,131 @@ class LocalStore {
   ];
 
   /// Usuwa wiadomości z serwera bez znacznika usunięcia: nie wiadomo, czy je usunięto,
-  /// czy tylko wypadły poza pobrany fragment historii.
-  Future<void> forgetSent(String rid, Iterable<String> ids) =>
-      _write((touched) async {
-        final list = ids.toList();
-        if (list.isEmpty) {
-          return;
-        }
-        final removed =
-            await (db.delete(db.messages)..where(
-                  (m) =>
-                      m.rid.equals(rid) &
-                      m.id.isIn(list) &
-                      m.delivery.equals(DeliveryStatus.sent.index),
-                ))
-                .go();
-        if (removed > 0) {
-          touched.add(rid);
-        }
-      });
+  /// czy tylko wypadły poza pobrany fragment historii. Z archiwum starsze niż limit polityki
+  /// pokoju zostają jako archiwalne (serwer ich już nie ma albo zaraz usunie); wraca do
+  /// zwykłych ta, którą serwer jeszcze przyśle.
+  Future<void> forgetSent(String rid, Iterable<String> ids) async {
+    final list = ids.toList();
+    if (list.isEmpty) {
+      return;
+    }
+    final policy = await _policy(rid);
+    await _write((touched) async {
+      if (policy != null) {
+        await _archiveExpired(rid, policy, (m) => m.id.isIn(list), touched);
+      }
+      final removed =
+          await (db.delete(db.messages)..where(
+                (m) =>
+                    m.rid.equals(rid) &
+                    m.id.isIn(list) &
+                    m.delivery.equals(DeliveryStatus.sent.index) &
+                    m.archivedAt.isNull(),
+              ))
+              .go();
+      if (removed > 0) {
+        touched.add(rid);
+      }
+    });
+  }
+
+  // --- Archiwum (ARC-01) ---
+
+  /// Polityka pokoju, gdy archiwum jest włączone i limit da się ustalić.
+  Future<RetentionPolicy?> _policy(String rid) async {
+    final archive = this.archive;
+    if (archive == null) return null;
+    final room = await this.room(rid);
+    return room == null ? null : archive(room);
+  }
+
+  /// Oznacza jako archiwalne wiadomości pokoju z [filter] starsze niż limit [policy] (teraz).
+  Future<void> _archiveExpired(
+    String rid,
+    RetentionPolicy policy,
+    Expression<bool> Function($MessagesTable m) filter,
+    Set<String> touched,
+  ) async {
+    final at = now();
+    final cutoff = at.subtract(policy.maxAge).millisecondsSinceEpoch;
+    final rows =
+        await (db.select(db.messages)..where(
+              (m) =>
+                  m.rid.equals(rid) &
+                  filter(m) &
+                  m.delivery.equals(DeliveryStatus.sent.index) &
+                  m.archivedAt.isNull() &
+                  m.ts.isSmallerOrEqualValue(cutoff),
+            ))
+            .get();
+    final expired = [
+      for (final row in rows)
+        if (policy.covers(decodeMessage(row))) row.id,
+    ];
+    await _setArchived(expired, at.millisecondsSinceEpoch);
+    if (expired.isNotEmpty) touched.add(rid);
+  }
+
+  Future<void> _setArchived(List<String> ids, int at) async {
+    for (final chunk in _chunks(ids)) {
+      await (db.update(db.messages)..where((m) => m.id.isIn(chunk))).write(
+        MessagesCompanion(archivedAt: Value(at)),
+      );
+    }
+  }
+
+  /// Czy `before` z kryteriów czyszczenia na żywo to granica zadania serwera: chwila sprzed
+  /// limitu pokoju (z zapasem [pruneSlack]).
+  bool _pruneCutoff(DateTime before, RetentionPolicy policy) =>
+      before.difference(now().subtract(policy.maxAge)).abs() <= pruneSlack;
+
+  /// Wiadomości początkowe wątków pokoju z odpowiedziami, które są na serwerze.
+  Future<List<String>> threadParents(String rid) async => [
+    for (final row
+        in await db
+            .customSelect(
+              'SELECT id FROM messages WHERE rid = ? AND delivery = ? '
+              'AND archived_at IS NULL '
+              "AND coalesce(json_extract(json, '\$.tcount'), 0) > 0 ORDER BY ts",
+              variables: [Variable(rid), Variable(DeliveryStatus.sent.index)],
+              readsFrom: {db.messages},
+            )
+            .get())
+      row.read<String>('id'),
+  ];
+
+  /// Usuwa z urządzenia wiadomości zachowane przez archiwum.
+  Future<void> clearArchived() => _write((touched) async {
+    final rids =
+        await (db.selectOnly(db.messages, distinct: true)
+              ..addColumns([db.messages.rid])
+              ..where(db.messages.archivedAt.isNotNull()))
+            .map((row) => row.read(db.messages.rid)!)
+            .get();
+    await (db.delete(db.messages)..where((m) => m.archivedAt.isNotNull())).go();
+    touched.addAll(rids);
+  });
+
+  /// Serwer usunął pliki wiadomości (`deleteMessageBulk` z `filesOnly`): wiadomości zostają,
+  /// pliki znikają, a załączniki plikowe zastępuje [replaceWith] (bez niego znikają), jak
+  /// `removeFileAttachmentsByMessageIds` serwera i `modifyMessageOnFilesDelete` klienta web.
+  Future<void> removeFiles(
+    Iterable<String> ids,
+    Attachment? replaceWith,
+  ) async {
+    for (final id in ids) {
+      await patchMessage(
+        id,
+        (message) => message.copyWith(
+          files: const [],
+          attachments: [
+            for (final attachment in message.attachments)
+              if (attachment.type != 'file') attachment else ?replaceWith,
+          ],
+        ),
+      );
+    }
+  }
 
   /// Zapomina odpowiedzi z serwera w wątkach bez okna (poza pokazanymi na kanale): nie są
   /// nigdzie widoczne, a otwarcie wątku pobiera je od nowa. Bez okna nic ich nie uzgadnia
@@ -644,15 +1017,29 @@ class LocalStore {
   /// nowa: zmiany sprzed nich nie dotrą. Okna wątków spoza [openThreads] też są więc
   /// zapominane razem z odpowiedziami (zamknięty wątek nic nie uzgadnia, a jego rodzica
   /// mogło już nie być, więc nikt by go nie otworzył).
+  ///
+  /// Archiwum: wiadomości archiwalne zostają, starsze niż limit polityki stają się
+  /// archiwalne, a w pokoju pobieranym przez archiwum ([keptRooms]) odpowiedzi zostają (bez
+  /// okien), bo uzgadnia je pobieranie.
   Future<void> forgetWindowlessReplies(
     String rid, {
     Set<String> openThreads = const {},
-  }) => _write((touched) async {
+  }) async {
+    final policy = await _policy(rid);
+    await _forgetWindowlessReplies(rid, openThreads, policy);
+  }
+
+  Future<void> _forgetWindowlessReplies(
+    String rid,
+    Set<String> openThreads,
+    RetentionPolicy? policy,
+  ) => _write((touched) async {
     Expression<bool> replies($MessagesTable m) =>
         m.rid.equals(rid) &
         m.delivery.equals(DeliveryStatus.sent.index) &
         m.threadId.isNotNull() &
-        m.showInChannel.equals(false);
+        m.showInChannel.equals(false) &
+        m.archivedAt.isNull();
     final query = db.selectOnly(db.messages, distinct: true)
       ..addColumns([db.messages.threadId])
       ..where(replies(db.messages));
@@ -676,8 +1063,16 @@ class LocalStore {
             .go();
       }
     }
-    if (windowless.isEmpty) {
+    if (windowless.isEmpty || keptRooms.contains(rid)) {
       return;
+    }
+    if (policy != null) {
+      await _archiveExpired(
+        rid,
+        policy,
+        (m) => replies(m) & m.threadId.isIn(windowless),
+        touched,
+      );
     }
     final removed = await (db.delete(
       db.messages,
@@ -825,26 +1220,30 @@ class LocalStore {
   /// Zastępuje wiadomości nową wersją tylko wtedy, gdy wiersz się w międzyczasie nie zmienił
   /// (nowsza wersja z serwera ma pierwszeństwo). Czas i położenie na osi zostają. Jedna
   /// paczka poleceń: w przeglądarce każde polecenie to osobna wymiana z procesem bazy.
-  Future<void> replaceProcessed(List<(MessageRow, Message)> pairs) =>
-      _write((touched) async {
-        if (pairs.isEmpty) return;
-        await db.batch((batch) {
-          for (final (row, message) in pairs) {
-            batch.update(
-              db.messages,
-              MessagesCompanion(
-                json: Value(_encode(message)),
-                e2e: Value(message.e2e?.index),
-              ),
-              where: (m) =>
-                  m.id.equals(row.id) &
-                  m.json.equals(row.json) &
-                  m.delivery.equals(row.delivery),
-            );
-          }
-        });
-        touched.addAll(pairs.map((pair) => pair.$1.rid));
-      });
+  Future<void> replaceProcessed(List<(MessageRow, Message)> pairs) => _write((
+    touched,
+  ) async {
+    if (pairs.isEmpty) return;
+    await db.batch((batch) {
+      final indexed = <(Message, String)>[];
+      for (final (row, message) in pairs) {
+        final json = _encode(message);
+        batch.update(
+          db.messages,
+          MessagesCompanion(json: Value(json), e2e: Value(message.e2e?.index)),
+          where: (m) =>
+              m.id.equals(row.id) &
+              m.json.equals(row.json) &
+              m.delivery.equals(row.delivery),
+        );
+        if (row.delivery == DeliveryStatus.sent.index) {
+          indexed.add((message.copyWith(delivery: DeliveryStatus.sent), json));
+        }
+      }
+      _index(batch, indexed);
+    });
+    touched.addAll(pairs.map((pair) => pair.$1.rid));
+  });
 
   /// Pokoje, których ostatniej wiadomości nie dało się jeszcze odszyfrować.
   Future<List<RoomRow>> retryableRoomRows({String? rid}) =>
@@ -888,46 +1287,87 @@ class LocalStore {
           return;
         }
         final patched = patch(decodeMessage(row));
+        final json = _encode(patched.copyWith(delivery: DeliveryStatus.sent));
         await (db.update(db.messages)..where((m) => m.id.equals(id))).write(
-          MessagesCompanion(
-            json: Value(
-              _encode(patched.copyWith(delivery: DeliveryStatus.sent)),
-            ),
-          ),
+          MessagesCompanion(json: Value(json)),
         );
+        if (row.delivery == DeliveryStatus.sent.index) {
+          await db.batch((batch) => _index(batch, [(patched, json)]));
+        }
         touched.add(row.rid);
       });
 
   /// Usuwa wiadomość i zostawia znacznik, żeby nie wróciła.
+  ///
+  /// Archiwum (ARC-01): wiadomość usuniętą przez serwer po terminie zachowuje jako archiwalną.
+  /// Po terminie to: objęta polityką pokoju i starsza niż limit w chwili usunięcia
+  /// ([deletedAt], z kosza serwera) albo nie późniejsza niż [prunedBefore] (granica
+  /// czyszczenia na żywo, jeśli to granica zadania serwera). Wiadomości archiwalne zostają
+  /// przy kolejnych usunięciach; [manual] (usunięcie jednej wiadomości przez autora albo
+  /// moderatora) usuwa każdą.
   Future<void> tombstone(
     String rid,
     Iterable<String> ids, {
     Map<String, DateTime>? deletedAt,
-  }) => _write((touched) async {
-    for (final id in ids) {
-      final row = await messageRow(id);
-      if (row != null) {
-        await (db.delete(db.messages)..where((m) => m.id.equals(id))).go();
+    DateTime? prunedBefore,
+    bool manual = false,
+  }) async {
+    final policy = manual ? null : await _policy(rid);
+    final pruned =
+        prunedBefore != null &&
+            policy != null &&
+            _pruneCutoff(prunedBefore, policy)
+        ? prunedBefore
+        : null;
+    await _write((touched) async {
+      for (final id in ids) {
+        await _tombstoneOne(rid, id, deletedAt?[id], touched, (row) {
+          if (row.archivedAt != null) return !manual;
+          if (policy == null) return false;
+          final at = deletedAt?[id];
+          final cutoff = pruned ?? at?.subtract(policy.maxAge);
+          return cutoff != null &&
+              row.ts <= cutoff.millisecondsSinceEpoch &&
+              policy.covers(decodeMessage(row));
+        });
+      }
+    });
+  }
+
+  Future<void> _tombstoneOne(
+    String rid,
+    String id,
+    DateTime? deletedAt,
+    Set<String> touched,
+    bool Function(MessageRow row) keep,
+  ) async {
+    final row = await messageRow(id);
+    if (row != null && keep(row)) {
+      if (row.archivedAt == null) {
+        await _setArchived([id], (deletedAt ?? now()).millisecondsSinceEpoch);
         touched.add(row.rid);
       }
-      final time = _ms(deletedAt?[id]);
-      final old = await (db.select(
-        db.tombstones,
-      )..where((t) => t.id.equals(id))).getSingleOrNull();
-      final keep = old?.deletedAt;
-      await db
-          .into(db.tombstones)
-          .insertOnConflictUpdate(
-            TombstonesCompanion.insert(
-              id: id,
-              rid: row?.rid ?? rid,
-              deletedAt: Value(
-                keep == null || (time != null && time > keep) ? time : keep,
-              ),
-            ),
-          );
+    } else if (row != null) {
+      await (db.delete(db.messages)..where((m) => m.id.equals(id))).go();
+      touched.add(row.rid);
     }
-  });
+    final time = _ms(deletedAt);
+    final old = await (db.select(
+      db.tombstones,
+    )..where((t) => t.id.equals(id))).getSingleOrNull();
+    final kept = old?.deletedAt;
+    await db
+        .into(db.tombstones)
+        .insertOnConflictUpdate(
+          TombstonesCompanion.insert(
+            id: id,
+            rid: row?.rid ?? rid,
+            deletedAt: Value(
+              kept == null || (time != null && time > kept) ? time : kept,
+            ),
+          ),
+        );
+  }
 
   /// Usuwa z urządzenia wiadomość, która nie dotarła na serwer (nieudaną albo czekającą).
   Future<bool> discardUnsent(String id) async {
@@ -949,28 +1389,50 @@ class LocalStore {
   /// Za duża luka: zapomina wiadomości z serwera i stan synchronizacji pokoju, także okna
   /// wątków. Wiadomości niewysłane zostają. Znaczniki usunięcia też, bo chronią przed
   /// spóźnionymi zdarzeniami.
+  ///
+  /// Archiwum: wiadomości archiwalne zostają, starsze niż limit polityki stają się
+  /// archiwalne (luki nie da się sprawdzić, a serwer i tak je usuwa), a w pokoju pobieranym
+  /// przez archiwum ([keptRooms]) zostają wszystkie, bo uzgadnia je pobieranie.
   Future<void> resetRoomMessages(
     String rid, {
     List<({Bound low, Bound high})> keep = const [],
-  }) => _write((touched) async {
-    await (db.delete(db.messages)..where((m) {
-          var condition =
-              m.rid.equals(rid) & m.delivery.equals(DeliveryStatus.sent.index);
-          for (final range in keep) {
-            condition =
-                condition &
-                (_onTimeline(m) &
-                        _notBefore(m, range.low) &
-                        _notAfter(m, range.high))
-                    .not();
-          }
-          return condition;
-        }))
-        .go();
-    await (db.delete(db.roomSyncStates)..where((s) => s.rid.equals(rid))).go();
-    await _deleteRoomMarks(rid);
-    touched.add(rid);
-  });
+  }) async {
+    final kept = keptRooms.contains(rid);
+    final policy = kept ? null : await _policy(rid);
+    await _write((touched) async {
+      if (policy != null) {
+        await _archiveExpired(
+          rid,
+          policy,
+          (_) => const Constant(true),
+          touched,
+        );
+      }
+      if (!kept) {
+        await (db.delete(db.messages)..where((m) {
+              var condition =
+                  m.rid.equals(rid) &
+                  m.delivery.equals(DeliveryStatus.sent.index) &
+                  m.archivedAt.isNull();
+              for (final range in keep) {
+                condition =
+                    condition &
+                    (_onTimeline(m) &
+                            _notBefore(m, range.low) &
+                            _notAfter(m, range.high))
+                        .not();
+              }
+              return condition;
+            }))
+            .go();
+      }
+      await (db.delete(
+        db.roomSyncStates,
+      )..where((s) => s.rid.equals(rid))).go();
+      await _deleteRoomMarks(rid);
+      touched.add(rid);
+    });
+  }
 
   // --- Stan synchronizacji pokoju ---
 

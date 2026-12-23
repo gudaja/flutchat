@@ -29,6 +29,7 @@ class Harness {
     String Function()? newId,
     MessageCipher Function(FakeServer server)? e2ee,
     bool sharedDatabase = false,
+    Map<String, Object?> settings = const {},
   }) {
     this.realtime = realtime ?? FakeRealtime();
     this.server = server ?? FakeServer();
@@ -38,13 +39,15 @@ class Harness {
       session: testSession(),
       rest: this.server,
       realtime: this.realtime,
-      settings: const ServerSettings({'UI_Use_Real_Name': false}),
+      settings: ServerSettings({'UI_Use_Real_Name': false, ...settings}),
       executor: executor ?? NativeDatabase.memory(),
       config: config,
       onError: (error, stackTrace) => errors.add(error),
       newId: newId ?? newRcId,
       e2ee: e2ee?.call(this.server),
       sharedDatabase: sharedDatabase,
+      // Zegar urządzenia zgodny z zegarem serwera atrapy (polityka przechowywania).
+      clock: () => ms(this.server.clock),
     );
   }
 

@@ -69,8 +69,37 @@ class Messages extends Table {
   /// Indeks `E2eSendBlockReason` wiadomości, której nie da się wysłać zaszyfrowanej.
   IntColumn get sendBlock => integer().nullable()();
 
+  /// Czas usunięcia z serwera wiadomości zachowanej przez lokalne archiwum (usunięta po
+  /// terminie przechowywania); null dla wiadomości, która jest na serwerze.
+  IntColumn get archivedAt => integer().nullable()();
+
   @override
   Set<Column<Object>> get primaryKey => {id};
+}
+
+/// Dokumenty indeksu szukania (SRCH-06): jeden na wiadomość z serwera, którą da się szukać.
+///
+/// `docid` rośnie z czasem wiadomości (`ts * 1024 + kolejny`), więc indeks pełnotekstowy
+/// (`message_fts`, ten sam `rowid`) zwraca trafienia od najnowszych bez sortowania.
+@DataClassName('SearchDocRow')
+@TableIndex(name: 'search_docs_message', columns: {#messageId}, unique: true)
+@TableIndex(name: 'search_docs_room', columns: {#rid, #docid})
+@TableIndex(name: 'search_docs_author', columns: {#authorId, #docid})
+class SearchDocs extends Table {
+  IntColumn get docid => integer()();
+  TextColumn get messageId => text()();
+  TextColumn get rid => text()();
+  TextColumn get authorId => text()();
+
+  /// Bity: 1 plik, 2 link, 4 przypięta.
+  IntColumn get flags => integer()();
+
+  /// Tekst, autor, nazwy plików i opisy załączników po ujednoliceniu (małe litery, bez
+  /// ogonków). Treść odszyfrowanych wiadomości E2EE jest tu jawna, jak w `messages`.
+  TextColumn get body => text()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {docid};
 }
 
 /// Znaczniki usunięcia: wiadomość o tym id nie może wrócić przez spóźnione zdarzenie.

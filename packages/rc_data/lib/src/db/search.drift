@@ -1,0 +1,33 @@
+import 'tables.dart';
+
+-- Indeks pełnotekstowy szukania lokalnego (SRCH-06): trygramy dają szukanie po fragmentach
+-- słów. Bez kopii treści (`content=''`): tekst jest w `search_docs`, a wyzwalacze usuwają
+-- go z indeksu poleceniem `delete` z tą samą treścią (szybsze niż `contentless_delete`
+-- przy dużych `rowid`).
+CREATE VIRTUAL TABLE message_fts USING fts5(
+  body,
+  tokenize = 'trigram',
+  content = ''
+);
+
+CREATE TRIGGER search_docs_insert AFTER INSERT ON search_docs BEGIN
+  INSERT INTO message_fts (rowid, body) VALUES (new.docid, new.body);
+END;
+
+CREATE TRIGGER search_docs_delete AFTER DELETE ON search_docs BEGIN
+  INSERT INTO message_fts (message_fts, rowid, body)
+    VALUES ('delete', old.docid, old.body);
+END;
+
+CREATE TRIGGER search_docs_update AFTER UPDATE OF body ON search_docs
+  WHEN old.body IS NOT new.body BEGIN
+  INSERT INTO message_fts (message_fts, rowid, body)
+    VALUES ('delete', old.docid, old.body);
+  INSERT INTO message_fts (rowid, body) VALUES (new.docid, new.body);
+END;
+
+-- Usunięta wiadomość znika z indeksu każdą drogą (znacznik usunięcia, czyszczenie pokoju,
+-- opuszczenie pokoju).
+CREATE TRIGGER messages_unindex AFTER DELETE ON messages BEGIN
+  DELETE FROM search_docs WHERE message_id = old.id;
+END;

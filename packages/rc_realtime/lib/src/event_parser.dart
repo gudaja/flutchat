@@ -104,12 +104,20 @@ StreamItem? _notifyRoom(String eventName, List<Object?> args) {
     case 'deleteMessageBulk':
       final query = _map(args.first);
       final ids = query['ids'];
+      final ts = _map(query['ts']);
+      final replace = query['replaceFileAttachmentsWith'];
       return EventItem(
         MessagesDeleted(
           query['rid'] as String? ?? rid,
           ids: ids is List<Object?>
               ? ids.whereType<String>().toList()
               : const [],
+          filesOnly: query['filesOnly'] == true,
+          replaceFilesWith: replace is Map<String, Object?>
+              ? Attachment.fromJson(replace)
+              : null,
+          after: _date(ts[r'$gte'] ?? ts[r'$gt']),
+          before: _date(ts[r'$lte'] ?? ts[r'$lt']),
         ),
       );
   }
@@ -323,6 +331,8 @@ StreamItem? _presence(String uid, List<Object?> args) {
 
 Map<String, Object?> _map(Object? value) =>
     value is Map<String, Object?> ? value : const {};
+
+DateTime? _date(Object? value) => value is DateTime ? value : null;
 
 /// Niepusty tekst albo null.
 String? _text(Object? value) =>

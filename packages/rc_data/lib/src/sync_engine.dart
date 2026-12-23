@@ -268,9 +268,23 @@ class SyncEngine {
             _resyncRoomList();
         }
       case MessageDeleted(:final rid, :final id):
-        await store.tombstone(rid, [id]);
-      case MessagesDeleted(:final rid, :final ids) when ids.isNotEmpty:
-        await store.tombstone(rid, ids);
+        // Usunięcie jednej wiadomości jest zawsze ręczne (autor albo moderator).
+        await store.tombstone(rid, [id], manual: true);
+      case MessagesDeleted(
+        :final ids,
+        :final replaceFilesWith,
+        filesOnly: true,
+      ):
+        await store.removeFiles(ids, replaceFilesWith);
+      case MessagesDeleted(:final rid, :final ids, :final after, :final before)
+          when ids.isNotEmpty:
+        // Zadanie polityki przechowywania czyści od roku 1; ręczne czyszczenie zwykle
+        // od wybranej daty, a moderacja (`deleteReportedMessages`) podaje tylko `$gt`.
+        await store.tombstone(
+          rid,
+          ids,
+          prunedBefore: after == null || after.year <= 1 ? before : null,
+        );
       case MessagesDeleted(:final rid):
         // Serwer podał tylko kryteria. Usunięte są w koszu serwera, więc otwarty pokój
         // uzupełniamy zwykłą drogą: dostaje znaczniki usunięcia, które nie pozwolą spóźnionym
@@ -857,7 +871,8 @@ class SyncEngine {
   }
 
   /// Starsza strona osi. Strona zastępuje swój zakres: znane wiadomości między jej najstarszą
-  /// a dotychczasową granicą osi, których na niej nie ma, zostały usunięte.
+  /// a dotychczasową granicą osi, których na niej nie ma, zostały usunięte. Po końcu historii
+  /// z serwera kolejne strony odsłaniają lokalne archiwum.
   Future<bool> loadOlder(String rid) async {
     var more = false;
     await track(
@@ -865,11 +880,14 @@ class SyncEngine {
         final state = await store.roomSync(rid);
         if (state == null) {
           await _loadLatest(rid);
-          more = (await store.roomSync(rid))?.hasOlder ?? false;
+          more =
+              ((await store.roomSync(rid))?.hasOlder ?? false) ||
+              await store.hasOlderArchived(rid);
           return;
         }
         final older = state.olderCursor;
         if (!state.hasOlder || older == null) {
+          more = await store.loadOlderArchived(rid);
           return;
         }
         final low = await store.mainLow(rid);
@@ -903,10 +921,20 @@ class SyncEngine {
           olderCursor: more ? page.older : null,
           hasOlder: more,
         ));
+        more = more || await store.hasOlderArchived(rid);
       }),
     );
     return more;
   }
+
+  /// Pobiera najnowszą stronę pokoju, gdy nie ma on jeszcze stanu synchronizacji (jak
+  /// pierwsze otwarcie; niczego nie oznacza jako przeczytane). Archiwum zaczyna od niej
+  /// pobieranie starszej historii.
+  Future<void> ensureRoomState(String rid) => track(
+    () => _locked(_roomKey(rid), () async {
+      if (await store.roomSync(rid) == null) await _loadLatest(rid);
+    }),
+  );
 
   // --- Okna skoku do wiadomości ---
 
@@ -920,19 +948,57 @@ class SyncEngine {
       }
       final local = await store.message(window.targetId);
       final low = await store.mainLow(rid);
-      if (local != null &&
+      final onTimeline =
+          local != null &&
           local.rid == rid &&
-          (local.threadId == null || local.showInChannel) &&
+          (local.threadId == null || local.showInChannel);
+      if (onTimeline &&
           (local.delivery != DeliveryStatus.sent ||
               low == null ||
               compareBounds(boundOf(local), low) >= 0)) {
+        // Wiadomość archiwum pod granicą osi: oś odsłania archiwum do niej.
+        if (low == null) await store.revealArchived(rid, boundOf(local));
         window.joined = true;
+        return;
+      }
+      if (onTimeline && local.archivedAt != null) {
+        // Serwer jej nie ma, a oś jeszcze nie sięga archiwum: okno z lokalnej bazy.
+        window.local = true;
+        await _fillLocalWindow(window, boundOf(local), boundOf(local));
         return;
       }
       await _fillWindow(window);
       _windows.add(window);
     }),
   );
+
+  /// Okno z lokalnej bazy wokół wiadomości archiwum: po pół strony od [low] w dół i od
+  /// [high] w górę. Wołać pod blokadą pokoju.
+  Future<void> _fillLocalWindow(
+    WindowState window,
+    Bound low,
+    Bound high,
+  ) async {
+    final half = max<int>(1, config.historyPageSize ~/ 2);
+    final older = await store.localTimelineBounds(
+      window.rid,
+      from: low,
+      older: true,
+      count: half,
+    );
+    final newer = await store.localTimelineBounds(
+      window.rid,
+      from: high,
+      older: false,
+      count: half,
+      before: await store.mainLow(window.rid),
+    );
+    window
+      ..low = older.bounds.isEmpty ? low : older.bounds.last
+      ..high = newer.bounds.isEmpty ? high : newer.bounds.last
+      ..hasOlder = older.more
+      ..hasNewer = newer.more;
+  }
 
   /// Zamknięte okno nie jest już odświeżane.
   void closeWindow(WindowState window) => _windows.remove(window);
@@ -1024,6 +1090,13 @@ class SyncEngine {
     var more = false;
     await track(
       () => _locked(_roomKey(window.rid), () async {
+        if (window.local) {
+          if (window.hasOlder) {
+            await _fillLocalWindow(window, window.low!, window.high!);
+          }
+          more = window.hasOlder;
+          return;
+        }
         final older = window.older;
         if (window.joined || !window.hasOlder || older == null) {
           return;
@@ -1070,6 +1143,12 @@ class SyncEngine {
   Future<bool> loadWindowNewer(WindowState window) async {
     await track(
       () => _locked(_roomKey(window.rid), () async {
+        if (window.local) {
+          if (window.hasNewer) {
+            await _fillLocalWindow(window, window.low!, window.high!);
+          }
+          return;
+        }
         final newer = window.newer;
         if (window.joined || !window.hasNewer || newer == null) {
           return;
@@ -1160,7 +1239,14 @@ class SyncEngine {
     final window = await store.threadWindow(rid, threadId);
     final low = window.low;
     final cursor = window.cursor;
-    if (low == null || cursor == null) {
+    final parent = await store.message(threadId);
+    if (parent?.archivedAt case final archivedAt?) {
+      // Wątek z archiwum: serwer go nie zna, odpowiedzi są tylko lokalnie.
+      await store.saveThreadWindow(rid, threadId, (
+        low: firstBound,
+        cursor: archivedAt.millisecondsSinceEpoch,
+      ));
+    } else if (low == null || cursor == null) {
       await _loadThreadLatest(rid, threadId);
     } else {
       await _applyThreadChanges(rid, threadId, low, cursor);
@@ -1268,6 +1354,9 @@ class SyncEngine {
       () => _locked(_roomKey(rid), () async {
         final window = await store.threadWindow(rid, threadId);
         final low = window.low;
+        if ((await store.message(threadId))?.archivedAt != null) {
+          return;
+        }
         if (low == null || window.cursor == null) {
           await _loadThreadLatest(rid, threadId);
           more = (await store.threadWindow(rid, threadId)).low != firstBound;
@@ -1372,4 +1461,9 @@ class WindowState {
 
   /// Pokój pobrano od nowa: zakres okna trzeba pobrać jeszcze raz.
   bool stale = false;
+
+  /// Okno wokół wiadomości archiwum, której serwer już nie ma: strony pochodzą z lokalnej
+  /// bazy, a okno nie łączy się z osią (między archiwum a osią mogą być niepobrane
+  /// wiadomości z serwera).
+  bool local = false;
 }

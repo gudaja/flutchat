@@ -596,9 +596,321 @@ i1.GeneratedColumn<int> _column_22(String aliasedName) =>
       type: i1.DriftSqlType.int,
       $customConstraints: 'NULL',
     );
+
+final class Schema4 extends i0.VersionedSchema {
+  Schema4({required super.database}) : super(version: 4);
+  @override
+  late final List<i1.DatabaseSchemaEntity> entities = [
+    messageFts,
+    searchDocs,
+    searchDocsInsert,
+    searchDocsDelete,
+    searchDocsUpdate,
+    messages,
+    messagesUnindex,
+    rooms,
+    subscriptions,
+    tombstones,
+    roomSyncStates,
+    syncMarks,
+    serverCache,
+    subscriptionsRid,
+    messagesTimeline,
+    messagesThread,
+    messagesDelivery,
+    messagesE2e,
+    searchDocsMessage,
+    searchDocsRoom,
+    searchDocsAuthor,
+    tombstonesRid,
+  ];
+  late final Shape9 messageFts = Shape9(
+    source: i0.VersionedVirtualTable(
+      entityName: 'message_fts',
+      moduleAndArgs: 'fts5(body, tokenize = \'trigram\', content = \'\')',
+      columns: [_column_23],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape10 searchDocs = Shape10(
+    source: i0.VersionedTable(
+      entityName: 'search_docs',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (docid)'],
+      columns: [
+        _column_24,
+        _column_25,
+        _column_4,
+        _column_26,
+        _column_27,
+        _column_28,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Trigger searchDocsInsert = i1.Trigger(
+    'CREATE TRIGGER search_docs_insert AFTER INSERT ON search_docs BEGIN INSERT INTO message_fts ("rowid", body) VALUES (new.docid, new.body); END',
+    'search_docs_insert',
+  );
+  final i1.Trigger searchDocsDelete = i1.Trigger(
+    'CREATE TRIGGER search_docs_delete AFTER DELETE ON search_docs BEGIN INSERT INTO message_fts (message_fts, "rowid", body) VALUES (\'delete\', old.docid, old.body); END',
+    'search_docs_delete',
+  );
+  final i1.Trigger searchDocsUpdate = i1.Trigger(
+    'CREATE TRIGGER search_docs_update AFTER UPDATE OF body ON search_docs WHEN old.body IS NOT new.body BEGIN INSERT INTO message_fts (message_fts, "rowid", body) VALUES (\'delete\', old.docid, old.body); INSERT INTO message_fts ("rowid", body) VALUES (new.docid, new.body); END',
+    'search_docs_update',
+  );
+  late final Shape11 messages = Shape11(
+    source: i0.VersionedTable(
+      entityName: 'messages',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (id)'],
+      columns: [
+        _column_0,
+        _column_4,
+        _column_7,
+        _column_1,
+        _column_8,
+        _column_9,
+        _column_10,
+        _column_3,
+        _column_21,
+        _column_22,
+        _column_29,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Trigger messagesUnindex = i1.Trigger(
+    'CREATE TRIGGER messages_unindex AFTER DELETE ON messages BEGIN DELETE FROM search_docs WHERE message_id = old.id; END',
+    'messages_unindex',
+  );
+  late final Shape7 rooms = Shape7(
+    source: i0.VersionedTable(
+      entityName: 'rooms',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (id)'],
+      columns: [_column_0, _column_1, _column_2, _column_3, _column_20],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape1 subscriptions = Shape1(
+    source: i0.VersionedTable(
+      entityName: 'subscriptions',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (id)'],
+      columns: [
+        _column_0,
+        _column_4,
+        _column_5,
+        _column_6,
+        _column_1,
+        _column_3,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape3 tombstones = Shape3(
+    source: i0.VersionedTable(
+      entityName: 'tombstones',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (id)'],
+      columns: [_column_0, _column_4, _column_11],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape4 roomSyncStates = Shape4(
+    source: i0.VersionedTable(
+      entityName: 'room_sync_states',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (rid)'],
+      columns: [_column_4, _column_12, _column_13, _column_14, _column_15],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape5 syncMarks = Shape5(
+    source: i0.VersionedTable(
+      entityName: 'sync_marks',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY ("key")'],
+      columns: [_column_16, _column_17],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape6 serverCache = Shape6(
+    source: i0.VersionedTable(
+      entityName: 'server_cache',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (kind, id)'],
+      columns: [_column_18, _column_0, _column_19],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Index subscriptionsRid = i1.Index(
+    'subscriptions_rid',
+    'CREATE UNIQUE INDEX subscriptions_rid ON subscriptions (rid)',
+  );
+  final i1.Index messagesTimeline = i1.Index(
+    'messages_timeline',
+    'CREATE INDEX messages_timeline ON messages (rid, ts, id)',
+  );
+  final i1.Index messagesThread = i1.Index(
+    'messages_thread',
+    'CREATE INDEX messages_thread ON messages (thread_id, ts)',
+  );
+  final i1.Index messagesDelivery = i1.Index(
+    'messages_delivery',
+    'CREATE INDEX messages_delivery ON messages (delivery)',
+  );
+  final i1.Index messagesE2e = i1.Index(
+    'messages_e2e',
+    'CREATE INDEX messages_e2e ON messages (e2e, rid) WHERE e2e IS NOT NULL',
+  );
+  final i1.Index searchDocsMessage = i1.Index(
+    'search_docs_message',
+    'CREATE UNIQUE INDEX search_docs_message ON search_docs (message_id)',
+  );
+  final i1.Index searchDocsRoom = i1.Index(
+    'search_docs_room',
+    'CREATE INDEX search_docs_room ON search_docs (rid, docid)',
+  );
+  final i1.Index searchDocsAuthor = i1.Index(
+    'search_docs_author',
+    'CREATE INDEX search_docs_author ON search_docs (author_id, docid)',
+  );
+  final i1.Index tombstonesRid = i1.Index(
+    'tombstones_rid',
+    'CREATE INDEX tombstones_rid ON tombstones (rid)',
+  );
+}
+
+class Shape9 extends i0.VersionedVirtualTable {
+  Shape9({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<String> get body =>
+      columnsByName['body']! as i1.GeneratedColumn<String>;
+}
+
+i1.GeneratedColumn<String> _column_23(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'body',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.string,
+      $customConstraints: '',
+    );
+
+class Shape10 extends i0.VersionedTable {
+  Shape10({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<int> get docid =>
+      columnsByName['docid']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get messageId =>
+      columnsByName['message_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get rid =>
+      columnsByName['rid']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get authorId =>
+      columnsByName['author_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get flags =>
+      columnsByName['flags']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get body =>
+      columnsByName['body']! as i1.GeneratedColumn<String>;
+}
+
+i1.GeneratedColumn<int> _column_24(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'docid',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NOT NULL',
+    );
+i1.GeneratedColumn<String> _column_25(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'message_id',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NOT NULL',
+    );
+i1.GeneratedColumn<String> _column_26(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'author_id',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NOT NULL',
+    );
+i1.GeneratedColumn<int> _column_27(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'flags',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NOT NULL',
+    );
+i1.GeneratedColumn<String> _column_28(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'body',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NOT NULL',
+    );
+
+class Shape11 extends i0.VersionedTable {
+  Shape11({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<String> get id =>
+      columnsByName['id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get rid =>
+      columnsByName['rid']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get ts =>
+      columnsByName['ts']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get updatedAt =>
+      columnsByName['updated_at']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get threadId =>
+      columnsByName['thread_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get showInChannel =>
+      columnsByName['show_in_channel']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get delivery =>
+      columnsByName['delivery']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get json =>
+      columnsByName['json']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get e2e =>
+      columnsByName['e2e']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get sendBlock =>
+      columnsByName['send_block']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get archivedAt =>
+      columnsByName['archived_at']! as i1.GeneratedColumn<int>;
+}
+
+i1.GeneratedColumn<int> _column_29(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'archived_at',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NULL',
+    );
 i0.MigrationStepWithVersion migrationSteps({
   required Future<void> Function(i1.Migrator m, Schema2 schema) from1To2,
   required Future<void> Function(i1.Migrator m, Schema3 schema) from2To3,
+  required Future<void> Function(i1.Migrator m, Schema4 schema) from3To4,
 }) {
   return (currentVersion, database) async {
     switch (currentVersion) {
@@ -612,6 +924,11 @@ i0.MigrationStepWithVersion migrationSteps({
         final migrator = i1.Migrator(database, schema);
         await from2To3(migrator, schema);
         return 3;
+      case 3:
+        final schema = Schema4(database: database);
+        final migrator = i1.Migrator(database, schema);
+        await from3To4(migrator, schema);
+        return 4;
       default:
         throw ArgumentError.value('Unknown migration from $currentVersion');
     }
@@ -621,6 +938,11 @@ i0.MigrationStepWithVersion migrationSteps({
 i1.OnUpgrade stepByStep({
   required Future<void> Function(i1.Migrator m, Schema2 schema) from1To2,
   required Future<void> Function(i1.Migrator m, Schema3 schema) from2To3,
+  required Future<void> Function(i1.Migrator m, Schema4 schema) from3To4,
 }) => i0.VersionedSchema.stepByStepHelper(
-  step: migrationSteps(from1To2: from1To2, from2To3: from2To3),
+  step: migrationSteps(
+    from1To2: from1To2,
+    from2To3: from2To3,
+    from3To4: from3To4,
+  ),
 );

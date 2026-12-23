@@ -1,0 +1,245 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/native.dart';
+import 'package:rc_core/rc_core.dart';
+import 'package:rc_data/rc_data.dart';
+import 'package:test/test.dart';
+
+import 'support/harness.dart';
+
+/// Strony osi po 5, pobieranie archiwum po 4, bez przerw między żądaniami.
+const config = SyncConfig(
+  retryDelay: Duration(milliseconds: 5),
+  roomWatchWait: Duration(milliseconds: 50),
+  historyPageSize: 5,
+  archivePageSize: 4,
+  archiveRequestDelay: Duration.zero,
+  archiveRateLimitWait: Duration(milliseconds: 20),
+);
+
+/// Pobieranie pełnej historii w tle (ARC-02).
+void main() {
+  late Harness h;
+
+  tearDown(() async {
+    expect(h.errors, isEmpty);
+    await h.dispose();
+  });
+
+  /// Pokój `r1`: 20 wiadomości, w środku wątek z 6 odpowiedziami (bez kanału), na końcu
+  /// 3 nowe.
+  late Message parent;
+  void fill(FakeServer server) {
+    server.addRoom('r1');
+    for (var i = 0; i < 10; i++) {
+      server.post('r1', 'a$i');
+    }
+    parent = server.post('r1', 'wątek');
+    for (var i = 0; i < 6; i++) {
+      server.post('r1', 'odp $i', threadId: parent.id);
+    }
+    for (var i = 0; i < 10; i++) {
+      server.post('r1', 'b$i');
+    }
+  }
+
+  Future<ArchiveDownloadProgress> progress() =>
+      h.account.archive.watchDownload().first;
+
+  test(
+    'pobiera całą historię z wątkami bez zmiany osi, znaczników i przeczytania',
+    () async {
+      h = Harness(config: config);
+      fill(h.server);
+      h.server.addRoom('r2');
+      h.server.post('r2', 'w drugim');
+      await h.connect();
+      await h.messages.openRoom('r1');
+      await h.idle();
+      final sync = await h.roomSync('r1');
+      final timeline = await h.timelineTexts('r1');
+      expect(timeline, hasLength(5));
+
+      final recorder = Recorder(h.account.archive.watchDownload());
+      addTearDown(recorder.cancel);
+      await h.account.archive.download(rids: {'r1'});
+      await h.idle();
+
+      final stored = await h.stored('r1');
+      expect(stored, hasLength(h.server.roomMessages('r1').length));
+      expect(stored.where((m) => m.threadId == parent.id), hasLength(6));
+      // Oś i jej znaczniki bez zmian: pobrane leżą pod osią do czasu stronicowania.
+      expect(await h.roomSync('r1'), sync);
+      expect(await h.timelineTexts('r1'), timeline);
+      expect(await h.stored('r2'), isEmpty);
+      for (final method in ['markRead', 'readThread', 'openRoom']) {
+        expect(h.server.count(method), 0, reason: method);
+      }
+      expect(h.server.count('threadMessages'), 2);
+
+      final last = recorder.values.last;
+      expect(last.done, isTrue);
+      expect(last.rooms['r1']!.phase, ArchiveDownloadPhase.done);
+      expect(last.roomsDone, 1);
+      expect(last.messages, greaterThanOrEqualTo(stored.length - 5));
+      expect(
+        recorder.values.map((p) => p.rooms['r1']?.phase).toSet(),
+        containsAll([
+          ArchiveDownloadPhase.history,
+          ArchiveDownloadPhase.threads,
+          ArchiveDownloadPhase.done,
+        ]),
+      );
+
+      // Stronicowanie osi dochodzi do pobranych bez luk i powtórzeń.
+      while (await h.messages.loadOlder('r1')) {}
+      await h.threads.openThread('r1', parent.id);
+      await h.idle();
+      expect(await h.timelineTexts('r1'), [
+        for (var i = 9; i >= 0; i--) 'b$i',
+        'wątek',
+        for (var i = 9; i >= 0; i--) 'a$i',
+      ]);
+      expect(await h.replyTexts('r1', parent.id), [
+        for (var i = 0; i < 6; i++) 'odp $i',
+      ]);
+    },
+  );
+
+  test('wszystkie pokoje, anulowanie', () async {
+    h = Harness(config: config);
+    fill(h.server);
+    h.server.addRoom('r2');
+    h.server.post('r2', 'w drugim');
+    await h.connect();
+    await h.account.archive.download();
+    await h.idle();
+    expect(await h.stored('r2'), hasLength(1));
+    expect(await h.stored('r1'), hasLength(h.server.roomMessages('r1').length));
+    expect((await progress()).rooms.keys, unorderedEquals(['r1', 'r2']));
+    await h.account.archive.cancelDownload(rids: {'r2'});
+    expect((await progress()).rooms.keys, ['r1']);
+    await h.account.archive.cancelDownload();
+    expect((await progress()).rooms, isEmpty);
+  });
+
+  test('po odmowie z limitem żądań czeka i kończy', () async {
+    h = Harness(config: config);
+    fill(h.server);
+    await h.connect();
+    h.server.fail(
+      'history',
+      const RcRateLimitedException(
+        'za dużo',
+        retryAfter: Duration(milliseconds: 30),
+      ),
+    );
+    final watch = Stopwatch()..start();
+    await h.account.archive.download(rids: {'r1'});
+    await h.idle();
+    expect(
+      watch.elapsed,
+      greaterThanOrEqualTo(const Duration(milliseconds: 30)),
+    );
+    expect(await h.stored('r1'), hasLength(h.server.roomMessages('r1').length));
+    expect((await progress()).done, isTrue);
+  });
+
+  test('bez sieci czeka na połączenie', () async {
+    h = Harness(config: config);
+    fill(h.server);
+    await h.connect();
+    h.realtime.disconnect();
+    final calls = h.server.calls.length;
+    await h.account.archive.download(rids: {'r1'});
+    for (var i = 0; i < 20; i++) {
+      await pumpEventQueue();
+    }
+    expect((await progress()).waitingForNetwork, isTrue);
+    expect(h.server.calls.length, calls);
+
+    h.realtime.connect();
+    await h.idle();
+    expect((await progress()).waitingForNetwork, isFalse);
+    expect((await progress()).done, isTrue);
+    expect(await h.stored('r1'), hasLength(h.server.roomMessages('r1').length));
+  });
+
+  test('wznawia po restarcie od zapisanego miejsca', () async {
+    final dir = await Directory.systemTemp.createTemp('rc_data_download');
+    addTearDown(() => dir.delete(recursive: true));
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+    addTearDown(
+      () => driftRuntimeOptions.dontWarnAboutMultipleDatabases = false,
+    );
+    final file = File('${dir.path}/konto.sqlite');
+    h = Harness(config: config, executor: NativeDatabase(file));
+    fill(h.server);
+    await h.connect();
+    final halfway = Completer<void>();
+    final subscription = h.account.archive.watchDownload().listen((p) {
+      if ((p.rooms['r1']?.messages ?? 0) >= 8 && !halfway.isCompleted) {
+        halfway.complete();
+      }
+    });
+    await h.account.archive.download(rids: {'r1'});
+    await halfway.future;
+    await subscription.cancel();
+    await h.account.stop();
+    final server = h.server;
+    final firstRun = server.count('history');
+    expect(h.errors, isEmpty);
+    await h.dispose();
+
+    h = Harness(config: config, executor: NativeDatabase(file), server: server);
+    final before = await progress();
+    expect(before.rooms['r1']!.phase, isNot(ArchiveDownloadPhase.done));
+    await h.connect();
+    await h.idle();
+    expect((await progress()).done, isTrue);
+    expect(await h.stored('r1'), hasLength(server.roomMessages('r1').length));
+    // Druga część nie zaczyna od najnowszej strony: 26 wiadomości w kanale to 7 stron
+    // po 4 (plus strona osi przy każdym połączeniu).
+    expect(server.count('history') - firstRun, lessThan(7));
+  });
+
+  test('uzgadnia zmiany i usunięcia pobranych, a pobranie pokoju od nowa ich nie usuwa', () async {
+    h = Harness(config: config);
+    fill(h.server);
+    await h.connect();
+    await h.account.archive.download(rids: {'r1'});
+    await h.idle();
+    final all = h.server.roomMessages('r1').length;
+    final a1 = h.server.roomMessages('r1').firstWhere((m) => m.text == 'a1');
+    final a2 = h.server.roomMessages('r1').firstWhere((m) => m.text == 'a2');
+
+    // Nieotwarty pokój pobierany od nowa: pobrane zostają.
+    h.realtime.emit(const MessagesDeleted('r1'));
+    await h.idle();
+    expect(await h.roomSync('r1'), isNull);
+    expect(await h.stored('r1'), hasLength(all));
+
+    h.realtime.disconnect();
+    h.server.edit(a1.id, 'a1 poprawione');
+    h.server.remove(a2.id);
+    h.realtime.connect();
+    await h.idle();
+    expect((await h.local(a1.id))!.text, 'a1 poprawione');
+    expect(await h.local(a2.id), isNull);
+    expect(await h.stored('r1'), hasLength(all - 1));
+  });
+
+  test('opuszczony pokój przestaje być pobierany', () async {
+    h = Harness(config: config);
+    fill(h.server);
+    await h.connect();
+    h.server.kick('r1');
+    await h.idle();
+    await h.account.archive.download(rids: {'r1'});
+    await h.idle();
+    expect((await progress()).rooms, isEmpty);
+    expect(h.server.count('history'), 0);
+  });
+}

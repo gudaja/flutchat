@@ -3,6 +3,1238 @@
 part of 'database.dart';
 
 // ignore_for_file: type=lint
+class MessageFts extends Table
+    with
+        TableInfo<MessageFts, MessageFt>,
+        VirtualTableInfo<MessageFts, MessageFt> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  MessageFts(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _bodyMeta = const VerificationMeta('body');
+  late final GeneratedColumn<String> body = GeneratedColumn<String>(
+    'body',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: '',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [body];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'message_fts';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<MessageFt> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('body')) {
+      context.handle(
+        _bodyMeta,
+        body.isAcceptableOrUnknown(data['body']!, _bodyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bodyMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => const {};
+  @override
+  MessageFt map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return MessageFt(
+      body: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}body'],
+      )!,
+    );
+  }
+
+  @override
+  MessageFts createAlias(String alias) {
+    return MessageFts(attachedDatabase, alias);
+  }
+
+  @override
+  bool get dontWriteConstraints => true;
+  @override
+  String get moduleAndArgs =>
+      'fts5(body, tokenize = \'trigram\', content = \'\')';
+}
+
+class MessageFt extends DataClass implements Insertable<MessageFt> {
+  final String body;
+  const MessageFt({required this.body});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['body'] = Variable<String>(body);
+    return map;
+  }
+
+  MessageFtsCompanion toCompanion(bool nullToAbsent) {
+    return MessageFtsCompanion(body: Value(body));
+  }
+
+  factory MessageFt.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return MessageFt(body: serializer.fromJson<String>(json['body']));
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{'body': serializer.toJson<String>(body)};
+  }
+
+  MessageFt copyWith({String? body}) => MessageFt(body: body ?? this.body);
+  MessageFt copyWithCompanion(MessageFtsCompanion data) {
+    return MessageFt(body: data.body.present ? data.body.value : this.body);
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MessageFt(')
+          ..write('body: $body')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => body.hashCode;
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) || (other is MessageFt && other.body == this.body);
+}
+
+class MessageFtsCompanion extends UpdateCompanion<MessageFt> {
+  final Value<String> body;
+  final Value<int> rowid;
+  const MessageFtsCompanion({
+    this.body = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  MessageFtsCompanion.insert({
+    required String body,
+    this.rowid = const Value.absent(),
+  }) : body = Value(body);
+  static Insertable<MessageFt> custom({
+    Expression<String>? body,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (body != null) 'body': body,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  MessageFtsCompanion copyWith({Value<String>? body, Value<int>? rowid}) {
+    return MessageFtsCompanion(
+      body: body ?? this.body,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (body.present) {
+      map['body'] = Variable<String>(body.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MessageFtsCompanion(')
+          ..write('body: $body, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SearchDocsTable extends SearchDocs
+    with TableInfo<$SearchDocsTable, SearchDocRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SearchDocsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _docidMeta = const VerificationMeta('docid');
+  @override
+  late final GeneratedColumn<int> docid = GeneratedColumn<int>(
+    'docid',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _messageIdMeta = const VerificationMeta(
+    'messageId',
+  );
+  @override
+  late final GeneratedColumn<String> messageId = GeneratedColumn<String>(
+    'message_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _ridMeta = const VerificationMeta('rid');
+  @override
+  late final GeneratedColumn<String> rid = GeneratedColumn<String>(
+    'rid',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _authorIdMeta = const VerificationMeta(
+    'authorId',
+  );
+  @override
+  late final GeneratedColumn<String> authorId = GeneratedColumn<String>(
+    'author_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _flagsMeta = const VerificationMeta('flags');
+  @override
+  late final GeneratedColumn<int> flags = GeneratedColumn<int>(
+    'flags',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _bodyMeta = const VerificationMeta('body');
+  @override
+  late final GeneratedColumn<String> body = GeneratedColumn<String>(
+    'body',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    docid,
+    messageId,
+    rid,
+    authorId,
+    flags,
+    body,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'search_docs';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SearchDocRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('docid')) {
+      context.handle(
+        _docidMeta,
+        docid.isAcceptableOrUnknown(data['docid']!, _docidMeta),
+      );
+    }
+    if (data.containsKey('message_id')) {
+      context.handle(
+        _messageIdMeta,
+        messageId.isAcceptableOrUnknown(data['message_id']!, _messageIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_messageIdMeta);
+    }
+    if (data.containsKey('rid')) {
+      context.handle(
+        _ridMeta,
+        rid.isAcceptableOrUnknown(data['rid']!, _ridMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_ridMeta);
+    }
+    if (data.containsKey('author_id')) {
+      context.handle(
+        _authorIdMeta,
+        authorId.isAcceptableOrUnknown(data['author_id']!, _authorIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_authorIdMeta);
+    }
+    if (data.containsKey('flags')) {
+      context.handle(
+        _flagsMeta,
+        flags.isAcceptableOrUnknown(data['flags']!, _flagsMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_flagsMeta);
+    }
+    if (data.containsKey('body')) {
+      context.handle(
+        _bodyMeta,
+        body.isAcceptableOrUnknown(data['body']!, _bodyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bodyMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {docid};
+  @override
+  SearchDocRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SearchDocRow(
+      docid: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}docid'],
+      )!,
+      messageId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}message_id'],
+      )!,
+      rid: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}rid'],
+      )!,
+      authorId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}author_id'],
+      )!,
+      flags: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}flags'],
+      )!,
+      body: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}body'],
+      )!,
+    );
+  }
+
+  @override
+  $SearchDocsTable createAlias(String alias) {
+    return $SearchDocsTable(attachedDatabase, alias);
+  }
+}
+
+class SearchDocRow extends DataClass implements Insertable<SearchDocRow> {
+  final int docid;
+  final String messageId;
+  final String rid;
+  final String authorId;
+
+  /// Bity: 1 plik, 2 link, 4 przypięta.
+  final int flags;
+
+  /// Tekst, autor, nazwy plików i opisy załączników po ujednoliceniu (małe litery, bez
+  /// ogonków). Treść odszyfrowanych wiadomości E2EE jest tu jawna, jak w `messages`.
+  final String body;
+  const SearchDocRow({
+    required this.docid,
+    required this.messageId,
+    required this.rid,
+    required this.authorId,
+    required this.flags,
+    required this.body,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['docid'] = Variable<int>(docid);
+    map['message_id'] = Variable<String>(messageId);
+    map['rid'] = Variable<String>(rid);
+    map['author_id'] = Variable<String>(authorId);
+    map['flags'] = Variable<int>(flags);
+    map['body'] = Variable<String>(body);
+    return map;
+  }
+
+  SearchDocsCompanion toCompanion(bool nullToAbsent) {
+    return SearchDocsCompanion(
+      docid: Value(docid),
+      messageId: Value(messageId),
+      rid: Value(rid),
+      authorId: Value(authorId),
+      flags: Value(flags),
+      body: Value(body),
+    );
+  }
+
+  factory SearchDocRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SearchDocRow(
+      docid: serializer.fromJson<int>(json['docid']),
+      messageId: serializer.fromJson<String>(json['messageId']),
+      rid: serializer.fromJson<String>(json['rid']),
+      authorId: serializer.fromJson<String>(json['authorId']),
+      flags: serializer.fromJson<int>(json['flags']),
+      body: serializer.fromJson<String>(json['body']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'docid': serializer.toJson<int>(docid),
+      'messageId': serializer.toJson<String>(messageId),
+      'rid': serializer.toJson<String>(rid),
+      'authorId': serializer.toJson<String>(authorId),
+      'flags': serializer.toJson<int>(flags),
+      'body': serializer.toJson<String>(body),
+    };
+  }
+
+  SearchDocRow copyWith({
+    int? docid,
+    String? messageId,
+    String? rid,
+    String? authorId,
+    int? flags,
+    String? body,
+  }) => SearchDocRow(
+    docid: docid ?? this.docid,
+    messageId: messageId ?? this.messageId,
+    rid: rid ?? this.rid,
+    authorId: authorId ?? this.authorId,
+    flags: flags ?? this.flags,
+    body: body ?? this.body,
+  );
+  SearchDocRow copyWithCompanion(SearchDocsCompanion data) {
+    return SearchDocRow(
+      docid: data.docid.present ? data.docid.value : this.docid,
+      messageId: data.messageId.present ? data.messageId.value : this.messageId,
+      rid: data.rid.present ? data.rid.value : this.rid,
+      authorId: data.authorId.present ? data.authorId.value : this.authorId,
+      flags: data.flags.present ? data.flags.value : this.flags,
+      body: data.body.present ? data.body.value : this.body,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SearchDocRow(')
+          ..write('docid: $docid, ')
+          ..write('messageId: $messageId, ')
+          ..write('rid: $rid, ')
+          ..write('authorId: $authorId, ')
+          ..write('flags: $flags, ')
+          ..write('body: $body')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(docid, messageId, rid, authorId, flags, body);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SearchDocRow &&
+          other.docid == this.docid &&
+          other.messageId == this.messageId &&
+          other.rid == this.rid &&
+          other.authorId == this.authorId &&
+          other.flags == this.flags &&
+          other.body == this.body);
+}
+
+class SearchDocsCompanion extends UpdateCompanion<SearchDocRow> {
+  final Value<int> docid;
+  final Value<String> messageId;
+  final Value<String> rid;
+  final Value<String> authorId;
+  final Value<int> flags;
+  final Value<String> body;
+  const SearchDocsCompanion({
+    this.docid = const Value.absent(),
+    this.messageId = const Value.absent(),
+    this.rid = const Value.absent(),
+    this.authorId = const Value.absent(),
+    this.flags = const Value.absent(),
+    this.body = const Value.absent(),
+  });
+  SearchDocsCompanion.insert({
+    this.docid = const Value.absent(),
+    required String messageId,
+    required String rid,
+    required String authorId,
+    required int flags,
+    required String body,
+  }) : messageId = Value(messageId),
+       rid = Value(rid),
+       authorId = Value(authorId),
+       flags = Value(flags),
+       body = Value(body);
+  static Insertable<SearchDocRow> custom({
+    Expression<int>? docid,
+    Expression<String>? messageId,
+    Expression<String>? rid,
+    Expression<String>? authorId,
+    Expression<int>? flags,
+    Expression<String>? body,
+  }) {
+    return RawValuesInsertable({
+      if (docid != null) 'docid': docid,
+      if (messageId != null) 'message_id': messageId,
+      if (rid != null) 'rid': rid,
+      if (authorId != null) 'author_id': authorId,
+      if (flags != null) 'flags': flags,
+      if (body != null) 'body': body,
+    });
+  }
+
+  SearchDocsCompanion copyWith({
+    Value<int>? docid,
+    Value<String>? messageId,
+    Value<String>? rid,
+    Value<String>? authorId,
+    Value<int>? flags,
+    Value<String>? body,
+  }) {
+    return SearchDocsCompanion(
+      docid: docid ?? this.docid,
+      messageId: messageId ?? this.messageId,
+      rid: rid ?? this.rid,
+      authorId: authorId ?? this.authorId,
+      flags: flags ?? this.flags,
+      body: body ?? this.body,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (docid.present) {
+      map['docid'] = Variable<int>(docid.value);
+    }
+    if (messageId.present) {
+      map['message_id'] = Variable<String>(messageId.value);
+    }
+    if (rid.present) {
+      map['rid'] = Variable<String>(rid.value);
+    }
+    if (authorId.present) {
+      map['author_id'] = Variable<String>(authorId.value);
+    }
+    if (flags.present) {
+      map['flags'] = Variable<int>(flags.value);
+    }
+    if (body.present) {
+      map['body'] = Variable<String>(body.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SearchDocsCompanion(')
+          ..write('docid: $docid, ')
+          ..write('messageId: $messageId, ')
+          ..write('rid: $rid, ')
+          ..write('authorId: $authorId, ')
+          ..write('flags: $flags, ')
+          ..write('body: $body')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $MessagesTable extends Messages
+    with TableInfo<$MessagesTable, MessageRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $MessagesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _ridMeta = const VerificationMeta('rid');
+  @override
+  late final GeneratedColumn<String> rid = GeneratedColumn<String>(
+    'rid',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _tsMeta = const VerificationMeta('ts');
+  @override
+  late final GeneratedColumn<int> ts = GeneratedColumn<int>(
+    'ts',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _threadIdMeta = const VerificationMeta(
+    'threadId',
+  );
+  @override
+  late final GeneratedColumn<String> threadId = GeneratedColumn<String>(
+    'thread_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _showInChannelMeta = const VerificationMeta(
+    'showInChannel',
+  );
+  @override
+  late final GeneratedColumn<bool> showInChannel = GeneratedColumn<bool>(
+    'show_in_channel',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("show_in_channel" IN (0, 1))',
+    ),
+  );
+  static const VerificationMeta _deliveryMeta = const VerificationMeta(
+    'delivery',
+  );
+  @override
+  late final GeneratedColumn<int> delivery = GeneratedColumn<int>(
+    'delivery',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _jsonMeta = const VerificationMeta('json');
+  @override
+  late final GeneratedColumn<String> json = GeneratedColumn<String>(
+    'json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _e2eMeta = const VerificationMeta('e2e');
+  @override
+  late final GeneratedColumn<int> e2e = GeneratedColumn<int>(
+    'e2e',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _sendBlockMeta = const VerificationMeta(
+    'sendBlock',
+  );
+  @override
+  late final GeneratedColumn<int> sendBlock = GeneratedColumn<int>(
+    'send_block',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _archivedAtMeta = const VerificationMeta(
+    'archivedAt',
+  );
+  @override
+  late final GeneratedColumn<int> archivedAt = GeneratedColumn<int>(
+    'archived_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    rid,
+    ts,
+    updatedAt,
+    threadId,
+    showInChannel,
+    delivery,
+    json,
+    e2e,
+    sendBlock,
+    archivedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'messages';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<MessageRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('rid')) {
+      context.handle(
+        _ridMeta,
+        rid.isAcceptableOrUnknown(data['rid']!, _ridMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_ridMeta);
+    }
+    if (data.containsKey('ts')) {
+      context.handle(_tsMeta, ts.isAcceptableOrUnknown(data['ts']!, _tsMeta));
+    } else if (isInserting) {
+      context.missing(_tsMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('thread_id')) {
+      context.handle(
+        _threadIdMeta,
+        threadId.isAcceptableOrUnknown(data['thread_id']!, _threadIdMeta),
+      );
+    }
+    if (data.containsKey('show_in_channel')) {
+      context.handle(
+        _showInChannelMeta,
+        showInChannel.isAcceptableOrUnknown(
+          data['show_in_channel']!,
+          _showInChannelMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_showInChannelMeta);
+    }
+    if (data.containsKey('delivery')) {
+      context.handle(
+        _deliveryMeta,
+        delivery.isAcceptableOrUnknown(data['delivery']!, _deliveryMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_deliveryMeta);
+    }
+    if (data.containsKey('json')) {
+      context.handle(
+        _jsonMeta,
+        json.isAcceptableOrUnknown(data['json']!, _jsonMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_jsonMeta);
+    }
+    if (data.containsKey('e2e')) {
+      context.handle(
+        _e2eMeta,
+        e2e.isAcceptableOrUnknown(data['e2e']!, _e2eMeta),
+      );
+    }
+    if (data.containsKey('send_block')) {
+      context.handle(
+        _sendBlockMeta,
+        sendBlock.isAcceptableOrUnknown(data['send_block']!, _sendBlockMeta),
+      );
+    }
+    if (data.containsKey('archived_at')) {
+      context.handle(
+        _archivedAtMeta,
+        archivedAt.isAcceptableOrUnknown(data['archived_at']!, _archivedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  MessageRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return MessageRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      rid: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}rid'],
+      )!,
+      ts: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}ts'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      ),
+      threadId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}thread_id'],
+      ),
+      showInChannel: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}show_in_channel'],
+      )!,
+      delivery: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}delivery'],
+      )!,
+      json: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}json'],
+      )!,
+      e2e: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}e2e'],
+      ),
+      sendBlock: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}send_block'],
+      ),
+      archivedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}archived_at'],
+      ),
+    );
+  }
+
+  @override
+  $MessagesTable createAlias(String alias) {
+    return $MessagesTable(attachedDatabase, alias);
+  }
+}
+
+class MessageRow extends DataClass implements Insertable<MessageRow> {
+  final String id;
+  final String rid;
+  final int ts;
+  final int? updatedAt;
+  final String? threadId;
+  final bool showInChannel;
+
+  /// Indeks `DeliveryStatus`: 0 wysłana, 1 wysyłana, 2 nieudana, 3 czeka na sieć.
+  final int delivery;
+
+  /// Cała `Message` jako JSON (bez `delivery`, `e2e` i `sendBlock`, które są kolumnami). Treść
+  /// odszyfrowanej wiadomości E2EE jest tu jawna, jak każdej zwykłej wiadomości.
+  final String json;
+
+  /// Indeks `E2eMessageState`; null dla zwykłej wiadomości. Nieodszyfrowana zostaje tu z
+  /// szyfrogramem (`content` w JSON-ie) do ponowienia po otrzymaniu klucza.
+  final int? e2e;
+
+  /// Indeks `E2eSendBlockReason` wiadomości, której nie da się wysłać zaszyfrowanej.
+  final int? sendBlock;
+
+  /// Czas usunięcia z serwera wiadomości zachowanej przez lokalne archiwum (usunięta po
+  /// terminie przechowywania); null dla wiadomości, która jest na serwerze.
+  final int? archivedAt;
+  const MessageRow({
+    required this.id,
+    required this.rid,
+    required this.ts,
+    this.updatedAt,
+    this.threadId,
+    required this.showInChannel,
+    required this.delivery,
+    required this.json,
+    this.e2e,
+    this.sendBlock,
+    this.archivedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['rid'] = Variable<String>(rid);
+    map['ts'] = Variable<int>(ts);
+    if (!nullToAbsent || updatedAt != null) {
+      map['updated_at'] = Variable<int>(updatedAt);
+    }
+    if (!nullToAbsent || threadId != null) {
+      map['thread_id'] = Variable<String>(threadId);
+    }
+    map['show_in_channel'] = Variable<bool>(showInChannel);
+    map['delivery'] = Variable<int>(delivery);
+    map['json'] = Variable<String>(json);
+    if (!nullToAbsent || e2e != null) {
+      map['e2e'] = Variable<int>(e2e);
+    }
+    if (!nullToAbsent || sendBlock != null) {
+      map['send_block'] = Variable<int>(sendBlock);
+    }
+    if (!nullToAbsent || archivedAt != null) {
+      map['archived_at'] = Variable<int>(archivedAt);
+    }
+    return map;
+  }
+
+  MessagesCompanion toCompanion(bool nullToAbsent) {
+    return MessagesCompanion(
+      id: Value(id),
+      rid: Value(rid),
+      ts: Value(ts),
+      updatedAt: updatedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(updatedAt),
+      threadId: threadId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(threadId),
+      showInChannel: Value(showInChannel),
+      delivery: Value(delivery),
+      json: Value(json),
+      e2e: e2e == null && nullToAbsent ? const Value.absent() : Value(e2e),
+      sendBlock: sendBlock == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sendBlock),
+      archivedAt: archivedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(archivedAt),
+    );
+  }
+
+  factory MessageRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return MessageRow(
+      id: serializer.fromJson<String>(json['id']),
+      rid: serializer.fromJson<String>(json['rid']),
+      ts: serializer.fromJson<int>(json['ts']),
+      updatedAt: serializer.fromJson<int?>(json['updatedAt']),
+      threadId: serializer.fromJson<String?>(json['threadId']),
+      showInChannel: serializer.fromJson<bool>(json['showInChannel']),
+      delivery: serializer.fromJson<int>(json['delivery']),
+      json: serializer.fromJson<String>(json['json']),
+      e2e: serializer.fromJson<int?>(json['e2e']),
+      sendBlock: serializer.fromJson<int?>(json['sendBlock']),
+      archivedAt: serializer.fromJson<int?>(json['archivedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'rid': serializer.toJson<String>(rid),
+      'ts': serializer.toJson<int>(ts),
+      'updatedAt': serializer.toJson<int?>(updatedAt),
+      'threadId': serializer.toJson<String?>(threadId),
+      'showInChannel': serializer.toJson<bool>(showInChannel),
+      'delivery': serializer.toJson<int>(delivery),
+      'json': serializer.toJson<String>(json),
+      'e2e': serializer.toJson<int?>(e2e),
+      'sendBlock': serializer.toJson<int?>(sendBlock),
+      'archivedAt': serializer.toJson<int?>(archivedAt),
+    };
+  }
+
+  MessageRow copyWith({
+    String? id,
+    String? rid,
+    int? ts,
+    Value<int?> updatedAt = const Value.absent(),
+    Value<String?> threadId = const Value.absent(),
+    bool? showInChannel,
+    int? delivery,
+    String? json,
+    Value<int?> e2e = const Value.absent(),
+    Value<int?> sendBlock = const Value.absent(),
+    Value<int?> archivedAt = const Value.absent(),
+  }) => MessageRow(
+    id: id ?? this.id,
+    rid: rid ?? this.rid,
+    ts: ts ?? this.ts,
+    updatedAt: updatedAt.present ? updatedAt.value : this.updatedAt,
+    threadId: threadId.present ? threadId.value : this.threadId,
+    showInChannel: showInChannel ?? this.showInChannel,
+    delivery: delivery ?? this.delivery,
+    json: json ?? this.json,
+    e2e: e2e.present ? e2e.value : this.e2e,
+    sendBlock: sendBlock.present ? sendBlock.value : this.sendBlock,
+    archivedAt: archivedAt.present ? archivedAt.value : this.archivedAt,
+  );
+  MessageRow copyWithCompanion(MessagesCompanion data) {
+    return MessageRow(
+      id: data.id.present ? data.id.value : this.id,
+      rid: data.rid.present ? data.rid.value : this.rid,
+      ts: data.ts.present ? data.ts.value : this.ts,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      threadId: data.threadId.present ? data.threadId.value : this.threadId,
+      showInChannel: data.showInChannel.present
+          ? data.showInChannel.value
+          : this.showInChannel,
+      delivery: data.delivery.present ? data.delivery.value : this.delivery,
+      json: data.json.present ? data.json.value : this.json,
+      e2e: data.e2e.present ? data.e2e.value : this.e2e,
+      sendBlock: data.sendBlock.present ? data.sendBlock.value : this.sendBlock,
+      archivedAt: data.archivedAt.present
+          ? data.archivedAt.value
+          : this.archivedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MessageRow(')
+          ..write('id: $id, ')
+          ..write('rid: $rid, ')
+          ..write('ts: $ts, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('threadId: $threadId, ')
+          ..write('showInChannel: $showInChannel, ')
+          ..write('delivery: $delivery, ')
+          ..write('json: $json, ')
+          ..write('e2e: $e2e, ')
+          ..write('sendBlock: $sendBlock, ')
+          ..write('archivedAt: $archivedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    rid,
+    ts,
+    updatedAt,
+    threadId,
+    showInChannel,
+    delivery,
+    json,
+    e2e,
+    sendBlock,
+    archivedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is MessageRow &&
+          other.id == this.id &&
+          other.rid == this.rid &&
+          other.ts == this.ts &&
+          other.updatedAt == this.updatedAt &&
+          other.threadId == this.threadId &&
+          other.showInChannel == this.showInChannel &&
+          other.delivery == this.delivery &&
+          other.json == this.json &&
+          other.e2e == this.e2e &&
+          other.sendBlock == this.sendBlock &&
+          other.archivedAt == this.archivedAt);
+}
+
+class MessagesCompanion extends UpdateCompanion<MessageRow> {
+  final Value<String> id;
+  final Value<String> rid;
+  final Value<int> ts;
+  final Value<int?> updatedAt;
+  final Value<String?> threadId;
+  final Value<bool> showInChannel;
+  final Value<int> delivery;
+  final Value<String> json;
+  final Value<int?> e2e;
+  final Value<int?> sendBlock;
+  final Value<int?> archivedAt;
+  final Value<int> rowid;
+  const MessagesCompanion({
+    this.id = const Value.absent(),
+    this.rid = const Value.absent(),
+    this.ts = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.threadId = const Value.absent(),
+    this.showInChannel = const Value.absent(),
+    this.delivery = const Value.absent(),
+    this.json = const Value.absent(),
+    this.e2e = const Value.absent(),
+    this.sendBlock = const Value.absent(),
+    this.archivedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  MessagesCompanion.insert({
+    required String id,
+    required String rid,
+    required int ts,
+    this.updatedAt = const Value.absent(),
+    this.threadId = const Value.absent(),
+    required bool showInChannel,
+    required int delivery,
+    required String json,
+    this.e2e = const Value.absent(),
+    this.sendBlock = const Value.absent(),
+    this.archivedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       rid = Value(rid),
+       ts = Value(ts),
+       showInChannel = Value(showInChannel),
+       delivery = Value(delivery),
+       json = Value(json);
+  static Insertable<MessageRow> custom({
+    Expression<String>? id,
+    Expression<String>? rid,
+    Expression<int>? ts,
+    Expression<int>? updatedAt,
+    Expression<String>? threadId,
+    Expression<bool>? showInChannel,
+    Expression<int>? delivery,
+    Expression<String>? json,
+    Expression<int>? e2e,
+    Expression<int>? sendBlock,
+    Expression<int>? archivedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (rid != null) 'rid': rid,
+      if (ts != null) 'ts': ts,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (threadId != null) 'thread_id': threadId,
+      if (showInChannel != null) 'show_in_channel': showInChannel,
+      if (delivery != null) 'delivery': delivery,
+      if (json != null) 'json': json,
+      if (e2e != null) 'e2e': e2e,
+      if (sendBlock != null) 'send_block': sendBlock,
+      if (archivedAt != null) 'archived_at': archivedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  MessagesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? rid,
+    Value<int>? ts,
+    Value<int?>? updatedAt,
+    Value<String?>? threadId,
+    Value<bool>? showInChannel,
+    Value<int>? delivery,
+    Value<String>? json,
+    Value<int?>? e2e,
+    Value<int?>? sendBlock,
+    Value<int?>? archivedAt,
+    Value<int>? rowid,
+  }) {
+    return MessagesCompanion(
+      id: id ?? this.id,
+      rid: rid ?? this.rid,
+      ts: ts ?? this.ts,
+      updatedAt: updatedAt ?? this.updatedAt,
+      threadId: threadId ?? this.threadId,
+      showInChannel: showInChannel ?? this.showInChannel,
+      delivery: delivery ?? this.delivery,
+      json: json ?? this.json,
+      e2e: e2e ?? this.e2e,
+      sendBlock: sendBlock ?? this.sendBlock,
+      archivedAt: archivedAt ?? this.archivedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (rid.present) {
+      map['rid'] = Variable<String>(rid.value);
+    }
+    if (ts.present) {
+      map['ts'] = Variable<int>(ts.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (threadId.present) {
+      map['thread_id'] = Variable<String>(threadId.value);
+    }
+    if (showInChannel.present) {
+      map['show_in_channel'] = Variable<bool>(showInChannel.value);
+    }
+    if (delivery.present) {
+      map['delivery'] = Variable<int>(delivery.value);
+    }
+    if (json.present) {
+      map['json'] = Variable<String>(json.value);
+    }
+    if (e2e.present) {
+      map['e2e'] = Variable<int>(e2e.value);
+    }
+    if (sendBlock.present) {
+      map['send_block'] = Variable<int>(sendBlock.value);
+    }
+    if (archivedAt.present) {
+      map['archived_at'] = Variable<int>(archivedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MessagesCompanion(')
+          ..write('id: $id, ')
+          ..write('rid: $rid, ')
+          ..write('ts: $ts, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('threadId: $threadId, ')
+          ..write('showInChannel: $showInChannel, ')
+          ..write('delivery: $delivery, ')
+          ..write('json: $json, ')
+          ..write('e2e: $e2e, ')
+          ..write('sendBlock: $sendBlock, ')
+          ..write('archivedAt: $archivedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $RoomsTable extends Rooms with TableInfo<$RoomsTable, RoomRow> {
   @override
   final GeneratedDatabase attachedDatabase;
@@ -791,623 +2023,6 @@ class SubscriptionsCompanion extends UpdateCompanion<SubscriptionRow> {
           ..write('favorite: $favorite, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('json: $json, ')
-          ..write('rowid: $rowid')
-          ..write(')'))
-        .toString();
-  }
-}
-
-class $MessagesTable extends Messages
-    with TableInfo<$MessagesTable, MessageRow> {
-  @override
-  final GeneratedDatabase attachedDatabase;
-  final String? _alias;
-  $MessagesTable(this.attachedDatabase, [this._alias]);
-  static const VerificationMeta _idMeta = const VerificationMeta('id');
-  @override
-  late final GeneratedColumn<String> id = GeneratedColumn<String>(
-    'id',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-  );
-  static const VerificationMeta _ridMeta = const VerificationMeta('rid');
-  @override
-  late final GeneratedColumn<String> rid = GeneratedColumn<String>(
-    'rid',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-  );
-  static const VerificationMeta _tsMeta = const VerificationMeta('ts');
-  @override
-  late final GeneratedColumn<int> ts = GeneratedColumn<int>(
-    'ts',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: true,
-  );
-  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
-    'updatedAt',
-  );
-  @override
-  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
-    'updated_at',
-    aliasedName,
-    true,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-  );
-  static const VerificationMeta _threadIdMeta = const VerificationMeta(
-    'threadId',
-  );
-  @override
-  late final GeneratedColumn<String> threadId = GeneratedColumn<String>(
-    'thread_id',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-  );
-  static const VerificationMeta _showInChannelMeta = const VerificationMeta(
-    'showInChannel',
-  );
-  @override
-  late final GeneratedColumn<bool> showInChannel = GeneratedColumn<bool>(
-    'show_in_channel',
-    aliasedName,
-    false,
-    type: DriftSqlType.bool,
-    requiredDuringInsert: true,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'CHECK ("show_in_channel" IN (0, 1))',
-    ),
-  );
-  static const VerificationMeta _deliveryMeta = const VerificationMeta(
-    'delivery',
-  );
-  @override
-  late final GeneratedColumn<int> delivery = GeneratedColumn<int>(
-    'delivery',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: true,
-  );
-  static const VerificationMeta _jsonMeta = const VerificationMeta('json');
-  @override
-  late final GeneratedColumn<String> json = GeneratedColumn<String>(
-    'json',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-  );
-  static const VerificationMeta _e2eMeta = const VerificationMeta('e2e');
-  @override
-  late final GeneratedColumn<int> e2e = GeneratedColumn<int>(
-    'e2e',
-    aliasedName,
-    true,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-  );
-  static const VerificationMeta _sendBlockMeta = const VerificationMeta(
-    'sendBlock',
-  );
-  @override
-  late final GeneratedColumn<int> sendBlock = GeneratedColumn<int>(
-    'send_block',
-    aliasedName,
-    true,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-  );
-  @override
-  List<GeneratedColumn> get $columns => [
-    id,
-    rid,
-    ts,
-    updatedAt,
-    threadId,
-    showInChannel,
-    delivery,
-    json,
-    e2e,
-    sendBlock,
-  ];
-  @override
-  String get aliasedName => _alias ?? actualTableName;
-  @override
-  String get actualTableName => $name;
-  static const String $name = 'messages';
-  @override
-  VerificationContext validateIntegrity(
-    Insertable<MessageRow> instance, {
-    bool isInserting = false,
-  }) {
-    final context = VerificationContext();
-    final data = instance.toColumns(true);
-    if (data.containsKey('id')) {
-      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
-    } else if (isInserting) {
-      context.missing(_idMeta);
-    }
-    if (data.containsKey('rid')) {
-      context.handle(
-        _ridMeta,
-        rid.isAcceptableOrUnknown(data['rid']!, _ridMeta),
-      );
-    } else if (isInserting) {
-      context.missing(_ridMeta);
-    }
-    if (data.containsKey('ts')) {
-      context.handle(_tsMeta, ts.isAcceptableOrUnknown(data['ts']!, _tsMeta));
-    } else if (isInserting) {
-      context.missing(_tsMeta);
-    }
-    if (data.containsKey('updated_at')) {
-      context.handle(
-        _updatedAtMeta,
-        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
-      );
-    }
-    if (data.containsKey('thread_id')) {
-      context.handle(
-        _threadIdMeta,
-        threadId.isAcceptableOrUnknown(data['thread_id']!, _threadIdMeta),
-      );
-    }
-    if (data.containsKey('show_in_channel')) {
-      context.handle(
-        _showInChannelMeta,
-        showInChannel.isAcceptableOrUnknown(
-          data['show_in_channel']!,
-          _showInChannelMeta,
-        ),
-      );
-    } else if (isInserting) {
-      context.missing(_showInChannelMeta);
-    }
-    if (data.containsKey('delivery')) {
-      context.handle(
-        _deliveryMeta,
-        delivery.isAcceptableOrUnknown(data['delivery']!, _deliveryMeta),
-      );
-    } else if (isInserting) {
-      context.missing(_deliveryMeta);
-    }
-    if (data.containsKey('json')) {
-      context.handle(
-        _jsonMeta,
-        json.isAcceptableOrUnknown(data['json']!, _jsonMeta),
-      );
-    } else if (isInserting) {
-      context.missing(_jsonMeta);
-    }
-    if (data.containsKey('e2e')) {
-      context.handle(
-        _e2eMeta,
-        e2e.isAcceptableOrUnknown(data['e2e']!, _e2eMeta),
-      );
-    }
-    if (data.containsKey('send_block')) {
-      context.handle(
-        _sendBlockMeta,
-        sendBlock.isAcceptableOrUnknown(data['send_block']!, _sendBlockMeta),
-      );
-    }
-    return context;
-  }
-
-  @override
-  Set<GeneratedColumn> get $primaryKey => {id};
-  @override
-  MessageRow map(Map<String, dynamic> data, {String? tablePrefix}) {
-    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return MessageRow(
-      id: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}id'],
-      )!,
-      rid: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}rid'],
-      )!,
-      ts: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}ts'],
-      )!,
-      updatedAt: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}updated_at'],
-      ),
-      threadId: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}thread_id'],
-      ),
-      showInChannel: attachedDatabase.typeMapping.read(
-        DriftSqlType.bool,
-        data['${effectivePrefix}show_in_channel'],
-      )!,
-      delivery: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}delivery'],
-      )!,
-      json: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}json'],
-      )!,
-      e2e: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}e2e'],
-      ),
-      sendBlock: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}send_block'],
-      ),
-    );
-  }
-
-  @override
-  $MessagesTable createAlias(String alias) {
-    return $MessagesTable(attachedDatabase, alias);
-  }
-}
-
-class MessageRow extends DataClass implements Insertable<MessageRow> {
-  final String id;
-  final String rid;
-  final int ts;
-  final int? updatedAt;
-  final String? threadId;
-  final bool showInChannel;
-
-  /// Indeks `DeliveryStatus`: 0 wysłana, 1 wysyłana, 2 nieudana, 3 czeka na sieć.
-  final int delivery;
-
-  /// Cała `Message` jako JSON (bez `delivery`, `e2e` i `sendBlock`, które są kolumnami). Treść
-  /// odszyfrowanej wiadomości E2EE jest tu jawna, jak każdej zwykłej wiadomości.
-  final String json;
-
-  /// Indeks `E2eMessageState`; null dla zwykłej wiadomości. Nieodszyfrowana zostaje tu z
-  /// szyfrogramem (`content` w JSON-ie) do ponowienia po otrzymaniu klucza.
-  final int? e2e;
-
-  /// Indeks `E2eSendBlockReason` wiadomości, której nie da się wysłać zaszyfrowanej.
-  final int? sendBlock;
-  const MessageRow({
-    required this.id,
-    required this.rid,
-    required this.ts,
-    this.updatedAt,
-    this.threadId,
-    required this.showInChannel,
-    required this.delivery,
-    required this.json,
-    this.e2e,
-    this.sendBlock,
-  });
-  @override
-  Map<String, Expression> toColumns(bool nullToAbsent) {
-    final map = <String, Expression>{};
-    map['id'] = Variable<String>(id);
-    map['rid'] = Variable<String>(rid);
-    map['ts'] = Variable<int>(ts);
-    if (!nullToAbsent || updatedAt != null) {
-      map['updated_at'] = Variable<int>(updatedAt);
-    }
-    if (!nullToAbsent || threadId != null) {
-      map['thread_id'] = Variable<String>(threadId);
-    }
-    map['show_in_channel'] = Variable<bool>(showInChannel);
-    map['delivery'] = Variable<int>(delivery);
-    map['json'] = Variable<String>(json);
-    if (!nullToAbsent || e2e != null) {
-      map['e2e'] = Variable<int>(e2e);
-    }
-    if (!nullToAbsent || sendBlock != null) {
-      map['send_block'] = Variable<int>(sendBlock);
-    }
-    return map;
-  }
-
-  MessagesCompanion toCompanion(bool nullToAbsent) {
-    return MessagesCompanion(
-      id: Value(id),
-      rid: Value(rid),
-      ts: Value(ts),
-      updatedAt: updatedAt == null && nullToAbsent
-          ? const Value.absent()
-          : Value(updatedAt),
-      threadId: threadId == null && nullToAbsent
-          ? const Value.absent()
-          : Value(threadId),
-      showInChannel: Value(showInChannel),
-      delivery: Value(delivery),
-      json: Value(json),
-      e2e: e2e == null && nullToAbsent ? const Value.absent() : Value(e2e),
-      sendBlock: sendBlock == null && nullToAbsent
-          ? const Value.absent()
-          : Value(sendBlock),
-    );
-  }
-
-  factory MessageRow.fromJson(
-    Map<String, dynamic> json, {
-    ValueSerializer? serializer,
-  }) {
-    serializer ??= driftRuntimeOptions.defaultSerializer;
-    return MessageRow(
-      id: serializer.fromJson<String>(json['id']),
-      rid: serializer.fromJson<String>(json['rid']),
-      ts: serializer.fromJson<int>(json['ts']),
-      updatedAt: serializer.fromJson<int?>(json['updatedAt']),
-      threadId: serializer.fromJson<String?>(json['threadId']),
-      showInChannel: serializer.fromJson<bool>(json['showInChannel']),
-      delivery: serializer.fromJson<int>(json['delivery']),
-      json: serializer.fromJson<String>(json['json']),
-      e2e: serializer.fromJson<int?>(json['e2e']),
-      sendBlock: serializer.fromJson<int?>(json['sendBlock']),
-    );
-  }
-  @override
-  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
-    serializer ??= driftRuntimeOptions.defaultSerializer;
-    return <String, dynamic>{
-      'id': serializer.toJson<String>(id),
-      'rid': serializer.toJson<String>(rid),
-      'ts': serializer.toJson<int>(ts),
-      'updatedAt': serializer.toJson<int?>(updatedAt),
-      'threadId': serializer.toJson<String?>(threadId),
-      'showInChannel': serializer.toJson<bool>(showInChannel),
-      'delivery': serializer.toJson<int>(delivery),
-      'json': serializer.toJson<String>(json),
-      'e2e': serializer.toJson<int?>(e2e),
-      'sendBlock': serializer.toJson<int?>(sendBlock),
-    };
-  }
-
-  MessageRow copyWith({
-    String? id,
-    String? rid,
-    int? ts,
-    Value<int?> updatedAt = const Value.absent(),
-    Value<String?> threadId = const Value.absent(),
-    bool? showInChannel,
-    int? delivery,
-    String? json,
-    Value<int?> e2e = const Value.absent(),
-    Value<int?> sendBlock = const Value.absent(),
-  }) => MessageRow(
-    id: id ?? this.id,
-    rid: rid ?? this.rid,
-    ts: ts ?? this.ts,
-    updatedAt: updatedAt.present ? updatedAt.value : this.updatedAt,
-    threadId: threadId.present ? threadId.value : this.threadId,
-    showInChannel: showInChannel ?? this.showInChannel,
-    delivery: delivery ?? this.delivery,
-    json: json ?? this.json,
-    e2e: e2e.present ? e2e.value : this.e2e,
-    sendBlock: sendBlock.present ? sendBlock.value : this.sendBlock,
-  );
-  MessageRow copyWithCompanion(MessagesCompanion data) {
-    return MessageRow(
-      id: data.id.present ? data.id.value : this.id,
-      rid: data.rid.present ? data.rid.value : this.rid,
-      ts: data.ts.present ? data.ts.value : this.ts,
-      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
-      threadId: data.threadId.present ? data.threadId.value : this.threadId,
-      showInChannel: data.showInChannel.present
-          ? data.showInChannel.value
-          : this.showInChannel,
-      delivery: data.delivery.present ? data.delivery.value : this.delivery,
-      json: data.json.present ? data.json.value : this.json,
-      e2e: data.e2e.present ? data.e2e.value : this.e2e,
-      sendBlock: data.sendBlock.present ? data.sendBlock.value : this.sendBlock,
-    );
-  }
-
-  @override
-  String toString() {
-    return (StringBuffer('MessageRow(')
-          ..write('id: $id, ')
-          ..write('rid: $rid, ')
-          ..write('ts: $ts, ')
-          ..write('updatedAt: $updatedAt, ')
-          ..write('threadId: $threadId, ')
-          ..write('showInChannel: $showInChannel, ')
-          ..write('delivery: $delivery, ')
-          ..write('json: $json, ')
-          ..write('e2e: $e2e, ')
-          ..write('sendBlock: $sendBlock')
-          ..write(')'))
-        .toString();
-  }
-
-  @override
-  int get hashCode => Object.hash(
-    id,
-    rid,
-    ts,
-    updatedAt,
-    threadId,
-    showInChannel,
-    delivery,
-    json,
-    e2e,
-    sendBlock,
-  );
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      (other is MessageRow &&
-          other.id == this.id &&
-          other.rid == this.rid &&
-          other.ts == this.ts &&
-          other.updatedAt == this.updatedAt &&
-          other.threadId == this.threadId &&
-          other.showInChannel == this.showInChannel &&
-          other.delivery == this.delivery &&
-          other.json == this.json &&
-          other.e2e == this.e2e &&
-          other.sendBlock == this.sendBlock);
-}
-
-class MessagesCompanion extends UpdateCompanion<MessageRow> {
-  final Value<String> id;
-  final Value<String> rid;
-  final Value<int> ts;
-  final Value<int?> updatedAt;
-  final Value<String?> threadId;
-  final Value<bool> showInChannel;
-  final Value<int> delivery;
-  final Value<String> json;
-  final Value<int?> e2e;
-  final Value<int?> sendBlock;
-  final Value<int> rowid;
-  const MessagesCompanion({
-    this.id = const Value.absent(),
-    this.rid = const Value.absent(),
-    this.ts = const Value.absent(),
-    this.updatedAt = const Value.absent(),
-    this.threadId = const Value.absent(),
-    this.showInChannel = const Value.absent(),
-    this.delivery = const Value.absent(),
-    this.json = const Value.absent(),
-    this.e2e = const Value.absent(),
-    this.sendBlock = const Value.absent(),
-    this.rowid = const Value.absent(),
-  });
-  MessagesCompanion.insert({
-    required String id,
-    required String rid,
-    required int ts,
-    this.updatedAt = const Value.absent(),
-    this.threadId = const Value.absent(),
-    required bool showInChannel,
-    required int delivery,
-    required String json,
-    this.e2e = const Value.absent(),
-    this.sendBlock = const Value.absent(),
-    this.rowid = const Value.absent(),
-  }) : id = Value(id),
-       rid = Value(rid),
-       ts = Value(ts),
-       showInChannel = Value(showInChannel),
-       delivery = Value(delivery),
-       json = Value(json);
-  static Insertable<MessageRow> custom({
-    Expression<String>? id,
-    Expression<String>? rid,
-    Expression<int>? ts,
-    Expression<int>? updatedAt,
-    Expression<String>? threadId,
-    Expression<bool>? showInChannel,
-    Expression<int>? delivery,
-    Expression<String>? json,
-    Expression<int>? e2e,
-    Expression<int>? sendBlock,
-    Expression<int>? rowid,
-  }) {
-    return RawValuesInsertable({
-      if (id != null) 'id': id,
-      if (rid != null) 'rid': rid,
-      if (ts != null) 'ts': ts,
-      if (updatedAt != null) 'updated_at': updatedAt,
-      if (threadId != null) 'thread_id': threadId,
-      if (showInChannel != null) 'show_in_channel': showInChannel,
-      if (delivery != null) 'delivery': delivery,
-      if (json != null) 'json': json,
-      if (e2e != null) 'e2e': e2e,
-      if (sendBlock != null) 'send_block': sendBlock,
-      if (rowid != null) 'rowid': rowid,
-    });
-  }
-
-  MessagesCompanion copyWith({
-    Value<String>? id,
-    Value<String>? rid,
-    Value<int>? ts,
-    Value<int?>? updatedAt,
-    Value<String?>? threadId,
-    Value<bool>? showInChannel,
-    Value<int>? delivery,
-    Value<String>? json,
-    Value<int?>? e2e,
-    Value<int?>? sendBlock,
-    Value<int>? rowid,
-  }) {
-    return MessagesCompanion(
-      id: id ?? this.id,
-      rid: rid ?? this.rid,
-      ts: ts ?? this.ts,
-      updatedAt: updatedAt ?? this.updatedAt,
-      threadId: threadId ?? this.threadId,
-      showInChannel: showInChannel ?? this.showInChannel,
-      delivery: delivery ?? this.delivery,
-      json: json ?? this.json,
-      e2e: e2e ?? this.e2e,
-      sendBlock: sendBlock ?? this.sendBlock,
-      rowid: rowid ?? this.rowid,
-    );
-  }
-
-  @override
-  Map<String, Expression> toColumns(bool nullToAbsent) {
-    final map = <String, Expression>{};
-    if (id.present) {
-      map['id'] = Variable<String>(id.value);
-    }
-    if (rid.present) {
-      map['rid'] = Variable<String>(rid.value);
-    }
-    if (ts.present) {
-      map['ts'] = Variable<int>(ts.value);
-    }
-    if (updatedAt.present) {
-      map['updated_at'] = Variable<int>(updatedAt.value);
-    }
-    if (threadId.present) {
-      map['thread_id'] = Variable<String>(threadId.value);
-    }
-    if (showInChannel.present) {
-      map['show_in_channel'] = Variable<bool>(showInChannel.value);
-    }
-    if (delivery.present) {
-      map['delivery'] = Variable<int>(delivery.value);
-    }
-    if (json.present) {
-      map['json'] = Variable<String>(json.value);
-    }
-    if (e2e.present) {
-      map['e2e'] = Variable<int>(e2e.value);
-    }
-    if (sendBlock.present) {
-      map['send_block'] = Variable<int>(sendBlock.value);
-    }
-    if (rowid.present) {
-      map['rowid'] = Variable<int>(rowid.value);
-    }
-    return map;
-  }
-
-  @override
-  String toString() {
-    return (StringBuffer('MessagesCompanion(')
-          ..write('id: $id, ')
-          ..write('rid: $rid, ')
-          ..write('ts: $ts, ')
-          ..write('updatedAt: $updatedAt, ')
-          ..write('threadId: $threadId, ')
-          ..write('showInChannel: $showInChannel, ')
-          ..write('delivery: $delivery, ')
-          ..write('json: $json, ')
-          ..write('e2e: $e2e, ')
-          ..write('sendBlock: $sendBlock, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -2543,9 +3158,27 @@ class ServerCacheCompanion extends UpdateCompanion<ServerCacheRow> {
 
 abstract class _$RcDatabase extends GeneratedDatabase {
   _$RcDatabase(QueryExecutor e) : super(e);
+  late final MessageFts messageFts = MessageFts(this);
+  late final $SearchDocsTable searchDocs = $SearchDocsTable(this);
+  late final Trigger searchDocsInsert = Trigger(
+    'CREATE TRIGGER search_docs_insert AFTER INSERT ON search_docs BEGIN INSERT INTO message_fts ("rowid", body) VALUES (new.docid, new.body); END',
+    'search_docs_insert',
+  );
+  late final Trigger searchDocsDelete = Trigger(
+    'CREATE TRIGGER search_docs_delete AFTER DELETE ON search_docs BEGIN INSERT INTO message_fts (message_fts, "rowid", body) VALUES (\'delete\', old.docid, old.body); END',
+    'search_docs_delete',
+  );
+  late final Trigger searchDocsUpdate = Trigger(
+    'CREATE TRIGGER search_docs_update AFTER UPDATE OF body ON search_docs WHEN old.body IS NOT new.body BEGIN INSERT INTO message_fts (message_fts, "rowid", body) VALUES (\'delete\', old.docid, old.body); INSERT INTO message_fts ("rowid", body) VALUES (new.docid, new.body); END',
+    'search_docs_update',
+  );
+  late final $MessagesTable messages = $MessagesTable(this);
+  late final Trigger messagesUnindex = Trigger(
+    'CREATE TRIGGER messages_unindex AFTER DELETE ON messages BEGIN DELETE FROM search_docs WHERE message_id = old.id; END',
+    'messages_unindex',
+  );
   late final $RoomsTable rooms = $RoomsTable(this);
   late final $SubscriptionsTable subscriptions = $SubscriptionsTable(this);
-  late final $MessagesTable messages = $MessagesTable(this);
   late final $TombstonesTable tombstones = $TombstonesTable(this);
   late final $RoomSyncStatesTable roomSyncStates = $RoomSyncStatesTable(this);
   late final $SyncMarksTable syncMarks = $SyncMarksTable(this);
@@ -2570,6 +3203,18 @@ abstract class _$RcDatabase extends GeneratedDatabase {
     'messages_e2e',
     'CREATE INDEX messages_e2e ON messages (e2e, rid) WHERE e2e IS NOT NULL',
   );
+  late final Index searchDocsMessage = Index(
+    'search_docs_message',
+    'CREATE UNIQUE INDEX search_docs_message ON search_docs (message_id)',
+  );
+  late final Index searchDocsRoom = Index(
+    'search_docs_room',
+    'CREATE INDEX search_docs_room ON search_docs (rid, docid)',
+  );
+  late final Index searchDocsAuthor = Index(
+    'search_docs_author',
+    'CREATE INDEX search_docs_author ON search_docs (author_id, docid)',
+  );
   late final Index tombstonesRid = Index(
     'tombstones_rid',
     'CREATE INDEX tombstones_rid ON tombstones (rid)',
@@ -2579,9 +3224,15 @@ abstract class _$RcDatabase extends GeneratedDatabase {
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
   List<DatabaseSchemaEntity> get allSchemaEntities => [
+    messageFts,
+    searchDocs,
+    searchDocsInsert,
+    searchDocsDelete,
+    searchDocsUpdate,
+    messages,
+    messagesUnindex,
     rooms,
     subscriptions,
-    messages,
     tombstones,
     roomSyncStates,
     syncMarks,
@@ -2591,6 +3242,40 @@ abstract class _$RcDatabase extends GeneratedDatabase {
     messagesThread,
     messagesDelivery,
     messagesE2e,
+    searchDocsMessage,
+    searchDocsRoom,
+    searchDocsAuthor,
     tombstonesRid,
   ];
+  @override
+  StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'search_docs',
+        limitUpdateKind: UpdateKind.insert,
+      ),
+      result: [TableUpdate('message_fts', kind: UpdateKind.insert)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'search_docs',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('message_fts', kind: UpdateKind.insert)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'search_docs',
+        limitUpdateKind: UpdateKind.update,
+      ),
+      result: [TableUpdate('message_fts', kind: UpdateKind.insert)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'messages',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('search_docs', kind: UpdateKind.delete)],
+    ),
+  ]);
 }
