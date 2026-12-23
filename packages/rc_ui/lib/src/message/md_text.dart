@@ -132,6 +132,10 @@ class _MdTextState extends State<MdParagraphText> {
             ActivateIntent: CallbackAction<ActivateIntent>(
               onInvoke: (_) => _activate(i, target),
             ),
+            // Enter na web.
+            ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
+              onInvoke: (_) => _activate(i, target),
+            ),
           },
           child: Focus(
             focusNode: _nodes[i],

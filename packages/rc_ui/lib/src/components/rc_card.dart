@@ -38,8 +38,12 @@ class _RcCardState extends State<RcCard> {
   bool _hovered = false;
   bool _focused = false;
 
+  // Enter na web daje ButtonActivateIntent zamiast ActivateIntent.
   late final Map<Type, Action<Intent>> _actions = {
     ActivateIntent: CallbackAction<ActivateIntent>(
+      onInvoke: (_) => widget.onPressed?.call(),
+    ),
+    ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
       onInvoke: (_) => widget.onPressed?.call(),
     ),
   };
