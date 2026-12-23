@@ -148,16 +148,17 @@ class RoomFilesCubit extends Cubit<RoomFilesState> {
       final page = await _fetch(offset);
       if (isClosed || generation != _generation) return;
       final known = {for (final f in state.files) f.id};
-      final files = [
-        ...state.files,
+      final added = [
         for (final f in page.files)
           if (!known.contains(f.id)) f,
       ];
+      final files = [...state.files, ...added];
       emit(
         state.copyWith(
           loadingMore: false,
           files: files,
-          total: page.files.isEmpty ? files.length : page.total,
+          // Strona bez nowych plików: dalej nie ma czego pobrać.
+          total: added.isEmpty ? files.length : page.total,
         ),
       );
     } on RcException catch (error) {

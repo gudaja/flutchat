@@ -1,0 +1,82 @@
+import 'dart:async';
+
+import 'package:flutchat/src/room_create/user_picker_cubit.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:rc_core/rc_core.dart';
+
+import '../helpers/fakes.dart';
+
+const _bob = UserRef(id: 'u2', username: 'bob');
+const _bolek = UserRef(id: 'u3', username: 'bolek');
+const _me = UserRef(id: 'me', username: 'ja');
+const _member = UserRef(id: 'u4', username: 'borys');
+
+void main() {
+  late MockRestApi rest;
+
+  setUp(() => rest = MockRestApi());
+
+  UserPickerCubit cubit() {
+    final created = UserPickerCubit(
+      rest: rest,
+      myId: 'me',
+      excluded: const {'u4'},
+      searchDelay: const Duration(milliseconds: 10),
+    );
+    addTearDown(created.close);
+    return created;
+  }
+
+  Future<void> settle() =>
+      Future<void>.delayed(const Duration(milliseconds: 30));
+
+  test('podpowiedzi bez siebie, wykluczonych i wybranych', () async {
+    when(() => rest.spotlight('@bo')).thenAnswer(
+      (_) async => (users: [_bob, _bolek, _me, _member], rooms: <Room>[]),
+    );
+    final picker = cubit()..search('bo');
+    expect(picker.state.searching, isTrue);
+    await settle();
+    expect(picker.state.suggestions, [_bob, _bolek]);
+    picker.select(_bob);
+    expect(picker.state.selected, [_bob]);
+    expect(picker.state.suggestions, [_bolek]);
+    picker
+      ..select(_bob)
+      ..select(_me);
+    expect(picker.state.selected, [_bob]);
+    picker.unselect('u2');
+    expect(picker.state.selected, isEmpty);
+  });
+
+  test('wyścig: wynik starego zapytania jest odrzucany', () async {
+    final slow = Completer<({List<UserRef> users, List<Room> rooms})>();
+    when(() => rest.spotlight('@b')).thenAnswer((_) => slow.future);
+    when(() => rest.spotlight('@bol'))
+        .thenAnswer((_) async => (users: [_bolek], rooms: <Room>[]));
+    final picker = cubit()..search('b');
+    await settle();
+    picker.search('bol');
+    await settle();
+    expect(picker.state.suggestions, [_bolek]);
+    slow.complete((users: [_bob], rooms: <Room>[]));
+    await pumpEventQueue();
+    expect(picker.state.suggestions, [_bolek]);
+  });
+
+  test('puste zapytanie czyści bez serwera; błąd w stanie', () async {
+    final picker = cubit()..search('   ');
+    await settle();
+    verifyNever(() => rest.spotlight(any()));
+    expect(picker.state.searching, isFalse);
+    when(() => rest.spotlight(any())).thenThrow(const RcNetworkException('x'));
+    picker.search('@x');
+    await settle();
+    expect(picker.state.failure?.kind.name, 'network');
+    verify(() => rest.spotlight('@x')).called(1);
+    picker.clear();
+    expect(picker.state.query, '');
+    expect(picker.state.failure, isNull);
+  });
+}

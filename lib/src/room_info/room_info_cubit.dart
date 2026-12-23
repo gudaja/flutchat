@@ -80,7 +80,10 @@ final class RoomInfoState {
         : remote;
     return newer.copyWith(
       joinCodeRequired: remote.joinCodeRequired,
-      usersCount: newer.usersCount == 0 ? local.usersCount : newer.usersCount,
+      // Zdarzenia pokoju nie zawsze niosą liczbę członków.
+      usersCount: newer.usersCount != 0
+          ? newer.usersCount
+          : (identical(newer, local) ? remote : local).usersCount,
     );
   }
 

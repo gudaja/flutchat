@@ -192,8 +192,9 @@ class RoomMembersCubit extends Cubit<RoomMembersState> {
         state.copyWith(
           loadingMore: false,
           members: members,
-          // Pusta strona przy niepełnej liście: lista się skurczyła.
-          total: page.members.isEmpty ? members.length : page.total,
+          // Strona bez nowych osób: lista się przesunęła albo skurczyła i dalej nie ma
+          // czego pobrać (offset by stał w miejscu).
+          total: added.isEmpty ? members.length : page.total,
         ),
       );
     } on RcException catch (error) {
