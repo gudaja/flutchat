@@ -18,7 +18,7 @@ class _Rooms extends FakeRoomRepository {
   Stream<List<RoomEntry>>? later;
 
   @override
-  Stream<List<RoomEntry>> watchRooms() =>
+  Stream<List<RoomEntry>> watchRooms({bool includeHidden = false}) =>
       later ?? (hang ? const Stream.empty() : super.watchRooms());
 
   @override

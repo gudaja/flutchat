@@ -215,6 +215,9 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
     switch (item) {
       case ServerRoomResult(:final room):
         _open(room.id);
+      // Otwarty pokój sam wraca na listę.
+      case HiddenRoomResult(:final entry):
+        _open(entry.rid);
       case ServerUserResult(:final user):
         final messenger = ScaffoldMessenger.maybeOf(context);
         final l10n = context.l10n;

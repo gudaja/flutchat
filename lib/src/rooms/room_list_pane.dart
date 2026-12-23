@@ -502,7 +502,7 @@ class _FoundHeader extends StatelessWidget {
       RcRoomGroupHeader(title: context.l10n.roomsSearchServer);
 }
 
-/// Wynik z serwera: osoba albo pokój, do którego nie należę.
+/// Wynik spoza listy: osoba, pokój, do którego nie należę, albo ukryty pokój.
 class _FoundRow extends StatelessWidget {
   const _FoundRow({required this.item, required this.onOpen, super.key});
 
@@ -548,6 +548,31 @@ class _FoundRow extends StatelessWidget {
           null => null,
         },
         room.teamMain ? RcAvatarKind.group : RcAvatarKind.room,
+      ),
+      HiddenRoomResult(:final entry) => (
+        entry.title(useRealName: useRealName),
+        roomTypeIcon(entry),
+        entry.subscription.name,
+        entry.type == RoomType.direct
+            ? config.media.userAvatar(
+                entry.subscription.name,
+                size: size,
+                devicePixelRatio: ratio,
+              )
+            : switch (entry.room?.avatarETag) {
+                final etag? => config.media.roomAvatar(
+                  entry.rid,
+                  size: size,
+                  devicePixelRatio: ratio,
+                  etag: etag,
+                ),
+                null => null,
+              },
+        entry.type == RoomType.direct
+            ? RcAvatarKind.user
+            : (entry.room?.teamMain ?? false)
+            ? RcAvatarKind.group
+            : RcAvatarKind.room,
       ),
     };
     return RcRoomTile(

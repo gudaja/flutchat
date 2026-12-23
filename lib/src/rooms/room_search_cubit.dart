@@ -26,6 +26,20 @@ final class ServerRoomResult extends RoomSearchItem {
   int get hashCode => room.hashCode;
 }
 
+/// Ukryty pokój, do którego należę: spotlight go nie zwraca, a lista go nie pokazuje.
+final class HiddenRoomResult extends RoomSearchItem {
+  const HiddenRoomResult(this.entry);
+
+  final RoomEntry entry;
+
+  @override
+  bool operator ==(Object other) =>
+      other is HiddenRoomResult && other.entry == entry;
+
+  @override
+  int get hashCode => entry.hashCode;
+}
+
 /// Osoba z serwera, z którą nie mam jeszcze rozmowy; wybór ją otwiera.
 final class ServerUserResult extends RoomSearchItem {
   const ServerUserResult(this.user);
@@ -48,7 +62,7 @@ final class RoomSearchState {
     this.failed = false,
   });
 
-  /// Wyniki serwera bez pokoi i rozmów, które są już na liście.
+  /// Ukryte pokoje, potem wyniki serwera bez pokoi i rozmów, które już mam.
   final List<RoomSearchItem> items;
 
   /// Serwer jeszcze nie odpowiedział na bieżące zapytanie.
@@ -79,7 +93,7 @@ class RoomSearchCubit extends Cubit<RoomSearchState> {
     this._clock = const SystemRoomClock(),
     this.debounce = const Duration(milliseconds: 500),
   }) : super(const RoomSearchState()) {
-    _rooms = account.rooms.watchRooms().listen((rooms) {
+    _rooms = account.rooms.watchRooms(includeHidden: true).listen((rooms) {
       _local = rooms;
       _publish();
     }, onError: (Object error) {});
@@ -155,11 +169,27 @@ class RoomSearchCubit extends Cubit<RoomSearchState> {
   void _publish() {
     if (isClosed) return;
     final (mention, name) = _parse(_text);
-    final server = _server;
-    if (server == null || name.isEmpty) {
+    if (name.isEmpty) {
       return emit(RoomSearchState(loading: _loading, failed: _failed));
     }
     final key = searchKey(name);
+    final hidden = [
+      for (final entry in _local)
+        if (!entry.subscription.open &&
+            (mention != '@' || entry.type == RoomType.direct) &&
+            (mention != '#' || entry.type != RoomType.direct) &&
+            _matches(key, [
+              entry.subscription.name,
+              entry.subscription.friendlyName,
+            ]))
+          HiddenRoomResult(entry),
+    ];
+    final server = _server;
+    if (server == null) {
+      return emit(
+        RoomSearchState(items: hidden, loading: _loading, failed: _failed),
+      );
+    }
     final current = server.text == _text;
     final rids = {for (final entry in _local) entry.rid};
     final directs = {
@@ -168,6 +198,7 @@ class RoomSearchCubit extends Cubit<RoomSearchState> {
     };
     // Wyniki poprzedniego zapytania zostają, dopóki pasują do bieżącego tekstu.
     bool fits(RoomSearchItem item) => switch (item) {
+      HiddenRoomResult() => false,
       ServerRoomResult(:final room) =>
         !rids.contains(room.id) &&
             (current ||
@@ -181,6 +212,7 @@ class RoomSearchCubit extends Cubit<RoomSearchState> {
     emit(
       RoomSearchState(
         items: [
+          ...hidden,
           for (final item in server.items)
             if (fits(item)) item,
         ],

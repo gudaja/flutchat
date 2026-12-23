@@ -165,4 +165,26 @@ void main() {
     await pumpEventQueue();
     expect(cubit.state.items, isEmpty);
   });
+
+  // Jak `useSearchItems` oryginału: lokalne subskrypcje obejmują ukryte, a spotlight
+  // pomija pokoje, do których należę, więc bez tego ukrytego pokoju nie da się znaleźć.
+  test('ukryte pokoje też, z # i bez sieci', () async {
+    final hidden = RoomEntry(
+      subscription: testRoom(
+        'rTaj',
+        'tajna',
+        type: RoomType.privateGroup,
+      ).subscription.copyWith(open: false),
+    );
+    rooms.current = [_general, _dmEwa, hidden];
+    final cubit = await build();
+    await type(cubit, '#taj');
+    answers.single.completeError(const RcNetworkException('offline'));
+    await pumpEventQueue();
+    expect(cubit.state.items, [HiddenRoomResult(hidden)]);
+    expect(cubit.state.failed, isTrue);
+
+    cubit.search('@taj');
+    expect(cubit.state.items, isEmpty);
+  });
 }

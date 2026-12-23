@@ -123,7 +123,7 @@ class RecordingRoomRepository implements RoomRepository {
   }
 
   @override
-  Stream<List<RoomEntry>> watchRooms() async* {
+  Stream<List<RoomEntry>> watchRooms({bool includeHidden = false}) async* {
     yield entries.values.toList();
     yield* _changes.stream.map((_) => entries.values.toList());
   }

@@ -105,7 +105,7 @@ class FakeRoomRepository implements RoomRepository {
   void fail(Object error) => _rooms.addError(error);
 
   @override
-  Stream<List<RoomEntry>> watchRooms() async* {
+  Stream<List<RoomEntry>> watchRooms({bool includeHidden = false}) async* {
     yield current;
     yield* _rooms.stream;
   }

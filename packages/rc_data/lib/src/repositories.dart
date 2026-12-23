@@ -55,18 +55,20 @@ class SyncedRoomRepository implements RoomRepository {
   /// Nic przed pierwszym pobraniem listy z serwera: pusta baza nowego konta to brak danych,
   /// a nie brak pokoi.
   @override
-  Stream<List<RoomEntry>> watchRooms() => _store
+  Stream<List<RoomEntry>> watchRooms({bool includeHidden = false}) => _store
       .watchRoomListSynced()
       .firstWhere((synced) => synced)
       .asStream()
-      .asyncExpand((_) => _rooms());
+      .asyncExpand((_) => _rooms(includeHidden: includeHidden));
 
   /// Ukryte pokoje też, bo nakładka może je właśnie otwierać; filtr po nałożeniu zmian.
-  Stream<List<RoomEntry>> _rooms() =>
+  Stream<List<RoomEntry>> _rooms({required bool includeHidden}) =>
       overlaidEntries(_store.watchRoomEntries(includeHidden: true), _overlay)
           .map(
             (entries) =>
-                entries.where((entry) => entry.subscription.open).toList()
+                entries
+                    .where((entry) => includeHidden || entry.subscription.open)
+                    .toList()
                   ..sort((a, b) {
                     final byActivity = b.activityAt.compareTo(a.activityAt);
                     return byActivity != 0

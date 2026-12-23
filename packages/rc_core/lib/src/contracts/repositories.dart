@@ -6,7 +6,8 @@ import 'package:rc_core/src/models/server.dart';
 /// Lista pokoi z lokalnej bazy, aktualizowana na żywo.
 abstract interface class RoomRepository {
   /// Pokoje otwarte na liście, od ostatnio aktywnego. Najpierw przychodzi stan z bazy.
-  Stream<List<RoomEntry>> watchRooms();
+  /// Z [includeHidden] także ukryte (szukanie pokoi je znajduje, jak w oryginale).
+  Stream<List<RoomEntry>> watchRooms({bool includeHidden = false});
 
   /// Null, gdy użytkownik nie należy do pokoju.
   Stream<RoomEntry?> watchRoom(String rid);
