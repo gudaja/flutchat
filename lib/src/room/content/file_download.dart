@@ -23,18 +23,22 @@ abstract final class _Icons {
 /// Rozszerzenia programów i skryptów: system by je uruchomił, więc po pobraniu nie ma
 /// „Otwórz”, tylko folder i ostrzeżenie.
 final _programExtensions = {
-  ...'apk app appimage bat bin cmd com command cpl deb desktop dll dmg exe hta jar js'
+  ...'apk app appimage application appref-ms appx bat bin chm cmd com command cpl deb'
       .split(' '),
-  ...'jse ksh lnk msi msp pkg pl ps1 psm1 py rb reg rpm run scr sh url vb vbe vbs ws wsf'
+  ...'desktop dll dmg exe hta inf jar jnlp js jse ksh lnk msc msi msix msp pif pkg pl'
       .split(' '),
-  'zsh',
+  ...'ps1 psm1 py rb reg rpm run scf scpt scr sh terminal tool url vb vbe vbs workflow'
+      .split(' '),
+  ...'ws wsf wsh zsh'.split(' '),
 };
 
 /// Czy plik o nazwie [fileName] system by uruchomił zamiast otworzyć.
 bool isProgramFile(String fileName) {
-  final dot = fileName.lastIndexOf('.');
+  // Windows pomija końcowe kropki i spacje: „a.exe.” zapisuje się jako „a.exe”.
+  final name = fileName.replaceFirst(RegExp(r'[. ]+$'), '');
+  final dot = name.lastIndexOf('.');
   return dot >= 0 &&
-      _programExtensions.contains(fileName.substring(dot + 1).toLowerCase());
+      _programExtensions.contains(name.substring(dot + 1).toLowerCase());
 }
 
 enum DownloadPhase { idle, downloading, done, failed }
@@ -116,7 +120,11 @@ final class FileDownload extends ChangeNotifier {
 
   bool get available => media.urls.file(link) != null;
 
-  bool get isProgram => isProgramFile(fileName);
+  /// Program według nazwy załącznika albo zapisanego pliku (w oknie zapisu można ją
+  /// zmienić).
+  bool get isProgram =>
+      isProgramFile(fileName) ||
+      isProgramFile(savedTo?.pathSegments.lastOrNull ?? '');
 
   /// Zapisany plik można otworzyć w programie systemu (program tylko z folderu).
   bool get canOpen =>

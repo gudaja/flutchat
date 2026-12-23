@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutchat/src/media/server_image.dart';
 import 'package:flutchat/src/room/content/file_card.dart';
+import 'package:flutchat/src/room/content/file_download.dart';
 import 'package:flutchat/src/room/content/image_attachment.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -23,6 +24,9 @@ class _FakePicker extends FilePickerPlatform {
   /// Gdy ustawione, zapis czeka na nie przed czytaniem treści.
   Completer<void>? gate;
   bool cancelDialog = false;
+
+  /// Nazwa, którą użytkownik wpisał w oknie zapisu zamiast proponowanej.
+  String? renameTo;
 
   @override
   bool get supportsSaveFileFromStream => true;
@@ -46,8 +50,9 @@ class _FakePicker extends FilePickerPlatform {
       bytes.addAll(chunk);
       await gate?.future;
     }
-    saved[fileName] = bytes;
-    return Uri.file('/pobrane/$fileName');
+    final name = renameTo ?? fileName;
+    saved[name] = bytes;
+    return Uri.file('/pobrane/$name');
   }
 }
 
@@ -563,6 +568,43 @@ void main() {
           findsOneWidget,
         );
         debugDefaultTargetPlatformOverride = null;
+      });
+
+      // Windows zapisuje „a.exe.” i „a.exe ” jako „a.exe”.
+      for (final name in ['instalator.exe.', 'instalator.exe ', 'a.Exe. .']) {
+        testWidgets('program mimo końcowej kropki albo spacji: „$name”', (
+          tester,
+        ) async {
+          debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+          addTearDown(() => debugDefaultTargetPlatformOverride = null);
+          await download(tester, name: name);
+          expect(find.bySemanticsLabel('Otwórz plik'), findsNothing);
+          expect(
+            find.text('Zapisano. To program, uruchamiaj ostrożnie.'),
+            findsOneWidget,
+          );
+          debugDefaultTargetPlatformOverride = null;
+        });
+      }
+
+      testWidgets('liczy się nazwa zapisanego pliku, nie tylko załącznika', (
+        tester,
+      ) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        picker.renameTo = 'notatka.bat';
+        await download(tester);
+        expect(find.bySemanticsLabel('Otwórz plik'), findsNothing);
+        expect(find.bySemanticsLabel('Pokaż w folderze'), findsOneWidget);
+        debugDefaultTargetPlatformOverride = null;
+      });
+
+      test('typowe programy systemów', () {
+        for (final name in ['a.pif', 'a.scf', 'a.msc', 'a.chm', 'a.jnlp']) {
+          expect(isProgramFile(name), isTrue, reason: name);
+        }
+        expect(isProgramFile('raport.pdf'), isFalse);
+        expect(isProgramFile('bez rozszerzenia'), isFalse);
       });
     });
 
