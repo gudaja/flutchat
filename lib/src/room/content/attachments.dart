@@ -253,52 +253,59 @@ class _Quote extends StatelessWidget {
     final ts = a.ts;
     final nested = a.attachments.where(_hasContent).toList();
     return RcQuote(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: m.spacing(4),
-        children: [
-          Wrap(
-            spacing: m.spacing(4),
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              if (author != null) ...[
-                RcAvatar(
-                  name: author,
-                  size: m.iconSize,
-                  image: env.media.userAvatar(
-                    author,
+      // RcQuote ma tylko poziomy odstęp (cytat z treści dostaje go z akapitów).
+      child: Padding(
+        padding: EdgeInsets.symmetric(vertical: m.spacing(4)),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: m.spacing(4),
+          children: [
+            Wrap(
+              spacing: m.spacing(4),
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (author != null) ...[
+                  RcAvatar(
+                    name: author,
                     size: m.iconSize,
-                    devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+                    image: env.media.userAvatar(
+                      author,
+                      size: m.iconSize,
+                      devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+                    ),
+                  ),
+                  Text(
+                    author,
+                    style: t.p2b.copyWith(color: c.fontTitlesLabels),
+                  ),
+                ],
+                RcTapTarget(
+                  onTap: link == null ? null : () => env.actions.onLink(link),
+                  semanticLabel: l10n.contentGoToMessage,
+                  button: false,
+                  excludeVisualSemantics: true,
+                  builder: (context, state) => Text(
+                    ts == null
+                        ? l10n.contentGoToMessage
+                        : roomListTimeText(l10n, ts, now: DateTime.now()),
+                    style: t.c1.copyWith(
+                      color: link == null ? c.fontSecondaryInfo : c.fontInfo,
+                      decoration: state.hovered || state.focused
+                          ? TextDecoration.underline
+                          : null,
+                      decorationColor: c.fontInfo,
+                    ),
                   ),
                 ),
-                Text(author, style: t.p2b.copyWith(color: c.fontTitlesLabels)),
               ],
-              RcTapTarget(
-                onTap: link == null ? null : () => env.actions.onLink(link),
-                semanticLabel: l10n.contentGoToMessage,
-                button: false,
-                excludeVisualSemantics: true,
-                builder: (context, state) => Text(
-                  ts == null
-                      ? l10n.contentGoToMessage
-                      : roomListTimeText(l10n, ts, now: DateTime.now()),
-                  style: t.c1.copyWith(
-                    color: link == null ? c.fontSecondaryInfo : c.fontInfo,
-                    decoration: state.hovered || state.focused
-                        ? TextDecoration.underline
-                        : null,
-                    decorationColor: c.fontInfo,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          if (a.md != null || _nonEmpty(a.text) != null)
-            ContentBody(blocks: mdOrText(a.md, a.text), env: env),
-          if (nested.isNotEmpty && depth < _maxDepth)
-            AttachmentList(attachments: nested, env: env, depth: depth + 1),
-        ],
+            ),
+            if (a.md != null || _nonEmpty(a.text) != null)
+              ContentBody(blocks: mdOrText(a.md, a.text), env: env),
+            if (nested.isNotEmpty && depth < _maxDepth)
+              AttachmentList(attachments: nested, env: env, depth: depth + 1),
+          ],
+        ),
       ),
     );
   }

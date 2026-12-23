@@ -86,11 +86,23 @@ class _AttachmentImageBoxState extends State<AttachmentImageBox> {
     final thumb = image.thumb;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final size = image.image.placeholderSize(
-          maxWidth: math.min(constraints.maxWidth, m.attachmentImageMaxWidth),
+        final maxWidth = math.min(
+          constraints.maxWidth,
+          m.attachmentImageMaxWidth,
+        );
+        var size = image.image.placeholderSize(
+          maxWidth: maxWidth,
           maxHeight: m.attachmentImageMaxHeight,
           fallbackSide: m.attachmentImageFallback,
         );
+        // Wymiary z serwera bywają NaN albo nieskończone: wtedy jak bez wymiarów.
+        if (!size.isFinite) {
+          size = fitImageSize(
+            Size.square(m.attachmentImageFallback),
+            maxWidth: maxWidth,
+            maxHeight: m.attachmentImageMaxHeight,
+          );
+        }
         final radius = BorderRadius.circular(m.radiusMedium);
         return SizedBox.fromSize(
           size: size,
@@ -314,96 +326,101 @@ class _ImageViewerState extends State<ImageViewer> {
               final m = RcMetrics.of(context);
               final t = RcTypography.of(context);
               final download = _download;
-              return ColoredBox(
-                color: c.surfaceRoom,
-                child: SafeArea(
-                  child: Column(
-                    children: [
-                      Padding(
-                        padding: m.topBarPadding,
-                        child: Row(
-                          spacing: m.spacing(4),
-                          children: [
-                            Expanded(
-                              child: Text(
-                                count > 1
-                                    ? '${_image.title} · ${l10n.contentViewerPosition(_index + 1, count)}'
-                                    : _image.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: t.p2b.copyWith(
-                                  color: c.fontTitlesLabels,
+              // Trasa bez Material: bez stylu bazowego tekst dostałby podkreślenie zastępcze.
+              return DefaultTextStyle(
+                style: t.p2.copyWith(color: c.fontDefault),
+                child: ColoredBox(
+                  color: c.surfaceRoom,
+                  child: SafeArea(
+                    child: Column(
+                      children: [
+                        Padding(
+                          padding: m.topBarPadding,
+                          child: Row(
+                            spacing: m.spacing(4),
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  count > 1
+                                      ? '${_image.title} · ${l10n.contentViewerPosition(_index + 1, count)}'
+                                      : _image.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: t.p2b.copyWith(
+                                    color: c.fontTitlesLabels,
+                                  ),
                                 ),
                               ),
-                            ),
-                            if (download != null) ...[
-                              ListenableBuilder(
-                                listenable: download,
-                                builder: (context, _) => Text(
-                                  downloadStatusText(l10n, download) ?? '',
-                                  style: t.c1.copyWith(color: c.fontDefault),
+                              if (download != null) ...[
+                                ListenableBuilder(
+                                  listenable: download,
+                                  builder: (context, _) => Text(
+                                    downloadStatusText(l10n, download) ?? '',
+                                    style: t.c1.copyWith(color: c.fontDefault),
+                                  ),
                                 ),
+                                DownloadButton(download: download),
+                              ],
+                              RcIconButton(
+                                icon: _Icons.close,
+                                semanticLabel: l10n.close,
+                                onPressed: () =>
+                                    Navigator.of(context).maybePop(),
                               ),
-                              DownloadButton(download: download),
                             ],
-                            RcIconButton(
-                              icon: _Icons.close,
-                              semanticLabel: l10n.close,
-                              onPressed: () => Navigator.of(context).maybePop(),
-                            ),
-                          ],
+                          ),
                         ),
-                      ),
-                      Expanded(
-                        child: Stack(
-                          children: [
-                            LayoutBuilder(
-                              builder: (context, constraints) {
-                                _viewport = constraints.biggest;
-                                return InteractiveViewer(
-                                  transformationController: _zoom,
-                                  maxScale: _maxZoom,
-                                  child: SizedBox.expand(
-                                    child: _ViewerImage(
-                                      key: ValueKey(_index),
-                                      image: _image,
+                        Expanded(
+                          child: Stack(
+                            children: [
+                              LayoutBuilder(
+                                builder: (context, constraints) {
+                                  _viewport = constraints.biggest;
+                                  return InteractiveViewer(
+                                    transformationController: _zoom,
+                                    maxScale: _maxZoom,
+                                    child: SizedBox.expand(
+                                      child: _ViewerImage(
+                                        key: ValueKey(_index),
+                                        image: _image,
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                              if (count > 1) ...[
+                                Align(
+                                  alignment: AlignmentDirectional.centerStart,
+                                  child: Padding(
+                                    padding: EdgeInsets.all(m.spacing(8)),
+                                    child: RcIconButton(
+                                      icon: _Icons.previous,
+                                      semanticLabel: l10n.contentViewerPrevious,
+                                      onPressed: _index > 0
+                                          ? () => _go(-1)
+                                          : null,
                                     ),
                                   ),
-                                );
-                              },
-                            ),
-                            if (count > 1) ...[
-                              Align(
-                                alignment: AlignmentDirectional.centerStart,
-                                child: Padding(
-                                  padding: EdgeInsets.all(m.spacing(8)),
-                                  child: RcIconButton(
-                                    icon: _Icons.previous,
-                                    semanticLabel: l10n.contentViewerPrevious,
-                                    onPressed: _index > 0
-                                        ? () => _go(-1)
-                                        : null,
+                                ),
+                                Align(
+                                  alignment: AlignmentDirectional.centerEnd,
+                                  child: Padding(
+                                    padding: EdgeInsets.all(m.spacing(8)),
+                                    child: RcIconButton(
+                                      icon: _Icons.next,
+                                      semanticLabel: l10n.contentViewerNext,
+                                      onPressed: _index < count - 1
+                                          ? () => _go(1)
+                                          : null,
+                                    ),
                                   ),
                                 ),
-                              ),
-                              Align(
-                                alignment: AlignmentDirectional.centerEnd,
-                                child: Padding(
-                                  padding: EdgeInsets.all(m.spacing(8)),
-                                  child: RcIconButton(
-                                    icon: _Icons.next,
-                                    semanticLabel: l10n.contentViewerNext,
-                                    onPressed: _index < count - 1
-                                        ? () => _go(1)
-                                        : null,
-                                  ),
-                                ),
-                              ),
+                              ],
                             ],
-                          ],
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               );

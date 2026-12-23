@@ -42,7 +42,7 @@ class _Reactions extends StatelessWidget {
   final List<({String code, List<String> usernames})> reactions;
   final ContentEnv env;
 
-  /// „Reakcja :tada: Ty, bob i alice”: ja pierwszy, potem w kolejności serwera.
+  /// „Reakcja tada: Ty, bob i alice”: ja pierwszy, potem w kolejności serwera.
   static String label(
     AppLocalizations l10n,
     String code,
@@ -67,7 +67,9 @@ class _Reactions extends StatelessWidget {
         shown.last,
       );
     }
-    return l10n.contentReactedBy(code, list);
+    // Nazwa bez dwukropków: „Reakcja tada: Ty i bob”, nie „:tada::”.
+    final name = code.replaceAll(RegExp(r'^:|:$'), '');
+    return l10n.contentReactedBy(name, list);
   }
 
   @override
