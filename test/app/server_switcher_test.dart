@@ -50,6 +50,20 @@ void main() {
       );
     });
 
+    test(
+      'po zdjęciu wspólnego początku nadal ta sama litera: skraca dalej',
+      () {
+        // Na żywo: 3207 (pośrednik), 3100 i 3200 dawały „207”, „100”, „200”, czyli dwa kafle „2”.
+        final marks = serverMarks([
+          _account('Rocket.Chat', 'http://127.0.0.1:3207'),
+          _account('Rocket.Chat', 'http://127.0.0.1:3100'),
+          _account('Rocket.Chat', 'http://127.0.0.1:3200'),
+        ]);
+        expect(marks, ['7', '100', '0']);
+        expect({for (final m in marks) m![0]}.length, 3);
+      },
+    );
+
     test('dwa konta na tym samym serwerze: nazwa użytkownika', () {
       expect(
         serverMarks([

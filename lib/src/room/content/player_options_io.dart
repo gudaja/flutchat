@@ -18,6 +18,14 @@ Future<void> setPlayerCache(Player player, {required bool enabled}) async {
   }
 }
 
+/// Opcja mpv (np. `ao`, `aid`), synchronicznie: tylko poza izolatem głównym albo gdy rdzeń
+/// na pewno nie czeka na wyjście dźwięku.
+Future<void> setPlayerOption(Player player, String name, String value) async {
+  if (player.platform case final NativePlayer native) {
+    await native.setProperty(name, value);
+  }
+}
+
 /// Okno aplikacji na cały ekran (film na pełnym ekranie); na telefonie aplikacja i tak
 /// zajmuje ekran.
 void setWindowFullScreen({required bool fullScreen}) {

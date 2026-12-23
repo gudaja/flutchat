@@ -4295,6 +4295,12 @@ abstract class AppLocalizations {
   /// **'Nagrywanie przerwane. Wyślij nagranie albo je odrzuć.'**
   String get voiceInterrupted;
 
+  /// No description provided for @voiceDiscarded.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nagrywanie przerwane, nagranie nie zostało wysłane.'**
+  String get voiceDiscarded;
+
   /// No description provided for @emojiPicker.
   ///
   /// In pl, this message translates to:
@@ -7676,8 +7682,20 @@ abstract class AppLocalizations {
   /// No description provided for @accountsExpiredNotice.
   ///
   /// In pl, this message translates to:
-  /// **'Sesja na {server} wygasła. Wybierz to konto na liście, aby zalogować się ponownie.'**
+  /// **'Sesja na {server} wygasła.'**
   String accountsExpiredNotice(String server);
+
+  /// No description provided for @accountsKeysResetNotice.
+  ///
+  /// In pl, this message translates to:
+  /// **'Klucze szyfrowania na {server} zostały zresetowane, a serwer wylogował to konto.'**
+  String accountsKeysResetNotice(String server);
+
+  /// No description provided for @accountsSignInAgain.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zaloguj się'**
+  String get accountsSignInAgain;
 
   /// No description provided for @linkAddAccount.
   ///

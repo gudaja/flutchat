@@ -5,23 +5,37 @@
 
 Przekazuje połączenia z 127.0.0.1:PORT_NASŁUCHU do celu. Gdy PLIK_STANU zawiera `down`, zrywa
 wszystkie otwarte połączenia i od razu zamyka nowe (jak serwer bez sieci); `up` przywraca ruch.
+`slow N` ogranicza ruch od klienta do serwera do N KB/s na połączenie (wolna wysyłka pliku).
 """
 import selectors
 import socket
 import sys
 import threading
+import time
 
 listen_port = int(sys.argv[1])
 target_host, target_port = sys.argv[2].rsplit(':', 1)
 state_file = sys.argv[3]
 
 
-def down():
+def state():
     try:
         with open(state_file) as f:
-            return f.read().strip() == 'down'
+            return f.read().strip()
     except OSError:
-        return False
+        return ''
+
+
+def down():
+    return state() == 'down'
+
+
+def upload_limit():
+    """Bajty na sekundę od klienta do serwera; None bez limitu."""
+    parts = state().split()
+    if len(parts) == 2 and parts[0] == 'slow':
+        return int(parts[1]) * 1024
+    return None
 
 
 def pump(a, b):
@@ -31,10 +45,13 @@ def pump(a, b):
     try:
         while True:
             for key, _ in sel.select(timeout=0.5):
-                data = key.fileobj.recv(65536)
+                limit = upload_limit() if key.fileobj is a else None
+                data = key.fileobj.recv(min(65536, limit // 4) if limit else 65536)
                 if not data:
                     return
                 key.data.sendall(data)
+                if limit:
+                    time.sleep(len(data) / limit)
             if down():
                 return
     except OSError:

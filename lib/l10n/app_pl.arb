@@ -867,6 +867,7 @@
   "voiceTooLarge": "Nagranie przekracza limit rozmiaru pliku",
   "voiceLimitReached": "Osiągnięto limit nagrania. Wyślij je albo odrzuć.",
   "voiceInterrupted": "Nagrywanie przerwane. Wyślij nagranie albo je odrzuć.",
+  "voiceDiscarded": "Nagrywanie przerwane, nagranie nie zostało wysłane.",
 
   "emojiPicker": "Wybór emoji",
   "emojiSearch": "Szukaj",
@@ -1533,8 +1534,11 @@
   "accountsMoveUp": "Przesuń wyżej",
   "accountsMoveDown": "Przesuń niżej",
   "accountsLogout": "Wyloguj z tego serwera",
-  "accountsExpiredNotice": "Sesja na {server} wygasła. Wybierz to konto na liście, aby zalogować się ponownie.",
+  "accountsExpiredNotice": "Sesja na {server} wygasła.",
   "@accountsExpiredNotice": {"placeholders": {"server": {"type": "String"}}},
+  "accountsKeysResetNotice": "Klucze szyfrowania na {server} zostały zresetowane, a serwer wylogował to konto.",
+  "@accountsKeysResetNotice": {"placeholders": {"server": {"type": "String"}}},
+  "accountsSignInAgain": "Zaloguj się",
   "linkAddAccount": "Zaloguj się na {host}, aby otworzyć link. Konto dojdzie do listy kont, a obecne zostaną.",
   "@linkAddAccount": {"placeholders": {"host": {"type": "String"}}},
 

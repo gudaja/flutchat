@@ -10,6 +10,8 @@ STAN (test/helpers/rc_fixture.py burst) naraz. Co sekundę pyta izolat main o ro
 `ext.flutter.timeDilation` (odpowiada tylko działająca pętla zdarzeń Darta). Po 10 s bez odpowiedzi
 zapisuje: stan i licznik CPU każdego wątku (/proc), gniazda procesu z kolejkami (ss), zrzut ekranu,
 a na końcu stosy wszystkich wątków przez gdb (podłączany dopiero teraz, żeby nie zmieniać czasów).
+Z --action zamiast wzmianek każda seria uruchamia podane polecenie (np. przewijanie osi z filmami,
+test/helpers/linux_media_scroll.sh).
 Kod wyjścia: 0 bez zamrożenia, 3 zamrożenie, 2 błąd przygotowania.
 """
 import argparse
@@ -71,6 +73,11 @@ def main():
     ap.add_argument('--sound', choices=['on', 'off'], help='ustawienie „dźwięk powiadomień” przed startem')
     ap.add_argument('--start-args', default='')
     ap.add_argument('--servers', default='', help='indeksy serwerów ze STANU, np. 0 albo 0,1')
+    ap.add_argument('--ping', choices=['vm', 'dbus'], default='vm',
+                    help='vm: izolat main przez VM service (debug); dbus: org.gtk.Actions.List '
+                         'aplikacji, obsługiwane przez pętlę GTK, czyli wątek Darta (także release)')
+    ap.add_argument('--action', default='',
+                    help='polecenie powłoki zamiast serii wzmianek, np. linux_media_scroll.sh')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     log = open(os.path.join(a.out, 'watch.log'), 'a')
@@ -95,28 +102,47 @@ def main():
     n = read(f'{sess}/app.n').strip()
     pid = int(read(f'{sess}/app.pid'))
     app_log = f'{sess}/app.{n}.log'
-    vm = None
-    while time.time() < deadline and vm is None:
-        m = re.search(r'listening on (http://127\.0\.0\.1:\d+/\S+/)', read(app_log))
-        vm = m.group(1) if m else None
-        time.sleep(0.3)
-    if vm is None:
-        note('brak adresu VM service')
-        return 2
-    iso = None
-    while time.time() < deadline and iso is None:
-        try:
-            iso = next(i['id'] for i in http_json(vm + 'getVM')['result']['isolates'] if i['name'] == 'main')
-        except Exception:
-            time.sleep(0.5)
-    note(f'start app.{n} pid={pid} args={a.start_args!r} dźwięk={a.sound} serwery={a.servers or "wszystkie"}')
+    if a.ping == 'dbus':
+        bus = None
+        while time.time() < deadline and bus is None:
+            env = read(f'/proc/{pid}/environ').split('\0')
+            bus = next((e.split('=', 1)[1] for e in env if e.startswith('DBUS_SESSION_BUS_ADDRESS=')),
+                       None)
+            time.sleep(0.2)
+        note(f'start app.{n} pid={pid} args={a.start_args!r} ping=dbus')
 
-    def ping():
-        try:
-            http_json(f'{vm}ext.flutter.timeDilation?isolateId={iso}', timeout=1.0)
-            return True
-        except Exception:
-            return False
+        def ping():
+            r = subprocess.run(['timeout', '1', 'gdbus', 'call', '--session', '--dest',
+                                'io.github.gudaja.flutchat', '--object-path',
+                                '/io/github/gudaja/flutchat', '--method', 'org.gtk.Actions.List'],
+                               env=dict(os.environ, DBUS_SESSION_BUS_ADDRESS=bus or ''),
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return r.returncode == 0
+    else:
+        vm = None
+        while time.time() < deadline and vm is None:
+            m = re.search(r'listening on (http://127\.0\.0\.1:\d+/\S+/)', read(app_log))
+            vm = m.group(1) if m else None
+            time.sleep(0.3)
+        if vm is None:
+            note('brak adresu VM service')
+            return 2
+        iso = None
+        while time.time() < deadline and iso is None:
+            try:
+                iso = next(i['id'] for i in http_json(vm + 'getVM')['result']['isolates']
+                           if i['name'] == 'main')
+            except Exception:
+                time.sleep(0.5)
+        note(f'start app.{n} pid={pid} args={a.start_args!r} dźwięk={a.sound} '
+             f'serwery={a.servers or "wszystkie"}')
+
+        def ping():
+            try:
+                http_json(f'{vm}ext.flutter.timeDilation?isolateId={iso}', timeout=1.0)
+                return True
+            except Exception:
+                return False
 
     # Konta otwierają się po starcie: czekamy na stabilną odpowiedź i synchronizację.
     time.sleep(15)
@@ -128,10 +154,13 @@ def main():
         for r in range(a.rounds):
             if stop.is_set():
                 break
-            cmd = [sys.executable, '-I', os.path.join(HERE, 'rc_fixture.py'), 'burst', a.state,
-                   str(a.burst), str(a.gap)]
-            if a.servers:
-                cmd.append(a.servers)
+            if a.action:
+                cmd = ['bash', '-c', a.action]
+            else:
+                cmd = [sys.executable, '-I', os.path.join(HERE, 'rc_fixture.py'), 'burst', a.state,
+                       str(a.burst), str(a.gap)]
+                if a.servers:
+                    cmd.append(a.servers)
             subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=log)
             sent[0] += 1
             note(f'seria {r + 1}/{a.rounds}')

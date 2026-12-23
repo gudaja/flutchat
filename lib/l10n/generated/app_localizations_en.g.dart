@@ -2563,6 +2563,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Recording interrupted. Send or discard the recording.';
 
   @override
+  String get voiceDiscarded => 'Recording stopped. The recording was not sent.';
+
+  @override
   String get emojiPicker => 'Emoji picker';
 
   @override
@@ -4569,8 +4572,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String accountsExpiredNotice(String server) {
-    return 'Your session on $server has expired. Choose this account in the list to sign in again.';
+    return 'Your session on $server has expired.';
   }
+
+  @override
+  String accountsKeysResetNotice(String server) {
+    return 'The encryption keys on $server were reset and the server signed this account out.';
+  }
+
+  @override
+  String get accountsSignInAgain => 'Sign in';
 
   @override
   String linkAddAccount(String host) {

@@ -288,6 +288,17 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
 
   late final StreamSubscription<ComposerState> _blockChanges;
 
+  /// Do komunikatu po zamknięciu pola w trakcie nagrywania (w `dispose` kontekstu już nie ma).
+  ScaffoldMessengerState? _messenger;
+  String _voiceDiscardedText = '';
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _messenger = ScaffoldMessenger.maybeOf(context);
+    _voiceDiscardedText = context.l10n.voiceDiscarded;
+  }
+
   @override
   void didUpdateWidget(_ComposerBarBody oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -306,7 +317,17 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
     _lifecycle.dispose();
     unawaited(_blockChanges.cancel());
     unawaited(_voiceChanges?.cancel());
-    // Zamknięcie przerywa nagrywanie i usuwa plik tymczasowy.
+    // Zamknięcie przerywa nagrywanie i usuwa plik tymczasowy. Bez komunikatu nagranie
+    // znikałoby po cichu (np. przy przełączeniu konta albo zmianie pokoju).
+    if (_recording) {
+      final messenger = _messenger;
+      final text = _voiceDiscardedText;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (messenger != null && messenger.mounted) {
+          messenger.showSnackBar(SnackBar(content: Text(text)));
+        }
+      });
+    }
     unawaited(_voice?.close());
     _voiceFocus.dispose();
     _detach(widget.controller);

@@ -487,6 +487,37 @@ void main() {
     expect(tile('general'), findsOneWidget);
   });
 
+  testWidgets(
+    'wygasły wszystkie konta: komunikat konta w tle prowadzi do niego',
+    (tester) async {
+      // Na żywo: ekran logowania aktywnego konta bez paska kont mówił „wybierz to konto na
+      // liście”, a listy ani przycisku powrotu nie było.
+      store = MemorySessionStore([firma, dom]);
+      stubDiscover(api);
+      await pumpApp(tester, prefs: {'ostatnie_konto': firma.accountKey});
+      final cubit = session(tester);
+
+      accounts.tokenRejected[dom.accountKey]!();
+      await tester.pumpAndSettle();
+      accounts.tokenRejected[firma.accountKey]!();
+      await tester.pumpAndSettle();
+      expect(cubit.state.activeKey, firma.accountKey);
+      expect(
+        find.textContaining('Sesja na dom.example.org wygasła'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.widgetWithText(RcButton, 'Zaloguj się'));
+      await tester.pumpAndSettle();
+      expect(cubit.state.activeKey, dom.accountKey);
+      expect(
+        find.textContaining('Sesja na ${firma.baseUrl.authority} wygasła'),
+        findsOneWidget,
+        reason: 'teraz konto Firma czeka w tle',
+      );
+    },
+  );
+
   testWidgets('wygasła sesja: kafel zachowuje nazwę serwera i własny znak', (
     tester,
   ) async {

@@ -49,14 +49,23 @@ class ErrorText extends StatelessWidget {
 
 /// Informacja na pasku: wyróżnione tło, ikona i tekst.
 class NoticeBar extends StatelessWidget {
-  const NoticeBar({required this.icon, required this.text, super.key});
+  const NoticeBar({
+    required this.icon,
+    required this.text,
+    this.action,
+    super.key,
+  });
 
   final IconData icon;
   final String text;
 
+  /// Przycisk na końcu paska (etykieta i działanie).
+  final (String, VoidCallback)? action;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final action = this.action;
     return Semantics(
       liveRegion: true,
       child: Material(
@@ -65,6 +74,14 @@ class NoticeBar extends StatelessWidget {
           leading: Icon(icon, color: scheme.onSecondaryContainer),
           title: Text(text),
           textColor: scheme.onSecondaryContainer,
+          trailing: action == null
+              ? null
+              : RcButton(
+                  variant: RcButtonVariant.secondary,
+                  size: RcButtonSize.small,
+                  onPressed: action.$2,
+                  child: Text(action.$1),
+                ),
         ),
       ),
     );
@@ -90,12 +107,22 @@ class SessionNotices extends StatelessWidget {
                 : l10n.loginSessionExpired,
           ),
         // Wygasła sesja konta w tle (KS-06): reszta działa, to konto czeka na logowanie.
+        // Przycisk przechodzi do jego logowania także wtedy, gdy wygasły wszystkie konta i nie
+        // ma paska kont. Po resecie kluczy w tej aplikacji komunikat mówi o resecie.
         for (final entry in state.accounts)
           if (entry.status == AccountEntryStatus.rejected &&
               entry.key != state.activeKey)
             NoticeBar(
-              icon: RcIcons.clock,
-              text: l10n.accountsExpiredNotice(entry.session.baseUrl.authority),
+              icon: entry.keysReset ? RcIcons.key : RcIcons.clock,
+              text: entry.keysReset
+                  ? l10n.accountsKeysResetNotice(
+                      entry.session.baseUrl.authority,
+                    )
+                  : l10n.accountsExpiredNotice(entry.session.baseUrl.authority),
+              action: (
+                l10n.accountsSignInAgain,
+                () => context.read<SessionCubit>().activate(entry.key),
+              ),
             ),
         if (state.failure == SessionFailure.storage)
           NoticeBar(icon: RcIcons.circleExclamation, text: l10n.errorStorage),

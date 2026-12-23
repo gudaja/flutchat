@@ -1353,6 +1353,21 @@ void main() {
       expect(engine.disposed, isTrue);
       expect(find.byType(RcVoiceRecorder), findsNothing);
       expect(deps.api.calls, isEmpty);
+      // Nagranie nie znika po cichu (to samo przy przełączeniu konta).
+      expect(
+        find.text('Nagrywanie przerwane, nagranie nie zostało wysłane.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('bez nagrywania zmiana pokoju bez komunikatu', (tester) async {
+      await recordIn(tester);
+      await recordIn(tester, rid: 'd1');
+      await settle(tester);
+      expect(
+        find.text('Nagrywanie przerwane, nagranie nie zostało wysłane.'),
+        findsNothing,
+      );
     });
 
     testWidgets('pokój zablokowany w trakcie: nagrywanie przerwane', (
