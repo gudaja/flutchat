@@ -136,17 +136,22 @@ class _ImageAttachment extends StatefulWidget {
 }
 
 class _ImageAttachmentState extends State<_ImageAttachment> {
-  late final _download = FileDownload(
-    media: widget.env.media,
-    link: widget.image.link!,
+  late FileDownload _download = _create();
+
+  FileDownload _create() => FileDownload.of(
+    widget.env.media,
+    widget.image.link!,
     fileName: widget.image.title,
     mimeType: widget.image.mimeType,
   );
 
   @override
-  void dispose() {
-    _download.dispose();
-    super.dispose();
+  void didUpdateWidget(_ImageAttachment oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.image.link != widget.image.link ||
+        oldWidget.env.media != widget.env.media) {
+      _download = _create();
+    }
   }
 
   @override
@@ -270,7 +275,7 @@ class _Quote extends StatelessWidget {
                     name: author,
                     size: m.iconSize,
                     image: env.media.userAvatar(
-                      author,
+                      _avatarUsername(a.authorIcon) ?? author,
                       size: m.iconSize,
                       devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
                     ),
@@ -309,6 +314,17 @@ class _Quote extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Login z `author_icon` cytatu (`/avatar/<login>`): `author_name` bywa imieniem
+/// i nazwiskiem, gdy serwer pokazuje prawdziwe nazwy.
+String? _avatarUsername(String? icon) {
+  final segments = [
+    ...?Uri.tryParse(icon ?? '')?.pathSegments.where((s) => s.isNotEmpty),
+  ];
+  return segments.length >= 2 && segments[segments.length - 2] == 'avatar'
+      ? segments.last
+      : null;
 }
 
 /// Kolor paska załącznika z integracji: nazwa jak w Slacku albo `#rrggbb`.

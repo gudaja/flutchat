@@ -21,6 +21,10 @@ enum DownloadPhase { idle, downloading, done, failed }
 /// Pobieranie jednego pliku z wiadomości: okno zapisu systemu, potem treść strumieniem,
 /// z postępem i przerwaniem. Na web przeglądarka pobiera plik z linku (z tokenem w adresie,
 /// jak oryginał), bez postępu.
+///
+/// Trwa do końca albo do przerwania przyciskiem: kafelek przewinięty poza ekran, inny obraz
+/// w podglądzie i zamknięty podgląd go nie przerywają. Widżety biorą je przez [of], więc
+/// kafelek i podgląd tego samego pliku pokazują ten sam postęp, także po powrocie.
 final class FileDownload extends ChangeNotifier {
   FileDownload({
     required this.media,
@@ -28,6 +32,31 @@ final class FileDownload extends ChangeNotifier {
     required this.fileName,
     this.mimeType,
   });
+
+  /// Wspólne pobieranie [link] na koncie [media].
+  factory FileDownload.of(
+    AccountMedia media,
+    String link, {
+    required String fileName,
+    String? mimeType,
+  }) {
+    final shared = _shared[media] ??= {};
+    if (shared[link]?.target case final existing?) return existing;
+    final created = FileDownload(
+      media: media,
+      link: link,
+      fileName: fileName,
+      mimeType: mimeType,
+    );
+    shared
+      ..removeWhere((_, ref) => ref.target == null)
+      ..[link] = WeakReference(created);
+    return created;
+  }
+
+  /// Słabe odwołania: nieużywane pobieranie znika z ostatnim widżetem, a trwające trzyma
+  /// przy życiu jego [start].
+  static final _shared = Expando<Map<String, WeakReference<FileDownload>>>();
 
   final AccountMedia media;
 
@@ -40,7 +69,6 @@ final class FileDownload extends ChangeNotifier {
   int received = 0;
   int? total;
   RcCancelToken? _cancel;
-  bool _disposed = false;
 
   /// Postęp 0–1; null, gdy serwer nie podał rozmiaru.
   double? get progress {
@@ -52,7 +80,7 @@ final class FileDownload extends ChangeNotifier {
 
   void _set(DownloadPhase value) {
     phase = value;
-    if (!_disposed) notifyListeners();
+    notifyListeners();
   }
 
   Future<void> start() async {
@@ -86,7 +114,7 @@ final class FileDownload extends ChangeNotifier {
       (_) => !cancel.isCancelled,
     )) {
       received += chunk.length;
-      if (!_disposed) notifyListeners();
+      notifyListeners();
       yield chunk is Uint8List ? chunk : Uint8List.fromList(chunk);
     }
     if (cancel.isCancelled) {
@@ -111,13 +139,6 @@ final class FileDownload extends ChangeNotifier {
       bytes: bytes.takeBytes(),
       mimeType: mime,
     );
-  }
-
-  @override
-  void dispose() {
-    _disposed = true;
-    cancel();
-    super.dispose();
   }
 }
 

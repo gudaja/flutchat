@@ -186,6 +186,27 @@ void main() {
       expect(find.byType(AttachmentImageBox), findsOneWidget);
     });
 
+    testWidgets('po zmianie załącznika pobiera się nowy plik', (tester) async {
+      h.media
+        ..serve(_server.resolve('/file-upload/F1/a.png'), FakeMedia([1]))
+        ..serve(_server.resolve('/file-upload/F1/b.png'), FakeMedia([2]));
+      await h.pump(
+        tester,
+        message(attachments: [imageAttachment(name: 'a.png')]),
+      );
+      await h.pump(
+        tester,
+        message(attachments: [imageAttachment(name: 'b.png')]),
+      );
+
+      await tester.tap(find.bySemanticsLabel('Pobierz'));
+      await tester.pumpAndSettle();
+
+      expect(picker.saved, {
+        'b.png': [2],
+      });
+    });
+
     testWidgets('załącznik z collapsed zaczyna zwinięty', (tester) async {
       await h.pump(
         tester,
@@ -308,6 +329,39 @@ void main() {
       expect(picker.saved['zdjecie.png'], tinyPng);
       expect(find.text('Zapisano'), findsOneWidget);
     });
+    testWidgets('inny obraz i zamknięcie podglądu nie przerywają pobierania', (
+      tester,
+    ) async {
+      h.media
+        ..serve(
+          _server.resolve('/file-upload/F1/pierwszy.png'),
+          FakeMedia(List.filled(14, 1)),
+        )
+        ..chunkSize = 7;
+      picker.gate = Completer();
+      await h.pump(tester, two);
+      await tester.tap(find.byType(AttachmentImageBox).first);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(ImageViewer),
+          matching: find.bySemanticsLabel('Pobierz'),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      // Kafelek tego obrazu pokazuje trwające pobieranie.
+      expect(find.text('Pobieranie… 50%'), findsOneWidget);
+
+      picker.gate!.complete();
+      await tester.pumpAndSettle();
+      expect(picker.saved['pierwszy.png'], List.filled(14, 1));
+    });
   });
 
   group('plik', () {
@@ -338,6 +392,34 @@ void main() {
       expect(picker.saved['notatka.txt'], List.filled(14, 65));
       expect(find.text('Zapisano'), findsOneWidget);
       expect(tester.getSize(card).height, height);
+    });
+
+    testWidgets('pobieranie trwa, gdy kafelek zniknie z ekranu', (
+      tester,
+    ) async {
+      final m = fixtureMessage('att-file');
+      h.media
+        ..serve(
+          _server.resolve(m.attachments.single.titleLink!),
+          FakeMedia(List.filled(14, 65)),
+        )
+        ..chunkSize = 7;
+      picker.gate = Completer();
+      await h.pump(tester, m);
+      await tester.tap(find.bySemanticsLabel('Pobierz'));
+      await tester.pump();
+      await tester.pump();
+
+      // Lista usuwa kafelek przewinięty poza ekran, a po powrocie tworzy go od nowa.
+      await h.pump(tester, message(text: 'inna'));
+      await h.pump(tester, m);
+      expect(find.text('Pobieranie… 50%'), findsOneWidget);
+      expect(find.bySemanticsLabel('Przerwij pobieranie'), findsOneWidget);
+
+      picker.gate!.complete();
+      await tester.pumpAndSettle();
+      expect(picker.saved['notatka.txt'], List.filled(14, 65));
+      expect(find.text('Zapisano'), findsOneWidget);
     });
 
     testWidgets('przerwanie pobierania nie zapisuje pliku', (tester) async {
@@ -431,6 +513,26 @@ void main() {
       expect(h.calls, [
         'link http://rc.test:3000/channel/r-features-md?msg=rfeat-md-mixed',
       ]);
+    });
+
+    testWidgets('awatar autora z author_icon, nie z wyświetlanej nazwy', (
+      tester,
+    ) async {
+      await h.pump(
+        tester,
+        message(
+          attachments: const [
+            Attachment(
+              messageLink: 'https://chat.example.com/channel/x?msg=q',
+              authorName: 'Anna Nowak',
+              authorIcon: '/avatar/anna',
+              text: 'cytat',
+            ),
+          ],
+        ),
+      );
+      final avatar = tester.widget<RcAvatar>(find.byType(RcAvatar));
+      expect((avatar.image! as ServerImage).url.path, '/avatar/anna');
     });
 
     testWidgets('względny link cytatu prowadzi na serwer konta', (

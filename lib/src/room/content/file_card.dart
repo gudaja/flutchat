@@ -75,9 +75,9 @@ class FileCard extends StatefulWidget {
 class _FileCardState extends State<FileCard> {
   late FileDownload _download = _create();
 
-  FileDownload _create() => FileDownload(
-    media: widget.media,
-    link: widget.link,
+  FileDownload _create() => FileDownload.of(
+    widget.media,
+    widget.link,
     fileName: widget.title,
     mimeType: widget.mimeType,
   );
@@ -86,15 +86,8 @@ class _FileCardState extends State<FileCard> {
   void didUpdateWidget(FileCard oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.link != widget.link || oldWidget.media != widget.media) {
-      _download.dispose();
       _download = _create();
     }
-  }
-
-  @override
-  void dispose() {
-    _download.dispose();
-    super.dispose();
   }
 
   @override

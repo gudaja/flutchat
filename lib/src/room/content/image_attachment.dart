@@ -255,9 +255,9 @@ class _ImageViewerState extends State<ImageViewer> {
   }
 
   FileDownload? _downloadFor(GalleryImage image) => switch (image.link) {
-    final link? => FileDownload(
-      media: widget.media,
-      link: link,
+    final link? => FileDownload.of(
+      widget.media,
+      link,
       fileName: image.title,
       mimeType: image.mimeType,
     ),
@@ -267,7 +267,6 @@ class _ImageViewerState extends State<ImageViewer> {
   @override
   void dispose() {
     _zoom.dispose();
-    _download?.dispose();
     super.dispose();
   }
 
@@ -277,7 +276,6 @@ class _ImageViewerState extends State<ImageViewer> {
     setState(() {
       _index = next;
       _zoom.value = Matrix4.identity();
-      _download?.dispose();
       _download = _downloadFor(_image);
     });
   }
