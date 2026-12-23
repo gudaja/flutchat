@@ -1,0 +1,25 @@
+# f26-automat-historii: historia zbiera się sama we wszystkich pokojach (ARC-07)
+
+Serwery: `http://127.0.0.1:3000` (główny testowy: tylko zwykłe użycie, bez zmian ustawień, haseł i danych startowych), `http://127.0.0.1:3200` (jednorazowy, `~/flutchat-agents/serwer-f11/.env`: tu wolno zmieniać ustawienia, także przechowywanie wiadomości).
+Zmienne czytaj, nie wypisuj. Kontenerów nie zatrzymuj ani nie usuwaj. Ustawienia, które zmienisz na 3200, przywróć; konta i pokoje, które utworzysz, na koniec usuń (na 3200 usuwanie wiadomości po terminie zawężaj do własnych pokoi, bo z serwera korzysta też inny agent).
+
+Cel użytkownika: serwer trzyma wiadomości 3 miesiące, a on chce mieć całą historię u siebie bez pamiętania o czymkolwiek. Dziś trzeba włączyć zachowywanie i osobno kliknąć „Pobierz”, a pokoje, do których dołączy później, nie są objęte.
+Przeczytaj najpierw `packages/rc_core/lib/src/contracts/local_archive.dart`, `packages/rc_data/lib/src/archive.dart`, `lib/src/local_search/device_history_*.dart` i ich testy.
+
+1. **Włączenie wystarczy.** Włączone zachowywanie historii samo obejmuje wszystkie pokoje konta: kanały, grupy, rozmowy bezpośrednie, dyskusje, kanały zespołów, także szyfrowane. Nie obejmuje zaproszeń, których użytkownik nie przyjął.
+2. **Nowe pokoje same dochodzą**: dołączenie, nowa rozmowa bezpośrednia, dodanie przez kogoś, także z innego urządzenia i wtedy, gdy aplikacja była wyłączona. Pokój opuszczony przestaje być pobierany, a co dzieje się z jego historią, sprawdź w obecnym kodzie i opisz (bez zmiany zachowania).
+3. **Wyłączenie pojedynczego pokoju** w ustawieniach historii (lista pokoi z przełącznikiem i szukaniem) oraz w panelu informacji o pokoju. Wybór jest trwały, nie wraca sam po ponownym dołączeniu ani po wyłączeniu i włączeniu całości. Pobrane wiadomości zostają, a opis przy przełączniku mówi to wprost.
+4. **Konta sprzed zmiany**: kto ma już włączone zachowywanie, dostaje automat po aktualizacji. Kto pobierał wybrane pokoje bez włączonego zachowywania, zostaje przy swoim wyborze.
+5. **Kolejność i tempo.** Najpierw pokoje, którym najbliżej do utraty historii: porównaj najstarszą niepobraną wiadomość z terminem przechowywania pokoju (`RetentionPolicy.of`), potem według ostatniej aktywności. Tempo i limit żądań zostają. Sprawdź testem konto z 500 pokojami: start aplikacji i lista pokoi
+   nie zwalniają, a po restarcie praca rusza od miejsca przerwania. Policz i napisz w raporcie, ile trwa pierwsze pobranie dla 50, 200 i 500 pokoi.
+6. **Uzgadnianie bez zbędnych żądań.** Przy wszystkich pokojach godzinna runda `chat.syncMessages` po każdym pokoju to dużo. Pomiń pokoje, w których według subskrypcji i `lastMessage`/`lm`/`_updatedAt` pokoju nic się nie zmieniło od ostatniej rundy, ale sprawdzaj każdy pokój co najmniej raz na dobę (edycje i usunięcia
+   starszych wiadomości mogą nie zmieniać pokoju: zbadaj to na serwerze). Nic nie może zginąć: wiadomości wysłane, gdy urządzenie było wyłączone krócej niż termin przechowywania, mają się znaleźć po uruchomieniu.
+7. **Ekran** „Historia na tym urządzeniu”: jeden główny przełącznik z jasnym opisem (co się zbiera, że aplikacja musi czasem działać, że wylogowanie usuwa historię), postęp zbiorczy, stan „aktualna” z datą, wstrzymanie, zajęte miejsce, lista pokoi z wyłączeniami. Przycisk „Pobierz” znika tam, gdzie działa automat.
+   Domyślnie zachowywanie zostaje wyłączone. Przed pierwszym włączeniem krótka informacja, że treść będzie leżeć na urządzeniu bez własnego szyfrowania bazy.
+
+Próby na żywo (aplikacja Linux na własnym Xvfb, `test/helpers/linux_live_session.sh`): włączenie bez klikania „Pobierz”, nowy pokój, nowa rozmowa bezpośrednia, wiadomości wysłane przy zamkniętej aplikacji, usunięcie po terminie i wiadomość zostaje, wyłączony pokój nie jest pobierany, restart w trakcie, brak sieci (`flaky_proxy.py`).
+Zakres plików: `packages/rc_data/lib/src/archive.dart` i to, z czego korzysta, `packages/rc_core/lib/src/contracts/local_archive.dart`, `lib/src/local_search/device_history_*.dart`, jeden wiersz w panelu informacji o pokoju, testy, `lib/l10n/app_*.arb`.
+Równolegle inny agent dodaje w tych samych plikach lokalne kopie załączników oraz eksport i przywracanie archiwum. Dlatego nowy kod trzymaj w osobnych plikach (np. `archive_auto.dart`, osobny widżet listy pokoi), a w istniejących rób małe, miejscowe zmiany; nie przenoś i nie formatuj kodu, którego nie zmieniasz.
+Schematu bazy nie zmieniaj: wybory pokoi zapisz w `server_cache` obok zleceń (`ArchiveKeys`). W widżetach `EdgeInsetsDirectional`, `start`/`end` i etykiety semantyczne.
+Bez nowych zależności. Każda zmiana zachowania: test, który bez niej nie przechodzi, osobny commit. `tool/check.sh --live` i `--golden` przechodzą. W kodzie i raporcie bez nazw naszych komputerów, ścieżek domowych i sekretów. Zrzutów ani katalogów `failures/` nie zapisuj w repozytorium.
+Raport: `docs/raporty/f26-automat-historii.md`: jak działa, wyniki prób i pomiarów, decyzje, ograniczenia (zwłaszcza kiedy wiadomość może jednak zginąć), co można odhaczyć.

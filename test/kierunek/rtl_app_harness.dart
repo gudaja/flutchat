@@ -5,8 +5,8 @@ import 'package:flutchat/src/app/debug_direction.dart';
 import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/external_login/external_login_factory.dart';
 import 'package:flutchat/src/storage/settings_store.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -54,6 +54,18 @@ Future<void> pumpRtlApp(
     ..physicalSize = size
     ..devicePixelRatio = 1;
   addTearDown(tester.view.reset);
+  // Zmiany sieci z systemu (ReconnectNudge): w testach nie ma wtyczki.
+  const network = EventChannel('dev.fluttercommunity.plus/connectivity_status');
+  tester.binding.defaultBinaryMessenger.setMockStreamHandler(
+    network,
+    MockStreamHandler.inline(onListen: (_, _) {}),
+  );
+  addTearDown(
+    () => tester.binding.defaultBinaryMessenger.setMockStreamHandler(
+      network,
+      null,
+    ),
+  );
   debugTextDirection.value = direction;
   addTearDown(() => debugTextDirection.value = null);
   await tester.pumpWidget(

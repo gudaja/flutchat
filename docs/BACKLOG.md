@@ -203,7 +203,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 
 - [x] **KS-07** Rejestracja konta _(S; po: KS-01)_
 - [x] **KS-09** Linki zaproszeń (invite) _(S; po: KS-01, SYS-04)_
-- [ ] **KS-12** Egzekwowanie „supported versions” (oficjalne klienty blokują stare serwery) _(S; po: F-07; tylko ostrzeżenie)_
+- [x] **KS-12** Egzekwowanie „supported versions” (oficjalne klienty blokują stare serwery) _(S; po: F-07; tylko ostrzeżenie)_
 
 ### Lista pokoi
 
@@ -246,7 +246,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 - [x] **TEAM-02** Kanały zespołu (lista, dołącz, autoJoin) _(M; po: TEAM-01)_
 - [x] **TEAM-03** Członkowie zespołu _(S)_
 - [x] **TEAM-04** Tworzenie zespołu _(S)_
-- [ ] **TEAM-06** Moje zespoły _(S)_
+- [x] **TEAM-06** Moje zespoły _(S)_
       Zostały: panel boczny zespołu i nazwa zespołu przy pokojach na liście.
 
 ### Wyszukiwanie
@@ -284,7 +284,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 
 - [x] **SYS-01** Ikona w zasobniku z menu (status, pokaż/ukryj, wyjdź) i stanem nieprzeczytanych _(M; po: RL-03)_
 - [ ] **SYS-02** Badge: dock (macOS), overlay paska zadań (Windows), ikona aplikacji (Android/iOS z pusha), tytuł karty (web) _(M; po: RL-03)_
-- [ ] **SYS-04** Deep linki `rocketchat://<akcja>?…` i `https://go.rocket.chat/<akcja>?…`; akcje `auth`, `room`, `invite`, `conference` (desktop), `shareextension` (mobile) _(M; po: KS-06)_
+- [x] **SYS-04** Deep linki `rocketchat://<akcja>?…` i `https://go.rocket.chat/<akcja>?…`: `auth`, `room`, `invite`, `conference` _(M; po: KS-06; `shareextension` w SYS-05)_
 - [x] **SYS-06** Linki do pokoi i wiadomości w przeglądarce (routing web `/channel/<name>`, `/group/<name>`, `/direct/<rid>`, `?msg=`) _(M; po: MSG-13)_
 
 ### Motywy
@@ -303,7 +303,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 
 ### Lista pokoi
 
-- [ ] **RL-15** Zaproszenia do pokoju (status `invited`, akceptuj/odrzuć) _(M)_
+- [x] **RL-15** Zaproszenia do pokoju (status `invited`, akceptuj/odrzuć) _(M)_
       Gotowe i sprawdzone ze stanem wpisanym do bazy; samo przyjęcie wymaga serwera z federacją Matrix.
 
 ### Media i pliki
@@ -359,7 +359,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 ### Integracja z systemem
 
 - [ ] **SYS-03** Miganie okna / podskakiwanie ikony w docku przy nowej wiadomości _(S; po: NOT-02)_
-- [ ] **SYS-05** Udostępnianie z innych aplikacji (Android intent, iOS share extension) _(L; po: MED-01)_
+- [ ] **SYS-05** Udostępnianie z innych aplikacji (Android intent, iOS share extension, odnośnik `shareextension`) _(L; po: MED-01)_
 - [ ] **SYS-08** Sprawdzanie pisowni _(M)_
 - [ ] **SYS-10** Autostart, minimalizacja do zasobnika przy zamknięciu _(S; po: SYS-01)_
       Zamykanie do zasobnika działa; autostart wymaga biblioteki (np. `launch_at_startup`).
@@ -385,7 +385,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
       Pasek konta i sesja odświeżają się na żywo; zostały miejsca czytające `session.me` (własna nazwa w powiadomieniach, reakcjach, treści i polu wiadomości).
 - [x] **NAP-16** Web: fonty i CanvasKit z sieci Google zamiast z aplikacji, IndexedDB zostaje po wylogowaniu, nieznany kanał w adresie bez komunikatu _(M)_
 - [x] **NAP-17** Pulpit: `onQuit` i `minimumSize` niepodpięte w `main.dart`, tytuł ikony w zasobniku, status „niewidoczny” wbrew ustawieniu serwera, język powiadomień po zmianie języka _(S)_
-- [ ] **NAP-18** Panel edycji pokoju otwiera się ponownie po powrocie roli _(S)_
+- [x] **NAP-18** Panel edycji pokoju otwiera się ponownie po powrocie roli _(S)_
 - [x] **NAP-19** Status obecności członków nie odświeża się w panelu _(S)_
 - [x] **NAP-20** Klawiatura: strzałkami po wiadomościach (jeden przystanek Tab) _(M; do A11Y-03)_
 - [x] **NAP-21** Zamiana zespołu w kanał: inni członkowie widzą stary stan do ponownego pobrania pokoju _(S)_
@@ -420,8 +420,8 @@ bazę, więc może je zachować i przeszukiwać bez serwera.
 - [x] **ARC-02** Pobranie w tle całej historii dostępnej na serwerze (także wątki), z postępem, wznawianiem i limitem tempa _(M; po: ARC-01)_
 - [ ] **ARC-03** Lokalne kopie załączników z limitem miejsca _(M; po: ARC-01, MED-06)_
 - [ ] **ARC-04** Eksport i przywrócenie archiwum (nowe urządzenie nie odtworzy go z serwera) _(M; po: ARC-01)_
-- [ ] **ARC-05** Usunięta ręcznie wiadomość znika też z szukania, gdy jej pokój nie jest otwarty, a jej treść z pliku bazy (`secure_delete`, `secure-delete` w FTS5) _(M; najważniejsze; do ARC-01, SRCH-06)_
-- [ ] **ARC-06** Szukanie i archiwum sprawdzone na żywo w przeglądarce i w pokoju szyfrowanym; własny zakres dat; wejście do historii z menu konta; znak przy wiadomościach systemowych _(S; do SRCH-06)_
+- [x] **ARC-05** Usunięta ręcznie wiadomość znika też z szukania, gdy jej pokój nie jest otwarty, a jej treść z pliku bazy (`secure_delete`, `secure-delete` w FTS5) _(M; najważniejsze; do ARC-01, SRCH-06)_
+- [x] **ARC-06** Szukanie i archiwum sprawdzone na żywo w przeglądarce i w pokoju szyfrowanym; własny zakres dat; wejście do historii z menu konta; znak przy wiadomościach systemowych _(S; do SRCH-06)_
 - [ ] **ARC-07** Pełny automat: włączenie zachowywania historii samo pobiera wszystkie pokoje i obejmuje nowe (dołączone później, nowe rozmowy bezpośrednie), z możliwością wyłączenia pojedynczego pokoju _(S; do ARC-01, ARC-02)_
 - [x] **SRCH-06** Szukanie lokalne we wszystkich pokojach, także szyfrowanych i bez sieci: indeks pełnotekstowy, fragmenty słów, bez znaczenia ogonków i wielkości liter, filtry osoby, pokoju, daty i plików _(L; po: SRCH-01)_
 
