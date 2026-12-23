@@ -104,13 +104,19 @@ String? _next(Uri location) {
     return location.path == '/' ? null : location.toString();
   }
   final next = location.queryParameters[Routes.nextParam];
-  // Tylko ścieżki wewnątrz aplikacji; `//host` byłby adresem innej strony.
-  if (next == null || !next.startsWith('/') || next.startsWith('//')) {
+  // Tylko ścieżki wewnątrz aplikacji; `//host` byłby adresem innej strony, a przeglądarka
+  // czyta `\` jak `/` (`/\host` to `//host`). Znaki sterujące i odstępy odrzucamy w całości.
+  if (next == null ||
+      !next.startsWith('/') ||
+      next.startsWith('//') ||
+      next.contains(_unsafeNext)) {
     return null;
   }
   final nextPath = Uri.tryParse(next)?.path;
   return nextPath == null || _entryPaths.contains(nextPath) ? null : next;
 }
+
+final _unsafeNext = RegExp(r'[\\\s\x00-\x1f\x7f]');
 
 String _with(String path, String? next) => next == null
     ? path

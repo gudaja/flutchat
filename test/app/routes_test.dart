@@ -53,7 +53,17 @@ void main() {
     });
 
     test('nie wychodzi poza aplikację ani nie zapętla', () {
-      for (final bad in ['//zly.pl/x', 'https://zly.pl', '/logowanie']) {
+      for (final bad in [
+        '//zly.pl/x',
+        'https://zly.pl',
+        '/logowanie',
+        // Przeglądarka czyta `\` w adresie jak `/`: `/\zly.pl` to `//zly.pl`.
+        '/\\zly.pl',
+        '/\\/zly.pl',
+        // Znaki sterujące i odstępy nie należą do ścieżki aplikacji.
+        '/pokoje\n//zly.pl',
+        '/\t/zly.pl',
+      ]) {
         expect(
           redirect(
             SessionStatus.loggedIn,
