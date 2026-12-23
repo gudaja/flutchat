@@ -436,6 +436,75 @@ void main() {
       expect(await round(), isEmpty);
     });
 
+    test('pełne sprawdzenie rozłożone w czasie: część pokoi przed upływem '
+        'doby, wszystkie najpóźniej po niej (ARC-08)', () async {
+      h = Harness(config: config);
+      final rids = [for (var i = 0; i < 12; i++) 'p$i'];
+      for (final rid in rids) {
+        room(rid, count: 2);
+      }
+      await archive().setEnabled(enabled: true);
+      await h.connect();
+      expect(await round(), isEmpty);
+
+      // Trzy czwarte „doby” (10 s) od pobrania.
+      h.server.clock += 7500;
+      final early = await round();
+      expect(early, isNotEmpty);
+      expect(early.length, lessThan(rids.length));
+      h.server.clock += 2600;
+      final rest = await round();
+      expect({...early, ...rest}, rids.toSet());
+      expect(rest.intersection(early), isEmpty);
+    });
+
+    test('runda po przerwie zaczyna od pokoju, któremu najbliżej do usunięcia '
+        'wiadomości przez serwer (ARC-08)', () async {
+      const day = Duration.millisecondsPerDay;
+      h = Harness(
+        config: config,
+        settings: const {
+          'RetentionPolicy_Enabled': true,
+          'RetentionPolicy_AppliesToChannels': true,
+          'RetentionPolicy_TTL_Channels': 90 * day,
+        },
+      );
+      h.server.clock = DateTime.utc(2026).millisecondsSinceEpoch;
+      room('b-stary');
+      h.server.clock += 80 * day;
+      room('a-nowy');
+      await archive().setEnabled(enabled: true);
+      await h.connect();
+
+      h.realtime.disconnect();
+      h.server.post('a-nowy', 'w przerwie');
+      h.server.post('b-stary', 'w przerwie');
+      final from = h.server.calls.length;
+      h.realtime.connect();
+      await h.idle();
+      final order = [
+        for (final call in h.server.calls.skip(from))
+          if (call.split(' ') case ['updatedMessages', final rid, ...]) rid,
+      ];
+      expect(order.toSet(), {'a-nowy', 'b-stary'});
+      expect(order.first, 'b-stary');
+    });
+
+    test('licznik pobranych wiadomości obejmuje pierwszą stronę pokoju '
+        '(ARC-08)', () async {
+      h = Harness(config: config);
+      room('r1', count: 13);
+      await archive().setEnabled(enabled: true);
+      await h.connect();
+      await expectDownloaded('r1');
+      // Bez pierwszej strony (5) licznik nie sięgał liczby wiadomości pokoju. Strony
+      // pobierania liczą się tak, jak przyszły (bywają na styku), więc co najmniej.
+      expect(
+        (await progress()).rooms['r1']!.messages,
+        greaterThanOrEqualTo(13),
+      );
+    });
+
     test('stan „aktualna” z chwilą ostatniej pełnej rundy', () async {
       await downloaded();
       final first = (await progress()).checkedAt;

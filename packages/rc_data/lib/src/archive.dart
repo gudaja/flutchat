@@ -622,6 +622,34 @@ class SyncedMessageArchive implements MessageArchive {
     return pending.first;
   }
 
+  /// Runda uzgadniania najpierw bierze pokoje, którym najbliżej do usunięcia wiadomości
+  /// przez serwer ([planDownloads]): po dłuższej przerwie (np. po starcie) to, co zaraz
+  /// zniknie, jest uzgadniane, zanim zniknie.
+  Future<void> _orderRound() async {
+    if (_toReconcile.length < 2) return;
+    try {
+      final order = await planDownloads(_store, _toReconcile);
+      _toReconcile
+        ..clear()
+        ..addAll(order);
+    } on Object catch (error, stackTrace) {
+      if (!_store.isWiped) _onError(error, stackTrace);
+    }
+  }
+
+  /// Pełne sprawdzenie pokoju bez zmian ([_unchanged]) przychodzi po czasie z przedziału
+  /// od połowy do całości [SyncConfig.archiveFullCheckInterval], stałym dla pokoju: pokoje
+  /// sprawdzone w jednej rundzie (np. pierwszej po starcie) rozkładają się na kolejne
+  /// rundy, zamiast co dobę przychodzić naraz.
+  Duration _fullCheckAfter(String rid) {
+    var hash = 0;
+    for (final unit in rid.codeUnits) {
+      hash = (hash * 31 + unit) & 0x3fffffff;
+    }
+    final interval = _config.archiveFullCheckInterval;
+    return interval - interval * ((hash % 1000) / 2000);
+  }
+
   /// Runda uzgadniania może pominąć pokój: nie ma znaczników (pobieranie nie ruszyło) albo
   /// od ostatniego uzgodnienia subskrypcja i pokój się nie zmieniły i nie minęła doba. Tylko
   /// po uzgodnieniu listy pokoi z serwerem w tym połączeniu.
@@ -631,7 +659,7 @@ class SyncedMessageArchive implements MessageArchive {
     final seen = job.seen;
     final checked = _time(job.checkedAt);
     if (seen == null || checked == null || !_engine.roomListLive) return false;
-    if (_store.now().difference(checked) >= _config.archiveFullCheckInterval) {
+    if (_store.now().difference(checked) >= _fullCheckAfter(rid)) {
       return false;
     }
     return await roomFingerprint(_store, rid) == seen;
@@ -661,7 +689,10 @@ class SyncedMessageArchive implements MessageArchive {
         _reconcileDue = false;
         final queued = _toReconcile.toSet();
         _toReconcile.addAll(_jobs.keys.where((rid) => !queued.contains(rid)));
-        if (_toReconcile.isNotEmpty) _round = true;
+        if (_toReconcile.isNotEmpty) {
+          _round = true;
+          await _orderRound();
+        }
       }
       _toReconcile.removeWhere((rid) => !_jobs.containsKey(rid));
       final pending = [
@@ -806,6 +837,8 @@ class SyncedMessageArchive implements MessageArchive {
         }
         job
           ..started = true
+          // Pierwsza strona (z otwarcia pokoju albo pobrana teraz) też jest pobraną historią.
+          ..messages += await _timelineMessages(rid)
           ..older = state.hasOlder ? state.olderCursor : null
           ..updated ??= state.updatedCursor
           ..deleted ??= state.deletedCursor ?? state.updatedCursor;
@@ -856,6 +889,20 @@ class SyncedMessageArchive implements MessageArchive {
         return;
     }
     await _save(rid, job);
+  }
+
+  /// Wiadomości osi pokoju w bazie, które serwer jeszcze ma.
+  Future<int> _timelineMessages(String rid) async {
+    final db = _store.db;
+    final row = await db
+        .customSelect(
+          'SELECT count(*) AS n FROM messages WHERE rid = ? AND delivery = ? '
+          'AND archived_at IS NULL AND (thread_id IS NULL OR show_in_channel)',
+          variables: [Variable(rid), Variable(DeliveryStatus.sent.index)],
+          readsFrom: {db.messages},
+        )
+        .getSingle();
+    return row.read<int>('n');
   }
 
   Future<void> _startThreads(String rid, _Job job) async {
