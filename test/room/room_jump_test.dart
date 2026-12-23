@@ -243,6 +243,45 @@ void main() {
     expect(highlighted(tester, 'Odpowiedź w wątku'), isTrue);
   });
 
+  testWidgets('odpowiedź spoza pobranej części wątku: doczytuje i wyróżnia', (
+    tester,
+  ) async {
+    final reply = message('t1', threadId: 'm5', text: 'Stara odpowiedź');
+    final parent = message('m5', text: 'Początek wątku');
+    final recent = [
+      for (var i = 40; i > 0; i--)
+        message(
+          'r$i',
+          threadId: 'm5',
+          text: 'Odpowiedź $i',
+          after: Duration(minutes: i),
+        ),
+    ];
+    deps.operations.found['t1'] = reply;
+    deps.threadData
+      ..snapshot = ThreadSnapshot(
+        parent: parent,
+        replies: recent,
+        hasOlder: true,
+        loaded: true,
+      )
+      ..older = ThreadSnapshot(
+        parent: parent,
+        replies: [...recent, reply],
+        hasOlder: false,
+        loaded: true,
+      )
+      ..hasOlder = false;
+    await pump(
+      tester,
+      location: Routes.withMessage(Routes.room('r1'), 't1'),
+      panels: roomPanels,
+    );
+    expect(deps.threadData.calls, contains('older m5'));
+    expect(onScreen(tester, 'Stara odpowiedź'), isTrue);
+    expect(highlighted(tester, 'Stara odpowiedź'), isTrue);
+  });
+
   testWidgets('tekst powiększony dwukrotnie: cel na ekranie', (tester) async {
     deps.operations.found['m3'] = message('m3');
     await pump(

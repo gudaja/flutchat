@@ -345,7 +345,13 @@ class _ThreadTimelineState extends State<_ThreadTimeline> {
     }
     final target = jump.target;
     final present = _thread.state.items.any((item) => item.key == target);
-    if (!present) return;
+    if (!present) {
+      // Cel starszy niż pobrane odpowiedzi: kolejne strony, aż się pojawi.
+      if (_thread.state.history == HistoryStatus.idle) {
+        unawaited(_thread.loadOlder());
+      }
+      return;
+    }
     _jumpSerial = jump.serial;
     setState(() => _anchor = target);
     WidgetsBinding.instance.addPostFrameCallback((_) {

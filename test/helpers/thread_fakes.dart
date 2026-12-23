@@ -17,6 +17,9 @@ class FakeThreadRepository implements ThreadRepository {
   RcException? error;
   bool hasOlder = true;
 
+  /// Migawka po starszej stronie odpowiedzi; null: bez zmian.
+  ThreadSnapshot? older;
+
   void setSnapshot(ThreadSnapshot value) {
     snapshot = value;
     _changes.add(null);
@@ -44,6 +47,7 @@ class FakeThreadRepository implements ThreadRepository {
   @override
   Future<bool> loadOlderReplies(String rid, String threadId) async {
     await _call('older $threadId');
+    if (older case final next?) setSnapshot(next);
     return hasOlder;
   }
 
