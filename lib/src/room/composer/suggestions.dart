@@ -594,35 +594,42 @@ class _RowState extends State<_Row> {
                 spacing: m.spacing(8),
                 children: [
                   leading,
-                  Flexible(
-                    child: Text.rich(
-                      TextSpan(
-                        text: label,
-                        children: [
-                          if (detail != null && detail != label)
+                  Expanded(
+                    // Dopisek przy końcu wiersza, nazwa przy ikonie.
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      spacing: m.spacing(8),
+                      children: [
+                        Flexible(
+                          child: Text.rich(
                             TextSpan(
-                              text: '  $detail',
-                              style: t.c1.copyWith(color: c.fontHint),
+                              text: label,
+                              children: [
+                                if (detail != null && detail != label)
+                                  TextSpan(
+                                    text: '  $detail',
+                                    style: t.c1.copyWith(color: c.fontHint),
+                                  ),
+                              ],
                             ),
-                        ],
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: t.p2.copyWith(color: c.fontDefault),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: t.p2.copyWith(color: c.fontDefault),
+                          ),
+                        ),
+                        if (hint != null)
+                          Flexible(
+                            child: Text(
+                              hint,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.end,
+                              style: t.c1.copyWith(color: c.fontSecondaryInfo),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
-                  if (hint != null) ...[
-                    const Spacer(),
-                    Flexible(
-                      child: Text(
-                        hint,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.end,
-                        style: t.c1.copyWith(color: c.fontSecondaryInfo),
-                      ),
-                    ),
-                  ],
                 ],
               ),
             ),

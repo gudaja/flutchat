@@ -175,7 +175,8 @@ class _UploadRow extends StatelessWidget {
                   style: t.p2m.copyWith(color: c.fontDefault),
                 ),
                 Semantics(
-                  liveRegion: true,
+                  // Bez ogłaszania każdego procentu postępu.
+                  liveRegion: task.phase != UploadPhase.uploading,
                   child: Text(
                     status,
                     maxLines: 2,

@@ -234,9 +234,8 @@ final class _Grid {
 }
 
 /// Wybór emoji: szukanie, zakładki kategorii, ostatnio używane, własne emoji serwera
-/// i odcień skóry. Pole szukania ma fokus; strzałki przesuwają zaznaczenie po siatce,
-/// Enter wybiera zaznaczone (przy szukaniu pierwsze trafienie), Esc czyści pole, a przy
-/// pustym zamyka okno.
+/// i odcień skóry. Pole szukania ma fokus (poza dotykiem); strzałki przesuwają zaznaczenie
+/// po siatce, Enter wybiera zaznaczone (przy szukaniu pierwsze trafienie), Esc zamyka okno.
 class EmojiPicker extends StatefulWidget {
   const EmojiPicker({required this.account, required this.onPicked, super.key});
 
@@ -425,7 +424,8 @@ class _EmojiPickerState extends State<EmojiPicker> {
                     child: RcSearchField(
                       controller: _search,
                       focusNode: _searchFocus,
-                      autofocus: true,
+                      // Na dotyku klawiatura ekranowa zasłoniłaby siatkę arkusza.
+                      autofocus: !m.isTouch,
                       label: l10n.emojiSearch,
                       placeholder: l10n.emojiSearch,
                       clearLabel: l10n.directoryClearSearch,

@@ -411,6 +411,20 @@ void main() {
       },
     );
 
+    testWidgets('dopisek wiersza przy jego końcu', (tester) async {
+      await pump(tester);
+      await type(tester, '@b');
+      final row = find.ancestor(
+        of: find.text('Z ostatnich wiadomości'),
+        matching: find.byType(Row),
+      );
+      expect(
+        tester.getTopRight(find.text('Z ostatnich wiadomości')).dx,
+        closeTo(tester.getTopRight(row.first).dx, 1),
+        reason: 'dopisek dosunięty do końca wiersza',
+      );
+    });
+
     testWidgets('Tab wybiera; Esc zamyka listę i wtedy Enter wysyła', (
       tester,
     ) async {
@@ -597,6 +611,11 @@ void main() {
       await pump(tester, profile: RcInputProfile.touch, width: 390);
       await openPicker(tester);
       expect(find.byType(RcActionSheet), findsOneWidget);
+      // Klawiatura ekranowa nie wyskakuje i nie zasłania siatki.
+      expect(
+        tester.widget<TextField>(pickerField()).focusNode!.hasFocus,
+        isFalse,
+      );
       await tester.tap(find.bySemanticsLabel('grinning').first);
       await tester.pumpAndSettle();
       expect(controller(tester).text, ':grinning: ');
@@ -830,6 +849,65 @@ void main() {
       expect(find.text('Upuść pliki, aby je wysłać'), findsNothing);
       expect(find.text('notatka.txt'), findsOneWidget);
       expect(find.text('3 B'), findsOneWidget);
+    });
+
+    testWidgets('upuszczenie w pokoju bez pisania nic nie robi', (
+      tester,
+    ) async {
+      final dir = Directory.systemTemp.createTempSync('upuszczenie');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final file = File('${dir.path}/notatka.txt')..writeAsStringSync('abc');
+      await pump(tester, rid: 'ro');
+      await tester.pump();
+      final center = tester.getCenter(find.byType(ComposerBar));
+      Future<void> platform(String method, Object arguments) =>
+          tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+            'desktop_drop',
+            const StandardMethodCodec().encodeMethodCall(
+              MethodCall(method, arguments),
+            ),
+            (_) {},
+          );
+
+      await platform('entered', [center.dx, center.dy]);
+      await tester.pump();
+      expect(find.text('Upuść pliki, aby je wysłać'), findsNothing);
+      await tester.runAsync(() async {
+        await platform('performOperation', [file.path]);
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+      expect(find.byType(UploadDialog), findsNothing);
+      expect(deps.api.calls, isEmpty);
+    });
+
+    testWidgets('postęp wysyłki nie jest ogłaszany, błąd tak', (tester) async {
+      final semantics = tester.ensureSemantics();
+      deps.picker.picked = [
+        memoryFile('a.txt', const [1, 2]),
+      ];
+      deps.api.uploadGate = Completer<void>();
+      await pump(tester);
+      await tester.tap(find.bySemanticsLabel('Dołącz pliki'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(UploadDialog),
+          matching: find.text('Wyślij'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSemantics(find.textContaining('Wysyłanie…')),
+        isSemantics(isLiveRegion: false),
+      );
+      await tester.tap(find.bySemanticsLabel('Przerwij wysyłanie a.txt'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSemantics(find.text('Wysyłanie przerwane')),
+        isSemantics(isLiveRegion: true),
+      );
+      semantics.dispose();
     });
   });
 

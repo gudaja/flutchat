@@ -312,8 +312,12 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
     }
   }
 
+  /// Pliki da się dołączyć tylko tam, gdzie da się pisać.
+  bool get _canAttach => _composer.state.block == null;
+
   Future<void> _drop(DropDoneDetails details) async {
     setState(() => _dragging = false);
+    if (!_canAttach) return;
     final List<MediaSource> files;
     try {
       files = await droppedMediaSources(details.files);
@@ -367,7 +371,9 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
     final m = RcMetrics.of(context);
     final paddingH = m.composerPaddingH;
     return DropTarget(
-      onDragEntered: (_) => setState(() => _dragging = true),
+      onDragEntered: (_) {
+        if (_canAttach) setState(() => _dragging = true);
+      },
       onDragExited: (_) => setState(() => _dragging = false),
       onDragDone: _drop,
       child: Actions(
@@ -460,7 +466,7 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
           RcIconButton(
             icon: RcIcons.clip,
             semanticLabel: l10n.composerAttach,
-            onPressed: state.block == null ? _pickFiles : null,
+            onPressed: _canAttach ? _pickFiles : null,
           ),
         ],
       ),
