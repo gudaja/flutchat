@@ -231,6 +231,131 @@ void main() {
     expect(await h.stored('r1'), hasLength(all - 1));
   });
 
+  group('uzgadnianie pobranych pokoi', () {
+    /// Pokoje `r1` i `r2` pobrane; w `r2` wiadomość, którą serwer usunie w przerwie.
+    Future<Message> downloaded(SyncConfig config) async {
+      h = Harness(config: config);
+      fill(h.server);
+      h.server.addRoom('r2');
+      final gone = h.server.post('r2', 'do usunięcia');
+      h.server.post('r2', 'zostaje');
+      await h.connect();
+      await h.account.archive.download(rids: {'r1', 'r2'});
+      await h.idle();
+      expect(await h.local(gone.id), isNotNull);
+      h.realtime.disconnect();
+      h.server.remove(gone.id);
+      return gone;
+    }
+
+    test('odmowa w jednym pokoju nie wstrzymuje pozostałych', () async {
+      final gone = await downloaded(config);
+      // `r1`: serwer odmawia (np. brak dostępu do pokoju).
+      h.server.during = (method) {
+        if (method == 'updatedMessages' &&
+            h.server.calls
+                .lastWhere((c) => c.startsWith('updatedMessages '))
+                .startsWith('updatedMessages r1 ')) {
+          throw const RcApiException('error-not-allowed', statusCode: 400);
+        }
+      };
+      h.realtime.connect();
+      await h.idle();
+      expect(await h.local(gone.id), isNull);
+    });
+
+    test('po odmowie z limitem żądań dokańcza rundę', () async {
+      final gone = await downloaded(config);
+      h.server.fail(
+        'updatedMessages',
+        const RcRateLimitedException(
+          'za dużo',
+          retryAfter: Duration(milliseconds: 20),
+        ),
+      );
+      h.realtime.connect();
+      await h.idle();
+      expect(await h.local(gone.id), isNull);
+    });
+
+    test('zachowuje odstęp między żądaniami, także między pokojami', () async {
+      const delay = Duration(milliseconds: 40);
+      await downloaded(
+        const SyncConfig(
+          retryDelay: Duration(milliseconds: 5),
+          roomWatchWait: Duration(milliseconds: 50),
+          historyPageSize: 5,
+          archivePageSize: 50,
+          archiveRequestDelay: delay,
+        ),
+      );
+      final watch = Stopwatch()..start();
+      final times = <Duration>[];
+      h.server.during = (method) {
+        if (method case 'updatedMessages' || 'deletedMessages') {
+          times.add(watch.elapsed);
+        }
+      };
+      h.realtime.connect();
+      await h.idle();
+      expect(times, hasLength(4));
+      for (var i = 1; i < times.length; i++) {
+        expect(
+          times[i] - times[i - 1],
+          greaterThanOrEqualTo(delay * 0.9),
+          reason: 'żądanie $i',
+        );
+      }
+    });
+
+    test('dopisuje wiadomości wysłane w przerwie połączenia', () async {
+      await downloaded(config);
+      final late = h.server.post('r2', 'w przerwie');
+      h.realtime.connect();
+      await h.idle();
+      expect((await h.local(late.id))?.text, 'w przerwie');
+    });
+
+    test('opuszczony pokój wypada z pobierania', () async {
+      await downloaded(config);
+      h.server.kick('r1');
+      h.realtime.connect();
+      await h.idle();
+      final calls = h.server.count('updatedMessages r1');
+      h.realtime.disconnect();
+      h.realtime.connect();
+      await h.idle();
+      expect((await progress()).rooms.keys, ['r2']);
+      expect(h.server.count('updatedMessages r1'), calls);
+    });
+  });
+
+  test('przejściowy błąd serwera nie kończy pobierania', () async {
+    h = Harness(config: config);
+    fill(h.server);
+    await h.connect();
+    // Druga strona pobierania (pierwsza to najnowsza strona pokoju).
+    h.server.failAt['history'] = {
+      h.server.count('history') + 2: const RcApiException(
+        'Bad Gateway',
+        statusCode: 502,
+      ),
+    };
+    await h.account.archive.download(rids: {'r1'});
+    await h.idle();
+    expect((await progress()).done, isTrue);
+    expect(await h.stored('r1'), hasLength(h.server.roomMessages('r1').length));
+  });
+
+  test('domyślne tempo zostawia bieżącej synchronizacji połowę limitu', () {
+    // Domyślny limit Rocket.Chat: 10 żądań na minutę na ścieżkę i adres
+    // (`API_Enable_Rate_Limiter_Limit_Calls_Default`), wspólny z bieżącą synchronizacją.
+    expect(
+      const SyncConfig().archiveRequestDelay * 5,
+      greaterThanOrEqualTo(const Duration(minutes: 1)),
+    );
+  });
+
   test('opuszczony pokój przestaje być pobierany', () async {
     h = Harness(config: config);
     fill(h.server);

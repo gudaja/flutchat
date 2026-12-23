@@ -23,6 +23,9 @@ class SyncEngine {
     required this.onError,
   });
 
+  /// Początek zakresu czyszczenia przez zadanie polityki przechowywania serwera.
+  static final _retentionOldest = DateTime.utc(1).millisecondsSinceEpoch;
+
   final RcRestApi rest;
   final RcRealtime realtime;
   final LocalStore store;
@@ -276,14 +279,24 @@ class SyncEngine {
         filesOnly: true,
       ):
         await store.removeFiles(ids, replaceFilesWith);
-      case MessagesDeleted(:final rid, :final ids, :final after, :final before)
+      case MessagesDeleted(
+            :final rid,
+            :final ids,
+            :final after,
+            :final before,
+            :final inclusive,
+          )
           when ids.isNotEmpty:
-        // Zadanie polityki przechowywania czyści od roku 1; ręczne czyszczenie zwykle
-        // od wybranej daty, a moderacja (`deleteReportedMessages`) podaje tylko `$gt`.
+        // Zadanie polityki przechowywania czyści od 0001-01-01T00:00Z włącznie. Formularz
+        // czyszczenia historii zaczyna domyślnie od tej daty w strefie przeglądarki i bez
+        // „włącznie”, a moderacja (`deleteReportedMessages`) podaje tylko `$gt`.
         await store.tombstone(
           rid,
           ids,
-          prunedBefore: after == null || after.year <= 1 ? before : null,
+          prunedBefore:
+              inclusive && after?.millisecondsSinceEpoch == _retentionOldest
+              ? before
+              : null,
         );
       case MessagesDeleted(:final rid):
         // Serwer podał tylko kryteria. Usunięte są w koszu serwera, więc otwarty pokój

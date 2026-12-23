@@ -118,6 +118,7 @@ StreamItem? _notifyRoom(String eventName, List<Object?> args) {
               : null,
           after: _date(ts[r'$gte'] ?? ts[r'$gt']),
           before: _date(ts[r'$lte'] ?? ts[r'$lt']),
+          inclusive: ts.containsKey(r'$gte') || ts.containsKey(r'$lte'),
         ),
       );
   }

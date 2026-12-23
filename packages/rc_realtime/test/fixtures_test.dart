@@ -190,6 +190,8 @@ void main() {
       expect(bulk.rid, '6b2ae13bdc182f7c26175416');
       expect(bulk.ids, hasLength(4));
       expect(bulk.filesOnly, isFalse);
+      // `rooms.cleanHistory` bez „włącznie”: `$gt`/`$lt`.
+      expect(bulk.inclusive, isFalse);
       expect(
         bulk.after,
         DateTime.fromMillisecondsSinceEpoch(1797972606929, isUtc: true),
@@ -228,6 +230,7 @@ void main() {
       expect(event.replaceFilesWith?.type, 'removed-file');
       expect(event.replaceFilesWith?.text, startsWith('_Plik usunięty'));
       expect(event.after?.year, 1);
+      expect(event.inclusive, isTrue);
       expect(
         event.before,
         DateTime.fromMillisecondsSinceEpoch(1797972678259, isUtc: true),

@@ -169,6 +169,30 @@ void main() {
       },
     );
 
+    test('czyszczenie przez administratora do granicy polityki znika (domyślny początek)', () async {
+      h = Harness(settings: retention);
+      await oldRoom();
+      final ids = [
+        for (final m in h.server.roomMessages('r1'))
+          if (m.text != 'nowa') m.id,
+      ];
+      for (final id in ids) {
+        h.server.messages.remove(id);
+      }
+      // Formularz czyszczenia: początek domyślny (0001-01-01 00:00 w strefie przeglądarki,
+      // tu UTC+1), bez „włącznie”, koniec wybrany akurat na „teraz - limit”.
+      h.realtime.serverEvent(
+        MessagesDeleted(
+          'r1',
+          ids: ids,
+          after: DateTime.utc(0, 12, 31, 23),
+          before: ms(h.server.clock - maxAge),
+        ),
+      );
+      await h.idle();
+      expect(await h.timelineTexts('r1'), ['nowa']);
+    });
+
     test(
       'kosz po przerwie: po terminie do archiwum, nowsze usunięte',
       () async {
@@ -224,6 +248,38 @@ void main() {
       expect(await h.timelineTexts('r1'), ['nowa', 'stara']);
     });
 
+    test('własna polityka pokoju bez excludePinned nie usuwa przypiętych (domyślnie serwera)', () async {
+      h = Harness(settings: const {'RetentionPolicy_Enabled': true});
+      h.server.addRoom('r1');
+      h.server.changeRoom(
+        'r1',
+        (room) => room.copyWith(
+          retention: const {
+            'enabled': true,
+            'overrideGlobal': true,
+            'maxAge': 1,
+          },
+        ),
+      );
+      final pinned = h.server.post('r1', 'przypięta');
+      h.server.messages[pinned.id] = pinned.copyWith(pinned: true);
+      await h.account.archive.setEnabled(enabled: true);
+      await h.connect();
+      await h.messages.openRoom('r1');
+      await h.idle();
+      h.server.clock += const Duration(days: 2).inMilliseconds;
+      h.server.post('r1', 'nowa');
+      await h.idle();
+
+      // Zadanie serwera pomija przypięte (`excludePinned` domyślnie włączone), więc
+      // usunięcie w przerwie połączenia jest ręczne.
+      h.realtime.disconnect();
+      h.server.remove(pinned.id);
+      h.realtime.connect();
+      await h.idle();
+      expect(await h.local(pinned.id), isNull);
+    });
+
     test(
       'przypięte i wątki zostają poza archiwum, gdy polityka ich nie usuwa',
       () async {
@@ -249,6 +305,7 @@ void main() {
             ids: [pinned.id],
             after: DateTime.utc(1),
             before: ms(h.server.clock - maxAge),
+            inclusive: true,
           ),
         );
         await h.idle();

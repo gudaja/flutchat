@@ -45,14 +45,17 @@ final class RetentionPolicy {
     // Dyskusje zadanie pomija w całości, gdy nie czyści dyskusji.
     if (ignoreDiscussion && room.parentRoomId != null) return null;
     final own = room.retention;
-    if (own?['overrideGlobal'] == true) {
-      final maxAge = own?['maxAge'];
-      if (own?['enabled'] != true || maxAge is! num || maxAge < 0) return null;
+    if (own != null && own['overrideGlobal'] == true) {
+      final maxAge = own['maxAge'];
+      if (own['enabled'] != true || maxAge is! num || maxAge < 0) return null;
+      // Brak pola to wartość domyślna `cleanRoomHistory` serwera: przypięte i wątki zostają.
+      bool flag(String key, {required bool orElse}) =>
+          own.containsKey(key) ? own[key] == true : orElse;
       return RetentionPolicy(
         maxAge: _day * maxAge.toDouble(),
-        filesOnly: own?['filesOnly'] == true,
-        excludePinned: own?['excludePinned'] == true,
-        ignoreThreads: own?['ignoreThreads'] == true,
+        filesOnly: flag('filesOnly', orElse: false),
+        excludePinned: flag('excludePinned', orElse: true),
+        ignoreThreads: flag('ignoreThreads', orElse: true),
         ignoreDiscussion: ignoreDiscussion,
       );
     }

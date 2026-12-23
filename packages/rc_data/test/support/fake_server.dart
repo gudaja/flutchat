@@ -413,6 +413,7 @@ class FakeServer implements RcRestApi {
         replaceFilesWith: filesOnly ? replacement : null,
         after: DateTime.utc(1),
         before: before,
+        inclusive: true,
       ),
     );
     return ids;

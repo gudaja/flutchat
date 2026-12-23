@@ -140,6 +140,14 @@ void main() {
       }
     });
 
+    test('mniej niż trzy znaki poza podstawową płaszczyzną (emoji)', () async {
+      h = Harness();
+      await room(['brawo 👍👍', 'tak 😀a', 'nic']);
+      // Dwa emoji to cztery jednostki UTF-16, ale dwa znaki: za mało na trygram.
+      expect(await texts('👍👍'), ['brawo 👍👍']);
+      expect(await texts('😀a'), ['tak 😀a']);
+    });
+
     test('autor, tytuł i opis załącznika, nazwa pliku', () async {
       h = Harness();
       h.server.addRoom('r1');

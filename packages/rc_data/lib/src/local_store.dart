@@ -378,13 +378,9 @@ class LocalStore {
   /// Wiadomości szyfrowane są najpierw odszyfrowywane ([e2e]), poza transakcją. Wersja,
   /// której chwilowo nie da się odszyfrować, nie zastępuje treści zapisanej odszyfrowanej, jeśli
   /// szyfrogram jest ten sam.
-  ///
-  /// [onlyExisting]: tylko nowe wersje wiadomości, które są już w bazie (uzgadnianie
-  /// pobranej historii, które nie dodaje nowych).
   Future<void> upsertMessages(
     Iterable<Message> messages, {
     bool fromHistory = false,
-    bool onlyExisting = false,
   }) async {
     var list = messages.toList();
     if (list.isEmpty || _wiped) {
@@ -394,17 +390,12 @@ class LocalStore {
     if (e2e != null) {
       list = await e2e.process(list);
     }
-    await _upsertProcessed(
-      list,
-      fromHistory: fromHistory,
-      onlyExisting: onlyExisting,
-    );
+    await _upsertProcessed(list, fromHistory: fromHistory);
   }
 
   Future<void> _upsertProcessed(
     List<Message> list, {
     required bool fromHistory,
-    bool onlyExisting = false,
   }) => _write((touched) async {
     // Odczyty i zapis całej paczki naraz: w przeglądarce każde zapytanie to osobna wymiana
     // komunikatów z procesem bazy, więc zapytania na wiadomość opóźniały stronę historii o sekundy.
@@ -433,9 +424,6 @@ class LocalStore {
         continue;
       }
       final current = rows[message.id] ?? stored[message.id];
-      if (current == null && onlyExisting) {
-        continue;
-      }
       final updatedAt = _ms(message.updatedAt);
       if (current != null &&
           current.delivery == DeliveryStatus.sent.index &&

@@ -17,8 +17,8 @@ import 'package:rc_data/src/sync_engine.dart';
 /// limitu żądań. Zaczyna od dolnej granicy osi pokoju (oś i jej znaczniki zostają bez
 /// zmian), więc pobrane wiadomości leżą pod osią, dopóki ta do nich nie dojdzie. Pokoje
 /// z odpowiedziami w wątkach są potem uzgadniane z serwerem od znaczników zapisanych na
-/// początku pobierania (`chat.syncMessages`, zmiany tylko znanych wiadomości i usunięcia),
-/// po każdym połączeniu i co [SyncConfig.archiveReconcileInterval].
+/// początku pobierania (`chat.syncMessages`: zmiany, nowe wiadomości i usunięcia), po każdym
+/// połączeniu i co [SyncConfig.archiveReconcileInterval], pokój po pokoju w tym samym tempie.
 class SyncedMessageArchive implements MessageArchive {
   SyncedMessageArchive({
     required this._store,
@@ -53,6 +53,9 @@ class SyncedMessageArchive implements MessageArchive {
   Future<void>? _loop;
   Completer<void> _wake = Completer<void>();
   bool _reconcileDue = false;
+
+  /// Pokoje czekające na uzgodnienie w bieżącej rundzie (po kolei, po jednym żądaniu).
+  final _toReconcile = <String>[];
   bool _busy = false;
   Timer? _reconcileTimer;
   StreamSubscription<RealtimeStatus>? _status;
@@ -164,6 +167,7 @@ class SyncedMessageArchive implements MessageArchive {
       !_running ||
       (!_busy &&
           !(_reconcileDue && _jobs.isNotEmpty) &&
+          _toReconcile.isEmpty &&
           _jobs.values.every((job) => job.phase == ArchiveDownloadPhase.done));
 
   // --- Praca w tle ---
@@ -218,44 +222,58 @@ class SyncedMessageArchive implements MessageArchive {
 
   Future<void> _run() async {
     while (_running) {
+      if (_reconcileDue) {
+        _reconcileDue = false;
+        _toReconcile.addAll(
+          _jobs.keys.where((rid) => !_toReconcile.contains(rid)),
+        );
+      }
+      _toReconcile.removeWhere((rid) => !_jobs.containsKey(rid));
       final pending = [
         for (final MapEntry(key: rid, value: job) in _jobs.entries)
           if (job.phase != ArchiveDownloadPhase.done) (rid, job),
       ];
-      if (pending.isEmpty && (!_reconcileDue || _jobs.isEmpty)) {
-        _reconcileDue = false;
+      if (pending.isEmpty && _toReconcile.isEmpty) {
         _wake = Completer<void>();
         await _wake.future;
         continue;
       }
+      final download = pending.isNotEmpty;
+      final rid = download ? pending.first.$1 : _toReconcile.first;
       var delay = _config.archiveRequestDelay;
       _busy = true;
       try {
-        if (pending.isNotEmpty) {
-          final (rid, job) = pending.first;
-          await _whenConnected();
-          if (!_running) break;
-          await _step(rid, job);
+        await _whenConnected();
+        if (!_running) break;
+        if (download) {
+          await _step(rid, pending.first.$2);
         } else {
-          _reconcileDue = false;
-          for (final MapEntry(key: rid, value: job) in _jobs.entries.toList()) {
-            await _whenConnected();
-            if (!_running) break;
-            await _reconcile(rid, job);
-          }
+          await _reconcile(rid);
+          _toReconcile.remove(rid);
         }
       } on RcRateLimitedException catch (error) {
         delay = error.retryAfter ?? _config.archiveRateLimitWait;
       } on RcNetworkException {
         // Spróbuje ponownie po połączeniu.
-        _reconcileDue = _reconcileDue || pending.isEmpty;
         delay = _config.retryDelay;
-      } on RcException {
-        // Odmowa serwera (np. brak dostępu do pokoju): ten pokój nie będzie pobierany.
-        if (pending.isNotEmpty) await _finish(pending.first.$1);
+      } on RcException catch (error) {
+        if (error is RcUnauthorizedException ||
+            (error is RcApiException && (error.statusCode ?? 0) >= 500)) {
+          // Chwilowa awaria serwera albo odnawiana sesja: ten sam krok później.
+          delay = _config.archiveRateLimitWait;
+        } else if (download) {
+          // Odmowa serwera (np. brak dostępu do pokoju): ten pokój nie będzie pobierany.
+          await _finish(rid);
+        } else {
+          _toReconcile.remove(rid);
+        }
       } on Object catch (error, stackTrace) {
         _onError(error, stackTrace);
-        if (pending.isNotEmpty) await _finish(pending.first.$1);
+        if (download) {
+          await _finish(rid);
+        } else {
+          _toReconcile.remove(rid);
+        }
       } finally {
         _busy = false;
       }
@@ -373,11 +391,18 @@ class SyncedMessageArchive implements MessageArchive {
       ..threads.addAll(await _store.threadParents(rid));
   }
 
-  /// Uzgadnia pobrany pokój z serwerem od znaczników zlecenia.
-  Future<void> _reconcile(String rid, _Job job) async {
-    var updated = job.updated;
-    var deleted = job.deleted;
-    if (updated == null || deleted == null || !_jobs.containsKey(rid)) return;
+  /// Uzgadnia pobrany pokój z serwerem od znaczników zlecenia. Dopisuje też wiadomości
+  /// wysłane, gdy urządzenie nie miało połączenia (bez otwarcia pokoju nic innego ich nie
+  /// pobierze, a serwer może je usunąć po terminie).
+  Future<void> _reconcile(String rid) async {
+    final job = _jobs[rid];
+    var updated = job?.updated;
+    var deleted = job?.deleted;
+    if (job == null || updated == null || deleted == null) return;
+    if (!await _store.hasSubscription(rid) || await _store.isInvited(rid)) {
+      await cancelDownload(rids: {rid});
+      return;
+    }
     updated = await _changes(
       updated,
       (cursor) => _rest.updatedMessages(
@@ -386,13 +411,14 @@ class SyncedMessageArchive implements MessageArchive {
         count: _config.syncPageSize,
       ),
       (page) async {
-        await _store.upsertMessages(page.updated, onlyExisting: true);
+        await _store.upsertMessages(page.updated, fromHistory: true);
         return [
           for (final m in page.updated)
             (m.updatedAt ?? m.ts).millisecondsSinceEpoch,
         ];
       },
     );
+    await _pause(_config.archiveRequestDelay);
     deleted = await _changes(
       deleted,
       (cursor) => _rest.deletedMessages(

@@ -105,6 +105,7 @@ final class MessagesDeleted extends RealtimeEvent {
     this.replaceFilesWith,
     this.after,
     this.before,
+    this.inclusive = false,
   });
   final String rid;
   final List<String> ids;
@@ -118,6 +119,10 @@ final class MessagesDeleted extends RealtimeEvent {
   /// Polityka przechowywania czyści od roku 1 do chwili sprzed limitu pokoju.
   final DateTime? after;
   final DateTime? before;
+
+  /// Granice zakresu włącznie (`$gte`/`$lte`), jak w zadaniu polityki; formularz
+  /// czyszczenia historii domyślnie ich nie włącza.
+  final bool inclusive;
 }
 
 final class SubscriptionChanged extends RealtimeEvent {

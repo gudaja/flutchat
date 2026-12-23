@@ -44,9 +44,11 @@ class SyncedLocalSearch implements LocalMessageSearch {
     // Strona mieści się w jednym zapytaniu `IN` o wiadomości.
     final size = limit.clamp(1, 200);
     final terms = searchTerms(query.text);
+    // Trygramy liczą znaki, nie jednostki UTF-16 (emoji to dwie jednostki).
+    bool trigrams(String term) => term.runes.length >= 3;
     final indexed = [
       for (final term in terms)
-        if (term.length >= 3) term,
+        if (trigrams(term)) term,
     ];
     final docid = indexed.isEmpty ? 'd.docid' : 'message_fts.rowid';
     final where = <String>[];
@@ -85,7 +87,7 @@ class SyncedLocalSearch implements LocalMessageSearch {
       args.addAll([flags, flags]);
     }
     for (final term in terms) {
-      if (term.length >= 3) continue;
+      if (trigrams(term)) continue;
       where.add(r"d.body LIKE ? ESCAPE '\'");
       args.add(
         '%${term.replaceAllMapped(RegExp(r'[%_\\]'), (m) => '\\${m[0]}')}%',

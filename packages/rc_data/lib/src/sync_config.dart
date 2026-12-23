@@ -13,7 +13,7 @@ class SyncConfig {
     this.threadPageOverlap = 3,
     this.sendQueueMaxAge = const Duration(hours: 24),
     this.archivePageSize = 100,
-    this.archiveRequestDelay = const Duration(seconds: 1),
+    this.archiveRequestDelay = const Duration(seconds: 12),
     this.archiveRateLimitWait = const Duration(minutes: 1),
     this.archiveReconcileInterval = const Duration(hours: 1),
     this.searchIndexBatch = 500,
@@ -54,8 +54,9 @@ class SyncConfig {
   /// Rozmiar strony pobierania historii przez archiwum (ARC-02).
   final int archivePageSize;
 
-  /// Odstęp między żądaniami pobierania historii: wolne tempo nie przeszkadza serwerowi ani
-  /// bieżącej synchronizacji.
+  /// Odstęp między żądaniami pobierania i uzgadniania historii. Domyślny limit Rocket.Chat
+  /// to 10 żądań na minutę na ścieżkę i adres, wspólny z bieżącą synchronizacją: archiwum
+  /// zostawia jej połowę.
   final Duration archiveRequestDelay;
 
   /// Przerwa po odmowie z powodu limitu żądań, gdy serwer nie podał, ile czekać.
