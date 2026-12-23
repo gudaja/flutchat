@@ -93,16 +93,19 @@ class _UserCardState extends State<UserCard> {
     _scope.focusComposer();
   }
 
-  Future<void> _run(
+  /// Wykonuje [action]; zwraca, czy się udało.
+  Future<bool> _run(
     Future<void> Function() action, {
     bool removed = false,
   }) async {
     setState(() => _busy = true);
     try {
       await action();
-      if (removed) widget.onRemoved?.call();
+      if (removed && mounted) widget.onRemoved?.call();
+      return true;
     } on RcException catch (error) {
       if (mounted) showActionFailure(context, error);
+      return false;
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -144,8 +147,10 @@ class _UserCardState extends State<UserCard> {
       case _Extra.report:
         final description = await showReportUserDialog(context, name);
         if (description == null || !mounted) return;
-        await _run(() => moderation.reportUser(info.id, description));
-        if (mounted) showNotice(context, l10n.userInfoReported);
+        if (await _run(() => moderation.reportUser(info.id, description)) &&
+            mounted) {
+          showNotice(context, l10n.userInfoReported);
+        }
     }
   }
 

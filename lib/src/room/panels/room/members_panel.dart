@@ -118,7 +118,7 @@ class _MembersPanelState extends State<MembersPanel> {
         operations: _account.roomOperations!,
         moderation: _account.moderation!,
       );
-      if (action == MemberAction.ban) await _cubit.load();
+      if (action == MemberAction.ban && mounted) await _cubit.load();
     } on RcException catch (error) {
       if (mounted) showActionFailure(context, error);
     }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/room/composer_cubit.dart';
 import 'package:flutchat/src/room/panels/room_panels.dart';
@@ -230,6 +232,55 @@ void main() {
       expect(find.bySemanticsLabel('Akcje: bob'), findsOneWidget);
     });
 
+    testWidgets('ban z karty kończy się po zamknięciu panelu bez błędu', (
+      tester,
+    ) async {
+      setUpDeps();
+      await pump(tester, panel: RoomPanelIds.members);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(RcContextualBar),
+          matching: find.text('bob'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final gate = deps.moderation.gates['setBanned'] = Completer<void>();
+      await tester.tap(find.bySemanticsLabel('Więcej akcji użytkownika'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Zablokuj w pokoju'));
+      await tester.pumpAndSettle();
+      await confirm(tester, 'Zablokuj w pokoju');
+      expect(deps.moderation.calls, contains('setBanned r1 uBob456 true'));
+
+      await tester.tap(find.bySemanticsLabel('Zamknij'));
+      await tester.pumpAndSettle();
+      expect(find.byType(UserCard), findsNothing);
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('ban z listy kończy się po zamknięciu panelu bez błędu', (
+      tester,
+    ) async {
+      setUpDeps();
+      await pump(tester, panel: RoomPanelIds.members);
+
+      final gate = deps.moderation.gates['setBanned'] = Completer<void>();
+      await tester.tap(find.bySemanticsLabel('Akcje: bob'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Zablokuj w pokoju'));
+      await tester.pumpAndSettle();
+      await confirm(tester, 'Zablokuj w pokoju');
+
+      await tester.tap(find.bySemanticsLabel('Zamknij'));
+      await tester.pumpAndSettle();
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('wiersz z klawiatury: Enter otwiera kartę osoby', (
       tester,
     ) async {
@@ -341,6 +392,39 @@ void main() {
       await confirm(tester, 'Zgłoś');
 
       expect(deps.moderation.calls, contains('reportUser uBob456 Spam'));
+    });
+
+    testWidgets('nieudane zgłoszenie nie mówi „Zgłoszenie wysłane”', (
+      tester,
+    ) async {
+      setUpDeps();
+      deps.moderation.errors['reportUser'] = const RcApiException(
+        'Odmowa',
+        code: 'error-not-allowed',
+      );
+      await pump(tester, panel: RoomPanelIds.user, param: 'bob');
+
+      await tester.tap(find.bySemanticsLabel('Więcej akcji użytkownika'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Zgłoś'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(RcModal),
+          matching: find.byType(TextField),
+        ),
+        'Spam',
+      );
+      await tester.pump();
+      await confirm(tester, 'Zgłoś');
+
+      expect(deps.moderation.calls, contains('reportUser uBob456 Spam'));
+      // Komunikaty czekają w kolejce: po pierwszym przyszedłby następny.
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(seconds: 5));
+        await tester.pumpAndSettle();
+        expect(find.text('Zgłoszenie wysłane'), findsNothing);
+      }
     });
   });
 
