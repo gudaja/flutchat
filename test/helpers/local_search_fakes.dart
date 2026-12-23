@@ -221,7 +221,11 @@ class FakeArchive implements MessageArchive {
   @override
   Future<void> setRoomExcluded(String rid, {required bool excluded}) async {
     calls.add('excluded $rid $excluded');
-    this.excluded = {...this.excluded..remove(rid), if (excluded) rid};
+    this.excluded = {
+      for (final r in this.excluded)
+        if (r != rid) r,
+      if (excluded) rid,
+    };
     _excludedChanges.add(this.excluded);
   }
 }

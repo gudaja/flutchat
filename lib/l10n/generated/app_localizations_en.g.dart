@@ -4778,12 +4778,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get deviceHistoryTitle => 'History on this device';
 
   @override
-  String get deviceHistoryKeep =>
-      'Keep messages the server deletes after the retention period';
+  String get deviceHistoryKeep => 'Keep history on this device';
 
   @override
   String get deviceHistoryKeepBody =>
-      'Your organization can set a retention period, after which the server deletes older messages. When this is on, such messages stay on this device. The copy exists only here, not on the server or your other devices. Messages deleted by hand disappear as before.';
+      'The app downloads messages from all rooms of the account on its own, including encrypted ones and thread replies, and covers rooms you join later. Messages the server deletes after the retention period stay here; messages deleted by hand disappear as before. Downloading only happens while the app is running, so open it now and then. The copy exists only here, not on the server or your other devices, and signing out deletes it.';
 
   @override
   String deviceHistoryPolicy(int days) {
@@ -4833,6 +4832,59 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get deviceHistoryDone =>
       'History downloaded. Downloaded rooms are kept in sync with the server.';
+
+  @override
+  String get deviceHistoryEnableTitle => 'Keep history on this device?';
+
+  @override
+  String get deviceHistoryEnableBody =>
+      'Message content, including from encrypted rooms, will be stored on this device in a database without its own encryption. Anyone with access to this user’s files on the system can read it.';
+
+  @override
+  String get deviceHistoryEnableConfirm => 'Turn on';
+
+  @override
+  String get deviceHistoryAuto => 'History download';
+
+  @override
+  String get deviceHistoryWorking => 'Downloading.';
+
+  @override
+  String deviceHistoryUpToDate(String date) {
+    return 'History up to date, checked $date.';
+  }
+
+  @override
+  String get deviceHistoryRooms => 'Rooms';
+
+  @override
+  String get deviceHistoryRoomsBody =>
+      'Turning a room off stops downloading its history. Messages already downloaded stay on this device.';
+
+  @override
+  String get deviceHistoryRoomsSearch => 'Search rooms';
+
+  @override
+  String get deviceHistoryRoomsEmpty => 'No rooms match.';
+
+  @override
+  String get deviceHistoryRoomsMore => 'Show more';
+
+  @override
+  String get deviceHistoryRoomDone => 'Downloaded';
+
+  @override
+  String get deviceHistoryRoomPending => 'Waiting to download';
+
+  @override
+  String get deviceHistoryRoomExcluded => 'Off, downloaded messages stay';
+
+  @override
+  String get roomInfoKeepHistory => 'Keep this room’s history on this device';
+
+  @override
+  String get roomInfoKeepHistoryBody =>
+      'Turning it off stops downloading. Messages already downloaded stay on this device.';
 
   @override
   String get deviceHistoryStorage => 'Space on this device';

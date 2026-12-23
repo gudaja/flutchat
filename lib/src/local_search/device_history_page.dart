@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/local_search/device_history_cubit.dart';
+import 'package:flutchat/src/local_search/device_history_rooms.dart';
 import 'package:flutchat/src/preferences/preference_fields.dart';
 import 'package:flutchat/src/profile/account_nav.dart';
 import 'package:flutchat/src/room/content/file_card.dart';
@@ -31,9 +32,11 @@ int? retentionDays(ServerSettings settings) {
   return days.isEmpty ? null : days.reduce((a, b) => a < b ? a : b);
 }
 
-/// `/konto/historia`: „Historia na tym urządzeniu”. Zachowywanie wiadomości usuwanych przez
-/// serwer po terminie (domyślnie wyłączone), pobranie całej historii z postępem,
-/// wstrzymaniem i wznowieniem, zajęte miejsce i usunięcie zachowanych wiadomości.
+/// `/konto/historia`: „Historia na tym urządzeniu”. Zachowywanie historii (domyślnie
+/// wyłączone): włączone samo pobiera wszystkie pokoje (ARC-07) z postępem, stanem
+/// „aktualna”, wstrzymaniem i listą pokoi z wyłączeniami. Pobieranie wybranych pokoi bez
+/// zachowywania (sprzed ARC-07) zostaje z „Pobierz”. Zajęte miejsce i usunięcie zachowanych
+/// wiadomości.
 class DeviceHistoryPage extends StatelessWidget {
   const DeviceHistoryPage({this.web = kIsWeb, super.key});
 
@@ -49,7 +52,10 @@ class DeviceHistoryPage extends StatelessWidget {
     if (archive == null) return const SizedBox.shrink();
     return BlocProvider(
       key: ObjectKey(account),
-      create: (_) => DeviceHistoryCubit(archive),
+      create: (_) => DeviceHistoryCubit(
+        archive,
+        rooms: account?.data.rooms.watchRooms(includeHidden: true),
+      ),
       child: _HistoryView(web: web),
     );
   }
@@ -66,7 +72,6 @@ class _HistoryView extends StatelessWidget {
     final c = RcColors.of(context);
     final m = RcMetrics.of(context);
     final t = RcTypography.of(context);
-    final cubit = context.read<DeviceHistoryCubit>();
     final state = context.watch<DeviceHistoryCubit>().state;
     final settings = context.select<RoomListCubit, ServerSettings>(
       (cubit) => cubit.state.settings,
@@ -121,7 +126,7 @@ class _HistoryView extends StatelessWidget {
           value: state.enabled ?? false,
           onChanged: state.enabled == null
               ? null
-              : (value) => unawaited(cubit.setEnabled(enabled: value)),
+              : (value) => unawaited(_setEnabled(context, enabled: value)),
         ),
         SizedBox(height: m.spacing(8)),
         Text(
@@ -131,15 +136,28 @@ class _HistoryView extends StatelessWidget {
           style: note,
         ),
         const AccountDivider(),
-        heading(l10n.deviceHistoryDownload),
-        SizedBox(height: m.spacing(8)),
-        Text(
-          l10n.deviceHistoryDownloadBody,
-          style: t.p2.copyWith(color: c.fontDefault),
-        ),
-        SizedBox(height: m.spacing(16)),
-        const _Download(),
-        const AccountDivider(),
+        if (state.enabled ?? false) ...[
+          // Automat: bez „Pobierz”, z listą pokoi.
+          heading(l10n.deviceHistoryAuto),
+          SizedBox(height: m.spacing(16)),
+          const _Download(),
+          const AccountDivider(),
+          heading(l10n.deviceHistoryRooms),
+          SizedBox(height: m.spacing(8)),
+          const DeviceHistoryRooms(),
+          const AccountDivider(),
+        ] else if (state.progress.rooms.isNotEmpty) ...[
+          // Pokoje pobierane bez zachowywania (wybór sprzed automatu).
+          heading(l10n.deviceHistoryDownload),
+          SizedBox(height: m.spacing(8)),
+          Text(
+            l10n.deviceHistoryDownloadBody,
+            style: t.p2.copyWith(color: c.fontDefault),
+          ),
+          SizedBox(height: m.spacing(16)),
+          const _Download(),
+          const AccountDivider(),
+        ],
         heading(l10n.deviceHistoryStorage),
         SizedBox(height: m.spacing(8)),
         if (state.usage case final usage?) ...[
@@ -168,6 +186,26 @@ class _HistoryView extends StatelessWidget {
     );
   }
 
+  /// Przed włączeniem: treść będzie leżeć na urządzeniu bez szyfrowania bazy.
+  Future<void> _setEnabled(
+    BuildContext context, {
+    required bool enabled,
+  }) async {
+    final l10n = context.l10n;
+    final cubit = context.read<DeviceHistoryCubit>();
+    if (enabled &&
+        !await confirmAction(
+          context,
+          title: l10n.deviceHistoryEnableTitle,
+          body: l10n.deviceHistoryEnableBody,
+          confirm: l10n.deviceHistoryEnableConfirm,
+          danger: false,
+        )) {
+      return;
+    }
+    await cubit.setEnabled(enabled: enabled);
+  }
+
   Future<void> _clear(BuildContext context) async {
     final l10n = context.l10n;
     final cubit = context.read<DeviceHistoryCubit>();
@@ -184,7 +222,8 @@ class _HistoryView extends StatelessWidget {
 String _count(AppLocalizations l10n, int value) =>
     NumberFormat.decimalPattern(l10n.localeName).format(value);
 
-/// Pobieranie historii: postęp, stan i przyciski.
+/// Pobieranie historii: postęp, stan i przyciski. Przy włączonym zachowywaniu (automat) bez
+/// „Pobierz” i „Przestań pobierać”, ze stanem „aktualna” z chwilą ostatniego sprawdzenia.
 class _Download extends StatelessWidget {
   const _Download();
 
@@ -199,6 +238,9 @@ class _Download extends StatelessWidget {
         .select<DeviceHistoryCubit, ArchiveDownloadProgress>(
           (cubit) => cubit.state.progress,
         );
+    final auto = context.select<DeviceHistoryCubit, bool>(
+      (cubit) => cubit.state.enabled ?? false,
+    );
     // Pokoje dołączone po poprzednim pobraniu: „Pobierz” je doda. Zaproszeń archiwum
     // nie pobiera (zlecenie od razu znika).
     final missing = context.select<RoomListCubit, bool>(
@@ -210,14 +252,23 @@ class _Download extends StatelessWidget {
     );
     final total = progress.rooms.length;
     final started = total > 0;
+    final checked = progress.checkedAt;
     final status = !started
         ? null
         : progress.paused
         ? l10n.deviceHistoryPaused
+        : progress.done && auto && checked != null
+        ? l10n.deviceHistoryUpToDate(
+            DateFormat.yMMMd(l10n.localeName)
+                .add_Hm()
+                .format(checked.toLocal()),
+          )
         : progress.done
         ? l10n.deviceHistoryDone
         : progress.waitingForNetwork
         ? l10n.deviceHistoryWaiting
+        : auto
+        ? l10n.deviceHistoryWorking
         : null;
     Widget button(
       String label,
@@ -264,7 +315,7 @@ class _Download extends StatelessWidget {
           spacing: m.spacing(8),
           runSpacing: m.spacing(8),
           children: [
-            if (!started || (progress.done && missing))
+            if (!auto && (!started || (progress.done && missing)))
               button(
                 l10n.deviceHistoryStart,
                 () => unawaited(cubit.download()),
@@ -278,7 +329,7 @@ class _Download extends StatelessWidget {
               )
             else if (started && !progress.done)
               button(l10n.deviceHistoryPause, () => unawaited(cubit.pause())),
-            if (started)
+            if (started && !auto)
               button(l10n.deviceHistoryCancel, () => unawaited(cubit.cancel())),
           ],
         ),

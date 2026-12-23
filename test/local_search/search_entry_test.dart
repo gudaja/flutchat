@@ -163,10 +163,7 @@ void main() {
     await tester.tap(find.text('Historia na tym urządzeniu'));
     await tester.pumpAndSettle();
     expect(location(tester).path, Routes.deviceHistory);
-    expect(
-      find.text('Zachowuj wiadomości usuwane przez serwer po terminie'),
-      findsOneWidget,
-    );
+    expect(find.text('Zachowuj historię na tym urządzeniu'), findsOneWidget);
   });
 
   testWidgets('konto bez archiwum: menu konta bez historii na urządzeniu', (
@@ -185,9 +182,6 @@ void main() {
   testWidgets('historia na urządzeniu w ustawieniach konta', (tester) async {
     await pumpApp(tester, initialLocation: Routes.deviceHistory);
     expect(find.text('Historia na tym urządzeniu'), findsWidgets);
-    expect(
-      find.text('Zachowuj wiadomości usuwane przez serwer po terminie'),
-      findsOneWidget,
-    );
+    expect(find.text('Zachowuj historię na tym urządzeniu'), findsOneWidget);
   });
 }
