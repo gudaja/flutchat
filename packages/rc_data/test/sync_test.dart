@@ -252,8 +252,19 @@ void main() {
         h.server.edit('m00001', 'p0 po edycji');
         h.server.failAt['updatedMessages'] = {2: const RcNetworkException('x')};
         h.server.calls.clear();
+        // Ponowienie (trzecie wywołanie) czeka na bramkę, więc stan po nieudanej drugiej
+        // stronie sprawdzamy bez wyścigu z zegarem ściany ([SyncConfig.retryDelay]).
+        final retry = Completer<void>();
+        h.server.during = (method) {
+          if (method == 'updatedMessages' &&
+              h.server.count('updatedMessages') == 2) {
+            h.server.gates['updatedMessages'] = retry.future;
+          }
+        };
         h.realtime.connect();
-        await pumpEventQueue(times: 50);
+        while (h.server.count('updatedMessages') < 3) {
+          await pumpEventQueue();
+        }
 
         final from = '${first - 2000}';
         final updatedCalls = h.server.calls
@@ -263,6 +274,7 @@ void main() {
         // Po nieudanej drugiej stronie znacznik stoi w miejscu.
         expect((await h.roomSync('r1'))!.updatedCursor, first);
 
+        retry.complete();
         await h.idle();
         final retried = h.server.calls
             .where((c) => c == 'updatedMessages r1 $from')
