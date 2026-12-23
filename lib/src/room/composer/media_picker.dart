@@ -26,10 +26,13 @@ final class PlatformMediaPicker implements MediaPicker {
         : [?await FilePicker.pickFile(type: type)];
     return [
       for (final file in files)
-        StreamMediaSource(
-          file.name,
-          file.lengthSync() ?? await file.length() ?? 0,
-          file.readAsByteStream,
+        await _diskOr(
+          file.path,
+          () async => StreamMediaSource(
+            file.name,
+            file.lengthSync() ?? await file.length() ?? 0,
+            file.readAsByteStream,
+          ),
         ),
     ];
   }
@@ -83,10 +86,31 @@ final class StreamMediaSource implements MediaSource {
 Future<List<MediaSource>> droppedMediaSources(List<DropItem> items) async => [
   for (final item in items)
     if (item is! DropItemDirectory)
-      StreamMediaSource(
-        item.name,
-        await item.length(),
-        item.openRead,
+      await _diskOr(
+        item.path,
+        () async => StreamMediaSource(
+          item.name,
+          await item.length(),
+          item.openRead,
+          mimeType: item.mimeType,
+        ),
         mimeType: item.mimeType,
       ),
 ];
+
+/// Plik z dysku jako [DiskMediaSource]: przerwana zamknięciem aplikacji wysyłka wraca po
+/// restarcie. Bez ścieżki (web, `content://` na Androidzie) plik czytany strumieniem.
+Future<MediaSource> _diskOr(
+  String? path,
+  Future<MediaSource> Function() stream, {
+  String? mimeType,
+}) async {
+  if (kIsWeb || path == null || path.isEmpty || path.startsWith('content:')) {
+    return stream();
+  }
+  try {
+    return await fileMediaSource(path, mimeType: mimeType);
+  } on Exception {
+    return stream();
+  }
+}
