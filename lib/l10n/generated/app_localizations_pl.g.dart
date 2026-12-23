@@ -1678,6 +1678,10 @@ class AppLocalizationsPl extends AppLocalizations {
       'Tylko na tym urządzeniu: serwer usunął ją po terminie przechowywania';
 
   @override
+  String get messageTileKeptFiles =>
+      'Plik tylko na tym urządzeniu: serwer usunął go po terminie przechowywania';
+
+  @override
   String get messageTileUnread => 'Nieprzeczytane wiadomości';
 
   @override
@@ -4887,6 +4891,77 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get deviceHistoryClearConfirm => 'Usuń';
+
+  @override
+  String get deviceHistoryFiles => 'Pliki na tym urządzeniu';
+
+  @override
+  String get deviceHistoryFilesBody =>
+      'Kopie plików z wiadomości otwierają się także wtedy, gdy serwer już ich nie ma. Aplikacja pobiera je w tle, powoli i nie w sieci komórkowej. Pliki z pokoi szyfrowanych zostają na dysku zaszyfrowane.';
+
+  @override
+  String get deviceHistoryFilesMode => 'Kopie plików';
+
+  @override
+  String get deviceHistoryFilesOff => 'Wyłączone';
+
+  @override
+  String get deviceHistoryFilesImages => 'Tylko obrazy';
+
+  @override
+  String get deviceHistoryFilesAll => 'Wszystkie pliki';
+
+  @override
+  String get deviceHistoryFilesNeedsKeep =>
+      'Kopie powstają, gdy zachowywanie wiadomości jest włączone.';
+
+  @override
+  String get deviceHistoryFilesLimit => 'Miejsce na kopie';
+
+  @override
+  String get deviceHistoryFilesLimitBody =>
+      'Po przekroczeniu znikają kopie z najstarszych wiadomości.';
+
+  @override
+  String get deviceHistoryFilesFileLimit => 'Największy plik';
+
+  @override
+  String get deviceHistoryFilesNoLimit => 'Bez limitu';
+
+  @override
+  String deviceHistoryFilesUsage(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count kopii pliku zajmuje $size.',
+      many: '$count kopii plików zajmuje $size.',
+      few: '$count kopie plików zajmują $size.',
+      one: '$count kopia pliku zajmuje $size.',
+      zero: 'Kopii plików jeszcze nie ma.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deviceHistoryFilesCopying => 'Trwa kopiowanie plików.';
+
+  @override
+  String get deviceHistoryFilesMetered =>
+      'Czeka na sieć bez limitu danych, np. Wi-Fi.';
+
+  @override
+  String get deviceHistoryFilesClear => 'Usuń kopie plików';
+
+  @override
+  String get deviceHistoryFilesClearTitle => 'Usunąć kopie plików?';
+
+  @override
+  String get deviceHistoryFilesClearBody =>
+      'Kopie znikną z tego urządzenia, a kopiowanie zostanie wyłączone. Plików, których serwer już nie ma, nie da się potem otworzyć.';
+
+  @override
+  String get deviceHistoryFilesWeb =>
+      'W przeglądarce aplikacja nie trzyma kopii plików: nie ma trwałego miejsca na pliki. Obrazy, które już się wyświetliły, mogą jeszcze zostać w pamięci przeglądarki, dopóki jej nie wyczyści.';
 
   @override
   String get deviceHistoryWeb =>

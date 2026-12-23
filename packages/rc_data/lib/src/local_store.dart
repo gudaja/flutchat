@@ -16,6 +16,9 @@ abstract final class ArchiveKeys {
 
   /// Pobieranie wstrzymane (jest, gdy wstrzymane).
   static const paused = 'paused';
+
+  /// Ustawienia kopii plików (JSON `KeptFilesSettings`).
+  static const files = 'files';
   static String job(String rid) => 'job:$rid';
 }
 
@@ -96,6 +99,8 @@ Iterable<List<String>> _chunks(Iterable<String> ids, [int size = 500]) sync* {
 }
 
 String _encode(Object value) => jsonEncode(value);
+
+const _prunedKey = '"_prunedAttachments"';
 
 Json _decode(String json) => jsonDecode(json) as Json;
 
@@ -497,12 +502,20 @@ class LocalStore {
           continue;
         }
       }
-      final incoming =
+      var incoming =
           current != null &&
               current.delivery == DeliveryStatus.sent.index &&
               current.e2e == E2eMessageState.encrypted.index
           ? _keepDecrypted(message, decodeMessage(current))
           : message;
+      // Załączniki sprzed usunięcia plików zna tylko to urządzenie: zostają, a z serwera
+      // nie są przyjmowane.
+      final pruned = current != null && current.json.contains(_prunedKey)
+          ? decodeMessage(current).prunedAttachments
+          : null;
+      if (pruned != null || incoming.prunedAttachments != null) {
+        incoming = incoming.copyWith(prunedAttachments: pruned);
+      }
       final json = _encode(incoming.copyWith(delivery: DeliveryStatus.sent));
       final e2e = incoming.e2e?.index;
       if (current != null &&
@@ -1104,23 +1117,73 @@ class LocalStore {
   /// Serwer usunął pliki wiadomości (`deleteMessageBulk` z `filesOnly`): wiadomości zostają,
   /// pliki znikają, a załączniki plikowe zastępuje [replaceWith] (bez niego znikają), jak
   /// `removeFileAttachmentsByMessageIds` serwera i `modifyMessageOnFilesDelete` klienta web.
+  ///
+  /// Przy włączonym archiwum dawne załączniki zostają w [Message.prunedAttachments]:
+  /// aplikacja pokaże plik, jeśli ma jego kopię (ARC-03).
   Future<void> removeFiles(
     Iterable<String> ids,
     Attachment? replaceWith,
   ) async {
+    final keep = await _archiveEntry(ArchiveKeys.enabled);
     for (final id in ids) {
-      await patchMessage(
-        id,
-        (message) => message.copyWith(
+      await patchMessage(id, (message) {
+        final hadFiles = message.attachments.any((a) => a.type == 'file');
+        return message.copyWith(
           files: const [],
           attachments: [
             for (final attachment in message.attachments)
               if (attachment.type != 'file') attachment else ?replaceWith,
           ],
-        ),
-      );
+          prunedAttachments: keep && hadFiles
+              ? message.prunedAttachments ?? message.attachments
+              : message.prunedAttachments,
+        );
+      });
     }
   }
+
+  /// Wiadomości z plikami od najnowszej według indeksu szukania (jego `docid` rośnie
+  /// z czasem), więc strona nie przegląda całej bazy. Wiadomości jeszcze niezaindeksowane
+  /// dojdą po zbudowaniu indeksu.
+  Future<MessagesPage> messagesWithFiles({
+    String? next,
+    int limit = 100,
+  }) async {
+    final before = int.tryParse(next ?? '');
+    final rows = await db
+        .customSelect(
+          'SELECT m.*, d.docid AS doc FROM search_docs d '
+          'JOIN messages m ON m.id = d.message_id '
+          'WHERE d.flags & ? != 0 AND d.docid < ? '
+          'ORDER BY d.docid DESC LIMIT ?',
+          variables: [
+            const Variable(SearchFlags.file),
+            Variable(before ?? 1 << 62),
+            Variable(limit),
+          ],
+          readsFrom: {db.messages, db.searchDocs},
+        )
+        .get();
+    return MessagesPage([
+      for (final row in rows) decodeMessage(db.messages.map(row.data)),
+    ], next: rows.length < limit ? null : '${rows.last.read<int>('doc')}');
+  }
+
+  /// Które z [ids] mają znacznik usunięcia i nie ma ich w bazie (archiwum ich nie zachowało).
+  Future<Set<String>> deletedMessages(Set<String> ids) async => {
+    for (final chunk in _chunks(ids))
+      for (final row
+          in await db
+              .customSelect(
+                'SELECT t.id FROM tombstones t WHERE t.id IN '
+                '(${List.filled(chunk.length, '?').join(', ')}) '
+                'AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.id = t.id)',
+                variables: [for (final id in chunk) Variable(id)],
+                readsFrom: {db.tombstones, db.messages},
+              )
+              .get())
+        row.read<String>('id'),
+  };
 
   /// Zapomina odpowiedzi z serwera w wątkach bez okna (poza pokazanymi na kanale): nie są
   /// nigdzie widoczne, a otwarcie wątku pobiera je od nowa. Bez okna nic ich nie uzgadnia

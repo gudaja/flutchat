@@ -13,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:rc_core/rc_core.dart';
+import 'package:rc_rest/rc_rest.dart' show ServerMediaUrls;
 import 'package:rc_ui/rc_ui.dart';
 
 /// Stan odtwarzania pliku z wiadomości.
@@ -470,6 +471,10 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
     final session = media.session;
     if (kIsWeb) {
       return (urls.withCredentials(url, session), const <String, String>{});
+    }
+    // Kopia z archiwum (ARC-03): plik mógł już zniknąć z serwera.
+    if (media.kept?.path(ServerMediaUrls.cacheKey(url)) case final path?) {
+      return (Uri.file(path), const <String, String>{});
     }
     // Potrzebny tylko adres po przekierowaniach: przerwanie zamyka połączenie (samo
     // anulowanie subskrypcji treści w dio pobierałoby dalej cały plik).

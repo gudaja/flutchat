@@ -1660,6 +1660,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Only on this device: the server deleted it after the retention period';
 
   @override
+  String get messageTileKeptFiles =>
+      'File only on this device: the server deleted it after the retention period';
+
+  @override
   String get messageTileUnread => 'Unread messages';
 
   @override
@@ -4818,6 +4822,75 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deviceHistoryClearConfirm => 'Delete';
+
+  @override
+  String get deviceHistoryFiles => 'Files on this device';
+
+  @override
+  String get deviceHistoryFilesBody =>
+      'Copies of message files open even when the server no longer has them. The app downloads them in the background, slowly and not over mobile data. Files from encrypted rooms stay encrypted on disk.';
+
+  @override
+  String get deviceHistoryFilesMode => 'File copies';
+
+  @override
+  String get deviceHistoryFilesOff => 'Off';
+
+  @override
+  String get deviceHistoryFilesImages => 'Images only';
+
+  @override
+  String get deviceHistoryFilesAll => 'All files';
+
+  @override
+  String get deviceHistoryFilesNeedsKeep =>
+      'Copies are made while keeping messages is on.';
+
+  @override
+  String get deviceHistoryFilesLimit => 'Space for copies';
+
+  @override
+  String get deviceHistoryFilesLimitBody =>
+      'When it is exceeded, copies from the oldest messages are removed.';
+
+  @override
+  String get deviceHistoryFilesFileLimit => 'Largest file';
+
+  @override
+  String get deviceHistoryFilesNoLimit => 'No limit';
+
+  @override
+  String deviceHistoryFilesUsage(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count file copies take $size.',
+      one: '$count file copy takes $size.',
+      zero: 'No file copies yet.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deviceHistoryFilesCopying => 'Copying files.';
+
+  @override
+  String get deviceHistoryFilesMetered =>
+      'Waiting for a network without a data limit, such as Wi-Fi.';
+
+  @override
+  String get deviceHistoryFilesClear => 'Delete file copies';
+
+  @override
+  String get deviceHistoryFilesClearTitle => 'Delete file copies?';
+
+  @override
+  String get deviceHistoryFilesClearBody =>
+      'The copies will be removed from this device and copying will be turned off. Files the server no longer has can no longer be opened.';
+
+  @override
+  String get deviceHistoryFilesWeb =>
+      'In the browser the app does not keep file copies: it has no lasting place for files. Images already shown may stay in the browser cache until the browser clears it.';
 
   @override
   String get deviceHistoryWeb =>

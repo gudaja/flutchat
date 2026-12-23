@@ -172,6 +172,29 @@ class SyncedMessageArchive implements MessageArchive {
   });
 
   @override
+  Stream<KeptFilesSettings> watchFileSettings() => _rows().watch().map((rows) {
+    final value = rows
+        .where((r) => r.id == ArchiveKeys.files)
+        .firstOrNull
+        ?.value;
+    return value == null
+        ? const KeptFilesSettings()
+        : KeptFilesSettings.fromJson(jsonDecode(value) as Map<String, Object?>);
+  }).distinct();
+
+  @override
+  Future<void> setFileSettings(KeptFilesSettings settings) =>
+      guard(() => _put(ArchiveKeys.files, jsonEncode(settings.toJson())));
+
+  @override
+  Future<MessagesPage> messagesWithFiles({String? next, int limit = 100}) =>
+      guard(() => _store.messagesWithFiles(next: next, limit: limit));
+
+  @override
+  Future<Set<String>> deletedMessages(Set<String> ids) =>
+      guard(() => _store.deletedMessages(ids));
+
+  @override
   Stream<ArchiveDownloadProgress> watchDownload() async* {
     await _loaded;
     yield _progress;

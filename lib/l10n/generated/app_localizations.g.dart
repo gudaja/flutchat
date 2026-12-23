@@ -2765,6 +2765,12 @@ abstract class AppLocalizations {
   /// **'Tylko na tym urządzeniu: serwer usunął ją po terminie przechowywania'**
   String get messageTileArchived;
 
+  /// No description provided for @messageTileKeptFiles.
+  ///
+  /// In pl, this message translates to:
+  /// **'Plik tylko na tym urządzeniu: serwer usunął go po terminie przechowywania'**
+  String get messageTileKeptFiles;
+
   /// No description provided for @messageTileUnread.
   ///
   /// In pl, this message translates to:
@@ -8061,6 +8067,114 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'Usuń'**
   String get deviceHistoryClearConfirm;
+
+  /// No description provided for @deviceHistoryFiles.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pliki na tym urządzeniu'**
+  String get deviceHistoryFiles;
+
+  /// No description provided for @deviceHistoryFilesBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kopie plików z wiadomości otwierają się także wtedy, gdy serwer już ich nie ma. Aplikacja pobiera je w tle, powoli i nie w sieci komórkowej. Pliki z pokoi szyfrowanych zostają na dysku zaszyfrowane.'**
+  String get deviceHistoryFilesBody;
+
+  /// No description provided for @deviceHistoryFilesMode.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kopie plików'**
+  String get deviceHistoryFilesMode;
+
+  /// No description provided for @deviceHistoryFilesOff.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wyłączone'**
+  String get deviceHistoryFilesOff;
+
+  /// No description provided for @deviceHistoryFilesImages.
+  ///
+  /// In pl, this message translates to:
+  /// **'Tylko obrazy'**
+  String get deviceHistoryFilesImages;
+
+  /// No description provided for @deviceHistoryFilesAll.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wszystkie pliki'**
+  String get deviceHistoryFilesAll;
+
+  /// No description provided for @deviceHistoryFilesNeedsKeep.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kopie powstają, gdy zachowywanie wiadomości jest włączone.'**
+  String get deviceHistoryFilesNeedsKeep;
+
+  /// No description provided for @deviceHistoryFilesLimit.
+  ///
+  /// In pl, this message translates to:
+  /// **'Miejsce na kopie'**
+  String get deviceHistoryFilesLimit;
+
+  /// No description provided for @deviceHistoryFilesLimitBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Po przekroczeniu znikają kopie z najstarszych wiadomości.'**
+  String get deviceHistoryFilesLimitBody;
+
+  /// No description provided for @deviceHistoryFilesFileLimit.
+  ///
+  /// In pl, this message translates to:
+  /// **'Największy plik'**
+  String get deviceHistoryFilesFileLimit;
+
+  /// No description provided for @deviceHistoryFilesNoLimit.
+  ///
+  /// In pl, this message translates to:
+  /// **'Bez limitu'**
+  String get deviceHistoryFilesNoLimit;
+
+  /// No description provided for @deviceHistoryFilesUsage.
+  ///
+  /// In pl, this message translates to:
+  /// **'{count, plural, =0{Kopii plików jeszcze nie ma.} one{{count} kopia pliku zajmuje {size}.} few{{count} kopie plików zajmują {size}.} many{{count} kopii plików zajmuje {size}.} other{{count} kopii pliku zajmuje {size}.}}'**
+  String deviceHistoryFilesUsage(int count, String size);
+
+  /// No description provided for @deviceHistoryFilesCopying.
+  ///
+  /// In pl, this message translates to:
+  /// **'Trwa kopiowanie plików.'**
+  String get deviceHistoryFilesCopying;
+
+  /// No description provided for @deviceHistoryFilesMetered.
+  ///
+  /// In pl, this message translates to:
+  /// **'Czeka na sieć bez limitu danych, np. Wi-Fi.'**
+  String get deviceHistoryFilesMetered;
+
+  /// No description provided for @deviceHistoryFilesClear.
+  ///
+  /// In pl, this message translates to:
+  /// **'Usuń kopie plików'**
+  String get deviceHistoryFilesClear;
+
+  /// No description provided for @deviceHistoryFilesClearTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Usunąć kopie plików?'**
+  String get deviceHistoryFilesClearTitle;
+
+  /// No description provided for @deviceHistoryFilesClearBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kopie znikną z tego urządzenia, a kopiowanie zostanie wyłączone. Plików, których serwer już nie ma, nie da się potem otworzyć.'**
+  String get deviceHistoryFilesClearBody;
+
+  /// No description provided for @deviceHistoryFilesWeb.
+  ///
+  /// In pl, this message translates to:
+  /// **'W przeglądarce aplikacja nie trzyma kopii plików: nie ma trwałego miejsca na pliki. Obrazy, które już się wyświetliły, mogą jeszcze zostać w pamięci przeglądarki, dopóki jej nie wyczyści.'**
+  String get deviceHistoryFilesWeb;
 
   /// No description provided for @deviceHistoryWeb.
   ///

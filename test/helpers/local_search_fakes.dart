@@ -208,4 +208,48 @@ class FakeArchive implements MessageArchive {
 
   @override
   Future<LocalStorageUsage> usage() async => usageValue;
+
+  final _files = StreamController<KeptFilesSettings>.broadcast();
+  KeptFilesSettings files = const KeptFilesSettings();
+
+  @override
+  Stream<KeptFilesSettings> watchFileSettings() async* {
+    yield files;
+    yield* _files.stream;
+  }
+
+  @override
+  Future<void> setFileSettings(KeptFilesSettings settings) async {
+    calls.add(
+      'files ${settings.mode.name} ${settings.maxBytes} '
+      '${settings.maxFileBytes}',
+    );
+    if (error case final e?) {
+      error = null;
+      throw e;
+    }
+    files = settings;
+    _files.add(settings);
+  }
+
+  /// Wiadomości z plikami od najnowszej i usunięte ręcznie (dla kopii plików).
+  List<Message> withFiles = [];
+  Set<String> deleted = {};
+
+  @override
+  Future<MessagesPage> messagesWithFiles({
+    String? next,
+    int limit = 100,
+  }) async {
+    final start = int.tryParse(next ?? '') ?? 0;
+    final end = start + limit;
+    return MessagesPage(
+      withFiles.skip(start).take(limit).toList(),
+      next: end < withFiles.length ? '$end' : null,
+    );
+  }
+
+  @override
+  Future<Set<String>> deletedMessages(Set<String> ids) async =>
+      ids.intersection(deleted);
 }

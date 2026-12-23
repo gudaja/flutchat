@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/local_search/device_files_section.dart';
 import 'package:flutchat/src/local_search/device_history_cubit.dart';
 import 'package:flutchat/src/preferences/preference_fields.dart';
 import 'package:flutchat/src/profile/account_nav.dart';
@@ -47,18 +48,27 @@ class DeviceHistoryPage extends StatelessWidget {
     );
     final archive = account?.archive;
     if (archive == null) return const SizedBox.shrink();
+    final media = account!.media;
+    final kept = web ? null : media.kept;
     return BlocProvider(
       key: ObjectKey(account),
-      create: (_) => DeviceHistoryCubit(archive),
-      child: _HistoryView(web: web),
+      create: (_) => DeviceHistoryCubit(
+        archive,
+        kept: kept,
+        activity: media.keeper?.activity,
+      ),
+      child: _HistoryView(web: web, files: kept != null),
     );
   }
 }
 
 class _HistoryView extends StatelessWidget {
-  const _HistoryView({required this.web});
+  const _HistoryView({required this.web, required this.files});
 
   final bool web;
+
+  /// Kopie plików są możliwe (poza przeglądarką).
+  final bool files;
 
   @override
   Widget build(BuildContext context) {
@@ -139,6 +149,10 @@ class _HistoryView extends StatelessWidget {
         ),
         SizedBox(height: m.spacing(16)),
         const _Download(),
+        if (web || files) ...[
+          const AccountDivider(),
+          DeviceFilesSection(available: files),
+        ],
         const AccountDivider(),
         heading(l10n.deviceHistoryStorage),
         SizedBox(height: m.spacing(8)),

@@ -34,6 +34,98 @@ abstract interface class MessageArchive {
 
   /// Wiadomości konta na urządzeniu i miejsce zajęte przez jego bazę.
   Future<LocalStorageUsage> usage();
+
+  /// Ustawienia kopii plików (ARC-03): najpierw bieżące, potem zmiany. Kopie robi aplikacja
+  /// (pamięć plików konta); tu są tylko ustawienia i wiadomości z plikami.
+  Stream<KeptFilesSettings> watchFileSettings();
+
+  Future<void> setFileSettings(KeptFilesSettings settings);
+
+  /// Wiadomości z plikami do pobrania (także zachowane przez archiwum) od najnowszej.
+  /// [next] z poprzedniej strony daje starsze.
+  Future<MessagesPage> messagesWithFiles({String? next, int limit = 100});
+
+  /// Które z [ids] urządzenie zna jako usunięte (znacznik usunięcia bez wiadomości w bazie):
+  /// ich kopie plików trzeba usunąć.
+  Future<Set<String>> deletedMessages(Set<String> ids);
+}
+
+/// Strona wiadomości; [next] podany do kolejnego wywołania daje następną, null: koniec.
+final class MessagesPage {
+  const MessagesPage(this.messages, {this.next});
+
+  final List<Message> messages;
+  final String? next;
+}
+
+/// Które pliki z wiadomości trzymać na urządzeniu.
+enum KeptFilesMode { off, images, all }
+
+/// Ustawienia kopii plików. Null w limicie: bez limitu.
+final class KeptFilesSettings {
+  const KeptFilesSettings({
+    this.mode = KeptFilesMode.off,
+    this.maxBytes = defaultMaxBytes,
+    this.maxFileBytes = defaultMaxFileBytes,
+  });
+
+  /// Nieznane albo uszkodzone wartości dają domyślne.
+  factory KeptFilesSettings.fromJson(Map<String, Object?> json) {
+    int? limit(String key, int fallback) => switch (json[key]) {
+      final num n when n > 0 => n.toInt(),
+      null when json.containsKey(key) => null,
+      _ => fallback,
+    };
+    return KeptFilesSettings(
+      mode:
+          KeptFilesMode.values
+              .where((m) => m.name == json['mode'])
+              .firstOrNull ??
+          KeptFilesMode.off,
+      maxBytes: limit('maxBytes', defaultMaxBytes),
+      maxFileBytes: limit('maxFileBytes', defaultMaxFileBytes),
+    );
+  }
+
+  static const defaultMaxBytes = 2 * 1024 * 1024 * 1024;
+  static const defaultMaxFileBytes = 100 * 1024 * 1024;
+
+  final KeptFilesMode mode;
+
+  /// Wszystkie kopie razem; po przekroczeniu znikają kopie z najstarszych wiadomości.
+  final int? maxBytes;
+
+  /// Większych plików nie kopiuje.
+  final int? maxFileBytes;
+
+  KeptFilesSettings copyWith({
+    KeptFilesMode? mode,
+    int? Function()? maxBytes,
+    int? Function()? maxFileBytes,
+  }) => KeptFilesSettings(
+    mode: mode ?? this.mode,
+    maxBytes: maxBytes == null ? this.maxBytes : maxBytes(),
+    maxFileBytes: maxFileBytes == null ? this.maxFileBytes : maxFileBytes(),
+  );
+
+  Map<String, Object?> toJson() => {
+    'mode': mode.name,
+    'maxBytes': maxBytes,
+    'maxFileBytes': maxFileBytes,
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is KeptFilesSettings &&
+      other.mode == mode &&
+      other.maxBytes == maxBytes &&
+      other.maxFileBytes == maxFileBytes;
+
+  @override
+  int get hashCode => Object.hash(mode, maxBytes, maxFileBytes);
+
+  @override
+  String toString() => 'KeptFilesSettings($mode, $maxBytes, $maxFileBytes)';
 }
 
 /// Dane konta na urządzeniu.

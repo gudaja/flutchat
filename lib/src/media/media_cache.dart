@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:flutchat/src/media/kept_files.dart';
 import 'package:flutchat/src/media/media_cache_stub.dart'
     if (dart.library.io) 'package:flutchat/src/media/media_cache_io.dart'
     as platform;
@@ -31,8 +32,12 @@ abstract interface class MediaCache {
   /// Błąd zapisu nie trafia do wywołującego: pamięć podręczna jest tylko przyspieszeniem.
   Future<void> write(String key, CachedMedia media);
 
-  /// Usuwa wszystko (po wylogowaniu).
+  /// Usuwa wszystko (po wylogowaniu), także [kept].
   Future<void> wipe();
+
+  /// Kopie plików archiwum (ARC-03) w tej samej pamięci konta; null, gdy pamięć ich nie
+  /// obsługuje (web, pamięć w RAM).
+  KeptFiles? get kept;
 }
 
 /// Pamięć na dysku dla konta [accountKey]: osobny katalog konta w katalogu pamięci podręcznej
@@ -58,6 +63,9 @@ final class MemoryMediaCache implements MediaCache {
   final int maxBytes;
   final _entries = <String, CachedMedia>{};
   int _size = 0;
+
+  @override
+  KeptFiles? get kept => null;
 
   @override
   Future<CachedMedia?> read(String key) async {

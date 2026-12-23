@@ -5,6 +5,7 @@ import 'package:flutchat/src/e2ee/e2ee_cubit.dart';
 import 'package:flutchat/src/e2ee/e2ee_files.dart';
 import 'package:flutchat/src/e2ee/secure_e2e_key_store.dart';
 import 'package:flutchat/src/media/account_media.dart';
+import 'package:flutchat/src/media/metered_network.dart';
 import 'package:flutchat/src/session/account.dart';
 import 'package:flutchat/src/session/browser_database.dart';
 import 'package:flutchat/src/storage/account_database.dart';
@@ -195,6 +196,9 @@ Future<Account> openAccount(
       settings: () => data.settings,
       connection: live.statusChanges,
       pendingUploads: data,
+      archive: data.archive,
+      metered: meteredNetwork(),
+      changes: data.search.watchChanges(),
       encryption: client == null
           ? null
           : E2eUploadEncryption(

@@ -356,6 +356,9 @@ class FakeAccounts {
   /// Pliki i awatary serwera (wspólne dla kont).
   final media = FakeMediaClient();
 
+  /// Pamięć plików nowych kont; null: w RAM bez kopii archiwum.
+  MediaCache? mediaCache;
+
   /// Dodatkowe odpowiedzi klienta REST nowego konta (np. `useInvite`), zanim konto ruszy.
   void Function(MockRestApi api)? stubApi;
 
@@ -390,6 +393,7 @@ class FakeAccounts {
       realtime: realtime,
       data: data,
       mediaClient: media,
+      mediaCache: mediaCache,
       log: data.calls,
       openE2ee: e2ee,
       onClose: () async {
