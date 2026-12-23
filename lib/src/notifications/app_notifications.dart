@@ -52,8 +52,14 @@ class AppNotifications {
   /// Zmiana statusu z menu zasobnika; ustawia ją bieżące konto.
   void Function(UserPresence presence)? onStatusSelected;
 
-  void setTexts(NotificationTexts value) {
-    if (texts.value == value) return;
+  AppLocalizations? _l10n;
+
+  /// Napisy w języku [l10n]. Woła ją każda budowa aplikacji, więc zmiana (i przerysowanie
+  /// zasobnika) jest tylko przy innym języku.
+  void setLanguage(AppLocalizations l10n) {
+    if (identical(l10n, _l10n)) return;
+    _l10n = l10n;
+    final value = notificationTexts(l10n);
     texts.value = value;
     shell?.update(texts: value);
   }

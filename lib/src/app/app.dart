@@ -11,7 +11,6 @@ import 'package:flutchat/src/session/account.dart';
 import 'package:flutchat/src/session/session_cubit.dart';
 import 'package:flutchat/src/settings/settings_cubit.dart';
 import 'package:flutchat/src/storage/settings_store.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -124,26 +123,18 @@ class _FlutchatAppState extends State<FlutchatApp> {
               previous.themeMode != current.themeMode ||
               previous.languageCode != current.languageCode ||
               previous.fontScale != current.fontScale,
-          builder: (context, settings) => ValueListenableBuilder(
-            valueListenable:
-                widget.dependencies.notifications?.badges ?? const _NoUnread(),
-            builder: (context, unread, _) => _app(context, settings, unread),
-          ),
+          builder: _app,
         ),
       ),
     ),
   );
 
-  Widget _app(
-    BuildContext context,
-    AppSettings settings,
-    UnreadSummary unread,
-  ) {
+  Widget _app(BuildContext context, AppSettings settings) {
     final themes = themesFor(settings.themeMode, fontScale: settings.fontScale);
     final language = settings.languageCode;
     final deps = widget.dependencies;
     return MaterialApp.router(
-      onGenerateTitle: (context) => unreadTitle(context.l10n.appTitle, unread),
+      onGenerateTitle: (context) => context.l10n.appTitle,
       theme: themes.theme,
       darkTheme: themes.darkTheme,
       highContrastTheme: themes.highContrastTheme,
@@ -161,8 +152,8 @@ class _FlutchatAppState extends State<FlutchatApp> {
       builder: (context, child) {
         final media = MediaQuery.of(context);
         final notifications = deps.notifications;
-        notifications?.setTexts(notificationTexts(context.l10n));
-        return MediaQuery(
+        notifications?.setLanguage(context.l10n);
+        final app = MediaQuery(
           data: media.copyWith(
             textScaler: scaledTextScaler(media.textScaler, settings.fontScale),
           ),
@@ -186,21 +177,19 @@ class _FlutchatAppState extends State<FlutchatApp> {
             },
           ),
         );
+        if (notifications == null) return app;
+        // Licznik w tytule tylko tutaj: przebudowa całej aplikacji przy każdej nowej
+        // wiadomości tworzyłaby motyw od nowa, a z nim wszystkie widoki.
+        return ValueListenableBuilder(
+          valueListenable: notifications.badges,
+          builder: (context, unread, child) => Title(
+            title: unreadTitle(context.l10n.appTitle, unread),
+            color: Theme.of(context).primaryColor,
+            child: child!,
+          ),
+          child: app,
+        );
       },
     );
   }
-}
-
-/// Licznik bez powiadomień (zawsze pusty).
-class _NoUnread extends ValueListenable<UnreadSummary> {
-  const _NoUnread();
-
-  @override
-  UnreadSummary get value => UnreadSummary.none;
-
-  @override
-  void addListener(VoidCallback listener) {}
-
-  @override
-  void removeListener(VoidCallback listener) {}
 }
