@@ -203,6 +203,39 @@ void main() {
       },
     );
 
+    test('lista jeszcze niewczytana: nieznana komenda idzie do serwera, nie jako tekst', () async {
+      // Komendy aplikacji klient zna dopiero z commands.list. Zanim lista przyjdzie (albo
+      // gdy się nie udała), `/poll …` nie może trafić do pokoju jako zwykła wiadomość ani
+      // dostać fałszywego „Brak komendy”: rozstrzyga serwer.
+      api.listError = const RcNetworkException('offline');
+      final c = cubit(allowUnrecognized: true);
+      await c.load();
+      expect(c.state.status, CommandsListStatus.failed);
+      expect(await c.submit('/poll czy tak?'), const CommandHandled());
+      expect(api.runs.single.command, 'poll');
+      expect(c.state.ephemeral, isEmpty);
+    });
+
+    test(
+      'lista niewczytana, serwer nie zna komendy: tekst albo „Brak komendy”',
+      () async {
+        api.runError = const RcApiException(
+          'commands.run: HTTP 400: ${CommandErrorMessages.notFound}',
+          statusCode: 400,
+        );
+        final asText = cubit(allowUnrecognized: true);
+        expect(await asText.submit('/nie-ma x'), const CommandNotHandled());
+        expect(asText.state.ephemeral, isEmpty);
+        final notice = cubit();
+        expect(await notice.submit('/nie-ma x'), const CommandHandled());
+        expect(
+          notice.state.ephemeral.single.text,
+          const CommandTexts('en')
+              .translate(CommandTextKeys.noSuchCommand, {'command': 'nie-ma'}),
+        );
+      },
+    );
+
     test('brak uprawnienia: komunikat, bez wysyłki', () async {
       final c = cubit(hasPermission: (_) => false);
       expect(await c.submit('/topic x'), const CommandHandled());

@@ -397,13 +397,20 @@ class CommandsCubit extends Cubit<CommandsState> {
     if (!state.enabled || _closing) return const CommandNotHandled();
     final input = parseSlashCommand(closeUnclosedCodeBlock(text.trim()));
     if (input == null) return const CommandNotHandled();
-    final command = _find(input.command);
-    if (command == null && allowUnrecognized) return const CommandNotHandled();
+    // Zanim lista komend przyjdzie (albo gdy się nie udała), klient zna tylko wbudowane:
+    // nieznaną nazwę rozstrzyga wtedy serwer, żeby komenda aplikacji nie poszła do pokoju jako
+    // tekst ani nie dostała fałszywego „Brak komendy”.
+    final known = _find(input.command);
+    final listReady = state.status == CommandsListStatus.ready;
+    if (known == null && listReady && allowUnrecognized) {
+      return const CommandNotHandled();
+    }
     _clearInput();
-    if (command == null) {
+    if (known == null && listReady) {
       _notice(CommandTextKeys.noSuchCommand, input.command);
       return const CommandHandled();
     }
+    final command = known ?? SlashCommand(command: input.command);
     if (!_allowed(command)) {
       _notice(CommandTextKeys.noPermission, command.command);
       return const CommandHandled();
@@ -436,6 +443,13 @@ class CommandsCubit extends Cubit<CommandsState> {
           error.code == 'error-user-already-in-room') {
         if (app) emit(state.copyWith(running: false));
         return CommandClientAction(clientCommandAction('open', input.params)!);
+      }
+      if (known == null &&
+          error is RcApiException &&
+          error.message.contains(CommandErrorMessages.notFound)) {
+        if (allowUnrecognized) return const CommandNotHandled();
+        _notice(CommandTextKeys.noSuchCommand, input.command);
+        return const CommandHandled();
       }
       // Przy błędzie sieci serwer mógł komendę wykonać (odpowiedź nie dotarła), a komendy nie
       // są idempotentne: użytkownik musi wiedzieć, że wynik jest niepewny.
