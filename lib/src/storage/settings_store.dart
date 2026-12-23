@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutchat/src/settings/media_auto_download.dart';
 import 'package:flutter/foundation.dart';
 import 'package:rc_ui/rc_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -28,6 +29,7 @@ final class AppSettings {
     this.serverThemes = const {},
     this.customThemes = const [],
     this.customTheme,
+    this.mediaAutoDownload = const MediaAutoDownloadSettings(),
   });
 
   final AppThemeMode themeMode;
@@ -37,6 +39,9 @@ final class AppSettings {
 
   /// Wybrany motyw własny (id z [customThemes]); null albo nieznany: [themeMode].
   final String? customTheme;
+
+  /// Pobieranie multimediów z wiadomości bez dotknięcia (MED-11).
+  final MediaAutoDownloadSettings mediaAutoDownload;
 
   /// Wybrany motyw własny, jeśli istnieje.
   RcCustomTheme? get activeCustomTheme {
@@ -88,6 +93,7 @@ final class AppSettings {
     Map<String, AppThemeMode>? serverThemes,
     List<RcCustomTheme>? customThemes,
     String? Function()? customTheme,
+    MediaAutoDownloadSettings? mediaAutoDownload,
   }) => AppSettings(
     themeMode: themeMode ?? this.themeMode,
     languageCode: languageCode == null ? this.languageCode : languageCode(),
@@ -99,6 +105,7 @@ final class AppSettings {
     serverThemes: serverThemes ?? this.serverThemes,
     customThemes: customThemes ?? this.customThemes,
     customTheme: customTheme == null ? this.customTheme : customTheme(),
+    mediaAutoDownload: mediaAutoDownload ?? this.mediaAutoDownload,
   );
 
   @override
@@ -113,7 +120,8 @@ final class AppSettings {
       setEquals(other.mutedAccounts, mutedAccounts) &&
       mapEquals(other.serverThemes, serverThemes) &&
       listEquals(other.customThemes, customThemes) &&
-      other.customTheme == customTheme;
+      other.customTheme == customTheme &&
+      other.mediaAutoDownload == mediaAutoDownload;
 
   @override
   int get hashCode => Object.hash(
@@ -127,13 +135,15 @@ final class AppSettings {
     Object.hashAllUnordered(serverThemes.entries.map((e) => (e.key, e.value))),
     Object.hashAll(customThemes),
     customTheme,
+    mediaAutoDownload,
   );
 
   @override
   String toString() =>
       'AppSettings($themeMode, $languageCode, $lastServer, $lastAccount, '
       '$fontScale, order: ${accountOrder.length}, muted: ${mutedAccounts.length}, '
-      'serverThemes: $serverThemes, custom: ${customThemes.length} $customTheme)';
+      'serverThemes: $serverThemes, custom: ${customThemes.length} $customTheme, '
+      '$mediaAutoDownload)';
 }
 
 /// Klucz serwera dla motywu (WYG-24): adres bez końcowego `/`.
@@ -162,6 +172,8 @@ final class SettingsStore {
   static const _supportNoticeKey = 'ostrzezenie_wersji.';
   static const _customThemesKey = 'motywy_wlasne';
   static const _customThemeKey = 'motyw_wlasny';
+  static const _mediaModeKey = 'media_automatycznie';
+  static const _mediaLimitKey = 'media_limit';
 
   final SharedPreferences _prefs;
 
@@ -190,6 +202,15 @@ final class SettingsStore {
       },
       customThemes: List.unmodifiable(_customThemes()),
       customTheme: _string(_customThemeKey),
+      mediaAutoDownload: MediaAutoDownloadSettings(
+        mode:
+            MediaAutoDownloadMode.values.asNameMap()[_string(_mediaModeKey)] ??
+            MediaAutoDownloadMode.always,
+        maxBytes: switch (_prefs.get(_mediaLimitKey)) {
+          final int bytes when bytes > 0 => bytes,
+          _ => null,
+        },
+      ),
     );
   }
 
@@ -244,6 +265,11 @@ final class SettingsStore {
           jsonEncode({'id': theme.id, ...theme.toJson()}),
       ]),
       _set(_customThemeKey, settings.customTheme),
+      _prefs.setString(_mediaModeKey, settings.mediaAutoDownload.mode.name),
+      switch (settings.mediaAutoDownload.maxBytes) {
+        final bytes? => _prefs.setInt(_mediaLimitKey, bytes),
+        null => _prefs.remove(_mediaLimitKey),
+      },
     ]);
   }
 

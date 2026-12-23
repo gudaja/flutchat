@@ -1,3 +1,4 @@
+import 'package:flutchat/src/settings/media_auto_download.dart';
 import 'package:flutchat/src/storage/settings_store.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:rc_ui/rc_ui.dart';
@@ -78,6 +79,10 @@ class SettingsCubit extends Cubit<AppSettings> {
   /// Wybór motywu własnego; null: motyw wbudowany z [AppSettings.themeMode].
   Future<void> selectCustomTheme(String? id) =>
       _update(state.copyWith(customTheme: () => id));
+
+  /// Pobieranie multimediów bez dotknięcia (MED-11).
+  Future<void> setMediaAutoDownload(MediaAutoDownloadSettings settings) =>
+      _update(state.copyWith(mediaAutoDownload: settings));
 
   /// Zapomina konto: kolejność i wyciszenie (po wylogowaniu).
   Future<void> forgetAccount(String accountKey) => _update(

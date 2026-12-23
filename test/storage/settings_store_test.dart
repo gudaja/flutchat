@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutchat/src/settings/media_auto_download.dart';
 import 'package:flutchat/src/storage/settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -191,6 +192,45 @@ void main() {
       expect(settings.customThemeFor(Uri.parse('https://a.pl')), isNull);
       expect(settings.customThemeFor(Uri.parse('https://b.pl')), dark);
       expect(settings.customThemeFor(null), dark);
+    });
+  });
+
+  group('pobieranie multimediów (MED-11)', () {
+    test('domyślnie zawsze i bez limitu', () async {
+      final store = await storeWith({});
+
+      expect(store.read().mediaAutoDownload, const MediaAutoDownloadSettings());
+      expect(store.read().mediaAutoDownload.mode, MediaAutoDownloadMode.always);
+      expect(store.read().mediaAutoDownload.maxBytes, isNull);
+    });
+
+    test('tryb i limit przetrwają zapis, brak limitu usuwa wpis', () async {
+      final store = await storeWith({});
+      for (final mode in MediaAutoDownloadMode.values) {
+        final media = MediaAutoDownloadSettings(mode: mode, maxBytes: 5 << 20);
+        await store.write(AppSettings(mediaAutoDownload: media));
+        expect(
+          SettingsStore(await SharedPreferences.getInstance()).read(),
+          AppSettings(mediaAutoDownload: media),
+        );
+      }
+
+      await store.write(const AppSettings());
+
+      expect(store.read(), const AppSettings());
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.get('media_limit'), isNull);
+    });
+
+    test('nieznane i uszkodzone wartości dają domyślne', () async {
+      final store = await storeWith({
+        'media_automatycznie': 'czasem',
+        'media_limit': -5,
+      });
+      expect(store.read().mediaAutoDownload, const MediaAutoDownloadSettings());
+
+      final other = await storeWith({'media_limit': 'duzo'});
+      expect(other.read().mediaAutoDownload, const MediaAutoDownloadSettings());
     });
   });
 }
