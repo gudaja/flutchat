@@ -268,7 +268,10 @@ void main() {
       await pump(tester, size: _narrow, profile: RcInputProfile.touch);
       final header = find.byType(RcRoomHeader);
       expect(
-        find.descendant(of: header, matching: find.byIcon(RcIcons.arrowBack)),
+        find.descendant(
+          of: header,
+          matching: find.byIcon(RcDirectionalIcons.arrowBack),
+        ),
         findsNothing,
       );
       expect(

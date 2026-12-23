@@ -92,6 +92,7 @@ Future<Uint8List> renderTrayIcon(
             height: 1,
           ),
         ),
+        // rc-kierunek-ok: liczba w obrazku ikony zasobnika, nie układ okna
         textDirection: TextDirection.ltr,
       )..layout();
       painter.paint(

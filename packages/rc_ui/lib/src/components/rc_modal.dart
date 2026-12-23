@@ -60,12 +60,7 @@ class RcModal extends StatelessWidget {
     final footer = actions.isEmpty
         ? null
         : Padding(
-            padding: EdgeInsets.fromLTRB(
-              pad.left,
-              m.modalHeaderGap,
-              pad.right,
-              0,
-            ),
+            padding: pad.copyWith(top: m.modalHeaderGap, bottom: 0),
             // Wrap zamiast Row: długie etykiety na wąskim ekranie przechodzą
             // do następnej linii zamiast wychodzić poza okno.
             child: Wrap(
@@ -219,11 +214,9 @@ class _ModalContentState extends State<_ModalContent> {
                     .copyWith(scrollbars: false),
                 child: SingleChildScrollView(
                   controller: _controller,
-                  padding: EdgeInsets.fromLTRB(
-                    pad.left,
-                    header == null ? pad.top : 0,
-                    pad.right,
-                    0,
+                  padding: pad.copyWith(
+                    top: header == null ? pad.top : 0,
+                    bottom: 0,
                   ),
                   child: header != null
                       ? body
@@ -247,12 +240,7 @@ class _ModalContentState extends State<_ModalContent> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
-                padding: EdgeInsets.fromLTRB(
-                  pad.left,
-                  pad.top,
-                  pad.right,
-                  m.modalHeaderGap,
-                ),
+                padding: pad.copyWith(bottom: m.modalHeaderGap),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,

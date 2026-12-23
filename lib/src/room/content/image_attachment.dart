@@ -18,8 +18,8 @@ abstract final class _Icons {
   static const failed = RcIcons.warning;
   static const file = RcIcons.fileGeneric;
   static const close = RcIcons.cross;
-  static const previous = RcIcons.chevronLeftBig;
-  static const next = RcIcons.chevronRightBig;
+  static const previous = RcDirectionalIcons.chevronLeftBig;
+  static const next = RcDirectionalIcons.chevronRightBig;
 }
 
 /// Najmniejsza gęstość pikseli, w jakiej dekodujemy miniatury: obraz zostaje ostry także

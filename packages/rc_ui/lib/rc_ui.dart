@@ -54,6 +54,7 @@ export 'package:rc_ui/src/theme/rc_builtin_themes.dart';
 export 'package:rc_ui/src/theme/rc_button_colors.dart';
 export 'package:rc_ui/src/theme/rc_code_colors.dart';
 export 'package:rc_ui/src/theme/rc_component_colors.dart';
+export 'package:rc_ui/src/theme/rc_directional_icons.dart';
 export 'package:rc_ui/src/theme/rc_metrics.dart';
 export 'package:rc_ui/src/theme/rc_nav_theme.dart';
 export 'package:rc_ui/src/theme/rc_shadows.dart';

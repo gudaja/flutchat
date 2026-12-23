@@ -1046,6 +1046,8 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
         alignment: AlignmentDirectional.topStart,
         child: CompositedTransformFollower(
           link: _link,
+          // Warstwa ma szerokość pola, więc lewy róg to też prawy.
+          // rc-kierunek-ok: CompositedTransformFollower przyjmuje tylko Alignment
           followerAnchor: Alignment.bottomLeft,
           offset: Offset(0, -m.spacing(4)),
           child: SizedBox(

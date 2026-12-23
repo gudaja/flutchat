@@ -74,7 +74,7 @@ void main() {
     await tester.tap(find.byType(RcRoomGroupHeader));
     await tester.pump();
     expect(expanded, isFalse);
-    expect(find.byIcon(RcIcons.chevronRight), findsOneWidget);
+    expect(find.byIcon(RcDirectionalIcons.chevronRight), findsOneWidget);
     data = tester.getSemantics(find.text('Kanały')).parent!.getSemanticsData();
     expect(data.flagsCollection.isExpanded, Tristate.isFalse);
 

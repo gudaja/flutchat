@@ -5,7 +5,7 @@ import 'package:rc_ui/rc_ui.dart';
 // Ikony w jednym miejscu: później może je zastąpić font ikon Rocket.Chat.
 abstract final class _Icons {
   static const expanded = RcIcons.chevronDown;
-  static const collapsed = RcIcons.chevronLeft;
+  static const collapsed = RcDirectionalIcons.chevronLeft;
 }
 
 /// Załącznik albo podgląd z wierszem tytułu i przyciskiem zwijania (`MessageCollapsible`

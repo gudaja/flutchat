@@ -372,7 +372,10 @@ final class _BlockBuilder {
                 ctx,
                 align: switch (cells[i].align ?? _headerAlign(table, i)) {
                   MdTableAlign.center => TextAlign.center,
+                  // Jawne `:--`/`--:` jak `align` w HTML oryginału: strona ekranu.
+                  // rc-kierunek-ok: jawne wyrównanie kolumny z treści
                   MdTableAlign.right => TextAlign.right,
+                  // rc-kierunek-ok: jawne wyrównanie kolumny z treści
                   MdTableAlign.left => TextAlign.left,
                   // Bez wyrównania w treści: od początku tekstu, także w RTL.
                   null => TextAlign.start,

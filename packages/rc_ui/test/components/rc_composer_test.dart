@@ -459,7 +459,7 @@ void main() {
       tester,
     ) async {
       final h = await _pump(tester);
-      Icon send() => tester.widget<Icon>(find.byIcon(RcIcons.send));
+      Icon send() => tester.widget<Icon>(find.byIcon(RcDirectionalIcons.send));
       const p = rcPaletteLight;
       expect(send().color, p.secondary.fontDisabled);
       h.controller.text = 'x';
@@ -468,7 +468,7 @@ void main() {
       final box = tester.widget<Container>(
         find
             .ancestor(
-              of: find.byIcon(RcIcons.send),
+              of: find.byIcon(RcDirectionalIcons.send),
               matching: find.byType(Container),
             )
             .first,

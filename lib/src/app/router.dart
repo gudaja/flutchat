@@ -285,7 +285,7 @@ class _EntryWithCancel extends StatelessWidget {
                   child: RcTooltip(
                     message: label,
                     child: RcIconButton(
-                      icon: RcIcons.arrowBack,
+                      icon: RcDirectionalIcons.arrowBack,
                       semanticLabel: label,
                       onPressed: onCancel,
                     ),

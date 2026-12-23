@@ -235,5 +235,30 @@ void main() {
         }
       }
     });
+
+    testWidgets('nagłówek grupy: zwinięta strzałka wskazuje koniec wiersza', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        rcApp(
+          RcThemes.light(),
+          nav: true,
+          _dir(
+            _rtl,
+            RcRoomGroupHeader(
+              title: 'Kanały',
+              expanded: false,
+              onToggle: () {},
+            ),
+          ),
+        ),
+      );
+      final icon = find.byIcon(RcDirectionalIcons.chevronRight);
+      expect(icon, findsOneWidget);
+      expect(
+        find.descendant(of: icon, matching: find.byType(Transform)),
+        findsOneWidget,
+      );
+    });
   });
 }

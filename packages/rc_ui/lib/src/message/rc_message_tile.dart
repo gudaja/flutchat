@@ -584,6 +584,7 @@ class _RcMessageTileState extends State<RcMessageTile> {
       Offset(info.childSize.width, 0),
     );
     final inset = m.spacing(20);
+    // rc-kierunek-ok: współrzędne nakładki; strona wybrana wprost z kierunku
     return Positioned(
       top: start.dy - m.spacing(24),
       left: rtl ? start.dx + inset : null,

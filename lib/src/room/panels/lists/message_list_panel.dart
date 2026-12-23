@@ -113,7 +113,11 @@ class ListMessageTile extends StatelessWidget {
       toLocal: scope.toLocal,
     );
     final all = <ListMessageAction>[
-      (icon: RcIcons.jumpToMessage, label: l10n.messageListJumpTo, run: onJump),
+      (
+        icon: RcDirectionalIcons.jumpToMessage,
+        label: l10n.messageListJumpTo,
+        run: onJump,
+      ),
       ...actions,
     ];
     return RcMessageTile(

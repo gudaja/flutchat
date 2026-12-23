@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rc_ui/src/components/nav/rc_inset_focus_ring.dart';
 import 'package:rc_ui/src/components/rc_tap_target.dart';
 import 'package:rc_ui/src/theme/generated/rc_icons.g.dart';
+import 'package:rc_ui/src/theme/rc_directional_icons.dart';
 import 'package:rc_ui/src/theme/rc_metrics.dart';
 import 'package:rc_ui/src/theme/rc_nav_theme.dart';
 import 'package:rc_ui/src/theme/rc_typography.dart';
@@ -50,7 +51,6 @@ class RcRoomGroupHeader extends StatelessWidget {
     final nav = RcNavTheme.of(context);
     final m = RcMetrics.of(context);
     final color = nav.colors.fontHint;
-    final rtl = Directionality.of(context) == TextDirection.rtl;
     final background = state.pressed
         ? nav.surfaceSelected
         : state.hovered
@@ -85,9 +85,7 @@ class RcRoomGroupHeader extends StatelessWidget {
               Icon(
                 expanded
                     ? RcIcons.chevronDown
-                    : rtl
-                    ? RcIcons.chevronLeft
-                    : RcIcons.chevronRight,
+                    : RcDirectionalIcons.chevronRight,
                 size: m.iconSizeSmall,
                 color: color,
               ),

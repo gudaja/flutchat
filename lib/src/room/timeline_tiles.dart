@@ -406,7 +406,7 @@ class _IgnoredBody extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
-                RcIcons.chevronRight,
+                RcDirectionalIcons.chevronRight,
                 size: m.iconSizeSmall,
                 color: c.fontHint,
               ),
