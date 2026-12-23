@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutchat/src/app/routes.dart';
+import 'package:flutchat/src/first_sync/first_sync_gate.dart';
 import 'package:flutchat/src/room/panels/room_panels.dart';
 import 'package:flutchat/src/session/account.dart';
 import 'package:flutter/foundation.dart';
@@ -11,8 +12,9 @@ import 'package:rc_core/rc_core.dart';
 /// (`rocketchat://room?path=…`, SYS-04).
 enum RoomLinkKind { channel, group, direct, live }
 
-/// Najdłużej czekamy na listę pokoi konta przy linku z nazwą pokoju.
-const roomListWait = Duration(seconds: 10);
+/// Najdłużej czekamy na listę pokoi konta przy linku z nazwą pokoju. Lista przychodzi dopiero
+/// po pierwszej synchronizacji, więc tyle, ile czeka na nią lista pokoi ([firstSyncTimeout]).
+const roomListWait = firstSyncTimeout;
 
 /// `rid` pokoju z linku `<kind>/<name>`; null, gdy konto go nie ma.
 ///

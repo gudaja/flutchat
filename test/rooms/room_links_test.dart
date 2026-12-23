@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutchat/src/first_sync/first_sync_gate.dart';
 import 'package:flutchat/src/rooms/room_links.dart';
 import 'package:flutchat/src/session/account.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,9 +14,12 @@ class _Rooms extends FakeRoomRepository {
   final opened = <List<String>>[];
   Exception? openError;
 
+  /// Lista, która przyjdzie później (pierwsza synchronizacja).
+  Stream<List<RoomEntry>>? later;
+
   @override
   Stream<List<RoomEntry>> watchRooms() =>
-      hang ? const Stream.empty() : super.watchRooms();
+      later ?? (hang ? const Stream.empty() : super.watchRooms());
 
   @override
   Future<String> openDirectMessage(List<String> usernames) async {
@@ -113,6 +117,29 @@ void main() {
         ),
         'dm',
       );
+    });
+
+    testWidgets('czeka na pierwszą synchronizację tyle co bramka listy pokoi', (
+      tester,
+    ) async {
+      // Link z zimnego startu wykonuje się zaraz po zalogowaniu, a lista pokoi przychodzi
+      // dopiero po pierwszej synchronizacji (duże konto, wolny serwer).
+      final late = StreamController<List<RoomEntry>>();
+      addTearDown(late.close);
+      rooms.later = late.stream;
+      String? found;
+      var done = false;
+      unawaited(
+        findLinkedRoom(account, RoomLinkKind.channel, 'ogolny').then((rid) {
+          found = rid;
+          done = true;
+        }),
+      );
+      await tester.pump(firstSyncTimeout - const Duration(seconds: 5));
+      expect(done, isFalse);
+      late.add(rooms.current);
+      await tester.pump();
+      expect(found, 'rC');
     });
 
     test('pusta nazwa i nieznany pokój', () async {
