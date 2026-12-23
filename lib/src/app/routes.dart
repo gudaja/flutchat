@@ -42,6 +42,9 @@ abstract final class Routes {
   static const security = '/konto/bezpieczenstwo';
   static const deviceHistory = '/konto/historia';
 
+  /// „O programie”: wersja, serwer i licencje (PUB-06).
+  static const about = '/konto/o-programie';
+
   /// Linki do pokoi jak w kliencie web (SYS-06).
   static const channelLinkPattern = '/channel/:name';
   static const groupLinkPattern = '/group/:name';

@@ -1,0 +1,143 @@
+// PUB-06: każdy zasób z repozytorium, który trafia do programu, ma wpis o licencji
+// z jej treścią (`bundledResources`). Nowy font, ikona albo plik danych bez wpisu
+// zatrzymuje ten test.
+import 'dart:io';
+
+import 'package:flutchat/src/about/bundled_resources.dart';
+import 'package:flutchat/src/app/licenses.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// Pliki z treścią licencji i opisy pochodzenia: same nie potrzebują wpisu.
+bool _isLicenseText(String path) {
+  final name = path.split('/').last;
+  return name.startsWith('LICENSE') ||
+      name == 'README.md' ||
+      name == 'SHA256SUMS';
+}
+
+/// Pliki web napisane w projekcie (strona startowa i manifest), nie zasoby z zewnątrz.
+const _projectWebFiles = {'web/index.html', 'web/manifest.json'};
+
+List<String> _filesUnder(String dir) {
+  final root = Directory(dir);
+  if (!root.existsSync()) return const [];
+  return [
+    for (final entity in root.listSync(recursive: true))
+      if (entity is File) entity.path.replaceAll(r'\', '/'),
+  ]..sort();
+}
+
+/// Zasoby i fonty z sekcji `flutter:` pliku [pubspec] pakietu w katalogu [dir].
+List<String> _declaredAssets(String dir) {
+  final pubspec = File('$dir/pubspec.yaml');
+  if (!pubspec.existsSync()) return const [];
+  final lines = pubspec.readAsLinesSync();
+  final start = lines.indexWhere((line) => line == 'flutter:');
+  if (start < 0) return const [];
+  final prefix = dir == '.' ? '' : '$dir/';
+  final paths = <String>[];
+  for (final line in lines.skip(start + 1)) {
+    if (line.isNotEmpty && !line.startsWith(' ') && !line.startsWith('#')) {
+      break;
+    }
+    final font = RegExp(r'^\s+- asset:\s*(\S+)\s*$').firstMatch(line);
+    final asset = RegExp(r'^\s+-\s+([^\s:#]+)\s*$').firstMatch(line);
+    final path = font?.group(1) ?? asset?.group(1);
+    if (path == null) continue;
+    // Zasoby innego pakietu (`packages/<pakiet>/…`) leżą w jego `lib/`.
+    final local = path.startsWith('packages/') && dir == '.'
+        ? path.replaceFirstMapped(
+            RegExp(r'^packages/([^/]+)/'),
+            (m) => 'packages/${m[1]}/lib/',
+          )
+        : '$prefix$path';
+    paths.addAll(local.endsWith('/') ? _filesUnder(local) : [local]);
+  }
+  return paths;
+}
+
+/// Wszystkie zasoby dołączane do programu: zadeklarowane w pakietach, katalog `assets/`,
+/// pliki web i ikony platform.
+List<String> _bundledFiles() => {
+  for (final dir in [
+    '.',
+    ...Directory('packages').listSync().map((e) => e.path),
+  ])
+    ..._declaredAssets(dir.replaceAll(r'\', '/')),
+  ..._filesUnder('assets'),
+  ..._filesUnder('web'),
+  // Grafiki Androida; pliki XML to ustawienia, nie zasoby z zewnątrz.
+  ..._filesUnder('android/app/src/main/res').where((p) => !p.endsWith('.xml')),
+  ..._filesUnder('ios/Runner/Assets.xcassets'),
+  ..._filesUnder('macos/Runner/Assets.xcassets'),
+}.where((p) => !_isLicenseText(p) && !_projectWebFiles.contains(p)).toList();
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('każdy zasób ma wpis o licencji', () {
+    final files = _bundledFiles();
+    expect(files, isNotEmpty);
+    expect(files, contains('packages/rc_ui/fonts/Inter-Regular.ttf'));
+    expect(files, contains('assets/emoji/names_pl.txt'));
+    final missing = [
+      for (final file in files)
+        if (!bundledResources.any((r) => r.covers(file))) file,
+    ];
+    expect(
+      missing,
+      isEmpty,
+      reason:
+          'Dopisz zasób z licencją do bundledResources '
+          '(lib/src/about/bundled_resources.dart).',
+    );
+  });
+
+  test('każdy wpis obejmuje istniejący plik', () {
+    final files = _bundledFiles();
+    for (final resource in bundledResources) {
+      for (final pattern in resource.files) {
+        final exists = pattern.contains('*')
+            ? files.any(
+                (f) => BundledResource(
+                  name: '',
+                  license: '',
+                  files: [pattern],
+                  source: LicenseSource.project,
+                ).covers(f),
+              )
+            : File(pattern).existsSync();
+        expect(exists, isTrue, reason: '${resource.name}: $pattern');
+      }
+    }
+  });
+
+  test('treść licencji jest w programie', () async {
+    for (final resource in bundledResources) {
+      switch (resource.source) {
+        case LicenseSource.asset:
+          final text = await rootBundle.loadString(resource.licenseAsset!);
+          expect(text.trim(), isNotEmpty, reason: resource.name);
+        case LicenseSource.package:
+          // Licencję pakietu z pub.dev Flutter dołącza sam, jeśli pakiet jest zależnością.
+          final lock = File('pubspec.lock').readAsStringSync();
+          expect(
+            lock,
+            contains('\n  ${resource.licensePackage}:\n'),
+            reason: resource.name,
+          );
+        case LicenseSource.project:
+          expect(resource.licenseAsset, isNull);
+      }
+    }
+  });
+
+  test('licencje zasobów trafiają do listy licencji aplikacji', () {
+    for (final resource in bundledResources) {
+      if (resource.licenseAsset case final asset?) {
+        expect(assetLicenses[resource.name], asset);
+      }
+    }
+  });
+}

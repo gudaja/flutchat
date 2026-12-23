@@ -1,5 +1,6 @@
 import 'package:flutchat/src/app/account_services.dart';
 import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/notifications/app_notifications.dart';
 import 'package:flutchat/src/notifications/notification_platform.dart';
 import 'package:flutchat/src/preferences/app_lock_section.dart';
@@ -15,6 +16,7 @@ import 'package:flutchat/src/session/session_cubit.dart';
 import 'package:flutchat/src/settings/settings_cubit.dart';
 import 'package:flutchat/src/storage/settings_store.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/rc_core.dart';
@@ -121,6 +123,16 @@ class _PreferencesView extends StatelessWidget {
                           AppLockSection(),
                           CertificatesSection(),
                         ],
+                      ),
+                    ),
+                    SizedBox(height: m.spacing(16)),
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: RcButton(
+                        variant: RcButtonVariant.secondary,
+                        size: RcButtonSize.medium,
+                        onPressed: () => GoRouter.of(context).go(Routes.about),
+                        child: Text(l10n.aboutTitle),
                       ),
                     ),
                   ],

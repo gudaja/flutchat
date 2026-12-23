@@ -15,6 +15,9 @@ import 'dart:math' as math;
 import 'package:flutchat/src/account_access/invite_flow.dart';
 import 'package:flutchat/src/account_access/invite_link.dart';
 import 'package:flutchat/src/app/routes.dart';
+import 'package:flutchat/src/app_lock/app_lock_controller.dart';
+import 'package:flutchat/src/app_lock/app_lock_store.dart';
+import 'package:flutchat/src/app_lock/pin_hash.dart';
 import 'package:flutchat/src/room/content/image_attachment.dart';
 import 'package:flutchat/src/room/panels/room_panels.dart';
 import 'package:flutter/foundation.dart';
@@ -43,6 +46,7 @@ typedef _Screen = ({
   void Function(MockServerApi api)? stubServer,
   Finder? shows,
   List<Session>? sessions,
+  AppLockStore? lock,
 });
 
 _Screen _at(String location, [Future<void> Function(WidgetTester)? open]) =>
@@ -55,6 +59,7 @@ _Screen _screen(
   void Function(MockServerApi api)? stubServer,
   Finder? shows,
   List<Session>? sessions,
+  AppLockStore? lock,
 }) => (
   location: location,
   open: open,
@@ -62,6 +67,14 @@ _Screen _screen(
   stubServer: stubServer,
   shows: shows,
   sessions: sessions,
+  lock: lock,
+);
+
+/// Zapis blokady bez prawdziwego skrótu (ekran blokady nie sprawdza tu kodu).
+AppLockStore _lockedStore() => MemoryAppLockStore(
+  AppLockRecord(
+    pin: PinHash(salt: Uint8List(16), hash: Uint8List(32), iterations: 1),
+  ),
 );
 
 /// Zwykły użytkownik serwera (rola `user`) z domyślnymi uprawnieniami i dyskusjami:
@@ -225,6 +238,25 @@ final _screens = <String, _Screen>{
       ],
     open: (tester) => _tap(tester, find.text('Moje zespoły')),
     shows: find.text('projekt'),
+  ),
+  'o programie': _at(Routes.about),
+  'blokada aplikacji': _screen(
+    Routes.rooms,
+    lock: _lockedStore(),
+    shows: find.text('Aplikacja zablokowana'),
+  ),
+  'zapomniany kod PIN': _screen(
+    Routes.rooms,
+    lock: _lockedStore(),
+    open: (tester) => _tap(tester, find.text('Nie pamiętam kodu PIN')),
+    shows: find.text('Nie pamiętasz kodu PIN?'),
+  ),
+  'kod wymagany przez serwer': _screen(
+    Routes.rooms,
+    lock: MemoryAppLockStore(),
+    configure: (accounts) =>
+        accounts.settings = const ServerSettings({'Force_Screen_Lock': true}),
+    shows: find.text('Serwer wymaga blokady aplikacji'),
   ),
   'edytor motywu': _screen(
     Routes.preferences,
@@ -480,6 +512,9 @@ void main() {
         tester,
       ) async {
         await check(tester, () async {
+          final store = screen.lock;
+          final lock = store == null ? null : AppLockController(store: store);
+          await lock?.load();
           await pumpRtlApp(
             tester,
             size: size,
@@ -489,6 +524,7 @@ void main() {
             stubServer: screen.stubServer,
             configure: screen.configure,
             sessions: screen.sessions,
+            appLock: lock,
           );
           await screen.open?.call(tester);
           if (screen.shows case final shows?) {

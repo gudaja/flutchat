@@ -1,0 +1,147 @@
+import 'package:flutter/foundation.dart';
+
+/// Skąd ekran „O programie” bierze treść licencji zasobu.
+enum LicenseSource {
+  /// Plik z treścią dołączony jako zasób ([BundledResource.licenseAsset]).
+  asset,
+
+  /// Wpis pakietu w `LicenseRegistry` (Flutter dołącza licencje pakietów sam).
+  package,
+
+  /// Zasób własny projektu: licencja projektu (jeszcze niewybrana, PUB-04).
+  project,
+}
+
+/// Zasób dołączony do repozytorium (font, ikona, dane, plik web) z licencją. Test
+/// `test/about/bundled_resources_test.dart` nie przepuszcza zasobu bez wpisu tutaj.
+@immutable
+final class BundledResource {
+  const BundledResource({
+    required this.name,
+    required this.license,
+    required this.files,
+    required this.source,
+    this.licenseAsset,
+    this.licensePackage,
+    this.origin,
+  });
+
+  /// Nazwa (rzeczownik własny, bez tłumaczenia).
+  final String name;
+
+  /// Identyfikator SPDX licencji.
+  final String license;
+
+  /// Ścieżki od katalogu głównego repozytorium; `*` to dowolny ciąg w nazwie pliku,
+  /// `**` na końcu: wszystko pod katalogiem.
+  final List<String> files;
+
+  final LicenseSource source;
+
+  /// Zasób z treścią licencji ([LicenseSource.asset]).
+  final String? licenseAsset;
+
+  /// Pakiet w `LicenseRegistry` ([LicenseSource.package]).
+  final String? licensePackage;
+
+  /// Skąd pochodzi (adres projektu).
+  final String? origin;
+
+  bool covers(String path) => files.any((pattern) => _matches(pattern, path));
+
+  static bool _matches(String pattern, String path) {
+    if (pattern.endsWith('/**')) {
+      return path.startsWith(pattern.substring(0, pattern.length - 2));
+    }
+    final escaped = RegExp.escape(pattern).replaceAll(r'\*', '[^/]*');
+    return RegExp('^$escaped\$').hasMatch(path);
+  }
+}
+
+/// Wszystkie zasoby z repozytorium, które trafiają do programu.
+const bundledResources = [
+  BundledResource(
+    name: 'Inter',
+    license: 'OFL-1.1',
+    files: ['packages/rc_ui/fonts/Inter-*.ttf'],
+    source: LicenseSource.asset,
+    licenseAsset: 'packages/rc_ui/fonts/LICENSE-Inter.txt',
+    origin: 'https://rsms.me/inter/',
+  ),
+  BundledResource(
+    name: 'Rocket.Chat Icons',
+    license: 'MIT',
+    files: ['packages/rc_ui/fonts/RocketChatIcons.ttf'],
+    source: LicenseSource.asset,
+    licenseAsset: 'packages/rc_ui/fonts/LICENSE-RocketChatIcons.txt',
+    origin: 'https://github.com/RocketChat/fuselage',
+  ),
+  BundledResource(
+    name: 'emojibase',
+    license: 'MIT',
+    files: [
+      'packages/rc_core/lib/src/emoji/emoji_data.g.dart',
+      'assets/emoji/**',
+    ],
+    source: LicenseSource.asset,
+    licenseAsset: 'packages/rc_core/src/emoji/LICENSE-emojibase.txt',
+    origin: 'https://emojibase.dev',
+  ),
+  BundledResource(
+    name: 'Noto Color Emoji',
+    license: 'OFL-1.1',
+    files: ['web/fonts/notocoloremoji/**'],
+    source: LicenseSource.asset,
+    licenseAsset: 'web/fonts/LICENSE-NotoColorEmoji.txt',
+    origin: 'https://github.com/googlefonts/noto-emoji',
+  ),
+  BundledResource(
+    name: 'Roboto',
+    license: 'Apache-2.0',
+    files: ['web/fonts/roboto/**'],
+    source: LicenseSource.asset,
+    licenseAsset: 'web/fonts/LICENSE-Roboto.txt',
+    origin: 'https://github.com/googlefonts/roboto-classic',
+  ),
+  BundledResource(
+    name: 'Flutter',
+    license: 'BSD-3-Clause',
+    files: [
+      // Ikony z szablonu projektu Fluttera, do wymiany na własne (PUB-07).
+      'web/favicon.png',
+      'web/icons/*.png',
+      'web/flutter_bootstrap.js',
+      'android/app/src/main/res/mipmap-*/ic_launcher.png',
+      'ios/Runner/Assets.xcassets/**',
+      'macos/Runner/Assets.xcassets/**',
+    ],
+    source: LicenseSource.asset,
+    licenseAsset: 'assets/licenses/LICENSE-Flutter.txt',
+    origin: 'https://github.com/flutter/flutter',
+  ),
+  BundledResource(
+    name: 'sqlite3',
+    license: 'MIT',
+    files: ['web/sqlite3.wasm'],
+    source: LicenseSource.package,
+    licensePackage: 'sqlite3',
+    origin: 'https://github.com/simolus3/sqlite3.dart',
+  ),
+  BundledResource(
+    name: 'drift',
+    license: 'MIT',
+    files: ['web/drift_worker.js'],
+    source: LicenseSource.package,
+    licensePackage: 'drift',
+    origin: 'https://github.com/simolus3/drift',
+  ),
+  BundledResource(
+    name: 'flutchat',
+    license: 'NOASSERTION',
+    files: [
+      // Nakładki licznika na pasku zadań Windows.
+      'assets/badge/*.ico',
+    ],
+    source: LicenseSource.project,
+  ),
+];
