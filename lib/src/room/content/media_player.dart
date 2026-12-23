@@ -152,16 +152,26 @@ final class _KitPlayback implements MediaPlayback {
     Uri url, {
     Map<String, String> headers = const {},
     bool play = true,
-  }) {
+  }) async {
     _set(_status.value.copyWith(loading: true, failed: false));
-    return _player.open(
-      Media(url.toString(), httpHeaders: headers),
-      play: play,
-    );
+    // Sama pierwsza klatka bez bufora: inaczej mpv pobierałby film, którego nikt nie
+    // odtwarza (każdy film, który mignie na osi).
+    _preview = !play;
+    await setPlayerCache(_player, enabled: play);
+    await _player.open(Media(url.toString(), httpHeaders: headers), play: play);
   }
 
+  /// Otwarty tylko po pierwszą klatkę, bez bufora.
+  bool _preview = false;
+
   @override
-  Future<void> play() => _player.play();
+  Future<void> play() async {
+    if (_preview) {
+      _preview = false;
+      await setPlayerCache(_player, enabled: true);
+    }
+    await _player.play();
+  }
 
   @override
   Future<void> pause() => _player.pause();
@@ -461,9 +471,12 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
     if (kIsWeb) {
       return (urls.withCredentials(url, session), const <String, String>{});
     }
+    // Potrzebny tylko adres po przekierowaniach: przerwanie zamyka połączenie (samo
+    // anulowanie subskrypcji treści w dio pobierałoby dalej cały plik).
+    final cancel = RcCancelToken();
     try {
-      final response = await media.client.open(url);
-      unawaited(response.body.listen(null).cancel());
+      final response = await media.client.open(url, cancel: cancel);
+      cancel.cancel();
       final target = response.url ?? url;
       return (
         target,

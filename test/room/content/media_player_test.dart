@@ -159,6 +159,17 @@ void main() {
     expect(players.single.headers, isEmpty);
   });
 
+  testWidgets('sprawdzenie adresu nie pobiera całego pliku', (tester) async {
+    // Strumień dio po anulowaniu subskrypcji czyta dalej, więc połączenie zamyka dopiero
+    // przerwanie żądania.
+    serve('a.ogg');
+    await h.pump(tester, message(attachments: [_audio('a.ogg')]));
+    await tester.tap(play('a.ogg'));
+    await tester.pump();
+    expect(log, ['open /file-upload/Aa.ogg/a.ogg']);
+    expect(h.media.cancels.single?.isCancelled, isTrue);
+  });
+
   testWidgets('plik niedostępny: odtwarzacz bez ciasteczka', (tester) async {
     await h.pump(tester, message(attachments: [_audio('a.ogg')]));
     await tester.tap(play('a.ogg'));

@@ -10,6 +10,14 @@ Future<void> configurePlayer(Player player) async {
   }
 }
 
+/// Bufor mpv: bez niego (pierwsza klatka) czyta tylko sekundę naprzód, z nim do
+/// kilkudziesięciu MB, także gdy film stoi.
+Future<void> setPlayerCache(Player player, {required bool enabled}) async {
+  if (player.platform case final NativePlayer native) {
+    await native.setProperty('cache', enabled ? 'yes' : 'no');
+  }
+}
+
 /// Okno aplikacji na cały ekran (film na pełnym ekranie); na telefonie aplikacja i tak
 /// zajmuje ekran.
 void setWindowFullScreen({required bool fullScreen}) {
