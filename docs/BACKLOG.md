@@ -87,7 +87,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 
 ### Dostępność
 
-- [ ] **A11Y-01** Etykiety `Semantics` dla wiadomości (autor, czas, treść, reakcje), kolejność czytania _(M; podstawy w etapie 1, komplet w etapie 3)_
+- [ ] **A11Y-01** Etykiety i kolejność czytania: test po ekranach gotowy; zostały próby na żywo z czytnikiem (AT-SPI na Linuksie, drzewo dostępności Chrome) oraz wskaźniki ładowania przy ograniczeniu ruchu _(M)_
 - [x] **A11Y-02** Skalowanie czcionki (textScaler), duże czcionki systemowe _(S)_
 
 ### i18n i RTL
@@ -181,11 +181,11 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 
 - [x] **A11Y-03** Pełna nawigacja klawiaturą (desktop/web), skróty (Ctrl+K szukaj, Alt+↑/↓ pokoje) _(M)_
 - [x] **A11Y-04** Alt-text obrazów z `image_alt` _(S)_
-- [ ] **A11Y-05** Kontrast (WCAG 2.2 AA), motyw wysokiego kontrastu, `reduceMotion` _(S)_
+- [x] **A11Y-05** Kontrast (WCAG 2.2 AA), motyw wysokiego kontrastu, `reduceMotion` _(S)_
 
 ### i18n i RTL
 
-- [ ] **I18N-03** RTL interfejsu (ar, he, fa) i kierunek per akapit wiadomości (bidi) _(M)_
+- [x] **I18N-03** RTL interfejsu (ar, he, fa) i kierunek per akapit wiadomości (bidi) _(M)_
 - [x] **I18N-04** Czasy względne w `TIMESTAMP` format `R` _(S)_
 
 ### Integracja z systemem
@@ -408,7 +408,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 - [x] **NAP-38** Linux: filmy i nagrania w rozmowie tworzą odtwarzacz w głównym izolacie, więc przy braku albo zawieszeniu serwera dźwięku mogą zamrozić aplikację jak dawniej powiadomienia _(M; najważniejsze)_
 - [x] **NAP-39** Wiele kont: przełączanie i wylogowanie w trakcie wysyłki pliku, nagrywania, rozmowy wideo i pierwszej synchronizacji sprawdzone na żywo; droga powrotu, gdy wszystkie konta wygasły _(S; do KS-06)_
 - [x] **NAP-40** Po powrocie sieci ponowne połączenie trwa ok. 25 s; po starcie bez sieci znika plakietka roli przy wiadomościach _(S)_
-- [ ] **NAP-41** Pasek hasła szyfrowania przy 320 px i tekście 200% zajmuje jedną trzecią okna i nie da się go zwinąć; okno wylogowania przy kilku kontach nie podaje, które konto _(S)_
+- [x] **NAP-41** Pasek hasła szyfrowania przy 320 px i tekście 200% zajmuje jedną trzecią okna i nie da się go zwinąć; okno wylogowania przy kilku kontach nie podaje, które konto _(S)_
 - [ ] **NAP-42** Rozmowa wideo w trakcie przełączania kont, sprawdzona na serwerze z dostawcą _(S; do CALL-01)_
 
 ### Lokalne archiwum i szukanie
