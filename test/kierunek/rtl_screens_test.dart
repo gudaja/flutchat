@@ -20,6 +20,6 @@ void main() {
     }
 
     expect(await combo(TextDirection.ltr), 'Shift + ?');
-    expect(await combo(TextDirection.rtl), '⁦Shift + ?⁩');
+    expect(await combo(TextDirection.rtl), '\u2066Shift + ?\u2069');
   });
 }
