@@ -26,6 +26,6 @@ jobs:
       - name: Pakiety systemowe
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq ninja-build libgtk-3-dev libsecret-1-dev
+          sudo apt-get install -y -qq ninja-build libgtk-3-dev libsecret-1-dev libwebkit2gtk-4.1-dev libsoup-3.0-dev
       - run: tool/check.sh
       - run: tool/build.sh linux web

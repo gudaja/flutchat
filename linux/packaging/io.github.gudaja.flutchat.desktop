@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Flutchat
+Comment=Klient Rocket.Chat
+# Ścieżkę do pliku wykonywalnego ustawia instalator (paczka .deb, Flatpak, Snap).
+Exec=flutchat %u
+Icon=io.github.gudaja.flutchat
+Terminal=false
+Categories=Network;Chat;InstantMessaging;
+StartupWMClass=io.github.gudaja.flutchat
+# Linki rocketchat://… (pokój, zaproszenie, konferencja, logowanie) otwierają aplikację.
+MimeType=x-scheme-handler/rocketchat;

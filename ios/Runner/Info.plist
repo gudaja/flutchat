@@ -6,6 +6,22 @@
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<!-- Linki obsługuje app_links (lib/src/links), nie router Fluttera. -->
+	<key>FlutterDeepLinkingEnabled</key>
+	<false/>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Flutchat używa mikrofonu do nagrywania wiadomości głosowych.</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>io.github.gudaja.flutchat.links</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>rocketchat</string>
+			</array>
+		</dict>
+	</array>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Flutchat wysyła wybrane zdjęcia i filmy jako załączniki wiadomości.</string>
 	<key>CFBundleDisplayName</key>

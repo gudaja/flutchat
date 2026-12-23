@@ -3,6 +3,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <!-- Rozmowy i wysyłanie plików na serwer; pliki wybiera systemowe okno, bez uprawnień do pamięci. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Wiadomości głosowe (record); zgodę system pyta przy pierwszym nagraniu. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <application
         android:label="flutchat"
         android:name="${applicationName}"
@@ -24,9 +26,46 @@
               android:name="io.flutter.embedding.android.NormalTheme"
               android:resource="@style/NormalTheme"
               />
+            <!-- Linki obsługuje app_links (lib/src/links), nie router Fluttera. -->
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <!-- Linki Rocket.Chat (app_links, lib/src/links): pokój, zaproszenie, konferencja.
+                 rocketchat://auth odbiera CallbackActivity niżej (powrót z logowania). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="rocketchat"/>
+                <data android:host="room"/>
+                <data android:host="invite"/>
+                <data android:host="conference"/>
+            </intent-filter>
+            <!-- Skracacz linków go.rocket.chat. Bez weryfikacji domeny (nie nasza), więc Android 12+
+                 otwiera je w przeglądarce, chyba że użytkownik wskaże aplikację w ustawieniach. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https"/>
+                <data android:host="go.rocket.chat"/>
+                <data android:path="/room"/>
+                <data android:path="/invite"/>
+                <data android:path="/conference"/>
+            </intent-filter>
+        </activity>
+        <!-- Powrót z logowania zewnętrznego (flutter_web_auth_2): rocketchat://auth?… ze strony serwera. -->
+        <activity
+            android:name="com.linusu.flutter_web_auth_2.CallbackActivity"
+            android:exported="true"
+            android:taskAffinity="">
+            <intent-filter android:label="flutter_web_auth_2">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="rocketchat" android:host="auth"/>
             </intent-filter>
         </activity>
         <!-- Szybka odpowiedź z powiadomienia (flutter_local_notifications). -->
