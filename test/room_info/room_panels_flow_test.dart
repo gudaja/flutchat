@@ -730,6 +730,28 @@ void main() {
     expect(saved.toJson()['audioNotificationValue'], 'door');
   });
 
+  // NAP-18: panel z adresu, który zniknął po utracie roli, nie wraca sam, gdy rola wróci.
+  testWidgets('edycja: utrata roli zamyka panel, powrót roli go nie otwiera', (
+    tester,
+  ) async {
+    setUpDeps();
+    await pump(tester, panel: RoomPanelIds.edit);
+    expect(find.widgetWithText(RcButton, 'Zapisz'), findsOneWidget);
+    final owner = deps.rooms.current.single;
+    Subscription withRoles(List<String> roles) =>
+        owner.subscription.copyWith(roles: roles);
+
+    deps.rooms.emit([owner.copyWith(subscription: withRoles(const []))]);
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(RcButton, 'Zapisz'), findsNothing);
+    expect(location(), Routes.room('r1'));
+
+    deps.rooms.emit([owner]);
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(RcButton, 'Zapisz'), findsNothing);
+    expect(location(), Routes.room('r1'));
+  });
+
   testWidgets('edycja: zapis zmienionego tematu', (tester) async {
     setUpDeps();
     await pump(tester, panel: RoomPanelIds.edit);

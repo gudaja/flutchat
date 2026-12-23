@@ -162,6 +162,9 @@ class _RoomScreenState extends State<_RoomScreen> {
   /// Panel na ekranie (id i parametr); jego zmiana przenosi fokus.
   String? _shownPanel;
 
+  /// Panel z adresu, który był dostępny i pokazany (NAP-18).
+  String? _availablePanel;
+
   /// Co otworzyło panel: po zamknięciu wraca tam fokus.
   FocusNode? _panelOpener;
 
@@ -471,6 +474,22 @@ class _RoomScreenState extends State<_RoomScreen> {
 
   void _closePanel() => context.go(Routes.room(widget.rid));
 
+  /// Panel z adresu, który przestał być dostępny (np. edycja po utracie roli), zamykamy:
+  /// bez tego adres zostaje i panel wraca sam, gdy rola wróci (NAP-18). Panel jeszcze
+  /// niedostępny przy wczytywaniu pokoju nie jest zamykany.
+  void _closeLostPanel(RoomPanel? panel) {
+    final requested = widget.panel;
+    if (panel != null) {
+      _availablePanel = requested;
+      return;
+    }
+    if (requested == null || _availablePanel != requested) return;
+    _availablePanel = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && widget.panel == requested) _closePanel();
+    });
+  }
+
   /// Fokus przy zmianie panelu: do otwartego panelu, a po zamknięciu tam, skąd go otwarto
   /// (bez tego do pola wiadomości). Przy klawiaturze na pierwszy element panelu, przy
   /// dotyku na sam panel, żeby nie otwierać klawiatury ekranowej.
@@ -708,6 +727,7 @@ class _RoomScreenState extends State<_RoomScreen> {
 
   Widget _screen(BuildContext context, RoomPanel? panel) {
     _commands?.texts = CommandTexts(context.l10n.localeName);
+    _closeLostPanel(panel);
     final wide = isWideLayout(context);
     final open = panel != null;
     final covered = open && !RcContextualBarLayout.besideContent(context);
