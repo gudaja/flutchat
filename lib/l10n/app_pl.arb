@@ -864,6 +864,7 @@
   "voiceTooLarge": "Nagranie przekracza limit rozmiaru pliku",
   "voiceLimitReached": "Osiągnięto limit nagrania. Wyślij je albo odrzuć.",
   "voiceInterrupted": "Nagrywanie przerwane. Wyślij nagranie albo je odrzuć.",
+  "voiceDiscarded": "Nagrywanie przerwane, nagranie nie zostało wysłane.",
 
   "emojiPicker": "Wybór emoji",
   "emojiSearch": "Szukaj",

@@ -2552,6 +2552,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Recording interrupted. Send or discard the recording.';
 
   @override
+  String get voiceDiscarded => 'Recording stopped. The recording was not sent.';
+
+  @override
   String get emojiPicker => 'Emoji picker';
 
   @override

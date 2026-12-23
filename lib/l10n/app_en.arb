@@ -864,6 +864,7 @@
   "voiceTooLarge": "The recording exceeds the file size limit",
   "voiceLimitReached": "Recording limit reached. Send or discard the recording.",
   "voiceInterrupted": "Recording interrupted. Send or discard the recording.",
+  "voiceDiscarded": "Recording stopped. The recording was not sent.",
 
   "emojiPicker": "Emoji picker",
   "emojiSearch": "Search",

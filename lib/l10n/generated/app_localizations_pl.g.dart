@@ -2587,6 +2587,10 @@ class AppLocalizationsPl extends AppLocalizations {
       'Nagrywanie przerwane. Wyślij nagranie albo je odrzuć.';
 
   @override
+  String get voiceDiscarded =>
+      'Nagrywanie przerwane, nagranie nie zostało wysłane.';
+
+  @override
   String get emojiPicker => 'Wybór emoji';
 
   @override

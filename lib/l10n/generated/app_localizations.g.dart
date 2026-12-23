@@ -4277,6 +4277,12 @@ abstract class AppLocalizations {
   /// **'Nagrywanie przerwane. Wyślij nagranie albo je odrzuć.'**
   String get voiceInterrupted;
 
+  /// No description provided for @voiceDiscarded.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nagrywanie przerwane, nagranie nie zostało wysłane.'**
+  String get voiceDiscarded;
+
   /// No description provided for @emojiPicker.
   ///
   /// In pl, this message translates to:
