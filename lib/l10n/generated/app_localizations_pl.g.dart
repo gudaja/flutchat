@@ -4625,8 +4625,16 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String accountsExpiredNotice(String server) {
-    return 'Sesja na $server wygasła. Wybierz to konto na liście, aby zalogować się ponownie.';
+    return 'Sesja na $server wygasła.';
   }
+
+  @override
+  String accountsKeysResetNotice(String server) {
+    return 'Klucze szyfrowania na $server zostały zresetowane, a serwer wylogował to konto.';
+  }
+
+  @override
+  String get accountsSignInAgain => 'Zaloguj się';
 
   @override
   String linkAddAccount(String host) {

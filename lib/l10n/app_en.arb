@@ -1528,7 +1528,10 @@
   "accountsMoveUp": "Move up",
   "accountsMoveDown": "Move down",
   "accountsLogout": "Log out of this server",
-  "accountsExpiredNotice": "Your session on {server} has expired. Choose this account in the list to sign in again.",
+  "accountsExpiredNotice": "Your session on {server} has expired.",
+  "accountsKeysResetNotice": "The encryption keys on {server} were reset and the server signed this account out.",
+  "@accountsKeysResetNotice": {"placeholders": {"server": {"type": "String"}}},
+  "accountsSignInAgain": "Sign in",
   "linkAddAccount": "Sign in to {host} to open the link. The account will be added next to the current ones.",
 
   "roomDraft": "Draft",
