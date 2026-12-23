@@ -118,6 +118,40 @@ void main() {
     expect(await b.stored('r1'), hasLength(5));
   });
 
+  test('pokój niepobrany na pierwszym urządzeniu nie jest po przywróceniu '
+      'pobrany: „Pobierz” pobiera całą jego historię', () async {
+    final a = profile();
+    a.server.addRoom('r1');
+    a.server.addRoom('r2');
+    for (var i = 0; i < 3; i++) {
+      a.server.post('r1', 'r1 $i');
+      a.server.post('r2', 'r2 $i');
+    }
+    await a.connect();
+    await a.account.archive.download(rids: {'r2'});
+    await a.idle();
+    await a.messages.openRoom('r1');
+    await a.idle();
+    final batches = await export(a);
+    await a.dispose();
+    harnesses.remove(a);
+
+    final b = profile(server: a.server);
+    await b.connect();
+    await restore(b, batches);
+    final progress = await b.account.archive.watchDownload().first;
+    expect(progress.rooms.keys, ['r2']);
+    expect(progress.done, isTrue);
+
+    await b.account.archive.download();
+    expect((await b.account.archive.watchDownload().first).rooms.keys.toSet(), {
+      'r1',
+      'r2',
+    });
+    await b.idle();
+    expect((await b.account.archive.watchDownload().first).done, isTrue);
+  });
+
   test('nie nadpisuje nowszych danych i nie przywraca usuniętych ręcznie; '
       'nieodszyfrowaną zastępuje odszyfrowaną', () async {
     final a = profile();

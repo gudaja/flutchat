@@ -110,8 +110,13 @@ class SyncedMessageArchive implements MessageArchive {
             row.rid,
         };
     for (final rid in targets) {
-      if (_jobs.containsKey(rid)) continue;
-      final job = _Job();
+      final current = _jobs[rid];
+      if (current != null && !current.partial) continue;
+      // Pokój z przywróconego pliku pobiera całą historię, a potem uzgadnia od znaczników
+      // z pliku.
+      final job = _Job()
+        ..updated = current?.updated
+        ..deleted = current?.deleted;
       _jobs[rid] = job;
       await _put(ArchiveKeys.job(rid), job.encode());
     }
@@ -207,6 +212,10 @@ class SyncedMessageArchive implements MessageArchive {
         'room': _exportedRoom(room),
         'updated': ?updated,
         'deleted': ?deleted,
+        'downloaded':
+            job != null &&
+            !job.partial &&
+            job.phase == ArchiveDownloadPhase.done,
       });
       if (rooms.length == size) {
         yield ArchiveBatch(rooms: [...rooms]);
@@ -271,11 +280,14 @@ class SyncedMessageArchive implements MessageArchive {
       if (_jobs.containsKey(rid) || updated == null || deleted == null) {
         continue;
       }
+      // Pokój niepobrany na tamtym urządzeniu ma tylko jego wiadomości: jest uzgadniany,
+      // ale „Pobierz” pobierze jego historię.
       final job = _Job()
         ..phase = ArchiveDownloadPhase.done
         ..started = true
         ..updated = updated
-        ..deleted = deleted;
+        ..deleted = deleted
+        ..partial = entry['downloaded'] != true;
       _jobs[rid] = job;
       await _put(ArchiveKeys.job(rid), job.encode());
       jobs = true;
@@ -298,12 +310,13 @@ class SyncedMessageArchive implements MessageArchive {
   ArchiveDownloadProgress get _progress => ArchiveDownloadProgress(
     rooms: {
       for (final MapEntry(key: rid, value: job) in _jobs.entries)
-        rid: RoomDownloadProgress(
-          rid: rid,
-          phase: job.phase,
-          messages: job.messages,
-          threadsLeft: job.threads.length,
-        ),
+        if (!job.partial)
+          rid: RoomDownloadProgress(
+            rid: rid,
+            phase: job.phase,
+            messages: job.messages,
+            threadsLeft: job.threads.length,
+          ),
     },
     waitingForNetwork: _waitingForNetwork,
     paused: _paused,
@@ -682,6 +695,9 @@ class _Job {
   /// Pobrane wiadomości (postęp).
   int messages = 0;
 
+  /// Pokój z przywróconego pliku bez całej historii: tylko uzgadnianie, poza postępem.
+  bool partial = false;
+
   String encode() => jsonEncode({
     'phase': phase.name,
     'started': started,
@@ -691,6 +707,7 @@ class _Job {
     'updated': updated,
     'deleted': deleted,
     'messages': messages,
+    'partial': partial,
   });
 
   static _Job? decode(String value) {
@@ -707,7 +724,8 @@ class _Job {
         ..offset = (json['offset'] as num?)?.toInt() ?? 0
         ..updated = (json['updated'] as num?)?.toInt()
         ..deleted = (json['deleted'] as num?)?.toInt()
-        ..messages = (json['messages'] as num?)?.toInt() ?? 0;
+        ..messages = (json['messages'] as num?)?.toInt() ?? 0
+        ..partial = json['partial'] == true;
     } on Object {
       return null;
     }
