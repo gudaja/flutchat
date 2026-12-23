@@ -32,6 +32,7 @@ import 'package:rc_data/src/threads.dart';
 ///
 /// `newId` tworzy id wysyłanych wiadomości (domyślnie [newRcId]); testy podają generator
 /// deterministyczny. `onError` dostaje błędy z pracy w tle, których nie da się zwrócić wywołującemu.
+/// `sharedDatabase`: bazę zapisują też inne połączenia (karty przeglądarki), patrz [LocalStore].
 ///
 /// Szyfrowanie end-to-end: `e2ee` (zwykle [E2eClientCipher]) odszyfrowuje wiadomości przed
 /// zapisem, dostaje pola E2EE pokoi i subskrypcji i szyfruje wysyłane. Bez niego wiadomości
@@ -49,9 +50,13 @@ class SyncedAccount
     ErrorReporter? onError,
     String Function() newId = newRcId,
     MessageCipher? e2ee,
+    bool sharedDatabase = false,
   }) {
     final report = onError ?? (_, _) {};
-    final store = LocalStore(RcDatabase(executor));
+    final store = LocalStore(
+      RcDatabase(executor),
+      sharedDatabase: sharedDatabase,
+    );
     final cipher = e2ee ?? NoMessageCipher();
     store.e2e = E2eMessages(cipher, onError: report);
     return SyncedAccount._(

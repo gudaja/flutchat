@@ -44,19 +44,33 @@ void main() {
   ) async {
     await pumpPage(tester);
 
+    // Nagłówek to osobny węzeł w przycisku: jeden węzeł z obiema rolami przeglądarka
+    // pokazuje jako sam nagłówek, bez stanu rozwinięcia.
     expect(
       tester.getSemantics(section('Wygląd i dostępność')),
-      isSemantics(isHeader: true, isExpanded: true, isButton: true),
+      isSemantics(
+        label: 'Wygląd i dostępność',
+        isHeader: true,
+        isButton: false,
+      ),
     );
     expect(
-      tester.getSemantics(section('Powiadomienia')),
-      isSemantics(isHeader: true, isExpanded: false),
+      tester.getSemantics(section('Wygląd i dostępność')).parent,
+      isSemantics(isHeader: false, isExpanded: true, isButton: true),
+    );
+    expect(
+      tester.getSemantics(section('Powiadomienia')).parent,
+      isSemantics(isHeader: false, isExpanded: false, isButton: true),
+    );
+    expect(
+      tester.getSemantics(find.text('Preferencje')),
+      isSemantics(label: 'Preferencje', isHeader: true),
     );
     expect(find.text('Powiadomienia na komputerze'), findsNothing);
     await tapVisible(tester, find.text('Powiadomienia'));
     expect(find.text('Powiadomienia na komputerze'), findsOneWidget);
     expect(
-      tester.getSemantics(section('Powiadomienia')),
+      tester.getSemantics(section('Powiadomienia')).parent,
       isSemantics(isExpanded: true),
     );
   });

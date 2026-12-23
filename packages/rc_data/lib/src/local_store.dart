@@ -149,11 +149,24 @@ bool _notOlder(int? incoming, int? stored) =>
 ///
 /// Każda zmiana wiadomości ogłasza w [messageChanges] zbiór pokoi, których dotyczyła.
 /// Wartość `null` oznacza zmianę wszystkich pokoi.
+///
+/// [sharedDatabase]: z bazy korzystają też inne połączenia (karty przeglądarki). Ich zapis
+/// tej samej wiadomości sprawia, że zapis tutaj niczego nie zmienia i niczego nie ogłasza,
+/// więc każdy zapis wiadomości przez drift ogłasza zmianę wszystkich pokoi.
 class LocalStore {
-  LocalStore(this.db);
+  LocalStore(this.db, {bool sharedDatabase = false}) {
+    if (sharedDatabase) {
+      _sharedWrites = db
+          .tableUpdates(TableUpdateQuery.onTable(db.messages))
+          .listen((_) {
+            if (!_messageChanges.isClosed) _messageChanges.add(null);
+          });
+    }
+  }
 
   final RcDatabase db;
   final _messageChanges = StreamController<Set<String>?>.broadcast();
+  StreamSubscription<Object?>? _sharedWrites;
 
   /// Odszyfrowanie E2EE przed zapisem i przekazywanie pól E2EE pokoi i subskrypcji klientowi
   /// E2EE. Null: wiadomości zapisywane tak, jak przyszły.
@@ -1402,6 +1415,7 @@ class LocalStore {
   }
 
   Future<void> close() async {
+    await _sharedWrites?.cancel();
     await _messageChanges.close();
     await db.close();
   }

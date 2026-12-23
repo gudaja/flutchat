@@ -22,7 +22,8 @@ const roomListWait = firstSyncTimeout;
 /// `direct/<login>`). Kanały i grupy prywatne mają wspólną przestrzeń nazw, więc typ z linku
 /// tylko podpowiada: link `channel/` do kanału zamienionego na grupę prywatną dalej działa.
 /// Rozmowę bezpośrednią z loginem, której nie ma na liście, otwiera (i w razie potrzeby
-/// tworzy) serwer, jak klient web.
+/// tworzy) serwer, jak klient web. Kanał spoza listy znajduje wyszukiwarka serwera: ekran
+/// pokoju pokaże wtedy podgląd z „Dołącz”.
 Future<String?> findLinkedRoom(
   Account account,
   RoomLinkKind? kind,
@@ -37,11 +38,12 @@ Future<String?> findLinkedRoom(
     // Bez listy rozmowę z loginem nadal może otworzyć serwer.
     debugPrint('Link do pokoju: ${error.runtimeType}');
   }
-  bool fits(RoomEntry entry) => switch (kind) {
-    RoomLinkKind.direct => entry.type == RoomType.direct,
-    RoomLinkKind.live => entry.type == RoomType.omnichannel,
-    RoomLinkKind.channel || RoomLinkKind.group || null =>
-      entry.type == RoomType.channel || entry.type == RoomType.privateGroup,
+  bool fits(RoomType type) => switch (kind) {
+    RoomLinkKind.direct => type == RoomType.direct,
+    RoomLinkKind.live => type == RoomType.omnichannel,
+    RoomLinkKind.channel ||
+    RoomLinkKind.group ||
+    null => type == RoomType.channel || type == RoomType.privateGroup,
   };
   final preferred = switch (kind) {
     RoomLinkKind.group => RoomType.privateGroup,
@@ -50,7 +52,8 @@ Future<String?> findLinkedRoom(
   };
   final matches = [
     for (final entry in rooms)
-      if (fits(entry) && (entry.rid == name || entry.subscription.name == name))
+      if (fits(entry.type) &&
+          (entry.rid == name || entry.subscription.name == name))
         entry,
   ];
   final exact = matches.where(
@@ -58,11 +61,21 @@ Future<String?> findLinkedRoom(
   );
   final found = exact.firstOrNull ?? matches.firstOrNull;
   if (found != null) return found.rid;
-  if (kind != RoomLinkKind.direct) return null;
   try {
-    return await account.data.rooms.openDirectMessage([name]);
+    if (kind == RoomLinkKind.direct) {
+      return await account.data.rooms.openDirectMessage([name]);
+    }
+    if (kind == RoomLinkKind.live) return null;
+    final others = [
+      for (final room in (await account.api.spotlight(name)).rooms)
+        if (room.name == name && fits(room.type)) room,
+    ];
+    final other =
+        others.where((room) => room.type == preferred).firstOrNull ??
+        others.firstOrNull;
+    return other?.id;
   } on RcException catch (error) {
-    debugPrint('Link do rozmowy: ${error.runtimeType}');
+    debugPrint('Link do pokoju: ${error.runtimeType}');
     return null;
   }
 }

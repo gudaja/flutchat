@@ -113,6 +113,7 @@ Future<Account> openAccount(
     // Bez zapamiętanych: domyślne, dopóki ustawienia nie przyjdą po połączeniu.
     settings: const ServerSettings({}),
     executor: executor ?? openAccountDatabase(session.accountKey),
+    sharedDatabase: kIsWeb,
     onError: (error, stackTrace) =>
         debugPrint('Synchronizacja: ${error.runtimeType}\n$stackTrace'),
     e2ee: client == null

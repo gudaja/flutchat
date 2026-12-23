@@ -148,6 +148,10 @@ class _RcRoomListPaneState extends State<RcRoomListPane>
     final drawer = RcRoomListPane.usesDrawer(context);
     final open = drawer && widget.drawerOpen;
     final rtl = Directionality.of(context) == TextDirection.rtl;
+    // Tab krąży tylko w szufladzie; lista obok treści to zwykła część ekranu.
+    _scope.traversalEdgeBehavior = drawer
+        ? TraversalEdgeBehavior.closedLoop
+        : TraversalEdgeBehavior.parentScope;
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = math.min(
