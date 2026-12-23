@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:typed_data';
 
+import 'package:flutchat/src/local_search/archive_files.dart';
 import 'package:flutchat/src/rooms/search_key.dart';
 import 'package:rc_core/rc_core.dart';
 
@@ -230,5 +232,101 @@ class FakeArchive implements MessageArchive {
       if (excluded) rid,
     };
     _excludedChanges.add(this.excluded);
+  }
+
+  final _files = StreamController<KeptFilesSettings>.broadcast();
+  KeptFilesSettings files = const KeptFilesSettings();
+
+  @override
+  Stream<KeptFilesSettings> watchFileSettings() async* {
+    yield files;
+    yield* _files.stream;
+  }
+
+  @override
+  Future<void> setFileSettings(KeptFilesSettings settings) async {
+    calls.add(
+      'files ${settings.mode.name} ${settings.maxBytes} '
+      '${settings.maxFileBytes}',
+    );
+    if (error case final e?) {
+      error = null;
+      throw e;
+    }
+    files = settings;
+    _files.add(settings);
+  }
+
+  /// Wiadomości z plikami od najnowszej i usunięte ręcznie (dla kopii plików).
+  List<Message> withFiles = [];
+  Set<String> deleted = {};
+
+  @override
+  Future<MessagesPage> messagesWithFiles({
+    String? next,
+    int limit = 100,
+  }) async {
+    final start = int.tryParse(next ?? '') ?? 0;
+    final end = start + limit;
+    return MessagesPage(
+      withFiles.skip(start).take(limit).toList(),
+      next: end < withFiles.length ? '$end' : null,
+    );
+  }
+
+  @override
+  Future<Set<String>> deletedMessages(Set<String> ids) async =>
+      ids.intersection(deleted);
+
+  /// Porcje eksportu i przywrócone porcje (wiadomości po id: ponowne nic nie dodaje).
+  List<ArchiveBatch> exported = const [];
+  final restored = <ArchiveBatch>[];
+  final restoredIds = <String>{};
+
+  @override
+  Stream<ArchiveBatch> exportBatches({int size = 500}) =>
+      Stream.fromIterable(exported);
+
+  @override
+  Future<int> restoreBatch(ArchiveBatch batch) async {
+    restored.add(batch);
+    var added = 0;
+    for (final row in batch.messages) {
+      if (restoredIds.add(row['id']! as String)) added++;
+    }
+    return added;
+  }
+}
+
+/// Okna pliku archiwum w pamięci: zapisany plik i plik do wyboru.
+class FakeArchiveFiles implements ArchiveFiles {
+  final saves = <String>[];
+  Uint8List? saved;
+
+  /// Użytkownik zamyka okno zapisu.
+  bool cancelSave = false;
+
+  /// Plik zwracany przy wyborze (null: użytkownik zrezygnował).
+  ({String name, List<int> bytes})? toPick;
+
+  @override
+  Future<bool> save(String fileName, Stream<Uint8List> data) async {
+    saves.add(fileName);
+    if (cancelSave) return false;
+    final out = BytesBuilder(copy: false);
+    await data.forEach(out.add);
+    saved = out.takeBytes();
+    return true;
+  }
+
+  @override
+  Future<PickedArchive?> pick() async {
+    final file = toPick;
+    if (file == null) return null;
+    return (
+      name: file.name,
+      length: file.bytes.length,
+      open: () => Stream.value(file.bytes),
+    );
   }
 }

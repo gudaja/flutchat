@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutchat/src/media/kept_files.dart';
+import 'package:flutchat/src/media/media_cache.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:rc_core/rc_core.dart';
 
@@ -268,5 +270,101 @@ class FakeUploadApi extends Mock implements RcRestApi {
       older: null,
       newer: null,
     );
+  }
+}
+
+/// Kopie plików archiwum w pamięci.
+class MemoryKeptFiles extends KeptFiles {
+  final _files = <String, (KeptFile, Uint8List)>{};
+  bool _loaded = false;
+
+  /// Dodaje kopię bez zapisu strumieniem.
+  void put(KeptFile file, List<int> bytes) {
+    _files[file.key] = (
+      file.withSize(bytes.length, file.contentType),
+      Uint8List.fromList(bytes),
+    );
+    notifyListeners();
+  }
+
+  @override
+  Future<void> load() async => _loaded = true;
+
+  @override
+  bool get loaded => _loaded;
+
+  @override
+  bool has(String key) => _files.containsKey(key);
+
+  @override
+  Iterable<KeptFile> get entries => [for (final (f, _) in _files.values) f];
+
+  @override
+  int get totalBytes => entries.fold(0, (sum, f) => sum + f.size);
+
+  @override
+  Future<KeptFile> keep(
+    KeptFile file,
+    Stream<List<int>> body, {
+    int? maxBytes,
+    String? contentType,
+  }) async {
+    final bytes = BytesBuilder(copy: false);
+    await for (final chunk in body) {
+      bytes.add(chunk);
+      if (maxBytes != null && bytes.length > maxBytes) {
+        throw const KeptFileTooLarge();
+      }
+    }
+    final kept = file.withSize(bytes.length, contentType ?? file.contentType);
+    _files[file.key] = (kept, bytes.takeBytes());
+    notifyListeners();
+    return kept;
+  }
+
+  @override
+  MediaResponse? open(String key) => switch (_files[key]) {
+    (final file, final bytes) => MediaResponse(
+      body: Stream.value(bytes),
+      contentType: file.contentType,
+      length: bytes.length,
+    ),
+    null => null,
+  };
+
+  @override
+  String? path(String key) => null;
+
+  @override
+  Future<void> remove(Iterable<String> keys) async {
+    for (final key in keys.toList()) {
+      _files.remove(key);
+    }
+    notifyListeners();
+  }
+
+  @override
+  Future<void> clear() => remove(_files.keys);
+}
+
+/// Pamięć plików w RAM z kopiami archiwum w pamięci.
+final class KeptMemoryCache implements MediaCache {
+  KeptMemoryCache([MemoryKeptFiles? kept]) : kept = kept ?? MemoryKeptFiles();
+
+  final _cache = MemoryMediaCache();
+
+  @override
+  final MemoryKeptFiles kept;
+
+  @override
+  Future<CachedMedia?> read(String key) => _cache.read(key);
+
+  @override
+  Future<void> write(String key, CachedMedia media) => _cache.write(key, media);
+
+  @override
+  Future<void> wipe() async {
+    await _cache.wipe();
+    await kept.clear();
   }
 }

@@ -90,6 +90,134 @@ void main() {
     },
   );
 
+  group('ARC-03 kopie plików', () {
+    Future<Message> withFile() async {
+      h.server.addRoom('r1');
+      final m = h.server.post('r1', 'z plikiem');
+      h.server.messages[m.id] = m.copyWith(
+        attachments: const [file],
+        files: const [MessageFile(id: 'f1', name: 'raport.pdf')],
+      );
+      return m;
+    }
+
+    test('przy archiwum czyszczenie samych plików zachowuje dawne załączniki, '
+        'a serwer ich nie podmieni', () async {
+      h = Harness(settings: retention);
+      final m = await withFile();
+      await h.account.archive.setEnabled(enabled: true);
+      await h.connect();
+      await h.messages.openRoom('r1');
+      await h.idle();
+
+      h.server.clock += 2 * maxAge;
+      await pruneOld(filesOnly: true);
+      var local = (await h.local(m.id))!;
+      expect(local.attachments.single.type, 'removed-file');
+      expect(local.prunedAttachments, [file]);
+
+      // Nowa wersja z serwera (edycja) i podrobione pole od serwera: dawne załączniki zostają
+      // takie, jakie zna urządzenie.
+      final edited = h.server.edit(m.id, 'z plikiem, poprawione');
+      await h.idle();
+      h.realtime.serverEvent(
+        MessageChanged(
+          edited.copyWith(
+            prunedAttachments: const [
+              Attachment(type: 'file', titleLink: '/x'),
+            ],
+          ),
+        ),
+      );
+      await h.idle();
+      local = (await h.local(m.id))!;
+      expect(local.text, 'z plikiem, poprawione');
+      expect(local.prunedAttachments, [file]);
+    });
+
+    test(
+      'bez archiwum dawnych załączników nie ma, a serwer ich nie poda',
+      () async {
+        h = Harness(settings: retention);
+        final m = await withFile();
+        h.server.messages[m.id] = h.server.messages[m.id]!.copyWith(
+          prunedAttachments: const [file],
+        );
+        await h.connect();
+        await h.messages.openRoom('r1');
+        await h.idle();
+        expect((await h.local(m.id))!.prunedAttachments, isNull);
+
+        h.server.clock += 2 * maxAge;
+        await pruneOld(filesOnly: true);
+        expect((await h.local(m.id))!.prunedAttachments, isNull);
+      },
+    );
+
+    test('wiadomości z plikami od najnowszej, stronami, także z archiwum; '
+        'usunięte ręcznie', () async {
+      h = Harness(settings: retention);
+      h.server.addRoom('r1');
+      final ids = <String>[];
+      for (final text in ['a', 'b', 'c']) {
+        final m = h.server.post('r1', text);
+        h.server.messages[m.id] = m.copyWith(attachments: const [file]);
+        ids.add(m.id);
+      }
+      h.server.post('r1', 'bez pliku');
+      await h.account.archive.setEnabled(enabled: true);
+      await h.connect();
+      await h.messages.openRoom('r1');
+      await h.idle();
+      h.server.clock += 2 * maxAge;
+      h.server.post('r1', 'nowa');
+      await h.idle();
+
+      final archive = h.account.archive;
+      final first = await archive.messagesWithFiles(limit: 2);
+      expect([for (final m in first.messages) m.text], ['c', 'b']);
+      final second = await archive.messagesWithFiles(
+        next: first.next,
+        limit: 2,
+      );
+      expect([for (final m in second.messages) m.text], ['a']);
+      expect(second.next, isNull);
+
+      // Usunięta przez serwer po terminie zostaje w archiwum, usunięta ręcznie znika.
+      h.server.prune(
+        'r1',
+        before: ms(h.server.clock - maxAge),
+        keep: (m) => m.id != ids[0],
+      );
+      h.server.remove(ids[1]);
+      await h.idle();
+      expect(await archive.deletedMessages({...ids, 'nieznana'}), {ids[1]});
+      final all = await archive.messagesWithFiles();
+      expect([for (final m in all.messages) m.text], ['c', 'a']);
+      expect(all.messages.last.archivedAt, isNotNull);
+    });
+
+    test('ustawienia: domyślnie wyłączone, zmiana i odczyt', () async {
+      h = Harness();
+      final archive = h.account.archive;
+      expect(
+        await archive.watchFileSettings().first,
+        const KeptFilesSettings(),
+      );
+      const changed = KeptFilesSettings(
+        mode: KeptFilesMode.images,
+        maxBytes: null,
+        maxFileBytes: 10,
+      );
+      await archive.setFileSettings(changed);
+      expect(await archive.watchFileSettings().first, changed);
+      expect(
+        KeptFilesSettings.fromJson(const {'mode': 'zły', 'maxBytes': -1}),
+        const KeptFilesSettings(),
+      );
+    });
+  });
+
   group('ARC-01 archiwum', () {
     test('bez archiwum czyszczenie po terminie usuwa jak dotąd', () async {
       h = Harness(settings: retention);

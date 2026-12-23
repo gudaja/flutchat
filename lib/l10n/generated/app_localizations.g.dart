@@ -2795,6 +2795,12 @@ abstract class AppLocalizations {
   /// **'Tylko na tym urządzeniu: serwer usunął ją po terminie przechowywania'**
   String get messageTileArchived;
 
+  /// No description provided for @messageTileKeptFiles.
+  ///
+  /// In pl, this message translates to:
+  /// **'Plik tylko na tym urządzeniu: serwer usunął go po terminie przechowywania'**
+  String get messageTileKeptFiles;
+
   /// No description provided for @messageTileUnread.
   ///
   /// In pl, this message translates to:
@@ -8337,6 +8343,276 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'Usuń'**
   String get deviceHistoryClearConfirm;
+
+  /// No description provided for @deviceHistoryFiles.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pliki na tym urządzeniu'**
+  String get deviceHistoryFiles;
+
+  /// No description provided for @deviceHistoryFilesBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kopie plików z wiadomości otwierają się także wtedy, gdy serwer już ich nie ma. Aplikacja pobiera je w tle, powoli i nie w sieci komórkowej. Pliki z pokoi szyfrowanych zostają na dysku zaszyfrowane.'**
+  String get deviceHistoryFilesBody;
+
+  /// No description provided for @deviceHistoryFilesMode.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kopie plików'**
+  String get deviceHistoryFilesMode;
+
+  /// No description provided for @deviceHistoryFilesOff.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wyłączone'**
+  String get deviceHistoryFilesOff;
+
+  /// No description provided for @deviceHistoryFilesImages.
+  ///
+  /// In pl, this message translates to:
+  /// **'Tylko obrazy'**
+  String get deviceHistoryFilesImages;
+
+  /// No description provided for @deviceHistoryFilesAll.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wszystkie pliki'**
+  String get deviceHistoryFilesAll;
+
+  /// No description provided for @deviceHistoryFilesNeedsKeep.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kopie powstają, gdy zachowywanie wiadomości jest włączone.'**
+  String get deviceHistoryFilesNeedsKeep;
+
+  /// No description provided for @deviceHistoryFilesLimit.
+  ///
+  /// In pl, this message translates to:
+  /// **'Miejsce na kopie'**
+  String get deviceHistoryFilesLimit;
+
+  /// No description provided for @deviceHistoryFilesLimitBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Po przekroczeniu znikają kopie z najstarszych wiadomości.'**
+  String get deviceHistoryFilesLimitBody;
+
+  /// No description provided for @deviceHistoryFilesFileLimit.
+  ///
+  /// In pl, this message translates to:
+  /// **'Największy plik'**
+  String get deviceHistoryFilesFileLimit;
+
+  /// No description provided for @deviceHistoryFilesNoLimit.
+  ///
+  /// In pl, this message translates to:
+  /// **'Bez limitu'**
+  String get deviceHistoryFilesNoLimit;
+
+  /// No description provided for @deviceHistoryFilesUsage.
+  ///
+  /// In pl, this message translates to:
+  /// **'{count, plural, =0{Kopii plików jeszcze nie ma.} one{{count} kopia pliku zajmuje {size}.} few{{count} kopie plików zajmują {size}.} many{{count} kopii plików zajmuje {size}.} other{{count} kopii pliku zajmuje {size}.}}'**
+  String deviceHistoryFilesUsage(int count, String size);
+
+  /// No description provided for @deviceHistoryFilesCopying.
+  ///
+  /// In pl, this message translates to:
+  /// **'Trwa kopiowanie plików.'**
+  String get deviceHistoryFilesCopying;
+
+  /// No description provided for @deviceHistoryFilesMetered.
+  ///
+  /// In pl, this message translates to:
+  /// **'Czeka na sieć bez limitu danych, np. Wi-Fi.'**
+  String get deviceHistoryFilesMetered;
+
+  /// No description provided for @deviceHistoryFilesClear.
+  ///
+  /// In pl, this message translates to:
+  /// **'Usuń kopie plików'**
+  String get deviceHistoryFilesClear;
+
+  /// No description provided for @deviceHistoryFilesClearTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Usunąć kopie plików?'**
+  String get deviceHistoryFilesClearTitle;
+
+  /// No description provided for @deviceHistoryFilesClearBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kopie znikną z tego urządzenia, a kopiowanie zostanie wyłączone. Plików, których serwer już nie ma, nie da się potem otworzyć.'**
+  String get deviceHistoryFilesClearBody;
+
+  /// No description provided for @deviceHistoryFilesWeb.
+  ///
+  /// In pl, this message translates to:
+  /// **'W przeglądarce aplikacja nie trzyma kopii plików: nie ma trwałego miejsca na pliki. Obrazy, które już się wyświetliły, mogą jeszcze zostać w pamięci przeglądarki, dopóki jej nie wyczyści.'**
+  String get deviceHistoryFilesWeb;
+
+  /// No description provided for @deviceHistoryTransfer.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przeniesienie na inne urządzenie'**
+  String get deviceHistoryTransfer;
+
+  /// No description provided for @deviceHistoryTransferBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zapisz historię z tego urządzenia w jednym pliku i przywróć ją na innym urządzeniu po zalogowaniu na to samo konto na tym samym serwerze. Plik jest zawsze zaszyfrowany hasłem, które ustawisz. Nie zawiera haseł konta, tokenów ani kluczy szyfrowania. Przywrócenie nie zmienia nowszych danych i nie przywraca wiadomości usuniętych ręcznie.'**
+  String get deviceHistoryTransferBody;
+
+  /// No description provided for @deviceHistoryTransferExport.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zapisz do pliku'**
+  String get deviceHistoryTransferExport;
+
+  /// No description provided for @deviceHistoryTransferRestore.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przywróć z pliku'**
+  String get deviceHistoryTransferRestore;
+
+  /// No description provided for @deviceHistoryTransferExportTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zapis historii do pliku'**
+  String get deviceHistoryTransferExportTitle;
+
+  /// No description provided for @deviceHistoryTransferExportBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Hasło chroni plik. Bez niego nie da się go odczytać, a aplikacja go nie zapamięta.'**
+  String get deviceHistoryTransferExportBody;
+
+  /// No description provided for @deviceHistoryTransferPassword.
+  ///
+  /// In pl, this message translates to:
+  /// **'Hasło do pliku'**
+  String get deviceHistoryTransferPassword;
+
+  /// No description provided for @deviceHistoryTransferRepeat.
+  ///
+  /// In pl, this message translates to:
+  /// **'Powtórz hasło'**
+  String get deviceHistoryTransferRepeat;
+
+  /// No description provided for @deviceHistoryTransferTooShort.
+  ///
+  /// In pl, this message translates to:
+  /// **'Hasło musi mieć co najmniej 8 znaków.'**
+  String get deviceHistoryTransferTooShort;
+
+  /// No description provided for @deviceHistoryTransferMismatch.
+  ///
+  /// In pl, this message translates to:
+  /// **'Hasła się różnią.'**
+  String get deviceHistoryTransferMismatch;
+
+  /// No description provided for @deviceHistoryTransferFiles.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dołącz kopie plików (bez plików z pokoi szyfrowanych)'**
+  String get deviceHistoryTransferFiles;
+
+  /// No description provided for @deviceHistoryTransferSave.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zapisz'**
+  String get deviceHistoryTransferSave;
+
+  /// No description provided for @deviceHistoryTransferRestoreTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przywracanie historii'**
+  String get deviceHistoryTransferRestoreTitle;
+
+  /// No description provided for @deviceHistoryTransferRestoreBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Plik: {name}. Wpisz hasło ustawione przy zapisie. Aplikacja najpierw sprawdzi cały plik, a dopiero potem dopisze historię.'**
+  String deviceHistoryTransferRestoreBody(String name);
+
+  /// No description provided for @deviceHistoryTransferRestoreConfirm.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przywróć'**
+  String get deviceHistoryTransferRestoreConfirm;
+
+  /// No description provided for @deviceHistoryTransferExporting.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zapisywanie: wiadomości {count}…'**
+  String deviceHistoryTransferExporting(String count);
+
+  /// No description provided for @deviceHistoryTransferChecking.
+  ///
+  /// In pl, this message translates to:
+  /// **'Sprawdzanie pliku: {percent}%.'**
+  String deviceHistoryTransferChecking(int percent);
+
+  /// No description provided for @deviceHistoryTransferRestoring.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przywracanie: {percent}%.'**
+  String deviceHistoryTransferRestoring(int percent);
+
+  /// No description provided for @deviceHistoryTransferExported.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zapisano plik. Wiadomości w pliku: {count}.'**
+  String deviceHistoryTransferExported(String count);
+
+  /// No description provided for @deviceHistoryTransferRestored.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przywrócono. Nowe wiadomości: {messages}, kopie plików: {files}.'**
+  String deviceHistoryTransferRestored(String messages, String files);
+
+  /// No description provided for @deviceHistoryTransferNotArchive.
+  ///
+  /// In pl, this message translates to:
+  /// **'To nie jest plik z historią. Nic nie zmieniono.'**
+  String get deviceHistoryTransferNotArchive;
+
+  /// No description provided for @deviceHistoryTransferUnsupported.
+  ///
+  /// In pl, this message translates to:
+  /// **'Plik pochodzi z nowszej wersji aplikacji. Zaktualizuj aplikację. Nic nie zmieniono.'**
+  String get deviceHistoryTransferUnsupported;
+
+  /// No description provided for @deviceHistoryTransferWrongPassword.
+  ///
+  /// In pl, this message translates to:
+  /// **'Złe hasło. Nic nie zmieniono.'**
+  String get deviceHistoryTransferWrongPassword;
+
+  /// No description provided for @deviceHistoryTransferCorrupted.
+  ///
+  /// In pl, this message translates to:
+  /// **'Plik jest uszkodzony albo niepełny. Nic nie zmieniono.'**
+  String get deviceHistoryTransferCorrupted;
+
+  /// No description provided for @deviceHistoryTransferOtherAccount.
+  ///
+  /// In pl, this message translates to:
+  /// **'To historia innego konta albo serwera. Nic nie zmieniono.'**
+  String get deviceHistoryTransferOtherAccount;
+
+  /// No description provided for @deviceHistoryTransferExportFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się zapisać pliku.'**
+  String get deviceHistoryTransferExportFailed;
+
+  /// No description provided for @deviceHistoryTransferRestoreFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przywracanie przerwane. Przywróć ten sam plik jeszcze raz: to, co już jest na urządzeniu, zostanie pominięte.'**
+  String get deviceHistoryTransferRestoreFailed;
 
   /// No description provided for @deviceHistoryWeb.
   ///

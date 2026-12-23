@@ -16,6 +16,9 @@ abstract final class ArchiveKeys {
 
   /// Pobieranie wstrzymane (jest, gdy wstrzymane).
   static const paused = 'paused';
+
+  /// Ustawienia kopii plików (JSON `KeptFilesSettings`).
+  static const files = 'files';
   static String job(String rid) => 'job:$rid';
 
   /// Pokój wyłączony przez użytkownika z pobierania (ARC-07); zostaje po opuszczeniu pokoju.
@@ -102,6 +105,8 @@ Iterable<List<String>> _chunks(Iterable<String> ids, [int size = 500]) sync* {
 }
 
 String _encode(Object value) => jsonEncode(value);
+
+const _prunedKey = '"_prunedAttachments"';
 
 Json _decode(String json) => jsonDecode(json) as Json;
 
@@ -503,12 +508,20 @@ class LocalStore {
           continue;
         }
       }
-      final incoming =
+      var incoming =
           current != null &&
               current.delivery == DeliveryStatus.sent.index &&
               current.e2e == E2eMessageState.encrypted.index
           ? _keepDecrypted(message, decodeMessage(current))
           : message;
+      // Załączniki sprzed usunięcia plików zna tylko to urządzenie: zostają, a z serwera
+      // nie są przyjmowane.
+      final pruned = current != null && current.json.contains(_prunedKey)
+          ? decodeMessage(current).prunedAttachments
+          : null;
+      if (pruned != null || incoming.prunedAttachments != null) {
+        incoming = incoming.copyWith(prunedAttachments: pruned);
+      }
       final json = _encode(incoming.copyWith(delivery: DeliveryStatus.sent));
       final e2e = incoming.e2e?.index;
       if (current != null &&
@@ -1110,23 +1123,181 @@ class LocalStore {
   /// Serwer usunął pliki wiadomości (`deleteMessageBulk` z `filesOnly`): wiadomości zostają,
   /// pliki znikają, a załączniki plikowe zastępuje [replaceWith] (bez niego znikają), jak
   /// `removeFileAttachmentsByMessageIds` serwera i `modifyMessageOnFilesDelete` klienta web.
+  ///
+  /// Przy włączonym archiwum dawne załączniki zostają w [Message.prunedAttachments]:
+  /// aplikacja pokaże plik, jeśli ma jego kopię (ARC-03).
   Future<void> removeFiles(
     Iterable<String> ids,
     Attachment? replaceWith,
   ) async {
+    final keep = await _archiveEntry(ArchiveKeys.enabled);
     for (final id in ids) {
-      await patchMessage(
-        id,
-        (message) => message.copyWith(
+      await patchMessage(id, (message) {
+        final hadFiles = message.attachments.any((a) => a.type == 'file');
+        return message.copyWith(
           files: const [],
           attachments: [
             for (final attachment in message.attachments)
               if (attachment.type != 'file') attachment else ?replaceWith,
           ],
-        ),
-      );
+          prunedAttachments: keep && hadFiles
+              ? message.prunedAttachments ?? message.attachments
+              : message.prunedAttachments,
+        );
+      });
     }
   }
+
+  /// Wiadomości z plikami od najnowszej według indeksu szukania (jego `docid` rośnie
+  /// z czasem), więc strona nie przegląda całej bazy. Wiadomości jeszcze niezaindeksowane
+  /// dojdą po zbudowaniu indeksu.
+  Future<MessagesPage> messagesWithFiles({
+    String? next,
+    int limit = 100,
+  }) async {
+    final before = int.tryParse(next ?? '');
+    final rows = await db
+        .customSelect(
+          'SELECT m.*, d.docid AS doc FROM search_docs d '
+          'JOIN messages m ON m.id = d.message_id '
+          'WHERE d.flags & ? != 0 AND d.docid < ? '
+          'ORDER BY d.docid DESC LIMIT ?',
+          variables: [
+            const Variable(SearchFlags.file),
+            Variable(before ?? 1 << 62),
+            Variable(limit),
+          ],
+          readsFrom: {db.messages, db.searchDocs},
+        )
+        .get();
+    return MessagesPage([
+      for (final row in rows) decodeMessage(db.messages.map(row.data)),
+    ], next: rows.length < limit ? null : '${rows.last.read<int>('doc')}');
+  }
+
+  // --- Przeniesienie archiwum (ARC-04) ---
+
+  /// Wiadomości z serwera po `_id` większym niż [after] (eksport porcjami).
+  Future<List<MessageRow>> exportMessages(String? after, int limit) =>
+      (db.select(db.messages)
+            ..where(
+              (m) =>
+                  m.delivery.equals(DeliveryStatus.sent.index) &
+                  (after == null
+                      ? const Constant(true)
+                      : m.id.isBiggerThanValue(after)),
+            )
+            ..orderBy([(m) => OrderingTerm.asc(m.id)])
+            ..limit(limit))
+          .get();
+
+  /// Pokoje, w których są wiadomości z serwera.
+  Future<List<RoomRow>> exportRooms() => db
+      .customSelect(
+        'SELECT * FROM rooms WHERE id IN '
+        '(SELECT DISTINCT rid FROM messages WHERE delivery = ?)',
+        variables: [Variable(DeliveryStatus.sent.index)],
+        readsFrom: {db.rooms, db.messages},
+      )
+      .map((row) => db.rooms.map(row.data))
+      .get();
+
+  /// Dopisuje pokoje i wiadomości z eksportu innego urządzenia; zwraca liczbę dodanych
+  /// wiadomości. Pokoju, który już jest, nie zmienia. Wiadomości, która już jest, też nie,
+  /// chyba że to urządzenie jej nie odszyfrowało, a eksport ma ją odszyfrowaną. Wiadomość ze
+  /// znacznikiem usunięcia wraca tylko jako zachowana przez archiwum, gdy serwer usunął ją po
+  /// terminie (była starsza niż limit pokoju w chwili usunięcia); bez czasu usunięcia albo
+  /// polityki pokoju nie wraca.
+  Future<int> restoreRows(
+    List<RoomRow> rooms,
+    List<MessageRow> messages,
+  ) async {
+    var added = 0;
+    await _write((touched) async {
+      for (final room in rooms) {
+        await db.into(db.rooms).insert(room, mode: InsertMode.insertOrIgnore);
+      }
+      final ids = {for (final m in messages) m.id};
+      final stored = <String, MessageRow>{};
+      final deletedAt = <String, int?>{};
+      for (final chunk in _chunks(ids)) {
+        for (final row in await (db.select(
+          db.messages,
+        )..where((m) => m.id.isIn(chunk))).get()) {
+          stored[row.id] = row;
+        }
+        for (final row in await (db.select(
+          db.tombstones,
+        )..where((t) => t.id.isIn(chunk))).get()) {
+          deletedAt[row.id] = row.deletedAt;
+        }
+      }
+      final policies = <String, RetentionPolicy?>{};
+      Future<RetentionPolicy?> policy(String rid) async {
+        if (policies.containsKey(rid)) return policies[rid];
+        final room = await this.room(rid);
+        final retention = this.retention;
+        return policies[rid] = room == null || retention == null
+            ? null
+            : retention(room);
+      }
+
+      final rows = <MessageRow>[];
+      final written = <(Message, String)>[];
+      for (final row in messages) {
+        final current = stored[row.id];
+        if (current != null) {
+          final undecrypted =
+              current.e2e != null &&
+              current.e2e != E2eMessageState.encrypted.index;
+          if (!undecrypted ||
+              row.e2e != E2eMessageState.encrypted.index ||
+              !_notOlder(row.updatedAt, current.updatedAt)) {
+            continue;
+          }
+        } else if (deletedAt.containsKey(row.id)) {
+          final at = deletedAt[row.id];
+          final limit = await policy(row.rid);
+          if (row.archivedAt == null ||
+              at == null ||
+              limit == null ||
+              row.ts > at - limit.maxAge.inMilliseconds) {
+            continue;
+          }
+        }
+        final restored = row.copyWith(
+          delivery: DeliveryStatus.sent.index,
+          sendBlock: const Value(null),
+        );
+        rows.add(restored);
+        written.add((decodeMessage(restored), restored.json));
+        touched.add(row.rid);
+      }
+      if (rows.isEmpty) return;
+      await db.batch((batch) {
+        batch.insertAllOnConflictUpdate(db.messages, rows);
+        _index(batch, written);
+      });
+      added = rows.length;
+    });
+    return added;
+  }
+
+  /// Które z [ids] mają znacznik usunięcia i nie ma ich w bazie (archiwum ich nie zachowało).
+  Future<Set<String>> deletedMessages(Set<String> ids) async => {
+    for (final chunk in _chunks(ids))
+      for (final row
+          in await db
+              .customSelect(
+                'SELECT t.id FROM tombstones t WHERE t.id IN '
+                '(${List.filled(chunk.length, '?').join(', ')}) '
+                'AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.id = t.id)',
+                variables: [for (final id in chunk) Variable(id)],
+                readsFrom: {db.tombstones, db.messages},
+              )
+              .get())
+        row.read<String>('id'),
+  };
 
   /// Zapomina odpowiedzi z serwera w wątkach bez okna (poza pokazanymi na kanale): nie są
   /// nigdzie widoczne, a otwarcie wątku pobiera je od nowa. Bez okna nic ich nie uzgadnia

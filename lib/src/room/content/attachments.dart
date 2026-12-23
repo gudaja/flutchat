@@ -1,6 +1,7 @@
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/e2ee/screens/e2ee_media.dart';
 import 'package:flutchat/src/media/image_preview.dart';
+import 'package:flutchat/src/media/kept_files.dart';
 import 'package:flutchat/src/room/content/collapsible.dart';
 import 'package:flutchat/src/room/content/content_body.dart';
 import 'package:flutchat/src/room/content/content_env.dart';
@@ -20,8 +21,14 @@ import 'package:rc_ui/rc_ui.dart';
 const _maxDepth = 3;
 
 /// Załączniki wiadomości w kolejności serwera; null, gdy żaden nie ma czego pokazać.
+///
+/// Pliki usunięte przez serwer po terminie, których kopie są na urządzeniu (ARC-03), są
+/// pokazane jak przed usunięciem.
 Widget? messageAttachments(Message message, ContentEnv env) {
-  final shown = message.attachments.where(_hasContent).toList();
+  final attachments =
+      keptAttachments(message, env.media.kept, env.media.urls) ??
+      message.attachments;
+  final shown = attachments.where(_hasContent).toList();
   if (shown.isEmpty) return null;
   return AttachmentList(attachments: shown, env: env);
 }

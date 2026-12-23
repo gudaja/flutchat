@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:flutchat/src/media/kept_files_io.dart';
 import 'package:flutchat/src/media/media_cache.dart';
 import 'package:flutchat/src/storage/account_database.dart';
 
@@ -67,6 +68,15 @@ final class DiskMediaCache implements MediaCache {
 
   static const _magic = [0x46, 0x43, 0x4D, 0x32]; // FCM2
 
+  /// Podkatalog `kept`: [_evict] i [_measure] liczą tylko pliki katalogu konta, więc kopie
+  /// mają własny limit.
+  @override
+  late final DiskKeptFiles kept = DiskKeptFiles(
+    Directory('${directory.path}${Platform.pathSeparator}kept'),
+    prepare: () => _privateDirectory(create: true),
+    hash: _hash,
+  );
+
   File _file(String key) =>
       File('${directory.path}${Platform.pathSeparator}${_hash(key)}.bin');
 
@@ -122,6 +132,7 @@ final class DiskMediaCache implements MediaCache {
     _size = 0;
     // Zapis, który już ruszył, mógłby po usunięciu katalogu utworzyć go od nowa.
     await Future.wait([for (final w in _writes) w.catchError((Object _) {})]);
+    await kept.close();
     try {
       if (directory.existsSync()) await directory.delete(recursive: true);
     } on FileSystemException {

@@ -93,6 +93,11 @@ abstract class Message with _$Message {
     List<Object?>? md,
     @Default(<Attachment>[]) List<Attachment> attachments,
     @Default(<MessageFile>[]) List<MessageFile> files,
+
+    /// Załączniki sprzed usunięcia plików przez serwer po terminie (`filesOnly`), zachowane
+    /// przy włączonym archiwum: aplikacja pokazuje je, gdy ma kopie plików. Tylko od klienta:
+    /// baza nigdy nie bierze tego pola z serwera.
+    @JsonKey(name: '_prunedAttachments') List<Attachment>? prunedAttachments,
     @Default(<UrlPreview>[]) List<UrlPreview> urls,
     @Default(<UserRef>[]) List<UserRef> mentions,
     @Default(<ChannelRef>[]) List<ChannelRef> channels,

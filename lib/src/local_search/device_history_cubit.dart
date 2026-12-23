@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutchat/src/media/file_keeper.dart';
+import 'package:flutchat/src/media/kept_files.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:rc_core/rc_core.dart';
@@ -13,6 +15,10 @@ final class DeviceHistoryState {
     this.failed = false,
     this.excluded = const {},
     this.rooms = const [],
+    this.files,
+    this.keptCount = 0,
+    this.keptBytes = 0,
+    this.activity = KeeperActivity.idle,
   });
 
   /// Zachowywanie wiadomości usuniętych po terminie; null przed odczytem.
@@ -31,6 +37,14 @@ final class DeviceHistoryState {
   /// Pokoje konta, także ukryte, bez zaproszeń: lista wyłączeń.
   final List<RoomEntry> rooms;
 
+  /// Ustawienia kopii plików (ARC-03); null przed odczytem.
+  final KeptFilesSettings? files;
+
+  /// Kopie plików na urządzeniu.
+  final int keptCount;
+  final int keptBytes;
+  final KeeperActivity activity;
+
   DeviceHistoryState copyWith({
     bool? enabled,
     ArchiveDownloadProgress? progress,
@@ -38,6 +52,10 @@ final class DeviceHistoryState {
     bool? failed,
     Set<String>? excluded,
     List<RoomEntry>? rooms,
+    KeptFilesSettings? files,
+    int? keptCount,
+    int? keptBytes,
+    KeeperActivity? activity,
   }) => DeviceHistoryState(
     enabled: enabled ?? this.enabled,
     progress: progress ?? this.progress,
@@ -45,6 +63,10 @@ final class DeviceHistoryState {
     failed: failed ?? this.failed,
     excluded: excluded ?? this.excluded,
     rooms: rooms ?? this.rooms,
+    files: files ?? this.files,
+    keptCount: keptCount ?? this.keptCount,
+    keptBytes: keptBytes ?? this.keptBytes,
+    activity: activity ?? this.activity,
   );
 
   @override
@@ -55,7 +77,11 @@ final class DeviceHistoryState {
       other.usage == usage &&
       other.failed == failed &&
       setEquals(other.excluded, excluded) &&
-      listEquals(other.rooms, rooms);
+      listEquals(other.rooms, rooms) &&
+      other.files == files &&
+      other.keptCount == keptCount &&
+      other.keptBytes == keptBytes &&
+      other.activity == activity;
 
   @override
   int get hashCode => Object.hash(
@@ -65,15 +91,23 @@ final class DeviceHistoryState {
     failed,
     Object.hashAllUnordered(excluded),
     Object.hashAll(rooms),
+    files,
+    keptCount,
+    keptBytes,
+    activity,
   );
 }
 
 /// Ustawienia „Historia na tym urządzeniu”: archiwum (ARC-01), pobieranie historii z
-/// postępem, wstrzymaniem i wznowieniem (ARC-02), wyłączenia pokoi (ARC-07) oraz zajęte
-/// miejsce. `rooms`: pokoje konta (także ukryte) do listy wyłączeń.
+/// postępem, wstrzymaniem i wznowieniem (ARC-02), kopie plików (ARC-03), wyłączenia pokoi
+/// (ARC-07) oraz zajęte miejsce. `rooms`: pokoje konta (także ukryte) do listy wyłączeń.
 class DeviceHistoryCubit extends Cubit<DeviceHistoryState> {
-  DeviceHistoryCubit(this._archive, {Stream<List<RoomEntry>>? rooms})
-    : super(const DeviceHistoryState()) {
+  DeviceHistoryCubit(
+    this._archive, {
+    Stream<List<RoomEntry>>? rooms,
+    this._kept,
+    this._activity,
+  }) : super(const DeviceHistoryState()) {
     _excluded = _archive.watchExcluded().listen(
       (excluded) => emit(state.copyWith(excluded: excluded)),
       onError: (Object _) {},
@@ -89,6 +123,13 @@ class DeviceHistoryCubit extends Cubit<DeviceHistoryState> {
       ),
       onError: (Object _) {},
     );
+    _files = _archive.watchFileSettings().listen(
+      (files) => emit(state.copyWith(files: files)),
+      onError: (Object _) {},
+    );
+    _kept?.addListener(_onKept);
+    _activity?.addListener(_onKept);
+    _onKept();
     _enabled = _archive.watchEnabled().listen(
       (enabled) => emit(state.copyWith(enabled: enabled)),
       onError: (Object _) {},
@@ -101,10 +142,25 @@ class DeviceHistoryCubit extends Cubit<DeviceHistoryState> {
   }
 
   final MessageArchive _archive;
+  final KeptFiles? _kept;
+  final ValueListenable<KeeperActivity>? _activity;
+  late final StreamSubscription<KeptFilesSettings> _files;
   late final StreamSubscription<bool> _enabled;
   late final StreamSubscription<ArchiveDownloadProgress> _progress;
   late final StreamSubscription<Set<String>> _excluded;
   StreamSubscription<List<RoomEntry>>? _rooms;
+
+  void _onKept() {
+    if (isClosed) return;
+    final kept = _kept;
+    emit(
+      state.copyWith(
+        keptCount: kept?.entries.length ?? 0,
+        keptBytes: kept?.totalBytes ?? 0,
+        activity: _activity?.value ?? KeeperActivity.idle,
+      ),
+    );
+  }
 
   void _onProgress(ArchiveDownloadProgress progress) {
     // Pokój bywa już zapisany przez zwykłą synchronizację, wtedy pobieranie nic nie
@@ -158,8 +214,21 @@ class DeviceHistoryCubit extends Cubit<DeviceHistoryState> {
     await loadUsage();
   }
 
+  Future<void> setFileSettings(KeptFilesSettings files) =>
+      _run(() => _archive.setFileSettings(files));
+
+  /// Wyłącza kopiowanie i usuwa kopie plików.
+  Future<void> clearKept() => _run(() async {
+    final files = state.files ?? const KeptFilesSettings();
+    await _archive.setFileSettings(files.copyWith(mode: KeptFilesMode.off));
+    await _kept?.clear();
+  });
+
   @override
   Future<void> close() async {
+    _kept?.removeListener(_onKept);
+    _activity?.removeListener(_onKept);
+    await _files.cancel();
     await _enabled.cancel();
     await _progress.cancel();
     await _excluded.cancel();

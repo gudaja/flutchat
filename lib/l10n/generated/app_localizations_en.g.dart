@@ -1679,6 +1679,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Only on this device: the server deleted it after the retention period';
 
   @override
+  String get messageTileKeptFiles =>
+      'File only on this device: the server deleted it after the retention period';
+
+  @override
   String get messageTileUnread => 'Unread messages';
 
   @override
@@ -4974,6 +4978,178 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deviceHistoryClearConfirm => 'Delete';
+
+  @override
+  String get deviceHistoryFiles => 'Files on this device';
+
+  @override
+  String get deviceHistoryFilesBody =>
+      'Copies of message files open even when the server no longer has them. The app downloads them in the background, slowly and not over mobile data. Files from encrypted rooms stay encrypted on disk.';
+
+  @override
+  String get deviceHistoryFilesMode => 'File copies';
+
+  @override
+  String get deviceHistoryFilesOff => 'Off';
+
+  @override
+  String get deviceHistoryFilesImages => 'Images only';
+
+  @override
+  String get deviceHistoryFilesAll => 'All files';
+
+  @override
+  String get deviceHistoryFilesNeedsKeep =>
+      'Copies are made while keeping messages is on.';
+
+  @override
+  String get deviceHistoryFilesLimit => 'Space for copies';
+
+  @override
+  String get deviceHistoryFilesLimitBody =>
+      'When it is exceeded, copies from the oldest messages are removed.';
+
+  @override
+  String get deviceHistoryFilesFileLimit => 'Largest file';
+
+  @override
+  String get deviceHistoryFilesNoLimit => 'No limit';
+
+  @override
+  String deviceHistoryFilesUsage(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count file copies take $size.',
+      one: '$count file copy takes $size.',
+      zero: 'No file copies yet.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deviceHistoryFilesCopying => 'Copying files.';
+
+  @override
+  String get deviceHistoryFilesMetered =>
+      'Waiting for a network without a data limit, such as Wi-Fi.';
+
+  @override
+  String get deviceHistoryFilesClear => 'Delete file copies';
+
+  @override
+  String get deviceHistoryFilesClearTitle => 'Delete file copies?';
+
+  @override
+  String get deviceHistoryFilesClearBody =>
+      'The copies will be removed from this device and copying will be turned off. Files the server no longer has can no longer be opened.';
+
+  @override
+  String get deviceHistoryFilesWeb =>
+      'In the browser the app does not keep file copies: it has no lasting place for files. Images already shown may stay in the browser cache until the browser clears it.';
+
+  @override
+  String get deviceHistoryTransfer => 'Move to another device';
+
+  @override
+  String get deviceHistoryTransferBody =>
+      'Save the history from this device in a single file and restore it on another device after signing in to the same account on the same server. The file is always encrypted with a password you set. It contains no account passwords, tokens or encryption keys. Restoring does not change newer data and does not bring back messages deleted by hand.';
+
+  @override
+  String get deviceHistoryTransferExport => 'Save to file';
+
+  @override
+  String get deviceHistoryTransferRestore => 'Restore from file';
+
+  @override
+  String get deviceHistoryTransferExportTitle => 'Save history to a file';
+
+  @override
+  String get deviceHistoryTransferExportBody =>
+      'The password protects the file. Without it the file cannot be read, and the app does not remember it.';
+
+  @override
+  String get deviceHistoryTransferPassword => 'File password';
+
+  @override
+  String get deviceHistoryTransferRepeat => 'Repeat password';
+
+  @override
+  String get deviceHistoryTransferTooShort =>
+      'The password must have at least 8 characters.';
+
+  @override
+  String get deviceHistoryTransferMismatch => 'The passwords do not match.';
+
+  @override
+  String get deviceHistoryTransferFiles =>
+      'Include file copies (without files from encrypted rooms)';
+
+  @override
+  String get deviceHistoryTransferSave => 'Save';
+
+  @override
+  String get deviceHistoryTransferRestoreTitle => 'Restore history';
+
+  @override
+  String deviceHistoryTransferRestoreBody(String name) {
+    return 'File: $name. Enter the password set when saving. The app checks the whole file first and only then adds the history.';
+  }
+
+  @override
+  String get deviceHistoryTransferRestoreConfirm => 'Restore';
+
+  @override
+  String deviceHistoryTransferExporting(String count) {
+    return 'Saving: $count messages…';
+  }
+
+  @override
+  String deviceHistoryTransferChecking(int percent) {
+    return 'Checking the file: $percent%.';
+  }
+
+  @override
+  String deviceHistoryTransferRestoring(int percent) {
+    return 'Restoring: $percent%.';
+  }
+
+  @override
+  String deviceHistoryTransferExported(String count) {
+    return 'File saved. Messages in the file: $count.';
+  }
+
+  @override
+  String deviceHistoryTransferRestored(String messages, String files) {
+    return 'Restored. New messages: $messages, file copies: $files.';
+  }
+
+  @override
+  String get deviceHistoryTransferNotArchive =>
+      'This is not a history file. Nothing was changed.';
+
+  @override
+  String get deviceHistoryTransferUnsupported =>
+      'The file comes from a newer version of the app. Update the app. Nothing was changed.';
+
+  @override
+  String get deviceHistoryTransferWrongPassword =>
+      'Wrong password. Nothing was changed.';
+
+  @override
+  String get deviceHistoryTransferCorrupted =>
+      'The file is damaged or incomplete. Nothing was changed.';
+
+  @override
+  String get deviceHistoryTransferOtherAccount =>
+      'This is the history of another account or server. Nothing was changed.';
+
+  @override
+  String get deviceHistoryTransferExportFailed => 'Could not save the file.';
+
+  @override
+  String get deviceHistoryTransferRestoreFailed =>
+      'Restoring was interrupted. Restore the same file again: whatever is already on the device will be skipped.';
 
   @override
   String get deviceHistoryWeb =>

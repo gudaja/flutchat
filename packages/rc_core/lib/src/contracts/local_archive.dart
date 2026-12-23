@@ -1,3 +1,4 @@
+import 'package:rc_core/src/json.dart';
 import 'package:rc_core/src/models/message.dart';
 import 'package:rc_core/src/models/user.dart';
 
@@ -45,6 +46,126 @@ abstract interface class MessageArchive {
 
   /// Wiadomości konta na urządzeniu i miejsce zajęte przez jego bazę.
   Future<LocalStorageUsage> usage();
+
+  /// Ustawienia kopii plików (ARC-03): najpierw bieżące, potem zmiany. Kopie robi aplikacja
+  /// (pamięć plików konta); tu są tylko ustawienia i wiadomości z plikami.
+  Stream<KeptFilesSettings> watchFileSettings();
+
+  Future<void> setFileSettings(KeptFilesSettings settings);
+
+  /// Wiadomości z plikami do pobrania (także zachowane przez archiwum) od najnowszej.
+  /// [next] z poprzedniej strony daje starsze.
+  Future<MessagesPage> messagesWithFiles({String? next, int limit = 100});
+
+  /// Które z [ids] urządzenie zna jako usunięte (znacznik usunięcia bez wiadomości w bazie):
+  /// ich kopie plików trzeba usunąć.
+  Future<Set<String>> deletedMessages(Set<String> ids);
+
+  /// Archiwum konta do przeniesienia na inne urządzenie (ARC-04), porcjami: najpierw pokoje
+  /// potrzebne do pokazania wiadomości (ze znacznikami uzgadniania), potem wiadomości
+  /// z serwera, także odszyfrowane i zachowane przez archiwum. Bez kluczy plików
+  /// szyfrowanych, tokenów i haseł.
+  Stream<ArchiveBatch> exportBatches({int size = 500});
+
+  /// Dopisuje porcję z [exportBatches] innego urządzenia tego samego konta. Nie nadpisuje
+  /// tego, co już jest w bazie (wyjątek: wiadomość, której to urządzenie nie odszyfrowało),
+  /// nie przywraca wiadomości, które to urządzenie zna jako usunięte ręcznie, i włącza
+  /// archiwum. Pokoje dostają uzgadnianie z serwerem od znaczników z eksportu. Ponowne
+  /// przywrócenie tej samej porcji niczego nie zmienia. Zwraca liczbę dodanych wiadomości.
+  Future<int> restoreBatch(ArchiveBatch batch);
+}
+
+/// Porcja archiwum do przeniesienia: wiersze bazy jako JSON (format [MessageArchive]).
+final class ArchiveBatch {
+  const ArchiveBatch({this.rooms = const [], this.messages = const []});
+
+  factory ArchiveBatch.fromJson(Json json) => ArchiveBatch(
+    rooms: [...?(json['rooms'] as List<Object?>?)?.cast<Json>()],
+    messages: [...?(json['messages'] as List<Object?>?)?.cast<Json>()],
+  );
+
+  final List<Json> rooms;
+  final List<Json> messages;
+
+  Json toJson() => {'rooms': rooms, 'messages': messages};
+}
+
+/// Strona wiadomości; [next] podany do kolejnego wywołania daje następną, null: koniec.
+final class MessagesPage {
+  const MessagesPage(this.messages, {this.next});
+
+  final List<Message> messages;
+  final String? next;
+}
+
+/// Które pliki z wiadomości trzymać na urządzeniu.
+enum KeptFilesMode { off, images, all }
+
+/// Ustawienia kopii plików. Null w limicie: bez limitu.
+final class KeptFilesSettings {
+  const KeptFilesSettings({
+    this.mode = KeptFilesMode.off,
+    this.maxBytes = defaultMaxBytes,
+    this.maxFileBytes = defaultMaxFileBytes,
+  });
+
+  /// Nieznane albo uszkodzone wartości dają domyślne.
+  factory KeptFilesSettings.fromJson(Map<String, Object?> json) {
+    int? limit(String key, int fallback) => switch (json[key]) {
+      final num n when n > 0 => n.toInt(),
+      null when json.containsKey(key) => null,
+      _ => fallback,
+    };
+    return KeptFilesSettings(
+      mode:
+          KeptFilesMode.values
+              .where((m) => m.name == json['mode'])
+              .firstOrNull ??
+          KeptFilesMode.off,
+      maxBytes: limit('maxBytes', defaultMaxBytes),
+      maxFileBytes: limit('maxFileBytes', defaultMaxFileBytes),
+    );
+  }
+
+  static const defaultMaxBytes = 2 * 1024 * 1024 * 1024;
+  static const defaultMaxFileBytes = 100 * 1024 * 1024;
+
+  final KeptFilesMode mode;
+
+  /// Wszystkie kopie razem; po przekroczeniu znikają kopie z najstarszych wiadomości.
+  final int? maxBytes;
+
+  /// Większych plików nie kopiuje.
+  final int? maxFileBytes;
+
+  KeptFilesSettings copyWith({
+    KeptFilesMode? mode,
+    int? Function()? maxBytes,
+    int? Function()? maxFileBytes,
+  }) => KeptFilesSettings(
+    mode: mode ?? this.mode,
+    maxBytes: maxBytes == null ? this.maxBytes : maxBytes(),
+    maxFileBytes: maxFileBytes == null ? this.maxFileBytes : maxFileBytes(),
+  );
+
+  Map<String, Object?> toJson() => {
+    'mode': mode.name,
+    'maxBytes': maxBytes,
+    'maxFileBytes': maxFileBytes,
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is KeptFilesSettings &&
+      other.mode == mode &&
+      other.maxBytes == maxBytes &&
+      other.maxFileBytes == maxFileBytes;
+
+  @override
+  int get hashCode => Object.hash(mode, maxBytes, maxFileBytes);
+
+  @override
+  String toString() => 'KeptFilesSettings($mode, $maxBytes, $maxFileBytes)';
 }
 
 /// Dane konta na urządzeniu.

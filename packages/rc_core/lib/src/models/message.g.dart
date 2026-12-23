@@ -29,6 +29,9 @@ _Message _$MessageFromJson(Map<String, dynamic> json) => _Message(
           ?.map((e) => MessageFile.fromJson(e as Map<String, dynamic>))
           .toList() ??
       const <MessageFile>[],
+  prunedAttachments: (json['_prunedAttachments'] as List<dynamic>?)
+      ?.map((e) => Attachment.fromJson(e as Map<String, dynamic>))
+      .toList(),
   urls:
       (json['urls'] as List<dynamic>?)
           ?.map((e) => UrlPreview.fromJson(e as Map<String, dynamic>))
@@ -101,6 +104,9 @@ Map<String, dynamic> _$MessageToJson(_Message instance) => <String, dynamic>{
   'md': ?instance.md,
   'attachments': instance.attachments.map((e) => e.toJson()).toList(),
   'files': instance.files.map((e) => e.toJson()).toList(),
+  '_prunedAttachments': ?instance.prunedAttachments
+      ?.map((e) => e.toJson())
+      .toList(),
   'urls': instance.urls.map((e) => e.toJson()).toList(),
   'mentions': instance.mentions.map((e) => e.toJson()).toList(),
   'channels': instance.channels.map((e) => e.toJson()).toList(),

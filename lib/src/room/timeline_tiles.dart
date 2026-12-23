@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/e2ee/screens/e2ee_message.dart';
+import 'package:flutchat/src/media/kept_files.dart';
 import 'package:flutchat/src/permissions/room_rules.dart';
 import 'package:flutchat/src/room/content/message_parts.dart';
 import 'package:flutchat/src/room/message_actions.dart';
@@ -203,6 +204,12 @@ class _MessageEntryState extends State<_MessageEntry> {
     final useRealName = scope.useRealName;
     final name = authorName(message, useRealName: useRealName);
     final username = message.author.username;
+    // Pliki usunięte przez serwer po terminie, z kopiami na urządzeniu (ARC-03).
+    final kept = keptAttachments(
+      message,
+      scope.account.media.kept,
+      scope.account.media.urls,
+    );
     final time = messageTimeText(
       l10n,
       message.ts,
@@ -287,6 +294,8 @@ class _MessageEntryState extends State<_MessageEntry> {
           : null,
       archivedLabel: message.archivedAt != null
           ? l10n.messageTileArchived
+          : kept != null
+          ? l10n.messageTileKeptFiles
           : null,
       editing: state.editing,
       highlighted: state.highlighted,
@@ -346,13 +355,16 @@ class _MessageEntryState extends State<_MessageEntry> {
       menuOpen: state.menuOpen,
       semanticLabel: hidden
           ? l10n.roomMessageIgnoredLabel(name)
-          : messageSemanticsLabel(
-              l10n,
-              message,
-              useRealName: useRealName,
-              toLocal: scope.toLocal,
-              formats: scope.formats,
-            ),
+          : [
+              messageSemanticsLabel(
+                l10n,
+                kept == null ? message : message.copyWith(attachments: kept),
+                useRealName: useRealName,
+                toLocal: scope.toLocal,
+                formats: scope.formats,
+              ),
+              if (kept != null) l10n.messageTileKeptFiles,
+            ].join(' '),
     );
   }
 }

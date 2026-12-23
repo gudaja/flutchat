@@ -1,6 +1,7 @@
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/e2ee/e2ee_cubit.dart';
+import 'package:flutchat/src/media/media_cache.dart';
 import 'package:flutchat/src/room/panels/room_panels.dart';
 import 'package:flutchat/src/room/room_page.dart';
 import 'package:flutchat/src/rooms/room_list_cubit.dart';
@@ -210,6 +211,9 @@ final class RoomPageDeps {
   final emoji = FakeEmojiRepository();
   final media = FakeMediaClient();
 
+  /// Pamięć plików konta (np. z kopiami archiwum); null: w RAM bez kopii.
+  MediaCache? mediaCache;
+
   RecordingRoomRepository get rooms => data.rooms as RecordingRoomRepository;
   Account get account => session.state.account!;
 
@@ -227,6 +231,7 @@ final class RoomPageDeps {
             threads: threadData,
             emoji: emoji,
             mediaClient: media,
+            mediaCache: mediaCache,
             roomOperations: roomOperations,
             commands: commands,
             uiKit: uiKit,

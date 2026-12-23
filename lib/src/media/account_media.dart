@@ -1,4 +1,6 @@
 import 'package:flutchat/src/e2ee/e2ee_files.dart';
+import 'package:flutchat/src/media/file_keeper.dart';
+import 'package:flutchat/src/media/kept_files.dart';
 import 'package:flutchat/src/media/media_cache.dart';
 import 'package:flutchat/src/media/media_loader.dart';
 import 'package:flutchat/src/media/server_image.dart';
@@ -12,6 +14,9 @@ import 'package:rc_rest/rc_rest.dart';
 ///
 /// Aplikacja tworzy jeden obiekt na konto (obok `Account`), zamyka go razem z kontem
 /// ([close]), a po wylogowaniu wywołuje [wipe].
+///
+/// Z `archive` trzyma też kopie plików archiwum ([keeper], ARC-03); pobieranie i otwieranie
+/// plików sięga najpierw po kopię.
 final class AccountMedia {
   AccountMedia({
     required this.session,
@@ -24,12 +29,26 @@ final class AccountMedia {
     UploadEncryption? encryption,
     Stream<RealtimeStatus>? connection,
     PendingUploadRepository? pendingUploads,
+    MessageArchive? archive,
+    Stream<bool>? metered,
+    Stream<Object?>? changes,
   }) : _clearImages = clearImages ?? _clearFlutterImages,
        urls = ServerMediaUrls.fromSettings(session.baseUrl, settings()),
        cache = cache ?? openMediaCache(session.accountKey, root: cacheRoot) {
-    final media = client ?? DioMediaClient(session, urls);
-    _ownClient = client == null ? media as DioMediaClient : null;
-    this.client = media;
+    final network = client ?? DioMediaClient(session, urls);
+    _ownClient = client == null ? network as DioMediaClient : null;
+    final kept = this.cache.kept;
+    final media = this.client = KeptMediaClient(network, kept);
+    if (archive != null && kept != null) {
+      keeper = FileKeeper(
+        archive: archive,
+        kept: kept,
+        network: network,
+        urls: urls,
+        metered: metered,
+        changes: changes,
+      )..start();
+    }
     loader = MediaLoader(
       accountKey: session.accountKey,
       client: media,
@@ -53,6 +72,12 @@ final class AccountMedia {
   late final RcMediaClient client;
   late final MediaLoader loader;
   late final UploadManager uploads;
+
+  /// Kopie plików archiwum w tle; null bez archiwum albo bez kopii (web).
+  FileKeeper? keeper;
+
+  /// Kopie plików archiwum; null, gdy pamięć ich nie obsługuje (web).
+  KeptFiles? get kept => cache.kept;
   DioMediaClient? _ownClient;
   final void Function() _clearImages;
 
@@ -114,6 +139,7 @@ final class AccountMedia {
   /// Zatrzymuje wysyłki, przerywa pobierania obrazów i zwalnia klienta HTTP. Pamięć na dysku
   /// zostaje.
   Future<void> close() async {
+    await keeper?.stop();
     loader.close();
     await uploads.close();
     _ownClient?.close(force: true);

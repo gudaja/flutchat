@@ -40,3 +40,11 @@ export 'package:rc_e2ee/src/messages.dart'
 export 'package:rc_e2ee/src/passphrase.dart' show generatePassphrase;
 export 'package:rc_e2ee/src/quotes.dart' show attachQuotes;
 export 'package:rc_e2ee/src/room.dart' show E2eRoomState;
+export 'package:rc_e2ee/src/sealed.dart'
+    show
+        SealedFileError,
+        SealedFileException,
+        openSealedStream,
+        sealStream,
+        sealedChunkSize,
+        sealedMinIterations;

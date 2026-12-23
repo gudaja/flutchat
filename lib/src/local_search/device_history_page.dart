@@ -1,6 +1,11 @@
 import 'dart:async';
 
 import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/local_search/archive_files.dart';
+import 'package:flutchat/src/local_search/archive_transfer.dart';
+import 'package:flutchat/src/local_search/archive_transfer_cubit.dart';
+import 'package:flutchat/src/local_search/archive_transfer_section.dart';
+import 'package:flutchat/src/local_search/device_files_section.dart';
 import 'package:flutchat/src/local_search/device_history_cubit.dart';
 import 'package:flutchat/src/local_search/device_history_rooms.dart';
 import 'package:flutchat/src/preferences/preference_fields.dart';
@@ -35,13 +40,20 @@ int? retentionDays(ServerSettings settings) {
 /// `/konto/historia`: „Historia na tym urządzeniu”. Zachowywanie historii (domyślnie
 /// wyłączone): włączone samo pobiera wszystkie pokoje (ARC-07) z postępem, stanem
 /// „aktualna”, wstrzymaniem i listą pokoi z wyłączeniami. Pobieranie wybranych pokoi bez
-/// zachowywania (sprzed ARC-07) zostaje z „Pobierz”. Zajęte miejsce i usunięcie zachowanych
-/// wiadomości.
+/// zachowywania (sprzed ARC-07) zostaje z „Pobierz”. Kopie plików, przeniesienie historii
+/// na inne urządzenie, zajęte miejsce i usunięcie zachowanych wiadomości.
 class DeviceHistoryPage extends StatelessWidget {
-  const DeviceHistoryPage({this.web = kIsWeb, super.key});
+  const DeviceHistoryPage({
+    this.web = kIsWeb,
+    this.picker = const PlatformArchiveFiles(),
+    super.key,
+  });
 
   /// W przeglądarce dane mogą zniknąć bez udziału aplikacji: strona o tym ostrzega.
   final bool web;
+
+  /// Okna zapisu i wyboru pliku archiwum.
+  final ArchiveFiles picker;
 
   @override
   Widget build(BuildContext context) {
@@ -50,21 +62,48 @@ class DeviceHistoryPage extends StatelessWidget {
     );
     final archive = account?.archive;
     if (archive == null) return const SizedBox.shrink();
-    return BlocProvider(
+    final media = account!.media;
+    final kept = web ? null : media.kept;
+    return MultiBlocProvider(
       key: ObjectKey(account),
-      create: (_) => DeviceHistoryCubit(
-        archive,
-        rooms: account?.data.rooms.watchRooms(includeHidden: true),
-      ),
-      child: _HistoryView(web: web),
+      providers: [
+        BlocProvider(
+          create: (_) => DeviceHistoryCubit(
+            archive,
+            rooms: account.data.rooms.watchRooms(includeHidden: true),
+            kept: kept,
+            activity: media.keeper?.activity,
+          ),
+        ),
+        BlocProvider(
+          create: (_) => ArchiveTransferCubit(
+            ArchiveTransfer(
+              archive: archive,
+              server: account.session.baseUrl,
+              userId: account.session.userId,
+              kept: kept,
+            ),
+            picker,
+          ),
+        ),
+      ],
+      child: _HistoryView(web: web, files: kept != null, picker: picker),
     );
   }
 }
 
 class _HistoryView extends StatelessWidget {
-  const _HistoryView({required this.web});
+  const _HistoryView({
+    required this.web,
+    required this.files,
+    required this.picker,
+  });
 
   final bool web;
+
+  /// Kopie plików są możliwe (poza przeglądarką).
+  final bool files;
+  final ArchiveFiles picker;
 
   @override
   Widget build(BuildContext context) {
@@ -158,6 +197,12 @@ class _HistoryView extends StatelessWidget {
           const _Download(),
           const AccountDivider(),
         ],
+        if (web || files) ...[
+          DeviceFilesSection(available: files),
+          const AccountDivider(),
+        ],
+        ArchiveTransferSection(files: files, picker: picker),
+        const AccountDivider(),
         heading(l10n.deviceHistoryStorage),
         SizedBox(height: m.spacing(8)),
         if (state.usage case final usage?) ...[
