@@ -12,12 +12,28 @@ if [ "$BASE" = wznow ]; then
   sed -i 's/^KONIEC/(wcześniej) KONIEC/' "$L"
 fi
 
+# Po ostatniej turze `claude -p` czeka na polecenia zostawione w tle (np. uruchomioną aplikację), czasem bez końca.
+# Gdy sesja nic nie zapisała od 20 minut (pojedyncze polecenie trwa najwyżej 10), kończymy tylko jej procesy potomne.
+potomne() { local p; for p in $(pgrep -P "$1"); do potomne "$p"; echo "$p"; done; }
+pilnuj() {
+  local pid=$1 sesje=$HOME/.claude/projects/$(pwd | tr -c 'a-zA-Z0-9\n' -)
+  while kill -0 "$pid" 2>/dev/null; do
+    sleep 10
+    [ -n "$(find "$sesje" -name '*.jsonl' -mmin -20 2>/dev/null | head -1)" ] && continue
+    [ -d "$sesje" ] || continue
+    local p; p=$(potomne "$pid")
+    [ -z "$p" ] || { echo "(sesja bez postępu od 20 minut: kończę procesy w tle: $(echo $p))" >>"$L"; kill $p 2>/dev/null; sleep 60; }
+  done
+  wait "$pid"
+}
+
 krok() { # krok <etykieta> <tury> <plik promptu>
   local j=$A/logi/$N.$1.json args=()
   [ -n "$SID" ] && args=(--resume "$SID")
   echo "== $(date +%T) $1 (do $2 tur)" >>"$L"
   claude -p "${args[@]}" --model "$M" --max-turns "$2" --permission-mode acceptEdits \
-    --settings "$A/bin/ustawienia.json" --output-format json <"$3" >"$j" 2>>"$L"
+    --settings "$A/bin/ustawienia.json" --output-format json <"$3" >"$j" 2>>"$L" &
+  pilnuj $!
   SID=$(python3 - "$j" "$L" <<'PY'
 import json, sys
 try:

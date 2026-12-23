@@ -15,6 +15,7 @@ niejasne decyzje podejmij sam i zapisz w raporcie.
 - Bez `sudo` i `git push`. Zatrzymuj tylko procesy, które sam uruchomiłeś, po PID. Pracuj tylko w swoim worktree.
 - Długie polecenia dziel i uruchamiaj równolegle, każde na pierwszym planie i z limitem do 9 minut.
   Koniec tury kończy sesję, więc nie kończ jej, czekając na coś w tle.
+  Aplikację, Xvfb i serwery pomocnicze uruchamiaj na krótko i zamykaj po każdej próbie: zostawione blokują koniec sesji.
 - Koniec: raport `docs/raporty/<nazwa>.md` (co zrobione, wyniki testów, decyzje, czego nie zrobiono) i ostatni commit
   z tytułem `GOTOWE <nazwa>` albo `NIE GOTOWE <nazwa>: powód`. Commity po polsku, zakończone linią
   `Co-Authored-By: Claude <noreply@anthropic.com>`.
