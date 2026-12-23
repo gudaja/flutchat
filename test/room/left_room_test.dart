@@ -187,6 +187,11 @@ void main() {
         expect(find.text('Dołącz'), findsNothing);
         expect(deps.rooms.markReadCalls, 0);
         expect(deps.roomOperations.calls, isEmpty);
+        // Role w pokoju też pochodzą z serwera: ani przy otwarciu, ani po połączeniu.
+        deps.realtime.setStatus(RealtimeStatus.waiting);
+        deps.realtime.setStatus(RealtimeStatus.connected);
+        await tester.pumpAndSettle();
+        expect(deps.moderation.calls, isEmpty);
         // Opis „usunięta przez serwer po terminie” tylko przy zachowanej wcześniej.
         expect(
           find.bySemanticsLabel(
@@ -239,6 +244,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(ComposerBar), findsOneWidget);
       expect(find.textContaining('Kopia historii'), findsNothing);
+      expect(deps.moderation.calls, ['roomRoles r1']);
     });
 
     testWidgets('klawiatura i czytnik ekranu: pasek czytelny, fokus na osi', (

@@ -337,22 +337,43 @@ class _RoomScreenState extends State<_RoomScreen> {
               (item) => item.message,
             ),
           ),
+      // Pierwsze pobranie dopiero, gdy wiadomo, że pokój nie jest opuszczony (ARC-09).
+      fetchNow: false,
     );
+    _rolesFetched = false;
     // Role pobrane bez sieci (start bez połączenia) przychodzą po jego powrocie; inaczej
     // plakietki ról przy wiadomościach nie wróciłyby do zamknięcia pokoju (NAP-40).
     // Pierwsze zdarzenie `statusChanges` to stan bieżący; odświeżamy dopiero na przejściu.
     bool? connected;
     _connection = account.realtime.statusChanges.listen((status) {
       final now = status == RealtimeStatus.connected;
-      if (now && connected == false) unawaited(_roles.refresh());
+      if (now && connected == false && !_room.state.rules.isLeft) {
+        unawaited(_roles.refresh());
+      }
       connected = now;
     });
     // Przed polem pisania: dostępność komend zależy od szyfrowania pokoju.
-    _roomChanges = _room.stream.listen((_) => _syncCommands());
+    _roomChanges = _room.stream.listen((state) {
+      _syncCommands();
+      _fetchRoles(state);
+    });
     _syncCommands();
   }
 
   void _syncCommands() => syncCommands(_commands, _settings, _room.state.entry);
+
+  bool _rolesFetched = false;
+
+  /// Opuszczony pokój nie pyta serwera o role: historia jest tylko na urządzeniu.
+  void _fetchRoles(RoomState state) {
+    if (_rolesFetched ||
+        state.status == RoomStatus.loading ||
+        state.rules.isLeft) {
+      return;
+    }
+    _rolesFetched = true;
+    unawaited(_roles.refresh());
+  }
 
   /// Najpierw pole (kończy „pisze…”), potem pokój, który zamyka pokój w repozytorium.
   /// Czy cubity pokoju są otwarte; zamknięcie w trakcie `_reopen` nie może się
