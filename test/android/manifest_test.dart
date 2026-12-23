@@ -69,4 +69,23 @@ void main() {
         .toSet();
     expect(declared, translated);
   });
+
+  test('APK z --target-platform ma tylko biblioteki wybranych ABI', () {
+    // `tool/build.sh apk-release` buduje dla arm64, a libmpv trafiał też do
+    // `lib/armeabi-v7a` i `lib/x86_64` (bez `libflutter.so`).
+    final gradle = File('android/app/build.gradle.kts').readAsStringSync();
+    expect(gradle, contains('findProperty("target-platform")'));
+    expect(gradle, contains('abiFilters.clear()'));
+    final mapped = {
+      for (final m in RegExp(
+        r'"(android-\w+)" to "([\w-]+)"',
+      ).allMatches(gradle))
+        m.group(1): m.group(2),
+    };
+    expect(mapped, {
+      'android-arm': 'armeabi-v7a',
+      'android-arm64': 'arm64-v8a',
+      'android-x64': 'x86_64',
+    });
+  });
 }

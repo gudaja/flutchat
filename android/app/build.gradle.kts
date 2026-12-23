@@ -4,6 +4,13 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Platformy `flutter build --target-platform` i ich katalogi `lib/` w APK.
+val flutterAbis = mapOf(
+    "android-arm" to "armeabi-v7a",
+    "android-arm64" to "arm64-v8a",
+    "android-x64" to "x86_64",
+)
+
 android {
     namespace = "io.github.gudaja.flutchat"
     // flutter_local_notifications 23 i androidx.core 1.19 wymagają SDK 37.
@@ -30,6 +37,18 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+
+        // Wtyczka Fluttera ustawia filtr trzech ABI także przy `--target-platform`, a Darta
+        // i silnik buduje tylko dla wybranych. Biblioteki wtyczek (libmpv) w pozostałych
+        // katalogach `lib/` to martwy balast, a urządzenie, które wybierze taki katalog
+        // (32-bitowy ARM, x86_64), nie znajdzie `libflutter.so` i zamknie się przy starcie.
+        val targetPlatform = project.findProperty("target-platform") as String?
+        if (targetPlatform != null) {
+            ndk {
+                abiFilters.clear()
+                abiFilters += targetPlatform.split(",").map { flutterAbis.getValue(it) }
+            }
+        }
     }
 
     buildTypes {
