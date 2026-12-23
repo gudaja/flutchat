@@ -633,7 +633,9 @@ class _PickerDialogState<T> extends State<_PickerDialog<T>> {
           if (items == null)
             Padding(
               padding: EdgeInsets.all(m.spacing(16)),
-              child: const Center(child: CircularProgressIndicator()),
+              child: Center(
+                child: RcLoadingIndicator(label: context.l10n.loading),
+              ),
             )
           else if (items.isEmpty)
             Padding(
@@ -909,8 +911,8 @@ class _Results extends StatelessWidget {
     final rooms = {for (final entry in list.rooms) entry.rid: entry};
     final Widget body = switch (state.status) {
       MessageSearchStatus.idle => const _Cheatsheet(),
-      MessageSearchStatus.loading => const Center(
-        child: CircularProgressIndicator(),
+      MessageSearchStatus.loading => Center(
+        child: RcLoadingIndicator(label: context.l10n.loading),
       ),
       MessageSearchStatus.failed => PanelNotice(
         text: l10n.localSearchFailed,

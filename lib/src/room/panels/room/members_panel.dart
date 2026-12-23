@@ -331,7 +331,7 @@ class _MembersPanelState extends State<MembersPanel> {
     final t = RcTypography.of(context);
     switch (state.status) {
       case PagedStatus.idle || PagedStatus.loading:
-        return const Center(child: CircularProgressIndicator());
+        return Center(child: RcLoadingIndicator(label: context.l10n.loading));
       case PagedStatus.failed:
         return Center(
           child: Column(
@@ -408,7 +408,9 @@ class _MembersPanelState extends State<MembersPanel> {
         if (index > rows.length) {
           return Padding(
             padding: EdgeInsets.all(m.spacing(8)),
-            child: const Center(child: CircularProgressIndicator()),
+            child: Center(
+              child: RcLoadingIndicator(label: context.l10n.loading),
+            ),
           );
         }
         final row = rows[index - 1];
@@ -591,7 +593,7 @@ class _MemberRow extends StatelessWidget {
             padding: EdgeInsetsDirectional.only(end: m.spacing(16)),
             child: SizedBox.square(
               dimension: m.iconSize,
-              child: const CircularProgressIndicator(),
+              child: RcLoadingIndicator(label: context.l10n.loading),
             ),
           )
         else if (hasActions)

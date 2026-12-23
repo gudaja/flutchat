@@ -129,7 +129,7 @@ class _RoomPickerState extends State<RoomPicker> {
           trailing: _searching
               ? SizedBox.square(
                   dimension: m.iconSizeSmall,
-                  child: const CircularProgressIndicator(),
+                  child: RcLoadingIndicator(label: context.l10n.loading),
                 )
               : null,
         ),

@@ -194,7 +194,7 @@ class _InviteLinkPanelState extends State<InviteLinkPanel> {
                   ),
                 ),
               if (state.busy)
-                const Center(child: CircularProgressIndicator())
+                Center(child: RcLoadingIndicator(label: context.l10n.loading))
               else if (invite != null) ...[
                 InfoField(label: l10n.membersInviteLink, text: invite.url),
                 RcButton(

@@ -237,7 +237,7 @@ class _Loading extends StatelessWidget {
         children: [
           SizedBox.square(
             dimension: m.iconSize,
-            child: const CircularProgressIndicator(),
+            child: RcLoadingIndicator(label: context.l10n.loading),
           ),
           SizedBox(width: m.spacing(12)),
           Expanded(child: ExcludeSemantics(child: Text(text))),

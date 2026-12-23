@@ -267,7 +267,8 @@ class EntryProgress extends StatelessWidget {
         children: [
           SizedBox.square(
             dimension: m.iconSize,
-            child: CircularProgressIndicator(
+            child: RcLoadingIndicator(
+              label: text,
               strokeWidth: m.borderMedium,
               color: c.fontInfo,
             ),

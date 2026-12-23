@@ -327,7 +327,7 @@ class _TeamChannelsPanelState extends State<TeamChannelsPanel> {
         return Center(
           child: Semantics(
             label: l10n.teamChannelsLoading,
-            child: const CircularProgressIndicator(),
+            child: RcLoadingIndicator(label: context.l10n.loading),
           ),
         );
       case PagedStatus.failed:
@@ -383,7 +383,9 @@ class _TeamChannelsPanelState extends State<TeamChannelsPanel> {
         if (index > state.rooms.length) {
           return Padding(
             padding: EdgeInsets.all(m.spacing(8)),
-            child: const Center(child: CircularProgressIndicator()),
+            child: Center(
+              child: RcLoadingIndicator(label: context.l10n.loading),
+            ),
           );
         }
         final room = state.rooms[index - 1];
@@ -568,7 +570,7 @@ class TeamChannelRow extends StatelessWidget {
             padding: EdgeInsetsDirectional.only(end: m.spacing(16)),
             child: SizedBox.square(
               dimension: m.iconSize,
-              child: const CircularProgressIndicator(),
+              child: RcLoadingIndicator(label: context.l10n.loading),
             ),
           )
         else if (hasMenu)

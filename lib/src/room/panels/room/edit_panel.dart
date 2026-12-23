@@ -194,7 +194,7 @@ class _RoomEditPanelState extends State<RoomEditPanel> {
                   ],
                 ),
           child: room == null
-              ? const Center(child: CircularProgressIndicator())
+              ? Center(child: RcLoadingIndicator(label: context.l10n.loading))
               : _form(context, state, room),
         );
       },

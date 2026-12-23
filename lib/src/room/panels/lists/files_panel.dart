@@ -114,8 +114,8 @@ class _FilesPanelState extends State<FilesPanel> {
             ),
             Expanded(
               child: switch (state.status) {
-                PagedStatus.idle || PagedStatus.loading => const Center(
-                  child: CircularProgressIndicator(),
+                PagedStatus.idle || PagedStatus.loading => Center(
+                  child: RcLoadingIndicator(label: context.l10n.loading),
                 ),
                 PagedStatus.failed => PanelNotice(
                   text: [

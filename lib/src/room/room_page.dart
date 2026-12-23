@@ -859,7 +859,7 @@ class _RoomScreenState extends State<_RoomScreen> {
     final l10n = context.l10n;
     switch (status) {
       case RoomStatus.loading:
-        return const Center(child: CircularProgressIndicator());
+        return Center(child: RcLoadingIndicator(label: context.l10n.loading));
       case RoomStatus.unavailable:
         // Pokój spoza mojej listy: podgląd z „Dołącz”, potem zwykły widok od nowa.
         return RoomPreview(

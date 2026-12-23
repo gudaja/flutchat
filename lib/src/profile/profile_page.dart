@@ -156,7 +156,7 @@ class _ProfileViewState extends State<ProfileView> {
         title: l10n.accountProfile,
         children: [
           if (state.status == ProfileStatus.loading)
-            const Center(child: CircularProgressIndicator())
+            Center(child: RcLoadingIndicator(label: context.l10n.loading))
           else ...[
             Text(l10n.accountLoadFailed),
             SizedBox(height: m.spacing(16)),

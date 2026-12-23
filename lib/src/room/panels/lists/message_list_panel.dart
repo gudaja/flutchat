@@ -355,7 +355,7 @@ class _PagedListState extends State<PagedList> {
             child: Center(
               child: SizedBox.square(
                 dimension: m.iconSize,
-                child: const CircularProgressIndicator(),
+                child: RcLoadingIndicator(label: context.l10n.loading),
               ),
             ),
           )
@@ -537,8 +537,8 @@ class _MessageListPanelState extends State<MessageListPanel> {
               bloc: _list,
               builder: (context, state) => switch (state.status) {
                 MessageListStatus.idle => const SizedBox.shrink(),
-                MessageListStatus.loading => const Center(
-                  child: CircularProgressIndicator(),
+                MessageListStatus.loading => Center(
+                  child: RcLoadingIndicator(label: context.l10n.loading),
                 ),
                 MessageListStatus.failed => PanelNotice(
                   text: [

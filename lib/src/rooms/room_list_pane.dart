@@ -90,7 +90,7 @@ class _RoomListPaneState extends State<RoomListPane> {
     );
     switch (layout.status) {
       case RoomListStatus.loading:
-        return const Center(child: CircularProgressIndicator());
+        return Center(child: RcLoadingIndicator(label: context.l10n.loading));
       case RoomListStatus.failed:
         return _Message(
           text: l10n.roomsLoadFailed,

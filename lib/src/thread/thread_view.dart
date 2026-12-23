@@ -220,7 +220,7 @@ class _ThreadViewState extends State<ThreadView> {
     final l10n = context.l10n;
     switch (status) {
       case ThreadStatus.loading:
-        return const Center(child: CircularProgressIndicator());
+        return Center(child: RcLoadingIndicator(label: context.l10n.loading));
       case ThreadStatus.unavailable:
         return _Notice(text: l10n.threadUnavailable);
       case ThreadStatus.failed:
@@ -525,7 +525,7 @@ class _ThreadTimelineState extends State<_ThreadTimeline> {
                     child: Center(
                       child: SizedBox.square(
                         dimension: m.iconSize,
-                        child: const CircularProgressIndicator(),
+                        child: RcLoadingIndicator(label: context.l10n.loading),
                       ),
                     ),
                   )

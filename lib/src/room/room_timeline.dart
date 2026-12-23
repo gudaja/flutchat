@@ -739,7 +739,7 @@ class _HistoryHeader extends StatelessWidget {
       HistoryStatus.idle => SizedBox.square(dimension: m.iconSize),
       HistoryStatus.loading => SizedBox.square(
         dimension: m.iconSize,
-        child: const CircularProgressIndicator(),
+        child: RcLoadingIndicator(label: context.l10n.loading),
       ),
       HistoryStatus.failed => Wrap(
         alignment: WrapAlignment.center,
@@ -801,7 +801,9 @@ class _WindowHeader extends StatelessWidget {
         child: loading || more
             ? SizedBox.square(
                 dimension: m.iconSize,
-                child: loading ? const CircularProgressIndicator() : null,
+                child: loading
+                    ? RcLoadingIndicator(label: context.l10n.loading)
+                    : null,
               )
             : Text(
                 context.l10n.roomHistoryStart,
@@ -829,7 +831,9 @@ class _WindowEdge extends StatelessWidget {
       child: Center(
         child: SizedBox.square(
           dimension: m.iconSize,
-          child: loading ? const CircularProgressIndicator() : null,
+          child: loading
+              ? RcLoadingIndicator(label: context.l10n.loading)
+              : null,
         ),
       ),
     );
