@@ -1,5 +1,6 @@
 import 'package:rc_core/src/cancellation.dart';
 import 'package:rc_core/src/errors.dart';
+import 'package:rc_core/src/json.dart';
 import 'package:rc_core/src/models/media.dart';
 
 /// Odpowiedź z treścią zasobu, czytaną strumieniem.
@@ -58,4 +59,15 @@ abstract interface class EmojiRepository {
 
   /// Zapisuje listę ostatnio używanych (od najnowszego). Błąd zapisu nie trafia do wywołującego.
   void saveRecentEmoji(List<String> codes);
+}
+
+/// Wysyłki plików przerwane zamknięciem aplikacji, w bazie konta: id zadania → opis wysyłki
+/// (JSON aplikacji). Wylogowanie je usuwa.
+///
+/// Osobny kontrakt (a nie część `AccountRepository`), żeby atrapy konta nie musiały go znać.
+abstract interface class PendingUploadRepository {
+  Future<Map<String, Json>> readPendingUploads();
+
+  /// Zapisuje wysyłkę; null usuwa. Błąd zapisu nie trafia do wywołującego.
+  void savePendingUpload(String id, Json? upload);
 }

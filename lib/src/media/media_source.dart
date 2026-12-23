@@ -18,6 +18,11 @@ abstract interface class MediaSource {
   Stream<List<int>> openRead();
 }
 
+/// Plik z dysku: przerwaną zamknięciem aplikacji wysyłkę da się wznowić z [path].
+abstract interface class DiskMediaSource implements MediaSource {
+  String get path;
+}
+
 /// Plik w pamięci (web, schowek, zrzut ekranu).
 final class BytesMediaSource implements MediaSource {
   BytesMediaSource(this.name, Uint8List bytes, {this.mimeType})

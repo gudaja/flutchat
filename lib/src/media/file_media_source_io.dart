@@ -6,6 +6,7 @@ import 'package:flutchat/src/media/media_source.dart';
 Future<MediaSource> fileMediaSource(String path, {String? mimeType}) async {
   final file = File(path);
   return _FileMediaSource(
+    path,
     file,
     await file.length(),
     file.uri.pathSegments.lastWhere((s) => s.isNotEmpty, orElse: () => path),
@@ -13,8 +14,17 @@ Future<MediaSource> fileMediaSource(String path, {String? mimeType}) async {
   );
 }
 
-final class _FileMediaSource implements MediaSource {
-  _FileMediaSource(this._file, this.length, this.name, this.mimeType);
+final class _FileMediaSource implements DiskMediaSource {
+  _FileMediaSource(
+    this.path,
+    this._file,
+    this.length,
+    this.name,
+    this.mimeType,
+  );
+
+  @override
+  final String path;
 
   final File _file;
 

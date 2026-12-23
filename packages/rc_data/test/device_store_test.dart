@@ -6,7 +6,7 @@ import 'package:test/test.dart';
 
 import 'support/harness.dart';
 
-/// Szkice pól wiadomości w bazie konta.
+/// Szkice pól wiadomości i przerwane wysyłki plików w bazie konta.
 void main() {
   late Directory dir;
   late File file;
@@ -67,4 +67,24 @@ void main() {
     await close(h);
     expect(await open().account.readDrafts(), isEmpty);
   });
+
+  test(
+    'przerwane wysyłki zostają po ponownym otwarciu, wylogowanie je usuwa',
+    () async {
+      final h = open();
+      h.account
+        ..savePendingUpload('U1', {'rid': 'R1', 'path': 'plik.pdf'})
+        ..savePendingUpload('U2', {'rid': 'R1'})
+        ..savePendingUpload('U2', null);
+      await close(h);
+      final again = open();
+      expect(await again.account.readPendingUploads(), {
+        'U1': {'rid': 'R1', 'path': 'plik.pdf'},
+      });
+      // Szkice i wysyłki to osobne rodzaje wpisów.
+      expect(await again.account.readDrafts(), isEmpty);
+      await again.account.wipe();
+      expect(await again.account.readPendingUploads(), isEmpty);
+    },
+  );
 }

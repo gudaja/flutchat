@@ -502,6 +502,32 @@ void main() {
       expect(img.width, 20);
     });
 
+    testWidgets('Linux: emoji kolorowym krojem, cyfry i # w tekście nie', (
+      tester,
+    ) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      await _pump(
+        tester,
+        para([
+          const MdText('#1 i 2 '),
+          const MdEmoji(unicode: '❤️'),
+          const MdEmoji(shortCode: 'smile', source: ':smile:'),
+        ]),
+        options: testOptions(
+          emojiResolver: RcEmojiResolver(
+            (code) => code == 'smile' ? const RcUnicodeEmoji('😄') : null,
+          ),
+        ),
+      );
+      expect(_span(tester, '❤️').style!.fontFamily, 'Noto Color Emoji');
+      expect(_span(tester, '😄').style!.fontFamily, 'Noto Color Emoji');
+      expect(
+        _span(tester, '#1 i 2 ').style!.fontFamily,
+        isNot('Noto Color Emoji'),
+      );
+      debugDefaultTargetPlatformOverride = null;
+    });
+
     testWidgets('wiadomość z samych emoji ma większy tekst', (tester) async {
       await _pump(tester, const [
         MdBigEmoji([MdEmoji(unicode: '🚀')]),

@@ -192,6 +192,8 @@ Future<Account> openAccount(
       session: session,
       api: api,
       settings: () => data.settings,
+      connection: live.statusChanges,
+      pendingUploads: data,
       encryption: client == null
           ? null
           : E2eUploadEncryption(

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutchat/src/e2ee/e2ee_files.dart';
+import 'package:flutchat/src/media/file_media_source.dart';
 import 'package:flutchat/src/media/media_source.dart';
 import 'package:flutter/foundation.dart';
 import 'package:rc_core/rc_core.dart';
@@ -136,18 +137,33 @@ final class UploadTask {
 /// Z [UploadEncryption] plik do pokoju szyfrowanego jest szyfrowany tuż przed przesłaniem
 /// (decyzja w chwili wysyłki, więc liczy się bieżący stan pokoju), a wiadomość ma treść tylko
 /// w szyfrogramie. Pokój bez klucza: [UploadPhase.failed] z [RcE2eBlockedException].
+///
+/// Wysyłka przerwana przez sieć wznawia się sama, gdy wróci połączenie (`connection`): plik
+/// idzie od nowa, a niepewne potwierdzenie najpierw sprawdza zmiany pokoju, więc nie powstaje
+/// druga wiadomość. Wysyłki plików z dysku zapisane w `pending` wracają po restarcie
+/// aplikacji, jeśli plik jeszcze jest.
 class UploadManager {
   UploadManager({
     required this._api,
     required this._settings,
     this._newId = newRcId,
     this._encryption,
-  });
+    Stream<RealtimeStatus>? connection,
+    this._pending,
+  }) {
+    _connection = connection?.listen(_onConnection);
+    if (_pending != null) unawaited(_restore(_pending));
+  }
 
   final RcRestApi _api;
   final ServerSettings Function() _settings;
   final String Function() _newId;
   final UploadEncryption? _encryption;
+  final PendingUploadRepository? _pending;
+  StreamSubscription<RealtimeStatus>? _connection;
+
+  /// Czy połączenie było; zdarzenie `connected` po przerwie wznawia wysyłki.
+  bool _online = false;
 
   /// Ile stron zmian pokoju przejrzeć, szukając wiadomości z plikiem.
   static const maxSearchPages = 20;
@@ -208,7 +224,11 @@ class UploadManager {
       rejection: rejection,
     );
     // Odrzucone nie będzie wysyłane: bez trzymania treści (na web to bajty całego pliku).
-    _tasks[task.id] = _Entry(task, rejection == null ? source : null);
+    final entry = _tasks[task.id] = _Entry(
+      task,
+      rejection == null ? source : null,
+    )..path = source is DiskMediaSource ? source.path : null;
+    _save(entry);
     _notify();
     _pump(rid);
     return task;
@@ -254,6 +274,7 @@ class UploadManager {
     final phase = entry.task.phase;
     if (entry.task.isActive || phase == UploadPhase.uncertain) return false;
     _tasks.remove(id);
+    _pending?.savePendingUpload(id, null);
     _notify();
     return true;
   }
@@ -261,6 +282,7 @@ class UploadManager {
   /// Zatrzymuje kolejkę i przerywa przesyłanie plików. Potwierdzenia w toku kończą się same.
   Future<void> close() async {
     _closed = true;
+    await _connection?.cancel();
     for (final entry in _tasks.values) {
       entry.cancel?.cancel();
     }
@@ -273,9 +295,143 @@ class UploadManager {
 
   void _update(_Entry entry, UploadTask task) {
     if (!identical(_tasks[task.id], entry)) return;
+    final changed = entry.task.phase != task.phase;
     entry.task = task;
     if (task.phase == UploadPhase.done) entry.source = null;
+    if (changed) _save(entry);
     _notify();
+  }
+
+  void _onConnection(RealtimeStatus status) {
+    final online = status == RealtimeStatus.connected;
+    if (online && !_online) _resume();
+    _online = online;
+  }
+
+  /// Ponawia wysyłki przerwane przez sieć: nieudane z błędem sieci albo serwera i niepewne.
+  void _resume() {
+    for (final entry in [..._tasks.values]) {
+      final task = entry.task;
+      if (task.phase == UploadPhase.uncertain ||
+          task.phase == UploadPhase.failed && _isTransient(task.error)) {
+        retry(task.id);
+      }
+    }
+  }
+
+  /// Błąd, po którym ta sama wysyłka może się udać, gdy wróci sieć.
+  static bool _isTransient(Object? error) => switch (error) {
+    RcNetworkException() => true,
+    RcApiException(:final statusCode) =>
+      statusCode == null || statusCode >= 500,
+    _ => false,
+  };
+
+  /// Zapamiętuje wysyłkę pliku z dysku, póki może jeszcze się udać; pozostałe usuwa.
+  void _save(_Entry entry) {
+    final pending = _pending;
+    final path = entry.path;
+    if (pending == null || path == null || _closed) return;
+    final task = entry.task;
+    final keep = switch (task.phase) {
+      UploadPhase.queued ||
+      UploadPhase.uploading ||
+      UploadPhase.confirming ||
+      UploadPhase.uncertain => true,
+      UploadPhase.failed => _isTransient(task.error),
+      _ => false,
+    };
+    final uploaded = entry.uploaded;
+    pending.savePendingUpload(
+      task.id,
+      keep
+          ? {
+              'rid': task.rid,
+              'tmid': ?task.threadId,
+              'path': path,
+              'name': task.fileName,
+              'size': task.size,
+              'type': task.mimeType,
+              'text': ?task.text,
+              'description': ?task.description,
+              if (uploaded != null) ...{
+                'fileId': uploaded.id,
+                'fileUrl': uploaded.url,
+                'serverTime': ?uploaded.serverTime?.millisecondsSinceEpoch,
+              },
+              'searchFrom': ?entry.searchFrom,
+            }
+          : null,
+    );
+  }
+
+  /// Wysyłki sprzed restartu: plik, którego już nie ma albo się zmienił, przepada. Przesłany,
+  /// a niepotwierdzony najpierw szukany jest w pokoju; gdy go nie ma, idzie od nowa (klucz
+  /// pokoju szyfrowanego nie przeżywa restartu, więc to samo potwierdzenie byłoby jawne).
+  Future<void> _restore(PendingUploadRepository pending) async {
+    final stored = await pending.readPendingUploads();
+    for (final MapEntry(key: id, value: json) in stored.entries) {
+      if (_closed) return;
+      if (_tasks.containsKey(id)) continue;
+      final source = await _openStored(json);
+      if (source == null) {
+        pending.savePendingUpload(id, null);
+        continue;
+      }
+      final fileId = json['fileId'];
+      final fileUrl = json['fileUrl'];
+      final serverTime = json['serverTime'];
+      final uploaded = fileId is String && fileUrl is String
+          ? UploadedFile(
+              id: fileId,
+              url: fileUrl,
+              serverTime: serverTime is int
+                  ? DateTime.fromMillisecondsSinceEpoch(serverTime, isUtc: true)
+                  : null,
+            )
+          : null;
+      final task = UploadTask(
+        id: id,
+        rid: json['rid']! as String,
+        threadId: json['tmid'] as String?,
+        fileName: json['name']! as String,
+        size: source.length,
+        mimeType: json['type']! as String,
+        text: json['text'] as String?,
+        description: json['description'] as String?,
+        phase: uploaded == null ? UploadPhase.queued : UploadPhase.uncertain,
+      );
+      _tasks[id] = _Entry(task, source)
+        ..path = source.path
+        ..uploaded = uploaded
+        ..unsure = uploaded != null
+        ..restored = uploaded != null
+        ..searchFrom = json['searchFrom'] as String?;
+      _notify();
+      if (uploaded == null) {
+        _pump(task.rid);
+      } else {
+        retry(id);
+      }
+    }
+  }
+
+  static Future<DiskMediaSource?> _openStored(Json json) async {
+    final path = json['path'];
+    if (path is! String ||
+        json['rid'] is! String ||
+        json['name'] is! String ||
+        json['type'] is! String) {
+      return null;
+    }
+    try {
+      final source = await fileMediaSource(path);
+      return source is DiskMediaSource && source.length == json['size']
+          ? source
+          : null;
+    } on Object {
+      return null;
+    }
   }
 
   /// Czy zadanie trzyma jeszcze źródło pliku (zakończone już nie).
@@ -318,6 +474,13 @@ class UploadManager {
             entry.task._copy(phase: UploadPhase.done, message: found),
           );
           return;
+        }
+        if (entry.restored) {
+          entry
+            ..restored = false
+            ..unsure = false
+            ..uploaded = null;
+          uploaded = null;
         }
       } on RcException catch (error) {
         _update(
@@ -376,6 +539,7 @@ class UploadManager {
       }
       if (entry.task.phase == UploadPhase.cancelled) return;
       entry.uploaded = uploaded;
+      _save(entry);
     }
     // Bez czasu serwera (web) początek szukania liczymy przed potwierdzeniem: później nowe
     // wiadomości mogłyby przesunąć go za wiadomość z plikiem.
@@ -541,4 +705,10 @@ final class _Entry {
 
   /// Kolejne przetworzenie to ponowienie przez użytkownika.
   bool retrying = false;
+
+  /// Plik z dysku, z którego wysyłka wraca po restarcie aplikacji.
+  String? path;
+
+  /// [uploaded] sprzed restartu, bez danych szyfrowania: potwierdzić go nie wolno.
+  bool restored = false;
 }

@@ -30,8 +30,17 @@ const rcSansFallback = [
 /// przed resztą listy. Jest za Inter, więc cyfry, `#`, `*` i tekst zostają w Inter.
 List<String> get rcSansFallbackOfPlatform =>
     !kIsWeb && defaultTargetPlatform == TargetPlatform.linux
-    ? const ['Noto Color Emoji', ...rcSansFallback]
+    ? const [_linuxEmojiFamily, ...rcSansFallback]
     : rcSansFallback;
+
+/// Styl samego znaku emoji. Na Linuksie wprost z Noto Color Emoji: znak, który ma też Inter
+/// (np. ❤️ ze znakiem wyboru wariantu), inaczej wyszedłby czarno-biały.
+TextStyle rcEmojiStyle(TextStyle style) =>
+    !kIsWeb && defaultTargetPlatform == TargetPlatform.linux
+    ? style.copyWith(fontFamily: _linuxEmojiFamily)
+    : style;
+
+const _linuxEmojiFamily = 'Noto Color Emoji';
 
 /// Krój kodu z `tokens.json` -> `typography.fontFamily.mono`.
 const rcMonoFamily = 'Menlo';

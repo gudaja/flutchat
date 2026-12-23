@@ -63,6 +63,18 @@ void main() {
     );
   });
 
+  test('Linux: znak emoji wprost z Noto Color Emoji', () {
+    final style = RcTypography.standard().p2;
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    final linux = rcEmojiStyle(style);
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    final mac = rcEmojiStyle(style);
+    debugDefaultTargetPlatformOverride = null;
+    expect(linux.fontFamily, 'Noto Color Emoji');
+    expect(linux.fontSize, style.fontSize);
+    expect(mac, style);
+  });
+
   test('style kodu 13/20', () {
     expect(type.mono.fontSize, 13);
     expect(type.mono.fontWeight, FontWeight.w600);
