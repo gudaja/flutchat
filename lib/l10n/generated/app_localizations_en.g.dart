@@ -1261,9 +1261,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get discussionNew => 'New discussion';
 
   @override
-  String get discussionCreateTitle => 'Create discussion';
-
-  @override
   String get discussionParent => 'Parent channel or group';
 
   @override
@@ -1272,33 +1269,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get discussionName => 'Name';
-
-  @override
-  String get discussionMembers => 'Members';
-
-  @override
-  String get discussionMembersHint => 'Type a name';
-
-  @override
-  String get discussionMessage => 'Message';
-
-  @override
-  String get discussionMessageHint =>
-      'A discussion usually starts with a question, like “How do I upload a picture?”';
-
-  @override
   String discussionFromMessage(String text) {
     return 'From message: $text';
   }
-
-  @override
-  String discussionRemoveMember(String name) {
-    return 'Remove: $name';
-  }
-
-  @override
-  String get discussionCreate => 'Create';
 
   @override
   String get discussionCreateFailed => 'Could not create the discussion.';
@@ -1311,11 +1284,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get forwardToHint => 'Type the name of a person or a room';
-
-  @override
-  String forwardRemove(String name) {
-    return 'Remove: $name';
-  }
 
   @override
   String get forwardSend => 'Forward';

@@ -16,6 +16,7 @@ import 'package:flutchat/src/session/session_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:rc_core/md.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_ui/rc_ui.dart';
 
@@ -142,7 +143,7 @@ class _CreateRoomDialogState extends State<CreateRoomDialog> {
       for (final user in _cubit.state.members) {
         if (!chosen.contains(user.id)) _cubit.removeMember(user.id);
       }
-      for (final user in state.selected) {
+      for (final user in state.selectedUsers) {
         _cubit.addMember(user);
       }
     });
@@ -323,13 +324,40 @@ class _CreateRoomDialogState extends State<CreateRoomDialog> {
   }
 }
 
-/// Okno „Utwórz dyskusję” (`CreateDiscussion` oryginału): pokój nadrzędny z mojej listy,
-/// nazwa, osoby i pierwsza wiadomość.
+/// Okno „Utwórz dyskusję” w pokoju [parentRid], opcjonalnie z wiadomości [message]. Po
+/// utworzeniu otwiera dyskusję.
+Future<void> showCreateDiscussion(
+  BuildContext context, {
+  required Account account,
+  required String parentRid,
+  Message? message,
+}) async {
+  final entry = await account.data.rooms.watchRoom(parentRid).first;
+  final settings = await account.data.watchSettings().first;
+  if (!context.mounted) return;
+  final rid = await showRcModal<String>(
+    context: context,
+    builder: (_) => CreateDiscussionDialog(
+      account: account,
+      rooms: [?entry],
+      parentRid: parentRid,
+      parentTitle: entry?.title(useRealName: settings.useRealName) ?? parentRid,
+      message: message,
+    ),
+  );
+  if (rid != null && context.mounted) context.go(Routes.room(rid));
+}
+
+/// Okno „Utwórz dyskusję” (`CreateDiscussion` oryginału): pokój nadrzędny (stały z
+/// [parentRid] albo do wyboru z mojej listy), wiadomość, z której powstaje, nazwa, osoby
+/// i pierwsza wiadomość. Zamyka się z `rid` nowej dyskusji.
 class CreateDiscussionDialog extends StatefulWidget {
   const CreateDiscussionDialog({
     required this.account,
     required this.rooms,
     this.parentRid,
+    this.parentTitle,
+    this.message,
     super.key,
   });
 
@@ -337,7 +365,15 @@ class CreateDiscussionDialog extends StatefulWidget {
 
   /// Moje pokoje do wyboru pokoju nadrzędnego.
   final List<RoomEntry> rooms;
+
+  /// Stały pokój nadrzędny; null: do wyboru z [rooms].
   final String? parentRid;
+
+  /// Nazwa stałego pokoju nadrzędnego; bez niej z [rooms].
+  final String? parentTitle;
+
+  /// Wiadomość, z której powstaje dyskusja.
+  final Message? message;
 
   @override
   State<CreateDiscussionDialog> createState() => _CreateDiscussionDialogState();
@@ -349,11 +385,23 @@ class _CreateDiscussionDialogState extends State<CreateDiscussionDialog> {
     myId: widget.account.session.userId,
   );
   final _parentQuery = TextEditingController();
+  final _parentName = TextEditingController();
   final _name = TextEditingController();
   final _message = TextEditingController();
-  late RoomEntry? _parent = widget.rooms
-      .where((e) => e.rid == widget.parentRid)
-      .firstOrNull;
+
+  /// Wybrany pokój nadrzędny: id i nazwa.
+  late (String, String)? _parent = switch (widget.parentRid) {
+    final rid? => (
+      rid,
+      widget.parentTitle ??
+          widget.rooms
+              .where((e) => e.rid == rid)
+              .firstOrNull
+              ?.title(useRealName: true) ??
+          rid,
+    ),
+    null => null,
+  };
   bool _submitting = false;
   Failure? _failure;
 
@@ -361,6 +409,7 @@ class _CreateDiscussionDialogState extends State<CreateDiscussionDialog> {
   void dispose() {
     unawaited(_picker.close());
     _parentQuery.dispose();
+    _parentName.dispose();
     _name.dispose();
     _message.dispose();
     super.dispose();
@@ -391,10 +440,11 @@ class _CreateDiscussionDialogState extends State<CreateDiscussionDialog> {
     });
     try {
       final rid = await widget.account.operations.createDiscussion(
-        parentRid: parent.rid,
+        parentRid: parent.$1,
         name: _name.text.trim(),
+        parentMessageId: widget.message?.id,
         reply: _message.text.trim().isEmpty ? null : _message.text.trim(),
-        users: [for (final user in _picker.state.selected) ?user.username],
+        users: [for (final user in _picker.state.selectedUsers) ?user.username],
       );
       if (mounted) Navigator.pop(context, rid);
     } on RcException catch (error) {
@@ -414,6 +464,7 @@ class _CreateDiscussionDialogState extends State<CreateDiscussionDialog> {
     final t = RcTypography.of(context);
     final c = RcColors.of(context);
     final parent = _parent;
+    final source = widget.message;
     return RcModal(
       title: l10n.createDiscussionTitle,
       closeLabel: l10n.close,
@@ -453,7 +504,9 @@ class _CreateDiscussionDialogState extends State<CreateDiscussionDialog> {
             ),
             for (final entry in _candidates)
               RcTapTarget(
-                onTap: () => setState(() => _parent = entry),
+                onTap: () => setState(
+                  () => _parent = (entry.rid, entry.title(useRealName: true)),
+                ),
                 semanticLabel: entry.title(useRealName: true),
                 builder: (context, interaction) => Container(
                   constraints: BoxConstraints(minHeight: m.memberRowHeight),
@@ -482,28 +535,42 @@ class _CreateDiscussionDialogState extends State<CreateDiscussionDialog> {
                 ),
               ),
           ] else
-            Row(
-              children: [
-                Expanded(
-                  child: InfoField(
-                    label: l10n.createDiscussionParent,
-                    text: parent.title(useRealName: true),
-                  ),
-                ),
-                if (widget.parentRid == null)
-                  RcIconButton(
-                    icon: RcIcons.cross,
-                    size: RcIconButtonSize.small,
-                    semanticLabel: l10n.createDiscussionParentChange,
-                    onPressed: () => setState(() => _parent = null),
-                  ),
-              ],
+            RcTextField(
+              controller: _parentName..text = parent.$2,
+              label: l10n.createDiscussionParent,
+              readOnly: true,
+              leading: Icon(
+                RcIcons.hash,
+                size: m.iconSizeSmall,
+                color: c.fontSecondaryInfo,
+              ),
+              trailing: widget.parentRid == null
+                  ? RcIconButton(
+                      icon: RcIcons.cross,
+                      size: RcIconButtonSize.small,
+                      semanticLabel: l10n.createDiscussionParentChange,
+                      onPressed: () => setState(() => _parent = null),
+                    )
+                  : null,
             ),
+          if (source != null) ...[
+            SizedBox(height: m.spacing(16)),
+            Text(
+              l10n.discussionFromMessage(
+                plainText(messageBlocks(source)).trim(),
+              ),
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: t.p2.copyWith(color: c.fontSecondaryInfo),
+            ),
+          ],
           SizedBox(height: m.spacing(16)),
           RcTextField(
             controller: _name,
             label: l10n.createDiscussionName,
             isRequired: true,
+            autofocus: widget.parentRid != null,
+            textInputAction: TextInputAction.next,
           ),
           SizedBox(height: m.spacing(16)),
           UserPickerField(
@@ -525,7 +592,8 @@ class _CreateDiscussionDialogState extends State<CreateDiscussionDialog> {
               child: Semantics(
                 liveRegion: true,
                 child: Text(
-                  failureMessage(l10n, failure),
+                  '${l10n.discussionCreateFailed} '
+                  '${failureMessage(l10n, failure)}',
                   style: t.p2.copyWith(color: c.fontDanger),
                 ),
               ),

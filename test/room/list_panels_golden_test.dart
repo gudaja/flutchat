@@ -2,9 +2,9 @@
 library;
 
 import 'package:flutchat/src/app/routes.dart';
-import 'package:flutchat/src/message_lists/discussion_dialog.dart';
 import 'package:flutchat/src/message_lists/forward_dialog.dart';
 import 'package:flutchat/src/room/panels/room_panels.dart';
+import 'package:flutchat/src/room_create/create_dialogs.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
@@ -293,8 +293,9 @@ void main() {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
-                    child: CreateDiscussionForm(
+                    child: CreateDiscussionDialog(
                       account: deps.account,
+                      rooms: const [],
                       parentRid: 'r1',
                       parentTitle: 'general',
                       message: message('m1', text: 'Jak dodać zdjęcie?'),

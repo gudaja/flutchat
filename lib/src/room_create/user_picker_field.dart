@@ -7,12 +7,14 @@ import 'package:rc_core/rc_core.dart';
 import 'package:rc_ui/rc_ui.dart';
 
 /// Pole „Dodaj osoby” (`UserAutoCompleteMultiple` oryginału): szukanie, podpowiedzi pod
-/// polem i wybrane osoby jako etykiety, które usuwa kliknięcie.
+/// polem (z [UserPickerCubit.rooms] także pokoje), Enter wybiera pierwszą, a wybrani są
+/// etykietami, które usuwa kliknięcie.
 class UserPickerField extends StatefulWidget {
   const UserPickerField({
     required this.cubit,
     required this.media,
     this.label,
+    this.placeholder,
     this.autofocus = false,
     super.key,
   });
@@ -20,6 +22,9 @@ class UserPickerField extends StatefulWidget {
   final UserPickerCubit cubit;
   final AccountMedia media;
   final String? label;
+
+  /// Podpowiedź w pustym polu; domyślnie „Dodaj osoby”.
+  final String? placeholder;
   final bool autofocus;
 
   @override
@@ -37,9 +42,9 @@ class _UserPickerFieldState extends State<UserPickerField> {
     super.dispose();
   }
 
-  void _select(UserRef user) {
+  void _select(Recipient recipient) {
     widget.cubit
-      ..select(user)
+      ..select(recipient)
       ..search('');
     _text.clear();
     _focus.requestFocus();
@@ -62,8 +67,13 @@ class _UserPickerFieldState extends State<UserPickerField> {
             autofocus: widget.autofocus,
             label: widget.label,
             semanticLabel: widget.label ?? l10n.createMembersHint,
-            placeholder: l10n.createMembersHint,
+            placeholder: widget.placeholder ?? l10n.createMembersHint,
             onChanged: widget.cubit.search,
+            onSubmitted: (_) {
+              if (state.suggestions.firstOrNull case final first?) {
+                _select(first);
+              }
+            },
             trailing: state.searching
                 ? SizedBox.square(
                     dimension: m.iconSizeSmall,
@@ -79,12 +89,14 @@ class _UserPickerFieldState extends State<UserPickerField> {
                 style: t.c1.copyWith(color: c.fontDanger),
               ),
             ),
-          for (final user in state.suggestions)
+          for (final recipient in state.suggestions)
             RcTapTarget(
-              onTap: () => _select(user),
+              onTap: () => _select(recipient),
               semanticLabel: l10n.createMembersAdd(
-                user.displayName(useRealName: true),
+                recipient.user?.displayName(useRealName: true) ??
+                    recipient.label,
               ),
+              excludeVisualSemantics: true,
               builder: (context, interaction) => Container(
                 constraints: BoxConstraints(minHeight: m.memberRowHeight),
                 color: interaction.hovered || interaction.focused
@@ -93,11 +105,24 @@ class _UserPickerFieldState extends State<UserPickerField> {
                 padding: EdgeInsets.symmetric(horizontal: m.spacing(8)),
                 child: Row(
                   children: [
-                    _Avatar(user: user, media: widget.media),
+                    if (recipient.user case final user?)
+                      _Avatar(user: user, media: widget.media)
+                    else
+                      SizedBox.square(
+                        dimension: m.memberAvatar,
+                        child: Icon(
+                          RcIcons.hash,
+                          size: m.iconSize,
+                          color: c.fontSecondaryInfo,
+                        ),
+                      ),
                     SizedBox(width: m.spacing(8)),
                     Expanded(
                       child: Text(
-                        _label(user),
+                        switch (recipient.user) {
+                          final user? => _label(user),
+                          null => recipient.label,
+                        },
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: t.p2.copyWith(color: c.fontDefault),
@@ -113,13 +138,11 @@ class _UserPickerFieldState extends State<UserPickerField> {
               spacing: m.spacing(4),
               runSpacing: m.spacing(4),
               children: [
-                for (final user in state.selected)
+                for (final recipient in state.selected)
                   RcTag(
-                    label: '${user.username ?? user.name ?? user.id}  ✕',
-                    semanticLabel: l10n.createMembersRemove(
-                      user.username ?? user.name ?? user.id,
-                    ),
-                    onPressed: () => widget.cubit.unselect(user.id),
+                    label: '${recipient.label}  ✕',
+                    semanticLabel: l10n.createMembersRemove(recipient.label),
+                    onPressed: () => widget.cubit.unselect(recipient.id),
                   ),
               ],
             ),

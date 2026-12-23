@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/app/routes.dart';
-import 'package:flutchat/src/message_lists/discussion_dialog.dart';
 import 'package:flutchat/src/message_lists/discussion_list_cubit.dart';
 import 'package:flutchat/src/message_lists/message_list_cubit.dart';
 import 'package:flutchat/src/room/panels/lists/message_list_panel.dart';
@@ -10,6 +9,7 @@ import 'package:flutchat/src/room/panels/room_panel.dart';
 import 'package:flutchat/src/room/room_cubit.dart';
 import 'package:flutchat/src/room/room_scope.dart';
 import 'package:flutchat/src/room/text/texts.dart';
+import 'package:flutchat/src/room_create/create_dialogs.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';

@@ -1,7 +1,7 @@
 import 'package:flutchat/src/app/routes.dart';
-import 'package:flutchat/src/message_lists/discussion_dialog.dart';
 import 'package:flutchat/src/room/content/image_attachment.dart';
 import 'package:flutchat/src/room/panels/room_panels.dart';
+import 'package:flutchat/src/room_create/create_dialogs.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -424,7 +424,7 @@ void main() {
       await pump(tester, RoomPanelIds.discussions);
       await tester.tap(inBar(find.text('Nowa dyskusja')));
       await tester.pumpAndSettle();
-      expect(find.byType(CreateDiscussionForm), findsOneWidget);
+      expect(find.byType(CreateDiscussionDialog), findsOneWidget);
     });
 
     testWidgets('bez uprawnienia nie ma „Nowa dyskusja”', (tester) async {

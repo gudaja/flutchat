@@ -1273,9 +1273,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String get discussionNew => 'Nowa dyskusja';
 
   @override
-  String get discussionCreateTitle => 'Utwórz dyskusję';
-
-  @override
   String get discussionParent => 'Pokój nadrzędny';
 
   @override
@@ -1284,33 +1281,9 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String get discussionName => 'Nazwa';
-
-  @override
-  String get discussionMembers => 'Członkowie';
-
-  @override
-  String get discussionMembersHint => 'Wpisz nazwę osoby';
-
-  @override
-  String get discussionMessage => 'Wiadomość';
-
-  @override
-  String get discussionMessageHint =>
-      'Dyskusja zwykle zaczyna się od pytania, np. „Jak dodać zdjęcie?”';
-
-  @override
   String discussionFromMessage(String text) {
     return 'Z wiadomości: $text';
   }
-
-  @override
-  String discussionRemoveMember(String name) {
-    return 'Usuń: $name';
-  }
-
-  @override
-  String get discussionCreate => 'Utwórz';
 
   @override
   String get discussionCreateFailed => 'Nie udało się utworzyć dyskusji.';
@@ -1323,11 +1296,6 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get forwardToHint => 'Wpisz nazwę osoby albo pokoju';
-
-  @override
-  String forwardRemove(String name) {
-    return 'Usuń: $name';
-  }
 
   @override
   String get forwardSend => 'Przekaż';

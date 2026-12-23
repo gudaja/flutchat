@@ -2219,12 +2219,6 @@ abstract class AppLocalizations {
   /// **'Nowa dyskusja'**
   String get discussionNew;
 
-  /// No description provided for @discussionCreateTitle.
-  ///
-  /// In pl, this message translates to:
-  /// **'Utwórz dyskusję'**
-  String get discussionCreateTitle;
-
   /// No description provided for @discussionParent.
   ///
   /// In pl, this message translates to:
@@ -2237,53 +2231,11 @@ abstract class AppLocalizations {
   /// **'Pokój nadrzędny: {name}'**
   String discussionParentLink(String name);
 
-  /// No description provided for @discussionName.
-  ///
-  /// In pl, this message translates to:
-  /// **'Nazwa'**
-  String get discussionName;
-
-  /// No description provided for @discussionMembers.
-  ///
-  /// In pl, this message translates to:
-  /// **'Członkowie'**
-  String get discussionMembers;
-
-  /// No description provided for @discussionMembersHint.
-  ///
-  /// In pl, this message translates to:
-  /// **'Wpisz nazwę osoby'**
-  String get discussionMembersHint;
-
-  /// No description provided for @discussionMessage.
-  ///
-  /// In pl, this message translates to:
-  /// **'Wiadomość'**
-  String get discussionMessage;
-
-  /// No description provided for @discussionMessageHint.
-  ///
-  /// In pl, this message translates to:
-  /// **'Dyskusja zwykle zaczyna się od pytania, np. „Jak dodać zdjęcie?”'**
-  String get discussionMessageHint;
-
   /// No description provided for @discussionFromMessage.
   ///
   /// In pl, this message translates to:
   /// **'Z wiadomości: {text}'**
   String discussionFromMessage(String text);
-
-  /// No description provided for @discussionRemoveMember.
-  ///
-  /// In pl, this message translates to:
-  /// **'Usuń: {name}'**
-  String discussionRemoveMember(String name);
-
-  /// No description provided for @discussionCreate.
-  ///
-  /// In pl, this message translates to:
-  /// **'Utwórz'**
-  String get discussionCreate;
 
   /// No description provided for @discussionCreateFailed.
   ///
@@ -2308,12 +2260,6 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'Wpisz nazwę osoby albo pokoju'**
   String get forwardToHint;
-
-  /// No description provided for @forwardRemove.
-  ///
-  /// In pl, this message translates to:
-  /// **'Usuń: {name}'**
-  String forwardRemove(String name);
 
   /// No description provided for @forwardSend.
   ///
