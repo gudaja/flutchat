@@ -2741,6 +2741,10 @@ class AppLocalizationsPl extends AppLocalizations {
   String get usernameTaken => 'Ta nazwa jest zajęta.';
 
   @override
+  String get usernameRejected =>
+      'Ta nazwa jest zajęta albo niezgodna z zasadami serwera.';
+
+  @override
   String get registerTitle => 'Załóż konto';
 
   @override

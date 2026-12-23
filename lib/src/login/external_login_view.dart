@@ -68,6 +68,7 @@ String? externalLoginProblemText(
     ExternalLoginProblem.usernameEmpty => l10n.usernameEmpty,
     ExternalLoginProblem.usernameInvalid => l10n.usernameInvalid,
     ExternalLoginProblem.usernameTaken => l10n.usernameTaken,
+    ExternalLoginProblem.usernameRejected => l10n.usernameRejected,
   };
 }
 
@@ -323,7 +324,8 @@ class _UsernameCardState extends State<_UsernameCard> {
     final fieldError = switch (state.problem) {
       ExternalLoginProblem.usernameEmpty ||
       ExternalLoginProblem.usernameInvalid ||
-      ExternalLoginProblem.usernameTaken => externalLoginProblemText(
+      ExternalLoginProblem.usernameTaken ||
+      ExternalLoginProblem.usernameRejected => externalLoginProblemText(
         l10n,
         state,
       ),

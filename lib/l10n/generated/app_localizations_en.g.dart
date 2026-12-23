@@ -2705,6 +2705,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get usernameTaken => 'This username is taken.';
 
   @override
+  String get usernameRejected =>
+      'This username is taken or not allowed by the server.';
+
+  @override
   String get registerTitle => 'Create an account';
 
   @override

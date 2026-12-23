@@ -4637,6 +4637,12 @@ abstract class AppLocalizations {
   /// **'Ta nazwa jest zajęta.'**
   String get usernameTaken;
 
+  /// No description provided for @usernameRejected.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ta nazwa jest zajęta albo niezgodna z zasadami serwera.'**
+  String get usernameRejected;
+
   /// No description provided for @registerTitle.
   ///
   /// In pl, this message translates to:

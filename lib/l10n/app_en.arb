@@ -936,6 +936,7 @@
   "usernameEmpty": "Enter a username.",
   "usernameInvalid": "The username contains invalid characters or is blocked.",
   "usernameTaken": "This username is taken.",
+  "usernameRejected": "This username is taken or not allowed by the server.",
 
   "registerTitle": "Create an account",
   "registerName": "Name",

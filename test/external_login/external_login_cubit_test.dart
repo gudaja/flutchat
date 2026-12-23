@@ -286,6 +286,51 @@ void main() {
       verifyNever(() => rest.usernameAvailable(any()));
     });
 
+    // Rocket.Chat 9.1 nie wpuszcza konta bez nazwy do users.checkUsernameAvailability
+    // (500 „Users must have a username”, sprawdzone na żywo); users.updateOwnBasicInfo tak.
+    group('serwer odrzuca sprawdzenie nazwy kontu bez nazwy', () {
+      setUp(() {
+        when(() => rest.usernameAvailable(any())).thenThrow(
+          const RcApiException(
+            'GET /api/v1/users.checkUsernameAvailability: HTTP 500 '
+            '[error-unauthorized]: Users must have a username',
+            code: 'error-unauthorized',
+            statusCode: 500,
+          ),
+        );
+      });
+
+      test('wolna nazwa: zapis i sesja', () async {
+        when(() => rest.updateProfile(any())).thenAnswer(
+          (_) async => UserProfile.fromJson(const {
+            '_id': 'u1',
+            'username': 'jan.nowak',
+          }),
+        );
+        final c = await atUsername();
+        await c.submitUsername('jan.nowak');
+        expect(c.state.step, ExternalLoginStep.done);
+        expect(opened.single.me.username, 'jan.nowak');
+      });
+
+      test(
+        'zajęta albo zła nazwa: zapis odrzucony z kodem tożsamości',
+        () async {
+          when(() => rest.updateProfile(any())).thenThrow(
+            const RcApiException(
+              'x',
+              code: ProfileErrorCodes.identity,
+              statusCode: 400,
+            ),
+          );
+          final c = await atUsername();
+          await c.submitUsername('zajety');
+          expect(c.state.step, ExternalLoginStep.username);
+          expect(c.state.problem, ExternalLoginProblem.usernameRejected);
+        },
+      );
+    });
+
     test('zablokowana nazwa', () async {
       when(() => rest.usernameAvailable(any())).thenAnswer((_) async => true);
       when(() => rest.updateProfile(any())).thenThrow(

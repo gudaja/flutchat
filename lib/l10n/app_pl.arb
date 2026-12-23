@@ -936,6 +936,7 @@
   "usernameEmpty": "Podaj nazwę użytkownika.",
   "usernameInvalid": "Nazwa zawiera niedozwolone znaki albo jest zablokowana.",
   "usernameTaken": "Ta nazwa jest zajęta.",
+  "usernameRejected": "Ta nazwa jest zajęta albo niezgodna z zasadami serwera.",
 
   "registerTitle": "Załóż konto",
   "registerName": "Imię i nazwisko",

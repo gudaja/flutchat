@@ -74,6 +74,10 @@ enum ExternalLoginProblem {
 
   /// Nazwa zajęta.
   usernameTaken,
+
+  /// Serwer odrzucił zapis nazwy (`error-could-not-save-identity`): zajęta albo niezgodna
+  /// z jego zasadami; serwer nie mówi, które.
+  usernameRejected,
 }
 
 @immutable
@@ -357,9 +361,16 @@ class ExternalLoginCubit extends Cubit<ExternalLoginState> {
     bool abandoned() => !_current(number) || !identical(_pending, session);
     final rest = _restFor(session);
     try {
-      final available = await rest.usernameAvailable(name);
+      bool? available;
+      try {
+        available = await rest.usernameAvailable(name);
+      } on RcException {
+        // Rocket.Chat 9.1 nie wpuszcza konta bez nazwy do tego zapytania (500 „Users must
+        // have a username”); zajętą nazwę odrzuci wtedy sam zapis.
+        available = null;
+      }
       if (abandoned()) return;
-      if (!available) {
+      if (available == false) {
         _emitIfOpen(
           state.copyWith(
             busy: false,
@@ -376,8 +387,9 @@ class ExternalLoginCubit extends Cubit<ExternalLoginState> {
         state.copyWith(
           busy: false,
           problem: () => switch (code) {
-            ProfileErrorCodes.blockedUsername ||
-            ProfileErrorCodes.identity => ExternalLoginProblem.usernameInvalid,
+            ProfileErrorCodes.blockedUsername =>
+              ExternalLoginProblem.usernameInvalid,
+            ProfileErrorCodes.identity => ExternalLoginProblem.usernameRejected,
             _ => ExternalLoginProblem.failed,
           },
           failure: () => Failure.fromRc(error),
