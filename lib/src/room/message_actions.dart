@@ -242,9 +242,11 @@ Future<void> showMessageMenu(
             l10n.messageMenuStartDiscussion,
             RcIcons.discussion,
           ),
-        // Pokój rozgłoszeniowy: odpowiedź tylko prywatna, z cytatem (MSG-22).
+        // Jak w oryginale poza rozmowami bezpośrednimi i omnichannel; w pokoju
+        // rozgłoszeniowym to jedyna odpowiedź (MSG-22).
         if (room != null &&
-            room.broadcast &&
+            room.type != RoomType.direct &&
+            room.type != RoomType.omnichannel &&
             regular &&
             author != null &&
             message.author.id != scope.myId)

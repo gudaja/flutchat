@@ -946,6 +946,37 @@ void main() {
       expect(find.text('Kopiuj tekst'), findsOneWidget);
     });
 
+    testWidgets('zwykły kanał: odpowiedź prywatna na cudzą wiadomość', (
+      tester,
+    ) async {
+      await pump(tester);
+      await openMenu(tester, 'Wiadomość 3');
+      expect(find.text('Odpowiedz prywatnie'), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      await openMenu(tester, 'Wiadomość 2');
+      await choose(tester, 'Odpowiedz prywatnie');
+      expect(deps.rooms.directs, [
+        ['bob'],
+      ]);
+      expect(
+        deps.account.drafts.read(draftKey('dm-bob', null)),
+        '[ ](https://chat.example.com/channel/r1?msg=m2)\n',
+      );
+    });
+
+    testWidgets('rozmowa bezpośrednia: bez odpowiedzi prywatnej', (
+      tester,
+    ) async {
+      deps = RoomPageDeps(
+        rooms: [roomEntry(type: RoomType.direct)],
+        messages: conversation(4),
+      );
+      await pump(tester);
+      await openMenu(tester, 'Wiadomość 2');
+      expect(find.text('Odpowiedz prywatnie'), findsNothing);
+    });
+
     testWidgets('rozgłoszenie: odpowiedź prywatna z cytatem', (tester) async {
       deps = RoomPageDeps(
         rooms: [
