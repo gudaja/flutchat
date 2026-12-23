@@ -538,10 +538,11 @@ void main() {
       final body = tester
           .widgetList<RcMessageBody>(find.byType(RcMessageBody))
           .first;
-      expect(allText(tester), isNot(contains('chat.example.com')));
-      expect(body.blocks.single, isA<MdParagraph>());
-      // Obcy adres to nie cytat: zostaje.
-      expect(allText(tester), contains('cytuję to [ ](https://example.com/x)'));
+      expect(allText(tester), isNot(contains('[ ]')));
+      // Obcy adres to nie cytat: zostaje jako link.
+      final links = (body.blocks.single as MdParagraph).children
+          .whereType<MdLink>();
+      expect(links.map((l) => l.url), ['https://example.com/x']);
     });
 
     testWidgets('awatar autora z author_icon, nie z wyświetlanej nazwy', (

@@ -87,18 +87,7 @@ List<MdBlock> _bodyBlocks(Message message, ContentEnv env) {
   final links = MessageLinks(siteUrl: '', serverUrl: env.session.baseUrl);
   bool isQuoteLink(String url) =>
       quoted.contains(url) || links.parse(url) != null;
-  // Wysyłana wiadomość nie ma jeszcze `md` z serwera i idzie jako zwykły tekst, więc
-  // znacznik jest w nim dosłownie; w kolejce bez sieci wisiałby tak długo.
-  final blocks = messageBlocks(
-    message.md?.isNotEmpty ?? false
-        ? message
-        : message.copyWith(
-            text: message.text.replaceAllMapped(
-              _quoteMarker,
-              (m) => isQuoteLink(m[1]!) ? '' : m[0]!,
-            ),
-          ),
-  );
+  final blocks = messageBlocks(message);
   bool isMarker(MdInline node) =>
       node is MdLink &&
       node.label.isNotEmpty &&
@@ -119,9 +108,6 @@ List<MdBlock> _bodyBlocks(Message message, ContentEnv env) {
         MdParagraph(rest),
   ];
 }
-
-/// Znacznik cytatu w tekście, jak go wstawia pole pisania: `[ ](link)` i odstęp po nim.
-final _quoteMarker = RegExp(r'\[ \]\(([^()\s]+)\)\s*');
 
 /// Akapit bez odstępów na początku (zostają po usuniętym znaczniku cytatu).
 List<MdInline> _trimStart(List<MdInline> nodes) {
