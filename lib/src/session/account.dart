@@ -221,6 +221,9 @@ final class Account {
   /// Zamyka najpierw to, co korzysta z danych (emoji, uprawnienia, wysyłki), potem
   /// synchronizację, bazę i połączenia. Konto nie tworzy potem nowych obiektów.
   Future<void> close() async {
+    // „Zakończ” z zasobnika zamyka sesję przed końcem procesu, a potem może ją zamknąć
+    // jeszcze aplikacja.
+    if (_closed) return;
     _closed = true;
     _me?.dispose();
     await _e2ee?.close();

@@ -274,6 +274,19 @@ void main() {
     await cubit.close();
   });
 
+  test('drugie zamknięcie (Zakończ, potem koniec aplikacji) nie zamyka konta '
+      'ponownie', () async {
+    store = MemorySessionStore([testSession()]);
+    final cubit = build();
+    await cubit.restore();
+    final data = dataOf(cubit.state.account!);
+
+    await cubit.close();
+    await cubit.close();
+
+    expect(data.calls.where((c) => c == 'close'), hasLength(1));
+  });
+
   test('usunięcie konta odrzucone przez serwer zostawia sesję', () async {
     store = MemorySessionStore([testSession()]);
     final cubit = build();
