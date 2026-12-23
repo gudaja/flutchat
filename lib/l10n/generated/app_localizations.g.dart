@@ -623,6 +623,24 @@ abstract class AppLocalizations {
   /// **'Nie znaleziono pokoju albo nie należysz do niego.'**
   String get roomNotFound;
 
+  /// No description provided for @roomNotFoundTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie odnaleziono pokoju'**
+  String get roomNotFoundTitle;
+
+  /// No description provided for @roomNotFoundSubtitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ten pokój nie istnieje albo możesz nie mieć do niego dostępu.'**
+  String get roomNotFoundSubtitle;
+
+  /// No description provided for @roomNotFoundHome.
+  ///
+  /// In pl, this message translates to:
+  /// **'Strona główna'**
+  String get roomNotFoundHome;
+
   /// No description provided for @roomFavoriteAdd.
   ///
   /// In pl, this message translates to:
@@ -1685,11 +1703,29 @@ abstract class AppLocalizations {
   /// **'Podaj nazwę użytkownika, aby usunąć konto'**
   String get accountDeleteUsername;
 
-  /// No description provided for @accountDeleteWarning.
+  /// No description provided for @accountDeleteWarningDelete.
   ///
   /// In pl, this message translates to:
   /// **'Konto i wszystkie Twoje wiadomości zostaną usunięte. Tej operacji nie można cofnąć.'**
-  String get accountDeleteWarning;
+  String get accountDeleteWarningDelete;
+
+  /// No description provided for @accountDeleteWarningKeep.
+  ///
+  /// In pl, this message translates to:
+  /// **'Konto zostanie usunięte, ale Twoje wiadomości pozostaną widoczne. Tej operacji nie można cofnąć.'**
+  String get accountDeleteWarningKeep;
+
+  /// No description provided for @accountDeleteWarningUnlink.
+  ///
+  /// In pl, this message translates to:
+  /// **'Konto zostanie usunięte, a z Twoich wiadomości zniknie nazwa autora. Tej operacji nie można cofnąć.'**
+  String get accountDeleteWarningUnlink;
+
+  /// No description provided for @accountDeleteNotStarted.
+  ///
+  /// In pl, this message translates to:
+  /// **'Trwa wylogowanie, więc konta nie usunięto.'**
+  String get accountDeleteNotStarted;
 
   /// No description provided for @accountDeleteConfirm.
   ///
@@ -4894,6 +4930,18 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'E-mail'**
   String get roomNotifyEmail;
+
+  /// No description provided for @roomNotifySound.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dźwięk'**
+  String get roomNotifySound;
+
+  /// No description provided for @roomNotifyPlaySound.
+  ///
+  /// In pl, this message translates to:
+  /// **'Odtwórz dźwięk'**
+  String get roomNotifyPlaySound;
 
   /// No description provided for @roomNotifyDefault.
   ///

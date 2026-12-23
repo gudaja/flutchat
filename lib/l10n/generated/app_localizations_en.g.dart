@@ -312,6 +312,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get roomNotFound => 'Room not found, or you are not a member.';
 
   @override
+  String get roomNotFoundTitle => 'Room not found';
+
+  @override
+  String get roomNotFoundSubtitle =>
+      'The room does not exist or you may not have access permission.';
+
+  @override
+  String get roomNotFoundHome => 'Homepage';
+
+  @override
   String get roomFavoriteAdd => 'Add to favorites';
 
   @override
@@ -898,8 +908,20 @@ class AppLocalizationsEn extends AppLocalizations {
       'Enter your username to delete your account';
 
   @override
-  String get accountDeleteWarning =>
+  String get accountDeleteWarningDelete =>
       'Your account and all your messages will be deleted. This can\'t be undone.';
+
+  @override
+  String get accountDeleteWarningKeep =>
+      'Your account will be deleted, but your messages will remain visible. This can\'t be undone.';
+
+  @override
+  String get accountDeleteWarningUnlink =>
+      'Your account will be deleted and your name will be removed from all your messages. This can\'t be undone.';
+
+  @override
+  String get accountDeleteNotStarted =>
+      'You are being logged out, so the account was not deleted.';
 
   @override
   String get accountDeleteConfirm => 'Delete account';
@@ -2914,6 +2936,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get roomNotifyEmail => 'Email';
+
+  @override
+  String get roomNotifySound => 'Sound';
+
+  @override
+  String get roomNotifyPlaySound => 'Play sound';
 
   @override
   String get roomNotifyDefault => 'Default';

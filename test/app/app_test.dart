@@ -11,7 +11,9 @@ import 'package:flutchat/src/external_login/external_login_factory.dart';
 import 'package:flutchat/src/links/link_hub.dart';
 import 'package:flutchat/src/links/link_source.dart';
 import 'package:flutchat/src/notifications/app_notifications.dart';
+import 'package:flutchat/src/notifications/notification_models.dart';
 import 'package:flutchat/src/notifications/unread_badge.dart';
+import 'package:flutchat/src/settings/settings_cubit.dart';
 import 'package:flutchat/src/storage/settings_store.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -501,9 +503,23 @@ void main() {
       expect(location(tester).path, '/pokoj/r8');
     });
 
-    testWidgets('nieznany kanał: lista pokoi', (tester) async {
+    testWidgets('nieznany kanał: komunikat jak w oryginale i powrót', (
+      tester,
+    ) async {
       store = MemorySessionStore([testSession()]);
-      await pumpApp(tester, initialLocation: '/channel/brak');
+      await pumpApp(tester, size: wide, initialLocation: '/channel/brak');
+      expect(location(tester).path, Routes.roomNotFound);
+      expect(find.text('Nie odnaleziono pokoju'), findsOneWidget);
+      expect(
+        find.text(
+          'Ten pokój nie istnieje albo możesz nie mieć do niego dostępu.',
+        ),
+        findsOneWidget,
+      );
+      expect(roomList, findsNWidgets(3));
+
+      await tester.tap(find.widgetWithText(RcButton, 'Strona główna'));
+      await tester.pumpAndSettle();
       expect(location(tester).path, Routes.rooms);
     });
   });
@@ -541,6 +557,77 @@ void main() {
       expect(textChanges, 0);
     },
   );
+
+  testWidgets(
+    'zasobnik i powiadomienia: statusy z serwera, język bez ponownego startu',
+    (tester) async {
+      store = MemorySessionStore([testSession()]);
+      accounts.settings = const ServerSettings({
+        'Accounts_AllowInvisibleStatusOption': false,
+      });
+      final platform = FakeNotificationPlatform();
+      late AppNotifications notifications;
+      await pumpApp(
+        tester,
+        size: wide,
+        prefs: {'jezyk': 'pl', 'powiadomienia.ukryj_tresc': true},
+        notifications: (prefs) => notifications = AppNotifications(
+          platform: platform,
+          prefs: prefs,
+          activity: ValueNotifier(AppActivity.hidden),
+        ),
+      );
+      expect(notifications.statuses.value, [
+        UserPresence.online,
+        UserPresence.away,
+        UserPresence.busy,
+      ]);
+
+      await tester
+          .element(find.byType(RcAppTopBar))
+          .read<SettingsCubit>()
+          .setLanguage('en');
+      await tester.pumpAndSettle();
+      accounts.events.add(
+        const NotificationReceived(
+          rid: 'lodz',
+          title: '#lodz',
+          text: 'bob: cześć',
+          messageId: 'm1',
+          sender: UserRef(id: 'u2', username: 'bob'),
+          roomType: RoomType.channel,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(platform.texts?.channelName, 'Messages');
+      expect(platform.shown.single.body, 'New message');
+    },
+  );
+
+  testWidgets('Zakończ z zasobnika zamyka konto przed końcem procesu', (
+    tester,
+  ) async {
+    store = MemorySessionStore([testSession()]);
+    late AppNotifications notifications;
+    await pumpApp(
+      tester,
+      notifications: (prefs) => notifications = AppNotifications(
+        platform: FakeNotificationPlatform(),
+        prefs: prefs,
+      ),
+    );
+
+    await tester.runAsync(() => notifications.closeAccounts!());
+
+    final account = accounts.created.single;
+    expect((account.data as FakeAccountRepository).calls, contains('close'));
+    expect(
+      store.sessions,
+      isNotEmpty,
+      reason: 'sesja zostaje na następny start',
+    );
+  });
 
   testWidgets('link systemowy z zimnego startu otwiera pokój', (tester) async {
     store = MemorySessionStore([testSession()]);
@@ -916,6 +1003,39 @@ void main() {
           .text,
       'anna',
     );
+  });
+
+  testWidgets('wylogowanie po przywróceniu sesji: logowanie na tym serwerze', (
+    tester,
+  ) async {
+    stubServer();
+    store = MemorySessionStore([testSession()]);
+    await pumpApp(tester, size: wide);
+    verifyNever(() => api.discover(any()));
+
+    await openAccountMenu(tester);
+    await tester.tap(find.text('Wyloguj'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(RcButton, 'Wyloguj'));
+    await tester.pumpAndSettle();
+
+    verify(() => api.discover(testServerUrl.toString())).called(1);
+    expect(find.text('Zaloguj się'), findsOneWidget);
+  });
+
+  testWidgets('nowe imię z innego urządzenia od razu w pasku konta (NAP-15)', (
+    tester,
+  ) async {
+    store = MemorySessionStore([testSession()]);
+    await pumpApp(tester, size: wide);
+    expect(find.bySemanticsLabel('Konto: Anna Nowak'), findsOneWidget);
+
+    final account = accounts.created.single;
+    account.me.value = account.me.value.copyWith(name: 'Anna Kowal');
+    await tester.pumpAndSettle();
+
+    expect(find.bySemanticsLabel('Konto: Anna Kowal'), findsOneWidget);
+    expect(find.bySemanticsLabel('Konto: Anna Nowak'), findsNothing);
   });
 
   testWidgets('brak magazynu haseł: ostrzeżenie na liście', (tester) async {

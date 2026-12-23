@@ -28,6 +28,11 @@ final class DeleteNeedsRelinquish extends DeleteAccountResult {
   final List<String> removed;
 }
 
+/// Usunięcie nie ruszyło: w tym czasie trwa wylogowanie albo konto jest już zamknięte.
+final class DeleteNotStarted extends DeleteAccountResult {
+  const DeleteNotStarted();
+}
+
 final class DeleteFailed extends DeleteAccountResult {
   const DeleteFailed(this.failure);
 
@@ -43,7 +48,8 @@ class OwnAccountCubit extends Cubit<OwnAccountAction?> {
   final RcOwnAccountApi _api;
 
   /// Usunięcie w sesji (`SessionCubit.deleteAccount`): po sukcesie wylogowuje i czyści dane.
-  final Future<void> Function(Future<void> Function() delete) _runDeletion;
+  /// Fałsz: sesja nie wywołała usunięcia.
+  final Future<bool> Function(Future<void> Function() delete) _runDeletion;
 
   /// Null: wysłane.
   Future<Failure?> sendVerificationEmail(String email) => _run(
@@ -74,13 +80,13 @@ class OwnAccountCubit extends Cubit<OwnAccountAction?> {
     }
     emit(OwnAccountAction.delete);
     try {
-      await _runDeletion(
+      final started = await _runDeletion(
         () => _api.deleteOwnAccount(
           credential,
           confirmRelinquish: confirmRelinquish,
         ),
       );
-      return const AccountDeleted();
+      return started ? const AccountDeleted() : const DeleteNotStarted();
     } on RcLastOwnerException catch (error) {
       return DeleteNeedsRelinquish(error.changeOwner, error.removed);
     } on RcException catch (error) {

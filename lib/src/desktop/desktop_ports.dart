@@ -29,6 +29,9 @@ abstract interface class ShellWindow {
   set bounds(Rect? value);
   void center();
 
+  /// Najmniejszy rozmiar, do jakiego użytkownik może zmniejszyć okno.
+  set minimumSize(Size value);
+
   bool get isMaximized;
   void maximize();
 
@@ -78,6 +81,9 @@ abstract interface class ShellTray {
 
   set icon(Uint8List png);
   set tooltip(String value);
+
+  /// Tekst obok ikony (pasek menu macOS); pusty: bez tekstu.
+  set title(String value);
   set menu(List<TrayMenuEntry> entries);
 
   void dispose();

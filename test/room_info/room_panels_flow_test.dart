@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/room/composer_cubit.dart';
 import 'package:flutchat/src/room/panels/room_panels.dart';
+import 'package:flutchat/src/room_info/panel_parts.dart';
 import 'package:flutchat/src/room_info/user_card.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -570,6 +571,30 @@ void main() {
 
     expect(deps.roomOperations.calls, contains('saveNotifications r1'));
     expect(deps.roomOperations.notifications['r1']!.hideUnreadStatus, isTrue);
+  });
+
+  testWidgets('powiadomienia: dźwięk pokoju (NOT-05)', (tester) async {
+    setUpDeps();
+    await pump(tester, panel: RoomPanelIds.notifications);
+
+    final field = find.byWidgetPredicate(
+      (w) => w is SelectField<String> && w.label == 'Dźwięk',
+    );
+    String value() => tester.widget<SelectField<String>>(field).value;
+    expect(value(), 'default');
+    expect(find.widgetWithIcon(RcIconButton, RcIcons.play), findsOneWidget);
+    await tester.ensureVisible(field);
+    await tester.tap(field);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('door').last);
+    await tester.pumpAndSettle();
+    expect(value(), 'door');
+    await tester.tap(find.widgetWithText(RcButton, 'Zapisz'));
+    await tester.pumpAndSettle();
+
+    final saved = deps.roomOperations.notifications['r1']!;
+    expect(saved.sound, 'door');
+    expect(saved.toJson()['audioNotificationValue'], 'door');
   });
 
   testWidgets('edycja: zapis zmienionego tematu', (tester) async {

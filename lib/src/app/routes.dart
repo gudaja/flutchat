@@ -20,6 +20,9 @@ abstract final class Routes {
 
   /// Katalog kanałów, użytkowników i zespołów.
   static const directory = '/katalog';
+
+  /// Link do pokoju, którego nie ma albo do którego nie mam dostępu.
+  static const roomNotFound = '/pokoj-nieznany';
   static const roomPattern = '/pokoj/:rid';
 
   /// Pokój z otwartym panelem bocznym (`RoomPanel.id`), np. `/pokoj/abc/watki`.

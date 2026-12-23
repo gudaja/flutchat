@@ -4,6 +4,7 @@ import 'package:flutchat/src/media/account_media.dart';
 import 'package:flutchat/src/media/media_cache.dart' as cache;
 import 'package:flutchat/src/permissions/permissions_cubit.dart';
 import 'package:flutchat/src/preferences/memory_preferences.dart';
+import 'package:flutchat/src/profile/own_user.dart';
 import 'package:flutchat/src/room/composer_cubit.dart';
 import 'package:flutchat/src/room/content/markdown_cache.dart';
 import 'package:flutchat/src/room/presence_registry.dart';
@@ -35,6 +36,7 @@ final class Account {
     this._wipeClosedMedia,
     this._onClose,
     this._openE2ee,
+    this._deleteDatabase,
   });
 
   final RcRestApi api;
@@ -86,6 +88,7 @@ final class Account {
   final Future<void> Function()? _wipeClosedMedia;
   final Future<void> Function()? _onClose;
   final E2eeCubit Function()? _openE2ee;
+  final Future<void> Function()? _deleteDatabase;
 
   PermissionsCubit? _permissions;
   E2eeCubit? _e2ee;
@@ -120,6 +123,18 @@ final class Account {
   /// ekranów. Null, gdy konto nie ma klienta E2EE (np. w testach).
   E2eeCubit? get e2ee =>
       _e2ee ??= _openE2ee == null ? null : _create<E2eeCubit>(_openE2ee);
+
+  OwnUser? _me;
+
+  /// Imię, nazwa i awatar zalogowanego użytkownika na bieżąco; [session] ma je z logowania.
+  OwnUser get me => _me ??= _create<OwnUser>(
+    () => OwnUser(
+      session.me,
+      events: realtime.events,
+      status: realtime.statusChanges,
+      fetch: api.me,
+    ),
+  );
 
   /// Wspólny zbiór śledzonej obecności (lista pokoi i rozmowy).
   late final PresenceRegistry presence = PresenceRegistry(realtime);
@@ -199,10 +214,15 @@ final class Account {
     }
   }
 
+  /// Po wylogowaniu i [close]: usuwa samą bazę konta (w przeglądarce [wipe] zostawia pustą
+  /// bazę w OPFS albo IndexedDB).
+  Future<void> deleteDatabase() async => _deleteDatabase?.call();
+
   /// Zamyka najpierw to, co korzysta z danych (emoji, uprawnienia, wysyłki), potem
   /// synchronizację, bazę i połączenia. Konto nie tworzy potem nowych obiektów.
   Future<void> close() async {
     _closed = true;
+    _me?.dispose();
     await _e2ee?.close();
     await _videoConf?.close();
     await _appActions?.close();

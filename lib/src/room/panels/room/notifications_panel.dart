@@ -1,11 +1,16 @@
 import 'dart:async';
 
 import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/notifications/app_activity.dart';
+import 'package:flutchat/src/notifications/notification_decision.dart';
+import 'package:flutchat/src/notifications/sound_player.dart';
+import 'package:flutchat/src/preferences/preferences_page.dart';
 import 'package:flutchat/src/room/panels/room/info_panel.dart';
 import 'package:flutchat/src/room/panels/room_panel.dart';
 import 'package:flutchat/src/room/room_scope.dart';
 import 'package:flutchat/src/room_info/panel_parts.dart';
 import 'package:flutchat/src/room_info/room_info_cubit.dart';
+import 'package:flutchat/src/session/account.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/rc_core.dart';
@@ -16,7 +21,7 @@ Widget notificationsPanel(BuildContext context, RoomPanelArgs args) =>
     RoomNotificationsPanel(key: ValueKey(args.rid), args: args);
 
 /// Powiadomienia pokoju (`NotificationPreferences` oryginału): wyciszenie, wzmianki
-/// grupowe, liczniki na liście, pulpit, telefon i e-mail. Zapis przyciskiem, jak w oryginale.
+/// grupowe, liczniki na liście, pulpit z dźwiękiem (NOT-05), telefon i e-mail. Zapis przyciskiem, jak w oryginale.
 class RoomNotificationsPanel extends StatefulWidget {
   const RoomNotificationsPanel({required this.args, super.key});
 
@@ -132,6 +137,10 @@ class _RoomNotificationsPanelState extends State<RoomNotificationsPanel> {
                 options: _levels(l10n),
                 onChanged: (v) => _set(value.copyWith(desktop: v)),
               ),
+              _SoundField(
+                value: value.sound,
+                onChanged: (v) => _set(value.copyWith(sound: () => v)),
+              ),
               SelectField<NotificationLevel>(
                 label: l10n.roomNotifyMobile,
                 value: value.mobile,
@@ -149,6 +158,73 @@ class _RoomNotificationsPanelState extends State<RoomNotificationsPanel> {
           ),
         );
       },
+    );
+  }
+}
+
+/// Dźwięk powiadomień pokoju (`audioNotificationValue`) z przyciskiem „Odtwórz”, jak
+/// `DesktopSound` oryginału. Null: według preferencji konta.
+class _SoundField extends StatefulWidget {
+  const _SoundField({required this.value, required this.onChanged});
+
+  final String? value;
+  final ValueChanged<String?> onChanged;
+
+  @override
+  State<_SoundField> createState() => _SoundFieldState();
+}
+
+class _SoundFieldState extends State<_SoundField> {
+  static const _default = 'default';
+
+  late final Account _account = RoomScope.read(context).account;
+  late final NotificationSoundPlayer _player = createSoundPlayer(
+    _account.session.baseUrl,
+  );
+
+  void _play() {
+    final preferences = _account.preferences.preferences;
+    // „Domyślny” gra dźwięk z preferencji konta, jak `handlePlaySound` oryginału.
+    final (sound, volume) = notificationSound(
+      null,
+      preferences,
+      serverRoomSound: widget.value,
+    );
+    if (sound != null) _player.play(sound, volume);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final m = RcMetrics.of(context);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Expanded(
+          child: SelectField<String>(
+            label: l10n.roomNotifySound,
+            value: widget.value ?? _default,
+            options: [
+              ('none', l10n.preferencesSoundNone),
+              (_default, l10n.roomNotifyDefault),
+              for (final sound in notificationSounds) (sound, sound),
+            ],
+            onChanged: (v) => widget.onChanged(v == _default ? null : v),
+          ),
+        ),
+        SizedBox(width: m.spacing(8)),
+        // Przycisk na wysokości pola, nie etykiety.
+        SizedBox(
+          height: m.inputHeight,
+          child: Center(
+            child: RcIconButton(
+              icon: RcIcons.play,
+              semanticLabel: l10n.roomNotifyPlaySound,
+              onPressed: widget.value == 'none' ? null : _play,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

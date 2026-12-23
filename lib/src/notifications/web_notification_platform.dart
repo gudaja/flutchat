@@ -47,6 +47,9 @@ class WebNotificationPlatform implements NotificationPlatform {
   Future<bool> initialize(NotificationTexts texts) async => _supported;
 
   @override
+  void updateTexts(NotificationTexts texts) {}
+
+  @override
   Future<NotificationPermission> checkPermission() async => _supported
       ? _parse(_Notification.permission)
       : NotificationPermission.unavailable;

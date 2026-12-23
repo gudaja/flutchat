@@ -17,6 +17,7 @@ Future<DesktopShell?> startDesktopShell({
   required TrayIconStyle style,
   NotificationTexts? texts,
   ValueListenable<UserPresence?>? presence,
+  ValueListenable<List<UserPresence>>? statuses,
   void Function(UserPresence presence)? onStatusSelected,
   Future<void> Function()? onQuit,
   Size minimumSize = Size.zero,

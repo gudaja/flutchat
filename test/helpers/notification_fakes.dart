@@ -63,6 +63,9 @@ class FakeNotificationPlatform implements NotificationPlatform {
   }
 
   @override
+  void updateTexts(NotificationTexts texts) => this.texts = texts;
+
+  @override
   Future<NotificationPermission> checkPermission() async {
     await permissionGate?.future;
     return permission;

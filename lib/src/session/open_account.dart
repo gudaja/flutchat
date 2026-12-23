@@ -6,6 +6,7 @@ import 'package:flutchat/src/e2ee/e2ee_files.dart';
 import 'package:flutchat/src/e2ee/secure_e2e_key_store.dart';
 import 'package:flutchat/src/media/account_media.dart';
 import 'package:flutchat/src/session/account.dart';
+import 'package:flutchat/src/session/browser_database.dart';
 import 'package:flutchat/src/storage/account_database.dart';
 import 'package:flutter/foundation.dart';
 import 'package:rc_core/rc_core.dart';
@@ -221,5 +222,9 @@ Future<Account> openAccount(
       await client?.dispose();
       ownRest?.close();
     },
+    // Baza z testów ([executor]) nie leży w przeglądarce.
+    deleteDatabase: executor != null
+        ? null
+        : () => deleteBrowserDatabase(accountDatabaseName(session.accountKey)),
   );
 }

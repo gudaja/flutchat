@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutchat/src/app/routes.dart';
+import 'package:flutchat/src/desktop/desktop_shell.dart';
 import 'package:flutchat/src/notifications/app_notifications.dart';
 import 'package:flutchat/src/notifications/notification_banners.dart';
 import 'package:flutchat/src/notifications/notification_center.dart';
@@ -10,6 +11,7 @@ import 'package:flutchat/src/preferences/appearance_sync.dart';
 import 'package:flutchat/src/profile/auto_away.dart';
 import 'package:flutchat/src/profile/flutter_activity_source.dart';
 import 'package:flutchat/src/room/panels/room_panels.dart';
+import 'package:flutchat/src/rooms/room_list_top_bar.dart';
 import 'package:flutchat/src/session/account.dart';
 import 'package:flutchat/src/settings/settings_cubit.dart';
 import 'package:flutchat/src/storage/settings_store.dart';
@@ -118,6 +120,7 @@ class _AccountServicesState extends State<AccountServices> {
   NotificationCenter? _center;
   StreamSubscription<NotificationTarget>? _openRequests;
   StreamSubscription<OwnStatus>? _status;
+  StreamSubscription<ServerSettings>? _settings;
 
   Account get _account => widget.account;
 
@@ -186,7 +189,17 @@ class _AccountServicesState extends State<AccountServices> {
     );
     n.onStatusSelected = (presence) =>
         unawaited(_setStatus(account.preferences, presence));
+    _settings = account.data.watchSettings().listen(
+      (settings) => n.statuses.value = presetPresences(settings),
+      onError: (Object _) {},
+    );
+    n.texts.addListener(_updateTexts);
     unawaited(n.hub.askPermissionIfNeeded());
+  }
+
+  void _updateTexts() {
+    final n = widget.notifications;
+    if (n != null) _center?.texts = n.texts.value;
   }
 
   static Future<void> _setStatus(
@@ -227,10 +240,13 @@ class _AccountServicesState extends State<AccountServices> {
     _activity?.dispose();
     unawaited(_openRequests?.cancel());
     unawaited(_status?.cancel());
+    unawaited(_settings?.cancel());
     final n = widget.notifications;
     if (n != null) {
+      n.texts.removeListener(_updateTexts);
       n.badges.remove(_account.session.accountKey);
       n.presence.value = null;
+      n.statuses.value = trayStatuses;
       n.onStatusSelected = null;
     }
     unawaited(_center?.close(clearNotifications: true));

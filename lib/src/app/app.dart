@@ -76,6 +76,9 @@ class _FlutchatAppState extends State<FlutchatApp> {
   late final SessionCubit _session;
   late final GoRouter _router;
   final _popups = PopupTracker();
+
+  /// Serwer zalogowanego konta: po wylogowaniu logowanie wraca na niego.
+  Uri? _signedInServer;
   late final LinkHub _links = widget.links ?? LinkHub();
 
   @override
@@ -101,6 +104,8 @@ class _FlutchatAppState extends State<FlutchatApp> {
       observers: [_popups],
     );
     _session.restore();
+    // Koniec z zasobnika: baza i połączenie konta zamykają się przed końcem procesu.
+    deps.notifications?.closeAccounts = _session.close;
   }
 
   @override
@@ -132,13 +137,30 @@ class _FlutchatAppState extends State<FlutchatApp> {
         ),
       ],
       child: BlocListener<SessionCubit, SessionState>(
-        // Po odrzuceniu tokenu wracamy do logowania na tym samym serwerze.
-        listenWhen: (previous, current) =>
-            current.status == SessionStatus.tokenRejected &&
-            previous.status != SessionStatus.tokenRejected,
+        // Po odrzuceniu tokenu i po wylogowaniu wracamy do logowania na tym samym serwerze
+        // (po przywróceniu sesji serwer nie był jeszcze sprawdzany).
+        listenWhen: (previous, current) => previous.status != current.status,
         listener: (context, state) {
-          final rejected = state.rejected;
-          if (rejected != null) _server.check(rejected.baseUrl.toString());
+          final Uri? server;
+          switch (state.status) {
+            case SessionStatus.loggedIn:
+              _signedInServer = state.account?.session.baseUrl;
+              return;
+            case SessionStatus.tokenRejected:
+              server = state.rejected?.baseUrl;
+            case SessionStatus.loggedOut:
+              server = _signedInServer;
+            case SessionStatus.restoring:
+              return;
+          }
+          _signedInServer = null;
+          final ready = _server.state;
+          if (server == null ||
+              (ready.status == ServerStatus.ready &&
+                  ready.server?.baseUrl == server)) {
+            return;
+          }
+          unawaited(_server.check(server.toString()));
         },
         child: BlocBuilder<SettingsCubit, AppSettings>(
           buildWhen: (previous, current) =>

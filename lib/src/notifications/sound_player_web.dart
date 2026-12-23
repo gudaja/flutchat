@@ -21,12 +21,7 @@ class ServerSoundPlayer implements NotificationSoundPlayer {
 
   @override
   void play(String sound, double volume) {
-    final base = _serverUrl.path.endsWith('/')
-        ? _serverUrl.path
-        : '${_serverUrl.path}/';
-    final url = _serverUrl.replace(
-      path: '${base}sounds/${Uri.encodeComponent(sound)}.mp3',
-    );
+    final url = serverSoundUrl(_serverUrl, sound);
     final audio = _Audio(url.toString())..volume = volume.clamp(0, 1);
     // Przeglądarka może odmówić odtworzenia przed pierwszym gestem użytkownika.
     audio.play().toDart.ignore();

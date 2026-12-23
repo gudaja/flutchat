@@ -77,7 +77,10 @@ class NotificationCenter {
   final ValueListenable<AppActivity> _activity;
   final NotificationSoundPlayer _sound;
   final void Function()? _drawAttention;
-  final NotificationTexts _texts;
+  NotificationTexts _texts;
+
+  /// Napisy w nowym języku dla kolejnych powiadomień.
+  set texts(NotificationTexts value) => _texts = value;
   final Duration _lookupTimeout;
   final void Function(String message) _log;
 

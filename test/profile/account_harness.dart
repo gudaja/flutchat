@@ -113,6 +113,7 @@ class AccountDeps {
     runDeletion: (delete) async {
       await delete();
       deletions.add('wylogowanie');
+      return true;
     },
   );
 
@@ -136,6 +137,7 @@ Widget profileScreen(
   AccountDeps deps, {
   bool allowDelete = true,
   MediaPicker? picker,
+  Object? erasureType,
 }) => MultiBlocProvider(
   providers: [
     BlocProvider.value(value: deps.profile),
@@ -144,6 +146,7 @@ Widget profileScreen(
   child: ProfileView(
     ownAccount: true,
     allowDeleteAccount: allowDelete,
+    messageErasureType: erasureType,
     leaveGuard: deps.guard,
     picker: picker ?? FakePicker(),
   ),

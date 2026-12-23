@@ -31,6 +31,7 @@ final class _Harness {
     bool trayAccepts = true,
     bool closeToTray = false,
     this._onQuit,
+    this.platform = TargetPlatform.linux,
   }) : tray = FakeShellTray(accepts: trayAccepts),
        closeToTray = ValueNotifier(closeToTray);
 
@@ -44,6 +45,8 @@ final class _Harness {
   final ValueNotifier<bool> closeToTray;
   final unread = ValueNotifier(UnreadSummary.none);
   final presence = ValueNotifier<UserPresence?>(UserPresence.online);
+  final allowedStatuses = ValueNotifier(trayStatuses);
+  final TargetPlatform platform;
   final statuses = <UserPresence>[];
   final rendered = <UnreadSummary>[];
   int quits = 0;
@@ -67,6 +70,8 @@ final class _Harness {
       style: _style,
       trayAvailable: () async => trayAvailable,
       presence: presence,
+      statuses: allowedStatuses,
+      platform: platform,
       onStatusSelected: statuses.add,
       onQuit: () async {
         quits++;
@@ -334,6 +339,21 @@ void main() {
       expect(h.tray.action(_texts.statusOnline).checked, isFalse);
     });
 
+    test('bez „niewidocznego”, gdy serwer go nie pozwala (NAP-17)', () async {
+      final h = _Harness();
+      await h.start();
+      expect(h.tray.action(_texts.statusOffline), isNotNull);
+
+      h.allowedStatuses.value = const [
+        UserPresence.online,
+        UserPresence.away,
+        UserPresence.busy,
+      ];
+
+      expect(() => h.tray.action(_texts.statusOffline), throwsStateError);
+      expect(h.tray.action(_texts.statusBusy), isNotNull);
+    });
+
     test('ukryj i pokaż z menu', () async {
       final h = _Harness();
       await h.start();
@@ -376,6 +396,34 @@ void main() {
       await pumpEventQueue();
       expect(h.tray.lastTooltip, _texts.appName);
     });
+  });
+
+  group('tytuł ikony (NAP-17)', () {
+    test('macOS: liczba obok ikony, jak w kliencie Electron', () async {
+      final h = _Harness(platform: TargetPlatform.macOS);
+      await h.start();
+      expect(h.tray.lastTitle, '');
+      h.unread.value = const UnreadSummary(count: 3, alert: true);
+      await pumpEventQueue();
+      expect(h.tray.lastTitle, '3');
+      h.unread.value = UnreadSummary.none;
+      await pumpEventQueue();
+      expect(h.tray.lastTitle, '');
+    });
+
+    test('inne systemy: bez tekstu obok ikony', () async {
+      final h = _Harness();
+      await h.start();
+      h.unread.value = const UnreadSummary(count: 3, alert: true);
+      await pumpEventQueue();
+      expect(h.tray.lastTitle, isNull);
+    });
+  });
+
+  test('najmniejszy rozmiar okna ustawiony przy starcie (NAP-17)', () async {
+    final h = _Harness();
+    await h.start();
+    expect(h.window.minimumSize, const Size(360, 480));
   });
 
   group('zwrócenie uwagi', () {
