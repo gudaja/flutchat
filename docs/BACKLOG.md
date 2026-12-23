@@ -55,7 +55,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 - [x] **RL-01** Lista subskrypcji z nazwą, typem (`c`, `p`, `d`, `l`), ostatnią wiadomością _(M; po: F-06)_
 - [x] **RL-02** Aktualizacje w czasie rzeczywistym _(M; po: F-02)_
 - [x] **RL-03** Liczniki: `unread`, `userMentions`, `groupMentions`, `alert`, `tunread*` _(S; po: RL-01)_
-- [ ] **RL-07** Oznacz jako przeczytany / nieprzeczytany _(S; po: RL-01)_
+- [x] **RL-07** Oznacz jako przeczytany / nieprzeczytany _(S; po: RL-01)_
 - [x] **RL-08** Filtr/szukajka po nazwie na liście _(S; po: RL-01)_
 - [x] **RL-09** Nowy DM i grupowy DM _(S; po: SRCH-02)_
 - [x] **RL-12** Awatary pokoi i użytkowników _(S; po: F-01)_
@@ -79,7 +79,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 
 ### Wyszukiwanie
 
-- [ ] **SRCH-02** Szybkie wyszukiwanie użytkowników i pokoi _(S)_
+- [x] **SRCH-02** Szybkie wyszukiwanie użytkowników i pokoi _(S)_
 
 ### Profil i ustawienia użytkownika
 
@@ -142,6 +142,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 - [x] **MED-03** Podgląd pełnoekranowy, zoom, galeria obrazów pokoju _(M; po: MED-02)_
 - [x] **MED-04** Odtwarzacz audio (ogg/opus, mp3) _(M; po: MED-02)_
 - [ ] **MED-06** Pobieranie/zapis pliku, otwieranie w systemie _(S)_
+      Pulpit gotowy. Otwieranie na telefonie wymaga biblioteki (np. `open_filex`); do tego czasu na iOS przycisk trzeba ukryć.
 - [ ] **MED-10** Aparat i galeria (mobile), wybór plików (desktop) _(S; po: MED-01)_
       Wybór plików na pulpicie działa; aparat i galeria na telefonie wymagają biblioteki (np. `image_picker`).
 
@@ -178,7 +179,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 
 ### Dostępność
 
-- [ ] **A11Y-03** Pełna nawigacja klawiaturą (desktop/web), skróty (Ctrl+K szukaj, Alt+↑/↓ pokoje) _(M)_
+- [x] **A11Y-03** Pełna nawigacja klawiaturą (desktop/web), skróty (Ctrl+K szukaj, Alt+↑/↓ pokoje) _(M)_
 - [x] **A11Y-04** Alt-text obrazów z `image_alt` _(S)_
 - [ ] **A11Y-05** Kontrast (WCAG 2.2 AA), motyw wysokiego kontrastu, `reduceMotion` _(S)_
 
@@ -210,7 +211,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 
 ### Wiadomości
 
-- [ ] **MSG-05** Parser markdown w Darcie (gdy brak `md`) _(L; po: MSG-04)_
+- [x] **MSG-05** Parser markdown w Darcie (gdy brak `md`) _(L; po: MSG-04)_
 - [x] **MSG-14** Oznacz jako nieprzeczytane od tej wiadomości _(S; po: RL-07)_
 - [x] **MSG-15** Zgłoś wiadomość _(S)_
 - [x] **MSG-17** Ignorowanie użytkownika w pokoju _(S)_
@@ -224,7 +225,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 
 ### Media i pliki
 
-- [ ] **MED-05** Odtwarzacz wideo _(M)_
+- [x] **MED-05** Odtwarzacz wideo _(M)_
 - [x] **MED-07** Nagrywanie wiadomości głosowej _(M; po: MED-01)_
 - [x] **MED-09** Lista plików pokoju _(S)_
 
@@ -375,18 +376,18 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 - [ ] **NAP-07** Enter zaraz po szybkim pisaniu wysyła tekst bez ostatnich liter i zostawia go w polu _(S; najważniejsze)_
 - [ ] **NAP-08** Szkice nie przeżywają zamknięcia aplikacji i nie idą na serwer (`rooms.saveDraft`) _(M; do CMP-05)_
 - [ ] **NAP-09** Kolorowe emoji na Linuksie; szybkie reakcje pokazują kod zamiast znaku _(S; do CMP-03)_
-- [ ] **NAP-10** Menu pokoju na liście: przeczytane/nieprzeczytane, ulubione, ukryj, opuść _(M; do RL-07)_
-- [ ] **NAP-11** Ctrl+K szuka tylko lokalnie, bez osób i pokoi z serwera _(S; do SRCH-02)_
-- [ ] **NAP-12** Obrazy SVG, otwieranie pliku w systemie, wideo na pełnym ekranie i pierwsza klatka _(M; do MED-05, MED-06)_
-- [ ] **NAP-13** Oś rozmowy: przewijanie staje po skoku do wiadomości, czasy względne się nie odświeżają, brak separatorów dni w podglądzie pokoju _(M)_
+- [x] **NAP-10** Menu pokoju na liście: przeczytane/nieprzeczytane, ulubione, ukryj, opuść _(M; do RL-07)_
+- [x] **NAP-11** Ctrl+K szuka tylko lokalnie, bez osób i pokoi z serwera _(S; do SRCH-02)_
+- [x] **NAP-12** Obrazy SVG, otwieranie pliku w systemie, wideo na pełnym ekranie i pierwsza klatka _(M; do MED-05, MED-06)_
+- [x] **NAP-13** Oś rozmowy: przewijanie staje po skoku do wiadomości, czasy względne się nie odświeżają, brak separatorów dni w podglądzie pokoju _(M)_
 - [ ] **NAP-14** Wysyłanie pliku nie wznawia się samo po powrocie sieci _(S)_
 - [ ] **NAP-15** Zmiana własnej nazwy nie odświeża danych konta; usuwanie konta: ostrzeżenie zależne od `Message_ErasureType` i cichy powrót w trakcie wylogowania _(S; do KS-16)_
       Pasek konta i sesja odświeżają się na żywo; zostały miejsca czytające `session.me` (własna nazwa w powiadomieniach, reakcjach, treści i polu wiadomości).
 - [x] **NAP-16** Web: fonty i CanvasKit z sieci Google zamiast z aplikacji, IndexedDB zostaje po wylogowaniu, nieznany kanał w adresie bez komunikatu _(M)_
 - [x] **NAP-17** Pulpit: `onQuit` i `minimumSize` niepodpięte w `main.dart`, tytuł ikony w zasobniku, status „niewidoczny” wbrew ustawieniu serwera, język powiadomień po zmianie języka _(S)_
 - [ ] **NAP-18** Wątek i odpowiedzi: edycja wiadomości nieczytelnej w wątku, odpowiedź prywatna jako cytat w polu, panel edycji otwiera się ponownie po powrocie roli, jedno nagranie głosu naraz _(S)_
-- [ ] **NAP-19** Status obecności członków nie odświeża się w panelu _(S)_
-- [ ] **NAP-20** Klawiatura: strzałkami po wiadomościach (jeden przystanek Tab) _(M; do A11Y-03)_
+- [x] **NAP-19** Status obecności członków nie odświeża się w panelu _(S)_
+- [x] **NAP-20** Klawiatura: strzałkami po wiadomościach (jeden przystanek Tab) _(M; do A11Y-03)_
 - [x] **NAP-21** Zamiana zespołu w kanał: inni członkowie widzą stary stan do ponownego pobrania pokoju _(S)_
 - [ ] **NAP-22** Panel członków nie odświeża się po dodaniu albo usunięciu osoby _(S; razem z NAP-19)_
 - [ ] **NAP-23** Podgląd pokoju bez akcji w nagłówku (informacje, członkowie) _(S)_
@@ -398,7 +399,10 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 - [ ] **NAP-29** Web: brak zapasowego kroju dla pisma chińskiego, japońskiego, koreańskiego i arabskiego _(S; decyzja o rozmiarze pobierania)_
 - [ ] **NAP-30** Zmiana uprawnień roli nie dociera na żywo (`permissions-changed`), dopiero po ponownym uruchomieniu _(S)_
 - [ ] **NAP-31** Bloki aplikacji: `time_picker`, `linear_scale`, `callout`, `conditional`, data w formacie języka, rozmiar obrazka, „Pokaż więcej” przy wielu przyciskach _(M; do UIK-01)_
-- [ ] **NAP-32** Wyszukiwarka nie znajduje pokoi zarchiwizowanych i ukrytych; przyciski aplikacji w menu pokoju na liście (`roomSideBarAction`) _(S)_
+- [ ] **NAP-32** Przyciski aplikacji w menu pokoju na liście (`roomSideBarAction`) _(S)_
+- [ ] **NAP-33** Kolejka zmian pokoju (nieprzeczytany, ulubiony, ukryj) bez sieci ginie po zamknięciu aplikacji _(S)_
+- [ ] **NAP-34** Web: prawy przycisk pokazuje też menu przeglądarki _(S)_
+- [ ] **NAP-35** „Przejdź do najnowszych” zostaje po dojechaniu kółkiem do końca okna skoku _(S)_
 
 ## Etap 5: publikacja jako open source
 
