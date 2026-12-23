@@ -378,6 +378,58 @@ void main() {
     );
   }
 
+  // Emisje stanu po `await`: zamknięcie albo zatrzymanie w trakcie nie może skończyć się
+  // `Bad state: Cannot add new events after calling close` ani nadpisać stanu po zatrzymaniu.
+  for (final (name, halt, expected) in [
+    ('zamknięcie klienta', (E2eClient c) => c.dispose(), E2eState.loadingKeys),
+    ('wylogowanie', (E2eClient c) => c.stop(), E2eState.disabled),
+  ]) {
+    test(
+      '$name w trakcie nieudanego startu: bez błędu i bez zmiany stanu',
+      () async {
+        final gate = Completer<void>();
+        final api = _GatedApi(server.api('alice'), gate.future, fail: true);
+        final client = fakeClient(server, 'alice', api: api);
+        final states = <E2eState>[];
+        client.states.listen(states.add);
+        final starting = client.start();
+        await Future<void>.delayed(Duration.zero);
+        expect(client.state, E2eState.loadingKeys);
+        await halt(client);
+        gate.complete();
+        await starting;
+        expect(client.state, expected);
+        expect(states, isNot(contains(E2eState.error)));
+      },
+    );
+  }
+
+  test('zamknięcie klienta w trakcie resetu kluczy: bez błędu', () async {
+    final gate = Completer<void>();
+    final gated = _GatedResetApi(server.api('alice'), gate.future);
+    final c = fakeClient(server, 'alice', api: gated);
+    await c.start();
+    final resetting = c.resetKeys(
+      twoFactor: TwoFactorCode.password('haslo konta'),
+    );
+    await Future<void>.delayed(Duration.zero);
+    await c.dispose();
+    gate.complete();
+    await resetting;
+  });
+
+  test('zamknięcie klienta w trakcie wylogowania: bez błędu', () async {
+    final store = _SlowDeleteStore();
+    final c = fakeClient(server, 'alice', store: store);
+    await c.start();
+    store.slow = true;
+    final stopping = c.stop();
+    await c.dispose();
+    store.release();
+    await stopping;
+    expect(await store.read(), isNull);
+  });
+
   test(
     'wylogowanie w trakcie potwierdzania hasła: klucze nie wracają',
     () async {
@@ -451,16 +503,55 @@ final class _AlwaysKeysSetApi extends FakeE2eApi {
   }
 }
 
-/// `e2e.fetchMyKeys` czeka na [gate] (operacja w toku podczas wylogowania).
+/// `e2e.fetchMyKeys` czeka na [gate] (operacja w toku podczas wylogowania); z [fail] kończy
+/// się potem błędem sieci.
 final class _GatedApi extends FakeE2eApi {
-  _GatedApi(FakeE2eApi inner, this.gate) : super(inner.server, inner.userId);
+  _GatedApi(FakeE2eApi inner, this.gate, {this.fail = false})
+    : super(inner.server, inner.userId);
 
   final Future<void> gate;
+  final bool fail;
 
   @override
   Future<E2eUserKeys> fetchMyKeys() async {
     await gate;
+    if (fail) throw const RcNetworkException('brak sieci');
     return super.fetchMyKeys();
+  }
+}
+
+/// `users.resetE2EKey` czeka na [gate].
+final class _GatedResetApi extends FakeE2eApi {
+  _GatedResetApi(FakeE2eApi inner, this.gate)
+    : super(inner.server, inner.userId);
+
+  final Future<void> gate;
+
+  @override
+  Future<void> resetOwnKeys({TwoFactorCode? twoFactor}) async {
+    await gate;
+    return super.resetOwnKeys(twoFactor: twoFactor);
+  }
+}
+
+/// Magazyn, którego usuwanie czeka na [release], gdy [slow].
+final class _SlowDeleteStore implements E2eKeyStore {
+  final _inner = MemoryE2eKeyStore();
+  bool slow = false;
+  final _gate = Completer<void>();
+
+  void release() => _gate.complete();
+
+  @override
+  Future<E2eLocalKeys?> read() => _inner.read();
+
+  @override
+  Future<void> write(E2eLocalKeys keys) => _inner.write(keys);
+
+  @override
+  Future<void> delete() async {
+    if (slow) await _gate.future;
+    await _inner.delete();
   }
 }
 
