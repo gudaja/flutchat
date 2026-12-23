@@ -487,6 +487,27 @@ void main() {
     expect(tile('general'), findsOneWidget);
   });
 
+  testWidgets('wygasła sesja: kafel zachowuje nazwę serwera i własny znak', (
+    tester,
+  ) async {
+    store = MemorySessionStore([firma, firma2, dom]);
+    stubDiscover(api);
+    await pumpApp(tester, prefs: {'ostatnie_konto': firma.accountKey});
+
+    accounts.tokenRejected[firma2.accountKey]!();
+    accounts.tokenRejected[dom.accountKey]!();
+    await tester.pumpAndSettle();
+
+    // Na żywo kafel odrzuconego konta dostawał sam host („127.0.0.1” → „1”) i pokazywał
+    // ten sam znak co kafel innego serwera.
+    final items = tester.widget<RcServerBar>(find.byType(RcServerBar)).items;
+    expect([for (final item in items) item.name], ['Firma', 'Firma', 'Dom']);
+    final letters = [
+      for (final item in items) (item.mark ?? item.name)[0].toUpperCase(),
+    ];
+    expect(letters.toSet(), hasLength(3), reason: '$letters');
+  });
+
   testWidgets('ponowne logowanie konta z wygasłą sesją zostaje na tym koncie', (
     tester,
   ) async {

@@ -103,7 +103,23 @@ class AccountsOverview extends ChangeNotifier {
 
   AccountSummary? operator [](String accountKey) => _value[accountKey];
 
+  /// Ostatnie nazwy serwerów, także kont już zamkniętych (wygasła sesja).
+  final _names = <String, String>{};
+
+  /// Nazwa serwera konta także bez podsumowania (zamknięte po wygaśnięciu sesji): ostatnia
+  /// znana, nazwa innego konta tego samego serwera albo host.
+  String nameOf(AccountEntry entry, Iterable<AccountEntry> accounts) =>
+      _value[entry.key]?.name ??
+      _names[entry.key] ??
+      accounts
+          .where((other) => other.session.baseUrl == entry.session.baseUrl)
+          .map((other) => _value[other.key]?.name)
+          .nonNulls
+          .firstOrNull ??
+      entry.session.baseUrl.host;
+
   void _set(String accountKey, AccountSummary summary) {
+    _names[accountKey] = summary.name;
     if (_value[accountKey] == summary) return;
     _value = {..._value, accountKey: summary};
     notifyListeners();
@@ -304,7 +320,7 @@ class _AccountServicesState extends State<AccountServices> {
           for (final entry in state.accounts)
             (
               key: entry.key,
-              name: _overview[entry.key]?.name ?? entry.session.baseUrl.host,
+              name: _overview.nameOf(entry, state.accounts),
               baseUrl: entry.session.baseUrl,
               username: entry.session.me.username,
             ),

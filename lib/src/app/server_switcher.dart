@@ -99,7 +99,11 @@ List<_AccountView> _views(BuildContext context) {
   );
   final summaries = [
     for (final entry in accounts)
-      overview?[entry.key] ?? AccountSummary(name: entry.session.baseUrl.host),
+      overview?[entry.key] ??
+          AccountSummary(
+            name:
+                overview?.nameOf(entry, accounts) ?? entry.session.baseUrl.host,
+          ),
   ];
   final marks = serverMarks([
     for (final (i, entry) in accounts.indexed)
