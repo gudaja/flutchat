@@ -253,6 +253,8 @@ class _RoomTimelineState extends State<RoomTimeline> {
     if (fresh && arrived) _jumpSerial = jump.serial;
     if (window != _inWindow) {
       _inWindow = window;
+      // Okno połączone z osią: nowe są dopiero wiadomości nowsze od dzisiejszej osi.
+      if (!window) _newestAtJump = _room.state.items.firstOrNull?.key;
       _onItems(window ? jump.items : _room.state.items);
     } else if (window && jump.items != _items) {
       _onItems(jump.items);

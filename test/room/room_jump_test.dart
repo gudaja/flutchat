@@ -179,6 +179,27 @@ void main() {
       expect(find.byType(RcMessageTile), findsWidgets);
     });
 
+    testWidgets('po połączeniu z osią starsze od skoku nie są „nowe”', (
+      tester,
+    ) async {
+      await pump(tester, location: Routes.withMessage(Routes.room('r1'), 's2'));
+      // Jak w repozytorium: oś dostaje wiadomości okna, okno się łączy.
+      deps.data.messages.setTimeline([
+        ...conversation(30),
+        for (var i = 4; i >= 0; i--)
+          message(
+            's$i',
+            text: 'Stara $i',
+            after: Duration(days: -30, minutes: i),
+          ),
+      ]);
+      window.set(joinedWindow);
+      await tester.pumpAndSettle();
+      expect(onScreen(tester, 'Stara 2'), isTrue);
+      expect(recent, findsOneWidget);
+      expect(find.textContaining('nowych wiadomości'), findsNothing);
+    });
+
     testWidgets('w oknie menu wiadomości działa', (tester) async {
       await pump(tester, location: Routes.withMessage(Routes.room('r1'), 's2'));
       final gesture = await tester.startGesture(
