@@ -277,6 +277,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Tytuł jest za krótki'), findsOneWidget);
       expect(find.text('Nowe zgłoszenie'), findsOneWidget);
+
+      // Poprawianie pola zdejmuje błąd, a fokus zostaje w polu (UIK-02).
+      await tester.enterText(find.byType(EditableText).last, 'Awaria serwera');
+      await tester.pump();
+      expect(find.text('Tytuł jest za krótki'), findsNothing);
+      final field = tester.widget<EditableText>(find.byType(EditableText).last);
+      expect(field.focusNode.hasFocus, isTrue);
+      expect(field.controller.text, 'Awaria serwera');
     });
 
     testWidgets('przycisk close: viewClosed bez isCleared; modal.close od '
