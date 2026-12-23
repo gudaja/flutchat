@@ -435,6 +435,34 @@ void main() {
       expect(onScreen(tester, 'Wiadomość 299'), isTrue);
       expect(recent, findsNothing);
     });
+
+    testWidgets('NAP-35: kółkiem do samego dołu — przycisk znika, choć ostatni '
+        'krok tylko poprawił szacowany zasięg', (tester) async {
+      deps = RoomPageDeps(
+        messages: [
+          for (final (i, m) in conversation(300).indexed)
+            m.copyWith(
+              text: [
+                m.text,
+                for (var l = 0; l < (i * 7) % 11; l++) 'linia $l',
+              ].join('\n'),
+            ),
+        ],
+      );
+      deps.data.messages.hasOlder = false;
+      deps.operations.found['m3'] = message('m3');
+      await pump(tester, location: Routes.withMessage(Routes.room('r1'), 'm3'));
+      // Krok dobrany tak, że ostatnie przewinięcie celuje poniżej końca według
+      // szacunku, a układ przesuwa koniec dokładnie na pozycję (bez przewinięcia).
+      await wheel(tester, 411, 400);
+      final position = tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position;
+      expect(position.pixels, position.minScrollExtent);
+      expect(onScreen(tester, 'Wiadomość 299'), isTrue);
+      expect(recent, findsNothing);
+      expect(tester.takeException(), isNull);
+    });
   });
 
   testWidgets('tekst powiększony dwukrotnie: cel na ekranie', (tester) async {
