@@ -16,6 +16,7 @@ import 'package:flutchat/src/room/content/media_player.dart';
 import 'package:flutchat/src/session/open_account.dart';
 import 'package:flutchat/src/storage/secure_session_store.dart';
 import 'package:flutchat/src/storage/settings_store.dart';
+import 'package:flutchat/src/voice/voice_files.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:material_ui/material_ui.dart';
@@ -31,6 +32,8 @@ Future<void> main() async {
   initMediaPlayback();
   // Odszyfrowane pliki odtwarzacza zostawione przez zamknięcie albo awarię.
   unawaited(sweepDecryptedMedia());
+  // Katalogi nagrań głosowych po awarii; trwające nagrania innej kopii są zablokowane.
+  unawaited(sweepVoiceTemp());
   // Linki systemowe jak najwcześniej, żeby nie zgubić linku z zimnego startu.
   final links = LinkHub(source: kIsWeb ? null : AppLinksSource());
   // Ustawienia przed pierwszą klatką, żeby nie mignął zły motyw ani język.
