@@ -42,12 +42,12 @@ abstract final class RcThemes {
   static RcThemeBundle highContrast({RcMetrics? metrics}) => RcThemeBundle(
     id: 'high-contrast',
     brightness: Brightness.light,
-    colors: rcPaletteHighContrast,
+    colors: _highContrastColors,
     components: RcComponentColors.fromPalette(
       rcPaletteHighContrast,
       highContrast: true,
     ),
-    nav: _nav(rcPaletteNav, highContrast: true),
+    nav: _nav(_highContrastNavColors, highContrast: true),
     // github.css ma built_in #e36209 (3,49 na bieli); o800 daje 6,47.
     code: RcCodeColors.github(border: rcPaletteHighContrast.strokeExtraLight)
         .copyWith(builtIn: const Color(0xFF974809)),
@@ -209,6 +209,20 @@ abstract final class RcThemes {
     );
     return highContrast ? nav.copyWith(bannerColorSuccess: _g900) : nav;
   }
+
+  /// Paleta wysokiego kontrastu z pierścieniem fokusu w kolorze ramki fokusu:
+  /// `shadowHighlight` oryginału (#d1ebfe) ma na bieli 1,23, a WCAG 1.4.11
+  /// wymaga 3 (A11Y-05). `strokeHighlight` ma 4,6 na bieli i 4,2 na hover.
+  static final _highContrastColors = rcPaletteHighContrast.copyWith(
+    shadowHighlight: rcPaletteHighContrast.strokeHighlight,
+  );
+
+  /// Nawigacja wysokiego kontrastu: ramka fokusu w kolorze pierścienia
+  /// (#d1ebfe), bo `strokeHighlight` nawigacji (#6292da) ma na zaznaczonym
+  /// pokoju tylko 2,44.
+  static final _highContrastNavColors = rcPaletteNav.copyWith(
+    strokeHighlight: rcPaletteNav.shadowHighlight,
+  );
 
   /// `g900` z prymitywów fuselage (`tokens.json` -> `primitives.colors`).
   static const _g900 = Color(0xFF106D4F);

@@ -58,7 +58,13 @@ void main() {
       final black = RcThemes.black();
       expect(light.colors, rcPaletteLight);
       expect(dark.colors, rcPaletteDark);
-      expect(hc.colors, rcPaletteHighContrast);
+      // Wysoki kontrast: paleta oryginału poza pierścieniem fokusu (A11Y-05).
+      expect(
+        hc.colors,
+        rcPaletteHighContrast.copyWith(
+          shadowHighlight: rcPaletteHighContrast.strokeHighlight,
+        ),
+      );
       expect(black.colors, rcPaletteBlack);
       expect([light, dark, hc, black].map((b) => b.brightness), [
         Brightness.light,
@@ -66,9 +72,13 @@ void main() {
         Brightness.light,
         Brightness.dark,
       ]);
-      for (final b in [light, dark, hc]) {
+      for (final b in [light, dark]) {
         expect(b.nav.colors, rcPaletteNav, reason: b.id);
       }
+      expect(
+        hc.nav.colors,
+        rcPaletteNav.copyWith(strokeHighlight: rcPaletteNav.shadowHighlight),
+      );
       expect(black.nav.colors, rcPaletteBlack);
       expect(black.nav.surfaceDefault, const Color(0xFF000000));
       expect(RcThemes.ids, ['light', 'dark', 'high-contrast', 'black']);

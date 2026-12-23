@@ -67,10 +67,13 @@ enum WcagLevel {
   };
 }
 
-/// Rodzaj pary: tekst (próg 4,5) albo element interfejsu (3,0).
+/// Rodzaj pary: tekst (próg 4,5), duży tekst (3,0: od 24 px albo od 18,66 px
+/// pogrubiony), element sterujący i pierścień fokusu (3,0, WCAG 1.4.11).
 enum RcContrastKind {
   text(4.5),
-  ui(3);
+  large(3),
+  ui(3),
+  focus(3);
 
   const RcContrastKind(this.threshold);
 
@@ -95,7 +98,9 @@ final class RcContrastPair {
 }
 
 const _text = RcContrastKind.text;
+const _large = RcContrastKind.large;
 const _ui = RcContrastKind.ui;
+const _focus = RcContrastKind.focus;
 
 /// Pary tekstu: lista z `kontrast.py` z rolami flutchat, pasek boczny
 /// i blok kodu. Bez `font-annotation`: nie używamy go do tekstu, tylko do
@@ -532,6 +537,136 @@ final List<RcContrastPair> kRequiredUiPairs = [
     (b) => b.nav.surfaceDefault,
     'status offline w sidebarze',
   ),
+  // Elementy sterujące (RcToggle, RcCheckbox): stan musi być widoczny.
+  RcContrastPair(
+    'toggle-off',
+    _ui,
+    (b) => b.colors.strokeDark,
+    (b) => b.colors.surfaceLight,
+    'tor wyłączonego przełącznika',
+  ),
+  RcContrastPair(
+    'toggle-on',
+    _ui,
+    (b) => b.colors.primary.background,
+    (b) => b.colors.surfaceLight,
+    'tor włączonego przełącznika',
+  ),
+  RcContrastPair(
+    'toggle-thumb-on',
+    _ui,
+    (b) => b.colors.surfaceLight,
+    (b) => b.colors.primary.background,
+    'gałka na włączonym torze',
+  ),
+  RcContrastPair(
+    'checkbox-border',
+    _ui,
+    (b) => b.colors.strokeDark,
+    (b) => b.colors.surfaceLight,
+    'ramka pola wyboru',
+  ),
+  RcContrastPair(
+    'checkbox-checked',
+    _ui,
+    (b) => b.colors.primary.background,
+    (b) => b.colors.surfaceLight,
+    'zaznaczone pole wyboru',
+  ),
+];
+
+/// Duży tekst (WCAG 1.4.3: od 24 px albo od 18,66 px pogrubiony): tytuły
+/// stron, okien i nagłówków pokoju, duże emoji.
+final List<RcContrastPair> kRequiredLargeTextPairs = [
+  RcContrastPair(
+    'heading-on-room',
+    _large,
+    (b) => b.colors.fontTitlesLabels,
+    (b) => b.colors.surfaceRoom,
+    'tytuł strony (h1–h4)',
+  ),
+  RcContrastPair(
+    'heading-on-light',
+    _large,
+    (b) => b.colors.fontTitlesLabels,
+    (b) => b.colors.surfaceLight,
+    'tytuł okna',
+  ),
+  RcContrastPair(
+    'heading-secondary-on-room',
+    _large,
+    (b) => b.colors.fontSecondaryInfo,
+    (b) => b.colors.surfaceRoom,
+    'duży tekst pomocniczy (pusty stan)',
+  ),
+  RcContrastPair(
+    'sb-heading',
+    _large,
+    (b) => b.nav.fontActive,
+    (b) => b.nav.surfaceDefault,
+    'tytuł panelu w nawigacji',
+  ),
+];
+
+/// Pierścień fokusu (WCAG 1.4.11): kolor pierścienia `shadowHighlight`
+/// i ramki `strokeHighlight` na tłach, przy których się pojawia.
+final List<RcContrastPair> kRequiredFocusPairs = [
+  RcContrastPair(
+    'focus-ring-room',
+    _focus,
+    (b) => b.colors.shadowHighlight,
+    (b) => b.colors.surfaceRoom,
+    'pierścień fokusu na tle treści',
+  ),
+  RcContrastPair(
+    'focus-ring-light',
+    _focus,
+    (b) => b.colors.shadowHighlight,
+    (b) => b.colors.surfaceLight,
+    'pierścień fokusu w oknie i menu',
+  ),
+  RcContrastPair(
+    'focus-ring-hover',
+    _focus,
+    (b) => b.colors.shadowHighlight,
+    (b) => b.colors.surfaceHover,
+    'pierścień fokusu na podświetlonym wierszu',
+  ),
+  RcContrastPair(
+    'focus-edge-room',
+    _focus,
+    (b) => b.colors.strokeHighlight,
+    (b) => b.colors.surfaceRoom,
+    'ramka fokusu na tle treści',
+  ),
+  RcContrastPair(
+    'focus-edge-hover',
+    _focus,
+    (b) => b.colors.strokeHighlight,
+    (b) => b.colors.surfaceHover,
+    'ramka fokusu na podświetlonym wierszu',
+  ),
+  RcContrastPair(
+    'sb-focus-ring',
+    _focus,
+    (b) => b.nav.colors.shadowHighlight,
+    (b) => b.nav.surfaceDefault,
+    'pierścień fokusu w nawigacji',
+  ),
+  RcContrastPair(
+    'sb-focus-edge',
+    _focus,
+    (b) => b.nav.colors.strokeHighlight,
+    (b) => b.nav.surfaceDefault,
+    'ramka fokusu w nawigacji',
+  ),
+  RcContrastPair(
+    'sb-focus-edge-selected',
+    _focus,
+    (b) => b.nav.colors.strokeHighlight,
+    (b) => b.nav.surfaceSelected,
+    'ramka fokusu na zaznaczonym pokoju',
+  ),
 ];
 
 /// Pary poniżej progu przyjęte świadomie w motywach light, dark i black
@@ -558,4 +693,24 @@ const Map<String, String> kAcceptedOriginalExceptions = {
       'Komentarz w Tomorrow Night oryginału (3,69); high-contrast ma github.',
   'dark/code-number': 'Liczby w Tomorrow Night oryginału (4,46).',
   'dark/code-deletion': 'Ten sam kolor co liczby w Tomorrow Night (4,46).',
+  'light/focus-ring-room':
+      'Pierścień fokusu shadowHighlight oryginału (#d1ebfe, 1,23). Przyciski, '
+      'pola i wiersze nawigacji mają obok ramkę strokeHighlight (4,6); '
+      'high-contrast rysuje pierścień w kolorze ramki.',
+  'light/focus-ring-light': 'Jak light/focus-ring-room.',
+  'light/focus-ring-hover': 'Jak light/focus-ring-room (1,11).',
+  'light/sb-focus-edge-selected':
+      'Ramka fokusu nawigacji oryginału (#6292da) na zaznaczonym pokoju '
+      '(2,44); pod nią pierścień #d1ebfe (6,9). High-contrast: ramka #d1ebfe.',
+  'dark/sb-focus-edge-selected': 'Jak light/sb-focus-edge-selected.',
+  'dark/toggle-on':
+      'Tor włączonego przełącznika w kolorze primary oryginału (2,36 na '
+      'surfaceLight); stan niesie też położenie gałki.',
+  'dark/toggle-thumb-on': 'Gałka na torze primary oryginału (2,36).',
+  'dark/checkbox-checked':
+      'Zaznaczone pole w kolorze primary oryginału (2,36); stan niesie też '
+      'znak zaznaczenia.',
+  'black/toggle-on': 'Jak dark/toggle-on (2,76).',
+  'black/toggle-thumb-on': 'Jak dark/toggle-thumb-on (2,76).',
+  'black/checkbox-checked': 'Jak dark/checkbox-checked (2,76).',
 };

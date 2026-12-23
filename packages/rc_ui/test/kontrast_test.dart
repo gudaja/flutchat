@@ -13,7 +13,12 @@ Color _hex(String hex) {
 }
 
 void main() {
-  final pairs = [...kRequiredTextPairs, ...kRequiredUiPairs];
+  final pairs = [
+    ...kRequiredTextPairs,
+    ...kRequiredLargeTextPairs,
+    ...kRequiredUiPairs,
+    ...kRequiredFocusPairs,
+  ];
 
   test('wyniki zgodne z kontrast.py dla wszystkich par z kontrast.json', () {
     final json = jsonDecode(
@@ -150,6 +155,35 @@ void main() {
         expect(b.components.messageTimeHover, b.colors.fontDefault);
       }
     });
+
+    test(
+      'pierścień fokusu: kolor ramki fokusu tylko w high-contrast (A11Y-05)',
+      () {
+        final hc = RcThemes.highContrast();
+        expect(
+          hc.colors.shadowHighlight,
+          rcPaletteHighContrast.strokeHighlight,
+        );
+        expect(hc.nav.colors.strokeHighlight, rcPaletteNav.shadowHighlight);
+        // Pozostałe motywy z wartościami oryginału.
+        expect(
+          RcThemes.light().colors.shadowHighlight,
+          rcPaletteLight.shadowHighlight,
+        );
+        expect(
+          RcThemes.light().nav.colors.strokeHighlight,
+          rcPaletteNav.strokeHighlight,
+        );
+        expect(RcThemes.dark().colors, rcPaletteDark);
+        // Każda para fokusu, sterowania i dużego tekstu jest sprawdzana.
+        expect(kRequiredFocusPairs, isNotEmpty);
+        expect(
+          kRequiredLargeTextPairs.every((p) => p.kind.threshold == 3),
+          isTrue,
+        );
+        expect(kRequiredFocusPairs.every((p) => p.kind.threshold == 3), isTrue);
+      },
+    );
 
     test('obwódka kropek statusu tylko w high-contrast', () {
       expect(
