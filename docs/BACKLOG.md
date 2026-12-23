@@ -403,7 +403,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 - [ ] **NAP-33** Kolejka zmian pokoju (nieprzeczytany, ulubiony, ukryj) bez sieci ginie po zamknięciu aplikacji _(S)_
 - [x] **NAP-34** Web: prawy przycisk pokazuje też menu przeglądarki _(S)_
 - [ ] **NAP-35** „Przejdź do najnowszych” zostaje po dojechaniu kółkiem do końca okna skoku _(S)_
-- [ ] **NAP-36** Serwer czyszczący po terminie same pliki (`deleteMessageBulk` z `filesOnly`) usuwa u nas całe wiadomości zamiast podmienić załącznik na „plik usunięty” _(S)_
+- [x] **NAP-36** Serwer czyszczący po terminie same pliki (`deleteMessageBulk` z `filesOnly`) usuwa u nas całe wiadomości zamiast podmienić załącznik na „plik usunięty” _(S)_
 - [ ] **NAP-37** Pole wiadomości: Enter zjedzony przez metodę wprowadzania GTK zmienia znaczenie następnego Shift+Enter; szybkie reakcje mają obok znaku zbędny kod; cytat i podglądy tekstowe pokazują surowe `:smile:` _(S)_
 - [ ] **NAP-38** Linux: filmy i nagrania w rozmowie tworzą odtwarzacz w głównym izolacie, więc przy braku albo zawieszeniu serwera dźwięku mogą zamrozić aplikację jak dawniej powiadomienia _(M; najważniejsze)_
 - [ ] **NAP-39** Wiele kont: przełączanie i wylogowanie w trakcie wysyłki pliku, nagrywania, rozmowy wideo i pierwszej synchronizacji sprawdzone na żywo; droga powrotu, gdy wszystkie konta wygasły _(S; do KS-06)_
@@ -414,11 +414,13 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 Serwer z polityką przechowywania (`RetentionPolicy_*`) kasuje starsze wiadomości i pliki. Klient ma własną
 bazę, więc może je zachować i przeszukiwać bez serwera.
 
-- [ ] **ARC-01** Zachowanie wiadomości, które serwer usunął po terminie; ręcznie usunięte znikają jak dotąd. Ustawienie na konto, domyślnie wyłączone _(M; po: F-06)_
-- [ ] **ARC-02** Pobranie w tle całej historii dostępnej na serwerze (także wątki), z postępem, wznawianiem i limitem tempa _(M; po: ARC-01)_
+- [x] **ARC-01** Zachowanie wiadomości, które serwer usunął po terminie; ręcznie usunięte znikają jak dotąd. Ustawienie na konto, domyślnie wyłączone _(M; po: F-06)_
+- [x] **ARC-02** Pobranie w tle całej historii dostępnej na serwerze (także wątki), z postępem, wznawianiem i limitem tempa _(M; po: ARC-01)_
 - [ ] **ARC-03** Lokalne kopie załączników z limitem miejsca _(M; po: ARC-01, MED-06)_
 - [ ] **ARC-04** Eksport i przywrócenie archiwum (nowe urządzenie nie odtworzy go z serwera) _(M; po: ARC-01)_
-- [ ] **SRCH-06** Szukanie lokalne we wszystkich pokojach, także szyfrowanych i bez sieci: indeks pełnotekstowy, fragmenty słów, bez znaczenia ogonków i wielkości liter, filtry osoby, pokoju, daty i plików _(L; po: SRCH-01)_
+- [ ] **ARC-05** Usunięta ręcznie wiadomość znika też z szukania, gdy jej pokój nie jest otwarty, a jej treść z pliku bazy (`secure_delete`, `secure-delete` w FTS5) _(M; najważniejsze; do ARC-01, SRCH-06)_
+- [ ] **ARC-06** Szukanie i archiwum sprawdzone na żywo w przeglądarce i w pokoju szyfrowanym; własny zakres dat; wejście do historii z menu konta; znak przy wiadomościach systemowych _(S; do SRCH-06)_
+- [x] **SRCH-06** Szukanie lokalne we wszystkich pokojach, także szyfrowanych i bez sieci: indeks pełnotekstowy, fragmenty słów, bez znaczenia ogonków i wielkości liter, filtry osoby, pokoju, daty i plików _(L; po: SRCH-01)_
 
 ## Etap 5: publikacja jako open source
 
