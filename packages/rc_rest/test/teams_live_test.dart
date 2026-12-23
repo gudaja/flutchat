@@ -125,6 +125,25 @@ void main() {
       expect(page.total, 2);
     });
 
+    test(
+      'moje zespoły (teams.list): zespół z liczbą kanałów i członków',
+      () async {
+        final all = <TeamSummary>[];
+        while (true) {
+          final page = await bob.myTeams(offset: all.length);
+          all.addAll(page.teams);
+          if (page.teams.isEmpty || all.length >= page.total) break;
+        }
+        final mine = all.singleWhere((t) => t.id == team.id);
+        expect(mine.name, prefix);
+        expect(mine.roomId, team.roomId);
+        expect(mine.private, isFalse);
+        expect(mine.channels, 2, reason: 'bez głównego pokoju');
+        expect(mine.members, 2);
+        expect(mine.createdAt, isNotNull);
+      },
+    );
+
     test('autoJoin: włączenie, filtr i wyłączenie', () async {
       final on = await alice.setTeamRoomAutoJoin(channel, autoJoin: true);
       expect(on.autoJoin, isTrue);
