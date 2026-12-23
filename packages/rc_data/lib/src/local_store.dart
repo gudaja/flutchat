@@ -926,8 +926,13 @@ class LocalStore {
   /// Usuwa wiadomości z serwera bez znacznika usunięcia: nie wiadomo, czy je usunięto,
   /// czy tylko wypadły poza pobrany fragment historii. Z archiwum starsze niż limit polityki
   /// pokoju zostają jako archiwalne (serwer ich już nie ma albo zaraz usunie); wraca do
-  /// zwykłych ta, którą serwer jeszcze przyśle.
-  Future<void> forgetSent(String rid, Iterable<String> ids) async {
+  /// zwykłych ta, którą serwer jeszcze przyśle. [deletedAt]: czasy usunięcia z kosza
+  /// serwera rozstrzygają zamiast wieku ([ageArchiveCandidates]).
+  Future<void> forgetSent(
+    String rid,
+    Iterable<String> ids, {
+    Map<String, DateTime> deletedAt = const {},
+  }) async {
     final list = ids.toList();
     if (list.isEmpty) {
       return;
@@ -935,7 +940,13 @@ class LocalStore {
     final policy = await _policy(rid);
     await _write((touched) async {
       if (policy != null) {
-        await _archiveExpired(rid, policy, (m) => m.id.isIn(list), touched);
+        await _archiveExpired(
+          rid,
+          policy,
+          (m) => m.id.isIn(list),
+          touched,
+          deletedAt: deletedAt,
+        );
       }
       var removed = 0;
       await _unindex(list.length, () async {
@@ -977,30 +988,67 @@ class LocalStore {
           .getSingleOrNull() !=
       null;
 
+  /// Wiadomości pokoju z [filter] objęte [policy] i starsze niż jej limit (teraz).
+  Future<List<MessageRow>> _expiredRows(
+    String rid,
+    RetentionPolicy policy,
+    Expression<bool> Function($MessagesTable m) filter,
+  ) async {
+    final cutoff = now().subtract(policy.maxAge).millisecondsSinceEpoch;
+    return [
+      for (final row
+          in await (db.select(db.messages)..where(
+                (m) =>
+                    m.rid.equals(rid) &
+                    filter(m) &
+                    m.delivery.equals(DeliveryStatus.sent.index) &
+                    m.archivedAt.isNull() &
+                    m.ts.isSmallerOrEqualValue(cutoff),
+              ))
+              .get())
+        if (policy.covers(decodeMessage(row))) row,
+    ];
+  }
+
+  /// Wiadomości, które [forgetSent] z [ids] albo [resetRoomMessages] (bez [ids]) zachowałyby
+  /// w archiwum tylko z powodu wieku: id i czas wysłania. Wiadomość usuniętą ręcznie
+  /// w przerwie połączenia rozpozna kosz serwera (czas usunięcia).
+  Future<Map<String, int>> ageArchiveCandidates(
+    String rid, {
+    List<String>? ids,
+  }) async {
+    final policy = await _policy(rid);
+    if (policy == null || (ids == null && await _kept(rid))) return const {};
+    return {
+      for (final row in await _expiredRows(
+        rid,
+        policy,
+        (m) => ids == null ? const Constant(true) : m.id.isIn(ids),
+      ))
+        row.id: row.ts,
+    };
+  }
+
   /// Oznacza jako archiwalne wiadomości pokoju z [filter] starsze niż limit [policy] (teraz).
+  /// Wiadomość z czasem usunięcia w [deletedAt] (kosz serwera) tylko wtedy, gdy była starsza
+  /// niż limit w chwili usunięcia, jak w [tombstone].
   Future<void> _archiveExpired(
     String rid,
     RetentionPolicy policy,
     Expression<bool> Function($MessagesTable m) filter,
-    Set<String> touched,
-  ) async {
-    final at = now();
-    final cutoff = at.subtract(policy.maxAge).millisecondsSinceEpoch;
-    final rows =
-        await (db.select(db.messages)..where(
-              (m) =>
-                  m.rid.equals(rid) &
-                  filter(m) &
-                  m.delivery.equals(DeliveryStatus.sent.index) &
-                  m.archivedAt.isNull() &
-                  m.ts.isSmallerOrEqualValue(cutoff),
-            ))
-            .get();
+    Set<String> touched, {
+    Map<String, DateTime> deletedAt = const {},
+  }) async {
+    // Usunięta, zanim minął jej termin: ręcznie, nie przez serwer po terminie.
+    bool early(MessageRow row) => switch (deletedAt[row.id]) {
+      final at? => row.ts > at.subtract(policy.maxAge).millisecondsSinceEpoch,
+      null => false,
+    };
     final expired = [
-      for (final row in rows)
-        if (policy.covers(decodeMessage(row))) row.id,
+      for (final row in await _expiredRows(rid, policy, filter))
+        if (!early(row)) row.id,
     ];
-    await _setArchived(expired, at.millisecondsSinceEpoch);
+    await _setArchived(expired, now().millisecondsSinceEpoch);
     if (expired.isNotEmpty) touched.add(rid);
   }
 
@@ -1461,11 +1509,13 @@ class LocalStore {
   /// spóźnionymi zdarzeniami.
   ///
   /// Archiwum: wiadomości archiwalne zostają, starsze niż limit polityki stają się
-  /// archiwalne (luki nie da się sprawdzić, a serwer i tak je usuwa), a w pokoju pobieranym
-  /// przez archiwum zostają wszystkie, bo uzgadnia je pobieranie.
+  /// archiwalne (luki nie da się sprawdzić, a serwer i tak je usuwa), chyba że kosz serwera
+  /// ([deletedAt]) pokazuje usunięcie przed terminem, a w pokoju pobieranym przez archiwum
+  /// zostają wszystkie, bo uzgadnia je pobieranie.
   Future<void> resetRoomMessages(
     String rid, {
     List<({Bound low, Bound high})> keep = const [],
+    Map<String, DateTime> deletedAt = const {},
   }) async {
     final kept = await _kept(rid);
     final policy = kept ? null : await _policy(rid);
@@ -1476,6 +1526,7 @@ class LocalStore {
           policy,
           (_) => const Constant(true),
           touched,
+          deletedAt: deletedAt,
         );
       }
       if (!kept) {

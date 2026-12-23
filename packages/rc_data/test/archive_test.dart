@@ -344,6 +344,73 @@ void main() {
       expect(await h.timelineTexts('r1'), ['nowa']);
     });
 
+    group('po długiej przerwie wiadomość usunięta ręcznie przed terminem nie '
+        'trafia do archiwum (kosz serwera)', () {
+      /// Pokój z wiadomością, którą autor usunie w przerwie, i dwiema, które serwer
+      /// usunie po terminie.
+      Future<Message> room({SyncConfig config = fastConfig}) async {
+        h = Harness(settings: retention, config: config);
+        h.server.addRoom('r1');
+        final manual = h.server.post('r1', 'usunięta ręcznie');
+        h.server.post('r1', 'stara 1');
+        h.server.post('r1', 'stara 2');
+        await h.account.archive.setEnabled(enabled: true);
+        await h.connect();
+        await h.messages.openRoom('r1');
+        await h.idle();
+        return manual;
+      }
+
+      /// Przerwa: usunięcie ręczne przed terminem, potem nowe wiadomości i czyszczenie
+      /// serwera po terminie. Zdarzenia nie docierają.
+      Future<void> gap(Message manual, {int posts = 1}) async {
+        h.server.remove(manual.id);
+        h.server.clock += 2 * maxAge;
+        for (var i = 0; i < posts; i++) {
+          h.server.post('r1', 'nowa $i');
+        }
+        h.server.prune('r1', before: ms(h.server.clock - maxAge));
+      }
+
+      Future<List<String>> archived() async => [
+        for (final m in await h.stored('r1'))
+          if (m.archivedAt != null) m.text,
+      ]..sort();
+
+      test('pokój nieotwarty pobierany od nowa', () async {
+        final manual = await room();
+        await h.messages.closeRoom('r1');
+        await gap(manual);
+        h.realtime.emit(const MessagesDeleted('r1'));
+        await h.idle();
+        expect(await h.local(manual.id), isNull);
+        expect(await archived(), ['stara 1', 'stara 2']);
+      });
+
+      test('za dużo zmian: pokój pobierany od nowa', () async {
+        final manual = await room(
+          config: const SyncConfig(
+            retryDelay: Duration(milliseconds: 5),
+            roomWatchWait: Duration(milliseconds: 50),
+            backgroundSyncRequests: 1000,
+            maxSyncPages: 1,
+            syncPageSize: 2,
+          ),
+        );
+        h.realtime.disconnect();
+        await gap(manual, posts: 5);
+        h.realtime.connect();
+        await h.idle();
+        expect(await h.local(manual.id), isNull);
+        expect(await archived(), ['stara 1', 'stara 2']);
+        expect(await h.timelineTexts('r1'), [
+          for (var i = 4; i >= 0; i--) 'nowa $i',
+          'stara 2',
+          'stara 1',
+        ]);
+      });
+    });
+
     test(
       'stronicowanie łączy historię serwera z archiwum bez luk i dubli',
       () async {
