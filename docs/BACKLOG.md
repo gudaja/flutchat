@@ -34,7 +34,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 - [x] **KS-01** Dodanie serwera (walidacja URL, `/api/info`, nazwa/logo workspace) _(S; po: F-07)_
       Działa w aplikacji; zostało narysowanie logo serwera i ostrzeżenie o starej wersji (dane już są).
 - [x] **KS-02** Logowanie loginem/e-mailem i hasłem _(S; po: F-01)_
-- [ ] **KS-04** Utrzymanie sesji (bezpieczny magazyn tokenu, `resume` w DDP) _(S; po: F-02)_
+- [x] **KS-04** Utrzymanie sesji (bezpieczny magazyn tokenu, `resume` w DDP) _(S; po: F-02)_
       Gotowe; do sprawdzenia w aplikacji restart z trwałym magazynem haseł.
 
 ## Etap 1: podstawowy komunikator
@@ -63,21 +63,21 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 
 ### Wiadomości
 
-- [ ] **MSG-01** Historia z paginacją _(M; po: F-06)_
-- [ ] **MSG-02** Nowe/zmienione wiadomości na żywo _(M; po: F-02)_
-- [ ] **MSG-03** Wysyłka tekstu (optymistyczna, z własnym `_id`) _(S; po: MSG-02)_
+- [x] **MSG-01** Historia z paginacją _(M; po: F-06)_
+- [x] **MSG-02** Nowe/zmienione wiadomości na żywo _(M; po: F-02)_
+- [x] **MSG-03** Wysyłka tekstu (optymistyczna, z własnym `_id`) _(S; po: MSG-02)_
 - [ ] **MSG-04** Renderer AST `md` (rozdz. 4.2), z linkami, wzmiankami, emoji, kodem _(L; w etapie 1 podstawowe elementy, komplet w etapie 2)_ — renderer gotowy (`RcMessageBody`), zostało podpięcie do ekranu rozmowy
       Drzewo treści z `md` gotowe; został widżet.
 - [ ] **MSG-06** Grupowanie, separatory dni, separator „nowe wiadomości” (`ls` w subskrypcji) _(S; po: MSG-01)_
-- [ ] **MSG-07** Edycja _(S; po: MSG-03)_
-- [ ] **MSG-08** Usuwanie _(S; po: MSG-02)_
-- [ ] **MSG-19** Wiadomości systemowe (tekst z i18n) _(M; po: I18N-01)_
-- [ ] **MSG-21** Znacznik „edytowano” _(S)_
-- [ ] **MSG-25** Status wysyłki (temp/error, ponów, usuń lokalnie) _(S; po: MSG-03)_
+- [x] **MSG-07** Edycja _(S; po: MSG-03)_
+- [x] **MSG-08** Usuwanie _(S; po: MSG-02)_
+- [x] **MSG-19** Wiadomości systemowe (tekst z i18n) _(M; po: I18N-01)_
+- [x] **MSG-21** Znacznik „edytowano” _(S)_
+- [x] **MSG-25** Status wysyłki (temp/error, ponów, usuń lokalnie) _(S; po: MSG-03)_
 
 ### Kompozytor
 
-- [ ] **CMP-01** Pole wieloliniowe; Enter wysyła / Shift+Enter nowa linia (desktop/web) _(S; po: MSG-03)_
+- [x] **CMP-01** Pole wieloliniowe; Enter wysyła / Shift+Enter nowa linia (desktop/web) _(S; po: MSG-03)_
 
 ### Wyszukiwanie
 
@@ -94,14 +94,14 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 
 ### i18n i RTL
 
-- [ ] **I18N-01** Tłumaczenia UI (`flutter gen-l10n`), na start `pl` i `en`; teksty wiadomości systemowych przenieść z kluczy RC (np. `User_joined_the_channel`) z `server/packages/i18n` _(M)_
+- [x] **I18N-01** Tłumaczenia UI (`flutter gen-l10n`), na start `pl` i `en`; teksty wiadomości systemowych przenieść z kluczy RC (np. `User_joined_the_channel`) z `server/packages/i18n` _(M)_
 - [ ] **I18N-02** Formaty daty/czasu wg locale, mapowanie `Message_TimeFormat=LT`, `Message_DateFormat=LL` (moment.js) na `intl` _(S)_
 
 ## Etap 2: codzienne użycie
 
 ### Fundament (przekrój)
 
-- [ ] **F-08** Obsługa trybu offline (kolejka wysyłki, status temp/error) _(M; po: F-06)_
+- [x] **F-08** Obsługa trybu offline (kolejka wysyłki, status temp/error) _(M; po: F-06)_
 - [ ] **F-09** Szyfrowanie lokalnej bazy na urządzeniu _(M; po: F-06)_
 
 ### Konto i serwery
@@ -115,7 +115,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 - [ ] **RL-05** Ulubione _(S; po: RL-01)_
 - [ ] **RL-10** Utworzenie kanału/grupy (prywatny, read-only, broadcast, encrypted) _(S; po: F-05)_
 - [ ] **RL-11** Podgląd pokoju bez członkostwa + dołączenie _(S; po: MSG-01)_
-- [ ] **RL-13** Status obecności przy DM _(M; po: F-02)_
+- [x] **RL-13** Status obecności przy DM _(M; po: F-02)_
 
 ### Wiadomości
 
@@ -124,13 +124,13 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 - [ ] **MSG-11** Gwiazdki i lista _(S)_
 - [ ] **MSG-12** Cytowanie i przekazywanie (forward) _(M; po: MSG-13)_
 - [ ] **MSG-13** Permalink (kopiuj) i skok do wiadomości _(M; po: MSG-01)_
-- [ ] **MSG-18** „X pisze…” _(S; po: F-02)_
-- [ ] **MSG-20** Podglądy linków (OpenGraph) _(M; po: MSG-04)_
+- [x] **MSG-18** „X pisze…” _(S; po: F-02)_
+- [x] **MSG-20** Podglądy linków (OpenGraph) _(M; po: MSG-04)_
 - [ ] **MSG-22** Pokoje broadcast (odpowiedź tylko przez „reply”), read-only, archiwalne, wyciszony użytkownik: stany kompozytora _(M; po: F-05)_
 
 ### Kompozytor
 
-- [ ] **CMP-02** Autouzupełnianie `@user` _(M)_
+- [x] **CMP-02** Autouzupełnianie `@user` _(M)_
 - [ ] **CMP-03** Picker emoji, `:shortcode:`, emoji własne serwera _(M)_
 - [ ] **CMP-04** Autouzupełnianie `#kanał` _(S)_
 - [ ] **CMP-05** Szkice (draft) per pokój/wątek _(S; po: RL-02)_
@@ -140,7 +140,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 ### Media i pliki
 
 - [ ] **MED-01** Upload pliku z opisem (i w wątku) _(M; po: F-01)_
-- [ ] **MED-02** Wyświetlanie obrazów: blurhash-like `image_preview` (base64 JPEG), wymiary, miniatury _(M; po: F-01)_
+- [x] **MED-02** Wyświetlanie obrazów: blurhash-like `image_preview` (base64 JPEG), wymiary, miniatury _(M; po: F-01)_
 - [ ] **MED-03** Podgląd pełnoekranowy, zoom, galeria obrazów pokoju _(M; po: MED-02)_
 - [ ] **MED-04** Odtwarzacz audio (ogg/opus, mp3) _(M; po: MED-02)_
 - [ ] **MED-06** Pobieranie/zapis pliku, otwieranie w systemie _(S)_
@@ -148,14 +148,14 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 
 ### Wątki
 
-- [ ] **THR-01** Podsumowanie wątku pod wiadomością (liczba odpowiedzi, ostatnia, uczestnicy) _(S; po: MSG-04)_
+- [x] **THR-01** Podsumowanie wątku pod wiadomością (liczba odpowiedzi, ostatnia, uczestnicy) _(S; po: MSG-04)_
 - [ ] **THR-02** Widok wątku (historia + realtime) _(M; po: MSG-02)_
 - [ ] **THR-03** Odpowiedź w wątku, opcja „wyślij też na kanał” _(S; po: THR-02)_
 - [ ] **THR-04** Lista wątków pokoju (wszystkie / obserwowane / nieprzeczytane) _(S)_
 
 ### Dyskusje
 
-- [ ] **DSC-01** Render wiadomości `discussion-created` (nazwa, licznik, ostatnia aktywność, wejście) _(S; po: MSG-19)_
+- [x] **DSC-01** Render wiadomości `discussion-created` (nazwa, licznik, ostatnia aktywność, wejście) _(S; po: MSG-19)_
 
 ### Wyszukiwanie
 
@@ -180,7 +180,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 ### Dostępność
 
 - [ ] **A11Y-03** Pełna nawigacja klawiaturą (desktop/web), skróty (Ctrl+K szukaj, Alt+↑/↓ pokoje) _(M)_
-- [ ] **A11Y-04** Alt-text obrazów z `image_alt` _(S)_
+- [x] **A11Y-04** Alt-text obrazów z `image_alt` _(S)_
 - [ ] **A11Y-05** Kontrast (WCAG 2.2 AA), motyw wysokiego kontrastu, `reduceMotion` _(S)_
 
 ### i18n i RTL
@@ -220,7 +220,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 ### Kompozytor
 
 - [ ] **CMP-06** Pasek formatowania (B/I/S/kod/link) _(S)_
-- [ ] **CMP-07** Strzałka w górę edytuje ostatnią własną wiadomość _(S; po: MSG-07)_
+- [x] **CMP-07** Strzałka w górę edytuje ostatnią własną wiadomość _(S; po: MSG-07)_
 - [ ] **CMP-10** Komendy slash (lista, podpowiedzi, wykonanie, preview) _(M; po: CMP-02)_
 
 ### Media i pliki
