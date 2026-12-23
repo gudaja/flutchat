@@ -242,10 +242,11 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 ### Zespoły (Teams)
 
 - [x] **TEAM-01** Rozpoznanie pokoju zespołu (`teamMain`, `teamId`), ikona _(S; po: RL-01)_
-- [ ] **TEAM-02** Kanały zespołu (lista, dołącz, autoJoin) _(M; po: TEAM-01)_
+- [x] **TEAM-02** Kanały zespołu (lista, dołącz, autoJoin) _(M; po: TEAM-01)_
 - [x] **TEAM-03** Członkowie zespołu _(S)_
 - [x] **TEAM-04** Tworzenie zespołu _(S)_
 - [ ] **TEAM-06** Moje zespoły _(S)_
+      Zostały: panel boczny zespołu i nazwa zespołu przy pokojach na liście.
 
 ### Wyszukiwanie
 
@@ -302,6 +303,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 ### Lista pokoi
 
 - [ ] **RL-15** Zaproszenia do pokoju (status `invited`, akceptuj/odrzuć) _(M)_
+      Gotowe i sprawdzone ze stanem wpisanym do bazy; samo przyjęcie wymaga serwera z federacją Matrix.
 
 ### Media i pliki
 
@@ -310,7 +312,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 
 ### Zespoły (Teams)
 
-- [ ] **TEAM-05** Konwersja kanał↔zespół, usunięcie zespołu _(S)_
+- [x] **TEAM-05** Konwersja kanał↔zespół, usunięcie zespołu _(S)_
 
 ### Wyszukiwanie
 
@@ -382,6 +384,9 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 - [ ] **NAP-18** Wątek i odpowiedzi: edycja wiadomości nieczytelnej w wątku, odpowiedź prywatna jako cytat w polu, panel edycji otwiera się ponownie po powrocie roli, jedno nagranie głosu naraz _(S)_
 - [ ] **NAP-19** Status obecności członków nie odświeża się w panelu _(S)_
 - [ ] **NAP-20** Klawiatura: strzałkami po wiadomościach (jeden przystanek Tab) _(M; do A11Y-03)_
+- [ ] **NAP-21** Zamiana zespołu w kanał: inni członkowie widzą stary stan do ponownego pobrania pokoju _(S)_
+- [ ] **NAP-22** Panel członków nie odświeża się po dodaniu albo usunięciu osoby _(S; razem z NAP-19)_
+- [ ] **NAP-23** Podgląd pokoju bez akcji w nagłówku (informacje, członkowie) _(S)_
 
 ## Etap 5: publikacja jako open source
 
