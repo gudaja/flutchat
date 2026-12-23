@@ -596,7 +596,7 @@ abstract class AppLocalizations {
   /// No description provided for @roomOffline.
   ///
   /// In pl, this message translates to:
-  /// **'Brak połączenia. Próbujemy połączyć ponownie…'**
+  /// **'Brak połączenia. Wiadomości wyślemy, gdy wróci.'**
   String get roomOffline;
 
   /// No description provided for @roomJumpToRecent.
@@ -1169,6 +1169,12 @@ abstract class AppLocalizations {
   /// **'Nie wysłano'**
   String get messageTileNotSent;
 
+  /// No description provided for @messageTileWaiting.
+  ///
+  /// In pl, this message translates to:
+  /// **'Czeka na sieć'**
+  String get messageTileWaiting;
+
   /// No description provided for @messageTileRetry.
   ///
   /// In pl, this message translates to:
@@ -1678,6 +1684,12 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'Nie wysłano'**
   String get a11yNotSent;
+
+  /// No description provided for @a11yWaiting.
+  ///
+  /// In pl, this message translates to:
+  /// **'Czeka na sieć'**
+  String get a11yWaiting;
 
   /// No description provided for @a11yImage.
   ///

@@ -606,19 +606,41 @@ class LocalStore {
     return changed;
   }
 
-  /// Po starcie aplikacji żadna wysyłka już nie trwa.
-  Future<void> failPending() => _write((touched) async {
-    final rows = await (db.select(
-      db.messages,
-    )..where((m) => m.delivery.equals(DeliveryStatus.pending.index))).get();
+  /// Po starcie aplikacji żadna wysyłka już nie trwa: wiadomości wysyłane i czekające wracają
+  /// do kolejki ([DeliveryStatus.waiting]), a te sprzed [notBefore] (ms) stają się nieudane.
+  Future<void> requeueUnsent(int notBefore) => _write((touched) async {
+    final unsent = db.messages.delivery.isIn([
+      DeliveryStatus.pending.index,
+      DeliveryStatus.waiting.index,
+    ]);
+    final rows = await (db.select(db.messages)..where((_) => unsent)).get();
     if (rows.isEmpty) {
       return;
     }
     await (db.update(db.messages)
-          ..where((m) => m.delivery.equals(DeliveryStatus.pending.index)))
+          ..where((m) => unsent & m.ts.isSmallerThanValue(notBefore)))
         .write(MessagesCompanion(delivery: Value(DeliveryStatus.failed.index)));
+    await (db.update(db.messages)..where((_) => unsent)).write(
+      MessagesCompanion(delivery: Value(DeliveryStatus.waiting.index)),
+    );
     touched.addAll(rows.map((row) => row.rid));
   });
+
+  /// Wiadomości czekające na sieć (całe konto albo pokój [rid]) w kolejności wysłania.
+  Future<List<({String id, String rid, int ts})>> waitingMessages({
+    String? rid,
+  }) async => [
+    for (final row
+        in await (db.select(db.messages)
+              ..where(
+                (m) =>
+                    m.delivery.equals(DeliveryStatus.waiting.index) &
+                    (rid == null ? const Constant(true) : m.rid.equals(rid)),
+              )
+              ..orderBy([(m) => OrderingTerm(expression: m.ts)]))
+            .get())
+      (id: row.id, rid: row.rid, ts: row.ts),
+  ];
 
   /// Zmienia zapisaną wiadomość bez zmiany `_updatedAt`, np. po potwierdzonej reakcji.
   Future<void> patchMessage(String id, Message Function(Message) patch) =>
@@ -669,12 +691,14 @@ class LocalStore {
     }
   });
 
-  /// Usuwa z urządzenia wiadomość, która nie dotarła na serwer.
+  /// Usuwa z urządzenia wiadomość, która nie dotarła na serwer (nieudaną albo czekającą).
   Future<bool> discardUnsent(String id) async {
     var removed = false;
     await _write((touched) async {
       final row = await messageRow(id);
-      if (row == null || row.delivery != DeliveryStatus.failed.index) {
+      if (row == null ||
+          (row.delivery != DeliveryStatus.failed.index &&
+              row.delivery != DeliveryStatus.waiting.index)) {
         return;
       }
       await (db.delete(db.messages)..where((m) => m.id.equals(id))).go();

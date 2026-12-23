@@ -295,7 +295,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get roomConnecting => 'Connecting…';
 
   @override
-  String get roomOffline => 'No connection. Reconnecting…';
+  String get roomOffline =>
+      'No connection. Messages will be sent when it is back.';
 
   @override
   String get roomJumpToRecent => 'Jump to recent messages';
@@ -700,6 +701,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get messageTileNotSent => 'Not sent';
 
   @override
+  String get messageTileWaiting => 'Waiting for network';
+
+  @override
   String get messageTileRetry => 'Retry';
 
   @override
@@ -1029,6 +1033,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get a11yNotSent => 'Not sent';
+
+  @override
+  String get a11yWaiting => 'Waiting for network';
 
   @override
   String get a11yImage => 'Image';

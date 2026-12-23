@@ -131,7 +131,10 @@ class _RoomTimelineState extends State<RoomTimeline> {
     // Bez znanego punktu odniesienia (pierwsze dane, usunięta najnowsza) nic nie jest nowe.
     if (!known) fresh.clear();
     final ownSent = fresh.any(
-      (m) => m.author.id == _myId && m.delivery == DeliveryStatus.pending,
+      (m) =>
+          m.author.id == _myId &&
+          (m.delivery == DeliveryStatus.pending ||
+              m.delivery == DeliveryStatus.waiting),
     );
     final follow = _atBottom || ownSent || _anchor == null;
     final oldAnchor = _anchor;

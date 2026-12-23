@@ -6,7 +6,10 @@ part 'message.freezed.dart';
 part 'message.g.dart';
 
 /// Stan wysyłki. Zna go tylko klient, serwer go nie podaje.
-enum DeliveryStatus { sent, pending, failed }
+///
+/// [waiting]: wysyłka nie doszła z powodu sieci; wiadomość czeka w kolejce i pójdzie po
+/// połączeniu. Kolejność wartości jest zapisana w bazie, nowe tylko na końcu.
+enum DeliveryStatus { sent, pending, failed, waiting }
 
 /// Wiadomość w pokoju lub wątku.
 @freezed

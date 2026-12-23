@@ -184,7 +184,7 @@ void main() {
       deps.realtime.setStatus(RealtimeStatus.waiting);
       await tester.pumpAndSettle();
       expect(
-        find.text('Brak połączenia. Próbujemy połączyć ponownie…'),
+        find.text('Brak połączenia. Wiadomości wyślemy, gdy wróci.'),
         findsOneWidget,
       );
       deps.realtime.setStatus(RealtimeStatus.connected);
@@ -241,6 +241,22 @@ void main() {
       expect(edited.starredLabel, 'Oznaczona gwiazdką');
       expect(edited.time, '10:03');
       expect(find.byType(RcSystemMessageTile), findsOneWidget);
+    });
+
+    testWidgets('czekająca na sieć: zegar z opisem, bez ponowienia', (
+      tester,
+    ) async {
+      deps = RoomPageDeps(
+        messages: [message('w', author: me, delivery: DeliveryStatus.waiting)],
+      );
+      await pump(tester);
+      final waiting = tester.widget<RcMessageTile>(tile('treść w'));
+      expect(waiting.pending, isTrue);
+      expect(waiting.waitingLabel, 'Czeka na sieć');
+      expect(find.text('Czeka na sieć'), findsOneWidget);
+      expect(find.text('Nie wysłano'), findsNothing);
+      expect(find.widgetWithText(RcButton, 'Ponów'), findsNothing);
+      expect(waiting.semanticLabel, contains('Czeka na sieć'));
     });
 
     testWidgets('nieudana wysyłka: ponów i usuń', (tester) async {

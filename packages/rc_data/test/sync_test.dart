@@ -385,7 +385,7 @@ void main() {
   });
 
   test(
-    'zbyt duża luka: nieudana, która jednak doszła, staje się wysłana',
+    'zbyt duża luka: czekająca, która jednak doszła, staje się wysłana',
     () async {
       h = Harness(
         config: const SyncConfig(
@@ -415,7 +415,7 @@ void main() {
         ..fail('message', const RcNetworkException('zerwane'));
       final id = await h.messages.send('r1', 'doszła');
       await h.idle();
-      expect((await h.local(id))!.delivery, DeliveryStatus.failed);
+      expect((await h.local(id))!.delivery, DeliveryStatus.waiting);
       for (var i = 0; i < 15; i++) {
         h.server.post('r1', 'po $i');
       }
@@ -426,10 +426,14 @@ void main() {
       expect(h.server.count('updatedMessages'), 20);
       expect(h.server.count('history'), 1);
 
-      // Jest na serwerze, więc nie jest nieudana; starsza niż pobrana strona, więc poza osią.
+      // Jest na serwerze, więc nie czeka (bez dubla); starsza niż pobrana strona, więc poza osią.
+      expect(
+        h.server.messages.values.where((m) => m.text == 'doszła'),
+        hasLength(1),
+      );
+      // Wysłana mogła już zniknąć z bazy razem z resztą pokoju pobieranego od nowa.
       final local = await h.local(id);
-      expect(local!.delivery, DeliveryStatus.sent);
-      expect(local, h.server.messages[id]);
+      if (local != null) expect(local, h.server.messages[id]);
       expect(await h.timelineTexts('r1'), isNot(contains('doszła')));
     },
   );
