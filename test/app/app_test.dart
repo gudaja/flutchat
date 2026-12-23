@@ -1,5 +1,6 @@
 import 'package:flutchat/src/app/app.dart';
 import 'package:flutchat/src/app/routes.dart';
+import 'package:flutchat/src/catalog/catalog_page.dart';
 import 'package:flutchat/src/directory/new_chat_dialog.dart';
 import 'package:flutchat/src/storage/settings_store.dart';
 import 'package:flutter/gestures.dart';
@@ -395,6 +396,32 @@ void main() {
     await tester.pumpAndSettle();
     expect(roomList, findsNWidgets(3));
   });
+
+  for (final from in [Routes.rooms, Routes.room('r2')]) {
+    testWidgets('wąskie okno: katalog z $from nie jest pod szufladą', (
+      tester,
+    ) async {
+      store = MemorySessionStore([testSession()]);
+      registerFallbackValue(DirectoryType.channels);
+      registerFallbackValue(DirectorySort.byName);
+      await pumpApp(tester, initialLocation: from);
+      if (from == Routes.rooms) expect(roomList, findsNWidgets(3));
+      when(
+        () => accounts.created.last.api.directory(
+          any(),
+          text: any(named: 'text'),
+          sort: any(named: 'sort'),
+          offset: any(named: 'offset'),
+          count: any(named: 'count'),
+        ),
+      ).thenAnswer((_) async => (entries: <DirectoryEntry>[], total: 0));
+
+      await tester.tap(find.bySemanticsLabel('Katalog'));
+      await tester.pumpAndSettle();
+      expect(roomList, findsNothing);
+      expect(find.byType(CatalogPage), findsOneWidget);
+    });
+  }
 
   testWidgets('wąskie okno: szuflada z listy w pokoju, zasłona ją zamyka', (
     tester,

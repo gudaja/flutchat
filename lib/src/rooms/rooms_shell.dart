@@ -99,8 +99,10 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
   );
   final _searchFocus = FocusNode(debugLabel: 'Szukaj pokoju');
 
-  // Na wąskim oknie bez wybranego pokoju lista jest od razu otwarta.
-  late bool _drawerOpen = widget.selectedRid == null;
+  // Na wąskim oknie bez wybranego pokoju (i poza katalogiem) lista jest od razu otwarta.
+  late bool _drawerOpen = _listOnly;
+
+  bool get _listOnly => widget.selectedRid == null && !widget.directory;
 
   @override
   void initState() {
@@ -114,8 +116,9 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
   @override
   void didUpdateWidget(_RoomsLayout old) {
     super.didUpdateWidget(old);
-    if (old.selectedRid != widget.selectedRid) {
-      _drawerOpen = widget.selectedRid == null;
+    if (old.selectedRid != widget.selectedRid ||
+        old.directory != widget.directory) {
+      _drawerOpen = _listOnly;
     }
   }
 
