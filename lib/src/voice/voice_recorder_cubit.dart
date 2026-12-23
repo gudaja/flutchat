@@ -192,7 +192,17 @@ class VoiceRecorderCubit extends Cubit<VoiceRecorderState> {
     }
     final take = ++_take;
     emit(const VoiceRecorderState(step: VoiceStep.requestingPermission));
-    final permission = await _engine.requestPermission();
+    final MicPermission permission;
+    try {
+      permission = await _engine.requestPermission();
+      // Każdy błąd nagrywarki (wtyczka, system plików) to „nie da się nagrywać”; inaczej cubit
+      // utknąłby w requestingPermission, a start() byłby już zawsze pomijany.
+    } on Object {
+      if (_current(take)) {
+        emit(const VoiceRecorderState(problem: VoiceProblem.unavailable));
+      }
+      return;
+    }
     if (!_current(take)) return;
     if (permission != MicPermission.granted) {
       emit(
@@ -207,7 +217,7 @@ class VoiceRecorderCubit extends Cubit<VoiceRecorderState> {
     final VoiceFormat format;
     try {
       format = await _engine.start();
-    } on VoiceRecorderException {
+    } on Object {
       if (_current(take)) {
         emit(const VoiceRecorderState(problem: VoiceProblem.unavailable));
       }

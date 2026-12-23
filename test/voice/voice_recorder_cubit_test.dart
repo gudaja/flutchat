@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutchat/src/voice/voice_recorder_cubit.dart';
 import 'package:flutchat/src/voice/voice_recorder_engine.dart';
+import 'package:flutter/services.dart' show MissingPluginException;
 import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rc_core/rc_core.dart';
@@ -196,6 +198,32 @@ void main() {
     await advance(const Duration(seconds: 3));
     await c.stop();
     expect(c.state.problem, VoiceProblem.unavailable);
+  });
+
+  group('przegląd f7', () {
+    test(
+      'nieoczekiwany błąd startu nagrywarki: unavailable, można ponowić',
+      () async {
+        // Np. brak miejsca na katalog tymczasowy albo błąd wtyczki spoza
+        // VoiceRecorderException: cubit nie może utknąć w requestingPermission.
+        engine.startError = const FileSystemException('brak miejsca');
+        final c = cubit();
+        await c.start();
+        expect(c.state.step, VoiceStep.idle);
+        expect(c.state.problem, VoiceProblem.unavailable);
+        engine.startError = null;
+        await c.start();
+        expect(c.state.step, VoiceStep.recording);
+      },
+    );
+
+    test('błąd pytania o zgodę: unavailable, nie utyka', () async {
+      engine.permissionError = MissingPluginException('record');
+      final c = cubit();
+      await c.start();
+      expect(c.state.step, VoiceStep.idle);
+      expect(c.state.problem, VoiceProblem.unavailable);
+    });
   });
 
   test('odrzucenie gotowego nagrania', () async {

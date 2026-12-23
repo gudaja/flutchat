@@ -153,6 +153,19 @@ void main() {
     expect(File(path!).parent.existsSync(), isFalse);
   });
 
+  test('brak katalogu tymczasowego: VoiceRecorderException (przegląd f7)', () async {
+    final missing = Directory(
+      '${Directory.systemTemp.path}/flutchat-brak-${DateTime.now().microsecondsSinceEpoch}/x',
+    );
+    await IOOverrides.runZoned(() async {
+      await expectLater(
+        engine().start(),
+        throwsA(isA<VoiceRecorderException>()),
+      );
+    }, getSystemTempDirectory: () => missing);
+    verifyNever(() => recorder.start(any(), path: any(named: 'path')));
+  });
+
   test('przerwanie przez system trafia do interruptions', () async {
     final e = engine();
     await e.start();

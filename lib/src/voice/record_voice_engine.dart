@@ -97,7 +97,13 @@ class RecordVoiceEngine implements VoiceRecorderEngine {
     if (format == null) {
       throw const VoiceRecorderException('brak obsługiwanego formatu nagrania');
     }
-    final path = await createVoiceTarget(format.extension);
+    final String path;
+    try {
+      path = await createVoiceTarget(format.extension);
+    } on Object catch (error) {
+      // Pełny dysk, brak katalogu tymczasowego: umowa interfejsu to VoiceRecorderException.
+      throw VoiceRecorderException('plik tymczasowy: ${error.runtimeType}');
+    }
     try {
       await recorder.start(
         RecordConfig(
