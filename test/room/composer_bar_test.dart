@@ -1,6 +1,11 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutchat/l10n/generated/app_localizations.g.dart';
+import 'package:flutchat/src/permissions/permissions.dart';
+import 'package:flutchat/src/room/composer/emoji_picker.dart';
+import 'package:flutchat/src/room/composer/suggestions.dart';
+import 'package:flutchat/src/room/composer/uploads.dart';
 import 'package:flutchat/src/room/composer_bar.dart';
 import 'package:flutchat/src/room/composer_cubit.dart';
 import 'package:flutchat/src/room/room_cubit.dart';
@@ -12,6 +17,8 @@ import 'package:rc_core/rc_core.dart';
 import 'package:rc_ui/rc_ui.dart';
 
 import '../helpers/fakes.dart';
+import '../helpers/media_fakes.dart';
+import 'composer_harness.dart';
 import 'fakes.dart';
 
 void main() {
@@ -22,33 +29,37 @@ void main() {
   late RoomTestAccount account;
   late FakeRoomRealtime realtime;
   late ComposerDrafts drafts;
+  late ComposerDeps deps;
 
   setUp(() {
     account = RoomTestAccount()
       ..rooms.current = [
-        roomEntry(),
+        roomEntry(roles: ['user']),
         roomEntry(rid: 'd1', type: RoomType.direct),
         roomEntry(rid: 'ro', readOnly: true),
       ]
       ..messages.timeline = [foreign, own];
     realtime = FakeRoomRealtime();
-    drafts = ComposerDrafts();
+    deps = ComposerDeps(data: account, realtime: realtime);
+    drafts = deps.account.drafts;
   });
 
   /// Stopka pokoju [rid] na prawdziwych cubitach i atrapach z test/room.
-  Future<(RoomCubit, ComposerCubit)> pump(
-    WidgetTester tester, {
-    String rid = 'r1',
-    double width = 800,
-    double textScale = 1,
-    RcInputProfile profile = RcInputProfile.desktop,
-  }) async {
+  /// Cubity pokoju [rid]; zamknięcie zaczyna się po teście.
+  (RoomCubit, ComposerCubit) cubits(String rid, Set<String> permissions) {
     final room = RoomCubit(
       account: account,
       realtime: realtime,
       session: testSession(),
       rid: rid,
       clock: FakeClock(),
+      permissions: permissions.isEmpty
+          ? null
+          : _Permissions(
+              Permissions({
+                for (final id in permissions) id: {'user'},
+              }),
+            ),
     );
     final composer = ComposerCubit(
       room: room,
@@ -62,10 +73,28 @@ void main() {
       unawaited(composer.close());
       unawaited(room.close());
     });
+    return (room, composer);
+  }
+
+  /// Stopka pokoju [rid] na prawdziwych cubitach i atrapach z test/room. [reuse] zostawia
+  /// cubity poprzedniego wywołania (zmiana okna albo motywu bez zmiany pokoju).
+  Future<(RoomCubit, ComposerCubit)> pump(
+    WidgetTester tester, {
+    String rid = 'r1',
+    double width = 800,
+    double textScale = 1,
+    RcInputProfile profile = RcInputProfile.desktop,
+    String theme = 'light',
+    Set<String> permissions = const {},
+    bool nested = false,
+    (RoomCubit, ComposerCubit)? reuse,
+  }) async {
+    final (room, composer) = reuse ?? cubits(rid, permissions);
+    final bar = ComposerBar(account: deps.account, mediaPicker: deps.picker);
     await tester.pumpWidget(
       MaterialApp(
         theme: buildThemeData(
-          RcThemes.light(metrics: RcMetrics.forProfile(profile)),
+          RcThemes.byId(theme, metrics: RcMetrics.forProfile(profile))!,
         ),
         locale: const Locale('pl'),
         supportedLocales: AppLocalizations.supportedLocales,
@@ -86,7 +115,10 @@ void main() {
                     BlocProvider.value(value: room),
                     BlocProvider.value(value: composer),
                   ],
-                  child: const ComposerBar(),
+                  // Inne drzewo nad polem: jak przełożenie układu przy zmianie okna.
+                  child: nested
+                      ? Padding(padding: EdgeInsets.zero, child: bar)
+                      : bar,
                 ),
               ),
             ),
@@ -98,8 +130,14 @@ void main() {
     return (room, composer);
   }
 
+  // Pole pisania, nie pole opisu w oknie plików.
+  final field = find.descendant(
+    of: find.byType(RcComposer),
+    matching: find.byType(TextField),
+  );
+
   TextEditingController controller(WidgetTester tester) =>
-      tester.widget<TextField>(find.byType(TextField)).controller!;
+      tester.widget<TextField>(field).controller!;
 
   Future<void> focusField(WidgetTester tester) async {
     await tester.tap(find.byType(TextField));
@@ -333,4 +371,706 @@ void main() {
       });
     }
   }
+  Future<void> type(WidgetTester tester, String text) async {
+    await tester.enterText(find.byType(TextField).first, text);
+    await tester.pump();
+  }
+
+  SuggestionsState suggestions(WidgetTester tester) => tester
+      .widget<ComposerSuggestionsList>(find.byType(ComposerSuggestionsList))
+      .state;
+
+  group('podpowiedzi', () {
+    testWidgets(
+      '@: lista nad polem, strzałka i Enter wstawiają bez wysyłania',
+      (tester) async {
+        await pump(tester, permissions: {'mention-all'});
+        await type(tester, 'hej @');
+        expect(find.text('Osoby'), findsOneWidget);
+        // Autor widocznej wiadomości (bez siebie) i @all z uprawnieniem, bez @here.
+        expect(find.textContaining('bob'), findsOneWidget);
+        expect(find.text('Z ostatnich wiadomości'), findsOneWidget);
+        expect(find.text('all'), findsOneWidget);
+        expect(find.text('here'), findsNothing);
+        // Lista leży nad polem.
+        expect(
+          tester.getBottomLeft(find.byType(ComposerSuggestionsList)).dy,
+          lessThanOrEqualTo(tester.getTopLeft(find.byType(RcComposer)).dy),
+        );
+
+        await key(tester, LogicalKeyboardKey.arrowDown);
+        expect(suggestions(tester).selected, 1);
+        await key(tester, LogicalKeyboardKey.enter);
+        expect(controller(tester).text, 'hej @all ');
+        expect(controller(tester).selection.baseOffset, 'hej @all '.length);
+        expect(sends(), isEmpty);
+        expect(find.byType(ComposerSuggestionsList), findsNothing);
+
+        await key(tester, LogicalKeyboardKey.enter);
+        expect(sends(), ['send r1 hej @all']);
+      },
+    );
+
+    testWidgets('dopisek wiersza przy jego końcu', (tester) async {
+      await pump(tester);
+      await type(tester, '@b');
+      final row = find.ancestor(
+        of: find.text('Z ostatnich wiadomości'),
+        matching: find.byType(Row),
+      );
+      expect(
+        tester.getTopRight(find.text('Z ostatnich wiadomości')).dx,
+        closeTo(tester.getTopRight(row.first).dx, 1),
+        reason: 'dopisek dosunięty do końca wiersza',
+      );
+    });
+
+    testWidgets('Tab wybiera; Esc zamyka listę i wtedy Enter wysyła', (
+      tester,
+    ) async {
+      await pump(tester);
+      await type(tester, '@b');
+      await key(tester, LogicalKeyboardKey.tab);
+      expect(controller(tester).text, '@bob ');
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus,
+        isTrue,
+      );
+
+      await type(tester, 'pa @b');
+      expect(find.byType(ComposerSuggestionsList), findsOneWidget);
+      await key(tester, LogicalKeyboardKey.escape);
+      expect(find.byType(ComposerSuggestionsList), findsNothing);
+      expect(controller(tester).text, 'pa @b');
+      await key(tester, LogicalKeyboardKey.enter);
+      expect(sends(), ['send r1 pa @b']);
+    });
+
+    testWidgets('osoby z serwera po opóźnieniu; kliknięcie wybiera', (
+      tester,
+    ) async {
+      deps.spotlight = (query) => (
+        users: const [UserRef(id: 'uOla', username: 'ola', name: 'Ola Nowak')],
+        rooms: const <Room>[],
+      );
+      await pump(tester);
+      await type(tester, '@o');
+      await type(tester, '@ol');
+      expect(deps.queries, isEmpty);
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump();
+      expect(deps.queries, ['@ol']);
+      await tester.tap(find.textContaining('ola'));
+      await tester.pump();
+      expect(controller(tester).text, '@ola ');
+    });
+
+    testWidgets('#: kanały z listy pokoi', (tester) async {
+      account.rooms.current = [
+        ...account.rooms.current,
+        testRoom('rDev', 'dev-team', type: RoomType.privateGroup),
+      ];
+      await pump(tester);
+      await type(tester, 'zob. #dev');
+      await tester.pump();
+      expect(find.text('Kanały'), findsOneWidget);
+      await key(tester, LogicalKeyboardKey.enter);
+      expect(controller(tester).text, 'zob. #dev-team ');
+    });
+
+    testWidgets(':kod: emoji wstawia kod i zapisuje jako używane', (
+      tester,
+    ) async {
+      await pump(tester);
+      await type(tester, 'super :thumbsu');
+      expect(find.text(':thumbsup:'), findsOneWidget);
+      await key(tester, LogicalKeyboardKey.enter);
+      expect(controller(tester).text, 'super :thumbsup: ');
+      await tester.pump();
+      expect(deps.account.emoji.state.recentCodes.first, 'thumbsup');
+      expect(sends(), isEmpty);
+    });
+
+    testWidgets('utrata fokusu chowa listę', (tester) async {
+      await pump(tester);
+      await type(tester, '@b');
+      expect(find.byType(ComposerSuggestionsList), findsOneWidget);
+      FocusManager.instance.primaryFocus!.unfocus();
+      await tester.pump();
+      expect(find.byType(ComposerSuggestionsList), findsNothing);
+    });
+  });
+
+  group('emoji', () {
+    tearDown(() => emojiSkinTone.value = 0);
+
+    Finder pickerField() => find.descendant(
+      of: find.byType(EmojiPicker),
+      matching: find.byType(TextField),
+    );
+
+    Future<void> openPicker(WidgetTester tester) async {
+      await tester.tap(find.bySemanticsLabel('Emoji'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('okienko: szukanie, Enter wstawia w miejscu kursora', (
+      tester,
+    ) async {
+      await pump(tester);
+      await type(tester, 'ok');
+      await openPicker(tester);
+      expect(find.byType(EmojiPicker), findsOneWidget);
+      expect(find.byType(RcActionSheet), findsNothing);
+      expect(
+        tester.getSize(find.byType(EmojiPicker)),
+        const Size(338, 478),
+        reason: 'okienko 340×480 bez ramki 1',
+      );
+      // Fokus w polu szukania.
+      expect(
+        tester.widget<TextField>(pickerField()).focusNode!.hasFocus,
+        isTrue,
+      );
+      await tester.enterText(pickerField(), 'thumbsup');
+      await tester.pump();
+      await key(tester, LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.byType(EmojiPicker), findsNothing);
+      expect(controller(tester).text, 'ok :thumbsup: ');
+      expect(deps.account.emoji.state.recentCodes.first, 'thumbsup');
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus,
+        isTrue,
+      );
+    });
+
+    testWidgets('strzałki po siatce, Enter wybiera; Esc zamyka bez zmian', (
+      tester,
+    ) async {
+      await pump(tester);
+      await openPicker(tester);
+      // Ostatnio używanych brak: pierwsze emoji to pierwsze z buziek.
+      expect(find.text('Brak emoji'), findsOneWidget);
+      await key(tester, LogicalKeyboardKey.arrowDown);
+      await key(tester, LogicalKeyboardKey.arrowRight);
+      await key(tester, LogicalKeyboardKey.arrowDown);
+      await key(tester, LogicalKeyboardKey.arrowLeft);
+      await key(tester, LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      // Wiersz drugi, kolumna pierwsza: dziesiąte emoji z buziek.
+      expect(controller(tester).text, ':upside_down: ');
+
+      await openPicker(tester);
+      expect(find.text('Ostatnio używane'), findsOneWidget);
+      await key(tester, LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(EmojiPicker), findsNothing);
+      expect(controller(tester).text, ':upside_down: ');
+    });
+
+    testWidgets('zakładka przewija do kategorii', (tester) async {
+      await pump(tester);
+      await openPicker(tester);
+      expect(find.text('Flagi'), findsNothing);
+      await tester.tap(find.bySemanticsLabel('Flagi'));
+      await tester.pumpAndSettle();
+      expect(find.text('Flagi'), findsOneWidget);
+    });
+
+    testWidgets('odcień skóry zmienia emoji z odcieniami', (tester) async {
+      await pump(tester);
+      await openPicker(tester);
+      await tester.tap(find.bySemanticsLabel('Odcień skóry'));
+      await tester.pump();
+      await tester.tap(find.bySemanticsLabel('Odcień 2'));
+      await tester.pump();
+      expect(emojiSkinTone.value, 2);
+      await tester.enterText(pickerField(), 'thumbsup');
+      await tester.pump();
+      await key(tester, LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(controller(tester).text, ':thumbsup_tone2: ');
+    });
+
+    testWidgets('własne emoji serwera w zakładce i w szukaniu', (tester) async {
+      deps.addCustomEmoji(
+        const CustomEmoji(id: 'e1', name: 'papuga', extension: 'png'),
+      );
+      await pump(tester);
+      await openPicker(tester);
+      await tester.tap(find.bySemanticsLabel('Własne serwera'));
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('papuga'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('papuga'));
+      await tester.pumpAndSettle();
+      expect(controller(tester).text, ':papuga: ');
+    });
+
+    testWidgets('dotyk: arkusz od dołu, dotknięcie wybiera', (tester) async {
+      await pump(tester, profile: RcInputProfile.touch, width: 390);
+      await openPicker(tester);
+      expect(find.byType(RcActionSheet), findsOneWidget);
+      // Klawiatura ekranowa nie wyskakuje i nie zasłania siatki.
+      expect(
+        tester.widget<TextField>(pickerField()).focusNode!.hasFocus,
+        isFalse,
+      );
+      await tester.tap(find.bySemanticsLabel('grinning').first);
+      await tester.pumpAndSettle();
+      expect(controller(tester).text, ':grinning: ');
+    });
+
+    testWidgets('showEmojiPicker zwraca kod (np. do reakcji)', (tester) async {
+      await pump(tester);
+      final context = tester.element(find.byType(RcComposer));
+      final result = showEmojiPicker(
+        context,
+        anchor: const Rect.fromLTWH(100, 100, 28, 28),
+        account: deps.account,
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(pickerField(), 'smile');
+      await tester.pump();
+      await key(tester, LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(await result, ':smile:');
+    });
+  });
+  group('pliki', () {
+    Finder inDialog(Finder finder) =>
+        find.descendant(of: find.byType(UploadDialog), matching: finder);
+
+    Future<void> attach(WidgetTester tester) async {
+      await tester.tap(find.bySemanticsLabel('Dołącz pliki'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets(
+      'wybór: okno z odmową, opisem i usuwaniem; wysyłka z postępem',
+      (tester) async {
+        deps.picker.picked = [
+          memoryFile('a.png', tinyPng, mimeType: 'image/png'),
+          memoryFile('pusty.txt', const []),
+          memoryFile('b.txt', const [1, 2, 3]),
+        ];
+        deps.api.uploadGate = Completer<void>();
+        await pump(tester);
+        await attach(tester);
+        expect(find.text('Wyślij 3 pliki'), findsOneWidget);
+        expect(find.text('Plik pusty.txt jest pusty.'), findsOneWidget);
+        expect(find.text('3 B'), findsOneWidget);
+
+        await tester.tap(find.bySemanticsLabel('Usuń b.txt'));
+        await tester.pump();
+        expect(find.text('Wyślij 2 pliki'), findsOneWidget);
+        expect(find.text('b.txt'), findsNothing);
+        await tester.enterText(
+          inDialog(find.byType(TextField)),
+          'czerwony piksel',
+        );
+        await tester.tap(inDialog(find.text('Wyślij')));
+        await tester.pumpAndSettle();
+        expect(find.byType(UploadDialog), findsNothing);
+
+        // Pusty plik nie idzie; obraz czeka na serwer z postępem.
+        expect(deps.api.calls, ['upload r1 a.png']);
+        expect(find.text('a.png'), findsOneWidget);
+        expect(find.textContaining('Wysyłanie…'), findsOneWidget);
+        expect(find.byType(LinearProgressIndicator), findsOneWidget);
+        expect(
+          find.bySemanticsLabel('Przerwij wysyłanie a.png'),
+          findsOneWidget,
+        );
+
+        deps.api.uploadGate!.complete();
+        await tester.pumpAndSettle();
+        expect(deps.api.calls, ['upload r1 a.png', 'confirm r1 F1']);
+        expect(
+          deps.api.messages.single.attachments.single.description,
+          'czerwony piksel',
+        );
+        // Wysłany znika z paska: wiadomość jest już na osi.
+        expect(find.text('a.png'), findsNothing);
+      },
+    );
+
+    testWidgets('przerwij i ponów; stan niepewny z ponowieniem', (
+      tester,
+    ) async {
+      deps.picker.picked = [
+        memoryFile('a.txt', const [1, 2]),
+      ];
+      deps.api.uploadGate = Completer<void>();
+      await pump(tester);
+      await attach(tester);
+      await tester.tap(inDialog(find.text('Wyślij')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Przerwij wysyłanie a.txt'));
+      await tester.pumpAndSettle();
+      expect(find.text('Wysyłanie przerwane'), findsOneWidget);
+
+      deps.api
+        ..uploadGate = null
+        ..confirmError = const RcNetworkException('zerwane')
+        ..searchError = const RcNetworkException('dalej brak sieci');
+      await tester.tap(find.bySemanticsLabel('Ponów wysyłanie a.txt'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'Nie wiadomo, czy plik został wysłany. Ponów, aby sprawdzić.',
+        ),
+        findsOneWidget,
+      );
+
+      // Ponowienie sprawdza pokój, znajduje wiadomość i nie potwierdza drugi raz.
+      await tester.tap(find.bySemanticsLabel('Ponów wysyłanie a.txt'));
+      await tester.pumpAndSettle();
+      expect(find.text('a.txt'), findsNothing);
+      expect(
+        deps.api.calls.where((call) => call.startsWith('confirm')),
+        hasLength(1),
+      );
+    });
+
+    testWidgets('zasady serwera: powód w oknie, bez wysyłki', (tester) async {
+      account.setSettings(const ServerSettings({'FileUpload_MaxFileSize': 10}));
+      deps.picker.picked = [memoryFile('duży.png', tinyPng)];
+      await pump(tester);
+      await attach(tester);
+      expect(find.text('Plik duży.png jest większy niż 10 B.'), findsOneWidget);
+      expect(find.byType(RcTextField), findsNothing);
+      final send = tester.widget<RcButton>(
+        find.ancestor(
+          of: inDialog(find.text('Wyślij')),
+          matching: find.byType(RcButton),
+        ),
+      );
+      expect(send.onPressed, isNull);
+
+      account.setSettings(const ServerSettings({'FileUpload_Enabled': false}));
+      await tester.tap(inDialog(find.text('Anuluj')));
+      await tester.pumpAndSettle();
+      await attach(tester);
+      expect(
+        find.text('Wysyłanie plików jest wyłączone na serwerze.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('w rozmowie bezpośredniej zasada FileUpload_Enabled_Direct', (
+      tester,
+    ) async {
+      account.setSettings(
+        const ServerSettings({'FileUpload_Enabled_Direct': false}),
+      );
+      deps.picker.picked = [
+        memoryFile('a.txt', const [1]),
+      ];
+      await pump(tester, rid: 'd1');
+      await tester.pump();
+      await attach(tester);
+      expect(
+        find.text('W rozmowach bezpośrednich nie można wysyłać plików.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('błąd wyboru plików: komunikat', (tester) async {
+      deps.picker.pickError = Exception('brak dostępu');
+      await pump(tester);
+      await attach(tester);
+      expect(find.text('Nie udało się odczytać plików.'), findsOneWidget);
+    });
+
+    testWidgets('Ctrl+V: obraz ze schowka do okna, bez pliku zwykły tekst', (
+      tester,
+    ) async {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async => switch (call.method) {
+          'Clipboard.getData' => {'text': 'wklejony'},
+          'Clipboard.hasStrings' => {'value': true},
+          _ => null,
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      Future<void> paste() async {
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyV);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pumpAndSettle();
+      }
+
+      await pump(tester);
+      await focusField(tester);
+      await paste();
+      expect(controller(tester).text, 'wklejony');
+      expect(find.byType(UploadDialog), findsNothing);
+
+      deps.picker.clipboard = [memoryFile('image.png', tinyPng)];
+      await paste();
+      expect(find.byType(UploadDialog), findsOneWidget);
+      expect(find.text('image.png'), findsOneWidget);
+      expect(controller(tester).text, 'wklejony');
+      expect(deps.picker.pastes, 2);
+    });
+
+    testWidgets('upuszczony plik: podpowiedź nad polem, potem okno', (
+      tester,
+    ) async {
+      final dir = Directory.systemTemp.createTempSync('upuszczenie');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final file = File('${dir.path}/notatka.txt')..writeAsStringSync('abc');
+      await pump(tester);
+      final center = tester.getCenter(find.byType(RcComposer));
+      Future<void> platform(String method, Object arguments) =>
+          tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+            'desktop_drop',
+            const StandardMethodCodec().encodeMethodCall(
+              MethodCall(method, arguments),
+            ),
+            (_) {},
+          );
+
+      await platform('entered', [center.dx, center.dy]);
+      await tester.pump();
+      expect(find.text('Upuść pliki, aby je wysłać'), findsOneWidget);
+      await tester.runAsync(() async {
+        await platform('performOperation', [file.path]);
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+      expect(find.text('Upuść pliki, aby je wysłać'), findsNothing);
+      expect(find.text('notatka.txt'), findsOneWidget);
+      expect(find.text('3 B'), findsOneWidget);
+    });
+
+    testWidgets('upuszczenie w pokoju bez pisania nic nie robi', (
+      tester,
+    ) async {
+      final dir = Directory.systemTemp.createTempSync('upuszczenie');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final file = File('${dir.path}/notatka.txt')..writeAsStringSync('abc');
+      await pump(tester, rid: 'ro');
+      await tester.pump();
+      final center = tester.getCenter(find.byType(ComposerBar));
+      Future<void> platform(String method, Object arguments) =>
+          tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+            'desktop_drop',
+            const StandardMethodCodec().encodeMethodCall(
+              MethodCall(method, arguments),
+            ),
+            (_) {},
+          );
+
+      await platform('entered', [center.dx, center.dy]);
+      await tester.pump();
+      expect(find.text('Upuść pliki, aby je wysłać'), findsNothing);
+      await tester.runAsync(() async {
+        await platform('performOperation', [file.path]);
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      });
+      await tester.pumpAndSettle();
+      expect(find.byType(UploadDialog), findsNothing);
+      expect(deps.api.calls, isEmpty);
+    });
+
+    testWidgets('postęp wysyłki nie jest ogłaszany, błąd tak', (tester) async {
+      final semantics = tester.ensureSemantics();
+      deps.picker.picked = [
+        memoryFile('a.txt', const [1, 2]),
+      ];
+      deps.api.uploadGate = Completer<void>();
+      await pump(tester);
+      await tester.tap(find.bySemanticsLabel('Dołącz pliki'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(UploadDialog),
+          matching: find.text('Wyślij'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSemantics(find.textContaining('Wysyłanie…')),
+        isSemantics(isLiveRegion: false),
+      );
+      await tester.tap(find.bySemanticsLabel('Przerwij wysyłanie a.txt'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSemantics(find.text('Wysyłanie przerwane')),
+        isSemantics(isLiveRegion: true),
+      );
+      semantics.dispose();
+    });
+  });
+
+  group('cytaty', () {
+    testWidgets('cytat nad polem z autorem i treścią; usunięcie', (
+      tester,
+    ) async {
+      final (_, composer) = await pump(tester);
+      composer.addQuote('https://chat.example.com/channel/r1?msg=foreign');
+      await tester.pumpAndSettle();
+      expect(find.text('bob'), findsOneWidget);
+      expect(find.text('treść foreign'), findsOneWidget);
+      expect(
+        tester.getBottomLeft(find.text('treść foreign')).dy,
+        lessThan(tester.getTopLeft(find.byType(TextField)).dy),
+      );
+      // Sam cytat wystarczy do wysłania.
+      expect(composer.state.canSubmit, isTrue);
+
+      await tester.tap(find.bySemanticsLabel('Usuń cytat'));
+      await tester.pump();
+      expect(composer.state.quotes, isEmpty);
+      expect(find.text('treść foreign'), findsNothing);
+    });
+
+    testWidgets('wiadomość spoza osi: z operacji, nieznana jako niedostępna', (
+      tester,
+    ) async {
+      final (_, composer) = await pump(tester);
+      composer.addQuote('https://chat.example.com/channel/r1?msg=brak');
+      await tester.pumpAndSettle();
+      expect(find.text('Wiadomość niedostępna'), findsOneWidget);
+    });
+  });
+
+  group('tekst i kursor zostają', () {
+    Future<void> typeWithCursor(WidgetTester tester) async {
+      await type(tester, 'abcdef');
+      controller(tester).selection = const TextSelection(
+        baseOffset: 2,
+        extentOffset: 4,
+      );
+      await tester.pump();
+    }
+
+    void expectRestored(WidgetTester tester) {
+      expect(controller(tester).text, 'abcdef');
+      expect(
+        controller(tester).selection,
+        const TextSelection(baseOffset: 2, extentOffset: 4),
+      );
+    }
+
+    testWidgets('przy zmianie pokoju i powrocie', (tester) async {
+      await pump(tester);
+      await typeWithCursor(tester);
+      await pump(tester, rid: 'd1');
+      expect(controller(tester).text, '');
+      await type(tester, 'inny');
+      await pump(tester);
+      expectRestored(tester);
+      await pump(tester, rid: 'd1');
+      expect(controller(tester).text, 'inny');
+    });
+
+    testWidgets('przy przebudowie po zmianie okna', (tester) async {
+      final cubits = await pump(tester);
+      await typeWithCursor(tester);
+      await pump(tester, reuse: cubits, nested: true, width: 320);
+      expectRestored(tester);
+    });
+
+    testWidgets('przy zmianie motywu, z fokusem', (tester) async {
+      final cubits = await pump(tester);
+      await focusField(tester);
+      await typeWithCursor(tester);
+      final before = controller(tester);
+      await pump(tester, reuse: cubits, theme: 'dark');
+      expect(identical(controller(tester), before), isTrue);
+      expectRestored(tester);
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus,
+        isTrue,
+      );
+    });
+  });
+
+  group('dostępność i małe okno', () {
+    testWidgets('przyciski paska mają etykiety, wiersze podpowiedzi stan', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await pump(tester);
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Emoji')),
+        isSemantics(isButton: true, hasTapAction: true),
+      );
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Dołącz pliki')),
+        isSemantics(isButton: true, hasTapAction: true),
+      );
+      await type(tester, '@b');
+      expect(
+        tester.getSemantics(
+          find.bySemanticsLabel('bob, Bob Kowal, Z ostatnich wiadomości'),
+        ),
+        isSemantics(isButton: true, isSelected: true, hasTapAction: true),
+      );
+      semantics.dispose();
+    });
+
+    for (final profile in RcInputProfile.values) {
+      for (final scale in [1.5, 2.0]) {
+        testWidgets(
+          '${profile.name}, skala $scale, szer. 320: podpowiedzi, cytat, '
+          'wysyłki, emoji i okno plików bez przepełnień',
+          (tester) async {
+            tester.view.physicalSize = const Size(320, 700);
+            tester.view.devicePixelRatio = 1;
+            addTearDown(tester.view.reset);
+            deps.picker.picked = [
+              memoryFile('bardzo-długa-nazwa-pliku-do-wysłania.png', tinyPng),
+            ];
+            deps.api.uploadGate = Completer<void>();
+            final (_, composer) = await pump(
+              tester,
+              width: 320,
+              textScale: scale,
+              profile: profile,
+              permissions: {'mention-all', 'mention-here'},
+            );
+            composer.addQuote(
+              'https://chat.example.com/channel/r1?msg=foreign',
+            );
+            await type(tester, '@');
+            expect(find.byType(ComposerSuggestionsList), findsOneWidget);
+            expect(tester.takeException(), isNull);
+
+            await tester.tap(find.bySemanticsLabel('Dołącz pliki'));
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull);
+            await tester.tap(
+              find.descendant(
+                of: find.byType(UploadDialog),
+                matching: find.text('Wyślij'),
+              ),
+            );
+            await tester.pumpAndSettle();
+            expect(find.byType(LinearProgressIndicator), findsOneWidget);
+            expect(tester.takeException(), isNull);
+
+            await tester.tap(find.bySemanticsLabel('Emoji'));
+            await tester.pumpAndSettle();
+            expect(find.byType(EmojiPicker), findsOneWidget);
+            expect(tester.takeException(), isNull);
+          },
+        );
+      }
+    }
+  });
+}
+
+/// Uprawnienia ustalone w teście.
+class _Permissions extends Cubit<Permissions> {
+  _Permissions(super.initialState);
 }

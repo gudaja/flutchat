@@ -960,4 +960,179 @@ class AppLocalizationsPl extends AppLocalizations {
   String composerCounter(int length, int max) {
     return '$length / $max';
   }
+
+  @override
+  String get composerEmoji => 'Emoji';
+
+  @override
+  String get composerAttach => 'Dołącz pliki';
+
+  @override
+  String get composerSuggestionsPeople => 'Osoby';
+
+  @override
+  String get composerSuggestionsRooms => 'Kanały';
+
+  @override
+  String get composerSuggestionsEmoji => 'Emoji';
+
+  @override
+  String get composerSuggestionRecent => 'Z ostatnich wiadomości';
+
+  @override
+  String get composerMentionAll => 'Powiadom wszystkich w tym pokoju';
+
+  @override
+  String get composerMentionHere => 'Powiadom aktywnych w tym pokoju';
+
+  @override
+  String get composerRemoveQuote => 'Usuń cytat';
+
+  @override
+  String get composerQuoteUnavailable => 'Wiadomość niedostępna';
+
+  @override
+  String get composerDropFiles => 'Upuść pliki, aby je wysłać';
+
+  @override
+  String get composerPickFailed => 'Nie udało się odczytać plików.';
+
+  @override
+  String get emojiPicker => 'Wybór emoji';
+
+  @override
+  String get emojiSearch => 'Szukaj';
+
+  @override
+  String get emojiRecent => 'Ostatnio używane';
+
+  @override
+  String get emojiRecentEmpty => 'Brak emoji';
+
+  @override
+  String get emojiCustom => 'Własne serwera';
+
+  @override
+  String get emojiSearchEmpty => 'Brak pasujących emoji';
+
+  @override
+  String get emojiGroupSmileys => 'Buźki i ludzie';
+
+  @override
+  String get emojiGroupNature => 'Zwierzęta i natura';
+
+  @override
+  String get emojiGroupFood => 'Jedzenie i napoje';
+
+  @override
+  String get emojiGroupActivities => 'Aktywności';
+
+  @override
+  String get emojiGroupTravel => 'Podróże i miejsca';
+
+  @override
+  String get emojiGroupObjects => 'Przedmioty';
+
+  @override
+  String get emojiGroupSymbols => 'Symbole';
+
+  @override
+  String get emojiGroupFlags => 'Flagi';
+
+  @override
+  String get emojiSkinTone => 'Odcień skóry';
+
+  @override
+  String get emojiSkinToneDefault => 'Bez odcienia';
+
+  @override
+  String emojiSkinToneValue(int tone) {
+    return 'Odcień $tone';
+  }
+
+  @override
+  String get uploadRejectedDisabled =>
+      'Wysyłanie plików jest wyłączone na serwerze.';
+
+  @override
+  String get uploadRejectedDirect =>
+      'W rozmowach bezpośrednich nie można wysyłać plików.';
+
+  @override
+  String uploadRejectedEmpty(String name) {
+    return 'Plik $name jest pusty.';
+  }
+
+  @override
+  String uploadRejectedTooLarge(String name, String max) {
+    return 'Plik $name jest większy niż $max.';
+  }
+
+  @override
+  String uploadRejectedType(String name) {
+    return 'Serwer nie przyjmuje plików tego typu ($name).';
+  }
+
+  @override
+  String get uploadQueued => 'Czeka…';
+
+  @override
+  String uploadProgress(int percent) {
+    return 'Wysyłanie… $percent%';
+  }
+
+  @override
+  String get uploadConfirming => 'Tworzenie wiadomości…';
+
+  @override
+  String get uploadUncertain =>
+      'Nie wiadomo, czy plik został wysłany. Ponów, aby sprawdzić.';
+
+  @override
+  String get uploadFailed => 'Nie udało się wysłać pliku.';
+
+  @override
+  String get uploadCancelled => 'Wysyłanie przerwane';
+
+  @override
+  String uploadRetryNamed(String name) {
+    return 'Ponów wysyłanie $name';
+  }
+
+  @override
+  String uploadCancelNamed(String name) {
+    return 'Przerwij wysyłanie $name';
+  }
+
+  @override
+  String uploadDismissNamed(String name) {
+    return 'Usuń $name z listy';
+  }
+
+  @override
+  String get uploadsLabel => 'Wysyłane pliki';
+
+  @override
+  String uploadDialogTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Wyślij $count pliku',
+      many: 'Wyślij $count plików',
+      few: 'Wyślij $count pliki',
+      one: 'Wyślij plik',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String uploadRemove(String name) {
+    return 'Usuń $name';
+  }
+
+  @override
+  String get uploadDescription => 'Opis';
+
+  @override
+  String get uploadDescriptionHint => 'Opis pliku (opcjonalnie)';
 }
