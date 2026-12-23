@@ -12,6 +12,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:rc_core/rc_core.dart';
 
 import '../helpers/fakes.dart';
+import '../helpers/room_admin_fakes.dart' show FakeRoomOperations;
 import 'fakes.dart';
 
 /// Elementy osi w skrócie: `U` nieprzeczytane, `D` dzień, `+id` kolejna w grupie.
@@ -53,6 +54,7 @@ void main() {
     StateStreamable<Permissions>? permissions,
     RcRestApi? rest,
     PresenceRegistry? presence,
+    RoomOperations? operations,
   }) {
     final cubit = RoomCubit(
       account: account,
@@ -62,6 +64,7 @@ void main() {
       permissions: permissions,
       rest: rest,
       presence: presence,
+      operations: operations,
       clock: clock,
       toLocal: (instant) => instant.toUtc(),
     );
@@ -110,6 +113,31 @@ void main() {
       account.rooms.emit([roomEntry()]);
       await settle();
       expect(cubit.state.status, RoomStatus.ready);
+    });
+
+    test('otwarcie ukrytego pokoju przywraca go na listę, raz', () async {
+      final entry = roomEntry();
+      account.rooms.current = [
+        entry.copyWith(subscription: entry.subscription.copyWith(open: false)),
+      ];
+      final operations = FakeRoomOperations();
+      create(operations: operations);
+      await settle();
+      account.rooms.emit(account.rooms.current);
+      await settle();
+      expect(operations.calls, ['reopen r1']);
+    });
+
+    test('ukrycie otwartego pokoju nie przywraca go od razu', () async {
+      final operations = FakeRoomOperations();
+      create(operations: operations);
+      await settle();
+      final entry = roomEntry();
+      account.rooms.emit([
+        entry.copyWith(subscription: entry.subscription.copyWith(open: false)),
+      ]);
+      await settle();
+      expect(operations.calls, isEmpty);
     });
 
     test('pokój nieznany od początku', () async {

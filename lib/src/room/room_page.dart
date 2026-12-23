@@ -280,6 +280,7 @@ class _RoomScreenState extends State<_RoomScreen> {
       permissions: account.permissions,
       rest: account.api,
       presence: account.presence,
+      operations: account.roomOperations,
       clock: widget.clock,
       toLocal: widget.toLocal,
     );
