@@ -87,7 +87,10 @@ static void desktop_method_cb(FlMethodChannel* channel, FlMethodCall* call,
     response = FL_METHOD_RESPONSE(
         fl_method_success_response_new(fl_value_new_bool(tray_available())));
   } else if (strcmp(method, "requestAttention") == 0) {
-    if (self->window != nullptr && !gtk_window_is_active(self->window)) {
+    // Schowane okno może nadal uchodzić za aktywne (bez zdarzenia utraty fokusu).
+    if (self->window != nullptr &&
+        !(gtk_widget_get_visible(GTK_WIDGET(self->window)) &&
+          gtk_window_is_active(self->window))) {
       gtk_window_set_urgency_hint(self->window, TRUE);
     }
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));

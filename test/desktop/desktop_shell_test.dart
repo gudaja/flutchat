@@ -64,6 +64,7 @@ final class _Harness {
       screens: () => screens,
       minimumSize: const Size(360, 480),
       saveDelay: const Duration(milliseconds: 10),
+      showPoll: const Duration(milliseconds: 5),
       renderIcon: (u, s) async {
         rendered.add(u);
         return Uint8List.fromList([u.count]);
@@ -109,6 +110,36 @@ void main() {
         );
         expect(h.window.bounds!.size, const Size(900, 600));
         expect(h.window.centered, 1);
+      },
+    );
+
+    test(
+      'okno jeszcze niepokazane: położenie ponowione po pokazaniu, bez zapisu '
+      'położenia nadanego przez system',
+      () async {
+        final h = _Harness();
+        h.window.isVisible = false;
+        const saved = WindowPlacement(Rect.fromLTWH(120, 80, 900, 650));
+        await h.start(prefs: {'okno.polozenie': _saved(saved)});
+        expect(h.window.bounds, saved.bounds);
+
+        // GTK pokazuje okno po pierwszej klatce i stawia je w (0, 0).
+        h.window
+          ..bounds = const Rect.fromLTWH(0, 0, 900, 650)
+          ..isVisible = true
+          ..emit(const ShellWindowChanged());
+        await Future<void>.delayed(const Duration(milliseconds: 40));
+        expect(h.window.bounds, saved.bounds);
+        expect(h.store.read(), saved, reason: 'zapis bez (0, 0)');
+
+        h.window.bounds = const Rect.fromLTWH(300, 200, 900, 650);
+        h.window.emit(const ShellWindowChanged());
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+        expect(
+          h.store.read(),
+          const WindowPlacement(Rect.fromLTWH(300, 200, 900, 650)),
+        );
+        h.shell.dispose();
       },
     );
 

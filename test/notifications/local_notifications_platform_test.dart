@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutchat/src/notifications/local_notifications_platform.dart';
 import 'package:flutchat/src/notifications/notification_platform.dart';
 import 'package:flutchat/src/notifications/notification_texts.dart';
@@ -5,6 +8,46 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart'
     as fln;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Wtyczka bez „uruchomiono z powiadomienia” (jak na Linuksie).
+class _PluginWithoutLaunch extends Fake
+    implements fln.FlutterLocalNotificationsPlugin {
+  @override
+  Future<fln.NotificationAppLaunchDetails?> getNotificationAppLaunchDetails() =>
+      throw UnimplementedError();
+}
+
+/// Wtyczka, której połączenie z D-Bus pada w tle po starcie (Linux bez sesji D-Bus).
+class _PluginFailingInBackground extends Fake
+    implements fln.FlutterLocalNotificationsPlugin {
+  @override
+  Future<bool?> initialize({
+    required fln.InitializationSettings settings,
+    fln.DidReceiveNotificationResponseCallback?
+    onDidReceiveNotificationResponse,
+    fln.DidReceiveBackgroundNotificationResponseCallback?
+    onDidReceiveBackgroundNotificationResponse,
+  }) async {
+    unawaited(
+      Future<void>.delayed(
+        Duration.zero,
+        () => throw const SocketException('brak gniazda D-Bus'),
+      ),
+    );
+    return true;
+  }
+
+  @override
+  T? resolvePlatformSpecificImplementation<
+    T extends fln.FlutterLocalNotificationsPlatform
+  >() {
+    if (T == fln.LinuxFlutterLocalNotificationsPlugin) {
+      return null;
+    }
+    throw UnimplementedError();
+  }
+}
 
 const _payload = '{"a":"konto","r":"r1"}';
 
@@ -146,5 +189,27 @@ void main() {
     expect(at(TargetPlatform.linux).capabilities.asksPermission, isFalse);
     expect(at(TargetPlatform.android).capabilities.asksPermission, isTrue);
     expect(at(TargetPlatform.macOS).capabilities.asksPermission, isTrue);
+  });
+
+  test(
+    'Linux: start bez pytania wtyczki o uruchomienie z powiadomienia',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final platform = LocalNotificationsPlatform(
+        plugin: _PluginWithoutLaunch(),
+        platform: TargetPlatform.linux,
+      );
+      expect(await platform.launchResponses(), isEmpty);
+    },
+  );
+
+  test('Linux bez sesji D-Bus: błąd wtyczki w tle nie wycieka', () async {
+    final platform = LocalNotificationsPlatform(
+      plugin: _PluginFailingInBackground(),
+      platform: TargetPlatform.linux,
+    );
+    // Bez strefy z obsługą błędów błąd z tła oblałby test jako nieobsłużony.
+    expect(await platform.initialize(NotificationTexts.polish), isTrue);
+    await Future<void>.delayed(const Duration(milliseconds: 10));
   });
 }

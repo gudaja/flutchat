@@ -66,6 +66,18 @@ class LocalNotificationsPlatform implements NotificationPlatform {
   @override
   Future<bool> initialize(NotificationTexts texts) async {
     _texts = texts;
+    final ok = _platform == TargetPlatform.linux
+        ? await _guardedOnLinux(() => _initializePlugin(texts))
+        : await _initializePlugin(texts);
+    if (!ok) return false;
+    if (_platform == TargetPlatform.android ||
+        _platform == TargetPlatform.iOS) {
+      _listenToBackgroundIsolate();
+    }
+    return true;
+  }
+
+  Future<bool> _initializePlugin(NotificationTexts texts) async {
     final ok = await _plugin.initialize(
       settings: fln.InitializationSettings(
         android: const fln.AndroidInitializationSettings('@mipmap/ic_launcher'),
@@ -90,11 +102,28 @@ class LocalNotificationsPlatform implements NotificationPlatform {
           >()
           ?.getCapabilities();
     }
-    if (_platform == TargetPlatform.android ||
-        _platform == TargetPlatform.iOS) {
-      _listenToBackgroundIsolate();
-    }
     return true;
+  }
+
+  /// Linux: wtyczka łączy się z D-Bus w tle (subskrypcja sygnałów) i bez sesji D-Bus jej błąd
+  /// nie trafia do wywołującego, tylko jako nieobsłużony. W osobnej strefie pierwszy błąd
+  /// kończy start (brak usługi), a późniejsze idą do logu.
+  Future<bool> _guardedOnLinux(Future<bool> Function() start) {
+    final result = Completer<bool>();
+    runZonedGuarded(
+      () async {
+        final ok = await start();
+        if (!result.isCompleted) result.complete(ok);
+      },
+      (error, stackTrace) {
+        if (!result.isCompleted) {
+          result.completeError(error, stackTrace);
+        } else {
+          debugPrint('Powiadomienia: D-Bus (${error.runtimeType})');
+        }
+      },
+    );
+    return result.future;
   }
 
   fln.DarwinInitializationSettings _darwinSettings(NotificationTexts texts) =>
@@ -272,7 +301,10 @@ class LocalNotificationsPlatform implements NotificationPlatform {
 
   @override
   Future<List<NotificationResponse>> launchResponses() async {
-    final launch = await _plugin.getNotificationAppLaunchDetails();
+    // Linux: wtyczka tego nie ma (kliknięcie po zamknięciu aplikacji nigdzie nie trafia).
+    final launch = _platform == TargetPlatform.linux
+        ? null
+        : await _plugin.getNotificationAppLaunchDetails();
     final response = launch?.didNotificationLaunchApp == true
         ? launch?.notificationResponse
         : null;

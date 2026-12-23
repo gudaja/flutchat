@@ -114,7 +114,13 @@ class NativeShellTray implements ShellTray {
       icon
         ..setContextMenuTrigger(tray.ContextMenuTrigger.rightClicked)
         ..addListener((event) {
-          if (event is tray.TrayIconClickedEvent) onClick();
+          // Na GNOME (AppIndicator) każde `Activate` przychodzi jako podwójne kliknięcie,
+          // a gdzie indziej drugie kliknięcie w czasie podwójnego też; oba przełączają okno.
+          if (event
+              case tray.TrayIconClickedEvent() ||
+                  tray.TrayIconDoubleClickedEvent()) {
+            onClick();
+          }
         });
       return icon.setVisible(true);
     } on Object catch (error) {

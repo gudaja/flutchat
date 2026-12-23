@@ -29,6 +29,7 @@ class DesktopShell {
     this._screens = logicalScreenSizes,
     this._minimumSize = Size.zero,
     this._saveDelay = const Duration(milliseconds: 500),
+    this._showPoll = const Duration(milliseconds: 100),
     this._renderIcon = _render,
   }) : _texts = texts ?? NotificationTexts.polish;
 
@@ -50,11 +51,14 @@ class DesktopShell {
   final List<Size> Function() _screens;
   final Size _minimumSize;
   final Duration _saveDelay;
+  final Duration _showPoll;
   final Future<Uint8List> Function(UnreadSummary, TrayIconStyle) _renderIcon;
 
   bool _hasTray = false;
   bool _quitting = false;
   Timer? _saveTimer;
+  Timer? _showTimer;
+  WindowPlacement? _pendingPlacement;
   Rect? _lastNormalBounds;
   int _iconVersion = 0;
 
@@ -79,6 +83,22 @@ class DesktopShell {
     final saved = _placements.read();
     if (saved == null) return;
     final placement = saved.fit(_screens(), minimumSize: _minimumSize);
+    _applyPlacement(placement);
+    if (_window.isVisible) return;
+    // Okno jeszcze niepokazane (Linux: GTK pokazuje je po pierwszej klatce i ustawia wtedy
+    // własne położenie). Ponawiamy po pokazaniu; do tego czasu nie zapisujemy położenia.
+    _pendingPlacement = placement;
+    var polls = 0;
+    _showTimer = Timer.periodic(_showPoll, (timer) {
+      if (!_window.isVisible && ++polls < 100) return;
+      timer.cancel();
+      final pending = _pendingPlacement;
+      _pendingPlacement = null;
+      if (pending != null && _window.isVisible) _applyPlacement(pending);
+    });
+  }
+
+  void _applyPlacement(WindowPlacement placement) {
     _window.bounds = placement.bounds;
     if (!placement.keepsPosition) _window.center();
     _lastNormalBounds = _window.bounds;
@@ -88,6 +108,7 @@ class DesktopShell {
   void _onWindowEvent(ShellWindowEvent event) {
     switch (event) {
       case ShellWindowChanged():
+        if (_pendingPlacement != null) return;
         _saveTimer?.cancel();
         _saveTimer = Timer(_saveDelay, savePlacement);
       case ShellWindowFocused():
@@ -206,6 +227,7 @@ class DesktopShell {
 
   void dispose() {
     _saveTimer?.cancel();
+    _showTimer?.cancel();
     _window.removeListener(_onWindowEvent);
     if (_hasTray) {
       _unread.removeListener(_updateTray);
