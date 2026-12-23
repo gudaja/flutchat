@@ -257,6 +257,8 @@ void main() {
           .highlighted,
       isTrue,
     );
+    // Cały wątek się mieści: bez „Przejdź do najnowszych”.
+    expect(inBar(find.text('Przejdź do najnowszych')), findsNothing);
   });
 
   for (final (width, scale) in [(320.0, 1.0), (1100.0, 1.5), (1100.0, 2.0)]) {

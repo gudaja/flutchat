@@ -377,15 +377,17 @@ class _PagedListState extends State<PagedList> {
 /// Panel listy wiadomości z [MessageListCubit] ([kind]): przypięte, gwiazdki, wzmianki
 /// i szukanie w pokoju (z polem szukania i wyróżnieniem trafień).
 class MessageListPanel extends StatefulWidget {
-  const MessageListPanel({
+  // Klucz z rodzaju: przejście na panel tej samej klasy (np. przypięte → wzmianki)
+  // tworzy nową listę zamiast zostawić starą.
+  MessageListPanel({
     required this.args,
     required this.panel,
     required this.kind,
     required this.title,
     required this.icon,
     required this.empty,
-    super.key,
-  });
+    Key? key,
+  }) : super(key: key ?? ValueKey(kind));
 
   final RoomPanelArgs args;
 

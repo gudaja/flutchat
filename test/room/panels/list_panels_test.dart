@@ -172,6 +172,31 @@ void main() {
     expect(barTile('Wiadomość 2'), findsNothing);
   });
 
+  testWidgets('przejście z przypiętych na wzmianki: nowa lista', (
+    tester,
+  ) async {
+    when(
+      () => deps.api.pinnedMessages(
+        'r1',
+        count: any(named: 'count'),
+        offset: any(named: 'offset'),
+      ),
+    ).thenAnswer((_) async => page([message('x2', text: 'Przypięta')]));
+    when(
+      () => deps.api.mentionedMessages(
+        'r1',
+        count: any(named: 'count'),
+        offset: any(named: 'offset'),
+      ),
+    ).thenAnswer((_) async => page([message('x1', text: 'Hej @anna')]));
+    await pump(tester, RoomPanelIds.pinned);
+    expect(barTile('Przypięta'), findsOneWidget);
+    router.go(Routes.roomPanel('r1', RoomPanelIds.mentions));
+    await tester.pumpAndSettle();
+    expect(barTile('Przypięta'), findsNothing);
+    expect(barTile('Hej @anna'), findsOneWidget);
+  });
+
   testWidgets('wzmianki: lista i pusta lista', (tester) async {
     when(
       () => deps.api.mentionedMessages(
@@ -219,6 +244,29 @@ void main() {
         (s) => s.style?.backgroundColor == colors.statusBackgroundWarning,
       );
       expect(hit.map((s) => s.text), ['Plan']);
+    });
+
+    testWidgets('otwarcie z nagłówka: fokus w polu szukania', (tester) async {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = _wide;
+      addTearDown(tester.view.reset);
+      await deps.start();
+      await tester.pumpWidget(
+        roomApp(deps, panels: roomPanels, router: (value) => router = value),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(RcRoomHeader),
+          matching: find.bySemanticsLabel('Szukaj wiadomości'),
+        ),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pumpAndSettle();
+      expect(location().path, '/pokoj/r1/szukaj');
+      final field = tester.widget<TextField>(inBar(find.byType(TextField)));
+      expect(field.focusNode!.hasFocus, isTrue);
     });
 
     testWidgets('pusty wynik', (tester) async {

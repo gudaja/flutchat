@@ -382,13 +382,21 @@ class _RoomScreenState extends State<_RoomScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (opened) {
-        final keyboard =
-            FocusManager.instance.highlightMode ==
-            FocusHighlightMode.traditional;
-        final first = keyboard
-            ? FocusTraversalGroup.of(context).findFirstFocus(_panelScope)
-            : null;
-        (first ?? _panelScope).requestFocus();
+        // Po zmianach fokusu z budowy panelu: pole z autofocus (np. szukanie) zostaje.
+        scheduleMicrotask(() {
+          if (!mounted) return;
+          final focused = FocusManager.instance.primaryFocus;
+          if (focused != null && focused.ancestors.contains(_panelScope)) {
+            return;
+          }
+          final keyboard =
+              FocusManager.instance.highlightMode ==
+              FocusHighlightMode.traditional;
+          final first = keyboard
+              ? FocusTraversalGroup.of(context).findFirstFocus(_panelScope)
+              : null;
+          (first ?? _panelScope).requestFocus();
+        });
         return;
       }
       if (previous == null) return;

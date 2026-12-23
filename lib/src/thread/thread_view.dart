@@ -320,6 +320,11 @@ class _ThreadTimelineState extends State<_ThreadTimeline> {
     if (!position.hasContentDimensions) return;
     final slack = RcMetrics.of(context).messageSequentialMinHeight;
     final atBottom = position.pixels <= position.minScrollExtent + slack;
+    if (atBottom && _anchor != null) {
+      // Dół widać (np. cały wątek się mieści): kotwica na dół, nowe odpowiedzi dopisują się.
+      _toBottom();
+      return;
+    }
     if (atBottom != _atBottom) {
       setState(() => _atBottom = atBottom);
       _report();
@@ -485,7 +490,7 @@ class _ThreadTimelineState extends State<_ThreadTimeline> {
         child: Stack(
           children: [
             Positioned.fill(child: Overlay.wrap(child: list)),
-            if (!_atBottom || _anchor != null)
+            if (!_atBottom)
               Positioned(
                 left: 0,
                 right: 0,
