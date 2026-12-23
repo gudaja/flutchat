@@ -358,6 +358,36 @@ void main() {
       expect(position(tester).pixels, 0);
     });
 
+    testWidgets('pasek akcji wiadomości przycięty do osi, nie nad nagłówkiem', (
+      tester,
+    ) async {
+      await pump(tester);
+      final listTop = tester.getTopLeft(find.byType(CustomScrollView)).dy;
+      // Kafelek częściowo schowany pod górną krawędzią osi.
+      position(tester).jumpTo(400);
+      await tester.pumpAndSettle();
+      final top = tester.getTopLeft(tile('Wiadomość 44')).dy;
+      position(tester).jumpTo(400 + listTop - 10 - top);
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(tile('Wiadomość 44')).dy, lessThan(listTop));
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(location: Offset.zero);
+      await mouse.moveTo(
+        Offset(tester.getCenter(tile('Wiadomość 44')).dx, listTop + 4),
+      );
+      await tester.pumpAndSettle();
+      final toolbar = find.byType(RcMessageHoverToolbar);
+      expect(toolbar, findsOneWidget);
+      final above = tester.getCenter(toolbar);
+      expect(above.dy, lessThan(listTop));
+
+      // Nad nagłówkiem trafia się w nagłówek, nie w pasek wiadomości.
+      final box = tester.renderObject(toolbar);
+      final hits = tester.hitTestOnBinding(above).path.map((e) => e.target);
+      expect(hits, isNot(contains(box)));
+    });
+
     testWidgets('PageUp i PageDown przewijają oś z fokusem na wiadomości', (
       tester,
     ) async {

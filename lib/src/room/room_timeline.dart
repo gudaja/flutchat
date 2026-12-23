@@ -309,7 +309,9 @@ class _RoomTimelineState extends State<RoomTimeline> {
         menuId: _menuId,
         child: Stack(
           children: [
-            Positioned.fill(child: list),
+            // Pasek akcji kafelka (i podpowiedzi) w nakładce osi: przycięty do
+            // niej jak w oryginale, nie wchodzi na nagłówek ani pole.
+            Positioned.fill(child: Overlay.wrap(child: list)),
             if (!_atBottom)
               Positioned(
                 left: 0,
