@@ -12,8 +12,14 @@ abstract final class RoomErrorCodes {
   /// Ostatni właściciel nie może opuścić pokoju (`rooms.leave`).
   static const lastOwner = 'error-you-are-last-owner';
 
-  /// Nazwa zajęta (`channels.create`, `rooms.saveRoomSettings`).
+  /// Nazwa zajęta przez inny pokój (`channels.create`, `rooms.saveRoomSettings`).
   static const duplicateName = 'error-duplicate-channel-name';
+
+  /// Nazwa zajęta przez zarchiwizowany pokój (tworzenie, zmiana nazwy).
+  static const archivedDuplicateName = 'error-archived-duplicate-name';
+
+  /// Zmiana nazwy na nazwę użytkownika albo zespołu (`rooms.saveRoomSettings`).
+  static const duplicateHandle = 'error-duplicate-handle';
 
   /// Nazwa niezgodna z `UTF8_Channel_Names_Validation`.
   static const invalidName = 'error-invalid-room-name';
