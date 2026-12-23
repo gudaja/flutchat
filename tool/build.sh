@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
-# Budowanie debug flutchat.
+# Budowanie flutchat (debug, poza celem apk-release).
 #
-#   tool/build.sh [linux|web|wasm|apk|all]...   (domyślnie: all)
+#   tool/build.sh [linux|web|wasm|apk|apk-release|all]...   (domyślnie: all)
 #
-# `all` = linux web wasm apk, budowane równolegle. Najpierw jedno wspólne
+# `all` = linux web wasm apk apk-release. Wszystko poza apk-release idzie równolegle.
+# apk-release (arm64, klucz debug) idzie na końcu: bez --no-pub, bo tylko pełny build
+# release usuwa z listy wtyczek Androida wtyczki deweloperskie (integration_test).
+# Najpierw jedno wspólne
 # `flutter pub get`, potem buildy z --no-pub tam, gdzie flaga istnieje, żeby
 # równoległe procesy nie zapisywały jednocześnie .dart_tool/package_config.json.
 # web i wasm mają osobne katalogi wyjściowe (build/web i build/web-wasm),
@@ -19,14 +22,14 @@
 set -uo pipefail
 
 usage() {
-  sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'
 }
 
-all_targets=(linux web wasm apk)
+all_targets=(linux web wasm apk apk-release)
 targets=()
 for arg in "$@"; do
   case "$arg" in
-    linux | web | wasm | apk) targets+=("$arg") ;;
+    linux | web | wasm | apk | apk-release) targets+=("$arg") ;;
     all) targets+=("${all_targets[@]}") ;;
     -h | --help) usage; exit 0 ;;
     *) echo "build.sh: nieznany cel: $arg" >&2; usage >&2; exit 2 ;;
@@ -84,6 +87,7 @@ target_artifact() {
     web) echo "build/web/" ;;
     wasm) echo "build/web-wasm/" ;;
     apk) echo "build/app/outputs/flutter-apk/app-debug.apk" ;;
+    apk-release) echo "build/app/outputs/flutter-apk/app-release.apk" ;;
   esac
 }
 
@@ -95,6 +99,7 @@ target_main_file() {
     web) echo "build/web/main.dart.js" ;;
     wasm) echo "build/web-wasm/main.dart.wasm" ;;
     apk) echo "build/app/outputs/flutter-apk/app-debug.apk" ;;
+    apk-release) echo "build/app/outputs/flutter-apk/app-release.apk" ;;
   esac
 }
 
@@ -125,6 +130,10 @@ do_build() {
     web) cmd=("$FLUTTER" build web --debug --no-pub --output build/web) ;;
     wasm) cmd=("$FLUTTER" build web --debug --no-pub --wasm --output build/web-wasm) ;;
     apk) pick_jdk; cmd=("$FLUTTER" build apk --debug --no-pub) ;;
+    apk-release)
+      pick_jdk
+      cmd=("$FLUTTER" build apk --release --target-platform android-arm64)
+      ;;
   esac
   local main
   main=$(target_main_file "$target")
@@ -136,7 +145,7 @@ do_build() {
   fi
 }
 
-echo "flutchat build (debug): ${targets[*]}"
+echo "flutchat build: ${targets[*]}"
 
 ids=(pub "${targets[@]}")
 labels=("pub get" "${targets[@]}")
@@ -144,16 +153,25 @@ labels=("pub get" "${targets[@]}")
 total_start=$(now_us)
 run_step pub "$FLUTTER" pub get
 pub_rc=$?
+release=0
 for t in "${targets[@]}"; do
-  if ((pub_rc == 0)); then
+  if ((pub_rc != 0)); then
+    skip_step "$t"
+  elif [[ "$t" == apk-release ]]; then
+    release=1
+  else
     run_step "$t" do_build "$t" &
     pids+=($!)
-  else
-    skip_step "$t"
   fi
 done
 for p in "${pids[@]}"; do wait "$p"; done
 pids=()
+if ((release)); then
+  run_step apk-release do_build apk-release &
+  pids+=($!)
+  wait "${pids[0]}"
+  pids=()
+fi
 total=$(($(now_us) - total_start))
 
 fmt_time() {
@@ -163,7 +181,7 @@ fmt_time() {
 
 failed=()
 echo
-printf '%-8s  %-6s  %8s  %s\n' cel wynik czas artefakt
+printf '%-11s  %-6s  %8s  %s\n' cel wynik czas artefakt
 for i in "${!ids[@]}"; do
   id=${ids[$i]}
   rc=$(cat "$logdir/$id.rc" 2>/dev/null || echo brak)
@@ -182,10 +200,10 @@ for i in "${!ids[@]}"; do
     fi
   fi
   [[ "$rc" != 0 && "$rc" != skip ]] && extra="kod $rc"
-  printf '%-8s  %s%*s  %8s  %s\n' "${labels[$i]}" "$result" $((6 - ${#result})) "" \
+  printf '%-11s  %s%*s  %8s  %s\n' "${labels[$i]}" "$result" $((6 - ${#result})) "" \
     "$(fmt_time "$(cat "$logdir/$id.time" 2>/dev/null || echo 0)")" "$extra"
 done
-printf '%-8s  %-6s  %8s\n' razem "" "$(fmt_time "$total")"
+printf '%-11s  %-6s  %8s\n' razem "" "$(fmt_time "$total")"
 
 for i in "${failed[@]}"; do
   echo
