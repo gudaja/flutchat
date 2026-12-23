@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:drift/drift.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_data/src/db/database.dart';
 import 'package:rc_data/src/e2ee/e2e_messages.dart';
@@ -130,6 +131,8 @@ class E2eSync {
       await Future<void>.delayed(Duration.zero);
     }
     if (store.isWiped || _closed) return;
+    await _restoreFileKeys(rid);
+    if (store.isWiped || _closed) return;
     final roomRows = await store.retryableRoomRows(rid: rid);
     if (roomRows.isNotEmpty) {
       final rooms = await Future.wait([
@@ -142,6 +145,48 @@ class E2eSync {
       ]);
     }
   }
+
+  /// Wiadomości przywrócone z pliku archiwum (ARC-04) mają treść, ale ich pliki nie mają
+  /// kluczy (puste `encryption`: eksport ich nie zapisuje). Klucze są w zachowanym szyfrogramie
+  /// (`content`): gdy urządzenie ma klucz pokoju, odszyfrowanie daje je z powrotem. Bez klucza
+  /// wiersz zostaje, jak był (z treścią).
+  Future<void> _restoreFileKeys(String? rid) async {
+    final db = store.db;
+    String? after;
+    while (!store.isWiped && !_closed) {
+      final query = db.select(db.messages)
+        ..where(
+          (m) =>
+              m.e2e.equals(E2eMessageState.encrypted.index) &
+              m.delivery.equals(DeliveryStatus.sent.index) &
+              m.json.like('%"encryption":{}%') &
+              (rid == null ? const Constant(true) : m.rid.equals(rid)) &
+              (after == null
+                  ? const Constant(true)
+                  : m.id.isBiggerThanValue(after)),
+        )
+        ..orderBy([(m) => OrderingTerm(expression: m.id)])
+        ..limit(retryChunk);
+      final rows = await query.get();
+      if (rows.isEmpty) break;
+      after = rows.last.id;
+      final results = await Future.wait([
+        for (final row in rows) messages.reprocess(decodeMessage(row)),
+      ]);
+      await store.replaceProcessed([
+        for (final (i, row) in rows.indexed)
+          if (results[i].e2e == E2eMessageState.encrypted &&
+              _hasFileKeys(results[i]))
+            (row, results[i]),
+      ]);
+      if (rows.length < retryChunk) break;
+      await Future<void>.delayed(Duration.zero);
+    }
+  }
+
+  static bool _hasFileKeys(Message message) => message.attachments.any(
+    (a) => a.encryption != null && a.encryption!.isNotEmpty,
+  );
 
   /// Czeka na zaplanowane ponowienia.
   Future<void> idle() => _chain;

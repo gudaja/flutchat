@@ -37,6 +37,7 @@ class SyncedMessageArchive implements MessageArchive {
     required this._budget,
     required this._settings,
     required this._onError,
+    this._onRestored,
   });
 
   final LocalStore _store;
@@ -49,6 +50,9 @@ class SyncedMessageArchive implements MessageArchive {
   final RequestBudget _budget;
   final ServerSettings Function() _settings;
   final ErrorReporter _onError;
+
+  /// Po zapisie przywróconych wiadomości (np. odtworzenie kluczy plików szyfrowanych).
+  final void Function()? _onRestored;
 
   /// Zlecenia pobierania prowadzone przez to połączenie z bazą. Ustawienie i zlecenia są
   /// w bazie ([ArchiveKeys]), więc ich zmiany z innej karty przeglądarki działają od razu.
@@ -359,6 +363,7 @@ class SyncedMessageArchive implements MessageArchive {
     if (batch.messages.isNotEmpty) {
       await _put(ArchiveKeys.enabled, 'true');
       _scheduleEnroll();
+      _onRestored?.call();
     }
     // Przywrócone pokoje są uzgadniane z serwerem od znaczników z eksportu jak pobrane:
     // zmiany i usunięcia z czasu między eksportem a przywróceniem.

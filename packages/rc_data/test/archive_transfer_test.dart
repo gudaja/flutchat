@@ -250,4 +250,82 @@ void main() {
     expect(restored.encryption, isNotNull);
     expect(restored.encryption, isNot(contains('key')));
   });
+
+  test('pokój szyfrowany: po przywróceniu klucze plików wracają z szyfrogramu, '
+      'gdy urządzenie ma klucz pokoju; bez klucza treść zostaje', () async {
+    const groupRetention = {
+      ...retention,
+      'RetentionPolicy_AppliesToGroups': true,
+      'RetentionPolicy_TTL_Groups': maxAge,
+    };
+    late FakeCipher cipherA;
+    final a = Harness(
+      config: config,
+      settings: groupRetention,
+      e2ee: (server) => cipherA = FakeCipher(server),
+    );
+    harnesses.add(a);
+    a.server.addRoom('r1', type: RoomType.privateGroup, encrypted: true);
+    cipherA.keys['r1'] = 'k1';
+    final m = a.server.postEncrypted(
+      'r1',
+      fakeEncrypt('k1', {
+        'msg': 'plik',
+        'attachments': [
+          {
+            'type': 'file',
+            'title': 'tajny.pdf',
+            'title_link': '/file-upload/F/tajny.pdf',
+            'encryption': {'key': 'klucz-pliku', 'iv': 'iv'},
+          },
+        ],
+      }),
+    );
+    await a.account.archive.setEnabled(enabled: true);
+    await a.connect();
+    await a.messages.openRoom('r1');
+    await a.idle();
+    await a.account.whenDecrypted();
+    expect(
+      (await a.local(m.id))!.attachments.single.encryption?['key'],
+      'klucz-pliku',
+    );
+    final batches = await export(a);
+    expect(
+      jsonEncode([for (final b in batches) b.toJson()]),
+      isNot(contains('klucz-pliku')),
+    );
+    // Serwer usunął wiadomość po terminie: zostaje tylko kopia z pliku.
+    a.server.clock += 2 * maxAge;
+    a.server.prune('r1', before: ms(a.server.clock - maxAge));
+
+    Future<Harness> restored({required bool key}) async {
+      late FakeCipher cipher;
+      final h = Harness(
+        config: config,
+        settings: groupRetention,
+        server: a.server,
+        e2ee: (server) => cipher = FakeCipher(server),
+      );
+      harnesses.add(h);
+      if (key) cipher.keys['r1'] = 'k1';
+      await h.connect();
+      await restore(h, batches);
+      await h.account.whenDecrypted();
+      await h.idle();
+      return h;
+    }
+
+    final withKey = await restored(key: true);
+    final file = (await withKey.local(m.id))!;
+    expect(file.text, 'plik');
+    expect(file.e2e, E2eMessageState.encrypted);
+    expect(file.attachments.single.encryption?['key'], 'klucz-pliku');
+
+    final withoutKey = await restored(key: false);
+    final locked = (await withoutKey.local(m.id))!;
+    expect(locked.text, 'plik');
+    expect(locked.attachments.single.title, 'tajny.pdf');
+    expect(locked.attachments.single.encryption, isNot(contains('key')));
+  });
 }
