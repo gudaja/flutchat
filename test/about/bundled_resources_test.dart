@@ -28,7 +28,7 @@ List<String> _filesUnder(String dir) {
   ]..sort();
 }
 
-/// Zasoby i fonty z sekcji `flutter:` pliku [pubspec] pakietu w katalogu [dir].
+/// Zasoby i fonty z sekcji `flutter:` pliku `pubspec.yaml` pakietu w katalogu [dir].
 List<String> _declaredAssets(String dir) {
   final pubspec = File('$dir/pubspec.yaml');
   if (!pubspec.existsSync()) return const [];
