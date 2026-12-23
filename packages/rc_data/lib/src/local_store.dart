@@ -23,11 +23,11 @@ abstract final class MarkKeys {
   static String threadCursor(String rid, String threadId) =>
       'tsync:$rid:$threadId';
 
-  /// Wzorce `LIKE` wszystkich znaczników wiadomości pokoju.
-  static List<String> roomPatterns(String rid) => [
-    '${roomLow(rid)}|%',
-    'thread:$rid:%',
-    'tsync:$rid:%',
+  /// Przedrostki kluczy wszystkich znaczników wiadomości pokoju.
+  static List<String> roomPrefixes(String rid) => [
+    '${roomLow(rid)}|',
+    'thread:$rid:',
+    'tsync:$rid:',
   ];
 }
 
@@ -224,6 +224,20 @@ class LocalStore {
     return row.read(maxTs);
   }
 
+  /// Najpóźniejszy `ts` wiadomości z serwera w pokoju (także odpowiedzi w wątkach).
+  Future<int?> latestSentTs(String rid) async {
+    final maxTs = db.messages.ts.max();
+    final row =
+        await (db.selectOnly(db.messages)
+              ..addColumns([maxTs])
+              ..where(
+                db.messages.rid.equals(rid) &
+                    db.messages.delivery.equals(DeliveryStatus.sent.index),
+              ))
+            .getSingle();
+    return row.read(maxTs);
+  }
+
   /// Najstarsza wiadomość osi z serwera w pokoju (bez wysyłanych i odpowiedzi poza kanałem).
   Future<(int, String)?> _oldestSent(String rid) async {
     final row =
@@ -332,17 +346,27 @@ class LocalStore {
     (touched) => _writeBound(MarkKeys.roomLow(rid), low, rid, touched),
   );
 
+  /// Klucze zaczynające się od [prefix] (kończy się znakiem ASCII): zakres klucza głównego.
+  /// `LIKE` przeglądałby całą tabelę przy każdym odczycie osi i wątku, a do tego nie
+  /// rozróżnia wielkości liter i traktuje `_` w id jako dowolny znak.
+  static Expression<bool> _keyPrefix($SyncMarksTable m, String prefix) {
+    final last = prefix.length - 1;
+    final after =
+        prefix.substring(0, last) +
+        String.fromCharCode(prefix.codeUnitAt(last) + 1);
+    return m.key.isBiggerOrEqualValue(prefix) & m.key.isSmallerThanValue(after);
+  }
+
   /// Granica zapisana pod kluczem `<prefix>|<_id>` z wartością `ts`.
   Future<Bound?> _readBound(String prefix) async {
-    final rows = await (db.select(
-      db.syncMarks,
-    )..where((m) => m.key.like('$prefix|%'))).get();
-    for (final row in rows) {
-      if (row.key.startsWith('$prefix|')) {
-        return (ts: row.value, id: row.key.substring(prefix.length + 1));
-      }
-    }
-    return null;
+    final row =
+        await (db.select(db.syncMarks)
+              ..where((m) => _keyPrefix(m, '$prefix|'))
+              ..limit(1))
+            .getSingleOrNull();
+    return row == null
+        ? null
+        : (ts: row.value, id: row.key.substring(prefix.length + 1));
   }
 
   Future<void> _writeBound(
@@ -354,7 +378,9 @@ class LocalStore {
     if (await _readBound(prefix) == bound) {
       return;
     }
-    await (db.delete(db.syncMarks)..where((m) => m.key.like('$prefix|%'))).go();
+    await (db.delete(
+      db.syncMarks,
+    )..where((m) => _keyPrefix(m, '$prefix|'))).go();
     if (bound != null) {
       await db
           .into(db.syncMarks)
@@ -391,8 +417,8 @@ class LocalStore {
   }
 
   Future<void> _deleteRoomMarks(String rid) async {
-    for (final pattern in MarkKeys.roomPatterns(rid)) {
-      await (db.delete(db.syncMarks)..where((m) => m.key.like(pattern))).go();
+    for (final prefix in MarkKeys.roomPrefixes(rid)) {
+      await (db.delete(db.syncMarks)..where((m) => _keyPrefix(m, prefix))).go();
     }
   }
 
@@ -421,12 +447,17 @@ class LocalStore {
     );
   });
 
-  /// Wiadomości z serwera na głównej osi pokoju: id i `ts`.
-  Future<Map<String, int>> sentTimelineTimes(String rid) => _sentTimes(
-    db.messages.rid.equals(rid) &
-        (db.messages.threadId.isNull() |
-            db.messages.showInChannel.equals(true)),
-  );
+  /// Wiadomości z serwera na głównej osi pokoju: id i `ts`. Z [notAfter] tylko nie późniejsze
+  /// (zakres indeksu zamiast całego pokoju, np. dla starszej strony pod granicą osi).
+  Future<Map<String, int>> sentTimelineTimes(String rid, {Bound? notAfter}) =>
+      _sentTimes(
+        db.messages.rid.equals(rid) &
+            (notAfter == null
+                ? const Constant(true)
+                : db.messages.ts.isSmallerOrEqualValue(notAfter.ts)) &
+            (db.messages.threadId.isNull() |
+                db.messages.showInChannel.equals(true)),
+      );
 
   /// Odpowiedzi z serwera w wątku (także pokazane na kanale): id i `ts`.
   Future<Map<String, int>> sentReplyTimes(String rid, String threadId) =>
@@ -443,6 +474,18 @@ class LocalStore {
         row.read(db.messages.id)!: row.read(db.messages.ts)!,
     };
   }
+
+  /// Wiadomości pokoju, których wysyłka się nie udała.
+  Future<List<Message>> failedMessages(String rid) async => [
+    for (final row
+        in await (db.select(db.messages)..where(
+              (m) =>
+                  m.rid.equals(rid) &
+                  m.delivery.equals(DeliveryStatus.failed.index),
+            ))
+            .get())
+      decodeMessage(row),
+  ];
 
   /// Usuwa wiadomości z serwera bez znacznika usunięcia: nie wiadomo, czy je usunięto,
   /// czy tylko wypadły poza pobrany fragment historii.
@@ -464,6 +507,35 @@ class LocalStore {
           touched.add(rid);
         }
       });
+
+  /// Zapomina odpowiedzi z serwera w wątkach bez okna (poza pokazanymi na kanale): nie są
+  /// nigdzie widoczne, a otwarcie wątku pobiera je od nowa. Bez okna nic ich nie uzgadnia
+  /// z serwerem, np. gdy rodzica usunięto zbiorczo, a pokój nie ma znacznika zmian.
+  Future<void> forgetWindowlessReplies(String rid) => _write((touched) async {
+    Expression<bool> replies($MessagesTable m) =>
+        m.rid.equals(rid) &
+        m.delivery.equals(DeliveryStatus.sent.index) &
+        m.threadId.isNotNull() &
+        m.showInChannel.equals(false);
+    final query = db.selectOnly(db.messages, distinct: true)
+      ..addColumns([db.messages.threadId])
+      ..where(replies(db.messages));
+    final windowless = [
+      for (final row in await query.get())
+        if (row.read(db.messages.threadId) case final String threadId
+            when await _readBound(MarkKeys.threadLow(rid, threadId)) == null)
+          threadId,
+    ];
+    if (windowless.isEmpty) {
+      return;
+    }
+    final removed = await (db.delete(
+      db.messages,
+    )..where((m) => replies(m) & m.threadId.isIn(windowless))).go();
+    if (removed > 0) {
+      touched.add(rid);
+    }
+  });
 
   /// Dodaje wiadomość tworzoną na urządzeniu (stan wysyłki z [message]).
   Future<void> insertLocal(Message message) => _write((touched) async {

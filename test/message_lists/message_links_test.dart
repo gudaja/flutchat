@@ -30,13 +30,21 @@ void main() {
       );
     });
 
-    test('rozmowa bezpośrednia i pokój bez nazwy: rid', () {
+    test('rozmowa bezpośrednia, omnichannel i pokój bez nazwy: rid', () {
       expect(
         links.permalink(
           const Room(id: 'ab', type: RoomType.direct, name: 'bob'),
           msg,
         ),
         'https://chat.example.com/direct/ab?msg=m1',
+      );
+      // Nazwa pokoju omnichannel to imię gościa; ścieżka `/live/` jest po id.
+      expect(
+        links.permalink(
+          const Room(id: 'lc1', type: RoomType.omnichannel, name: 'Jan Nowak'),
+          msg,
+        ),
+        'https://chat.example.com/live/lc1?msg=m1',
       );
       expect(
         links.permalink(const Room(id: 'r3', type: RoomType.channel), msg),
@@ -101,6 +109,20 @@ void main() {
       expect(links.parse('https://chat.example.com/channel/a'), isNull);
       expect(links.parse('https://chat.example.com/home?msg=1'), isNull);
       expect(links.parse('nie link'), isNull);
+    });
+
+    test('nazwa z nawiasami, spacją i polskimi literami wraca z cytatu', () {
+      for (final name in ['x(y)', 'a b', 'zażółć', 'a)b']) {
+        final link = links.permalink(
+          Room(id: 'r1', type: RoomType.channel, name: name),
+          msg,
+        );
+        // Nawias zamykający kończyłby link w `[ ](…)`.
+        expect(link, isNot(contains(')')), reason: name);
+        expect(links.linksIn(quoteText([link], 'treść')), [
+          MessageLink(roomPath: 'channel', roomName: name, messageId: 'm1'),
+        ], reason: name);
+      }
     });
 
     test('linki w treści cytatu', () {

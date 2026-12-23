@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutchat/src/message_lists/message_links.dart';
 import 'package:flutchat/src/message_lists/message_list_cubit.dart';
 import 'package:flutchat/src/room/composer_cubit.dart';
 import 'package:flutchat/src/room/room_cubit.dart';
@@ -51,6 +52,36 @@ void main() {
     verify(() => rest.pinnedMessages('r1', count: 2, offset: 2)).called(1);
   });
 
+  test('strona samych powtórek nie zatrzymuje stronicowania', () async {
+    when(() => rest.pinnedMessages('r1', count: 2))
+        .thenAnswer((_) async => (messages: page(0, 2), total: 5));
+    // Dwie nowe przypięte na początku listy: druga strona powtarza pierwszą.
+    when(() => rest.pinnedMessages('r1', count: 2, offset: 2))
+        .thenAnswer((_) async => (messages: page(0, 2), total: 7));
+    when(() => rest.pinnedMessages('r1', count: 2, offset: 4))
+        .thenAnswer((_) async => (messages: page(2, 2), total: 7));
+    final list = cubit(MessageListKind.pinned);
+    await list.refresh();
+    await list.loadMore();
+    await list.loadMore();
+    expect(list.state.messages.map((m) => m.id), ['m0', 'm1', 'm2', 'm3']);
+    verify(() => rest.pinnedMessages('r1', count: 2, offset: 2)).called(1);
+  });
+
+  test('usunięta z listy przesuwa kolejną stronę o jedną', () async {
+    when(() => rest.pinnedMessages('r1', count: 2))
+        .thenAnswer((_) async => (messages: page(0, 2), total: 4));
+    // Po odpięciu m1 serwer ma m0, m2, m3: druga strona od przesunięcia 1.
+    when(() => rest.pinnedMessages('r1', count: 2, offset: 1))
+        .thenAnswer((_) async => (messages: page(2, 2), total: 3));
+    final list = cubit(MessageListKind.pinned);
+    await list.refresh();
+    list.replace(message('m1'), remove: true);
+    await list.loadMore();
+    expect(list.state.messages.map((m) => m.id), ['m0', 'm2', 'm3']);
+    expect(list.state.hasMore, isFalse);
+  });
+
   test('gwiazdki i wzmianki z odpowiednich metod', () async {
     when(() => rest.starredMessages('r1', count: 2))
         .thenAnswer((_) async => (messages: page(0, 1), total: 1));
@@ -86,6 +117,29 @@ void main() {
       expect(search.state.hasMore, isTrue);
       await search.loadMore();
       expect(search.state.hasMore, isFalse);
+    },
+  );
+
+  test(
+    'kolejna strona w trakcie opóźnienia wyszukiwania nie miesza zapytań',
+    () async {
+      when(() => rest.searchMessages('r1', 'ala', count: 2))
+          .thenAnswer((_) async => (messages: page(0, 2), total: null));
+      when(() => rest.searchMessages('r1', 'kot', count: 2))
+          .thenAnswer((_) async => (messages: page(50, 2), total: null));
+      when(() => rest.searchMessages('r1', 'kot', count: 2, offset: 2))
+          .thenAnswer((_) async => (messages: page(52, 2), total: null));
+      final search = cubit(MessageListKind.search);
+      search.search('ala');
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      expect(search.state.messages.map((m) => m.id), ['m0', 'm1']);
+      // Nowy tekst czeka na opóźnienie, a lista na dole prosi o kolejną stronę.
+      search.search('kot');
+      await search.loadMore();
+      expect(search.state.messages.map((m) => m.id), ['m0', 'm1']);
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      expect(search.state.messages.map((m) => m.id), ['m50', 'm51']);
+      verifyNever(() => rest.searchMessages('r1', 'kot', count: 2, offset: 2));
     },
   );
 
@@ -173,6 +227,39 @@ void main() {
   });
 
   group('cytaty w polu wiadomości', () {
+    const link = 'https://a/channel/x?msg=1';
+
+    test('przy edycji cytaty nie wystarczą do wysłania', () {
+      final editing = ComposerState(
+        quotes: const [link],
+        editing: message('m1'),
+      );
+      expect(editing.canSubmit, isFalse);
+      expect(const ComposerState(quotes: [link]).canSubmit, isTrue);
+    });
+
+    test('długość liczona razem z cytatami, jak na serwerze', () {
+      final text = 'a' * 90;
+      final state = ComposerState(
+        text: text,
+        quotes: const [link],
+        maxLength: 100,
+      );
+      expect(quoteText(state.quotes, text).length, greaterThan(100));
+      expect(state.isTooLong, isTrue);
+      expect(state.canSubmit, isFalse);
+      // Edycja nie dokleja cytatów.
+      expect(
+        ComposerState(
+          text: text,
+          quotes: const [link],
+          maxLength: 100,
+          editing: message('m1'),
+        ).isTooLong,
+        isFalse,
+      );
+    });
+
     test('wysłane przed treścią, puste pole z cytatem też', () async {
       final account = RoomTestAccount(messages: ThreadMessageRepository())
         ..rooms.current = [roomEntry()];

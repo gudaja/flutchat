@@ -251,6 +251,31 @@ void main() {
       ]);
     });
 
+    test(
+      '„pokaż też na kanale” wyłącza się po wysyłce, po błędzie wraca',
+      () async {
+        final field = await composer();
+        final messages = account.messages as ThreadMessageRepository;
+        field
+          ..setShowInChannel(true)
+          ..setText('raz');
+        expect(await field.submit(), ComposerResult.sent);
+        expect(field.state.showInChannel, isFalse);
+        field.setText('dwa');
+        expect(await field.submit(), ComposerResult.sent);
+        expect(messages.sent.map((s) => s.tshow), [true, false]);
+
+        // Nieudana wysyłka przywraca tekst razem z wyborem.
+        messages.error = const RcNetworkException('brak sieci');
+        field
+          ..setShowInChannel(true)
+          ..setText('trzy');
+        expect(await field.submit(), ComposerResult.failed);
+        expect(field.state.text, 'trzy');
+        expect(field.state.showInChannel, isTrue);
+      },
+    );
+
     test('osobny szkic dla wątku i pokoju', () async {
       final field = await composer();
       field.setText('w wątku');

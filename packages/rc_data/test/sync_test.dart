@@ -384,6 +384,56 @@ void main() {
     );
   });
 
+  test(
+    'zbyt duża luka: nieudana, która jednak doszła, staje się wysłana',
+    () async {
+      h = Harness(
+        config: const SyncConfig(
+          syncPageSize: 3,
+          historyPageSize: 10,
+          retryDelay: Duration(milliseconds: 5),
+        ),
+      );
+      h.server
+        ..addRoom('r1')
+        ..post('r1', 'stara');
+      await h.connect();
+      await h.messages.openRoom('r1');
+
+      // W przerwie: serwer zapisał wiadomość, ale odpowiedź i sprawdzenie przepadły. Leży
+      // w środku luki za dużej na `chat.syncMessages`, której pobrany od nowa pokój nie obejmuje.
+      h.realtime.disconnect();
+      for (var i = 0; i < 70; i++) {
+        h.server.post('r1', 'przed $i');
+      }
+      h.server
+        ..fail(
+          'sendMessage',
+          const RcNetworkException('zerwane'),
+          afterApply: true,
+        )
+        ..fail('message', const RcNetworkException('zerwane'));
+      final id = await h.messages.send('r1', 'doszła');
+      await h.idle();
+      expect((await h.local(id))!.delivery, DeliveryStatus.failed);
+      for (var i = 0; i < 15; i++) {
+        h.server.post('r1', 'po $i');
+      }
+
+      h.server.calls.clear();
+      h.realtime.connect();
+      await h.idle();
+      expect(h.server.count('updatedMessages'), 20);
+      expect(h.server.count('history'), 1);
+
+      // Jest na serwerze, więc nie jest nieudana; starsza niż pobrana strona, więc poza osią.
+      final local = await h.local(id);
+      expect(local!.delivery, DeliveryStatus.sent);
+      expect(local, h.server.messages[id]);
+      expect(await h.timelineTexts('r1'), isNot(contains('doszła')));
+    },
+  );
+
   test('luka mniejsza niż 20 stron nie czyści pokoju', () async {
     h = Harness(
       config: const SyncConfig(
@@ -629,6 +679,31 @@ void main() {
         },
       );
 
+      test('spóźniona edycja wiadomości usuniętej za grupą, od której stanął płot, '
+          'jej nie wskrzesza', () async {
+        // W tej samej luce, po grupie usunięć: edycja w7 i jej usunięcie. Usunięcie leży za
+        // grupą, na której stanęło stronicowanie, więc nie ma znacznika usunięcia, a wersja
+        // edycji jest nowsza niż płot.
+        final edited = h.server.edit(posted[7].id, 'edycja');
+        h.server.remove(posted[7].id);
+        h.realtime.connect();
+        await h.idle();
+        expect(h.server.count('history'), 1);
+        expect(await h.timelineTexts('r1'), ['w6', 'w5']);
+
+        h.realtime.emit(MessageChanged(edited));
+        await h.idle();
+        expect(await h.local(posted[7].id), isNull);
+        expect(await h.timelineTexts('r1'), ['w6', 'w5']);
+        // Nowa wiadomość dalej przechodzi bez pytania serwera.
+        final fresh = h.server.post('r1', 'nowa');
+        h.server.calls.clear();
+        h.realtime.emit(MessageChanged(fresh));
+        await h.idle();
+        expect(await h.timelineTexts('r1'), ['nowa', 'w6', 'w5']);
+        expect(h.server.calls, isEmpty);
+      });
+
       test(
         'kolejne uzupełnienie omija grupę zamiast znów pobierać pokój',
         () async {
@@ -680,6 +755,96 @@ void main() {
         expect(await h.local(replies.last.id), isNull);
       },
     );
+
+    test(
+      'spóźniona edycja odpowiedzi usuniętej za grupą, od której stanął płot, '
+      'jej nie wskrzesza (wątek otwarty i bez okna)',
+      () async {
+        h = Harness(
+          config: const SyncConfig(
+            syncPageSize: 3,
+            historyPageSize: 20,
+            retryDelay: Duration(milliseconds: 5),
+          ),
+        );
+        h.server.addRoom('r1');
+        final bulk = [for (var i = 0; i < 5; i++) h.server.post('r1', 'w$i')];
+        final open = h.server.post('r1', 'otwarty');
+        final closed = h.server.post('r1', 'bez okna');
+        final o0 = h.server.post('r1', 'o0', threadId: open.id);
+        final o1 = h.server.post('r1', 'o1', threadId: open.id);
+        await h.connect();
+        await h.messages.openRoom('r1');
+        await h.threads.openThread('r1', open.id);
+        // Odpowiedź na żywo w wątku, którego nikt nie otworzył: w bazie, bez okna.
+        final z0 = h.server.post('r1', 'z0', threadId: closed.id);
+        await h.idle();
+        expect(await h.local(z0.id), isNotNull);
+
+        // W luce: grupa usunięć ponad stronę, potem edycje i usunięcia odpowiedzi (bez
+        // zmiany rodziców), za grupą, więc bez znaczników usunięcia.
+        h.realtime.disconnect();
+        h.server.removeMany('r1', [for (final m in bulk) m.id], sameTime: true);
+        final editedO1 = h.server.edit(o1.id, 'o1 po edycji');
+        final editedZ0 = h.server.edit(z0.id, 'z0 po edycji');
+        h.server.removeMany('r1', [o1.id, z0.id]);
+        h.realtime.connect();
+        await h.idle();
+        expect(h.server.count('history'), 2);
+        expect(await h.replyTexts('r1', open.id), ['o0']);
+
+        h.realtime
+          ..emit(MessageChanged(editedO1))
+          ..emit(MessageChanged(editedZ0));
+        await h.idle();
+        expect(await h.local(o1.id), isNull);
+        expect(await h.local(z0.id), isNull);
+        expect(await h.replyTexts('r1', open.id), ['o0']);
+        expect(await h.local(o0.id), isNotNull);
+
+        // Nowa odpowiedź przechodzi bez pytania serwera.
+        final fresh = h.server.post('r1', 'nowa', threadId: open.id);
+        h.server.calls.clear();
+        h.realtime.emit(MessageChanged(fresh));
+        await h.idle();
+        expect(await h.replyTexts('r1', open.id), ['o0', 'nowa']);
+        expect(h.server.calls, isEmpty);
+      },
+    );
+
+    test('najnowsza strona zapomina odpowiedzi w wątkach bez okna '
+        '(pusta oś, rodzic usunięty zbiorczo)', () async {
+      h = Harness();
+      h.server.addRoom('r1');
+      await h.connect();
+      await h.messages.openRoom('r1');
+      final parent = h.server.post('r1', 'rodzic');
+      final edited = h.server.post('r1', 'zmieniona', threadId: parent.id);
+      final removed = h.server.post('r1', 'usunięta', threadId: parent.id);
+      final open = h.server.post('r1', 'otwarty');
+      final kept = h.server.post('r1', 'w oknie', threadId: open.id);
+      await h.threads.openThread('r1', open.id);
+      await h.idle();
+      expect(await h.local(edited.id), isNotNull);
+      expect(await h.local(removed.id), isNotNull);
+
+      // W przerwie: rodzic usunięty zbiorczo (odpowiedzi zostają bez niego), jedna
+      // odpowiedź zmieniona, druga usunięta. Pokój bez wiadomości na osi nie ma znacznika
+      // zmian, więc uzupełnienie to tylko najnowsza strona, bez odpowiedzi w wątkach.
+      h.realtime.disconnect();
+      h.server
+        ..removeMany('r1', [parent.id, open.id])
+        ..toggleReactionOnServer(edited.id, ':tada:', 'inny')
+        ..removeMany('r1', [removed.id]);
+      h.realtime.connect();
+      await h.idle();
+
+      // Niewidoczne i nieaktualne: zapomniane (otwarcie wątku pobrałoby je od nowa).
+      expect(await h.local(edited.id), isNull);
+      expect(await h.local(removed.id), isNull);
+      // Odpowiedź w otwartym wątku zostaje.
+      expect(await h.local(kept.id), isNotNull);
+    });
 
     test('rozmiar strony przycięty do 100 jak w REST', () async {
       h = Harness(

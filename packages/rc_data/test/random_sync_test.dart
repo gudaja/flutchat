@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math';
 
 import 'package:rc_core/rc_core.dart';
@@ -13,14 +14,23 @@ import 'support/harness.dart';
 /// stanowi serwera: oś pokoju bez luk, każdy wątek po otwarciu i doczytaniu równy odpowiedziom
 /// na serwerze, a każda zapisana wiadomość równa wersji z serwera. Gdy na końcu połączenie trwa, nie jest zrywane: wtedy pokój, którego
 /// obserwacja ruszyła późno, musi się uzupełnić bez pomocy ponownego połączenia.
+///
+/// Zakres ziaren: zmienna środowiskowa `RC_SEEDS`, np. `RC_SEEDS=1-3000` (domyślnie `1-200`).
 void main() {
-  for (var seed = 1; seed <= 200; seed++) {
+  final (first, last) = _seedRange(Platform.environment['RC_SEEDS'] ?? '1-200');
+  for (var seed = first; seed <= last; seed++) {
     test(
       'ziarno $seed: po uzupełnieniu baza równa serwerowi',
       () => _Scenario(seed).run(),
       timeout: const Timeout(Duration(minutes: 3)),
     );
   }
+}
+
+(int, int) _seedRange(String spec) {
+  final parts = spec.split('-');
+  final first = int.parse(parts.first.trim());
+  return (first, parts.length > 1 ? int.parse(parts[1].trim()) : first);
 }
 
 const _rooms = ['a', 'b'];

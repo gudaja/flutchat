@@ -110,12 +110,15 @@ final class ComposerState {
   /// Treść, która zostanie wysłana: bez białych znaków na początku i końcu.
   String get trimmed => text.trim();
 
-  bool get isTooLong => trimmed.length > maxLength;
+  /// Serwer liczy całą treść, razem z linkami cytatów (edycja ich nie dokleja).
+  bool get isTooLong =>
+      (isEditing ? trimmed : quoteText(quotes, trimmed)).length > maxLength;
 
+  /// Jak [ComposerCubit.submit]: sam cytat wystarczy tylko dla nowej wiadomości.
   bool get canSubmit =>
       block == null &&
       !saving &&
-      (trimmed.isNotEmpty || quotes.isNotEmpty) &&
+      (trimmed.isNotEmpty || (quotes.isNotEmpty && !isEditing)) &&
       !isTooLong;
 
   ComposerState copyWith({
@@ -266,7 +269,10 @@ class ComposerCubit extends Cubit<ComposerState> {
   Future<ComposerResult> _send(String text) async {
     final typed = state.text;
     final quotes = state.quotes;
-    emit(state.copyWith(text: '', quotes: const []));
+    // „Pokaż też na kanale” dotyczy jednej odpowiedzi, jak w Rocket.Chat przy domyślnej
+    // preferencji `alsoSendThreadToChannel`.
+    final showInChannel = _threadId != null && state.showInChannel;
+    emit(state.copyWith(text: '', quotes: const [], showInChannel: false));
     _drafts.write(_draft, '');
     _setTyping(false);
     try {
@@ -274,14 +280,20 @@ class ComposerCubit extends Cubit<ComposerState> {
         _rid,
         quoteText(quotes, text),
         threadId: _threadId,
-        showInChannel: _threadId != null && state.showInChannel,
+        showInChannel: showInChannel,
       );
       return ComposerResult.sent;
     } on RcException catch (error) {
       debugPrint('Wysyłka: ${error.runtimeType}');
       // Tekst wraca do pola, jeśli użytkownik w tym czasie nie zaczął nowego.
       if (!isClosed && state.text.isEmpty && !state.isEditing) {
-        emit(state.copyWith(text: typed, quotes: quotes));
+        emit(
+          state.copyWith(
+            text: typed,
+            quotes: quotes,
+            showInChannel: showInChannel,
+          ),
+        );
         _drafts.write(_draft, typed);
       }
       return ComposerResult.failed;
