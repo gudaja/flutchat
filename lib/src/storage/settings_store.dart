@@ -20,6 +20,9 @@ final class AppSettings {
     this.lastServer,
     this.lastAccount,
     this.fontScale = 1,
+    this.accountOrder = const [],
+    this.mutedAccounts = const {},
+    this.serverThemes = const {},
   });
 
   final AppThemeMode themeMode;
@@ -34,18 +37,38 @@ final class AppSettings {
   /// Klucz konta (`Session.accountKey`) ostatnio używanego konta.
   final String? lastAccount;
 
+  /// Kolejność kont na pasku serwerów (klucze kont).
+  final List<String> accountOrder;
+
+  /// Konta z wyciszonymi powiadomieniami (klucze kont).
+  final Set<String> mutedAccounts;
+
+  /// Motyw wybrany dla serwera (THM-04): klucz to [serverThemeKey] adresu serwera.
+  final Map<String, AppThemeMode> serverThemes;
+
+  /// Motyw ekranu dla serwera [baseUrl]: wybrany dla niego albo globalny.
+  AppThemeMode themeFor(Uri? baseUrl) =>
+      (baseUrl == null ? null : serverThemes[serverThemeKey(baseUrl)]) ??
+      themeMode;
+
   AppSettings copyWith({
     AppThemeMode? themeMode,
     String? Function()? languageCode,
     Uri? Function()? lastServer,
     String? Function()? lastAccount,
     double? fontScale,
+    List<String>? accountOrder,
+    Set<String>? mutedAccounts,
+    Map<String, AppThemeMode>? serverThemes,
   }) => AppSettings(
     themeMode: themeMode ?? this.themeMode,
     languageCode: languageCode == null ? this.languageCode : languageCode(),
     lastServer: lastServer == null ? this.lastServer : lastServer(),
     lastAccount: lastAccount == null ? this.lastAccount : lastAccount(),
     fontScale: fontScale ?? this.fontScale,
+    accountOrder: accountOrder ?? this.accountOrder,
+    mutedAccounts: mutedAccounts ?? this.mutedAccounts,
+    serverThemes: serverThemes ?? this.serverThemes,
   );
 
   @override
@@ -55,16 +78,34 @@ final class AppSettings {
       other.languageCode == languageCode &&
       other.lastServer == lastServer &&
       other.lastAccount == lastAccount &&
-      other.fontScale == fontScale;
+      other.fontScale == fontScale &&
+      listEquals(other.accountOrder, accountOrder) &&
+      setEquals(other.mutedAccounts, mutedAccounts) &&
+      mapEquals(other.serverThemes, serverThemes);
 
   @override
-  int get hashCode =>
-      Object.hash(themeMode, languageCode, lastServer, lastAccount, fontScale);
+  int get hashCode => Object.hash(
+    themeMode,
+    languageCode,
+    lastServer,
+    lastAccount,
+    fontScale,
+    Object.hashAll(accountOrder),
+    Object.hashAllUnordered(mutedAccounts),
+    Object.hashAllUnordered(serverThemes.entries.map((e) => (e.key, e.value))),
+  );
 
   @override
   String toString() =>
       'AppSettings($themeMode, $languageCode, $lastServer, $lastAccount, '
-      '$fontScale)';
+      '$fontScale, order: ${accountOrder.length}, muted: ${mutedAccounts.length}, '
+      'serverThemes: $serverThemes)';
+}
+
+/// Klucz serwera dla motywu (WYG-24): adres bez końcowego `/`.
+String serverThemeKey(Uri baseUrl) {
+  final text = baseUrl.toString();
+  return text.endsWith('/') ? text.substring(0, text.length - 1) : text;
 }
 
 /// Ustawienia w `shared_preferences`.
@@ -80,6 +121,10 @@ final class SettingsStore {
   static const _accountKey = 'ostatnie_konto';
   static const _fontScaleKey = 'rozmiar_czcionki';
   static const _appearanceSyncKey = 'wyglad_z_serwerem.';
+  static const _orderKey = 'kolejnosc_kont';
+  static const _mutedKey = 'wyciszone_konta';
+  static const _serverThemesKey = 'motywy_serwerow';
+  static const _lastLocationKey = 'ostatni_adres.';
 
   final SharedPreferences _prefs;
 
@@ -100,7 +145,22 @@ final class SettingsStore {
         final double scale => clampFontScale(scale),
         _ => 1,
       },
+      accountOrder: _strings(_orderKey),
+      mutedAccounts: _strings(_mutedKey).toSet(),
+      serverThemes: {
+        for (final entry in _strings(_serverThemesKey))
+          if (_serverTheme(entry) case (final key, final mode)) key: mode,
+      },
     );
+  }
+
+  /// Wpis `<tryb> <adres>`; adres jest na końcu, bo może zawierać dowolne znaki.
+  static (String, AppThemeMode)? _serverTheme(String entry) {
+    final space = entry.indexOf(' ');
+    if (space <= 0) return null;
+    final mode = AppThemeMode.values.asNameMap()[entry.substring(0, space)];
+    final key = entry.substring(space + 1);
+    return mode == null || key.isEmpty ? null : (key, mode);
   }
 
   Future<void> write(AppSettings settings) async {
@@ -110,8 +170,24 @@ final class SettingsStore {
       _set(_serverKey, settings.lastServer?.toString()),
       _set(_accountKey, settings.lastAccount),
       _prefs.setDouble(_fontScaleKey, settings.fontScale),
+      _setList(_orderKey, settings.accountOrder),
+      _setList(_mutedKey, settings.mutedAccounts.toList()..sort()),
+      _setList(
+        _serverThemesKey,
+        [
+          for (final MapEntry(:key, :value) in settings.serverThemes.entries)
+            '${value.name} $key',
+        ]..sort(),
+      ),
     ]);
   }
+
+  /// Ostatni adres w aplikacji konta [accountKey] (powrót po przełączeniu konta).
+  String? lastLocation(String accountKey) =>
+      _string('$_lastLocationKey$accountKey');
+
+  Future<void> setLastLocation(String accountKey, String? location) =>
+      _set('$_lastLocationKey$accountKey', location);
 
   /// Stan synchronizacji wyglądu konta z serwerem (JSON, `AppearanceSync`).
   String? appearanceSync(String accountKey) =>
@@ -125,6 +201,17 @@ final class SettingsStore {
     final String value => value,
     _ => null,
   };
+
+  List<String> _strings(String key) => switch (_prefs.get(key)) {
+    final List<Object?> values => [
+      for (final value in values)
+        if (value is String) value,
+    ],
+    _ => const [],
+  };
+
+  Future<bool> _setList(String key, List<String> values) =>
+      values.isEmpty ? _prefs.remove(key) : _prefs.setStringList(key, values);
 
   Future<bool> _set(String key, String? value) =>
       value == null ? _prefs.remove(key) : _prefs.setString(key, value);

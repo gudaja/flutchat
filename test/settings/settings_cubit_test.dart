@@ -42,4 +42,22 @@ void main() {
 
     expect(cubit.state.languageCode, isNull);
   });
+
+  test('konta: kolejność, wyciszenie, motyw serwera i zapomnienie', () async {
+    final cubit = SettingsCubit(store);
+    final server = Uri.parse('https://chat.example.com');
+
+    await cubit.rememberAccountOrder(['b', 'a']);
+    await cubit.setAccountMuted('a', muted: true);
+    await cubit.setServerTheme(server, AppThemeMode.light);
+    expect(cubit.state.themeFor(server), AppThemeMode.light);
+    expect(store.read().mutedAccounts, {'a'});
+
+    await cubit.setServerTheme(server, null);
+    expect(cubit.state.themeFor(server), AppThemeMode.dark, reason: 'globalny');
+    await cubit.forgetAccount('a');
+    expect(cubit.state.accountOrder, ['b']);
+    expect(cubit.state.mutedAccounts, isEmpty);
+    expect(store.read(), cubit.state);
+  });
 }

@@ -1,4 +1,5 @@
 import 'package:flutchat/src/session/session_cubit.dart';
+import 'package:rc_core/rc_core.dart';
 
 /// Ścieżki aplikacji.
 abstract final class Routes {
@@ -47,6 +48,9 @@ abstract final class Routes {
   /// Wiadomość, do której przejść w pokoju albo wątku (`?msg=` jak w oryginale).
   static const messageParam = 'msg';
 
+  /// Konto adresu przy kilku kontach ([accountRouteId]); przy jednym koncie go nie ma.
+  static const accountParam = 'konto';
+
   static String room(String rid) => '/pokoj/${Uri.encodeComponent(rid)}';
 
   /// [location] (pokój albo pokój z panelem) z przejściem do wiadomości [messageId].
@@ -60,14 +64,99 @@ abstract final class Routes {
   ].join('/');
 }
 
+/// Identyfikator konta w adresie: `<userId>@<host>[:port][ścieżka]`. Bez tokenu i bez schematu,
+/// stały mimo zmiany nazwy użytkownika; rozróżnia dwa konta na jednym serwerze.
+String accountRouteId(Session session) {
+  final url = session.baseUrl;
+  final authority = url.hasPort ? '${url.host}:${url.port}' : url.host;
+  final path = url.path.endsWith('/')
+      ? url.path.substring(0, url.path.length - 1)
+      : url.path;
+  return '${session.userId}@$authority$path';
+}
+
+/// [location] z kontem [routeId] w parametrze [Routes.accountParam] (null: bez parametru).
+String withAccount(String location, String? routeId) {
+  final uri = Uri.parse(location);
+  final query = {...uri.queryParameters}..remove(Routes.accountParam);
+  if (routeId != null) query[Routes.accountParam] = routeId;
+  return Uri(
+    path: uri.path,
+    queryParameters: query.isEmpty ? null : query,
+  ).toString();
+}
+
+/// Ekran konta (w powłoce z listą pokoi): przy kilku kontach jego adres wskazuje konto.
+bool isAccountPath(String path) =>
+    path == Routes.rooms ||
+    path == Routes.directory ||
+    path == Routes.roomNotFound ||
+    path.startsWith('/pokoj/') ||
+    path.startsWith('/konto/');
+
+/// Decyzja o koncie adresu: przejść na inny adres i (albo) przełączyć konto.
+typedef AccountRoute = ({String? redirect, String? activate});
+
+/// Konto wskazane adresem przy zalogowaniu (KS-06).
+///
+/// - Przy kilku kontach ekran konta bez parametru dostaje parametr aktywnego konta (stare
+///   linki i `context.go` z ekranów działają dalej).
+/// - Parametr innego konta z listy przełącza na nie ((`activate`)); konto i adres
+///   zmieniają się w jednym przejściu.
+/// - Parametr konta, którego już nie ma (wylogowane), prowadzi do ostatniego adresu
+///   aktywnego konta ([lastLocation]) albo do listy pokoi: adres poprzedniego konta nie
+///   trafia do następnego.
+/// - Przy jednym koncie parametru nie ma: adresy są takie jak przed KS-06.
+AccountRoute accountRoute({
+  required SessionState state,
+  required Uri location,
+  String? Function(String accountKey)? lastLocation,
+}) {
+  const stay = (redirect: null, activate: null);
+  final path = location.path;
+  if (_entryPaths.contains(path) || path == Routes.invite) return stay;
+  final param = location.queryParameters[Routes.accountParam];
+  final active = state.entry(state.activeKey ?? '');
+  if (active == null) return stay;
+  final target = param == null
+      ? null
+      : state.accounts
+            .where((e) => accountRouteId(e.session) == param)
+            .firstOrNull;
+  String home() => lastLocation?.call(active.key) ?? Routes.rooms;
+  if (!state.multiple) {
+    if (param == null) return stay;
+    // Jedno konto: parametr znika; adres innego (wylogowanego) konta prowadzi do własnego.
+    final base = target == null ? home() : location.toString();
+    return (redirect: withAccount(base, null), activate: null);
+  }
+  final activeId = accountRouteId(active.session);
+  if (target == null) {
+    if (param != null) {
+      return (redirect: withAccount(home(), activeId), activate: null);
+    }
+    if (!isAccountPath(path)) return stay;
+    return (
+      redirect: withAccount(location.toString(), activeId),
+      activate: null,
+    );
+  }
+  if (target.key == active.key) return stay;
+  return (redirect: null, activate: target.key);
+}
+
 /// Przekierowanie zależne od sesji i wybranego serwera. Null: zostań.
 ///
 /// Przed wejściem na konto adres docelowy jest zapamiętywany w parametrze [Routes.nextParam],
 /// więc link do pokoju działa także po przywróceniu sesji albo zalogowaniu.
+///
+/// Przy dodawaniu kolejnego konta ([adding]) ekrany wyboru serwera i logowania działają jak
+/// bez konta, choć aktywne konto jest zalogowane.
 String? sessionRedirect({
   required SessionStatus status,
   required bool serverReady,
   required Uri location,
+  bool adding = false,
 }) {
   final path = location.path;
   // Po wylogowaniu bieżący pokój należy do poprzedniego konta: następne nie powinno do niego
@@ -80,6 +169,9 @@ String? sessionRedirect({
     case SessionStatus.restoring:
       return path == Routes.start ? null : _with(Routes.start, next);
     case SessionStatus.loggedIn:
+      if (adding && path != Routes.start && _entryPaths.contains(path)) {
+        return _entryRedirect(path, serverReady: serverReady, next: null);
+      }
       if (_entryPaths.contains(path)) return next ?? Routes.rooms;
       return null;
     case SessionStatus.loggedOut:
@@ -92,12 +184,22 @@ String? sessionRedirect({
           Uri.tryParse(next)?.path == Routes.invite) {
         return next;
       }
-      if (path == Routes.register || path == Routes.passwordReset) {
-        return serverReady ? null : _with(Routes.server, next);
-      }
-      final target = serverReady ? Routes.login : Routes.server;
-      return path == target ? null : _with(target, next);
+      return _entryRedirect(path, serverReady: serverReady, next: next);
   }
+}
+
+/// Ekrany wejścia: rejestracja i reset hasła wymagają serwera; poza nimi logowanie albo wybór
+/// serwera.
+String? _entryRedirect(
+  String path, {
+  required bool serverReady,
+  required String? next,
+}) {
+  if (path == Routes.register || path == Routes.passwordReset) {
+    return serverReady ? null : _with(Routes.server, next);
+  }
+  final target = serverReady ? Routes.login : Routes.server;
+  return path == target ? null : _with(target, next);
 }
 
 const _entryPaths = {
