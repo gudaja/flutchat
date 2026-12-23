@@ -237,10 +237,23 @@ void main() {
       ),
     );
 
-    final text = jsonEncode([for (final b in await export(a)) b.toJson()]);
+    final batches = await export(a);
+    final text = jsonEncode([for (final b in batches) b.toJson()]);
     expect(text, contains('tajny.pdf'));
     expect(text, isNot(contains('klucz-pliku')));
-    expect(text, isNot(contains('"encryption"')));
     expect(text, isNot(contains(testSession().authToken)));
+
+    // Po przywróceniu plik dalej jest szyfrowany, tylko bez klucza: aplikacja pokaże, że
+    // jest niedostępny, zamiast brać szyfrogram z serwera za zwykły plik.
+    final b = profile(server: a.server);
+    await b.connect();
+    // Przed uzgodnieniem: atrapa serwera podaje klucz jawnie.
+    for (final batch in batches) {
+      await b.account.archive.restoreBatch(batch);
+    }
+    final restored = (await b.local(m.id))!.attachments.single;
+    expect(restored.title, 'tajny.pdf');
+    expect(restored.encryption, isNotNull);
+    expect(restored.encryption, isNot(contains('key')));
   });
 }

@@ -233,7 +233,8 @@ class SyncedMessageArchive implements MessageArchive {
   }
 
   /// Wiersz do eksportu: bez kluczy plików szyfrowanych (`encryption` w załącznikach
-  /// odszyfrowanej wiadomości, także ostatniej wiadomości pokoju).
+  /// odszyfrowanej wiadomości, także ostatniej wiadomości pokoju). Puste `encryption`
+  /// zostaje: plik jest szyfrowany, więc bez klucza jest niedostępny, a nie zwykłym plikiem.
   static Json _exported(MessageRow row) {
     final json = row.toJson();
     if (row.e2e == null) return json;
@@ -251,7 +252,7 @@ class SyncedMessageArchive implements MessageArchive {
     Object? strip(Object? value) => switch (value) {
       final Map<String, Object?> map => {
         for (final MapEntry(:key, :value) in map.entries)
-          if (key != 'encryption') key: strip(value),
+          key: key == 'encryption' ? const <String, Object?>{} : strip(value),
       },
       final List<Object?> list => [for (final item in list) strip(item)],
       _ => value,
