@@ -269,14 +269,11 @@ void main() {
     await tester.tap(find.text('Kanały'));
     await tester.pumpAndSettle();
     expect(tile('general'), findsNothing);
-    // Przycisk ze stanem rozwinięcia, a w nim osobny nagłówek.
+    // Nagłówek, a w nim przycisk z nazwą grupy i stanem rozwinięcia.
     expect(
       tester.getSemantics(find.text('Kanały')),
-      matchesSemantics(label: 'Kanały', isHeader: true),
-    );
-    expect(
-      tester.getSemantics(find.text('Kanały')).parent,
       matchesSemantics(
+        label: 'Kanały',
         isButton: true,
         hasExpandedState: true,
         hasTapAction: true,
@@ -285,6 +282,10 @@ void main() {
         hasEnabledState: true,
         isEnabled: true,
       ),
+    );
+    expect(
+      tester.getSemantics(find.text('Kanały')).parent,
+      matchesSemantics(isHeader: true),
     );
 
     await tester.tap(find.text('Kanały'));

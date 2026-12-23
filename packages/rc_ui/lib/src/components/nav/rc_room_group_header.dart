@@ -10,8 +10,9 @@ import 'package:rc_ui/src/theme/rc_typography.dart';
 /// Nagłówek grupy listy pokoi (`.rcx-sidebar-collapse-group__bar`), np.
 /// „Kanały”, z opcjonalnym zwijaniem.
 ///
-/// Zawsze w palecie nawigacji. Z [onToggle] nagłówek leży w przycisku ze
-/// strzałką i stanem rozwinięcia dla czytnika ekranu; bez niego to sam tekst.
+/// Zawsze w palecie nawigacji. Z [onToggle] nagłówek zawiera przycisk ze
+/// strzałką, nazwą grupy i stanem rozwinięcia dla czytnika ekranu (wzorzec
+/// akordeonu z WAI-ARIA); bez niego to sam tekst.
 class RcRoomGroupHeader extends StatelessWidget {
   const RcRoomGroupHeader({
     required this.title,
@@ -29,25 +30,39 @@ class RcRoomGroupHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final toggle = onToggle;
-    // Przycisk ze stanem rozwinięcia, a w nim osobny nagłówek: węzeł z obiema rolami
-    // przeglądarka dostaje jako sam nagłówek, bez przycisku i stanu.
+    // Nagłówek, a w nim przycisk ze stanem rozwinięcia, który bierze nazwę z tekstu.
+    // Węzeł z obiema rolami przeglądarka dostaje jako sam nagłówek, bez przycisku
+    // i stanu; przycisk z osobnym nagłówkiem w środku nie ma nazwy (AT-SPI).
     return RcNavScope(
       child: toggle == null
           ? Builder(
-              builder: (context) =>
-                  _visual(context, const RcInteraction(enabled: false)),
+              builder: (context) => _visual(
+                context,
+                const RcInteraction(enabled: false),
+                heading: true,
+              ),
             )
-          : RcTapTarget(
-              onTap: toggle,
-              focusNode: focusNode,
-              expandHitArea: false,
-              builder: (context, state) =>
-                  Semantics(expanded: expanded, child: _visual(context, state)),
+          : Semantics(
+              container: true,
+              header: true,
+              child: RcTapTarget(
+                onTap: toggle,
+                focusNode: focusNode,
+                expandHitArea: false,
+                builder: (context, state) => Semantics(
+                  expanded: expanded,
+                  child: _visual(context, state, heading: false),
+                ),
+              ),
             ),
     );
   }
 
-  Widget _visual(BuildContext context, RcInteraction state) {
+  Widget _visual(
+    BuildContext context,
+    RcInteraction state, {
+    required bool heading,
+  }) {
     final nav = RcNavTheme.of(context);
     final m = RcMetrics.of(context);
     final color = nav.colors.fontHint;
@@ -70,8 +85,8 @@ class RcRoomGroupHeader extends StatelessWidget {
           children: [
             Flexible(
               child: Semantics(
-                container: true,
-                header: true,
+                container: heading,
+                header: heading,
                 child: Text(
                   title,
                   maxLines: 1,
