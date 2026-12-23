@@ -39,6 +39,14 @@ abstract final class RoomPermissionIds {
   static const createChannel = 'create-c';
   static const createGroup = 'create-p';
 
+  /// Zmiana typu kanału w zespole (w zakresie głównego pokoju zespołu).
+  static const createTeamChannel = 'create-team-channel';
+  static const createTeamGroup = 'create-team-group';
+
+  /// Usunięcie kanału z zespołu (w zakresie głównego pokoju zespołu).
+  static const deleteTeamChannel = 'delete-team-channel';
+  static const deleteTeamGroup = 'delete-team-group';
+
   /// Opuszczenie kanału i grupy (admin, user, bot, anonymous, app).
   static const leaveChannel = 'leave-c';
   static const leaveGroup = 'leave-p';
@@ -124,6 +132,14 @@ final class RoomAdminRules {
   bool get _isGroupLike =>
       _type == RoomType.channel || _type == RoomType.privateGroup;
 
+  /// Pokój zespołu inny niż jego główny pokój.
+  bool get _inTeam => _room?.teamId != null && _room?.teamMain != true;
+
+  /// Uprawnienie z samych ról globalnych: zakres innego pokoju (np. głównego pokoju zespołu),
+  /// którego ról w pokoju nie znamy. Może zabraniać tego, na co serwer by pozwolił.
+  bool _hasGlobally(String permission) =>
+      permissions.has(permission, userRoles: me.roles);
+
   bool has(String permission) => permissions.has(
     permission,
     userRoles: me.roles,
@@ -169,15 +185,23 @@ final class RoomAdminRules {
       !(_room?.broadcast ?? false) &&
       has(RoomPermissionIds.setReactWhenReadOnly);
 
-  /// Zmiana kanał ↔ grupa: `edit-room` i prawo tworzenia pokoju docelowego typu.
-  bool get canChangeType =>
-      canEdit &&
-      _room?.teamMain != true &&
-      has(
-        _type == RoomType.channel
-            ? RoomPermissionIds.createGroup
-            : RoomPermissionIds.createChannel,
+  /// Zmiana kanał ↔ grupa: `edit-room` i prawo tworzenia pokoju docelowego typu, jak w
+  /// `saveRoomSettings` serwera. Główny pokój zespołu też (serwer zmienia typ zespołu). Kanał
+  /// w zespole: `create-team-channel` / `create-team-group` w zakresie głównego pokoju zespołu.
+  bool get canChangeType {
+    if (!canEdit) return false;
+    final toGroup = _type == RoomType.channel;
+    if (_inTeam) {
+      return _hasGlobally(
+        toGroup
+            ? RoomPermissionIds.createTeamGroup
+            : RoomPermissionIds.createTeamChannel,
       );
+    }
+    return has(
+      toGroup ? RoomPermissionIds.createGroup : RoomPermissionIds.createChannel,
+    );
+  }
 
   /// Hasło dołączenia: tylko kanał (do grupy dołącza się z zaproszenia).
   bool get canSetJoinCode => canEdit && _type == RoomType.channel;
@@ -190,13 +214,24 @@ final class RoomAdminRules {
             : RoomPermissionIds.archiveRoom,
       );
 
-  bool get canDelete =>
-      _isGroupLike &&
-      has(
-        _type == RoomType.channel
-            ? RoomPermissionIds.deleteChannel
-            : RoomPermissionIds.deleteGroup,
-      );
+  /// Usunięcie (`rooms.delete`): `delete-c` / `delete-p`; kanał w zespole także
+  /// `delete-team-channel` / `delete-team-group` w zakresie głównego pokoju zespołu. Główny
+  /// pokój zespołu nie: serwer odmawia (`error-cannot-delete-team-channel`), to `teams.delete`.
+  bool get canDelete {
+    if (!_isGroupLike || _room?.teamMain == true) return false;
+    final channel = _type == RoomType.channel;
+    if (_inTeam &&
+        !_hasGlobally(
+          channel
+              ? RoomPermissionIds.deleteTeamChannel
+              : RoomPermissionIds.deleteTeamGroup,
+        )) {
+      return false;
+    }
+    return has(
+      channel ? RoomPermissionIds.deleteChannel : RoomPermissionIds.deleteGroup,
+    );
+  }
 
   // --- Członkowie ---
 
