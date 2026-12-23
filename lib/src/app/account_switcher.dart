@@ -12,11 +12,7 @@ import 'package:go_router/go_router.dart';
 /// Samo przełączenie robi przekierowanie routera (`accountRoute`): adres z parametrem konta
 /// zmienia aktywne konto w tym samym przejściu, w którym zmienia się ekran.
 class AccountSwitcher {
-  AccountSwitcher({
-    required this._session,
-    required this._server,
-    this._store,
-  });
+  AccountSwitcher({required this._session, required this._server, this._store});
 
   final SessionCubit _session;
   final ServerCubit _server;
