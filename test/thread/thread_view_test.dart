@@ -93,6 +93,19 @@ void main() {
     expect(find.byType(RcComposer), findsNWidgets(2));
   });
 
+  testWidgets('separator dnia nad wiadomością początkową, jak w oryginale', (
+    tester,
+  ) async {
+    await pump(tester);
+    final divider = inBar(find.byType(RcDayDivider));
+    expect(divider, findsOneWidget);
+    final top = tester.getRect(divider).top;
+    expect(
+      top,
+      lessThan(tester.getRect(inBar(find.text('Początek wątku')).last).top),
+    );
+  });
+
   testWidgets('odpowiedź na żywo', (tester) async {
     await pump(tester);
     deps.threadData.setSnapshot(

@@ -405,13 +405,25 @@ class _ThreadTimelineState extends State<_ThreadTimeline> {
     final highlighted = context.select<JumpCubit, String?>(
       (c) => c.state.threadId == _thread.threadId ? c.state.highlighted : null,
     );
-    final items = state.items;
+    final parent = state.parent;
+    final parentDay = parent == null
+        ? null
+        : DaySeparator(
+            CalendarDay.of(RoomScope.of(context).toLocal(parent.ts)),
+          );
+    // Dzień jest nad wiadomością początkową, jak w oryginale: ten sam nad pierwszą
+    // odpowiedzią byłby powtórką.
+    final items =
+        state.history == HistoryStatus.complete &&
+            parentDay != null &&
+            state.items.lastOrNull == parentDay
+        ? state.items.sublist(0, state.items.length - 1)
+        : state.items;
     final found = _anchor == null
         ? -1
         : items.indexWhere((item) => item.key == _anchor);
     // Bez kotwicy wszystko jest w części od dołu: nowa odpowiedź dopisuje się na dole.
     final anchor = found < 0 ? 0 : found;
-    final parent = state.parent;
     final m = RcMetrics.of(context);
     final list = NotificationListener<ScrollNotification>(
       onNotification: (notification) {
@@ -441,6 +453,7 @@ class _ThreadTimelineState extends State<_ThreadTimeline> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 // Bez podsumowania wątku pod wiadomością początkową: wątek jest otwarty.
+                if (parentDay != null) _entry(parentDay, key: 'rodzic-dzień'),
                 if (parent != null)
                   _entry(
                     MessageItem(parent.copyWith(threadCount: 0)),
