@@ -795,7 +795,10 @@ class DioRestApi implements RcRestApi {
     if (joinCode != null && joinCode.isNotEmpty) 'joinCode': joinCode,
   });
 
-  /// Temat, broadcast i szyfrowanie idą w `extraData` (serwer: `createRoom`).
+  /// Temat, broadcast i szyfrowanie idą w `extraData` (serwer: `createRoom`). Grupa dostaje
+  /// `encrypted` zawsze: przy `E2E_Enabled_Default_PrivateRooms` serwer szyfruje grupę bez
+  /// tego pola, a przy `E2E_Force_Encryption_For_Private_Rooms` odrzuca jawne false
+  /// (`error-encrypted-private-rooms-enforced`) zamiast utworzyć inną grupę niż w formularzu.
   @override
   Future<Room> createRoom(CreateRoomRequest request) async {
     final endpoint = request.private ? 'groups.create' : 'channels.create';
@@ -806,7 +809,7 @@ class DioRestApi implements RcRestApi {
       'readOnly': request.readOnly || request.broadcast,
       'extraData': {
         if (request.broadcast) 'broadcast': true,
-        if (request.encrypted) 'encrypted': true,
+        if (request.private) 'encrypted': request.encrypted,
         if (topic != null && topic.isNotEmpty) 'topic': topic,
       },
     });

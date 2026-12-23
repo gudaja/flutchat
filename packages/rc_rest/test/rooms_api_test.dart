@@ -176,10 +176,12 @@ void main() {
           topic: ' ',
         ),
       );
+      // `encrypted: false` jawnie: przy E2E_Enabled_Default_PrivateRooms serwer bez tego
+      // szyfruje grupę (`encrypted ?? true`), choć formularz mówi „bez szyfrowania”.
       expect(only('groups.create').body, {
         'name': 'g',
         'readOnly': true,
-        'extraData': {'broadcast': true},
+        'extraData': {'broadcast': true, 'encrypted': false},
       });
       expect(room.type, RoomType.privateGroup);
       expect(room.broadcast, isTrue);
