@@ -118,7 +118,8 @@ final class EphemeralItem extends TimelineItem {
 }
 
 /// Oś [items] (od najnowszej) z wiadomościami [ephemeral] wplecionymi według czasu: każda
-/// zaraz za najnowszą wiadomością nie nowszą od niej, więc w dniu tej wiadomości.
+/// zaraz za najnowszą wiadomością (także efemeryczną) nie nowszą od niej, więc w dniu tej
+/// wiadomości. Wiadomość tuż nad efemeryczną zaczyna nową grupę z nagłówkiem autora.
 List<TimelineItem> withEphemeral(
   List<TimelineItem> items,
   List<Message> ephemeral,
@@ -129,12 +130,21 @@ List<TimelineItem> withEphemeral(
     final found = result.indexWhere(
       (item) => switch (item) {
         MessageItem(message: final m) ||
-        SystemMessageItem(message: final m) => !m.ts.isAfter(message.ts),
+        SystemMessageItem(message: final m) ||
+        EphemeralItem(message: final m) => !m.ts.isAfter(message.ts),
         _ => false,
       },
     );
     final at = found < 0 ? result.length : found;
     result.insert(at, EphemeralItem(message));
+    if (at > 0) {
+      if (result[at - 1] case MessageItem(
+        message: final newer,
+        continuation: true,
+      )) {
+        result[at - 1] = MessageItem(newer);
+      }
+    }
   }
   return List.unmodifiable(result);
 }

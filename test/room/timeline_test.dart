@@ -289,6 +289,21 @@ void main() {
       );
     });
 
+    test('kolejne efemeryczne po kolei także pod nowszą wiadomością', () {
+      // Druga odpowiedź przyszła po pierwszej, a w pokoju jest już nowsza wiadomość.
+      expect(
+        merged(
+          [message('a'), message('b', after: minute * 3)],
+          [
+            message('e1', after: minute),
+            message('e2', after: minute * 2),
+          ],
+        ),
+        // Bez nagłówka „b” wyglądałaby na ciąg dalszy wiadomości rocket.cat.
+        ['b', 'E:e2', 'E:e1', 'a', 'D 2026-12-22'],
+      );
+    });
+
     test('bez efemerycznych ta sama lista; klucz osobny od wiadomości', () {
       final items = buildTimeline([message('a')], toLocal: utc);
       expect(identical(withEphemeral(items, const []), items), isTrue);
