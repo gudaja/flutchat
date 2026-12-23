@@ -153,7 +153,8 @@ final class VoiceRecorderState {
 /// przerywa i usuwa. Limit czasu kończy nagrywanie samo, limit rozmiaru z serwera też
 /// (z zapasem), a za duży albo za krótki wynik jest odrzucany.
 ///
-/// Zamknięcie cubitu (wyjście z pokoju) przerywa nagrywanie i usuwa plik. Przejście aplikacji
+/// Zamknięcie cubitu (wyjście z pokoju) przerywa nagrywanie, usuwa plik i zwalnia silnik
+/// ([VoiceRecorderEngine.dispose]: cubit jest jego właścicielem). Przejście aplikacji
 /// w tło ([onAppLifecycle]) kończy nagrywanie, a wynik czeka na powrót (jak przy limicie).
 class VoiceRecorderCubit extends Cubit<VoiceRecorderState> {
   VoiceRecorderCubit(
@@ -417,6 +418,13 @@ class VoiceRecorderCubit extends Cubit<VoiceRecorderState> {
       await _engine.cancel();
     } else {
       await _stopListening();
+    }
+    // Cubit jest właścicielem silnika (tworzy się go razem z cubitem): zwalniamy nagrywarkę
+    // wtyczki i mikrofon. Błąd zwalniania nie może zatrzymać zamknięcia.
+    try {
+      await _engine.dispose();
+    } on Object {
+      // Nic więcej do zrobienia: zamykamy ekran.
     }
     return super.close();
   }

@@ -65,6 +65,11 @@ class FakeVoiceEngine implements VoiceRecorderEngine {
   @override
   Stream<void> get interruptions => interruptController.stream;
 
+  bool disposed = false;
+
   @override
-  Future<void> dispose() async {}
+  Future<void> dispose() async {
+    disposed = true;
+    recording = false;
+  }
 }

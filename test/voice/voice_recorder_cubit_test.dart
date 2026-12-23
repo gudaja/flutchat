@@ -265,6 +265,20 @@ void main() {
     });
   });
 
+  test(
+    'zamknięcie zwalnia nagrywarkę (dispose), także bez nagrywania',
+    () async {
+      // Silnik tworzy się razem z cubitem (`VoiceRecorderCubit(RecordVoiceEngine())`), więc
+      // nikt inny go nie zwolni; bez tego `AudioRecorder` wtyczki zostaje po każdym pokoju.
+      final c = VoiceRecorderCubit(engine, clock: () => now);
+      await c.start();
+      await c.cancel();
+      expect(engine.disposed, isFalse);
+      await c.close();
+      expect(engine.disposed, isTrue);
+    },
+  );
+
   test('odrzucenie gotowego nagrania', () async {
     final c = cubit();
     await c.start();
