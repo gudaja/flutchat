@@ -30,6 +30,10 @@ abstract final class _Icons {
   }
 }
 
+/// Ikona rodzaju pliku z typu MIME albo rozszerzenia nazwy.
+IconData fileTypeIcon(String? mimeType, String name) =>
+    _Icons.of(mimeType, name);
+
 /// Rozmiar pliku jak w oryginale (podstawa 1024), z liczbą w formacie języka.
 String fileSizeText(String locale, int bytes) {
   const units = ['B', 'KB', 'MB', 'GB', 'TB'];

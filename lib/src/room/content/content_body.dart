@@ -78,6 +78,7 @@ class _ContentBodyState extends State<ContentBody> {
       codeHighlighter: highlighting
           ? CodeHighlighting.highlight
           : rcPlainCodeHighlighter,
+      highlight: env.highlight,
     );
   }
 

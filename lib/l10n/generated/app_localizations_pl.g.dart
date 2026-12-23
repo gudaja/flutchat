@@ -861,6 +861,177 @@ class AppLocalizationsPl extends AppLocalizations {
   String get messageMenuOpenFailed => 'Nie udało się otworzyć rozmowy.';
 
   @override
+  String get messageMenuForward => 'Przekaż';
+
+  @override
+  String get messageMenuStartDiscussion => 'Rozpocznij dyskusję';
+
+  @override
+  String get threadAlsoSendToChannel => 'Wyślij też na kanał';
+
+  @override
+  String get threadUnavailable =>
+      'Wiadomość, od której zaczął się wątek, została usunięta albo nie masz do niej dostępu.';
+
+  @override
+  String get threadLoadFailed => 'Nie udało się wczytać wątku.';
+
+  @override
+  String get threadFollowFailed => 'Nie udało się zmienić obserwowania wątku.';
+
+  @override
+  String get messageListJumpTo => 'Przejdź do wiadomości';
+
+  @override
+  String get messageListNotFound => 'Nie znaleziono wiadomości.';
+
+  @override
+  String get messageListJumpFailed => 'Nie udało się przejść do wiadomości.';
+
+  @override
+  String get messageListLoadFailed => 'Nie udało się wczytać listy.';
+
+  @override
+  String get messageListSearch => 'Szukaj';
+
+  @override
+  String get messageListSearchClear => 'Wyczyść wyszukiwanie';
+
+  @override
+  String get messageListSearchHint =>
+      'Możesz też szukać wyrażeniem regularnym, np. /^tekst\$/i';
+
+  @override
+  String messageListFilter(String value) {
+    return 'Filtr: $value';
+  }
+
+  @override
+  String get messageListEmptyPinned => 'Nie ma przypiętych wiadomości.';
+
+  @override
+  String get messageListEmptyStarred => 'Nie ma wiadomości z gwiazdką.';
+
+  @override
+  String get messageListEmptyMentions => 'Nie ma wzmianek o tobie.';
+
+  @override
+  String get messageListEmptySearch => 'Brak wyników.';
+
+  @override
+  String get messageListEmptyThreads => 'Nie ma wątków.';
+
+  @override
+  String get messageListEmptyDiscussions => 'Nie ma dyskusji.';
+
+  @override
+  String get messageListEmptyFiles => 'Nie ma plików.';
+
+  @override
+  String get messageListThreadsAll => 'Wszystkie';
+
+  @override
+  String get messageListThreadsFollowing => 'Obserwowane';
+
+  @override
+  String get messageListThreadsUnread => 'Nieprzeczytane';
+
+  @override
+  String get messageListThreadUnread => 'Nieprzeczytane odpowiedzi';
+
+  @override
+  String get messageListThreadMention => 'Nieprzeczytana wzmianka';
+
+  @override
+  String get messageListFilesAll => 'Wszystkie';
+
+  @override
+  String get messageListFilesImages => 'Obrazy';
+
+  @override
+  String get messageListFilesVideos => 'Filmy';
+
+  @override
+  String get messageListFilesAudios => 'Nagrania';
+
+  @override
+  String get messageListFilesTexts => 'Teksty';
+
+  @override
+  String get messageListFilesDocuments => 'Dokumenty';
+
+  @override
+  String get discussionNew => 'Nowa dyskusja';
+
+  @override
+  String get discussionCreateTitle => 'Utwórz dyskusję';
+
+  @override
+  String get discussionParent => 'Pokój nadrzędny';
+
+  @override
+  String discussionParentLink(String name) {
+    return 'Pokój nadrzędny: $name';
+  }
+
+  @override
+  String get discussionName => 'Nazwa';
+
+  @override
+  String get discussionMembers => 'Członkowie';
+
+  @override
+  String get discussionMembersHint => 'Wpisz nazwę osoby';
+
+  @override
+  String get discussionMessage => 'Wiadomość';
+
+  @override
+  String get discussionMessageHint =>
+      'Dyskusja zwykle zaczyna się od pytania, np. „Jak dodać zdjęcie?”';
+
+  @override
+  String discussionFromMessage(String text) {
+    return 'Z wiadomości: $text';
+  }
+
+  @override
+  String discussionRemoveMember(String name) {
+    return 'Usuń: $name';
+  }
+
+  @override
+  String get discussionCreate => 'Utwórz';
+
+  @override
+  String get discussionCreateFailed => 'Nie udało się utworzyć dyskusji.';
+
+  @override
+  String get forwardTitle => 'Przekaż wiadomość';
+
+  @override
+  String get forwardTo => 'Osoba albo pokój';
+
+  @override
+  String get forwardToHint => 'Wpisz nazwę osoby albo pokoju';
+
+  @override
+  String forwardRemove(String name) {
+    return 'Usuń: $name';
+  }
+
+  @override
+  String get forwardSend => 'Przekaż';
+
+  @override
+  String get forwardSent => 'Wiadomość przekazana.';
+
+  @override
+  String forwardFailed(String names) {
+    return 'Nie udało się przekazać wiadomości do: $names.';
+  }
+
+  @override
   String get messageBodyCopyCode => 'Kopiuj kod';
 
   @override

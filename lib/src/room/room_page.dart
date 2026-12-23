@@ -6,6 +6,7 @@ import 'package:flutchat/src/app/failures.dart';
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/app/layout.dart';
 import 'package:flutchat/src/app/routes.dart';
+import 'package:flutchat/src/message_lists/jump_cubit.dart';
 import 'package:flutchat/src/message_lists/message_links.dart';
 import 'package:flutchat/src/room/clock.dart';
 import 'package:flutchat/src/room/composer_bar.dart';
@@ -39,6 +40,7 @@ import 'package:url_launcher/url_launcher.dart';
 /// `rid`). Otwarty panel jest w adresie ([panel], [panelParam]); panel niedostępny
 /// w pokoju albo bez treści się nie pokazuje. [clock] i [toLocal] są do testów;
 /// [onOpenThread] zastępuje otwieranie wątku w panelu (bez obu nie ma akcji wątku).
+/// [jumpTo] (`?msg=` w adresie) przechodzi do wiadomości i znika z adresu.
 class RoomPage extends StatelessWidget {
   const RoomPage({
     required this.rid,
@@ -48,10 +50,14 @@ class RoomPage extends StatelessWidget {
     this.clock = const SystemRoomClock(),
     this.toLocal = deviceLocalTime,
     this.onOpenThread,
+    this.jumpTo,
     super.key,
   });
 
   final String rid;
+
+  /// Id wiadomości, do której przejść.
+  final String? jumpTo;
 
   /// Id otwartego panelu ([RoomPanel.id]) i jego parametr z adresu.
   final String? panel;
@@ -80,6 +86,7 @@ class RoomPage extends StatelessWidget {
       clock: clock,
       toLocal: toLocal,
       onOpenThread: onOpenThread,
+      jumpTo: jumpTo,
     );
   }
 }
@@ -94,6 +101,7 @@ class _RoomScreen extends StatefulWidget {
     required this.clock,
     required this.toLocal,
     required this.onOpenThread,
+    required this.jumpTo,
     super.key,
   });
 
@@ -105,6 +113,7 @@ class _RoomScreen extends StatefulWidget {
   final RoomClock clock;
   final LocalTime toLocal;
   final void Function(String messageId)? onOpenThread;
+  final String? jumpTo;
 
   @override
   State<_RoomScreen> createState() => _RoomScreenState();
@@ -113,6 +122,8 @@ class _RoomScreen extends StatefulWidget {
 class _RoomScreenState extends State<_RoomScreen> {
   late RoomCubit _room;
   late ComposerCubit _composer;
+  late JumpCubit _jump;
+  StreamSubscription<JumpState>? _jumps;
   StreamSubscription<RoomActionFailure>? _failures;
   late final StreamSubscription<ServerSettings> _settingsChanges;
   ServerSettings _settings = const ServerSettings({});
@@ -159,11 +170,57 @@ class _RoomScreenState extends State<_RoomScreen> {
     super.initState();
     _open();
     _settingsChanges = _account.data.watchSettings().listen(
-      (settings) => setState(() => _settings = settings),
+      (settings) {
+        setState(() => _settings = settings);
+        _jump.rebuild();
+      },
       // Bez ustawień zostają domyślne.
       onError: (Object _) {},
     );
     FocusManager.instance.addListener(_onFocusChange);
+    _startJump();
+  }
+
+  @override
+  void didUpdateWidget(_RoomScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.jumpTo != oldWidget.jumpTo) _startJump();
+  }
+
+  /// Przejście do wiadomości z adresu; potem adres bez niej, więc kolejne przejście do tej
+  /// samej wiadomości znów zadziała.
+  void _startJump() {
+    final id = widget.jumpTo;
+    if (id == null) return;
+    unawaited(_jump.jump(id));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && widget.jumpTo == id) context.go(_location);
+    });
+  }
+
+  /// Bieżący adres ekranu bez przejścia do wiadomości.
+  String get _location => switch (widget.panel) {
+    final panel? => Routes.roomPanel(widget.rid, panel, widget.panelParam),
+    null => Routes.room(widget.rid),
+  };
+
+  void _onJump(JumpState jump) {
+    if (!mounted) return;
+    final l10n = context.l10n;
+    switch (jump.status) {
+      case JumpStatus.inThread:
+        final thread = jump.threadId!;
+        if (widget.panel != RoomPanelIds.thread ||
+            widget.panelParam != thread) {
+          _openPanel(RoomPanelIds.thread, param: thread);
+        }
+      case JumpStatus.notFound:
+        _notify(l10n.messageListNotFound);
+      case JumpStatus.failed:
+        _notify(l10n.messageListJumpFailed);
+      default:
+        break;
+    }
   }
 
   @override
@@ -196,6 +253,19 @@ class _RoomScreenState extends State<_RoomScreen> {
       drafts: account.drafts,
     );
     _failures = _room.failures.listen(_onFailure);
+    _jump = JumpCubit(
+      operations: account.operations,
+      rid: widget.rid,
+      clock: widget.clock,
+      build: (messages) => buildTimeline(
+        messages,
+        groupingPeriod: _settings.messageGroupingPeriod,
+        toLocal: widget.toLocal,
+        hiddenSystemTypes: hiddenSystemTypes(_settings),
+      ),
+      onWindow: _room.showWindow,
+    );
+    _jumps = _jump.stream.listen(_onJump);
   }
 
   /// Najpierw pole (kończy „pisze…”), potem pokój, który zamyka pokój w repozytorium.
@@ -203,6 +273,8 @@ class _RoomScreenState extends State<_RoomScreen> {
     final room = _room;
     final composer = _composer;
     unawaited(_failures?.cancel());
+    unawaited(_jumps?.cancel());
+    unawaited(_jump.close());
     unawaited(composer.close().whenComplete(room.close));
   }
 
@@ -342,6 +414,9 @@ class _RoomScreenState extends State<_RoomScreen> {
   Future<void> _openLink(String url, String? label) async {
     final uri = Uri.tryParse(url);
     if (uri == null || !isClickableUrl(url)) return;
+    if (_scopeData().links.parse(url) case final link?) {
+      if (await _openMessageLink(link) || !mounted) return;
+    }
     if (misleadingLinkHost(url, label) case final host?) {
       final l10n = context.l10n;
       final open = await showRcModal<bool>(
@@ -368,6 +443,33 @@ class _RoomScreenState extends State<_RoomScreen> {
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
+  /// Link do wiadomości (permalink, cytat): przejście do niej w pokoju z mojej listy, a gdy
+  /// pokoju po nazwie nie ma na liście, w pokoju wiadomości z serwera. Fałsz: nieznana.
+  Future<bool> _openMessageLink(MessageLink link) async {
+    final rooms = context.read<RoomListCubit>().state.rooms;
+    var rid = rooms
+        .where(
+          (e) => e.rid == link.roomName || e.subscription.name == link.roomName,
+        )
+        .firstOrNull
+        ?.rid;
+    if (rid == null) {
+      try {
+        rid = (await _account.operations.findMessage(link.messageId))?.rid;
+      } on RcException catch (error) {
+        debugPrint('Wiadomość z linku: ${error.runtimeType}');
+      }
+    }
+    if (rid == null || !mounted) return false;
+    context.go(
+      Routes.withMessage(
+        rid == widget.rid ? _location : Routes.room(rid),
+        link.messageId,
+      ),
+    );
+    return true;
+  }
+
   Future<void> _openDirect(String username) async {
     if (username == _account.session.me.username) return;
     try {
@@ -392,7 +494,7 @@ class _RoomScreenState extends State<_RoomScreen> {
     if (entry != null) context.go(Routes.room(entry.rid));
   }
 
-  Message? _message(String id) => _room.state.items
+  Message? _message(String id) => [..._room.state.items, ..._jump.state.items]
       .whereType<MessageItem>()
       .map((item) => item.message)
       .where((message) => message.id == id)
@@ -443,6 +545,7 @@ class _RoomScreenState extends State<_RoomScreen> {
       providers: [
         BlocProvider.value(value: _room),
         BlocProvider.value(value: _composer),
+        BlocProvider.value(value: _jump),
       ],
       child: RoomScope(
         data: _scopeData(),

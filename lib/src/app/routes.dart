@@ -17,7 +17,14 @@ abstract final class Routes {
   /// Parametr z adresem, do którego wrócić po wejściu na konto.
   static const nextParam = 'dalej';
 
+  /// Wiadomość, do której przejść w pokoju albo wątku (`?msg=` jak w oryginale).
+  static const messageParam = 'msg';
+
   static String room(String rid) => '/pokoj/${Uri.encodeComponent(rid)}';
+
+  /// [location] (pokój albo pokój z panelem) z przejściem do wiadomości [messageId].
+  static String withMessage(String location, String messageId) =>
+      '$location?$messageParam=${Uri.encodeQueryComponent(messageId)}';
 
   static String roomPanel(String rid, String panel, [String? param]) => [
     room(rid),

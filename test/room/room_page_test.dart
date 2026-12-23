@@ -607,12 +607,13 @@ void main() {
         'Przypnij',
         'Dodaj gwiazdkę',
         'Usuń',
+        'Odpowiedz w wątku',
+        'Przekaż',
       ]) {
         expect(find.text(label), findsOneWidget, reason: label);
       }
       expect(find.text('Zgłoś'), findsNothing);
       expect(find.text('Oznacz jako nieprzeczytane'), findsNothing);
-      expect(find.text('Odpowiedz w wątku'), findsNothing);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
 

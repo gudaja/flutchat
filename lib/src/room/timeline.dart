@@ -225,3 +225,10 @@ List<TimelineItem> buildTimeline(
   }
   return items.reversed.toList(growable: false);
 }
+
+/// Typy wiadomości systemowych ukryte ustawieniem serwera `Hide_System_Messages`.
+Set<String> hiddenSystemTypes(ServerSettings settings) =>
+    switch (settings.values['Hide_System_Messages']) {
+      final List<Object?> types => {...types.whereType<String>()},
+      _ => const {},
+    };

@@ -2,6 +2,8 @@ import 'package:flutchat/src/app/failures.dart';
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/emoji/emoji_catalog.dart';
+import 'package:flutchat/src/message_lists/discussion_dialog.dart';
+import 'package:flutchat/src/message_lists/forward_dialog.dart';
 import 'package:flutchat/src/message_lists/message_links.dart';
 import 'package:flutchat/src/room/composer/emoji_picker.dart';
 import 'package:flutchat/src/room/composer_cubit.dart';
@@ -30,6 +32,8 @@ const _quickReactions = 6;
 enum _Action {
   edit,
   quote,
+  forward,
+  discussion,
   copyLink,
   copyText,
   replyInThread,
@@ -105,7 +109,7 @@ Future<void> toggleReaction(
 ) async {
   final shortcode = code.startsWith(':') ? code : ':$code:';
   scope.account.emoji.markUsed(shortcode);
-  await scope.room.toggleReaction(messageId, shortcode);
+  await scope.target.toggleReaction(messageId, shortcode);
 }
 
 /// Lista szybkich reakcji (przycisk „Dodaj reakcję” na pasku akcji) z „Inną reakcją”,
@@ -159,8 +163,8 @@ List<RcMessageAction> messageToolbarActions(
   Message message,
 ) {
   final l10n = context.l10n;
-  final rules = scope.room.state.rules;
-  final actions = scope.room.actionsFor(message);
+  final rules = scope.target.rules;
+  final actions = scope.target.actionsFor(message);
   final thread = scope.onOpenThread;
   return [
     if (actions.contains(MessageAction.react))
@@ -186,7 +190,7 @@ List<RcMessageAction> messageToolbarActions(
 }
 
 void _quote(RoomScopeData scope, Message message) {
-  final room = scope.room.state.entry?.room;
+  final room = scope.target.rules.entry?.room;
   if (room == null) return;
   scope.composer.addQuote(scope.links.permalink(room, message));
   scope.focusComposer();
@@ -202,8 +206,8 @@ Future<void> showMessageMenu(
   PointerDeviceKind? pointerKind,
 }) async {
   final l10n = context.l10n;
-  final rules = scope.room.state.rules;
-  final actions = scope.room.actionsFor(message);
+  final rules = scope.target.rules;
+  final actions = scope.target.actionsFor(message);
   final room = rules.entry?.room;
   final regular = !message.isSystem && message.delivery == DeliveryStatus.sent;
   final starred = _starredByMe(scope, message);
@@ -232,6 +236,12 @@ Future<void> showMessageMenu(
             l10n.messageTileReplyInThread,
             RcIcons.thread,
           ),
+        if (rules.canStartDiscussionFrom(message))
+          item(
+            _Action.discussion,
+            l10n.messageMenuStartDiscussion,
+            RcIcons.discussion,
+          ),
         // Pokój rozgłoszeniowy: odpowiedź tylko prywatna, z cytatem (MSG-22).
         if (room != null &&
             room.broadcast &&
@@ -247,6 +257,8 @@ Future<void> showMessageMenu(
     ),
     RcMenuSection(
       items: [
+        if (room != null && rules.canQuote(message))
+          item(_Action.forward, l10n.messageMenuForward, RcIcons.share),
         if (room != null && rules.canQuote(message))
           item(_Action.copyLink, l10n.messageMenuCopyLink, RcIcons.link),
         if (message.text.isNotEmpty)
@@ -306,7 +318,7 @@ Future<void> _run(
   final l10n = context.l10n;
   final operations = scope.account.operations;
   final id = message.id;
-  final room = scope.room.state.entry?.room;
+  final room = scope.target.rules.entry?.room;
 
   /// Operacja serwera z komunikatem błędu: co się nie udało i dlaczego.
   Future<bool> attempt(String failed, Future<void> Function() run) async {
@@ -329,6 +341,20 @@ Future<void> _run(
       if (scope.composer.startEditing(message)) scope.focusComposer();
     case _Action.quote:
       _quote(scope, message);
+    case _Action.forward:
+      if (room == null) return;
+      await showForwardDialog(
+        context,
+        account: scope.account,
+        permalink: scope.links.permalink(room, message),
+      );
+    case _Action.discussion:
+      await showCreateDiscussion(
+        context,
+        account: scope.account,
+        parentRid: message.rid,
+        message: message,
+      );
     case _Action.copyLink:
       if (room == null) return;
       await Clipboard.setData(
@@ -361,12 +387,12 @@ Future<void> _run(
       );
       if (done && context.mounted) context.go(Routes.rooms);
     case _Action.retry:
-      await scope.room.retry(id);
+      await scope.target.retry(id);
     case _Action.discard:
-      await scope.room.discard(id);
+      await scope.target.discard(id);
     case _Action.delete:
       if (await _confirmDelete(context) && context.mounted) {
-        await scope.room.delete(id);
+        await scope.target.delete(id);
       }
     case _Action.report:
       final reason = await _askReportReason(context);

@@ -218,6 +218,37 @@ void main() {
       );
     });
 
+    testWidgets('highlight: trafienia bez względu na wielkość liter', (
+      tester,
+    ) async {
+      final theme = RcThemes.light();
+      await _pump(
+        tester,
+        para(const [
+          MdText('Ala ma KOTA i kota, '),
+          MdBold([MdText('kot')]),
+          MdText(' a.b'),
+        ]),
+        options: const RcMessageBodyOptions(
+          labels: testLabels,
+          highlight: ' kot ',
+        ),
+        theme: theme,
+      );
+      final marked = theme.colors.statusBackgroundWarning;
+      expect(_span(tester, 'KOT').style!.backgroundColor, marked);
+      expect(_span(tester, 'kot').style!.backgroundColor, marked);
+      expect(_span(tester, 'Ala ma ').style!.backgroundColor, isNull);
+      // Kropka w szukanym tekście to zwykły znak, nie dowolny.
+      await _pump(
+        tester,
+        para(const [MdText('a.b axb')]),
+        options: const RcMessageBodyOptions(labels: testLabels, highlight: '.'),
+      );
+      expect(_span(tester, '.').style!.backgroundColor, isNotNull);
+      expect(_span(tester, 'b axb').style!.backgroundColor, isNull);
+    });
+
     testWidgets('kolor: próbka w kolorze z treści i zapis szesnastkowy', (
       tester,
     ) async {

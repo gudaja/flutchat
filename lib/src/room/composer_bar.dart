@@ -15,6 +15,7 @@ import 'package:flutchat/src/room/text/room_texts.dart';
 import 'package:flutchat/src/room/timeline.dart';
 import 'package:flutchat/src/session/account.dart';
 import 'package:flutchat/src/session/session_cubit.dart';
+import 'package:flutchat/src/thread/thread_cubit.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -36,6 +37,7 @@ class ComposerBar extends StatelessWidget {
     this.mediaPicker = const PlatformMediaPicker(),
     this.controller,
     this.acceptsDrops = true,
+    this.thread,
     super.key,
   });
 
@@ -52,6 +54,10 @@ class ComposerBar extends StatelessWidget {
   /// przez [controller]: dwa cele naraz otworzyłyby dwa okna wysyłki.
   final bool acceptsDrops;
 
+  /// Wątek, do którego pisze pole ([ComposerCubit] wątku): pliki idą do wątku, a „pisze…”
+  /// i podpowiedzi autorów są z wątku.
+  final ThreadCubit? thread;
+
   @override
   Widget build(BuildContext context) {
     final composer = context.select<ComposerCubit, ComposerCubit>((c) => c);
@@ -61,9 +67,10 @@ class ComposerBar extends StatelessWidget {
         context.select<SessionCubit, Account?>((c) => c.state.account)!;
     return _ComposerBarBody(
       // Rekord porównywany po polach: nowy stan tylko przy innym pokoju lub koncie.
-      key: ValueKey((composer, room, account)),
+      key: ValueKey((composer, room, account, thread)),
       composer: composer,
       room: room,
+      thread: thread,
       account: account,
       mediaPicker: mediaPicker,
       controller: controller,
@@ -98,11 +105,13 @@ class _ComposerBarBody extends StatefulWidget {
     required this.mediaPicker,
     required this.controller,
     required this.acceptsDrops,
+    required this.thread,
     super.key,
   });
 
   final ComposerCubit composer;
   final RoomCubit room;
+  final ThreadCubit? thread;
   final Account account;
   final MediaPicker mediaPicker;
   final ComposerBarController? controller;
@@ -143,14 +152,14 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
 
   Map<String, TextSelection> get _cursorMap => _cursors[_account.drafts] ??= {};
 
-  String get _draftKey => draftKey(_room.rid, _room.threadId);
+  String get _draftKey => draftKey(_room.rid, widget.thread?.threadId);
 
   bool get _isDirect => _room.state.entry?.type == RoomType.direct;
 
   UploadsCubit _newUploads(bool direct) => UploadsCubit(
     _account.media.uploads,
     _room.rid,
-    threadId: _room.threadId,
+    threadId: widget.thread?.threadId,
     direct: direct,
   );
 
@@ -227,7 +236,7 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
   List<UserRef> _recentAuthors() {
     final seen = <String>{};
     return [
-      for (final item in _room.state.items)
+      for (final item in widget.thread?.state.items ?? _room.state.items)
         if (item case MessageItem(:final message)
             when seen.add(message.author.id))
           message.author,
@@ -455,12 +464,20 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
                   ),
                 ),
               ),
-              BlocSelector<RoomCubit, RoomState, List<String>>(
-                bloc: _room,
-                selector: (state) => state.typing,
-                builder: (context, names) =>
-                    RcTypingIndicator(text: typingText(l10n, names)),
-              ),
+              if (widget.thread case final thread?)
+                BlocSelector<ThreadCubit, ThreadState, List<String>>(
+                  bloc: thread,
+                  selector: (state) => state.typing,
+                  builder: (context, names) =>
+                      RcTypingIndicator(text: typingText(l10n, names)),
+                )
+              else
+                BlocSelector<RoomCubit, RoomState, List<String>>(
+                  bloc: _room,
+                  selector: (state) => state.typing,
+                  builder: (context, names) =>
+                      RcTypingIndicator(text: typingText(l10n, names)),
+                ),
             ],
           ),
         ),

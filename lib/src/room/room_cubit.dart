@@ -4,7 +4,7 @@ import 'package:flutchat/src/app/failures.dart';
 import 'package:flutchat/src/permissions/permissions.dart';
 import 'package:flutchat/src/permissions/room_rules.dart';
 import 'package:flutchat/src/room/clock.dart';
-import 'package:flutchat/src/room/composer_cubit.dart';
+import 'package:flutchat/src/room/message_host.dart';
 import 'package:flutchat/src/room/presence_registry.dart';
 import 'package:flutchat/src/room/timeline.dart';
 import 'package:flutter/foundation.dart';
@@ -187,7 +187,7 @@ typedef RoomVisibility = ({bool onTop, bool appActive, bool atBottom});
 /// doczytywanie historii, oznaczanie jako przeczytany i operacje na wiadomościach.
 ///
 /// Otwiera pokój w repozytorium przy utworzeniu i zamyka przy [close].
-class RoomCubit extends Cubit<RoomState> implements ComposerTarget {
+class RoomCubit extends Cubit<RoomState> implements MessageHost {
   RoomCubit({
     required AccountRepository account,
     required RcRealtime realtime,
@@ -231,6 +231,9 @@ class RoomCubit extends Cubit<RoomState> implements ComposerTarget {
 
   @override
   String? get threadId => null;
+
+  @override
+  RoomRules get rules => state.rules;
 
   @override
   WriteBlock? get writeBlock => state.writeBlock;
@@ -405,17 +408,11 @@ class RoomCubit extends Cubit<RoomState> implements ComposerTarget {
             lastSeen: _unreadBoundary,
           ),
           toLocal: _toLocal,
-          hiddenSystemTypes: _hiddenSystemTypes(_settings),
+          hiddenSystemTypes: hiddenSystemTypes(_settings),
         ),
       ),
     );
   }
-
-  static Set<String> _hiddenSystemTypes(ServerSettings settings) =>
-      switch (settings.values['Hide_System_Messages']) {
-        final List<Object?> types => {...types.whereType<String>()},
-        _ => const {},
-      };
 
   /// Ustala granicę nieprzeczytanych, gdy pokój ma nieprzeczytane, a użytkownik akurat nie
   /// czyta. Wiadomości, które przychodzą, gdy jest na dole osi, nie dostają separatora.
@@ -587,8 +584,15 @@ class RoomCubit extends Cubit<RoomState> implements ComposerTarget {
 
   // --- Operacje na wiadomościach ------------------------------------------------
 
+  /// Wiadomości okna skoku poza osią: menu i reakcje działają też na nich.
+  List<Message> _window = const [];
+
+  /// Wiadomości pokazane w oknie skoku do wiadomości (`MessageWindow`), poza osią.
+  void showWindow(List<Message> messages) => _window = messages;
+
   Message? _message(String id) =>
-      _messages.where((message) => message.id == id).firstOrNull;
+      _messages.where((message) => message.id == id).firstOrNull ??
+      _window.where((message) => message.id == id).firstOrNull;
 
   /// Operacje dostępne teraz dla [message] (czas z zegara cubitu).
   @override
@@ -616,12 +620,14 @@ class RoomCubit extends Cubit<RoomState> implements ComposerTarget {
     return null;
   }
 
+  @override
   Future<bool> retry(String messageId) => _act(
     MessageAction.retry,
     messageId,
     () => _account.messages.retry(messageId),
   );
 
+  @override
   Future<bool> discard(String messageId) => _act(
     MessageAction.discard,
     messageId,
@@ -629,12 +635,14 @@ class RoomCubit extends Cubit<RoomState> implements ComposerTarget {
   );
 
   /// Usuwa wiadomość z serwera (nieudaną wysyłkę: z urządzenia).
+  @override
   Future<bool> delete(String messageId) => _act(
     MessageAction.delete,
     messageId,
     () => _account.messages.delete(messageId),
   );
 
+  @override
   Future<bool> toggleReaction(String messageId, String emoji) => _act(
     MessageAction.react,
     messageId,

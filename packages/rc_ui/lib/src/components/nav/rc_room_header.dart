@@ -20,6 +20,7 @@ class RcRoomHeader extends StatelessWidget {
     this.presence,
     this.presenceLabel,
     this.topic,
+    this.parent,
     this.actions = const [],
     super.key,
   });
@@ -43,6 +44,10 @@ class RcRoomHeader extends StatelessWidget {
 
   /// Temat pokoju obok nazwy.
   final String? topic;
+
+  /// Link do pokoju nadrzędnego dyskusji (`ParentRoom`), zwykle `RcTag`, między nazwą
+  /// a tematem.
+  final Widget? parent;
 
   /// Zwykle `RcIconButton`.
   final List<Widget> actions;
@@ -102,6 +107,10 @@ class RcRoomHeader extends StatelessWidget {
                           ),
                         ),
                       ),
+                      if (parent case final parent?) ...[
+                        SizedBox(width: m.spacing(8)),
+                        Flexible(child: parent),
+                      ],
                       if (topicText.isNotEmpty) ...[
                         SizedBox(width: m.spacing(8)),
                         Flexible(

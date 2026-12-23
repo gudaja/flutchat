@@ -15,6 +15,7 @@ final class Account {
     required this.data,
     required this.threads,
     required this.operations,
+    required this.roomOperations,
     required this._emojiStore,
     required this._openMedia,
     this.permissionsCache,
@@ -33,6 +34,9 @@ final class Account {
 
   /// Przypinanie, gwiazdki, zgłoszenia, dyskusje i skok do wiadomości.
   final MessageOperations operations;
+
+  /// Pokoje poza listą wiadomości: informacje, członkowie, pliki, ustawienia.
+  final RoomOperations roomOperations;
 
   /// Role uprawnień zapamiętane w bazie konta, dla `PermissionsCubit`. Null, gdy konto ich
   /// nie przechowuje (np. w testach).

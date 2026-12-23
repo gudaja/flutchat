@@ -950,6 +950,23 @@ class FakeServer implements RcRestApi {
     return discussion;
   });
 
+  @override
+  Future<DiscussionPage> discussions(
+    String rid, {
+    String? text,
+    int count = 25,
+    int offset = 0,
+  }) => _call('discussions', rid, () {
+    final all = [
+      for (final room in roomStore.values)
+        if (room.parentRoomId == rid) room,
+    ];
+    return (
+      discussions: all.skip(offset).take(count).toList(),
+      total: all.length,
+    );
+  });
+
   // --- Pokoje, członkowie i preferencje (zadanie f4-pokoje) ---
 
   /// Członkowie pokoi (`rid` → id użytkownika → role) i znani użytkownicy.

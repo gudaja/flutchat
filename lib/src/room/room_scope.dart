@@ -2,6 +2,7 @@ import 'package:flutchat/src/message_lists/message_links.dart';
 import 'package:flutchat/src/room/clock.dart';
 import 'package:flutchat/src/room/composer_cubit.dart';
 import 'package:flutchat/src/room/content/message_parts.dart';
+import 'package:flutchat/src/room/message_host.dart';
 import 'package:flutchat/src/room/room_cubit.dart';
 import 'package:flutchat/src/room/text/date_texts.dart';
 import 'package:flutchat/src/session/account.dart';
@@ -26,6 +27,7 @@ final class RoomScopeData {
     required this.focusComposer,
     required this.quickReactions,
     this.onOpenThread,
+    this.host,
   });
 
   final Account account;
@@ -48,6 +50,35 @@ final class RoomScopeData {
 
   /// Wątek wiadomości o danym id (odpowiedź w wątku); null chowa akcje wątku.
   final void Function(String messageId)? onOpenThread;
+
+  /// Gdzie są wiadomości kafelków; null: pokój ([room]).
+  final MessageHost? host;
+
+  /// Pokój albo wątek, na którego wiadomościach działają kafelki i menu.
+  MessageHost get target => host ?? room;
+
+  /// Ten sam pokój dla wiadomości wątku: operacje idą do [thread], a pole to [composer]
+  /// wątku. Bez odpowiedzi w wątku (już w nim jesteśmy).
+  RoomScopeData forThread({
+    required MessageHost thread,
+    required ComposerCubit composer,
+    required MessagePartsActions partsActions,
+    required VoidCallback focusComposer,
+    required void Function(String messageId) quickReactions,
+  }) => RoomScopeData(
+    account: account,
+    room: room,
+    composer: composer,
+    links: links,
+    formats: formats,
+    useRealName: useRealName,
+    clock: clock,
+    toLocal: toLocal,
+    partsActions: partsActions,
+    focusComposer: focusComposer,
+    quickReactions: quickReactions,
+    host: thread,
+  );
 
   String get myId => account.session.userId;
 }

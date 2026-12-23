@@ -5,6 +5,7 @@ import 'package:flutchat/src/permissions/permissions.dart';
 import 'package:flutchat/src/permissions/room_rules.dart';
 import 'package:flutchat/src/room/clock.dart';
 import 'package:flutchat/src/room/composer_cubit.dart';
+import 'package:flutchat/src/room/message_host.dart';
 import 'package:flutchat/src/room/room_cubit.dart';
 import 'package:flutchat/src/room/timeline.dart';
 import 'package:flutter/foundation.dart';
@@ -147,7 +148,7 @@ final class ThreadState {
 /// Otwiera wątek w [ThreadRepository] przy utworzeniu i zamyka przy [close]. Jest
 /// [ComposerTarget]: pole wiadomości wątku to zwykły [ComposerCubit] z tym cubitem (osobny
 /// szkic na wątek, odpowiedzi z `tmid`, opcja „pokaż też na kanale”).
-class ThreadCubit extends Cubit<ThreadState> implements ComposerTarget {
+class ThreadCubit extends Cubit<ThreadState> implements MessageHost {
   ThreadCubit({
     required AccountRepository account,
     required ThreadRepository threads,
@@ -190,6 +191,9 @@ class ThreadCubit extends Cubit<ThreadState> implements ComposerTarget {
 
   @override
   String get threadId => _threadId;
+
+  @override
+  RoomRules get rules => state.rules;
 
   /// Najkrótszy odstęp między kolejnymi oznaczeniami wątku jako przeczytanego.
   final Duration markReadInterval;
@@ -491,24 +495,28 @@ class ThreadCubit extends Cubit<ThreadState> implements ComposerTarget {
     return null;
   }
 
+  @override
   Future<bool> retry(String messageId) => _act(
     MessageAction.retry,
     messageId,
     () => _account.messages.retry(messageId),
   );
 
+  @override
   Future<bool> discard(String messageId) => _act(
     MessageAction.discard,
     messageId,
     () => _account.messages.discard(messageId),
   );
 
+  @override
   Future<bool> delete(String messageId) => _act(
     MessageAction.delete,
     messageId,
     () => _account.messages.delete(messageId),
   );
 
+  @override
   Future<bool> toggleReaction(String messageId, String emoji) => _act(
     MessageAction.react,
     messageId,
