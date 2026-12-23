@@ -840,6 +840,14 @@ class AppLocalizationsPl extends AppLocalizations {
   String get notificationHiddenContent => 'Nowa wiadomość';
 
   @override
+  String notificationInvite(String inviter) {
+    return '$inviter zaprasza do rozmowy';
+  }
+
+  @override
+  String get notificationInviteHidden => 'Nowe zaproszenie do rozmowy';
+
+  @override
   String get notificationReply => 'Odpowiedz';
 
   @override

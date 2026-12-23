@@ -1529,6 +1529,18 @@ abstract class AppLocalizations {
   /// **'Nowa wiadomość'**
   String get notificationHiddenContent;
 
+  /// No description provided for @notificationInvite.
+  ///
+  /// In pl, this message translates to:
+  /// **'{inviter} zaprasza do rozmowy'**
+  String notificationInvite(String inviter);
+
+  /// No description provided for @notificationInviteHidden.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nowe zaproszenie do rozmowy'**
+  String get notificationInviteHidden;
+
   /// No description provided for @notificationReply.
   ///
   /// In pl, this message translates to:

@@ -274,6 +274,9 @@
   "statusSaveFailed": "Nie udało się zmienić statusu.",
 
   "notificationHiddenContent": "Nowa wiadomość",
+  "notificationInvite": "{inviter} zaprasza do rozmowy",
+  "@notificationInvite": {"placeholders": {"inviter": {"type": "String"}}},
+  "notificationInviteHidden": "Nowe zaproszenie do rozmowy",
   "notificationReply": "Odpowiedz",
   "notificationReplyPlaceholder": "Napisz odpowiedź…",
   "notificationOpen": "Otwórz",

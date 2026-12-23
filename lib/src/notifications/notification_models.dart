@@ -21,6 +21,7 @@ final class IncomingNotification {
     this.mentionsMe,
     this.roomType,
     this.audioNotificationValue,
+    this.invitation = false,
   });
 
   /// [ownUsername] pozwala rozpoznać wzmiankę w treści bez pobierania wiadomości.
@@ -65,6 +66,10 @@ final class IncomingNotification {
 
   /// Wzmianka o mnie, `@all` albo `@here`; null: nie wiadomo.
   final bool? mentionsMe;
+
+  /// Powiadomienie o nowym zaproszeniu do pokoju (RL-15), złożone przez klienta: nie
+  /// zawiera treści pokoju, więc nie jest pomijane jak wiadomości z zaproszonego pokoju.
+  final bool invitation;
 
   /// Typ pokoju od serwera; null: nie podał.
   final RoomType? roomType;
@@ -113,7 +118,8 @@ final class IncomingNotification {
       other.showInChannel == showInChannel &&
       other.mentionsMe == mentionsMe &&
       other.roomType == roomType &&
-      other.audioNotificationValue == audioNotificationValue;
+      other.audioNotificationValue == audioNotificationValue &&
+      other.invitation == invitation;
 
   @override
   int get hashCode => Object.hash(
@@ -128,6 +134,7 @@ final class IncomingNotification {
     mentionsMe,
     roomType,
     audioNotificationValue,
+    invitation,
   );
 
   @override

@@ -274,6 +274,9 @@
   "statusSaveFailed": "Could not change the status.",
 
   "notificationHiddenContent": "New message",
+  "notificationInvite": "{inviter} invited you to a conversation",
+  "@notificationInvite": {"placeholders": {"inviter": {"type": "String"}}},
+  "notificationInviteHidden": "New invitation to a conversation",
   "notificationReply": "Reply",
   "notificationReplyPlaceholder": "Write a reply…",
   "notificationOpen": "Open",

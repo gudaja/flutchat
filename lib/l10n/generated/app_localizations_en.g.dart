@@ -827,6 +827,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notificationHiddenContent => 'New message';
 
   @override
+  String notificationInvite(String inviter) {
+    return '$inviter invited you to a conversation';
+  }
+
+  @override
+  String get notificationInviteHidden => 'New invitation to a conversation';
+
+  @override
   String get notificationReply => 'Reply';
 
   @override

@@ -98,4 +98,7 @@ NotificationTexts notificationTexts(AppLocalizations l10n) => NotificationTexts(
   statusBusy: l10n.roomsPresenceBusy,
   statusOffline: l10n.roomsPresenceOffline,
   trayUnread: l10n.notificationTrayUnread,
+  invitation: (inviter) => inviter == null
+      ? l10n.notificationInviteHidden
+      : l10n.notificationInvite(inviter),
 );

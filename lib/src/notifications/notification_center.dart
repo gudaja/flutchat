@@ -115,6 +115,9 @@ class NotificationCenter {
   /// Wiadomość, której treść widać w powiadomieniu pokoju.
   final _shownMessage = <String, String>{};
   List<RoomEntry> _rooms = const [];
+
+  /// Przyszła już pierwsza lista pokoi: zaproszenia z niej nie dają powiadomień.
+  bool _roomsSeeded = false;
   var _preferences = UserPreferences.empty;
   var _presence = UserPresence.online;
   VisibleConversation? _visible;
@@ -246,7 +249,10 @@ class NotificationCenter {
       threadId: n.threadId,
       messageId: n.messageId,
     );
-    final body = _options.value.hideContent
+    // Treść zaproszenia składa klient, już z uwzględnieniem ukrytej treści.
+    final body = n.invitation
+        ? n.text
+        : _options.value.hideContent
         ? _texts.hiddenContent
         : notificationPlainText(decrypted ?? n.text);
     final server = _serverLabel?.call();
@@ -264,7 +270,8 @@ class NotificationCenter {
           payload: NotificationPayload.encode(target),
           threadKey: accountKey,
           silent: !decision.playsSound,
-          allowReply: _hub.capabilities.reply,
+          // Odpowiedź wysłałaby wiadomość do pokoju przed przyjęciem zaproszenia.
+          allowReply: _hub.capabilities.reply && !n.invitation,
           count: count,
         ),
       );
@@ -365,6 +372,7 @@ class NotificationCenter {
   void _onRooms(List<RoomEntry> rooms) {
     _rooms = rooms;
     final next = {for (final room in rooms) room.rid: room};
+    _notifyInvites(next);
     // Odczyt to przejście z „nieprzeczytane” na „przeczytane” albo przesunięcie `ls` (serwer
     // przesuwa je tylko przy przeczytaniu): sam stan „przeczytane” może jeszcze nie znać nowej
     // wiadomości, a zdarzenie powiadomienia mogło wyprzedzić zmianę subskrypcji.
@@ -374,6 +382,12 @@ class NotificationCenter {
       final read =
           (_isUnread(before) && !_isUnread(room)) ||
           _seenLater(room.subscription.lastSeen, before.subscription.lastSeen);
+      // Zaproszenie przyjęte (także na innym urządzeniu): powiadomienie o nim nieaktualne.
+      if (before.subscription.isInvite &&
+          !room.subscription.isInvite &&
+          _shown.containsKey(room.rid)) {
+        _cancel(room.rid);
+      }
       if (!read) continue;
       _reads[room.rid] = (_reads[room.rid] ?? 0) + 1;
       if (_shown.containsKey(room.rid)) _cancel(room.rid);
@@ -386,6 +400,44 @@ class NotificationCenter {
       ..clear()
       ..addAll(next);
     _updateUnread();
+  }
+
+  /// Nowe zaproszenia do pokoi (RL-15): serwer nie wysyła o nich powiadomienia, a wiadomości
+  /// z zaproszonego pokoju celowo pomijamy, więc o samym zaproszeniu mówi klient. Bez
+  /// treści pokoju: tylko jego nazwa i zapraszający.
+  ///
+  /// Zaproszeń z pierwszej listy (start z bazy) i z pierwszej synchronizacji świeżego konta
+  /// (poprzednia lista pusta) nie ogłaszamy: to stare zaproszenia, nie nowe zdarzenia.
+  void _notifyInvites(Map<String, RoomEntry> next) {
+    final seeded = _roomsSeeded && _roomsByRid.isNotEmpty;
+    _roomsSeeded = true;
+    if (!seeded || _closed) return;
+    for (final room in next.values) {
+      final subscription = room.subscription;
+      if (!subscription.isInvite) continue;
+      if (_roomsByRid[room.rid]?.subscription.isInvite ?? false) continue;
+      final inviter = subscription.inviter!;
+      final name = inviter.name?.trim();
+      final who = name != null && name.isNotEmpty
+          ? name
+          : inviter.username ?? inviter.id;
+      final reads = _reads[room.rid] ?? 0;
+      _enqueue(
+        () => _handle(
+          IncomingNotification(
+            rid: room.rid,
+            title: room.title(useRealName: false),
+            text: _texts.invitation(_options.value.hideContent ? null : who),
+            senderId: inviter.id,
+            senderUsername: inviter.username,
+            mentionsMe: true,
+            roomType: room.type,
+            invitation: true,
+          ),
+          reads,
+        ),
+      );
+    }
   }
 
   static bool _seenLater(DateTime? seen, DateTime? before) =>

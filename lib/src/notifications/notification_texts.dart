@@ -23,6 +23,7 @@ final class NotificationTexts {
     required this.statusBusy,
     required this.statusOffline,
     required this.trayUnread,
+    required this.invitation,
   });
 
   static final polish = NotificationTexts(
@@ -42,6 +43,9 @@ final class NotificationTexts {
     statusBusy: 'Zajęty',
     statusOffline: 'Niewidoczny',
     trayUnread: (label) => 'Nieprzeczytane: $label',
+    invitation: (inviter) => inviter == null
+        ? 'Nowe zaproszenie do rozmowy'
+        : '$inviter zaprasza do rozmowy',
   );
 
   /// Nazwa aplikacji (nadawca powiadomień, podpowiedź ikony w zasobniku).
@@ -72,6 +76,10 @@ final class NotificationTexts {
 
   /// Podpowiedź ikony w zasobniku przy nieprzeczytanych; argument: `3`, `•`.
   final String Function(String label) trayUnread;
+
+  /// Treść powiadomienia o zaproszeniu do pokoju (RL-15); null: bez nazwy zapraszającego
+  /// (ukryta treść).
+  final String Function(String? inviter) invitation;
 
   String status(UserPresence presence) => switch (presence) {
     UserPresence.online => statusOnline,
