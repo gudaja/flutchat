@@ -189,6 +189,52 @@ void main() {
       ) as MessagesDeleted;
       expect(bulk.rid, '6b2ae13bdc182f7c26175416');
       expect(bulk.ids, hasLength(4));
+      expect(bulk.filesOnly, isFalse);
+      // `rooms.cleanHistory` bez „włącznie”: `$gt`/`$lt`.
+      expect(bulk.inclusive, isFalse);
+      expect(
+        bulk.after,
+        DateTime.fromMillisecondsSinceEpoch(1797972606929, isUtc: true),
+      );
+      expect(
+        bulk.before,
+        DateTime.fromMillisecondsSinceEpoch(1797972678259, isUtc: true),
+      );
+    });
+
+    test('bulk z filesOnly: same pliki i załącznik zastępczy (NAP-36)', () {
+      // Kształt z `cleanRoomHistory` serwera 9.1.2 (polityka przechowywania z filesOnly).
+      final frame = _frames(fixture, 'deleteMessageBulk').single;
+      final fields = frame['fields']! as Frame;
+      final query = {
+        ...((fields['args']! as List<Object?>).single! as Frame),
+        'ts': {
+          r'$gte': {r'$date': -62135596800000},
+          r'$lte': {r'$date': 1797972678259},
+        },
+        'filesOnly': true,
+        'replaceFileAttachmentsWith': {
+          'type': 'removed-file',
+          'color': '#fd745e',
+          'text': '_Plik usunięty przez politykę przechowywania_',
+        },
+      };
+      final event = _event({
+        ...frame,
+        'fields': {
+          ...fields,
+          'args': [query],
+        },
+      }) as MessagesDeleted;
+      expect(event.filesOnly, isTrue);
+      expect(event.replaceFilesWith?.type, 'removed-file');
+      expect(event.replaceFilesWith?.text, startsWith('_Plik usunięty'));
+      expect(event.after?.year, 1);
+      expect(event.inclusive, isTrue);
+      expect(
+        event.before,
+        DateTime.fromMillisecondsSinceEpoch(1797972678259, isUtc: true),
+      );
     });
 
     test('bulk bez ids każe pobrać historię od nowa', () {

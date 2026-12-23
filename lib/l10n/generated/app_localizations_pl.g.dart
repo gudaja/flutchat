@@ -487,6 +487,10 @@ class AppLocalizationsPl extends AppLocalizations {
   String get shortcutsSearch => 'Szukaj pokoju lub osoby';
 
   @override
+  String get shortcutsSearchMessages =>
+      'Szukaj w wiadomościach we wszystkich pokojach';
+
+  @override
   String get shortcutsPreviousRoom => 'Poprzedni pokój na liście';
 
   @override
@@ -1670,6 +1674,10 @@ class AppLocalizationsPl extends AppLocalizations {
   String get messageTileStarred => 'Oznaczona gwiazdką';
 
   @override
+  String get messageTileArchived =>
+      'Tylko na tym urządzeniu: serwer usunął ją po terminie przechowywania';
+
+  @override
   String get messageTileUnread => 'Nieprzeczytane wiadomości';
 
   @override
@@ -1764,6 +1772,10 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get threadFollowFailed => 'Nie udało się zmienić obserwowania wątku.';
+
+  @override
+  String get threadArchived =>
+      'Wątek jest tylko na tym urządzeniu: serwer usunął go po terminie przechowywania, więc nie można w nim odpowiadać.';
 
   @override
   String get messageListJumpTo => 'Przejdź do wiadomości';
@@ -4639,4 +4651,239 @@ class AppLocalizationsPl extends AppLocalizations {
   String roomDraftPreview(String text) {
     return 'Szkic: $text';
   }
+
+  @override
+  String get localSearchTitle => 'Szukaj w wiadomościach';
+
+  @override
+  String localSearchRoomListEntry(String text) {
+    return 'Szukaj w wiadomościach: „$text”';
+  }
+
+  @override
+  String get localSearchPlaceholder => 'Szukaj we wszystkich pokojach';
+
+  @override
+  String get localSearchClear => 'Wyczyść wyszukiwanie';
+
+  @override
+  String get localSearchHint =>
+      'Słowa w dowolnej kolejności, także ich fragmenty, a frazy w cudzysłowie. Wielkość liter i ogonki nie mają znaczenia.';
+
+  @override
+  String localSearchRange(String date) {
+    return 'Na tym urządzeniu są wiadomości od $date. Starszych może brakować.';
+  }
+
+  @override
+  String get localSearchRangeEmpty =>
+      'Na tym urządzeniu nie ma jeszcze wiadomości do przeszukania.';
+
+  @override
+  String localSearchIndexing(int count) {
+    return 'Przygotowanie wyszukiwania: $count wiadomości. Wyniki mogą być niepełne.';
+  }
+
+  @override
+  String get localSearchDownload => 'Pobierz całą historię';
+
+  @override
+  String get localSearchStart => 'Wpisz tekst albo wybierz filtr.';
+
+  @override
+  String get localSearchEmpty => 'Brak wyników na tym urządzeniu.';
+
+  @override
+  String get localSearchFailed => 'Nie udało się przeszukać wiadomości.';
+
+  @override
+  String get localSearchUnavailable =>
+      'Szukanie na tym urządzeniu jest niedostępne.';
+
+  @override
+  String localSearchCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count wyniku',
+      many: '$count wyników',
+      few: '$count wyniki',
+      one: '$count wynik',
+      zero: 'Brak wyników',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String localSearchFilterPerson(String name) {
+    return 'Osoba: $name';
+  }
+
+  @override
+  String get localSearchFilterPersonAny => 'wszyscy';
+
+  @override
+  String localSearchFilterRoom(String name) {
+    return 'Pokój: $name';
+  }
+
+  @override
+  String get localSearchFilterRoomAny => 'wszystkie';
+
+  @override
+  String localSearchFilterDate(String range) {
+    return 'Data: $range';
+  }
+
+  @override
+  String get localSearchDateAny => 'dowolna';
+
+  @override
+  String get localSearchDateWeek => 'ostatni tydzień';
+
+  @override
+  String get localSearchDateMonth => 'ostatni miesiąc';
+
+  @override
+  String get localSearchDateYear => 'ostatni rok';
+
+  @override
+  String get localSearchDateOlder => 'starsze niż rok';
+
+  @override
+  String get localSearchFilterFiles => 'Tylko z plikami';
+
+  @override
+  String get localSearchPickPerson => 'Wybierz osobę';
+
+  @override
+  String get localSearchPickRoom => 'Wybierz pokój';
+
+  @override
+  String get localSearchPickSearch => 'Szukaj';
+
+  @override
+  String get localSearchPickEmpty => 'Nic nie znaleziono.';
+
+  @override
+  String localSearchHitLabel(
+    String author,
+    String room,
+    String date,
+    String text,
+  ) {
+    return '$author w $room, $date: $text';
+  }
+
+  @override
+  String get localSearchFromServer => 'Z serwera';
+
+  @override
+  String localSearchRoomRange(String date) {
+    return 'Najpierw wyniki z tego urządzenia (od $date), potem z serwera.';
+  }
+
+  @override
+  String get localSearchRoomEncrypted =>
+      'Pokój jest szyfrowany, więc szukanie obejmuje tylko wiadomości na tym urządzeniu.';
+
+  @override
+  String get localSearchOffline =>
+      'Bez połączenia: wyniki tylko z tego urządzenia.';
+
+  @override
+  String get localSearchServerFailed => 'Nie udało się przeszukać serwera.';
+
+  @override
+  String get localSearchAllRooms => 'Szukaj we wszystkich pokojach';
+
+  @override
+  String get deviceHistoryTitle => 'Historia na tym urządzeniu';
+
+  @override
+  String get deviceHistoryKeep =>
+      'Zachowuj wiadomości usuwane przez serwer po terminie';
+
+  @override
+  String get deviceHistoryKeepBody =>
+      'Organizacja może ustawić termin przechowywania: serwer usuwa wtedy starsze wiadomości. Po włączeniu takie wiadomości zostaną na tym urządzeniu. Kopia jest tylko tutaj, nie ma jej na serwerze ani na innych urządzeniach. Wiadomości usunięte ręcznie znikają jak dotąd.';
+
+  @override
+  String deviceHistoryPolicy(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'Serwer usuwa wiadomości starsze niż $days dnia.',
+      many: 'Serwer usuwa wiadomości starsze niż $days dni.',
+      few: 'Serwer usuwa wiadomości starsze niż $days dni.',
+      one: 'Serwer usuwa wiadomości starsze niż $days dzień.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deviceHistoryNoPolicy =>
+      'Serwer nie ma teraz włączonego terminu przechowywania.';
+
+  @override
+  String get deviceHistoryDownload => 'Pobierz całą historię';
+
+  @override
+  String get deviceHistoryDownloadBody =>
+      'Pobiera w tle wszystkie wiadomości dostępne na serwerze, także odpowiedzi w wątkach, a potem uzgadnia je z serwerem. Dzięki temu da się je przeszukiwać bez sieci. Niczego nie oznacza jako przeczytane.';
+
+  @override
+  String get deviceHistoryStart => 'Pobierz';
+
+  @override
+  String get deviceHistoryPause => 'Wstrzymaj';
+
+  @override
+  String get deviceHistoryResume => 'Wznów';
+
+  @override
+  String get deviceHistoryCancel => 'Przestań pobierać';
+
+  @override
+  String deviceHistoryProgress(int done, int total, String messages) {
+    return 'Pokoje: $done z $total, pobrane wiadomości: $messages.';
+  }
+
+  @override
+  String get deviceHistoryPaused => 'Pobieranie wstrzymane.';
+
+  @override
+  String get deviceHistoryWaiting => 'Czeka na połączenie z serwerem.';
+
+  @override
+  String get deviceHistoryDone =>
+      'Historia pobrana. Pobrane pokoje są uzgadniane z serwerem.';
+
+  @override
+  String get deviceHistoryStorage => 'Miejsce na urządzeniu';
+
+  @override
+  String deviceHistoryUsage(String messages, String archived, String size) {
+    return 'Wiadomości: $messages, w tym zachowanych po terminie: $archived. Dane konta zajmują $size.';
+  }
+
+  @override
+  String get deviceHistoryClear => 'Usuń zachowane wiadomości';
+
+  @override
+  String get deviceHistoryClearTitle => 'Usunąć zachowane wiadomości?';
+
+  @override
+  String get deviceHistoryClearBody =>
+      'Wiadomości, których serwer już nie ma, znikną z tego urządzenia na zawsze. Nie da się ich odzyskać.';
+
+  @override
+  String get deviceHistoryClearConfirm => 'Usuń';
+
+  @override
+  String get deviceHistoryWeb =>
+      'Przeglądarka może sama usunąć te dane, np. przy czyszczeniu danych witryn albo braku miejsca. Trwałą kopię lepiej trzymać w aplikacji na komputer albo telefon.';
+
+  @override
+  String get deviceHistoryFailed => 'Nie udało się wykonać zmiany.';
 }

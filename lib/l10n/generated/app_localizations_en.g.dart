@@ -480,6 +480,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shortcutsSearch => 'Open channel / user search';
 
   @override
+  String get shortcutsSearchMessages => 'Search messages in all rooms';
+
+  @override
   String get shortcutsPreviousRoom => 'Previous room in the list';
 
   @override
@@ -1653,6 +1656,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get messageTileStarred => 'Starred';
 
   @override
+  String get messageTileArchived =>
+      'Only on this device: the server deleted it after the retention period';
+
+  @override
   String get messageTileUnread => 'Unread messages';
 
   @override
@@ -1746,6 +1753,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get threadFollowFailed => 'Could not change following of the thread.';
+
+  @override
+  String get threadArchived =>
+      'This thread is only on this device: the server deleted it after the retention period, so you cannot reply in it.';
 
   @override
   String get messageListJumpTo => 'Jump to message';
@@ -4576,4 +4587,234 @@ class AppLocalizationsEn extends AppLocalizations {
   String roomDraftPreview(String text) {
     return 'Draft: $text';
   }
+
+  @override
+  String get localSearchTitle => 'Search messages';
+
+  @override
+  String localSearchRoomListEntry(String text) {
+    return 'Search messages: “$text”';
+  }
+
+  @override
+  String get localSearchPlaceholder => 'Search all rooms';
+
+  @override
+  String get localSearchClear => 'Clear search';
+
+  @override
+  String get localSearchHint =>
+      'Words in any order, also parts of words, and phrases in quotes. Case and accents don’t matter.';
+
+  @override
+  String localSearchRange(String date) {
+    return 'This device has messages from $date. Older ones may be missing.';
+  }
+
+  @override
+  String get localSearchRangeEmpty =>
+      'There are no messages to search on this device yet.';
+
+  @override
+  String localSearchIndexing(int count) {
+    return 'Preparing search: $count messages. Results may be incomplete.';
+  }
+
+  @override
+  String get localSearchDownload => 'Download full history';
+
+  @override
+  String get localSearchStart => 'Type text or choose a filter.';
+
+  @override
+  String get localSearchEmpty => 'No results on this device.';
+
+  @override
+  String get localSearchFailed => 'Couldn’t search messages.';
+
+  @override
+  String get localSearchUnavailable =>
+      'Search on this device is not available.';
+
+  @override
+  String localSearchCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count results',
+      one: '$count result',
+      zero: 'No results',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String localSearchFilterPerson(String name) {
+    return 'Person: $name';
+  }
+
+  @override
+  String get localSearchFilterPersonAny => 'anyone';
+
+  @override
+  String localSearchFilterRoom(String name) {
+    return 'Room: $name';
+  }
+
+  @override
+  String get localSearchFilterRoomAny => 'all';
+
+  @override
+  String localSearchFilterDate(String range) {
+    return 'Date: $range';
+  }
+
+  @override
+  String get localSearchDateAny => 'any time';
+
+  @override
+  String get localSearchDateWeek => 'last week';
+
+  @override
+  String get localSearchDateMonth => 'last month';
+
+  @override
+  String get localSearchDateYear => 'last year';
+
+  @override
+  String get localSearchDateOlder => 'older than a year';
+
+  @override
+  String get localSearchFilterFiles => 'Only with files';
+
+  @override
+  String get localSearchPickPerson => 'Choose a person';
+
+  @override
+  String get localSearchPickRoom => 'Choose a room';
+
+  @override
+  String get localSearchPickSearch => 'Search';
+
+  @override
+  String get localSearchPickEmpty => 'Nothing found.';
+
+  @override
+  String localSearchHitLabel(
+    String author,
+    String room,
+    String date,
+    String text,
+  ) {
+    return '$author in $room, $date: $text';
+  }
+
+  @override
+  String get localSearchFromServer => 'From the server';
+
+  @override
+  String localSearchRoomRange(String date) {
+    return 'Results from this device (since $date) first, then from the server.';
+  }
+
+  @override
+  String get localSearchRoomEncrypted =>
+      'This room is encrypted, so search covers only messages on this device.';
+
+  @override
+  String get localSearchOffline => 'Offline: results only from this device.';
+
+  @override
+  String get localSearchServerFailed => 'Couldn’t search the server.';
+
+  @override
+  String get localSearchAllRooms => 'Search all rooms';
+
+  @override
+  String get deviceHistoryTitle => 'History on this device';
+
+  @override
+  String get deviceHistoryKeep =>
+      'Keep messages the server deletes after the retention period';
+
+  @override
+  String get deviceHistoryKeepBody =>
+      'Your organization can set a retention period, after which the server deletes older messages. When this is on, such messages stay on this device. The copy exists only here, not on the server or your other devices. Messages deleted by hand disappear as before.';
+
+  @override
+  String deviceHistoryPolicy(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'The server deletes messages older than $days days.',
+      one: 'The server deletes messages older than $days day.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get deviceHistoryNoPolicy =>
+      'The server has no retention period turned on right now.';
+
+  @override
+  String get deviceHistoryDownload => 'Download full history';
+
+  @override
+  String get deviceHistoryDownloadBody =>
+      'Downloads all messages available on the server in the background, including thread replies, and then keeps them in sync with the server, so you can search them offline. Nothing is marked as read.';
+
+  @override
+  String get deviceHistoryStart => 'Download';
+
+  @override
+  String get deviceHistoryPause => 'Pause';
+
+  @override
+  String get deviceHistoryResume => 'Resume';
+
+  @override
+  String get deviceHistoryCancel => 'Stop downloading';
+
+  @override
+  String deviceHistoryProgress(int done, int total, String messages) {
+    return 'Rooms: $done of $total, messages downloaded: $messages.';
+  }
+
+  @override
+  String get deviceHistoryPaused => 'Download paused.';
+
+  @override
+  String get deviceHistoryWaiting => 'Waiting for a connection to the server.';
+
+  @override
+  String get deviceHistoryDone =>
+      'History downloaded. Downloaded rooms are kept in sync with the server.';
+
+  @override
+  String get deviceHistoryStorage => 'Space on this device';
+
+  @override
+  String deviceHistoryUsage(String messages, String archived, String size) {
+    return 'Messages: $messages, including kept after the retention period: $archived. Account data takes $size.';
+  }
+
+  @override
+  String get deviceHistoryClear => 'Delete kept messages';
+
+  @override
+  String get deviceHistoryClearTitle => 'Delete kept messages?';
+
+  @override
+  String get deviceHistoryClearBody =>
+      'Messages the server no longer has will be removed from this device for good. They can’t be recovered.';
+
+  @override
+  String get deviceHistoryClearConfirm => 'Delete';
+
+  @override
+  String get deviceHistoryWeb =>
+      'The browser may delete this data on its own, for example when clearing site data or running out of space. Keep a lasting copy in the desktop or mobile app instead.';
+
+  @override
+  String get deviceHistoryFailed => 'Couldn’t make the change.';
 }

@@ -169,6 +169,7 @@ String messageSemanticsLabel(
         ].join(', '),
       ),
     if (message.isEdited) l10n.a11yEdited,
+    if (message.archivedAt != null) l10n.messageTileArchived,
     switch (message.delivery) {
       DeliveryStatus.sent => '',
       DeliveryStatus.pending => l10n.a11ySending,

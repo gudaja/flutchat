@@ -114,7 +114,10 @@ class _Reactions extends StatelessWidget {
               mine: r.usernames.contains(me),
             ),
         ],
-        onToggle: (r) => env.actions.onReaction(messageId, r.shortCode),
+        // Wiadomości z lokalnego archiwum serwer już nie ma.
+        onToggle: env.message?.archivedAt != null
+            ? null
+            : (r) => env.actions.onReaction(messageId, r.shortCode),
         onAdd: add == null ? null : () => add(messageId),
         addLabel: l10n.messageTileAddReaction,
         emojiResolver: emojiResolverFor(catalog, env.media),

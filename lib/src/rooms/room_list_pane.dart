@@ -29,9 +29,13 @@ class RoomListPane extends StatefulWidget {
     required this.onOpen,
     this.onMenu,
     this.onOpenFound,
+    this.onSearchMessages,
     this.drafts,
     super.key,
   });
+
+  /// „Szukaj w wiadomościach: …” nad wynikami szukania (SRCH-06); null chowa pozycję.
+  final VoidCallback? onSearchMessages;
 
   final String? selectedRid;
   final Me me;
@@ -108,16 +112,40 @@ class _RoomListPaneState extends State<RoomListPane> {
         : context.select<RoomSearchCubit, RoomSearchState>(
             (cubit) => cubit.state,
           );
+    final onSearchMessages = widget.onSearchMessages;
+    final searchMessages = onSearchMessages == null || layout.query.isEmpty
+        ? null
+        : RcRoomTile(
+            key: const ValueKey('szukaj w wiadomościach'),
+            title: l10n.localSearchRoomListEntry(layout.query),
+            density: roomTileDensity(
+              context.select<RoomListCubit, SidebarViewMode>(
+                (cubit) => cubit.state.preferences.viewMode,
+              ),
+            ),
+            icon: RcIcons.magnifier,
+            onTap: onSearchMessages,
+          );
     if (layout.groups.isEmpty && found.items.isEmpty && !found.loading) {
-      return _Message(
+      final none = _Message(
         text: [
           l10n.roomsNoMatches(layout.query),
           if (found.failed) l10n.roomsSearchServerFailed,
         ].join(' '),
       );
+      return searchMessages == null
+          ? none
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                searchMessages,
+                Expanded(child: none),
+              ],
+            );
     }
     final local = layout.groups.fold(0, (sum, group) => sum + group.$2.length);
     final items = <Object>[
+      ?searchMessages,
       for (final (group, rids) in layout.groups) ...[
         group,
         if (!_collapsed.contains(group)) ...rids,

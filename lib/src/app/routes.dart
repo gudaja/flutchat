@@ -22,6 +22,10 @@ abstract final class Routes {
   /// Katalog kanałów, użytkowników i zespołów.
   static const directory = '/katalog';
 
+  /// Szukanie wiadomości we wszystkich pokojach na urządzeniu; tekst w [searchParam].
+  static const messageSearch = '/szukaj';
+  static const searchParam = 'q';
+
   /// Link do pokoju, którego nie ma albo do którego nie mam dostępu.
   static const roomNotFound = '/pokoj-nieznany';
   static const roomPattern = '/pokoj/:rid';
@@ -36,6 +40,7 @@ abstract final class Routes {
   static const profile = '/konto/profil';
   static const preferences = '/konto/preferencje';
   static const security = '/konto/bezpieczenstwo';
+  static const deviceHistory = '/konto/historia';
 
   /// Linki do pokoi jak w kliencie web (SYS-06).
   static const channelLinkPattern = '/channel/:name';
@@ -50,6 +55,12 @@ abstract final class Routes {
 
   /// Konto adresu przy kilku kontach ([accountRouteId]); przy jednym koncie go nie ma.
   static const accountParam = 'konto';
+
+  /// [messageSearch] z tekstem [text] (pusty: bez zmiany szukanego tekstu).
+  static String searchMessages(String text) => Uri(
+    path: messageSearch,
+    queryParameters: text.isEmpty ? null : {searchParam: text},
+  ).toString();
 
   static String room(String rid) => '/pokoj/${Uri.encodeComponent(rid)}';
 
@@ -90,6 +101,7 @@ String withAccount(String location, String? routeId) {
 bool isAccountPath(String path) =>
     path == Routes.rooms ||
     path == Routes.directory ||
+    path == Routes.messageSearch ||
     path == Routes.roomNotFound ||
     path.startsWith('/pokoj/') ||
     path.startsWith('/konto/');

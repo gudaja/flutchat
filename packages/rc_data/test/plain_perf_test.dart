@@ -110,8 +110,10 @@ void main() {
     expect(await h.timeline('r1'), hasLength(2000));
     // ignore: avoid_print
     print('polecenia bazy: historia $history, na żywo $live');
-    // Wartości zmierzone przed podłączeniem E2EE (ten sam test na poprzednim kodzie).
-    expect(history, 109);
+    // Wartości zmierzone przed podłączeniem E2EE (ten sam test na poprzednim kodzie): 109,
+    // a od lokalnego archiwum (ARC-01) o 6 więcej: na końcu historii z serwera oś sprawdza,
+    // czy pod nią jest archiwum do odsłonięcia.
+    expect(history, 115);
     expect(live, 8000);
     expect(h.errors, isEmpty);
   });

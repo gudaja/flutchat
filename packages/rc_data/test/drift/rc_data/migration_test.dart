@@ -8,6 +8,7 @@ import 'generated/schema.dart';
 import 'generated/schema_v1.dart' as v1;
 import 'generated/schema_v2.dart' as v2;
 import 'generated/schema_v3.dart' as v3;
+import 'generated/schema_v4.dart' as v4;
 
 /// Migracje bazy konta na zrzutach schematu z `drift_schemas/rc_data/`
 /// (`dart run drift_dev make-migrations` odtwarza katalog `generated/`).
@@ -339,4 +340,95 @@ void main() {
       },
     );
   });
+
+  test(
+    'z 3 do 4: dane zostają, wiadomości bez archiwum, indeks szukania czeka na '
+    'budowę w tle i działa dla nowych zapisów',
+    () async {
+      const messageJson = '{"_id":"M1","rid":"R1","msg":"Zażółć gęślą jaźń"}';
+      await verifier.testWithDataIntegrity(
+        oldVersion: 3,
+        newVersion: 4,
+        createOld: v3.DatabaseAtV3.new,
+        createNew: v4.DatabaseAtV4.new,
+        openTestedDatabase: RcDatabase.new,
+        createItems: (batch, old) {
+          batch
+            ..insert(
+              old.messages,
+              const v3.MessagesData(
+                id: 'M1',
+                rid: 'R1',
+                ts: 20,
+                updatedAt: 21,
+                showInChannel: 0,
+                delivery: 0,
+                json: messageJson,
+              ),
+            )
+            ..insert(
+              old.serverCache,
+              const v3.ServerCacheData(kind: 'draft', id: 'R1', value: '{}'),
+            );
+        },
+        validateItems: (db) async {
+          expect(await db.select(db.messages).get(), const [
+            v4.MessagesData(
+              id: 'M1',
+              rid: 'R1',
+              ts: 20,
+              updatedAt: 21,
+              showInChannel: 0,
+              delivery: 0,
+              json: messageJson,
+            ),
+          ]);
+          expect(await db.select(db.searchDocs).get(), isEmpty);
+          expect(await db.select(db.serverCache).get(), const [
+            v4.ServerCacheData(kind: 'draft', id: 'R1', value: '{}'),
+            v4.ServerCacheData(kind: 'search', id: 'build', value: '""'),
+          ]);
+
+          // Indeks i wyzwalacze działają po migracji.
+          await db.customStatement(
+            'INSERT INTO search_docs (docid, message_id, rid, author_id, flags, body) '
+            "VALUES (20480, 'M1', 'R1', 'U1', 0, 'zazolc gesla jazn')",
+          );
+          Future<List<int>> match(String query) async => [
+            for (final row
+                in await db
+                    .customSelect(
+                      'SELECT rowid FROM message_fts WHERE message_fts MATCH ?',
+                      variables: [Variable(query)],
+                    )
+                    .get())
+              row.read<int>('rowid'),
+          ];
+          expect(await match('"zolc"'), [20480]);
+          await db.customStatement("DELETE FROM messages WHERE id = 'M1'");
+          expect(await db.select(db.searchDocs).get(), isEmpty);
+          expect(await match('"zolc"'), isEmpty);
+        },
+      );
+    },
+  );
+
+  test(
+    'migracja do 4 przerwana w połowie: następne otwarcie ją kończy',
+    () async {
+      final schema = await verifier.schemaAt(3);
+      schema.rawDatabase
+        ..execute(
+          'ALTER TABLE "messages" ADD COLUMN "archived_at" INTEGER NULL',
+        )
+        ..execute(
+          'CREATE TABLE "search_docs" ("docid" INTEGER NOT NULL, '
+          '"message_id" TEXT NOT NULL, "rid" TEXT NOT NULL, "author_id" TEXT NOT NULL, '
+          '"flags" INTEGER NOT NULL, "body" TEXT NOT NULL, PRIMARY KEY ("docid"))',
+        );
+      final db = RcDatabase(schema.newConnection());
+      await verifier.migrateAndValidate(db, 4);
+      await db.close();
+    },
+  );
 }

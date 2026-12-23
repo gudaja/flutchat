@@ -300,6 +300,8 @@ Account testAccount({
   RcUiKitApi? uiKit,
   E2eeCubit Function()? openE2ee,
   Future<void> Function()? deleteDatabase,
+  MessageArchive? archive,
+  LocalMessageSearch? localSearch,
 }) {
   // Dane konta odświeżane po połączeniu (`Account.me`): atrapa oddaje te z logowania.
   if (api is MockRestApi) when(api.me).thenAnswer((_) async => api.session.me);
@@ -326,6 +328,8 @@ Account testAccount({
     wipeClosedMedia: () async => log?.add('wipe media'),
     onClose: onClose,
     deleteDatabase: deleteDatabase,
+    archive: archive,
+    localSearch: localSearch,
   );
 }
 
@@ -358,6 +362,10 @@ class FakeAccounts {
   /// Zdarzenia czasu rzeczywistego wszystkich kont.
   final events = StreamController<RealtimeEvent>.broadcast();
 
+  /// Szukanie lokalne i archiwum nowych kont; null: konta bez nich.
+  LocalMessageSearch? localSearch;
+  MessageArchive? archive;
+
   Future<Account> call(
     Session session, {
     required void Function() onTokenRejected,
@@ -389,6 +397,8 @@ class FakeAccounts {
         await closing?.future;
       },
       deleteDatabase: () async => data.calls.add('delete database'),
+      localSearch: localSearch,
+      archive: archive,
     );
     created.add(account);
     tokenRejected[session.accountKey] = onTokenRejected;

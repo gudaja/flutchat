@@ -67,6 +67,9 @@ abstract class Room with _$Room {
     @JsonKey(name: 'usersWaitingForE2EKeys', fromJson: jsonObjectList)
     @Default(<Json>[])
     List<Json> usersWaitingForE2eKeys,
+
+    /// Własna polityka przechowywania pokoju w postaci z serwera (patrz `RetentionPolicy`).
+    @JsonKey(fromJson: jsonObjectOrNull) Json? retention,
   }) = _Room;
 
   factory Room.fromJson(Json json) => _$RoomFromJson(json);

@@ -636,6 +636,8 @@ class RoomCubit extends Cubit<RoomState> implements MessageHost {
   /// Operacje dostępne teraz dla [message] (czas z zegara cubitu).
   @override
   Set<MessageAction> actionsFor(Message message) {
+    // Wiadomości z lokalnego archiwum serwer już nie ma: żadna operacja na niej nie zadziała.
+    if (message.archivedAt != null) return const {};
     final rules = state.rules;
     final now = _clock.now();
     return {
@@ -664,7 +666,9 @@ class RoomCubit extends Cubit<RoomState> implements MessageHost {
     final now = _clock.now();
     for (final message in _messages) {
       if (message.author.id == _me.id && !message.isThreadReply) {
-        if (state.rules.canEdit(message, now) && _readable(message)) {
+        if (state.rules.canEdit(message, now) &&
+            _readable(message) &&
+            message.archivedAt == null) {
           return message;
         }
       }

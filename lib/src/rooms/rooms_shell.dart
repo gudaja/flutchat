@@ -8,6 +8,7 @@ import 'package:flutchat/src/app/server_switcher.dart';
 import 'package:flutchat/src/app/widgets.dart';
 import 'package:flutchat/src/e2ee/screens/e2ee_banner.dart';
 import 'package:flutchat/src/first_sync/first_sync_gate.dart';
+import 'package:flutchat/src/local_search/message_search_cubit.dart';
 import 'package:flutchat/src/preferences/status_cubit.dart';
 import 'package:flutchat/src/profile/account_nav.dart';
 import 'package:flutchat/src/rooms/keyboard_shortcuts.dart';
@@ -41,11 +42,15 @@ class RoomsShell extends StatelessWidget {
     this.onNewChat,
     this.onCreate,
     this.directory = false,
+    this.messageSearch = false,
     this.home = false,
     this.accountPage,
     this.accountParam,
     super.key,
   });
+
+  /// Otwarte jest szukanie wiadomości (`/szukaj`).
+  final bool messageSearch;
 
   final String? selectedRid;
 
@@ -128,6 +133,8 @@ class RoomsShell extends StatelessWidget {
             me: account.session.me,
           ),
         ),
+        // Jedno na konto: po przejściu do wiadomości i powrocie wyniki zostają.
+        BlocProvider(create: (_) => MessageSearchCubit(account.localSearch)),
         BlocProvider(
           create: (_) => StatusCubit(
             preferences: account.preferences,
@@ -142,6 +149,7 @@ class RoomsShell extends StatelessWidget {
         onNewChat: onNewChat,
         onCreate: onCreate,
         directory: directory,
+        messageSearch: messageSearch,
         accountPage: accountPage,
         accountHeader: header,
         child: child,
@@ -158,10 +166,13 @@ class _RoomsLayout extends StatefulWidget {
     required this.onNewChat,
     required this.onCreate,
     required this.directory,
+    required this.messageSearch,
     required this.accountPage,
     required this.accountHeader,
     required this.child,
   });
+
+  final bool messageSearch;
 
   final Account account;
 
@@ -191,6 +202,7 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
   bool get _listOnly =>
       widget.selectedRid == null &&
       !widget.directory &&
+      !widget.messageSearch &&
       widget.accountPage == null;
 
   @override
@@ -207,6 +219,7 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
     super.didUpdateWidget(old);
     if (old.selectedRid != widget.selectedRid ||
         old.directory != widget.directory ||
+        old.messageSearch != widget.messageSearch ||
         old.accountPage != widget.accountPage) {
       _drawerOpen = _listOnly;
     }
@@ -307,6 +320,20 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
 
   void _shortcuts() => unawaited(showKeyboardShortcuts(context));
 
+  /// Szukanie wiadomości we wszystkich pokojach z tekstem pola szukania pokoi (pusty: z
+  /// poprzednim tekstem). Pole szukania pokoi się czyści, bo wyniki są już na ekranie.
+  void _searchMessages() {
+    final text = _query.text.trim();
+    if (text.isNotEmpty) {
+      _query.clear();
+      context.read<RoomListCubit>().search('');
+      context.read<RoomSearchCubit>().search('');
+    }
+    _setDrawer(open: false);
+    context.go(Routes.searchMessages(text));
+    context.read<MessageSearchCubit>().requestFocus();
+  }
+
   /// Alt+↑ i Alt+↓: poprzedni i następny pokój w kolejności listy.
   void _openNext(int step) {
     final rooms = [
@@ -348,6 +375,7 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
             settings: context.select<RoomListCubit, ServerSettings>(
               (cubit) => cubit.state.settings,
             ),
+            history: widget.account.archive != null,
             onOpen: (page) {
               _setDrawer(open: false);
               context.go(page.path);
@@ -367,6 +395,13 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
           ])
             SingleActivator(key, control: !apple, meta: apple):
                 _searchFocus.requestFocus,
+          if (widget.account.localSearch != null)
+            SingleActivator(
+              LogicalKeyboardKey.keyF,
+              control: !apple,
+              meta: apple,
+              shift: true,
+            ): _searchMessages,
           // Jak `useEscapeKeyStroke` oryginału: Shift albo Ctrl na każdym systemie.
           const SingleActivator(LogicalKeyboardKey.escape, control: true):
               _readAll,
@@ -478,6 +513,10 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
                                     onMenu: _menu,
                                     onOpenFound: (item) =>
                                         unawaited(_openFound(item)),
+                                    onSearchMessages:
+                                        widget.account.localSearch == null
+                                        ? null
+                                        : _searchMessages,
                                   ),
                               content: widget.child,
                             ),

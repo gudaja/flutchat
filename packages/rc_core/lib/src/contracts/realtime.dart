@@ -93,13 +93,36 @@ final class MessageDeleted extends RealtimeEvent {
   final String id;
 }
 
-/// Usunięcie wielu wiadomości naraz.
+/// Usunięcie wielu wiadomości naraz (`deleteMessageBulk`): czyszczenie historii przez
+/// administratora, polityka przechowywania albo moderacja.
 ///
 /// Gdy [ids] jest puste, serwer podał tylko kryteria, więc historię pokoju trzeba pobrać od nowa.
 final class MessagesDeleted extends RealtimeEvent {
-  const MessagesDeleted(this.rid, {this.ids = const []});
+  const MessagesDeleted(
+    this.rid, {
+    this.ids = const [],
+    this.filesOnly = false,
+    this.replaceFilesWith,
+    this.after,
+    this.before,
+    this.inclusive = false,
+  });
   final String rid;
   final List<String> ids;
+
+  /// Usunięto tylko pliki: wiadomości zostają, a ich załączniki plikowe zastępuje
+  /// [replaceFilesWith] (bez niego znikają).
+  final bool filesOnly;
+  final Attachment? replaceFilesWith;
+
+  /// Zakres `ts` z kryteriów (`ts.$gte`/`$gt` i `ts.$lte`/`$lt`); null, gdy go nie podano.
+  /// Polityka przechowywania czyści od roku 1 do chwili sprzed limitu pokoju.
+  final DateTime? after;
+  final DateTime? before;
+
+  /// Granice zakresu włącznie (`$gte`/`$lte`), jak w zadaniu polityki; formularz
+  /// czyszczenia historii domyślnie ich nie włącza.
+  final bool inclusive;
 }
 
 final class SubscriptionChanged extends RealtimeEvent {

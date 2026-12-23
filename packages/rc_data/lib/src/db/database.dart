@@ -62,7 +62,53 @@ migrationSteps = {
       "IN ('e2e', 'message_pinned_e2e')",
     );
   },
+  // Wersja 4: lokalne archiwum (ARC-01) i szukanie lokalne (SRCH-06). Indeks istniejących
+  // wiadomości buduje się potem porcjami w tle (znacznik [searchBuildMark]). Krok jest
+  // powtarzalny jak krok 3.
+  4: (m, db) async {
+    final schema = Schema4(database: db);
+    if (!await _exists(m, 'pragma_table_info(?) WHERE name = ?', [
+      'messages',
+      'archived_at',
+    ])) {
+      await m.addColumn(schema.messages, schema.messages.archivedAt);
+    }
+    for (final entity in [
+      schema.searchDocs,
+      schema.searchDocsMessage,
+      schema.searchDocsRoom,
+      schema.searchDocsAuthor,
+      schema.messageFts,
+      schema.searchDocsInsert,
+      schema.searchDocsDelete,
+      schema.searchDocsUpdate,
+      schema.messagesUnindex,
+    ]) {
+      if (!await _exists(m, 'sqlite_master WHERE name = ?', [
+        entity.entityName,
+      ])) {
+        await m.create(entity);
+      }
+    }
+    await m.database.customStatement(
+      'INSERT OR IGNORE INTO server_cache (kind, id, value) VALUES (?, ?, ?)',
+      [searchBuildMark.kind, searchBuildMark.id, '""'],
+    );
+  },
 };
+
+/// Wpis `server_cache` obecny, dopóki budowa indeksu szukania dla wiadomości zapisanych przed
+/// wersją 4 trwa; wartość to JSON z `_id` ostatniej zaindeksowanej (pusty napis na początku).
+const searchBuildMark = (kind: 'search', id: 'build');
+
+Future<bool> _exists(Migrator m, String from, List<Object> args) async =>
+    (await m.database
+            .customSelect(
+              'SELECT 1 FROM $from',
+              variables: [for (final arg in args) Variable(arg)],
+            )
+            .get())
+        .isNotEmpty;
 
 /// Lokalna baza jednego konta.
 @DriftDatabase(
@@ -74,12 +120,14 @@ migrationSteps = {
     RoomSyncStates,
     SyncMarks,
     ServerCache,
+    SearchDocs,
   ],
+  include: {'search.drift'},
 )
 class RcDatabase extends _$RcDatabase {
   RcDatabase(super.executor);
 
-  static const currentSchemaVersion = 3;
+  static const currentSchemaVersion = 4;
 
   @override
   int get schemaVersion => currentSchemaVersion;
@@ -103,8 +151,21 @@ class RcDatabase extends _$RcDatabase {
   Future<void> deleteEverything() async {
     await customStatement('PRAGMA secure_delete = ON');
     await transaction(() async {
+      // Indeks szukania czyści się jednym poleceniem; bez wyzwalaczy usuwanie wiadomości
+      // nie przetwarza tekstu każdej z nich (wyzwalacze wracają w tej samej transakcji).
+      final triggers = [messagesUnindex, searchDocsDelete];
+      for (final trigger in triggers) {
+        await customStatement('DROP TRIGGER IF EXISTS ${trigger.entityName}');
+      }
+      await customStatement(
+        "INSERT INTO message_fts (message_fts) VALUES ('delete-all')",
+      );
       for (final table in allTables) {
-        await delete(table).go();
+        if (table != messageFts) await delete(table).go();
+      }
+      final migrator = createMigrator();
+      for (final trigger in triggers) {
+        await migrator.create(trigger);
       }
     });
     try {

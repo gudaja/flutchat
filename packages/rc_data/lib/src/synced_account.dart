@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:drift/drift.dart';
 import 'package:rc_core/rc_core.dart';
+import 'package:rc_data/src/archive.dart';
 import 'package:rc_data/src/custom_emoji_store.dart';
 import 'package:rc_data/src/custom_emoji_sync.dart';
 import 'package:rc_data/src/db/database.dart';
@@ -13,6 +14,7 @@ import 'package:rc_data/src/local_store.dart';
 import 'package:rc_data/src/preferences.dart';
 import 'package:rc_data/src/repositories.dart';
 import 'package:rc_data/src/room_operations.dart';
+import 'package:rc_data/src/search/local_search.dart';
 import 'package:rc_data/src/sync_config.dart';
 import 'package:rc_data/src/sync_engine.dart';
 import 'package:rc_data/src/threads.dart';
@@ -57,12 +59,14 @@ class SyncedAccount
     String Function() newId = newRcId,
     MessageCipher? e2ee,
     bool sharedDatabase = false,
+    DateTime Function()? clock,
   }) {
     final report = onError ?? (_, _) {};
     final store = LocalStore(
       RcDatabase(executor),
       sharedDatabase: sharedDatabase,
-    );
+    )..archivePageSize = config.historyPageSize;
+    if (clock != null) store.now = clock;
     final cipher = e2ee ?? NoMessageCipher();
     store.e2e = E2eMessages(cipher, onError: report);
     return SyncedAccount._(
@@ -100,6 +104,7 @@ class SyncedAccount
           .catchError(onError),
       cacheRestored,
       _e2eStarted.future,
+      _archiveLoaded.future,
     ]);
     _engine = SyncEngine(
       rest: rest,
@@ -136,6 +141,22 @@ class SyncedAccount
       onKeysChanged: _messages.keysChanged,
     );
     _e2eStarted.complete(_e2e.start().catchError(onError));
+    _archive = SyncedMessageArchive(
+      store: _store,
+      engine: _engine,
+      rest: rest,
+      realtime: realtime,
+      config: config,
+      settings: () => _settings,
+      onError: onError,
+    );
+    _archiveLoaded.complete(_archive.load().catchError(onError));
+    _search = SyncedLocalSearch(
+      store: _store,
+      ready: _ready,
+      config: config,
+      onError: onError,
+    );
     threads = SyncedThreadRepository(
       store: _store,
       engine: _engine,
@@ -172,6 +193,9 @@ class SyncedAccount
   final RcRealtime _realtime;
   late final E2eSync _e2e;
   final _e2eStarted = Completer<void>();
+  late final SyncedMessageArchive _archive;
+  final _archiveLoaded = Completer<void>();
+  late final SyncedLocalSearch _search;
   late final SyncEngine _engine;
   late final CustomEmojiSync _emoji;
   late final SubscriptionOverlay _overlay;
@@ -212,6 +236,12 @@ class SyncedAccount
   /// Preferencje i własny status (f4-pokoje).
   PreferencesRepository get preferences => _preferences;
 
+  /// Lokalne archiwum (ARC-01) i pobieranie historii w tle (ARC-02).
+  MessageArchive get archive => _archive;
+
+  /// Szukanie wiadomości w lokalnej bazie (SRCH-06).
+  LocalMessageSearch get search => _search;
+
   /// Baza konta, do testów i diagnostyki.
   RcDatabase get database => _store.db;
 
@@ -228,7 +258,8 @@ class SyncedAccount
   ServerSettings get settings => _settings;
 
   /// Czy nic nie trwa: synchronizacja, nakładanie zdarzeń, wysyłki ani zaplanowane ponowienia.
-  bool get isIdle => _engine.isIdle && !_messages.retryScheduled;
+  bool get isIdle =>
+      _engine.isIdle && !_messages.retryScheduled && _archive.isIdle;
 
   /// Czeka na zaplanowane ponowienia odszyfrowania. Do testów.
   Future<void> whenDecrypted() => _e2e.idle();
@@ -315,6 +346,8 @@ class SyncedAccount
     _preferences.start();
     _e2e.listen(_realtime);
     _engine.start();
+    _archive.start();
+    unawaited(_search.start());
   });
 
   @override
@@ -323,7 +356,9 @@ class SyncedAccount
     await _emoji.stop();
     await _preferences.stop();
     await _e2e.unlisten();
+    await _archive.stop();
     await _engine.stop();
+    await _archive.stopped;
   });
 
   /// Usuwa też zapamiętane ustawienia i uprawnienia oraz klucze E2EE z urządzenia.
@@ -333,7 +368,9 @@ class SyncedAccount
     await _emoji.stop();
     await _preferences.stop();
     await _e2e.unlisten();
+    await _archive.stop();
     await _engine.stop();
+    await _archive.stopped;
     try {
       await _cipher.forgetKeys();
     } on Object catch (error, stackTrace) {
@@ -341,6 +378,7 @@ class SyncedAccount
     }
     _store.e2e!.forget();
     _engine.forgetRooms();
+    _archive.forget();
     _emoji.forget();
     _preferences.forget();
     _overlay.forget();
@@ -410,7 +448,10 @@ class SyncedAccount
     _messages.cancelRetry();
     await _emoji.close();
     await _preferences.close();
+    await _archive.stop();
     await _engine.stop();
+    await _archive.close();
+    await _search.close();
     await _e2e.close();
     await _cipher.close();
     await _overlay.close();

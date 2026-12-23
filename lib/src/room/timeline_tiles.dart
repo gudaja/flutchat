@@ -215,7 +215,7 @@ class _MessageEntryState extends State<_MessageEntry> {
       account: scope.account,
       useRealName: useRealName,
       actions: scope.partsActions,
-      canReact: room.rules.canReact(message),
+      canReact: room.rules.canReact(message) && message.archivedAt == null,
     );
     final hidden =
         !_shown &&
@@ -279,6 +279,9 @@ class _MessageEntryState extends State<_MessageEntry> {
           : null,
       encryptedLabel: message.e2e == E2eMessageState.encrypted
           ? l10n.e2eMsgEncrypted
+          : null,
+      archivedLabel: message.archivedAt != null
+          ? l10n.messageTileArchived
           : null,
       editing: state.editing,
       highlighted: state.highlighted,
@@ -356,7 +359,8 @@ Widget? _metrics(
       scope.host != null ||
       message.author.id == scope.myId ||
       message.author.username == null ||
-      message.delivery != DeliveryStatus.sent) {
+      message.delivery != DeliveryStatus.sent ||
+      message.archivedAt != null) {
     return thread;
   }
   final reply = Align(

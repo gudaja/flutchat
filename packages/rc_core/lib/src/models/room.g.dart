@@ -59,6 +59,7 @@ _Room _$RoomFromJson(Map<String, dynamic> json) => _Room(
   usersWaitingForE2eKeys: json['usersWaitingForE2EKeys'] == null
       ? const <Json>[]
       : jsonObjectList(json['usersWaitingForE2EKeys']),
+  retention: jsonObjectOrNull(json['retention']),
 );
 
 Map<String, dynamic> _$RoomToJson(_Room instance) => <String, dynamic>{
@@ -96,6 +97,7 @@ Map<String, dynamic> _$RoomToJson(_Room instance) => <String, dynamic>{
   ),
   'e2eKeyId': ?instance.e2eKeyId,
   'usersWaitingForE2EKeys': instance.usersWaitingForE2eKeys,
+  'retention': ?instance.retention,
 };
 
 const _$RoomTypeEnumMap = {

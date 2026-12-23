@@ -33,6 +33,7 @@ class KeyboardShortcutsDialog extends StatelessWidget {
     final shortcuts = [
       (l10n.shortcutsShow, ['Shift + ?']),
       (l10n.shortcutsSearch, ['$ctrl + P', '$ctrl + K']),
+      (l10n.shortcutsSearchMessages, ['$ctrl + Shift + F']),
       (l10n.shortcutsPreviousRoom, ['Alt + ↑']),
       (l10n.shortcutsNextRoom, ['Alt + ↓']),
       (l10n.shortcutsRoomMenu, ['Shift + F10', 'Menu']),

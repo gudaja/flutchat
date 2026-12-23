@@ -472,6 +472,8 @@ class ThreadCubit extends Cubit<ThreadState> implements MessageHost {
   /// Operacje dostępne teraz dla [message] (odpowiedzi albo wiadomości początkowej).
   @override
   Set<MessageAction> actionsFor(Message message) {
+    // Wiadomości z lokalnego archiwum serwer już nie ma: żadna operacja na niej nie zadziała.
+    if (message.archivedAt != null) return const {};
     final rules = state.rules;
     final now = _clock.now();
     return {
@@ -501,7 +503,8 @@ class ThreadCubit extends Cubit<ThreadState> implements MessageHost {
     for (final message in _replies.reversed) {
       if (message.author.id == _me.id &&
           state.rules.canEdit(message, now) &&
-          _readable(message)) {
+          _readable(message) &&
+          message.archivedAt == null) {
         return message;
       }
     }

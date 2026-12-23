@@ -178,6 +178,7 @@ class _ThreadViewState extends State<ThreadView> {
               previous.status != current.status,
           builder: (context, state) {
             final parent = state.parent;
+            final archived = parent?.archivedAt != null;
             final title = parent == null
                 ? ''
                 : messagePlainText(l10n, parent, toLocal: scope.toLocal);
@@ -189,7 +190,7 @@ class _ThreadViewState extends State<ThreadView> {
               onClose: widget.args.close,
               closeLabel: l10n.close,
               actions: [
-                if (state.status == ThreadStatus.ready)
+                if (state.status == ThreadStatus.ready && !archived)
                   RcIconButton(
                     icon: state.following ? RcIcons.bell : RcIcons.bellOff,
                     semanticLabel: state.following
@@ -201,7 +202,7 @@ class _ThreadViewState extends State<ThreadView> {
                     ),
                   ),
               ],
-              child: _body(context, state.status),
+              child: _body(context, state.status, archived: archived),
             );
           },
         ),
@@ -209,7 +210,13 @@ class _ThreadViewState extends State<ThreadView> {
     );
   }
 
-  Widget _body(BuildContext context, ThreadStatus status) {
+  /// [archived]: wiadomości początkowej nie ma już na serwerze, który przyjąłby odpowiedź
+  /// do niej, choć nikt poza tym urządzeniem by jej nie zobaczył.
+  Widget _body(
+    BuildContext context,
+    ThreadStatus status, {
+    required bool archived,
+  }) {
     final l10n = context.l10n;
     switch (status) {
       case ThreadStatus.loading:
@@ -225,20 +232,24 @@ class _ThreadViewState extends State<ThreadView> {
             Expanded(
               child: _ThreadTimeline(thread: _thread, commands: _commands),
             ),
-            const _ShowInChannel(),
-            E2eeUnencryptedHint(
-              cubit: RoomScope.of(context).account.e2ee,
-              rid: widget.args.rid,
-            ),
-            SafeArea(
-              top: false,
-              child: ComposerBar(
-                controller: _composerControl,
-                thread: _thread,
-                commands: _commands,
-                onOpenRoom: RoomScope.of(context).onOpenNamedRoom,
+            if (archived)
+              SafeArea(top: false, child: _Notice(text: l10n.threadArchived))
+            else ...[
+              const _ShowInChannel(),
+              E2eeUnencryptedHint(
+                cubit: RoomScope.of(context).account.e2ee,
+                rid: widget.args.rid,
               ),
-            ),
+              SafeArea(
+                top: false,
+                child: ComposerBar(
+                  controller: _composerControl,
+                  thread: _thread,
+                  commands: _commands,
+                  onOpenRoom: RoomScope.of(context).onOpenNamedRoom,
+                ),
+              ),
+            ],
           ],
         );
     }

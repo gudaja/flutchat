@@ -9,6 +9,8 @@ export 'src/contracts/drafts.dart';
 export 'src/contracts/e2e.dart';
 // f7-linki-logowanie-nagrania: logowanie zewnętrzne i informacje o serwerze.
 export 'src/contracts/external_auth.dart';
+// Lokalne archiwum i szukanie (ARC-01, ARC-02, SRCH-06).
+export 'src/contracts/local_archive.dart';
 export 'src/contracts/media.dart';
 export 'src/contracts/message_operations.dart';
 export 'src/contracts/own_account_api.dart';
@@ -37,6 +39,7 @@ export 'src/models/media.dart';
 export 'src/models/message.dart';
 export 'src/models/preferences.dart';
 export 'src/models/profile.dart';
+export 'src/models/retention.dart';
 export 'src/models/room.dart';
 export 'src/models/room_admin.dart';
 export 'src/models/room_moderation.dart';

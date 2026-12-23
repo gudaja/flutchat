@@ -1,0 +1,181 @@
+import 'dart:async';
+
+import 'package:flutchat/src/rooms/search_key.dart';
+import 'package:rc_core/rc_core.dart';
+
+/// Szukanie lokalne w pamięci: słowa zapytania (bez ogonków i wielkości liter) muszą być
+/// w treści, nazwie autora albo nazwie pliku; wyniki od najnowszej, strony po `limit`.
+class FakeLocalSearch implements LocalMessageSearch {
+  FakeLocalSearch([List<Message> messages = const []])
+    : messages = [...messages];
+
+  final List<Message> messages;
+  final queries = <MessageSearchQuery>[];
+  List<UserRef> authorList = const [];
+  final index = StreamController<SearchIndexState>.broadcast();
+  SearchIndexState indexState = const SearchIndexState(ready: true);
+
+  /// Błąd kolejnych wywołań [search].
+  RcException? error;
+
+  /// Gdy ustawione, [search] czeka na nie.
+  Completer<void>? gate;
+
+  static List<String> _terms(String text) =>
+      searchKey(text).split(RegExp(r'\s+')).where((t) => t.isNotEmpty).toList();
+
+  bool _matches(Message m, MessageSearchQuery q) {
+    final rids = q.rids;
+    if (rids != null && !rids.contains(m.rid)) return false;
+    if (q.authorId != null && m.author.id != q.authorId) return false;
+    if (q.from != null && m.ts.isBefore(q.from!)) return false;
+    if (q.to != null && !m.ts.isBefore(q.to!)) return false;
+    if (q.hasFile && m.files.isEmpty) return false;
+    final body = searchKey(
+      [
+        m.text,
+        m.author.username ?? '',
+        m.author.name ?? '',
+        for (final f in m.files) f.name,
+      ].join(' '),
+    );
+    return _terms(q.text).every(body.contains);
+  }
+
+  @override
+  Future<MessageSearchPage> search(
+    MessageSearchQuery query, {
+    String? next,
+    int limit = 30,
+  }) async {
+    queries.add(query);
+    await gate?.future;
+    if (error case final error?) throw error;
+    final all = [
+      for (final m in messages)
+        if (_matches(m, query)) m,
+    ]..sort((a, b) => b.ts.compareTo(a.ts));
+    final start = next == null ? 0 : int.parse(next);
+    final page = all.skip(start).take(limit).toList();
+    return MessageSearchPage([
+      for (final m in page) MessageSearchHit(m, highlight(m, query.text)),
+    ], next: start + limit < all.length ? '${start + limit}' : null);
+  }
+
+  @override
+  List<SearchHighlight> highlight(Message message, String text) {
+    List<SearchHighlight> find(SearchField field, String value, [int i = 0]) {
+      final folded = searchKey(value);
+      return [
+        for (final term in _terms(text))
+          for (
+            var at = folded.indexOf(term);
+            at >= 0;
+            at = folded.indexOf(term, at + term.length)
+          )
+            SearchHighlight(field, at, at + term.length, index: i),
+      ];
+    }
+
+    return [
+      ...find(SearchField.text, message.text),
+      ...find(SearchField.author, message.author.username ?? ''),
+      ...find(SearchField.author, message.author.name ?? '', 1),
+      for (final (i, f) in message.files.indexed)
+        ...find(SearchField.fileName, f.name, i),
+    ];
+  }
+
+  @override
+  Stream<SearchIndexState> watchIndex() async* {
+    yield indexState;
+    yield* index.stream;
+  }
+
+  @override
+  Future<DateTime?> oldest({Set<String>? rids}) async {
+    final times = [
+      for (final m in messages)
+        if (rids == null || rids.contains(m.rid)) m.ts,
+    ]..sort();
+    return times.firstOrNull;
+  }
+
+  @override
+  Future<List<UserRef>> authors({String text = '', int limit = 20}) async => [
+    for (final user in authorList)
+      if (searchKey('${user.username ?? ''} ${user.name ?? ''}')
+          .contains(searchKey(text)))
+        user,
+  ].take(limit).toList();
+}
+
+/// Archiwum w pamięci: zapisuje wywołania, postęp i ustawienie podaje test.
+class FakeArchive implements MessageArchive {
+  final calls = <String>[];
+  final _enabled = StreamController<bool>.broadcast();
+  final _progress = StreamController<ArchiveDownloadProgress>.broadcast();
+  bool enabled = false;
+  ArchiveDownloadProgress progress = const ArchiveDownloadProgress();
+  LocalStorageUsage usageValue = const LocalStorageUsage(
+    messages: 0,
+    archived: 0,
+    bytes: 0,
+  );
+
+  void emitProgress(ArchiveDownloadProgress value) {
+    progress = value;
+    _progress.add(value);
+  }
+
+  @override
+  Stream<bool> watchEnabled() async* {
+    yield enabled;
+    yield* _enabled.stream;
+  }
+
+  /// Błąd następnej zmiany ustawienia (potem znika).
+  RcException? error;
+
+  @override
+  Future<void> setEnabled({required bool enabled}) async {
+    calls.add('enabled $enabled');
+    if (error case final e?) {
+      error = null;
+      throw e;
+    }
+    this.enabled = enabled;
+    _enabled.add(enabled);
+  }
+
+  @override
+  Future<void> clearArchived() async {
+    calls.add('clear');
+    usageValue = LocalStorageUsage(
+      messages: usageValue.messages - usageValue.archived,
+      archived: 0,
+      bytes: usageValue.bytes,
+    );
+  }
+
+  @override
+  Future<void> download({Set<String>? rids}) async =>
+      calls.add('download ${rids ?? 'all'}');
+
+  @override
+  Future<void> cancelDownload({Set<String>? rids}) async =>
+      calls.add('cancel ${rids ?? 'all'}');
+
+  @override
+  Future<void> setDownloadPaused({required bool paused}) async =>
+      calls.add('paused $paused');
+
+  @override
+  Stream<ArchiveDownloadProgress> watchDownload() async* {
+    yield progress;
+    yield* _progress.stream;
+  }
+
+  @override
+  Future<LocalStorageUsage> usage() async => usageValue;
+}

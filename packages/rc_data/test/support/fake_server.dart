@@ -370,6 +370,55 @@ class FakeServer implements RcRestApi {
     _emit(MessagesDeleted(rid, ids: withIds ? ids : const []));
   }
 
+  /// Czyszczenie jak zadanie polityki przechowywania serwera 9.1.2 (`cronPruneMessages`):
+  /// usuwa wiadomości pokoju o `ts` nie późniejszym niż [before] (bez [keep]) i wysyła
+  /// `deleteMessageBulk` z kryteriami od roku 1. Z [filesOnly] wiadomości zostają, a pliki
+  /// zastępuje załącznik „plik usunięty” (bez zmiany `_updatedAt`, jak na serwerze).
+  List<String> prune(
+    String rid, {
+    required DateTime before,
+    bool filesOnly = false,
+    bool Function(Message m)? keep,
+  }) {
+    final ids = [
+      for (final m in roomMessages(rid))
+        if (!m.ts.isAfter(before) && !(keep?.call(m) ?? false)) m.id,
+    ];
+    const replacement = Attachment(
+      type: 'removed-file',
+      color: '#fd745e',
+      text: '_Plik usunięty przez politykę przechowywania_',
+    );
+    final now = tick();
+    for (final id in ids) {
+      if (filesOnly) {
+        final m = messages[id]!;
+        messages[id] = m.copyWith(
+          files: const [],
+          attachments: [
+            for (final a in m.attachments)
+              if (a.type == 'file') replacement else a,
+          ],
+        );
+      } else {
+        final m = messages.remove(id)!;
+        trash[id] = (rid: rid, deletedAt: now, threadId: m.threadId);
+      }
+    }
+    _emit(
+      MessagesDeleted(
+        rid,
+        ids: ids,
+        filesOnly: filesOnly,
+        replaceFilesWith: filesOnly ? replacement : null,
+        after: DateTime.utc(1),
+        before: before,
+        inclusive: true,
+      ),
+    );
+    return ids;
+  }
+
   List<Message> roomMessages(String rid) =>
       messages.values.where((m) => m.rid == rid).toList();
 

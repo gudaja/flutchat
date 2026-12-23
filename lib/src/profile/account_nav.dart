@@ -8,7 +8,10 @@ import 'package:rc_ui/rc_ui.dart';
 enum AccountPage {
   profile(Routes.profile),
   preferences(Routes.preferences),
-  security(Routes.security);
+  security(Routes.security),
+
+  /// Historia na tym urządzeniu (ARC-01, ARC-02); tylko przy koncie z archiwum.
+  history(Routes.deviceHistory);
 
   const AccountPage(this.path);
 
@@ -21,7 +24,7 @@ enum AccountPage {
   /// przy 2FA, E2EE albo zmianie hasła.
   bool visible(ServerSettings settings) => switch (this) {
     profile => settings.flag('Accounts_AllowUserProfileChange', orElse: true),
-    preferences => true,
+    preferences || history => true,
     security =>
       settings.flag('Accounts_TwoFactorAuthentication_Enabled', orElse: true) ||
           settings.flag('E2E_Enable') ||
@@ -32,12 +35,14 @@ enum AccountPage {
     profile => l10n.accountProfile,
     preferences => l10n.preferencesTitle,
     security => l10n.accountSecurity,
+    history => l10n.deviceHistoryTitle,
   };
 
   IconData get icon => switch (this) {
     profile => RcIcons.user,
     preferences => RcIcons.customize,
     security => RcIcons.lock,
+    history => RcIcons.history,
   };
 }
 
@@ -52,10 +57,14 @@ class AccountNav extends StatelessWidget {
     required this.theme,
     required this.onOpen,
     required this.onClose,
+    this.history = false,
     super.key,
   });
 
   final AccountPage? current;
+
+  /// Konto ma lokalne archiwum: strona [AccountPage.history] jest na liście.
+  final bool history;
   final ServerSettings settings;
   final ThemeData theme;
   final ValueChanged<AccountPage> onOpen;
@@ -127,7 +136,9 @@ class AccountNav extends StatelessWidget {
                   padding: EdgeInsets.zero,
                   children: [
                     for (final page in AccountPage.values)
-                      if (page.visible(settings) || page == current)
+                      if ((page.visible(settings) &&
+                              (history || page != AccountPage.history)) ||
+                          page == current)
                         RcRoomTile(
                           title: page.label(l10n),
                           icon: page.icon,
