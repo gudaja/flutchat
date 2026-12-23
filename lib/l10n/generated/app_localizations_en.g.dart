@@ -369,6 +369,17 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get roomDraft => 'Draft';
+
+  @override
+  String get roomDraftThread => 'Thread draft';
+
+  @override
+  String roomDraftPreview(String text) {
+    return 'Draft: $text';
+  }
+
+  @override
   String get roomPanelInfo => 'Room information';
 
   @override

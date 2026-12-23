@@ -337,6 +337,7 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
                                 me: me,
                                 media: widget.account.media,
                                 onOpen: _open,
+                                drafts: widget.account.drafts,
                               ),
                           content: widget.child,
                         ),

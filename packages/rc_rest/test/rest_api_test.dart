@@ -676,6 +676,16 @@ void main() {
         {'roomId': 'R1', 'favorite': true},
       ),
       'hideRoom': ((a) => a.hideRoom('R1'), 'rooms.hide', {'roomId': 'R1'}),
+      'saveDraft': (
+        (a) => a.saveDraft('R1', 'szkic'),
+        'rooms.saveDraft',
+        {'rid': 'R1', 'draft': 'szkic'},
+      ),
+      'saveDraft w wątku': (
+        (a) => a.saveDraft('R1', '', threadId: 'T1'),
+        'rooms.saveDraft',
+        {'rid': 'R1', 'draft': '', 'tmid': 'T1'},
+      ),
       'setStatus': (
         (a) => a.setStatus(UserPresence.busy, text: 'zajęta'),
         'users.setStatus',

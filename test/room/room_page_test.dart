@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutchat/src/room/composer/emoji_picker.dart';
+import 'package:flutchat/src/room/composer/quotes.dart';
 import 'package:flutchat/src/room/composer_cubit.dart';
 import 'package:flutchat/src/room/content/image_attachment.dart';
 import 'package:flutchat/src/room/room_scope.dart';
@@ -949,6 +950,10 @@ void main() {
     testWidgets('zwykły kanał: odpowiedź prywatna na cudzą wiadomość', (
       tester,
     ) async {
+      deps.data.rooms.current = [
+        ...deps.data.rooms.current,
+        roomEntry(rid: 'dm-bob', type: RoomType.direct),
+      ];
       await pump(tester);
       await openMenu(tester, 'Wiadomość 3');
       expect(find.text('Odpowiedz prywatnie'), findsNothing);
@@ -959,10 +964,12 @@ void main() {
       expect(deps.rooms.directs, [
         ['bob'],
       ]);
-      expect(
-        deps.account.drafts.read(draftKey('dm-bob', null)),
-        '[ ](https://chat.example.com/channel/r1?msg=m2)\n',
-      );
+      // Cytat nad polem rozmowy, nie tekst w polu.
+      expect(composer(tester).state.quotes, [
+        'https://chat.example.com/channel/r1?msg=m2',
+      ]);
+      expect(composer(tester).state.text, isEmpty);
+      expect(find.byType(ComposerQuotes), findsOneWidget);
     });
 
     testWidgets('rozmowa bezpośrednia: bez odpowiedzi prywatnej', (
@@ -989,6 +996,7 @@ void main() {
               broadcast: true,
             ),
           ),
+          roomEntry(rid: 'dm-bob', type: RoomType.direct),
         ],
         messages: conversation(2),
       );
@@ -998,17 +1006,22 @@ void main() {
       expect(deps.rooms.directs, [
         ['bob'],
       ]);
-      expect(
-        deps.account.drafts.read(draftKey('dm-bob', null)),
-        '[ ](https://chat.example.com/channel/r1?msg=m0)\n',
-      );
+      // Cytat nad polem rozmowy, nie tekst w polu.
+      expect(composer(tester).state.quotes, [
+        'https://chat.example.com/channel/r1?msg=m0',
+      ]);
+      expect(composer(tester).state.text, isEmpty);
+      expect(find.byType(ComposerQuotes), findsOneWidget);
     });
 
     testWidgets(
       'rozgłoszenie: „Odpowiedz” pod cudzymi wiadomościami, bez pola pisania',
       (tester) async {
         deps = RoomPageDeps(
-          rooms: [roomEntry(readOnly: true, broadcast: true)],
+          rooms: [
+            roomEntry(readOnly: true, broadcast: true),
+            roomEntry(rid: 'dm-bob', type: RoomType.direct),
+          ],
           messages: conversation(2),
         );
         await pump(tester);
@@ -1026,10 +1039,9 @@ void main() {
         expect(deps.rooms.directs, [
           ['bob'],
         ]);
-        expect(
-          deps.account.drafts.read(draftKey('dm-bob', null)),
-          '[ ](https://chat.example.com/channel/r1?msg=m0)\n',
-        );
+        expect(composer(tester).state.quotes, [
+          'https://chat.example.com/channel/r1?msg=m0',
+        ]);
       },
     );
 

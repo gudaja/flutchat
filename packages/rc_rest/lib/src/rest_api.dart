@@ -22,7 +22,8 @@ class DioRestApi
         RcStatusApi,
         RcOwnAccountApi,
         RcTeamsApi,
-        RcRoomInviteApi {
+        RcRoomInviteApi,
+        RcDraftsApi {
   /// [dio] pozwala podać własnego klienta (np. z atrapą adaptera w testach). Bez niego powstaje nowy.
   ///
   /// `onUnauthorized` wywołuje się przy każdym odrzuceniu tokenu poza [logout]; wyjątek i tak leci dalej.
@@ -433,6 +434,14 @@ class DioRestApi
 
   @override
   Future<void> hideRoom(String rid) => _post('rooms.hide', {'roomId': rid});
+
+  @override
+  Future<void> saveDraft(String rid, String draft, {String? threadId}) =>
+      _post('rooms.saveDraft', {
+        'rid': rid,
+        'draft': draft,
+        'tmid': ?threadId,
+      });
 
   /// `im.create`: jedna osoba przez `username`, grupa przez `usernames` (napis po przecinku).
   /// Serwer zwraca istniejącą rozmowę, jeśli już jest.

@@ -707,6 +707,24 @@ abstract class AppLocalizations {
   /// **'{name}: wiadomość zignorowana'**
   String roomMessageIgnoredLabel(String name);
 
+  /// No description provided for @roomDraft.
+  ///
+  /// In pl, this message translates to:
+  /// **'Szkic'**
+  String get roomDraft;
+
+  /// No description provided for @roomDraftThread.
+  ///
+  /// In pl, this message translates to:
+  /// **'Szkic w wątku'**
+  String get roomDraftThread;
+
+  /// No description provided for @roomDraftPreview.
+  ///
+  /// In pl, this message translates to:
+  /// **'Szkic: {text}'**
+  String roomDraftPreview(String text);
+
   /// No description provided for @roomPanelInfo.
   ///
   /// In pl, this message translates to:

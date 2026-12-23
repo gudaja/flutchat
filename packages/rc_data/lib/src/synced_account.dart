@@ -5,6 +5,7 @@ import 'package:rc_core/rc_core.dart';
 import 'package:rc_data/src/custom_emoji_store.dart';
 import 'package:rc_data/src/custom_emoji_sync.dart';
 import 'package:rc_data/src/db/database.dart';
+import 'package:rc_data/src/draft_store.dart';
 import 'package:rc_data/src/e2ee/cipher.dart';
 import 'package:rc_data/src/e2ee/e2e_messages.dart';
 import 'package:rc_data/src/e2ee/e2e_sync.dart';
@@ -39,7 +40,11 @@ import 'package:rc_data/src/threads.dart';
 /// szyfrowane są nieodszyfrowane, a w pokoju szyfrowanym nic nie idzie jawnie. Aplikacja
 /// podaje [messageTransform] klientowi REST, żeby listy spoza bazy były odszyfrowane tak samo.
 class SyncedAccount
-    implements AccountRepository, PermissionsCache, EmojiRepository {
+    implements
+        AccountRepository,
+        PermissionsCache,
+        EmojiRepository,
+        DraftRepository {
   factory SyncedAccount({
     required Session session,
     required RcRestApi rest,
@@ -366,6 +371,22 @@ class SyncedAccount
   @override
   void saveRecentEmoji(List<String> codes) =>
       _persist(() => _store.saveRecentEmoji(List.of(codes)));
+
+  // --- Szkice pól wiadomości ---
+
+  @override
+  Future<Map<String, StoredDraft>> readDrafts() async {
+    try {
+      return await _store.readDrafts();
+    } on Object catch (error, stackTrace) {
+      _onError(error, stackTrace);
+      return const {};
+    }
+  }
+
+  @override
+  void saveDraft(String key, StoredDraft? draft) =>
+      _persist(() => _store.saveDraft(key, draft));
 
   /// Zamyka bazę. Po [wipe] aplikacja może potem usunąć jej plik.
   Future<void> close() async {

@@ -121,6 +121,11 @@
   "roomMessageIgnoredLabel": "{name}: message ignored",
   "@roomMessageIgnoredLabel": {"placeholders": {"name": {"type": "String"}}},
 
+  "roomDraft": "Draft",
+  "roomDraftThread": "Thread draft",
+  "roomDraftPreview": "Draft: {text}",
+  "@roomDraftPreview": {"placeholders": {"text": {"type": "String"}}},
+
   "roomPanelInfo": "Room information",
   "roomPanelUser": "User info",
   "roomPanelThreads": "Threads",

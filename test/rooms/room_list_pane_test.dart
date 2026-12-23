@@ -4,6 +4,7 @@ import 'package:flutchat/l10n/generated/app_localizations.g.dart';
 import 'package:flutchat/src/app/theme.dart';
 import 'package:flutchat/src/media/server_image.dart';
 import 'package:flutchat/src/preferences/memory_preferences.dart';
+import 'package:flutchat/src/room/composer/composer_drafts.dart';
 import 'package:flutchat/src/room/presence_registry.dart';
 import 'package:flutchat/src/rooms/room_list_cubit.dart';
 import 'package:flutchat/src/rooms/room_list_pane.dart';
@@ -104,6 +105,7 @@ void main() {
     double width = 280,
     double textScale = 1,
     Size view = const Size(800, 600),
+    ComposerDrafts? drafts,
   }) async {
     tester.view
       ..physicalSize = view
@@ -149,6 +151,7 @@ void main() {
                         me: me,
                         media: media,
                         onOpen: opened.add,
+                        drafts: drafts,
                       ),
                     ),
                   ),
@@ -549,6 +552,45 @@ void main() {
     expect(tileOf(tester, 'tajny').semanticLabel, 'tajny, Zaszyfrowany');
     expect(tileOf(tester, 'jawny').titleIcon, isNull);
     expect(tileOf(tester, 'jawny').semanticLabel, 'jawny');
+  });
+
+  testWidgets('szkic: ołówek zamiast klucza, podgląd i opis dla czytnika', (
+    tester,
+  ) async {
+    rooms.current = [
+      room(
+        'tajny',
+        type: RoomType.privateGroup,
+        details: const Room(
+          id: 'tajny',
+          type: RoomType.privateGroup,
+          encrypted: true,
+        ),
+      ),
+      room('watki', sub: (s) => s.copyWith(threadDrafts: {'t1': 'z telefonu'})),
+      room('pusty'),
+    ];
+    serverSettings = const ServerSettings({'E2E_Enable': true});
+    final drafts = ComposerDrafts(rooms: Stream.value(rooms.current));
+    addTearDown(drafts.close);
+    await pumpList(
+      tester,
+      drafts: drafts,
+      preferences: {'sidebarViewMode': 'extended'},
+    );
+    expect(tileOf(tester, 'pusty').titleIcon, isNull);
+    expect(tileOf(tester, 'watki').titleIcon, RcIcons.pencil);
+    expect(tileOf(tester, 'watki').preview, 'Szkic: z telefonu');
+    expect(tileOf(tester, 'watki').semanticLabel, 'watki, Szkic w wątku');
+
+    drafts.write('tajny', 'dwie\nlinie');
+    await tester.pump();
+    expect(tileOf(tester, 'tajny').titleIcon, RcIcons.pencil);
+    expect(tileOf(tester, 'tajny').preview, 'Szkic: dwie linie');
+    expect(tileOf(tester, 'tajny').semanticLabel, 'tajny, Zaszyfrowany, Szkic');
+    drafts.write('tajny', '');
+    await tester.pump();
+    expect(tileOf(tester, 'tajny').titleIcon, RcIcons.key);
   });
 
   testWidgets('serwer bez E2EE: pokój z flagą nie ma klucza', (tester) async {

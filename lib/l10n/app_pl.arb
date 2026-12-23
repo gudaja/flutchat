@@ -121,6 +121,11 @@
   "roomMessageIgnoredLabel": "{name}: wiadomość zignorowana",
   "@roomMessageIgnoredLabel": {"placeholders": {"name": {"type": "String"}}},
 
+  "roomDraft": "Szkic",
+  "roomDraftThread": "Szkic w wątku",
+  "roomDraftPreview": "Szkic: {text}",
+  "@roomDraftPreview": {"placeholders": {"text": {"type": "String"}}},
+
   "roomPanelInfo": "Informacje o pokoju",
   "roomPanelUser": "Informacje o użytkowniku",
   "roomPanelThreads": "Wątki",

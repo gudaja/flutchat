@@ -374,6 +374,17 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
+  String get roomDraft => 'Szkic';
+
+  @override
+  String get roomDraftThread => 'Szkic w wątku';
+
+  @override
+  String roomDraftPreview(String text) {
+    return 'Szkic: $text';
+  }
+
+  @override
   String get roomPanelInfo => 'Informacje o pokoju';
 
   @override

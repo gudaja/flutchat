@@ -3,9 +3,7 @@ import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/emoji/emoji_catalog.dart';
 import 'package:flutchat/src/message_lists/forward_dialog.dart';
-import 'package:flutchat/src/message_lists/message_links.dart';
 import 'package:flutchat/src/room/composer/emoji_picker.dart';
-import 'package:flutchat/src/room/composer_cubit.dart';
 import 'package:flutchat/src/room/room_cubit.dart';
 import 'package:flutchat/src/room/room_scope.dart';
 import 'package:flutchat/src/room/text/room_texts.dart';
@@ -444,8 +442,8 @@ Future<void> _run(
   }
 }
 
-/// Rozmowa z autorem z cytatem wiadomości w polu (szkic tej rozmowy): „Odpowiedz”
-/// w pokoju rozgłoszeniowym.
+/// Rozmowa z autorem z cytatem wiadomości nad polem, jak `reply` w adresie rozmowy
+/// w oryginale: „Odpowiedz” w pokoju rozgłoszeniowym.
 Future<void> replyPrivately(
   BuildContext context,
   RoomScopeData scope,
@@ -468,8 +466,7 @@ Future<void> replyPrivately(
     }
     return;
   }
-  final draft = quoteText([scope.links.permalink(room, message)], '');
-  scope.account.drafts.write(draftKey(rid, null), '$draft\n');
+  scope.account.drafts.addQuote(rid, scope.links.permalink(room, message));
   if (context.mounted) context.go(Routes.room(rid));
 }
 

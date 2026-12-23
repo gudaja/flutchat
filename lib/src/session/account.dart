@@ -124,8 +124,21 @@ final class Account {
   /// Wspólny zbiór śledzonej obecności (lista pokoi i rozmowy).
   late final PresenceRegistry presence = PresenceRegistry(realtime);
 
-  /// Szkice wiadomości do końca pracy z kontem.
-  final ComposerDrafts drafts = ComposerDrafts();
+  /// Szkice pól wiadomości: w bazie konta i na serwerze.
+  ComposerDrafts get drafts => _drafts ??= _create<ComposerDrafts>(
+    () => ComposerDrafts(
+      store: switch (data) {
+        final DraftRepository store => store,
+        _ => null,
+      },
+      api: switch (api) {
+        final RcDraftsApi drafts => drafts,
+        _ => null,
+      },
+      rooms: data.rooms.watchRooms(),
+    ),
+  );
+  ComposerDrafts? _drafts;
 
   UiKitTriggers? _triggers;
   AccountMarkdown? _markdown;
@@ -203,6 +216,7 @@ final class Account {
   /// synchronizację, bazę i połączenia. Konto nie tworzy potem nowych obiektów.
   Future<void> close() async {
     _closed = true;
+    await _drafts?.close();
     await _e2ee?.close();
     await _videoConf?.close();
     await _appActions?.close();

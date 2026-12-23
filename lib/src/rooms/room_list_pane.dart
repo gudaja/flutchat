@@ -1,6 +1,7 @@
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/e2ee/screens/e2ee_room.dart';
 import 'package:flutchat/src/media/account_media.dart';
+import 'package:flutchat/src/room/composer/composer_drafts.dart';
 import 'package:flutchat/src/room/text/texts.dart';
 import 'package:flutchat/src/rooms/room_list_cubit.dart';
 import 'package:flutchat/src/rooms/room_list_peers.dart';
@@ -21,6 +22,7 @@ class RoomListPane extends StatefulWidget {
     required this.me,
     required this.media,
     required this.onOpen,
+    this.drafts,
     super.key,
   });
 
@@ -28,6 +30,9 @@ class RoomListPane extends StatefulWidget {
   final Me me;
   final AccountMedia media;
   final ValueChanged<String> onOpen;
+
+  /// Szkice pól wiadomości: ołówek przy pokoju i szkic zamiast ostatniej wiadomości.
+  final ComposerDrafts? drafts;
 
   @override
   State<RoomListPane> createState() => _RoomListPaneState();
@@ -55,6 +60,7 @@ class _RoomListPaneState extends State<RoomListPane> {
       myId: widget.me.id,
       media: widget.media,
       onOpen: widget.onOpen,
+      drafts: widget.drafts,
       child: _Selection(rid: widget.selectedRid, child: _body(context)),
     );
   }
@@ -181,6 +187,7 @@ class _RowConfig extends InheritedWidget {
     required this.myId,
     required this.media,
     required this.onOpen,
+    required this.drafts,
     required super.child,
   });
 
@@ -189,6 +196,7 @@ class _RowConfig extends InheritedWidget {
   final String myId;
   final AccountMedia media;
   final ValueChanged<String> onOpen;
+  final ComposerDrafts? drafts;
 
   static _RowConfig of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_RowConfig>()!;
@@ -199,7 +207,8 @@ class _RowConfig extends InheritedWidget {
       old.showAvatars != showAvatars ||
       old.myId != myId ||
       old.media != media ||
-      old.onOpen != onOpen;
+      old.onOpen != onOpen ||
+      old.drafts != drafts;
 }
 
 /// Zaznaczony pokój; zmiana powiadamia tylko poprzedni i nowy wiersz.
@@ -276,12 +285,18 @@ class _RoomRow extends StatelessWidget {
       if (count != null) l10n.roomUnread(count),
       if (count == null && entry.hasUnread) l10n.roomNewMessages,
     ].join(', ');
-    return RcRoomTile(
+    // Szkic jak `getSubscriptionDraft` w oryginale: pokoju albo któregoś z wątków.
+    final drafts = config.drafts?.listDraft(rid);
+    Widget tile(ListDraft? draft) => RcRoomTile(
       title: title,
       density: config.density,
       // Zaproszenie (RL-15): koperta zamiast ikony typu, jak `InvitationBadge`.
       icon: subscription.isInvite ? RcIcons.mail : roomTypeIcon(entry),
-      titleIcon: encrypted ? RcIcons.key : null,
+      titleIcon: draft != null
+          ? RcIcons.pencil
+          : encrypted
+          ? RcIcons.key
+          : null,
       presence: status,
       avatarName: config.showAvatars ? _avatarName(entry, parent) : null,
       avatarImage: config.showAvatars
@@ -300,12 +315,14 @@ class _RoomRow extends StatelessWidget {
           ? RcAvatarKind.group
           : RcAvatarKind.room,
       preview: extended
-          ? lastMessagePreview(
-              l10n,
-              entry,
-              myUserId: config.myId,
-              useRealName: useRealName,
-            )
+          ? draft != null
+                ? l10n.roomDraftPreview(draft.text.replaceAll('\n', ' '))
+                : lastMessagePreview(
+                    l10n,
+                    entry,
+                    myUserId: config.myId,
+                    useRealName: useRealName,
+                  )
           : null,
       time: extended
           ? roomListTimeText(l10n, entry.activityAt, now: DateTime.now())
@@ -314,9 +331,17 @@ class _RoomRow extends StatelessWidget {
       badge: count == null ? null : '$count',
       badgeVariant: _badgeVariant(subscription),
       selected: selected,
-      semanticLabel: semantics,
+      semanticLabel: draft == null
+          ? semantics
+          : '$semantics, ${draft.thread ? l10n.roomDraftThread : l10n.roomDraft}',
       onTap: () => config.onOpen(rid),
     );
+    return drafts == null
+        ? tile(null)
+        : ValueListenableBuilder(
+            valueListenable: drafts,
+            builder: (context, draft, _) => tile(draft),
+          );
   }
 
   static ImageProvider? _avatar(

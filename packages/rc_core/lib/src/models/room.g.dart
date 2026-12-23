@@ -192,6 +192,12 @@ _Subscription _$SubscriptionFromJson(
   inviter: json['inviter'] == null
       ? null
       : UserRef.fromJson(json['inviter'] as Map<String, dynamic>),
+  draft: json['draft'] as String?,
+  threadDrafts:
+      (json['threadDrafts'] as Map<String, dynamic>?)?.map(
+        (k, e) => MapEntry(k, e as String),
+      ) ??
+      const <String, String>{},
 );
 
 Map<String, dynamic> _$SubscriptionToJson(_Subscription instance) =>
@@ -245,4 +251,6 @@ Map<String, dynamic> _$SubscriptionToJson(_Subscription instance) =>
       'suggestedOldRoomKeys': instance.suggestedOldRoomKeys,
       'status': ?instance.status,
       'inviter': ?instance.inviter?.toJson(),
+      'draft': ?instance.draft,
+      'threadDrafts': instance.threadDrafts,
     };
