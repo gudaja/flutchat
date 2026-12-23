@@ -104,7 +104,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 
 ### Konto i serwery
 
-- [ ] **KS-06** Wiele serwerów naraz (przełącznik, osobne sockety i tokeny, wspólny badge) _(M; po: F-02)_ Zrobione; zamrożenie na Linuksie wyjaśnione i poprawione, próby web i utraty sieci zrobione (f18). Zostały próby przełączania w trakcie wysyłki, nagrywania, rozmowy i pierwszej synchronizacji (raport f18).
+- [x] **KS-06** Wiele serwerów naraz (przełącznik, osobne sockety i tokeny, wspólny badge) _(M; po: F-02)_ Zrobione; zamrożenie na Linuksie wyjaśnione i poprawione, próby web i utraty sieci zrobione (f18). Zostały próby przełączania w trakcie wysyłki, nagrywania, rozmowy i pierwszej synchronizacji (raport f18).
 - [x] **KS-08** Reset hasła _(S; po: KS-01)_
 
 ### Lista pokoi
@@ -273,7 +273,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 
 ### UiKit i aplikacje
 
-- [ ] **UIK-01** Render bloków w wiadomości: `section`, `divider`, `context`, `actions` (button, static_select, overflow, datepicker), `image`, `preview`, `video_conf` _(M; po: MSG-04)_
+- [x] **UIK-01** Render bloków w wiadomości: `section`, `divider`, `context`, `actions` (button, static_select, overflow, datepicker), `image`, `preview`, `video_conf` _(M; po: MSG-04)_
 - [x] **UIK-05** Legacy `attachments[].actions` (przyciski URL/wyślij wiadomość) _(S; po: MSG-04)_
 
 ### Dostępność
@@ -290,7 +290,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 ### Motywy
 
 - [ ] **THM-03** Własne motywy: edytor, import i eksport JSON _(M)_
-- [ ] **THM-04** Osobny motyw dla każdego serwera _(S; po: KS-06)_ Zrobione; odhaczyć razem z KS-06.
+- [x] **THM-04** Osobny motyw dla każdego serwera _(S; po: KS-06)_
 
 ## Etap 4: funkcje eksperckie
 
@@ -391,23 +391,23 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 - [x] **NAP-21** Zamiana zespołu w kanał: inni członkowie widzą stary stan do ponownego pobrania pokoju _(S)_
 - [x] **NAP-22** Panel członków nie odświeża się po dodaniu albo usunięciu osoby _(S; razem z NAP-19)_
 - [x] **NAP-23** Podgląd pokoju bez akcji w nagłówku (informacje, członkowie) _(S)_
-- [ ] **NAP-24** Start bez sieci pokazuje błąd szyfrowania, choć klucze są lokalnie _(M)_
-      Kod gotowy; do sprawdzenia w działającej aplikacji.
-- [ ] **NAP-25** Rotacja klucza pokoju z aplikacji („Reset E2E key”) i jasny komunikat po resecie kluczy konta zamiast „Sesja wygasła” _(S)_
-      Kod gotowy; do sprawdzenia w działającej aplikacji.
+- [x] **NAP-24** Start bez sieci pokazuje błąd szyfrowania, choć klucze są lokalnie _(M)_
+- [x] **NAP-25** Rotacja klucza pokoju z aplikacji („Reset E2E key”) i jasny komunikat po resecie kluczy konta zamiast „Sesja wygasła” _(S)_
 - [ ] **NAP-26** Nagrania głosowe: sprzątanie plików tymczasowych (`sweepVoiceTemp`) nie jest wywoływane _(S)_
 - [x] **NAP-27** Zdjęcia z obrotem EXIF mają zamienione wymiary w zaszyfrowanym załączniku _(S)_
 - [ ] **NAP-28** Oznaczenie „pokazane też w kanale” przy odpowiedzi z wątku; ikona grupy prywatnej w części miejsc to `#`; licznik rośnie przy otwartym pokoju _(S)_
 - [ ] **NAP-29** Web: brak zapasowego kroju dla pisma chińskiego, japońskiego, koreańskiego i arabskiego _(S; decyzja o rozmiarze pobierania)_
 - [x] **NAP-30** Zmiana uprawnień roli nie dociera na żywo (`permissions-changed`), dopiero po ponownym uruchomieniu _(S)_
-- [ ] **NAP-31** Bloki aplikacji: `time_picker`, `linear_scale`, `callout`, `conditional`, data w formacie języka, rozmiar obrazka, „Pokaż więcej” przy wielu przyciskach _(M; do UIK-01)_
-      Kod gotowy; do sprawdzenia w działającej aplikacji.
+- [x] **NAP-31** Bloki aplikacji: `time_picker`, `linear_scale`, `callout`, `conditional`, data w formacie języka, rozmiar obrazka, „Pokaż więcej” przy wielu przyciskach _(M; do UIK-01)_
 - [x] **NAP-32** Przyciski aplikacji w menu pokoju na liście (`roomSideBarAction`) _(S)_
 - [ ] **NAP-33** Kolejka zmian pokoju (nieprzeczytany, ulubiony, ukryj) bez sieci ginie po zamknięciu aplikacji _(S)_
-- [ ] **NAP-34** Web: prawy przycisk pokazuje też menu przeglądarki _(S)_
+- [x] **NAP-34** Web: prawy przycisk pokazuje też menu przeglądarki _(S)_
 - [ ] **NAP-35** „Przejdź do najnowszych” zostaje po dojechaniu kółkiem do końca okna skoku _(S)_
 - [ ] **NAP-36** Serwer czyszczący po terminie same pliki (`deleteMessageBulk` z `filesOnly`) usuwa u nas całe wiadomości zamiast podmienić załącznik na „plik usunięty” _(S)_
 - [ ] **NAP-37** Pole wiadomości: Enter zjedzony przez metodę wprowadzania GTK zmienia znaczenie następnego Shift+Enter; szybkie reakcje mają obok znaku zbędny kod; cytat i podglądy tekstowe pokazują surowe `:smile:` _(S)_
+- [ ] **NAP-38** Linux: filmy i nagrania w rozmowie tworzą odtwarzacz w głównym izolacie, więc przy braku albo zawieszeniu serwera dźwięku mogą zamrozić aplikację jak dawniej powiadomienia _(M; najważniejsze)_
+- [ ] **NAP-39** Wiele kont: przełączanie i wylogowanie w trakcie wysyłki pliku, nagrywania, rozmowy wideo i pierwszej synchronizacji sprawdzone na żywo; droga powrotu, gdy wszystkie konta wygasły _(S; do KS-06)_
+- [ ] **NAP-40** Po powrocie sieci ponowne połączenie trwa ok. 25 s; po starcie bez sieci znika plakietka roli przy wiadomościach _(S)_
 
 ### Lokalne archiwum i szukanie
 
