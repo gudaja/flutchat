@@ -182,6 +182,26 @@ void main() {
   });
 
   test(
+    'odrzucony token nie usuwa niezapisanego losowego hasła (jedyna kopia)',
+    () async {
+      const unsaved = E2eLocalKeys(
+        publicKey: 'pub',
+        privateKey: 'tajny',
+        randomPassword: 'losowe hasło',
+      );
+      keys = MemoryE2eKeyStore(unsaved);
+      serverSettings({});
+      final account = await open();
+      status.add(RealtimeStatus.unauthorized);
+      await settle();
+      expect(rejected, 1);
+      expect((await keys.read())?.randomPassword, 'losowe hasło');
+      expect(account.e2ee!.state.state, E2eState.disabled);
+      await account.close();
+    },
+  );
+
+  test(
     'zgłoszenie po zamknięciu konta nie usuwa kluczy nowego logowania',
     () async {
       serverSettings({});
