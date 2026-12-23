@@ -208,6 +208,10 @@ class RcHttp {
     }
   }
 
+  /// Jedna wymiana. Dart przy przekierowaniu na inny host usuwa tylko standardowe nagłówki
+  /// logowania, a `X-Auth-Token` by tam wysłał, więc za przekierowaniem żądania z tokenem
+  /// idziemy sami i tylko w obrębie tego samego serwera ([_sameServer]). W przeglądarce
+  /// przekierowania obsługuje ona sama, według CORS.
   Future<RawResponse> _exchange(
     String method,
     Uri uri,
@@ -217,6 +221,54 @@ class RcHttp {
     CancelToken? cancelToken,
     ProgressCallback? onSendProgress,
   ) async {
+    final withToken =
+        headers?.keys.any((k) => k.toLowerCase() == 'x-auth-token') ?? false;
+    var current = uri;
+    for (var hop = 0; ; hop++) {
+      final response = await _request(
+        method,
+        current,
+        body,
+        data,
+        headers,
+        cancelToken,
+        onSendProgress,
+        followRedirects: method == 'GET' && !withToken,
+      );
+      final location = response.headers.value('location');
+      if (method != 'GET' ||
+          !withToken ||
+          !_redirectStatuses.contains(response.status) ||
+          location == null) {
+        return response;
+      }
+      final next = _resolve(current, location);
+      if (next == null || !_sameServer(current, next)) {
+        throw RcApiException(
+          '$method ${_where(uri)}: przekierowanie poza serwer',
+          statusCode: response.status,
+        );
+      }
+      if (hop >= _maxRedirects) {
+        throw RcApiException(
+          '$method ${_where(uri)}: za dużo przekierowań',
+          statusCode: response.status,
+        );
+      }
+      current = next;
+    }
+  }
+
+  Future<RawResponse> _request(
+    String method,
+    Uri uri,
+    Json? body,
+    Object Function()? data,
+    Map<String, String>? headers,
+    CancelToken? cancelToken,
+    ProgressCallback? onSendProgress, {
+    required bool followRedirects,
+  }) async {
     final Response<String> response;
     try {
       response = await dio.requestUri<String>(
@@ -233,7 +285,7 @@ class RcHttp {
           },
           responseType: ResponseType.plain,
           validateStatus: (_) => true,
-          followRedirects: method == 'GET',
+          followRedirects: followRedirects,
         ),
       );
     } on DioException catch (e) {
@@ -337,6 +389,26 @@ final class _Refused extends _Admission {
   /// Ile jeszcze trwa blokada trasy; null, gdy jej nie ma.
   final Duration? remaining;
 }
+
+const _maxRedirects = 5;
+const _redirectStatuses = {301, 302, 303, 307, 308};
+
+Uri? _resolve(Uri from, String location) {
+  try {
+    return from.resolve(location);
+  } on FormatException {
+    return null;
+  }
+}
+
+/// Ten sam host, port i protokół albo przejście z http na https na domyślnych portach.
+bool _sameServer(Uri from, Uri to) =>
+    from.host == to.host &&
+    (from.scheme == to.scheme && from.port == to.port ||
+        from.scheme == 'http' &&
+            from.port == 80 &&
+            to.scheme == 'https' &&
+            to.port == 443);
 
 /// Ścieżka bez zapytania (w zapytaniu mogą być dane użytkownika).
 String _where(Uri uri) => uri.path;
