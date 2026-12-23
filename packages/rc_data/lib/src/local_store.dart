@@ -626,7 +626,15 @@ class LocalStore {
   /// Zapomina odpowiedzi z serwera w wątkach bez okna (poza pokazanymi na kanale): nie są
   /// nigdzie widoczne, a otwarcie wątku pobiera je od nowa. Bez okna nic ich nie uzgadnia
   /// z serwerem, np. gdy rodzica usunięto zbiorczo, a pokój nie ma znacznika zmian.
-  Future<void> forgetWindowlessReplies(String rid) => _write((touched) async {
+  ///
+  /// Wołane po pobraniu najnowszej strony pokoju, gdy znaczniki zmian pokoju zaczynają się od
+  /// nowa: zmiany sprzed nich nie dotrą. Okna wątków spoza [openThreads] też są więc
+  /// zapominane razem z odpowiedziami (zamknięty wątek nic nie uzgadnia, a jego rodzica
+  /// mogło już nie być, więc nikt by go nie otworzył).
+  Future<void> forgetWindowlessReplies(
+    String rid, {
+    Set<String> openThreads = const {},
+  }) => _write((touched) async {
     Expression<bool> replies($MessagesTable m) =>
         m.rid.equals(rid) &
         m.delivery.equals(DeliveryStatus.sent.index) &
@@ -635,12 +643,26 @@ class LocalStore {
     final query = db.selectOnly(db.messages, distinct: true)
       ..addColumns([db.messages.threadId])
       ..where(replies(db.messages));
-    final windowless = [
-      for (final row in await query.get())
-        if (row.read(db.messages.threadId) case final String threadId
-            when await _readBound(MarkKeys.threadLow(rid, threadId)) == null)
-          threadId,
-    ];
+    final windowless = <String>[];
+    for (final row in await query.get()) {
+      final threadId = row.read(db.messages.threadId);
+      if (threadId == null || openThreads.contains(threadId)) {
+        continue;
+      }
+      windowless.add(threadId);
+      if (await _readBound(MarkKeys.threadLow(rid, threadId)) != null) {
+        await _writeBound(
+          MarkKeys.threadLow(rid, threadId),
+          null,
+          rid,
+          touched,
+        );
+        await (db.delete(
+              db.syncMarks,
+            )..where((m) => m.key.equals(MarkKeys.threadCursor(rid, threadId))))
+            .go();
+      }
+    }
     if (windowless.isEmpty) {
       return;
     }

@@ -599,7 +599,14 @@ class SyncEngine {
     final hasOlder = page.older != null && page.messages.isNotEmpty;
     final low = hasOlder ? _oldest(page.messages) : null;
     await store.forgetSent(rid, _missing(known, page.messages, above: low));
-    await store.forgetWindowlessReplies(rid);
+    await store.forgetWindowlessReplies(
+      rid,
+      openThreads: {
+        for (final MapEntry(key: threadId, value: thread)
+            in _openThreads.entries)
+          if (thread.rid == rid) threadId,
+      },
+    );
     int? newest;
     for (final message in page.messages) {
       final time = (message.updatedAt ?? message.ts).millisecondsSinceEpoch;

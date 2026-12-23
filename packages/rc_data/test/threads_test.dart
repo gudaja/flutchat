@@ -393,4 +393,41 @@ void main() {
     await h.threads.closeThread('r1', parent.id);
     expect(h.realtime.watched, isEmpty);
   });
+
+  test('pokój pobrany od nowa zapomina okna zamkniętych wątków: odpowiedź usunięta '
+      'w przerwie nie zostaje (ziarno 2908)', () async {
+    h = Harness(
+      config: const SyncConfig(
+        historyPageSize: 5,
+        threadPageSize: 4,
+        retryDelay: Duration(milliseconds: 5),
+        roomWatchWait: Duration(milliseconds: 5),
+      ),
+    );
+    h.server.addRoom('r1');
+    final parent = h.server.post('r1', 'rodzic');
+    final reply = h.server.post('r1', 'o0', threadId: parent.id);
+    // Rodzic usunięty zbiorczo (bez śladu `rm`): oś pokoju jest pusta, więc pokój nie ma
+    // znaczników zmian i każde uzupełnienie pobiera najnowszą stronę.
+    h.server.removeMany('r1', [parent.id]);
+    await h.connect();
+    await h.messages.openRoom('r1');
+    await h.threads.openThread('r1', parent.id);
+    await h.idle();
+    expect(await h.local(reply.id), isNotNull);
+    await h.threads.closeThread('r1', parent.id);
+
+    // Usunięcie w przerwie połączenia: zdarzenie przepada.
+    h.realtime.disconnect();
+    h.server.remove(reply.id);
+    h.realtime.connect();
+    await h.idle();
+
+    expect(await h.local(reply.id), isNull);
+    // Ponowne otwarcie pobiera wątek od nowa.
+    final loads = h.server.count('threadMessages');
+    await h.threads.openThread('r1', parent.id);
+    await h.idle();
+    expect(h.server.count('threadMessages'), loads + 1);
+  });
 }
