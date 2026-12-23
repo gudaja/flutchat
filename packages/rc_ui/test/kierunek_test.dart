@@ -236,6 +236,49 @@ void main() {
       }
     });
 
+    testWidgets('pole adresu i e-maila zawsze od lewej, zwykłe za otoczeniem', (
+      tester,
+    ) async {
+      TextDirection direction(TextInputType? type) {
+        final field = find.byWidgetPredicate(
+          (w) => w is RcTextField && w.keyboardType == type,
+        );
+        final editable = find.descendant(
+          of: field,
+          matching: find.byType(EditableText),
+        );
+        return tester
+            .state<EditableTextState>(editable)
+            .renderEditable
+            .textDirection;
+      }
+
+      await tester.pumpWidget(
+        rcApp(
+          RcThemes.light(),
+          _dir(
+            _rtl,
+            const SizedBox(
+              width: 300,
+              child: Column(
+                children: [
+                  RcTextField(label: 'Adres', keyboardType: TextInputType.url),
+                  RcTextField(
+                    label: 'E-mail',
+                    keyboardType: TextInputType.emailAddress,
+                  ),
+                  RcTextField(label: 'Imię'),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(direction(TextInputType.url), _ltr);
+      expect(direction(TextInputType.emailAddress), _ltr);
+      expect(direction(null), _rtl);
+    });
+
     testWidgets('nagłówek grupy: zwinięta strzałka wskazuje koniec wiersza', (
       tester,
     ) async {

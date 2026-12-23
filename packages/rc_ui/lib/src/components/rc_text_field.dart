@@ -143,6 +143,11 @@ class _RcTextFieldState extends State<RcTextField> {
     }
   }
 
+  bool get _addressInput => switch (widget.keyboardType) {
+    TextInputType.url || TextInputType.emailAddress => true,
+    _ => false,
+  };
+
   @override
   Widget build(BuildContext context) {
     final c = RcColors.of(context);
@@ -191,6 +196,9 @@ class _RcTextFieldState extends State<RcTextField> {
           autocorrect: widget.autocorrect,
           enableSuggestions: widget.enableSuggestions,
           keyboardType: widget.keyboardType,
+          // Adres i e-mail zawsze od lewej, także w układzie od prawej
+          // (inaczej `https://` pokazuje się jako `//:https`).
+          textDirection: _addressInput ? TextDirection.ltr : null,
           textInputAction: widget.textInputAction,
           textCapitalization: widget.textCapitalization,
           autofillHints: widget.autofillHints,
