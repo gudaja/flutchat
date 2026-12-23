@@ -138,9 +138,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get certServerButton => 'Certificates…';
 
   @override
-  String certServerTitle(String hostPort) {
-    return 'Certificates: $hostPort';
-  }
+  String get certServerTitle => 'Server certificates';
 
   @override
   String get certAuthority => 'Certificate authority (PEM)';
@@ -170,6 +168,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get certClientSave => 'Save certificate';
+
+  @override
+  String get certPickFailed => 'Couldn\'t open or read the file.';
 
   @override
   String get certBadFile => 'This is not a valid certificate file.';

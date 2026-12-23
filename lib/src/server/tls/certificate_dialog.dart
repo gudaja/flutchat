@@ -112,9 +112,13 @@ class CertificateDialog extends StatelessWidget {
                 style: t.c1.copyWith(color: c.fontDanger),
               ),
             ),
-          row(l10n.certFingerprint, details.fingerprint, mono: true),
+          row(l10n.certFingerprint, details.fingerprintLines, mono: true),
           if (changed && previous != null)
-            row(l10n.certPreviousFingerprint, previous.fingerprint, mono: true),
+            row(
+              l10n.certPreviousFingerprint,
+              previous.fingerprintLines,
+              mono: true,
+            ),
         ],
       ),
     );

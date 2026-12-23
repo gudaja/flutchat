@@ -87,7 +87,10 @@ void main() {
       expect(find.text('chat.example.com:443'), findsOneWidget);
       expect(find.text('/CN=Firma CA'), findsOneWidget);
       expect(find.text('od 1 sty 2026 do 1 sty 2099'), findsOneWidget);
-      expect(find.text(formatFingerprint('ab' * 32)), findsOneWidget);
+      expect(
+        find.text(formatFingerprint('ab' * 32, lines: true)),
+        findsOneWidget,
+      );
       expect(_focused(_cancel), isTrue);
       expect(
         find.text('Serwer ma certyfikat, któremu aplikacja nie ufa.'),
@@ -131,8 +134,14 @@ void main() {
       await submit(tester, 'chat.example.com');
 
       expect(find.text('Certyfikat serwera się zmienił'), findsOneWidget);
-      expect(find.text(formatFingerprint('cd' * 32)), findsOneWidget);
-      expect(find.text(formatFingerprint('ab' * 32)), findsOneWidget);
+      expect(
+        find.text(formatFingerprint('cd' * 32, lines: true)),
+        findsOneWidget,
+      );
+      expect(
+        find.text(formatFingerprint('ab' * 32, lines: true)),
+        findsOneWidget,
+      );
       expect(_focused(_cancel), isTrue);
     });
   });
@@ -211,7 +220,10 @@ void main() {
       await pump(tester, trust);
 
       expect(find.text('chat.example.com:443'), findsOneWidget);
-      expect(find.text(formatFingerprint('ab' * 32)), findsOneWidget);
+      expect(
+        find.text(formatFingerprint('ab' * 32, lines: true)),
+        findsOneWidget,
+      );
       await tester.tap(
         find.bySemanticsLabel('Usuń zgodę dla chat.example.com:443'),
       );
@@ -227,6 +239,29 @@ void main() {
         find.textContaining('W przeglądarce certyfikatami zarządza'),
         findsOneWidget,
       );
+    });
+
+    testWidgets('okno wyboru pliku nie działa: komunikat o pliku, nie o '
+        'certyfikacie', (tester) async {
+      final trust = CertificateTrust();
+      setView(tester, const Size(800, 900));
+      await tester.pumpWidget(
+        testApp(
+          ServerCertificatesDialog(
+            trust: trust,
+            hostPort: 'chat.example.com:443',
+            pick: (_) async => throw StateError('brak portalu'),
+          ),
+        ),
+      );
+      expect(find.text('chat.example.com:443'), findsOneWidget);
+      await tester.tap(find.text('Wybierz plik…').first);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Nie udało się otworzyć albo odczytać pliku.'),
+        findsOneWidget,
+      );
+      expect(find.text('To nie jest poprawny plik certyfikatu.'), findsNothing);
     });
 
     testWidgets('zły plik urzędu i certyfikatu klienta: komunikat, nic nie '

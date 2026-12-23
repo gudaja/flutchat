@@ -21,12 +21,16 @@ String hostOfKey(String hostPort) {
 /// Para host:port adresu (port domyślny schematu, gdy go nie ma).
 String hostPortOf(Uri url) => hostPortKey(url.host, url.port);
 
-/// Odcisk SHA-256 jako pary cyfr szesnastkowych rozdzielone dwukropkami.
-String formatFingerprint(String hex) {
+/// Odcisk SHA-256 jako pary cyfr szesnastkowych rozdzielone dwukropkami. Z [lines] w dwóch
+/// wierszach po połowie: łamanie nie rozdziela wtedy pary cyfr.
+String formatFingerprint(String hex, {bool lines = false}) {
   final upper = hex.toUpperCase();
-  return [
+  final pairs = [
     for (var i = 0; i + 1 < upper.length; i += 2) upper.substring(i, i + 2),
-  ].join(':');
+  ];
+  if (!lines || pairs.length < 2) return pairs.join(':');
+  final half = (pairs.length + 1) ~/ 2;
+  return '${pairs.take(half).join(':')}\n${pairs.skip(half).join(':')}';
 }
 
 String _hex(List<int> bytes) =>
@@ -80,6 +84,9 @@ final class CertificateDetails {
 
   String get hostPort => hostPortKey(host, port);
   String get fingerprint => formatFingerprint(sha256);
+
+  /// [fingerprint] w dwóch wierszach (do pokazania).
+  String get fingerprintLines => formatFingerprint(sha256, lines: true);
 
   bool validAt(DateTime now) =>
       !now.isBefore(notBefore) && !now.isAfter(notAfter);
@@ -143,6 +150,9 @@ final class CertificatePin {
   final DateTime savedAt;
 
   String get fingerprint => formatFingerprint(sha256);
+
+  /// [fingerprint] w dwóch wierszach (do pokazania).
+  String get fingerprintLines => formatFingerprint(sha256, lines: true);
 
   Map<String, Object?> toJson() => {
     'hostPort': hostPort,

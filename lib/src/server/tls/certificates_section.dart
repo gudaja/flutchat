@@ -78,7 +78,7 @@ class CertificatesSection extends StatelessWidget {
                 style: t.c1.copyWith(color: c.fontHint),
               ),
               Text(
-                pin.fingerprint,
+                pin.fingerprintLines,
                 style: t.mono.copyWith(color: c.fontSecondaryInfo),
               ),
             ],

@@ -57,6 +57,7 @@ void main() {
       'chat.firma.pl:443',
     );
     expect(formatFingerprint('ab01ff'), 'AB:01:FF');
+    expect(formatFingerprint('ab01ff02', lines: true), 'AB:01\nFF:02');
   });
 
   group('CertificateTrust', () {

@@ -76,17 +76,30 @@ class _ServerCertificatesDialogState extends State<ServerCertificatesDialog> {
     super.dispose();
   }
 
-  Future<PickedCertificateFile?> _pick(List<String> extensions) async {
+  /// Wybór pliku; błąd okna wyboru albo odczytu pokazuje [onError] i zwraca null.
+  Future<PickedCertificateFile?> _pick(
+    List<String> extensions,
+    void Function(String message) onError,
+  ) async {
+    final l10n = context.l10n;
     try {
       return await widget.pick(extensions);
-    } on Object {
-      return (name: '', bytes: Uint8List(0));
+    } on CertificateFileException {
+      onError(l10n.certBadFile);
+    } on Object catch (error) {
+      debugPrint('Wybór pliku certyfikatu: ${error.runtimeType}');
+      onError(l10n.certPickFailed);
     }
+    return null;
   }
 
   Future<void> _pickAuthority() async {
     final l10n = context.l10n;
-    final file = await _pick(const ['pem', 'crt', 'cer']);
+    final file = await _pick(const [
+      'pem',
+      'crt',
+      'cer',
+    ], (message) => setState(() => _authorityError = message));
     if (file == null || !mounted) return;
     try {
       final pem = utf8.decode(file.bytes);
@@ -102,7 +115,10 @@ class _ServerCertificatesDialogState extends State<ServerCertificatesDialog> {
   }
 
   Future<void> _pickClient() async {
-    final file = await _pick(const ['p12', 'pfx']);
+    final file = await _pick(const [
+      'p12',
+      'pfx',
+    ], (message) => setState(() => _clientError = message));
     if (file == null || !mounted) return;
     setState(() {
       _client = file;
@@ -201,7 +217,7 @@ class _ServerCertificatesDialogState extends State<ServerCertificatesDialog> {
         );
 
         return RcModal(
-          title: l10n.certServerTitle(widget.hostPort),
+          title: l10n.certServerTitle,
           closeLabel: l10n.close,
           actions: [
             RcButton(
@@ -215,6 +231,10 @@ class _ServerCertificatesDialogState extends State<ServerCertificatesDialog> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
+              SelectableText(
+                widget.hostPort,
+                style: t.p1m.copyWith(color: c.fontDefault),
+              ),
               heading(l10n.certAuthority),
               hint(l10n.certAuthorityHelp),
               fileRow(

@@ -314,8 +314,8 @@ abstract class AppLocalizations {
   /// No description provided for @certServerTitle.
   ///
   /// In pl, this message translates to:
-  /// **'Certyfikaty: {hostPort}'**
-  String certServerTitle(String hostPort);
+  /// **'Certyfikaty serwera'**
+  String get certServerTitle;
 
   /// No description provided for @certAuthority.
   ///
@@ -370,6 +370,12 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'Zapisz certyfikat'**
   String get certClientSave;
+
+  /// No description provided for @certPickFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się otworzyć albo odczytać pliku.'**
+  String get certPickFailed;
 
   /// No description provided for @certBadFile.
   ///
