@@ -309,6 +309,31 @@ void main() {
       expect(_toolbar, findsNothing);
     });
 
+    testWidgets('autor: Tab z kafelka na nazwę, Enter otwiera kartę osoby', (
+      tester,
+    ) async {
+      var opened = 0;
+      final node = testFocusNode();
+      await tester.pumpWidget(
+        _app(
+          RcMessageTile(
+            focusNode: node,
+            name: 'alice',
+            body: const Text('Treść'),
+            semanticLabel: 'alice: Treść',
+            onAuthor: () => opened++,
+            authorLabel: 'Informacje o alice',
+          ),
+        ),
+      );
+      await focus(tester, node);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(node.hasFocus && !node.hasPrimaryFocus, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      expect(opened, 1);
+    });
+
     testWidgets('klawisz menu i Shift+F10 otwierają menu przy kafelku', (
       tester,
     ) async {

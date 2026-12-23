@@ -7,6 +7,7 @@ import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_ui/src/components/rc_button.dart';
+import 'package:rc_ui/src/components/rc_tap_target.dart';
 import 'package:rc_ui/src/components/rc_tooltip.dart';
 import 'package:rc_ui/src/message/md_render_context.dart';
 import 'package:rc_ui/src/message/rc_message_hover_toolbar.dart';
@@ -646,11 +647,28 @@ class _Header extends StatelessWidget {
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           switch (onName) {
-            final onName? => _AuthorTap(
+            // Nazwa jest przyciskiem także dla klawiatury, jak w oryginale
+            // (`useButtonPattern`); czytnik ekranu ma akcję kafelka.
+            final onName? => RcTapTarget(
               onTap: onName,
-              child: text(
-                name,
-                _nameStyle(t, m).copyWith(color: c.fontTitlesLabels),
+              expandHitArea: false,
+              builder: (context, state) => DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(m.radiusSmall),
+                  border: state.focused
+                      ? Border.all(
+                          color: c.strokeHighlight,
+                          width: m.borderDefault,
+                        )
+                      : null,
+                ),
+                child: text(
+                  name,
+                  _nameStyle(t, m).copyWith(
+                    color: c.fontTitlesLabels,
+                    decoration: state.hovered ? TextDecoration.underline : null,
+                  ),
+                ),
               ),
             ),
             null => text(
@@ -679,8 +697,8 @@ class _Header extends StatelessWidget {
   }
 }
 
-/// Awatar albo nazwa autora, które otwierają kartę użytkownika (mysz i dotyk; klawiatura
-/// i czytnik ekranu mają akcję kafelka).
+/// Awatar autora, który otwiera kartę użytkownika myszą i dotykiem (klawiatura ma
+/// nazwę, czytnik ekranu akcję kafelka).
 class _AuthorTap extends StatelessWidget {
   const _AuthorTap({required this.onTap, required this.child});
 
