@@ -156,6 +156,31 @@ void main() {
       expect(find.byType(RcStatusBullet), findsOneWidget);
       expect(find.byIcon(RcIcons.hash), findsNothing);
     });
+
+    testWidgets('ikona za tytułem (np. pokój szyfrowany), licznik przy '
+        'prawej krawędzi', (tester) async {
+      await tester.pumpWidget(
+        _app(
+          RcRoomTile(
+            title: 'tajne',
+            onTap: () {},
+            icon: RcIcons.hashLock,
+            titleIcon: RcIcons.key,
+            badge: '2',
+          ),
+        ),
+      );
+      final key = find.byIcon(RcIcons.key);
+      expect(key, findsOneWidget);
+      expect(
+        tester.getTopLeft(key).dx,
+        greaterThan(tester.getTopRight(find.text('tajne')).dx),
+      );
+      expect(
+        tester.getCenter(find.byType(RcBadge)).dx,
+        greaterThan(tester.getCenter(key).dx + 40),
+      );
+    });
   });
 
   group('stany → tokeny (paleta nawigacji)', () {

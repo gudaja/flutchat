@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutchat/src/app/failures.dart';
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/app/routes.dart';
+import 'package:flutchat/src/e2ee/e2ee_cubit.dart';
+import 'package:flutchat/src/e2ee/screens/e2ee_room.dart';
 import 'package:flutchat/src/permissions/room_rules.dart';
 import 'package:flutchat/src/room/panels/room_panels.dart';
 import 'package:flutchat/src/room/room_cubit.dart';
@@ -14,6 +16,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/rc_core.dart';
+import 'package:rc_e2ee/rc_e2ee.dart';
 import 'package:rc_ui/rc_ui.dart';
 
 /// Ile akcji paneli mieści się w nagłówku szerokiego okna; reszta w menu „więcej”
@@ -53,8 +56,23 @@ class _RoomHeaderBarState extends State<RoomHeaderBar> {
   FocusNode _node(String id) =>
       _nodes[id] ??= FocusNode(debugLabel: 'Akcja pokoju $id');
 
+  /// Stan kluczy E2EE: od niego zależy akcja szyfrowania pokoju.
+  E2eState? _e2eeState;
+  StreamSubscription<E2eeStatus>? _e2ee;
+
+  @override
+  void initState() {
+    super.initState();
+    final e2ee = widget.account.e2ee;
+    _e2eeState = e2ee?.state.state;
+    _e2ee = e2ee?.stream.listen((status) {
+      if (status.state != _e2eeState) setState(() => _e2eeState = status.state);
+    });
+  }
+
   @override
   void dispose() {
+    unawaited(_e2ee?.cancel());
     for (final node in _nodes.values) {
       node.dispose();
     }
@@ -62,13 +80,17 @@ class _RoomHeaderBarState extends State<RoomHeaderBar> {
     super.dispose();
   }
 
-  Future<void> _showMore(BuildContext button, List<RoomPanel> panels) async {
+  Future<void> _showMore(
+    BuildContext button,
+    List<RoomPanel> panels, {
+    ({bool encrypted, String name, String rid})? e2ee,
+  }) async {
     final l10n = context.l10n;
     final sections = <RoomPanelSection, List<RoomPanel>>{};
     for (final panel in panels) {
       (sections[panel.section] ??= []).add(panel);
     }
-    final choice = await showRcMenu<RoomPanel>(
+    final choice = await showRcMenu<Object>(
       context: button,
       semanticLabel: l10n.roomPanelMore,
       sections: [
@@ -83,9 +105,37 @@ class _RoomHeaderBarState extends State<RoomHeaderBar> {
                 ),
             ],
           ),
+        // Szyfrowanie pokoju (`useE2EERoomAction`): akcja, nie panel.
+        if (e2ee != null)
+          RcMenuSection(
+            items: [
+              RcMenuItem(
+                value: e2ee,
+                label: e2ee.encrypted ? l10n.e2eeDisable : l10n.e2eeEnable,
+                icon: RcIcons.key,
+              ),
+            ],
+          ),
       ],
     );
-    if (choice != null && mounted) widget.onPanel(choice, _moreNode);
+    if (!mounted) return;
+    switch (choice) {
+      case final RoomPanel panel:
+        widget.onPanel(panel, _moreNode);
+      case (
+            encrypted: final bool encrypted,
+            name: final String name,
+            rid: final String rid,
+          )
+          when widget.account.e2ee != null:
+        await toggleRoomEncryption(
+          context,
+          cubit: widget.account.e2ee!,
+          rid: rid,
+          roomName: name,
+          encrypted: encrypted,
+        );
+    }
   }
 
   @override
@@ -113,11 +163,32 @@ class _RoomHeaderBarState extends State<RoomHeaderBar> {
         : const <RoomPanel>[];
     final hidden = actions.skip(shown.length).toList();
     final parentRid = entry.room?.parentRoomId;
+    final settings = context.select<RoomListCubit, ServerSettings>(
+      (cubit) => cubit.state.settings,
+    );
+    final encrypted = isEncryptedRoom(entry, settings);
+    final e2ee = widget.account.e2ee;
+    final e2eeState = _e2eeState;
+    final e2eeToggle =
+        e2ee != null &&
+        canToggleRoomEncryption(
+          rules: rules,
+          settings: settings,
+          e2ee: e2eeState,
+        );
+    final parent = parentRid == null
+        ? null
+        : _ParentLink(rid: parentRid, useRealName: useRealName);
     return RcRoomHeader(
       title: entry.title(useRealName: useRealName),
-      parent: parentRid == null
-          ? null
-          : _ParentLink(rid: parentRid, useRealName: useRealName),
+      // Klucz zaraz za nazwą (i pokojem nadrzędnym), jak `Encrypted` w oryginale.
+      parent: encrypted
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: RcMetrics.of(context).spacing(8),
+              children: [?parent, const E2eeRoomIndicator()],
+            )
+          : parent,
       leading: [
         RcIconButton(
           icon: favorite ? RcIcons.starFilled : RcIcons.star,
@@ -143,7 +214,7 @@ class _RoomHeaderBarState extends State<RoomHeaderBar> {
             badge: panel.badge?.call(context, rules),
             onPressed: () => widget.onPanel(panel, _node(panel.id)),
           ),
-        if (hidden.isNotEmpty)
+        if (hidden.isNotEmpty || e2eeToggle)
           Builder(
             builder: (button) => RcIconButton(
               icon: RcIcons.kebab,
@@ -154,7 +225,19 @@ class _RoomHeaderBarState extends State<RoomHeaderBar> {
                   .map((panel) => panel.badge?.call(context, rules))
                   .nonNulls
                   .firstOrNull,
-              onPressed: () => unawaited(_showMore(button, hidden)),
+              onPressed: () => unawaited(
+                _showMore(
+                  button,
+                  hidden,
+                  e2ee: e2eeToggle
+                      ? (
+                          encrypted: entry.room?.encrypted ?? false,
+                          name: entry.title(useRealName: useRealName),
+                          rid: entry.rid,
+                        )
+                      : null,
+                ),
+              ),
             ),
           ),
       ],

@@ -4,6 +4,7 @@ library;
 import 'package:flutchat/src/e2ee/e2ee_cubit.dart';
 import 'package:flutchat/src/e2ee/screens/e2ee_banner.dart';
 import 'package:flutchat/src/e2ee/screens/e2ee_dialogs.dart';
+import 'package:flutchat/src/e2ee/screens/e2ee_room.dart';
 import 'package:flutchat/src/e2ee/screens/logout_risks.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -121,6 +122,53 @@ void main() {
             );
             await tester.pumpAndSettle();
           },
+        );
+      });
+    }
+  }
+
+  for (final id in goldenThemeIds) {
+    for (final profile in RcInputProfile.values) {
+      testWidgets('szyfrowany pokój: $id, ${profile.name}', (tester) async {
+        Widget room(E2eeRoomBlock block) => Builder(
+          builder: (context) => Material(
+            color: RcColors.of(context).surfaceRoom,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const RcRoomHeader(
+                  title: 'tajny',
+                  icon: RcIcons.hashtagLock,
+                  parent: E2eeRoomIndicator(),
+                ),
+                const RcRoomTile(
+                  title: 'tajny',
+                  icon: RcIcons.hashtagLock,
+                  titleIcon: RcIcons.key,
+                  selected: true,
+                  onTap: _noop,
+                ),
+                const RcRoomTile(
+                  title: 'jawny',
+                  icon: RcIcons.hashtagLock,
+                  onTap: _noop,
+                ),
+                Expanded(
+                  child: E2eeRoomBlockedView(
+                    block: block,
+                    roomName: 'tajny',
+                    onAction: _noop,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+        await expectGoldenFrames(
+          tester,
+          theme: RcThemes.byId(id, metrics: RcMetrics.forProfile(profile))!,
+          file: 'goldens/pokoj/${id}_${profile.name}.png',
+          screens: [for (final block in E2eeRoomBlock.values) room(block)],
         );
       });
     }

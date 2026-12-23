@@ -22,6 +22,7 @@ class RcRoomTile extends StatelessWidget {
     required this.onTap,
     this.density = RcRoomTileDensity.medium,
     this.icon,
+    this.titleIcon,
     this.presence,
     this.avatarName,
     this.avatarImage,
@@ -46,6 +47,10 @@ class RcRoomTile extends StatelessWidget {
 
   /// Ikona rodzaju pokoju przed tytułem (np. `RcIcons.hash`).
   final IconData? icon;
+
+  /// Mała ikona zaraz za tytułem (np. klucz pokoju szyfrowanego); opis należy podać
+  /// w [semanticLabel].
+  final IconData? titleIcon;
 
   /// Obecność rozmówcy: kropka statusu zamiast [icon].
   final RcPresence? presence;
@@ -152,7 +157,13 @@ class RcRoomTile extends StatelessWidget {
           ),
           SizedBox(width: m.spacing(4)),
         ],
-        Expanded(child: text(title, titleStyle.copyWith(color: color))),
+        if (titleIcon case final after?) ...[
+          Flexible(child: text(title, titleStyle.copyWith(color: color))),
+          SizedBox(width: m.spacing(4)),
+          Icon(after, size: m.iconSizeSmall, color: color),
+          const Spacer(),
+        ] else
+          Expanded(child: text(title, titleStyle.copyWith(color: color))),
         if (extended && time != null) ...[
           SizedBox(width: m.spacing(4)),
           text(time!, infoStyle),

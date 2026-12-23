@@ -1,4 +1,5 @@
 import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/e2ee/screens/e2ee_room.dart';
 import 'package:flutchat/src/media/account_media.dart';
 import 'package:flutchat/src/room/text/texts.dart';
 import 'package:flutchat/src/rooms/room_list_cubit.dart';
@@ -255,12 +256,16 @@ class _RoomRow extends StatelessWidget {
           ),
         );
     final title = entry.title(useRealName: useRealName);
+    final encrypted = context.select<RoomListCubit, bool>(
+      (cubit) => isEncryptedRoom(entry, cubit.state.settings),
+    );
     final extended = config.density == RcRoomTileDensity.extended;
     final subscription = entry.subscription;
     final count = unreadCount(entry);
     final status = presence == null ? null : rcPresence(presence);
     final semantics = [
       title,
+      if (encrypted) l10n.e2eeEncrypted,
       if (presence != null) presenceLabel(l10n, presence),
       if (!subscription.hideMentionStatus && subscription.userMentions > 0)
         l10n.roomMention
@@ -274,6 +279,7 @@ class _RoomRow extends StatelessWidget {
       title: title,
       density: config.density,
       icon: roomTypeIcon(entry),
+      titleIcon: encrypted ? RcIcons.key : null,
       presence: status,
       avatarName: config.showAvatars ? _avatarName(entry, parent) : null,
       avatarImage: config.showAvatars
