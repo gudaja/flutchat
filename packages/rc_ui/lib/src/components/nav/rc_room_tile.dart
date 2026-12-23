@@ -138,6 +138,7 @@ class RcRoomTile extends StatelessWidget {
       maxLines: 1,
       softWrap: false,
       overflow: TextOverflow.ellipsis,
+      style: style,
     );
 
     final status = presence;

@@ -437,11 +437,7 @@ class DioRestApi
 
   @override
   Future<void> saveDraft(String rid, String draft, {String? threadId}) =>
-      _post('rooms.saveDraft', {
-        'rid': rid,
-        'draft': draft,
-        'tmid': ?threadId,
-      });
+      _post('rooms.saveDraft', {'rid': rid, 'draft': draft, 'tmid': ?threadId});
 
   /// `im.create`: jedna osoba przez `username`, grupa przez `usernames` (napis po przecinku).
   /// Serwer zwraca istniejącą rozmowę, jeśli już jest.

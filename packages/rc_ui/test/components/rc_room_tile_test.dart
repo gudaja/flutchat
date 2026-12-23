@@ -18,7 +18,7 @@ BoxDecoration _decoration(WidgetTester tester) =>
     tester.widget<Container>(_visual).decoration! as BoxDecoration;
 
 TextStyle _titleStyle(WidgetTester tester, String title) =>
-    tester.widget<Text>(find.text(title)).textSpan!.style!;
+    tester.widget<Text>(find.text(title)).style!;
 
 /// Pierścień fokusu to jedyny `foregroundPainter` w wierszu.
 bool _ringVisible(WidgetTester tester) => tester
