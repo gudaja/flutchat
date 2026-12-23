@@ -210,6 +210,30 @@ void main() {
       );
     });
 
+    testWidgets('nadana rola przenosi osobę do jej grupy bez drugiego '
+        'nagłówka', (tester) async {
+      setUpDeps();
+      const aga = UserRef(id: 'uAga1', username: 'aga');
+      deps.roomOperations.memberLists['r1'] = [
+        const RoomMember(user: aga, status: UserPresence.online),
+        bobMember,
+        const RoomMember(user: ewa, status: UserPresence.online),
+      ];
+      await pump(tester, panel: RoomPanelIds.members);
+
+      await tester.tap(find.bySemanticsLabel('Akcje: bob'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Nadaj rolę moderatora'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Moderatorzy (1)'), findsOneWidget);
+      expect(find.text('Członkowie (2)'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('Moderatorzy (1)')).dy,
+        lessThan(tester.getTopLeft(find.text('Członkowie (2)')).dy),
+      );
+    });
+
     testWidgets('wiersz otwiera kartę osoby, „wstecz” wraca do listy', (
       tester,
     ) async {
