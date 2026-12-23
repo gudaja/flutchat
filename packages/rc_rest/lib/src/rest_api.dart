@@ -28,6 +28,20 @@ class DioRestApi implements RcRestApi, RcCommandsApi, RcUiKitApi, RcE2eApi {
   @override
   final Session session;
 
+  /// Przetwarza każdą wiadomość, którą zwraca ten klient (historia, zmiany, wątki, listy,
+  /// wyszukiwanie, pojedyncza wiadomość, wynik wysyłki), np. odszyfrowuje E2EE. Ustawia go
+  /// aplikacja po złożeniu konta; bez niego wiadomości wracają tak, jak przyszły.
+  MessagesTransform? messageTransform;
+
+  Future<List<Message>> _out(List<Message> messages) async {
+    final transform = messageTransform;
+    if (transform == null || messages.isEmpty) return messages;
+    return transform(messages);
+  }
+
+  Future<Message> _outOne(Message message) async =>
+      (await _out([message])).single;
+
   final RcHttp _http;
   final void Function()? _onUnauthorized;
 
@@ -153,7 +167,7 @@ class DioRestApi implements RcRestApi, RcCommandsApi, RcUiKitApi, RcE2eApi {
       'next': ?newer,
       'aroundId': ?aroundId,
     });
-    return _parse('rooms.history', () {
+    final page = _parse('rooms.history', () {
       final cursor = json['cursor'] is Json
           ? json['cursor']! as Json
           : const <String, Object?>{};
@@ -163,6 +177,11 @@ class DioRestApi implements RcRestApi, RcCommandsApi, RcUiKitApi, RcE2eApi {
         newer: _shift(cursor['next'], -1, from: newer),
       );
     });
+    return (
+      messages: await _out(page.messages),
+      older: page.older,
+      newer: page.newer,
+    );
   }
 
   @override
@@ -194,7 +213,7 @@ class DioRestApi implements RcRestApi, RcCommandsApi, RcUiKitApi, RcE2eApi {
       'next': cursor,
       'count': '${_pageSize(count)}',
     });
-    return _parse('chat.syncMessages', () {
+    final page = _parse('chat.syncMessages', () {
       final result = json['result']! as Json;
       final cursors = result['cursor'] is Json
           ? result['cursor']! as Json
@@ -214,6 +233,11 @@ class DioRestApi implements RcRestApi, RcCommandsApi, RcUiKitApi, RcE2eApi {
         next: _shift(cursors['next'], -1),
       );
     });
+    return (
+      updated: await _out(page.updated),
+      deleted: page.deleted,
+      next: page.next,
+    );
   }
 
   int _pageSize(int count) => count.clamp(1, maxPageSize);
@@ -240,9 +264,11 @@ class DioRestApi implements RcRestApi, RcCommandsApi, RcUiKitApi, RcE2eApi {
   Future<Message?> message(String id) async {
     try {
       final json = await _get('chat.getMessage', {'msgId': id});
-      return _parse<Message>(
-        'chat.getMessage',
-        () => Message.fromJson(json['message']! as Json),
+      return await _outOne(
+        _parse<Message>(
+          'chat.getMessage',
+          () => Message.fromJson(json['message']! as Json),
+        ),
       );
     } on RcApiException catch (e) {
       // Brak wiadomości: 400 z samym `{"success":false}`.
@@ -272,9 +298,11 @@ class DioRestApi implements RcRestApi, RcCommandsApi, RcUiKitApi, RcE2eApi {
           if (threadId != null && showInChannel) 'tshow': true,
         },
       });
-      return _parse<Message>(
-        'chat.sendMessage',
-        () => Message.fromJson(json['message']! as Json),
+      return await _outOne(
+        _parse<Message>(
+          'chat.sendMessage',
+          () => Message.fromJson(json['message']! as Json),
+        ),
       );
     } on RcException catch (error) {
       final mayExist =
@@ -307,9 +335,8 @@ class DioRestApi implements RcRestApi, RcCommandsApi, RcUiKitApi, RcE2eApi {
       'msgId': id,
       'text': text,
     });
-    return _parse(
-      'chat.update',
-      () => Message.fromJson(json['message']! as Json),
+    return _outOne(
+      _parse('chat.update', () => Message.fromJson(json['message']! as Json)),
     );
   }
 
@@ -544,7 +571,9 @@ class DioRestApi implements RcRestApi, RcCommandsApi, RcUiKitApi, RcE2eApi {
         'fileName': ?fileName,
       },
     );
-    return _parse(endpoint, () => Message.fromJson(json['message']! as Json));
+    return _outOne(
+      _parse(endpoint, () => Message.fromJson(json['message']! as Json)),
+    );
   }
 
   /// `emoji-custom.list`. Serwer porównuje `updatedSince` ostro (`$gt`), a `remove` to kosz
@@ -589,18 +618,21 @@ class DioRestApi implements RcRestApi, RcCommandsApi, RcUiKitApi, RcE2eApi {
     'offset': '${offset < 0 ? 0 : offset}',
   };
 
-  MessagePage _messagePage(
+  Future<MessagePage> _messagePage(
     String endpoint,
     Json json, {
     String key = 'messages',
     bool withTotal = true,
-  }) => _parse(
-    endpoint,
-    () => (
-      messages: _list(json[key]).map(Message.fromJson).toList(),
-      total: withTotal ? (json['total'] as num?)?.toInt() : null,
-    ),
-  );
+  }) async {
+    final page = _parse(
+      endpoint,
+      () => (
+        messages: _list(json[key]).map(Message.fromJson).toList(),
+        total: withTotal ? (json['total'] as num?)?.toInt() : null,
+      ),
+    );
+    return (messages: await _out(page.messages), total: page.total);
+  }
 
   /// Serwer sortuje rosnąco po `ts`; od najnowszej przez `sort={"ts":-1}`.
   @override
@@ -629,7 +661,7 @@ class DioRestApi implements RcRestApi, RcCommandsApi, RcUiKitApi, RcE2eApi {
       'tmid': threadId,
       'updatedSince': since.toUtc().toIso8601String(),
     });
-    return _parse('chat.syncThreadMessages', () {
+    final changes = _parse('chat.syncThreadMessages', () {
       final messages = json['messages']! as Json;
       return (
         updated: _list(messages['update']).map(Message.fromJson).toList(),
@@ -645,6 +677,7 @@ class DioRestApi implements RcRestApi, RcCommandsApi, RcUiKitApi, RcE2eApi {
             .toList(),
       );
     });
+    return (updated: await _out(changes.updated), removed: changes.removed);
   }
 
   /// Wszystkie wątki to brak parametru `type` (serwer odrzuca `type=all`).

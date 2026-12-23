@@ -117,6 +117,12 @@ StreamItem? _notifyUser(String eventName, List<Object?> args) {
         );
       }
       return EventItem(SubscriptionChanged(Subscription.fromJson(data)));
+    case 'e2ekeyRequest':
+      if (args case [final String rid, final String keyId, ...]
+          when rid.isNotEmpty && keyId.isNotEmpty) {
+        return EventItem(E2eKeyRequested(rid, keyId));
+      }
+      return null;
     case 'rooms-changed':
       final data = _map(args[1]);
       if (args.first == 'removed') {

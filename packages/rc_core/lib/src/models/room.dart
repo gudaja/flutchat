@@ -56,6 +56,14 @@ abstract class Room with _$Room {
     Message? lastMessage,
     @JsonKey(name: 'lm') DateTime? lastMessageAt,
     @JsonKey(name: '_updatedAt') DateTime? updatedAt,
+
+    /// Id bieżącego klucza pokoju szyfrowanego end-to-end; null, dopóki nikt go nie utworzył.
+    String? e2eKeyId,
+
+    /// Członkowie czekający na klucz pokoju (`{userId, ts}`), w postaci z serwera.
+    @JsonKey(name: 'usersWaitingForE2EKeys', fromJson: jsonObjectList)
+    @Default(<Json>[])
+    List<Json> usersWaitingForE2eKeys,
   }) = _Room;
 
   factory Room.fromJson(Json json) => _$RoomFromJson(json);
@@ -122,6 +130,23 @@ abstract class Subscription with _$Subscription {
     @JsonKey(name: 'ls') DateTime? lastSeen,
     @JsonKey(name: 'lr') DateTime? lastReply,
     @JsonKey(name: '_updatedAt') DateTime? updatedAt,
+
+    /// Mój klucz pokoju zaszyfrowany moim kluczem publicznym (`E2EKey`); prywatnego klucza
+    /// tu nie ma.
+    @JsonKey(name: 'E2EKey') String? e2eKey,
+
+    /// Klucz pokoju zaproponowany przez innego członka (`E2ESuggestedKey`).
+    @JsonKey(name: 'E2ESuggestedKey') String? e2eSuggestedKey,
+
+    /// Stare klucze pokoju po rotacji (`{e2eKeyId, E2EKey, ts}`), w postaci z serwera.
+    @JsonKey(fromJson: jsonObjectList)
+    @Default(<Json>[])
+    List<Json> oldRoomKeys,
+
+    /// Stare klucze zaproponowane przez innego członka, jak [oldRoomKeys].
+    @JsonKey(fromJson: jsonObjectList)
+    @Default(<Json>[])
+    List<Json> suggestedOldRoomKeys,
   }) = _Subscription;
 
   factory Subscription.fromJson(Json json) => _$SubscriptionFromJson(json);

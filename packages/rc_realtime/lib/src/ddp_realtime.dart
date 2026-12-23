@@ -143,7 +143,7 @@ class _Typer {
 /// [RealtimeStatus.connected] pojawia się dopiero, gdy każda subskrypcja dostała `ready`
 /// albo została odrzucona. Po zerwaniu połączenie wraca z rosnącym, losowo rozrzuconym
 /// opóźnieniem, a subskrypcje są zakładane od nowa z listy pożądanych.
-class DdpRealtime implements RcRealtime {
+class DdpRealtime implements RcRealtime, RcE2eRealtime {
   DdpRealtime(
     this.session, {
     WebSocketChannelFactory? channelFactory,
@@ -167,6 +167,8 @@ class DdpRealtime implements RcRealtime {
       // Wiadomości efemeryczne (odpowiedzi komend) i odpowiedzi aplikacji UiKit.
       'message',
       'uiInteraction',
+      // Prośby innych członków o klucz pokoju szyfrowanego end-to-end.
+      'e2ekeyRequest',
     ]) {
       _addSub('stream-notify-user', '$uid/$event');
     }
@@ -349,6 +351,23 @@ class DdpRealtime implements RcRealtime {
     final connection = _connection;
     if (connection != null && connection.loggedIn) {
       _schedulePresence(connection);
+    }
+  }
+
+  /// Bez połączenia prośba przepada: klucz i tak przyjdzie przez kolejkę oczekujących na
+  /// serwerze (`usersWaitingForE2EKeys`), a klient E2EE ponawia prośbę.
+  @override
+  Future<void> requestE2eKey(String rid, String keyId) async {
+    final connection = _connection;
+    if (connection == null || !connection.loggedIn) return;
+    try {
+      await _call(connection, 'stream-notify-room-users', [
+        '$rid/e2ekeyRequest',
+        rid,
+        keyId,
+      ]);
+    } on Object catch (error) {
+      _log('DDP: prośba o klucz pokoju odrzucona: ${error.runtimeType}');
     }
   }
 
