@@ -13,7 +13,9 @@ import 'package:material_ui/material_ui.dart';
 /// postęp pojawiają się w drzewie bez ogłoszenia. Ten widżet słucha aktualizacji drzewa
 /// semantyki i ogłasza nowy albo zmieniony tekst obszaru na żywo, najwyżej raz na
 /// [minInterval] (zmiany w tym czasie łączą się w jedno ogłoszenie z ostatnią treścią
-/// każdego obszaru). Obszary widoczne w chwili włączenia czytnika nie są ogłaszane.
+/// każdego obszaru). Obszary widoczne w chwili włączenia czytnika nie są ogłaszane, a obszar
+/// z polem tekstowym, nagłówkiem albo listą (flaga rozlana na cały ekran przez brak
+/// `container: true`) jest pomijany, żeby czytnik nie czytał wszystkiego.
 ///
 /// Na pozostałych platformach (web: `aria-live`, Android, iOS, macOS, Windows) silnik ogłasza
 /// je sam, więc domyślnie widżet nic nie robi.
@@ -140,6 +142,15 @@ class _RcLiveRegionAnnouncerState extends State<RcLiveRegionAnnouncer> {
       final data = node.getSemanticsData();
       if (data.flagsCollection.isHidden) return;
       if (data.flagsCollection.isLiveRegion) {
+        if (_spilled(node)) {
+          // Flaga z `Semantics(liveRegion: true)` bez `container` trafiła na węzeł
+          // całego ekranu: ogłaszanie go czytałoby wszystko przy każdej zmianie.
+          node.visitChildren((child) {
+            visit(child);
+            return true;
+          });
+          return;
+        }
         out[node.id] = _text(node);
         watch?.direction ??= data.textDirection;
         return;
@@ -152,6 +163,25 @@ class _RcLiveRegionAnnouncerState extends State<RcLiveRegionAnnouncer> {
 
     if (owner.rootSemanticsNode case final root?) visit(root);
     return out;
+  }
+
+  /// Czy obszar na żywo obejmuje pole tekstowe, nagłówek albo przewijaną listę.
+  static bool _spilled(SemanticsNode live) {
+    var found = false;
+    void visit(SemanticsNode node) {
+      final flags = node.getSemanticsData().flagsCollection;
+      if (flags.isTextField || flags.isHeader || flags.hasImplicitScrolling) {
+        found = true;
+        return;
+      }
+      node.visitChildren((child) {
+        visit(child);
+        return !found;
+      });
+    }
+
+    visit(live);
+    return found;
   }
 
   static String _text(SemanticsNode node) {

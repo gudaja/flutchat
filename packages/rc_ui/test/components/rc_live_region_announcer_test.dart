@@ -64,8 +64,9 @@ Future<_HostState> _pump(
   return state;
 }
 
-List<String> _messages(WidgetTester tester) =>
-    [for (final a in tester.takeAnnouncements()) a.message];
+List<String> _messages(WidgetTester tester) => [
+  for (final a in tester.takeAnnouncements()) a.message,
+];
 
 void main() {
   testWidgets('zmiana obszaru na żywo jest ogłaszana raz (A11Y-01)', (
@@ -87,44 +88,84 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('szybkie zmiany łączą się w jedno ogłoszenie z ostatnią treścią', (
+  testWidgets(
+    'szybkie zmiany łączą się w jedno ogłoszenie z ostatnią treścią',
+    (tester) async {
+      final semantics = tester.ensureSemantics();
+      final host = await _pump(tester);
+
+      host.set(live: 'Wysyłanie 10%');
+      await tester.pump();
+      expect(_messages(tester), ['Wysyłanie 10%']);
+
+      for (final p in [20, 30, 40, 50]) {
+        host.set(live: 'Wysyłanie $p%');
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(_messages(tester), isEmpty);
+      await tester.pump(const Duration(seconds: 1));
+      expect(_messages(tester), ['Wysyłanie 50%']);
+
+      // Po odstępie bez zmian: nic więcej.
+      await tester.pump(const Duration(seconds: 2));
+      expect(_messages(tester), isEmpty);
+      semantics.dispose();
+    },
+  );
+
+  testWidgets(
+    'obszar widoczny od początku, ukryty i zwykły tekst bez ogłoszeń',
+    (tester) async {
+      final semantics = tester.ensureSemantics();
+      final host = await _pump(tester, live: 'Na starcie');
+      tester.takeAnnouncements();
+
+      host.set(plain: 'Nowy zwykły tekst');
+      await tester.pump();
+      expect(_messages(tester), isEmpty);
+
+      host.set(hidden: true);
+      await tester.pump();
+      host.set(live: 'Ukryty komunikat');
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 2));
+      expect(_messages(tester), isEmpty);
+      semantics.dispose();
+    },
+  );
+
+  testWidgets('obszar rozlany na ekran z polem i nagłówkiem nie jest czytany', (
     tester,
   ) async {
     final semantics = tester.ensureSemantics();
-    final host = await _pump(tester);
-
-    host.set(live: 'Wysyłanie 10%');
+    final text = ValueNotifier('Pierwsza');
+    addTearDown(text.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildThemeData(RcThemes.light()),
+        home: Scaffold(
+          body: RcLiveRegionAnnouncer(
+            enabled: true,
+            // Bez `container`: flaga trafia na węzeł z nagłówkiem i polem.
+            child: Semantics(
+              liveRegion: true,
+              child: Column(
+                children: [
+                  Semantics(header: true, child: const Text('Pokój')),
+                  const TextField(),
+                  ValueListenableBuilder(
+                    valueListenable: text,
+                    builder: (context, value, _) => Text(value),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
     await tester.pump();
-    expect(_messages(tester), ['Wysyłanie 10%']);
-
-    for (final p in [20, 30, 40, 50]) {
-      host.set(live: 'Wysyłanie $p%');
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-    expect(_messages(tester), isEmpty);
-    await tester.pump(const Duration(seconds: 1));
-    expect(_messages(tester), ['Wysyłanie 50%']);
-
-    // Po odstępie bez zmian: nic więcej.
-    await tester.pump(const Duration(seconds: 2));
-    expect(_messages(tester), isEmpty);
-    semantics.dispose();
-  });
-
-  testWidgets('obszar widoczny od początku, ukryty i zwykły tekst bez ogłoszeń', (
-    tester,
-  ) async {
-    final semantics = tester.ensureSemantics();
-    final host = await _pump(tester, live: 'Na starcie');
-    tester.takeAnnouncements();
-
-    host.set(plain: 'Nowy zwykły tekst');
-    await tester.pump();
-    expect(_messages(tester), isEmpty);
-
-    host.set(hidden: true);
-    await tester.pump();
-    host.set(live: 'Ukryty komunikat');
+    text.value = 'Druga';
     await tester.pump();
     await tester.pump(const Duration(seconds: 2));
     expect(_messages(tester), isEmpty);
