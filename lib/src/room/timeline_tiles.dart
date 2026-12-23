@@ -8,6 +8,7 @@ import 'package:flutchat/src/room/text/texts.dart';
 import 'package:flutchat/src/room/timeline.dart';
 import 'package:flutchat/src/room_info/member_actions.dart';
 import 'package:flutchat/src/room_info/room_roles_cubit.dart';
+import 'package:flutchat/src/rooms/room_list_peers.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -128,6 +129,10 @@ ImageProvider? _userAvatar(
     username,
     size: size,
     devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+    // Awatar zmieniony w czasie pracy ma nowy adres, więc widać go od razu.
+    etag: context.select<RoomListPeersCubit?, String?>(
+      (cubit) => cubit?.state.avatarEtags[username],
+    ),
   );
 }
 

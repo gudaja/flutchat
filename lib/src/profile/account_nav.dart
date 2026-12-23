@@ -257,3 +257,35 @@ class AccountDivider extends StatelessWidget {
     );
   }
 }
+
+/// Pole formularza z wartością ze stanu cubitu: tekst zmienia się z zewnątrz tylko wtedy,
+/// gdy stan go zmienił (wczytanie profilu, odrzucenie zmian), więc kursor nie skacze.
+class SyncedText extends StatefulWidget {
+  const SyncedText({required this.value, required this.builder, super.key});
+
+  final String value;
+  final Widget Function(BuildContext context, TextEditingController controller)
+  builder;
+
+  @override
+  State<SyncedText> createState() => _SyncedTextState();
+}
+
+class _SyncedTextState extends State<SyncedText> {
+  late final _controller = TextEditingController(text: widget.value);
+
+  @override
+  void didUpdateWidget(SyncedText old) {
+    super.didUpdateWidget(old);
+    if (widget.value != _controller.text) _controller.text = widget.value;
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, _controller);
+}

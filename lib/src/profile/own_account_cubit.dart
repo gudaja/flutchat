@@ -55,6 +55,15 @@ class OwnAccountCubit extends Cubit<OwnAccountAction?> {
   Future<Failure?> logoutOtherClients() =>
       _run(OwnAccountAction.logoutOthers, _api.logoutOtherClients);
 
+  /// Propozycje awatara z usług konta; przy błędzie pusta lista (to tylko podpowiedź).
+  Future<List<AvatarSuggestion>> avatarSuggestions() async {
+    try {
+      return await _api.avatarSuggestions();
+    } on RcException {
+      return const [];
+    }
+  }
+
   /// [credential]: hasło, a przy koncie bez hasła nazwa użytkownika.
   Future<DeleteAccountResult> deleteAccount(
     String credential, {

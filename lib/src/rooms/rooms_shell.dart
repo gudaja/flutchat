@@ -2,6 +2,7 @@ import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/app/widgets.dart';
 import 'package:flutchat/src/preferences/status_cubit.dart';
+import 'package:flutchat/src/profile/account_nav.dart';
 import 'package:flutchat/src/rooms/room_list_cubit.dart';
 import 'package:flutchat/src/rooms/room_list_pane.dart';
 import 'package:flutchat/src/rooms/room_list_peers.dart';
@@ -28,6 +29,7 @@ class RoomsShell extends StatelessWidget {
     this.onCreate,
     this.directory = false,
     this.home = false,
+    this.accountPage,
     super.key,
   });
 
@@ -45,6 +47,9 @@ class RoomsShell extends StatelessWidget {
 
   /// Otwarty jest katalog (`/katalog`).
   final bool directory;
+
+  /// Otwarta strona konta: zamiast listy pokoi nawigacja konta, jak w oryginale.
+  final AccountPage? accountPage;
 
   @override
   Widget build(BuildContext context) {
@@ -82,6 +87,7 @@ class RoomsShell extends StatelessWidget {
         onNewChat: onNewChat,
         onCreate: onCreate,
         directory: directory,
+        accountPage: accountPage,
         child: child,
       ),
     );
@@ -96,6 +102,7 @@ class _RoomsLayout extends StatefulWidget {
     required this.onNewChat,
     required this.onCreate,
     required this.directory,
+    required this.accountPage,
     required this.child,
   });
 
@@ -105,6 +112,7 @@ class _RoomsLayout extends StatefulWidget {
   final VoidCallback? onNewChat;
   final void Function(BuildContext button)? onCreate;
   final bool directory;
+  final AccountPage? accountPage;
   final Widget child;
 
   @override
@@ -120,7 +128,10 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
   // Na wąskim oknie bez wybranego pokoju (i poza katalogiem) lista jest od razu otwarta.
   late bool _drawerOpen = _listOnly;
 
-  bool get _listOnly => widget.selectedRid == null && !widget.directory;
+  bool get _listOnly =>
+      widget.selectedRid == null &&
+      !widget.directory &&
+      widget.accountPage == null;
 
   @override
   void initState() {
@@ -135,7 +146,8 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
   void didUpdateWidget(_RoomsLayout old) {
     super.didUpdateWidget(old);
     if (old.selectedRid != widget.selectedRid ||
-        old.directory != widget.directory) {
+        old.directory != widget.directory ||
+        old.accountPage != widget.accountPage) {
       _drawerOpen = _listOnly;
     }
   }
@@ -210,6 +222,24 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
       onSubmitted: (_) => _openFirstResult(),
     );
     final me = widget.account.session.me;
+    final page = widget.accountPage;
+    // Wyniki szukania mają pierwszeństwo przed nawigacją konta.
+    final searching = context.select<RoomListCubit, bool>(
+      (cubit) => cubit.state.query.trim().isNotEmpty,
+    );
+    final accountNav = page == null || searching
+        ? null
+        : AccountNav(
+            current: page,
+            settings: context.select<RoomListCubit, ServerSettings>(
+              (cubit) => cubit.state.settings,
+            ),
+            onOpen: (page) {
+              _setDrawer(open: false);
+              context.go(page.path);
+            },
+            onClose: () => context.go(Routes.rooms),
+          );
     return BlocListener<RoomListCubit, RoomListState>(
       listenWhen: (previous, current) => previous.rooms != current.rooms,
       listener: (context, state) =>
@@ -267,6 +297,10 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
                       _setDrawer(open: false);
                       context.go(Routes.preferences);
                     },
+                    onProfile: () {
+                      _setDrawer(open: false);
+                      context.go(Routes.profile);
+                    },
                     status: context.read<StatusCubit>(),
                     onPreferenceChange: _savePreferences,
                   ),
@@ -282,12 +316,14 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
                         focusOnOpen: !_searchFocus.hasFocus,
                         onDismiss: () => _setDrawer(open: false),
                         dismissLabel: l10n.roomsHideList,
-                        list: RoomListPane(
-                          selectedRid: widget.selectedRid,
-                          me: me,
-                          media: widget.account.media,
-                          onOpen: _open,
-                        ),
+                        list:
+                            accountNav ??
+                            RoomListPane(
+                              selectedRid: widget.selectedRid,
+                              me: me,
+                              media: widget.account.media,
+                              onOpen: _open,
+                            ),
                         content: widget.child,
                       ),
                     ),

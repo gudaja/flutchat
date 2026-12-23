@@ -707,6 +707,10 @@ class ProfileCubit extends Cubit<ProfileState> {
 
   // --- Awatar -------------------------------------------------------------------------
 
+  /// Największy plik według serwera (do komunikatu o odrzuconym pliku awatara).
+  int get maxAvatarFileSize =>
+      FileUploadRules.fromSettings(_serverSettings).maxFileSize;
+
   /// Plik jako nowy awatar do podglądu. Wynik: dlaczego serwer go nie przyjmie (rozmiar,
   /// typ z ustawień, obraz innego typu niż [avatarImageTypes]) albo null, gdy przyjęty.
   Future<UploadRejection?> chooseAvatarFile(MediaSource file) async {

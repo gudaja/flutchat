@@ -20,6 +20,11 @@ String? directPeerId(RoomEntry entry, String myId) {
   return other.isEmpty || other == myId ? null : other;
 }
 
+/// Wersja awatara przywróconego do domyślnego (zdarzenie bez etagu). Adres bez etagu
+/// pamięć podręczna trzyma godzinę, więc pokazałaby jeszcze stare zdjęcie; domyślny awatar
+/// jest zawsze taki sam, więc jedna stała wersja wystarcza.
+const defaultAvatarEtag = 'default';
+
 @immutable
 final class RoomListPeersState {
   const RoomListPeersState({
@@ -99,10 +104,14 @@ class RoomListPeersCubit extends Cubit<RoomListPeersState> {
       case PresenceChanged(:final userId, :final presence)
           when _ids.contains(userId) && state.presence[userId] != presence:
         emit(state.copyWith(presence: {...state.presence, userId: presence}));
-      case AvatarChanged(:final username, :final rid, :final etag?):
+      case AvatarChanged(:final username, :final rid, :final etag):
         final key = username ?? rid;
         if (key == null) return;
-        emit(state.copyWith(avatarEtags: {...state.avatarEtags, key: etag}));
+        emit(
+          state.copyWith(
+            avatarEtags: {...state.avatarEtags, key: etag ?? defaultAvatarEtag},
+          ),
+        );
       default:
     }
   }

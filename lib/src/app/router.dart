@@ -6,6 +6,9 @@ import 'package:flutchat/src/catalog/catalog_page.dart';
 import 'package:flutchat/src/directory/new_chat_dialog.dart';
 import 'package:flutchat/src/login/login_page.dart';
 import 'package:flutchat/src/preferences/preferences_page.dart';
+import 'package:flutchat/src/profile/account_nav.dart';
+import 'package:flutchat/src/profile/profile_page.dart';
+import 'package:flutchat/src/profile/security_page.dart';
 import 'package:flutchat/src/room/room_page.dart';
 import 'package:flutchat/src/room_create/create_dialogs.dart';
 import 'package:flutchat/src/rooms/room_links.dart';
@@ -24,6 +27,28 @@ GoRouter createRouter({
   required ServerCubit server,
   String initialLocation = Routes.rooms,
   List<NavigatorObserver> observers = const [],
+}) {
+  // Strona konta z niezapisanymi zmianami pyta przed wyjściem; po wylogowaniu nie ma o co.
+  final accountGuard = AccountLeaveGuard();
+  FutureOr<bool> leaveAccountPage(BuildContext context, GoRouterState _) =>
+      session.state.account == null ? true : accountGuard.confirmLeave(context);
+  return _router(
+    session: session,
+    server: server,
+    initialLocation: initialLocation,
+    observers: observers,
+    accountGuard: accountGuard,
+    leaveAccountPage: leaveAccountPage,
+  );
+}
+
+GoRouter _router({
+  required SessionCubit session,
+  required ServerCubit server,
+  required String initialLocation,
+  required List<NavigatorObserver> observers,
+  required AccountLeaveGuard accountGuard,
+  required ExitCallback leaveAccountPage,
 }) => GoRouter(
   initialLocation: initialLocation,
   observers: observers,
@@ -63,6 +88,7 @@ GoRouter createRouter({
         onNewChat: () => showNewChat(context),
         onCreate: showCreateMenu,
         directory: state.uri.path == Routes.directory,
+        accountPage: AccountPage.of(state.uri.path),
         child: child,
       ),
       routes: [
@@ -75,6 +101,22 @@ GoRouter createRouter({
           path: Routes.directory,
           pageBuilder: (_, state) =>
               NoTransitionPage(key: state.pageKey, child: const CatalogPage()),
+        ),
+        GoRoute(
+          path: Routes.profile,
+          onExit: leaveAccountPage,
+          pageBuilder: (_, state) => NoTransitionPage(
+            key: state.pageKey,
+            child: ProfilePage(leaveGuard: accountGuard),
+          ),
+        ),
+        GoRoute(
+          path: Routes.security,
+          onExit: leaveAccountPage,
+          pageBuilder: (_, state) => NoTransitionPage(
+            key: state.pageKey,
+            child: SecurityPage(leaveGuard: accountGuard),
+          ),
         ),
         GoRoute(
           path: Routes.preferences,

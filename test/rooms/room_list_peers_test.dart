@@ -129,6 +129,11 @@ void main() {
     expect(cubit.state.presence['p1'], UserPresence.busy);
     expect(cubit.state.presence, isNot(contains('obcy')));
     expect(cubit.state.avatarEtags, {'anna': 'e2'});
+
+    events.add(const AvatarChanged(username: 'anna'));
+    await pumpEventQueue();
+
+    expect(cubit.state.avatarEtags, {'anna': defaultAvatarEtag});
   });
 
   test('po ponownym połączeniu pobiera obecność od nowa', () async {
