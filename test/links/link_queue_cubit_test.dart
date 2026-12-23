@@ -39,6 +39,58 @@ void main() {
     expect(cubit.state.requests, isEmpty);
   });
 
+  group('zimny start przed wczytaniem listy serwerów (przegląd f7)', () {
+    // `SecureSessionStore.readAll()` jest asynchroniczne, a link z zimnego startu przychodzi
+    // od razu: lista znanych serwerów jest jeszcze pusta.
+    late List<KnownServer> loaded;
+    late LinkQueueCubit cubit;
+
+    setUp(() {
+      loaded = [];
+      cubit = LinkQueueCubit(knownServers: () => loaded);
+      addTearDown(cubit.close);
+    });
+
+    test('znany serwer po wczytaniu listy: bez pytania o dodanie, https', () {
+      cubit.open(
+        'rocketchat://room?host=chat.firma.pl&secure=no&path=channel/ogolny',
+      );
+      expect(cubit.state.prompt?.step, LinkStep.confirmServer);
+      loaded.add(KnownServer(firma));
+      cubit.sessionChanged(firma);
+      final request = cubit.state.requests.single;
+      expect(request.step, LinkStep.ready);
+      expect(request.link.isKnownServer, isTrue);
+      expect(request.link.target, firma);
+    });
+
+    test('lista bez zmiany konta: serversChanged', () {
+      cubit.open(room);
+      loaded.add(KnownServer(firma));
+      cubit.serversChanged();
+      expect(cubit.state.requests.single.step, LinkStep.waitingForLogin);
+      expect(cubit.state.prompt, isNull);
+    });
+
+    test('auth: dalej pyta o zgodę, ale cel to zapisany https', () {
+      cubit.open(
+        'rocketchat://auth?host=chat.firma.pl&secure=no&token=tokentoken123&userId=u1',
+      );
+      loaded.add(KnownServer(firma));
+      cubit.serversChanged();
+      final request = cubit.state.prompt!;
+      expect(request.step, LinkStep.confirmLogin);
+      expect(request.link.target, firma);
+    });
+
+    test('obcy serwer zostaje obcy', () {
+      cubit.open(foreignRoom);
+      loaded.add(KnownServer(firma));
+      cubit.serversChanged();
+      expect(cubit.state.prompt?.step, LinkStep.confirmServer);
+    });
+  });
+
   test('zalogowany na serwerze z linku: od razu gotowy', () async {
     final cubit = queue(loggedIn: firma);
     addTearDown(cubit.close);

@@ -65,9 +65,22 @@ int _port(Uri uri) => uri.hasPort
         _ => 0,
       };
 
-/// Znany serwer pasujący do [server] (według adresu API albo `Site_Url`), albo null.
-KnownServer? findKnownServer(Uri server, Iterable<KnownServer> known) {
+/// Znany serwer pasujący do [server], albo null. Najpierw adres konta ([KnownServer.baseUrl])
+/// wszystkich serwerów, dopiero potem `Site_Url` (gdy [siteUrl]).
+///
+/// `Site_Url` podaje sam serwer, więc złośliwy serwer może wpisać tam adres cudzego serwera:
+/// adres konta zawsze wygrywa z takim podszyciem, a linki z tokenem (`auth`) w ogóle nie
+/// korzystają z `Site_Url` ([siteUrl] = false), bo token poszedłby do podszywającego się.
+KnownServer? findKnownServer(
+  Uri server,
+  Iterable<KnownServer> known, {
+  bool siteUrl = true,
+}) {
   final key = serverKey(server);
+  for (final candidate in known) {
+    if (serverKey(candidate.baseUrl) == key) return candidate;
+  }
+  if (!siteUrl) return null;
   for (final candidate in known) {
     if (candidate.addresses.any((a) => serverKey(a) == key)) return candidate;
   }

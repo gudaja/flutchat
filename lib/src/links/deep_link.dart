@@ -52,6 +52,7 @@ enum AuthLinkKind {
 ///
 /// Token jest tylko w [secret]; [toString] go nie pokazuje. Logowanie z takiego linku zawsze
 /// wymaga potwierdzenia użytkownika (cudza strona mogłaby podsunąć token swojego konta).
+/// Znany serwer to tylko serwer o tym samym adresie konta; `Site_Url` się tu nie liczy.
 final class AuthDeepLink extends DeepLink {
   const AuthDeepLink({
     required super.server,
@@ -234,12 +235,16 @@ DeepLink? parseDeepLink(
 }) {
   final text = input.trim();
   if (text.isEmpty || text.length > maxDeepLinkLength) return null;
-  final Uri uri;
+  // `Uri.parse` przepuszcza `%ff`, a rzuca dopiero odkodowanie parametrów i segmentów
+  // (`queryParameters`, `pathSegments`), więc łapiemy błąd z całego rozpoznawania.
   try {
-    uri = Uri.parse(text);
+    return _parse(Uri.parse(text), text, knownServers);
   } on FormatException {
     return null;
   }
+}
+
+DeepLink? _parse(Uri uri, String text, Iterable<KnownServer> knownServers) {
   final scheme = uri.scheme.toLowerCase();
   if (scheme == deepLinkScheme) {
     return _action(uri.host.toLowerCase(), uri, text, knownServers);
@@ -282,7 +287,8 @@ Uri? _hostParam(Map<String, String> params) {
 DeepLink? _auth(Map<String, String> params, Iterable<KnownServer> known) {
   final server = _hostParam(params);
   if (server == null) return null;
-  final match = findKnownServer(server, known);
+  // Token idzie pod [DeepLink.target]: tylko adres konta, nie `Site_Url` (patrz findKnownServer).
+  final match = findKnownServer(server, known, siteUrl: false);
   final type = params['type'];
   if (type == 'saml') {
     final token = params['credentialToken'];
@@ -412,19 +418,22 @@ DeepLink? _serverUrl(Uri uri, String text, Iterable<KnownServer> known) {
     queryParameters: {'msg': messageId ?? _noMessage},
   ).toString();
 
-  // Znany serwer: jego adres i `Site_Url`.
-  for (final server in known) {
-    final MessageLink? link;
-    try {
-      link = MessageLinks(
-        siteUrl: server.siteUrl,
-        serverUrl: server.baseUrl,
-      ).parse(probeText);
-    } on FormatException {
-      continue;
-    }
-    if (link != null) {
-      return _roomFromMessageLink(link, server.baseUrl, messageId, server);
+  // Znany serwer: najpierw adresy kont wszystkich serwerów, potem `Site_Url` (serwer może
+  // podać cudzy adres jako `Site_Url`; patrz findKnownServer).
+  for (final withSiteUrl in [false, true]) {
+    for (final server in known) {
+      final MessageLink? link;
+      try {
+        link = MessageLinks(
+          siteUrl: withSiteUrl ? server.siteUrl : '',
+          serverUrl: server.baseUrl,
+        ).parse(probeText);
+      } on FormatException {
+        continue;
+      }
+      if (link != null) {
+        return _roomFromMessageLink(link, server.baseUrl, messageId, server);
+      }
     }
   }
 

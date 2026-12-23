@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -182,6 +183,114 @@ void main() {
     expect(expired.remainingDays, 10);
   });
 
+  group(
+    'złośliwy serwer: każdy błąd to unknown, nigdy wyjątek (przegląd f7)',
+    () {
+      String b64(Object json) =>
+          base64Url.encode(utf8.encode(jsonEncode(json))).replaceAll('=', '');
+      String token(Object header, Object payload) =>
+          '${b64(header)}.${b64(payload)}.${base64Url.encode([1, 2, 3])}';
+      const rs256 = {'alg': 'RS256', 'typ': 'JWT'};
+      final now = DateTime.utc(2026, 12, 23);
+
+      // Ładunek jest rozkładany przed sprawdzeniem podpisu, więc niepodpisane śmieci serwera
+      // muszą dać null/unknown, a nie TypeError.
+      for (final (name, header, payload) in [
+        ('timestamp liczbą', rs256, {'timestamp': 5, 'versions': <Object?>[]}),
+        (
+          'alg liczbą',
+          {'alg': 256},
+          {'timestamp': '2026-01-01', 'versions': <Object?>[]},
+        ),
+        (
+          'enforcementStartDate liczbą',
+          rs256,
+          {
+            'timestamp': '2026-01-01',
+            'versions': <Object?>[],
+            'enforcementStartDate': 1,
+          },
+        ),
+        (
+          'subtitle w komunikacie liczbą',
+          rs256,
+          {
+            'timestamp': '2026-01-01',
+            'versions': <Object?>[],
+            'messages': [
+              {'remainingDays': 5, 'title': 't', 'subtitle': 7, 'link': false},
+            ],
+          },
+        ),
+        (
+          'remainingDays poza zakresem int',
+          rs256,
+          {
+            'timestamp': '2026-01-01',
+            'versions': <Object?>[],
+            'messages': [
+              {'remainingDays': 1e300, 'title': 't'},
+            ],
+          },
+        ),
+        ('ładunek listą', rs256, <Object?>[1, 2]),
+      ]) {
+        test(name, () async {
+          expect(
+            () => parseSupportedVersionsJwt(token(header, payload)),
+            returnsNormally,
+          );
+          final checker = ServerSupportChecker(
+            api: FakeExternalAuthApi(),
+            verifier: _Verifier(true),
+            clock: () => now,
+          );
+          expect(
+            await checker.evaluate({
+              'version': '9.1.2',
+              'supportedVersions': {'signed': token(header, payload)},
+            }),
+            isA<VersionSupport>(),
+          );
+        });
+      }
+
+      test('remainingDays = 1e400 (nieskończoność z JSON): bez wyjątku', () {
+        final payload = base64Url
+            .encode(
+              utf8.encode(
+                '{"timestamp":"2026-01-01","versions":[{"version":"9.1.0",'
+                '"expiration":"2027-01-01T00:00:00Z"}],'
+                '"messages":[{"remainingDays":1e400,"title":"t"}]}',
+              ),
+            )
+            .replaceAll('=', '');
+        final parsed = parseSupportedVersionsJwt('${b64(rs256)}.$payload.AQID');
+        expect(parsed, isNotNull);
+        expect(parsed!.data.messages, isEmpty);
+        expect(
+          () => evaluateSupportedVersions(
+            parsed.data,
+            serverVersion: '9.1.2',
+            now: now,
+          ),
+          returnsNormally,
+        );
+      });
+
+      test('wersja serwera z ogromnymi liczbami: unknown', () {
+        expect(
+          evaluateSupportedVersions(
+            signed.data,
+            serverVersion: '99999999999999999999999.1',
+            now: now,
+          ).status,
+          VersionSupportStatus.unknown,
+        );
+      });
+    },
+  );
+
   group('ServerSupportChecker', () {
     final now = DateTime.parse('2026-12-23T12:00:00Z');
 
@@ -235,5 +344,54 @@ void main() {
       await cubit.check(Uri.parse('https://a.pl'));
       expect(cubit.state.status, VersionSupportStatus.supported);
     });
+
+    test(
+      'zmiana konta: spóźniony wynik poprzedniego serwera nie nadpisuje nowego '
+      '(przegląd f7)',
+      () async {
+        final api = _GatedInfoApi();
+        final cubit = ServerSupportCubit(
+          ServerSupportChecker(api: api, clock: () => now),
+        );
+        addTearDown(cubit.close);
+        final slow = Uri.parse('https://stary.pl');
+        final fast = Uri.parse('https://nowy.pl');
+        final first = cubit.check(slow);
+        final second = cubit.check(fast);
+        // Nowy serwer nie ma listy (brak ostrzeżenia), stary ma wersję po końcu wsparcia.
+        api.gates[fast]!.complete({'version': '9.1.2', 'success': true});
+        await second;
+        expect(cubit.state, VersionSupport.unknown);
+        api.gates[slow]!.complete({...info, 'version': '1.0.0'});
+        await first;
+        expect(cubit.state, VersionSupport.unknown);
+      },
+    );
+
+    test(
+      'nowe sprawdzenie najpierw czyści baner poprzedniego serwera',
+      () async {
+        final api = _GatedInfoApi();
+        final cubit = ServerSupportCubit(
+          ServerSupportChecker(api: api, clock: () => now),
+        );
+        addTearDown(cubit.close);
+        final old = Uri.parse('https://stary.pl');
+        final pending = cubit.check(old);
+        api.gates[old]!.complete({...info, 'version': '1.0.0'});
+        await pending;
+        expect(cubit.state.status, VersionSupportStatus.unsupported);
+        unawaited(cubit.check(Uri.parse('https://nowy.pl')));
+        expect(cubit.state, VersionSupport.unknown);
+      },
+    );
   });
+}
+
+class _GatedInfoApi extends FakeExternalAuthApi {
+  final gates = <Uri, Completer<Json>>{};
+
+  @override
+  Future<Json> serverInfo(Uri baseUrl) =>
+      (gates[baseUrl] = Completer<Json>()).future;
 }

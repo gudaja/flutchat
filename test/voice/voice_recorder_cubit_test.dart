@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutchat/src/voice/voice_recorder_cubit.dart';
 import 'package:flutchat/src/voice/voice_recorder_engine.dart';
+import 'package:flutter/services.dart' show MissingPluginException;
 import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rc_core/rc_core.dart';
@@ -107,6 +109,22 @@ void main() {
     expect(c.state.step, VoiceStep.idle);
   });
 
+  test('stop w trakcie pytania o zgodę: nagrywanie nie rusza po zgodzie '
+      '(przegląd f7)', () async {
+    // Przycisk „przytrzymaj, aby nagrać” puszczony, gdy system pyta o mikrofon: po zgodzie
+    // nagrywanie nie może ruszyć bez nikogo, kto je zatrzyma.
+    engine.permissionGate = Completer();
+    final c = cubit();
+    final starting = c.start();
+    await c.stop();
+    engine.permissionGate!.complete(MicPermission.granted);
+    await starting;
+    expect(engine.starts, 0);
+    expect(engine.recording, isFalse);
+    expect(c.state.step, VoiceStep.idle);
+    expect(c.state.problem, VoiceProblem.tooShort);
+  });
+
   test('limit czasu kończy nagrywanie, wynik zostaje', () async {
     final c = cubit(
       limits: const VoiceLimits(maxDuration: Duration(seconds: 5)),
@@ -165,6 +183,24 @@ void main() {
     expect(c.state.step, VoiceStep.recorded);
   });
 
+  test(
+    'tło w trakcie startu: nagrywanie nie rusza w tle (przegląd f7)',
+    () async {
+      engine.permissionGate = Completer();
+      final c = cubit();
+      final starting = c.start();
+      // Pytanie o zgodę daje tylko `inactive`; to nie przerywa startu.
+      c.onAppLifecycle(AppLifecycleState.inactive);
+      expect(c.state.step, VoiceStep.requestingPermission);
+      c.onAppLifecycle(AppLifecycleState.paused);
+      engine.permissionGate!.complete(MicPermission.granted);
+      await starting;
+      await pumpEventQueue();
+      expect(engine.recording, isFalse);
+      expect(c.state.step, VoiceStep.idle);
+    },
+  );
+
   test('zamknięcie pokoju (close) przerywa i usuwa', () async {
     final c = VoiceRecorderCubit(
       engine,
@@ -197,6 +233,85 @@ void main() {
     await c.stop();
     expect(c.state.problem, VoiceProblem.unavailable);
   });
+
+  group('przegląd f7', () {
+    test(
+      'nieoczekiwany błąd startu nagrywarki: unavailable, można ponowić',
+      () async {
+        // Np. brak miejsca na katalog tymczasowy albo błąd wtyczki spoza
+        // VoiceRecorderException: cubit nie może utknąć w requestingPermission.
+        engine.startError = const FileSystemException('brak miejsca');
+        final c = cubit();
+        await c.start();
+        expect(c.state.step, VoiceStep.idle);
+        expect(c.state.problem, VoiceProblem.unavailable);
+        engine.startError = null;
+        await c.start();
+        expect(c.state.step, VoiceStep.recording);
+      },
+    );
+
+    test('błąd pytania o zgodę: unavailable, nie utyka', () async {
+      engine.permissionError = MissingPluginException('record');
+      final c = cubit();
+      await c.start();
+      expect(c.state.step, VoiceStep.idle);
+      expect(c.state.problem, VoiceProblem.unavailable);
+    });
+
+    test(
+      'za krótkie i puste (szybkie dotknięcie): tooShort, nie unavailable',
+      () async {
+        // Android i iOS dla nagrania krótszego niż ramka kodera dają pusty plik albo błąd stop.
+        engine.result = null;
+        final c = cubit();
+        await c.start();
+        await advance(const Duration(milliseconds: 200));
+        await c.stop();
+        expect(c.state.problem, VoiceProblem.tooShort);
+      },
+    );
+
+    test('ponowny start zaraz po przerwaniu startu: spóźnione sprzątanie nie zatrzymuje nowego nagrania', () async {
+      final firstStart = Completer<void>();
+      engine.startGate = firstStart;
+      final c = cubit();
+      final first = c.start();
+      await pumpEventQueue();
+      expect(engine.starts, 1);
+      await c.cancel();
+      final second = c.start();
+      await pumpEventQueue();
+      // Pierwszy start nagrywarki kończy się dopiero teraz.
+      firstStart.complete();
+      await first;
+      await second;
+      await pumpEventQueue();
+      expect(c.state.step, VoiceStep.recording);
+      expect(
+        engine.recording,
+        isTrue,
+        reason: 'nagrywarka zatrzymana pod nagrywającym cubitem',
+      );
+      await advance(const Duration(seconds: 2));
+      await c.stop();
+      expect(c.state.step, VoiceStep.recorded);
+    });
+  });
+
+  test(
+    'zamknięcie zwalnia nagrywarkę (dispose), także bez nagrywania',
+    () async {
+      // Silnik tworzy się razem z cubitem (`VoiceRecorderCubit(RecordVoiceEngine())`), więc
+      // nikt inny go nie zwolni; bez tego `AudioRecorder` wtyczki zostaje po każdym pokoju.
+      final c = VoiceRecorderCubit(engine, clock: () => now);
+      await c.start();
+      await c.cancel();
+      expect(engine.disposed, isFalse);
+      await c.close();
+      expect(engine.disposed, isTrue);
+    },
+  );
 
   test('odrzucenie gotowego nagrania', () async {
     final c = cubit();

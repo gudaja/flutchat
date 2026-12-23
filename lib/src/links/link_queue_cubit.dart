@@ -102,7 +102,9 @@ final class LinkQueueState {
 ///   [LinkStep.ready]: ekran loguje przez `ExternalLoginCubit.loginWithLink`.
 /// * `room` i `conference` czekają, aż użytkownik będzie zalogowany na serwerze z linku
 ///   ([sessionChanged]); `invite` nie wymaga logowania (obsługuje go ekran zaproszenia).
-/// * Zimny start: link przychodzi przed przywróceniem sesji i czeka w kolejce.
+/// * Zimny start: link przychodzi przed przywróceniem sesji i czeka w kolejce. Lista znanych
+///   serwerów bywa wtedy jeszcze pusta (odczyt z magazynu jest asynchroniczny), więc
+///   [sessionChanged] i [serversChanged] rozpoznają czekające linki od nowa.
 ///
 /// Kolejka ma limit [maxRequests]; powtórzony identyczny link nie jest dodawany drugi raz.
 /// Tokeny nie trafiają do logów: [toString] linków i stanu ich nie zawiera.
@@ -118,6 +120,10 @@ class LinkQueueCubit extends Cubit<LinkQueueState> {
   Uri? _loggedIn;
   int _nextId = 1;
   StreamSubscription<Uri>? _subscription;
+
+  /// Tekst linków w kolejce (po [LinkRequest.id]) do ponownego rozpoznania po zmianie listy
+  /// serwerów. Tylko w pamięci, nie w stanie (może zawierać token).
+  final _raw = <int, String>{};
 
   /// Słucha [source]; poprzednie źródło przestaje być słuchane.
   void attach(LinkSource source) {
@@ -143,8 +149,38 @@ class LinkQueueCubit extends Cubit<LinkQueueState> {
       return null;
     }
     final request = LinkRequest(_nextId++, link, _firstStep(link));
+    _raw[request.id] = raw;
     _emitRequests([...state.requests, request]);
     return link;
+  }
+
+  /// Lista znanych serwerów się zmieniła (wczytanie przy starcie, dodanie, usunięcie): linki
+  /// w kolejce są rozpoznawane od nowa. Link do serwera, który okazał się znany, nie pyta już
+  /// o dodanie, a jego celem jest zapisany adres (link z `secure=no` nie obniża https).
+  /// Zgody już udzielone zostają. [sessionChanged] robi to samo.
+  void serversChanged() {
+    if (isClosed) return;
+    final known = _knownServers();
+    _emitRequests([
+      for (final request in state.requests) _reresolve(request, known),
+    ]);
+  }
+
+  LinkRequest _reresolve(LinkRequest request, Iterable<KnownServer> known) {
+    final raw = _raw[request.id];
+    final link = raw == null ? null : parseDeepLink(raw, knownServers: known);
+    if (link == null || link == request.link) return request;
+    final LinkStep step;
+    if (link is AuthDeepLink) {
+      step = request.step == LinkStep.ready
+          ? LinkStep.ready
+          : LinkStep.confirmLogin;
+    } else if (request.step == LinkStep.confirmServer && !link.isKnownServer) {
+      step = LinkStep.confirmServer;
+    } else {
+      step = _afterServer(link);
+    }
+    return LinkRequest(request.id, link, step);
   }
 
   /// Użytkownik się zgodził (dodać serwer albo zalogować tokenem z linku).
@@ -172,6 +208,7 @@ class LinkQueueCubit extends Cubit<LinkQueueState> {
   void sessionChanged(Uri? server) {
     _loggedIn = server;
     if (isClosed) return;
+    serversChanged();
     _emitRequests([
       for (final request in state.requests)
         switch (request.step) {
@@ -222,6 +259,7 @@ class LinkQueueCubit extends Cubit<LinkQueueState> {
 
   void _remove(int id) {
     if (isClosed) return;
+    _raw.remove(id);
     _emitRequests([
       for (final request in state.requests)
         if (request.id != id) request,

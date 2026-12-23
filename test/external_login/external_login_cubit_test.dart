@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutchat/src/external_login/external_login_cubit.dart';
 import 'package:flutchat/src/external_login/login_flow.dart';
 import 'package:flutchat/src/external_login/login_services.dart';
@@ -300,6 +302,69 @@ void main() {
       await c.loginWithLink(link);
       expect(c.state.problem, ExternalLoginProblem.hostMismatch);
       expect(api.logins, isEmpty);
+    });
+
+    test('link do hosta z Site_Url tego serwera jest odrzucany', () async {
+      // Złośliwy serwer może podać jako `Site_Url` adres innego serwera; token z linku do
+      // tamtego serwera nie może trafić tutaj.
+      final c = cubit(
+        settings: const ServerSettings({'Site_Url': 'https://bank.example'}),
+      );
+      final link =
+          parseDeepLink(
+                'rocketchat://auth?host=https://bank.example&token=TOKEN12345&userId=u1',
+              )!
+              as AuthDeepLink;
+      await c.loginWithLink(link);
+      expect(c.state.problem, ExternalLoginProblem.hostMismatch);
+      expect(api.logins, isEmpty);
+    });
+  });
+
+  group('anulowanie w trakcie (przegląd f7)', () {
+    test('rezygnacja w trakcie pobierania propozycji nazwy', () async {
+      api
+        ..responses.add(fakeSession(server, username: ''))
+        ..suggestionGate = Completer<void>();
+      final c = cubit();
+      final done = c.start(github);
+      browser.returnTo(tokenCallback);
+      await pumpEventQueue();
+      await c.cancel();
+      verify(() => rest.logout()).called(1);
+      api.suggestionGate!.complete();
+      await done;
+      // Spóźniona propozycja nie wraca do kroku nazwy po rezygnacji.
+      expect(c.state.step, ExternalLoginStep.choosing);
+      await c.submitUsername('jan');
+      verifyNever(() => rest.usernameAvailable(any()));
+    });
+
+    test('rezygnacja w trakcie zapisu nazwy nie otwiera sesji', () async {
+      api
+        ..responses.add(fakeSession(server, username: ''))
+        ..suggestion = 'jan';
+      final available = Completer<bool>();
+      when(() => rest.usernameAvailable(any()))
+          .thenAnswer((_) => available.future);
+      when(() => rest.updateProfile(any())).thenAnswer(
+        (_) async =>
+            UserProfile.fromJson(const {'_id': 'u1', 'username': 'jan'}),
+      );
+      final c = cubit();
+      final done = c.start(github);
+      browser.returnTo(tokenCallback);
+      await done;
+      expect(c.state.step, ExternalLoginStep.username);
+      final submit = c.submitUsername('jan');
+      await c.cancel();
+      verify(() => rest.logout()).called(1);
+      available.complete(true);
+      await submit;
+      // Sesja jest już wylogowana: nie wolno jej otworzyć ani zmieniać nazwy.
+      expect(opened, isEmpty);
+      verifyNever(() => rest.updateProfile(any()));
+      expect(c.state.step, ExternalLoginStep.choosing);
     });
   });
 

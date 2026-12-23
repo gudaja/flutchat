@@ -153,7 +153,8 @@ final class VoiceRecorderState {
 /// przerywa i usuwa. Limit czasu kończy nagrywanie samo, limit rozmiaru z serwera też
 /// (z zapasem), a za duży albo za krótki wynik jest odrzucany.
 ///
-/// Zamknięcie cubitu (wyjście z pokoju) przerywa nagrywanie i usuwa plik. Przejście aplikacji
+/// Zamknięcie cubitu (wyjście z pokoju) przerywa nagrywanie, usuwa plik i zwalnia silnik
+/// ([VoiceRecorderEngine.dispose]: cubit jest jego właścicielem). Przejście aplikacji
 /// w tło ([onAppLifecycle]) kończy nagrywanie, a wynik czeka na powrót (jak przy limicie).
 class VoiceRecorderCubit extends Cubit<VoiceRecorderState> {
   VoiceRecorderCubit(
@@ -185,6 +186,9 @@ class VoiceRecorderCubit extends Cubit<VoiceRecorderState> {
   /// Numer nagrania: przerwanie w trakcie startu unieważnia spóźniony start.
   int _take = 0;
 
+  /// Trwający start nagrywarki (z ewentualnym sprzątaniem po przerwaniu).
+  Future<void>? _engineStarting;
+
   /// Zgoda na mikrofon i początek nagrywania.
   Future<void> start() async {
     if (state.step != VoiceStep.idle && state.step != VoiceStep.recorded) {
@@ -192,7 +196,17 @@ class VoiceRecorderCubit extends Cubit<VoiceRecorderState> {
     }
     final take = ++_take;
     emit(const VoiceRecorderState(step: VoiceStep.requestingPermission));
-    final permission = await _engine.requestPermission();
+    final MicPermission permission;
+    try {
+      permission = await _engine.requestPermission();
+      // Każdy błąd nagrywarki (wtyczka, system plików) to „nie da się nagrywać”; inaczej cubit
+      // utknąłby w requestingPermission, a start() byłby już zawsze pomijany.
+    } on Object {
+      if (_current(take)) {
+        emit(const VoiceRecorderState(problem: VoiceProblem.unavailable));
+      }
+      return;
+    }
     if (!_current(take)) return;
     if (permission != MicPermission.granted) {
       emit(
@@ -204,20 +218,8 @@ class VoiceRecorderCubit extends Cubit<VoiceRecorderState> {
       );
       return;
     }
-    final VoiceFormat format;
-    try {
-      format = await _engine.start();
-    } on VoiceRecorderException {
-      if (_current(take)) {
-        emit(const VoiceRecorderState(problem: VoiceProblem.unavailable));
-      }
-      return;
-    }
-    if (!_current(take)) {
-      // Przerwano w trakcie startu (cancel, zamknięcie): nagrywarka już działa, więc stop.
-      await _engine.cancel();
-      return;
-    }
+    final format = await _startEngine(take);
+    if (format == null) return;
     _format = format;
     _startedAt = _clock();
     emit(const VoiceRecorderState(step: VoiceStep.recording));
@@ -232,8 +234,57 @@ class VoiceRecorderCubit extends Cubit<VoiceRecorderState> {
     );
   }
 
+  /// Start nagrywarki dla nagrania [take]; null, gdy się nie udał albo go przerwano.
+  ///
+  /// Silnik ma jedno bieżące nagranie, więc nowy start czeka, aż poprzedni, przerwany start
+  /// skończy się razem ze sprzątaniem: inaczej jego spóźnione `cancel()` zatrzymałoby nowe
+  /// nagranie, a plik poprzedniego zostałby na dysku.
+  Future<VoiceFormat?> _startEngine(int take) async {
+    for (
+      var previous = _engineStarting;
+      previous != null;
+      previous = _engineStarting
+    ) {
+      await previous;
+    }
+    if (!_current(take)) return null;
+    final done = Completer<void>();
+    _engineStarting = done.future;
+    try {
+      final VoiceFormat format;
+      try {
+        format = await _engine.start();
+      } on Object {
+        if (_current(take)) {
+          emit(const VoiceRecorderState(problem: VoiceProblem.unavailable));
+        }
+        return null;
+      }
+      if (!_current(take)) {
+        // Przerwano w trakcie startu (cancel, zamknięcie): nagrywarka już działa, więc stop.
+        await _engine.cancel();
+        return null;
+      }
+      return format;
+    } finally {
+      _engineStarting = null;
+      done.complete();
+    }
+  }
+
   /// Koniec nagrywania: wynik w [VoiceRecorderState.recording].
-  Future<void> stop() => _finish(null);
+  ///
+  /// W trakcie pytania o zgodę (albo startu nagrywarki) przerywa start: nagrywanie nie rusza
+  /// po zgodzie, a wynik to [VoiceProblem.tooShort] (np. puszczony przycisk „przytrzymaj”).
+  Future<void> stop() async {
+    if (state.step == VoiceStep.requestingPermission) {
+      // Spóźniony start sam zatrzyma nagrywarkę (_startEngine).
+      ++_take;
+      emit(const VoiceRecorderState(problem: VoiceProblem.tooShort));
+      return;
+    }
+    await _finish(null);
+  }
 
   /// Przerwanie: nic nie zostaje, plik usunięty.
   Future<void> cancel() async {
@@ -261,12 +312,13 @@ class VoiceRecorderCubit extends Cubit<VoiceRecorderState> {
   }
 
   /// Zmiana cyklu życia aplikacji (np. z `AppLifecycleListener` ekranu): przejście w tło
-  /// kończy nagrywanie.
+  /// kończy nagrywanie, a w trakcie startu go przerywa (mikrofon nie włącza się w tle).
   void onAppLifecycle(AppLifecycleState lifecycle) {
     if (lifecycle == AppLifecycleState.paused ||
         lifecycle == AppLifecycleState.hidden ||
         lifecycle == AppLifecycleState.detached) {
       if (state.step == VoiceStep.recording) unawaited(_finish(null));
+      if (state.step == VoiceStep.requestingPermission) unawaited(cancel());
     }
   }
 
@@ -321,6 +373,12 @@ class VoiceRecorderCubit extends Cubit<VoiceRecorderState> {
       audio = null;
     }
     if (!_current(take)) return;
+    // Najpierw długość: za krótkie nagranie bywa puste (koder nie zapisał ani ramki), a to nie
+    // znaczy, że urządzenie nie nagrywa.
+    if (duration < limits.minDuration) {
+      emit(const VoiceRecorderState(problem: VoiceProblem.tooShort));
+      return;
+    }
     if (audio == null || format == null) {
       emit(
         VoiceRecorderState(
@@ -329,10 +387,6 @@ class VoiceRecorderCubit extends Cubit<VoiceRecorderState> {
               : VoiceProblem.unavailable,
         ),
       );
-      return;
-    }
-    if (duration < limits.minDuration) {
-      emit(const VoiceRecorderState(problem: VoiceProblem.tooShort));
       return;
     }
     final maxBytes = limits.maxBytes;
@@ -376,6 +430,13 @@ class VoiceRecorderCubit extends Cubit<VoiceRecorderState> {
       await _engine.cancel();
     } else {
       await _stopListening();
+    }
+    // Cubit jest właścicielem silnika (tworzy się go razem z cubitem): zwalniamy nagrywarkę
+    // wtyczki i mikrofon. Błąd zwalniania nie może zatrzymać zamknięcia.
+    try {
+      await _engine.dispose();
+    } on Object {
+      // Nic więcej do zrobienia: zamykamy ekran.
     }
     return super.close();
   }

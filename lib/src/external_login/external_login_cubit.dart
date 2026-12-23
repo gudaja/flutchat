@@ -299,17 +299,16 @@ class ExternalLoginCubit extends Cubit<ExternalLoginState> {
   }
 
   /// Logowanie linkiem `auth` z systemu. Potwierdzenie użytkownika musi być wcześniej
-  /// (`LinkQueueCubit`, krok `confirmLogin`). Link musi prowadzić do tego serwera.
+  /// (`LinkQueueCubit`, krok `confirmLogin`). Link musi prowadzić do adresu tego serwera;
+  /// `Site_Url` się nie liczy (serwer mógłby tam wpisać adres cudzego serwera i dostać jego
+  /// token). Powrót z okna logowania ([start]) dalej przyjmuje host `Site_Url`, bo tam token
+  /// pochodzi z tego serwera i do niego wraca.
   Future<void> loginWithLink(AuthDeepLink link) async {
     if (!_canStart) return;
     ++_attempt;
     final matches =
         sameServer(link.target, _baseUrl) ||
-        matchesServer(
-          link.server,
-          server: _baseUrl,
-          siteUrl: _settings.text('Site_Url'),
-        );
+        matchesServer(link.server, server: _baseUrl);
     if (!matches) {
       _back(ExternalLoginProblem.hostMismatch);
       return;
@@ -349,9 +348,14 @@ class ExternalLoginCubit extends Cubit<ExternalLoginState> {
       return;
     }
     emit(state.copyWith(busy: true, problem: () => null, failure: () => null));
+    final number = _attempt;
+    // Rezygnacja w trakcie ([cancel]) wylogowała już tę sesję: nic więcej z nią nie robimy.
+    bool abandoned() => !_current(number) || !identical(_pending, session);
     final rest = _restFor(session);
     try {
-      if (!await rest.usernameAvailable(name)) {
+      final available = await rest.usernameAvailable(name);
+      if (abandoned()) return;
+      if (!available) {
         _emitIfOpen(
           state.copyWith(
             busy: false,
@@ -362,6 +366,7 @@ class ExternalLoginCubit extends Cubit<ExternalLoginState> {
       }
       await rest.updateProfile(ProfileChange(username: name));
     } on RcException catch (error) {
+      if (abandoned()) return;
       final code = error is RcApiException ? error.code : null;
       _emitIfOpen(
         state.copyWith(
@@ -376,7 +381,7 @@ class ExternalLoginCubit extends Cubit<ExternalLoginState> {
       );
       return;
     }
-    if (isClosed) return;
+    if (abandoned()) return;
     _pending = null;
     await _open(session.copyWith(me: session.me.copyWith(username: name)));
   }
@@ -426,7 +431,7 @@ class ExternalLoginCubit extends Cubit<ExternalLoginState> {
       );
       if (!_current(number)) return;
       if (session.me.username.isEmpty) {
-        await _askUsername(session);
+        await _askUsername(session, number);
         return;
       }
       await _open(session);
@@ -450,7 +455,7 @@ class ExternalLoginCubit extends Cubit<ExternalLoginState> {
     }
   }
 
-  Future<void> _askUsername(Session session) async {
+  Future<void> _askUsername(Session session, int number) async {
     _pending = session;
     String? suggestion;
     try {
@@ -458,6 +463,8 @@ class ExternalLoginCubit extends Cubit<ExternalLoginState> {
     } on RcException {
       // Bez propozycji użytkownik wpisze nazwę sam.
     }
+    // Rezygnacja albo zamknięcie w trakcie: sesja już wylogowana, krok nazwy nie wraca.
+    if (!_current(number)) return;
     _emitIfOpen(
       state.copyWith(
         step: ExternalLoginStep.username,
