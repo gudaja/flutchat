@@ -12,8 +12,10 @@ workspace:
 dependencies:
   bloc_concurrency: ^0.3.2
   connectivity_plus: ^7.3.2
+  desktop_drop: ^0.8.0
   drift: ^2.36.0
   drift_flutter: ^0.3.1
+  file_picker: ^13.6.3
   flutter:
     sdk: flutter
   flutter_bloc: ^9.1.4
@@ -24,6 +26,7 @@ dependencies:
   intl: any
   material_ui: ^1.14.0
   package_info_plus: ^10.2.2
+  pasteboard: ^0.6.2
   rc_core: any
   rc_data: any
   rc_realtime: any

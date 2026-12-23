@@ -6,6 +6,8 @@
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Flutchat wysyła wybrane zdjęcia i filmy jako załączniki wiadomości.</string>
 	<key>CFBundleDisplayName</key>
 	<string>Flutchat</string>
 	<key>CFBundleExecutable</key>

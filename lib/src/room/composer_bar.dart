@@ -1,42 +1,173 @@
+import 'dart:async';
+
+import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/media/media_source.dart';
+import 'package:flutchat/src/media/uploads_cubit.dart';
+import 'package:flutchat/src/room/composer/emoji_picker.dart';
+import 'package:flutchat/src/room/composer/media_picker.dart';
+import 'package:flutchat/src/room/composer/quotes.dart';
+import 'package:flutchat/src/room/composer/suggestions.dart';
+import 'package:flutchat/src/room/composer/uploads.dart';
 import 'package:flutchat/src/room/composer_cubit.dart';
 import 'package:flutchat/src/room/room_cubit.dart';
 import 'package:flutchat/src/room/text/room_texts.dart';
+import 'package:flutchat/src/room/timeline.dart';
+import 'package:flutchat/src/session/account.dart';
+import 'package:flutchat/src/session/session_cubit.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_ui/rc_ui.dart';
 
-/// Stopka pokoju: [RcComposer] spięty z [ComposerCubit] i wiersz „pisze…”.
+/// Stopka pokoju: [RcComposer] spięty z [ComposerCubit], podpowiedzi `@`, `#` i `:`, wybór
+/// emoji, cytaty, pliki (wybór, wklejenie, upuszczenie) z paskiem wysyłek i wiersz „pisze…”.
 ///
-/// Wymaga [ComposerCubit] i [RoomCubit] tego pokoju w kontekście. Tekst
-/// trzyma kontroler pola; do cubitu idzie każda zmiana tekstu, a z cubitu do
-/// pola tylko tekst inny niż w polu (szkic, wysłanie, edycja), więc kursor
-/// zostaje na miejscu i nie ma pętli.
-class ComposerBar extends StatefulWidget {
-  const ComposerBar({super.key});
+/// Wymaga [ComposerCubit] i [RoomCubit] tego pokoju w kontekście. Tekst trzyma kontroler
+/// pola; do cubitu idzie każda zmiana tekstu, a z cubitu do pola tylko tekst inny niż w polu
+/// (szkic, wysłanie, edycja), więc kursor zostaje na miejscu i nie ma pętli. Inny cubit
+/// (zmiana pokoju) to nowe pole: tekst bierze z cubitu, a kursor z pamięci konta, więc ani
+/// zmiana pokoju, ani przebudowa przy zmianie okna nie gubi tekstu i kursora.
+class ComposerBar extends StatelessWidget {
+  const ComposerBar({
+    this.account,
+    this.mediaPicker = const PlatformMediaPicker(),
+    super.key,
+  });
+
+  /// Konto pokoju; domyślnie bieżące konto z [SessionCubit].
+  final Account? account;
+
+  /// Wybór plików i schowek (w testach atrapa).
+  final MediaPicker mediaPicker;
 
   @override
-  State<ComposerBar> createState() => _ComposerBarState();
+  Widget build(BuildContext context) {
+    final composer = context.select<ComposerCubit, ComposerCubit>((c) => c);
+    final room = context.select<RoomCubit, RoomCubit>((c) => c);
+    final account =
+        this.account ??
+        context.select<SessionCubit, Account?>((c) => c.state.account)!;
+    return _ComposerBarBody(
+      // Rekord porównywany po polach: nowy stan tylko przy innym pokoju lub koncie.
+      key: ValueKey((composer, room, account)),
+      composer: composer,
+      room: room,
+      account: account,
+      mediaPicker: mediaPicker,
+    );
+  }
 }
 
-class _ComposerBarState extends State<ComposerBar> {
-  late final ComposerCubit _composer = context.read<ComposerCubit>();
-  late final TextEditingController _controller = TextEditingController(
-    text: _composer.state.text,
-  )..addListener(_onTextChanged);
-  final _focusNode = FocusNode(debugLabel: 'ComposerBar');
+/// Kursory pól wiadomości konta według [draftKey]; klucz to szkice konta, więc pamięć
+/// znika razem z kontem.
+final _cursors = Expando<Map<String, TextSelection>>('kursory pola wiadomości');
+
+class _ComposerBarBody extends StatefulWidget {
+  const _ComposerBarBody({
+    required this.composer,
+    required this.room,
+    required this.account,
+    required this.mediaPicker,
+    super.key,
+  });
+
+  final ComposerCubit composer;
+  final RoomCubit room;
+  final Account account;
+  final MediaPicker mediaPicker;
+
+  @override
+  State<_ComposerBarBody> createState() => _ComposerBarBodyState();
+}
+
+class _ComposerBarBodyState extends State<_ComposerBarBody> {
+  ComposerCubit get _composer => widget.composer;
+  RoomCubit get _room => widget.room;
+  Account get _account => widget.account;
+
+  late final TextEditingController _controller =
+      TextEditingController.fromValue(_restoredValue())
+        ..addListener(_onTextChanged);
+  late final _focusNode = FocusNode(
+    debugLabel: 'ComposerBar',
+    onKeyEvent: _onKey,
+  );
+  late final _suggestions = SuggestionsCubit(
+    spotlight: _account.api.spotlight,
+    recentAuthors: _recentAuthors,
+    myRooms: () => _account.data.rooms.watchRooms().first,
+    emoji: () => _account.emoji.state,
+    canMention: (group) => _room.state.rules.has(
+      group == GroupMentionSuggestion.all.name ? 'mention-all' : 'mention-here',
+    ),
+    me: _account.session.me.username,
+  );
+  late UploadsCubit _uploads = _newUploads(_isDirect);
+  final _portal = OverlayPortalController();
+  final _link = LayerLink();
+  late final StreamSubscription<ServerSettings> _settingsSubscription;
+  ServerSettings _settings = const ServerSettings({});
+  bool _dragging = false;
+
+  Map<String, TextSelection> get _cursorMap => _cursors[_account.drafts] ??= {};
+
+  String get _draftKey => draftKey(_room.rid, _room.threadId);
+
+  bool get _isDirect => _room.state.entry?.type == RoomType.direct;
+
+  UploadsCubit _newUploads(bool direct) => UploadsCubit(
+    _account.media.uploads,
+    _room.rid,
+    threadId: _room.threadId,
+    direct: direct,
+  );
+
+  TextEditingValue _restoredValue() {
+    final text = _composer.state.text;
+    final cursor = _cursorMap[_draftKey];
+    return TextEditingValue(
+      text: text,
+      selection: cursor != null && cursor.end <= text.length
+          ? cursor
+          : TextSelection.collapsed(offset: text.length),
+    );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _settingsSubscription = _account.data.watchSettings().listen(
+      (settings) => setState(() => _settings = settings),
+      onError: (Object _) {},
+    );
+    _focusNode.addListener(_onFocus);
+  }
 
   @override
   void dispose() {
+    unawaited(_settingsSubscription.cancel());
+    unawaited(_suggestions.close());
+    unawaited(_uploads.close());
     _controller.dispose();
     _focusNode.dispose();
     super.dispose();
   }
 
   void _onTextChanged() {
-    if (_controller.text != _composer.state.text) {
-      _composer.setText(_controller.text);
+    final value = _controller.value;
+    if (value.selection.isValid) _cursorMap[_draftKey] = value.selection;
+    if (value.text != _composer.state.text) _composer.setText(value.text);
+    if (_focusNode.hasFocus) _suggestions.update(value);
+  }
+
+  void _onFocus() {
+    if (_focusNode.hasFocus) {
+      _suggestions.update(_controller.value);
+    } else {
+      _suggestions.update(TextEditingValue.empty);
     }
   }
 
@@ -48,14 +179,185 @@ class _ComposerBarState extends State<ComposerBar> {
     );
   }
 
+  /// Autorzy widocznych wiadomości, od najnowszej, każdy raz.
+  List<UserRef> _recentAuthors() {
+    final seen = <String>{};
+    return [
+      for (final item in _room.state.items)
+        if (item case MessageItem(:final message)
+            when seen.add(message.author.id))
+          message.author,
+    ];
+  }
+
+  Future<Message?> _findMessage(String id) async {
+    for (final item in _room.state.items) {
+      if (item case MessageItem(:final message) when message.id == id) {
+        return message;
+      }
+    }
+    return _account.operations.findMessage(id);
+  }
+
+  /// Strzałki, Enter, Tab i Esc należą do otwartej listy podpowiedzi (przed polem, więc
+  /// Enter nie wysyła). W przeglądarce wklejenie robi sama przeglądarka, więc obraz ze
+  /// schowka sprawdzamy obok.
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
+    final value = _controller.value;
+    if (value.composing.isValid && !value.composing.isCollapsed) {
+      return KeyEventResult.ignored;
+    }
+    final key = event.logicalKey;
+    if (_suggestions.state.isOpen) {
+      if (key == LogicalKeyboardKey.arrowDown) {
+        _suggestions.move(1);
+        return KeyEventResult.handled;
+      }
+      if (key == LogicalKeyboardKey.arrowUp) {
+        _suggestions.move(-1);
+        return KeyEventResult.handled;
+      }
+      if (event is KeyDownEvent &&
+          (key == LogicalKeyboardKey.enter ||
+              key == LogicalKeyboardKey.numpadEnter ||
+              key == LogicalKeyboardKey.tab)) {
+        _acceptSuggestion();
+        return KeyEventResult.handled;
+      }
+      if (event is KeyDownEvent && key == LogicalKeyboardKey.escape) {
+        _suggestions.dismiss();
+        return KeyEventResult.handled;
+      }
+    }
+    final keys = HardwareKeyboard.instance;
+    if (kIsWeb &&
+        event is KeyDownEvent &&
+        key == LogicalKeyboardKey.keyV &&
+        (keys.isControlPressed || keys.isMetaPressed)) {
+      unawaited(_paste(null));
+    }
+    return KeyEventResult.ignored;
+  }
+
+  void _acceptSuggestion([int? index]) {
+    final state = _suggestions.state;
+    final item = index == null ? state.current : state.items[index];
+    final next = _suggestions.apply(_controller.value, index: index);
+    if (next == null) return;
+    if (item is EmojiSuggestion) _account.emoji.markUsed(item.glyph.code);
+    _setValue(next);
+  }
+
+  void _setValue(TextEditingValue value) {
+    final field = _focusNode.context
+        ?.findAncestorStateOfType<EditableTextState>();
+    if (field == null) {
+      _controller.value = value;
+    } else {
+      field.userUpdateTextEditingValue(value, SelectionChangedCause.keyboard);
+    }
+    _focusNode.requestFocus();
+  }
+
+  /// Wstawia [text] w miejscu kursora; ze spacją przed, gdy przylega do słowa.
+  void _insert(String text) {
+    final value = _controller.value;
+    final selection = value.selection.isValid
+        ? value.selection
+        : TextSelection.collapsed(offset: value.text.length);
+    final before = value.text.substring(0, selection.start);
+    final spaced = before.isEmpty || RegExp(r'\s$').hasMatch(before)
+        ? text
+        : ' $text';
+    _setValue(
+      value.replaced(selection, spaced).copyWith(composing: TextRange.empty),
+    );
+  }
+
+  Future<void> _pickEmoji(BuildContext button) async {
+    final box = button.findRenderObject()! as RenderBox;
+    final code = await showEmojiPicker(
+      context,
+      anchor: box.localToGlobal(Offset.zero) & box.size,
+      account: _account,
+    );
+    if (code != null && mounted) _insert('$code ');
+  }
+
+  Future<void> _pickFiles() async {
+    final List<MediaSource> files;
+    try {
+      files = await widget.mediaPicker.pick();
+    } on Exception {
+      if (mounted) _showError(context.l10n.composerPickFailed);
+      return;
+    }
+    await _offerFiles(files);
+  }
+
+  /// Wklejenie: pliki albo obraz ze schowka idą do okna wysyłki, a bez nich wkleja się tekst
+  /// ([pasteText]).
+  Future<void> _paste(VoidCallback? pasteText) async {
+    List<MediaSource> files;
+    try {
+      files = await widget.mediaPicker.paste();
+    } on Exception {
+      files = const [];
+    }
+    if (files.isEmpty) {
+      pasteText?.call();
+    } else {
+      await _offerFiles(files);
+    }
+  }
+
+  Future<void> _drop(DropDoneDetails details) async {
+    setState(() => _dragging = false);
+    final List<MediaSource> files;
+    try {
+      files = await droppedMediaSources(details.files);
+    } on Exception {
+      if (mounted) _showError(context.l10n.composerPickFailed);
+      return;
+    }
+    await _offerFiles(files);
+  }
+
+  void _showError(String text) {
+    ScaffoldMessenger.maybeOf(context)
+        ?.showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  /// Okno potwierdzenia, potem każdy plik z własnym opisem do kolejki wysyłek pokoju.
+  Future<void> _offerFiles(List<MediaSource> files) async {
+    if (files.isEmpty || !mounted) return;
+    final direct = _isDirect;
+    final chosen = await showUploadDialog(
+      context,
+      files: files,
+      rules: FileUploadRules.fromSettings(_settings),
+      direct: direct,
+    );
+    if (chosen == null || chosen.isEmpty || !mounted) return;
+    if (_uploads.direct != direct) {
+      unawaited(_uploads.close());
+      setState(() => _uploads = _newUploads(direct));
+    }
+    for (final choice in chosen) {
+      _uploads.add([
+        choice.source,
+      ], description: choice.description.isEmpty ? null : choice.description);
+    }
+    _focusNode.requestFocus();
+  }
+
   Future<void> _submit() async {
     final editing = _composer.state.isEditing;
     final result = await _composer.submit();
     // Błąd edycji pokazuje ekran pokoju z RoomCubit.failures.
     if (result == ComposerResult.failed && !editing && mounted) {
-      ScaffoldMessenger.maybeOf(
-        context,
-      )?.showSnackBar(SnackBar(content: Text(context.l10n.composerSendFailed)));
+      _showError(context.l10n.composerSendFailed);
     }
   }
 
@@ -64,52 +366,193 @@ class _ComposerBarState extends State<ComposerBar> {
     final l10n = context.l10n;
     final m = RcMetrics.of(context);
     final paddingH = m.composerPaddingH;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(paddingH, m.spacing(2), paddingH, 0),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          BlocConsumer<ComposerCubit, ComposerState>(
-            listenWhen: (previous, current) => previous.text != current.text,
-            // Stan bieżący, nie dostarczony: przy kilku zmianach naraz
-            // starszy stan cofnąłby pole i cubit odbijałby je w nieskończoność.
-            listener: (context, _) => _showText(_composer.state.text),
-            builder: (context, state) => RcComposer(
-              controller: _controller,
-              focusNode: _focusNode,
-              labels: _labels(l10n),
-              placeholder: _placeholder(context),
-              onSend: state.canSubmit ? _submit : null,
-              editing: state.isEditing,
-              onCancelEditing: _composer.cancelEditing,
-              onEditLast: _composer.editLast,
-              blockedReason: switch (state.block) {
-                final block? => writeBlockText(l10n, block),
-                null => null,
-              },
-              maxLength: state.maxLength,
+    return DropTarget(
+      onDragEntered: (_) => setState(() => _dragging = true),
+      onDragExited: (_) => setState(() => _dragging = false),
+      onDragDone: _drop,
+      child: Actions(
+        actions: {PasteTextIntent: _PasteFilesAction(this)},
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(paddingH, m.spacing(2), paddingH, 0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              UploadsBar(
+                uploads: _uploads,
+                maxFileSize: FileUploadRules.fromSettings(_settings)
+                    .maxFileSize,
+              ),
+              BlocListener<SuggestionsCubit, SuggestionsState>(
+                bloc: _suggestions,
+                listenWhen: (previous, current) =>
+                    previous.isOpen != current.isOpen,
+                listener: (context, state) =>
+                    state.isOpen ? _portal.show() : _portal.hide(),
+                child: OverlayPortal(
+                  controller: _portal,
+                  overlayChildBuilder: _suggestionsOverlay,
+                  child: CompositedTransformTarget(
+                    link: _link,
+                    child: Stack(
+                      children: [
+                        _composerField(context),
+                        if (_dragging)
+                          const Positioned.fill(child: _DropHint()),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              BlocSelector<RoomCubit, RoomState, List<String>>(
+                bloc: _room,
+                selector: (state) => state.typing,
+                builder: (context, names) =>
+                    RcTypingIndicator(text: typingText(l10n, names)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _composerField(BuildContext context) {
+    final l10n = context.l10n;
+    return BlocConsumer<ComposerCubit, ComposerState>(
+      bloc: _composer,
+      listenWhen: (previous, current) => previous.text != current.text,
+      // Stan bieżący, nie dostarczony: przy kilku zmianach naraz starszy stan cofnąłby
+      // pole i cubit odbijałby je w nieskończoność.
+      listener: (context, _) => _showText(_composer.state.text),
+      builder: (context, state) => RcComposer(
+        controller: _controller,
+        focusNode: _focusNode,
+        labels: _labels(l10n),
+        placeholder: _placeholder(context),
+        onSend: state.canSubmit ? _submit : null,
+        editing: state.isEditing,
+        onCancelEditing: _composer.cancelEditing,
+        onEditLast: _composer.editLast,
+        blockedReason: switch (state.block) {
+          final block? => writeBlockText(l10n, block),
+          null => null,
+        },
+        maxLength: state.maxLength,
+        quote: state.quotes.isEmpty
+            ? null
+            : ComposerQuotes(
+                quotes: state.quotes,
+                findMessage: _findMessage,
+                onRemove: _composer.removeQuote,
+                useRealName: _room.state.useRealName,
+              ),
+        leadingActions: [
+          Builder(
+            builder: (button) => RcIconButton(
+              icon: RcIcons.emoji,
+              semanticLabel: l10n.composerEmoji,
+              onPressed: () => _pickEmoji(button),
             ),
           ),
-          BlocSelector<RoomCubit, RoomState, List<String>>(
-            selector: (state) => state.typing,
-            builder: (context, names) =>
-                RcTypingIndicator(text: typingText(l10n, names)),
+        ],
+        trailingActions: [
+          RcIconButton(
+            icon: RcIcons.clip,
+            semanticLabel: l10n.composerAttach,
+            onPressed: state.block == null ? _pickFiles : null,
           ),
         ],
       ),
     );
   }
 
+  /// Podpowiedzi tuż nad polem, na jego szerokość, nad osią rozmowy (bez przesuwania jej).
+  Widget _suggestionsOverlay(BuildContext context) {
+    final m = RcMetrics.of(context);
+    // Szerokość pola znana jest dopiero po jego ułożeniu, czyli przy układaniu tej warstwy.
+    return LayoutBuilder(
+      builder: (context, constraints) => Align(
+        alignment: AlignmentDirectional.topStart,
+        child: CompositedTransformFollower(
+          link: _link,
+          followerAnchor: Alignment.bottomLeft,
+          offset: Offset(0, -m.spacing(4)),
+          child: SizedBox(
+            width: _link.leaderSize?.width ?? constraints.maxWidth,
+            child: TextFieldTapRegion(
+              // Warstwa leży nad ekranem, poza jego Material: styl tekstu daje własny.
+              child: Material(
+                type: MaterialType.transparency,
+                child: BlocBuilder<SuggestionsCubit, SuggestionsState>(
+                  bloc: _suggestions,
+                  builder: (context, state) => state.isOpen
+                      ? ComposerSuggestionsList(
+                          state: state,
+                          account: _account,
+                          onSelected: _acceptSuggestion,
+                        )
+                      : const SizedBox.shrink(),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   /// „Wiadomość do #kanał”, w rozmowie bezpośredniej „@osoba”, jak oryginał.
   String _placeholder(BuildContext context) {
-    final room = context.select<RoomCubit, (RoomEntry?, bool)>(
+    final (entry, useRealName) = context.select<RoomCubit, (RoomEntry?, bool)>(
       (cubit) => (cubit.state.entry, cubit.state.useRealName),
     );
-    final (entry, useRealName) = room;
     final title = entry?.title(useRealName: useRealName) ?? '';
     final prefix = entry?.type == RoomType.direct ? '@' : '#';
     return context.l10n.composerPlaceholder('$prefix$title');
+  }
+}
+
+/// Ctrl+V (Cmd+V): najpierw pliki i obrazy ze schowka, bez nich zwykłe wklejenie tekstu
+/// (akcja pola, którą ta zastępuje).
+class _PasteFilesAction extends Action<PasteTextIntent> {
+  _PasteFilesAction(this._state);
+
+  final _ComposerBarBodyState _state;
+
+  @override
+  bool isEnabled(PasteTextIntent intent) =>
+      callingAction?.isEnabled(intent) ?? true;
+
+  @override
+  Object? invoke(PasteTextIntent intent) {
+    final pasteText = callingAction;
+    unawaited(_state._paste(() => pasteText?.invoke(intent)));
+    return null;
+  }
+}
+
+/// Zachęta nad polem, gdy nad oknem są przeciągane pliki.
+class _DropHint extends StatelessWidget {
+  const _DropHint();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = RcColors.of(context);
+    final m = RcMetrics.of(context);
+    final t = RcTypography.of(context);
+    return Container(
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: c.surfaceTint,
+        borderRadius: BorderRadius.circular(m.radiusMedium),
+        border: Border.all(color: c.strokeHighlight, width: m.borderMedium),
+      ),
+      child: Text(
+        context.l10n.composerDropFiles,
+        style: t.p2b.copyWith(color: c.fontInfo),
+      ),
+    );
   }
 }
 

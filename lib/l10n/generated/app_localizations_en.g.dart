@@ -944,4 +944,175 @@ class AppLocalizationsEn extends AppLocalizations {
   String composerCounter(int length, int max) {
     return '$length / $max';
   }
+
+  @override
+  String get composerEmoji => 'Emoji';
+
+  @override
+  String get composerAttach => 'Attach files';
+
+  @override
+  String get composerSuggestionsPeople => 'People';
+
+  @override
+  String get composerSuggestionsRooms => 'Channels';
+
+  @override
+  String get composerSuggestionsEmoji => 'Emoji';
+
+  @override
+  String get composerSuggestionRecent => 'Suggestion from recent messages';
+
+  @override
+  String get composerMentionAll => 'Notify all in this room';
+
+  @override
+  String get composerMentionHere => 'Notify active users in this room';
+
+  @override
+  String get composerRemoveQuote => 'Remove quote';
+
+  @override
+  String get composerQuoteUnavailable => 'Message unavailable';
+
+  @override
+  String get composerDropFiles => 'Drop files to upload';
+
+  @override
+  String get composerPickFailed => 'Couldn\'t read the files.';
+
+  @override
+  String get emojiPicker => 'Emoji picker';
+
+  @override
+  String get emojiSearch => 'Search';
+
+  @override
+  String get emojiRecent => 'Recently used';
+
+  @override
+  String get emojiRecentEmpty => 'No emojis found';
+
+  @override
+  String get emojiCustom => 'Custom';
+
+  @override
+  String get emojiSearchEmpty => 'No matching emoji';
+
+  @override
+  String get emojiGroupSmileys => 'Smileys & People';
+
+  @override
+  String get emojiGroupNature => 'Animals & Nature';
+
+  @override
+  String get emojiGroupFood => 'Food & Drink';
+
+  @override
+  String get emojiGroupActivities => 'Activity';
+
+  @override
+  String get emojiGroupTravel => 'Travel & Places';
+
+  @override
+  String get emojiGroupObjects => 'Objects';
+
+  @override
+  String get emojiGroupSymbols => 'Symbols';
+
+  @override
+  String get emojiGroupFlags => 'Flags';
+
+  @override
+  String get emojiSkinTone => 'Skin tone';
+
+  @override
+  String get emojiSkinToneDefault => 'Default';
+
+  @override
+  String emojiSkinToneValue(int tone) {
+    return 'Tone $tone';
+  }
+
+  @override
+  String get uploadRejectedDisabled =>
+      'File uploads are disabled on this server.';
+
+  @override
+  String get uploadRejectedDirect => 'Files can\'t be sent in direct messages.';
+
+  @override
+  String uploadRejectedEmpty(String name) {
+    return '$name is empty.';
+  }
+
+  @override
+  String uploadRejectedTooLarge(String name, String max) {
+    return '$name is larger than $max.';
+  }
+
+  @override
+  String uploadRejectedType(String name) {
+    return 'The server doesn\'t accept this file type ($name).';
+  }
+
+  @override
+  String get uploadQueued => 'Waiting…';
+
+  @override
+  String uploadProgress(int percent) {
+    return 'Uploading… $percent%';
+  }
+
+  @override
+  String get uploadConfirming => 'Creating message…';
+
+  @override
+  String get uploadUncertain => 'Not sure the file was sent. Retry to check.';
+
+  @override
+  String get uploadFailed => 'Couldn\'t send the file.';
+
+  @override
+  String get uploadCancelled => 'Upload cancelled';
+
+  @override
+  String uploadRetryNamed(String name) {
+    return 'Retry $name';
+  }
+
+  @override
+  String uploadCancelNamed(String name) {
+    return 'Cancel $name';
+  }
+
+  @override
+  String uploadDismissNamed(String name) {
+    return 'Dismiss $name';
+  }
+
+  @override
+  String get uploadsLabel => 'Uploads';
+
+  @override
+  String uploadDialogTitle(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Upload $count files',
+      one: 'Upload file',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String uploadRemove(String name) {
+    return 'Remove $name';
+  }
+
+  @override
+  String get uploadDescription => 'Description';
+
+  @override
+  String get uploadDescriptionHint => 'File description (optional)';
 }

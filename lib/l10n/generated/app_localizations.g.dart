@@ -1546,6 +1546,294 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'{length} / {max}'**
   String composerCounter(int length, int max);
+
+  /// No description provided for @composerEmoji.
+  ///
+  /// In pl, this message translates to:
+  /// **'Emoji'**
+  String get composerEmoji;
+
+  /// No description provided for @composerAttach.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dołącz pliki'**
+  String get composerAttach;
+
+  /// No description provided for @composerSuggestionsPeople.
+  ///
+  /// In pl, this message translates to:
+  /// **'Osoby'**
+  String get composerSuggestionsPeople;
+
+  /// No description provided for @composerSuggestionsRooms.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kanały'**
+  String get composerSuggestionsRooms;
+
+  /// No description provided for @composerSuggestionsEmoji.
+  ///
+  /// In pl, this message translates to:
+  /// **'Emoji'**
+  String get composerSuggestionsEmoji;
+
+  /// No description provided for @composerSuggestionRecent.
+  ///
+  /// In pl, this message translates to:
+  /// **'Z ostatnich wiadomości'**
+  String get composerSuggestionRecent;
+
+  /// No description provided for @composerMentionAll.
+  ///
+  /// In pl, this message translates to:
+  /// **'Powiadom wszystkich w tym pokoju'**
+  String get composerMentionAll;
+
+  /// No description provided for @composerMentionHere.
+  ///
+  /// In pl, this message translates to:
+  /// **'Powiadom aktywnych w tym pokoju'**
+  String get composerMentionHere;
+
+  /// No description provided for @composerRemoveQuote.
+  ///
+  /// In pl, this message translates to:
+  /// **'Usuń cytat'**
+  String get composerRemoveQuote;
+
+  /// No description provided for @composerQuoteUnavailable.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wiadomość niedostępna'**
+  String get composerQuoteUnavailable;
+
+  /// No description provided for @composerDropFiles.
+  ///
+  /// In pl, this message translates to:
+  /// **'Upuść pliki, aby je wysłać'**
+  String get composerDropFiles;
+
+  /// No description provided for @composerPickFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się odczytać plików.'**
+  String get composerPickFailed;
+
+  /// No description provided for @emojiPicker.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wybór emoji'**
+  String get emojiPicker;
+
+  /// No description provided for @emojiSearch.
+  ///
+  /// In pl, this message translates to:
+  /// **'Szukaj'**
+  String get emojiSearch;
+
+  /// No description provided for @emojiRecent.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ostatnio używane'**
+  String get emojiRecent;
+
+  /// No description provided for @emojiRecentEmpty.
+  ///
+  /// In pl, this message translates to:
+  /// **'Brak emoji'**
+  String get emojiRecentEmpty;
+
+  /// No description provided for @emojiCustom.
+  ///
+  /// In pl, this message translates to:
+  /// **'Własne serwera'**
+  String get emojiCustom;
+
+  /// No description provided for @emojiSearchEmpty.
+  ///
+  /// In pl, this message translates to:
+  /// **'Brak pasujących emoji'**
+  String get emojiSearchEmpty;
+
+  /// No description provided for @emojiGroupSmileys.
+  ///
+  /// In pl, this message translates to:
+  /// **'Buźki i ludzie'**
+  String get emojiGroupSmileys;
+
+  /// No description provided for @emojiGroupNature.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zwierzęta i natura'**
+  String get emojiGroupNature;
+
+  /// No description provided for @emojiGroupFood.
+  ///
+  /// In pl, this message translates to:
+  /// **'Jedzenie i napoje'**
+  String get emojiGroupFood;
+
+  /// No description provided for @emojiGroupActivities.
+  ///
+  /// In pl, this message translates to:
+  /// **'Aktywności'**
+  String get emojiGroupActivities;
+
+  /// No description provided for @emojiGroupTravel.
+  ///
+  /// In pl, this message translates to:
+  /// **'Podróże i miejsca'**
+  String get emojiGroupTravel;
+
+  /// No description provided for @emojiGroupObjects.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przedmioty'**
+  String get emojiGroupObjects;
+
+  /// No description provided for @emojiGroupSymbols.
+  ///
+  /// In pl, this message translates to:
+  /// **'Symbole'**
+  String get emojiGroupSymbols;
+
+  /// No description provided for @emojiGroupFlags.
+  ///
+  /// In pl, this message translates to:
+  /// **'Flagi'**
+  String get emojiGroupFlags;
+
+  /// No description provided for @emojiSkinTone.
+  ///
+  /// In pl, this message translates to:
+  /// **'Odcień skóry'**
+  String get emojiSkinTone;
+
+  /// No description provided for @emojiSkinToneDefault.
+  ///
+  /// In pl, this message translates to:
+  /// **'Bez odcienia'**
+  String get emojiSkinToneDefault;
+
+  /// No description provided for @emojiSkinToneValue.
+  ///
+  /// In pl, this message translates to:
+  /// **'Odcień {tone}'**
+  String emojiSkinToneValue(int tone);
+
+  /// No description provided for @uploadRejectedDisabled.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wysyłanie plików jest wyłączone na serwerze.'**
+  String get uploadRejectedDisabled;
+
+  /// No description provided for @uploadRejectedDirect.
+  ///
+  /// In pl, this message translates to:
+  /// **'W rozmowach bezpośrednich nie można wysyłać plików.'**
+  String get uploadRejectedDirect;
+
+  /// No description provided for @uploadRejectedEmpty.
+  ///
+  /// In pl, this message translates to:
+  /// **'Plik {name} jest pusty.'**
+  String uploadRejectedEmpty(String name);
+
+  /// No description provided for @uploadRejectedTooLarge.
+  ///
+  /// In pl, this message translates to:
+  /// **'Plik {name} jest większy niż {max}.'**
+  String uploadRejectedTooLarge(String name, String max);
+
+  /// No description provided for @uploadRejectedType.
+  ///
+  /// In pl, this message translates to:
+  /// **'Serwer nie przyjmuje plików tego typu ({name}).'**
+  String uploadRejectedType(String name);
+
+  /// No description provided for @uploadQueued.
+  ///
+  /// In pl, this message translates to:
+  /// **'Czeka…'**
+  String get uploadQueued;
+
+  /// No description provided for @uploadProgress.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wysyłanie… {percent}%'**
+  String uploadProgress(int percent);
+
+  /// No description provided for @uploadConfirming.
+  ///
+  /// In pl, this message translates to:
+  /// **'Tworzenie wiadomości…'**
+  String get uploadConfirming;
+
+  /// No description provided for @uploadUncertain.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie wiadomo, czy plik został wysłany. Ponów, aby sprawdzić.'**
+  String get uploadUncertain;
+
+  /// No description provided for @uploadFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się wysłać pliku.'**
+  String get uploadFailed;
+
+  /// No description provided for @uploadCancelled.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wysyłanie przerwane'**
+  String get uploadCancelled;
+
+  /// No description provided for @uploadRetryNamed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ponów wysyłanie {name}'**
+  String uploadRetryNamed(String name);
+
+  /// No description provided for @uploadCancelNamed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przerwij wysyłanie {name}'**
+  String uploadCancelNamed(String name);
+
+  /// No description provided for @uploadDismissNamed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Usuń {name} z listy'**
+  String uploadDismissNamed(String name);
+
+  /// No description provided for @uploadsLabel.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wysyłane pliki'**
+  String get uploadsLabel;
+
+  /// No description provided for @uploadDialogTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'{count, plural, one{Wyślij plik} few{Wyślij {count} pliki} many{Wyślij {count} plików} other{Wyślij {count} pliku}}'**
+  String uploadDialogTitle(int count);
+
+  /// No description provided for @uploadRemove.
+  ///
+  /// In pl, this message translates to:
+  /// **'Usuń {name}'**
+  String uploadRemove(String name);
+
+  /// No description provided for @uploadDescription.
+  ///
+  /// In pl, this message translates to:
+  /// **'Opis'**
+  String get uploadDescription;
+
+  /// No description provided for @uploadDescriptionHint.
+  ///
+  /// In pl, this message translates to:
+  /// **'Opis pliku (opcjonalnie)'**
+  String get uploadDescriptionHint;
 }
 
 class _AppLocalizationsDelegate

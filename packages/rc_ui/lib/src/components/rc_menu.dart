@@ -151,6 +151,31 @@ Future<T?> showRcMenu<T>({
   return result;
 }
 
+/// Okienko z treścią z [builder] przy prostokącie [anchorRect] (w układzie
+/// nakładki nawigatora), ułożone jak menu z [showRcMenu]: pod nim albo nad
+/// nim, zawsze w obrębie ekranu. Wygląd okienka rysuje [builder]. Esc
+/// i kliknięcie obok zamykają je; fokus wraca potem tam, gdzie był.
+Future<T?> showRcPopover<T>({
+  required BuildContext context,
+  required Rect anchorRect,
+  required WidgetBuilder builder,
+  bool useRootNavigator = true,
+}) async {
+  final previous = FocusManager.instance.primaryFocus;
+  final result = await Navigator.of(context, rootNavigator: useRootNavigator)
+      .push(
+        _PopoverRoute<T>(
+          anchor: anchorRect,
+          barrierLabel: MaterialLocalizations.of(context)
+              .modalBarrierDismissLabel,
+          reduceMotion: MediaQuery.disableAnimationsOf(context),
+          builder: builder,
+        ),
+      );
+  if (previous != null && previous.context != null) previous.requestFocus();
+  return result;
+}
+
 /// Okienko menu: [RcMenuList] na tle `surfaceLight` z ramką i cieniem
 /// `elevation2`, szerokie na najdłuższą pozycję (co najmniej
 /// `RcMetrics.menuMinWidth`). Przewija się, gdy brak miejsca w pionie.
