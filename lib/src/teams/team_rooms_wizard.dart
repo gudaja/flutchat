@@ -20,14 +20,15 @@ typedef TeamRoomsConfirmBody = Widget Function(
 ///
 /// Najpierw wczytuje kanały z [load]; gdy są, pokazuje tabelę z zaznaczaniem (kanały,
 /// w których ktoś jest ostatnim właścicielem, są wyłączone z ostrzeżeniem
-/// [lastOwnerWarning]), a potem potwierdzenie. Bez kanałów od razu pyta o potwierdzenie.
+/// [lastOwnerWarning]; bez niego, np. przy usuwaniu kanałów, nie ma tej blokady), a potem
+/// potwierdzenie. Bez kanałów od razu pyta o potwierdzenie.
 /// Zwraca id zaznaczonych kanałów albo null po anulowaniu.
 Future<List<String>?> showTeamRoomsWizard(
   BuildContext context, {
   required String title,
   required String chooseBody,
   required Future<List<TeamRoom>> Function() load,
-  required String lastOwnerWarning,
+  required String? lastOwnerWarning,
   required TeamRoomsConfirmBody confirmBody,
   required String confirmLabel,
   String? confirmTitle,
@@ -64,7 +65,7 @@ class _TeamRoomsWizard extends StatefulWidget {
   final String title;
   final String chooseBody;
   final Future<List<TeamRoom>> Function() load;
-  final String lastOwnerWarning;
+  final String? lastOwnerWarning;
   final TeamRoomsConfirmBody confirmBody;
   final String confirmLabel;
   final String? confirmTitle;
@@ -76,6 +77,10 @@ class _TeamRoomsWizard extends StatefulWidget {
 }
 
 enum _Step { loading, failed, choose, confirm }
+
+/// Kanał wyłączony z wyboru: ktoś jest w nim ostatnim właścicielem, a kreator tego pilnuje.
+bool _blocked(String? lastOwnerWarning, TeamRoom room) =>
+    lastOwnerWarning != null && room.isLastOwner;
 
 class _TeamRoomsWizardState extends State<_TeamRoomsWizard> {
   _Step _step = _Step.loading;
@@ -112,7 +117,7 @@ class _TeamRoomsWizardState extends State<_TeamRoomsWizard> {
 
   List<TeamRoom> get _selectable => [
     for (final room in _rooms)
-      if (!room.isLastOwner) room,
+      if (!_blocked(widget.lastOwnerWarning, room)) room,
   ];
 
   void _toggle(TeamRoom room, bool on) =>
@@ -259,7 +264,7 @@ class _Choose extends StatelessWidget {
   final List<TeamRoom> rooms;
   final Set<String> selected;
   final int selectable;
-  final String lastOwnerWarning;
+  final String? lastOwnerWarning;
   final void Function(TeamRoom room, bool on) onToggle;
   final ValueChanged<bool> onToggleAll;
 
@@ -314,7 +319,7 @@ class _Choose extends StatelessWidget {
                 Expanded(
                   child: RcCheckbox(
                     value: selected.contains(room.id),
-                    onChanged: room.isLastOwner
+                    onChanged: _blocked(lastOwnerWarning, room)
                         ? null
                         : (on) => onToggle(room, on ?? false),
                     label: Row(
@@ -332,12 +337,13 @@ class _Choose extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        if (room.isLastOwner) ...[
+                        if (lastOwnerWarning case final warning?
+                            when room.isLastOwner) ...[
                           SizedBox(width: m.spacing(4)),
                           RcTooltip(
-                            message: lastOwnerWarning,
+                            message: warning,
                             child: Semantics(
-                              label: lastOwnerWarning,
+                              label: warning,
                               child: Icon(
                                 RcIcons.infoCircled,
                                 size: m.iconSizeSmall,

@@ -261,6 +261,27 @@ void main() {
       expect(find.text('Zespół zamieniony w kanał'), findsOneWidget);
     });
 
+    // `isLastOwner` blokuje tylko wyjście z kanału; usunięcie (`eraseRoom`) serwer
+    // sprawdza uprawnieniem, więc własne kanały da się usunąć razem z zamianą.
+    testWidgets(
+      'zamiana w kanał: kanał, w którym jestem ostatnim właścicielem',
+      (tester) async {
+        deps = teamDeps();
+        deps.teams.roomsOfUser['t1/$meId'] = _roomsOfUser;
+        await pump(tester);
+        await action(tester, 'Zamień w kanał');
+        expect(
+          find.bySemanticsLabel(RegExp('ostatnim właścicielem')),
+          findsNothing,
+        );
+        await tester.tap(find.bySemanticsLabel('Zaznacz wszystkie'));
+        await tester.pumpAndSettle();
+        await modalButton(tester, 'Dalej');
+        await modalButton(tester, 'Zamień');
+        expect(deps.teams.calls, contains('convertTeamToChannel t1 c1,c3'));
+      },
+    );
+
     testWidgets('błąd wczytania kanałów: ponowienie', (tester) async {
       deps = teamDeps();
       deps.teams.errors['teamRooms'] = const RcNetworkException('offline');

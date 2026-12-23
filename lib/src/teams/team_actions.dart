@@ -120,7 +120,9 @@ Future<bool> convertTeamToChannel(
       canUserDelete: true,
       count: teamWizardRooms,
     )).rooms,
-    lastOwnerWarning: l10n.teamChannelLastOwner,
+    // Kanały się tu usuwa, a nie opuszcza: ostatni właściciel nie przeszkadza
+    // (`eraseRoom` sprawdza tylko uprawnienia).
+    lastOwnerWarning: null,
     confirmBody: (_, _, _) => Text(l10n.teamConvertConfirmBody),
     confirmLabel: l10n.teamConvert,
     danger: false,
