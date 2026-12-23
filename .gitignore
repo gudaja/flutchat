@@ -62,3 +62,6 @@ tool/agents/lokalne.env
 
 # Tokeny pomocniczych skryptów testowych
 .tok-*
+
+# Obrazy różnic nieudanych porównań goldenów
+test/**/failures/
