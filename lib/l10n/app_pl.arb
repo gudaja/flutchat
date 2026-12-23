@@ -706,9 +706,6 @@
   "roomInfoDeleteBody": "Pokój {name} i wszystkie jego wiadomości zostaną usunięte. Tego nie da się cofnąć.",
   "@roomInfoDeleteBody": {"placeholders": {"name": {"type": "String"}}},
   "roomInfoTeamTitle": "Informacje o zespole",
-  "roomInfoDeleteTeamTitle": "Usunąć zespół?",
-  "roomInfoDeleteTeamBody": "Zespół {name} i wszystkie jego wiadomości zostaną usunięte. Kanały zespołu zostaną odłączone. Tego nie da się cofnąć.",
-  "@roomInfoDeleteTeamBody": {"placeholders": {"name": {"type": "String"}}},
   "roomInfoLastOwner": "Jesteś ostatnim właścicielem. Przed wyjściem nadaj komuś rolę właściciela.",
   "roomInfoArchived": "Zarchiwizowany",
   "roomInfoDescription": "Opis",
@@ -1096,7 +1093,6 @@
   "teamParentLink": "Przejdź do zespołu {name}",
   "@teamParentLink": {"placeholders": {"name": {"type": "String"}}},
 
-  "roomInfoViewChannels": "Wyświetl kanały",
   "roomInfoConvertToTeam": "Zamień w zespół",
   "roomInfoConvertToTeamBody": "Zamieniasz ten kanał w zespół. Wszyscy członkowie zostaną zachowani.",
   "roomInfoConvertedToTeam": "Kanał zamieniony w zespół",

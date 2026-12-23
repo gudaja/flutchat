@@ -50,6 +50,7 @@ void main() {
           'topic': 'Plan',
           'u': {'_id': 'u1', 'username': 'bob'},
           'lm': '2026-12-20T10:00:00.000Z',
+          'ts': '2026-11-02T08:30:00.000Z',
         },
         {'_id': 'R3', 't': 'c', 'name': 'drugi', 'default': true},
       ],
@@ -78,6 +79,7 @@ void main() {
     expect(first.title, 'Kanał');
     expect(first.private, isTrue);
     expect(first.autoJoin, isTrue);
+    expect(first.createdAt, DateTime.utc(2026, 11, 2, 8, 30));
     expect(first.topic, 'Plan');
     expect(first.creator?.username, 'bob');
     expect(first.lastMessageAt, DateTime.utc(2026, 12, 20, 10));
@@ -174,7 +176,13 @@ void main() {
         'success': true,
         if (request.endpoint == 'teams.autocomplete')
           'teams': [
-            {'_id': 'R9', 't': 'p', 'name': 'zespol', 'fname': 'Zespół'},
+            {
+              '_id': 'R9',
+              't': 'p',
+              'name': 'zespol',
+              'fname': 'Zespół',
+              'teamId': 'T9',
+            },
           ]
         else
           'items': [
@@ -190,6 +198,7 @@ void main() {
     final teams = await api.teamsAutocomplete('ze');
     expect(teams.single.title, 'Zespół');
     expect(teams.single.teamMain, isTrue);
+    expect(teams.single.teamId, 'T9');
     expect(teams.single.type, RoomType.privateGroup);
     expect(requests(), [
       [

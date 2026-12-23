@@ -10,6 +10,7 @@ import 'package:flutchat/src/room_info/panel_parts.dart';
 import 'package:flutchat/src/room_info/room_info_cubit.dart';
 import 'package:flutchat/src/rooms/room_list_pane.dart';
 import 'package:flutchat/src/session/account.dart';
+import 'package:flutchat/src/teams/team_actions.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -41,7 +42,18 @@ class RoomInfoPanel extends StatefulWidget {
   State<RoomInfoPanel> createState() => _RoomInfoPanelState();
 }
 
-enum _Action { hide, reopen, edit, leave, archive, unarchive, delete }
+enum _Action {
+  hide,
+  reopen,
+  edit,
+  moveToTeam,
+  convertToTeam,
+  convertToChannel,
+  leave,
+  archive,
+  unarchive,
+  delete,
+}
 
 class _RoomInfoPanelState extends State<RoomInfoPanel> {
   late final Account _account = RoomScope.read(context).account;
@@ -61,18 +73,27 @@ class _RoomInfoPanelState extends State<RoomInfoPanel> {
     final rules = state.rules;
     final room = state.room;
     final moderation = _account.moderation != null;
+    final teams = _account.teams != null;
     return [
       if (rules.canHide && state.isHidden)
         _Action.reopen
       else if (rules.canHide)
         _Action.hide,
       if (rules.canEdit) _Action.edit,
-      if (rules.canLeave) _Action.leave,
+      if (teams && rules.canMoveToTeam) _Action.moveToTeam,
+      if (teams && rules.canConvertToTeam) _Action.convertToTeam,
+      if (teams && rules.canConvertTeamToChannel) _Action.convertToChannel,
+      // Główny pokój zespołu opuszcza się razem z zespołem (`teams.leave`).
+      if (rules.isTeamMain ? teams && rules.canLeaveTeam : rules.canLeave)
+        _Action.leave,
       if (moderation && rules.canArchive && (room?.archived ?? false))
         _Action.unarchive
       else if (moderation && rules.canArchive)
         _Action.archive,
-      if (moderation && rules.canDelete) _Action.delete,
+      if (rules.isTeamMain
+          ? teams && rules.canDelete
+          : moderation && rules.canDelete)
+        _Action.delete,
     ];
   }
 
@@ -81,6 +102,12 @@ class _RoomInfoPanelState extends State<RoomInfoPanel> {
         _Action.hide => (l10n.roomInfoHide, RcIcons.eyeOff),
         _Action.reopen => (l10n.roomInfoReopen, RcIcons.eye),
         _Action.edit => (l10n.roomInfoEdit, RcIcons.pencil),
+        _Action.moveToTeam => (l10n.roomInfoMoveToTeam, RcIcons.team),
+        _Action.convertToTeam => (l10n.roomInfoConvertToTeam, RcIcons.team),
+        _Action.convertToChannel => (
+          l10n.roomInfoConvertToChannel,
+          RcIcons.hash,
+        ),
         _Action.leave => (l10n.roomInfoLeave, RcIcons.signOut),
         _Action.archive => (l10n.roomInfoArchive, RcIcons.archive),
         _Action.unarchive => (l10n.roomInfoUnarchive, RcIcons.archive),
@@ -92,6 +119,8 @@ class _RoomInfoPanelState extends State<RoomInfoPanel> {
     // Po wyjściu albo usunięciu pokój znika i panel jest zamykany, zanim wróci odpowiedź.
     final router = GoRouter.of(context);
     final name = state.room?.friendlyName ?? state.room?.name ?? '';
+    final teamId = state.room?.teamId;
+    final myId = _account.session.me.id;
     switch (action) {
       case _Action.edit:
         widget.args.open(RoomPanelIds.edit);
@@ -108,6 +137,51 @@ class _RoomInfoPanelState extends State<RoomInfoPanel> {
           return;
         }
         if (await _cubit.hide()) router.go(Routes.rooms);
+      case _Action.moveToTeam:
+        await moveToTeam(
+          context,
+          api: _account.teams!,
+          media: _account.media,
+          rid: widget.args.rid,
+        );
+        if (mounted) await _cubit.refresh();
+      case _Action.convertToTeam:
+        final type = state.room?.type ?? RoomType.channel;
+        await convertToTeam(
+          context,
+          api: _account.teams!,
+          rid: widget.args.rid,
+          type: type,
+        );
+        if (mounted) await _cubit.refresh();
+      case _Action.convertToChannel when teamId != null:
+        await convertTeamToChannel(
+          context,
+          api: _account.teams!,
+          teamId: teamId,
+          myId: myId,
+        );
+        if (mounted) await _cubit.refresh();
+      case _Action.leave when state.rules.isTeamMain && teamId != null:
+        if (await leaveTeam(
+          context,
+          api: _account.teams!,
+          teamId: teamId,
+          myId: myId,
+        )) {
+          router.go(Routes.rooms);
+        }
+      case _Action.delete when state.rules.isTeamMain && teamId != null:
+        if (await deleteTeam(
+          context,
+          api: _account.teams!,
+          teamId: teamId,
+          name: name,
+        )) {
+          router.go(Routes.rooms);
+        }
+      case _Action.convertToChannel:
+        return;
       case _Action.leave:
         if (!await confirmAction(
           context,
@@ -141,23 +215,16 @@ class _RoomInfoPanelState extends State<RoomInfoPanel> {
         );
         if (mounted) await _cubit.refresh();
       case _Action.delete:
-        final team = state.room?.teamMain ?? false;
         if (!await confirmAction(
           context,
-          title: team ? l10n.roomInfoDeleteTeamTitle : l10n.roomInfoDeleteTitle,
-          body: team
-              ? l10n.roomInfoDeleteTeamBody(name)
-              : l10n.roomInfoDeleteBody(name),
+          title: l10n.roomInfoDeleteTitle,
+          body: l10n.roomInfoDeleteBody(name),
           confirm: l10n.roomInfoDelete,
         )) {
           return;
         }
         final deleted = await _moderate(
-          () => _account.moderation!.deleteRoom(
-            widget.args.rid,
-            // Główny pokój zespołu usuwa się razem z zespołem (`teams.delete`).
-            teamId: team ? state.room?.teamId : null,
-          ),
+          () => _account.moderation!.deleteRoom(widget.args.rid),
         );
         if (deleted) router.go(Routes.rooms);
     }

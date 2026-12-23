@@ -2022,14 +2022,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get roomInfoTeamTitle => 'Team info';
 
   @override
-  String get roomInfoDeleteTeamTitle => 'Delete team?';
-
-  @override
-  String roomInfoDeleteTeamBody(String name) {
-    return 'The team $name and all its messages will be deleted. Team channels will be detached. This cannot be undone.';
-  }
-
-  @override
   String get roomInfoLastOwner =>
       'You are the last owner. Make someone else an owner before leaving.';
 
@@ -3173,9 +3165,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String teamParentLink(String name) {
     return 'Back to $name team';
   }
-
-  @override
-  String get roomInfoViewChannels => 'View channels';
 
   @override
   String get roomInfoConvertToTeam => 'Convert to team';

@@ -14,6 +14,7 @@ import 'package:flutchat/src/room_info/user_card.dart';
 import 'package:flutchat/src/rooms/room_list_pane.dart';
 import 'package:flutchat/src/rooms/room_list_top_bar.dart';
 import 'package:flutchat/src/session/account.dart';
+import 'package:flutchat/src/teams/team_actions.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/rc_core.dart';
@@ -98,6 +99,21 @@ class _MembersPanelState extends State<MembersPanel> {
     final name = member.user.displayName(
       useRealName: RoomScope.of(context).useRealName,
     );
+    if (action == MemberAction.removeFromTeam) {
+      final teamId = context.read<RoomCubit>().state.entry?.room?.teamId;
+      if (teamId == null) return;
+      if (await removeTeamMember(
+            context,
+            api: _account.teams!,
+            teamId: teamId,
+            user: member.user,
+            name: name,
+          ) &&
+          mounted) {
+        await _cubit.load();
+      }
+      return;
+    }
     if (!await confirmMemberAction(context, action, name) || !mounted) return;
     final roles = context.read<RoomRolesCubit>();
     if (action.role case (final role, final granted)) {
@@ -127,7 +143,7 @@ class _MembersPanelState extends State<MembersPanel> {
   Future<void> _menu(BuildContext button, RoomMember member) async {
     final l10n = context.l10n;
     final rules = adminRulesOf(context.read<RoomCubit>().state.rules);
-    final actions = memberActions(rules, member);
+    final actions = memberActions(rules, member, teams: _account.teams != null);
     if (actions.isEmpty) return;
     final box = button.findRenderObject()! as RenderBox;
     final choice = await showRcMenu<MemberAction>(
@@ -387,7 +403,11 @@ class _MembersPanelState extends State<MembersPanel> {
           account: _account,
           focusNode: _focus(member.id),
           busy: state.busy.contains(member.id),
-          hasActions: memberActions(rules, member).isNotEmpty,
+          hasActions: memberActions(
+            rules,
+            member,
+            teams: _account.teams != null,
+          ).isNotEmpty,
           onOpen: () => _show(member),
           onMenu: (button) => unawaited(_menu(button, member)),
         );

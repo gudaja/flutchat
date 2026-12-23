@@ -2054,14 +2054,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String get roomInfoTeamTitle => 'Informacje o zespole';
 
   @override
-  String get roomInfoDeleteTeamTitle => 'Usunąć zespół?';
-
-  @override
-  String roomInfoDeleteTeamBody(String name) {
-    return 'Zespół $name i wszystkie jego wiadomości zostaną usunięte. Kanały zespołu zostaną odłączone. Tego nie da się cofnąć.';
-  }
-
-  @override
   String get roomInfoLastOwner =>
       'Jesteś ostatnim właścicielem. Przed wyjściem nadaj komuś rolę właściciela.';
 
@@ -3219,9 +3211,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String teamParentLink(String name) {
     return 'Przejdź do zespołu $name';
   }
-
-  @override
-  String get roomInfoViewChannels => 'Wyświetl kanały';
 
   @override
   String get roomInfoConvertToTeam => 'Zamień w zespół';

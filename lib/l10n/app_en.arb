@@ -706,9 +706,6 @@
   "roomInfoDeleteBody": "{name} and all its messages will be deleted. This can't be undone.",
   "@roomInfoDeleteBody": {"placeholders": {"name": {"type": "String"}}},
   "roomInfoTeamTitle": "Team info",
-  "roomInfoDeleteTeamTitle": "Delete team?",
-  "roomInfoDeleteTeamBody": "The team {name} and all its messages will be deleted. Team channels will be detached. This cannot be undone.",
-  "@roomInfoDeleteTeamBody": {"placeholders": {"name": {"type": "String"}}},
   "roomInfoLastOwner": "You are the last owner. Make someone else an owner before leaving.",
   "roomInfoArchived": "Archived",
   "roomInfoDescription": "Description",
@@ -1096,7 +1093,6 @@
   "teamParentLink": "Back to {name} team",
   "@teamParentLink": {"placeholders": {"name": {"type": "String"}}},
 
-  "roomInfoViewChannels": "View channels",
   "roomInfoConvertToTeam": "Convert to team",
   "roomInfoConvertToTeamBody": "You are converting this channel to a team. All members will be kept.",
   "roomInfoConvertedToTeam": "Room has been converted",

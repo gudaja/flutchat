@@ -3425,18 +3425,6 @@ abstract class AppLocalizations {
   /// **'Informacje o zespole'**
   String get roomInfoTeamTitle;
 
-  /// No description provided for @roomInfoDeleteTeamTitle.
-  ///
-  /// In pl, this message translates to:
-  /// **'Usunąć zespół?'**
-  String get roomInfoDeleteTeamTitle;
-
-  /// No description provided for @roomInfoDeleteTeamBody.
-  ///
-  /// In pl, this message translates to:
-  /// **'Zespół {name} i wszystkie jego wiadomości zostaną usunięte. Kanały zespołu zostaną odłączone. Tego nie da się cofnąć.'**
-  String roomInfoDeleteTeamBody(String name);
-
   /// No description provided for @roomInfoLastOwner.
   ///
   /// In pl, this message translates to:
@@ -5362,12 +5350,6 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'Przejdź do zespołu {name}'**
   String teamParentLink(String name);
-
-  /// No description provided for @roomInfoViewChannels.
-  ///
-  /// In pl, this message translates to:
-  /// **'Wyświetl kanały'**
-  String get roomInfoViewChannels;
 
   /// No description provided for @roomInfoConvertToTeam.
   ///

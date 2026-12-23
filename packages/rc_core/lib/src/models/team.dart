@@ -61,6 +61,7 @@ final class TeamRoom {
     this.creator,
     this.isLastOwner = false,
     this.lastMessageAt,
+    this.createdAt,
     this.avatarETag,
   });
 
@@ -89,6 +90,7 @@ final class TeamRoom {
     },
     isLastOwner: json['isLastOwner'] == true,
     lastMessageAt: parseRcDate(json['lm']),
+    createdAt: parseRcDate(json['ts']),
     avatarETag: json['avatarETag'] as String?,
   );
 
@@ -107,6 +109,9 @@ final class TeamRoom {
   /// Jestem ostatnim właścicielem tego kanału (tylko `teams.listRoomsOfUser`).
   final bool isLastOwner;
   final DateTime? lastMessageAt;
+
+  /// Utworzenie pokoju (`ts`); oryginał pokazuje je w kolumnie „Joined at”.
+  final DateTime? createdAt;
   final String? avatarETag;
 
   bool get private => type == RoomType.privateGroup;
@@ -129,6 +134,7 @@ final class TeamRoom {
     creator: creator,
     isLastOwner: isLastOwner,
     lastMessageAt: lastMessageAt,
+    createdAt: createdAt,
     avatarETag: avatarETag,
   );
 
@@ -146,6 +152,7 @@ final class TeamRoom {
       other.creator == creator &&
       other.isLastOwner == isLastOwner &&
       other.lastMessageAt == lastMessageAt &&
+      other.createdAt == createdAt &&
       other.avatarETag == avatarETag;
 
   @override
@@ -161,6 +168,7 @@ final class TeamRoom {
     creator,
     isLastOwner,
     lastMessageAt,
+    createdAt,
     avatarETag,
   );
 
@@ -184,6 +192,7 @@ final class RoomSuggestion {
     this.friendlyName,
     this.type = RoomType.channel,
     this.teamMain = false,
+    this.teamId,
     this.avatarETag,
   });
 
@@ -196,14 +205,17 @@ final class RoomSuggestion {
       _ => RoomType.channel,
     },
     teamMain: json['teamMain'] == true,
+    teamId: json['teamId'] as String?,
     avatarETag: json['avatarETag'] as String?,
   );
 
+  /// Id pokoju; w `teams.autocomplete` to główny pokój zespołu [teamId].
   final String id;
   final String name;
   final String? friendlyName;
   final RoomType type;
   final bool teamMain;
+  final String? teamId;
   final String? avatarETag;
 
   String get title {
@@ -219,11 +231,12 @@ final class RoomSuggestion {
       other.friendlyName == friendlyName &&
       other.type == type &&
       other.teamMain == teamMain &&
+      other.teamId == teamId &&
       other.avatarETag == avatarETag;
 
   @override
   int get hashCode =>
-      Object.hash(id, name, friendlyName, type, teamMain, avatarETag);
+      Object.hash(id, name, friendlyName, type, teamMain, teamId, avatarETag);
 
   @override
   String toString() => 'RoomSuggestion($id, $name)';

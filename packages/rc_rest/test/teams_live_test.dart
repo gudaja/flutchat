@@ -186,6 +186,7 @@ void main() {
       () async {
         final found = await alice.teamsAutocomplete(prefix);
         expect(found.map((t) => t.id), contains(team.roomId));
+        expect(found.map((t) => t.teamId), contains(team.id));
         await alice.convertToTeam(loose, RoomType.channel);
         final converted = await alice.room(loose);
         expect(converted.teamMain, isTrue);
