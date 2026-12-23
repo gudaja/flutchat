@@ -223,11 +223,13 @@ class MessageListCubit extends Cubit<MessageListState> {
     return page.messages.length >= pageSize;
   }
 
-  /// Kolejna strona; nic nie robi, gdy trwa albo stron już nie ma.
+  /// Kolejna strona; nic nie robi, gdy trwa albo stron już nie ma, ani gdy nowy tekst czeka
+  /// na [searchDelay] (lista jest jeszcze ze starego zapytania).
   Future<void> loadMore() async {
     if (state.status != MessageListStatus.ready ||
         !state.hasMore ||
-        state.loadingMore) {
+        state.loadingMore ||
+        (_debounce?.isActive ?? false)) {
       return;
     }
     final generation = _generation;

@@ -119,6 +119,29 @@ void main() {
     },
   );
 
+  test(
+    'kolejna strona w trakcie opóźnienia wyszukiwania nie miesza zapytań',
+    () async {
+      when(() => rest.searchMessages('r1', 'ala', count: 2))
+          .thenAnswer((_) async => (messages: page(0, 2), total: null));
+      when(() => rest.searchMessages('r1', 'kot', count: 2))
+          .thenAnswer((_) async => (messages: page(50, 2), total: null));
+      when(() => rest.searchMessages('r1', 'kot', count: 2, offset: 2))
+          .thenAnswer((_) async => (messages: page(52, 2), total: null));
+      final search = cubit(MessageListKind.search);
+      search.search('ala');
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      expect(search.state.messages.map((m) => m.id), ['m0', 'm1']);
+      // Nowy tekst czeka na opóźnienie, a lista na dole prosi o kolejną stronę.
+      search.search('kot');
+      await search.loadMore();
+      expect(search.state.messages.map((m) => m.id), ['m0', 'm1']);
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      expect(search.state.messages.map((m) => m.id), ['m50', 'm51']);
+      verifyNever(() => rest.searchMessages('r1', 'kot', count: 2, offset: 2));
+    },
+  );
+
   test('odpowiedź na nieaktualne zapytanie jest odrzucana', () async {
     final slow = Completer<MessagePage>();
     when(() => rest.searchMessages('r1', 'stare', count: 2))
