@@ -183,7 +183,11 @@ void main() {
     test('nieznana komenda: komunikat efemeryczny bez wysyłki', () async {
       final c = cubit();
       await c.load();
-      expect(await c.submit('/nie-ma x'), const CommandHandled());
+      // Tekst wraca do pola: literówka w nazwie nie kasuje wpisanej wiadomości.
+      expect(
+        await c.submit('/nie-ma x'),
+        const CommandHandled(restoreText: '/nie-ma x'),
+      );
       expect(api.runs, isEmpty);
       final notice = c.state.ephemeral.single;
       expect(notice.text, contains('nie-ma'));
@@ -227,7 +231,10 @@ void main() {
         expect(await asText.submit('/nie-ma x'), const CommandNotHandled());
         expect(asText.state.ephemeral, isEmpty);
         final notice = cubit();
-        expect(await notice.submit('/nie-ma x'), const CommandHandled());
+        expect(
+          await notice.submit('/nie-ma x'),
+          const CommandHandled(restoreText: '/nie-ma x'),
+        );
         expect(
           notice.state.ephemeral.single.text,
           const CommandTexts('en')
@@ -238,7 +245,10 @@ void main() {
 
     test('brak uprawnienia: komunikat, bez wysyłki', () async {
       final c = cubit(hasPermission: (_) => false);
-      expect(await c.submit('/topic x'), const CommandHandled());
+      expect(
+        await c.submit('/topic x'),
+        const CommandHandled(restoreText: '/topic x'),
+      );
       expect(api.runs, isEmpty);
       expect(
         c.state.ephemeral.single.text,
@@ -286,7 +296,11 @@ void main() {
     test('błąd serwera: komunikat efemeryczny', () async {
       api.runError = const RcApiException('HTTP 400', statusCode: 400);
       final c = cubit();
-      expect(await c.submit('/topic x'), const CommandHandled());
+      // Serwer odmówił, więc komenda się nie wykonała: tekst wraca do pola.
+      expect(
+        await c.submit('/topic x'),
+        const CommandHandled(restoreText: '/topic x'),
+      );
       expect(c.state.ephemeral.single.text, contains('topic'));
     });
 
@@ -297,6 +311,7 @@ void main() {
         // drugi raz (komendy nie są idempotentne).
         api.runError = const RcNetworkException('zerwane połączenie');
         final c = cubit();
+        // Tekstu nie przywracamy: kolejny Enter wykonałby komendę jeszcze raz.
         expect(await c.submit('/topic x'), const CommandHandled());
         expect(
           c.state.ephemeral.single.text,

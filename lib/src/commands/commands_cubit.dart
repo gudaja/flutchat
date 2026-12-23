@@ -167,16 +167,25 @@ final class CommandNotHandled extends CommandOutcome {
 
 /// Komenda obsłużona (wykonana albo odrzucona z komunikatem efemerycznym): wyczyścić pole.
 final class CommandHandled extends CommandOutcome {
-  const CommandHandled();
+  const CommandHandled({this.restoreText});
+
+  /// Tekst do wstawienia z powrotem w pole, gdy komenda na pewno się nie wykonała (nieznana,
+  /// bez uprawnienia, odrzucona przez serwer), żeby wpisany tekst nie przepadł. Ekran wstawia
+  /// go tylko, gdy pole jest wciąż puste (użytkownik mógł w tym czasie pisać dalej). Null po
+  /// wykonaniu i po błędzie sieci (wynik niepewny: ponowny Enter mógłby wykonać komendę drugi
+  /// raz).
+  final String? restoreText;
 
   @override
-  bool operator ==(Object other) => other is CommandHandled;
+  bool operator ==(Object other) =>
+      other is CommandHandled && other.restoreText == restoreText;
 
   @override
-  int get hashCode => (CommandHandled).hashCode;
+  int get hashCode => Object.hash(CommandHandled, restoreText);
 
   @override
-  String toString() => 'CommandHandled()';
+  String toString() =>
+      restoreText == null ? 'CommandHandled()' : 'CommandHandled($restoreText)';
 }
 
 /// Komenda klienta ([ClientCommandSend], [ClientCommandOpenRoom]): wyczyścić pole i wykonać.
@@ -408,12 +417,12 @@ class CommandsCubit extends Cubit<CommandsState> {
     _clearInput();
     if (known == null && listReady) {
       _notice(CommandTextKeys.noSuchCommand, input.command);
-      return const CommandHandled();
+      return CommandHandled(restoreText: text);
     }
     final command = known ?? SlashCommand(command: input.command);
     if (!_allowed(command)) {
       _notice(CommandTextKeys.noPermission, command.command);
-      return const CommandHandled();
+      return CommandHandled(restoreText: text);
     }
     if (command.clientOnly) {
       final action = clientCommandAction(command.command, input.params);
@@ -449,16 +458,16 @@ class CommandsCubit extends Cubit<CommandsState> {
           error.message.contains(CommandErrorMessages.notFound)) {
         if (allowUnrecognized) return const CommandNotHandled();
         _notice(CommandTextKeys.noSuchCommand, input.command);
-        return const CommandHandled();
+        return CommandHandled(restoreText: text);
       }
       // Przy błędzie sieci serwer mógł komendę wykonać (odpowiedź nie dotarła), a komendy nie
       // są idempotentne: użytkownik musi wiedzieć, że wynik jest niepewny.
-      _notice(
-        error is RcNetworkException
-            ? CommandTextKeys.commandUncertain
-            : CommandTextKeys.commandFailed,
-        command.command,
-      );
+      if (error is RcNetworkException) {
+        _notice(CommandTextKeys.commandUncertain, command.command);
+        return const CommandHandled();
+      }
+      _notice(CommandTextKeys.commandFailed, command.command);
+      return CommandHandled(restoreText: text);
     } finally {
       _inFlight.remove(key);
       if (app && !_closing) emit(state.copyWith(running: false));
