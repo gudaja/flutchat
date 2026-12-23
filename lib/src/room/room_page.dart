@@ -95,7 +95,8 @@ class _RoomScreenState extends State<_RoomScreen> {
   final _composerKey = GlobalKey(debugLabel: 'pole wiadomości');
   bool _composerFocused = false;
 
-  /// Miejsce ostatniego naciśnięcia: przy nim staje menu reakcji z treści wiadomości.
+  /// Miejsce ostatniego naciśnięcia: przy nim staje menu reakcji. Klawisz je zeruje,
+  /// bo wtedy menu staje przy przycisku z fokusem.
   Offset? _lastPointer;
 
   late final _partsActions = MessagePartsActions(
@@ -263,13 +264,15 @@ class _RoomScreenState extends State<_RoomScreen> {
         .where((message) => message.id == messageId)
         .firstOrNull;
     if (message == null) return;
-    final pointer = _lastPointer;
     unawaited(
       showReactionMenu(
         context,
         _scopeData(),
         message,
-        anchor: pointer == null ? null : pointer & Size.zero,
+        anchor: switch (_lastPointer) {
+          final pointer? => pointer & Size.zero,
+          null => FocusManager.instance.primaryFocus?.rect,
+        },
       ),
     );
   }
@@ -320,7 +323,14 @@ class _RoomScreenState extends State<_RoomScreen> {
         bindings: {
           if (!wide) const SingleActivator(LogicalKeyboardKey.escape): _back,
         },
-        child: Focus(autofocus: !wide, child: page),
+        child: Focus(
+          autofocus: !wide,
+          onKeyEvent: (_, _) {
+            _lastPointer = null;
+            return KeyEventResult.ignored;
+          },
+          child: page,
+        ),
       ),
     );
   }

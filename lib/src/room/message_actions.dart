@@ -129,7 +129,8 @@ List<RcMessageAction> messageToolbarActions(
       RcMessageAction(
         icon: RcIcons.emojiPlus,
         label: l10n.messageTileAddReaction,
-        onPressed: () => showReactionMenu(context, scope, message),
+        // Ekran stawia listę przy kursorze albo przycisku z fokusem.
+        onPressed: () => scope.partsActions.onAddReaction?.call(message.id),
       ),
     if (rules.canQuote(message) && rules.canPost)
       RcMessageAction(

@@ -505,6 +505,57 @@ void main() {
       expect(deps.data.messages.calls, contains('react m2 :thumbsup:'));
     });
 
+    testWidgets('reakcja z paska: lista przy przycisku, także z klawiatury', (
+      tester,
+    ) async {
+      await pump(tester);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(location: tester.getCenter(tile('Wiadomość 1')));
+      await tester.pumpAndSettle();
+      final button = find.descendant(
+        of: find.byType(RcMessageHoverToolbar),
+        matching: find.byIcon(RcIcons.emojiPlus),
+      );
+      final at = tester.getCenter(button);
+      await mouse.moveTo(at);
+      await mouse.down(at);
+      await mouse.up();
+      await tester.pumpAndSettle();
+      Rect menu() => tester.getRect(
+        find.ancestor(
+          of: find.text('Szybkie reakcje'),
+          matching: find.byType(RcMenuPanel<Object>),
+        ),
+      );
+      expect(menu().left, lessThanOrEqualTo(at.dx));
+      expect(menu().right, greaterThanOrEqualTo(at.dx));
+      expect(menu().top, closeTo(at.dy, 24));
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+
+      // Z klawiatury lista staje przy przycisku z fokusem, nie przy myszy.
+      await mouse.moveTo(tester.getCenter(tile('Wiadomość 3')));
+      await tester.pumpAndSettle();
+      final focused = find.descendant(
+        of: find.byType(RcMessageHoverToolbar),
+        matching: find.byIcon(RcIcons.emojiPlus),
+      );
+      Focus.of(tester.element(focused)).requestFocus();
+      await tester.pump();
+      final key = tester.getRect(focused);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      // Pod przyciskiem albo, gdy brak miejsca, nad nim.
+      final gap = [
+        (menu().top - key.bottom).abs(),
+        (menu().bottom - key.top).abs(),
+      ].reduce((a, b) => a < b ? a : b);
+      expect(gap, lessThan(24));
+      await choose(tester, '👍  :thumbsup:');
+      expect(deps.data.messages.calls, contains('react m3 :thumbsup:'));
+    });
+
     testWidgets('edycja wchodzi do pola z fokusem', (tester) async {
       await pump(tester);
       await openMenu(tester, 'Wiadomość 3');
