@@ -45,6 +45,9 @@ class RcRoomGroupHeader extends StatelessWidget {
           : Semantics(
               container: true,
               header: true,
+              // Bez poziomu silnik web robi z nagłówka z dziećmi <header>
+              // (punkt orientacyjny „banner”), z poziomem <h2>.
+              headingLevel: 2,
               child: RcTapTarget(
                 onTap: toggle,
                 focusNode: focusNode,
