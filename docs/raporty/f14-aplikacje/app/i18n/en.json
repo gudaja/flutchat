@@ -1,0 +1,13 @@
+{
+    "f14_command_description": "Flutchat test scenarios (f14)",
+    "f14_command_params": "bloki | okno | panel | baner | efem",
+    "btn_roomAction": "f14: room",
+    "btn_messageAction": "f14: message",
+    "btn_messageBoxAction": "f14: message box",
+    "btn_userDropdownAction": "f14: user menu",
+    "btn_roomSideBarAction": "f14: room sidebar",
+    "btn_admin": "f14: admin only",
+    "btn_direct": "f14: direct only",
+    "btn_public": "f14: public channel only",
+    "btn_all_roles": "f14: admin and user"
+}

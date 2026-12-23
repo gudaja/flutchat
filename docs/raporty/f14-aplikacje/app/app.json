@@ -1,0 +1,53 @@
+{
+    "id": "fa91d12f-cc03-4e68-b491-df233a4294da",
+    "version": "0.1.0",
+    "requiredApiVersion": "1.69.0",
+    "iconFile": "icon.png",
+    "author": {
+        "name": "flutchat",
+        "homepage": "http://127.0.0.1",
+        "support": "http://127.0.0.1"
+    },
+    "name": "Flutchat Test",
+    "nameSlug": "flutchat-test",
+    "classFile": "FlutchatTestApp.ts",
+    "description": "Aplikacja testowa klienta flutchat: bloki ui-kit, okna, panel, baner, przyciski akcji, dostawca wideorozmów (f14)",
+    "implements": [
+        "IUIKitInteractionHandler"
+    ],
+    "permissions": [
+        {
+            "name": "ui.interact"
+        },
+        {
+            "name": "ui.registerButtons"
+        },
+        {
+            "name": "slashcommand"
+        },
+        {
+            "name": "message.read"
+        },
+        {
+            "name": "message.write"
+        },
+        {
+            "name": "room.read"
+        },
+        {
+            "name": "user.read"
+        },
+        {
+            "name": "persistence"
+        },
+        {
+            "name": "video-conference-provider"
+        },
+        {
+            "name": "video-conference.read"
+        },
+        {
+            "name": "video-conference.write"
+        }
+    ]
+}

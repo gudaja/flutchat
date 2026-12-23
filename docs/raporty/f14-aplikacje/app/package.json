@@ -1,0 +1,1 @@
+{ "name": "flutchat-test-app", "version": "0.0.1", "private": true, "devDependencies": { "@rocket.chat/apps-engine": "1.69.0", "@types/node": "*", "typescript": "*" } }
