@@ -269,6 +269,28 @@ void main() {
       expect(field.focusNode!.hasFocus, isTrue);
     });
 
+    testWidgets('z innego panelu z fokusem: fokus w polu szukania', (
+      tester,
+    ) async {
+      await pump(tester, RoomPanelIds.threads);
+      await tester.tap(
+        inBar(find.byType(TextField)),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(RcRoomHeader),
+          matching: find.bySemanticsLabel('Szukaj wiadomości'),
+        ),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pumpAndSettle();
+      expect(location().path, '/pokoj/r1/szukaj');
+      final field = tester.widget<TextField>(inBar(find.byType(TextField)));
+      expect(field.focusNode!.hasFocus, isTrue);
+    });
+
     testWidgets('pusty wynik', (tester) async {
       await pump(tester, RoomPanelIds.search);
       await tester.enterText(inBar(find.byType(TextField)), 'nic');

@@ -383,20 +383,9 @@ class _RoomScreenState extends State<_RoomScreen> {
       if (!mounted) return;
       if (opened) {
         // Po zmianach fokusu z budowy panelu: pole z autofocus (np. szukanie) zostaje.
-        scheduleMicrotask(() {
-          if (!mounted) return;
-          final focused = FocusManager.instance.primaryFocus;
-          if (focused != null && focused.ancestors.contains(_panelScope)) {
-            return;
-          }
-          final keyboard =
-              FocusManager.instance.highlightMode ==
-              FocusHighlightMode.traditional;
-          final first = keyboard
-              ? FocusTraversalGroup.of(context).findFirstFocus(_panelScope)
-              : null;
-          (first ?? _panelScope).requestFocus();
-        });
+        // Pole prosi o fokus dopiero w wywołaniu po klatce (za tym), a fokus zmienia
+        // mikrozadanie zaplanowane wtedy: sprawdzenie w mikrozadaniu po nim.
+        scheduleMicrotask(() => scheduleMicrotask(_focusOpenedPanel));
         return;
       }
       if (previous == null) return;
@@ -408,6 +397,18 @@ class _RoomScreenState extends State<_RoomScreen> {
         _composerControl.focus();
       }
     });
+  }
+
+  void _focusOpenedPanel() {
+    if (!mounted) return;
+    final focused = FocusManager.instance.primaryFocus;
+    if (focused != null && focused.ancestors.contains(_panelScope)) return;
+    final keyboard =
+        FocusManager.instance.highlightMode == FocusHighlightMode.traditional;
+    final first = keyboard
+        ? FocusTraversalGroup.of(context).findFirstFocus(_panelScope)
+        : null;
+    (first ?? _panelScope).requestFocus();
   }
 
   void _onDragEntered() {
