@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutchat/src/app/failures.dart';
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/app/routes.dart';
+import 'package:flutchat/src/local_search/device_history_room_toggle.dart';
 import 'package:flutchat/src/room/panels/room_panels.dart';
 import 'package:flutchat/src/room/room_cubit.dart';
 import 'package:flutchat/src/room/room_scope.dart';
@@ -414,6 +415,10 @@ class _RoomInfoPanelState extends State<RoomInfoPanel> {
           InfoField(label: l10n.roomInfoAnnouncement, text: text),
         if (_text(room?.topic) case final text?)
           InfoField(label: l10n.roomInfoTopic, text: text),
+        DeviceHistoryRoomToggle(
+          archive: _account.archive,
+          rid: widget.args.rid,
+        ),
       ],
     );
   }

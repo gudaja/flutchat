@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutchat/src/app/routes.dart';
+import 'package:flutchat/src/preferences/preference_fields.dart';
 import 'package:flutchat/src/room/composer_cubit.dart';
 import 'package:flutchat/src/room/panels/room_panels.dart';
 import 'package:flutchat/src/room_info/panel_parts.dart';
@@ -13,6 +14,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_ui/rc_ui.dart';
 
+import '../helpers/local_search_fakes.dart' show FakeArchive;
 import '../room/fakes.dart';
 import '../room/room_page_harness.dart';
 import 'room_info_harness.dart';
@@ -68,6 +70,43 @@ void main() {
   }
 
   group('informacje o pokoju', () {
+    testWidgets('historia pokoju na urządzeniu: wiersz tylko przy włączonym '
+        'zachowywaniu, wyłączenie i przywrócenie pokoju', (tester) async {
+      setUpDeps();
+      final archive = FakeArchive();
+      deps.archive = archive;
+      await pump(tester, panel: RoomPanelIds.info);
+      expect(
+        find.text('Zachowuj historię tego pokoju na urządzeniu'),
+        findsNothing,
+      );
+
+      await archive.setEnabled(enabled: true);
+      await tester.pumpAndSettle();
+      final row = find.widgetWithText(
+        PreferenceToggle,
+        'Zachowuj historię tego pokoju na urządzeniu',
+      );
+      await tester.ensureVisible(row);
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Wiadomości już pobrane zostają na urządzeniu.'),
+        findsOneWidget,
+      );
+      RcToggle toggle() => tester.widget<RcToggle>(
+        find.descendant(of: row, matching: find.byType(RcToggle)),
+      );
+      expect(toggle().value, isTrue);
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(archive.calls.last, 'excluded r1 true');
+      expect(toggle().value, isFalse);
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(archive.calls.last, 'excluded r1 false');
+      expect(toggle().value, isTrue);
+    });
+
     testWidgets('opis, ogłoszenie i temat; akcje właściciela', (tester) async {
       setUpDeps(announcement: 'Spotkanie o 10');
       await pump(tester, panel: RoomPanelIds.info);
