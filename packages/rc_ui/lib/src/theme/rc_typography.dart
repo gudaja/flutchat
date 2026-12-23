@@ -42,6 +42,31 @@ TextStyle rcEmojiStyle(TextStyle style) =>
 
 const _linuxEmojiFamily = 'Noto Color Emoji';
 
+/// Zwykły tekst (podgląd, cytat), w którym znaki ze znakiem wyboru wariantu emoji (❤️, ☺️,
+/// 1️⃣, razem z sekwencjami ZWJ) dostają [rcEmojiStyle]; resztę emoji fonty zapasowe
+/// i tak rysują w kolorze.
+TextSpan rcTextWithEmoji(String text, TextStyle style) {
+  final emoji = rcEmojiStyle(style);
+  if (identical(emoji, style)) return TextSpan(text: text, style: style);
+  final spans = <TextSpan>[];
+  var start = 0;
+  for (final match in _variantEmoji.allMatches(text)) {
+    if (match.start > start) {
+      spans.add(TextSpan(text: text.substring(start, match.start)));
+    }
+    spans.add(TextSpan(text: match[0], style: emoji));
+    start = match.end;
+  }
+  if (spans.isEmpty) return TextSpan(text: text, style: style);
+  if (start < text.length) spans.add(TextSpan(text: text.substring(start)));
+  return TextSpan(style: style, children: spans);
+}
+
+final _variantEmoji = RegExp(
+  r'.\uFE0F\u20E3?(?:\u200D.\uFE0F?)*',
+  unicode: true,
+);
+
 /// Krój kodu z `tokens.json` -> `typography.fontFamily.mono`.
 const rcMonoFamily = 'Menlo';
 

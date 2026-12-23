@@ -1,5 +1,6 @@
 import 'dart:ui' show Tristate;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,7 +18,7 @@ BoxDecoration _decoration(WidgetTester tester) =>
     tester.widget<Container>(_visual).decoration! as BoxDecoration;
 
 TextStyle _titleStyle(WidgetTester tester, String title) =>
-    tester.widget<Text>(find.text(title)).style!;
+    tester.widget<Text>(find.text(title)).textSpan!.style!;
 
 /// Pierścień fokusu to jedyny `foregroundPainter` w wierszu.
 bool _ringVisible(WidgetTester tester) => tester
@@ -146,6 +147,21 @@ void main() {
       expect(find.text('Ty: cześć'), findsNothing);
       expect(find.text('12:30'), findsNothing);
       expect(find.byType(RcBadge), findsOneWidget);
+    });
+
+    testWidgets('Linux: ❤️ w podglądzie z kroju emoji', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      await tester.pumpWidget(
+        _app(
+          _tile(density: RcRoomTileDensity.extended, preview: 'Ty: ❤️ dzięki'),
+        ),
+      );
+      final span = tester.widget<Text>(find.text('Ty: ❤️ dzięki')).textSpan!;
+      debugDefaultTargetPlatformOverride = null;
+      final heart = (span as TextSpan).children!.cast<TextSpan>().firstWhere(
+        (s) => s.text == '❤️',
+      );
+      expect(heart.style!.fontFamily, 'Noto Color Emoji');
     });
 
     testWidgets('bez awatara i z kropką statusu zamiast ikony', (tester) async {

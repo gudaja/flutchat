@@ -75,6 +75,29 @@ void main() {
     expect(mac, style);
   });
 
+  test(
+    'Linux: zwykły tekst dostaje krój emoji tylko na znakach z wariantem',
+    () {
+      final style = RcTypography.standard().p2;
+      const text = 'Emoji 😀 ❤️ 1️⃣ ❤️‍🔥 #1 ❤ koniec';
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      final linux = rcTextWithEmoji(text, style);
+      final plain = rcTextWithEmoji('bez emoji', style);
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      final mac = rcTextWithEmoji(text, style);
+      debugDefaultTargetPlatformOverride = null;
+      expect(linux.toPlainText(), text);
+      final emoji = [
+        for (final span in linux.children!.cast<TextSpan>())
+          if (span.style?.fontFamily == 'Noto Color Emoji') span.text,
+      ];
+      expect(emoji, ['❤️', '1️⃣', '❤️‍🔥']);
+      expect(plain.children, isNull);
+      expect(mac.children, isNull);
+      expect(mac.style, style);
+    },
+  );
+
   test('style kodu 13/20', () {
     expect(type.mono.fontSize, 13);
     expect(type.mono.fontWeight, FontWeight.w600);

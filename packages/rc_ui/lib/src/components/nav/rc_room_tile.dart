@@ -133,12 +133,11 @@ class RcRoomTile extends StatelessWidget {
         ? nav.surfaceHover
         : Colors.transparent;
 
-    Widget text(String value, TextStyle style) => Text(
-      value,
+    Widget text(String value, TextStyle style) => Text.rich(
+      rcTextWithEmoji(value, style),
       maxLines: 1,
       softWrap: false,
       overflow: TextOverflow.ellipsis,
-      style: style,
     );
 
     final status = presence;
