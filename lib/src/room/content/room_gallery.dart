@@ -81,7 +81,9 @@ class RoomGallery extends ChangeNotifier {
         _total = result.total;
         if (files.any((f) => f.id == id)) {
           _files = files;
-          _publish(currentId: id);
+          // W trakcie szukania strzałka mogła wybrać inny obraz wiadomości.
+          final shown = uploadFileId(current.link);
+          _publish(currentId: files.any((f) => f.id == shown) ? shown : id);
           return;
         }
         if (result.files.isEmpty || files.length >= result.total) return;

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutchat/src/media/image_preview.dart';
 import 'package:flutchat/src/room/content/image_attachment.dart';
 import 'package:flutchat/src/room/content/room_gallery.dart';
@@ -75,6 +77,24 @@ void main() {
     expect((g.position, g.canGoBack), (1, false));
     await g.go(-1);
     expect(g.current.title, 'f0.png');
+  });
+
+  test('strzałka w trakcie szukania: zostaje obraz wybrany strzałką', () async {
+    final page = Completer<FilePage>();
+    final g = RoomGallery(
+      images: [_image('f8'), _image('f9')],
+      index: 0,
+      load: (_, _) => page.future,
+      toImage: (file) => _image(file.id),
+    );
+    addTearDown(g.dispose);
+    final search = g.start();
+    await g.go(1);
+    expect(g.current.title, 'f9.png');
+    page.complete((files: server, total: server.length));
+    await search;
+    expect(g.current.title, 'f9.png');
+    expect((g.position, g.count), (10, 10));
   });
 
   test('obrazu nie ma na serwerze: zostają obrazy wiadomości', () async {
