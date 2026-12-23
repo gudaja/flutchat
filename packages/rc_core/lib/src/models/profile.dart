@@ -44,6 +44,7 @@ final class UserProfile {
     this.requirePasswordChange = false,
     this.isOAuthUser = false,
     this.roles = const [],
+    this.customFields = const {},
   });
 
   factory UserProfile.fromJson(Json json) {
@@ -75,6 +76,12 @@ final class UserProfile {
         for (final role in json['roles'] as List<Object?>? ?? const [])
           if (role is String) role,
       ],
+      customFields: {
+        if (json['customFields'] case final Json fields)
+          for (final MapEntry(:key, :value) in fields.entries)
+            if (value is String || value is num || value is bool)
+              key: '$value',
+      },
     );
   }
 
@@ -100,6 +107,9 @@ final class UserProfile {
   final bool requirePasswordChange;
   final bool isOAuthUser;
   final List<String> roles;
+
+  /// Wartości pól własnych (`Accounts_CustomFields`).
+  final Map<String, String> customFields;
 
   /// Pierwszy adres e-mail (także niepotwierdzony); null, gdy konto go nie ma.
   String? get email => emails.isEmpty ? null : emails.first.address;
@@ -147,6 +157,7 @@ final class UserProfile {
         requirePasswordChange: requirePasswordChange,
         isOAuthUser: isOAuthUser,
         roles: roles,
+        customFields: customFields,
       );
 
   @override
@@ -165,7 +176,8 @@ final class UserProfile {
       other.emailTwoFactorEnabled == emailTwoFactorEnabled &&
       other.requirePasswordChange == requirePasswordChange &&
       other.isOAuthUser == isOAuthUser &&
-      _listEquals(other.roles, roles);
+      _listEquals(other.roles, roles) &&
+      _mapEquals(other.customFields, customFields);
 
   @override
   int get hashCode => Object.hash(
@@ -183,6 +195,7 @@ final class UserProfile {
     requirePasswordChange,
     isOAuthUser,
     Object.hashAll(roles),
+    Object.hashAllUnordered(customFields.entries.map((e) => (e.key, e.value))),
   );
 
   @override
@@ -199,6 +212,7 @@ final class ProfileChange {
     this.bio,
     this.nickname,
     this.newPassword,
+    this.customFields,
   });
 
   /// Imię i nazwisko; pusty napis usuwa je.
@@ -217,13 +231,17 @@ final class ProfileChange {
   /// Nowe hasło (jawne, po TLS); serwer sprawdza je zasadami haseł.
   final String? newPassword;
 
+  /// Wszystkie pola własne (serwer sprawdza komplet, także wymagane bez zmian).
+  final Map<String, String>? customFields;
+
   bool get isEmpty =>
       name == null &&
       username == null &&
       email == null &&
       bio == null &&
       nickname == null &&
-      newPassword == null;
+      newPassword == null &&
+      customFields == null;
 
   /// Czy serwer zażąda drugiego składnika dla tej zmiany (`executeSaveUserProfile`): zmiana
   /// adresu e-mail konta, które ma już adres, albo zmiana hasła, chyba że administrator ją
@@ -244,6 +262,7 @@ final class ProfileChange {
       'newPassword': ?newPassword,
       'currentPassword': ?currentPassword,
     },
+    'customFields': ?customFields,
   };
 
   @override
@@ -254,15 +273,27 @@ final class ProfileChange {
       other.email == email &&
       other.bio == bio &&
       other.nickname == nickname &&
-      other.newPassword == newPassword;
+      other.newPassword == newPassword &&
+      _mapEquals(other.customFields, customFields);
 
   @override
-  int get hashCode =>
-      Object.hash(name, username, email, bio, nickname, newPassword);
+  int get hashCode => Object.hash(
+    name,
+    username,
+    email,
+    bio,
+    nickname,
+    newPassword,
+    customFields == null
+        ? null
+        : Object.hashAllUnordered(
+            customFields!.entries.map((e) => (e.key, e.value)),
+          ),
+  );
 
   @override
   String toString() =>
-      'ProfileChange(${[if (name != null) 'name', if (username != null) 'username', if (email != null) 'email', if (bio != null) 'bio', if (nickname != null) 'nickname', if (newPassword != null) 'newPassword'].join(', ')})';
+      'ProfileChange(${[if (name != null) 'name', if (username != null) 'username', if (email != null) 'email', if (bio != null) 'bio', if (nickname != null) 'nickname', if (newPassword != null) 'newPassword', if (customFields != null) 'customFields'].join(', ')})';
 }
 
 /// Kody błędów serwera przy zmianie profilu i awatara (sprawdzone na serwerze 9.1).
@@ -664,6 +695,12 @@ List<UserEmail> _emails(Object? value) => [
       if (item case {'address': final String address})
         UserEmail(address, verified: item['verified'] == true),
 ];
+
+bool _mapEquals(Map<String, String>? a, Map<String, String>? b) {
+  if (a == null || b == null) return a == b;
+  return a.length == b.length &&
+      a.entries.every((e) => b.containsKey(e.key) && b[e.key] == e.value);
+}
 
 bool _listEquals<T>(List<T> a, List<T> b) {
   if (identical(a, b)) return true;

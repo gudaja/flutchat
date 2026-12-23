@@ -17,7 +17,8 @@ class DioRestApi
         RcUiKitApi,
         RcE2eApi,
         RcRoomModerationApi,
-        RcStatusApi {
+        RcStatusApi,
+        RcOwnAccountApi {
   /// [dio] pozwala podać własnego klienta (np. z atrapą adaptera w testach). Bez niego powstaje nowy.
   ///
   /// `onUnauthorized` wywołuje się przy każdym odrzuceniu tokenu poza [logout]; wyjątek i tak leci dalej.
@@ -1687,6 +1688,58 @@ class DioRestApi
       final String text => DateTime.tryParse(text),
       _ => null,
     };
+  }
+
+  // --- Własne konto: weryfikacja adresu, inne sesje, usunięcie, propozycje awatara ---
+
+  @override
+  Future<void> sendVerificationEmail(String email) =>
+      _post('users.sendConfirmationEmail', {'email': email});
+
+  @override
+  Future<void> logoutOtherClients() =>
+      _post('users.logoutOtherClients', const {});
+
+  @override
+  Future<void> deleteOwnAccount(
+    String passwordOrUsername, {
+    bool confirmRelinquish = false,
+  }) => _post('users.deleteOwnAccount', {
+    'password': sha256Hex(passwordOrUsername),
+    if (confirmRelinquish) 'confirmRelinquish': true,
+  });
+
+  @override
+  Future<List<AvatarSuggestion>> avatarSuggestions() async {
+    const endpoint = 'users.getAvatarSuggestion';
+    final json = await _get(endpoint);
+    return _parse(endpoint, () {
+      final suggestions = json['suggestions'] as Json? ?? const {};
+      return [
+        for (final item in suggestions.values.cast<Json>())
+          ?_suggestion(item),
+      ];
+    });
+  }
+
+  /// Propozycja z obrazem `data:` i adresem `http(s)`; inne są pomijane.
+  static AvatarSuggestion? _suggestion(Json item) {
+    final url = Uri.tryParse(item['url'] as String? ?? '');
+    final blob = item['blob'] as String? ?? '';
+    if (url == null || !(url.isScheme('http') || url.isScheme('https'))) {
+      return null;
+    }
+    try {
+      final data = UriData.parse(blob);
+      if (!data.isBase64) return null;
+      return AvatarSuggestion(
+        service: item['service'] as String? ?? '',
+        url: url,
+        image: data.contentAsBytes(),
+      );
+    } on FormatException {
+      return null;
+    }
   }
 }
 

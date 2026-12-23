@@ -147,6 +147,20 @@ class SessionCubit extends Cubit<SessionState> {
     }
   }
 
+  /// Usunięcie własnego konta (KS-16): [delete] woła serwer, a po sukcesie jak [logOut]. Do
+  /// tego czasu odrzucenie tokenu (konto już usunięte) nie zostawia danych na urządzeniu.
+  /// Błąd [delete] leci dalej, a sesja zostaje.
+  Future<void> deleteAccount(Future<void> Function() delete) async {
+    if (state.account == null || _loggingOut) return;
+    _loggingOut = true;
+    try {
+      await delete();
+    } finally {
+      _loggingOut = false;
+    }
+    await logOut();
+  }
+
   bool get _persistent => switch (_store) {
     final PersistenceAware store => store.isPersistent,
     _ => true,

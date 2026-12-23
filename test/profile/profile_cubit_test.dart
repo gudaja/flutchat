@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutchat/src/app/failures.dart';
+import 'package:flutchat/src/media/media_source.dart';
 import 'package:flutchat/src/profile/profile_cubit.dart';
 import 'package:flutchat/src/profile/second_factor.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -510,6 +512,156 @@ void main() {
       );
       expect(await cubit.resetAvatar(), isFalse);
       expect(rest.avatarCalls, isEmpty);
+    });
+
+    test(
+      'wybór to podgląd: zapis dopiero z profilem, potem bez szkicu',
+      () async {
+        final cubit = await ready();
+        final png = Uint8List.fromList([1, 2, 3]);
+        expect(
+          await cubit.chooseAvatarFile(BytesMediaSource('a.png', png)),
+          isNull,
+        );
+        expect(cubit.state.avatarDraft, isA<AvatarFileDraft>());
+        expect(cubit.state.isDirty, isTrue);
+        expect(rest.avatarCalls, isEmpty);
+        cubit.setBio('Nowy opis');
+        expect(await cubit.save(), ProfileSaveResult.saved);
+        expect(
+          rest.updates.single.value,
+          const ProfileChange(bio: 'Nowy opis'),
+        );
+        expect(rest.avatarCalls, ['file:a.png:3']);
+        expect(cubit.state.avatarDraft, isNull);
+        expect(cubit.state.avatarRevision, 1);
+        expect(cubit.state.isDirty, isFalse);
+      },
+    );
+
+    test('sam awatar: adres, propozycja, domyślny; porzucenie', () async {
+      final cubit = await ready();
+      expect(cubit.chooseAvatarUrl('ftp://x.pl/a.png'), isFalse);
+      expect(
+        cubit.state.avatarFailure?.code,
+        ProfileErrorCodes.invalidAvatarUrl,
+      );
+      expect(cubit.chooseAvatarUrl(' https://x.pl/a.png '), isTrue);
+      expect(cubit.state.avatarFailure, isNull);
+      cubit.clearAvatarDraft();
+      expect(cubit.state.isDirty, isFalse);
+      cubit.chooseAvatarReset();
+      expect(await cubit.save(), ProfileSaveResult.saved);
+      expect(cubit.chooseAvatarUrl('https://x.pl/b.png'), isTrue);
+      expect(await cubit.save(), ProfileSaveResult.saved);
+      expect(rest.avatarCalls, ['reset', 'url:https://x.pl/b.png']);
+      expect(rest.updates, isEmpty);
+    });
+
+    test('plik za duży albo nie obraz: odrzucony bez szkicu', () async {
+      final cubit = await ready(
+        serverSettings: const ServerSettings({'FileUpload_MaxFileSize': 2}),
+      );
+      final bytes = Uint8List.fromList([1, 2, 3]);
+      expect(
+        await cubit.chooseAvatarFile(BytesMediaSource('a.png', bytes)),
+        UploadRejection.tooLarge,
+      );
+      settings.add(const ServerSettings({}));
+      expect(
+        await cubit.chooseAvatarFile(BytesMediaSource('a.svg', bytes)),
+        UploadRejection.typeNotAllowed,
+      );
+      expect(
+        await cubit.chooseAvatarFile(BytesMediaSource('a.pdf', bytes)),
+        UploadRejection.typeNotAllowed,
+      );
+      expect(cubit.state.avatarDraft, isNull);
+    });
+
+    test('awatar po drugim składniku, błąd awatara zostawia szkic', () async {
+      final cubit = await ready();
+      var asked = false;
+      rest.onUpdate = (change, code) {
+        if (code == null) {
+          asked = true;
+          throw twoFactorRequired(TwoFactorMethod.password);
+        }
+        return applyChange(rest.current, change);
+      };
+      cubit
+        ..setEmail('nowy@example.com')
+        ..chooseAvatarReset();
+      expect(await cubit.save(), ProfileSaveResult.secondFactorRequired);
+      expect(asked, isTrue);
+      expect(rest.avatarCalls, isEmpty);
+      rest.avatarError = const RcNetworkException('brak sieci');
+      expect(
+        await cubit.confirmSecondFactor('haslo'),
+        ProfileSaveResult.failed,
+      );
+      expect(rest.avatarCalls, ['reset']);
+      expect(cubit.state.avatarDraft, isA<AvatarResetDraft>());
+      expect(cubit.state.avatarFailure, const Failure(FailureKind.network));
+    });
+  });
+
+  group('pola własne', () {
+    const fields = ServerSettings({
+      'Accounts_CustomFields':
+          '{"dzial":{"type":"select","options":["IT","HR"],"defaultValue":"IT"},'
+          '"pokoj":{"type":"text","required":true,"maxLength":4}}',
+    });
+
+    test('bez zmian nic nie idzie; zmiana wysyła komplet pól', () async {
+      rest.current = applyChange(testProfile, const ProfileChange());
+      final cubit = await ready(serverSettings: fields);
+      final [dzial, pokoj] = cubit.state.customFieldDefinitions;
+      expect(cubit.state.customField(dzial), 'IT');
+      expect(cubit.state.customField(pokoj), '');
+      expect(cubit.state.isDirty, isFalse);
+      expect(cubit.state.customFieldErrors, isEmpty);
+      cubit.setCustomField('dzial', 'HR');
+      expect(cubit.state.customFieldErrors, {
+        'pokoj': CustomFieldError.required,
+      });
+      expect(cubit.state.canSave, isFalse);
+      cubit.setCustomField('pokoj', '12345');
+      expect(cubit.state.customFieldErrors, {
+        'pokoj': CustomFieldError.tooLong,
+      });
+      cubit.setCustomField('pokoj', '101');
+      expect(cubit.state.canSave, isTrue);
+      expect(
+        cubit.state.change,
+        const ProfileChange(customFields: {'dzial': 'HR', 'pokoj': '101'}),
+      );
+    });
+
+    test('po zapisie pola idą za profilem', () async {
+      rest.onUpdate = (change, code) => UserProfile(
+        id: 'u1',
+        username: 'anna',
+        name: 'Anna Nowak',
+        emails: testProfile.emails,
+        bio: 'Opis',
+        hasPassword: true,
+        customFields: change.customFields ?? const {},
+      );
+      final cubit = await ready(serverSettings: fields);
+      cubit
+        ..setCustomField('dzial', 'HR')
+        ..setCustomField('pokoj', '7');
+      expect(await cubit.save(), ProfileSaveResult.saved);
+      expect(cubit.state.customFields, isEmpty);
+      expect(cubit.state.profile?.customFields, {'dzial': 'HR', 'pokoj': '7'});
+      expect(cubit.state.isDirty, isFalse);
+      cubit.setCustomField('pokoj', '8');
+      cubit.discard();
+      expect(
+        cubit.state.customField(cubit.state.customFieldDefinitions[1]),
+        '7',
+      );
     });
   });
 }

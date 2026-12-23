@@ -163,6 +163,121 @@ void main() {
     });
   });
 
+  group('pola własne', () {
+    test('me podaje pola własne jako tekst', () async {
+      serve(
+        (_) => FakeResponse.json({
+          ..._meJson,
+          'customFields': {'dzial': 'IT', 'pietro': 2, 'zle': <String>[]},
+        }),
+      );
+      final profile = await api.profile();
+      expect(profile.customFields, {'dzial': 'IT', 'pietro': '2'});
+    });
+
+    test('zmiana pól własnych idzie poza data, w komplecie', () async {
+      serve((r) => r.endpoint == 'me' ? FakeResponse.json(_meJson) : _ok);
+      await api.updateProfile(
+        const ProfileChange(customFields: {'dzial': 'IT', 'pietro': '2'}),
+      );
+      expect(only('users.updateOwnBasicInfo').json, {
+        'data': <String, Object?>{},
+        'customFields': {'dzial': 'IT', 'pietro': '2'},
+      });
+    });
+  });
+
+  group('własne konto', () {
+    test('link potwierdzający, wylogowanie innych sesji', () async {
+      serve((_) => _ok);
+      await api.sendVerificationEmail('a@firma.pl');
+      await api.logoutOtherClients();
+      expect(only('users.sendConfirmationEmail').json, {'email': 'a@firma.pl'});
+      expect(only('users.logoutOtherClients').method, 'POST');
+    });
+
+    test('usunięcie konta: SHA-256 hasła, zgoda tylko na żądanie', () async {
+      serve((_) => _ok);
+      await api.deleteOwnAccount('tajne');
+      await api.deleteOwnAccount('tajne', confirmRelinquish: true);
+      final [first, second] = adapter.requests;
+      expect(first.json, {'password': sha256Hex('tajne')});
+      expect(second.json, {
+        'password': sha256Hex('tajne'),
+        'confirmRelinquish': true,
+      });
+      expect(utf8.decode(first.bytes), isNot(contains('tajne')));
+    });
+
+    test('jedyny właściciel: RcLastOwnerException z nazwami pokoi', () async {
+      serve(
+        (_) => FakeResponse.json({
+          'success': false,
+          'error': '[user-last-owner]',
+          'errorType': 'user-last-owner',
+          'details': {
+            'shouldChangeOwner': ['zespol'],
+            'shouldBeRemoved': ['pusty', 7],
+          },
+        }, status: 400),
+      );
+      await expectLater(
+        api.deleteOwnAccount('tajne'),
+        throwsA(
+          isA<RcLastOwnerException>()
+              .having((e) => e.changeOwner, 'changeOwner', ['zespol'])
+              .having((e) => e.removed, 'removed', ['pusty']),
+        ),
+      );
+    });
+
+    test('złe hasło: kod serwera', () async {
+      serve(
+        (_) => FakeResponse.json({
+          'success': false,
+          'error': 'Invalid password [error-invalid-password]',
+          'errorType': 'error-invalid-password',
+        }, status: 400),
+      );
+      await expectLater(
+        api.deleteOwnAccount('zle'),
+        throwsA(
+          isA<RcApiException>().having(
+            (e) => e.code,
+            'code',
+            'error-invalid-password',
+          ),
+        ),
+      );
+    });
+
+    test('propozycje awatara: obraz z data:, bez złych wpisów', () async {
+      serve(
+        (_) => FakeResponse.json({
+          'success': true,
+          'suggestions': {
+            'google': {
+              'service': 'google',
+              'url': 'https://lh3.example.com/a.png',
+              'blob': 'data:image/png;base64,AQID',
+              'contentType': 'image/png',
+            },
+            'zly': {
+              'service': 'zly',
+              'url': 'javascript:alert(1)',
+              'blob': 'data:image/png;base64,AQID',
+            },
+            'bez': {'service': 'bez', 'url': 'https://x.pl/a.png', 'blob': ''},
+          },
+        }),
+      );
+      final [suggestion] = await api.avatarSuggestions();
+      expect(suggestion.service, 'google');
+      expect(suggestion.url, Uri.parse('https://lh3.example.com/a.png'));
+      expect(suggestion.image, [1, 2, 3]);
+    });
+  });
+
   group('awatar', () {
     test('z pliku: multipart z polem image i postępem', () async {
       serve((_) => _ok);

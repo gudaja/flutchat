@@ -1367,6 +1367,594 @@ abstract class AppLocalizations {
   /// **'Dane konta zostaną usunięte z tego urządzenia.'**
   String get logoutConfirmBody;
 
+  /// No description provided for @accountTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Konto'**
+  String get accountTitle;
+
+  /// No description provided for @accountProfile.
+  ///
+  /// In pl, this message translates to:
+  /// **'Profil'**
+  String get accountProfile;
+
+  /// No description provided for @accountSecurity.
+  ///
+  /// In pl, this message translates to:
+  /// **'Bezpieczeństwo'**
+  String get accountSecurity;
+
+  /// No description provided for @accountLoadFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się wczytać profilu.'**
+  String get accountLoadFailed;
+
+  /// No description provided for @accountSave.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zapisz zmiany'**
+  String get accountSave;
+
+  /// No description provided for @accountSaved.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zapisano zmiany.'**
+  String get accountSaved;
+
+  /// No description provided for @accountFieldDisabled.
+  ///
+  /// In pl, this message translates to:
+  /// **'Serwer nie pozwala zmieniać tego pola.'**
+  String get accountFieldDisabled;
+
+  /// No description provided for @accountTooLong.
+  ///
+  /// In pl, this message translates to:
+  /// **'Najwyżej {count} znaków.'**
+  String accountTooLong(int count);
+
+  /// No description provided for @accountRequired.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pole wymagane.'**
+  String get accountRequired;
+
+  /// No description provided for @accountUnsavedTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Niezapisane zmiany'**
+  String get accountUnsavedTitle;
+
+  /// No description provided for @accountUnsavedBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zmiany na tej stronie nie zostały zapisane i zostaną utracone.'**
+  String get accountUnsavedBody;
+
+  /// No description provided for @accountUnsavedDiscard.
+  ///
+  /// In pl, this message translates to:
+  /// **'Odrzuć zmiany'**
+  String get accountUnsavedDiscard;
+
+  /// No description provided for @accountUnsavedStay.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wróć do edycji'**
+  String get accountUnsavedStay;
+
+  /// No description provided for @accountAvatar.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zdjęcie profilowe'**
+  String get accountAvatar;
+
+  /// No description provided for @accountAvatarNew.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nowe zdjęcie profilowe (podgląd)'**
+  String get accountAvatarNew;
+
+  /// No description provided for @accountAvatarReset.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przywróć domyślny awatar'**
+  String get accountAvatarReset;
+
+  /// No description provided for @accountAvatarUpload.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wgraj zdjęcie'**
+  String get accountAvatarUpload;
+
+  /// No description provided for @accountAvatarSuggestion.
+  ///
+  /// In pl, this message translates to:
+  /// **'Awatar z {service}'**
+  String accountAvatarSuggestion(String service);
+
+  /// No description provided for @accountAvatarUrl.
+  ///
+  /// In pl, this message translates to:
+  /// **'Użyj adresu URL jako awatara'**
+  String get accountAvatarUrl;
+
+  /// No description provided for @accountAvatarUrlAdd.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dodaj adres'**
+  String get accountAvatarUrlAdd;
+
+  /// No description provided for @accountAvatarInvalidUrl.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nieprawidłowy adres obrazu.'**
+  String get accountAvatarInvalidUrl;
+
+  /// No description provided for @accountAvatarPreviewFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się wczytać obrazu z tego adresu.'**
+  String get accountAvatarPreviewFailed;
+
+  /// No description provided for @accountAvatarDiscard.
+  ///
+  /// In pl, this message translates to:
+  /// **'Anuluj zmianę awatara'**
+  String get accountAvatarDiscard;
+
+  /// No description provided for @accountAvatarDisabled.
+  ///
+  /// In pl, this message translates to:
+  /// **'Serwer nie pozwala zmieniać awatara.'**
+  String get accountAvatarDisabled;
+
+  /// No description provided for @accountName.
+  ///
+  /// In pl, this message translates to:
+  /// **'Imię i nazwisko'**
+  String get accountName;
+
+  /// No description provided for @accountUsername.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nazwa użytkownika'**
+  String get accountUsername;
+
+  /// No description provided for @accountUsernameChecking.
+  ///
+  /// In pl, this message translates to:
+  /// **'Sprawdzanie…'**
+  String get accountUsernameChecking;
+
+  /// No description provided for @accountUsernameAvailable.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nazwa dostępna.'**
+  String get accountUsernameAvailable;
+
+  /// No description provided for @accountUsernameTaken.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ta nazwa jest zajęta.'**
+  String get accountUsernameTaken;
+
+  /// No description provided for @accountUsernameInvalid.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nazwa zawiera niedozwolone znaki.'**
+  String get accountUsernameInvalid;
+
+  /// No description provided for @accountUsernameBlocked.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ta nazwa jest zablokowana.'**
+  String get accountUsernameBlocked;
+
+  /// No description provided for @accountNickname.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pseudonim'**
+  String get accountNickname;
+
+  /// No description provided for @accountBio.
+  ///
+  /// In pl, this message translates to:
+  /// **'O mnie'**
+  String get accountBio;
+
+  /// No description provided for @accountEmail.
+  ///
+  /// In pl, this message translates to:
+  /// **'E-mail'**
+  String get accountEmail;
+
+  /// No description provided for @accountEmailVerified.
+  ///
+  /// In pl, this message translates to:
+  /// **'Adres potwierdzony'**
+  String get accountEmailVerified;
+
+  /// No description provided for @accountEmailNotVerified.
+  ///
+  /// In pl, this message translates to:
+  /// **'Adres niepotwierdzony'**
+  String get accountEmailNotVerified;
+
+  /// No description provided for @accountEmailInvalid.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nieprawidłowy adres e-mail.'**
+  String get accountEmailInvalid;
+
+  /// No description provided for @accountEmailResend.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wyślij ponownie link potwierdzający'**
+  String get accountEmailResend;
+
+  /// No description provided for @accountEmailSent.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wysłano link potwierdzający.'**
+  String get accountEmailSent;
+
+  /// No description provided for @accountCustomTooShort.
+  ///
+  /// In pl, this message translates to:
+  /// **'Co najmniej {count} znaków.'**
+  String accountCustomTooShort(int count);
+
+  /// No description provided for @accountCustomChoose.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wybierz jedną z opcji.'**
+  String get accountCustomChoose;
+
+  /// No description provided for @accountErrorIdentity.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie można użyć tej nazwy.'**
+  String get accountErrorIdentity;
+
+  /// No description provided for @accountErrorEmailUnavailable.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ten adres jest już używany.'**
+  String get accountErrorEmailUnavailable;
+
+  /// No description provided for @accountErrorSamePassword.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nowe hasło musi być inne niż obecne.'**
+  String get accountErrorSamePassword;
+
+  /// No description provided for @accountErrorPasswordHistory.
+  ///
+  /// In pl, this message translates to:
+  /// **'To hasło było już używane. Wybierz inne.'**
+  String get accountErrorPasswordHistory;
+
+  /// No description provided for @accountErrorPasswordPolicy.
+  ///
+  /// In pl, this message translates to:
+  /// **'Hasło nie spełnia zasad serwera.'**
+  String get accountErrorPasswordPolicy;
+
+  /// No description provided for @accountLogoutOthers.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wyloguj z innych miejsc'**
+  String get accountLogoutOthers;
+
+  /// No description provided for @accountLogoutOthersDone.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wylogowano z innych miejsc.'**
+  String get accountLogoutOthersDone;
+
+  /// No description provided for @accountDelete.
+  ///
+  /// In pl, this message translates to:
+  /// **'Usuń moje konto'**
+  String get accountDelete;
+
+  /// No description provided for @accountDeleteTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Usunąć konto?'**
+  String get accountDeleteTitle;
+
+  /// No description provided for @accountDeletePassword.
+  ///
+  /// In pl, this message translates to:
+  /// **'Podaj hasło, aby usunąć konto'**
+  String get accountDeletePassword;
+
+  /// No description provided for @accountDeleteUsername.
+  ///
+  /// In pl, this message translates to:
+  /// **'Podaj nazwę użytkownika, aby usunąć konto'**
+  String get accountDeleteUsername;
+
+  /// No description provided for @accountDeleteWarning.
+  ///
+  /// In pl, this message translates to:
+  /// **'Konto i wszystkie Twoje wiadomości zostaną usunięte. Tej operacji nie można cofnąć.'**
+  String get accountDeleteWarning;
+
+  /// No description provided for @accountDeleteConfirm.
+  ///
+  /// In pl, this message translates to:
+  /// **'Usuń konto'**
+  String get accountDeleteConfirm;
+
+  /// No description provided for @accountDeleteInvalidPassword.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nieprawidłowe hasło.'**
+  String get accountDeleteInvalidPassword;
+
+  /// No description provided for @accountDeleteInvalidUsername.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nieprawidłowa nazwa użytkownika.'**
+  String get accountDeleteInvalidUsername;
+
+  /// No description provided for @accountDeleteOwnerTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Jesteś jedynym właścicielem pokoi'**
+  String get accountDeleteOwnerTitle;
+
+  /// No description provided for @accountDeleteChangeOwner.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nowy właściciel zostanie przydzielony automatycznie w pokojach: {rooms}.'**
+  String accountDeleteChangeOwner(String rooms);
+
+  /// No description provided for @accountDeleteRemoved.
+  ///
+  /// In pl, this message translates to:
+  /// **'Puste pokoje zostaną usunięte: {rooms}.'**
+  String accountDeleteRemoved(String rooms);
+
+  /// No description provided for @accountPassword.
+  ///
+  /// In pl, this message translates to:
+  /// **'Hasło'**
+  String get accountPassword;
+
+  /// No description provided for @accountNewPassword.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nowe hasło'**
+  String get accountNewPassword;
+
+  /// No description provided for @accountConfirmPassword.
+  ///
+  /// In pl, this message translates to:
+  /// **'Powtórz hasło'**
+  String get accountConfirmPassword;
+
+  /// No description provided for @accountPasswordsDiffer.
+  ///
+  /// In pl, this message translates to:
+  /// **'Hasła się różnią.'**
+  String get accountPasswordsDiffer;
+
+  /// No description provided for @accountPasswordRules.
+  ///
+  /// In pl, this message translates to:
+  /// **'Hasło musi spełniać zasady:'**
+  String get accountPasswordRules;
+
+  /// No description provided for @accountRuleMinLength.
+  ///
+  /// In pl, this message translates to:
+  /// **'co najmniej {count} znaków'**
+  String accountRuleMinLength(int count);
+
+  /// No description provided for @accountRuleMaxLength.
+  ///
+  /// In pl, this message translates to:
+  /// **'najwyżej {count} znaków'**
+  String accountRuleMaxLength(int count);
+
+  /// No description provided for @accountRuleRepeating.
+  ///
+  /// In pl, this message translates to:
+  /// **'najwyżej {count} takie same znaki z rzędu'**
+  String accountRuleRepeating(int count);
+
+  /// No description provided for @accountRuleLowercase.
+  ///
+  /// In pl, this message translates to:
+  /// **'mała litera'**
+  String get accountRuleLowercase;
+
+  /// No description provided for @accountRuleUppercase.
+  ///
+  /// In pl, this message translates to:
+  /// **'wielka litera'**
+  String get accountRuleUppercase;
+
+  /// No description provided for @accountRuleNumber.
+  ///
+  /// In pl, this message translates to:
+  /// **'cyfra'**
+  String get accountRuleNumber;
+
+  /// No description provided for @accountRuleSpecial.
+  ///
+  /// In pl, this message translates to:
+  /// **'znak specjalny'**
+  String get accountRuleSpecial;
+
+  /// No description provided for @accountRuleMet.
+  ///
+  /// In pl, this message translates to:
+  /// **'{rule}: spełniona'**
+  String accountRuleMet(String rule);
+
+  /// No description provided for @accountRuleUnmet.
+  ///
+  /// In pl, this message translates to:
+  /// **'{rule}: niespełniona'**
+  String accountRuleUnmet(String rule);
+
+  /// No description provided for @accountPasswordChanged.
+  ///
+  /// In pl, this message translates to:
+  /// **'Hasło zostało zmienione.'**
+  String get accountPasswordChanged;
+
+  /// No description provided for @accountPasswordDisabled.
+  ///
+  /// In pl, this message translates to:
+  /// **'Serwer nie pozwala zmieniać hasła.'**
+  String get accountPasswordDisabled;
+
+  /// No description provided for @accountTotp.
+  ///
+  /// In pl, this message translates to:
+  /// **'Weryfikacja dwuetapowa przez aplikację (TOTP)'**
+  String get accountTotp;
+
+  /// No description provided for @accountTotpScan.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zeskanuj kod QR w aplikacji uwierzytelniającej, np. Google Authenticator albo Authy.'**
+  String get accountTotpScan;
+
+  /// No description provided for @accountTotpQr.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kod QR do aplikacji uwierzytelniającej'**
+  String get accountTotpQr;
+
+  /// No description provided for @accountTotpManual.
+  ///
+  /// In pl, this message translates to:
+  /// **'Jeśli nie możesz zeskanować kodu, wpisz w aplikacji ten klucz:'**
+  String get accountTotpManual;
+
+  /// No description provided for @accountTotpCopyKey.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kopiuj klucz'**
+  String get accountTotpCopyKey;
+
+  /// No description provided for @accountTotpCopyLink.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kopiuj adres otpauth'**
+  String get accountTotpCopyLink;
+
+  /// No description provided for @accountTotpCode.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kod z aplikacji'**
+  String get accountTotpCode;
+
+  /// No description provided for @accountTotpOtherSessions.
+  ///
+  /// In pl, this message translates to:
+  /// **'Po włączeniu pozostałe urządzenia zostaną wylogowane.'**
+  String get accountTotpOtherSessions;
+
+  /// No description provided for @accountTotpEnabled.
+  ///
+  /// In pl, this message translates to:
+  /// **'Weryfikacja dwuetapowa włączona.'**
+  String get accountTotpEnabled;
+
+  /// No description provided for @accountTotpDisabled.
+  ///
+  /// In pl, this message translates to:
+  /// **'Weryfikacja dwuetapowa wyłączona.'**
+  String get accountTotpDisabled;
+
+  /// No description provided for @accountTotpDisableTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wyłączyć weryfikację przez aplikację?'**
+  String get accountTotpDisableTitle;
+
+  /// No description provided for @accountTotpCodeHint.
+  ///
+  /// In pl, this message translates to:
+  /// **'Podaj kod z aplikacji albo kod zapasowy.'**
+  String get accountTotpCodeHint;
+
+  /// No description provided for @accountBackupCodes.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kody zapasowe'**
+  String get accountBackupCodes;
+
+  /// No description provided for @accountBackupCodesRemaining.
+  ///
+  /// In pl, this message translates to:
+  /// **'{count, plural, =0{Nie masz już kodów zapasowych.} one{Został {count} kod.} few{Zostały {count} kody.} many{Zostało {count} kodów.} other{Zostało {count} kodu.}}'**
+  String accountBackupCodesRemaining(int count);
+
+  /// No description provided for @accountBackupCodesRegenerate.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wygeneruj nowe kody'**
+  String get accountBackupCodesRegenerate;
+
+  /// No description provided for @accountBackupCodesRegenerateHint.
+  ///
+  /// In pl, this message translates to:
+  /// **'Podaj kod z aplikacji. Dotychczasowe kody przestaną działać.'**
+  String get accountBackupCodesRegenerateHint;
+
+  /// No description provided for @accountBackupCodesOnce.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zapisz te kody w bezpiecznym miejscu. Każdy działa jeden raz, gdy nie masz dostępu do aplikacji. Nie zobaczysz ich ponownie.'**
+  String get accountBackupCodesOnce;
+
+  /// No description provided for @accountBackupCodesCopy.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kopiuj kody'**
+  String get accountBackupCodesCopy;
+
+  /// No description provided for @accountBackupCodesCopied.
+  ///
+  /// In pl, this message translates to:
+  /// **'Skopiowano kody.'**
+  String get accountBackupCodesCopied;
+
+  /// No description provided for @accountBackupCodesDone.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zapisałem kody'**
+  String get accountBackupCodesDone;
+
+  /// No description provided for @accountEmailTwoFactor.
+  ///
+  /// In pl, this message translates to:
+  /// **'Weryfikacja dwuetapowa przez e-mail'**
+  String get accountEmailTwoFactor;
+
+  /// No description provided for @accountEmailTwoFactorNeedsVerified.
+  ///
+  /// In pl, this message translates to:
+  /// **'Najpierw potwierdź adres e-mail w profilu.'**
+  String get accountEmailTwoFactorNeedsVerified;
+
+  /// No description provided for @accountCopied.
+  ///
+  /// In pl, this message translates to:
+  /// **'Skopiowano.'**
+  String get accountCopied;
+
   /// No description provided for @sysUserJoined.
   ///
   /// In pl, this message translates to:

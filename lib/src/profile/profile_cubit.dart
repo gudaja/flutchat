@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutchat/src/app/failures.dart';
+import 'package:flutchat/src/media/media_source.dart';
 import 'package:flutchat/src/profile/second_factor.dart';
 import 'package:flutchat/src/room/clock.dart';
 import 'package:flutter/foundation.dart';
@@ -8,6 +10,54 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:rc_core/rc_core.dart';
 
 enum ProfileStatus { loading, ready, failed }
+
+/// Nowy awatar wybrany w formularzu, zapisywany razem z profilem ([ProfileCubit.save]); do
+/// tego czasu ekran pokazuje go jako podgląd.
+sealed class AvatarDraft {
+  const AvatarDraft();
+}
+
+/// Obraz z pliku, w pamięci (do podglądu i wysłania).
+final class AvatarFileDraft extends AvatarDraft {
+  const AvatarFileDraft(this.fileName, this.bytes, this.mimeType);
+
+  final String fileName;
+  final Uint8List bytes;
+  final String mimeType;
+
+  @override
+  String toString() => 'AvatarFileDraft(${bytes.length} B)';
+}
+
+/// Obraz spod adresu (wpisanego albo z propozycji usługi); pobiera go serwer.
+final class AvatarUrlDraft extends AvatarDraft {
+  const AvatarUrlDraft(this.url, {this.preview});
+
+  final Uri url;
+
+  /// Obraz do podglądu, gdy jest już pobrany (propozycja); bez niego ekran pobiera [url].
+  final Uint8List? preview;
+
+  @override
+  String toString() => 'AvatarUrlDraft(${url.host})';
+}
+
+/// Powrót do awatara domyślnego (inicjał).
+final class AvatarResetDraft extends AvatarDraft {
+  const AvatarResetDraft();
+
+  @override
+  String toString() => 'AvatarResetDraft()';
+}
+
+/// Typy obrazów, które da się pokazać w podglądzie i które serwer zamieni na awatar.
+const avatarImageTypes = {
+  'image/png',
+  'image/jpeg',
+  'image/gif',
+  'image/webp',
+  'image/bmp',
+};
 
 /// Wynik sprawdzania nazwy użytkownika.
 enum UsernameCheck {
@@ -70,6 +120,9 @@ final class ProfileState {
     this.avatarBusy = false,
     this.avatarFailure,
     this.avatarRevision = 0,
+    this.avatarDraft,
+    this.customFieldDefinitions = const [],
+    this.customFields = const {},
   });
 
   final ProfileStatus status;
@@ -108,6 +161,44 @@ final class ProfileState {
   /// ekranu. Serwer nie podaje etagu w `me`, więc sam etag nie wystarcza.
   final int avatarRevision;
 
+  /// Awatar do zapisania razem z profilem; null: bez zmiany.
+  final AvatarDraft? avatarDraft;
+
+  /// Pola własne serwera (`Accounts_CustomFields`) i ich wartości w formularzu.
+  final List<CustomFieldDefinition> customFieldDefinitions;
+  final Map<String, String> customFields;
+
+  /// Wartość pola własnego w profilu (albo domyślna, gdy profil jej nie ma).
+  String savedCustomField(CustomFieldDefinition field) =>
+      profile?.customFields[field.name] ?? field.defaultValue ?? '';
+
+  /// Wartość pola własnego w formularzu.
+  String customField(CustomFieldDefinition field) =>
+      customFields[field.name] ?? savedCustomField(field);
+
+  /// Błędy pól własnych (tylko zmienionych: niezmienionych serwer nie dostaje).
+  Map<String, CustomFieldError> get customFieldErrors {
+    if (_changedCustomFields == null) return const {};
+    return {
+      for (final field in customFieldDefinitions)
+        field.name: ?field.validate(customField(field)),
+    };
+  }
+
+  /// Wszystkie pola własne, gdy któreś się zmieniło (serwer sprawdza komplet).
+  Map<String, String>? get _changedCustomFields {
+    if (!rules.profile ||
+        customFieldDefinitions.every(
+          (f) => customField(f).trim() == savedCustomField(f).trim(),
+        )) {
+      return null;
+    }
+    return {
+      for (final field in customFieldDefinitions)
+        field.name: customField(field).trim(),
+    };
+  }
+
   /// Zmiana do wysłania: tylko pola różne od profilu i dozwolone przez [rules].
   ProfileChange get change {
     final p = profile;
@@ -128,10 +219,11 @@ final class ProfileState {
       newPassword: rules.password && newPassword.isNotEmpty
           ? newPassword
           : null,
+      customFields: _changedCustomFields,
     );
   }
 
-  bool get isDirty => !change.isEmpty;
+  bool get isDirty => !change.isEmpty || avatarDraft != null;
 
   /// Zasady hasła, których nowe hasło nie spełnia (pusta lista bez nowego hasła).
   List<PasswordRule> get unmetPasswordRules =>
@@ -165,6 +257,7 @@ final class ProfileState {
       !emailMissing &&
       !bioTooLong &&
       !nicknameTooLong &&
+      customFieldErrors.isEmpty &&
       (newPassword.isEmpty || (policy.accepts(newPassword) && passwordsMatch));
 
   ProfileState copyWith({
@@ -186,6 +279,9 @@ final class ProfileState {
     bool? avatarBusy,
     Failure? Function()? avatarFailure,
     int? avatarRevision,
+    AvatarDraft? Function()? avatarDraft,
+    List<CustomFieldDefinition>? customFieldDefinitions,
+    Map<String, String>? customFields,
   }) => ProfileState(
     status: status ?? this.status,
     profile: profile ?? this.profile,
@@ -205,6 +301,10 @@ final class ProfileState {
     avatarBusy: avatarBusy ?? this.avatarBusy,
     avatarFailure: avatarFailure == null ? this.avatarFailure : avatarFailure(),
     avatarRevision: avatarRevision ?? this.avatarRevision,
+    avatarDraft: avatarDraft == null ? this.avatarDraft : avatarDraft(),
+    customFieldDefinitions:
+        customFieldDefinitions ?? this.customFieldDefinitions,
+    customFields: customFields ?? this.customFields,
   );
 
   @override
@@ -227,7 +327,10 @@ final class ProfileState {
       other.failure == failure &&
       other.avatarBusy == avatarBusy &&
       other.avatarFailure == avatarFailure &&
-      other.avatarRevision == avatarRevision;
+      other.avatarRevision == avatarRevision &&
+      other.avatarDraft == avatarDraft &&
+      listEquals(other.customFieldDefinitions, customFieldDefinitions) &&
+      mapEquals(other.customFields, customFields);
 
   @override
   int get hashCode => Object.hashAll([
@@ -249,6 +352,9 @@ final class ProfileState {
     avatarBusy,
     avatarFailure,
     avatarRevision,
+    avatarDraft,
+    Object.hashAll(customFieldDefinitions),
+    Object.hashAllUnordered(customFields.entries.map((e) => (e.key, e.value))),
   ]);
 
   /// Bez haseł.
@@ -358,6 +464,7 @@ class ProfileCubit extends Cubit<ProfileState> {
           old?.nickname,
           profile.nickname,
         ),
+        customFields: sent?.customFields != null ? const {} : null,
         failure: state.status == ProfileStatus.failed ? () => null : null,
       ),
     );
@@ -374,6 +481,9 @@ class ProfileCubit extends Cubit<ProfileState> {
       state.copyWith(
         rules: ProfileRules.of(settings, profile: state.profile),
         policy: PasswordPolicy.fromSettings(settings),
+        customFieldDefinitions: CustomFieldDefinition.parse(
+          settings.values['Accounts_CustomFields'],
+        ),
       ),
     );
     if (state.usernameCheck == UsernameCheck.invalid ||
@@ -413,6 +523,9 @@ class ProfileCubit extends Cubit<ProfileState> {
 
   void setConfirmPassword(String value) =>
       emit(state.copyWith(confirmPassword: value));
+
+  void setCustomField(String name, String value) =>
+      emit(state.copyWith(customFields: {...state.customFields, name: value}));
 
   void setUsername(String value) {
     if (value == state.username) return;
@@ -478,19 +591,21 @@ class ProfileCubit extends Cubit<ProfileState> {
         bio: p.bio ?? '',
         nickname: p.nickname ?? '',
         avatarBusy: state.avatarBusy,
-        avatarFailure: state.avatarFailure,
         avatarRevision: state.avatarRevision,
+        customFieldDefinitions: state.customFieldDefinitions,
       ),
     );
   }
 
-  /// Zapisuje zmiany. Przy zmianie e-maila albo hasła serwer zwykle żąda potwierdzenia:
-  /// wynik [ProfileSaveResult.secondFactorRequired].
+  /// Zapisuje zmiany, a po nich wybrany awatar. Przy zmianie e-maila albo hasła serwer
+  /// zwykle żąda potwierdzenia: wynik [ProfileSaveResult.secondFactorRequired].
   Future<ProfileSaveResult> save() async {
     if (state.saving) return ProfileSaveResult.ignored;
     if (!state.canSave) return ProfileSaveResult.invalid;
-    _pending = state.change;
-    return _send(null);
+    final change = state.change;
+    if (change.isEmpty) return _saveAvatar();
+    _pending = change;
+    return _afterProfile(await _send(null));
   }
 
   /// Powtarza zapis z hasłem albo kodem wpisanym przez użytkownika (według
@@ -501,7 +616,32 @@ class ProfileCubit extends Cubit<ProfileState> {
     if (prompt == null || _pending == null || input.trim().isEmpty) {
       return ProfileSaveResult.invalid;
     }
-    return _send(TwoFactorCode.forMethod(prompt.method, input));
+    return _afterProfile(
+      await _send(TwoFactorCode.forMethod(prompt.method, input)),
+    );
+  }
+
+  Future<ProfileSaveResult> _afterProfile(ProfileSaveResult result) =>
+      result == ProfileSaveResult.saved ? _saveAvatar() : Future.value(result);
+
+  Future<ProfileSaveResult> _saveAvatar() async {
+    final ok = switch (state.avatarDraft) {
+      null => true,
+      AvatarFileDraft(:final fileName, :final bytes, :final mimeType) =>
+        await setAvatarFromFile(
+          fileName: fileName,
+          length: bytes.length,
+          read: () => Stream.value(bytes),
+          mimeType: mimeType,
+        ),
+      AvatarUrlDraft(:final url) => await _avatar(
+        () => _rest.setAvatarFromUrl(url),
+      ),
+      AvatarResetDraft() => await resetAvatar(),
+    };
+    if (!ok) return ProfileSaveResult.failed;
+    if (!isClosed) emit(state.copyWith(avatarDraft: () => null));
+    return ProfileSaveResult.saved;
   }
 
   /// Przy kodzie e-mail: prosi serwer o nowy kod (zapis bez kodu wysyła go od nowa).
@@ -567,6 +707,72 @@ class ProfileCubit extends Cubit<ProfileState> {
 
   // --- Awatar -------------------------------------------------------------------------
 
+  /// Plik jako nowy awatar do podglądu. Wynik: dlaczego serwer go nie przyjmie (rozmiar,
+  /// typ z ustawień, obraz innego typu niż [avatarImageTypes]) albo null, gdy przyjęty.
+  Future<UploadRejection?> chooseAvatarFile(MediaSource file) async {
+    final type = effectiveMimeType(file.name, file.mimeType);
+    final rejection =
+        FileUploadRules.fromSettings(_serverSettings)
+            .check(fileName: file.name, size: file.length, mimeType: type) ??
+        (avatarImageTypes.contains(type)
+            ? null
+            : UploadRejection.typeNotAllowed);
+    if (rejection != null) return rejection;
+    final bytes = BytesBuilder(copy: false);
+    await file.openRead().forEach(bytes.add);
+    if (isClosed) return null;
+    emit(
+      state.copyWith(
+        avatarDraft: () => AvatarFileDraft(file.name, bytes.takeBytes(), type),
+        avatarFailure: () => null,
+      ),
+    );
+    return null;
+  }
+
+  /// Adres `http(s)` jako nowy awatar; inny tekst to fałsz i błąd w
+  /// [ProfileState.avatarFailure].
+  bool chooseAvatarUrl(String address, {Uint8List? preview}) {
+    final uri = _avatarUrl(address);
+    if (uri == null) return false;
+    emit(
+      state.copyWith(
+        avatarDraft: () => AvatarUrlDraft(uri, preview: preview),
+        avatarFailure: () => null,
+      ),
+    );
+    return true;
+  }
+
+  void chooseAvatarReset() => emit(
+    state.copyWith(
+      avatarDraft: () => const AvatarResetDraft(),
+      avatarFailure: () => null,
+    ),
+  );
+
+  /// Odrzuca wybrany, niezapisany awatar.
+  void clearAvatarDraft() =>
+      emit(state.copyWith(avatarDraft: () => null, avatarFailure: () => null));
+
+  Uri? _avatarUrl(String address) {
+    final uri = Uri.tryParse(address.trim());
+    if (uri != null &&
+        (uri.scheme == 'http' || uri.scheme == 'https') &&
+        uri.host.isNotEmpty) {
+      return uri;
+    }
+    emit(
+      state.copyWith(
+        avatarFailure: () => const Failure(
+          FailureKind.server,
+          code: ProfileErrorCodes.invalidAvatarUrl,
+        ),
+      ),
+    );
+    return null;
+  }
+
   /// Awatar z pliku. [read] daje treść od początku przy każdym wywołaniu.
   Future<bool> setAvatarFromFile({
     required String fileName,
@@ -584,20 +790,8 @@ class ProfileCubit extends Cubit<ProfileState> {
 
   /// Awatar z adresu `http(s)`; inny tekst to fałsz bez żądania.
   Future<bool> setAvatarFromUrl(String address) {
-    final uri = Uri.tryParse(address.trim());
-    if (uri == null ||
-        (uri.scheme != 'http' && uri.scheme != 'https') ||
-        uri.host.isEmpty) {
-      emit(
-        state.copyWith(
-          avatarFailure: () => const Failure(
-            FailureKind.server,
-            code: ProfileErrorCodes.invalidAvatarUrl,
-          ),
-        ),
-      );
-      return Future.value(false);
-    }
+    final uri = _avatarUrl(address);
+    if (uri == null) return Future.value(false);
     return _avatar(() => _rest.setAvatarFromUrl(uri));
   }
 

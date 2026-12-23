@@ -731,6 +731,342 @@ class AppLocalizationsPl extends AppLocalizations {
       'Dane konta zostaną usunięte z tego urządzenia.';
 
   @override
+  String get accountTitle => 'Konto';
+
+  @override
+  String get accountProfile => 'Profil';
+
+  @override
+  String get accountSecurity => 'Bezpieczeństwo';
+
+  @override
+  String get accountLoadFailed => 'Nie udało się wczytać profilu.';
+
+  @override
+  String get accountSave => 'Zapisz zmiany';
+
+  @override
+  String get accountSaved => 'Zapisano zmiany.';
+
+  @override
+  String get accountFieldDisabled => 'Serwer nie pozwala zmieniać tego pola.';
+
+  @override
+  String accountTooLong(int count) {
+    return 'Najwyżej $count znaków.';
+  }
+
+  @override
+  String get accountRequired => 'Pole wymagane.';
+
+  @override
+  String get accountUnsavedTitle => 'Niezapisane zmiany';
+
+  @override
+  String get accountUnsavedBody =>
+      'Zmiany na tej stronie nie zostały zapisane i zostaną utracone.';
+
+  @override
+  String get accountUnsavedDiscard => 'Odrzuć zmiany';
+
+  @override
+  String get accountUnsavedStay => 'Wróć do edycji';
+
+  @override
+  String get accountAvatar => 'Zdjęcie profilowe';
+
+  @override
+  String get accountAvatarNew => 'Nowe zdjęcie profilowe (podgląd)';
+
+  @override
+  String get accountAvatarReset => 'Przywróć domyślny awatar';
+
+  @override
+  String get accountAvatarUpload => 'Wgraj zdjęcie';
+
+  @override
+  String accountAvatarSuggestion(String service) {
+    return 'Awatar z $service';
+  }
+
+  @override
+  String get accountAvatarUrl => 'Użyj adresu URL jako awatara';
+
+  @override
+  String get accountAvatarUrlAdd => 'Dodaj adres';
+
+  @override
+  String get accountAvatarInvalidUrl => 'Nieprawidłowy adres obrazu.';
+
+  @override
+  String get accountAvatarPreviewFailed =>
+      'Nie udało się wczytać obrazu z tego adresu.';
+
+  @override
+  String get accountAvatarDiscard => 'Anuluj zmianę awatara';
+
+  @override
+  String get accountAvatarDisabled => 'Serwer nie pozwala zmieniać awatara.';
+
+  @override
+  String get accountName => 'Imię i nazwisko';
+
+  @override
+  String get accountUsername => 'Nazwa użytkownika';
+
+  @override
+  String get accountUsernameChecking => 'Sprawdzanie…';
+
+  @override
+  String get accountUsernameAvailable => 'Nazwa dostępna.';
+
+  @override
+  String get accountUsernameTaken => 'Ta nazwa jest zajęta.';
+
+  @override
+  String get accountUsernameInvalid => 'Nazwa zawiera niedozwolone znaki.';
+
+  @override
+  String get accountUsernameBlocked => 'Ta nazwa jest zablokowana.';
+
+  @override
+  String get accountNickname => 'Pseudonim';
+
+  @override
+  String get accountBio => 'O mnie';
+
+  @override
+  String get accountEmail => 'E-mail';
+
+  @override
+  String get accountEmailVerified => 'Adres potwierdzony';
+
+  @override
+  String get accountEmailNotVerified => 'Adres niepotwierdzony';
+
+  @override
+  String get accountEmailInvalid => 'Nieprawidłowy adres e-mail.';
+
+  @override
+  String get accountEmailResend => 'Wyślij ponownie link potwierdzający';
+
+  @override
+  String get accountEmailSent => 'Wysłano link potwierdzający.';
+
+  @override
+  String accountCustomTooShort(int count) {
+    return 'Co najmniej $count znaków.';
+  }
+
+  @override
+  String get accountCustomChoose => 'Wybierz jedną z opcji.';
+
+  @override
+  String get accountErrorIdentity => 'Nie można użyć tej nazwy.';
+
+  @override
+  String get accountErrorEmailUnavailable => 'Ten adres jest już używany.';
+
+  @override
+  String get accountErrorSamePassword => 'Nowe hasło musi być inne niż obecne.';
+
+  @override
+  String get accountErrorPasswordHistory =>
+      'To hasło było już używane. Wybierz inne.';
+
+  @override
+  String get accountErrorPasswordPolicy => 'Hasło nie spełnia zasad serwera.';
+
+  @override
+  String get accountLogoutOthers => 'Wyloguj z innych miejsc';
+
+  @override
+  String get accountLogoutOthersDone => 'Wylogowano z innych miejsc.';
+
+  @override
+  String get accountDelete => 'Usuń moje konto';
+
+  @override
+  String get accountDeleteTitle => 'Usunąć konto?';
+
+  @override
+  String get accountDeletePassword => 'Podaj hasło, aby usunąć konto';
+
+  @override
+  String get accountDeleteUsername =>
+      'Podaj nazwę użytkownika, aby usunąć konto';
+
+  @override
+  String get accountDeleteWarning =>
+      'Konto i wszystkie Twoje wiadomości zostaną usunięte. Tej operacji nie można cofnąć.';
+
+  @override
+  String get accountDeleteConfirm => 'Usuń konto';
+
+  @override
+  String get accountDeleteInvalidPassword => 'Nieprawidłowe hasło.';
+
+  @override
+  String get accountDeleteInvalidUsername => 'Nieprawidłowa nazwa użytkownika.';
+
+  @override
+  String get accountDeleteOwnerTitle => 'Jesteś jedynym właścicielem pokoi';
+
+  @override
+  String accountDeleteChangeOwner(String rooms) {
+    return 'Nowy właściciel zostanie przydzielony automatycznie w pokojach: $rooms.';
+  }
+
+  @override
+  String accountDeleteRemoved(String rooms) {
+    return 'Puste pokoje zostaną usunięte: $rooms.';
+  }
+
+  @override
+  String get accountPassword => 'Hasło';
+
+  @override
+  String get accountNewPassword => 'Nowe hasło';
+
+  @override
+  String get accountConfirmPassword => 'Powtórz hasło';
+
+  @override
+  String get accountPasswordsDiffer => 'Hasła się różnią.';
+
+  @override
+  String get accountPasswordRules => 'Hasło musi spełniać zasady:';
+
+  @override
+  String accountRuleMinLength(int count) {
+    return 'co najmniej $count znaków';
+  }
+
+  @override
+  String accountRuleMaxLength(int count) {
+    return 'najwyżej $count znaków';
+  }
+
+  @override
+  String accountRuleRepeating(int count) {
+    return 'najwyżej $count takie same znaki z rzędu';
+  }
+
+  @override
+  String get accountRuleLowercase => 'mała litera';
+
+  @override
+  String get accountRuleUppercase => 'wielka litera';
+
+  @override
+  String get accountRuleNumber => 'cyfra';
+
+  @override
+  String get accountRuleSpecial => 'znak specjalny';
+
+  @override
+  String accountRuleMet(String rule) {
+    return '$rule: spełniona';
+  }
+
+  @override
+  String accountRuleUnmet(String rule) {
+    return '$rule: niespełniona';
+  }
+
+  @override
+  String get accountPasswordChanged => 'Hasło zostało zmienione.';
+
+  @override
+  String get accountPasswordDisabled => 'Serwer nie pozwala zmieniać hasła.';
+
+  @override
+  String get accountTotp => 'Weryfikacja dwuetapowa przez aplikację (TOTP)';
+
+  @override
+  String get accountTotpScan =>
+      'Zeskanuj kod QR w aplikacji uwierzytelniającej, np. Google Authenticator albo Authy.';
+
+  @override
+  String get accountTotpQr => 'Kod QR do aplikacji uwierzytelniającej';
+
+  @override
+  String get accountTotpManual =>
+      'Jeśli nie możesz zeskanować kodu, wpisz w aplikacji ten klucz:';
+
+  @override
+  String get accountTotpCopyKey => 'Kopiuj klucz';
+
+  @override
+  String get accountTotpCopyLink => 'Kopiuj adres otpauth';
+
+  @override
+  String get accountTotpCode => 'Kod z aplikacji';
+
+  @override
+  String get accountTotpOtherSessions =>
+      'Po włączeniu pozostałe urządzenia zostaną wylogowane.';
+
+  @override
+  String get accountTotpEnabled => 'Weryfikacja dwuetapowa włączona.';
+
+  @override
+  String get accountTotpDisabled => 'Weryfikacja dwuetapowa wyłączona.';
+
+  @override
+  String get accountTotpDisableTitle => 'Wyłączyć weryfikację przez aplikację?';
+
+  @override
+  String get accountTotpCodeHint => 'Podaj kod z aplikacji albo kod zapasowy.';
+
+  @override
+  String get accountBackupCodes => 'Kody zapasowe';
+
+  @override
+  String accountBackupCodesRemaining(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Zostało $count kodu.',
+      many: 'Zostało $count kodów.',
+      few: 'Zostały $count kody.',
+      one: 'Został $count kod.',
+      zero: 'Nie masz już kodów zapasowych.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get accountBackupCodesRegenerate => 'Wygeneruj nowe kody';
+
+  @override
+  String get accountBackupCodesRegenerateHint =>
+      'Podaj kod z aplikacji. Dotychczasowe kody przestaną działać.';
+
+  @override
+  String get accountBackupCodesOnce =>
+      'Zapisz te kody w bezpiecznym miejscu. Każdy działa jeden raz, gdy nie masz dostępu do aplikacji. Nie zobaczysz ich ponownie.';
+
+  @override
+  String get accountBackupCodesCopy => 'Kopiuj kody';
+
+  @override
+  String get accountBackupCodesCopied => 'Skopiowano kody.';
+
+  @override
+  String get accountBackupCodesDone => 'Zapisałem kody';
+
+  @override
+  String get accountEmailTwoFactor => 'Weryfikacja dwuetapowa przez e-mail';
+
+  @override
+  String get accountEmailTwoFactorNeedsVerified =>
+      'Najpierw potwierdź adres e-mail w profilu.';
+
+  @override
+  String get accountCopied => 'Skopiowano.';
+
+  @override
   String sysUserJoined(String user) {
     return '$user dołącza do kanału';
   }

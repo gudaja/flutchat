@@ -79,6 +79,22 @@ final class RcApiException extends RcException {
   final int? statusCode;
 }
 
+/// Usunięcie konta, które jest jedynym właścicielem pokoi (`user-last-owner`): serwer czeka na
+/// zgodę (`confirmRelinquish`). Listy zawierają nazwy pokoi.
+final class RcLastOwnerException extends RcApiException {
+  const RcLastOwnerException(
+    super.message, {
+    this.changeOwner = const [],
+    this.removed = const [],
+  }) : super(code: 'user-last-owner', statusCode: 400);
+
+  /// Pokoje, które dostaną nowego właściciela.
+  final List<String> changeOwner;
+
+  /// Puste pokoje, które serwer usunie.
+  final List<String> removed;
+}
+
 /// Wiadomości w pokoju szyfrowanym end-to-end nie da się zaszyfrować, a jawnie jej nie
 /// wysyłamy (np. edycja przed otrzymaniem klucza pokoju). Serwer nic nie dostał.
 final class RcE2eBlockedException extends RcApiException {
