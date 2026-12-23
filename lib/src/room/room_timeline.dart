@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutchat/src/app/failures.dart';
 import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/commands/commands_cubit.dart';
 import 'package:flutchat/src/room/composer_cubit.dart';
 import 'package:flutchat/src/room/message_actions.dart';
 import 'package:flutchat/src/room/room_cubit.dart';
@@ -30,7 +31,10 @@ const _announceDelay = Duration(seconds: 1);
 /// starsze przy górze i ogłasza czytnikowi ekranu nowe cudze wiadomości, najwyżej raz na
 /// [_announceDelay].
 class RoomTimeline extends StatefulWidget {
-  const RoomTimeline({super.key});
+  const RoomTimeline({this.commands, super.key});
+
+  /// Komendy pola pokoju: ich wiadomości widoczne tylko dla mnie stoją na osi.
+  final CommandsCubit? commands;
 
   @override
   State<RoomTimeline> createState() => _RoomTimelineState();
@@ -44,6 +48,9 @@ class _RoomTimelineState extends State<RoomTimeline> {
   late final AppLifecycleListener _lifecycle;
 
   List<TimelineItem> _items = const [];
+
+  /// Oś z cubitu pokoju, bez wiadomości widocznych tylko dla mnie.
+  List<TimelineItem> _roomItems = const [];
   Map<String, int> _indexes = const {};
 
   /// Najnowszy element starszej części listy.
@@ -76,7 +83,8 @@ class _RoomTimelineState extends State<RoomTimeline> {
         _reportVisibility();
       },
     );
-    _setItems(_room.state.items);
+    _roomItems = _room.state.items;
+    _setItems(_merged());
     _anchor = _items.firstOrNull?.key;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -128,6 +136,9 @@ class _RoomTimelineState extends State<RoomTimeline> {
     _scroll.dispose();
     super.dispose();
   }
+
+  List<TimelineItem> _merged() =>
+      withEphemeral(_roomItems, widget.commands?.state.ephemeral ?? const []);
 
   void _reportVisibility() => _room.setVisibility(
     onTop: _onTop,
@@ -280,6 +291,7 @@ class _RoomTimelineState extends State<RoomTimeline> {
       key: ValueKey(item.key),
       item: item,
       onMenu: _openMenu,
+      onDismiss: widget.commands?.dismissEphemeral,
     );
     _entries[item.key] = (item, entry);
     return entry;
@@ -333,14 +345,15 @@ class _RoomTimelineState extends State<RoomTimeline> {
         ],
       ),
     );
-    return BlocListener<RoomCubit, RoomState>(
+    final timeline = BlocListener<RoomCubit, RoomState>(
       listenWhen: (previous, current) =>
           previous.items != current.items ||
           previous.history != current.history,
       listener: (_, state) {
-        if (state.items != _items) {
+        if (state.items != _roomItems) {
           if (state.history == HistoryStatus.loading) _grewWhileLoading = true;
-          _onItems(state.items);
+          _roomItems = state.items;
+          _onItems(_merged());
         }
         // Strona mogła dodać mało widocznych wiadomości: góra osi nadal widoczna, a
         // sprawdzenie po zmianie listy trafiło jeszcze na trwające doczytywanie.
@@ -378,6 +391,15 @@ class _RoomTimelineState extends State<RoomTimeline> {
           ],
         ),
       ),
+    );
+    final commands = widget.commands;
+    if (commands == null) return timeline;
+    return BlocListener<CommandsCubit, CommandsState>(
+      bloc: commands,
+      listenWhen: (previous, current) =>
+          previous.ephemeral != current.ephemeral,
+      listener: (_, _) => _onItems(_merged()),
+      child: timeline,
     );
   }
 }

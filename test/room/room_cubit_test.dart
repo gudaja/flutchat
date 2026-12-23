@@ -21,6 +21,7 @@ List<String> shape(RoomState state) => [
       DaySeparator() => 'D',
       UnreadSeparator() => 'U',
       SystemMessageItem(:final message) => 'S:${message.id}',
+      EphemeralItem(:final message) => 'E:${message.id}',
       MessageItem(:final message, :final continuation) =>
         '${continuation ? '+' : ''}${message.id}',
     },

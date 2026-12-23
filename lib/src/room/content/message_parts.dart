@@ -4,10 +4,13 @@ import 'package:flutchat/src/room/content/content_body.dart';
 import 'package:flutchat/src/room/content/content_env.dart';
 import 'package:flutchat/src/room/content/link_previews.dart';
 import 'package:flutchat/src/room/content/message_meta.dart';
+import 'package:flutchat/src/room/content/room_gallery.dart';
+import 'package:flutchat/src/room/content/uikit_content.dart';
 import 'package:flutchat/src/session/account.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/md.dart';
 import 'package:rc_core/rc_core.dart';
+import 'package:rc_ui/rc_ui.dart';
 
 /// Reakcje użytkownika na elementy treści wiadomości. Ekran tworzy jeden obiekt na pokój.
 @immutable
@@ -19,6 +22,9 @@ final class MessagePartsActions {
     required this.onRoomMention,
     this.onOpenThread,
     this.onAddReaction,
+    this.onFillComposer,
+    this.onQuoteMessage,
+    this.roomImages,
   });
 
   /// Dotknięta reakcja: dodaje albo zdejmuje `emojiCode` (z dwukropkami, jak klucz reakcji).
@@ -37,6 +43,15 @@ final class MessagePartsActions {
 
   /// Przycisk dodania reakcji przy reakcjach; null go chowa.
   final void Function(String messageId)? onAddReaction;
+
+  /// Stary przycisk załącznika wstawia tekst do pola pisania; null: przycisk nic nie robi.
+  final void Function(String text)? onFillComposer;
+
+  /// Stary przycisk załącznika cytuje wiadomość o tym id w polu pisania.
+  final void Function(String messageId)? onQuoteMessage;
+
+  /// Obrazy pokoju dla galerii podglądu; null: tylko obrazy wiadomości.
+  final RoomImagesLoader? roomImages;
 }
 
 /// Części kafelka wiadomości pod nagłówkiem. Null: wiadomość nie ma tej części.
@@ -71,9 +86,22 @@ MessageParts buildMessageParts(
     account: account,
     useRealName: useRealName,
     actions: actions,
+    message: message,
   );
+  final body = ContentBody(blocks: _bodyBlocks(message, env), env: env);
   return MessageParts(
-    body: ContentBody(blocks: _bodyBlocks(message, env), env: env),
+    // Bloki UiKit stoją pod treścią, przed załącznikami, jak w oryginale.
+    body: hasUiKitBlocks(message)
+        ? Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: RcMetrics.of(context).spacing(4),
+            children: [
+              if (message.text.trim().isNotEmpty) body,
+              MessageUiKitBlocks(message: message, env: env),
+            ],
+          )
+        : body,
     attachments: messageAttachments(message, env),
     linkPreview: messageLinkPreviews(message, env),
     reactions: messageReactions(message, env, canAdd: canReact),
@@ -83,12 +111,21 @@ MessageParts buildMessageParts(
 
 /// Bloki treści bez znaczników cytatów `[ ](link)`: cytat pokazuje załącznik, a pusty link
 /// byłby tylko podkreśloną spacją.
-List<MdBlock> _bodyBlocks(Message message, ContentEnv env) {
+List<MdBlock> _bodyBlocks(Message message, ContentEnv env) => env
+    .account
+    .markdown
+    .message(message, (options) => _withoutQuoteMarkers(message, env, options));
+
+List<MdBlock> _withoutQuoteMarkers(
+  Message message,
+  ContentEnv env,
+  MarkdownOptions options,
+) {
   final quoted = {for (final a in message.attachments) ?a.messageLink};
   final links = MessageLinks(siteUrl: '', serverUrl: env.session.baseUrl);
   bool isQuoteLink(String url) =>
       quoted.contains(url) || links.parse(url) != null;
-  final blocks = messageBlocks(message);
+  final blocks = messageBlocks(message, options: options);
   bool isMarker(MdInline node) =>
       node is MdLink &&
       node.label.isNotEmpty &&

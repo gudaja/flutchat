@@ -66,7 +66,27 @@ final class RoomPageDeps {
     when(() => api.session).thenReturn(testSession());
     when(() => api.presence(any())).thenAnswer((_) async => presence);
     when(api.permissions).thenAnswer((_) async => permissions);
+    registerFallbackValue(RoomType.channel);
+    when(
+      () => api.roomFiles(
+        any(),
+        any(),
+        typeGroup: any(named: 'typeGroup'),
+        offset: any(named: 'offset'),
+        count: any(named: 'count'),
+      ),
+    ).thenAnswer((invocation) async => roomImages(invocation));
   }
+
+  /// Komendy slash serwera; null: konto bez komend.
+  RcCommandsApi? commands;
+
+  /// Akcje UiKit aplikacji; null: bloki bez akcji.
+  RcUiKitApi? uiKit;
+
+  /// Obrazy pokoju na serwerze (galeria podglądu); domyślnie brak.
+  Future<FilePage> Function(Invocation invocation) roomImages = (_) async =>
+      (files: const <RoomFile>[], total: 0);
 
   final RoomTestAccount data;
   final realtime = FakeRoomRealtime();
@@ -95,6 +115,8 @@ final class RoomPageDeps {
             realtime: realtime,
             data: data,
             operations: operations,
+            commands: commands,
+            uiKit: uiKit,
           ),
     );
     await session.restore();

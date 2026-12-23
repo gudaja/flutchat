@@ -15,11 +15,15 @@ final class ContentEnv {
     required this.account,
     required this.useRealName,
     required this.actions,
+    this.message,
   });
 
   final Account account;
   final bool useRealName;
   final MessagePartsActions actions;
+
+  /// Wiadomość, której części budujemy (np. dla starych przycisków załączników).
+  final Message? message;
 
   AccountMedia get media => account.media;
   Session get session => account.session;
@@ -49,10 +53,12 @@ final class ContentEnv {
       other is ContentEnv &&
       other.account == account &&
       other.useRealName == useRealName &&
-      other.actions == actions;
+      other.actions == actions &&
+      identical(other.message, message);
 
   @override
-  int get hashCode => Object.hash(account, useRealName, actions);
+  int get hashCode =>
+      Object.hash(account, useRealName, actions, identityHashCode(message));
 }
 
 // Także litery spoza ASCII: tekst z łudząco podobnym znakiem ma być ostrzeżeniem.

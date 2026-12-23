@@ -274,31 +274,35 @@ class UiKitCubit extends Cubit<UiKitState> {
   }
 
   /// Stary przycisk z załącznika: wynik wykonuje ekran (bez zapytania do serwera).
-  UiKitOutcome attachmentAction(AttachmentAction action) {
-    if (action.url case final url?) {
-      return UiKitOpenUrl(url, webview: action.isWebview);
-    }
-    final text = action.message;
-    switch (action.processing) {
-      case AttachmentActionProcessing.sendMessage:
-        return text == null || text.isEmpty
-            ? const UiKitNothing()
-            : UiKitSendMessage(text);
-      case AttachmentActionProcessing.respondWithMessage:
-        return text == null || text.isEmpty
-            ? const UiKitNothing()
-            : UiKitFillComposer(text);
-      case AttachmentActionProcessing.respondWithQuotedMessage:
-        final id = action.messageId;
-        return id == null || id.isEmpty
-            ? const UiKitNothing()
-            : UiKitQuoteMessage(id);
-    }
-  }
+  UiKitOutcome attachmentAction(AttachmentAction action) =>
+      attachmentActionOutcome(action);
 
   @override
   Future<void> close() {
     _closing = true;
     return super.close();
+  }
+}
+
+/// Co zrobić po naciśnięciu starego przycisku załącznika (bez zapytania do serwera).
+UiKitOutcome attachmentActionOutcome(AttachmentAction action) {
+  if (action.url case final url?) {
+    return UiKitOpenUrl(url, webview: action.isWebview);
+  }
+  final text = action.message;
+  switch (action.processing) {
+    case AttachmentActionProcessing.sendMessage:
+      return text == null || text.isEmpty
+          ? const UiKitNothing()
+          : UiKitSendMessage(text);
+    case AttachmentActionProcessing.respondWithMessage:
+      return text == null || text.isEmpty
+          ? const UiKitNothing()
+          : UiKitFillComposer(text);
+    case AttachmentActionProcessing.respondWithQuotedMessage:
+      final id = action.messageId;
+      return id == null || id.isEmpty
+          ? const UiKitNothing()
+          : UiKitQuoteMessage(id);
   }
 }

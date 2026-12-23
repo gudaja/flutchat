@@ -173,6 +173,8 @@ enum RcDim {
   imagePreviewBlur(8, scales: false),
   // Ikona typu w karcie pliku (`MessageGenericPreviewIcon`).
   filePreviewIcon(32),
+  // Kafelek podglądu wyników komendy nad polem (`ComposerBoxPopupPreview`).
+  commandPreviewItem(96),
 
   // Kompozytor
   composerFooterHeight(112),
@@ -404,6 +406,7 @@ final class RcMetrics extends ThemeExtension<RcMetrics> {
   double get attachmentImageFallback => this[RcDim.attachmentImageFallback];
   double get imagePreviewBlur => this[RcDim.imagePreviewBlur];
   double get filePreviewIcon => this[RcDim.filePreviewIcon];
+  double get commandPreviewItem => this[RcDim.commandPreviewItem];
 
   // Kompozytor
   double get composerFooterHeight => this[RcDim.composerFooterHeight];

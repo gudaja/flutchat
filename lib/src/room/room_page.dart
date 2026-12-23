@@ -6,6 +6,9 @@ import 'package:flutchat/src/app/failures.dart';
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/app/layout.dart';
 import 'package:flutchat/src/app/routes.dart';
+import 'package:flutchat/src/commands/command_texts.dart';
+import 'package:flutchat/src/commands/commands_cubit.dart';
+import 'package:flutchat/src/commands/slash_commands.dart';
 import 'package:flutchat/src/message_lists/message_links.dart';
 import 'package:flutchat/src/room/clock.dart';
 import 'package:flutchat/src/room/composer_bar.dart';
@@ -113,6 +116,10 @@ class _RoomScreen extends StatefulWidget {
 class _RoomScreenState extends State<_RoomScreen> {
   late RoomCubit _room;
   late ComposerCubit _composer;
+
+  /// Komendy slash pola pokoju; null, gdy konto ich nie obsługuje.
+  CommandsCubit? _commands;
+  StreamSubscription<RoomState>? _roomChanges;
   StreamSubscription<RoomActionFailure>? _failures;
   late final StreamSubscription<ServerSettings> _settingsChanges;
   ServerSettings _settings = const ServerSettings({});
@@ -141,7 +148,26 @@ class _RoomScreenState extends State<_RoomScreen> {
     onRoomMention: _openRoom,
     onOpenThread: _onOpenThread,
     onAddReaction: _addReaction,
+    onFillComposer: (text) {
+      _composer.setText(text);
+      _composerControl.focus();
+    },
+    onQuoteMessage: (id) => unawaited(_quoteMessage(id)),
+    roomImages: _roomImages,
   );
+
+  /// Strona obrazów pokoju dla galerii podglądu.
+  Future<FilePage> _roomImages(int offset, int count) {
+    final type = _room.state.entry?.type;
+    if (type == null) return Future.value((files: <RoomFile>[], total: 0));
+    return _account.api.roomFiles(
+      widget.rid,
+      type,
+      typeGroup: RoomFileType.image.typeGroup,
+      offset: offset,
+      count: count,
+    );
+  }
 
   /// Wątek w panelu, gdy panel wątku ma treść; inaczej tylko z [RoomPage.onOpenThread].
   late final void Function(String messageId)? _onOpenThread =
@@ -159,7 +185,10 @@ class _RoomScreenState extends State<_RoomScreen> {
     super.initState();
     _open();
     _settingsChanges = _account.data.watchSettings().listen(
-      (settings) => setState(() => _settings = settings),
+      (settings) {
+        setState(() => _settings = settings);
+        _syncCommands();
+      },
       // Bez ustawień zostają domyślne.
       onError: (Object _) {},
     );
@@ -196,6 +225,43 @@ class _RoomScreenState extends State<_RoomScreen> {
       drafts: account.drafts,
     );
     _failures = _room.failures.listen(_onFailure);
+    final commandsApi = account.commands;
+    _commands = commandsApi == null
+        ? null
+        : (CommandsCubit(
+            api: commandsApi,
+            roomId: widget.rid,
+            texts: const CommandTexts('en'),
+            hasPermission: (permissions) =>
+                permissions.any(_room.state.rules.has),
+            events: account.realtime.events,
+            triggers: account.uiKitTriggers,
+            clock: widget.clock,
+          )..load());
+    // Przed polem pisania: dostępność komend zależy od szyfrowania pokoju.
+    _roomChanges = _room.stream.listen((_) => _syncCommands());
+    _syncCommands();
+  }
+
+  /// Komendy w pokoju E2E tylko, gdy serwer pozwala na wiadomości nieszyfrowane (jak web).
+  /// Bez wczytanych ustawień zaszyfrowany pokój nie wykonuje komend; pokój jeszcze nieznany
+  /// też nie (mógłby być szyfrowany, a komenda idzie do serwera jawnym tekstem).
+  void _syncCommands() {
+    final commands = _commands;
+    if (commands == null || commands.isClosed) return;
+    final settings = _settings;
+    final entry = _room.state.entry;
+    final encrypted = entry?.room?.encrypted ?? false;
+    commands
+      ..allowUnrecognized = settings.flag(
+        'Message_AllowUnrecognizedSlashCommand',
+      )
+      ..setEnabled(
+        enabled:
+            entry != null && !encrypted ||
+            !settings.flag('E2E_Enable', orElse: true) ||
+            settings.flag('E2E_Allow_Unencrypted_Messages'),
+      );
   }
 
   /// Najpierw pole (kończy „pisze…”), potem pokój, który zamyka pokój w repozytorium.
@@ -203,6 +269,8 @@ class _RoomScreenState extends State<_RoomScreen> {
     final room = _room;
     final composer = _composer;
     unawaited(_failures?.cancel());
+    unawaited(_roomChanges?.cancel());
+    unawaited(_commands?.close());
     unawaited(composer.close().whenComplete(room.close));
   }
 
@@ -404,6 +472,51 @@ class _RoomScreenState extends State<_RoomScreen> {
     null => FocusManager.instance.primaryFocus?.rect,
   };
 
+  /// Stary przycisk załącznika: cytat wiadomości w polu pisania.
+  Future<void> _quoteMessage(String id) async {
+    final room = _room.state.entry?.room;
+    final message = _message(id) ?? await _account.operations.findMessage(id);
+    if (room == null || message == null || !mounted) return;
+    _composer.addQuote(_scopeData().links.permalink(room, message));
+    _composerControl.focus();
+  }
+
+  /// `/open`: pokój z mojej listy po nazwie, rozmowa bezpośrednia (zakładana, gdy jej nie
+  /// ma) albo kanał z wyszukiwarki serwera.
+  Future<void> _openNamedRoom(ClientCommandOpenRoom target) async {
+    final name = target.name;
+    final types = target.types;
+    bool fits(RoomType type) => types.isEmpty || types.contains(type);
+    final mine = context
+        .read<RoomListCubit>()
+        .state
+        .rooms
+        .where((e) => e.subscription.name == name && fits(e.type))
+        .firstOrNull;
+    if (mine != null) {
+      context.go(Routes.room(mine.rid));
+      return;
+    }
+    try {
+      if (types.length == 1 && types.single == RoomType.direct) {
+        await _openDirect(name);
+        return;
+      }
+      final found = await _account.api.spotlight(name);
+      final room = found.rooms
+          .where((r) => r.name == name && fits(r.type))
+          .firstOrNull;
+      if (!mounted) return;
+      if (room != null) {
+        context.go(Routes.room(room.id));
+      } else {
+        _notify(context.l10n.commandRoomNotFound(name));
+      }
+    } on RcException {
+      if (mounted) _notify(context.l10n.commandRoomNotFound(name));
+    }
+  }
+
   /// Szybkie reakcje z paska akcji.
   void _quickReactions(String messageId) {
     final message = _message(messageId);
@@ -435,6 +548,7 @@ class _RoomScreenState extends State<_RoomScreen> {
   );
 
   Widget _screen(BuildContext context, RoomPanel? panel) {
+    _commands?.texts = CommandTexts(context.l10n.localeName);
     final wide = isWideLayout(context);
     final open = panel != null;
     _onPanelShown(open ? '${panel.id}/${widget.panelParam}' : null);
@@ -570,12 +684,14 @@ class _RoomScreenState extends State<_RoomScreen> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Expanded(child: RoomTimeline()),
+            Expanded(child: RoomTimeline(commands: _commands)),
             SafeArea(
               top: false,
               child: ComposerBar(
                 controller: _composerControl,
                 acceptsDrops: false,
+                commands: _commands,
+                onOpenRoom: (room) => unawaited(_openNamedRoom(room)),
               ),
             ),
           ],

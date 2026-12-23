@@ -604,7 +604,8 @@ void main() {
       for (final part in [
         'CI Bot',
         'Build #42 failed',
-        'Testy *nie przeszły*',
+        // Tekst bez `md` serwera rozkłada parser markdown.
+        'Testy nie przeszły',
         'Branch',
         'main',
         'Czas',

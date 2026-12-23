@@ -91,6 +91,8 @@ Future<Account> openAccount(
     openMedia: () =>
         AccountMedia(session: session, api: api, settings: () => data.settings),
     permissionsCache: data,
+    commands: api is RcCommandsApi ? api as RcCommandsApi : null,
+    uiKit: api is RcUiKitApi ? api as RcUiKitApi : null,
     onClose: () async {
       closed = true;
       await status.cancel();

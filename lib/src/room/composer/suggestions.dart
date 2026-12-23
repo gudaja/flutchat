@@ -89,6 +89,28 @@ final class EmojiSuggestion extends Suggestion {
   int get hashCode => glyph.hashCode;
 }
 
+/// Komenda slash z przetłumaczonymi parametrami i opisem (lista komend nad polem).
+final class CommandSuggestion extends Suggestion {
+  const CommandSuggestion(this.command, {this.params, this.description});
+
+  final SlashCommand command;
+  final String? params;
+  final String? description;
+
+  @override
+  String get insertText => '/${command.command}';
+
+  @override
+  bool operator ==(Object other) =>
+      other is CommandSuggestion &&
+      other.command == command &&
+      other.params == params &&
+      other.description == description;
+
+  @override
+  int get hashCode => Object.hash(command, params, description);
+}
+
 /// Lista podpowiedzi dla początku słowa przed kursorem: `@` osoby, `#` kanały, `:` emoji.
 @immutable
 final class SuggestionsState {
@@ -418,6 +440,7 @@ class _ComposerSuggestionsListState extends State<ComposerSuggestionsList> {
     final title = switch (state.trigger) {
       '#' => l10n.composerSuggestionsRooms,
       ':' => l10n.composerSuggestionsEmoji,
+      '/' => l10n.commandsTitle,
       _ => l10n.composerSuggestionsPeople,
     };
     final row = m.menuItemHeight;
@@ -564,6 +587,12 @@ class _RowState extends State<_Row> {
         glyph.shortcode,
         null,
         null,
+      ),
+      CommandSuggestion(:final command, :final params, :final description) => (
+        const SizedBox.shrink(),
+        '/${command.command}',
+        params,
+        description,
       ),
     };
     return Semantics(

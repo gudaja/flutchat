@@ -55,3 +55,4 @@ export 'package:rc_ui/src/theme/rc_nav_theme.dart';
 export 'package:rc_ui/src/theme/rc_shadows.dart';
 export 'package:rc_ui/src/theme/rc_theme_data.dart';
 export 'package:rc_ui/src/theme/rc_typography.dart';
+export 'package:rc_ui/src/uikit/rc_uikit_blocks.dart';

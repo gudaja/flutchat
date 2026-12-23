@@ -96,6 +96,49 @@ final class SystemMessageItem extends TimelineItem {
       'SystemMessageItem(${message.id}, ${message.systemType})';
 }
 
+/// Wiadomość widoczna tylko dla mnie (komunikat komendy albo odpowiedź serwera), nie
+/// zapisana w pokoju; można ją zamknąć.
+final class EphemeralItem extends TimelineItem {
+  const EphemeralItem(this.message);
+
+  final Message message;
+
+  @override
+  String get key => 'ephemeral:${message.id}';
+
+  @override
+  bool operator ==(Object other) =>
+      other is EphemeralItem && other.message == message;
+
+  @override
+  int get hashCode => Object.hash(EphemeralItem, message);
+
+  @override
+  String toString() => 'EphemeralItem(${message.id})';
+}
+
+/// Oś [items] (od najnowszej) z wiadomościami [ephemeral] wplecionymi według czasu: każda
+/// zaraz za najnowszą wiadomością nie nowszą od niej, więc w dniu tej wiadomości.
+List<TimelineItem> withEphemeral(
+  List<TimelineItem> items,
+  List<Message> ephemeral,
+) {
+  if (ephemeral.isEmpty) return items;
+  final result = [...items];
+  for (final message in ephemeral) {
+    final found = result.indexWhere(
+      (item) => switch (item) {
+        MessageItem(message: final m) ||
+        SystemMessageItem(message: final m) => !m.ts.isAfter(message.ts),
+        _ => false,
+      },
+    );
+    final at = found < 0 ? result.length : found;
+    result.insert(at, EphemeralItem(message));
+  }
+  return List.unmodifiable(result);
+}
+
 /// Początek dnia: stoi nad pierwszą (najstarszą) wiadomością danego dnia.
 final class DaySeparator extends TimelineItem {
   const DaySeparator(this.day);

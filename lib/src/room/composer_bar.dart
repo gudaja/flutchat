@@ -2,8 +2,12 @@ import 'dart:async';
 
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/commands/command_texts.dart';
+import 'package:flutchat/src/commands/commands_cubit.dart';
+import 'package:flutchat/src/commands/slash_commands.dart';
 import 'package:flutchat/src/media/media_source.dart';
 import 'package:flutchat/src/media/uploads_cubit.dart';
+import 'package:flutchat/src/room/composer/commands.dart';
 import 'package:flutchat/src/room/composer/emoji_picker.dart';
 import 'package:flutchat/src/room/composer/media_picker.dart';
 import 'package:flutchat/src/room/composer/quotes.dart';
@@ -24,6 +28,8 @@ import 'package:rc_ui/rc_ui.dart';
 
 /// Stopka pokoju: [RcComposer] spięty z [ComposerCubit], podpowiedzi `@`, `#` i `:`, wybór
 /// emoji, cytaty, pliki (wybór, wklejenie, upuszczenie) z paskiem wysyłek i wiersz „pisze…”.
+/// Z [commands] także komendy slash: lista nad polem, podgląd wyników i wykonanie przed
+/// wysłaniem (edycja wiadomości komend nie wykonuje).
 ///
 /// Wymaga [ComposerCubit] i [RoomCubit] tego pokoju w kontekście. Tekst trzyma kontroler
 /// pola; do cubitu idzie każda zmiana tekstu, a z cubitu do pola tylko tekst inny niż w polu
@@ -36,6 +42,8 @@ class ComposerBar extends StatelessWidget {
     this.mediaPicker = const PlatformMediaPicker(),
     this.controller,
     this.acceptsDrops = true,
+    this.commands,
+    this.onOpenRoom,
     super.key,
   });
 
@@ -51,6 +59,12 @@ class ComposerBar extends StatelessWidget {
   /// Czy pole samo przyjmuje upuszczone pliki. Fałsz, gdy przyjmuje je większy obszar
   /// przez [controller]: dwa cele naraz otworzyłyby dwa okna wysyłki.
   final bool acceptsDrops;
+
+  /// Komendy slash tego pola (pokoju albo wątku); null: tekst z `/` idzie jak wiadomość.
+  final CommandsCubit? commands;
+
+  /// `/open`: otwarcie pokoju po nazwie.
+  final void Function(ClientCommandOpenRoom room)? onOpenRoom;
 
   @override
   Widget build(BuildContext context) {
@@ -68,6 +82,8 @@ class ComposerBar extends StatelessWidget {
       mediaPicker: mediaPicker,
       controller: controller,
       acceptsDrops: acceptsDrops,
+      commands: commands,
+      onOpenRoom: onOpenRoom,
     );
   }
 }
@@ -98,6 +114,8 @@ class _ComposerBarBody extends StatefulWidget {
     required this.mediaPicker,
     required this.controller,
     required this.acceptsDrops,
+    required this.commands,
+    required this.onOpenRoom,
     super.key,
   });
 
@@ -107,6 +125,8 @@ class _ComposerBarBody extends StatefulWidget {
   final MediaPicker mediaPicker;
   final ComposerBarController? controller;
   final bool acceptsDrops;
+  final CommandsCubit? commands;
+  final void Function(ClientCommandOpenRoom room)? onOpenRoom;
 
   @override
   State<_ComposerBarBody> createState() => _ComposerBarBodyState();
@@ -140,6 +160,38 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
   late final StreamSubscription<ServerSettings> _settingsSubscription;
   ServerSettings _settings = const ServerSettings({});
   bool _dragging = false;
+
+  /// Zaznaczona podpowiedź komendy i pozycja podglądu; Esc chowa listę do zmiany tekstu.
+  int _commandIndex = 0;
+  int _previewIndex = 0;
+  bool _commandsDismissed = false;
+
+  CommandsCubit? get _commands => widget.commands;
+
+  CommandTexts get _texts => CommandTexts(context.l10n.localeName);
+
+  bool get _commandListOpen =>
+      !_commandsDismissed &&
+      _focusNode.hasFocus &&
+      (_commands?.state.suggestions.isNotEmpty ?? false);
+
+  bool get _previewOpen =>
+      !_commandsDismissed &&
+      _focusNode.hasFocus &&
+      !_commandListOpen &&
+      _commands?.state.preview != null;
+
+  bool get _popupOpen =>
+      _commandListOpen || _previewOpen || _suggestions.state.isOpen;
+
+  void _syncPopup() {
+    if (!mounted) return;
+    if (_popupOpen) {
+      _portal.show();
+    } else {
+      _portal.hide();
+    }
+  }
 
   Map<String, TextSelection> get _cursorMap => _cursors[_account.drafts] ??= {};
 
@@ -203,9 +255,29 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
   void _onTextChanged() {
     final value = _controller.value;
     if (value.selection.isValid) _cursorMap[_draftKey] = value.selection;
-    if (value.text != _composer.state.text) _composer.setText(value.text);
+    if (value.text != _composer.state.text) {
+      _composer.setText(value.text);
+      _commandsDismissed = false;
+    }
     if (_focusNode.hasFocus) _suggestions.update(value);
+    final selection = value.selection;
+    final end = selection.isValid && selection.isCollapsed
+        ? selection.baseOffset.clamp(0, value.text.length)
+        : value.text.length;
+    final before = _composer.state.isEditing
+        ? ''
+        : value.text.substring(0, end);
+    final commands = _commands;
+    if (commands != null && before != _commandText) {
+      _commandText = before;
+      _commandIndex = 0;
+      _previewIndex = 0;
+      commands.textChanged(before);
+    }
   }
+
+  /// Tekst przekazany ostatnio komendom (do kursora).
+  String _commandText = '';
 
   void _onFocus() {
     if (_focusNode.hasFocus) {
@@ -213,6 +285,7 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
     } else {
       _suggestions.update(TextEditingValue.empty);
     }
+    _syncPopup();
   }
 
   void _showText(String text) {
@@ -253,6 +326,63 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
       return KeyEventResult.ignored;
     }
     final key = event.logicalKey;
+    final enter =
+        event is KeyDownEvent &&
+        (key == LogicalKeyboardKey.enter ||
+            key == LogicalKeyboardKey.numpadEnter);
+    if (_commandListOpen) {
+      final count = _commands!.state.suggestions.length;
+      if (key == LogicalKeyboardKey.arrowDown ||
+          key == LogicalKeyboardKey.arrowUp) {
+        final step = key == LogicalKeyboardKey.arrowDown ? 1 : -1;
+        setState(() => _commandIndex = (_commandIndex + step) % count);
+        return KeyEventResult.handled;
+      }
+      if (enter || (event is KeyDownEvent && key == LogicalKeyboardKey.tab)) {
+        _acceptCommand(_commandIndex.clamp(0, count - 1));
+        return KeyEventResult.handled;
+      }
+      if (event is KeyDownEvent && key == LogicalKeyboardKey.escape) {
+        setState(() => _commandsDismissed = true);
+        _syncPopup();
+        return KeyEventResult.handled;
+      }
+    }
+    final previewItems = _previewOpen
+        ? commandPreviewItems(_commands!.state.preview)
+        : const <CommandPreviewItem>[];
+    if (previewItems.isNotEmpty) {
+      final step = switch (key) {
+        LogicalKeyboardKey.arrowDown || LogicalKeyboardKey.arrowRight => 1,
+        LogicalKeyboardKey.arrowUp || LogicalKeyboardKey.arrowLeft => -1,
+        _ => 0,
+      };
+      // Strzałki w bok przesuwają kursor w polu, dopóki żadna pozycja nie jest wybrana.
+      if (step != 0 &&
+          (key == LogicalKeyboardKey.arrowDown ||
+              key == LogicalKeyboardKey.arrowUp ||
+              _previewIndex > 0)) {
+        setState(
+          () => _previewIndex = (_previewIndex + step) % previewItems.length,
+        );
+        return KeyEventResult.handled;
+      }
+      if (enter) {
+        unawaited(
+          _selectPreview(
+            previewItems[_previewIndex.clamp(0, previewItems.length - 1)],
+          ),
+        );
+        return KeyEventResult.handled;
+      }
+    }
+    if (_previewOpen &&
+        event is KeyDownEvent &&
+        key == LogicalKeyboardKey.escape) {
+      setState(() => _commandsDismissed = true);
+      _syncPopup();
+      return KeyEventResult.handled;
+    }
     if (_suggestions.state.isOpen) {
       if (key == LogicalKeyboardKey.arrowDown) {
         _suggestions.move(1);
@@ -282,6 +412,26 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
       unawaited(_paste(null));
     }
     return KeyEventResult.ignored;
+  }
+
+  void _acceptCommand(int index) {
+    final commands = _commands;
+    if (commands == null) return;
+    final command = commands.state.suggestions[index];
+    final text = commands.complete(command);
+    _setValue(
+      TextEditingValue(
+        text: text,
+        selection: TextSelection.collapsed(offset: text.length),
+      ),
+    );
+  }
+
+  Future<void> _selectPreview(CommandPreviewItem item) async {
+    final commands = _commands;
+    if (commands == null) return;
+    final outcome = await commands.selectPreviewItem(item);
+    if (outcome is CommandHandled && mounted) _composer.setText('');
   }
 
   void _acceptSuggestion([int? index]) {
@@ -402,6 +552,28 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
 
   Future<void> _submit() async {
     final editing = _composer.state.isEditing;
+    final commands = _commands;
+    if (!editing && commands != null && _composer.state.block == null) {
+      final outcome = await commands.submit(_composer.state.text);
+      if (!mounted) return;
+      switch (outcome) {
+        case CommandNotHandled():
+          break;
+        case CommandHandled(:final restoreText):
+          _composer.setText('');
+          // Komenda się nie wykonała: wpisany tekst wraca, jeśli pole jest nadal puste.
+          if (restoreText != null && _composer.state.text.isEmpty) {
+            _composer.setText(restoreText);
+          }
+          return;
+        case CommandClientAction(action: ClientCommandSend(:final text)):
+          _composer.setText(text);
+        case CommandClientAction(action: final ClientCommandOpenRoom room):
+          _composer.setText('');
+          widget.onOpenRoom?.call(room);
+          return;
+      }
+    }
     final result = await _composer.submit();
     // Błąd edycji pokazuje ekran pokoju z RoomCubit.failures.
     if (result == ComposerResult.failed && !editing && mounted) {
@@ -434,12 +606,27 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
                 maxFileSize: FileUploadRules.fromSettings(_settings)
                     .maxFileSize,
               ),
-              BlocListener<SuggestionsCubit, SuggestionsState>(
-                bloc: _suggestions,
-                listenWhen: (previous, current) =>
-                    previous.isOpen != current.isOpen,
-                listener: (context, state) =>
-                    state.isOpen ? _portal.show() : _portal.hide(),
+              MultiBlocListener(
+                listeners: [
+                  BlocListener<SuggestionsCubit, SuggestionsState>(
+                    bloc: _suggestions,
+                    listenWhen: (previous, current) =>
+                        previous.isOpen != current.isOpen,
+                    listener: (context, state) => _syncPopup(),
+                  ),
+                  if (_commands case final commands?)
+                    BlocListener<CommandsCubit, CommandsState>(
+                      bloc: commands,
+                      listenWhen: (previous, current) =>
+                          previous.suggestions != current.suggestions ||
+                          previous.preview != current.preview,
+                      listener: (context, state) {
+                        // Nowe wyniki podglądu: wybór od początku.
+                        _previewIndex = 0;
+                        _syncPopup();
+                      },
+                    ),
+                ],
                 child: OverlayPortal(
                   controller: _portal,
                   overlayChildBuilder: _suggestionsOverlay,
@@ -458,8 +645,19 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
               BlocSelector<RoomCubit, RoomState, List<String>>(
                 bloc: _room,
                 selector: (state) => state.typing,
-                builder: (context, names) =>
-                    RcTypingIndicator(text: typingText(l10n, names)),
+                builder: (context, names) => switch (_commands) {
+                  final commands? =>
+                    BlocSelector<CommandsCubit, CommandsState, bool>(
+                      bloc: commands,
+                      selector: (state) => state.running,
+                      builder: (context, running) => RcTypingIndicator(
+                        text: running
+                            ? l10n.commandRunning
+                            : typingText(l10n, names),
+                      ),
+                    ),
+                  null => RcTypingIndicator(text: typingText(l10n, names)),
+                },
               ),
             ],
           ),
@@ -537,13 +735,14 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
                 type: MaterialType.transparency,
                 child: BlocBuilder<SuggestionsCubit, SuggestionsState>(
                   bloc: _suggestions,
-                  builder: (context, state) => state.isOpen
-                      ? ComposerSuggestionsList(
-                          state: state,
-                          account: _account,
-                          onSelected: _acceptSuggestion,
-                        )
-                      : const SizedBox.shrink(),
+                  builder: (context, state) => switch (_commands) {
+                    final commands? =>
+                      BlocBuilder<CommandsCubit, CommandsState>(
+                        bloc: commands,
+                        builder: (context, _) => _popup(state),
+                      ),
+                    null => _popup(state),
+                  },
                 ),
               ),
             ),
@@ -551,6 +750,39 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
         ),
       ),
     );
+  }
+
+  /// Lista komend, podgląd komendy albo podpowiedzi `@`, `#` i `:`.
+  Widget _popup(SuggestionsState suggestions) {
+    final commands = _commands;
+    if (commands != null && _commandListOpen) {
+      return ComposerSuggestionsList(
+        state: commandSuggestionsState(
+          commands.state,
+          _texts,
+          selected: _commandIndex,
+        ),
+        account: _account,
+        onSelected: _acceptCommand,
+      );
+    }
+    final preview = commands?.state.preview;
+    if (preview != null && _previewOpen) {
+      return CommandPreviewPopup(
+        preview: preview,
+        account: _account,
+        texts: _texts,
+        selected: _previewIndex,
+        onSelected: (item) => unawaited(_selectPreview(item)),
+      );
+    }
+    return suggestions.isOpen
+        ? ComposerSuggestionsList(
+            state: suggestions,
+            account: _account,
+            onSelected: _acceptSuggestion,
+          )
+        : const SizedBox.shrink();
   }
 
   /// „Wiadomość do #kanał”, w rozmowie bezpośredniej „@osoba”, jak oryginał.

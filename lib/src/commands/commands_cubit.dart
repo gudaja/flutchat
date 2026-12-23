@@ -222,7 +222,7 @@ class CommandsCubit extends Cubit<CommandsState> {
   CommandsCubit({
     required this._api,
     required this.roomId,
-    required this._texts,
+    required this.texts,
     this.threadId,
     CommandPermissionCheck? hasPermission,
     this.allowUnrecognized = false,
@@ -253,11 +253,14 @@ class CommandsCubit extends Cubit<CommandsState> {
 
   /// Wątek, w którym jest pole pisania (`tmid` dla `commands.run`).
   final String? threadId;
-  final CommandTexts _texts;
+
+  /// Teksty komunikatów w języku interfejsu (ekran zmienia je razem z językiem).
+  CommandTexts texts;
   final CommandPermissionCheck _hasPermission;
 
-  /// Ustawienie serwera `Message_AllowUnrecognizedSlashCommand`.
-  final bool allowUnrecognized;
+  /// Ustawienie serwera `Message_AllowUnrecognizedSlashCommand` (ekran zmienia je razem
+  /// z ustawieniami).
+  bool allowUnrecognized;
   final UiKitTriggers? _triggers;
   final RoomClock _clock;
   final String Function() _newId;
@@ -550,7 +553,7 @@ class CommandsCubit extends Cubit<CommandsState> {
       Message(
         id: _newId(),
         rid: roomId,
-        text: _texts.translate(key, {'command': command.replaceAll('`', '')}),
+        text: texts.translate(key, {'command': command.replaceAll('`', '')}),
         ts: now,
         updatedAt: now,
         author: const UserRef(

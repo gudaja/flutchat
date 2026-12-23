@@ -981,6 +981,65 @@ class AppLocalizationsEn extends AppLocalizations {
   String get contentLinkCheckOpen => 'Open';
 
   @override
+  String get commandsTitle => 'Commands';
+
+  @override
+  String get commandEphemeral => 'Only you can see this message';
+
+  @override
+  String get commandDismiss => 'Dismiss';
+
+  @override
+  String get commandPreviewLoading => 'Loading preview…';
+
+  @override
+  String get commandNoPreview => 'No preview';
+
+  @override
+  String get commandPreviewFailed => 'Couldn\'t load preview';
+
+  @override
+  String get commandRunning => 'Running command…';
+
+  @override
+  String commandRoomNotFound(String name) {
+    return 'Room $name not found.';
+  }
+
+  @override
+  String get uiKitSelect => 'Select';
+
+  @override
+  String get uiKitDate => 'Select a date';
+
+  @override
+  String get uiKitVideoConference => 'Video call';
+
+  @override
+  String get uiKitUnsupported => 'This action isn\'t supported yet.';
+
+  @override
+  String mediaPlay(String name) {
+    return 'Play $name';
+  }
+
+  @override
+  String mediaPause(String name) {
+    return 'Pause $name';
+  }
+
+  @override
+  String get mediaPosition => 'Playback position';
+
+  @override
+  String mediaSpeed(String speed) {
+    return 'Playback speed: $speed';
+  }
+
+  @override
+  String get mediaFailed => 'Couldn\'t play the file.';
+
+  @override
   String typingOne(String name) {
     return '$name is typing…';
   }
