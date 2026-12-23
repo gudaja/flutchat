@@ -306,11 +306,13 @@ void main() {
           ),
         );
         return [
-          for (final p in tester.renderObjectList<RenderParagraph>(
-            find.byType(RichText),
-          ))
-            p.text.toPlainText(),
-        ].where((t) => t.toLowerCase().contains('ann') || t.contains('zesp')).toList();
+              for (final p in tester.renderObjectList<RenderParagraph>(
+                find.byType(RichText),
+              ))
+                p.text.toPlainText(),
+            ]
+            .where((t) => t.toLowerCase().contains('ann') || t.contains('zesp'))
+            .toList();
       }
 
       expect(await texts(_ltr), [
