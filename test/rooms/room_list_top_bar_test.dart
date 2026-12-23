@@ -10,6 +10,7 @@ import 'package:flutchat/src/rooms/room_list_cubit.dart';
 import 'package:flutchat/src/rooms/room_list_peers.dart';
 import 'package:flutchat/src/rooms/room_list_top_bar.dart';
 import 'package:flutchat/src/storage/settings_store.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -320,6 +321,55 @@ void main() {
         expect(find.textContaining('Spotkanie · do '), findsOneWidget);
       },
     );
+
+    testWidgets('statusy w kolejności oryginału; serwer zabrania niewidocznego '
+        'i własnego opisu: tych pozycji nie ma', (tester) async {
+      await pumpBar(tester, status: status, height: 900);
+      await openMenu(tester);
+      final order = [
+        for (final name in [
+          'Online',
+          'Zaraz wracam',
+          'Nie przeszkadzać',
+          'Offline',
+        ])
+          tester.getTopLeft(find.text(name)).dy,
+      ];
+      expect(order, [...order]..sort());
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+
+      unawaited(list!.close());
+      list = RoomListCubit(
+        FakeAccountRepository(
+          rooms: rooms,
+          settings: const ServerSettings({
+            'Accounts_AllowInvisibleStatusOption': false,
+            'Accounts_AllowUserStatusMessageChange': false,
+          }),
+        ),
+      );
+      final restricted = StatusCubit(
+        preferences: preferences,
+        api: FakeStatusApi(
+          custom: [
+            const CustomUserStatus(
+              id: 's1',
+              name: 'Na urlopie',
+              presence: UserPresence.away,
+            ),
+          ],
+        ),
+      );
+      addTearDown(() => unawaited(restricted.close()));
+      await tester.pumpWidget(const SizedBox());
+      await pumpBar(tester, status: restricted, height: 900);
+      await openMenu(tester);
+      expect(find.text('Online'), findsOneWidget);
+      expect(find.text('Offline'), findsNothing);
+      expect(find.text('Własny status…'), findsNothing);
+      expect(find.text('Na urlopie'), findsNothing);
+    });
 
     testWidgets('własny status z opisem; opis widać w menu', (tester) async {
       await pumpBar(tester, status: status, height: 900);

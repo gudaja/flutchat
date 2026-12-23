@@ -432,6 +432,13 @@ class _AccountButton extends StatelessWidget {
     final own = current?.status;
     final text = own?.text ?? '';
     final expiresAt = current?.expiresAt;
+    // Pozycje, które serwer i tak by odrzucił, znikają jak w oryginale.
+    final settings = context.read<RoomListCubit>().state.settings;
+    final statusText = settings.flag(
+      'Accounts_AllowUserStatusMessageChange',
+      orElse: true,
+    );
+    final presets = presetPresences(settings);
     final choice = await showRcMenu<Object>(
       context: context,
       semanticLabel: l10n.roomsAccount(me.name ?? me.username),
@@ -454,12 +461,13 @@ class _AccountButton extends StatelessWidget {
                   leading: RcStatusBullet(status: rcPresence(own.presence)),
                   selected: true,
                 ),
-              RcMenuItem(
-                value: _AccountAction.customStatus,
-                label: l10n.statusCustom,
-                icon: RcIcons.edit,
-              ),
-              for (final presence in UserPresence.values)
+              if (statusText)
+                RcMenuItem(
+                  value: _AccountAction.customStatus,
+                  label: l10n.statusCustom,
+                  icon: RcIcons.edit,
+                ),
+              for (final presence in presets)
                 RcMenuItem(
                   value: presence,
                   label: presenceLabel(l10n, presence),
@@ -469,13 +477,16 @@ class _AccountButton extends StatelessWidget {
                       expiresAt == null &&
                       own.presence == presence,
                 ),
-              for (final custom in current!.custom)
-                RcMenuItem(
-                  value: custom,
-                  label: custom.name,
-                  leading: RcStatusBullet(status: rcPresence(custom.presence)),
-                  selected: text == custom.name,
-                ),
+              if (statusText)
+                for (final custom in current!.custom)
+                  RcMenuItem(
+                    value: custom,
+                    label: custom.name,
+                    leading: RcStatusBullet(
+                      status: rcPresence(custom.presence),
+                    ),
+                    selected: text == custom.name,
+                  ),
             ],
           ],
         ),
@@ -502,7 +513,9 @@ class _AccountButton extends StatelessWidget {
       case _AccountAction.preferences:
         onPreferences?.call();
       case _AccountAction.customStatus:
-        if (status != null) await showStatusDialog(dialogContext, status);
+        if (status != null) {
+          await showStatusDialog(dialogContext, status, presences: presets);
+        }
       case _AccountAction.logout:
         await _confirmLogout(dialogContext);
       case final UserPresence presence:
@@ -543,6 +556,16 @@ class _AccountButton extends StatelessWidget {
 }
 
 enum _AccountAction { currentStatus, customStatus, preferences, logout }
+
+/// Gotowe statusy w kolejności oryginału; niewidoczny tylko przy
+/// `Accounts_AllowInvisibleStatusOption`.
+List<UserPresence> presetPresences(ServerSettings settings) => [
+  UserPresence.online,
+  UserPresence.away,
+  UserPresence.busy,
+  if (settings.flag('Accounts_AllowInvisibleStatusOption', orElse: true))
+    UserPresence.offline,
+];
 
 /// Obecność w postaci kropki statusu.
 RcPresence rcPresence(UserPresence presence) => switch (presence) {

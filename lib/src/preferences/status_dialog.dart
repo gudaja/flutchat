@@ -27,15 +27,36 @@ String statusUntilLabel(
 }
 
 /// Okno „Własny status” (`EditStatusModal`): obecność, opis i po jakim czasie go wyczyścić.
-Future<void> showStatusDialog(BuildContext context, StatusCubit status) =>
-    showRcModal<void>(
-      context: context,
-      builder: (_) =>
-          BlocProvider.value(value: status, child: const StatusDialog()),
-    );
+/// [presences]: obecności do wyboru, w kolejności menu.
+Future<void> showStatusDialog(
+  BuildContext context,
+  StatusCubit status, {
+  List<UserPresence> presences = const [
+    UserPresence.online,
+    UserPresence.away,
+    UserPresence.busy,
+    UserPresence.offline,
+  ],
+}) => showRcModal<void>(
+  context: context,
+  builder: (_) => BlocProvider.value(
+    value: status,
+    child: StatusDialog(presences: presences),
+  ),
+);
 
 class StatusDialog extends StatefulWidget {
-  const StatusDialog({super.key});
+  const StatusDialog({
+    this.presences = const [
+      UserPresence.online,
+      UserPresence.away,
+      UserPresence.busy,
+      UserPresence.offline,
+    ],
+    super.key,
+  });
+
+  final List<UserPresence> presences;
 
   @override
   State<StatusDialog> createState() => _StatusDialogState();
@@ -157,7 +178,7 @@ class _StatusDialogState extends State<StatusDialog> {
             label: l10n.statusPresence,
             value: _presence,
             options: [
-              for (final presence in UserPresence.values)
+              for (final presence in {...widget.presences, _presence})
                 (presence, presenceLabel(l10n, presence)),
             ],
             onChanged: (presence) => setState(() => _presence = presence),
