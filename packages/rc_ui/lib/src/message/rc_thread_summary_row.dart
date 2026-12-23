@@ -190,3 +190,63 @@ class _FollowButton extends StatelessWidget {
     );
   }
 }
+
+/// Nad odpowiedzią z wątku pokazaną też w kanale: ikona wątku i początek wiadomości,
+/// która go zaczęła; kliknięcie otwiera wątek (wiersz `ThreadMessageOrigin` oryginału).
+class RcThreadOriginRow extends StatelessWidget {
+  const RcThreadOriginRow({
+    required this.text,
+    required this.onOpen,
+    this.semanticLabel,
+    super.key,
+  });
+
+  /// Tekst wiadomości, która zaczęła wątek (jeden wiersz, z wielokropkiem).
+  final String text;
+  final VoidCallback? onOpen;
+
+  /// Opis dla czytnika ekranu, np. „Odpowiedź w wątku: …”.
+  final String? semanticLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = RcColors.of(context);
+    final m = RcMetrics.of(context);
+    final t = RcTypography.of(context);
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: RcPressable(
+        onPressed: onOpen,
+        link: true,
+        button: false,
+        semanticLabel: semanticLabel ?? text,
+        expandTapTarget: false,
+        builder: (context, s) {
+          final color = s.enabled ? c.fontInfo : c.fontHint;
+          return RcFocusRing(
+            visible: s.focused,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(_Icons.thread, size: m.iconSize, color: c.fontHint),
+                SizedBox(width: m.spacing(4)),
+                Flexible(
+                  child: Text(
+                    text,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: t.micro.copyWith(
+                      color: color,
+                      decoration: s.hovered ? TextDecoration.underline : null,
+                      decorationColor: color,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}

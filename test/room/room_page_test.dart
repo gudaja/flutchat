@@ -324,6 +324,60 @@ void main() {
       expect(find.byType(RcSystemMessageTile), findsOneWidget);
     });
 
+    testWidgets('NAP-28: odpowiedź z wątku pokazana też w kanale: nad nią '
+        'początek wątku, kliknięcie otwiera wątek', (tester) async {
+      deps = RoomPageDeps(
+        messages: [
+          message(
+            'odp',
+            text: 'zgoda',
+            threadId: 'w1',
+            after: const Duration(minutes: 3),
+          ).copyWith(showInChannel: true),
+          message(
+            'stara',
+            text: 'też tak',
+            threadId: 'w0',
+            after: const Duration(minutes: 2),
+          ).copyWith(showInChannel: true),
+          message(
+            'w1',
+            text: 'Plan :smile:',
+            after: const Duration(minutes: 1),
+          ).copyWith(threadCount: 1),
+        ],
+      );
+      // Początku drugiego wątku nie ma na osi: przychodzi z bazy albo serwera.
+      deps.operations.found['w0'] = message('w0', text: 'Dawny wątek');
+      await pump(tester, threads: true);
+      final origins = find.byType(RcThreadOriginRow);
+      expect(origins, findsNWidgets(2));
+      expect(
+        find.descendant(
+          of: tile('zgoda'),
+          matching: find.widgetWithText(RcThreadOriginRow, 'Plan 😄'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: tile('też tak'),
+          matching: find.widgetWithText(RcThreadOriginRow, 'Dawny wątek'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel('Odpowiedź w wątku: Plan 😄'),
+        findsOneWidget,
+      );
+
+      await tester.tap(
+        find.descendant(of: origins, matching: find.text('Plan 😄')),
+      );
+      await tester.pumpAndSettle();
+      expect(deps.threads, ['w1']);
+    });
+
     testWidgets('utworzenie dyskusji: nazwa i kafelek z wejściem', (
       tester,
     ) async {
