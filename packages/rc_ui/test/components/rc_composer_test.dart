@@ -994,7 +994,8 @@ void main() {
         /// Enter z czasem [stamp] (symulator daje wszystkim zdarzeniom czas zero).
         Future<void> enterAt(WidgetTester tester, Duration stamp) async {
           for (final down in [true, false]) {
-            ServicesBinding.instance.keyEventManager.handleKeyData(
+            // Tędy silnik przekazuje zdarzenie klawisza (przed wiadomością kanału).
+            tester.binding.platformDispatcher.onKeyData!(
               ui.KeyData(
                 type: down ? ui.KeyEventType.down : ui.KeyEventType.up,
                 physical: PhysicalKeyboardKey.enter.usbHidUsage,
