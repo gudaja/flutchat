@@ -167,41 +167,51 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
             return true;
           },
           child: Scaffold(
-            body: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                RoomListTopBar(
-                  me: me,
-                  media: widget.account.media,
-                  search: search,
-                  onToggleList: drawer
-                      ? () => _setDrawer(open: !_drawerOpen)
-                      : null,
-                  onNewChat: widget.onNewChat,
-                ),
-                const SessionNotices(),
-                Expanded(
-                  // Pasek stanu zajmuje już górny pasek.
-                  child: MediaQuery.removePadding(
-                    context: context,
-                    removeTop: true,
-                    child: RcRoomListPane(
-                      drawerOpen: drawerOpen,
-                      // Pisanie w polu otwiera szufladę: fokus zostaje w polu.
-                      focusOnOpen: !_searchFocus.hasFocus,
-                      onDismiss: () => _setDrawer(open: false),
-                      dismissLabel: l10n.roomsHideList,
-                      list: RoomListPane(
-                        selectedRid: widget.selectedRid,
-                        me: me,
-                        media: widget.account.media,
-                        onOpen: _open,
+            // Esc w pustym polu szukania (poza szufladą) zamyka szufladę z wynikami.
+            // Pod Scaffold: jego nieaktywna akcja szuflady zatrzymałaby zamiar.
+            body: Actions(
+              actions: {
+                if (drawerOpen)
+                  DismissIntent: CallbackAction<DismissIntent>(
+                    onInvoke: (_) => _setDrawer(open: false),
+                  ),
+              },
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  RoomListTopBar(
+                    me: me,
+                    media: widget.account.media,
+                    search: search,
+                    onToggleList: drawer
+                        ? () => _setDrawer(open: !_drawerOpen)
+                        : null,
+                    onNewChat: widget.onNewChat,
+                  ),
+                  const SessionNotices(),
+                  Expanded(
+                    // Pasek stanu zajmuje już górny pasek.
+                    child: MediaQuery.removePadding(
+                      context: context,
+                      removeTop: true,
+                      child: RcRoomListPane(
+                        drawerOpen: drawerOpen,
+                        // Pisanie w polu otwiera szufladę: fokus zostaje w polu.
+                        focusOnOpen: !_searchFocus.hasFocus,
+                        onDismiss: () => _setDrawer(open: false),
+                        dismissLabel: l10n.roomsHideList,
+                        list: RoomListPane(
+                          selectedRid: widget.selectedRid,
+                          me: me,
+                          media: widget.account.media,
+                          onOpen: _open,
+                        ),
+                        content: widget.child,
                       ),
-                      content: widget.child,
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

@@ -412,6 +412,25 @@ void main() {
     expect(roomList, findsNothing);
   });
 
+  testWidgets('wąskie okno: Esc w polu szukania czyści je, potem zamyka '
+      'szufladę z wynikami', (tester) async {
+    store = MemorySessionStore([testSession()]);
+    await pumpApp(tester, initialLocation: Routes.room('r2'));
+    await tester.tap(search);
+    await tester.enterText(search, 'gen');
+    await tester.pumpAndSettle();
+    expect(roomList, findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(roomList, findsNWidgets(3), reason: 'najpierw czyści pole');
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(roomList, findsNothing);
+    expect(searchFocused(tester), isTrue);
+  });
+
   testWidgets('systemowe „wstecz” najpierw zamyka szufladę', (tester) async {
     store = MemorySessionStore([testSession()]);
     await pumpApp(tester, initialLocation: Routes.room('r2'));
