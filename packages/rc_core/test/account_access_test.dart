@@ -1,0 +1,143 @@
+import 'package:rc_core/rc_core.dart';
+import 'package:test/test.dart';
+
+void main() {
+  group('RegistrationSettings', () {
+    test('tryby i pola z ustawień publicznych', () {
+      final settings = RegistrationSettings.of(
+        const ServerSettings({
+          'Accounts_RegistrationForm': 'Secret URL',
+          'Accounts_RequireNameForSignUp': false,
+          'Accounts_ManuallyApproveNewUsers': true,
+          'Accounts_CustomFields':
+              '{"rola":{"type":"select","options":["a","b"],"required":true,'
+              '"defaultValue":"a"},"miasto":{"type":"text","minLength":2,"maxLength":5}}',
+          'Accounts_RegistrationForm_LinkReplacementText': 'Zamknięte',
+          'Accounts_PasswordReset': false,
+        }),
+      );
+      expect(settings.mode, RegistrationMode.secretUrl);
+      expect(settings.requireName, isFalse);
+      expect(settings.requirePasswordConfirmation, isTrue);
+      expect(settings.manualApproval, isTrue);
+      expect(settings.passwordReset, isFalse);
+      expect(settings.disabledText, 'Zamknięte');
+      expect(settings.customFields.map((f) => f.name), ['rola', 'miasto']);
+      expect(settings.customFields.first.defaultValue, 'a');
+    });
+
+    test('nieznany tryb to wyłączona rejestracja', () {
+      expect(RegistrationMode.parse('Public'), RegistrationMode.public);
+      expect(RegistrationMode.parse('Disabled'), RegistrationMode.disabled);
+      expect(RegistrationMode.parse('coś'), RegistrationMode.disabled);
+      expect(RegistrationMode.parse(null), RegistrationMode.disabled);
+    });
+  });
+
+  group('CustomFieldDefinition', () {
+    test('pusty albo zły JSON: brak pól', () {
+      expect(CustomFieldDefinition.parse(''), isEmpty);
+      expect(CustomFieldDefinition.parse('{zły'), isEmpty);
+      expect(CustomFieldDefinition.parse('[1]'), isEmpty);
+    });
+
+    test('sprawdzanie jak validateCustomFields', () {
+      const select = CustomFieldDefinition(
+        name: 'rola',
+        type: CustomFieldType.select,
+        required: true,
+        options: ['a', 'b'],
+      );
+      expect(select.validate(''), CustomFieldError.required);
+      expect(select.validate('c'), CustomFieldError.notAnOption);
+      expect(select.validate('a'), isNull);
+
+      const text = CustomFieldDefinition(
+        name: 'miasto',
+        minLength: 2,
+        maxLength: 5,
+      );
+      expect(text.validate(''), isNull, reason: 'puste i nieobowiązkowe');
+      expect(text.validate('a'), CustomFieldError.tooShort);
+      expect(text.validate('abcdef'), CustomFieldError.tooLong);
+      expect(text.validate(' abc '), isNull);
+    });
+  });
+
+  test('RegistrationRequest: pole pass, sekret i powód tylko gdy są', () {
+    const request = RegistrationRequest(
+      username: 'nowy',
+      name: '',
+      email: 'n@example.com',
+      password: 'Tajne-haslo-1234',
+      reason: '  ',
+      customFields: {'rola': 'a'},
+    );
+    expect(request.toJson(), {
+      'username': 'nowy',
+      'name': '',
+      'email': 'n@example.com',
+      'pass': 'Tajne-haslo-1234',
+      'customFields': {'rola': 'a'},
+    });
+    expect(request.toString(), isNot(contains('Tajne')));
+    expect(
+      const RegistrationRequest(
+        username: 'u',
+        name: 'n',
+        email: 'e',
+        password: 'p',
+        secret: 'abc',
+        reason: ' bo tak ',
+      ).toJson(),
+      containsPair('secret', 'abc'),
+    );
+  });
+
+  test('RegisteredUser: konto czekające na zatwierdzenie', () {
+    expect(
+      RegisteredUser.fromJson(const {
+        '_id': 'u1',
+        'username': 'n',
+        'active': false,
+      }),
+      const RegisteredUser(id: 'u1', username: 'n', active: false),
+    );
+    expect(RegisteredUser.fromJson(const {'_id': 'u1'}).active, isTrue);
+  });
+
+  test('Invite i InviteRoom z odpowiedzi serwera', () {
+    final invite = Invite.fromJson(const {
+      '_id': 'deGgFe',
+      'days': 1,
+      'maxUses': 0,
+      'rid': 'r1',
+      'userId': 'u1',
+      'createdAt': '2026-12-23T01:08:59.094Z',
+      'expires': '2026-12-24T01:08:59.094Z',
+      'url': 'https://go.rocket.chat/invite?host=chat.example.com&path=invite%2FdeGgFe',
+      'uses': 0,
+    });
+    expect(invite.id, 'deGgFe');
+    expect(invite.expires, DateTime.utc(2026, 12, 24, 1, 8, 59, 94));
+    expect(
+      Invite.fromJson(const {'_id': 'x', 'rid': 'r', 'expires': null}).expires,
+      isNull,
+    );
+
+    expect(
+      InviteRoom.fromJson(const {
+        'rid': 'r1',
+        't': 'p',
+        'name': 'g',
+        'fname': 'G',
+      }),
+      const InviteRoom(
+        rid: 'r1',
+        type: RoomType.privateGroup,
+        name: 'g',
+        friendlyName: 'G',
+      ),
+    );
+  });
+}

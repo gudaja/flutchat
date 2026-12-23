@@ -2,13 +2,17 @@ import 'package:rc_core/src/cancellation.dart';
 import 'package:rc_core/src/contracts/threads.dart';
 import 'package:rc_core/src/errors.dart';
 import 'package:rc_core/src/json.dart';
+import 'package:rc_core/src/models/account_access.dart';
+import 'package:rc_core/src/models/directory.dart';
 import 'package:rc_core/src/models/media.dart';
 import 'package:rc_core/src/models/message.dart';
+import 'package:rc_core/src/models/profile.dart';
 import 'package:rc_core/src/models/room.dart';
 import 'package:rc_core/src/models/room_admin.dart';
 import 'package:rc_core/src/models/server.dart';
 import 'package:rc_core/src/models/session.dart';
 import 'package:rc_core/src/models/user.dart';
+import 'package:rc_core/src/two_factor.dart';
 
 /// Operacje dostępne bez logowania.
 ///
@@ -30,6 +34,24 @@ abstract interface class RcServerApi {
 
   /// Ponownie wysyła kod 2FA e-mailem.
   Future<void> sendTwoFactorEmail(Uri baseUrl, {required String user});
+
+  // --- Dostęp do konta (zadanie f5-profil) ------------------------------------------------
+
+  /// Zasady haseł (`pw.getPolicy`).
+  Future<PasswordPolicy> passwordPolicy(Uri baseUrl);
+
+  /// Zakłada konto (`users.register`). Nie loguje: serwer nie zwraca tokenu. Odmowy bez kodu
+  /// (zajęta nazwa albo adres) mają tekst z [RegistrationMessages] w komunikacie wyjątku.
+  Future<RegisteredUser> register(Uri baseUrl, RegistrationRequest request);
+
+  /// Prośba o link do resetu hasła (`users.forgotPassword`). Serwer odpowiada tak samo dla
+  /// adresu istniejącego i nieistniejącego. Wyłączony reset: [RcApiException] z tekstem
+  /// [RegistrationMessages.resetDisabled].
+  Future<void> forgotPassword(Uri baseUrl, String email);
+
+  /// Czy token zaproszenia jest ważny (`validateInviteToken`). Nieznany, wygasły albo
+  /// wykorzystany token to fałsz, nie wyjątek.
+  Future<bool> validateInviteToken(Uri baseUrl, String token);
 }
 
 /// Różnica od ostatniej synchronizacji.
@@ -340,4 +362,89 @@ abstract interface class RcRestApi {
     String rid,
     RoomNotificationSettings settings,
   );
+
+  // --- Profil, 2FA, katalog i zaproszenia (zadanie f5-profil) ------------------------------
+  //
+  // [TwoFactorCode] idzie nagłówkami `x-2fa-code`/`x-2fa-method`. Bez niego operacja wrażliwa
+  // kończy się [RcTwoFactorRequiredException] z metodą, o którą prosi serwer; wtedy powtórz
+  // ją z kodem. Przeglądarka z innej domeny nagłówków nie wyśle (CORS serwera).
+
+  /// Profil zalogowanego użytkownika (`me`).
+  Future<UserProfile> profile();
+
+  /// `users.updateOwnBasicInfo`; zwraca profil po zmianie.
+  ///
+  /// Kod metody `password` (SHA-256 hasła) i `totp` idzie w polu `currentPassword` ciała:
+  /// serwer sprawdza go pierwszą włączoną metodą użytkownika (TOTP), a bez niej hasłem. Dzięki
+  /// temu działa także w przeglądarce. Kod e-mail idzie nagłówkami.
+  Future<UserProfile> updateProfile(
+    ProfileChange change, {
+    TwoFactorCode? twoFactor,
+  });
+
+  /// `users.checkUsernameAvailability`: czy nazwa jest wolna (własna obecna też). Serwer nie
+  /// sprawdza tu wzorca `UTF8_User_Names_Validation` (patrz [ProfileRules.usernameMatches]);
+  /// nazwa zablokowana: [RcApiException] [ProfileErrorCodes.blockedUsername].
+  Future<bool> usernameAvailable(String username);
+
+  /// Własny awatar z pliku (`users.setAvatar`, pole `image`). [read] i [length] jak w
+  /// [uploadMedia].
+  Future<void> setAvatarFromFile({
+    required String fileName,
+    required int length,
+    required Stream<List<int>> Function() read,
+    String? mimeType,
+    void Function(int sent, int total)? onProgress,
+    RcCancelToken? cancel,
+  });
+
+  /// Własny awatar z adresu: pobiera go serwer, który odrzuca adresy wewnętrzne i nie-obrazy
+  /// ([ProfileErrorCodes.invalidAvatarUrl]).
+  Future<void> setAvatarFromUrl(Uri url);
+
+  /// Przywraca domyślny awatar (`users.resetAvatar`).
+  Future<void> resetAvatar();
+
+  /// Pierwszy krok włączenia TOTP (`users.enableTotp`): nowy sekret przy każdym wywołaniu.
+  Future<TotpSetup> enableTotp({TwoFactorCode? twoFactor});
+
+  /// Potwierdza TOTP kodem z aplikacji (`users.validateTotp`) i zwraca kody zapasowe. Serwer
+  /// wylogowuje wtedy wszystkie inne sesje użytkownika. Zły kod: [RcApiException]
+  /// [ProfileErrorCodes.invalidTotp].
+  Future<List<String>> verifyTotp(String code, {TwoFactorCode? twoFactor});
+
+  /// Wyłącza TOTP kodem z aplikacji albo kodem zapasowym (`users.disableTotp`). Fałsz: zły kod.
+  Future<bool> disableTotp(String code);
+
+  /// Nowe kody zapasowe w miejsce starych (`users.regenerateTotpCodes`). Zły kod:
+  /// [RcApiException] [ProfileErrorCodes.invalidTotp].
+  Future<List<String>> regenerateBackupCodes(String code);
+
+  /// Ile kodów zapasowych zostało (`users.totpCodesRemaining`).
+  Future<int> backupCodesRemaining();
+
+  /// Włącza kody 2FA e-mailem (`users.2fa.enableEmail`). Wymaga potwierdzonego adresu
+  /// ([ProfileErrorCodes.invalidUser]); serwer wylogowuje inne sesje.
+  Future<void> enableEmailTwoFactor();
+
+  /// Wyłącza kody e-mailem (`users.2fa.disableEmail`); zawsze żąda drugiego składnika.
+  Future<void> disableEmailTwoFactor({TwoFactorCode? twoFactor});
+
+  /// Strona katalogu (`directory`). `count` przycinany do 1…100. Bez uprawnień do rodzaju
+  /// (np. `view-outside-room` dla użytkowników) serwer odpowiada 400 bez kodu.
+  Future<DirectoryPage> directory(
+    DirectoryType type, {
+    String text = '',
+    DirectorySort sort = DirectorySort.byName,
+    int offset = 0,
+    int count = 25,
+  });
+
+  /// Zaproszenie do pokoju (`findOrCreateInvite`): istniejące o tych samych ustawieniach albo
+  /// nowe. [days] z [inviteDays], [maxUses] z [inviteMaxUses]. Bez uprawnienia
+  /// `create-invite-links`: [RcForbiddenException].
+  Future<Invite> createInvite(String rid, {int days = 1, int maxUses = 0});
+
+  /// Dołącza do pokoju z zaproszenia (`useInviteToken`); powtórzenie jest bezpieczne.
+  Future<InviteRoom> useInvite(String token);
 }

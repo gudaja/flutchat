@@ -165,6 +165,55 @@ class DioServerApi implements RcServerApi {
     );
   }
 
+  // --- Dostęp do konta (zadanie f5-profil) ------------------------------------------------
+
+  @override
+  Future<PasswordPolicy> passwordPolicy(Uri baseUrl) async {
+    final uri = apiUri(baseUrl, 'pw.getPolicy');
+    final json = await _http.call('GET', uri, retry: true);
+    return parseResponse(
+      'GET ${uri.path}',
+      () => PasswordPolicy.fromJson(json),
+    );
+  }
+
+  /// Bez czekania po 429: limit rejestracji to zwykle jedna na minutę, więc błąd z czasem
+  /// oczekiwania trafia do użytkownika.
+  @override
+  Future<RegisteredUser> register(
+    Uri baseUrl,
+    RegistrationRequest request,
+  ) async {
+    final uri = apiUri(baseUrl, 'users.register');
+    final json = await _http.call('POST', uri, body: request.toJson());
+    return parseResponse(
+      'POST ${uri.path}',
+      () => RegisteredUser.fromJson(json['user']! as Json),
+    );
+  }
+
+  /// Serwer sam zamienia adres na małe litery.
+  @override
+  Future<void> forgotPassword(Uri baseUrl, String email) async {
+    await _http.call(
+      'POST',
+      apiUri(baseUrl, 'users.forgotPassword'),
+      body: {'email': email.trim()},
+    );
+  }
+
+  @override
+  Future<bool> validateInviteToken(Uri baseUrl, String token) async {
+    final uri = apiUri(baseUrl, 'validateInviteToken');
+    final json = await _http.call(
+      'POST',
+      uri,
+      body: {'token': token},
+      retry: true,
+    );
+    return parseResponse('POST ${uri.path}', () => json['valid'] == true);
+  }
+
   /// Zamyka klienta HTTP.
   void close() => _http.close();
 }
