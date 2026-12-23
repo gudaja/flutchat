@@ -237,6 +237,40 @@ void main() {
     expect(await decryptedText(device, after), 'po rotacji');
   });
 
+  test('rotacja: pokój z nowym kluczem przed subskrypcją nie przyjmuje starego E2EKey jako nowego', () async {
+    final (alice, _) = await readyClient(server, 'alice');
+    final (bob, _) = await readyClient(server, 'bob');
+    final (carol, _) = await readyClient(server, 'carol');
+    server.createRoom('r1', ['alice', 'bob', 'carol']);
+    final clients = {'alice': alice, 'bob': bob, 'carol': carol};
+    await syncAll(server, clients);
+    final oldKey = server.rooms['r1']!.e2eKeyId!;
+    expect(bob.roomKeyId('r1'), oldKey);
+
+    // Carol wychodzi, Alicja rotuje klucz, żeby Carol nie czytała nowych wiadomości.
+    server.removeMember('r1', 'carol');
+    await alice.resetRoomKey('r1');
+    final newKey = server.rooms['r1']!.e2eKeyId!;
+
+    // Bob dostaje najpierw zdarzenie pokoju (nowe e2eKeyId), a zmiana subskrypcji
+    // (usunięty E2EKey) jeszcze nie doszła: w pamięci ma stary E2EKey.
+    bob.updateRoom(E2eRoomInfo.fromRoomJson(server.rooms['r1']!.toJson())!);
+    await bob.idle();
+    expect(bob.roomKeyId('r1'), newKey);
+    expect(bob.roomState('r1'), isNot(E2eRoomState.ready));
+    expect(
+      await bob.prepareText('r1', 'nie starym kluczem'),
+      isA<E2eSendBlocked>(),
+    );
+
+    // Po dojściu subskrypcji i rozdaniu klucza Bob szyfruje nowym kluczem.
+    await syncAll(server, {'alice': alice, 'bob': bob});
+    expect(bob.roomState('r1'), E2eRoomState.ready);
+    final late = await send(bob, 'r1', 'po rotacji');
+    expect(await decryptedText(alice, late), 'po rotacji');
+    expect(await carol.decryptMessage(late), isA<E2eUndecryptable>());
+  });
+
   test('rotacja bez uprawnienia: błąd, klucz bez zmian', () async {
     final (alice, _) = await readyClient(server, 'alice');
     server.createRoom('r1', ['alice']);

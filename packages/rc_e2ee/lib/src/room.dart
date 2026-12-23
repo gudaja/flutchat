@@ -188,8 +188,11 @@ final class E2eRoomSession {
     }
   }
 
-  /// Importuje klucz pokoju z `PrefixedBase64` (`importGroupKey`). [expectedKeyId] odrzuca
-  /// klucz o innym id (nieaktualny klucz zaproponowany przez kogoś po resecie).
+  /// Importuje klucz pokoju z `PrefixedBase64` (`importGroupKey`). Klucz o id (prefiksie)
+  /// innym niż oczekiwane jest odrzucany: [expectedKeyId], a bez niego bieżące id sesji albo
+  /// `e2eKeyId` pokoju. Inaczej nieaktualny `E2EKey` (np. subskrypcja sprzed rotacji, która
+  /// doszła po zdarzeniu pokoju) zostałby przyjęty pod nowym id i nowe wiadomości szły
+  /// starym kluczem, który zna wyrzucony członek.
   Future<bool> importGroupKey(String groupKey, {String? expectedKeyId}) async {
     final keys = _host.userKeys;
     if (keys == null) return false;
@@ -200,7 +203,9 @@ final class E2eRoomSession {
       return false;
     }
     if (_key != null && keyId == kid) return true;
-    if (expectedKeyId != null && kid.isNotEmpty && kid != expectedKeyId) {
+    final expected = expectedKeyId ?? keyId ?? _host.roomInfo(rid)?.e2eKeyId;
+    if (expected != null && kid.isNotEmpty && kid != expected) {
+      _host.log('importGroupKey: klucz o innym id niż pokoju');
       return false;
     }
     try {
