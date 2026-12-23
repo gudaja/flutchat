@@ -120,6 +120,7 @@ class _RoomScreenState extends State<_RoomScreen> {
   bool _dragging = false;
 
   final _panelScope = FocusScopeNode(debugLabel: 'Panel boczny pokoju');
+  final _pageFocus = FocusNode(debugLabel: 'Ekran pokoju');
 
   /// Panel na ekranie (id i parametr); jego zmiana przenosi fokus.
   String? _shownPanel;
@@ -160,11 +161,14 @@ class _RoomScreenState extends State<_RoomScreen> {
       // Bez ustawień zostają domyślne.
       onError: (Object _) {},
     );
+    FocusManager.instance.addListener(_onFocusChange);
   }
 
   @override
   void dispose() {
+    FocusManager.instance.removeListener(_onFocusChange);
     unawaited(_settingsChanges.cancel());
+    _pageFocus.dispose();
     _panelScope.dispose();
     _close();
     super.dispose();
@@ -249,6 +253,23 @@ class _RoomScreenState extends State<_RoomScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && !_panelScope.hasFocus) _composerControl.focus();
     });
+  }
+
+  /// Klik myszą poza polem zdejmuje z niego fokus, a przycisk, który otworzył menu albo
+  /// okno, często już znika. Fokus bez miejsca na ekranie pokoju wraca więc do pola, żeby
+  /// pisanie po zamknięciu okna nie przepadało (na dotyku bez klawiatury ekranowej).
+  void _onFocusChange() {
+    if (!_isFocusLost()) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _isFocusLost() && !RcMetrics.of(context).isTouch) {
+        _composerControl.focus();
+      }
+    });
+  }
+
+  bool _isFocusLost() {
+    final focus = FocusManager.instance.primaryFocus;
+    return focus is FocusScopeNode && _pageFocus.ancestors.contains(focus);
   }
 
   void _back() => context.go(Routes.rooms);
@@ -488,6 +509,7 @@ class _RoomScreenState extends State<_RoomScreen> {
             const SingleActivator(LogicalKeyboardKey.escape): _back,
         },
         child: Focus(
+          focusNode: _pageFocus,
           autofocus: !wide,
           onKeyEvent: (_, _) {
             _lastPointer = null;

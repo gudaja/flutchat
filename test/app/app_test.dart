@@ -2,6 +2,7 @@ import 'package:flutchat/src/app/app.dart';
 import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/directory/new_chat_dialog.dart';
 import 'package:flutchat/src/storage/settings_store.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -531,6 +532,34 @@ void main() {
 
     expect(find.byType(NewChatDialog), findsOneWidget);
   });
+
+  testWidgets(
+    'po zamknięciu „Nowej rozmowy” otwartej myszą fokus wraca do pola',
+    (tester) async {
+      store = MemorySessionStore([testSession()]);
+      await pumpApp(tester, size: wide, initialLocation: Routes.room('r2'));
+      final composer = find.descendant(
+        of: find.byType(RcComposer),
+        matching: find.byType(EditableText),
+      );
+      bool composerFocused() =>
+          tester.widget<EditableText>(composer).focusNode.hasFocus;
+      expect(composerFocused(), isTrue);
+
+      await tester.tap(
+        find.bySemanticsLabel('Nowa rozmowa'),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(NewChatDialog), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(NewChatDialog), findsNothing);
+      expect(composerFocused(), isTrue);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.linux),
+  );
 
   testWidgets('odrzucony token: logowanie na tym samym serwerze', (
     tester,

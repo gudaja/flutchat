@@ -841,6 +841,33 @@ void main() {
       );
     });
 
+    testWidgets('po akcji z „Więcej” wybranej myszą fokus wraca do pola', (
+      tester,
+    ) async {
+      await pump(tester);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      await mouse.addPointer(location: tester.getCenter(tile('Wiadomość 1')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(RcMessageHoverToolbar),
+          matching: find.byIcon(RcIcons.kebab),
+        ),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.text('Dodaj gwiazdkę').last,
+        kind: PointerDeviceKind.mouse,
+      );
+      await mouse.moveTo(tester.getCenter(find.byType(RcRoomHeader)));
+      await tester.pumpAndSettle();
+      expect(deps.operations.calls, ['star m1 true']);
+      final field = tester.widget<EditableText>(find.byType(EditableText));
+      expect(field.focusNode.hasFocus, isTrue);
+    });
+
     testWidgets('nieprzeczytane od tej zamyka pokój', (tester) async {
       await pump(tester);
       await openMenu(tester, 'Wiadomość 2');
