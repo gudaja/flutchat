@@ -207,10 +207,9 @@ void main() {
       '100 kB złośliwego tekstu w limicie domyślnym: od razu zwykły tekst',
       () {
         for (final MapEntry(:key, :value) in malicious.entries) {
-          final watch = Stopwatch()..start();
-          final md = markdownToMd(value);
-          expect(md, isNotEmpty, reason: key);
-          expect(watch.elapsedMilliseconds, lessThan(500), reason: key);
+          final result = parseMarkdownDetailed(value);
+          expect(result.md, isNotEmpty, reason: key);
+          expect(result.steps, 0, reason: key);
         }
       },
     );
@@ -236,20 +235,15 @@ void main() {
       }
     });
 
-    test('10 000 znaków najgorszego przypadku mieści się w sekundzie', () {
-      const limit = Duration(seconds: 1);
+    test('10 000 znaków najgorszego przypadku: praca ograniczona budżetem', () {
       for (final text in ['[] [' * 2500, '[*' * 5000, '*a' * 5000]) {
-        // Najlepszy z kilku pomiarów: pierwszy obejmuje kompilację JIT, a pojedynczy trafia
-        // na procesy testów idące obok.
-        var best = const Duration(days: 1);
-        for (var i = 0; i < 5 && best >= limit; i++) {
-          final watch = Stopwatch()..start();
-          final result = parseMarkdownDetailed(text);
-          final elapsed = watch.elapsed;
-          expect(result.exhausted, isTrue);
-          if (elapsed < best) best = elapsed;
-        }
-        expect(best, lessThan(limit));
+        final watch = Stopwatch()..start();
+        final result = parseMarkdownDetailed(text);
+        expect(result.exhausted, isTrue);
+        // Budżet to ułamek sekundy pracy. Pilnujemy kroków, a nie zegara: czas na zajętym
+        // komputerze mówi o innych procesach. Podniesienie budżetu trzeba zmierzyć od nowa.
+        expect(result.steps, lessThanOrEqualTo(5200000));
+        expect(watch.elapsed, lessThan(const Duration(seconds: 60)));
       }
     });
 

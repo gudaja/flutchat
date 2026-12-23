@@ -107,7 +107,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 ### Konto i serwery
 
 - [ ] **KS-06** Wiele serwerów naraz (przełącznik, osobne sockety i tokeny, wspólny badge) _(M; po: F-02)_
-- [ ] **KS-08** Reset hasła _(S; po: KS-01)_
+- [x] **KS-08** Reset hasła _(S; po: KS-01)_
 
 ### Lista pokoi
 
@@ -296,7 +296,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 ### Konto i serwery
 
 - [ ] **KS-10** OAuth / SAML / CAS (webview + `credentialToken`) _(L; po: KS-02)_
-- [ ] **KS-11** Ustawienie username po OAuth _(S; po: KS-10)_
+- [x] **KS-11** Ustawienie username po OAuth _(S; po: KS-10)_
 - [ ] **KS-13** Certyfikaty: self-signed / klienta (mTLS) _(M; po: F-01)_
 - [ ] **KS-16** Usunięcie własnego konta _(S)_
 
@@ -359,6 +359,15 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 - [ ] **SYS-05** Udostępnianie z innych aplikacji (Android intent, iOS share extension) _(L; po: MED-01)_
 - [ ] **SYS-08** Sprawdzanie pisowni _(M)_
 - [ ] **SYS-10** Autostart, minimalizacja do zasobnika przy zamknięciu _(S; po: SYS-01)_
+
+## Do naprawy (znalezione w przeglądach)
+
+- [ ] **NAP-01** Pobieranie zmian: strona, na której wszystkie wiadomości mają ten sam `_updatedAt`, nie przesuwa kursora (`rc_rest`, `updatedMessages`) _(M)_
+- [ ] **NAP-02** E2EE: zamknięcie konta w trakcie nieudanego startu szyfrowania rzuca `Bad state` (`rc_e2ee`, `client.dart`) _(S)_
+- [ ] **NAP-03** Okno logowania zewnętrznego: strona dostawcy może podsunąć token innego konta; sprawdzić, czy konto ma wybraną usługę _(S; po: KS-10)_
+- [ ] **NAP-04** Etykieta i tekst błędu pól własnych z serwera przy rejestracji i w profilu _(S)_
+- [ ] **NAP-05** `RcModal` przy 320 px i tekście 200%: łamanie słów i hosta, ostrzeżenie pod zgięciem _(S)_
+- [ ] **NAP-06** Połączenie na żywo przy opóźnieniu ok. 5 s nie zdąża się zestawić (`rc_realtime`, limit 10 s) _(S)_
 
 ## Etap 5: publikacja jako open source
 
