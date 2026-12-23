@@ -38,7 +38,7 @@ Future<Json> encryptPrivateKey(
 }) async {
   checkE2ePassword(password);
   final saltText = salt ?? 'v2:$userId:${randomUuid()}';
-  final key = await pbkdf2Sha256InBackground(
+  final key = await pbkdf2Sha256(
     latin1Bytes(password),
     latin1Bytes(saltText),
     iterations,
@@ -107,7 +107,7 @@ Future<String> decryptPrivateKey(
 ) async {
   final parsed = _parseStored(stored, userId);
   if (!isLatin1(password)) throw const E2eWrongPasswordException();
-  final key = await pbkdf2Sha256InBackground(
+  final key = await pbkdf2Sha256(
     latin1Bytes(password),
     latin1Bytes(parsed.salt),
     parsed.iterations,

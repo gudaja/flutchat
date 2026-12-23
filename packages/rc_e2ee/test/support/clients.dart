@@ -30,9 +30,12 @@ Future<(E2eClient, String)> readyClient(
   List<String>? log,
   FakeE2eApi? api,
 }) async {
-  final client = fakeClient(server, uid, store: store, log: log, api: api);
+  final events = log ?? <String>[];
+  final client = fakeClient(server, uid, store: store, log: events, api: api);
   await client.start();
-  final password = client.passwordToSave!;
+  final password =
+      client.passwordToSave ??
+      (throw StateError('start: ${client.state.name} $events'));
   await client.confirmPasswordSaved();
   return (client, password);
 }

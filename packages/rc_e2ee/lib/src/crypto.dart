@@ -7,7 +7,6 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:rc_core/rc_core.dart';
-import 'package:rc_e2ee/src/background.dart';
 import 'package:rc_e2ee/src/codec.dart';
 import 'package:rc_e2ee/src/errors.dart';
 import 'package:webcrypto/webcrypto.dart';
@@ -54,17 +53,6 @@ Future<Uint8List> pbkdf2Sha256(
   final key = await Pbkdf2SecretKey.importRawKey(password);
   return key.deriveBits(256, Hash.sha256, salt, iterations);
 });
-
-/// [pbkdf2Sha256] poza wątkiem głównym (100 000 iteracji to dziesiątki milisekund).
-Future<Uint8List> pbkdf2Sha256InBackground(
-  List<int> password,
-  List<int> salt,
-  int iterations,
-) {
-  final p = Uint8List.fromList(password);
-  final s = Uint8List.fromList(salt);
-  return runInBackground(() => pbkdf2Sha256(p, s, iterations));
-}
 
 Future<Uint8List> sha256(List<int> data) =>
     guardCrypto('sha256', () => Hash.sha256.digestBytes(data));
@@ -216,9 +204,11 @@ final class RoomKey {
 final class UserKeyPair {
   UserKeyPair._(this.publicKey, this._privateJwk, this._private);
 
-  /// Nowa para RSA 2048, e = 65537, SHA-256 (`Rsa.generate`), liczona poza wątkiem głównym.
+  /// Nowa para RSA 2048, e = 65537, SHA-256 (`Rsa.generate`). Jednorazowa operacja (zwykle
+  /// poniżej 0,2 s natywnie). Celowo bez `Isolate.run`: przy wielu izolatach naraz BoringSSL
+  /// przez `webcrypto` zgłaszał w testach sporadyczne błędy generowania.
   static Future<UserKeyPair> generate() async {
-    final jwks = await runInBackground(_generateJwks);
+    final jwks = await _generateJwks();
     return load(publicKey: jwks.$1, privateKey: jwks.$2);
   }
 

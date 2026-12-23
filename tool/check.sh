@@ -163,6 +163,11 @@ do_test() {
   local rc
   if is_flutter_pkg .; then
     "$FLUTTER" test --no-pub "${args[@]}"
+  elif command -v flock >/dev/null; then
+    # Testy dartowe pakietów workspace dzielą plik .dart_tool/native_assets.yaml (mapowanie
+    # bibliotek z hooków, np. sqlite3 w rc_data i boring w rc_e2ee). Równoległe `dart test`
+    # nadpisują go sobie nawzajem, więc idą po kolei (czas kroku obejmuje czekanie).
+    flock "$logdir/dart-test.lock" "$DART" test "${args[@]}"
   else
     "$DART" test "${args[@]}"
   fi
