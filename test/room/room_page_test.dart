@@ -243,6 +243,25 @@ void main() {
       expect(find.byType(RcSystemMessageTile), findsOneWidget);
     });
 
+    testWidgets('utworzenie dyskusji: nazwa i kafelek z wejściem', (
+      tester,
+    ) async {
+      deps = RoomPageDeps(
+        messages: [
+          message(
+            'd',
+            text: 'plan wydania',
+            systemType: 'discussion-created',
+          ).copyWith(discussionId: 'dysk', discussionCount: 2),
+        ],
+      );
+      await pump(tester);
+      expect(find.byType(RcSystemMessageTile), findsNothing);
+      expect(tile('plan wydania'), findsOneWidget);
+      expect(find.text('Zobacz dyskusję'), findsOneWidget);
+      expect(find.textContaining('2 wiadomości'), findsOneWidget);
+    });
+
     testWidgets('czekająca na sieć: zegar z opisem, bez ponowienia', (
       tester,
     ) async {
