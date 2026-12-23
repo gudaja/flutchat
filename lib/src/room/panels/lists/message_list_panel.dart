@@ -38,7 +38,7 @@ void goToMessage(
 typedef ListMessageAction = ({IconData icon, String label, VoidCallback run});
 
 /// Wiadomość na liście panelu (szukanie, przypięte, gwiazdki, wzmianki): jak na osi, z akcją
-/// „Przejdź do wiadomości” (także dotknięciem) i [actions]. [highlight] wyróżnia szukany tekst.
+/// „Przejdź do wiadomości” (na pasku i w menu, jak w oryginale) i [actions]. [highlight] wyróżnia szukany tekst.
 class ListMessageTile extends StatelessWidget {
   const ListMessageTile({
     required this.message,
@@ -115,48 +115,45 @@ class ListMessageTile extends StatelessWidget {
       (icon: RcIcons.jumpToMessage, label: l10n.messageListJumpTo, run: onJump),
       ...actions,
     ];
-    return GestureDetector(
-      onTap: onJump,
-      child: RcMessageTile(
-        avatar: RcAvatar(
-          name: username ?? name,
-          size: m.messageAvatar,
-          image: username == null
-              ? null
-              : account.media.userAvatar(
-                  username,
-                  size: m.messageAvatar,
-                  devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
-                ),
-        ),
-        name: name,
-        time: time,
-        pinnedLabel: message.pinned ? l10n.messageTilePinned : null,
-        starredLabel: message.starred.any((user) => user.id == scope.myId)
-            ? l10n.messageTileStarred
-            : null,
-        body: parts.body,
-        attachments: parts.attachments,
-        linkPreview: parts.linkPreview,
-        reactions: parts.reactions,
-        thread: parts.thread,
-        actions: [
-          for (final action in all)
-            RcMessageAction(
-              icon: action.icon,
-              label: action.label,
-              onPressed: action.run,
-            ),
-        ],
-        menuLabel: l10n.messageTileMore,
-        onMenu: (anchor, kind) => unawaited(_menu(context, all, anchor, kind)),
-        semanticLabel: messageSemanticsLabel(
-          l10n,
-          message,
-          useRealName: scope.useRealName,
-          toLocal: scope.toLocal,
-          formats: scope.formats,
-        ),
+    return RcMessageTile(
+      avatar: RcAvatar(
+        name: username ?? name,
+        size: m.messageAvatar,
+        image: username == null
+            ? null
+            : account.media.userAvatar(
+                username,
+                size: m.messageAvatar,
+                devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+              ),
+      ),
+      name: name,
+      time: time,
+      pinnedLabel: message.pinned ? l10n.messageTilePinned : null,
+      starredLabel: message.starred.any((user) => user.id == scope.myId)
+          ? l10n.messageTileStarred
+          : null,
+      body: parts.body,
+      attachments: parts.attachments,
+      linkPreview: parts.linkPreview,
+      reactions: parts.reactions,
+      thread: parts.thread,
+      actions: [
+        for (final action in all)
+          RcMessageAction(
+            icon: action.icon,
+            label: action.label,
+            onPressed: action.run,
+          ),
+      ],
+      menuLabel: l10n.messageTileMore,
+      onMenu: (anchor, kind) => unawaited(_menu(context, all, anchor, kind)),
+      semanticLabel: messageSemanticsLabel(
+        l10n,
+        message,
+        useRealName: scope.useRealName,
+        toLocal: scope.toLocal,
+        formats: scope.formats,
       ),
     );
   }

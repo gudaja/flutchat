@@ -238,6 +238,8 @@ void main() {
       final marked = theme.colors.statusBackgroundWarning;
       expect(_span(tester, 'KOT').style!.backgroundColor, marked);
       expect(_span(tester, 'kot').style!.backgroundColor, marked);
+      // Jasne tło we wszystkich motywach: tekst ciemny, czytelny także w ciemnym.
+      expect(_span(tester, 'KOT').style!.color, theme.colors.fontPureBlack);
       expect(_span(tester, 'Ala ma ').style!.backgroundColor, isNull);
       // Kropka w szukanym tekście to zwykły znak, nie dowolny.
       await _pump(

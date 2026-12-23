@@ -157,6 +157,7 @@ class _RecipientPickerState extends State<RecipientPicker> {
           RcTapTarget(
             onTap: () => _add(suggestion),
             semanticLabel: suggestion.label,
+            excludeVisualSemantics: true,
             builder: (context, state) => Container(
               color: state.hovered || state.focused || state.pressed
                   ? c.surfaceHover

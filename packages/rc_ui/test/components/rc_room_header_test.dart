@@ -50,39 +50,40 @@ Widget _app(
 );
 
 void main() {
-  testWidgets('pokój nadrzędny: między nazwą a tematem, długi bez przepełnienia', (
-    tester,
-  ) async {
-    useFixedView(tester);
-    var opened = 0;
-    final header = RcRoomHeader(
-      title: 'dyskusja',
-      icon: RcIcons.discussion,
-      topic: 'Temat',
-      parent: RcTag(label: 'kanał-nadrzędny', onPressed: () => opened++),
-    );
-    await tester.pumpWidget(_app(header));
-    final title = tester.getRect(find.text('dyskusja'));
-    final parent = tester.getRect(find.byType(RcTag));
-    final topic = tester.getRect(find.text('Temat'));
-    expect(parent.left, greaterThan(title.right));
-    expect(topic.left, greaterThan(parent.right));
-    await tester.tap(find.byType(RcTag));
-    expect(opened, 1);
-    await tester.pumpWidget(
-      _app(
-        RcRoomHeader(
-          title: 'dyskusja o bardzo długiej nazwie',
-          parent: RcTag(
-            label: 'kanał nadrzędny o jeszcze dłuższej nazwie niż dyskusja',
-            onPressed: () {},
+  testWidgets(
+    'pokój nadrzędny: między nazwą a tematem, długi bez przepełnienia',
+    (tester) async {
+      useFixedView(tester);
+      var opened = 0;
+      final header = RcRoomHeader(
+        title: 'dyskusja',
+        icon: RcIcons.discussion,
+        topic: 'Temat',
+        parent: RcTag(label: 'kanał-nadrzędny', onPressed: () => opened++),
+      );
+      await tester.pumpWidget(_app(header));
+      final title = tester.getRect(find.text('dyskusja'));
+      final parent = tester.getRect(find.byType(RcTag));
+      final topic = tester.getRect(find.text('Temat'));
+      expect(parent.left, greaterThan(title.right));
+      expect(topic.left, greaterThan(parent.right));
+      await tester.tap(find.byType(RcTag));
+      expect(opened, 1);
+      await tester.pumpWidget(
+        _app(
+          RcRoomHeader(
+            title: 'dyskusja o bardzo długiej nazwie',
+            parent: RcTag(
+              label: 'kanał nadrzędny o jeszcze dłuższej nazwie niż dyskusja',
+              onPressed: () {},
+            ),
           ),
+          width: 240,
         ),
-        width: 240,
-      ),
-    );
-    expect(tester.takeException(), isNull);
-  });
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('wys. 44 z linią 1 u dołu, odstęp 24, awatar 28', (tester) async {
     useFixedView(tester);

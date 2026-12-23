@@ -429,7 +429,12 @@ class _ThreadTimelineState extends State<_ThreadTimeline> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (parent != null) _entry(MessageItem(parent), key: 'rodzic'),
+                // Bez podsumowania wątku pod wiadomością początkową: wątek jest otwarty.
+                if (parent != null)
+                  _entry(
+                    MessageItem(parent.copyWith(threadCount: 0)),
+                    key: 'rodzic',
+                  ),
                 if (state.history == HistoryStatus.loading)
                   Padding(
                     padding: EdgeInsets.all(m.spacing(12)),
@@ -461,8 +466,17 @@ class _ThreadTimelineState extends State<_ThreadTimeline> {
         ],
       ),
     );
-    return BlocListener<JumpCubit, JumpState>(
-      listener: (_, jump) => _onJump(jump),
+    return MultiBlocListener(
+      listeners: [
+        BlocListener<JumpCubit, JumpState>(
+          listener: (_, jump) => _onJump(jump),
+        ),
+        // Cel skoku mógł przyjść przed odpowiedziami wątku.
+        BlocListener<ThreadCubit, ThreadState>(
+          listenWhen: (previous, current) => previous.items != current.items,
+          listener: (context, _) => _onJump(context.read<JumpCubit>().state),
+        ),
+      ],
       child: TileStates(
         busy: state.busy,
         editingId: editingId,

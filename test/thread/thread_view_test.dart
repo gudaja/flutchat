@@ -1,0 +1,311 @@
+import 'package:flutchat/src/app/routes.dart';
+import 'package:flutchat/src/room/panels/room_panels.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:rc_core/rc_core.dart';
+import 'package:rc_ui/rc_ui.dart';
+
+import '../helpers/thread_fakes.dart';
+import '../room/fakes.dart';
+import '../room/room_page_harness.dart';
+
+const _wide = Size(1100, 700);
+
+void main() {
+  late RoomPageDeps deps;
+  late ThreadMessageRepository messages;
+  late GoRouter router;
+
+  final parent = message(
+    'p1',
+    text: 'Początek wątku',
+  ).copyWith(threadCount: 2, threadParticipants: ['uBob456']);
+  final replies = [
+    message('t1', threadId: 'p1', text: 'Pierwsza odpowiedź', after: _minute),
+    message(
+      't2',
+      author: me,
+      threadId: 'p1',
+      text: 'Druga odpowiedź',
+      after: _minute * 2,
+    ),
+  ];
+
+  setUp(() {
+    messages = ThreadMessageRepository();
+    deps = RoomPageDeps(messages: [parent], repository: messages);
+    deps.threadData.snapshot = ThreadSnapshot(
+      parent: parent,
+      replies: replies,
+      hasOlder: false,
+      loaded: true,
+    );
+  });
+
+  Future<void> pump(
+    WidgetTester tester, {
+    Size size = _wide,
+    double textScale = 1,
+    String? location,
+  }) async {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = size;
+    tester.platformDispatcher.textScaleFactorTestValue = textScale;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await deps.start();
+    await tester.pumpWidget(
+      roomApp(
+        deps,
+        location: location ?? Routes.roomPanel('r1', RoomPanelIds.thread, 'p1'),
+        panels: roomPanels,
+        router: (value) => router = value,
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  final bar = find.byType(RcContextualBar);
+  Finder inBar(Finder finder) => find.descendant(of: bar, matching: finder);
+  final threadField = find.descendant(
+    of: find.descendant(of: bar, matching: find.byType(RcComposer)),
+    matching: find.byType(TextField),
+  );
+  final roomField = find.descendant(
+    of: find.byType(RcComposer).first,
+    matching: find.byType(TextField),
+  );
+
+  testWidgets('wiadomość początkowa, odpowiedzi i tytuł z jej treści', (
+    tester,
+  ) async {
+    await pump(tester);
+    expect(inBar(find.text('Początek wątku')), findsWidgets);
+    expect(inBar(find.text('Pierwsza odpowiedź')), findsOneWidget);
+    expect(inBar(find.text('Druga odpowiedź')), findsOneWidget);
+    expect(deps.threadData.calls, contains('open r1 p1'));
+    // Pod wiadomością początkową nie ma podsumowania wątku.
+    expect(inBar(find.text('Zobacz wątek')), findsNothing);
+    // Pole wątku obok pola pokoju.
+    expect(find.byType(RcComposer), findsNWidgets(2));
+  });
+
+  testWidgets('odpowiedź na żywo', (tester) async {
+    await pump(tester);
+    deps.threadData.setSnapshot(
+      ThreadSnapshot(
+        parent: parent,
+        replies: [
+          ...replies,
+          message('t3', threadId: 'p1', text: 'Nowa', after: _minute * 3),
+        ],
+        hasOlder: false,
+        loaded: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(inBar(find.text('Nowa')), findsOneWidget);
+  });
+
+  testWidgets('wysyłka do wątku, „Wyślij też na kanał” po wysyłce gaśnie', (
+    tester,
+  ) async {
+    await pump(tester);
+    await tester.tap(inBar(find.text('Wyślij też na kanał')));
+    await tester.pump();
+    await tester.enterText(threadField, 'w wątku');
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(messages.sent.single, (
+      rid: 'r1',
+      text: 'w wątku',
+      threadId: 'p1',
+      tshow: true,
+    ));
+    expect(
+      tester.widget<RcCheckbox>(inBar(find.byType(RcCheckbox))).value,
+      isFalse,
+    );
+
+    await tester.enterText(threadField, 'tylko w wątku');
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(messages.sent.last.tshow, isFalse);
+  });
+
+  testWidgets('osobny szkic: pole wątku nie zmienia pola pokoju', (
+    tester,
+  ) async {
+    await pump(tester);
+    await tester.enterText(threadField, 'szkic wątku');
+    await tester.pump();
+    expect(tester.widget<TextField>(roomField).controller!.text, isEmpty);
+    await tester.enterText(roomField, 'szkic pokoju');
+    await tester.pump();
+    expect(
+      tester.widget<TextField>(threadField).controller!.text,
+      'szkic wątku',
+    );
+
+    // Po zamknięciu i otwarciu panelu szkic wątku wraca.
+    router.go(Routes.room('r1'));
+    await tester.pumpAndSettle();
+    router.go(Routes.roomPanel('r1', RoomPanelIds.thread, 'p1'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(threadField).controller!.text,
+      'szkic wątku',
+    );
+  });
+
+  testWidgets('obserwowanie: dzwonek przełącza', (tester) async {
+    await pump(tester);
+    final follow = inBar(find.bySemanticsLabel('Obserwuj wątek'));
+    expect(follow, findsOneWidget);
+    await tester.tap(follow);
+    await tester.pumpAndSettle();
+    expect(deps.threadData.calls, contains('follow p1 true'));
+  });
+
+  testWidgets('nieprzeczytany wątek na dole: oznaczenie jako przeczytany', (
+    tester,
+  ) async {
+    deps = RoomPageDeps(
+      rooms: [
+        roomEntry().copyWith(
+          subscription: roomEntry().subscription.copyWith(
+            unreadThreads: ['p1'],
+          ),
+        ),
+      ],
+      messages: [parent],
+      repository: messages,
+    );
+    deps.threadData.snapshot = ThreadSnapshot(
+      parent: parent,
+      replies: replies,
+      hasOlder: false,
+      loaded: true,
+    );
+    await pump(tester);
+    deps.clock.advance(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(deps.threadData.calls, contains('read p1'));
+  });
+
+  testWidgets('wstecz: lista wątków', (tester) async {
+    await pump(tester);
+    await tester.tap(find.bySemanticsLabel('Wstecz'));
+    await tester.pump();
+    expect(
+      router.routerDelegate.currentConfiguration.uri.path,
+      '/pokoj/r1/watki',
+    );
+  });
+
+  testWidgets('skok do odpowiedzi, która przychodzi po otwarciu', (
+    tester,
+  ) async {
+    final reply = replies.first;
+    deps.operations.found['t1'] = reply;
+    deps.threadData.snapshot = ThreadSnapshot(
+      parent: parent,
+      replies: const [],
+      hasOlder: false,
+      loaded: false,
+    );
+    await tester.runAsync(() async {});
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = _wide;
+    addTearDown(tester.view.reset);
+    await deps.start();
+    await tester.pumpWidget(
+      roomApp(
+        deps,
+        location: Routes.withMessage(
+          Routes.roomPanel('r1', RoomPanelIds.thread, 'p1'),
+          't1',
+        ),
+        panels: roomPanels,
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    deps.threadData.setSnapshot(
+      ThreadSnapshot(
+        parent: parent,
+        replies: replies,
+        hasOlder: false,
+        loaded: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<RcMessageTile>(
+            find.ancestor(
+              of: find.text('Pierwsza odpowiedź'),
+              matching: find.byType(RcMessageTile),
+            ),
+          )
+          .highlighted,
+      isTrue,
+    );
+  });
+
+  for (final (width, scale) in [(320.0, 1.0), (1100.0, 1.5), (1100.0, 2.0)]) {
+    testWidgets('szerokość $width, tekst ×$scale: bez przepełnień', (
+      tester,
+    ) async {
+      await pump(tester, size: Size(width, 700), textScale: scale);
+      expect(tester.takeException(), isNull);
+      expect(find.text('Pierwsza odpowiedź'), findsOneWidget);
+      expect(threadField, findsOneWidget);
+    });
+  }
+
+  testWidgets('semantyka: pole wiadomości wątku i przełącznik kanału', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    await pump(tester);
+    expect(
+      tester.getSemantics(inBar(find.byType(RcCheckbox))),
+      matchesSemantics(
+        label: 'Wyślij też na kanał',
+        hasCheckedState: true,
+        hasEnabledState: true,
+        isEnabled: true,
+        isFocusable: true,
+        hasTapAction: true,
+        hasFocusAction: true,
+      ),
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('klawiatura: Tab dochodzi do pola wątku, Esc zamyka panel', (
+    tester,
+  ) async {
+    await pump(tester);
+    final field = tester.widget<TextField>(threadField);
+    for (var i = 0; i < 30 && !field.focusNode!.hasFocus; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+    }
+    expect(field.focusNode!.hasFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(router.routerDelegate.currentConfiguration.uri.path, '/pokoj/r1');
+  });
+}
+
+const _minute = Duration(minutes: 1);

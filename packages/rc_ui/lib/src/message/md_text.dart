@@ -272,14 +272,19 @@ final class _Spans {
       _text(text, s.text, recognizer: s.recognizer);
       return;
     }
+    // Tło ostrzeżenia jest jasne we wszystkich motywach, więc tekst zawsze ciemny.
     final marked = s.text.copyWith(
       backgroundColor: ctx.colors.statusBackgroundWarning,
-      color: ctx.colors.statusFontOnWarning,
+      color: ctx.colors.fontPureBlack,
     );
     var start = 0;
     for (final match in pattern.allMatches(text)) {
       if (match.end == match.start) continue;
-      _text(text.substring(start, match.start), s.text, recognizer: s.recognizer);
+      _text(
+        text.substring(start, match.start),
+        s.text,
+        recognizer: s.recognizer,
+      );
       _text(match[0]!, marked, recognizer: s.recognizer);
       start = match.end;
     }

@@ -288,9 +288,10 @@ class JumpCubit extends Cubit<JumpState> {
     final window = _window;
     _window = null;
     if (_messages.isNotEmpty) _setMessages(const []);
-    final closing = _snapshots?.cancel();
+    // Bez czekania na koniec subskrypcji: anulowanie strumienia z `async*` potrafi czekać
+    // bez końca, a okno trzeba zamknąć od razu.
+    unawaited(_snapshots?.cancel());
     _snapshots = null;
-    await closing;
     try {
       await window?.close();
     } on RcException catch (error) {

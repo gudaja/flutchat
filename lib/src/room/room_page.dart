@@ -192,11 +192,16 @@ class _RoomScreenState extends State<_RoomScreen> {
   void _startJump() {
     final id = widget.jumpTo;
     if (id == null) return;
+    _jumpInAddress = id;
     unawaited(_jump.jump(id));
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && widget.jumpTo == id) context.go(_location);
+      if (mounted && _jumpInAddress == id) context.go(_location);
     });
   }
+
+  /// Przejście z adresu, którego `?msg=` jeszcze nie zdjęto; null, gdy skok sam zmienił
+  /// adres (wątek w panelu), bo zdjęcie wróciłoby do poprzedniego.
+  String? _jumpInAddress;
 
   /// Bieżący adres ekranu bez przejścia do wiadomości.
   String get _location => switch (widget.panel) {
@@ -212,6 +217,7 @@ class _RoomScreenState extends State<_RoomScreen> {
         final thread = jump.threadId!;
         if (widget.panel != RoomPanelIds.thread ||
             widget.panelParam != thread) {
+          _jumpInAddress = null;
           _openPanel(RoomPanelIds.thread, param: thread);
         }
       case JumpStatus.notFound:

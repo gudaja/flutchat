@@ -13,6 +13,9 @@ import 'package:rc_core/rc_core.dart';
 import 'package:rc_ui/rc_ui.dart';
 
 import '../helpers/fakes.dart';
+import '../helpers/jump_fakes.dart';
+import '../helpers/room_admin_fakes.dart' show FakeRoomOperations;
+import '../helpers/thread_fakes.dart';
 import 'fakes.dart';
 
 /// Strefa testów: czas jak w UTC, niezależnie od maszyny.
@@ -22,10 +25,44 @@ DateTime utc(DateTime time) => time.toUtc();
 class FailingMessageOperations extends FakeMessageOperations {
   RcException? error;
 
+  /// Wiadomości do odnalezienia (skok do wiadomości) i okno historii do otwarcia.
+  final found = <String, Message>{};
+  FakeMessageWindow? window;
+
+  @override
+  Future<Message?> findMessage(String messageId) async => found[messageId];
+
+  @override
+  Future<MessageWindow> openWindow(String rid, String messageId) async {
+    calls.add('window $rid $messageId');
+    return window ??
+        FakeMessageWindow(
+          rid: rid,
+          targetId: messageId,
+          snapshot: joinedWindow,
+        );
+  }
+
   @override
   Future<void> setPinned(String messageId, {required bool pinned}) async {
     await super.setPinned(messageId, pinned: pinned);
     if (error case final error?) throw error;
+  }
+
+  @override
+  Future<String> createDiscussion({
+    required String parentRid,
+    required String name,
+    String? parentMessageId,
+    String? reply,
+    List<String> users = const [],
+  }) async {
+    calls.add(
+      'discussion $parentRid $name ${parentMessageId ?? '-'} '
+      '${reply ?? ''} ${users.join(',')}',
+    );
+    if (error case final error?) throw error;
+    return 'dyskusja';
   }
 
   @override
@@ -57,8 +94,10 @@ final class RoomPageDeps {
     List<RoomEntry>? rooms,
     List<Message> messages = const [],
     ServerSettings settings = const ServerSettings({}),
+    FakeMessageRepository? repository,
   }) : data = RoomTestAccount(
          rooms: RecordingRoomRepository(),
+         messages: repository,
          settings: settings,
        ) {
     data.rooms.current = rooms ?? [roomEntry()];
@@ -66,6 +105,47 @@ final class RoomPageDeps {
     when(() => api.session).thenReturn(testSession());
     when(() => api.presence(any())).thenAnswer((_) async => presence);
     when(api.permissions).thenAnswer((_) async => permissions);
+    // Listy paneli: domyślnie puste.
+    registerFallbackValue(ThreadFilter.all);
+    const empty = (messages: <Message>[], total: 0);
+    when(
+      () => api.threads(
+        any(),
+        filter: any(named: 'filter'),
+        text: any(named: 'text'),
+        count: any(named: 'count'),
+        offset: any(named: 'offset'),
+      ),
+    ).thenAnswer((_) async => empty);
+    for (final list in [
+      api.pinnedMessages,
+      api.starredMessages,
+      api.mentionedMessages,
+    ]) {
+      when(
+        () => list(
+          any(),
+          count: any(named: 'count'),
+          offset: any(named: 'offset'),
+        ),
+      ).thenAnswer((_) async => empty);
+    }
+    when(
+      () => api.searchMessages(
+        any(),
+        any(),
+        count: any(named: 'count'),
+        offset: any(named: 'offset'),
+      ),
+    ).thenAnswer((_) async => empty);
+    when(
+      () => api.discussions(
+        any(),
+        text: any(named: 'text'),
+        count: any(named: 'count'),
+        offset: any(named: 'offset'),
+      ),
+    ).thenAnswer((_) async => (discussions: <Room>[], total: 0));
   }
 
   final RoomTestAccount data;
@@ -81,6 +161,12 @@ final class RoomPageDeps {
   /// Otwarte rozmowy wątków.
   final threads = <String>[];
 
+  /// Wątki konta (panel wątku).
+  final threadData = FakeThreadRepository();
+
+  /// Operacje na pokojach (pliki pokoju).
+  final roomOperations = FakeRoomOperations();
+
   RecordingRoomRepository get rooms => data.rooms as RecordingRoomRepository;
   Account get account => session.state.account!;
 
@@ -95,6 +181,8 @@ final class RoomPageDeps {
             realtime: realtime,
             data: data,
             operations: operations,
+            threads: threadData,
+            roomOperations: roomOperations,
           ),
     );
     await session.restore();
@@ -107,6 +195,7 @@ final class RoomPageDeps {
     bool threads = false,
     String? panel,
     String? panelParam,
+    String? jumpTo,
     List<RoomPanel>? panels,
   }) => MultiBlocProvider(
     providers: [
@@ -120,6 +209,7 @@ final class RoomPageDeps {
         rid: rid,
         panel: panel,
         panelParam: panelParam,
+        jumpTo: jumpTo,
         panels: panels,
         clock: clock,
         toLocal: utc,
@@ -149,6 +239,7 @@ Widget roomApp(
         threads: threads,
         panel: state.pathParameters['panel'],
         panelParam: state.pathParameters['param'],
+        jumpTo: state.uri.queryParameters[Routes.messageParam],
         panels: panels,
       ),
     );

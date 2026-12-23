@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutchat/src/app/failures.dart';
 import 'package:flutchat/src/app/l10n.dart';
@@ -52,6 +53,12 @@ class _RoomTimelineState extends State<RoomTimeline> {
 
   /// Ostatni obsłużony skok ([JumpState.serial]).
   int _jumpSerial = 0;
+
+  /// Cel skoku, którego oś jeszcze nie ma (np. przed wczytaniem pokoju).
+  String? _pendingCenter;
+
+  /// Najnowsza wiadomość osi w chwili skoku: nowsze od celu nie są „nowymi wiadomościami”.
+  String? _newestAtJump;
   final _scroll = ScrollController();
   late final AppLifecycleListener _lifecycle;
 
@@ -93,6 +100,8 @@ class _RoomTimelineState extends State<RoomTimeline> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _reportVisibility();
+      // Skok mógł dojść, zanim oś powstała (pokój jeszcze się wczytywał).
+      _onJump(_jump.state);
       _checkPosition();
     });
   }
@@ -194,12 +203,17 @@ class _RoomTimelineState extends State<RoomTimeline> {
       _setItems(items);
       if (follow) {
         _anchor = items.firstOrNull?.key;
+        _newestAtJump = null;
       } else if (!_indexes.containsKey(oldAnchor)) {
         _anchor = _nextKnown(previous, oldAnchor) ?? items.firstOrNull?.key;
       }
     });
     if (follow) _jumpToEnd();
     _queueAnnouncement(fresh);
+    if (_pendingCenter case final key? when _indexes.containsKey(key)) {
+      _centerOn(key);
+      return;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkPosition());
   }
 
@@ -244,6 +258,7 @@ class _RoomTimelineState extends State<RoomTimeline> {
       _onItems(jump.items);
     }
     if (!fresh || !arrived) return;
+    _pendingCenter = null;
     if (jump.status == JumpStatus.idle) {
       setState(() => _anchor = _items.firstOrNull?.key);
       _jumpToEnd();
@@ -256,8 +271,15 @@ class _RoomTimelineState extends State<RoomTimeline> {
   /// Cel na środku widoku: kotwica na nim, potem przesunięcie o pół ekranu w stronę
   /// nowszych (w granicach listy).
   void _centerOn(String key) {
-    if (!_indexes.containsKey(key)) return;
-    setState(() => _anchor = key);
+    if (!_indexes.containsKey(key)) {
+      _pendingCenter = key;
+      return;
+    }
+    _pendingCenter = null;
+    setState(() {
+      _anchor = key;
+      _newestAtJump = _items.firstOrNull?.key;
+    });
     void center({required bool again}) {
       if (!mounted || !_scroll.hasClients) return;
       final position = _scroll.position;
@@ -389,7 +411,7 @@ class _RoomTimelineState extends State<RoomTimeline> {
     final unseen = _inWindow
         ? 0
         : items
-              .take(anchor)
+              .take(math.min(anchor, _indexes[_newestAtJump] ?? anchor))
               .whereType<MessageItem>()
               .where((item) => item.message.author.id != _myId)
               .length;
