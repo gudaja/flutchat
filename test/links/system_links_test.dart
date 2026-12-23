@@ -197,22 +197,35 @@ void main() {
       );
       expect(location(), '/pokoj/r1/watek/T1');
 
+      await open(
+        tester,
+        'rocketchat://room?host=chat.example.com&path=channel/general/thread/T9'
+        '&messageId=m2',
+      );
+      expect(location(), '/pokoj/r1/watek/T9?msg=m2');
+
+      // Bez wątku w linku: pokój z `?msg=`; odpowiedź w wątku otworzy ekran pokoju.
+      await open(
+        tester,
+        'rocketchat://room?host=chat.example.com&path=channel/general&messageId=m4',
+      );
+      expect(location(), '/pokoj/r1?msg=m4');
+    });
+
+    testWidgets('wiadomość niedostępna: pokój otwiera się mimo to', (
+      tester,
+    ) async {
+      await pump(tester, store: signedIn());
       final rest = accounts.created.single.api as MockRestApi;
-      when(() => rest.message('m2')).thenAnswer(
-        (_) async => Message(
-          id: 'm2',
-          rid: 'r1',
-          text: 'odpowiedź',
-          threadId: 'T9',
-          ts: DateTime.utc(2026),
-          author: const UserRef(id: 'u', username: 'ola'),
-        ),
+      when(() => rest.message('m3')).thenThrow(
+        const RcForbiddenException('brak dostępu'),
       );
       await open(
         tester,
-        'rocketchat://room?host=chat.example.com&path=channel/general&messageId=m2',
+        'rocketchat://room?host=chat.example.com&path=channel/general&messageId=m3',
       );
-      expect(location(), '/pokoj/r1/watek/T9?msg=m2');
+      // Wątek i brak wiadomości rozpoznaje ekran pokoju po `?msg=` (jak adres web).
+      expect(location(), '/pokoj/r1?msg=m3');
     });
 
     testWidgets('rozmowa bezpośrednia przez serwer', (tester) async {

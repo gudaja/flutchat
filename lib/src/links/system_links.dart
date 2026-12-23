@@ -345,13 +345,10 @@ class _SystemLinksState extends State<SystemLinks> {
         _tell(l10n.linkRoomNotFound);
         return;
       }
-      var thread = link.threadId;
+      // Odpowiedź w wątku, wiadomość usuniętą albo niedostępną rozpoznaje ekran pokoju po
+      // `?msg=` (tak samo jak adres web), więc tu nie pytamy o nią serwera.
+      final thread = link.threadId;
       final messageId = link.messageId;
-      if (thread == null && messageId != null) {
-        // Odpowiedź w wątku otwieramy w panelu wątku.
-        thread = (await account.api.message(messageId))?.threadId;
-        if (!mounted) return;
-      }
       final path = thread == null
           ? Routes.room(rid)
           : Routes.roomPanel(rid, RoomPanelIds.thread, thread);
