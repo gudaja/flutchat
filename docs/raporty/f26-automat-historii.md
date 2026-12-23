@@ -258,9 +258,9 @@ zależy od czasu (czeka 50 ms na ponowienie po 20 ms) i nie włącza archiwum. O
 7. W przeglądarce: włączenie w innej karcie ta karta zobaczy przy najbliższej zmianie
    subskrypcji albo po przeładowaniu. Przeglądarka może sama usunąć dane (ostrzeżenie na
    ekranie było już wcześniej).
-8. Dobowe sprawdzenie jest rozłożone (ARC-08): każdy pokój ma stały odstęp między pół doby a
-   dobą, zależny od jego id. Pokoje pobrane jednego dnia nie wpadają więc razem w jedną rundę,
-   ale każdy jest sprawdzany średnio częściej niż raz na dobę (ok. 1,3 raza).
+8. Dobowe sprawdzenie jest rozłożone (ARC-08): każdy pokój ma stałą porę w dobie, zależną od
+   jego id, i jest sprawdzany raz na dobę po jej minięciu. Pokoje pobrane jednego dnia nie
+   wpadają więc razem w jedną rundę.
 
 ## Czego nie zrobiłem
 
@@ -300,7 +300,8 @@ dodatkowych zapytań (`plain_perf_test` bez zmian).
 - **Powrót do pokoju**: wpis znika, zlecenie wraca jako pobrane (bez pobierania od nowa) i od
   razu idzie do uzgadniania: zmiany i usunięcia od chwili wyjścia trafiają na urządzenie.
 - **Szyfrowanie**: odszyfrowana treść zostaje, nieodszyfrowane wiadomości i klucz pokoju
-  znikają.
+  znikają. Wpis opuszczonego pokoju (a z nim eksport) nie ma kluczy pokoju (`E2EKey`,
+  `E2ESuggestedKey`, `oldRoomKeys`, `suggestedOldRoomKeys`) ani szkiców.
 - **Usuń historię** (`deleteLeftRoom`), wyjście z zaznaczonym „Usuń też historię”, wylogowanie
   i usunięcie zachowanych kasują wpis i wiadomości. Kopie plików z tych pokoi usuwa
   `FileKeeper` (`forgottenRooms`). Eksport i przywracanie przenoszą opuszczone pokoje
@@ -313,8 +314,10 @@ dodatkowych zapytań (`plain_perf_test` bez zmian).
   pokoje.
 - Ekran pokoju: oś z bazy i pasek „Kopia historii na tym urządzeniu. Pokój opuszczono …” w
   miejscu pola pisania. W nagłówku zostają tylko szukanie i wątki. Menu wiadomości ma samo
-  kopiowanie. Bez oznaczania jako przeczytany, obecności, ról, paska połączenia i podglądu
-  „Dołącz”. Powrót do pokoju na otwartym ekranie otwiera zwykły pokój.
+  kopiowanie. Bez oznaczania jako przeczytany, obecności, ról, paska połączenia i
+  obserwowania wątków. Opuszczony kanał publiczny (bez kodu dołączenia) ma na pasku
+  „Dołącz”, bo katalog i odnośniki otwierają ten sam widok. Powrót do pokoju na otwartym
+  ekranie otwiera zwykły pokój.
 - Szukanie: opuszczone pokoje są w wynikach z dopiskiem „(opuszczony)”, w filtrze pokoju i w
   `w:`. Szukanie w panelu opuszczonego pokoju działa tylko na urządzeniu.
 - Okno wyjścia przy włączonym zachowywaniu mówi, że historia zostanie, i ma pole „Usuń też
@@ -324,7 +327,7 @@ dodatkowych zapytań (`plain_perf_test` bez zmian).
 
 - Runda układa zmienione pokoje według terminu utraty (`planDownloads`), jak pierwsze
   pobranie.
-- Pełne sprawdzenie pokoju bez zmian ma stały odstęp między pół doby a dobą, wyliczony z id
+- Pełne sprawdzenie pokoju bez zmian jest raz na dobę, o stałej porze wyliczonej z id
   pokoju.
 - Licznik „pobrane wiadomości” dolicza pierwszą stronę pokoju (wiadomości osi bez
   archiwalnych).
@@ -364,6 +367,19 @@ Próba znalazła błąd: opuszczony kanał pytał serwer o role (`rooms.roles`) 
 powrocie połączenia. Poprawione w `room_page.dart`: role pobierają się dopiero, gdy wiadomo,
 że pokój nie jest opuszczony.
 
+Druga próba (przegląd, osobny serwer jednorazowy i konta `f30r-`) dodatkowo:
+
+| krok | wynik |
+|---|---|
+| wyjście z kanału, kanał z katalogu | widok opuszczonego kanału z „Dołącz”, po dołączeniu zwykły pokój bez powtórzeń |
+| czyszczenie przez serwer (krótki termin tylko na serwerze jednorazowym) przy opuszczonym kanale, potem zaproszenie | 12 wyczyszczonych wiadomości zostaje jako archiwalne, nowa dochodzi, bez powtórzeń |
+| „Usuń historię”, wyjście z „Usuń też historię” | w pliku bazy nie ma treści tych pokoi |
+
+Przegląd poprawił: klucze pokoju i szkice we wpisie opuszczonego pokoju (i w eksporcie),
+brak „Dołącz” (z katalogu otwierał się tylko widok opuszczonego kanału), dzwonek
+obserwowania wątku w opuszczonym pokoju (żądanie do serwera) i pełne sprawdzenie częstsze niż
+raz na dobę.
+
 ### Testy ARC-09 i ARC-08
 
 - `packages/rc_data/test/archive_left_test.dart` (13): wyjście bez żądań do pokoju,
@@ -388,6 +404,6 @@ powrocie połączenia. Poprawione w `room_page.dart`: role pobierają się dopie
 - Skasowanie pokoju już opuszczonego aplikacja rozpoznaje tylko przez `remove` z `rooms.get`.
   Serwer trzyma je w koszu 30 dni. Po dłuższej przerwie historia skasowanego pokoju zostaje
   jak opuszczonego.
-- Z widoku opuszczonego kanału publicznego nie da się od razu dołączyć z powrotem: trzeba
-  wejść do kanału z katalogu.
+- „Dołącz” jest tylko w opuszczonym kanale publicznym bez kodu dołączenia. Do grupy
+  prywatnej albo kanału z kodem wraca się przez zaproszenie.
 
