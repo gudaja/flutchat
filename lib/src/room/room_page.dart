@@ -176,11 +176,12 @@ class _RoomScreenState extends State<_RoomScreen> {
     unawaited(_settingsChanges.cancel());
     _pageFocus.dispose();
     _panelScope.dispose();
-    _close();
+    unawaited(_close());
     super.dispose();
   }
 
   void _open() {
+    _opened = true;
     final account = _account;
     _room = RoomCubit(
       account: account.data,
@@ -214,19 +215,27 @@ class _RoomScreenState extends State<_RoomScreen> {
   }
 
   /// Najpierw pole (kończy „pisze…”), potem pokój, który zamyka pokój w repozytorium.
-  void _close() {
+  /// Czy cubity pokoju są otwarte; zamknięcie w trakcie `_reopen` nie może się
+  /// powtórzyć w `dispose` (repozytorium policzyłoby zamknięcie dwa razy).
+  bool _opened = false;
+
+  Future<void> _close() async {
+    if (!_opened) return;
+    _opened = false;
     final room = _room;
     final composer = _composer;
     unawaited(_failures?.cancel());
     unawaited(_roles.close());
-    unawaited(composer.close().whenComplete(room.close));
+    await composer.close().whenComplete(room.close);
   }
 
-  /// Ponowne otwarcie pokoju po błędzie odczytu.
-  void _reopen() => setState(() {
-    _close();
-    _open();
-  });
+  /// Ponowne otwarcie pokoju po błędzie odczytu albo po dołączeniu z podglądu. Dopiero
+  /// po zamknięciu: repozytorium liczy otwarcia i przy wciąż otwartym pokoju nie
+  /// uzupełniłoby go od nowa (po dołączeniu oś zostałaby bez historii).
+  Future<void> _reopen() async {
+    await _close();
+    if (mounted) setState(_open);
+  }
 
   RoomScopeData _scopeData() {
     final current = _scope;
@@ -598,7 +607,10 @@ class _RoomScreenState extends State<_RoomScreen> {
         // Pokój spoza mojej listy: podgląd z „Dołącz”, potem zwykły widok od nowa.
         return _account.roomOperations == null
             ? _Notice(text: l10n.roomNotFound)
-            : RoomPreview(rid: widget.rid, onJoined: _reopen);
+            : RoomPreview(
+                rid: widget.rid,
+                onJoined: () => unawaited(_reopen()),
+              );
       case RoomStatus.failed:
         return _Notice(
           text: l10n.roomLoadFailed,
@@ -606,7 +618,7 @@ class _RoomScreenState extends State<_RoomScreen> {
           action: RcButton(
             variant: RcButtonVariant.secondary,
             size: RcButtonSize.small,
-            onPressed: _reopen,
+            onPressed: () => unawaited(_reopen()),
             child: Text(l10n.retry),
           ),
         );

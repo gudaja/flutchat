@@ -67,6 +67,26 @@ void main() {
     expect(deps.roomOperations.calls, contains('join pub'));
   });
 
+  testWidgets('po dołączeniu pokój otwiera się od nowa: najpierw zamknięcie', (
+    tester,
+  ) async {
+    await pump(tester);
+    await tester.tap(joinButton());
+    // Anulowanie strumieni `async*` atrap kończy się dopiero w prawdziwym czasie.
+    for (var i = 0; i < 10; i++) {
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump();
+    }
+    // Repozytorium liczy otwarcia: nowe otwarcie przed zamknięciem podglądu nie
+    // uzupełniłoby historii pokoju, do którego właśnie dołączyłem.
+    expect(
+      deps.data.messages.calls.where(
+        (call) => call.startsWith('open') || call.startsWith('close'),
+      ),
+      ['open pub', 'close pub', 'open pub'],
+    );
+  });
+
   testWidgets('pokój z hasłem: złe hasło pokazuje błąd, dobre dołącza', (
     tester,
   ) async {
