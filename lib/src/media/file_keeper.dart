@@ -46,7 +46,8 @@ class FileKeeper {
   /// Przerwa między pobraniami.
   final Duration delay;
 
-  /// Co ile przegląda wiadomości bez powodu (np. pliki, których wcześniej nie było).
+  /// Co ile przegląda wszystkie wiadomości (np. starsze pobrane przez archiwum); zmiana
+  /// w bazie przegląda tylko najnowszą stronę.
   final Duration interval;
   final int pageSize;
 
@@ -57,6 +58,9 @@ class FileKeeper {
   bool _metered = false;
   bool _running = false;
   bool _dirty = true;
+
+  /// Następne przejście obejmuje wszystkie wiadomości, nie tylko najnowszą stronę.
+  bool _full = true;
   Completer<void> _wake = Completer<void>();
   Future<void>? _loop;
   RcCancelToken? _current;
@@ -95,15 +99,20 @@ class FileKeeper {
       );
     }
     if (_changes case final changes?) {
-      _subscriptions.add(changes.listen((_) => _poke(), onError: (_) {}));
+      // Zmiana w bazie to zwykle nowa wiadomość: wystarczy najnowsza strona. Przejście po
+      // wszystkich przy każdej wiadomości obciążałoby aplikację przy dużym archiwum.
+      _subscriptions.add(
+        changes.listen((_) => _poke(full: false), onError: (_) {}),
+      );
     }
     _timer = Timer.periodic(interval, (_) => _poke());
     _loop = _run();
   }
 
-  /// Przegląda wiadomości od nowa (np. po zmianie w bazie).
-  void _poke() {
+  /// Przegląda wiadomości od nowa: wszystkie albo ([full] fałsz) najnowszą stronę.
+  void _poke({bool full = true}) {
     _dirty = true;
+    _full |= full;
     if (!_wake.isCompleted) _wake.complete();
   }
 
@@ -144,15 +153,18 @@ class FileKeeper {
         continue;
       }
       _dirty = false;
+      final full = _full;
+      _full = false;
       _busy = true;
       try {
         await _forgetDeleted();
         await _fitLimit();
-        if (_active && !_metered) await _pass();
+        if (_active && !_metered) await _pass(full: full);
       } on RcException catch (error) {
         debugPrint('Kopie plików: ${error.runtimeType}');
         // Sieć albo baza: kolejna próba po przerwie.
         _dirty = true;
+        _full |= full;
         await _pause(delay * 15);
       } finally {
         _busy = false;
@@ -202,8 +214,9 @@ class FileKeeper {
       .where((f) => !f.ts.isBefore(ts))
       .fold(0, (sum, f) => sum + f.size);
 
-  /// Jedno przejście po wiadomościach z plikami od najnowszej: kopiuje brakujące pliki.
-  Future<void> _pass() async {
+  /// Jedno przejście po wiadomościach z plikami od najnowszej ([full] fałsz: tylko najnowsza
+  /// strona): kopiuje brakujące pliki.
+  Future<void> _pass({required bool full}) async {
     String? next;
     do {
       final page = await _archive.messagesWithFiles(
@@ -227,7 +240,7 @@ class FileKeeper {
         }
       }
       next = page.next;
-    } while (next != null && _running);
+    } while (full && next != null && _running);
   }
 
   /// Ile bajtów może mieć kopia pliku z wiadomości z [ts] (null: bez limitu); zero albo mniej:
@@ -278,6 +291,7 @@ class FileKeeper {
     } on RcCancelledException {
       // Sieć komórkowa, zmiana ustawień albo zamknięcie: plik wróci w kolejnym przejściu.
       _dirty = true;
+      _full = true;
     } on RcApiException catch (error) {
       if (error.statusCode == 404 || error is RcForbiddenException) {
         _skipped.add(key);

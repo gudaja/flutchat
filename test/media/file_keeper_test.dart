@@ -81,13 +81,14 @@ void main() {
     }
   }
 
-  void start({int pageSize = 2}) {
+  void start({int pageSize = 2, Stream<Object?>? changes}) {
     keeper = FileKeeper(
       archive: archive,
       kept: kept,
       network: network,
       urls: _urls,
       metered: metered.stream,
+      changes: changes,
       delay: Duration.zero,
       pageSize: pageSize,
     )..start();
@@ -171,6 +172,24 @@ void main() {
     );
     await settle();
     expect(keptIds(), {'m4'});
+  });
+
+  test('zmiana w bazie przegląda tylko najnowszą stronę, a całość co '
+      'interwał: nowa wiadomość nie odczytuje wszystkich od nowa', () async {
+    final changes = StreamController<Object?>.broadcast();
+    addTearDown(changes.close);
+    serve([for (var day = 5; day >= 1; day--) _message('m$day', day)]);
+    start(changes: changes.stream);
+    await settle();
+    expect(keptIds(), hasLength(5));
+    expect(archive.withFilesPages, 3);
+
+    archive.withFilesPages = 0;
+    serve([_message('m6', 6), ...archive.withFiles]);
+    changes.add(null);
+    await settle();
+    expect(keptIds(), contains('m6'));
+    expect(archive.withFilesPages, 1);
   });
 
   test('w sieci komórkowej czeka, potem kopiuje dalej', () async {

@@ -238,11 +238,15 @@ class FakeArchive implements MessageArchive {
   List<Message> withFiles = [];
   Set<String> missing = {};
 
+  /// Ile stron wiadomości z plikami odczytano.
+  int withFilesPages = 0;
+
   @override
   Future<MessagesPage> messagesWithFiles({
     String? next,
     int limit = 100,
   }) async {
+    withFilesPages++;
     final start = int.tryParse(next ?? '') ?? 0;
     final end = start + limit;
     return MessagesPage(
