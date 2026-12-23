@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutchat/src/room/composer_cubit.dart';
+import 'package:flutchat/src/room/content/image_attachment.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -812,6 +813,45 @@ void main() {
       await pump(tester);
       final field = tester.widget<EditableText>(find.byType(EditableText));
       expect(field.focusNode.hasFocus, isTrue);
+    });
+
+    testWidgets('po zamknięciu podglądu obrazu fokus wraca na obraz', (
+      tester,
+    ) async {
+      deps = RoomPageDeps(
+        messages: [
+          message('img', text: 'zdjęcie').copyWith(
+            attachments: const [
+              Attachment(
+                type: 'file',
+                title: 'a.png',
+                titleLink: '/file-upload/F1/a.png',
+                imageUrl: '/file-upload/F1/a.png',
+                imageType: 'image/png',
+                imageDimensions: ImageDimensions(width: 64, height: 48),
+              ),
+            ],
+          ),
+        ],
+      );
+      await pump(tester);
+      final image = find.bySemanticsLabel('Obraz: a.png');
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: tester.getCenter(image));
+      await mouse.down(tester.getCenter(image));
+      await mouse.up();
+      await tester.pumpAndSettle();
+      expect(find.byType(ImageViewer), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      final target = tester.widget<RcTapTarget>(
+        find.descendant(
+          of: find.byType(AttachmentImageBox),
+          matching: find.byType(RcTapTarget),
+        ),
+      );
+      expect(target.focusNode!.hasPrimaryFocus, isTrue);
     });
 
     testWidgets('dotyk: bez klawiatury na start', (tester) async {
