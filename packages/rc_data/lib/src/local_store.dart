@@ -64,6 +64,14 @@ typedef RoomSyncState = ({
 
 int? _ms(DateTime? date) => date?.millisecondsSinceEpoch;
 
+/// Paczki id do `IN (…)`, w granicy liczby parametrów zapytania SQLite.
+Iterable<List<String>> _chunks(Iterable<String> ids, [int size = 500]) sync* {
+  final list = ids.toList();
+  for (var i = 0; i < list.length; i += size) {
+    yield list.sublist(i, i + size > list.length ? list.length : i + size);
+  }
+}
+
 String _encode(Object value) => jsonEncode(value);
 
 Json _decode(String json) => jsonDecode(json) as Json;
@@ -267,22 +275,43 @@ class LocalStore {
     Iterable<Message> messages, {
     bool fromHistory = false,
   }) => _write((touched) async {
+    final list = messages.toList();
+    if (list.isEmpty) {
+      return;
+    }
+    // Odczyty i zapis całej paczki naraz: w przeglądarce każde zapytanie to osobna wymiana
+    // komunikatów z procesem bazy, więc zapytania na wiadomość opóźniały stronę historii o sekundy.
+    final ids = {for (final m in list) m.id};
+    final tombstoned = <String>{};
+    final stored = <String, MessageRow>{};
+    for (final chunk in _chunks(ids)) {
+      tombstoned.addAll(
+        await (db.selectOnly(db.tombstones)
+              ..addColumns([db.tombstones.id])
+              ..where(db.tombstones.id.isIn(chunk)))
+            .map((row) => row.read(db.tombstones.id)!)
+            .get(),
+      );
+      for (final row in await (db.select(
+        db.messages,
+      )..where((m) => m.id.isIn(chunk))).get()) {
+        stored[row.id] = row;
+      }
+    }
     final boundaries = <String, Bound?>{};
-    for (final message in messages) {
-      final tombstone = await (db.select(
-        db.tombstones,
-      )..where((t) => t.id.equals(message.id))).getSingleOrNull();
-      if (tombstone != null) {
+    final rows = <String, MessageRow>{};
+    for (final message in list) {
+      if (tombstoned.contains(message.id)) {
         continue;
       }
-      final stored = await messageRow(message.id);
+      final current = rows[message.id] ?? stored[message.id];
       final updatedAt = _ms(message.updatedAt);
-      if (stored != null &&
-          stored.delivery == DeliveryStatus.sent.index &&
-          !_notOlder(updatedAt, stored.updatedAt)) {
+      if (current != null &&
+          current.delivery == DeliveryStatus.sent.index &&
+          !_notOlder(updatedAt, current.updatedAt)) {
         continue;
       }
-      if (stored == null && !fromHistory) {
+      if (current == null && !fromHistory) {
         final threadId = message.threadId;
         final key = threadId == null || message.showInChannel
             ? message.rid
@@ -297,30 +326,31 @@ class LocalStore {
         }
       }
       final json = _encode(message.copyWith(delivery: DeliveryStatus.sent));
-      if (stored != null &&
-          stored.json == json &&
-          stored.delivery == DeliveryStatus.sent.index &&
-          stored.rid == message.rid) {
+      if (current != null &&
+          current.json == json &&
+          current.delivery == DeliveryStatus.sent.index &&
+          current.rid == message.rid) {
         continue;
       }
-      if (stored != null && stored.rid != message.rid) {
-        touched.add(stored.rid);
+      if (current != null && current.rid != message.rid) {
+        touched.add(current.rid);
       }
-      await db
-          .into(db.messages)
-          .insertOnConflictUpdate(
-            MessagesCompanion.insert(
-              id: message.id,
-              rid: message.rid,
-              ts: message.ts.millisecondsSinceEpoch,
-              updatedAt: Value(updatedAt),
-              threadId: Value(message.threadId),
-              showInChannel: message.showInChannel,
-              delivery: DeliveryStatus.sent.index,
-              json: json,
-            ),
-          );
+      rows[message.id] = MessageRow(
+        id: message.id,
+        rid: message.rid,
+        ts: message.ts.millisecondsSinceEpoch,
+        updatedAt: updatedAt,
+        threadId: message.threadId,
+        showInChannel: message.showInChannel,
+        delivery: DeliveryStatus.sent.index,
+        json: json,
+      );
       touched.add(message.rid);
+    }
+    if (rows.isNotEmpty) {
+      await db.batch(
+        (batch) => batch.insertAllOnConflictUpdate(db.messages, rows.values),
+      );
     }
   });
 
