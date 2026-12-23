@@ -491,6 +491,35 @@ class LocalStore {
         }
       });
 
+  /// Zapomina odpowiedzi z serwera w wątkach bez okna (poza pokazanymi na kanale): nie są
+  /// nigdzie widoczne, a otwarcie wątku pobiera je od nowa. Bez okna nic ich nie uzgadnia
+  /// z serwerem, np. gdy rodzica usunięto zbiorczo, a pokój nie ma znacznika zmian.
+  Future<void> forgetWindowlessReplies(String rid) => _write((touched) async {
+    Expression<bool> replies($MessagesTable m) =>
+        m.rid.equals(rid) &
+        m.delivery.equals(DeliveryStatus.sent.index) &
+        m.threadId.isNotNull() &
+        m.showInChannel.equals(false);
+    final query = db.selectOnly(db.messages, distinct: true)
+      ..addColumns([db.messages.threadId])
+      ..where(replies(db.messages));
+    final windowless = [
+      for (final row in await query.get())
+        if (row.read(db.messages.threadId) case final String threadId
+            when await _readBound(MarkKeys.threadLow(rid, threadId)) == null)
+          threadId,
+    ];
+    if (windowless.isEmpty) {
+      return;
+    }
+    final removed = await (db.delete(
+      db.messages,
+    )..where((m) => replies(m) & m.threadId.isIn(windowless))).go();
+    if (removed > 0) {
+      touched.add(rid);
+    }
+  });
+
   /// Dodaje wiadomość tworzoną na urządzeniu (stan wysyłki z [message]).
   Future<void> insertLocal(Message message) => _write((touched) async {
     await db

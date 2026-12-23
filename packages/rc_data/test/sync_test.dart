@@ -812,6 +812,40 @@ void main() {
       },
     );
 
+    test('najnowsza strona zapomina odpowiedzi w wątkach bez okna '
+        '(pusta oś, rodzic usunięty zbiorczo)', () async {
+      h = Harness();
+      h.server.addRoom('r1');
+      await h.connect();
+      await h.messages.openRoom('r1');
+      final parent = h.server.post('r1', 'rodzic');
+      final edited = h.server.post('r1', 'zmieniona', threadId: parent.id);
+      final removed = h.server.post('r1', 'usunięta', threadId: parent.id);
+      final open = h.server.post('r1', 'otwarty');
+      final kept = h.server.post('r1', 'w oknie', threadId: open.id);
+      await h.threads.openThread('r1', open.id);
+      await h.idle();
+      expect(await h.local(edited.id), isNotNull);
+      expect(await h.local(removed.id), isNotNull);
+
+      // W przerwie: rodzic usunięty zbiorczo (odpowiedzi zostają bez niego), jedna
+      // odpowiedź zmieniona, druga usunięta. Pokój bez wiadomości na osi nie ma znacznika
+      // zmian, więc uzupełnienie to tylko najnowsza strona, bez odpowiedzi w wątkach.
+      h.realtime.disconnect();
+      h.server
+        ..removeMany('r1', [parent.id, open.id])
+        ..toggleReactionOnServer(edited.id, ':tada:', 'inny')
+        ..removeMany('r1', [removed.id]);
+      h.realtime.connect();
+      await h.idle();
+
+      // Niewidoczne i nieaktualne: zapomniane (otwarcie wątku pobrałoby je od nowa).
+      expect(await h.local(edited.id), isNull);
+      expect(await h.local(removed.id), isNull);
+      // Odpowiedź w otwartym wątku zostaje.
+      expect(await h.local(kept.id), isNotNull);
+    });
+
     test('rozmiar strony przycięty do 100 jak w REST', () async {
       h = Harness(
         config: const SyncConfig(

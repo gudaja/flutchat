@@ -542,6 +542,8 @@ class SyncEngine {
 
   /// Najnowsza strona historii. Znaczniki zmian i usunięć zaczynają się od najnowszego
   /// `_updatedAt` na tej stronie, a dolna granica osi to najstarsza wiadomość strony.
+  /// Odpowiedzi w wątkach bez okna są zapominane: strona ich nie zawiera, a znaczniki zaczną
+  /// się za nimi, więc ich zmiany mogłyby przepaść.
   ///
   /// Strona zastępuje swój zakres osi: wiadomości znane przed żądaniem, których na niej nie
   /// ma, a są nowsze niż jej najstarsza, zostały usunięte. Takie wiadomości mogły przyjść
@@ -556,6 +558,7 @@ class SyncEngine {
     final hasOlder = page.older != null && page.messages.isNotEmpty;
     final low = hasOlder ? _oldest(page.messages) : null;
     await store.forgetSent(rid, _missing(known, page.messages, above: low));
+    await store.forgetWindowlessReplies(rid);
     int? newest;
     for (final message in page.messages) {
       final time = (message.updatedAt ?? message.ts).millisecondsSinceEpoch;
