@@ -5,6 +5,8 @@ import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/e2ee/screens/e2ee_media.dart';
 import 'package:flutchat/src/media/account_media.dart';
 import 'package:flutchat/src/room/content/kit_status.dart';
+import 'package:flutchat/src/room/content/media_relay_stub.dart'
+    if (dart.library.io) 'package:flutchat/src/room/content/media_relay_io.dart';
 import 'package:flutchat/src/room/content/playback.dart';
 import 'package:flutchat/src/room/content/playback_factory_stub.dart'
     if (dart.library.io) 'package:flutchat/src/room/content/playback_factory_io.dart';
@@ -26,6 +28,16 @@ export 'package:flutchat/src/room/content/playback.dart';
 /// Ustawia je [initMediaPlayback] (w testach atrapa).
 MediaPlaybackFactory? mediaPlaybackFactory;
 
+/// Adres i nagłówki, które naprawdę dostaje odtwarzacz. [initMediaPlayback] ustawia
+/// pośrednika na 127.0.0.1 ([relayedSource], KS-13): mpv nie sprawdza certyfikatów i nie
+/// zna zgód aplikacji, więc pliki HTTPS pobiera za niego klient aplikacji. Null (testy):
+/// adres bez zmian.
+Future<(Uri, Map<String, String>)> Function(
+  Uri url,
+  Map<String, String> headers,
+)?
+mediaSourceRelay;
+
 /// Przygotowuje media_kit; bez biblioteki odtwarzacza (np. brak libmpv na Linuksie)
 /// odtwarzacza nie ma, a dźwięk i wideo pokazują się jako pliki do pobrania.
 void initMediaPlayback() {
@@ -33,6 +45,7 @@ void initMediaPlayback() {
     MediaKit.ensureInitialized();
     mediaPlaybackFactory =
         isolatedPlaybackFactory(defaultTargetPlatform) ?? _KitPlayback.new;
+    mediaSourceRelay = relayedSource;
   } on Object catch (error) {
     debugPrint('Odtwarzacz niedostępny: ${error.runtimeType}');
   }
@@ -147,6 +160,7 @@ class MessageMediaPlayer extends StatefulWidget {
     this.factory,
     this.secret,
     this.mimeType,
+    this.firstFrame = true,
     super.key,
   });
 
@@ -162,6 +176,10 @@ class MessageMediaPlayer extends StatefulWidget {
 
   /// Odtwarzacz; domyślnie [mediaPlaybackFactory].
   final MediaPlaybackFactory? factory;
+
+  /// Czy wideo wczytuje pierwszą klatkę bez dotknięcia (MED-11); bez tego czeka na
+  /// „Odtwórz”.
+  final bool firstFrame;
 
   /// Czy na tej platformie są odtwarzacze.
   static bool get available => mediaPlaybackFactory != null;
@@ -198,13 +216,27 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
   @override
   void initState() {
     super.initState();
-    if (widget.video && widget.secret == null) {
+    if (widget.video && widget.secret == null && widget.firstFrame) {
+      _preload = Timer(_preloadDelay, _firstFrame);
+    }
+  }
+
+  @override
+  void didUpdateWidget(MessageMediaPlayer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Zgoda przyszła później (np. po przejściu na Wi‑Fi).
+    if (widget.video &&
+        widget.secret == null &&
+        widget.firstFrame &&
+        !oldWidget.firstFrame &&
+        !(_preload?.isActive ?? false) &&
+        _playback == null) {
       _preload = Timer(_preloadDelay, _firstFrame);
     }
   }
 
   void _firstFrame() {
-    if (!mounted || _playback != null) return;
+    if (!mounted || _playback != null || !widget.firstFrame) return;
     if (Scrollable.recommendDeferredLoadingForContext(context)) {
       _preload = Timer(_preloadDelay, _firstFrame);
       return;
@@ -372,6 +404,11 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
   /// przekierowaniami i wysyła nagłówki do każdego hosta (np. podpisany adres S3), więc
   /// przekierowania przechodzi wcześniej klient plików konta, a ciasteczko sesji dostaje
   /// tylko serwer docelowy. Plik niedostępny: bez ciasteczka (odtwarzacz pokaże błąd).
+  static Future<(Uri, Map<String, String>)> _relayed(
+    Uri url,
+    Map<String, String> headers,
+  ) async => await mediaSourceRelay?.call(url, headers) ?? (url, headers);
+
   Future<(Uri, Map<String, String>)> _source(Uri url) async {
     final media = widget.media;
     final urls = media.urls;
@@ -390,15 +427,12 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
       final response = await media.client.open(url, cancel: cancel);
       cancel.cancel();
       final target = response.url ?? url;
-      return (
-        target,
-        {
-          if (urls.isTrusted(target))
-            'Cookie': 'rc_uid=${session.userId}; rc_token=${session.authToken}',
-        },
-      );
+      return await _relayed(target, {
+        if (urls.isTrusted(target))
+          'Cookie': 'rc_uid=${session.userId}; rc_token=${session.authToken}',
+      });
     } on RcException {
-      return (url, const <String, String>{});
+      return _relayed(url, const <String, String>{});
     }
   }
 
@@ -432,6 +466,7 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
         children: [
           controls,
           Semantics(
+            container: true,
             liveRegion: true,
             child: Text(
               error,
@@ -629,6 +664,7 @@ class _Controls extends StatelessWidget {
       return Padding(
         padding: EdgeInsets.all(m.spacing(4)),
         child: Semantics(
+          container: true,
           liveRegion: true,
           child: Text(
             l10n.mediaFailed,

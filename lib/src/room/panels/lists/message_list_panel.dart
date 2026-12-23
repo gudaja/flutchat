@@ -204,6 +204,7 @@ class PanelNotice extends StatelessWidget {
           spacing: m.spacing(12),
           children: [
             Semantics(
+              container: true,
               liveRegion: retry != null,
               child: Text(
                 text,

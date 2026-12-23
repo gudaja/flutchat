@@ -190,9 +190,12 @@ class _E2eeBannerBarState extends State<E2eeBannerBar> {
       semanticLabel: [title, ?text].join('. '),
       builder: (context, state) => ExcludeSemantics(child: box(state.focused)),
     );
-    if (!compact) return Semantics(liveRegion: true, child: bar);
+    if (!compact) {
+      return Semantics(container: true, liveRegion: true, child: bar);
+    }
     final l10n = context.l10n;
     return Semantics(
+      container: true,
       liveRegion: true,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: media.size.height / 3),

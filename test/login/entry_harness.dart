@@ -4,6 +4,7 @@ import 'package:flutchat/src/external_login/external_login_factory.dart';
 import 'package:flutchat/src/login/entry_settings_cubit.dart';
 import 'package:flutchat/src/login/login_cubit.dart';
 import 'package:flutchat/src/server/server_cubit.dart';
+import 'package:flutchat/src/server/tls/certificate_trust.dart';
 import 'package:flutchat/src/session/session_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -25,6 +26,7 @@ final class EntryDeps {
     Uri? initialServer,
     ServerSettings? settings,
     bool webAuthSupported = true,
+    CertificateTrust? trust,
     this.onSession,
   }) : api = MockServerApi(),
        authenticator = FakeWebAuthenticator(isSupported: webAuthSupported) {
@@ -37,7 +39,7 @@ final class EntryDeps {
       store: MemorySessionStore(),
       accountFactory: FakeAccounts().call,
     );
-    this.server = ServerCubit(api, initialServer: initialServer);
+    this.server = ServerCubit(api, initialServer: initialServer, trust: trust);
     final baseUrl = (server ?? testServer).baseUrl;
     login = LoginCubit(api, baseUrl: baseUrl, onSession: (_) async => true);
     this.settings = EntrySettingsCubit(api, baseUrl: baseUrl);

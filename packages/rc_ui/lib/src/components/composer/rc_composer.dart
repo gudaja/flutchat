@@ -217,6 +217,11 @@ class RcComposer extends StatefulWidget {
 /// dostałoby z powrotem wysłany tekst, a nowa linia znikałaby razem z literami wpisanymi
 /// zaraz po niej. Taki stan przenosimy na bieżący tekst: zostają tylko dopisane litery.
 class _InputLagGuard extends TextInputFormatter {
+  _InputLagGuard({required this.onComposed});
+
+  /// Metoda wprowadzania zakończyła składanie znaków (zatwierdziła je).
+  final VoidCallback onComposed;
+
   /// Ostatni stan od metody wprowadzania.
   TextEditingValue? _remote;
 
@@ -237,11 +242,15 @@ class _InputLagGuard extends TextInputFormatter {
   ) {
     // Pole zmienione z pominięciem formatera (np. wyczyszczone po wysłaniu).
     if (_last != null && oldValue.text != _last) _remember(oldValue.text);
+    if (!local && _composing(oldValue) && !_composing(newValue)) onComposed();
     final result = _format(oldValue, newValue);
     if (local || result.text != newValue.text) _remember(result.text);
     _last = result.text;
     return result;
   }
+
+  static bool _composing(TextEditingValue value) =>
+      value.composing.isValid && !value.composing.isCollapsed;
 
   void _remember(String text) {
     _sent.add(text);
@@ -389,7 +398,19 @@ class _RcComposerState extends State<RcComposer> {
         // Akcja pola przyjdzie po tekście klawiszy wciśniętych przed Enter;
         // wtedy [_onInputAction] wyśle albo wstawi nową linię.
         _dropStaleEnters();
-        _enters.add((newLine: modified, at: DateTime.now()));
+        // IBus i Fcitx bez przechwytywania klawiszy oddają nieobsłużony
+        // klawisz drugi raz, z tym samym czasem; akcja przyjdzie jedna.
+        final copy = _enters.any(
+          (e) => !e.composed && e.stamp == event.timeStamp,
+        );
+        if (!copy) {
+          _enters.add((
+            newLine: modified,
+            at: DateTime.now(),
+            stamp: event.timeStamp,
+            composed: false,
+          ));
+        }
         return KeyEventResult.ignored;
       }
       if (modified) {
@@ -439,13 +460,29 @@ class _RcComposerState extends State<RcComposer> {
   bool get _enterThroughInput =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.linux && _sendOnEnter;
 
-  final _lagGuard = _InputLagGuard();
+  late final _lagGuard = _InputLagGuard(onComposed: _onComposed);
 
   /// Enter przepuszczone do metody wprowadzania, od najstarszego (z
   /// modyfikatorem: nowa linia). Akcja przychodzi zaraz po klawiszu; Enter
   /// bez akcji (zjedzone przez metodę wprowadzania przy składaniu znaków)
   /// po [_enterAction] nie może przypisać swojego rodzaju kolejnemu.
-  final _enters = <({bool newLine, DateTime at})>[];
+  /// [composed]: w czasie czekania na akcję metoda wprowadzania zatwierdziła
+  /// składanie znaków, może właśnie tym Enter.
+  /// [stamp]: czas zdarzenia klawisza.
+  final _enters =
+      <({bool newLine, DateTime at, Duration stamp, bool composed})>[];
+
+  void _onComposed() {
+    for (var i = 0; i < _enters.length; i++) {
+      final e = _enters[i];
+      _enters[i] = (
+        newLine: e.newLine,
+        at: e.at,
+        stamp: e.stamp,
+        composed: true,
+      );
+    }
+  }
 
   static const _enterAction = Duration(seconds: 1);
 
@@ -456,6 +493,11 @@ class _RcComposerState extends State<RcComposer> {
 
   void _onInputAction() {
     _dropStaleEnters();
+    // Enter, który zatwierdził składanie, akcji nie dostał: ta jest
+    // późniejszego.
+    while (_enters.length > 1 && _enters.first.composed) {
+      _enters.removeAt(0);
+    }
     final newLine = _enters.isNotEmpty && _enters.removeAt(0).newLine;
     if (newLine) {
       _newLine();
@@ -700,6 +742,7 @@ class _RcComposerState extends State<RcComposer> {
             ),
             if (over)
               Semantics(
+                container: true,
                 liveRegion: true,
                 child: Text(
                   widget.labels.counter(length, max),
@@ -906,6 +949,7 @@ class _Blocked extends StatelessWidget {
         ),
       ),
       child: Semantics(
+        container: true,
         liveRegion: true,
         child: Text(
           reason,

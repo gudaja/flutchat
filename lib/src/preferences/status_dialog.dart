@@ -209,6 +209,7 @@ class _StatusDialogState extends State<StatusDialog> {
           if (_failed) ...[
             SizedBox(height: m.spacing(8)),
             Semantics(
+              container: true,
               liveRegion: true,
               child: Text(
                 l10n.statusSaveFailed,

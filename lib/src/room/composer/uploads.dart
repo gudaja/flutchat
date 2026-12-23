@@ -182,6 +182,7 @@ class _UploadRow extends StatelessWidget {
                   style: t.p2m.copyWith(color: c.fontDefault),
                 ),
                 Semantics(
+                  container: true,
                   // Bez ogłaszania każdego procentu postępu.
                   liveRegion: task.phase != UploadPhase.uploading,
                   child: Text(
@@ -423,6 +424,7 @@ class _UploadDialogState extends State<UploadDialog> {
                           ),
                           if (item.rejection case final rejection?)
                             Semantics(
+                              container: true,
                               liveRegion: true,
                               child: Text(
                                 uploadRejectionText(

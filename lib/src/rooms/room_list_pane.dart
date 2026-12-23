@@ -530,6 +530,7 @@ class _Message extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Semantics(
+              container: true,
               liveRegion: error,
               child: Text(
                 text,
@@ -657,6 +658,7 @@ class _SearchStatus extends StatelessWidget {
         ? l10n.roomsSearchServerFailed
         : null;
     return Semantics(
+      container: true,
       liveRegion: true,
       label: found.loading ? text : l10n.roomsSearchCount(count),
       child: ExcludeSemantics(

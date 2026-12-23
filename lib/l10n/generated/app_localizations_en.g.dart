@@ -55,6 +55,137 @@ class AppLocalizationsEn extends AppLocalizations {
   String get serverVersionUnknown => 'Couldn\'t recognise the server version.';
 
   @override
+  String get certTitle => 'Untrusted server certificate';
+
+  @override
+  String get certChangedTitle => 'The server certificate has changed';
+
+  @override
+  String certIntro(String host) {
+    return 'Couldn\'t verify the identity of $host. It may be a company server with its own certificate, or someone impersonating it. Trust the certificate only if the fingerprint matches the one from your administrator.';
+  }
+
+  @override
+  String certChangedIntro(String host) {
+    return '$host presented a different certificate than the one trusted before. If your administrator didn\'t announce a certificate change, someone may be intercepting the connection.';
+  }
+
+  @override
+  String get certAddress => 'Address';
+
+  @override
+  String get certSubject => 'Issued to';
+
+  @override
+  String get certIssuer => 'Issued by';
+
+  @override
+  String get certValidity => 'Valid';
+
+  @override
+  String certValidityRange(String from, String to) {
+    return 'from $from to $to';
+  }
+
+  @override
+  String get certNotValidNow =>
+      'The certificate has expired or is not valid yet.';
+
+  @override
+  String get certFingerprint => 'SHA-256 fingerprint';
+
+  @override
+  String get certPreviousFingerprint => 'Previous SHA-256 fingerprint';
+
+  @override
+  String get certTrust => 'Trust this certificate';
+
+  @override
+  String get certUntrustedNotice =>
+      'The server has a certificate the app doesn\'t trust.';
+
+  @override
+  String get certSettingsTitle => 'Server certificates';
+
+  @override
+  String get certSettingsEmpty =>
+      'No saved approvals or certificate files. The approval dialog appears by itself when a server has its own certificate.';
+
+  @override
+  String certSettingsPinned(String date) {
+    return 'Trusted certificate until $date';
+  }
+
+  @override
+  String get certSettingsFiles =>
+      'Own certificate authority or client certificate';
+
+  @override
+  String certRemovePin(String hostPort) {
+    return 'Remove approval for $hostPort';
+  }
+
+  @override
+  String certEdit(String hostPort) {
+    return 'Change certificates for $hostPort';
+  }
+
+  @override
+  String get certSettingsWeb =>
+      'In a browser, certificates are managed by the browser. If the server has its own certificate or one from a company authority, open its address in a new tab and accept the certificate, or add the authority in the browser or system settings. The browser also chooses the client certificate.';
+
+  @override
+  String get certServerButton => 'Certificates…';
+
+  @override
+  String get certServerTitle => 'Server certificates';
+
+  @override
+  String get certAuthority => 'Certificate authority (PEM)';
+
+  @override
+  String get certAuthorityHelp =>
+      'The authority file that issued the server certificate. Applies only to this address.';
+
+  @override
+  String get certClient => 'Client certificate (PKCS#12)';
+
+  @override
+  String get certClientHelp =>
+      'A .p12 or .pfx file with the key, sent only to this server. The file and password are kept in the system password store.';
+
+  @override
+  String get certChooseFile => 'Choose file…';
+
+  @override
+  String get certRemoveFile => 'Remove';
+
+  @override
+  String get certNoFile => 'None';
+
+  @override
+  String get certClientPassword => 'File password';
+
+  @override
+  String get certClientSave => 'Save certificate';
+
+  @override
+  String get certPickFailed => 'Couldn\'t open or read the file.';
+
+  @override
+  String get certBadFile => 'This is not a valid certificate file.';
+
+  @override
+  String get certBadPassword => 'Wrong password for the certificate file.';
+
+  @override
+  String get certNotPersistent =>
+      'The system password store is unavailable: the client certificate will be gone after the app closes.';
+
+  @override
+  String get certAppliesToNew => 'Changes apply from the next connection.';
+
+  @override
   String serverLogoLabel(String name) {
     return '$name server logo';
   }
@@ -707,6 +838,31 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get preferencesCollapseMedia => 'Collapse media by default';
+
+  @override
+  String get preferencesMediaDownload => 'Media download';
+
+  @override
+  String get preferencesMediaAutoDownload => 'Download automatically';
+
+  @override
+  String get preferencesMediaAutoDownloadHint =>
+      'Images and video previews in messages, on this device. Tap to load the others.';
+
+  @override
+  String get preferencesMediaAlways => 'Wi‑Fi and mobile data';
+
+  @override
+  String get preferencesMediaUnmetered => 'Wi‑Fi and wired network only';
+
+  @override
+  String get preferencesMediaNever => 'Never';
+
+  @override
+  String get preferencesMediaLimit => 'Maximum file size';
+
+  @override
+  String get preferencesMediaLimitNone => 'No limit';
 
   @override
   String get preferencesNotifications => 'Notifications';
@@ -1948,6 +2104,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get contentImageUnsupported => 'Preview unavailable';
+
+  @override
+  String get contentImageLoad => 'Load image';
+
+  @override
+  String contentImageLoadSize(String size) {
+    return 'Load image ($size)';
+  }
 
   @override
   String get contentCollapse => 'Collapse';

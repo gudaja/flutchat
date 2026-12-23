@@ -7,6 +7,7 @@ import 'package:flutchat/src/message_lists/message_list_cubit.dart';
 import 'package:flutchat/src/room/content/content_env.dart';
 import 'package:flutchat/src/room/room_scope.dart';
 import 'package:flutchat/src/room/text/date_texts.dart';
+import 'package:flutchat/src/room/text/message_texts.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/rc_core.dart';
@@ -80,8 +81,7 @@ class _Reactions extends StatelessWidget {
       );
     }
     // Nazwa bez dwukropków: „Reakcja tada: Ty i bob”, nie „:tada::”.
-    final name = code.replaceAll(RegExp(r'^:|:$'), '');
-    return l10n.contentReactedBy(name, list);
+    return l10n.contentReactedBy(emojiCodeName(code), list);
   }
 
   @override

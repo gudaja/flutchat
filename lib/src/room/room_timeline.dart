@@ -748,6 +748,7 @@ class _HistoryHeader extends StatelessWidget {
         runSpacing: m.spacing(4),
         children: [
           Semantics(
+            container: true,
             liveRegion: true,
             child: Text(
               [

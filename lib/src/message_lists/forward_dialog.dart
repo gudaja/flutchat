@@ -158,6 +158,7 @@ class _ForwardFormState extends State<ForwardForm> {
           ),
           if (_failed.isNotEmpty)
             Semantics(
+              container: true,
               liveRegion: true,
               child: Text(
                 l10n.forwardFailed(_failed.join(', ')),

@@ -73,6 +73,9 @@ void main() {
     expect(heading.flagsCollection.isHeader, isTrue);
     expect(heading.flagsCollection.isButton, isFalse);
     expect(heading.label, isEmpty);
+    // Nagłówek z dziećmi bez poziomu silnik web pokazuje jako <header> (punkt
+    // orientacyjny „banner” bez nazwy), a z poziomem jako <h2> z przyciskiem w środku.
+    expect(heading.headingLevel, 2);
 
     await tester.tap(find.byType(RcRoomGroupHeader));
     await tester.pump();

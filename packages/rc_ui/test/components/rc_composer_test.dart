@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -917,6 +919,136 @@ void main() {
         expect(h.sent, isEmpty);
         expect(h.controller.text, 'にほ');
         debugDefaultTargetPlatformOverride = null;
+      });
+
+      group('Enter zjedzone przez metodę wprowadzania', () {
+        // Enter dotarł, zanim pole dostało składane znaki; metoda wprowadzania zatwierdziła
+        // nim składanie i akcji pola nie przysłała.
+        Future<void> enter(WidgetTester tester, {bool shift = false}) async {
+          if (shift) {
+            await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+          }
+          expect(await tester.sendKeyEvent(LogicalKeyboardKey.enter), isFalse);
+          if (shift) await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+        }
+
+        void compose(WidgetTester tester, String text) {
+          tester.testTextInput.updateEditingValue(
+            TextEditingValue(
+              text: text,
+              selection: TextSelection.collapsed(offset: text.length),
+              composing: TextRange(start: 0, end: text.length),
+            ),
+          );
+          tester.testTextInput.updateEditingValue(
+            TextEditingValue(
+              text: text,
+              selection: TextSelection.collapsed(offset: text.length),
+            ),
+          );
+        }
+
+        testWidgets('potem Shift+Enter łamie linię', (tester) async {
+          final h = await pumpLinux(tester);
+          await enter(tester);
+          compose(tester, 'hqi');
+          await enter(tester, shift: true);
+          await tester.testTextInput.receiveAction(TextInputAction.unspecified);
+          expect(h.sent, isEmpty);
+          expect(h.controller.text, 'hqi\n');
+          debugDefaultTargetPlatformOverride = null;
+        });
+
+        testWidgets('po Shift+Enter Enter wysyła', (tester) async {
+          final h = await pumpLinux(tester);
+          await enter(tester, shift: true);
+          compose(tester, 'hqi');
+          await enter(tester);
+          await tester.testTextInput.receiveAction(TextInputAction.unspecified);
+          expect(h.sent, ['hqi']);
+          expect(h.controller.text, 'hqi');
+          debugDefaultTargetPlatformOverride = null;
+        });
+
+        testWidgets(
+          'Shift+Enter po składaniu zatwierdzonym innym klawiszem łamie linię',
+          (tester) async {
+            final h = await pumpLinux(tester);
+            // Składanie zatwierdziła spacja, a Shift+Enter dostaje akcję.
+            await enter(tester, shift: true);
+            compose(tester, 'hqi');
+            await tester.testTextInput.receiveAction(
+              TextInputAction.unspecified,
+            );
+            expect(h.sent, isEmpty);
+            expect(h.controller.text, 'hqi\n');
+            debugDefaultTargetPlatformOverride = null;
+          },
+        );
+      });
+
+      group('Enter oddany drugi raz przez metodę wprowadzania', () {
+        // IBus i Fcitx bez przechwytywania klawiszy oddają nieobsłużony klawisz drugi raz
+        // (to samo zdarzenie GDK, ten sam czas), a akcję pola przysyłają raz.
+
+        /// Enter z czasem [stamp] (symulator daje wszystkim zdarzeniom czas zero).
+        Future<void> enterAt(WidgetTester tester, Duration stamp) async {
+          for (final down in [true, false]) {
+            // Tędy silnik przekazuje zdarzenie klawisza (przed wiadomością kanału).
+            tester.binding.platformDispatcher.onKeyData!(
+              ui.KeyData(
+                type: down ? ui.KeyEventType.down : ui.KeyEventType.up,
+                physical: PhysicalKeyboardKey.enter.usbHidUsage,
+                logical: LogicalKeyboardKey.enter.keyId,
+                timeStamp: stamp,
+                character: null,
+                synthesized: false,
+              ),
+            );
+            await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+              SystemChannels.keyEvent.name,
+              SystemChannels.keyEvent.codec.encodeMessage(
+                KeyEventSimulator.getKeyData(
+                  LogicalKeyboardKey.enter,
+                  platform: 'linux',
+                  isDown: down,
+                ),
+              ),
+              (_) {},
+            );
+          }
+        }
+
+        testWidgets('kopia Enter nie zostaje w kolejce', (tester) async {
+          final h = await pumpLinux(tester, text: 'x');
+          await enterAt(tester, const Duration(milliseconds: 10));
+          await enterAt(tester, const Duration(milliseconds: 10));
+          await tester.testTextInput.receiveAction(TextInputAction.unspecified);
+          expect(h.sent, ['x']);
+          await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+          await enterAt(tester, const Duration(milliseconds: 400));
+          await enterAt(tester, const Duration(milliseconds: 400));
+          await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+          await tester.testTextInput.receiveAction(TextInputAction.unspecified);
+          expect(h.sent, ['x']);
+          expect(h.controller.text, 'x\n');
+          debugDefaultTargetPlatformOverride = null;
+        });
+
+        testWidgets('dwa szybkie Enter z różnym czasem czekają oba', (
+          tester,
+        ) async {
+          final h = await pumpLinux(tester, text: 'x');
+          await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+          await enterAt(tester, const Duration(milliseconds: 10));
+          await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+          await enterAt(tester, const Duration(milliseconds: 11));
+          await tester.testTextInput.receiveAction(TextInputAction.unspecified);
+          expect(h.controller.text, 'x\n');
+          await tester.testTextInput.receiveAction(TextInputAction.unspecified);
+          expect(h.sent, ['x\n']);
+          debugDefaultTargetPlatformOverride = null;
+        });
       });
 
       testWidgets('dotyk: Enter to nowa linia metody wprowadzania', (

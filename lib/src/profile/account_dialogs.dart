@@ -598,6 +598,7 @@ class _RelinquishDialogState extends State<_RelinquishDialog> {
             if (error != null) ...[
               SizedBox(height: m.spacing(16)),
               Semantics(
+                container: true,
                 liveRegion: true,
                 child: Text(error, style: t.p2.copyWith(color: c.fontDanger)),
               ),

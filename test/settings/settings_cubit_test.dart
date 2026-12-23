@@ -1,3 +1,4 @@
+import 'package:flutchat/src/settings/media_auto_download.dart';
 import 'package:flutchat/src/settings/settings_cubit.dart';
 import 'package:flutchat/src/storage/settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -81,5 +82,18 @@ void main() {
     expect(store.read(), cubit.state);
     // Motyw wbudowany zostaje, jak był.
     expect(cubit.state.themeMode, AppThemeMode.dark);
+  });
+
+  test('pobieranie multimediów: stan i magazyn (MED-11)', () async {
+    final cubit = SettingsCubit(store);
+    const media = MediaAutoDownloadSettings(
+      mode: MediaAutoDownloadMode.unmetered,
+      maxBytes: 20 << 20,
+    );
+
+    await cubit.setMediaAutoDownload(media);
+
+    expect(cubit.state.mediaAutoDownload, media);
+    expect(store.read().mediaAutoDownload, media);
   });
 }

@@ -106,6 +106,7 @@ class E2eeErrorText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
+    container: true,
     liveRegion: true,
     child: Text(
       text,
@@ -226,6 +227,7 @@ class _E2eePasswordBoxState extends State<E2eePasswordBox> {
             ),
             if (_copied)
               Semantics(
+                container: true,
                 liveRegion: true,
                 child: Text(
                   l10n.e2eeCopied,

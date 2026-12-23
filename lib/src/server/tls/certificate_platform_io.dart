@@ -1,0 +1,141 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutchat/src/server/tls/certificate_trust.dart';
+import 'package:flutchat/src/server/tls/sha256_bytes.dart';
+import 'package:flutter/foundation.dart';
+
+/// Poza przeglądarką zaufanie działa na poziomie gniazd TLS.
+const certificateTrustSupported = true;
+
+/// Każdy `HttpClient` w tym izolacie (dio dla REST, plików i obrazów, WebSocket z
+/// `web_socket_channel`, `NetworkImage`) stosuje [trust]. Wywołać raz, przed pierwszym
+/// połączeniem.
+void installCertificateTrust(CertificateTrust trust) {
+  HttpOverrides.global = TrustHttpOverrides(trust);
+}
+
+/// Opis certyfikatu z gniazda do okna zgody.
+CertificateDetails describeCertificate(
+  X509Certificate certificate,
+  String host,
+  int port,
+) => CertificateDetails.fromDigest(
+  host: host,
+  port: port,
+  subject: certificate.subject,
+  issuer: certificate.issuer,
+  notBefore: certificate.startValidity,
+  notAfter: certificate.endValidity,
+  digest: sha256Bytes(certificate.der),
+);
+
+/// Rzuca [CertificateFileException], gdy [pem] nie zawiera certyfikatu.
+void checkAuthorityFile(String pem) {
+  if (!pem.contains('-----BEGIN CERTIFICATE-----')) {
+    throw const CertificateFileException();
+  }
+  try {
+    SecurityContext().setTrustedCertificatesBytes(utf8.encode(pem));
+  } on TlsException {
+    throw const CertificateFileException();
+  }
+}
+
+/// Rzuca [CertificateFileException], gdy plik PKCS#12 jest zły albo hasło nie pasuje.
+void checkClientCertificate(Uint8List pkcs12, String password) {
+  try {
+    SecurityContext()
+      ..useCertificateChainBytes(pkcs12, password: password)
+      ..usePrivateKeyBytes(pkcs12, password: password);
+  } on TlsException catch (error) {
+    // Treść błędu nie trafia do dziennika ani do wyjątku.
+    final text = '${error.osError?.message} ${error.message}'.toUpperCase();
+    throw CertificateFileException(
+      badPassword: text.contains('PASSWORD') || text.contains('MAC_VERIFY'),
+    );
+  }
+}
+
+/// `HttpClient` z zasadami [CertificateTrust].
+///
+/// Połączenie bezpośrednie z hostem HTTPS tworzy własne gniazdo ([HttpClient.connectionFactory]):
+/// kontekst z urzędem i certyfikatem klienta tylko dla pary host:port, do której należą,
+/// a dla certyfikatu, który nie przeszedł sprawdzenia, decyduje [CertificateTrust.accepts]
+/// z hostem i portem tego gniazda. Przez pośrednika HTTP (`HTTPS_PROXY`) tunel tworzy sam
+/// `HttpClient` ze zwykłym kontekstem, ale zgody działają przez [HttpClient.badCertificateCallback]
+/// (ten też dostaje host i port celu).
+final class TrustHttpOverrides extends HttpOverrides {
+  TrustHttpOverrides(this.trust);
+
+  final CertificateTrust trust;
+  final _contexts = <String, ({int revision, SecurityContext? context})>{};
+
+  @override
+  HttpClient createHttpClient(SecurityContext? context) {
+    final client = super.createHttpClient(context)
+      ..badCertificateCallback = (certificate, host, port) =>
+          trust.accepts(describeCertificate(certificate, host, port));
+    client.connectionFactory = (uri, proxyHost, proxyPort) =>
+        _connect(uri, proxyHost, proxyPort, context);
+    return client;
+  }
+
+  Future<ConnectionTask<Socket>> _connect(
+    Uri uri,
+    String? proxyHost,
+    int? proxyPort,
+    SecurityContext? base,
+  ) async {
+    if (proxyHost != null && proxyPort != null) {
+      return Socket.startConnect(proxyHost, proxyPort);
+    }
+    final host = uri.host;
+    final port = uri.port;
+    if (!uri.isScheme('https')) return Socket.startConnect(host, port);
+    await trust.ready;
+    return SecureSocket.startConnect(
+      host,
+      port,
+      context: contextFor(hostPortKey(host, port)) ?? base,
+      onBadCertificate: (certificate) =>
+          trust.accepts(describeCertificate(certificate, host, port)),
+    );
+  }
+
+  /// Kontekst z urzędem i certyfikatem klienta pary [hostPort]; null: zwykły.
+  @visibleForTesting
+  SecurityContext? contextFor(String hostPort) {
+    final cached = _contexts[hostPort];
+    if (cached != null && cached.revision == trust.revision) {
+      return cached.context;
+    }
+    final context = _build(hostPort);
+    _contexts[hostPort] = (revision: trust.revision, context: context);
+    return context;
+  }
+
+  SecurityContext? _build(String hostPort) {
+    final authority = trust.authorityFor(hostPort);
+    final client = trust.clientFor(hostPort);
+    if (authority == null && client == null) return null;
+    final context = SecurityContext(withTrustedRoots: true);
+    if (authority != null) {
+      try {
+        context.setTrustedCertificatesBytes(utf8.encode(authority.pem));
+      } on TlsException {
+        debugPrint('TLS: zły plik urzędu certyfikacji dla $hostPort');
+      }
+    }
+    if (client != null) {
+      try {
+        context
+          ..useCertificateChainBytes(client.pkcs12, password: client.password)
+          ..usePrivateKeyBytes(client.pkcs12, password: client.password);
+      } on TlsException {
+        debugPrint('TLS: nie da się użyć certyfikatu klienta dla $hostPort');
+      }
+    }
+    return context;
+  }
+}

@@ -8,6 +8,8 @@ import 'package:rc_realtime/src/config.dart';
 import 'package:rc_realtime/src/ddp_error.dart';
 import 'package:rc_realtime/src/ejson.dart';
 import 'package:rc_realtime/src/event_parser.dart';
+import 'package:rc_realtime/src/socket_connect_stub.dart'
+    if (dart.library.io) 'package:rc_realtime/src/socket_connect_io.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 /// Tworzy kanał WebSocket do podanego adresu `ws(s)://…/websocket`.
@@ -158,7 +160,7 @@ class DdpRealtime
     this.config = const DdpConfig(),
     bool Function()? useRealName,
     void Function(String message)? log,
-  }) : _channelFactory = channelFactory ?? WebSocketChannel.connect,
+  }) : _channelFactory = channelFactory ?? connectWebSocket,
        _clock = clock ?? SystemRealtimeClock(),
        _random = random ?? Random(),
        _useRealName = useRealName ?? _never,

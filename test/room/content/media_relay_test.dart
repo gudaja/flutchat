@@ -1,0 +1,171 @@
+@TestOn('vm')
+library;
+
+import 'dart:io';
+
+import 'package:flutchat/src/room/content/media_relay_io.dart';
+import 'package:flutchat/src/server/tls/certificate_platform_io.dart';
+import 'package:flutchat/src/server/tls/certificate_trust.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../helpers/tls_certificates.dart';
+
+/// Pośrednik odtwarzacza (KS-13): mpv dostaje adres na 127.0.0.1, a plik HTTPS pobiera
+/// klient aplikacji z jej zasadami certyfikatów.
+void main() {
+  final skip = hasOpenssl() ? null : 'brak openssl';
+  late Directory dir;
+  late HttpServer server;
+  final cookies = <String, String?>{};
+  final body = List<int>.generate(1000, (i) => i % 256);
+
+  setUpAll(() async {
+    if (skip != null) return;
+    dir = await Directory.systemTemp.createTemp('flutchat-relay-test');
+    await createTestCertificates(dir.path);
+    final context = SecurityContext()
+      ..useCertificateChain('${dir.path}/self.crt')
+      ..usePrivateKey('${dir.path}/self.key');
+    server = await HttpServer.bindSecure(
+      InternetAddress.loopbackIPv4,
+      0,
+      context,
+    );
+    server.listen((request) async {
+      cookies['${request.requestedUri.host}${request.uri.path}'] = request
+          .headers
+          .value('cookie');
+      final response = request.response;
+      if (request.uri.path == '/obcy') {
+        response
+          ..statusCode = HttpStatus.found
+          ..headers.set('location', 'https://localhost:${server.port}/plik');
+        await response.close();
+        return;
+      }
+      response.headers
+        ..contentType = ContentType('video', 'mp4')
+        ..set(HttpHeaders.acceptRangesHeader, 'bytes');
+      final range = request.headers.value('range');
+      if (range != null) {
+        final match = RegExp(r'bytes=(\d+)-(\d+)').firstMatch(range)!;
+        final from = int.parse(match[1]!);
+        final to = int.parse(match[2]!);
+        response
+          ..statusCode = HttpStatus.partialContent
+          ..headers.set(
+            HttpHeaders.contentRangeHeader,
+            'bytes $from-$to/${body.length}',
+          )
+          ..contentLength = to - from + 1
+          ..add(body.sublist(from, to + 1));
+      } else {
+        response
+          ..contentLength = body.length
+          ..add(body);
+      }
+      await response.close();
+    });
+  });
+
+  tearDownAll(() async {
+    if (skip != null) return;
+    await server.close(force: true);
+    await dir.delete(recursive: true);
+  });
+
+  Future<(int, List<int>, HttpHeaders)> get(Uri url, {String? range}) async {
+    final client = HttpClient();
+    try {
+      final request = await client.getUrl(url);
+      if (range != null) request.headers.set('range', range);
+      final response = await request.close();
+      final bytes = await response.expand((chunk) => chunk).toList();
+      return (response.statusCode, bytes, response.headers);
+    } finally {
+      client.close();
+    }
+  }
+
+  test('bez zgody na certyfikat pośrednik odmawia (502), odtwarzacz nie '
+      'dostaje pliku', () async {
+    final trust = CertificateTrust();
+    final relay = MediaRelay(
+      client: () => TrustHttpOverrides(trust).createHttpClient(null),
+    );
+    addTearDown(relay.close);
+    final local = await relay.register(
+      Uri.parse('https://127.0.0.1:${server.port}/plik'),
+      const {},
+    );
+
+    expect(local.host, '127.0.0.1');
+    expect(local.scheme, 'http');
+    expect((await get(local)).$1, HttpStatus.badGateway);
+    expect(trust.lastRejection(host: '127.0.0.1'), isNotNull);
+  }, skip: skip);
+
+  test(
+    'po zgodzie: zakresy przechodzą, ciasteczko idzie tylko do serwera',
+    () async {
+      final trust = CertificateTrust();
+      final relay = MediaRelay(
+        client: () => TrustHttpOverrides(trust).createHttpClient(null),
+      );
+      addTearDown(relay.close);
+      final target = Uri.parse('https://127.0.0.1:${server.port}/plik');
+      final local = await relay.register(target, const {
+        'Cookie': 'rc_token=t',
+      });
+      expect(local.toString(), isNot(contains('rc_token')));
+      expect((await get(local)).$1, HttpStatus.badGateway);
+      await trust.trust(trust.lastRejection(host: '127.0.0.1')!.details);
+
+      final (status, bytes, headers) = await get(local, range: 'bytes=10-19');
+      expect(status, HttpStatus.partialContent);
+      expect(bytes, body.sublist(10, 20));
+      expect(headers.value(HttpHeaders.contentRangeHeader), 'bytes 10-19/1000');
+      expect(headers.contentType?.mimeType, 'video/mp4');
+      expect(cookies['127.0.0.1/plik'], 'rc_token=t');
+
+      // Zły token: nic.
+      final wrong = local.replace(pathSegments: ['0' * 32, 'plik']);
+      expect((await get(wrong)).$1, HttpStatus.notFound);
+    },
+    skip: skip,
+  );
+
+  test(
+    'przekierowanie na inny host: bez ciasteczka i z jego własną zgodą',
+    () async {
+      final trust = CertificateTrust();
+      final relay = MediaRelay(
+        client: () => TrustHttpOverrides(trust).createHttpClient(null),
+      );
+      addTearDown(relay.close);
+      final local = await relay.register(
+        Uri.parse('https://127.0.0.1:${server.port}/obcy'),
+        const {'Cookie': 'rc_token=t'},
+      );
+      await get(local);
+      await trust.trust(trust.lastRejection(host: '127.0.0.1')!.details);
+      // Zgoda dla 127.0.0.1 nie obejmuje localhost.
+      expect((await get(local)).$1, HttpStatus.badGateway);
+      await trust.trust(trust.lastRejection(host: 'localhost')!.details);
+
+      final (status, bytes, _) = await get(local);
+      expect(status, HttpStatus.ok);
+      expect(bytes, body);
+      expect(cookies['127.0.0.1/obcy'], 'rc_token=t');
+      expect(cookies['localhost/plik'], isNull);
+    },
+    skip: skip,
+  );
+
+  test('zwykły http bez pośrednika', () async {
+    final url = Uri.parse('http://127.0.0.1:1/plik');
+    final (relayed, headers) = await relayedSource(url, const {'a': 'b'});
+    expect(relayed, url);
+    expect(headers, {'a': 'b'});
+  });
+}
