@@ -57,3 +57,5 @@ export 'package:rc_ui/src/theme/rc_shadows.dart';
 export 'package:rc_ui/src/theme/rc_theme_data.dart';
 export 'package:rc_ui/src/theme/rc_typography.dart';
 export 'package:rc_ui/src/uikit/rc_uikit_blocks.dart';
+export 'package:rc_ui/src/uikit/rc_uikit_surfaces.dart';
+export 'package:rc_ui/src/uikit/rc_video_conf.dart';

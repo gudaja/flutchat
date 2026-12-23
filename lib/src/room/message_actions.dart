@@ -10,6 +10,8 @@ import 'package:flutchat/src/room/room_cubit.dart';
 import 'package:flutchat/src/room/room_scope.dart';
 import 'package:flutchat/src/room/text/room_texts.dart';
 import 'package:flutchat/src/room_create/create_dialogs.dart';
+import 'package:flutchat/src/uikit/app_action_menus.dart';
+import 'package:flutchat/src/uikit/app_actions.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -281,6 +283,22 @@ Future<void> showMessageMenu(
           item(_Action.markUnread, l10n.messageMenuMarkUnread, RcIcons.flag),
       ],
     ),
+    // Przyciski aplikacji (UIK-04) w osobnej grupie, jak `type: 'apps'` w oryginale.
+    if (regular)
+      appActionsSection(
+        l10n,
+        scope.account,
+        roomAppActions(
+          scope.account,
+          rules,
+          AppActionContext.messageAction,
+          messageContext: scope.host != null
+              ? AppMessageContext.threads
+              : RcMetrics.of(context).isTouch
+              ? AppMessageContext.messageMobile
+              : AppMessageContext.message,
+        ),
+      ),
     RcMenuSection(
       items: [
         if (actions.contains(MessageAction.discard))
@@ -308,6 +326,13 @@ Future<void> showMessageMenu(
       await showReactionPicker(context, scope, message, anchor: anchor);
     case final _Action action:
       await _run(context, scope, message, action);
+    case final AppActionButton app:
+      await scope.account.uiKitViews?.actionButton(
+        app,
+        rid: message.rid,
+        messageId: message.id,
+        threadId: message.threadId,
+      );
   }
 }
 

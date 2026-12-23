@@ -143,7 +143,8 @@ class _Typer {
 /// [RealtimeStatus.connected] pojawia się dopiero, gdy każda subskrypcja dostała `ready`
 /// albo została odrzucona. Po zerwaniu połączenie wraca z rosnącym, losowo rozrzuconym
 /// opóźnieniem, a subskrypcje są zakładane od nowa z listy pożądanych.
-class DdpRealtime implements RcRealtime, RcE2eRealtime {
+class DdpRealtime
+    implements RcRealtime, RcE2eRealtime, RcVideoConferenceSignals {
   DdpRealtime(
     this.session, {
     WebSocketChannelFactory? channelFactory,
@@ -169,6 +170,8 @@ class DdpRealtime implements RcRealtime, RcE2eRealtime {
       'uiInteraction',
       // Prośby innych członków o klucz pokoju szyfrowanego end-to-end.
       'e2ekeyRequest',
+      // Dzwonienie w rozmowie bezpośredniej przez aplikację-dostawcę.
+      'video-conference',
     ]) {
       _addSub('stream-notify-user', '$uid/$event');
     }
@@ -176,6 +179,8 @@ class DdpRealtime implements RcRealtime, RcE2eRealtime {
     _addSub('stream-notify-logged', 'updateEmojiCustom');
     _addSub('stream-notify-logged', 'deleteEmojiCustom');
     _addSub('stream-notify-all', 'public-settings-changed');
+    // Zmiany aplikacji: przyciski akcji i słowniki trzeba pobrać od nowa.
+    _addSub('stream-apps', 'apps');
   }
 
   final Session session;
@@ -207,6 +212,8 @@ class DdpRealtime implements RcRealtime, RcE2eRealtime {
     'user-activity',
     'deleteMessage',
     'deleteMessageBulk',
+    // Zmiana rozmowy wideo pokoju (uczestnicy, koniec): blok wiadomości pobiera ją od nowa.
+    'videoconf',
   ];
 
   final _statusController = StreamController<RealtimeStatus>.broadcast();
@@ -368,6 +375,30 @@ class DdpRealtime implements RcRealtime, RcE2eRealtime {
       ]);
     } on Object catch (error) {
       _log('DDP: prośba o klucz pokoju odrzucona: ${error.runtimeType}');
+    }
+  }
+
+  /// Jak prośba o klucz: bez połączenia sygnał przepada (dzwoniący ponawia go co 3 s).
+  @override
+  Future<void> sendVideoConferenceSignal(
+    String toUserId,
+    String action, {
+    required String callId,
+    required String uid,
+    required String rid,
+  }) async {
+    final connection = _connection;
+    if (connection == null || !connection.loggedIn) return;
+    try {
+      await _call(connection, 'stream-notify-user', [
+        '$toUserId/video-conference',
+        {
+          'action': action,
+          'params': {'callId': callId, 'uid': uid, 'rid': rid},
+        },
+      ]);
+    } on Object catch (error) {
+      _log('DDP: sygnał rozmowy odrzucony: ${error.runtimeType}');
     }
   }
 

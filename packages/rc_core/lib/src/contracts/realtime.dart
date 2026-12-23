@@ -242,6 +242,36 @@ final class UiKitInteractionReceived extends RealtimeEvent {
   final UiKitServerInteraction interaction;
 }
 
+// --- Aplikacje i rozmowy wideo (okna, panele i banery aplikacji) ---
+
+/// Sygnał rozmowy bezpośredniej (`<uid>/video-conference`): [action] jak w
+/// `VideoConferenceActions`, [uid] to druga strona (albo ja, gdy dołączyłem gdzie indziej).
+final class VideoConferenceSignal extends RealtimeEvent {
+  const VideoConferenceSignal({
+    required this.action,
+    required this.callId,
+    required this.uid,
+    required this.rid,
+  });
+  final String action;
+  final String callId;
+  final String uid;
+  final String rid;
+}
+
+/// Rozmowa [callId] w obserwowanym pokoju [rid] się zmieniła (`<rid>/videoconf`).
+final class VideoConferenceChanged extends RealtimeEvent {
+  const VideoConferenceChanged(this.rid, this.callId);
+  final String rid;
+  final String callId;
+}
+
+/// Zmiana aplikacji serwera (`stream-apps`, np. `actions/changed`, `app/added`).
+final class AppsChanged extends RealtimeEvent {
+  const AppsChanged(this.key);
+  final String key;
+}
+
 // --- Szyfrowanie end-to-end (f8-e2ee-synchronizacja) ---
 
 /// Inny członek prosi o klucz pokoju [rid] o id [keyId] (`<moje id>/e2ekeyRequest`).

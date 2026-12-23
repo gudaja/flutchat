@@ -46,6 +46,7 @@ final class RoomPanel {
     this.section = RoomPanelSection.general,
     this.visible = _always,
     this.badge,
+    this.takesFocus = true,
   });
 
   /// Człon adresu: `/pokoj/<rid>/<id>`.
@@ -63,6 +64,10 @@ final class RoomPanel {
 
   /// Plakietka na akcji w nagłówku (np. nieprzeczytane wątki); null bez plakietki.
   final Widget? Function(BuildContext context, RoomRules rules)? badge;
+
+  /// Czy otwarty panel dostaje fokus. Panel aplikacji otwiera się bez działania
+  /// użytkownika (odpowiedź aplikacji), więc obok rozmowy fokusu nie zabiera.
+  final bool takesFocus;
 
   /// Null, dopóki panel nie ma treści: wtedy jest niewidoczny.
   final RoomPanelBuilder? builder;

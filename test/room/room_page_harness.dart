@@ -97,7 +97,9 @@ final class RoomPageDeps {
     ServerSettings settings = const ServerSettings({}),
     FakeMessageRepository? repository,
     Session? session,
-  }) : sessionData = session ?? testSession(),
+    MockRestApi? restApi,
+  }) : api = restApi ?? MockRestApi(),
+       sessionData = session ?? testSession(),
        data = RoomTestAccount(
          rooms: RecordingRoomRepository(),
          messages: repository,
@@ -175,7 +177,9 @@ final class RoomPageDeps {
   /// Sesja konta (domyślnie [testSession], bez ról globalnych).
   final Session sessionData;
   final realtime = FakeRoomRealtime();
-  final api = MockRestApi();
+
+  /// Klient REST; podklasa może dodać kontrakty aplikacji i rozmów wideo.
+  final MockRestApi api;
   final operations = FailingMessageOperations();
   final roomOperations = FakeRoomOperations();
   final moderation = FakeModerationApi();
@@ -333,6 +337,7 @@ List<RoomPanel> panelsWithContent(
       section: panel.section,
       visible: panel.visible,
       badge: panel.badge,
+      takesFocus: panel.takesFocus,
       builder: (context, args) => RcContextualBar(
         title: panel.label(context.l10n),
         icon: panel.icon,

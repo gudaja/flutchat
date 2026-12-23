@@ -451,7 +451,7 @@ class _RoomScreenState extends State<_RoomScreen> {
   /// Fokus przy zmianie panelu: do otwartego panelu, a po zamknięciu tam, skąd go otwarto
   /// (bez tego do pola wiadomości). Przy klawiaturze na pierwszy element panelu, przy
   /// dotyku na sam panel, żeby nie otwierać klawiatury ekranowej.
-  void _onPanelShown(String? shown) {
+  void _onPanelShown(String? shown, {bool focus = true}) {
     if (shown == _shownPanel) return;
     final opened = shown != null;
     final previous = _shownPanel;
@@ -459,6 +459,7 @@ class _RoomScreenState extends State<_RoomScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (opened) {
+        if (!focus) return;
         // Po zmianach fokusu z budowy panelu: pole z autofocus (np. szukanie) zostaje.
         // Pole prosi o fokus dopiero w wywołaniu po klatce (za tym), a fokus zmienia
         // mikrozadanie zaplanowane wtedy: sprawdzenie w mikrozadaniu po nim.
@@ -677,8 +678,11 @@ class _RoomScreenState extends State<_RoomScreen> {
     _commands?.texts = CommandTexts(context.l10n.localeName);
     final wide = isWideLayout(context);
     final open = panel != null;
-    _onPanelShown(open ? '${panel.id}/${widget.panelParam}' : null);
     final covered = open && !RcContextualBarLayout.besideContent(context);
+    _onPanelShown(
+      open ? '${panel.id}/${widget.panelParam}' : null,
+      focus: panel?.takesFocus != false || covered,
+    );
     final page = MultiBlocProvider(
       providers: [
         BlocProvider.value(value: _room),

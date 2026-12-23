@@ -88,4 +88,16 @@ class FakeUiKitApi implements RcUiKitApi {
     replies.add(reply);
     return reply.future;
   }
+
+  /// Interakcje okien, paneli i banerów: (appId, ciało).
+  final interactions = <(String, Json)>[];
+  final interactionReplies = <Completer<UiKitServerInteraction?>>[];
+
+  @override
+  Future<UiKitServerInteraction?> sendInteraction(String appId, Json body) {
+    interactions.add((appId, body));
+    final reply = Completer<UiKitServerInteraction?>();
+    interactionReplies.add(reply);
+    return reply.future;
+  }
 }

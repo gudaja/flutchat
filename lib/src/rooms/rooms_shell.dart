@@ -11,6 +11,7 @@ import 'package:flutchat/src/rooms/room_list_top_bar.dart';
 import 'package:flutchat/src/server_support/server_support_banner.dart';
 import 'package:flutchat/src/session/account.dart';
 import 'package:flutchat/src/session/session_cubit.dart';
+import 'package:flutchat/src/uikit/app_surfaces.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -309,6 +310,10 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
                   ),
                   const SessionNotices(),
                   ServerSupportBanner(account: widget.account),
+                  AppSurfaces(
+                    account: widget.account,
+                    selectedRid: widget.selectedRid,
+                  ),
                   Expanded(
                     // Pasek stanu zajmuje już górny pasek.
                     child: MediaQuery.removePadding(

@@ -1,4 +1,6 @@
 import 'package:rc_core/src/contracts/rest_api.dart';
+import 'package:rc_core/src/errors.dart';
+import 'package:rc_core/src/json.dart';
 import 'package:rc_core/src/models/uikit.dart';
 
 /// Interakcje UiKit z aplikacjami serwera (`/api/apps/ui.interaction/<appId>`).
@@ -12,4 +14,9 @@ abstract interface class RcUiKitApi {
     UiKitBlockAction action, {
     required String triggerId,
   });
+
+  /// Dowolna interakcja użytkownika ([body] z `type` i `triggerId`): akcja w oknie,
+  /// `viewSubmit`, `viewClosed`, `actionButton`. Wynik jak w [sendBlockAction]; status spoza
+  /// 2xx (np. 409, gdy serwer nie doręczył zmiany widoku) daje [RcException].
+  Future<UiKitServerInteraction?> sendInteraction(String appId, Json body);
 }

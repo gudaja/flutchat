@@ -223,7 +223,13 @@ final class UiKitConfirmation {
 /// z bloku, gdy element ich nie podaje (tak robi renderer web).
 @immutable
 sealed class UiKitElement {
-  const UiKitElement({this.appId, this.blockId, this.actionId, this.confirm});
+  const UiKitElement({
+    this.appId,
+    this.blockId,
+    this.actionId,
+    this.confirm,
+    this.dispatchActionConfig = const [],
+  });
 
   /// Element z JSON-u; [appId] i [blockId] bloku są wartościami domyślnymi.
   static UiKitElement fromJson(Object? json, {String? appId, String? blockId}) {
@@ -242,6 +248,11 @@ sealed class UiKitElement {
   final String? blockId;
   final String? actionId;
   final UiKitConfirmation? confirm;
+
+  /// `dispatchActionConfig`: kiedy element w bloku `input` sam wysyła akcję
+  /// (`on_item_selected`, `on_character_entered`, `on_enter_pressed`); bez tego tylko
+  /// zmienia stan formularza.
+  final List<String> dispatchActionConfig;
 
   /// Element może wysłać akcję do aplikacji.
   bool get isInteractive => actionId != null && isValidUiKitAppId(appId);
@@ -274,6 +285,7 @@ final class UiKitButton extends UiKitElement {
     super.blockId,
     super.actionId,
     super.confirm,
+    super.dispatchActionConfig,
   });
 
   final UiKitText text;
@@ -313,6 +325,7 @@ final class UiKitSelect extends UiKitElement {
     super.blockId,
     super.actionId,
     super.confirm,
+    super.dispatchActionConfig,
   });
 
   final bool multiple;
@@ -360,6 +373,7 @@ final class UiKitOverflow extends UiKitElement {
     super.blockId,
     super.actionId,
     super.confirm,
+    super.dispatchActionConfig,
   });
 
   final List<UiKitOption> options;
@@ -386,6 +400,7 @@ final class UiKitDatePicker extends UiKitElement {
     super.blockId,
     super.actionId,
     super.confirm,
+    super.dispatchActionConfig,
   });
 
   final UiKitText? placeholder;
@@ -423,6 +438,7 @@ final class UiKitTextInput extends UiKitElement {
     super.blockId,
     super.actionId,
     super.confirm,
+    super.dispatchActionConfig,
   });
 
   final UiKitTextInputKind kind;
@@ -478,6 +494,7 @@ final class UiKitToggle extends UiKitElement {
     super.blockId,
     super.actionId,
     super.confirm,
+    super.dispatchActionConfig,
   });
 
   final UiKitToggleKind kind;
@@ -843,7 +860,8 @@ enum UiKitInteractionType {
   final String wire;
 }
 
-/// Widok z odpowiedzi aplikacji: okno, pasek boczny albo baner.
+/// Widok z odpowiedzi aplikacji: okno, pasek boczny albo baner (`ModalView`,
+/// `ContextualBarView`, `BannerView` z ui-kit 9.1.2).
 @immutable
 final class UiKitView {
   const UiKitView({
@@ -853,6 +871,11 @@ final class UiKitView {
     this.title,
     this.submit,
     this.close,
+    this.showIcon = false,
+    this.submitDisabled = false,
+    this.clearOnClose = false,
+    this.notifyOnClose = true,
+    this.variant,
     this.json = const {},
   });
 
@@ -870,6 +893,11 @@ final class UiKitView {
       blocks: parseUiKitBlocks(view['blocks']),
       submit: _button(submit, viewAppId),
       close: _button(close, viewAppId),
+      showIcon: view['showIcon'] == true,
+      submitDisabled: view['submit_disabled'] == true,
+      clearOnClose: view['clearOnClose'] == true,
+      notifyOnClose: view['notifyOnClose'] != false,
+      variant: _string(view['variant']),
       json: view,
     );
   }
@@ -881,8 +909,28 @@ final class UiKitView {
   final UiKitButton? submit;
   final UiKitButton? close;
 
-  /// Surowy widok (np. `private_metadata`, `variant` banera).
+  /// Okno z ikoną aplikacji w nagłówku (`showIcon`).
+  final bool showIcon;
+
+  /// `submit_disabled`: przycisk wysłania nieaktywny.
+  final bool submitDisabled;
+
+  /// Zamknięcie zamyka wszystkie okna tej aplikacji (`clearOnClose`).
+  final bool clearOnClose;
+
+  /// Czy zamknięcie wysyła `viewClosed` do aplikacji (domyślnie tak).
+  final bool notifyOnClose;
+
+  /// Rodzaj banera: `neutral`, `info`, `success`, `warning`, `danger`.
+  final String? variant;
+
+  /// Surowy widok: wraca do aplikacji przy wysłaniu i zamknięciu.
   final Json json;
+
+  /// Widok po aktualizacji: aplikacja może przysłać tylko zmienione pola, więc nowe pola
+  /// nakładają się na dotychczasowe (jak `{...view, ...update}` w kliencie web).
+  UiKitView merged(Json update) =>
+      UiKitView.fromJson({...json, ...update}, appId: appId);
 }
 
 /// Odpowiedź aplikacji na interakcję: w odpowiedzi REST albo strumieniem
@@ -916,14 +964,20 @@ final class UiKitServerInteraction {
     final view = rawView is Json
         ? UiKitView.fromJson(rawView, appId: appId)
         : type == UiKitInteractionType.bannerOpen
-        ? UiKitView.fromJson(json, appId: appId)
+        ? UiKitView.fromJson({
+            for (final MapEntry(:key, :value) in json.entries)
+              if (key != 'type' && key != 'triggerId') key: value,
+          }, appId: appId)
         : null;
+    // ui-kit opisuje błędy jako listę obiektów, renderer web przyjmuje też jeden obiekt.
+    final rawErrors = json['errors'];
     final errors = <String, String>{
-      if (json['errors'] case final List<Object?> list)
-        for (final entry in list)
-          if (entry is Json)
-            for (final MapEntry(:key, :value) in entry.entries)
-              if (value is String) key: value,
+      for (final entry in [
+        if (rawErrors is List<Object?>) ...rawErrors else rawErrors,
+      ])
+        if (entry is Json)
+          for (final MapEntry(:key, :value) in entry.entries)
+            if (value is String) key: value,
     };
     return UiKitServerInteraction(
       type: type,
@@ -942,7 +996,7 @@ final class UiKitServerInteraction {
   final UiKitView? view;
   final String? viewId;
 
-  /// Dla [UiKitInteractionType.errors]: błąd pola (`actionId` albo `blockId`) w widoku.
+  /// Dla [UiKitInteractionType.errors]: błąd pola (`actionId`) w widoku [viewId].
   final Map<String, String> errors;
   final Json json;
 
@@ -999,6 +1053,10 @@ UiKitElement _element(Json json, String? parentAppId, String? parentBlockId) {
   final actionId = _string(json['actionId']);
   final confirm = UiKitConfirmation.fromJson(json['confirm']);
   final placeholder = UiKitText.fromJson(json['placeholder']);
+  final dispatch = List<String>.unmodifiable([
+    if (json['dispatchActionConfig'] case final List<Object?> list)
+      ...list.whereType<String>(),
+  ]);
   switch (type) {
     case 'plain_text' || 'mrkdwn':
       return UiKitTextElement(UiKitText.fromJson(json)!);
@@ -1017,6 +1075,7 @@ UiKitElement _element(Json json, String? parentAppId, String? parentBlockId) {
         blockId: blockId,
         actionId: actionId,
         confirm: confirm,
+        dispatchActionConfig: dispatch,
       );
     case 'static_select' || 'multi_static_select':
       final multiple = type == 'multi_static_select';
@@ -1031,6 +1090,7 @@ UiKitElement _element(Json json, String? parentAppId, String? parentBlockId) {
         blockId: blockId,
         actionId: actionId,
         confirm: confirm,
+        dispatchActionConfig: dispatch,
       );
     case 'overflow':
       return UiKitOverflow(
@@ -1039,6 +1099,7 @@ UiKitElement _element(Json json, String? parentAppId, String? parentBlockId) {
         blockId: blockId,
         actionId: actionId,
         confirm: confirm,
+        dispatchActionConfig: dispatch,
       );
     case 'datepicker':
       return UiKitDatePicker(
@@ -1048,6 +1109,7 @@ UiKitElement _element(Json json, String? parentAppId, String? parentBlockId) {
         blockId: blockId,
         actionId: actionId,
         confirm: confirm,
+        dispatchActionConfig: dispatch,
       );
     case 'plain_text_input' ||
         'number_input' ||
@@ -1073,6 +1135,7 @@ UiKitElement _element(Json json, String? parentAppId, String? parentBlockId) {
         blockId: blockId,
         actionId: actionId,
         confirm: confirm,
+        dispatchActionConfig: dispatch,
       );
     case 'toggle_switch' ||
         'checkbox' ||
@@ -1094,6 +1157,7 @@ UiKitElement _element(Json json, String? parentAppId, String? parentBlockId) {
         blockId: blockId,
         actionId: actionId,
         confirm: confirm,
+        dispatchActionConfig: dispatch,
       );
     case 'image':
       final url = uiKitSafeUrl(json['imageUrl']);
