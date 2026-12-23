@@ -10,7 +10,7 @@
 	<key>FlutterDeepLinkingEnabled</key>
 	<false/>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Flutchat nagrywa wiadomości głosowe, gdy przytrzymasz przycisk mikrofonu.</string>
+	<string>Flutchat używa mikrofonu do nagrywania wiadomości głosowych.</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

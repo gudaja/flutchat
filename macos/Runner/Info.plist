@@ -36,7 +36,7 @@
 	<key>NSHumanReadableCopyright</key>
 	<string>$(PRODUCT_COPYRIGHT)</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Flutchat nagrywa wiadomości głosowe, gdy przytrzymasz przycisk mikrofonu.</string>
+	<string>Flutchat używa mikrofonu do nagrywania wiadomości głosowych.</string>
 	<key>NSMainNibFile</key>
 	<string>MainMenu</string>
 	<key>NSPrincipalClass</key>
