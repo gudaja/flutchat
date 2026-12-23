@@ -241,7 +241,7 @@ void main() {
         '\uD83D',
         '\uDE00**a**',
         'a\u0000b',
-        '‮**odwrotnie**',
+        '\u202e**odwrotnie**',
         '\r\r\n\n',
       ]) {
         expect(() => markdownToMd(text), returnsNormally, reason: text);
@@ -339,10 +339,7 @@ void main() {
       });
       expect(
         MarkdownOptions.fromSettings(settings),
-        const MarkdownOptions(
-          katexDollarSyntax: false,
-          katexParenthesisSyntax: false,
-        ),
+        const MarkdownOptions(katexParenthesisSyntax: false),
       );
     });
 

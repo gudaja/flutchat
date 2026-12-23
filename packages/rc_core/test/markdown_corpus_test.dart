@@ -19,9 +19,6 @@ void main() {
     expect(pairs.length, greaterThanOrEqualTo(300));
   });
 
-  // Opcje serwera testowego, takie jak domyślne w 9.1.2.
-  const options = MarkdownOptions();
-
   final mismatches = <String>[];
   // Teksty patologiczne, na których skończył się budżet kroków: parser oddaje je jako zwykły
   // tekst, a serwer (bez limitu) rozkłada dalej. To zamierzona różnica.
@@ -31,7 +28,7 @@ void main() {
     final ts = DateTime.parse(pair['ts']! as String);
     final result = parseMarkdownDetailed(
       msg,
-      options: options,
+      // Opcje domyślne to ustawienia serwera testowego (i domyślne 9.1.2).
       now: () => ts,
       localTimeIsUtc: true,
     );

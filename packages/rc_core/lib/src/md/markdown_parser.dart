@@ -2108,8 +2108,9 @@ final class _Grammar {
     var prefix = phonePrefix();
     if (prefix != null && lit('-')) {
       final d = digits();
-      if (d != null)
+      if (d != null) {
         return (text: '${prefix.text}-$d', number: prefix.number + d);
+      }
     }
     pos = p0;
     prefix = phonePrefix();
