@@ -5,6 +5,8 @@ export 'src/cancellation.dart';
 export 'src/contracts/commands.dart';
 // Szyfrowanie end-to-end (f6-e2ee): kontrakt RcE2eApi i modele pól E2EE.
 export 'src/contracts/e2e.dart';
+// f7-linki-logowanie-nagrania: logowanie zewnętrzne i informacje o serwerze.
+export 'src/contracts/external_auth.dart';
 export 'src/contracts/media.dart';
 export 'src/contracts/message_operations.dart';
 export 'src/contracts/realtime.dart';

@@ -1,6 +1,8 @@
 /// Klient REST Rocket.Chat: implementacje RcServerApi i RcRestApi.
 library;
 
+// f7-linki-logowanie-nagrania: logowanie zewnętrzne i informacje o serwerze.
+export 'src/external_auth_api.dart' show DioExternalAuthApi;
 export 'src/media.dart'
     show
         DioMediaClient,
