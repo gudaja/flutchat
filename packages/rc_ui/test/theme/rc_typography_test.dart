@@ -63,28 +63,33 @@ void main() {
     );
   });
 
-  test('Linux: znak emoji wprost z Noto Color Emoji', () {
+  test('znak emoji nie z Inter (tam ❤ jest czarno-białe) na każdym systemie', () {
     final style = RcTypography.standard().p2;
-    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
-    final linux = rcEmojiStyle(style);
-    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
-    final mac = rcEmojiStyle(style);
-    debugDefaultTargetPlatformOverride = null;
-    expect(linux.fontFamily, 'Noto Color Emoji');
-    expect(linux.fontSize, style.fontSize);
-    expect(mac, style);
+    String? family(TargetPlatform platform) {
+      debugDefaultTargetPlatformOverride = platform;
+      final emoji = rcEmojiStyle(style);
+      debugDefaultTargetPlatformOverride = null;
+      expect(emoji.fontSize, style.fontSize);
+      return emoji.fontFamily;
+    }
+
+    expect(family(TargetPlatform.linux), 'Noto Color Emoji');
+    expect(family(TargetPlatform.android), 'Noto Color Emoji');
+    expect(family(TargetPlatform.iOS), 'Apple Color Emoji');
+    expect(family(TargetPlatform.macOS), 'Apple Color Emoji');
+    expect(family(TargetPlatform.windows), 'Segoe UI Emoji');
   });
 
   test(
-    'Linux: zwykły tekst dostaje krój emoji tylko na znakach z wariantem',
+    'zwykły tekst dostaje krój emoji tylko na znakach z wariantem',
     () {
       final style = RcTypography.standard().p2;
       const text = 'Emoji 😀 ❤️ 1️⃣ ❤️‍🔥 #1 ❤ koniec';
       debugDefaultTargetPlatformOverride = TargetPlatform.linux;
       final linux = rcTextWithEmoji(text, style);
       final plain = rcTextWithEmoji('bez emoji', style);
-      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
-      final mac = rcTextWithEmoji(text, style);
+      debugDefaultTargetPlatformOverride = TargetPlatform.fuchsia;
+      final other = rcTextWithEmoji(text, style);
       debugDefaultTargetPlatformOverride = null;
       expect(linux.toPlainText(), text);
       final emoji = [
@@ -93,8 +98,8 @@ void main() {
       ];
       expect(emoji, ['❤️', '1️⃣', '❤️‍🔥']);
       expect(plain.children, isNull);
-      expect(mac.children, isNull);
-      expect(mac.style, style);
+      expect(other.children, isNull);
+      expect(other.style, style);
     },
   );
 

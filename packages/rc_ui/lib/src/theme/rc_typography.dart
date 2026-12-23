@@ -33,12 +33,23 @@ List<String> get rcSansFallbackOfPlatform =>
     ? const [_linuxEmojiFamily, ...rcSansFallback]
     : rcSansFallback;
 
-/// Styl samego znaku emoji. Na Linuksie wprost z Noto Color Emoji: znak, który ma też Inter
-/// (np. ❤️ ze znakiem wyboru wariantu), inaczej wyszedłby czarno-biały.
-TextStyle rcEmojiStyle(TextStyle style) =>
-    !kIsWeb && defaultTargetPlatform == TargetPlatform.linux
-    ? style.copyWith(fontFamily: _linuxEmojiFamily)
-    : style;
+/// Styl samego znaku emoji: znak, który ma też Inter (np. ❤️ ze znakiem wyboru wariantu),
+/// inaczej wyszedłby czarno-biały z Inter. Linux: wprost z Noto Color Emoji; Android: rodzina
+/// bez takiej nazwy, więc znak bierze domyślny krój systemu, a gdy go nie ma (❤), kolorowy krój
+/// emoji z listy zapasowej systemu; iOS i macOS: Apple Color Emoji; Windows: Segoe UI Emoji.
+TextStyle rcEmojiStyle(TextStyle style) => switch (_emojiFamily) {
+  final family? => style.copyWith(fontFamily: family),
+  null => style,
+};
+
+String? get _emojiFamily => kIsWeb
+    ? null
+    : switch (defaultTargetPlatform) {
+        TargetPlatform.linux || TargetPlatform.android => _linuxEmojiFamily,
+        TargetPlatform.iOS || TargetPlatform.macOS => 'Apple Color Emoji',
+        TargetPlatform.windows => 'Segoe UI Emoji',
+        TargetPlatform.fuchsia => null,
+      };
 
 const _linuxEmojiFamily = 'Noto Color Emoji';
 
