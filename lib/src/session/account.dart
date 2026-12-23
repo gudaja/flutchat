@@ -109,6 +109,7 @@ final class Account {
           rest: api,
           realtime: realtime,
           cache: permissionsCache,
+          me: me,
         ),
       );
 

@@ -280,3 +280,30 @@ final class E2eKeyRequested extends RealtimeEvent {
   final String rid;
   final String keyId;
 }
+
+// --- Uprawnienia i role (NAP-30) ---
+
+/// Zmiana uprawnienia [id] na serwerze (`permissions-changed` w `stream-notify-logged`,
+/// do każdego zalogowanego). [roles] to pełna nowa lista ról; null, gdy uprawnienie usunięto.
+final class PermissionChanged extends RealtimeEvent {
+  const PermissionChanged(this.id, this.roles);
+  final String id;
+  final Set<String>? roles;
+}
+
+/// Użytkownik [userId] dostał ([added]) albo stracił rolę [role] (`roles-change` w
+/// `stream-notify-logged`). [scope] to id pokoju dla ról w pokoju, null dla ról globalnych.
+/// Serwer 9.1.2 wysyła je tylko przy włączonym `UI_DisplayRoles`; role w pokoju przychodzą
+/// też w subskrypcji (`subscriptions-changed`), a globalne tylko tym zdarzeniem.
+final class UserRoleChanged extends RealtimeEvent {
+  const UserRoleChanged({
+    required this.userId,
+    required this.role,
+    required this.added,
+    this.scope,
+  });
+  final String userId;
+  final String role;
+  final bool added;
+  final String? scope;
+}

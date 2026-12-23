@@ -6,7 +6,8 @@ import 'package:rc_core/rc_core.dart';
 /// Dane zalogowanego użytkownika na bieżąco (NAP-15). Sesja zapamiętuje je przy logowaniu,
 /// a imię, nazwa i awatar mogą się potem zmienić, także na innym urządzeniu: przychodzą
 /// wtedy zdarzeniami `userData` i `updateAvatar`. Zmian z czasu bez połączenia zdarzenia nie
-/// niosą, więc po każdym połączeniu dane są pobierane od nowa.
+/// niosą, więc po każdym połączeniu dane są pobierane od nowa. Role globalne zmieniają się
+/// zdarzeniem `roles-change`.
 class OwnUser extends ValueNotifier<Me> {
   OwnUser(
     super.me, {
@@ -49,6 +50,20 @@ class OwnUser extends ValueNotifier<Me> {
           me = me.copyWith(avatarETag: _text(diff['avatarETag']));
         }
         value = me;
+      // Rola globalna nadana albo odebrana na serwerze (NAP-30); `userData` jej nie niesie.
+      case UserRoleChanged(
+            :final userId,
+            :final role,
+            :final added,
+            scope: null,
+          )
+          when userId == value.id:
+        final roles = [
+          for (final mine in value.roles)
+            if (mine != role) mine,
+          if (added) role,
+        ];
+        value = value.copyWith(roles: roles);
       case AvatarChanged(:final username, :final etag)
           when username != null && username == value.username:
         value = value.copyWith(avatarETag: etag);

@@ -49,6 +49,27 @@ void main() {
     expect(own.value.name, 'Anna Nowak');
   });
 
+  test('rola globalna nadana i odebrana na serwerze (roles-change)', () async {
+    events
+      ..add(const UserRoleChanged(userId: 'u1', role: 'bot', added: true))
+      ..add(const UserRoleChanged(userId: 'u2', role: 'admin', added: true))
+      // Rola w pokoju przychodzi z subskrypcją, nie zmienia ról konta.
+      ..add(
+        const UserRoleChanged(
+          userId: 'u1',
+          role: 'moderator',
+          added: true,
+          scope: 'r1',
+        ),
+      );
+    await pumpEventQueue();
+    expect(own.value.roles, ['bot']);
+
+    events.add(const UserRoleChanged(userId: 'u1', role: 'bot', added: false));
+    await pumpEventQueue();
+    expect(own.value.roles, isEmpty);
+  });
+
   test('awatar: tylko własny', () async {
     events
       ..add(const AvatarChanged(username: 'jan', etag: 'x'))

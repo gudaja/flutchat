@@ -131,6 +131,8 @@ void main() {
           'stream-notify-logged|updateAvatar',
           'stream-notify-logged|updateEmojiCustom',
           'stream-notify-logged|deleteEmojiCustom',
+          'stream-notify-logged|permissions-changed',
+          'stream-notify-logged|roles-change',
           'stream-notify-all|public-settings-changed',
           'stream-apps|apps',
         });

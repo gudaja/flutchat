@@ -443,10 +443,20 @@ void main() {
       );
     });
 
+    test('roles-change: rola w pokoju dodana i odebrana', () {
+      final events = _frames(
+        fixture,
+        'roles-change',
+      ).map(_event).cast<UserRoleChanged>().toList();
+      expect(events.map((e) => (e.userId, e.role, e.added, e.scope)), [
+        ('Rvpd7myyTobRNp26D', 'moderator', true, '6b2ae13bdc182f7c26175416'),
+        ('Rvpd7myyTobRNp26D', 'moderator', false, '6b2ae13bdc182f7c26175416'),
+      ]);
+    });
+
     test('pozostałe zdarzenia nie mają odpowiednika w kontrakcie', () {
       for (final key in [
         'user-status',
-        'roles-change',
         'updateCustomUserStatus',
         'deleteCustomUserStatus',
         'Users:Deleted',

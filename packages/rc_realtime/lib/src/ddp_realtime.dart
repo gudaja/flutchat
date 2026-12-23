@@ -183,6 +183,9 @@ class DdpRealtime
     _addSub('stream-notify-logged', 'updateAvatar');
     _addSub('stream-notify-logged', 'updateEmojiCustom');
     _addSub('stream-notify-logged', 'deleteEmojiCustom');
+    // Zmiany uprawnień i ról: akcje pokazują się i chowają bez ponownego uruchomienia.
+    _addSub('stream-notify-logged', 'permissions-changed');
+    _addSub('stream-notify-logged', 'roles-change');
     _addSub('stream-notify-all', 'public-settings-changed');
     // Zmiany aplikacji: przyciski akcji i słowniki trzeba pobrać od nowa.
     _addSub('stream-apps', 'apps');
