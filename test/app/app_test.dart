@@ -1025,6 +1025,24 @@ void main() {
     expect(searchFocused(tester), isTrue);
   });
 
+  // Android (f28): po zalogowaniu ikony paska stanu były ciemne na ciemnym nagłówku listy.
+  testWidgets('ikony paska stanu ciemne na jasnym ekranie wejścia', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    expect(find.byType(RcAppTopBar), findsNothing, reason: 'ekran wejścia');
+    expect(SystemChrome.latestStyle?.statusBarIconBrightness, Brightness.dark);
+  });
+
+  testWidgets('ikony paska stanu jasne nad ciemnym nagłówkiem listy', (
+    tester,
+  ) async {
+    store = MemorySessionStore([testSession()]);
+    await pumpApp(tester);
+    expect(find.byType(RcAppTopBar), findsOneWidget);
+    expect(SystemChrome.latestStyle?.statusBarIconBrightness, Brightness.light);
+  });
+
   testWidgets('„wstecz” z oknem nad otwartą szufladą zamyka najpierw okno', (
     tester,
   ) async {
