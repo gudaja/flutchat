@@ -2167,7 +2167,14 @@ class LocalStore {
               id: ArchiveKeys.left(rid),
               value: _encode({
                 'at': at,
-                'sub': _decode(sub.json),
+                // Bez kluczy pokoju (klucze opuszczonego pokoju znikają) i szkiców (treść).
+                'sub': _decode(sub.json)
+                  ..remove('E2EKey')
+                  ..remove('E2ESuggestedKey')
+                  ..remove('oldRoomKeys')
+                  ..remove('suggestedOldRoomKeys')
+                  ..remove('draft')
+                  ..remove('threadDrafts'),
                 // Bez ostatniej wiadomości: niepotrzebna, a w pokoju szyfrowanym to treść.
                 'room': room == null
                     ? null

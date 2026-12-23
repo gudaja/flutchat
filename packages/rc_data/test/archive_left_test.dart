@@ -197,7 +197,21 @@ void main() {
       'znikają',
       () async {
         harness(e2ee: true);
-        h.server.addRoom('s1', type: RoomType.privateGroup, encrypted: true);
+        h.server
+          ..addRoom('s1', type: RoomType.privateGroup, encrypted: true)
+          ..updateSubscription(
+            's1',
+            (s) => s.copyWith(
+              e2eKey: 'klucz-pokoju',
+              e2eSuggestedKey: 'klucz-proponowany',
+              oldRoomKeys: [
+                {'e2eKeyId': 'k0', 'E2EKey': 'stary-klucz'},
+              ],
+              suggestedOldRoomKeys: [
+                {'e2eKeyId': 'k0', 'E2EKey': 'stary-proponowany'},
+              ],
+            ),
+          );
         cipher.keys['s1'] = 'k1';
         final readable = h.server.postEncrypted(
           's1',
@@ -219,6 +233,21 @@ void main() {
         expect(await h.local(unreadable.id), isNull);
         expect(cipher.subscriptions, isNot(contains('s1')));
         expect(cipher.rooms, isNot(contains('s1')));
+        // Zaszyfrowane klucze pokoju z subskrypcji nie zostają we wpisie ani w eksporcie.
+        final entry = await (h.db.select(
+          h.db.serverCache,
+        )..where((r) => r.id.equals(ArchiveKeys.left('s1')))).getSingle();
+        final exported = jsonEncode([
+          await for (final batch in archive().exportBatches()) batch.toJson(),
+        ]);
+        for (final text in [entry.value, exported]) {
+          expect(text, isNot(contains('klucz')));
+          expect(text, isNot(contains('"E2EKey"')));
+        }
+        expect(
+          [for (final r in await left()) r.entry.subscription.e2eKey],
+          [null],
+        );
       },
     );
   });
