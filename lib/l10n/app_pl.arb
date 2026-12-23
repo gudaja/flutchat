@@ -11,21 +11,35 @@
   "serverAddressHint": "np. chat.firma.pl",
   "serverConnect": "Dalej",
   "serverChecking": "Sprawdzanie serwera…",
-  "loginTitle": "Zaloguj się",
-  "loginServer": "Serwer: {server}",
-  "@loginServer": {
+  "serverInsecure": "Połączenie bez szyfrowania (http). Hasło i wiadomości mogą zostać podejrzane w sieci.",
+  "serverVersionOutdated": "Serwer ma wersję {version}, starszą niż wspierana ({minimum}). Część funkcji może nie działać.",
+  "@serverVersionOutdated": {
     "placeholders": {
-      "server": {
+      "version": {
+        "type": "String"
+      },
+      "minimum": {
         "type": "String"
       }
     }
   },
+  "serverVersionUnknown": "Nie udało się rozpoznać wersji serwera.",
+  "serverLogoLabel": "Logo serwera {name}",
+  "@serverLogoLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "loginTitle": "Zaloguj się",
   "loginChangeServer": "Zmień serwer",
   "loginUserLabel": "Nazwa użytkownika lub e-mail",
   "loginPasswordLabel": "Hasło",
   "loginShowPassword": "Pokaż hasło",
   "loginHidePassword": "Ukryj hasło",
   "loginSubmit": "Zaloguj",
+  "loginSigningIn": "Logowanie…",
   "loginSessionExpired": "Sesja wygasła. Zaloguj się ponownie.",
   "twoFactorTitle": "Weryfikacja dwuetapowa",
   "twoFactorTotp": "Wpisz kod z aplikacji uwierzytelniającej.",
@@ -35,6 +49,7 @@
   "twoFactorCodeLabel": "Kod",
   "twoFactorVerify": "Zweryfikuj",
   "twoFactorResend": "Wyślij kod ponownie",
+  "twoFactorChecking": "Sprawdzanie kodu…",
   "errorEmptyAddress": "Podaj adres serwera.",
   "errorInvalidAddress": "To nie jest poprawny adres serwera.",
   "errorEmptyCredentials": "Podaj nazwę użytkownika i hasło.",
@@ -806,6 +821,9 @@
   },
   "directoryStartConversation": "Rozpocznij rozmowę",
   "directoryOpenFailed": "Nie udało się otworzyć rozmowy.",
+  "directoryTitle": "Nowa rozmowa",
+  "directoryClearSearch": "Wyczyść",
+  "directoryHelp": "Zaznacz jedną osobę, aby napisać do niej bezpośrednio, albo kilka, aby założyć rozmowę grupową.",
   "composerPlaceholder": "Wiadomość do {room}",
   "@composerPlaceholder": {
     "placeholders": {

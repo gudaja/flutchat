@@ -11,21 +11,35 @@
   "serverAddressHint": "e.g. chat.company.com",
   "serverConnect": "Next",
   "serverChecking": "Checking the server…",
-  "loginTitle": "Sign in",
-  "loginServer": "Server: {server}",
-  "@loginServer": {
+  "serverInsecure": "This connection is not encrypted (http). Your password and messages could be seen on the network.",
+  "serverVersionOutdated": "This server runs version {version}, older than supported ({minimum}). Some features may not work.",
+  "@serverVersionOutdated": {
     "placeholders": {
-      "server": {
+      "version": {
+        "type": "String"
+      },
+      "minimum": {
         "type": "String"
       }
     }
   },
+  "serverVersionUnknown": "Couldn't recognise the server version.",
+  "serverLogoLabel": "{name} server logo",
+  "@serverLogoLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "loginTitle": "Sign in",
   "loginChangeServer": "Change server",
   "loginUserLabel": "Username or email",
   "loginPasswordLabel": "Password",
   "loginShowPassword": "Show password",
   "loginHidePassword": "Hide password",
   "loginSubmit": "Sign in",
+  "loginSigningIn": "Signing in…",
   "loginSessionExpired": "Your session has expired. Please sign in again.",
   "twoFactorTitle": "Two-factor authentication",
   "twoFactorTotp": "Enter the code from your authenticator app.",
@@ -35,6 +49,7 @@
   "twoFactorCodeLabel": "Code",
   "twoFactorVerify": "Verify",
   "twoFactorResend": "Send the code again",
+  "twoFactorChecking": "Checking the code…",
   "errorEmptyAddress": "Enter the server address.",
   "errorInvalidAddress": "This is not a valid server address.",
   "errorEmptyCredentials": "Enter your username and password.",
@@ -806,6 +821,9 @@
   },
   "directoryStartConversation": "Start conversation",
   "directoryOpenFailed": "Could not open the conversation.",
+  "directoryTitle": "New conversation",
+  "directoryClearSearch": "Clear",
+  "directoryHelp": "Select one person to message them directly, or several to start a group conversation.",
   "composerPlaceholder": "Message {room}",
   "@composerPlaceholder": {
     "placeholders": {

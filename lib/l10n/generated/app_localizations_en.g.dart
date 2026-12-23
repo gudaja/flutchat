@@ -43,12 +43,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get serverChecking => 'Checking the server…';
 
   @override
-  String get loginTitle => 'Sign in';
+  String get serverInsecure =>
+      'This connection is not encrypted (http). Your password and messages could be seen on the network.';
 
   @override
-  String loginServer(String server) {
-    return 'Server: $server';
+  String serverVersionOutdated(String version, String minimum) {
+    return 'This server runs version $version, older than supported ($minimum). Some features may not work.';
   }
+
+  @override
+  String get serverVersionUnknown => 'Couldn\'t recognise the server version.';
+
+  @override
+  String serverLogoLabel(String name) {
+    return '$name server logo';
+  }
+
+  @override
+  String get loginTitle => 'Sign in';
 
   @override
   String get loginChangeServer => 'Change server';
@@ -67,6 +79,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get loginSubmit => 'Sign in';
+
+  @override
+  String get loginSigningIn => 'Signing in…';
 
   @override
   String get loginSessionExpired =>
@@ -96,6 +111,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get twoFactorResend => 'Send the code again';
+
+  @override
+  String get twoFactorChecking => 'Checking the code…';
 
   @override
   String get errorEmptyAddress => 'Enter the server address.';
@@ -812,6 +830,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get directoryOpenFailed => 'Could not open the conversation.';
+
+  @override
+  String get directoryTitle => 'New conversation';
+
+  @override
+  String get directoryClearSearch => 'Clear';
+
+  @override
+  String get directoryHelp =>
+      'Select one person to message them directly, or several to start a group conversation.';
 
   @override
   String composerPlaceholder(String room) {
