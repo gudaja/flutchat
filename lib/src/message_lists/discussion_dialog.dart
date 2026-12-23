@@ -1,6 +1,7 @@
 import 'package:flutchat/src/app/failures.dart';
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/app/routes.dart';
+import 'package:flutchat/src/e2ee/screens/e2ee_room.dart';
 import 'package:flutchat/src/message_lists/recipient_picker.dart';
 import 'package:flutchat/src/session/account.dart';
 import 'package:go_router/go_router.dart';
@@ -28,6 +29,7 @@ Future<void> showCreateDiscussion(
       parentRid: parentRid,
       parentTitle: entry?.title(useRealName: settings.useRealName) ?? parentRid,
       message: message,
+      encrypted: isEncryptedRoom(entry, settings),
     ),
   );
   if (rid != null && context.mounted) context.go(Routes.room(rid));
@@ -40,6 +42,7 @@ class CreateDiscussionForm extends StatefulWidget {
     required this.parentRid,
     required this.parentTitle,
     this.message,
+    this.encrypted = false,
     super.key,
   });
 
@@ -47,6 +50,10 @@ class CreateDiscussionForm extends StatefulWidget {
   final String parentRid;
   final String parentTitle;
   final Message? message;
+
+  /// Pokój nadrzędny jest szyfrowany: serwer odrzuca pierwszą wiadomość (`reply`), więc
+  /// pole jest wyłączone, jak w oryginale.
+  final bool encrypted;
 
   @override
   State<CreateDiscussionForm> createState() => _CreateDiscussionFormState();
@@ -87,7 +94,7 @@ class _CreateDiscussionFormState extends State<CreateDiscussionForm> {
         parentRid: widget.parentRid,
         name: _name.text.trim(),
         parentMessageId: widget.message?.id,
-        reply: _reply.text.trim(),
+        reply: widget.encrypted ? null : _reply.text.trim(),
         users: [for (final m in _members) ?m.username],
       );
       if (mounted) Navigator.of(context).pop(rid);
@@ -165,7 +172,10 @@ class _CreateDiscussionFormState extends State<CreateDiscussionForm> {
           RcTextField(
             controller: _reply,
             label: l10n.discussionMessage,
-            description: l10n.discussionMessageHint,
+            enabled: !widget.encrypted,
+            description: widget.encrypted
+                ? l10n.e2eDiscussionFirstMessageDisabled
+                : l10n.discussionMessageHint,
             maxLines: 4,
             minLines: 2,
           ),

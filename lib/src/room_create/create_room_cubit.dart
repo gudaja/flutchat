@@ -178,6 +178,10 @@ class CreateRoomCubit extends Cubit<CreateRoomState> {
            team: team,
          ),
        ) {
+    // Szyfrowanie domyślne albo wymuszone dla grup prywatnych, jak w oryginale.
+    if (_encryptByDefault && state.rules.canEncrypt(private: state.private)) {
+      emit(state.copyWith(encrypted: true));
+    }
     _subscriptions.addAll([
       if (permissions != null) permissions.stream.listen(_onPermissions),
       if (settingsChanges != null)
@@ -198,6 +202,15 @@ class CreateRoomCubit extends Cubit<CreateRoomState> {
   final Duration checkDelay;
   final RoomOperations _operations;
   ServerSettings _settings;
+
+  /// `E2E_Force_Encryption_For_Private_Rooms`: grupy prywatne zawsze szyfrowane, przełącznik
+  /// wyłączony („wymagane przez zasady bezpieczeństwa serwera”).
+  bool get encryptionForced =>
+      _settings.flag('E2E_Force_Encryption_For_Private_Rooms');
+
+  /// Grupa prywatna zaczyna szyfrowana: wymuszone albo `E2E_Enabled_Default_PrivateRooms`.
+  bool get _encryptByDefault =>
+      encryptionForced || _settings.flag('E2E_Enabled_Default_PrivateRooms');
   final _subscriptions = <StreamSubscription<Object?>>[];
   Timer? _debounce;
   int _check = 0;
@@ -233,7 +246,9 @@ class CreateRoomCubit extends Cubit<CreateRoomState> {
     emit(
       state.copyWith(
         rules: rules,
-        encrypted: state.encrypted && rules.canEncrypt(private: state.private),
+        encrypted:
+            (state.encrypted || encryptionForced) &&
+            rules.canEncrypt(private: state.private),
       ),
     );
     // Wzorzec nazw mógł się zmienić.
@@ -278,7 +293,10 @@ class CreateRoomCubit extends Cubit<CreateRoomState> {
   void setPrivate({required bool private}) => emit(
     state.copyWith(
       private: private,
-      encrypted: state.encrypted && state.rules.canEncrypt(private: private),
+      // Powrót do grupy prywatnej przywraca ustawienie domyślne serwera.
+      encrypted:
+          (state.private ? state.encrypted : _encryptByDefault) &&
+          state.rules.canEncrypt(private: private),
     ),
   );
 
@@ -291,7 +309,9 @@ class CreateRoomCubit extends Cubit<CreateRoomState> {
   /// Szyfrowanie tylko tam, gdzie [CreateRoomRules.canEncrypt].
   void setEncrypted({required bool encrypted}) => emit(
     state.copyWith(
-      encrypted: encrypted && state.rules.canEncrypt(private: state.private),
+      encrypted:
+          (encrypted || encryptionForced) &&
+          state.rules.canEncrypt(private: state.private),
     ),
   );
 

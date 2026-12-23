@@ -290,8 +290,13 @@ class _CreateRoomDialogState extends State<CreateRoomDialog> {
                   SizedBox(height: m.spacing(16)),
                   ToggleRow(
                     label: l10n.createEncrypted,
+                    description: _cubit.encryptionForced
+                        ? l10n.e2eCreateEnforced
+                        : l10n.e2eCreateEncryptedHint,
                     value: state.encrypted,
-                    onChanged: (value) => _cubit.setEncrypted(encrypted: value),
+                    onChanged: _cubit.encryptionForced
+                        ? null
+                        : (value) => _cubit.setEncrypted(encrypted: value),
                   ),
                 ],
               ],
