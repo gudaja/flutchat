@@ -54,6 +54,45 @@ void main() {
       expect(reply!.type, UiKitInteractionType.modalUpdate);
     });
 
+    // Apps-Engine `viewErrorResponse` i `errorResponse` odpowiadają 200 z `success: false`;
+    // to odpowiedź aplikacji (błędy pól albo „nic”), nie błąd żądania.
+    test('200 z success:false i errors: błędy pól, nie wyjątek', () async {
+      serve(
+        (_) => FakeResponse.json({
+          'success': false,
+          'type': 'errors',
+          'triggerId': 'TR2',
+          'appId': 'app-1',
+          'viewId': 'V1',
+          'errors': {'name': 'Pole wymagane'},
+        }),
+      );
+      final reply = await api.sendInteraction('app-1', {'type': 'viewSubmit'});
+      expect(reply!.type, UiKitInteractionType.errors);
+      expect(reply.errors, {'name': 'Pole wymagane'});
+      final block = await api.sendBlockAction(
+        const UiKitBlockAction(
+          appId: 'app-1',
+          actionId: 'a',
+          messageId: 'M1',
+          roomId: 'R1',
+        ),
+        triggerId: 'TR3',
+      );
+      expect(block!.type, UiKitInteractionType.errors);
+    });
+
+    test(
+      '200 z samym success:false (errorResponse): brak odpowiedzi',
+      () async {
+        serve((_) => FakeResponse.json({'success': false}));
+        expect(
+          await api.sendInteraction('app-1', {'type': 'blockAction'}),
+          isNull,
+        );
+      },
+    );
+
     test(
       '409 (widok nie dotarł) to wyjątek; zły appId nie trafia do adresu',
       () async {
