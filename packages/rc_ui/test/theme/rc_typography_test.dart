@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_ui/rc_ui.dart';
@@ -40,6 +41,26 @@ void main() {
       expect(s.color, isNull, reason: 'styl $name nie ma koloru');
       expect(s.leadingDistribution, TextLeadingDistribution.even);
     }
+  });
+
+  test('Linux: kolorowe emoji z Noto Color Emoji za Inter, inne bez zmian', () {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    final linux = RcTypography.standard();
+    final linuxTheme = buildThemeData(RcThemes.light());
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    final windows = RcTypography.standard();
+    debugDefaultTargetPlatformOverride = null;
+    for (final MapEntry(key: name, value: s) in linux.styles.entries) {
+      if (name.startsWith('mono')) continue;
+      // Cyfry, # i * ma Inter, więc nie biorą wersji emoji.
+      expect(s.fontFamily, 'packages/rc_ui/Inter', reason: name);
+      expect(s.fontFamilyFallback, ['Noto Color Emoji', ...rcSansFallback]);
+      expect(windows.styles[name]!.fontFamilyFallback, rcSansFallback);
+    }
+    expect(
+      linuxTheme.textTheme.bodyMedium!.fontFamilyFallback!.first,
+      'Noto Color Emoji',
+    );
   });
 
   test('style kodu 13/20', () {

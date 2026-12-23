@@ -196,7 +196,7 @@ ThemeData buildThemeData(RcThemeBundle b) {
     brightness: b.brightness,
     colorScheme: scheme,
     fontFamily: rcInterFamily,
-    fontFamilyFallback: rcSansFallback,
+    fontFamilyFallback: rcSansFallbackOfPlatform,
     textTheme: textTheme,
     primaryTextTheme: textTheme,
     // Bez tych pól ThemeData bierze odcienie Colors.blue i Colors.black54.

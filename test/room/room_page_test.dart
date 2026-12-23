@@ -14,6 +14,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_ui/rc_ui.dart';
 
+import '../helpers/media_fakes.dart';
 import 'fakes.dart';
 import 'room_page_harness.dart';
 
@@ -631,11 +632,44 @@ void main() {
       expect(find.text('Usuń'), findsNothing);
     });
 
+    testWidgets('szybkie reakcje pokazują znak i obraz własnego emoji', (
+      tester,
+    ) async {
+      const parrot = CustomEmoji(id: 'e1', name: 'parrot', extension: 'gif');
+      deps.emoji
+        ..custom = const [parrot]
+        ..recent = ['parrot'];
+      await pump(tester);
+      deps.media.serve(
+        deps.account.media.urls.customEmoji(parrot),
+        FakeMedia(tinyPng),
+      );
+      await openMenu(tester, 'Wiadomość 2');
+      Finder glyphOf(String label) => find.descendant(
+        of: find.ancestor(
+          of: find.text(label),
+          matching: find.byType(RcMenuItemTile),
+        ),
+        matching: find.byType(RcEmojiGlyph),
+      );
+      expect(
+        find.descendant(
+          of: glyphOf(':thumbsup:'),
+          matching: find.text('👍', findRichText: true),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: glyphOf(':parrot:'), matching: find.byType(Image)),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('szybka reakcja', (tester) async {
       await pump(tester);
       await openMenu(tester, 'Wiadomość 2');
       expect(find.text('Szybkie reakcje'), findsOneWidget);
-      await choose(tester, '👍  :thumbsup:');
+      await choose(tester, ':thumbsup:');
       expect(deps.data.messages.calls, contains('react m2 :thumbsup:'));
     });
 
@@ -771,7 +805,7 @@ void main() {
         (menu().bottom - key.top).abs(),
       ].reduce((a, b) => a < b ? a : b);
       expect(gap, lessThan(24));
-      await choose(tester, '👍  :thumbsup:');
+      await choose(tester, ':thumbsup:');
       expect(deps.data.messages.calls, contains('react m3 :thumbsup:'));
     });
 
@@ -935,7 +969,7 @@ void main() {
       await pump(tester);
       deps.data.messages.error = const RcNetworkException('offline');
       await openMenu(tester, 'Wiadomość 2');
-      await choose(tester, '👍  :thumbsup:');
+      await choose(tester, ':thumbsup:');
       expect(snackbar(tester), startsWith('Nie udało się zmienić reakcji.'));
     });
 

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 /// Rodzina Inter z pakietu rc_ui.
@@ -24,6 +25,14 @@ const rcSansFallback = [
   'sans-serif',
 ];
 
+/// [rcSansFallback] dla bieżącej platformy. Linux nie ma żadnego kolorowego kroju emoji
+/// z listy oryginału, a system podsuwa wtedy czarno-białe znaki: Noto Color Emoji idzie
+/// przed resztą listy. Jest za Inter, więc cyfry, `#`, `*` i tekst zostają w Inter.
+List<String> get rcSansFallbackOfPlatform =>
+    !kIsWeb && defaultTargetPlatform == TargetPlatform.linux
+    ? const ['Noto Color Emoji', ...rcSansFallback]
+    : rcSansFallback;
+
 /// Krój kodu z `tokens.json` -> `typography.fontFamily.mono`.
 const rcMonoFamily = 'Menlo';
 
@@ -38,7 +47,7 @@ const rcMonoFallback = [
 
 TextStyle _sans(double size, double lineHeight, FontWeight weight) => TextStyle(
   fontFamily: rcInterFamily,
-  fontFamilyFallback: rcSansFallback,
+  fontFamilyFallback: rcSansFallbackOfPlatform,
   fontSize: size,
   height: lineHeight / size,
   fontWeight: weight,

@@ -15,6 +15,7 @@ import 'package:rc_ui/rc_ui.dart';
 
 import '../helpers/fakes.dart';
 import '../helpers/jump_fakes.dart';
+import '../helpers/media_fakes.dart';
 import '../helpers/moderation_fakes.dart';
 import '../helpers/room_admin_fakes.dart' show FakeRoomOperations;
 import '../helpers/team_fakes.dart';
@@ -201,6 +202,10 @@ final class RoomPageDeps {
   /// Wątki konta (panel wątku).
   final threadData = FakeThreadRepository();
 
+  /// Własne i ostatnio używane emoji konta i pliki (obrazy emoji).
+  final emoji = FakeEmojiRepository();
+  final media = FakeMediaClient();
+
   RecordingRoomRepository get rooms => data.rooms as RecordingRoomRepository;
   Account get account => session.state.account!;
 
@@ -216,6 +221,8 @@ final class RoomPageDeps {
             data: data,
             operations: operations,
             threads: threadData,
+            emoji: emoji,
+            mediaClient: media,
             roomOperations: roomOperations,
             commands: commands,
             uiKit: uiKit,

@@ -2,6 +2,7 @@ import 'package:flutchat/src/app/failures.dart';
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/emoji/emoji_catalog.dart';
+import 'package:flutchat/src/media/account_media.dart';
 import 'package:flutchat/src/message_lists/forward_dialog.dart';
 import 'package:flutchat/src/room/composer/emoji_picker.dart';
 import 'package:flutchat/src/room/room_cubit.dart';
@@ -82,16 +83,29 @@ List<EmojiGlyph> quickReactions(EmojiCatalog catalog) {
 RcMenuSection<Object> _reactionSection(
   AppLocalizations l10n,
   EmojiCatalog catalog,
+  AccountMedia media,
 ) => RcMenuSection(
   title: l10n.messageMenuQuickReactions,
   items: [
     for (final glyph in quickReactions(catalog))
       RcMenuItem(
         value: _React(glyph.code),
-        label: switch (glyph) {
-          UnicodeEmojiGlyph(:final char) => '$char  ${glyph.shortcode}',
-          CustomEmojiGlyph() => glyph.shortcode,
-        },
+        label: glyph.shortcode,
+        // Znak albo obraz własnego emoji: bez kolorowego kroju sam kod nic nie mówi.
+        leading: Builder(
+          builder: (context) => RcEmojiGlyph(
+            shortCode: glyph.code,
+            size: RcMetrics.of(context).iconSize,
+            resolver: RcEmojiResolver(
+              (_) => switch (glyph) {
+                UnicodeEmojiGlyph(:final char) => RcUnicodeEmoji(char),
+                CustomEmojiGlyph(:final emoji) => RcImageEmoji(
+                  media.customEmoji(emoji),
+                ),
+              },
+            ),
+          ),
+        ),
       ),
     RcMenuItem(
       value: const _OtherReaction(),
@@ -125,7 +139,9 @@ Future<void> showReactionMenu(
     context: context,
     anchorRect: anchor,
     semanticLabel: l10n.messageMenuQuickReactions,
-    sections: [_reactionSection(l10n, scope.account.emoji.state)],
+    sections: [
+      _reactionSection(l10n, scope.account.emoji.state, scope.account.media),
+    ],
   );
   if (!context.mounted) return;
   switch (choice) {
@@ -225,7 +241,7 @@ Future<void> showMessageMenu(
       );
   final sections = <RcMenuSection<Object>>[
     if (actions.contains(MessageAction.react))
-      _reactionSection(l10n, scope.account.emoji.state),
+      _reactionSection(l10n, scope.account.emoji.state, scope.account.media),
     RcMenuSection(
       items: [
         if (actions.contains(MessageAction.retry))
