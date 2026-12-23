@@ -232,16 +232,32 @@ class _SystemLinksState extends State<SystemLinks> {
       return;
     }
     _promptId = request.id;
+    // Zamknięcie przez użytkownika (przyciski, Esc, tło, krzyżyk) to zawsze zdjęcie okna
+    // ze stosu. Przekierowanie routera (np. przy starcie z `/pokoje` na ekran serwera)
+    // usuwa okno razem ze stroną bez zdjęcia: to nie jest odmowa.
+    var closedByUser = false;
     final answer = await showRcModal<_Answer>(
       context: navigator,
       builder: (dialog) {
         if (_promptId == request.id) _promptContext = dialog;
-        return _LinkPrompt(request: request);
+        return PopScope(
+          onPopInvokedWithResult: (didPop, _) {
+            if (didPop) closedByUser = true;
+          },
+          child: _LinkPrompt(request: request),
+        );
       },
     );
     if (_promptId == request.id) {
       _promptId = null;
       _promptContext = null;
+    }
+    if (answer == null && !closedByUser) {
+      // Pytanie zostaje w kolejce; zadajemy je jeszcze raz na nowej stronie.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _update();
+      });
+      return;
     }
     switch (answer) {
       case _Answer.confirm:

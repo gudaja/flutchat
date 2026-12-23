@@ -322,6 +322,23 @@ void main() {
       expect(hub.queue.state.requests.single.step.name, 'waitingForLogin');
     });
 
+    testWidgets('okno usunięte przez przekierowanie wraca, link zostaje', (
+      tester,
+    ) async {
+      await pump(tester);
+      await open(
+        tester,
+        'rocketchat://room?host=obcy.example.org&path=channel/a',
+      );
+      expect(find.text('Otworzyć link z innego serwera?'), findsOneWidget);
+      // Jak przekierowanie przy starcie: nowa strona zastępuje tę pod oknem.
+      router.go(Routes.login);
+      await tester.pumpAndSettle();
+      expect(location(), Routes.login);
+      expect(hub.queue.state.requests, hasLength(1));
+      expect(find.text('Otworzyć link z innego serwera?'), findsOneWidget);
+    });
+
     testWidgets('punycode bez zamiany', (tester) async {
       await pump(tester, store: signedIn());
       await open(
