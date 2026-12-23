@@ -224,6 +224,20 @@ class LocalStore {
     return row.read(maxTs);
   }
 
+  /// Najpóźniejszy `ts` wiadomości z serwera w pokoju (także odpowiedzi w wątkach).
+  Future<int?> latestSentTs(String rid) async {
+    final maxTs = db.messages.ts.max();
+    final row =
+        await (db.selectOnly(db.messages)
+              ..addColumns([maxTs])
+              ..where(
+                db.messages.rid.equals(rid) &
+                    db.messages.delivery.equals(DeliveryStatus.sent.index),
+              ))
+            .getSingle();
+    return row.read(maxTs);
+  }
+
   /// Najstarsza wiadomość osi z serwera w pokoju (bez wysyłanych i odpowiedzi poza kanałem).
   Future<(int, String)?> _oldestSent(String rid) async {
     final row =

@@ -54,6 +54,10 @@ class SyncEngine {
   /// nie dodają wiadomości, których nie ma lokalnie (patrz [_fenced]). Tylko w pamięci.
   final _fences = <String, int>{};
 
+  /// Najpóźniejszy `ts` wiadomości (także odpowiedzi w wątkach) znanej przed ostatnią najnowszą
+  /// stroną pokoju albo wątku albo na niej (patrz [_fenced]). Tylko w pamięci.
+  final _seen = <String, int>{};
+
   /// `openRoom` czeka na [RoomWatchStarted] tego pokoju.
   final _watchWaiters = <String, Completer<void>>{};
 
@@ -125,6 +129,7 @@ class SyncEngine {
     _openThreads.clear();
     _floors.clear();
     _fences.clear();
+    _seen.clear();
   }
 
   /// Nowa epoka: bufor od zera. Zdarzenia z połączenia, którego uzupełnienie się nie skończyło,
@@ -203,20 +208,25 @@ class SyncEngine {
   Future<void> _apply(RealtimeEvent event) async {
     switch (event) {
       case MessageChanged(:final message):
-        switch (await _fenced(message)) {
+        final fenced = await _fenced(message);
+        switch (fenced) {
           case _Fenced.no:
             await store.upsertMessages([message]);
           case _Fenced.yes:
             break;
-          case _Fenced.tie:
+          case _Fenced.tie || _Fenced.check:
             // Ten sam ms co płot: równie dobrze nowa wiadomość wysłana tuż po pobranej
             // stronie, jak usunięta w luce. Rozstrzyga serwer; bez odpowiedzi lepiej
-            // pokazać wiadomość niż ją zgubić.
+            // pokazać wiadomość niż ją zgubić. Wiadomość sprzed najnowszej strony bez
+            // odpowiedzi serwera raczej usunięto: nowa wersja przyjdzie zdarzeniem albo
+            // przy synchronizacji.
             Message? current = message;
             try {
               current = await rest.message(message.id);
             } on RcException {
-              // Zostaje wersja ze zdarzenia.
+              if (fenced == _Fenced.check) {
+                current = null;
+              }
             }
             if (current != null && current.rid == message.rid) {
               await store.upsertMessages([current]);
@@ -453,6 +463,7 @@ class SyncEngine {
       // Usunięcia z luki nie zostawiają znaczników, więc spóźnione albo czekające w buforze
       // zdarzenia mogłyby przywrócić usunięte wiadomości: odgradza je [_fences].
       _raiseFence(rid, max(updatedStuck ?? 0, deletedStuck ?? 0));
+      _raiseSeen(rid, await store.latestSentTs(rid));
       await store.resetRoomMessages(rid);
       final newest = await _loadLatest(rid);
       if (newest != null) {
@@ -541,6 +552,7 @@ class SyncEngine {
     final known = await store.sentTimelineTimes(rid);
     final page = await rest.history(rid, count: config.historyPageSize);
     await store.upsertMessages(page.messages, fromHistory: true);
+    _raiseSeen(rid, _latest(known.values, page.messages));
     final hasOlder = page.older != null && page.messages.isNotEmpty;
     final low = hasOlder ? _oldest(page.messages) : null;
     await store.forgetSent(rid, _missing(known, page.messages, above: low));
@@ -587,6 +599,27 @@ class SyncEngine {
     ];
   }
 
+  /// Najpóźniejszy z czasów [known] i `ts` wiadomości [page].
+  static int? _latest(Iterable<int> known, List<Message> page) {
+    int? latest;
+    for (final ts in [
+      ...known,
+      for (final m in page) m.ts.millisecondsSinceEpoch,
+    ]) {
+      if (latest == null || ts > latest) {
+        latest = ts;
+      }
+    }
+    return latest;
+  }
+
+  void _raiseSeen(String rid, int? ts) {
+    final current = _seen[rid];
+    if (ts != null && (current == null || ts > current)) {
+      _seen[rid] = ts;
+    }
+  }
+
   void _raiseFence(String rid, int time) {
     final current = _fences[rid];
     if (current == null || time > current) {
@@ -600,15 +633,46 @@ class SyncEngine {
   /// ładują się ponownie ze strony nowszej niż płot.
   ///
   /// Wersja z tego samego ms co płot jest niejednoznaczna ([_Fenced.tie]).
+  ///
+  /// Płot po wersji stoi tam, gdzie stanęło stronicowanie zmian, więc nie obejmuje usunięć
+  /// z dalszej części luki, które też nie zostawiły znaczników. Dlatego wiadomość, której nie
+  /// ma lokalnie, choć powstała nie później niż najpóźniejsza znana przed najnowszą stroną albo
+  /// na niej ([_seen]), jest podejrzana: wiadomość osi byłaby na tej stronie, a odpowiedź
+  /// w oknie wątku w tym oknie. Rozstrzyga serwer ([_Fenced.check]). Odpowiedź w wątku bez
+  /// okna i tak nie jest widoczna, a otwarcie wątku pobierze ją od nowa, więc starsza od [_seen]
+  /// jest pomijana. Starsza niż dolna granica osi albo okna nie kosztuje zapytania, bo pominie
+  /// ją zapis. Nowe wiadomości mają późniejszy `ts`, więc też nie kosztują zapytania. Tak samo
+  /// po najnowszej stronie pokoju bez stanu albo wątku bez okna: ta zapomina wiadomości
+  /// usunięte bez znacznika.
   Future<_Fenced> _fenced(Message message) async {
-    final fence = _fences[message.rid];
+    final rid = message.rid;
+    final fence = _fences[rid];
     final time = (message.updatedAt ?? message.ts).millisecondsSinceEpoch;
-    if (fence == null ||
-        time > fence ||
-        await store.messageRow(message.id) != null) {
+    final byVersion = fence != null && time <= fence;
+    final seen = _seen[rid];
+    final ts = message.ts.millisecondsSinceEpoch;
+    final bySeen = seen != null && ts <= seen;
+    if ((!byVersion && !bySeen) || await store.messageRow(message.id) != null) {
       return _Fenced.no;
     }
-    return time == fence ? _Fenced.tie : _Fenced.yes;
+    if (byVersion) {
+      return time < fence ? _Fenced.yes : _Fenced.tie;
+    }
+    final threadId = message.threadId;
+    final Bound? low;
+    if (threadId == null || message.showInChannel) {
+      low = await store.mainLow(rid);
+    } else {
+      low = (await store.threadWindow(rid, threadId)).low;
+      if (low == null) {
+        // Ten sam ms: równie dobrze nowa odpowiedź (np. w trakcie otwierania wątku).
+        return seen != null && ts < seen ? _Fenced.yes : _Fenced.check;
+      }
+    }
+    if (low != null && compareBounds(boundOf(message), low) < 0) {
+      return _Fenced.no;
+    }
+    return _Fenced.check;
   }
 
   // --- Pokoje otwarte ---
@@ -998,6 +1062,7 @@ class SyncEngine {
         if (m.rid == rid) m,
     ];
     await store.upsertMessages(replies, fromHistory: true);
+    _raiseSeen(rid, _latest(known.values, replies));
     final complete =
         page.messages.length < count ||
         (page.total != null && page.messages.length >= page.total!);
@@ -1153,7 +1218,8 @@ class SyncEngine {
   }
 }
 
-enum _Fenced { no, yes, tie }
+/// [check]: wiadomość sprzed najnowszej strony pokoju albo wątku, której nie ma lokalnie.
+enum _Fenced { no, yes, tie, check }
 
 /// Stan okna skoku do wiadomości (granice `ts` i kursory stron), tylko w pamięci.
 class WindowState {
