@@ -217,9 +217,8 @@ void main() {
     ) async {
       await pump(tester, store: signedIn());
       final rest = accounts.created.single.api as MockRestApi;
-      when(() => rest.message('m3')).thenThrow(
-        const RcForbiddenException('brak dostępu'),
-      );
+      when(() => rest.message('m3'))
+          .thenThrow(const RcForbiddenException('brak dostępu'));
       await open(
         tester,
         'rocketchat://room?host=chat.example.com&path=channel/general&messageId=m3',

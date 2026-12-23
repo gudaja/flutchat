@@ -8,7 +8,7 @@ import 'package:flutchat/src/links/deep_link.dart';
 import 'package:flutchat/src/links/link_hub.dart';
 import 'package:flutchat/src/links/link_queue_cubit.dart';
 import 'package:flutchat/src/links/server_address.dart';
-import 'package:flutchat/src/room/panels/room_panels.dart';
+import 'package:flutchat/src/rooms/room_links.dart';
 import 'package:flutchat/src/server/server_cubit.dart';
 import 'package:flutchat/src/session/account.dart';
 import 'package:flutchat/src/session/session_cubit.dart';
@@ -24,9 +24,6 @@ typedef ExternalUrlLauncher = Future<bool> Function(Uri url);
 
 Future<bool> _launchExternal(Uri url) =>
     launchUrl(url, mode: LaunchMode.externalApplication);
-
-/// Najdłużej czekamy na listę pokoi przy linku z samą nazwą pokoju.
-const _roomListWait = Duration(seconds: 10);
 
 enum _Answer { confirm, reject, stale }
 
@@ -337,66 +334,20 @@ class _SystemLinksState extends State<SystemLinks> {
   Future<void> _openRoom(RoomDeepLink link) async {
     final account = _account;
     if (account == null) return;
-    final l10n = context.l10n;
-    try {
-      final rid = link.rid ?? await _findRoom(account, link);
-      if (!mounted) return;
-      if (rid == null) {
-        _tell(l10n.linkRoomNotFound);
-        return;
-      }
-      // Odpowiedź w wątku, wiadomość usuniętą albo niedostępną rozpoznaje ekran pokoju po
-      // `?msg=` (tak samo jak adres web), więc tu nie pytamy o nią serwera.
-      final thread = link.threadId;
-      final messageId = link.messageId;
-      final path = thread == null
-          ? Routes.room(rid)
-          : Routes.roomPanel(rid, RoomPanelIds.thread, thread);
-      widget.router.go(
-        messageId == null ? path : Routes.withMessage(path, messageId),
-      );
-    } on RcException {
-      if (mounted) _tell(l10n.linkOpenFailed);
-    }
-  }
-
-  /// Pokój po nazwie z linku: rozmowa bezpośrednia przez serwer, pozostałe z listy pokoi.
-  Future<String?> _findRoom(Account account, RoomDeepLink link) async {
     final name = link.name;
-    if (name == null || name.isEmpty) return null;
-    final List<RoomEntry> rooms;
-    try {
-      rooms = await account.data.rooms.watchRooms().first.timeout(
-        _roomListWait,
-      );
-    } on TimeoutException {
-      return null;
+    final rid =
+        link.rid ??
+        (name == null ? null : await findLinkedRoom(account, link.kind, name));
+    if (!mounted) return;
+    if (rid == null) {
+      _tell(context.l10n.linkRoomNotFound);
+      return;
     }
-    if (link.kind == RoomLinkKind.direct) {
-      // Klient web podaje `direct/<rid>`, starsze linki login rozmówcy.
-      for (final entry in rooms) {
-        if (entry.type == RoomType.direct &&
-            (entry.rid == name || entry.subscription.name == name)) {
-          return entry.rid;
-        }
-      }
-      return account.data.rooms.openDirectMessage([name]);
-    }
-    // Nazwa jest unikalna wśród kanałów i grup prywatnych; typ z linku tylko podpowiada
-    // (zdarzają się linki `channel/` do grup prywatnych).
-    final wanted = link.kind == RoomLinkKind.group
-        ? RoomType.privateGroup
-        : RoomType.channel;
-    final matches = [
-      for (final entry in rooms)
-        if (entry.subscription.name == name && entry.type != RoomType.direct)
-          entry,
-    ];
-    for (final entry in matches) {
-      if (entry.type == wanted) return entry.rid;
-    }
-    if (matches.isNotEmpty) return matches.first.rid;
-    return null;
+    // Odpowiedź w wątku, wiadomość usuniętą albo niedostępną rozpoznaje ekran pokoju po
+    // `?msg=` (tak samo jak adres web), więc tu nie pytamy o nią serwera.
+    widget.router.go(
+      roomLinkLocation(rid, messageId: link.messageId, threadId: link.threadId),
+    );
   }
 
   @override
