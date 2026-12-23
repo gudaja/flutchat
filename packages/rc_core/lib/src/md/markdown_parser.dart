@@ -16,8 +16,10 @@ import 'package:rc_core/src/md/markdown_tables.g.dart';
 /// temu czas jest najwyżej liniowy względem długości tekstu, a złośliwe wejście (tysiące `*`,
 /// `[`, `>`) nie powoduje wykładniczego cofania. Głębokość rekurencji ogranicza sama gramatyka.
 ///
-/// [now] i [localTimeIsUtc] służą testom: czas bez strefy (`<t:10:00>`,
-/// `<t:2025-01-01T10:00:00>`) serwer liczy w swojej strefie, a klient w strefie urządzenia.
+/// [now] i [localTimeIsUtc] służą testom: data ISO bez strefy (`<t:2025-01-01T10:00:00>`)
+/// serwer liczy w swojej strefie, a klient w strefie urządzenia; godzina ze strefą
+/// (`<t:10:00+02:00>`) liczy się od bieżącej daty UTC. Sama godzina bez strefy (`<t:10:00>`)
+/// daje na serwerze 9.1.2 znacznik `0` i tak samo tutaj.
 List<Map<String, Object?>> markdownToMd(
   String text, {
   MarkdownOptions options = const MarkdownOptions(),
@@ -1494,6 +1496,10 @@ final class _Grammar {
       }
     }
     final tz = timezone();
+    // Serwer woła `timestampFromHours(h, m, s, tz)`, a brak strefy peggy podaje jako `null`,
+    // nie `undefined`: domyślne `timezone = ''` nie działa, `new Date('…T10:00:00null')` jest
+    // nieprawidłowe i wynik to 0. Tak zapisuje to serwer 9.1.2, więc tak samo robi parser.
+    if (tz == null) return '0';
     final today = now().toUtc();
     return _unixSeconds(
       today.year,
