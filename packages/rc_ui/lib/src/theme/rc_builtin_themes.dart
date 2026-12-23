@@ -4,9 +4,11 @@ import 'package:rc_ui/src/theme/generated/rc_palettes.g.dart';
 import 'package:rc_ui/src/theme/rc_button_colors.dart';
 import 'package:rc_ui/src/theme/rc_code_colors.dart';
 import 'package:rc_ui/src/theme/rc_component_colors.dart';
+import 'package:rc_ui/src/theme/rc_custom_theme.dart';
 import 'package:rc_ui/src/theme/rc_metrics.dart';
 import 'package:rc_ui/src/theme/rc_nav_theme.dart';
 import 'package:rc_ui/src/theme/rc_theme_data.dart';
+import 'package:rc_ui/src/theme/rc_theme_tokens.dart';
 import 'package:rc_ui/src/theme/rc_typography.dart';
 
 /// Motywy wbudowane (§2.4) i motyw kontrolny `canary` (§2.10).
@@ -229,6 +231,44 @@ abstract final class RcThemes {
 
   /// Rozmiar tekstu w motywie [canary].
   static const canaryFontSize = 13.37;
+
+  /// Motyw własny (THM-03): motyw bazowy z kolorami [theme]. Role komponentów i nawigacja
+  /// liczą się ze zmienionej palety tak jak w motywie bazowym (wysoki kontrast zachowuje
+  /// swoje poprawki), a jasność wynika z tła treści.
+  static RcThemeBundle custom(RcCustomTheme theme, {RcMetrics? metrics}) {
+    final base = byId(
+      rcCustomThemeBases.contains(theme.base) ? theme.base : 'light',
+      metrics: metrics,
+    )!;
+    final tokens = theme.colors;
+    bool any(bool Function(String name) test) => tokens.keys.any(test);
+    final highContrast = base.id == 'high-contrast';
+    final paletteChanged = any(
+      (name) => !name.startsWith('nav-') && !name.startsWith('code-'),
+    );
+    final colors = paletteChanged
+        ? rcPaletteWithTokens(base.colors, tokens)
+        : base.colors;
+    return RcThemeBundle(
+      id: theme.id,
+      brightness: paletteChanged
+          ? ThemeData.estimateBrightnessForColor(colors.surfaceRoom)
+          : base.brightness,
+      colors: colors,
+      components: paletteChanged
+          ? RcComponentColors.fromPalette(colors, highContrast: highContrast)
+          : base.components,
+      nav: any((name) => name.startsWith('nav-'))
+          ? _nav(
+              rcPaletteWithTokens(base.nav.colors, tokens, prefix: 'nav-'),
+              highContrast: highContrast,
+            )
+          : base.nav,
+      code: rcCodeWithTokens(base.code, tokens),
+      type: base.type,
+      metrics: base.metrics,
+    );
+  }
 
   /// Motyw wbudowany po identyfikatorze; `null`, gdy nie ma takiego.
   static RcThemeBundle? byId(String id, {RcMetrics? metrics}) => switch (id) {
