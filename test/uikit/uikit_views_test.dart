@@ -141,9 +141,13 @@ void main() {
       await openModal('v1');
       final open = views.state.modals.single;
       expect(open.id, 'v1');
+      // Web 9.1.2 wysyła każdy blok z polem, puste jako `{}` (sprawdzone na żywo):
+      // aplikacje destrukturyzują `state.<blok>.<pole>` i bez bloku rzucają TypeError.
       expect(open.formState, {
         'b-title': {'title': 'Start'},
         'b-kind': {'kind': 'bug'},
+        'b-flags': <String, Object?>{},
+        'b-actions': <String, Object?>{},
       });
     });
 
@@ -259,6 +263,8 @@ void main() {
       expect(sent['state'], {
         'b-title': {'title': 'Start'},
         'b-kind': {'kind': 'idea'},
+        'b-flags': <String, Object?>{},
+        'b-actions': <String, Object?>{},
       });
       expect(views.state.busy, isTrue);
       api.interactionReplies.single.complete(

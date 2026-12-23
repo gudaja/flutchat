@@ -36,14 +36,16 @@ final class UiKitOpenView {
   String get id => view.id;
   String get appId => view.appId;
 
-  /// `state` widoku: `{blockId: {actionId: wartość}}`. Pola bez bloku i bez wartości
-  /// pomija, jak `JSON.stringify` w kliencie web.
+  /// `state` widoku: `{blockId: {actionId: wartość}}`. Pola bez bloku pomija; pole bez
+  /// wartości znika, ale jego blok zostaje jako `{}`, jak `JSON.stringify` w kliencie web
+  /// (aplikacje czytają `state.<blok>.<pole>` bez sprawdzania bloku).
   Json get formState {
     final state = <String, Json>{};
     for (final MapEntry(key: actionId, value: field) in values.entries) {
       final blockId = field.blockId;
-      if (blockId == null || field.value == null) continue;
-      (state[blockId] ??= {})[actionId] = field.value;
+      if (blockId == null) continue;
+      final block = state[blockId] ??= {};
+      if (field.value != null) block[actionId] = field.value;
     }
     return state;
   }
