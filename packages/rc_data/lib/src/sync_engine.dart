@@ -240,8 +240,11 @@ class SyncEngine {
               await store.upsertMessages([current]);
             }
         }
-        if (message.systemType == 'message_pinned') {
-          _resyncOpenRoom(message.rid);
+        switch (message.systemType) {
+          case 'message_pinned':
+            _resyncOpenRoom(message.rid);
+          case 'user-converted-to-channel':
+            _resyncRoomList();
         }
       case MessageDeleted(:final rid, :final id):
         await store.tombstone(rid, [id]);
@@ -297,6 +300,24 @@ class SyncEngine {
       track(() async {
         try {
           await _syncRoom(rid, epoch, force: true);
+        } on Object catch (error, stackTrace) {
+          _failed(epoch, error, stackTrace);
+        }
+      }),
+    );
+  }
+
+  /// Zamiana zespołu w kanał z innej sesji: serwer zdejmuje `teamId` i `teamMain` z pokoi
+  /// (`Rooms.unsetTeamId`) bez zdarzenia zmiany pokoju, więc lista pobiera zmiany od znacznika.
+  void _resyncRoomList() {
+    if (!isConnected) {
+      return;
+    }
+    final epoch = _epoch;
+    unawaited(
+      track(() async {
+        try {
+          await _syncList(epoch, force: true);
         } on Object catch (error, stackTrace) {
           _failed(epoch, error, stackTrace);
         }

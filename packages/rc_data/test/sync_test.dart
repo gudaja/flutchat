@@ -1122,6 +1122,47 @@ void main() {
     );
   });
 
+  group('zamiana zespołu w kanał z innej sesji', () {
+    test(
+      'wiadomość systemowa user-converted-to-channel odświeża pokój',
+      () async {
+        h = Harness();
+        h.server.addRoom('r1');
+        h.server.changeRoom(
+          'r1',
+          (r) => r.copyWith(teamId: 't1', teamMain: true),
+        );
+        await h.connect();
+        await h.messages.openRoom('r1');
+        expect((await h.rooms.watchRoom('r1').first)!.room!.teamMain, isTrue);
+        // Jak serwer 9.1.2 (`Rooms.unsetTeamId`): pokój zmienia się bez zdarzenia, przychodzi
+        // tylko wiadomość systemowa.
+        final room = h.server.roomStore['r1']!;
+        h.server.roomStore['r1'] = room.copyWith(
+          teamId: null,
+          teamMain: false,
+          updatedAt: h.server.tickAfter(room.updatedAt),
+        );
+        final now = h.server.tick();
+        final notice = Message(
+          id: 'sys-convert',
+          rid: 'r1',
+          ts: now,
+          updatedAt: now,
+          author: other,
+          text: 'r1',
+          systemType: 'user-converted-to-channel',
+        );
+        h.server.messages[notice.id] = notice;
+        h.realtime.emit(MessageChanged(notice));
+        await h.idle();
+        final entry = (await h.rooms.watchRoom('r1').first)!;
+        expect(entry.room!.teamMain, isFalse);
+        expect(entry.room!.teamId, isNull);
+      },
+    );
+  });
+
   group('historia', () {
     setUp(() async {
       h = Harness(
