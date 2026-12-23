@@ -159,7 +159,10 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
         // Przed trasami (także przed „wstecz” pokoju, które wraca do listy).
         child: BackButtonListener(
           onBackButtonPressed: () async {
-            if (!drawerOpen) return false;
+            // Okno albo menu nad ekranem zamyka się pierwsze.
+            if (!drawerOpen || !(ModalRoute.isCurrentOf(context) ?? true)) {
+              return false;
+            }
             _setDrawer(open: false);
             return true;
           },

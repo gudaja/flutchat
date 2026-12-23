@@ -426,6 +426,24 @@ void main() {
     expect(find.text('Widok rozmowy jest w przygotowaniu.'), findsOneWidget);
   });
 
+  testWidgets('„wstecz” z oknem nad otwartą szufladą zamyka najpierw okno', (
+    tester,
+  ) async {
+    store = MemorySessionStore([testSession()]);
+    // Bez wybranego pokoju szuflada jest od razu otwarta.
+    await pumpApp(tester);
+    expect(roomList, findsNWidgets(3));
+    await tester.tap(find.bySemanticsLabel('Nowa rozmowa'));
+    await tester.pumpAndSettle();
+    expect(find.byType(NewChatDialog), findsOneWidget);
+
+    expect(await tester.binding.handlePopRoute(), isTrue);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(NewChatDialog), findsNothing);
+    expect(roomList, findsNWidgets(3));
+  });
+
   testWidgets('anulowane wylogowanie zostawia konto', (tester) async {
     store = MemorySessionStore([testSession()]);
     await pumpApp(tester, size: wide);
