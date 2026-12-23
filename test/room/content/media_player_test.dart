@@ -290,6 +290,13 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.bySemanticsLabel('Zamknij pełny ekran'), findsNothing);
+    // Po kliknięciu myszą fokus wraca na przycisk, a nie na inną wiadomość osi.
+    expect(
+      FocusManager.instance.primaryFocus?.context
+          ?.findAncestorWidgetOfExactType<RcIconButton>()
+          ?.semanticLabel,
+      'Pełny ekran',
+    );
   });
 
   testWidgets('klawisze w odtwarzaczu: K, strzałki, F', (tester) async {

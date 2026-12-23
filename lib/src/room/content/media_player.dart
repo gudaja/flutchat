@@ -266,6 +266,10 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
 
   Timer? _preload;
 
+  /// Przycisk pełnego ekranu: po kliknięciu myszą fokus wraca na niego, a nie na inną
+  /// wiadomość, więc oś nie przewija się po zamknięciu pełnego ekranu.
+  final _screenButton = FocusNode();
+
   /// Krok przewijania strzałkami.
   static const _seekStep = Duration(seconds: 5);
 
@@ -293,6 +297,7 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
   @override
   void dispose() {
     _preload?.cancel();
+    _screenButton.dispose();
     if (_current == this) _current = null;
     final playback = _playback;
     final decrypted = _decrypted;
@@ -371,6 +376,10 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
   Future<void> _fullScreen() async {
     final playback = _playback;
     if (playback == null) return;
+    final focus = FocusManager.instance.primaryFocus?.context;
+    if (focus?.findAncestorStateOfType<_MessageMediaPlayerState>() != this) {
+      _screenButton.requestFocus();
+    }
     setWindowFullScreen(fullScreen: true);
     try {
       await Navigator.of(context, rootNavigator: true).push(
@@ -487,6 +496,7 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
               onSeek: playback.seek,
               onRate: () => playback.setRate(nextPlaybackRate(status.rate)),
               onFullScreen: widget.video ? _fullScreen : null,
+              fullScreenFocus: _screenButton,
             ),
           );
     if (error != null) {
@@ -664,6 +674,7 @@ class _Controls extends StatelessWidget {
     this.onRate,
     this.onFullScreen,
     this.onExitFullScreen,
+    this.fullScreenFocus,
   });
 
   final PlaybackStatus status;
@@ -673,6 +684,7 @@ class _Controls extends StatelessWidget {
   final Future<void> Function()? onRate;
   final Future<void> Function()? onFullScreen;
   final VoidCallback? onExitFullScreen;
+  final FocusNode? fullScreenFocus;
 
   @override
   Widget build(BuildContext context) {
@@ -755,6 +767,7 @@ class _Controls extends StatelessWidget {
         ? RcIconButton(
             icon: RcIcons.arrowExpand,
             semanticLabel: l10n.mediaFullScreen,
+            focusNode: fullScreenFocus,
             onPressed: () => unawaited(fullScreen()),
           )
         : null;
