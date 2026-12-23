@@ -897,6 +897,29 @@ void main() {
       ]);
     });
 
+    testWidgets('otwarte menu zmienia się od razu po zmianie uprawnień i roli '
+        'na serwerze', (tester) async {
+      await pump(tester);
+      await openMenu(tester, 'Wiadomość 2');
+      final menu = find.byType(RcMenuPanel<Object>);
+      Finder item(String label) =>
+          find.descendant(of: menu, matching: find.text(label));
+      expect(item('Przypnij'), findsOneWidget);
+
+      // Administrator zabiera uprawnienie roli: znika z otwartego menu.
+      deps.realtime.emit(const PermissionChanged('pin-message', {'admin'}));
+      await tester.pumpAndSettle();
+      expect(menu, findsOneWidget);
+      expect(item('Przypnij'), findsNothing);
+
+      // Przywraca: wraca do tego samego, wciąż otwartego menu.
+      deps.realtime.emit(
+        const PermissionChanged('pin-message', {'admin', 'owner'}),
+      );
+      await tester.pumpAndSettle();
+      expect(item('Przypnij'), findsOneWidget);
+    });
+
     testWidgets('cytat trafia do pola', (tester) async {
       await pump(tester);
       await openMenu(tester, 'Wiadomość 2');

@@ -296,6 +296,70 @@ void main() {
       expect(bullet(), RcPresence.away);
     });
 
+    testWidgets('dodanie, rola i usunięcie przez kogoś innego zmieniają '
+        'panel na żywo (NAP-22)', (tester) async {
+      setUpDeps();
+      await pump(tester, panel: RoomPanelIds.members);
+      Finder inPanel(String text) => find.descendant(
+        of: find.byType(RcContextualBar),
+        matching: find.text(text),
+      );
+      expect(inPanel('ewa'), findsNothing);
+
+      deps.roomOperations.memberLists['r1'] = [
+        bobMember,
+        const RoomMember(user: ewa, status: UserPresence.online),
+      ];
+      deps.realtime.emit(
+        MessageChanged(
+          Message(
+            id: 'sys-au',
+            rid: 'r1',
+            ts: DateTime.utc(2026, 12, 23),
+            author: const UserRef(id: 'uAdmin', username: 'admin'),
+            text: 'ewa',
+            systemType: 'au',
+          ),
+        ),
+      );
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(inPanel('ewa'), findsOneWidget);
+      final moderators = find.descendant(
+        of: find.byType(RcContextualBar),
+        matching: find.textContaining(RegExp('Moderator')),
+      );
+      expect(moderators, findsNothing);
+
+      deps.realtime.emit(
+        const UserRoleChanged(
+          userId: 'uEwa789',
+          role: 'moderator',
+          added: true,
+          scope: 'r1',
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(moderators, findsWidgets);
+
+      deps.roomOperations.memberLists['r1'] = [bobMember];
+      deps.realtime.emit(
+        MessageChanged(
+          Message(
+            id: 'sys-ru',
+            rid: 'r1',
+            ts: DateTime.utc(2026, 12, 23),
+            author: const UserRef(id: 'uAdmin', username: 'admin'),
+            text: 'ewa',
+            systemType: 'ru',
+          ),
+        ),
+      );
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      expect(inPanel('ewa'), findsNothing);
+    });
+
     testWidgets('po powrocie z karty osoby lista nie wraca do obecności z '
         'chwili wczytania', (tester) async {
       setUpDeps();

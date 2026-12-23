@@ -206,4 +206,182 @@ void main() {
     expect(members.state.actionFailure?.kind.name, 'forbidden');
     expect(members.state.status, PagedStatus.ready);
   });
+
+  group('zmiany od innych na żywo (NAP-22)', () {
+    late StreamController<RealtimeEvent> events;
+    late StreamController<RealtimeStatus> status;
+
+    setUp(() {
+      events = StreamController<RealtimeEvent>.broadcast();
+      status = StreamController<RealtimeStatus>.broadcast();
+      addTearDown(events.close);
+      addTearDown(status.close);
+    });
+
+    RoomMembersCubit live({int pageSize = 10}) {
+      final created = RoomMembersCubit(
+        rid: 'r1',
+        operations: ops,
+        pageSize: pageSize,
+        searchDelay: const Duration(milliseconds: 10),
+        events: events.stream,
+        status: status.stream,
+        refreshDelay: const Duration(milliseconds: 10),
+      );
+      addTearDown(created.close);
+      return created;
+    }
+
+    Message system(String type, {String rid = 'r1', String? role}) => Message(
+      id: 'm-$type-$rid',
+      rid: rid,
+      ts: DateTime.utc(2026, 12, 23),
+      author: const UserRef(id: 'admin', username: 'admin'),
+      text: 'erin',
+      systemType: type,
+      role: role,
+    );
+
+    Future<void> settle() =>
+        Future<void>.delayed(const Duration(milliseconds: 40));
+
+    test(
+      'dodanie i usunięcie osoby przez kogoś innego odświeża listę',
+      () async {
+        final members = live();
+        await members.load();
+        expect(ids(members), isNot(contains('erin')));
+
+        ops.memberLists['r1']!.add(_member('erin'));
+        events.add(MessageChanged(system('au')));
+        await settle();
+        expect(ids(members), contains('erin'));
+        expect(members.state.total, 6);
+        // Bez stanu ładowania: lista nie miga.
+        expect(members.state.status, PagedStatus.ready);
+
+        ops.memberLists['r1']!.removeWhere((m) => m.id == 'erin');
+        events.add(MessageChanged(system('ru')));
+        await settle();
+        expect(ids(members), isNot(contains('erin')));
+        expect(members.state.total, 5);
+      },
+    );
+
+    test('wiadomości z innego pokoju i zwykłe nie pobierają listy', () async {
+      final members = live();
+      await members.load();
+      final before = ops.calls.length;
+      events
+        ..add(MessageChanged(system('au', rid: 'r2')))
+        ..add(
+          MessageChanged(
+            Message(
+              id: 'x',
+              rid: 'r1',
+              ts: DateTime.utc(2026),
+              author: const UserRef(id: 'a'),
+              text: 'cześć',
+            ),
+          ),
+        );
+      await settle();
+      expect(ops.calls.length, before);
+    });
+
+    test('kilka zmian naraz: jedno pobranie', () async {
+      final members = live();
+      await members.load();
+      final before = ops.calls.length;
+      events
+        ..add(MessageChanged(system('au')))
+        ..add(MessageChanged(system('uj')))
+        ..add(MessageChanged(system('ul')));
+      await settle();
+      expect(ops.calls.length, before + 1);
+    });
+
+    test('rola nadana i odebrana przez kogoś innego (roles-change)', () async {
+      final members = live();
+      await members.load();
+      events.add(
+        const UserRoleChanged(
+          userId: 'bob',
+          role: 'moderator',
+          added: true,
+          scope: 'r1',
+        ),
+      );
+      await settle();
+      expect(members.state.members[1].roles, ['moderator']);
+      // Rola globalna i rola w innym pokoju nie dotyczą listy.
+      events
+        ..add(const UserRoleChanged(userId: 'bob', role: 'bot', added: true))
+        ..add(
+          const UserRoleChanged(
+            userId: 'bob',
+            role: 'owner',
+            added: true,
+            scope: 'r2',
+          ),
+        );
+      await settle();
+      expect(members.state.members[1].roles, ['moderator']);
+      events.add(
+        const UserRoleChanged(
+          userId: 'bob',
+          role: 'moderator',
+          added: false,
+          scope: 'r1',
+        ),
+      );
+      await settle();
+      expect(members.state.members[1].roles, isEmpty);
+    });
+
+    test('rola przez wiadomość systemową (bez UI_DisplayRoles) też', () async {
+      final members = live();
+      await members.load();
+      ops.memberLists['r1']![1] = _member(
+        'bob',
+        roles: ['moderator'],
+        status: UserPresence.offline,
+      );
+      events.add(
+        MessageChanged(system('subscription-role-added', role: 'moderator')),
+      );
+      await settle();
+      expect(members.state.members[1].roles, ['moderator']);
+    });
+
+    test('po powrocie sieci lista od nowa (zgubione zdarzenia)', () async {
+      final members = live();
+      await members.load();
+      status.add(RealtimeStatus.connected);
+      await settle();
+      final before = ops.calls.length;
+      ops.memberLists['r1']!.add(_member('erin'));
+      status
+        ..add(RealtimeStatus.waiting)
+        ..add(RealtimeStatus.connecting);
+      await settle();
+      expect(ops.calls.length, before);
+      status.add(RealtimeStatus.connected);
+      await settle();
+      expect(ids(members), contains('erin'));
+    });
+
+    test('odświeżenie zachowuje wczytane strony i filtr', () async {
+      final members = live(pageSize: 2);
+      await members.load();
+      await members.loadMore();
+      expect(ids(members), ['alice', 'bob', 'bolek', 'carol']);
+      ops.memberLists['r1']!.insert(1, _member('aaron'));
+      events.add(MessageChanged(system('au')));
+      await settle();
+      expect(ids(members), ['alice', 'aaron', 'bob', 'bolek']);
+      expect(members.state.total, 6);
+      expect(members.state.hasMore, isTrue);
+    });
+  });
 }

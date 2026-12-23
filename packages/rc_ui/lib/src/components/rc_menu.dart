@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -101,9 +102,14 @@ RcMenuPresentation resolveRcMenuPresentation(
 ///
 /// [pointerKind] to rodzaj wskaźnika, którym otwarto menu (jeśli znany);
 /// wpływa na wybór między okienkiem a arkuszem.
+///
+/// [live] zmienia pozycje otwartego menu (np. po zmianie uprawnień na serwerze):
+/// menu pokazuje zawsze jego bieżącą wartość, a bez pozycji zamyka się bez wyboru.
+/// [sections] to wtedy tylko stan początkowy.
 Future<T?> showRcMenu<T>({
   required BuildContext context,
   required List<RcMenuSection<T>> sections,
+  ValueListenable<List<RcMenuSection<T>>>? live,
   String? semanticLabel,
   Rect? anchorRect,
   RcMenuPresentation presentation = RcMenuPresentation.auto,
@@ -123,11 +129,15 @@ Future<T?> showRcMenu<T>({
       context: context,
       semanticLabel: semanticLabel,
       useRootNavigator: useRootNavigator,
-      builder: (context) => RcMenuList<T>(
-        sections: sections,
-        semanticLabel: semanticLabel,
-        focusFirstItem: focusFirstItem,
-        onSelected: (value) => Navigator.of(context).pop(value),
+      builder: (context) => _LiveSections<T>(
+        initial: sections,
+        live: live,
+        builder: (context, sections) => RcMenuList<T>(
+          sections: sections,
+          semanticLabel: semanticLabel,
+          focusFirstItem: focusFirstItem,
+          onSelected: (value) => Navigator.of(context).pop(value),
+        ),
       ),
     );
   }
@@ -149,16 +159,78 @@ Future<T?> showRcMenu<T>({
       anchor: rect,
       barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
       reduceMotion: MediaQuery.disableAnimationsOf(context),
-      builder: (context) => RcMenuPanel<T>(
-        sections: sections,
-        semanticLabel: semanticLabel,
-        focusFirstItem: focusFirstItem,
-        onSelected: (value) => Navigator.of(context).pop(value),
+      builder: (context) => _LiveSections<T>(
+        initial: sections,
+        live: live,
+        builder: (context, sections) => RcMenuPanel<T>(
+          sections: sections,
+          semanticLabel: semanticLabel,
+          focusFirstItem: focusFirstItem,
+          onSelected: (value) => Navigator.of(context).pop(value),
+        ),
       ),
     ),
   );
   if (previous != null && previous.context != null) previous.requestFocus();
   return result;
+}
+
+/// Treść menu z bieżącymi sekcjami [live] (albo stałymi [initial]); bez pozycji zamyka
+/// trasę menu.
+class _LiveSections<T> extends StatefulWidget {
+  const _LiveSections({
+    required this.initial,
+    required this.live,
+    required this.builder,
+  });
+
+  final List<RcMenuSection<T>> initial;
+  final ValueListenable<List<RcMenuSection<T>>>? live;
+  final Widget Function(BuildContext context, List<RcMenuSection<T>> sections)
+  builder;
+
+  @override
+  State<_LiveSections<T>> createState() => _LiveSectionsState<T>();
+}
+
+class _LiveSectionsState<T> extends State<_LiveSections<T>> {
+  bool _closing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.live?.addListener(_changed);
+  }
+
+  @override
+  void dispose() {
+    widget.live?.removeListener(_changed);
+    super.dispose();
+  }
+
+  void _changed() {
+    if (!mounted || _closing) return;
+    final empty = widget.live!.value.every((s) => s.items.isEmpty);
+    if (!empty) {
+      setState(() {});
+      return;
+    }
+    // Nic do wyboru: menu znika, jakby zamknięto je bez wyboru.
+    _closing = true;
+    final route = ModalRoute.of(context);
+    if (route != null && route.isActive) {
+      Navigator.of(context).removeRoute(route);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sections = [
+      for (final section in widget.live?.value ?? widget.initial)
+        if (section.items.isNotEmpty) section,
+    ];
+    return widget.builder(context, sections);
+  }
 }
 
 /// Okienko z treścią z [builder] przy prostokącie [anchorRect] (w układzie

@@ -116,20 +116,135 @@ final class RoomMembersState {
 /// spóźnione kolejne strony) są odrzucane. Kolejna strona pomija już pokazanych (lista mogła
 /// się przesunąć). Role i usunięcie zmieniają listę po zgodzie serwera; dodanie członków
 /// pobiera listę od nowa.
+///
+/// Zmiany od innych (NAP-22) ze zdarzeń konta: rola w tym pokoju (`roles-change` ze `scope`)
+/// zmienia wiersz od razu, a wiadomość systemowa o członkostwie albo roli (`au`, `ru`, `uj`,
+/// `ul`, `subscription-role-*`…) pobiera wczytaną część listy od nowa po [refreshDelay], bez
+/// stanu ładowania. Tak samo po ponownym połączeniu (stan połączenia), bo zdarzenia z czasu bez sieci
+/// przepadły.
 class RoomMembersCubit extends Cubit<RoomMembersState> {
   RoomMembersCubit({
     required this.rid,
     required this._operations,
     this.pageSize = 50,
     this.searchDelay = const Duration(milliseconds: 300),
-  }) : super(const RoomMembersState());
+    this.refreshDelay = const Duration(milliseconds: 300),
+    Stream<RealtimeEvent>? events,
+    Stream<RealtimeStatus>? status,
+  }) : super(const RoomMembersState()) {
+    _events = events?.listen(_onEvent);
+    _status = status?.listen(_onStatus);
+  }
+
+  /// Typy wiadomości systemowych, po których lista członków jest nieaktualna.
+  static const membershipMessages = {
+    'au',
+    'ru',
+    'uj',
+    'ul',
+    'ujt',
+    'ult',
+    'added-user-to-team',
+    'removed-user-from-team',
+    'subscription-role-added',
+    'subscription-role-removed',
+  };
 
   final String rid;
   final int pageSize;
   final Duration searchDelay;
+  final Duration refreshDelay;
   final RoomOperations _operations;
   int _generation = 0;
   Timer? _debounce;
+  Timer? _refreshTimer;
+  StreamSubscription<RealtimeEvent>? _events;
+  StreamSubscription<RealtimeStatus>? _status;
+  RealtimeStatus? _lastStatus;
+
+  void _onEvent(RealtimeEvent event) {
+    switch (event) {
+      case UserRoleChanged(
+            :final userId,
+            :final role,
+            :final added,
+            :final scope,
+          )
+          when scope == rid:
+        _applyRole(userId, role, granted: added);
+      case MessageChanged(:final message)
+          when message.rid == rid &&
+              membershipMessages.contains(message.systemType):
+        _scheduleRefresh();
+      default:
+    }
+  }
+
+  void _onStatus(RealtimeStatus status) {
+    final previous = _lastStatus;
+    _lastStatus = status;
+    // Pierwszy stan to stan bieżący, nie zmiana.
+    if (previous != null &&
+        previous != RealtimeStatus.connected &&
+        status == RealtimeStatus.connected) {
+      _scheduleRefresh();
+    }
+  }
+
+  void _applyRole(String userId, String role, {required bool granted}) {
+    if (isClosed || !state.members.any((m) => m.id == userId)) return;
+    emit(
+      state.copyWith(
+        members: [
+          for (final m in state.members)
+            if (m.id == userId)
+              m.copyWith(
+                roles: [
+                  for (final r in m.roles)
+                    if (r != role) r,
+                  if (granted) role,
+                ],
+              )
+            else
+              m,
+        ],
+      ),
+    );
+  }
+
+  void _scheduleRefresh() {
+    if (isClosed) return;
+    _refreshTimer?.cancel();
+    _refreshTimer = Timer(refreshDelay, () => unawaited(refresh()));
+  }
+
+  /// Wczytana część listy od nowa, bez stanu ładowania; błąd zostawia starą listę.
+  ///
+  /// Nic nie robi przed pierwszym wczytaniem, w trakcie wczytywania i przy czekającym
+  /// filtrze (te i tak pobiorą świeżą listę).
+  Future<void> refresh() async {
+    if (state.status != PagedStatus.ready ||
+        state.loadingMore ||
+        (_debounce?.isActive ?? false)) {
+      return;
+    }
+    final generation = ++_generation;
+    final count = state.members.length < pageSize
+        ? pageSize
+        : state.members.length;
+    try {
+      final page = await _operations.members(
+        rid,
+        filter: state.filter.trim(),
+        status: state.statusFilter,
+        count: count,
+      );
+      if (isClosed || generation != _generation) return;
+      emit(state.copyWith(members: page.members, total: page.total));
+    } on RcException {
+      // Następna zmiana albo powrót sieci spróbują jeszcze raz.
+    }
+  }
 
   Future<MemberPage> _fetch(int offset) => _operations.members(
     rid,
@@ -321,8 +436,11 @@ class RoomMembersCubit extends Cubit<RoomMembersState> {
   }
 
   @override
-  Future<void> close() {
+  Future<void> close() async {
     _debounce?.cancel();
+    _refreshTimer?.cancel();
+    await _events?.cancel();
+    await _status?.cancel();
     return super.close();
   }
 }

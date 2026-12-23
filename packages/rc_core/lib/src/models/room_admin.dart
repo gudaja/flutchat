@@ -253,7 +253,10 @@ final class RoomFile {
       name: json['name'] as String? ?? '',
       size: (json['size'] as num?)?.toInt() ?? 0,
       type: json['type'] as String?,
-      url: json['url'] as String?,
+      url: switch (json['path']) {
+        final String p when p.startsWith('/') && !p.startsWith('//') => p,
+        _ => json['url'] as String?,
+      },
       uploadedAt: parseRcDate(json['uploadedAt']),
       user: user is Json && user['_id'] is String
           ? UserRef.fromJson(user)
@@ -276,6 +279,10 @@ final class RoomFile {
   final String? type;
 
   /// Ścieżka pliku na serwerze (`/file-upload/…`), względna albo pełna.
+  ///
+  /// Z odpowiedzi serwera najpierw `path`: pełny `url` ma host z `Site_Url`, a klient bywa
+  /// połączony pod innym adresem (IP, inna nazwa za pośrednikiem). Tam nie dostałby tokenu
+  /// i przy `FileUpload_ProtectFiles` dostałby 403.
   final String? url;
   final DateTime? uploadedAt;
 

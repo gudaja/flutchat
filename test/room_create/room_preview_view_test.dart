@@ -175,6 +175,96 @@ void main() {
     );
   });
 
+  group('akcje nagłówka podglądu (NAP-23)', () {
+    Finder action(String label) => find.descendant(
+      of: find.byType(RcRoomHeader),
+      matching: find.bySemanticsLabel(label),
+    );
+
+    testWidgets('informacje i członkowie otwierają panele obok podglądu', (
+      tester,
+    ) async {
+      deps.roomOperations.memberLists['pub'] = [bobMember];
+      // Panel obok treści (szerokie okno), więc nagłówek podglądu zostaje widoczny.
+      await pump(tester, size: const Size(1300, 700));
+
+      expect(action('Informacje o pokoju'), findsOneWidget);
+      expect(action('Członkowie'), findsOneWidget);
+
+      await tester.tap(action('Członkowie'));
+      await tester.pumpAndSettle();
+      expect(find.byType(RcContextualBar), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(RcContextualBar),
+          matching: find.text('bob'),
+        ),
+        findsOneWidget,
+      );
+      // Podgląd zostaje obok panelu.
+      expect(find.byType(RoomPreview), findsOneWidget);
+      expect(
+        tester
+            .widget<RcIconButton>(
+              find.ancestor(
+                of: action('Członkowie'),
+                matching: find.byType(RcIconButton),
+              ),
+            )
+            .active,
+        isTrue,
+      );
+
+      await tester.tap(action('Informacje o pokoju'));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byType(RcContextualBar),
+          matching: find.text('Informacje o pokoju'),
+        ),
+        findsWidgets,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(RcContextualBar),
+          matching: find.text('Wiadomości firmy'),
+        ),
+        findsWidgets,
+      );
+    });
+
+    testWidgets('bez prawa podglądu nie ma członków; zmiana na żywo', (
+      tester,
+    ) async {
+      await pump(tester);
+      expect(action('Członkowie'), findsOneWidget);
+
+      deps.realtime.emit(const PermissionChanged('preview-c-room', {'admin'}));
+      await tester.pumpAndSettle();
+      expect(action('Członkowie'), findsNothing);
+      expect(action('Informacje o pokoju'), findsOneWidget);
+
+      deps.realtime.emit(
+        const PermissionChanged('preview-c-room', {'admin', 'user'}),
+      );
+      await tester.pumpAndSettle();
+      expect(action('Członkowie'), findsOneWidget);
+    });
+
+    testWidgets('otwarty panel członków zamyka się po odebraniu prawa', (
+      tester,
+    ) async {
+      await pump(tester);
+      await tester.tap(action('Członkowie'));
+      await tester.pumpAndSettle();
+      expect(find.byType(RcContextualBar), findsOneWidget);
+
+      deps.realtime.emit(const PermissionChanged('preview-c-room', {'admin'}));
+      await tester.pumpAndSettle();
+      expect(find.byType(RcContextualBar), findsNothing);
+    });
+  });
+
   for (final scale in [1.5, 2.0]) {
     testWidgets('320 px, tekst ×$scale: bez przepełnień', (tester) async {
       await pump(tester, size: const Size(320, 640), textScale: scale);

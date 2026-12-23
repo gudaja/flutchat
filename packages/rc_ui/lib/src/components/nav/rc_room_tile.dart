@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rc_ui/src/components/nav/rc_inset_focus_ring.dart';
 import 'package:rc_ui/src/components/rc_avatar.dart';
 import 'package:rc_ui/src/components/rc_badge.dart';
+import 'package:rc_ui/src/components/rc_browser_context_menu.dart';
 import 'package:rc_ui/src/components/rc_icon_button.dart';
 import 'package:rc_ui/src/components/rc_status_bullet.dart';
 import 'package:rc_ui/src/components/rc_tap_target.dart';
@@ -141,6 +142,8 @@ class _RcRoomTileState extends State<RcRoomTile> {
   void _onPointerDown(PointerDownEvent event) {
     if (event.kind == PointerDeviceKind.mouse &&
         event.buttons & kSecondaryMouseButton != 0) {
+      // Na web bez menu przeglądarki nad menu pokoju (NAP-34).
+      if (widget.onMenu != null) RcBrowserContextMenu.suppressFor(event);
       unawaited(
         _open(
           Rect.fromLTWH(event.position.dx, event.position.dy, 0, 0),

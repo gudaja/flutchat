@@ -14,6 +14,7 @@ export 'package:rc_ui/src/components/nav/rc_server_bar.dart';
 export 'package:rc_ui/src/components/rc_action_sheet.dart';
 export 'package:rc_ui/src/components/rc_avatar.dart';
 export 'package:rc_ui/src/components/rc_badge.dart';
+export 'package:rc_ui/src/components/rc_browser_context_menu.dart';
 export 'package:rc_ui/src/components/rc_bubble.dart';
 export 'package:rc_ui/src/components/rc_button.dart';
 export 'package:rc_ui/src/components/rc_card.dart';

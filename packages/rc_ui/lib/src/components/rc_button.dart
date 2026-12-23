@@ -136,8 +136,12 @@ class _RcButtonState extends State<RcButton> {
 
     final visual = Container(
       width: widget.expand ? double.infinity : null,
-      height: height,
-      constraints: BoxConstraints(minWidth: widget.compact ? height : minWidth),
+      // Wysokość rozmiaru jako najmniejsza: duży tekst (200%) powiększa przycisk zamiast
+      // ucinać napis, a przy 100% linia z ramką mieści się w niej i wygląd się nie zmienia.
+      constraints: BoxConstraints(
+        minWidth: widget.compact ? height : minWidth,
+        minHeight: height,
+      ),
       padding: EdgeInsets.symmetric(horizontal: padding),
       decoration: BoxDecoration(
         color: background,
@@ -154,6 +158,7 @@ class _RcButtonState extends State<RcButton> {
       ),
       child: Center(
         widthFactor: 1,
+        heightFactor: 1,
         child: DefaultTextStyle(
           style: textStyle.copyWith(color: enabled ? v.font : v.fontDisabled),
           maxLines: 1,

@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/md.dart';
+import 'package:rc_ui/src/components/rc_browser_context_menu.dart';
 import 'package:rc_ui/src/message/md_render_context.dart';
 import 'package:rc_ui/src/message/rc_emoji.dart';
 import 'package:rc_ui/src/message/rc_inline_code.dart';
@@ -231,8 +232,10 @@ final class _Spans {
     _length += 1;
   }
 
-  TapGestureRecognizer _tap(VoidCallback onTap) {
-    final r = TapGestureRecognizer()..onTap = onTap;
+  TapGestureRecognizer _tap(VoidCallback onTap, {required bool link}) {
+    // Link ma własny typ: na web prawy przycisk zostawia na nim menu przeglądarki.
+    final r = (link ? RcLinkTapRecognizer() : TapGestureRecognizer())
+      ..onTap = onTap;
     recognizers.add(r);
     return r;
   }
@@ -251,7 +254,7 @@ final class _Spans {
       return;
     }
     final start = _length;
-    body(_InlineStyle(s.text, recognizer: _tap(onTap)));
+    body(_InlineStyle(s.text, recognizer: _tap(onTap, link: !mention)));
     if (_length > start) {
       targets.add(_Target(start, _length, onTap, mention: mention));
     }
@@ -437,7 +440,7 @@ final class _Spans {
     _text(
       masked,
       style,
-      recognizer: _tap(reveal),
+      recognizer: _tap(reveal, link: false),
       semanticsLabel: ctx.options.labels.spoiler,
     );
     targets.add(_Target(start, _length, reveal, mention: false, reveals: true));

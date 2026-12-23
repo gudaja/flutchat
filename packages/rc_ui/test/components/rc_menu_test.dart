@@ -197,6 +197,86 @@ void main() {
     });
   });
 
+  group('menu na żywo (live)', () {
+    const pin = RcMenuSection(
+      items: [
+        RcMenuItem(value: 'przypnij', label: 'Przypnij', icon: RcIcons.pin),
+      ],
+    );
+    const copy = RcMenuSection(
+      items: [RcMenuItem(value: 'kopiuj', label: 'Kopiuj', icon: RcIcons.copy)],
+    );
+
+    for (final kind in [PointerDeviceKind.mouse, PointerDeviceKind.touch]) {
+      testWidgets('${kind.name}: otwarte menu zmienia pozycje, a bez pozycji '
+          'się zamyka', (tester) async {
+        final live = ValueNotifier<List<RcMenuSection<String>>>([copy]);
+        addTearDown(live.dispose);
+        final results = <String?>[];
+        await _pump(
+          tester,
+          Builder(
+            builder: (context) => RcButton(
+              onPressed: () async => results.add(
+                await showRcMenu<String>(
+                  context: context,
+                  sections: live.value,
+                  live: live,
+                  pointerKind: kind,
+                ),
+              ),
+              child: const Text('Więcej'),
+            ),
+          ),
+        );
+        await _open(tester);
+        expect(find.text('Przypnij'), findsNothing);
+
+        live.value = [copy, pin];
+        await tester.pumpAndSettle();
+        expect(find.text('Przypnij'), findsOneWidget);
+
+        live.value = [pin];
+        await tester.pumpAndSettle();
+        expect(find.text('Kopiuj'), findsNothing);
+        expect(find.text('Przypnij'), findsOneWidget);
+
+        live.value = const [];
+        await tester.pumpAndSettle();
+        expect(find.text('Przypnij'), findsNothing);
+        expect(results, [null]);
+      });
+    }
+
+    testWidgets('wybór po zmianie zwraca nową pozycję', (tester) async {
+      final live = ValueNotifier<List<RcMenuSection<String>>>([copy]);
+      addTearDown(live.dispose);
+      final results = <String?>[];
+      await _pump(
+        tester,
+        Builder(
+          builder: (context) => RcButton(
+            onPressed: () async => results.add(
+              await showRcMenu<String>(
+                context: context,
+                sections: live.value,
+                live: live,
+                pointerKind: PointerDeviceKind.mouse,
+              ),
+            ),
+            child: const Text('Więcej'),
+          ),
+        ),
+      );
+      await _open(tester);
+      live.value = [copy, pin];
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Przypnij'));
+      await tester.pumpAndSettle();
+      expect(results, ['przypnij']);
+    });
+  });
+
   group('okienko', () {
     testWidgets('pod przyciskiem, wybór zwraca wartość i zamyka', (
       tester,

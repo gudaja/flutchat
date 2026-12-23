@@ -2,10 +2,13 @@ import 'dart:async';
 
 import 'package:flutchat/src/app/failures.dart';
 import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/permissions/live_menu.dart';
 import 'package:flutchat/src/permissions/room_admin_rules.dart';
+import 'package:flutchat/src/permissions/room_rules.dart';
 import 'package:flutchat/src/room_info/panel_parts.dart';
 import 'package:flutchat/src/session/account.dart';
 import 'package:flutchat/src/teams/team_actions.dart';
+import 'package:flutchat/src/uikit/app_action_menus.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/rc_core.dart';
@@ -45,6 +48,10 @@ bool dontAskBeforeHide(UserPreferences preferences) =>
 /// z listy, [open] mówi, czy pokój jest teraz otwarty: wtedy „nieprzeczytany”, ukrycie
 /// i wyjście najpierw go zamykają przez [closeRoom] (otwarty pokój od razu oznaczyłby się
 /// jako przeczytany).
+///
+/// Pod pozycjami przyciski aplikacji `roomSideBarAction` w sekcji „Aplikacje”, jak w web
+/// (NAP-32): warunki przycisku sprawdzane dla tego pokoju, wybór wysyła `actionButton`
+/// z jego id.
 Future<void> showRoomMenu(
   BuildContext context, {
   required Account account,
@@ -58,58 +65,88 @@ Future<void> showRoomMenu(
 }) async {
   final l10n = context.l10n;
   final subscription = entry.subscription;
-  final rules = RoomAdminRules(
-    me: account.session.me,
-    entry: entry,
-    permissions: account.permissions.state,
-    settings: RoomAdminSettings.from(settings),
-  );
-  final actions = roomMenuActions(rules);
-  if (actions.isEmpty) return;
   final unread = roomMenuIsUnread(subscription);
   final favorite = subscription.favorite;
-  final choice = await showRcMenu<RoomMenuAction>(
-    context: context,
-    semanticLabel: l10n.roomMenuOptions(title),
-    anchorRect: anchor,
-    pointerKind: kind,
-    sections: [
-      RcMenuSection(
-        items: [
-          for (final action in actions)
-            switch (action) {
-              RoomMenuAction.hide => RcMenuItem(
-                value: action,
-                label: l10n.roomMenuHide,
-                icon: RcIcons.eyeOff,
-              ),
-              RoomMenuAction.toggleRead => RcMenuItem(
-                value: action,
-                label: unread ? l10n.roomMenuMarkRead : l10n.roomMenuMarkUnread,
-                icon: RcIcons.flag,
-              ),
-              RoomMenuAction.favorite => RcMenuItem(
-                value: action,
-                label: favorite
-                    ? l10n.roomMenuUnfavorite
-                    : l10n.roomMenuFavorite,
-                icon: favorite ? RcIcons.starFilled : RcIcons.star,
-              ),
-              RoomMenuAction.leave => RcMenuItem(
-                value: action,
-                label: l10n.roomMenuLeave,
-                icon: RcIcons.signOut,
-              ),
-            },
-        ],
+  // Liczone od nowa przy zmianie uprawnień i przycisków aplikacji, także w otwartym menu:
+  // uprawnienia i przyciski pobierają się przy pierwszym użyciu konta, więc pierwsze menu
+  // po zalogowaniu dostaje je chwilę po otwarciu.
+  List<RcMenuSection<Object>> build() {
+    final permissions = account.permissions.state;
+    final actions = roomMenuActions(
+      RoomAdminRules(
+        me: account.session.me,
+        entry: entry,
+        permissions: permissions,
+        settings: RoomAdminSettings.from(settings),
       ),
-    ],
-  );
+    );
+    final apps = roomAppActions(
+      account,
+      RoomRules(me: account.session.me, entry: entry, permissions: permissions),
+      AppActionContext.roomSideBarAction,
+    );
+    return [
+      if (actions.isNotEmpty)
+        RcMenuSection(
+          items: [
+            for (final action in actions)
+              switch (action) {
+                RoomMenuAction.hide => RcMenuItem(
+                  value: action,
+                  label: l10n.roomMenuHide,
+                  icon: RcIcons.eyeOff,
+                ),
+                RoomMenuAction.toggleRead => RcMenuItem(
+                  value: action,
+                  label: unread
+                      ? l10n.roomMenuMarkRead
+                      : l10n.roomMenuMarkUnread,
+                  icon: RcIcons.flag,
+                ),
+                RoomMenuAction.favorite => RcMenuItem(
+                  value: action,
+                  label: favorite
+                      ? l10n.roomMenuUnfavorite
+                      : l10n.roomMenuFavorite,
+                  icon: favorite ? RcIcons.starFilled : RcIcons.star,
+                ),
+                RoomMenuAction.leave => RcMenuItem(
+                  value: action,
+                  label: l10n.roomMenuLeave,
+                  icon: RcIcons.signOut,
+                ),
+              },
+          ],
+        ),
+      if (apps.isNotEmpty) appActionsSection(l10n, account, apps),
+    ];
+  }
+
+  final live = LiveMenuSections<Object>(build, [
+    account.permissions.stream,
+    if (account.appActions case final apps?) apps.stream,
+  ]);
+  final Object? choice;
+  try {
+    if (live.value.isEmpty) return;
+    choice = await showRcMenu<Object>(
+      context: context,
+      semanticLabel: l10n.roomMenuOptions(title),
+      anchorRect: anchor,
+      pointerKind: kind,
+      sections: live.value,
+      live: live,
+    );
+  } finally {
+    live.dispose();
+  }
   if (choice == null || !context.mounted) return;
   final rooms = account.data.rooms;
   final rid = entry.rid;
   final attempt = _attempt(context);
   switch (choice) {
+    case final AppActionButton app:
+      unawaited(account.uiKitViews?.actionButton(app, rid: rid));
     case RoomMenuAction.toggleRead when unread:
       attempt(() => rooms.markRead(rid, includeThreads: true));
     case RoomMenuAction.toggleRead:

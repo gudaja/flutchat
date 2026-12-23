@@ -6,6 +6,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:rc_ui/src/components/rc_browser_context_menu.dart';
 import 'package:rc_ui/src/components/rc_button.dart';
 import 'package:rc_ui/src/components/rc_tap_target.dart';
 import 'package:rc_ui/src/components/rc_tooltip.dart';
@@ -325,8 +326,15 @@ class _RcMessageTileState extends State<RcMessageTile> {
   void _menuForTile() => widget.onMenu?.call(_tileRect(), null);
 
   void _onPointerDown(PointerDownEvent event) {
-    if (event.kind == PointerDeviceKind.mouse &&
+    if (widget.onMenu != null &&
+        event.kind == PointerDeviceKind.mouse &&
         event.buttons & kSecondaryMouseButton != 0) {
+      // Na web: link i pole tekstowe zostają z menu przeglądarki, gdzie indziej tylko
+      // menu wiadomości (NAP-34).
+      if (RcBrowserContextMenu.hasNativeMenuAt(event.position, event.viewId)) {
+        return;
+      }
+      RcBrowserContextMenu.suppressFor(event);
       _menuAt(event.position, event.kind);
     }
   }

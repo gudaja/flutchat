@@ -1,4 +1,5 @@
 import 'package:flutchat/src/room/panels/room_panels.dart';
+import 'package:flutchat/src/rooms/room_menu.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,6 +8,7 @@ import 'package:rc_ui/rc_ui.dart';
 
 import '../helpers/command_fakes.dart';
 import '../helpers/fakes.dart';
+import '../login/entry_harness.dart' show testApp;
 import '../room/fakes.dart';
 import '../room/room_page_harness.dart';
 
@@ -146,6 +148,35 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
+  testWidgets('otwarte menu „więcej” zmienia przyciski aplikacji od razu po '
+      'zmianie uprawnienia na serwerze', (tester) async {
+    await pump(
+      tester,
+      buttons: [
+        const AppActionButton(
+          appId: 'app-1',
+          actionId: 'summarize',
+          context: AppActionContext.roomAction,
+          labelI18n: 'summarize',
+          hasOnePermission: ['f17-perm'],
+        ),
+      ],
+    );
+    await tester.tap(action('Opcje'));
+    await tester.pumpAndSettle();
+    expect(find.text('Podsumuj'), findsNothing);
+
+    deps.realtime.emit(const PermissionChanged('f17-perm', {'user'}));
+    await tester.pumpAndSettle();
+    expect(find.text('Podsumuj'), findsOneWidget);
+
+    deps.realtime.emit(const PermissionChanged('f17-perm', null));
+    await tester.pumpAndSettle();
+    expect(find.text('Podsumuj'), findsNothing);
+    // Reszta menu zostaje otwarta.
+    expect(find.byType(RcMenuPanel<Object>), findsOneWidget);
+  });
+
   testWidgets('przycisk aplikacji w menu wiadomości i w polu pisania', (
     tester,
   ) async {
@@ -186,5 +217,92 @@ void main() {
       reply.complete(null);
     }
     await tester.pump(const Duration(seconds: 5));
+  });
+
+  group('menu pokoju na liście (NAP-32)', () {
+    Future<void> openMenu(WidgetTester tester, RoomEntry entry) async {
+      await tester.pumpWidget(
+        testApp(
+          Builder(
+            builder: (context) => Center(
+              child: TextButton(
+                onPressed: () => showRoomMenu(
+                  context,
+                  account: deps.account,
+                  entry: entry,
+                  title: entry.subscription.name,
+                  anchor: const Rect.fromLTWH(10, 10, 0, 0),
+                  open: false,
+                  closeRoom: () {},
+                  settings: const ServerSettings({}),
+                ),
+                child: const Text('menu'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('menu'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('przycisk roomSideBarAction w sekcji „Aplikacje”, wybór '
+        'wysyła actionButton z tym pokojem', (tester) async {
+      await pump(
+        tester,
+        buttons: [
+          _button('summarize', AppActionContext.roomSideBarAction),
+          _button('todo', AppActionContext.roomAction),
+        ],
+      );
+      await openMenu(tester, testRoom('r7', 'inny'));
+      expect(find.text('Ukryj'), findsOneWidget);
+      expect(find.text('Aplikacje'), findsOneWidget);
+      expect(find.text('Podsumuj'), findsOneWidget);
+      // Przycisk nagłówka pokoju nie trafia do menu na liście.
+      expect(find.text('Dodaj zadanie'), findsNothing);
+      await tester.tap(find.text('Podsumuj'));
+      await tester.pumpAndSettle();
+      final message = uiKit.interactions.single.$2;
+      expect(message['rid'], 'r7');
+      expect(message['actionId'], 'summarize');
+      expect(message['payload'], {'context': 'roomSideBarAction'});
+      uiKit.interactionReplies.single.complete(null);
+      await tester.pump(const Duration(seconds: 5));
+    });
+
+    testWidgets('otwarte menu dostaje uprawnienia, które przyszły po '
+        'otwarciu', (tester) async {
+      await pump(tester);
+      await openMenu(tester, testRoom('r7', 'inny'));
+      expect(find.text('Ukryj'), findsOneWidget);
+      expect(find.text('Opuść pokój'), findsNothing);
+      deps.realtime.emit(const PermissionChanged('leave-c', {'user'}));
+      await tester.pumpAndSettle();
+      expect(find.text('Opuść pokój'), findsOneWidget);
+    });
+
+    testWidgets('warunki przycisku sprawdzane dla pokoju z listy', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        buttons: [
+          const AppActionButton(
+            appId: 'app-1',
+            actionId: 'summarize',
+            context: AppActionContext.roomSideBarAction,
+            labelI18n: 'summarize',
+            roomTypes: ['direct'],
+          ),
+        ],
+      );
+      await openMenu(tester, testRoom('r7', 'inny'));
+      expect(find.text('Podsumuj'), findsNothing);
+      await tester.tapAt(const Offset(1, 1));
+      await tester.pumpAndSettle();
+      await openMenu(tester, testRoom('r8', 'ewa', type: RoomType.direct));
+      expect(find.text('Podsumuj'), findsOneWidget);
+    });
   });
 }

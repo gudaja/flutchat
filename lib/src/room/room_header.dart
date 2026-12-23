@@ -5,6 +5,7 @@ import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/e2ee/e2ee_cubit.dart';
 import 'package:flutchat/src/e2ee/screens/e2ee_room.dart';
+import 'package:flutchat/src/permissions/live_menu.dart';
 import 'package:flutchat/src/permissions/room_rules.dart';
 import 'package:flutchat/src/room/panels/room_panels.dart';
 import 'package:flutchat/src/room/room_cubit.dart';
@@ -25,6 +26,14 @@ import 'package:rc_ui/rc_ui.dart';
 /// Ile akcji paneli mieści się w nagłówku szerokiego okna; reszta w menu „więcej”
 /// (`useRoomToolboxActions` w oryginale).
 const _visibleActions = 6;
+
+/// Treść menu „więcej” dla jednego stanu pokoju.
+typedef _MoreMenu = ({
+  RoomRules rules,
+  List<RoomPanel> hidden,
+  List<AppActionButton> apps,
+  ({bool encrypted, String name, String rid, bool toggle, bool resetKey})? e2ee,
+});
 
 /// Nagłówek pokoju z [RoomCubit] jak w oryginale: gwiazdka ulubionych, ikona typu albo
 /// obecność rozmówcy, nazwa, temat i akcje paneli bocznych.
@@ -99,49 +108,111 @@ class _RoomHeaderBarState extends State<RoomHeaderBar> {
     super.dispose();
   }
 
-  Future<void> _showMore(
-    BuildContext button,
-    List<RoomPanel> panels,
-    List<AppActionButton> apps,
-    String rid, {
-    ({bool encrypted, String name, String rid, bool toggle, bool resetKey})?
-    e2ee,
-  }) async {
+  /// Pozycje menu „więcej” dla bieżącego stanu: panele poza nagłówkiem (pierwsze
+  /// [shownCount] stoją w nagłówku), przyciski aplikacji i szyfrowanie pokoju.
+  _MoreMenu? _moreMenu(BuildContext context, int shownCount) {
+    final rules = context.read<RoomCubit>().state.rules;
+    final entry = rules.entry;
+    if (entry == null) return null;
+    final settings = context.read<RoomListCubit>().state.settings;
+    final e2ee = widget.account.e2ee;
+    final e2eeState = _e2eeState;
+    final toggle =
+        e2ee != null &&
+        canToggleRoomEncryption(
+          rules: rules,
+          settings: settings,
+          e2ee: e2eeState,
+        );
+    // Reset klucza pokoju (NAP-25) jest w oknie wyłączania, także przy wymuszonym szyfrowaniu.
+    final resetKey =
+        e2ee != null &&
+        canResetRoomKey(
+          rules: rules,
+          settings: settings,
+          e2ee: e2eeState,
+          roomState: e2ee.roomState(entry.rid),
+        );
+    final useRealName = context.read<RoomCubit>().state.useRealName;
+    return (
+      rules: rules,
+      hidden: headerRoomPanels(widget.panels, rules).skip(shownCount).toList(),
+      apps: roomAppActions(widget.account, rules, AppActionContext.roomAction),
+      e2ee: toggle || resetKey
+          ? (
+              encrypted: entry.room?.encrypted ?? false,
+              name: entry.title(useRealName: useRealName),
+              rid: entry.rid,
+              toggle: toggle,
+              resetKey: resetKey,
+            )
+          : null,
+    );
+  }
+
+  List<RcMenuSection<Object>> _moreSections(_MoreMenu? menu) {
+    if (menu == null) return const [];
     final l10n = context.l10n;
     final sections = <RoomPanelSection, List<RoomPanel>>{};
-    for (final panel in panels) {
+    for (final panel in menu.hidden) {
       (sections[panel.section] ??= []).add(panel);
     }
-    final choice = await showRcMenu<Object>(
-      context: button,
-      semanticLabel: l10n.roomPanelMore,
-      sections: [
-        for (final group in sections.values)
-          RcMenuSection(
-            items: [
-              for (final panel in group)
-                RcMenuItem(
-                  value: panel,
-                  label: panel.label(l10n),
-                  icon: panel.icon,
-                ),
-            ],
-          ),
-        // Jak w oryginale przyciski aplikacji są w menu „więcej”, w osobnej grupie.
-        if (apps.isNotEmpty) appActionsSection(l10n, widget.account, apps),
-        // Szyfrowanie pokoju (`useE2EERoomAction`): akcja, nie panel.
-        if (e2ee != null)
-          RcMenuSection(
-            items: [
+    final e2ee = menu.e2ee;
+    return [
+      for (final group in sections.values)
+        RcMenuSection(
+          items: [
+            for (final panel in group)
               RcMenuItem(
-                value: e2ee,
-                label: e2ee.encrypted ? l10n.e2eeDisable : l10n.e2eeEnable,
-                icon: RcIcons.key,
+                value: panel,
+                label: panel.label(l10n),
+                icon: panel.icon,
               ),
-            ],
-          ),
+          ],
+        ),
+      // Jak w oryginale przyciski aplikacji są w menu „więcej”, w osobnej grupie.
+      if (menu.apps.isNotEmpty)
+        appActionsSection(l10n, widget.account, menu.apps),
+      // Szyfrowanie pokoju (`useE2EERoomAction`): akcja, nie panel.
+      if (e2ee != null)
+        RcMenuSection(
+          items: [
+            RcMenuItem(
+              value: e2ee,
+              label: e2ee.encrypted ? l10n.e2eeDisable : l10n.e2eeEnable,
+              icon: RcIcons.key,
+            ),
+          ],
+        ),
+    ];
+  }
+
+  /// Menu „więcej”; pozycje liczone od nowa przy zmianie pokoju, uprawnień, aplikacji
+  /// i stanu szyfrowania, także w otwartym menu.
+  Future<void> _showMore(BuildContext button, int shownCount) async {
+    final l10n = context.l10n;
+    final rid = context.read<RoomCubit>().state.rules.entry?.rid;
+    if (rid == null) return;
+    final live = LiveMenuSections<Object>(
+      () => mounted ? _moreSections(_moreMenu(context, shownCount)) : const [],
+      [
+        context.read<RoomCubit>().stream,
+        widget.account.permissions.stream,
+        if (widget.account.appActions case final apps?) apps.stream,
+        if (widget.account.e2ee case final e2ee?) e2ee.stream,
       ],
     );
+    final Object? choice;
+    try {
+      choice = await showRcMenu<Object>(
+        context: button,
+        semanticLabel: l10n.roomPanelMore,
+        sections: live.value,
+        live: live,
+      );
+    } finally {
+      live.dispose();
+    }
     if (!mounted) return;
     switch (choice) {
       case final RoomPanel panel:
@@ -191,12 +262,8 @@ class _RoomHeaderBarState extends State<RoomHeaderBar> {
     final shown = RcContextualBarLayout.besideContent(context)
         ? actions.take(_visibleActions).toList()
         : const <RoomPanel>[];
-    final hidden = actions.skip(shown.length).toList();
-    final apps = roomAppActions(
-      widget.account,
-      rules,
-      AppActionContext.roomAction,
-    );
+    final more = _moreMenu(context, shown.length)!;
+    final hidden = more.hidden;
     final calls = widget.account.videoConf;
     final call = calls == null ? null : videoCallAction(calls.state, rules);
     final parentRid = entry.room?.parentRoomId;
@@ -206,24 +273,6 @@ class _RoomHeaderBarState extends State<RoomHeaderBar> {
       (cubit) => cubit.state.settings,
     );
     final encrypted = isEncryptedRoom(entry, settings);
-    final e2ee = widget.account.e2ee;
-    final e2eeState = _e2eeState;
-    final e2eeToggle =
-        e2ee != null &&
-        canToggleRoomEncryption(
-          rules: rules,
-          settings: settings,
-          e2ee: e2eeState,
-        );
-    // Reset klucza pokoju (NAP-25) jest w oknie wyłączania, także przy wymuszonym szyfrowaniu.
-    final resetKey =
-        e2ee != null &&
-        canResetRoomKey(
-          rules: rules,
-          settings: settings,
-          e2ee: e2eeState,
-          roomState: e2ee.roomState(entry.rid),
-        );
     final parent = parentRid != null
         ? _ParentLink(rid: parentRid, useRealName: useRealName)
         : teamId != null && teams != null
@@ -282,7 +331,7 @@ class _RoomHeaderBarState extends State<RoomHeaderBar> {
             badge: panel.badge?.call(context, rules),
             onPressed: () => widget.onPanel(panel, _node(panel.id)),
           ),
-        if (hidden.isNotEmpty || apps.isNotEmpty || e2eeToggle || resetKey)
+        if (hidden.isNotEmpty || more.apps.isNotEmpty || more.e2ee != null)
           Builder(
             builder: (button) => RcIconButton(
               icon: RcIcons.kebab,
@@ -293,23 +342,7 @@ class _RoomHeaderBarState extends State<RoomHeaderBar> {
                   .map((panel) => panel.badge?.call(context, rules))
                   .nonNulls
                   .firstOrNull,
-              onPressed: () => unawaited(
-                _showMore(
-                  button,
-                  hidden,
-                  apps,
-                  entry.rid,
-                  e2ee: e2eeToggle || resetKey
-                      ? (
-                          encrypted: entry.room?.encrypted ?? false,
-                          name: entry.title(useRealName: useRealName),
-                          rid: entry.rid,
-                          toggle: e2eeToggle,
-                          resetKey: resetKey,
-                        )
-                      : null,
-                ),
-              ),
+              onPressed: () => unawaited(_showMore(button, shown.length)),
             ),
           ),
       ],
