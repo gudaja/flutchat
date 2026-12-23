@@ -81,6 +81,40 @@ void main() {
       handle.dispose();
     });
 
+    testWidgets('kanał zespołu: nazwa zespołu i klucz na 320 px, tekst 200%', (
+      tester,
+    ) async {
+      final base = roomEntry(type: RoomType.privateGroup, encrypted: true);
+      final deps = RoomPageDeps(
+        rooms: [
+          RoomEntry(
+            subscription: base.subscription,
+            room: base.room!.copyWith(teamId: 't1', teamMain: false),
+          ),
+          roomEntry(rid: 'tr', type: RoomType.privateGroup),
+        ],
+        settings: _e2eOn,
+      )..e2ee = FakeE2eeCubit(const E2eeStatus(state: E2eState.ready));
+      deps.teams.teams['t1'] = const Team(
+        id: 't1',
+        name: 'zespol-z-bardzo-dluga-nazwa-ktora-sie-nie-miesci',
+        roomId: 'tr',
+        private: true,
+      );
+      await deps.start();
+      for (final scale in [1.0, 2.0]) {
+        setView(tester, const Size(320, 640), textScale: scale);
+        await tester.pumpWidget(roomApp(deps));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: 'tekst $scale');
+        expect(_headerKey(), findsOneWidget);
+        expect(
+          find.textContaining('zespol-z-bardzo', findRichText: true),
+          findsOneWidget,
+        );
+      }
+    });
+
     testWidgets('bez E2E_Enable i w pokoju zwykłym bez klucza', (tester) async {
       await _pump(tester, _deps(settings: const ServerSettings({})));
       expect(_headerKey(), findsNothing);
