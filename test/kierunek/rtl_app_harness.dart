@@ -32,17 +32,22 @@ Future<void> pumpRtlApp(
   String theme = 'light',
   TextDirection direction = TextDirection.rtl,
   String initialLocation = Routes.rooms,
+  void Function(MockRestApi api)? stubApi,
+  void Function(MockServerApi api)? stubServer,
+  List<Session>? sessions,
 }) async {
   final api = MockServerApi();
   when(() => api.publicSettings(any()))
       .thenAnswer((_) async => const ServerSettings({'Site_Name': 'Firma'}));
+  stubServer?.call(api);
   final accounts = FakeAccounts()
     ..rooms.current = [
       testRoom('r1', 'general'),
       testRoom('r2', 'lodz', friendlyName: 'Łódź'),
       testRoom('r3', 'nowosci', unread: 2),
       testRoom('d1', 'ewa', type: RoomType.direct),
-    ];
+    ]
+    ..stubApi = stubApi;
   SharedPreferences.setMockInitialValues({'jezyk': 'pl', 'motyw': theme});
   final shared = await SharedPreferences.getInstance();
   tester.view
@@ -60,7 +65,7 @@ Future<void> pumpRtlApp(
       ),
       dependencies: AppDependencies(
         serverApi: api,
-        sessionStore: MemorySessionStore([rtlFirma, rtlDom]),
+        sessionStore: MemorySessionStore(sessions ?? [rtlFirma, rtlDom]),
         settingsStore: SettingsStore(shared),
         accountFactory: accounts.call,
         autoAway: false,

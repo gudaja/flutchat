@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/notifications/app_activity.dart';
@@ -213,9 +214,9 @@ class _SoundFieldState extends State<_SoundField> {
           ),
         ),
         SizedBox(width: m.spacing(8)),
-        // Przycisk na wysokości pola, nie etykiety.
+        // Przycisk na wysokości pola, nie etykiety; na dotyku cały cel 48.
         SizedBox(
-          height: m.inputHeight,
+          height: math.max(m.inputHeight, m.minTapTarget),
           child: Center(
             child: RcIconButton(
               icon: RcIcons.play,
