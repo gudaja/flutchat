@@ -203,6 +203,7 @@ Future<Account> openAccount(
         : () => E2eeCubit(client, allowPlaintext: data.allowPlaintext),
     commands: api is RcCommandsApi ? api as RcCommandsApi : null,
     uiKit: api is RcUiKitApi ? api as RcUiKitApi : null,
+    preferences: data.preferences,
     onClose: () async {
       closed = true;
       await status.cancel();

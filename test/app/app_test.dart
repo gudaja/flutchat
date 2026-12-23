@@ -2,10 +2,13 @@ import 'package:flutchat/src/app/app.dart';
 import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/catalog/catalog_page.dart';
 import 'package:flutchat/src/directory/new_chat_dialog.dart';
+import 'package:flutchat/src/notifications/app_notifications.dart';
+import 'package:flutchat/src/notifications/unread_badge.dart';
 import 'package:flutchat/src/storage/settings_store.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:rc_core/rc_core.dart';
@@ -13,6 +16,7 @@ import 'package:rc_ui/rc_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/fakes.dart';
+import '../helpers/notification_fakes.dart';
 
 const narrow = Size(400, 800);
 const wide = Size(1200, 800);
@@ -40,9 +44,11 @@ void main() {
     Map<String, Object> prefs = const {'jezyk': 'pl'},
     String initialLocation = Routes.rooms,
     bool settle = true,
+    AppNotifications? Function(SharedPreferences prefs)? notifications,
   }) async {
     SharedPreferences.setMockInitialValues(prefs);
-    final settings = SettingsStore(await SharedPreferences.getInstance());
+    final shared = await SharedPreferences.getInstance();
+    final settings = SettingsStore(shared);
     tester.view
       ..physicalSize = size
       ..devicePixelRatio = 1;
@@ -55,6 +61,7 @@ void main() {
           sessionStore: store,
           settingsStore: settings,
           accountFactory: accounts.call,
+          notifications: notifications?.call(shared),
         ),
       ),
     );
@@ -284,6 +291,79 @@ void main() {
     );
   });
 
+  group('linki klienta web', () {
+    Uri location(WidgetTester tester) =>
+        GoRouter.of(tester.element(find.byType(RcAppTopBar)))
+            .routerDelegate
+            .currentConfiguration
+            .uri;
+
+    testWidgets('/channel/<nazwa>?msg= otwiera kanał przy wiadomości', (
+      tester,
+    ) async {
+      store = MemorySessionStore([testSession()]);
+      await pumpApp(tester, initialLocation: '/channel/lodz?msg=m1');
+
+      // Pokój przechodzi do wiadomości i zdejmuje ją z adresu.
+      expect(location(tester).toString(), '/pokoj/r2');
+      final operations =
+          accounts.created.single.operations as FakeMessageOperations;
+      expect(operations.calls, ['find m1']);
+      expect(find.text('Łódź'), findsOneWidget);
+    });
+
+    testWidgets('/group/<rid> i /direct/<login>', (tester) async {
+      store = MemorySessionStore([testSession()]);
+      await pumpApp(tester, initialLocation: '/group/r3');
+      expect(location(tester).path, '/pokoj/r3');
+
+      GoRouter.of(tester.element(find.byType(RcAppTopBar))).go('/direct/bob');
+      await tester.pumpAndSettle();
+      // Rozmowy z bobem nie ma na liście: otwiera ją serwer.
+      expect(location(tester).path, '/pokoj/dm');
+    });
+
+    testWidgets('nieznany kanał: lista pokoi', (tester) async {
+      store = MemorySessionStore([testSession()]);
+      await pumpApp(tester, initialLocation: '/channel/brak');
+      expect(location(tester).path, Routes.rooms);
+    });
+  });
+
+  testWidgets(
+    'licznik w tytule bez przebudowy motywu, napisy powiadomień bez zmian',
+    (tester) async {
+      store = MemorySessionStore([testSession()]);
+      late AppNotifications notifications;
+      await pumpApp(
+        tester,
+        size: wide,
+        notifications: (prefs) => notifications = AppNotifications(
+          platform: FakeNotificationPlatform(),
+          prefs: prefs,
+        ),
+      );
+      final theme = Theme.of(tester.element(find.byType(RcAppTopBar)));
+      var textChanges = 0;
+      notifications.texts.addListener(() => textChanges++);
+
+      notifications.badges.set('inne', const UnreadSummary(count: 3));
+      await tester.pumpAndSettle();
+      tester.view.physicalSize = const Size(1100, 800);
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.widgetList<Title>(find.byType(Title)).last.title,
+        '(5) flutchat',
+      );
+      expect(
+        identical(Theme.of(tester.element(find.byType(RcAppTopBar))), theme),
+        isTrue,
+      );
+      expect(textChanges, 0);
+    },
+  );
+
   testWidgets('nieznany pokój', (tester) async {
     store = MemorySessionStore([testSession()]);
     await pumpApp(tester, initialLocation: Routes.room('brak'));
@@ -416,7 +496,11 @@ void main() {
         ),
       ).thenAnswer((_) async => (entries: <DirectoryEntry>[], total: 0));
 
-      await tester.tap(find.bySemanticsLabel('Katalog'));
+      // Na telefonie strony są w jednym menu, a „+” zostaje na pasku.
+      expect(find.bySemanticsLabel('Utwórz nowe'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Więcej akcji'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Katalog'));
       await tester.pumpAndSettle();
       expect(roomList, findsNothing);
       expect(find.byType(CatalogPage), findsOneWidget);
@@ -664,12 +748,14 @@ void main() {
     expect(app.locale, const Locale('en'));
   });
 
-  testWidgets('zmiana motywu i języka w ustawieniach', (tester) async {
+  testWidgets('zmiana motywu, czcionki i języka w preferencjach konta', (
+    tester,
+  ) async {
     store = MemorySessionStore([testSession()]);
     await pumpApp(tester);
 
     await openAccountMenu(tester);
-    await tester.tap(find.text('Ustawienia'));
+    await tester.tap(find.text('Preferencje'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Ciemny'));
     await tester.pumpAndSettle();
@@ -678,13 +764,36 @@ void main() {
       Brightness.dark,
     );
 
+    await tester.tap(find.bySemanticsLabel('Rozmiar czcionki: 100%'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('125%').last);
+    await tester.pumpAndSettle();
+    expect(
+      MediaQuery.textScalerOf(tester.element(find.text('Motyw'))).scale(10),
+      12.5,
+    );
+
+    await tester.ensureVisible(find.text('Język'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Język'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.bySemanticsLabel('Język: Polski'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Język: Polski'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('English'));
     await tester.pumpAndSettle();
     expect(find.text('Theme'), findsOneWidget);
 
     final prefs = await SharedPreferences.getInstance();
-    expect(SettingsStore(prefs).read().themeMode, AppThemeMode.dark);
-    expect(SettingsStore(prefs).read().languageCode, 'en');
+    final saved = SettingsStore(prefs).read();
+    expect(saved.themeMode, AppThemeMode.dark);
+    expect(saved.fontScale, 1.25);
+    expect(saved.languageCode, 'en');
+    // Motyw i czcionka idą też na serwer, do preferencji konta.
+    final preferences = accounts.created.single.preferences.preferences;
+    expect(preferences.themeAppearance, 'dark');
+    expect(preferences['fontSize'], '125%');
   });
 
   testWidgets('błąd sprawdzania serwera jest czytelny', (tester) async {

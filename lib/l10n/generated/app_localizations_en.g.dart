@@ -205,7 +205,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get roomsGroupDirect => 'Direct messages';
 
   @override
-  String get roomsGroupOther => 'Other';
+  String get roomsGroupOther => 'Conversations';
 
   @override
   String get roomsShowList => 'Show room list';
@@ -249,6 +249,36 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get roomsLoadFailed => 'Could not load rooms.';
+
+  @override
+  String get roomsGroupUnread => 'Unread';
+
+  @override
+  String get roomsDisplay => 'Display';
+
+  @override
+  String get roomsActions => 'More actions';
+
+  @override
+  String get roomsSortBy => 'Sort by';
+
+  @override
+  String get roomsSortActivity => 'Activity';
+
+  @override
+  String get roomsSortName => 'Name';
+
+  @override
+  String get roomsGroupBy => 'Group by';
+
+  @override
+  String get roomsGroupByUnread => 'Unread';
+
+  @override
+  String get roomsGroupByFavorites => 'Favorites';
+
+  @override
+  String get roomsGroupByType => 'Types';
 
   @override
   String roomUnread(int count) {
@@ -421,6 +451,265 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get languageEnglish => 'English';
+
+  @override
+  String get preferencesTitle => 'Preferences';
+
+  @override
+  String get preferencesSaveFailed =>
+      'Could not save the change. The previous value was restored.';
+
+  @override
+  String get preferencesAppearance => 'Appearance and accessibility';
+
+  @override
+  String get preferencesFontSize => 'Font size';
+
+  @override
+  String get preferencesDensity => 'Room list density';
+
+  @override
+  String get preferencesDensityExtended => 'Extended';
+
+  @override
+  String get preferencesDensityMedium => 'Medium';
+
+  @override
+  String get preferencesDensityCondensed => 'Condensed';
+
+  @override
+  String get preferencesSidebarAvatars => 'Avatars in the room list';
+
+  @override
+  String get preferencesPresence => 'User presence';
+
+  @override
+  String get preferencesAutoAway => 'Enable auto away';
+
+  @override
+  String get preferencesIdleTime => 'Idle time limit';
+
+  @override
+  String preferencesMinutes(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: '$minutes minutes',
+      one: '$minutes minute',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get preferencesMessages => 'Messages';
+
+  @override
+  String get preferencesClock => 'Time format';
+
+  @override
+  String get preferencesByServer => 'Default';
+
+  @override
+  String get preferencesClock12 => '12-hour';
+
+  @override
+  String get preferencesClock24 => '24-hour';
+
+  @override
+  String get preferencesEnter => 'Enter key behavior';
+
+  @override
+  String get preferencesEnterNormal => 'Enter sends, Shift+Enter adds a line';
+
+  @override
+  String get preferencesEnterAlternative =>
+      'Ctrl+Enter sends, Enter adds a line';
+
+  @override
+  String get preferencesEnterDesktop => 'Enter sends only on desktop';
+
+  @override
+  String get preferencesThreadToChannel => 'Also send thread reply to channel';
+
+  @override
+  String get preferencesThreadToChannelDefault => 'Only the first reply';
+
+  @override
+  String get preferencesThreadToChannelAlways => 'Always';
+
+  @override
+  String get preferencesThreadToChannelNever => 'Never';
+
+  @override
+  String get preferencesDisplayAvatars => 'Display avatars';
+
+  @override
+  String get preferencesHideUsernames => 'Hide usernames';
+
+  @override
+  String get preferencesHideRoles => 'Hide roles';
+
+  @override
+  String get preferencesUseEmojis => 'Use emojis';
+
+  @override
+  String get preferencesAsciiEmoji => 'Convert ASCII to emoji';
+
+  @override
+  String get preferencesAutoImageLoad => 'Auto-load images';
+
+  @override
+  String get preferencesCollapseMedia => 'Collapse media by default';
+
+  @override
+  String get preferencesNotifications => 'Notifications';
+
+  @override
+  String get preferencesDesktopLevel => 'Desktop notifications';
+
+  @override
+  String get preferencesPushLevel => 'Mobile notifications';
+
+  @override
+  String get preferencesEmailLevel => 'Email notifications';
+
+  @override
+  String get preferencesLevelAll => 'All messages';
+
+  @override
+  String get preferencesLevelMentions => 'Mentions';
+
+  @override
+  String get preferencesLevelNothing => 'Nothing';
+
+  @override
+  String get preferencesUnreadAlert => 'Unread alert';
+
+  @override
+  String get preferencesMuteFocused => 'Mute focused conversations';
+
+  @override
+  String get preferencesThisDevice => 'On this device';
+
+  @override
+  String get preferencesEnableNotifications => 'Enable notifications';
+
+  @override
+  String get preferencesNotificationsDenied =>
+      'System notifications are blocked in the system or browser settings.';
+
+  @override
+  String get preferencesNotificationsUnavailable =>
+      'System notifications are unavailable.';
+
+  @override
+  String get preferencesSystemNotifications => 'System notifications';
+
+  @override
+  String get preferencesHideContent => 'Hide notification content';
+
+  @override
+  String get preferencesDeviceSound => 'Notification sound';
+
+  @override
+  String get preferencesCloseToTray => 'Close to tray';
+
+  @override
+  String get preferencesSound => 'Sound';
+
+  @override
+  String get preferencesNewMessageSound => 'New message';
+
+  @override
+  String get preferencesNewRoomSound => 'New room';
+
+  @override
+  String get preferencesSoundNone => 'None';
+
+  @override
+  String get preferencesVolume => 'Notifications volume';
+
+  @override
+  String get preferencesSidebar => 'Sidebar';
+
+  @override
+  String get statusCustom => 'Custom status…';
+
+  @override
+  String get statusDialogTitle => 'Set your status';
+
+  @override
+  String get statusPresence => 'Status';
+
+  @override
+  String get statusText => 'Status message';
+
+  @override
+  String get statusTextHint => 'You can use emoji.';
+
+  @override
+  String get statusClearAfter => 'Clear after';
+
+  @override
+  String get statusClearAfterHint => 'Then your default status returns.';
+
+  @override
+  String get statusDurationForever => 'Don\'t clear';
+
+  @override
+  String get statusDuration30Minutes => '30 minutes';
+
+  @override
+  String get statusDuration1Hour => '1 hour';
+
+  @override
+  String get statusDurationCustom => 'Choose date and time';
+
+  @override
+  String statusUntil(String time) {
+    return 'until $time';
+  }
+
+  @override
+  String get statusSave => 'Save';
+
+  @override
+  String get statusSaveFailed => 'Could not change the status.';
+
+  @override
+  String get notificationHiddenContent => 'New message';
+
+  @override
+  String get notificationReply => 'Reply';
+
+  @override
+  String get notificationReplyPlaceholder => 'Write a reply…';
+
+  @override
+  String get notificationOpen => 'Open';
+
+  @override
+  String get notificationChannelName => 'Messages';
+
+  @override
+  String get notificationChannelDescription => 'New messages and mentions';
+
+  @override
+  String get notificationTrayShow => 'Show';
+
+  @override
+  String get notificationTrayHide => 'Hide';
+
+  @override
+  String get notificationTrayQuit => 'Quit';
+
+  @override
+  String get notificationTrayStatus => 'Status';
+
+  @override
+  String notificationTrayUnread(String label) {
+    return 'Unread: $label';
+  }
 
   @override
   String get logout => 'Sign out';

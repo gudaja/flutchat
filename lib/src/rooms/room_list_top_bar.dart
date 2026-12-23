@@ -1,9 +1,14 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/media/account_media.dart';
+import 'package:flutchat/src/preferences/status_cubit.dart';
+import 'package:flutchat/src/preferences/status_dialog.dart';
 import 'package:flutchat/src/rooms/room_list_cubit.dart';
+import 'package:flutchat/src/rooms/room_list_pane.dart';
 import 'package:flutchat/src/rooms/room_list_peers.dart';
 import 'package:flutchat/src/session/session_cubit.dart';
-import 'package:flutchat/src/settings/settings_dialog.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/rc_core.dart';
@@ -23,6 +28,9 @@ class RoomListTopBar extends StatelessWidget {
     this.onCreate,
     this.onDirectory,
     this.directory = false,
+    this.onPreferences,
+    this.onPreferenceChange,
+    this.status,
     super.key,
   });
 
@@ -52,57 +60,326 @@ class RoomListTopBar extends StatelessWidget {
   /// Katalog jest otwarty: przycisk jest wciśnięty.
   final bool directory;
 
+  /// Strona preferencji konta; null chowa pozycję menu konta.
+  final VoidCallback? onPreferences;
+
+  /// Zapis preferencji listy z menu „Wyświetlanie”; null chowa przycisk.
+  final ValueChanged<Map<String, Object?>>? onPreferenceChange;
+
+  /// Własny status w menu konta; null chowa statusy.
+  final StatusCubit? status;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final l10n = context.l10n;
+      final m = RcMetrics.of(context);
+      final toggle = onToggleList;
+      final newChat = onNewChat;
+      final goHome = onHome;
+      final openDirectory = onDirectory;
+      final display = onPreferenceChange;
+      final create = onCreate;
+      final actions = [
+        goHome,
+        openDirectory,
+        display,
+        create ?? newChat,
+      ].nonNulls.length;
+      // Miejsce na przyciski obok pola szukania; gdy go brak (wąskie okno, duża czcionka),
+      // akcje chowają się w jednym menu, a pole przechodzi pod przyciski.
+      final button = math.max(m.iconButtonSize, m.minTapTarget) + m.spacing(8);
+      final needed =
+          m.topBarPadding.horizontal +
+          (actions + 2) * button +
+          (toggle != null ? m.spacing(16) : 0) +
+          m.spacing(64);
+      final compact = actions > 1 && constraints.maxWidth < needed;
+      // „+” zostaje na pasku, dopóki mieści się obok przycisku menu (jak w oryginale na
+      // telefonie): lista, menu, „+” i konto.
+      final createInMenu =
+          compact &&
+          constraints.maxWidth <
+              m.topBarPadding.horizontal + 4 * button + m.spacing(16);
+      return RcAppTopBar(
+        searchBelow: compact,
+        leading: [
+          if (toggle != null) ...[
+            _ListButton(onPressed: toggle),
+            const _Separator(),
+          ],
+          if (compact)
+            _ActionsButton(
+              onHome: goHome,
+              onDirectory: openDirectory,
+              onDisplay: display,
+              onNewChat: createInMenu ? newChat : null,
+              onCreate: createInMenu ? create : null,
+            )
+          else ...[
+            if (goHome != null)
+              RcIconButton(
+                icon: RcIcons.home,
+                semanticLabel: l10n.roomsHome,
+                active: home,
+                onPressed: goHome,
+              ),
+            if (openDirectory != null)
+              RcIconButton(
+                icon: RcIcons.notebookHashtag,
+                semanticLabel: l10n.catalogTitle,
+                active: directory,
+                onPressed: openDirectory,
+              ),
+            if (display != null) _DisplayButton(onChange: display),
+          ],
+          if (!createInMenu)
+            if (create != null)
+              Builder(
+                builder: (button) => RcIconButton(
+                  icon: RcIcons.plus,
+                  semanticLabel: l10n.createNew,
+                  onPressed: () => create(button),
+                ),
+              )
+            else if (newChat != null)
+              RcIconButton(
+                icon: RcIcons.plus,
+                semanticLabel: l10n.roomsNewChat,
+                onPressed: newChat,
+              ),
+        ],
+        search: search,
+        trailing: [
+          // Okna ustawień i wylogowania z kontekstu paska, spoza RcNavScope: inaczej
+          // przejęłyby paletę nawigacji.
+          _AccountButton(
+            me: me,
+            media: media,
+            dialogContext: context,
+            status: status,
+            onPreferences: onPreferences,
+          ),
+        ],
+      );
+    },
+  );
+}
+
+enum _Action { home, directory, display, create }
+
+/// Akcje paska zebrane w jednym menu na ciasnym pasku (jak `NavBarPagesStackMenu`
+/// oryginału na telefonie).
+class _ActionsButton extends StatelessWidget {
+  const _ActionsButton({
+    required this.onHome,
+    required this.onDirectory,
+    required this.onDisplay,
+    required this.onNewChat,
+    required this.onCreate,
+  });
+
+  final VoidCallback? onHome;
+  final VoidCallback? onDirectory;
+  final ValueChanged<Map<String, Object?>>? onDisplay;
+  final VoidCallback? onNewChat;
+  final void Function(BuildContext button)? onCreate;
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final toggle = onToggleList;
-    final newChat = onNewChat;
-    final goHome = onHome;
-    final create = onCreate;
-    final openDirectory = onDirectory;
-    return RcAppTopBar(
-      leading: [
-        if (toggle != null) ...[
-          _ListButton(onPressed: toggle),
-          const _Separator(),
-        ],
-        if (goHome != null)
-          RcIconButton(
-            icon: RcIcons.home,
-            semanticLabel: l10n.roomsHome,
-            active: home,
-            onPressed: goHome,
-          ),
-        if (openDirectory != null)
-          RcIconButton(
-            icon: RcIcons.notebookHashtag,
-            semanticLabel: l10n.catalogTitle,
-            active: directory,
-            onPressed: openDirectory,
-          ),
-        if (create != null)
-          Builder(
-            builder: (button) => RcIconButton(
-              icon: RcIcons.plus,
-              semanticLabel: l10n.createNew,
-              onPressed: () => create(button),
+    return RcIconButton(
+      icon: RcIcons.kebab,
+      semanticLabel: l10n.roomsActions,
+      onPressed: () async {
+        final display = onDisplay;
+        final choice = await showRcMenu<_Action>(
+          context: context,
+          semanticLabel: l10n.roomsActions,
+          sections: [
+            RcMenuSection(
+              items: [
+                if (onHome != null)
+                  RcMenuItem(
+                    value: _Action.home,
+                    label: l10n.roomsHome,
+                    icon: RcIcons.home,
+                  ),
+                if (onDirectory != null)
+                  RcMenuItem(
+                    value: _Action.directory,
+                    label: l10n.catalogTitle,
+                    icon: RcIcons.notebookHashtag,
+                  ),
+                if (display != null)
+                  RcMenuItem(
+                    value: _Action.display,
+                    label: l10n.roomsDisplay,
+                    icon: RcIcons.sort,
+                  ),
+                if (onCreate != null || onNewChat != null)
+                  RcMenuItem(
+                    value: _Action.create,
+                    label: onCreate != null
+                        ? l10n.createNew
+                        : l10n.roomsNewChat,
+                    icon: RcIcons.plus,
+                  ),
+              ],
             ),
-          )
-        else if (newChat != null)
-          RcIconButton(
-            icon: RcIcons.plus,
-            semanticLabel: l10n.roomsNewChat,
-            onPressed: newChat,
-          ),
-      ],
-      search: search,
-      trailing: [
-        // Okna ustawień i wylogowania z kontekstu paska, spoza RcNavScope: inaczej
-        // przejęłyby paletę nawigacji.
-        _AccountButton(me: me, media: media, dialogContext: context),
-      ],
+          ],
+        );
+        if (!context.mounted) return;
+        switch (choice) {
+          case _Action.home:
+            onHome?.call();
+          case _Action.directory:
+            onDirectory?.call();
+          case _Action.display:
+            if (display != null) await _openDisplayMenu(context, display);
+          case _Action.create:
+            // Drugie menu otwiera się pod tym samym przyciskiem.
+            final create = onCreate;
+            create != null ? create(context) : onNewChat?.call();
+          case null:
+        }
+      },
     );
   }
+}
+
+/// Pozycje menu „Wyświetlanie”.
+enum _Display {
+  extended,
+  medium,
+  condensed,
+  avatars,
+  activity,
+  name,
+  unread,
+  favorites,
+  types,
+}
+
+/// Menu „Wyświetlanie” paska (`NavBarItemSort` oryginału): gęstość listy, awatary,
+/// sortowanie i grupowanie. Wybór od razu zmienia preferencję konta.
+class _DisplayButton extends StatelessWidget {
+  const _DisplayButton({required this.onChange});
+
+  final ValueChanged<Map<String, Object?>> onChange;
+
+  @override
+  Widget build(BuildContext context) => RcIconButton(
+    icon: RcIcons.sort,
+    semanticLabel: context.l10n.roomsDisplay,
+    onPressed: () => _openDisplayMenu(context, onChange),
+  );
+}
+
+/// Menu „Wyświetlanie”; wybór od razu idzie do [onChange].
+Future<void> _openDisplayMenu(
+  BuildContext context,
+  ValueChanged<Map<String, Object?>> onChange,
+) async {
+  final l10n = context.l10n;
+  final p = context.read<RoomListCubit>().state.preferences;
+  RcMenuItem<_Display> item(
+    _Display value,
+    String label,
+    bool selected, [
+    IconData? icon,
+  ]) => RcMenuItem(value: value, label: label, icon: icon, selected: selected);
+  final choice = await showRcMenu<_Display>(
+    context: context,
+    semanticLabel: l10n.roomsDisplay,
+    sections: [
+      RcMenuSection(
+        title: l10n.roomsDisplay,
+        items: [
+          item(
+            _Display.extended,
+            l10n.preferencesDensityExtended,
+            p.viewMode == SidebarViewMode.extended,
+            RcIcons.extendedView,
+          ),
+          item(
+            _Display.medium,
+            l10n.preferencesDensityMedium,
+            p.viewMode == SidebarViewMode.medium,
+            RcIcons.mediumView,
+          ),
+          item(
+            _Display.condensed,
+            l10n.preferencesDensityCondensed,
+            p.viewMode == SidebarViewMode.condensed,
+            RcIcons.condensedView,
+          ),
+          item(
+            _Display.avatars,
+            l10n.preferencesSidebarAvatars,
+            p.sidebarDisplayAvatar,
+            RcIcons.user,
+          ),
+        ],
+      ),
+      RcMenuSection(
+        title: l10n.roomsSortBy,
+        items: [
+          item(
+            _Display.activity,
+            l10n.roomsSortActivity,
+            p.sortBy == RoomSortBy.activity,
+            RcIcons.clock,
+          ),
+          item(
+            _Display.name,
+            l10n.roomsSortName,
+            p.sortBy == RoomSortBy.alphabetical,
+            RcIcons.sortAz,
+          ),
+        ],
+      ),
+      RcMenuSection(
+        title: l10n.roomsGroupBy,
+        items: [
+          item(
+            _Display.unread,
+            l10n.roomsGroupByUnread,
+            p.showUnread,
+            RcIcons.flag,
+          ),
+          item(
+            _Display.favorites,
+            l10n.roomsGroupByFavorites,
+            p.showFavorites,
+            RcIcons.star,
+          ),
+          item(
+            _Display.types,
+            l10n.roomsGroupByType,
+            p.groupByType,
+            RcIcons.groupByType,
+          ),
+        ],
+      ),
+    ],
+  );
+  if (choice == null) return;
+  onChange(switch (choice) {
+    _Display.extended => {PreferenceKeys.sidebarViewMode: 'extended'},
+    _Display.medium => {PreferenceKeys.sidebarViewMode: 'medium'},
+    _Display.condensed => {PreferenceKeys.sidebarViewMode: 'condensed'},
+    _Display.avatars => {
+      PreferenceKeys.sidebarDisplayAvatar: !p.sidebarDisplayAvatar,
+    },
+    _Display.activity => {PreferenceKeys.sidebarSortby: 'activity'},
+    _Display.name => {PreferenceKeys.sidebarSortby: 'alphabetical'},
+    _Display.unread => {PreferenceKeys.sidebarShowUnread: !p.showUnread},
+    _Display.favorites => {
+      PreferenceKeys.sidebarShowFavorites: !p.showFavorites,
+    },
+    _Display.types => {PreferenceKeys.sidebarGroupByType: !p.groupByType},
+  });
 }
 
 /// Pionowa kreska za przyciskiem listy (`NavBarDivider`).
@@ -168,11 +445,15 @@ class _AccountButton extends StatelessWidget {
     required this.me,
     required this.media,
     required this.dialogContext,
+    required this.status,
+    required this.onPreferences,
   });
 
   final Me me;
   final AccountMedia media;
   final BuildContext dialogContext;
+  final StatusCubit? status;
+  final VoidCallback? onPreferences;
 
   @override
   Widget build(BuildContext context) {
@@ -202,18 +483,78 @@ class _AccountButton extends StatelessWidget {
 
   Future<void> _openMenu(BuildContext context) async {
     final l10n = context.l10n;
-    final choice = await showRcMenu<_AccountAction>(
+    final status = this.status;
+    unawaited(status?.load());
+    final current = status?.state;
+    final own = current?.status;
+    final text = own?.text ?? '';
+    final expiresAt = current?.expiresAt;
+    // Pozycje, które serwer i tak by odrzucił, znikają jak w oryginale.
+    final settings = context.read<RoomListCubit>().state.settings;
+    final statusText = settings.flag(
+      'Accounts_AllowUserStatusMessageChange',
+      orElse: true,
+    );
+    final presets = presetPresences(settings);
+    final choice = await showRcMenu<Object>(
       context: context,
       semanticLabel: l10n.roomsAccount(me.name ?? me.username),
       sections: [
         RcMenuSection(
           title: me.name ?? me.username,
           items: [
-            RcMenuItem(
-              value: _AccountAction.settings,
-              label: l10n.settingsTitle,
-              icon: RcIcons.cog,
-            ),
+            if (status != null && own != null) ...[
+              if (text.isNotEmpty || expiresAt != null)
+                RcMenuItem(
+                  value: _AccountAction.currentStatus,
+                  label: [
+                    if (text.isNotEmpty)
+                      text
+                    else
+                      presenceLabel(l10n, own.presence),
+                    if (expiresAt != null)
+                      statusUntilLabel(l10n, expiresAt, now: DateTime.now()),
+                  ].join(' · '),
+                  leading: RcStatusBullet(status: rcPresence(own.presence)),
+                  selected: true,
+                ),
+              if (statusText)
+                RcMenuItem(
+                  value: _AccountAction.customStatus,
+                  label: l10n.statusCustom,
+                  icon: RcIcons.edit,
+                ),
+              for (final presence in presets)
+                RcMenuItem(
+                  value: presence,
+                  label: presenceLabel(l10n, presence),
+                  leading: RcStatusBullet(status: rcPresence(presence)),
+                  selected:
+                      text.isEmpty &&
+                      expiresAt == null &&
+                      own.presence == presence,
+                ),
+              if (statusText)
+                for (final custom in current!.custom)
+                  RcMenuItem(
+                    value: custom,
+                    label: custom.name,
+                    leading: RcStatusBullet(
+                      status: rcPresence(custom.presence),
+                    ),
+                    selected: text == custom.name,
+                  ),
+            ],
+          ],
+        ),
+        RcMenuSection(
+          items: [
+            if (onPreferences != null)
+              RcMenuItem(
+                value: _AccountAction.preferences,
+                label: l10n.preferencesTitle,
+                icon: RcIcons.customize,
+              ),
             RcMenuItem(
               value: _AccountAction.logout,
               label: l10n.logout,
@@ -226,11 +567,19 @@ class _AccountButton extends StatelessWidget {
     );
     if (!dialogContext.mounted) return;
     switch (choice) {
-      case _AccountAction.settings:
-        await showSettingsDialog(dialogContext);
+      case _AccountAction.preferences:
+        onPreferences?.call();
+      case _AccountAction.customStatus:
+        if (status != null) {
+          await showStatusDialog(dialogContext, status, presences: presets);
+        }
       case _AccountAction.logout:
         await _confirmLogout(dialogContext);
-      case null:
+      case final UserPresence presence:
+        await status?.setPresence(presence);
+      case final CustomUserStatus custom:
+        await status?.setCustom(custom);
+      case _:
     }
   }
 
@@ -263,7 +612,17 @@ class _AccountButton extends StatelessWidget {
   }
 }
 
-enum _AccountAction { settings, logout }
+enum _AccountAction { currentStatus, customStatus, preferences, logout }
+
+/// Gotowe statusy w kolejności oryginału; niewidoczny tylko przy
+/// `Accounts_AllowInvisibleStatusOption`.
+List<UserPresence> presetPresences(ServerSettings settings) => [
+  UserPresence.online,
+  UserPresence.away,
+  UserPresence.busy,
+  if (settings.flag('Accounts_AllowInvisibleStatusOption', orElse: true))
+    UserPresence.offline,
+];
 
 /// Obecność w postaci kropki statusu.
 RcPresence rcPresence(UserPresence presence) => switch (presence) {

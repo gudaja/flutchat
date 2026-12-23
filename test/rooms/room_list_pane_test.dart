@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutchat/l10n/generated/app_localizations.g.dart';
 import 'package:flutchat/src/app/theme.dart';
 import 'package:flutchat/src/media/server_image.dart';
+import 'package:flutchat/src/preferences/memory_preferences.dart';
 import 'package:flutchat/src/room/presence_registry.dart';
 import 'package:flutchat/src/rooms/room_list_cubit.dart';
 import 'package:flutchat/src/rooms/room_list_pane.dart';
@@ -75,8 +76,12 @@ void main() {
   });
 
   // Cubit powstaje przy pierwszym pokazaniu, gdy test ustawił już pokoje.
-  RoomListCubit list() =>
-      cubit ??= RoomListCubit(FakeAccountRepository(rooms: rooms));
+  late MemoryPreferences accountPreferences;
+
+  RoomListCubit list() => cubit ??= RoomListCubit(
+    FakeAccountRepository(rooms: rooms),
+    preferences: accountPreferences,
+  );
 
   RoomListPeersCubit peers() => peersCubit ??= RoomListPeersCubit(
     rest: rest,
@@ -107,6 +112,11 @@ void main() {
       username: 'anna',
       settings: {'preferences': preferences},
     );
+    if (cubit == null) {
+      accountPreferences = MemoryPreferences(me);
+    } else {
+      await accountPreferences.updatePreferences(preferences);
+    }
     await tester.pumpWidget(
       MaterialApp(
         theme: theme,
@@ -172,7 +182,7 @@ void main() {
     rooms.current = [for (var i = 0; i < 1000; i++) room('r$i')];
     await pumpList(tester);
     final before = {
-      for (final title in ['r0', 'r1', 'r2']) title: tileOf(tester, title),
+      for (final title in ['r0', 'r1', 'r10']) title: tileOf(tester, title),
     };
 
     rooms.emit([
@@ -183,7 +193,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tileOf(tester, 'r0'), same(before['r0']));
-    expect(tileOf(tester, 'r2'), same(before['r2']));
+    expect(tileOf(tester, 'r10'), same(before['r10']));
     expect(tileOf(tester, 'r1'), isNot(same(before['r1'])));
     expect(tileOf(tester, 'r1').badge, '4');
   });

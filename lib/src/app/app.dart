@@ -1,7 +1,11 @@
+import 'package:flutchat/src/app/account_services.dart';
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/app/router.dart';
 import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/app/theme.dart';
+import 'package:flutchat/src/notifications/app_notifications.dart';
+import 'package:flutchat/src/notifications/popup_tracker.dart';
+import 'package:flutchat/src/notifications/unread_badge.dart';
 import 'package:flutchat/src/server/server_cubit.dart';
 import 'package:flutchat/src/session/account.dart';
 import 'package:flutchat/src/session/session_cubit.dart';
@@ -19,12 +23,20 @@ final class AppDependencies {
     required this.sessionStore,
     required this.settingsStore,
     required this.accountFactory,
+    this.notifications,
+    this.autoAway = true,
   });
 
   final RcServerApi serverApi;
   final SessionStore sessionStore;
   final SettingsStore settingsStore;
   final AccountFactory accountFactory;
+
+  /// Powiadomienia, licznik i okno; null: bez nich (testy).
+  final AppNotifications? notifications;
+
+  /// Automatyczny status „zaraz wracam” po bezczynności.
+  final bool autoAway;
 }
 
 class FlutchatApp extends StatefulWidget {
@@ -48,6 +60,7 @@ class _FlutchatAppState extends State<FlutchatApp> {
   late final ServerCubit _server;
   late final SessionCubit _session;
   late final GoRouter _router;
+  final _popups = PopupTracker();
 
   @override
   void initState() {
@@ -69,6 +82,7 @@ class _FlutchatAppState extends State<FlutchatApp> {
       session: _session,
       server: _server,
       initialLocation: widget.initialLocation,
+      observers: [_popups],
     );
     _session.restore();
   }
@@ -107,30 +121,75 @@ class _FlutchatAppState extends State<FlutchatApp> {
         child: BlocBuilder<SettingsCubit, AppSettings>(
           buildWhen: (previous, current) =>
               previous.themeMode != current.themeMode ||
-              previous.languageCode != current.languageCode,
-          builder: (context, settings) {
-            final themes = themesFor(settings.themeMode);
-            final language = settings.languageCode;
-            return MaterialApp.router(
-              onGenerateTitle: (context) => context.l10n.appTitle,
-              theme: themes.theme,
-              darkTheme: themes.darkTheme,
-              highContrastTheme: themes.highContrastTheme,
-              themeMode: themes.themeMode,
-              themeAnimationDuration: MediaQuery.disableAnimationsOf(context)
-                  ? Duration.zero
-                  : kThemeAnimationDuration,
-              locale: language == null ? null : Locale(language),
-              supportedLocales: AppLocalizations.supportedLocales,
-              localizationsDelegates: const [
-                AppLocalizations.delegate,
-                ...GlobalMaterialLocalizations.delegates,
-              ],
-              routerConfig: _router,
-            );
-          },
+              previous.languageCode != current.languageCode ||
+              previous.fontScale != current.fontScale,
+          builder: _app,
         ),
       ),
     ),
   );
+
+  Widget _app(BuildContext context, AppSettings settings) {
+    final themes = themesFor(settings.themeMode, fontScale: settings.fontScale);
+    final language = settings.languageCode;
+    final deps = widget.dependencies;
+    return MaterialApp.router(
+      onGenerateTitle: (context) => context.l10n.appTitle,
+      theme: themes.theme,
+      darkTheme: themes.darkTheme,
+      highContrastTheme: themes.highContrastTheme,
+      themeMode: themes.themeMode,
+      themeAnimationDuration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : kThemeAnimationDuration,
+      locale: language == null ? null : Locale(language),
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: const [
+        AppLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
+      ],
+      routerConfig: _router,
+      builder: (context, child) {
+        final media = MediaQuery.of(context);
+        final notifications = deps.notifications;
+        notifications?.setLanguage(context.l10n);
+        final app = MediaQuery(
+          data: media.copyWith(
+            textScaler: scaledTextScaler(media.textScaler, settings.fontScale),
+          ),
+          child: BlocBuilder<SessionCubit, SessionState>(
+            buildWhen: (previous, current) =>
+                !identical(previous.account, current.account),
+            builder: (context, session) {
+              final account = session.account;
+              final content = child ?? const SizedBox.shrink();
+              if (account == null) return content;
+              return AccountServices(
+                key: ObjectKey(account),
+                account: account,
+                router: _router,
+                settingsStore: deps.settingsStore,
+                notifications: notifications,
+                autoAway: deps.autoAway,
+                popups: _popups.open,
+                child: content,
+              );
+            },
+          ),
+        );
+        if (notifications == null) return app;
+        // Licznik w tytule tylko tutaj: przebudowa całej aplikacji przy każdej nowej
+        // wiadomości tworzyłaby motyw od nowa, a z nim wszystkie widoki.
+        return ValueListenableBuilder(
+          valueListenable: notifications.badges,
+          builder: (context, unread, child) => Title(
+            title: unreadTitle(context.l10n.appTitle, unread),
+            color: Theme.of(context).primaryColor,
+            child: child!,
+          ),
+          child: app,
+        );
+      },
+    );
+  }
 }

@@ -1,4 +1,5 @@
 import 'package:bloc_test/bloc_test.dart';
+import 'package:flutchat/src/preferences/memory_preferences.dart';
 import 'package:flutchat/src/rooms/room_list_cubit.dart';
 import 'package:flutchat/src/rooms/search_key.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +10,7 @@ import '../helpers/fakes.dart';
 void main() {
   late FakeRoomRepository rooms;
   late FakeAccountRepository account;
+  late MemoryPreferences preferences;
 
   final general = testRoom('r1', 'general');
   final lodz = testRoom('r2', 'lodz', friendlyName: 'Łódź – Zespół');
@@ -24,6 +26,9 @@ void main() {
   setUp(() {
     rooms = FakeRoomRepository()..current = [general, lodz, unread];
     account = FakeAccountRepository(rooms: rooms);
+    preferences = MemoryPreferences(
+      const Me(id: 'u1', username: 'ja', status: UserPresence.online),
+    );
   });
 
   test('klucz wyszukiwania pomija wielkość liter i polskie znaki', () {
@@ -61,7 +66,7 @@ void main() {
           status: RoomListStatus.ready,
           rooms: [general, lodz, unread, dm],
           query: query,
-          useRealName: useRealName,
+          settings: ServerSettings({'UI_Use_Real_Name': useRealName}),
         );
 
     test('bez rozróżniania wielkości liter i polskich znaków', () {
@@ -93,7 +98,7 @@ void main() {
     );
   });
 
-  test('grupy w kolejności oryginału, pokoje w kolejności z repozytorium', () {
+  test('sekcje w kolejności oryginału przy domyślnych preferencjach', () {
     RoomEntry withRoom(RoomEntry entry, Room room) =>
         entry.copyWith(room: room);
     final favorite = testRoom(
@@ -114,16 +119,59 @@ void main() {
       rooms: [dm, general, livechat, discussion, team, unread, favorite],
     );
 
-    expect(state.groups.map((group) => group.$1), RoomGroup.values);
-    expect(state.groups.map((group) => group.$2), [
-      [favorite],
-      [team],
-      [discussion],
-      [general, unread],
-      [dm],
-      [livechat],
+    expect(state.groups.map((section) => section.kind), [
+      RoomSectionKind.favorites,
+      RoomSectionKind.teams,
+      RoomSectionKind.discussions,
+      RoomSectionKind.channels,
+      RoomSectionKind.directMessages,
+      RoomSectionKind.conversations,
+    ]);
+    expect(state.groups.map((section) => section.rooms.toSet()), [
+      {favorite},
+      {team},
+      {discussion},
+      {general, unread},
+      {dm},
+      {livechat},
     ]);
   });
+
+  test('preferencje: nieprzeczytane osobno, bez typów, alfabetycznie', () {
+    final state = RoomListState(
+      status: RoomListStatus.ready,
+      rooms: [unread, lodz, dm, general],
+      preferences: const UserPreferences({
+        PreferenceKeys.sidebarShowUnread: true,
+        PreferenceKeys.sidebarGroupByType: false,
+        PreferenceKeys.sidebarSortby: 'alphabetical',
+      }),
+    );
+
+    expect(state.groups.map((s) => s.kind), [
+      RoomSectionKind.unread,
+      RoomSectionKind.conversations,
+    ]);
+    expect(state.groups.map((s) => s.rooms), [
+      [unread],
+      [dm, general, lodz],
+    ]);
+  });
+
+  blocTest<RoomListCubit, RoomListState>(
+    'zmiana preferencji konta przestawia listę od razu',
+    build: () => RoomListCubit(account, preferences: preferences),
+    act: (cubit) async {
+      await Future<void>.delayed(Duration.zero);
+      await preferences.updatePreferences({
+        PreferenceKeys.sidebarSortby: 'alphabetical',
+        PreferenceKeys.sidebarGroupByType: false,
+      });
+    },
+    // Jak w kliencie web (`lowerCaseName`): kolejność znaków, „ł” po „n”.
+    verify: (cubit) =>
+        expect(cubit.state.groups.single.rooms, [general, unread, lodz]),
+  );
 
   test('grupy tylko z pokoi pasujących do filtra', () {
     final state = RoomListState(
@@ -132,8 +180,8 @@ void main() {
       query: 'alert',
     );
 
-    expect(state.groups.single.$1, RoomGroup.channels);
-    expect(state.groups.single.$2, [alert]);
+    expect(state.groups.single.kind, RoomSectionKind.channels);
+    expect(state.groups.single.rooms, [alert]);
   });
 
   test('pokój po identyfikatorze', () {
@@ -147,7 +195,8 @@ void main() {
     const state = RoomListState();
     expect(state.titleOf(dm), 'anna');
     expect(
-      const RoomListState(useRealName: true).titleOf(dm),
+      const RoomListState(settings: ServerSettings({'UI_Use_Real_Name': true}))
+          .titleOf(dm),
       'Anna Żółkiewska',
     );
   });

@@ -17,6 +17,14 @@ abstract final class Routes {
   /// Panel z parametrem, np. wątek: `/pokoj/abc/watek/<id wiadomości>`.
   static const roomPanelParamPattern = '/pokoj/:rid/:panel/:param';
 
+  /// Preferencje konta.
+  static const preferences = '/konto/preferencje';
+
+  /// Linki do pokoi jak w kliencie web (SYS-06).
+  static const channelLinkPattern = '/channel/:name';
+  static const groupLinkPattern = '/group/:name';
+  static const directLinkPattern = '/direct/:name';
+
   /// Parametr z adresem, do którego wrócić po wejściu na konto.
   static const nextParam = 'dalej';
 

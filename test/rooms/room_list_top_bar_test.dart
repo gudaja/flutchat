@@ -3,11 +3,14 @@ import 'dart:async';
 import 'package:flutchat/l10n/generated/app_localizations.g.dart';
 import 'package:flutchat/src/app/theme.dart';
 import 'package:flutchat/src/media/server_image.dart';
+import 'package:flutchat/src/preferences/memory_preferences.dart';
+import 'package:flutchat/src/preferences/status_cubit.dart';
 import 'package:flutchat/src/room/presence_registry.dart';
 import 'package:flutchat/src/rooms/room_list_cubit.dart';
 import 'package:flutchat/src/rooms/room_list_peers.dart';
 import 'package:flutchat/src/rooms/room_list_top_bar.dart';
 import 'package:flutchat/src/storage/settings_store.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,6 +19,7 @@ import 'package:rc_core/rc_core.dart';
 import 'package:rc_ui/rc_ui.dart';
 
 import '../helpers/fakes.dart';
+import '../preferences/status_harness.dart';
 
 void main() {
   late FakeRoomRepository rooms;
@@ -46,9 +50,15 @@ void main() {
     bool directory = false,
     double width = 800,
     double textScale = 1,
+    double height = 200,
+    VoidCallback? onPreferences,
+    ValueChanged<Map<String, Object?>>? onPreferenceChange,
+    StatusCubit? status,
+    TargetPlatform platform = TargetPlatform.linux,
+    double fontScale = 1,
   }) async {
     tester.view
-      ..physicalSize = Size(width, 200)
+      ..physicalSize = Size(width, height)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final rest = MockRestApi();
@@ -63,7 +73,8 @@ void main() {
       MaterialApp(
         theme: themesFor(
           AppThemeMode.light,
-          platform: TargetPlatform.linux,
+          platform: platform,
+          fontScale: fontScale,
         ).theme,
         locale: const Locale('pl'),
         supportedLocales: AppLocalizations.supportedLocales,
@@ -88,8 +99,8 @@ void main() {
             ),
           ],
           child: MediaQuery.withClampedTextScaling(
-            minScaleFactor: textScale,
-            maxScaleFactor: textScale,
+            minScaleFactor: textScale * fontScale,
+            maxScaleFactor: textScale * fontScale,
             child: Scaffold(
               body: Column(
                 children: [
@@ -108,6 +119,9 @@ void main() {
                     onCreate: onCreate,
                     onDirectory: onDirectory,
                     directory: directory,
+                    onPreferences: onPreferences,
+                    onPreferenceChange: onPreferenceChange,
+                    status: status,
                   ),
                 ],
               ),
@@ -279,10 +293,193 @@ void main() {
 
       await tester.tap(find.byType(RcAccountButton));
       await tester.pumpAndSettle();
-      expect(find.text('Ustawienia'), findsOneWidget);
+      expect(find.text('Preferencje'), findsNothing);
       expect(find.text('Wyloguj'), findsOneWidget);
     },
   );
+
+  group('menu konta', () {
+    late MemoryPreferences preferences;
+    late StatusCubit status;
+
+    setUp(() {
+      preferences = MemoryPreferences(testSession().me);
+      status = StatusCubit(preferences: preferences);
+    });
+
+    tearDown(() => status.close());
+
+    Future<void> openMenu(WidgetTester tester) async {
+      await tester.tap(find.byType(RcAccountButton));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('statusy z zaznaczonym bieżącym i preferencje', (tester) async {
+      var opened = 0;
+      await pumpBar(
+        tester,
+        status: status,
+        onPreferences: () => opened++,
+        height: 900,
+      );
+      await openMenu(tester);
+
+      expect(find.text('Własny status…'), findsOneWidget);
+      for (final name in ['Online', 'Zaraz wracam', 'Nie przeszkadzać']) {
+        expect(find.text(name), findsOneWidget);
+      }
+      expect(
+        tester.getSemantics(find.text('Online')),
+        isSemantics(isChecked: true, hasCheckedState: true),
+      );
+      expect(
+        tester.getSemantics(find.text('Zaraz wracam')),
+        isSemantics(isChecked: false, hasCheckedState: true),
+      );
+
+      await tester.tap(find.text('Nie przeszkadzać'));
+      await tester.pumpAndSettle();
+      expect(preferences.status.presence, UserPresence.busy);
+      expect(preferences.status.text, '');
+
+      await openMenu(tester);
+      await tester.tap(find.text('Preferencje'));
+      await tester.pumpAndSettle();
+      expect(opened, 1);
+    });
+
+    testWidgets(
+      'pierwsze otwarcie menu: statusy administratora i czas wygaśnięcia',
+      (tester) async {
+        final until = DateTime.now().add(const Duration(hours: 1));
+        final api = FakeStatusApi(
+          custom: [
+            const CustomUserStatus(
+              id: 's1',
+              name: 'Na urlopie',
+              presence: UserPresence.away,
+            ),
+          ],
+          expiresAt: until,
+        );
+        await preferences.setStatus(UserPresence.busy, text: 'Spotkanie');
+        final withApi = StatusCubit(preferences: preferences, api: api);
+        addTearDown(() => unawaited(withApi.close()));
+        await pumpBar(tester, status: withApi, height: 900);
+        await tester.pumpAndSettle();
+        await openMenu(tester);
+
+        expect(find.text('Na urlopie'), findsOneWidget);
+        expect(find.textContaining('Spotkanie · do '), findsOneWidget);
+      },
+    );
+
+    testWidgets('statusy w kolejności oryginału; serwer zabrania niewidocznego '
+        'i własnego opisu: tych pozycji nie ma', (tester) async {
+      await pumpBar(tester, status: status, height: 900);
+      await openMenu(tester);
+      final order = [
+        for (final name in [
+          'Online',
+          'Zaraz wracam',
+          'Nie przeszkadzać',
+          'Offline',
+        ])
+          tester.getTopLeft(find.text(name)).dy,
+      ];
+      expect(order, [...order]..sort());
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+
+      unawaited(list!.close());
+      list = RoomListCubit(
+        FakeAccountRepository(
+          rooms: rooms,
+          settings: const ServerSettings({
+            'Accounts_AllowInvisibleStatusOption': false,
+            'Accounts_AllowUserStatusMessageChange': false,
+          }),
+        ),
+      );
+      final restricted = StatusCubit(
+        preferences: preferences,
+        api: FakeStatusApi(
+          custom: [
+            const CustomUserStatus(
+              id: 's1',
+              name: 'Na urlopie',
+              presence: UserPresence.away,
+            ),
+          ],
+        ),
+      );
+      addTearDown(() => unawaited(restricted.close()));
+      await tester.pumpWidget(const SizedBox());
+      await pumpBar(tester, status: restricted, height: 900);
+      await openMenu(tester);
+      expect(find.text('Online'), findsOneWidget);
+      expect(find.text('Offline'), findsNothing);
+      expect(find.text('Własny status…'), findsNothing);
+      expect(find.text('Na urlopie'), findsNothing);
+    });
+
+    testWidgets('własny status z opisem; opis widać w menu', (tester) async {
+      await pumpBar(tester, status: status, height: 900);
+      await openMenu(tester);
+      await tester.tap(find.text('Własny status…'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Ustaw status'), findsOneWidget);
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(RcModal),
+          matching: find.byType(EditableText),
+        ),
+        'Na spotkaniu',
+      );
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Ustaw status'), findsNothing);
+      expect(preferences.status.text, 'Na spotkaniu');
+
+      await openMenu(tester);
+      expect(
+        tester.getSemantics(find.text('Na spotkaniu')),
+        isSemantics(isChecked: true, hasCheckedState: true),
+      );
+    });
+  });
+
+  testWidgets('menu „Wyświetlanie”: gęstość, sortowanie i grupowanie', (
+    tester,
+  ) async {
+    final changes = <Map<String, Object?>>[];
+    await pumpBar(tester, onPreferenceChange: changes.add, height: 900);
+
+    await tester.tap(find.byIcon(RcIcons.sort));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getSemantics(find.text('Aktywności')),
+      isSemantics(isChecked: true, hasCheckedState: true),
+    );
+    expect(
+      tester.getSemantics(find.text('Nazwy')),
+      isSemantics(isChecked: false, hasCheckedState: true),
+    );
+    await tester.tap(find.text('Nazwy'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(RcIcons.sort));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Typy'));
+    await tester.pumpAndSettle();
+
+    expect(changes, [
+      {'sidebarSortby': 'alphabetical'},
+      {'sidebarGroupByType': false},
+    ]);
+  });
 
   for (final scale in [1.5, 2.0]) {
     testWidgets('tekst ×$scale na 320 px bez przepełnienia', (tester) async {
@@ -294,8 +491,82 @@ void main() {
         onNewChat: () {},
         onToggleList: () {},
         onHome: () {},
+        onPreferenceChange: (_) {},
       );
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets(
+    'ciasny pasek (dotyk, 320 px, czcionka 150%): akcje w jednym menu, '
+    'pole szukania pod przyciskami',
+    (tester) async {
+      final changes = <Map<String, Object?>>[];
+      var homes = 0;
+      var newChats = 0;
+      await pumpBar(
+        tester,
+        width: 320,
+        height: 600,
+        platform: TargetPlatform.android,
+        fontScale: 1.5,
+        onToggleList: () {},
+        onHome: () => homes++,
+        onNewChat: () => newChats++,
+        onPreferenceChange: changes.add,
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.byIcon(RcIcons.home), findsNothing);
+      expect(
+        tester.getTopLeft(find.byType(RcSearchField)).dy,
+        greaterThan(tester.getBottomLeft(find.byType(RcAccountButton)).dy),
+      );
+      expect(
+        tester.getSize(find.byType(RcSearchField)).width,
+        greaterThan(200),
+      );
+
+      Future<void> choose(String label) async {
+        await tester.tap(find.bySemanticsLabel('Więcej akcji'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+      }
+
+      await choose('Strona główna');
+      await choose('Nowa rozmowa');
+      expect((homes, newChats), (1, 1));
+
+      await choose('Wyświetlanie');
+      // Menu wyższe niż okno przewija się.
+      await tester.ensureVisible(find.text('Nazwy'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Nazwy'));
+      await tester.pumpAndSettle();
+      expect(changes, [
+        {'sidebarSortby': 'alphabetical'},
+      ]);
+    },
+  );
+
+  testWidgets('szeroki pasek: akcje osobno, pole szukania w wierszu', (
+    tester,
+  ) async {
+    await pumpBar(
+      tester,
+      onToggleList: () {},
+      onHome: () {},
+      onNewChat: () {},
+      onPreferenceChange: (_) {},
+    );
+    expect(find.bySemanticsLabel('Więcej akcji'), findsNothing);
+    expect(find.byIcon(RcIcons.home), findsOneWidget);
+    expect(
+      tester.getCenter(find.byType(RcSearchField)).dy,
+      moreOrLessEquals(
+        tester.getCenter(find.byType(RcAccountButton)).dy,
+        epsilon: 1,
+      ),
+    );
+  });
 }

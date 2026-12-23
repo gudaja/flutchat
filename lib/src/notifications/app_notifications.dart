@@ -1,0 +1,92 @@
+import 'dart:async';
+
+import 'package:flutchat/l10n/generated/app_localizations.g.dart';
+import 'package:flutchat/src/desktop/desktop_settings.dart';
+import 'package:flutchat/src/desktop/desktop_shell.dart';
+import 'package:flutchat/src/notifications/app_activity.dart';
+import 'package:flutchat/src/notifications/notification_hub.dart';
+import 'package:flutchat/src/notifications/notification_models.dart';
+import 'package:flutchat/src/notifications/notification_platform.dart';
+import 'package:flutchat/src/notifications/notification_texts.dart';
+import 'package:flutchat/src/notifications/unread_badge.dart';
+import 'package:flutter/foundation.dart';
+import 'package:rc_core/rc_core.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// Powiadomienia, licznik i okno wspólne dla całego procesu; konto podłącza się do nich
+/// własnym `NotificationCenter` (`AccountServices`).
+class AppNotifications {
+  AppNotifications({
+    required NotificationPlatform platform,
+    required SharedPreferences prefs,
+    NotificationTexts? texts,
+    ValueListenable<AppActivity>? activity,
+  }) : texts = ValueNotifier(texts ?? NotificationTexts.polish),
+       settings = LocalNotificationSettings(prefs),
+       activity = activity ?? AppActivityMonitor() {
+    hub = NotificationHub(
+      platform,
+      texts: this.texts.value,
+      onActivate: () => shell?.showWindow(),
+    );
+  }
+
+  late final NotificationHub hub;
+
+  /// Opcje tego urządzenia: powiadomienia systemowe, treść, dźwięk, zasobnik.
+  final LocalNotificationSettings settings;
+
+  /// Suma nieprzeczytanych wszystkich kont (ikona, zasobnik, tytuł).
+  final UnreadBadges badges = UnreadBadges();
+  final ValueListenable<AppActivity> activity;
+
+  /// Napisy w języku interfejsu.
+  final ValueNotifier<NotificationTexts> texts;
+
+  /// Okno i zasobnik na komputerze; null gdzie indziej albo przed startem.
+  DesktopShell? shell;
+
+  /// Status bieżącego konta dla menu zasobnika.
+  final ValueNotifier<UserPresence?> presence = ValueNotifier(null);
+
+  /// Zmiana statusu z menu zasobnika; ustawia ją bieżące konto.
+  void Function(UserPresence presence)? onStatusSelected;
+
+  AppLocalizations? _l10n;
+
+  /// Napisy w języku [l10n]. Woła ją każda budowa aplikacji, więc zmiana (i przerysowanie
+  /// zasobnika) jest tylko przy innym języku.
+  void setLanguage(AppLocalizations l10n) {
+    if (identical(l10n, _l10n)) return;
+    _l10n = l10n;
+    final value = notificationTexts(l10n);
+    texts.value = value;
+    shell?.update(texts: value);
+  }
+
+  /// Zwrócenie uwagi (miganie okna, dok) przy wzmiance albo rozmowie bezpośredniej.
+  void drawAttention() {
+    final shell = this.shell;
+    if (shell != null) unawaited(shell.drawAttention());
+  }
+}
+
+/// Napisy powiadomień, zasobnika i menu w języku [l10n].
+NotificationTexts notificationTexts(AppLocalizations l10n) => NotificationTexts(
+  appName: l10n.appTitle,
+  hiddenContent: l10n.notificationHiddenContent,
+  reply: l10n.notificationReply,
+  replyPlaceholder: l10n.notificationReplyPlaceholder,
+  open: l10n.notificationOpen,
+  channelName: l10n.notificationChannelName,
+  channelDescription: l10n.notificationChannelDescription,
+  trayShow: l10n.notificationTrayShow,
+  trayHide: l10n.notificationTrayHide,
+  trayQuit: l10n.notificationTrayQuit,
+  trayStatus: l10n.notificationTrayStatus,
+  statusOnline: l10n.roomsPresenceOnline,
+  statusAway: l10n.roomsPresenceAway,
+  statusBusy: l10n.roomsPresenceBusy,
+  statusOffline: l10n.roomsPresenceOffline,
+  trayUnread: l10n.notificationTrayUnread,
+);

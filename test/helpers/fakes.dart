@@ -242,7 +242,10 @@ class FakeMessageOperations implements MessageOperations {
   }
 
   @override
-  Future<Message?> findMessage(String messageId) async => null;
+  Future<Message?> findMessage(String messageId) async {
+    calls.add('find $messageId');
+    return null;
+  }
 
   @override
   Future<MessageWindow> openWindow(String rid, String messageId) =>

@@ -16,7 +16,8 @@ class DioRestApi
         RcCommandsApi,
         RcUiKitApi,
         RcE2eApi,
-        RcRoomModerationApi {
+        RcRoomModerationApi,
+        RcStatusApi {
   /// [dio] pozwala podać własnego klienta (np. z atrapą adaptera w testach). Bez niego powstaje nowy.
   ///
   /// `onUnauthorized` wywołuje się przy każdym odrzuceniu tokenu poza [logout]; wyjątek i tak leci dalej.
@@ -1651,6 +1652,41 @@ class DioRestApi
         total: (json['total'] as num?)?.toInt() ?? offset + rooms.length,
       );
     });
+  }
+
+  // --- Status z wygaśnięciem i statusy administratora (f7-preferencje) ---
+
+  @override
+  Future<List<CustomUserStatus>> customUserStatuses() async {
+    const endpoint = 'custom-user-status.list';
+    final all = <CustomUserStatus>[];
+    while (true) {
+      final json = await _get(endpoint, _page(100, all.length));
+      final page = _parse(endpoint, () => _list(json['statuses']));
+      all.addAll(page.map(CustomUserStatus.fromJson));
+      final total = (json['total'] as num?)?.toInt() ?? all.length;
+      if (page.isEmpty || all.length >= total) return all;
+    }
+  }
+
+  @override
+  Future<void> setStatusUntil(
+    UserPresence status, {
+    required String text,
+    DateTime? expiresAt,
+  }) => _post('users.setStatus', {
+    'status': status.name,
+    'message': text,
+    if (expiresAt != null) 'expiresAt': expiresAt.toUtc().toIso8601String(),
+  });
+
+  @override
+  Future<DateTime?> statusExpiresAt() async {
+    final json = await _get('me');
+    return switch (json['statusExpiresAt']) {
+      final String text => DateTime.tryParse(text),
+      _ => null,
+    };
   }
 }
 

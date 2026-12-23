@@ -11,6 +11,9 @@ class SettingsCubit extends Cubit<AppSettings> {
   Future<void> setThemeMode(AppThemeMode mode) =>
       _update(state.copyWith(themeMode: mode));
 
+  Future<void> setFontScale(double scale) =>
+      _update(state.copyWith(fontScale: clampFontScale(scale)));
+
   /// Null: język systemu.
   Future<void> setLanguage(String? languageCode) => _update(
     state.copyWith(

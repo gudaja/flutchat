@@ -85,7 +85,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 
 ### Profil i ustawienia użytkownika
 
-- [ ] **PRF-06** Motyw jasny/ciemny/systemowy/wysoki kontrast _(S)_
+- [x] **PRF-06** Motyw jasny/ciemny/systemowy/wysoki kontrast _(S)_
 
 ### Dostępność
 
@@ -111,7 +111,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 
 ### Lista pokoi
 
-- [ ] **RL-04** Sortowanie (aktywność/alfabet) i grupowanie (typ, nieprzeczytane, ulubione) _(S; po: PRF-04)_
+- [x] **RL-04** Sortowanie (aktywność/alfabet) i grupowanie (typ, nieprzeczytane, ulubione) _(S; po: PRF-04)_
 - [ ] **RL-05** Ulubione _(S; po: RL-01)_
 - [ ] **RL-10** Utworzenie kanału/grupy (prywatny, read-only, broadcast, encrypted) _(S; po: F-05)_
 - [ ] **RL-11** Podgląd pokoju bez członkostwa + dołączenie _(S; po: MSG-01)_
@@ -164,13 +164,13 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 
 ### Powiadomienia
 
-- [ ] **NOT-01** Powiadomienie w aplikacji (baner przy aktywnej sesji) _(S; po: F-02)_
+- [x] **NOT-01** Powiadomienie w aplikacji (baner przy aktywnej sesji) _(S; po: F-02)_
 - [ ] **NOT-02** Natywne powiadomienia systemowe (Windows, Linux, macOS, web Notification API) z kliknięciem → pokój _(M; po: NOT-01)_
 
 ### Profil i ustawienia użytkownika
 
-- [ ] **PRF-01** Status (online/away/busy/offline) i opis statusu _(S)_
-- [ ] **PRF-04** Preferencje (motyw, język, sortowanie, wiadomości systemowe) _(M)_
+- [x] **PRF-01** Status (online/away/busy/offline) i opis statusu _(S)_
+- [x] **PRF-04** Preferencje (motyw, język, sortowanie, wiadomości systemowe) _(M)_
 
 ### Administracja pokoju i workspace
 
@@ -194,8 +194,8 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 
 ### Motywy
 
-- [ ] **THM-01** Wybór motywu zsynchronizowany z preferencją na serwerze _(S; po: PRF-04)_
-- [ ] **THM-02** Gęstość listy pokoi i rozmiar czcionki niezależne od motywu _(S)_
+- [x] **THM-01** Wybór motywu zsynchronizowany z preferencją na serwerze _(S; po: PRF-04)_
+- [x] **THM-02** Gęstość listy pokoi i rozmiar czcionki niezależne od motywu _(S)_
 
 ## Etap 3: funkcje zaawansowane
 
@@ -256,7 +256,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 
 - [ ] **NOT-04** Push na Android/iOS _(L; po: F-01)_
 - [ ] **NOT-05** Preferencje powiadomień per pokój _(M)_
-- [ ] **NOT-06** Globalne preferencje powiadomień i dźwięków _(M; po: PRF-04)_
+- [x] **NOT-06** Globalne preferencje powiadomień i dźwięków _(M; po: PRF-04)_
 
 ### Profil i ustawienia użytkownika
 

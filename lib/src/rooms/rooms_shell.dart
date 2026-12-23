@@ -1,6 +1,7 @@
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/app/widgets.dart';
+import 'package:flutchat/src/preferences/status_cubit.dart';
 import 'package:flutchat/src/rooms/room_list_cubit.dart';
 import 'package:flutchat/src/rooms/room_list_pane.dart';
 import 'package:flutchat/src/rooms/room_list_peers.dart';
@@ -12,6 +13,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:rc_core/rc_core.dart';
 import 'package:rc_ui/rc_ui.dart';
 
 /// Wspólna część `/pokoje` i `/pokoj/:rid`: górny pasek i lista pokoi żyją tu, więc filtr
@@ -25,10 +27,14 @@ class RoomsShell extends StatelessWidget {
     this.onNewChat,
     this.onCreate,
     this.directory = false,
+    this.home = false,
     super.key,
   });
 
   final String? selectedRid;
+
+  /// Otwarta strona główna (`/pokoje`).
+  final bool home;
   final Widget child;
 
   /// Przycisk „Nowa rozmowa” w górnym pasku; null go chowa.
@@ -50,7 +56,10 @@ class RoomsShell extends StatelessWidget {
     return MultiBlocProvider(
       key: ValueKey(account),
       providers: [
-        BlocProvider(create: (_) => RoomListCubit(account.data)),
+        BlocProvider(
+          create: (_) =>
+              RoomListCubit(account.data, preferences: account.preferences),
+        ),
         BlocProvider(
           create: (_) => RoomListPeersCubit(
             rest: account.api,
@@ -59,10 +68,17 @@ class RoomsShell extends StatelessWidget {
             myId: account.session.userId,
           ),
         ),
+        BlocProvider(
+          create: (_) => StatusCubit(
+            preferences: account.preferences,
+            api: account.statusApi,
+          ),
+        ),
       ],
       child: _RoomsLayout(
         account: account,
         selectedRid: selectedRid,
+        home: home,
         onNewChat: onNewChat,
         onCreate: onCreate,
         directory: directory,
@@ -76,6 +92,7 @@ class _RoomsLayout extends StatefulWidget {
   const _RoomsLayout({
     required this.account,
     required this.selectedRid,
+    required this.home,
     required this.onNewChat,
     required this.onCreate,
     required this.directory,
@@ -84,6 +101,7 @@ class _RoomsLayout extends StatefulWidget {
 
   final Account account;
   final String? selectedRid;
+  final bool home;
   final VoidCallback? onNewChat;
   final void Function(BuildContext button)? onCreate;
   final bool directory;
@@ -134,6 +152,15 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
     context.go(Routes.room(rid));
   }
 
+  Future<void> _savePreferences(Map<String, Object?> changes) async {
+    try {
+      await widget.account.preferences.updatePreferences(changes);
+    } on RcException catch (error) {
+      // Zmiana już wróciła do poprzedniej wartości.
+      debugPrint('Preferencje listy: ${error.runtimeType}');
+    }
+  }
+
   void _setDrawer({required bool open}) => setState(() => _drawerOpen = open);
 
   /// Na wąskim oknie wyniki szukania są w szufladzie, jak w oryginale.
@@ -148,15 +175,15 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
   void _openFirstResult() {
     final state = context.read<RoomListCubit>().state;
     if (state.query.trim().isEmpty) return;
-    final first = state.groups.firstOrNull?.$2.firstOrNull;
+    final first = state.groups.firstOrNull?.rooms.firstOrNull;
     if (first != null) _open(first.rid);
   }
 
   /// Alt+↑ i Alt+↓: poprzedni i następny pokój w kolejności listy.
   void _openNext(int step) {
     final rooms = [
-      for (final (_, entries) in context.read<RoomListCubit>().state.groups)
-        ...entries,
+      for (final section in context.read<RoomListCubit>().state.groups)
+        ...section.rooms,
     ];
     final index = rooms.indexWhere((e) => e.rid == widget.selectedRid);
     final next = index < 0 ? (step > 0 ? 0 : rooms.length - 1) : index + step;
@@ -228,11 +255,20 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
                         ? () => _setDrawer(open: !_drawerOpen)
                         : null,
                     onHome: () => context.go(Routes.rooms),
-                    home: widget.selectedRid == null && !widget.directory,
+                    home: widget.home,
                     onNewChat: widget.onNewChat,
                     onCreate: widget.onCreate,
-                    onDirectory: () => context.go(Routes.directory),
+                    onDirectory: () {
+                      _setDrawer(open: false);
+                      context.go(Routes.directory);
+                    },
                     directory: widget.directory,
+                    onPreferences: () {
+                      _setDrawer(open: false);
+                      context.go(Routes.preferences);
+                    },
+                    status: context.read<StatusCubit>(),
+                    onPreferenceChange: _savePreferences,
                   ),
                   const SessionNotices(),
                   Expanded(

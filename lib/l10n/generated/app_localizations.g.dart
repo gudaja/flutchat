@@ -440,7 +440,7 @@ abstract class AppLocalizations {
   /// No description provided for @roomsGroupOther.
   ///
   /// In pl, this message translates to:
-  /// **'Pozostałe'**
+  /// **'Rozmowy'**
   String get roomsGroupOther;
 
   /// No description provided for @roomsShowList.
@@ -520,6 +520,66 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'Nie udało się wczytać pokoi.'**
   String get roomsLoadFailed;
+
+  /// No description provided for @roomsGroupUnread.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nieprzeczytane'**
+  String get roomsGroupUnread;
+
+  /// No description provided for @roomsDisplay.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wyświetlanie'**
+  String get roomsDisplay;
+
+  /// No description provided for @roomsActions.
+  ///
+  /// In pl, this message translates to:
+  /// **'Więcej akcji'**
+  String get roomsActions;
+
+  /// No description provided for @roomsSortBy.
+  ///
+  /// In pl, this message translates to:
+  /// **'Sortuj według'**
+  String get roomsSortBy;
+
+  /// No description provided for @roomsSortActivity.
+  ///
+  /// In pl, this message translates to:
+  /// **'Aktywności'**
+  String get roomsSortActivity;
+
+  /// No description provided for @roomsSortName.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nazwy'**
+  String get roomsSortName;
+
+  /// No description provided for @roomsGroupBy.
+  ///
+  /// In pl, this message translates to:
+  /// **'Grupuj'**
+  String get roomsGroupBy;
+
+  /// No description provided for @roomsGroupByUnread.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nieprzeczytane'**
+  String get roomsGroupByUnread;
+
+  /// No description provided for @roomsGroupByFavorites.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ulubione'**
+  String get roomsGroupByFavorites;
+
+  /// No description provided for @roomsGroupByType.
+  ///
+  /// In pl, this message translates to:
+  /// **'Typy'**
+  String get roomsGroupByType;
 
   /// No description provided for @roomUnread.
   ///
@@ -802,6 +862,492 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'English'**
   String get languageEnglish;
+
+  /// No description provided for @preferencesTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Preferencje'**
+  String get preferencesTitle;
+
+  /// No description provided for @preferencesSaveFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się zapisać zmiany. Przywrócono poprzednią wartość.'**
+  String get preferencesSaveFailed;
+
+  /// No description provided for @preferencesAppearance.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wygląd i dostępność'**
+  String get preferencesAppearance;
+
+  /// No description provided for @preferencesFontSize.
+  ///
+  /// In pl, this message translates to:
+  /// **'Rozmiar czcionki'**
+  String get preferencesFontSize;
+
+  /// No description provided for @preferencesDensity.
+  ///
+  /// In pl, this message translates to:
+  /// **'Gęstość listy pokoi'**
+  String get preferencesDensity;
+
+  /// No description provided for @preferencesDensityExtended.
+  ///
+  /// In pl, this message translates to:
+  /// **'Rozszerzona'**
+  String get preferencesDensityExtended;
+
+  /// No description provided for @preferencesDensityMedium.
+  ///
+  /// In pl, this message translates to:
+  /// **'Średnia'**
+  String get preferencesDensityMedium;
+
+  /// No description provided for @preferencesDensityCondensed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zwarta'**
+  String get preferencesDensityCondensed;
+
+  /// No description provided for @preferencesSidebarAvatars.
+  ///
+  /// In pl, this message translates to:
+  /// **'Awatary na liście pokoi'**
+  String get preferencesSidebarAvatars;
+
+  /// No description provided for @preferencesPresence.
+  ///
+  /// In pl, this message translates to:
+  /// **'Status'**
+  String get preferencesPresence;
+
+  /// No description provided for @preferencesAutoAway.
+  ///
+  /// In pl, this message translates to:
+  /// **'Automatycznie „Zaraz wracam”'**
+  String get preferencesAutoAway;
+
+  /// No description provided for @preferencesIdleTime.
+  ///
+  /// In pl, this message translates to:
+  /// **'Czas bezczynności'**
+  String get preferencesIdleTime;
+
+  /// No description provided for @preferencesMinutes.
+  ///
+  /// In pl, this message translates to:
+  /// **'{minutes, plural, one{{minutes} minuta} few{{minutes} minuty} other{{minutes} minut}}'**
+  String preferencesMinutes(int minutes);
+
+  /// No description provided for @preferencesMessages.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wiadomości'**
+  String get preferencesMessages;
+
+  /// No description provided for @preferencesClock.
+  ///
+  /// In pl, this message translates to:
+  /// **'Format godziny'**
+  String get preferencesClock;
+
+  /// No description provided for @preferencesByServer.
+  ///
+  /// In pl, this message translates to:
+  /// **'Domyślnie'**
+  String get preferencesByServer;
+
+  /// No description provided for @preferencesClock12.
+  ///
+  /// In pl, this message translates to:
+  /// **'12-godzinny'**
+  String get preferencesClock12;
+
+  /// No description provided for @preferencesClock24.
+  ///
+  /// In pl, this message translates to:
+  /// **'24-godzinny'**
+  String get preferencesClock24;
+
+  /// No description provided for @preferencesEnter.
+  ///
+  /// In pl, this message translates to:
+  /// **'Enter'**
+  String get preferencesEnter;
+
+  /// No description provided for @preferencesEnterNormal.
+  ///
+  /// In pl, this message translates to:
+  /// **'Enter wysyła, Shift+Enter dodaje wiersz'**
+  String get preferencesEnterNormal;
+
+  /// No description provided for @preferencesEnterAlternative.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ctrl+Enter wysyła, Enter dodaje wiersz'**
+  String get preferencesEnterAlternative;
+
+  /// No description provided for @preferencesEnterDesktop.
+  ///
+  /// In pl, this message translates to:
+  /// **'Enter wysyła tylko na komputerze'**
+  String get preferencesEnterDesktop;
+
+  /// No description provided for @preferencesThreadToChannel.
+  ///
+  /// In pl, this message translates to:
+  /// **'Odpowiedź w wątku także na kanale'**
+  String get preferencesThreadToChannel;
+
+  /// No description provided for @preferencesThreadToChannelDefault.
+  ///
+  /// In pl, this message translates to:
+  /// **'Tylko pierwsza odpowiedź'**
+  String get preferencesThreadToChannelDefault;
+
+  /// No description provided for @preferencesThreadToChannelAlways.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zawsze'**
+  String get preferencesThreadToChannelAlways;
+
+  /// No description provided for @preferencesThreadToChannelNever.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nigdy'**
+  String get preferencesThreadToChannelNever;
+
+  /// No description provided for @preferencesDisplayAvatars.
+  ///
+  /// In pl, this message translates to:
+  /// **'Awatary przy wiadomościach'**
+  String get preferencesDisplayAvatars;
+
+  /// No description provided for @preferencesHideUsernames.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ukryj nazwy użytkowników'**
+  String get preferencesHideUsernames;
+
+  /// No description provided for @preferencesHideRoles.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ukryj role'**
+  String get preferencesHideRoles;
+
+  /// No description provided for @preferencesUseEmojis.
+  ///
+  /// In pl, this message translates to:
+  /// **'Emoji'**
+  String get preferencesUseEmojis;
+
+  /// No description provided for @preferencesAsciiEmoji.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zamieniaj :) na emoji'**
+  String get preferencesAsciiEmoji;
+
+  /// No description provided for @preferencesAutoImageLoad.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wczytuj obrazy automatycznie'**
+  String get preferencesAutoImageLoad;
+
+  /// No description provided for @preferencesCollapseMedia.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zwijaj multimedia'**
+  String get preferencesCollapseMedia;
+
+  /// No description provided for @preferencesNotifications.
+  ///
+  /// In pl, this message translates to:
+  /// **'Powiadomienia'**
+  String get preferencesNotifications;
+
+  /// No description provided for @preferencesDesktopLevel.
+  ///
+  /// In pl, this message translates to:
+  /// **'Powiadomienia na komputerze'**
+  String get preferencesDesktopLevel;
+
+  /// No description provided for @preferencesPushLevel.
+  ///
+  /// In pl, this message translates to:
+  /// **'Powiadomienia na telefonie'**
+  String get preferencesPushLevel;
+
+  /// No description provided for @preferencesEmailLevel.
+  ///
+  /// In pl, this message translates to:
+  /// **'Powiadomienia e-mailem'**
+  String get preferencesEmailLevel;
+
+  /// No description provided for @preferencesLevelAll.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wszystkie wiadomości'**
+  String get preferencesLevelAll;
+
+  /// No description provided for @preferencesLevelMentions.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wzmianki'**
+  String get preferencesLevelMentions;
+
+  /// No description provided for @preferencesLevelNothing.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nic'**
+  String get preferencesLevelNothing;
+
+  /// No description provided for @preferencesUnreadAlert.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kropka przy nieprzeczytanych'**
+  String get preferencesUnreadAlert;
+
+  /// No description provided for @preferencesMuteFocused.
+  ///
+  /// In pl, this message translates to:
+  /// **'Bez dźwięku w otwartej rozmowie'**
+  String get preferencesMuteFocused;
+
+  /// No description provided for @preferencesThisDevice.
+  ///
+  /// In pl, this message translates to:
+  /// **'Na tym urządzeniu'**
+  String get preferencesThisDevice;
+
+  /// No description provided for @preferencesEnableNotifications.
+  ///
+  /// In pl, this message translates to:
+  /// **'Włącz powiadomienia'**
+  String get preferencesEnableNotifications;
+
+  /// No description provided for @preferencesNotificationsDenied.
+  ///
+  /// In pl, this message translates to:
+  /// **'Powiadomienia systemowe są zablokowane w ustawieniach systemu albo przeglądarki.'**
+  String get preferencesNotificationsDenied;
+
+  /// No description provided for @preferencesNotificationsUnavailable.
+  ///
+  /// In pl, this message translates to:
+  /// **'Powiadomienia systemowe są niedostępne.'**
+  String get preferencesNotificationsUnavailable;
+
+  /// No description provided for @preferencesSystemNotifications.
+  ///
+  /// In pl, this message translates to:
+  /// **'Powiadomienia systemowe'**
+  String get preferencesSystemNotifications;
+
+  /// No description provided for @preferencesHideContent.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ukrywaj treść powiadomień'**
+  String get preferencesHideContent;
+
+  /// No description provided for @preferencesDeviceSound.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dźwięk powiadomień'**
+  String get preferencesDeviceSound;
+
+  /// No description provided for @preferencesCloseToTray.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zamykaj do zasobnika'**
+  String get preferencesCloseToTray;
+
+  /// No description provided for @preferencesSound.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dźwięk'**
+  String get preferencesSound;
+
+  /// No description provided for @preferencesNewMessageSound.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nowa wiadomość'**
+  String get preferencesNewMessageSound;
+
+  /// No description provided for @preferencesNewRoomSound.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nowy pokój'**
+  String get preferencesNewRoomSound;
+
+  /// No description provided for @preferencesSoundNone.
+  ///
+  /// In pl, this message translates to:
+  /// **'Bez dźwięku'**
+  String get preferencesSoundNone;
+
+  /// No description provided for @preferencesVolume.
+  ///
+  /// In pl, this message translates to:
+  /// **'Głośność powiadomień'**
+  String get preferencesVolume;
+
+  /// No description provided for @preferencesSidebar.
+  ///
+  /// In pl, this message translates to:
+  /// **'Lista pokoi'**
+  String get preferencesSidebar;
+
+  /// No description provided for @statusCustom.
+  ///
+  /// In pl, this message translates to:
+  /// **'Własny status…'**
+  String get statusCustom;
+
+  /// No description provided for @statusDialogTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ustaw status'**
+  String get statusDialogTitle;
+
+  /// No description provided for @statusPresence.
+  ///
+  /// In pl, this message translates to:
+  /// **'Status'**
+  String get statusPresence;
+
+  /// No description provided for @statusText.
+  ///
+  /// In pl, this message translates to:
+  /// **'Opis statusu'**
+  String get statusText;
+
+  /// No description provided for @statusTextHint.
+  ///
+  /// In pl, this message translates to:
+  /// **'Możesz używać emoji.'**
+  String get statusTextHint;
+
+  /// No description provided for @statusClearAfter.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wyczyść po'**
+  String get statusClearAfter;
+
+  /// No description provided for @statusClearAfterHint.
+  ///
+  /// In pl, this message translates to:
+  /// **'Potem wraca status domyślny.'**
+  String get statusClearAfterHint;
+
+  /// No description provided for @statusDurationForever.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie czyść'**
+  String get statusDurationForever;
+
+  /// No description provided for @statusDuration30Minutes.
+  ///
+  /// In pl, this message translates to:
+  /// **'30 minutach'**
+  String get statusDuration30Minutes;
+
+  /// No description provided for @statusDuration1Hour.
+  ///
+  /// In pl, this message translates to:
+  /// **'1 godzinie'**
+  String get statusDuration1Hour;
+
+  /// No description provided for @statusDurationCustom.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wybierz datę i godzinę'**
+  String get statusDurationCustom;
+
+  /// No description provided for @statusUntil.
+  ///
+  /// In pl, this message translates to:
+  /// **'do {time}'**
+  String statusUntil(String time);
+
+  /// No description provided for @statusSave.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zapisz'**
+  String get statusSave;
+
+  /// No description provided for @statusSaveFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się zmienić statusu.'**
+  String get statusSaveFailed;
+
+  /// No description provided for @notificationHiddenContent.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nowa wiadomość'**
+  String get notificationHiddenContent;
+
+  /// No description provided for @notificationReply.
+  ///
+  /// In pl, this message translates to:
+  /// **'Odpowiedz'**
+  String get notificationReply;
+
+  /// No description provided for @notificationReplyPlaceholder.
+  ///
+  /// In pl, this message translates to:
+  /// **'Napisz odpowiedź…'**
+  String get notificationReplyPlaceholder;
+
+  /// No description provided for @notificationOpen.
+  ///
+  /// In pl, this message translates to:
+  /// **'Otwórz'**
+  String get notificationOpen;
+
+  /// No description provided for @notificationChannelName.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wiadomości'**
+  String get notificationChannelName;
+
+  /// No description provided for @notificationChannelDescription.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nowe wiadomości i wzmianki'**
+  String get notificationChannelDescription;
+
+  /// No description provided for @notificationTrayShow.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pokaż'**
+  String get notificationTrayShow;
+
+  /// No description provided for @notificationTrayHide.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ukryj'**
+  String get notificationTrayHide;
+
+  /// No description provided for @notificationTrayQuit.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zakończ'**
+  String get notificationTrayQuit;
+
+  /// No description provided for @notificationTrayStatus.
+  ///
+  /// In pl, this message translates to:
+  /// **'Status'**
+  String get notificationTrayStatus;
+
+  /// No description provided for @notificationTrayUnread.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nieprzeczytane: {label}'**
+  String notificationTrayUnread(String label);
 
   /// No description provided for @logout.
   ///

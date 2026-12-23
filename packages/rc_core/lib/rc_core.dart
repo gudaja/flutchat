@@ -15,6 +15,7 @@ export 'src/contracts/rest_api.dart';
 export 'src/contracts/room_moderation.dart';
 export 'src/contracts/room_operations.dart';
 export 'src/contracts/session_store.dart';
+export 'src/contracts/status_api.dart';
 export 'src/contracts/threads.dart';
 export 'src/contracts/uikit.dart';
 export 'src/errors.dart';

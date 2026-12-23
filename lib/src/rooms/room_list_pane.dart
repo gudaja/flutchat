@@ -33,26 +33,24 @@ class RoomListPane extends StatefulWidget {
 }
 
 class _RoomListPaneState extends State<RoomListPane> {
-  final _collapsed = <RoomGroup>{};
+  final _collapsed = <RoomSectionKind>{};
 
   // Te same obiekty wierszy przy każdej budowie listy: element z identycznym widżetem
   // się nie przebudowuje, więc zmiana jednego pokoju nie rusza pozostałych.
   final _rows = <String, _RoomRow>{};
 
-  void _toggle(RoomGroup group) => setState(() {
+  void _toggle(RoomSectionKind group) => setState(() {
     if (!_collapsed.remove(group)) _collapsed.add(group);
   });
 
   @override
   Widget build(BuildContext context) {
-    final preferences = widget.me.preferences;
+    final preferences = context.select<RoomListCubit, UserPreferences>(
+      (cubit) => cubit.state.preferences,
+    );
     return _RowConfig(
-      density: switch (preferences['sidebarViewMode']) {
-        'extended' => RcRoomTileDensity.extended,
-        'condensed' => RcRoomTileDensity.condensed,
-        _ => RcRoomTileDensity.medium,
-      },
-      showAvatars: preferences['sidebarDisplayAvatar'] != false,
+      density: roomTileDensity(preferences.viewMode),
+      showAvatars: preferences.sidebarDisplayAvatar,
       myId: widget.me.id,
       media: widget.media,
       onOpen: widget.onOpen,
@@ -98,7 +96,7 @@ class _RoomListPaneState extends State<RoomListPane> {
       findChildIndexCallback: (key) =>
           key is ValueKey<Object> ? indexes[key.value] : null,
       itemBuilder: (context, index) => switch (items[index]) {
-        final RoomGroup group => RcRoomGroupHeader(
+        final RoomSectionKind group => RcRoomGroupHeader(
           key: ValueKey(group),
           title: _groupTitle(l10n, group),
           expanded: !_collapsed.contains(group),
@@ -113,14 +111,15 @@ class _RoomListPaneState extends State<RoomListPane> {
     );
   }
 
-  static String _groupTitle(AppLocalizations l10n, RoomGroup group) =>
+  static String _groupTitle(AppLocalizations l10n, RoomSectionKind group) =>
       switch (group) {
-        RoomGroup.favorites => l10n.roomsGroupFavorites,
-        RoomGroup.teams => l10n.roomsGroupTeams,
-        RoomGroup.discussions => l10n.roomsGroupDiscussions,
-        RoomGroup.channels => l10n.roomsGroupChannels,
-        RoomGroup.direct => l10n.roomsGroupDirect,
-        RoomGroup.other => l10n.roomsGroupOther,
+        RoomSectionKind.unread => l10n.roomsGroupUnread,
+        RoomSectionKind.favorites => l10n.roomsGroupFavorites,
+        RoomSectionKind.teams => l10n.roomsGroupTeams,
+        RoomSectionKind.discussions => l10n.roomsGroupDiscussions,
+        RoomSectionKind.channels => l10n.roomsGroupChannels,
+        RoomSectionKind.directMessages => l10n.roomsGroupDirect,
+        RoomSectionKind.conversations => l10n.roomsGroupOther,
       };
 }
 
@@ -140,15 +139,15 @@ final class _Layout {
     empty: state.rooms.isEmpty,
     query: state.query.trim(),
     groups: [
-      for (final (group, rooms) in state.groups)
-        (group, [for (final entry in rooms) entry.rid]),
+      for (final section in state.groups)
+        (section.kind, [for (final entry in section.rooms) entry.rid]),
     ],
   );
 
   final RoomListStatus status;
   final bool empty;
   final String query;
-  final List<(RoomGroup, List<String>)> groups;
+  final List<(RoomSectionKind, List<String>)> groups;
 
   @override
   bool operator ==(Object other) =>
@@ -159,8 +158,8 @@ final class _Layout {
       _sameGroups(other.groups, groups);
 
   static bool _sameGroups(
-    List<(RoomGroup, List<String>)> a,
-    List<(RoomGroup, List<String>)> b,
+    List<(RoomSectionKind, List<String>)> a,
+    List<(RoomSectionKind, List<String>)> b,
   ) {
     if (a.length != b.length) return false;
     for (var i = 0; i < a.length; i++) {
@@ -363,6 +362,13 @@ class _RoomRow extends StatelessWidget {
     return RcBadgeVariant.secondary;
   }
 }
+
+/// Gęstość wierszy listy z preferencji `sidebarViewMode`.
+RcRoomTileDensity roomTileDensity(SidebarViewMode mode) => switch (mode) {
+  SidebarViewMode.extended => RcRoomTileDensity.extended,
+  SidebarViewMode.medium => RcRoomTileDensity.medium,
+  SidebarViewMode.condensed => RcRoomTileDensity.condensed,
+};
 
 /// Ikona typu pokoju: kanał, grupa prywatna, zespół, dyskusja, rozmowa bezpośrednia.
 IconData roomTypeIcon(RoomEntry entry) {
