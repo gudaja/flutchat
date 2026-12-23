@@ -198,6 +198,39 @@ void main() {
       );
     });
 
+    // Menu konta nie ma pokoju: web (`applyButtonFilters` bez pokoju) pomija warunek typu
+    // pokoju, a role i uprawnienia sprawdza.
+    test('menu konta: bez pokoju typ pokoju nie obowiązuje, role tak', () {
+      final buttons = [
+        _button('any', context: AppActionContext.userDropdownAction),
+        _button(
+          'direct',
+          context: AppActionContext.userDropdownAction,
+          when: {
+            'roomTypes': ['direct'],
+          },
+        ),
+        _button(
+          'admin',
+          context: AppActionContext.userDropdownAction,
+          when: {
+            'hasOneRole': ['admin'],
+          },
+        ),
+        _button('room'),
+      ];
+      List<String> user(List<String> roles) => [
+        for (final button in visibleUserAppActions(
+          AppActionsState(buttons: buttons),
+          permissions: const Permissions({}),
+          userRoles: roles,
+        ))
+          button.actionId,
+      ];
+      expect(user(['user']), ['any', 'direct']);
+      expect(user(['user', 'admin']), ['any', 'direct', 'admin']);
+    });
+
     test('menu wiadomości: messageActionContext', () {
       final buttons = [
         _button('zawsze', context: AppActionContext.messageAction),

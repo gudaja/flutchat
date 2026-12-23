@@ -474,6 +474,22 @@ void main() {
         'triggerId': 'tr0',
       });
     });
+
+    test('przycisk z menu konta: bez pokoju, jak w web', () {
+      const button = AppActionButton(
+        appId: 'app-1',
+        actionId: 'profile',
+        context: AppActionContext.userDropdownAction,
+        labelI18n: 'profile',
+      );
+      unawaited(views.actionButton(button));
+      expect(api.interactions.single.$2, {
+        'type': 'actionButton',
+        'actionId': 'profile',
+        'payload': {'context': 'userDropdownAction'},
+        'triggerId': 'tr0',
+      });
+    });
   });
 
   test('odpowiedź po zamknięciu konta nie rzuca', () async {

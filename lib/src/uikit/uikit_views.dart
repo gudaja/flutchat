@@ -383,18 +383,18 @@ class UiKitViewsCubit extends Cubit<UiKitViewsState> {
     if (open.surface == UiKitSurface.banner) dispose(viewId);
   }
 
-  /// Przycisk akcji aplikacji (`actionButton`) w nagłówku pokoju, menu wiadomości albo
-  /// w polu pisania.
+  /// Przycisk akcji aplikacji (`actionButton`) w nagłówku pokoju, menu wiadomości,
+  /// w polu pisania albo w menu konta (bez [rid], jak w web).
   Future<void> actionButton(
     AppActionButton button, {
-    required String rid,
+    String? rid,
     String? messageId,
     String? threadId,
     String? text,
   }) => send(button.appId, {
     'type': 'actionButton',
     'actionId': button.actionId,
-    'rid': rid,
+    'rid': ?rid,
     'mid': ?messageId,
     'tmid': ?threadId,
     'payload': {'context': button.context.wire, 'message': ?text},
