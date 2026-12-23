@@ -300,6 +300,35 @@ class MessageListCubit extends Cubit<MessageListState> {
     );
   }
 
+  /// Wiadomości pokoju z ostatniego [sync].
+  Map<String, Message> _seen = const {};
+
+  /// Uzgadnia listę ze zmianami wiadomości pokoju (oś, inne okno): zmienioną podmienia,
+  /// a przypiętą lub z gwiazdką usuwa, gdy z listy wypadła. Nowa przypięta lub z gwiazdką
+  /// pobiera listę od nowa. Liczą się tylko wiadomości zmienione od poprzedniego wywołania,
+  /// bo starsze przypięte mogą być na dalszych stronach.
+  void sync(Iterable<Message> messages, {required String myId}) {
+    final seen = _seen;
+    _seen = {for (final message in messages) message.id: message};
+    if (seen.isEmpty || state.status != MessageListStatus.ready) return;
+    bool? belongs(Message message) => switch (kind) {
+      MessageListKind.pinned => message.pinned,
+      MessageListKind.starred => message.starred.any((u) => u.id == myId),
+      _ => null,
+    };
+    var missing = false;
+    for (final message in _seen.values) {
+      final before = seen[message.id];
+      if (before == null || before == message) continue;
+      if (state.messages.any((m) => m.id == message.id)) {
+        replace(message, remove: belongs(message) == false);
+      } else if (belongs(message) ?? false) {
+        missing = true;
+      }
+    }
+    if (missing) unawaited(refresh());
+  }
+
   @override
   Future<void> close() {
     _debounce?.cancel();

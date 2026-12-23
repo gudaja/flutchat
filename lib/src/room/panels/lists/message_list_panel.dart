@@ -6,6 +6,7 @@ import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/message_lists/message_list_cubit.dart';
 import 'package:flutchat/src/room/content/message_parts.dart';
 import 'package:flutchat/src/room/panels/room_panels.dart';
+import 'package:flutchat/src/room/room_cubit.dart';
 import 'package:flutchat/src/room/room_scope.dart';
 import 'package:flutchat/src/room/text/texts.dart';
 import 'package:flutchat/src/room/timeline.dart';
@@ -409,20 +410,29 @@ class _MessageListPanelState extends State<MessageListPanel> {
     kind: widget.kind,
   );
 
+  StreamSubscription<RoomState>? _roomChanges;
+
   bool get _search => widget.kind == MessageListKind.search;
 
   @override
   void initState() {
     super.initState();
-    if (!_search) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) unawaited(_list.refresh());
-      });
-    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final scope = RoomScope.of(context);
+      void sync(RoomState room) => _list.sync([
+        for (final item in room.items)
+          if (item case MessageItem(:final message)) message,
+      ], myId: scope.myId);
+      sync(scope.room.state);
+      _roomChanges = scope.room.stream.listen(sync);
+      if (!_search) unawaited(_list.refresh());
+    });
   }
 
   @override
   void dispose() {
+    unawaited(_roomChanges?.cancel());
     unawaited(_list.close());
     super.dispose();
   }

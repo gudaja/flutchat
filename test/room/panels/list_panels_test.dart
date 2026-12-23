@@ -172,6 +172,39 @@ void main() {
     expect(barTile('Wiadomość 2'), findsNothing);
   });
 
+  testWidgets('gwiazdki: zmiany w pokoju poza panelem', (tester) async {
+    List<Message> starred(String id) => [
+      for (final m in deps.data.messages.timeline)
+        if (m.id == id) m.copyWith(starred: [me]) else m,
+    ];
+    Message byId(String id) =>
+        deps.data.messages.timeline.firstWhere((m) => m.id == id);
+    var listed = <Message>[];
+    when(
+      () => deps.api.starredMessages(
+        'r1',
+        count: any(named: 'count'),
+        offset: any(named: 'offset'),
+      ),
+    ).thenAnswer((_) async => page(listed));
+    deps.data.messages.timeline = starred('m2');
+    listed = [byId('m2')];
+    await pump(tester, RoomPanelIds.starred);
+    expect(barTile('Wiadomość 2'), findsOneWidget);
+
+    // Gwiazdka zdjęta z osi albo w innym oknie.
+    deps.data.messages.setTimeline([
+      for (final m in deps.data.messages.timeline) m.copyWith(starred: []),
+    ]);
+    await tester.pumpAndSettle();
+    expect(barTile('Wiadomość 2'), findsNothing);
+
+    deps.data.messages.setTimeline(starred('m5'));
+    listed = [byId('m5')];
+    await tester.pumpAndSettle();
+    expect(barTile('Wiadomość 5'), findsOneWidget);
+  });
+
   testWidgets('przejście z przypiętych na wzmianki: nowa lista', (
     tester,
   ) async {
