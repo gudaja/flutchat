@@ -3,6 +3,7 @@
 
   rc_fixture.py setup  STAN URL=ENV [URL=ENV ...]   konta app1, app2, nadawca i pokój na każdym serwerze
   rc_fixture.py burst  STAN [n] [odstęp_s] [0,1]    seria wzmianek do kont (wszystkich serwerów) naraz
+  rc_fixture.py upload STAN INDEKS PLIK...         pliki (filmy, nagrania) do pokoju serwera INDEKS
   rc_fixture.py creds  STAN INDEKS                  login i hasło konta aplikacji (dla potoku do aplikacji)
   rc_fixture.py revoke STAN INDEKS [ROLA]           unieważnia tokeny konta (odrzucony token)
   rc_fixture.py cleanup STAN                        usuwa utworzone konta i pokoje
@@ -119,6 +120,37 @@ def burst(path, n=10, gap=0.2, only=None):
         t.join()
 
 
+def upload(path, index, files, text_between=3):
+    """Pliki (np. filmy i nagrania) od nadawcy do pokoju serwera INDEKS, każdy jako osobna
+    wiadomość, a między nimi kilka zwykłych wiadomości, żeby oś trzeba było przewijać."""
+    import mimetypes
+    import uuid
+    server = load(path)['servers'][int(index)]
+    sender = next(u for u in server['users'] if u['role'] == 'nad')
+    auth = login(server['url'], sender['username'], sender['password'])
+    rid = server['rooms'][0]['id']
+    for n, name in enumerate(files):
+        boundary = uuid.uuid4().hex
+        with open(name, 'rb') as f:
+            content = f.read()
+        mime = mimetypes.guess_type(name)[0] or 'application/octet-stream'
+        body = (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; '
+                f'filename="{os.path.basename(name)}"\r\nContent-Type: {mime}\r\n\r\n').encode()
+        body += content + f'\r\n--{boundary}--\r\n'.encode()
+        req = urllib.request.Request(f"{server['url']}/api/v1/rooms.media/{rid}", data=body,
+                                     method='POST')
+        req.add_header('Content-Type', f'multipart/form-data; boundary={boundary}')
+        req.add_header('X-User-Id', auth['userId'])
+        req.add_header('X-Auth-Token', auth['authToken'])
+        with urllib.request.urlopen(req, timeout=60) as r:
+            file_id = json.loads(r.read())['file']['_id']
+        call(server['url'], 'POST', f'rooms.mediaConfirm/{rid}/{file_id}', {}, auth=auth)
+        for i in range(text_between):
+            call(server['url'], 'POST', 'chat.postMessage',
+                 {'roomId': rid, 'text': f'tekst {n}.{i}'}, auth=auth)
+    print('wysłane', len(files))
+
+
 def creds(path, index, role='app1'):
     server = load(path)['servers'][int(index)]
     user = next(u for u in server['users'] if u['role'] == role)
@@ -163,6 +195,8 @@ if __name__ == '__main__':
     elif cmd == 'burst':
         burst(path, int(rest[0]) if rest else 10, float(rest[1]) if len(rest) > 1 else 0.2,
               rest[2] if len(rest) > 2 else None)
+    elif cmd == 'upload':
+        upload(path, rest[0], rest[1:])
     elif cmd == 'creds':
         creds(path, *rest)
     elif cmd == 'revoke':

@@ -10,6 +10,8 @@ STAN (test/helpers/rc_fixture.py burst) naraz. Co sekundę pyta izolat main o ro
 `ext.flutter.timeDilation` (odpowiada tylko działająca pętla zdarzeń Darta). Po 10 s bez odpowiedzi
 zapisuje: stan i licznik CPU każdego wątku (/proc), gniazda procesu z kolejkami (ss), zrzut ekranu,
 a na końcu stosy wszystkich wątków przez gdb (podłączany dopiero teraz, żeby nie zmieniać czasów).
+Z --action zamiast wzmianek każda seria uruchamia podane polecenie (np. przewijanie osi z filmami,
+test/helpers/linux_media_scroll.sh).
 Kod wyjścia: 0 bez zamrożenia, 3 zamrożenie, 2 błąd przygotowania.
 """
 import argparse
@@ -71,6 +73,8 @@ def main():
     ap.add_argument('--sound', choices=['on', 'off'], help='ustawienie „dźwięk powiadomień” przed startem')
     ap.add_argument('--start-args', default='')
     ap.add_argument('--servers', default='', help='indeksy serwerów ze STANU, np. 0 albo 0,1')
+    ap.add_argument('--action', default='',
+                    help='polecenie powłoki zamiast serii wzmianek, np. linux_media_scroll.sh')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     log = open(os.path.join(a.out, 'watch.log'), 'a')
@@ -128,10 +132,13 @@ def main():
         for r in range(a.rounds):
             if stop.is_set():
                 break
-            cmd = [sys.executable, '-I', os.path.join(HERE, 'rc_fixture.py'), 'burst', a.state,
-                   str(a.burst), str(a.gap)]
-            if a.servers:
-                cmd.append(a.servers)
+            if a.action:
+                cmd = ['bash', '-c', a.action]
+            else:
+                cmd = [sys.executable, '-I', os.path.join(HERE, 'rc_fixture.py'), 'burst', a.state,
+                       str(a.burst), str(a.gap)]
+                if a.servers:
+                    cmd.append(a.servers)
             subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=log)
             sent[0] += 1
             note(f'seria {r + 1}/{a.rounds}')
