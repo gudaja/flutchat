@@ -30,6 +30,7 @@ class DesktopShell {
     this._minimumSize = Size.zero,
     this._saveDelay = const Duration(milliseconds: 500),
     this._showPoll = const Duration(milliseconds: 100),
+    this._quitTimeout = const Duration(seconds: 5),
     this._renderIcon = _render,
   }) : _texts = texts ?? NotificationTexts.polish;
 
@@ -52,6 +53,9 @@ class DesktopShell {
   final Size _minimumSize;
   final Duration _saveDelay;
   final Duration _showPoll;
+
+  /// Najdłuższe czekanie na [_onQuit] i zapis okna przy wyjściu: potem koniec mimo to.
+  final Duration _quitTimeout;
   final Future<Uint8List> Function(UnreadSummary, TrayIconStyle) _renderIcon;
 
   bool _hasTray = false;
@@ -115,25 +119,42 @@ class DesktopShell {
         unawaited(_attention.stopAttention());
       case ShellWindowCloseRequested(:final cancel):
         if (_quitting) return;
-        if (_hasTray && _closeToTray.value) {
-          cancel();
-          hideWindow();
-        } else {
-          // Zwykłe zamknięcie: zapisujemy położenie, zanim okno zniknie.
-          savePlacement();
-        }
+        // Zamknięcie zawsze anulujemy i kończymy sami: zapis położenia i zamknięcie kont
+        // muszą skończyć się przed końcem procesu, a zasobnik mógł w tym czasie zniknąć.
+        cancel();
+        unawaited(_onCloseRequested());
+    }
+  }
+
+  Future<void> _onCloseRequested() async {
+    if (_hasTray && _closeToTray.value && await _trayStillAvailable()) {
+      hideWindow();
+    } else {
+      await quit();
+    }
+  }
+
+  /// Panel mógł stracić zasobnik po starcie (wyłączone rozszerzenie, inny panel); schowane
+  /// okno nie miałoby wtedy jak wrócić.
+  Future<bool> _trayStillAvailable() async {
+    try {
+      return await _trayAvailable();
+    } on Object {
+      return false;
     }
   }
 
   /// Zapisuje bieżące położenie (rozmiar sprzed maksymalizacji zostaje zapamiętany).
-  void savePlacement() {
+  void savePlacement() => unawaited(_save());
+
+  Future<void> _save() async {
     _saveTimer?.cancel();
     final maximized = _window.isMaximized;
     final bounds = _window.bounds;
     if (!maximized && bounds != null) _lastNormalBounds = bounds;
     final normal = _lastNormalBounds ?? bounds;
     if (normal == null) return;
-    unawaited(_placements.write(WindowPlacement(normal, maximized: maximized)));
+    await _placements.write(WindowPlacement(normal, maximized: maximized));
   }
 
   void showWindow() {
@@ -171,14 +192,21 @@ class DesktopShell {
     unawaited(_updateTray());
   }
 
-  /// Kończy aplikację: zapisuje okno, usuwa ikonę i zamyka okno mimo zamykania do zasobnika.
+  /// Kończy aplikację: zapisuje okno, zamyka konta ([_onQuit]), usuwa ikonę i zamyka okno
+  /// mimo zamykania do zasobnika. Okno zamyka się zawsze, także gdy zapis albo [_onQuit]
+  /// rzuci albo nie skończy się w [_quitTimeout].
   Future<void> quit() async {
     if (_quitting) return;
     _quitting = true;
-    savePlacement();
-    await _onQuit?.call();
-    dispose();
-    _window.destroy();
+    try {
+      await Future.wait([_save(), if (_onQuit != null) _onQuit()])
+          .timeout(_quitTimeout);
+    } on Object catch (error) {
+      debugPrint('Zakończenie: ${error.runtimeType}');
+    } finally {
+      dispose();
+      _window.destroy();
+    }
   }
 
   Future<void> _updateTray() async {

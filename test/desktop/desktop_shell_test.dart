@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutchat/src/desktop/desktop_ports.dart';
@@ -29,10 +30,13 @@ final class _Harness {
     this.trayAvailable = true,
     bool trayAccepts = true,
     bool closeToTray = false,
+    this._onQuit,
   }) : tray = FakeShellTray(accepts: trayAccepts),
        closeToTray = ValueNotifier(closeToTray);
 
-  final bool trayAvailable;
+  /// Czy panel ma teraz zasobnik (może zniknąć w trakcie pracy).
+  bool trayAvailable;
+  final Future<void> Function()? _onQuit;
   final screens = const [Size(1920, 1080)];
   final window = FakeShellWindow();
   final FakeShellTray tray;
@@ -46,9 +50,13 @@ final class _Harness {
   late WindowPlacementStore store;
   late DesktopShell shell;
 
-  Future<void> start({Map<String, Object> prefs = const {}}) async {
+  Future<void> start({
+    Map<String, Object> prefs = const {},
+    WindowPlacementStore Function(SharedPreferences prefs)? storeFor,
+  }) async {
     SharedPreferences.setMockInitialValues(prefs);
-    store = WindowPlacementStore(await SharedPreferences.getInstance());
+    final shared = await SharedPreferences.getInstance();
+    store = storeFor?.call(shared) ?? WindowPlacementStore(shared);
     shell = DesktopShell(
       window: window,
       tray: tray,
@@ -60,7 +68,11 @@ final class _Harness {
       trayAvailable: () async => trayAvailable,
       presence: presence,
       onStatusSelected: statuses.add,
-      onQuit: () async => quits++,
+      onQuit: () async {
+        quits++;
+        await _onQuit?.call();
+      },
+      quitTimeout: const Duration(milliseconds: 50),
       screens: () => screens,
       minimumSize: const Size(360, 480),
       saveDelay: const Duration(milliseconds: 10),
@@ -71,6 +83,20 @@ final class _Harness {
       },
     );
     await shell.start();
+  }
+}
+
+/// Zapis położenia, który kończy się dopiero po [gate] (wolny dysk).
+class _SlowStore extends WindowPlacementStore {
+  _SlowStore(super.prefs);
+
+  final gate = Completer<void>();
+  final written = <WindowPlacement>[];
+
+  @override
+  Future<void> write(WindowPlacement placement) async {
+    await gate.future;
+    written.add(placement);
   }
 }
 
@@ -179,18 +205,77 @@ void main() {
   });
 
   group('zamykanie', () {
-    test('domyślnie zamknięcie zamyka okno', () async {
+    test('domyślnie zamknięcie kończy aplikację jak Zakończ', () async {
       final h = _Harness();
       await h.start();
-      expect(h.window.requestClose(), isFalse);
+      h.window.requestClose();
+      await pumpEventQueue();
+      expect(h.window.destroyed, isTrue);
+      expect(
+        h.quits,
+        1,
+        reason: 'konta zamykają się także przy zamknięciu okna',
+      );
+    });
+
+    test('zamknięcie czeka na zapis położenia okna', () async {
+      final h = _Harness();
+      late _SlowStore store;
+      await h.start(storeFor: (prefs) => store = _SlowStore(prefs));
+      h.window.bounds = const Rect.fromLTWH(50, 60, 900, 700);
+      h.window.requestClose();
+      await pumpEventQueue();
+      expect(
+        h.window.destroyed,
+        isFalse,
+        reason: 'koniec procesu zgubiłby zapis',
+      );
+      store.gate.complete();
+      await pumpEventQueue();
+      expect(store.written.last.bounds, const Rect.fromLTWH(50, 60, 900, 700));
       expect(h.window.destroyed, isTrue);
     });
+
+    test('Zakończ kończy proces mimo błędu przy zamykaniu kont', () async {
+      final h = _Harness(onQuit: () async => throw StateError('baza'));
+      await h.start();
+      h.tray.action(_texts.trayQuit).onSelected();
+      await pumpEventQueue();
+      expect(h.window.destroyed, isTrue);
+    });
+
+    test('Zakończ kończy proces, gdy zamykanie kont wisi', () async {
+      final h = _Harness(onQuit: () => Completer<void>().future);
+      await h.start();
+      h.tray.action(_texts.trayQuit).onSelected();
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(h.window.destroyed, isTrue);
+    });
+
+    test(
+      'zasobnik zniknął w trakcie pracy: zamknięcie nie chowa okna',
+      () async {
+        final h = _Harness(closeToTray: true);
+        await h.start();
+        expect(h.shell.hasTray, isTrue);
+        h.trayAvailable = false; // np. wyłączone rozszerzenie AppIndicator
+        h.window.requestClose();
+        await pumpEventQueue();
+        expect(
+          h.window.destroyed,
+          isTrue,
+          reason: 'bez ikony nie da się go przywrócić',
+        );
+      },
+    );
 
     test('z opcją: chowa do zasobnika', () async {
       final h = _Harness(closeToTray: true);
       await h.start();
       expect(h.window.requestClose(), isTrue);
+      await pumpEventQueue();
       expect(h.window.isVisible, isFalse);
+      expect(h.window.destroyed, isFalse);
       expect(h.tray.labels.first, _texts.trayShow);
     });
 
@@ -198,14 +283,18 @@ void main() {
       final h = _Harness(closeToTray: true, trayAvailable: false);
       await h.start();
       expect(h.shell.hasTray, isFalse);
-      expect(h.window.requestClose(), isFalse);
+      h.window.requestClose();
+      await pumpEventQueue();
+      expect(h.window.destroyed, isTrue);
     });
 
     test('system nie przyjął ikony: jak bez zasobnika', () async {
       final h = _Harness(closeToTray: true, trayAccepts: false);
       await h.start();
       expect(h.shell.hasTray, isFalse);
-      expect(h.window.requestClose(), isFalse);
+      h.window.requestClose();
+      await pumpEventQueue();
+      expect(h.window.destroyed, isTrue);
     });
 
     test('Zakończ z menu: koniec mimo zamykania do zasobnika', () async {
