@@ -32,8 +32,13 @@ void main() {
     return created;
   }
 
-  Future<void> settle() =>
-      Future<void>.delayed(const Duration(milliseconds: 30));
+  /// Najpierw zaległe zdarzenia: zegar sprawdzenia nazwy ma ruszyć przed tym
+  /// tutaj, wtedy kolejność zegarów nie zależy od obciążenia komputera.
+  Future<void> settle() async {
+    await pumpEventQueue();
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    await pumpEventQueue();
+  }
 
   test('nazwa: pusta, zła bez serwera, potem wolna albo zajęta', () async {
     final create = cubit();
