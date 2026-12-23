@@ -337,11 +337,75 @@ void main() {
       });
     });
 
-    test('wiadomość efemeryczna nie jest obsługiwana', () {
+    test('wiadomość efemeryczna: komunikat tylko dla mnie', () {
+      final event = _event(
+        _frames(fixture, 'message_ephemeral').single,
+      ) as EphemeralMessageReceived;
+      final message = event.message;
+      expect(message.id, 'f9f08fc8-dec1-405c-862f-0184acf8dbab');
+      expect(message.rid, '6b2ae13bdc182f7c26175416');
+      expect(message.author.username, 'rocket.cat');
+      expect(message.text, 'No user exists by the name of `@nobody-r-ddp-zz`.');
+      expect(message.md, isNotEmpty);
       expect(
-        parseChanged(_frames(fixture, 'message_ephemeral').single),
-        isNull,
+        message.ts,
+        DateTime.fromMillisecondsSinceEpoch(1797972742726, isUtc: true),
       );
+    });
+
+    test('wiadomość efemeryczna bez _id, ts i nadawcy', () {
+      final event =
+          parseChanged({
+                'msg': 'changed',
+                'collection': 'stream-notify-user',
+                'fields': {
+                  'eventName': 'u1/message',
+                  'args': [
+                    {'rid': 'r1', 'msg': 'Nie ma takiej komendy'},
+                  ],
+                },
+              })!
+              as EventItem;
+      final message = (event.event as EphemeralMessageReceived).message;
+      expect(message.rid, 'r1');
+      expect(message.text, 'Nie ma takiej komendy');
+      expect(message.author.id, 'rocket.cat');
+      expect(message.id, startsWith('ephemeral-'));
+    });
+
+    test('odpowiedź aplikacji UiKit ze strumienia', () {
+      Map<String, Object?> frame(Object? payload) => {
+        'msg': 'changed',
+        'collection': 'stream-notify-user',
+        'fields': {
+          'eventName': 'u1/uiInteraction',
+          'args': [payload],
+        },
+      };
+      final item =
+          parseChanged(
+                frame({
+                  'type': 'modal.open',
+                  'triggerId': 't1',
+                  'appId': 'app-1',
+                  'view': {
+                    'id': 'v1',
+                    'appId': 'app-1',
+                    'title': {'type': 'plain_text', 'text': 'Ankieta'},
+                    'blocks': [
+                      {'type': 'divider', 'blockId': 'b1'},
+                    ],
+                  },
+                }),
+              )!
+              as EventItem;
+      final interaction = (item.event as UiKitInteractionReceived).interaction;
+      expect(interaction.type, UiKitInteractionType.modalOpen);
+      expect(interaction.triggerId, 't1');
+      expect(interaction.view!.id, 'v1');
+      expect(interaction.view!.blocks, [const UiKitDivider(blockId: 'b1')]);
+      expect(parseChanged(frame({'type': 'modal.open'})), isNull);
+      expect(parseChanged(frame('tekst')), isNull);
     });
   });
 

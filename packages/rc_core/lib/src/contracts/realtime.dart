@@ -2,6 +2,7 @@ import 'package:rc_core/src/json.dart';
 import 'package:rc_core/src/models/media.dart';
 import 'package:rc_core/src/models/message.dart';
 import 'package:rc_core/src/models/room.dart';
+import 'package:rc_core/src/models/uikit.dart';
 import 'package:rc_core/src/models/user.dart';
 
 /// Stan połączenia na żywo.
@@ -223,4 +224,20 @@ final class CustomEmojiDeleted extends RealtimeEvent {
   const CustomEmojiDeleted({required this.id, this.name});
   final String id;
   final String? name;
+}
+
+// --- Komendy i UiKit (f6-markdown-komendy) ---
+
+/// Wiadomość widoczna tylko dla mnie (`<uid>/message`), np. odpowiedź komendy slash
+/// („Nie ma takiego kanału”) albo ostrzeżenie o wzmiance osoby spoza pokoju. Serwer jej nie
+/// zapisuje: nie ma jej w historii, ma `private: true` i zwykle nadawcę `rocket.cat`.
+final class EphemeralMessageReceived extends RealtimeEvent {
+  const EphemeralMessageReceived(this.message);
+  final Message message;
+}
+
+/// Odpowiedź aplikacji na interakcję UiKit przysłana strumieniem (`<uid>/uiInteraction`).
+final class UiKitInteractionReceived extends RealtimeEvent {
+  const UiKitInteractionReceived(this.interaction);
+  final UiKitServerInteraction interaction;
 }

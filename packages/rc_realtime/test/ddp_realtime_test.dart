@@ -124,6 +124,8 @@ void main() {
           'stream-notify-user|$_uid/notification',
           'stream-notify-user|$_uid/userData',
           'stream-notify-user|$_uid/force_logout',
+          'stream-notify-user|$_uid/message',
+          'stream-notify-user|$_uid/uiInteraction',
           'stream-notify-logged|updateAvatar',
           'stream-notify-logged|updateEmojiCustom',
           'stream-notify-logged|deleteEmojiCustom',
