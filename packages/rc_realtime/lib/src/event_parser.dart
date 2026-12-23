@@ -127,15 +127,29 @@ StreamItem? _notifyUser(String eventName, List<Object?> args) {
       final data = _map(args.first);
       final payload = _map(data['payload']);
       final sender = payload['sender'];
+      final message = _map(payload['message']);
       return EventItem(
         NotificationReceived(
           rid: payload['rid']! as String,
           title: data['title'] as String? ?? '',
           text: data['text'] as String? ?? '',
-          messageId: payload['_id'] as String?,
+          // Serwer wysyła puste `_id` i `tmid` tam, gdzie ich nie ma (omnichannel).
+          messageId: _text(payload['_id']),
           sender: sender is Map<String, Object?> && sender['_id'] is String
               ? UserRef.fromJson(sender)
               : null,
+          threadId: _text(payload['tmid']),
+          roomType: switch (payload['type']) {
+            'c' => RoomType.channel,
+            'p' => RoomType.privateGroup,
+            'd' => RoomType.direct,
+            'l' => RoomType.omnichannel,
+            null => null,
+            _ => RoomType.unknown,
+          },
+          messageText: message['msg'] as String?,
+          messageType: _text(message['t']),
+          audioNotificationValue: _text(payload['audioNotificationValue']),
         ),
       );
     case 'userData':
@@ -218,3 +232,7 @@ StreamItem? _presence(String uid, List<Object?> args) {
 
 Map<String, Object?> _map(Object? value) =>
     value is Map<String, Object?> ? value : const {};
+
+/// Niepusty tekst albo null.
+String? _text(Object? value) =>
+    value is String && value.isNotEmpty ? value : null;

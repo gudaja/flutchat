@@ -400,6 +400,34 @@ void main() {
     });
   });
 
+  group('dźwięk z powiadomienia', () {
+    test('pokoju nie ma na liście: dźwięk pokoju z serwera', () {
+      NotificationDecision decide(String? serverSound, {RoomEntry? room}) =>
+          decideNotification(
+            NotificationContext(
+              notification: IncomingNotification(
+                rid: _rid,
+                title: '#ogolny',
+                text: 'alice: cześć',
+                senderId: 'alice',
+                audioNotificationValue: serverSound,
+              ),
+              ownUserId: _me,
+              room: room,
+              activity: AppActivity.hidden,
+            ),
+          );
+      expect(decide('none').sound, isNull);
+      expect(decide('beep').sound, 'beep');
+      expect(decide(null).sound, 'chime');
+      expect(
+        decide('none', room: _room(audio: 'ding')).sound,
+        'ding',
+        reason: 'lista pokoi jest świeższa niż powiadomienie',
+      );
+    });
+  });
+
   group('zwrócenie uwagi', () {
     final attentionRows =
         <(String, IncomingNotification, RoomEntry?, AppActivity, bool)>[

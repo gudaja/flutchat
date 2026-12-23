@@ -6,24 +6,33 @@ import 'package:flutter/services.dart';
 /// Kanał `flutchat/desktop` do kodu runnerów (`linux/runner/my_application.cc`,
 /// `macos/Runner/MainFlutterWindow.swift`). Gdy runner go nie ma (testy, Windows),
 /// metody nie robią nic, a [trayAvailable] mówi „jest”.
+///
+/// Kanał ma jedną obsługę wywołań z runnera, a instancji bywa kilka (okno, licznik w doku),
+/// więc obsługa i strumień aktywacji są wspólne dla wszystkich instancji tego kanału.
 class DesktopChannel {
   DesktopChannel({MethodChannel? channel, TargetPlatform? platform})
     : _channel = channel ?? const MethodChannel('flutchat/desktop'),
       _platform = platform ?? defaultTargetPlatform {
-    _channel.setMethodCallHandler(_onCall);
+    final shared = _shared.putIfAbsent(_channel.name, () {
+      final activations = StreamController<void>.broadcast();
+      _channel.setMethodCallHandler((call) async {
+        if (call.method == 'activated') activations.add(null);
+        return null;
+      });
+      return _Shared(activations);
+    });
+    shared.users++;
   }
+
+  static final _shared = <String, _Shared>{};
 
   final MethodChannel _channel;
   final TargetPlatform _platform;
-  final _activations = StreamController<void>.broadcast();
+  bool _disposed = false;
 
   /// Druga kopia aplikacji poprosiła o pokazanie okna (Linux).
-  Stream<void> get activations => _activations.stream;
-
-  Future<Object?> _onCall(MethodCall call) async {
-    if (call.method == 'activated') _activations.add(null);
-    return null;
-  }
+  Stream<void> get activations =>
+      _shared[_channel.name]?.activations.stream ?? const Stream.empty();
 
   /// Czy panel przyjmie ikonę w zasobniku. Linux: czy działa `StatusNotifierWatcher`
   /// (GNOME bez rozszerzenia AppIndicator go nie ma); Windows i macOS: zawsze.
@@ -68,7 +77,19 @@ class DesktopChannel {
   }
 
   void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    final shared = _shared[_channel.name];
+    if (shared == null || --shared.users > 0) return;
+    _shared.remove(_channel.name);
     _channel.setMethodCallHandler(null);
-    unawaited(_activations.close());
+    unawaited(shared.activations.close());
   }
+}
+
+class _Shared {
+  _Shared(this.activations);
+
+  final StreamController<void> activations;
+  int users = 0;
 }

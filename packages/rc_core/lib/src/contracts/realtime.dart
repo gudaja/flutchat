@@ -123,7 +123,10 @@ final class RoomRemoved extends RealtimeEvent {
   final String rid;
 }
 
-/// Powiadomienie, które należy pokazać użytkownikowi.
+/// Powiadomienie, które należy pokazać użytkownikowi (`<uid>/notification`).
+///
+/// Serwer 9.1 przysyła w `payload` tylko `_id`, `rid`, `tmid`, nadawcę, typ pokoju, `msg`
+/// i typ wiadomości oraz dźwięk pokoju; nie ma `tshow` ani listy wzmianek.
 final class NotificationReceived extends RealtimeEvent {
   const NotificationReceived({
     required this.rid,
@@ -131,12 +134,35 @@ final class NotificationReceived extends RealtimeEvent {
     required this.text,
     this.messageId,
     this.sender,
+    this.threadId,
+    this.roomType,
+    this.messageText,
+    this.messageType,
+    this.audioNotificationValue,
   });
   final String rid;
   final String title;
+
+  /// Tekst gotowy do pokazania (z prefiksem nadawcy w kanałach; dla wiadomości szyfrowanej
+  /// „Encrypted message” w języku odbiorcy).
   final String text;
   final String? messageId;
   final UserRef? sender;
+
+  /// Wątek wiadomości (`payload.tmid`); null: główna oś.
+  final String? threadId;
+
+  /// Typ pokoju (`payload.type`); null, gdy serwer go nie podał.
+  final RoomType? roomType;
+
+  /// Surowa treść wiadomości (`payload.message.msg`), dla szyfrowanej: szyfrogram.
+  final String? messageText;
+
+  /// Typ wiadomości (`payload.message.t`), np. `e2e`; null dla zwykłej.
+  final String? messageType;
+
+  /// Dźwięk z subskrypcji odbiorcy w chwili wysłania (`payload.audioNotificationValue`).
+  final String? audioNotificationValue;
 }
 
 final class TypingChanged extends RealtimeEvent {

@@ -33,6 +33,7 @@ class NotificationCenter {
     required NotificationHub hub,
     required this.accountKey,
     required this._ownUserId,
+    this._ownUsername,
     required Stream<RealtimeEvent> events,
     required Stream<List<RoomEntry>> rooms,
     required Stream<UserPreferences> preferences,
@@ -66,6 +67,10 @@ class NotificationCenter {
 
   final NotificationHub _hub;
   final String _ownUserId;
+
+  /// Własna nazwa użytkownika: wzmiankę rozpoznajemy wtedy w treści powiadomienia, bez
+  /// pobierania wiadomości.
+  final String? _ownUsername;
   final ReplySender _sendReply;
   final MessageLookup? _lookupMessage;
   final ValueListenable<NotificationOptions> _options;
@@ -85,16 +90,22 @@ class NotificationCenter {
 
   final _handled = <String>{};
   final _roomsByRid = <String, RoomEntry>{};
-  final _wasUnread = <String, bool>{};
+
+  /// Ile razy pokój przeczytano (tu albo na innym urządzeniu) od startu.
+  final _reads = <String, int>{};
 
   /// Pokoje z widocznym powiadomieniem systemowym: ile wiadomości je zastąpiło.
   final _shown = <String, int>{};
+
+  /// Wiadomość, której treść widać w powiadomieniu pokoju.
+  final _shownMessage = <String, String>{};
   List<RoomEntry> _rooms = const [];
   var _preferences = UserPreferences.empty;
   var _presence = UserPresence.online;
   VisibleConversation? _visible;
   Future<void> _queue = Future.value();
   bool _closed = false;
+  bool _clearOnClose = false;
 
   /// Banery dla ekranu; pokazuje je, gdy aplikacja jest na wierzchu.
   Stream<InAppBanner> get banners => _banners.stream;
@@ -120,12 +131,38 @@ class NotificationCenter {
   Future<void> get idle => _queue;
 
   void _onEvent(RealtimeEvent event) {
-    if (event is! NotificationReceived || event.rid.isEmpty) return;
-    _queue = _queue
-        .then((_) => _handle(IncomingNotification.fromEvent(event)))
-        .catchError((Object error) {
-          _log('Powiadomienie: ${error.runtimeType}');
-        });
+    // Po kolejce: usunięcie w trakcie pokazywania dotyczy już pokazanego powiadomienia.
+    switch (event) {
+      case MessageDeleted(:final rid, :final id):
+        _enqueue(() async => _onDeleted(rid, [id]));
+        return;
+      case MessagesDeleted(:final rid, :final ids):
+        _enqueue(() async => _onDeleted(rid, ids));
+        return;
+      case final NotificationReceived n when n.rid.isNotEmpty:
+        // Odczyty liczymy od chwili, w której zdarzenie przyszło, nie od chwili obsługi.
+        final reads = _reads[n.rid] ?? 0;
+        _enqueue(
+          () => _handle(
+            IncomingNotification.fromEvent(n, ownUsername: _ownUsername),
+            reads,
+          ),
+        );
+      default:
+    }
+  }
+
+  void _enqueue(Future<void> Function() action) {
+    _queue = _queue.then((_) => action()).catchError((Object error) {
+      _log('Powiadomienie: ${error.runtimeType}');
+    });
+  }
+
+  /// Usunięta wiadomość, której treść jest w widocznym powiadomieniu: zdejmujemy je.
+  void _onDeleted(String rid, List<String> ids) {
+    if (_closed) return;
+    final shown = _shownMessage[rid];
+    if (shown != null && ids.contains(shown)) _cancel(rid);
   }
 
   NotificationContext _context(
@@ -144,24 +181,27 @@ class NotificationCenter {
     alreadyHandled: handled,
   );
 
-  Future<void> _handle(IncomingNotification incoming) async {
+  /// Czy pokój przeczytano (tu albo na innym urządzeniu), odkąd było [reads] odczytów.
+  bool _readSince(String rid, int reads) => (_reads[rid] ?? 0) != reads;
+
+  Future<void> _handle(IncomingNotification incoming, int reads) async {
     if (_closed) return;
     final handled = !_remember(incoming.dedupKey);
     var n = incoming;
     var decision = decideNotification(_context(n, handled: handled));
-    // Wiadomość (wątek, wzmianki) pobieramy tylko wtedy, gdy może zmienić wynik.
-    if ((decision.skip == null ||
-            decision.skip == NotificationSkip.focusedConversation) &&
-        n.messageId != null &&
-        _lookupMessage != null) {
-      final message = await _lookup(n.messageId!);
+    if (_needsLookup(n, decision)) {
+      final (answered, message) = await _lookup(n.messageId!);
       if (_closed) return;
+      // Wiadomość usunięta, zanim powiadomienie się pokazało: nie pokazujemy jej treści.
+      if (answered && message == null) return;
       if (message != null) {
         n = n.withMessage(message, ownUserId: _ownUserId);
         decision = decideNotification(_context(n));
       }
     }
     if (decision.skip != null) return;
+    // Przeczytane w czasie pobierania wiadomości: nie ma już o czym powiadamiać.
+    if (_readSince(n.rid, reads)) return;
 
     final target = NotificationTarget(
       accountKey: accountKey,
@@ -189,9 +229,27 @@ class NotificationCenter {
           count: count,
         ),
       );
-      if (_closed) return;
+      if (_closed) {
+        // Wylogowanie w czasie pokazywania: [close] nie wiedział jeszcze o tym powiadomieniu.
+        if (shown && _clearOnClose) {
+          unawaited(_hub.cancel(notificationIdFor(accountKey, n.rid)));
+        }
+        return;
+      }
+      if (shown && _readSince(n.rid, reads)) {
+        // Przeczytane w czasie pokazywania: zdjęcie z [_onRooms] mogło przyjść za wcześnie,
+        // a później nikt by go już nie zdjął.
+        unawaited(_hub.cancel(notificationIdFor(accountKey, n.rid)));
+        return;
+      }
       if (shown) {
         _shown[n.rid] = count;
+        final id = n.messageId;
+        if (id != null) {
+          _shownMessage[n.rid] = id;
+        } else {
+          _shownMessage.remove(n.rid);
+        }
       } else {
         presentation = NotificationPresentation.banner;
       }
@@ -213,13 +271,42 @@ class NotificationCenter {
     if (decision.drawAttention) _drawAttention?.call();
   }
 
-  Future<Message?> _lookup(String messageId) async {
+  /// Wiadomość pobieramy tylko wtedy, gdy brakujące dane mogą zmienić wynik: `tshow` odpowiedzi
+  /// w wątku, gdy widać oś tego pokoju (ale nie ten wątek), i wzmianka, od której zależy
+  /// zwrócenie uwagi na okno.
+  bool _needsLookup(IncomingNotification n, NotificationDecision decision) {
+    if (n.messageId == null || _lookupMessage == null) return false;
+    if (decision.skip != null &&
+        decision.skip != NotificationSkip.focusedConversation) {
+      return false;
+    }
+    final visible = _visible;
+    final active = _activity.value == AppActivity.active;
+    final threadUnknown =
+        n.threadId != null &&
+        n.showInChannel == null &&
+        active &&
+        visible != null &&
+        visible.rid == n.rid &&
+        visible.timelineVisible &&
+        visible.threadId != n.threadId;
+    final type = n.roomType ?? _roomsByRid[n.rid]?.type;
+    final mentionUnknown =
+        n.mentionsMe == null &&
+        _drawAttention != null &&
+        !active &&
+        type != RoomType.direct;
+    return threadUnknown || mentionUnknown;
+  }
+
+  /// (czy serwer odpowiedział, wiadomość); wiadomość null przy odpowiedzi: usunięta.
+  Future<(bool, Message?)> _lookup(String messageId) async {
     try {
-      return await _lookupMessage!(messageId).timeout(_lookupTimeout);
+      return (true, await _lookupMessage!(messageId).timeout(_lookupTimeout));
     } on Object catch (error) {
       // Bez wiadomości decyzja jak w kliencie web: tylko po pokoju.
       _log('Powiadomienie: brak wiadomości (${error.runtimeType})');
-      return null;
+      return (false, null);
     }
   }
 
@@ -232,22 +319,31 @@ class NotificationCenter {
   void _onRooms(List<RoomEntry> rooms) {
     _rooms = rooms;
     final next = {for (final room in rooms) room.rid: room};
-    // Usuwamy po przejściu z „nieprzeczytane” na „przeczytane” albo po zniknięciu pokoju,
-    // który był na liście: sam stan „przeczytane” może jeszcze nie znać nowej wiadomości.
+    // Odczyt to przejście z „nieprzeczytane” na „przeczytane” albo przesunięcie `ls` (serwer
+    // przesuwa je tylko przy przeczytaniu): sam stan „przeczytane” może jeszcze nie znać nowej
+    // wiadomości, a zdarzenie powiadomienia mogło wyprzedzić zmianę subskrypcji.
+    for (final room in next.values) {
+      final before = _roomsByRid[room.rid];
+      if (before == null) continue;
+      final read =
+          (_isUnread(before) && !_isUnread(room)) ||
+          _seenLater(room.subscription.lastSeen, before.subscription.lastSeen);
+      if (!read) continue;
+      _reads[room.rid] = (_reads[room.rid] ?? 0) + 1;
+      if (_shown.containsKey(room.rid)) _cancel(room.rid);
+    }
+    // Wyjście z pokoju, który był na liście.
     for (final rid in _shown.keys.toList()) {
-      final was = _wasUnread[rid];
-      final room = next[rid];
-      if (was == null) continue;
-      if (room == null || (was && !_isUnread(room))) _cancel(rid);
+      if (_roomsByRid.containsKey(rid) && !next.containsKey(rid)) _cancel(rid);
     }
     _roomsByRid
       ..clear()
       ..addAll(next);
-    _wasUnread
-      ..clear()
-      ..addEntries(next.values.map((r) => MapEntry(r.rid, _isUnread(r))));
     _updateUnread();
   }
+
+  static bool _seenLater(DateTime? seen, DateTime? before) =>
+      seen != null && (before == null || seen.isAfter(before));
 
   static bool _isUnread(RoomEntry room) {
     final s = room.subscription;
@@ -274,6 +370,7 @@ class NotificationCenter {
 
   void _cancel(String rid) {
     _shown.remove(rid);
+    _shownMessage.remove(rid);
     unawaited(_hub.cancel(notificationIdFor(accountKey, rid)));
   }
 
@@ -305,6 +402,7 @@ class NotificationCenter {
   Future<void> close({bool clearNotifications = false}) async {
     if (_closed) return;
     _closed = true;
+    _clearOnClose = clearNotifications;
     _unregister();
     _activity.removeListener(_onActivityChanged);
     for (final s in _subscriptions) {

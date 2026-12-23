@@ -132,6 +132,10 @@ static void my_application_activate(GApplication* application) {
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
   self->window = window;
+  // Zamknięte okno zeruje wskaźnik: aktywacja z drugiej kopii w czasie kończenia pracy
+  // nie sięga wtedy do zwolnionej pamięci.
+  g_object_add_weak_pointer(G_OBJECT(window),
+                            reinterpret_cast<gpointer*>(&self->window));
   g_signal_connect(window, "focus-in-event", G_CALLBACK(focus_in_cb), nullptr);
   gtk_window_set_default_size(window, 1280, 720);
 

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutchat/src/notifications/local_notifications_platform.dart';
@@ -16,6 +17,15 @@ class _PluginWithoutLaunch extends Fake
   @override
   Future<fln.NotificationAppLaunchDetails?> getNotificationAppLaunchDetails() =>
       throw UnimplementedError();
+}
+
+/// Zwykły start aplikacji (nie z powiadomienia).
+class _PluginNotLaunched extends Fake
+    implements fln.FlutterLocalNotificationsPlugin {
+  @override
+  Future<fln.NotificationAppLaunchDetails?>
+  getNotificationAppLaunchDetails() async =>
+      const fln.NotificationAppLaunchDetails(false);
 }
 
 /// Wtyczka, której połączenie z D-Bus pada w tle po starcie (Linux bez sesji D-Bus).
@@ -47,6 +57,66 @@ class _PluginFailingInBackground extends Fake
     }
     throw UnimplementedError();
   }
+}
+
+/// Linux z demonem, który zgłasza (albo nie) `body-markup`; zapisuje pokazane treści.
+class _LinuxPlugin extends Fake implements fln.FlutterLocalNotificationsPlugin {
+  _LinuxPlugin({required this.markup});
+
+  final bool markup;
+  final bodies = <String?>[];
+  final titles = <String?>[];
+
+  @override
+  Future<bool?> initialize({
+    required fln.InitializationSettings settings,
+    fln.DidReceiveNotificationResponseCallback?
+    onDidReceiveNotificationResponse,
+    fln.DidReceiveBackgroundNotificationResponseCallback?
+    onDidReceiveBackgroundNotificationResponse,
+  }) async => true;
+
+  @override
+  T? resolvePlatformSpecificImplementation<
+    T extends fln.FlutterLocalNotificationsPlatform
+  >() => T == fln.LinuxFlutterLocalNotificationsPlugin
+      ? _LinuxImplementation(markup) as T
+      : null;
+
+  @override
+  Future<void> show({
+    required int id,
+    String? title,
+    String? body,
+    fln.NotificationDetails? notificationDetails,
+    String? payload,
+  }) async {
+    titles.add(title);
+    bodies.add(body);
+  }
+}
+
+class _LinuxImplementation extends Fake
+    implements fln.LinuxFlutterLocalNotificationsPlugin {
+  _LinuxImplementation(this.markup);
+
+  final bool markup;
+
+  @override
+  Future<fln.LinuxServerCapabilities> getCapabilities() async =>
+      fln.LinuxServerCapabilities(
+        otherCapabilities: const {},
+        body: true,
+        bodyHyperlinks: true,
+        bodyImages: true,
+        bodyMarkup: markup,
+        iconMulti: false,
+        iconStatic: true,
+        persistence: true,
+        sound: true,
+        actions: true,
+        actionIcons: false,
+      );
 }
 
 const _payload = '{"a":"konto","r":"r1"}';
@@ -191,6 +261,56 @@ void main() {
     expect(at(TargetPlatform.macOS).capabilities.asksPermission, isTrue);
   });
 
+  group('Android: odpowiedź z tła, gdy aplikacja nie działa', () {
+    fln.NotificationResponse reply(String text) => fln.NotificationResponse(
+      notificationResponseType:
+          fln.NotificationResponseType.selectedNotificationAction,
+      actionId: replyActionId,
+      input: text,
+      payload: _payload,
+    );
+
+    LocalNotificationsPlatform android() => LocalNotificationsPlatform(
+      plugin: _PluginNotLaunched(),
+      platform: TargetPlatform.android,
+    );
+
+    setUp(TestWidgetsFlutterBinding.ensureInitialized);
+
+    test('zapisana odpowiedź trafia do aplikacji raz', () async {
+      SharedPreferences.setMockInitialValues({});
+      await notificationBackgroundHandler(reply('jasne'));
+      final platform = android();
+      expect(await platform.launchResponses(), [
+        const NotificationResponse(
+          payload: _payload,
+          actionId: replyActionId,
+          input: 'jasne',
+        ),
+      ]);
+      expect(
+        await platform.launchResponses(),
+        isEmpty,
+        reason: 'bez drugiego wysłania',
+      );
+    });
+
+    test('odpowiedź starsza niż doba przepada', () async {
+      final old = DateTime.now().subtract(const Duration(hours: 25));
+      SharedPreferences.setMockInitialValues({
+        'powiadomienia.oczekujace': [
+          jsonEncode({
+            'payload': _payload,
+            'actionId': replyActionId,
+            'input': 'stara',
+            'at': old.millisecondsSinceEpoch,
+          }),
+        ],
+      });
+      expect(await android().launchResponses(), isEmpty);
+    });
+  });
+
   test(
     'Linux: start bez pytania wtyczki o uruchomienie z powiadomienia',
     () async {
@@ -200,6 +320,42 @@ void main() {
         platform: TargetPlatform.linux,
       );
       expect(await platform.launchResponses(), isEmpty);
+    },
+  );
+
+  test(
+    'Linux: treść bez znaczników, gdy demon je interpretuje (body-markup)',
+    () async {
+      const text =
+          'bob: 1 < 2 & <a href="https://zly.pl">kliknij</a> <img src="x">';
+      for (final markup in [true, false]) {
+        final plugin = _LinuxPlugin(markup: markup);
+        final platform = LocalNotificationsPlatform(
+          plugin: plugin,
+          platform: TargetPlatform.linux,
+        );
+        expect(await platform.initialize(NotificationTexts.polish), isTrue);
+        await platform.show(
+          const SystemNotification(
+            id: 1,
+            title: '#a & <b>',
+            body: text,
+            payload: _payload,
+          ),
+        );
+        expect(
+          plugin.bodies.single,
+          markup
+              ? 'bob: 1 &lt; 2 &amp; &lt;a href="https://zly.pl"&gt;kliknij&lt;/a&gt; '
+                    '&lt;img src="x"&gt;'
+              : text,
+        );
+        expect(
+          plugin.titles.single,
+          '#a & <b>',
+          reason: 'tytuł to zwykły tekst',
+        );
+      }
     },
   );
 

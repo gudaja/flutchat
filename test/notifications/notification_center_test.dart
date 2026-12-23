@@ -20,6 +20,7 @@ RoomEntry _room(
   RoomType type = RoomType.channel,
   bool alert = false,
   int unread = 0,
+  DateTime? lastSeen,
 }) => RoomEntry(
   subscription: Subscription(
     id: 's-$rid',
@@ -28,6 +29,7 @@ RoomEntry _room(
     name: rid,
     alert: alert,
     unread: unread,
+    lastSeen: lastSeen,
   ),
 );
 
@@ -36,12 +38,18 @@ NotificationReceived _event(
   String id = 'm1',
   String sender = 'alice',
   String text = 'alice: *cześć*',
+  String? threadId,
+  String? messageText = 'cześć',
+  RoomType? roomType = RoomType.channel,
 }) => NotificationReceived(
   rid: rid,
   title: '#$rid',
   text: text,
   messageId: id,
   sender: UserRef(id: sender, username: sender),
+  threadId: threadId,
+  roomType: roomType,
+  messageText: messageText,
 );
 
 final class _Harness {
@@ -50,14 +58,17 @@ final class _Harness {
     this.activity = AppActivity.hidden,
     NotificationOptions options = const NotificationOptions(),
     this._messages = const {},
+    String? ownUsername = 'ja',
+    DateTime Function()? clock,
   }) : platform = platform ?? FakeNotificationPlatform(),
        options = ValueNotifier(options),
        activityValue = ValueNotifier(activity) {
-    hub = NotificationHub(this.platform, log: logs.add);
+    hub = NotificationHub(this.platform, log: logs.add, clock: clock);
     center = NotificationCenter(
       hub: hub,
       accountKey: _account,
       ownUserId: _me,
+      ownUsername: ownUsername,
       events: events.stream,
       rooms: rooms.stream,
       preferences: preferences.stream,
@@ -66,6 +77,8 @@ final class _Harness {
           replies.add((rid, text, threadId)),
       lookupMessage: (id) async {
         lookups.add(id);
+        await lookupGate?.future;
+        if (failLookup) throw StateError('brak sieci');
         return _messages[id];
       },
       options: this.options,
@@ -82,6 +95,10 @@ final class _Harness {
   final ValueNotifier<NotificationOptions> options;
   final ValueNotifier<AppActivity> activityValue;
   final Map<String, Message> _messages;
+  bool failLookup = false;
+
+  /// Gdy ustawione, pobieranie wiadomości czeka na nie.
+  Completer<void>? lookupGate;
   late final NotificationHub hub;
   late final NotificationCenter center;
   final events = StreamController<RealtimeEvent>(sync: true);
@@ -235,17 +252,33 @@ void main() {
       },
     );
 
-    test('usługa znika w trakcie pracy: baner i dalej bez prób', () async {
-      final platform = FakeNotificationPlatform()..failNextShow = true;
-      final h = _Harness(platform: platform);
-      await h.init();
-      await h.send(_event('r1'));
-      await h.send(_event('r1', id: 'm2'));
-      expect(h.banners, hasLength(2));
-      expect(platform.shown, isEmpty);
-      expect(h.hub.systemAvailable, isFalse);
-      await h.close();
-    });
+    test(
+      'usługa znika w trakcie pracy: banery, a po przerwie znowu systemowe',
+      () async {
+        var now = DateTime.utc(2026, 1, 1, 12);
+        final platform = FakeNotificationPlatform()..failNextShow = true;
+        final h = _Harness(platform: platform, clock: () => now);
+        await h.init();
+        await h.send(_event('r1'));
+        await h.send(_event('r1', id: 'm2'));
+        expect(h.banners, hasLength(2));
+        expect(platform.shown, isEmpty);
+        expect(
+          h.hub.systemAvailable,
+          isFalse,
+          reason: 'bez prób przy każdej wiadomości',
+        );
+
+        // Demon wrócił (np. restart sesji powiadomień).
+        now = now.add(const Duration(minutes: 1));
+        expect(h.hub.systemAvailable, isTrue);
+        await h.send(_event('r2', id: 'm3'));
+        expect(platform.shown, hasLength(1));
+        expect(h.banners, hasLength(2));
+        expect(h.hub.permission.value, NotificationPermission.granted);
+        await h.close();
+      },
+    );
 
     test('brak zgody: baner', () async {
       final h = _Harness(
@@ -272,24 +305,35 @@ void main() {
       mentions: const [UserRef(id: _me)],
     );
 
-    test('odpowiedź w otwartym wątku aktywnego okna: nic', () async {
-      final h = _Harness(activity: AppActivity.active, messages: {'m1': reply});
-      await h.init();
-      h.center.setVisibleConversation(
-        const VisibleConversation('r1', threadId: 't1', timelineVisible: false),
-      );
-      await h.send(_event('r1'));
-      expect(h.banners, isEmpty);
-      expect(h.sound.played, isEmpty);
-      await h.close();
-    });
+    test(
+      'odpowiedź w otwartym wątku aktywnego okna: nic, bez pobierania',
+      () async {
+        final h = _Harness(
+          activity: AppActivity.active,
+          messages: {'m1': reply},
+        );
+        await h.init();
+        h.center.setVisibleConversation(
+          const VisibleConversation(
+            'r1',
+            threadId: 't1',
+            timelineVisible: false,
+          ),
+        );
+        await h.send(_event('r1', threadId: 't1'));
+        expect(h.banners, isEmpty);
+        expect(h.sound.played, isEmpty);
+        expect(h.lookups, isEmpty, reason: 'wątek jest w zdarzeniu');
+        await h.close();
+      },
+    );
 
     test(
       'odpowiedź w wątku: kliknięcie prowadzi do wątku i wiadomości',
       () async {
         final h = _Harness(messages: {'m1': reply});
         await h.init();
-        await h.send(_event('r1'));
+        await h.send(_event('r1', threadId: 't1', messageText: null));
         final target = NotificationPayload.decode(
           h.platform.shown.single.payload,
         )!;
@@ -300,13 +344,207 @@ void main() {
       },
     );
 
-    test('wiadomości nie da się pobrać: decyzja po samym pokoju', () async {
+    test('wzmianka w treści zdarzenia: bez pobierania wiadomości', () async {
+      final h = _Harness();
+      await h.init();
+      await h.send(_event('r1', messageText: '@ja zobacz'));
+      await h.send(_event('r1', id: 'm2', messageText: 'bez wzmianki @jan'));
+      await h.send(_event('r1', id: 'm3', messageText: 'do @all.'));
+      expect(h.platform.shown, hasLength(3));
+      expect(h.attention, 1, reason: '`@all.` to inna nazwa, jak na serwerze');
+      expect(h.lookups, isEmpty);
+      await h.close();
+    });
+
+    test('zwykła wiadomość w otwartym pokoju: bez pobierania', () async {
       final h = _Harness(activity: AppActivity.active);
       await h.init();
       h.center.setVisibleConversation(const VisibleConversation('r1'));
-      await h.send(_event('r1'));
-      expect(h.lookups, ['m1']);
+      await h.send(_event('r1', messageText: 'hej'));
+      expect(h.lookups, isEmpty);
       expect(h.banners, isEmpty);
+      await h.close();
+    });
+
+    test(
+      'odpowiedź w wątku przy widocznej osi: `tshow` z pobranej wiadomości',
+      () async {
+        final shown = Message(
+          id: 'm1',
+          rid: 'r1',
+          text: 'też na kanale',
+          ts: DateTime.utc(2026),
+          author: const UserRef(id: 'alice'),
+          threadId: 't1',
+          showInChannel: true,
+        );
+        final h = _Harness(
+          activity: AppActivity.active,
+          messages: {'m1': shown},
+        );
+        await h.init();
+        h.center.setVisibleConversation(const VisibleConversation('r1'));
+        await h.send(_event('r1', threadId: 't1', messageText: 'też'));
+        expect(h.lookups, ['m1']);
+        expect(h.banners, isEmpty, reason: 'widać ją na osi');
+
+        h.center.setVisibleConversation(const VisibleConversation('r2'));
+        await h.send(_event('r1', id: 'm2', threadId: 't1'));
+        expect(h.lookups, [
+          'm1',
+        ], reason: 'w innym pokoju `tshow` nic nie zmienia');
+        await h.close();
+      },
+    );
+
+    test('wiadomości nie da się pobrać: odpowiedź w wątku to baner', () async {
+      final h = _Harness(activity: AppActivity.active)..failLookup = true;
+      await h.init();
+      h.center.setVisibleConversation(const VisibleConversation('r1'));
+      await h.send(_event('r1', threadId: 't1'));
+      expect(h.lookups, ['m1']);
+      expect(h.banners.single.target.threadId, 't1');
+      await h.close();
+    });
+
+    test(
+      'pokoju nie ma na liście: rozmowa bezpośrednia z typu w zdarzeniu',
+      () async {
+        final h = _Harness();
+        await h.init();
+        await h.send(
+          _event('d1', roomType: RoomType.direct, messageText: 'hej'),
+        );
+        expect(h.platform.shown, hasLength(1));
+        expect(h.attention, 1);
+        await h.close();
+      },
+    );
+  });
+
+  group('przeczytane na innym urządzeniu w trakcie', () {
+    final t0 = DateTime.utc(2026, 1, 1, 10);
+    final t1 = DateTime.utc(2026, 1, 1, 10, 5);
+
+    test('pokazywania: powiadomienie znika, gdy usługa skończy', () async {
+      final h = _Harness();
+      await h.init();
+      h.rooms.add([_room('r1', alert: true, lastSeen: t0)]);
+      final gate = h.platform.showGate = Completer<void>();
+      h.events.add(_event('r1'));
+      await pumpEventQueue();
+      h.rooms.add([_room('r1', lastSeen: t1)]);
+      gate.complete();
+      await h.center.idle;
+      await pumpEventQueue();
+      expect(h.platform.shown, hasLength(1));
+      expect(h.platform.visible, isEmpty);
+      await h.close();
+    });
+
+    test('pobierania wiadomości: bez powiadomienia', () async {
+      final h = _Harness(
+        messages: {
+          'm1': Message(
+            id: 'm1',
+            rid: 'r1',
+            ts: DateTime.utc(2026),
+            author: const UserRef(id: 'alice'),
+          ),
+        },
+      );
+      await h.init();
+      h.rooms.add([_room('r1', alert: true, lastSeen: t0)]);
+      final gate = h.lookupGate = Completer<void>();
+      h.events.add(_event('r1', messageText: null));
+      await pumpEventQueue();
+      expect(h.lookups, ['m1']);
+      h.rooms.add([_room('r1', alert: true, lastSeen: t1)]);
+      gate.complete();
+      await h.center.idle;
+      await pumpEventQueue();
+      expect(h.platform.shown, isEmpty);
+      expect(h.banners, isEmpty);
+      await h.close();
+    });
+
+    test('zanim pokój stał się nieprzeczytany na liście', () async {
+      // Zdarzenie przyszło przed zmianą subskrypcji; potem od razu „przeczytane”
+      // z nowszym `ls` (bez przejścia przez „nieprzeczytane”).
+      final h = _Harness();
+      await h.init();
+      h.rooms.add([_room('r1', lastSeen: t0)]);
+      await h.send(_event('r1'));
+      expect(h.platform.visible, hasLength(1));
+      h.rooms.add([_room('r1', lastSeen: t1)]);
+      expect(h.platform.visible, isEmpty);
+      await h.close();
+    });
+  });
+
+  group('zamknięcie konta w trakcie pokazywania', () {
+    test('wylogowanie: powiadomienie konta nie zostaje', () async {
+      final h = _Harness();
+      await h.init();
+      final gate = h.platform.showGate = Completer<void>();
+      h.events.add(_event('r1'));
+      await pumpEventQueue();
+      final closing = h.center.close(clearNotifications: true);
+      gate.complete();
+      await closing;
+      await pumpEventQueue();
+      expect(h.platform.shown, hasLength(1));
+      expect(h.platform.visible, isEmpty);
+      await h.hub.close();
+    });
+
+    test('zwykłe zamknięcie: powiadomienie zostaje do kliknięcia', () async {
+      final h = _Harness();
+      await h.init();
+      final gate = h.platform.showGate = Completer<void>();
+      h.events.add(_event('r1'));
+      await pumpEventQueue();
+      final closing = h.center.close();
+      gate.complete();
+      await closing;
+      await pumpEventQueue();
+      expect(h.platform.visible, hasLength(1));
+      await h.hub.close();
+    });
+  });
+
+  group('wiadomość usunięta', () {
+    test('przed pokazaniem: bez powiadomienia z jej treścią', () async {
+      // Bez nazwy użytkownika wzmianka jest nieznana, więc centrum pyta o wiadomość,
+      // a serwer odpowiada, że jej nie ma.
+      final h = _Harness();
+      await h.init();
+      await h.send(_event('r1', messageText: null));
+      expect(h.lookups, ['m1']);
+      expect(h.platform.shown, isEmpty);
+      expect(h.banners, isEmpty);
+      await h.close();
+    });
+
+    test('po pokazaniu: powiadomienie z jej treścią znika', () async {
+      final h = _Harness();
+      await h.init();
+      h.rooms.add([_room('r1', alert: true)]);
+      await h.send(_event('r1', messageText: 'ups'));
+      expect(h.platform.visible, hasLength(1));
+      await h.send(const MessageDeleted('r1', 'inna'));
+      expect(h.platform.visible, hasLength(1));
+      await h.send(const MessageDeleted('r1', 'm1'));
+      expect(h.platform.visible, isEmpty);
+      await h.close();
+    });
+
+    test('po pokazaniu: usunięcie zbiorcze', () async {
+      final h = _Harness();
+      await h.init();
+      await h.send(_event('r1', messageText: 'ups'));
+      await h.send(const MessagesDeleted('r1', ids: ['m0', 'm1']));
+      expect(h.platform.visible, isEmpty);
       await h.close();
     });
   });
@@ -424,7 +662,7 @@ void main() {
         },
       );
       await h.init();
-      await h.send(_event('r1'));
+      await h.send(_event('r1', threadId: 't1'));
       h.platform.reply(h.platform.shown.single, '  jasne  ');
       await pumpEventQueue();
       expect(h.replies, [('r1', 'jasne', 't1')]);
@@ -497,6 +735,25 @@ void main() {
       await pumpEventQueue();
       expect(opened.single.rid, 'r1');
       await h.close();
+    });
+  });
+
+  group('zamknięcie huba', () {
+    test('w trakcie startu platformy: bez błędu po zamknięciu', () async {
+      final platform = FakeNotificationPlatform()
+        ..permissionGate = Completer<void>();
+      final hub = NotificationHub(platform, log: (_) {});
+      final starting = hub.initialize();
+      await pumpEventQueue();
+      await hub.close();
+      platform.permissionGate!.complete();
+      await expectLater(starting, completes);
+      expect(
+        await hub.show(
+          const SystemNotification(id: 1, title: 't', body: 'b', payload: '{}'),
+        ),
+        isFalse,
+      );
     });
   });
 

@@ -156,7 +156,11 @@ NotificationDecision decideNotification(NotificationContext c) {
   }
 
   final (sound, volume) = c.options.sound
-      ? notificationSound(subscription, c.preferences)
+      ? notificationSound(
+          subscription,
+          c.preferences,
+          serverRoomSound: n.audioNotificationValue,
+        )
       : (null, 0.0);
 
   final focused =
@@ -164,7 +168,7 @@ NotificationDecision decideNotification(NotificationContext c) {
       (c.visible?.shows(
             n.rid,
             threadId: n.threadId,
-            showInChannel: n.showInChannel,
+            showInChannel: n.showInChannel ?? false,
           ) ??
           false);
   if (focused) {
@@ -188,7 +192,7 @@ NotificationDecision decideNotification(NotificationContext c) {
   };
   final important =
       n.mentionsMe == true ||
-      (c.room?.type ?? RoomType.unknown) == RoomType.direct;
+      (n.roomType ?? c.room?.type ?? RoomType.unknown) == RoomType.direct;
   return NotificationDecision._(
     presentation: presentation,
     sound: sound,
@@ -211,13 +215,19 @@ NotificationLevel desktopLevel(
 
 /// Dźwięk i głośność jak w `useNewMessageNotification`: dźwięk pokoju (`none` wycisza), inaczej
 /// `newMessageNotification` z preferencji, inaczej [defaultNotificationSound].
+///
+/// Dźwięk pokoju bierzemy z listy pokoi, a gdy pokoju na niej jeszcze nie ma, z powiadomienia
+/// ([serverRoomSound]; klient web zawsze używa tego z powiadomienia).
 (String?, double) notificationSound(
   Subscription? subscription,
-  UserPreferences preferences,
-) {
+  UserPreferences preferences, {
+  String? serverRoomSound,
+}) {
   final volume =
       preferences.notificationsVolume * preferences.masterVolume / 10000;
-  final room = subscription?.audioNotificationValue;
+  final room = subscription == null
+      ? serverRoomSound
+      : subscription.audioNotificationValue;
   if (room == 'none') return (null, volume);
   if (room != null && room.isNotEmpty && room != 'default' && room != '0') {
     return (room, volume);
