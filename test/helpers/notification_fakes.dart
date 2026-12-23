@@ -26,6 +26,9 @@ class FakeNotificationPlatform implements NotificationPlatform {
   /// Gdy ustawione, [show] czeka na nie (powolna usługa, np. D-Bus).
   Completer<void>? showGate;
 
+  /// Gdy ustawione, [checkPermission] czeka na nie.
+  Completer<void>? permissionGate;
+
   @override
   final NotificationCapabilities capabilities;
 
@@ -60,7 +63,10 @@ class FakeNotificationPlatform implements NotificationPlatform {
   }
 
   @override
-  Future<NotificationPermission> checkPermission() async => permission;
+  Future<NotificationPermission> checkPermission() async {
+    await permissionGate?.future;
+    return permission;
+  }
 
   @override
   Future<NotificationPermission> requestPermission() async {

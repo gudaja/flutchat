@@ -77,14 +77,18 @@ class NotificationHub {
       return;
     }
     _responses = _platform.responses.listen(_route, onError: (Object _) {});
-    permission.value = await _guard(
+    final granted = await _guard(
       _platform.checkPermission,
       NotificationPermission.unavailable,
     );
+    // Zamknięty w czasie startu platformy (np. koniec aplikacji): bez dalszych zmian.
+    if (_closed) return;
+    permission.value = granted;
     final launch = await _guard(
       _platform.launchResponses,
       const <NotificationResponse>[],
     );
+    if (_closed) return;
     launch.forEach(_route);
   }
 
@@ -101,10 +105,12 @@ class NotificationHub {
     if (capabilities.permissionNeedsUserGesture && !userInitiated) {
       return permission.value;
     }
-    return permission.value = await _guard(
+    final result = await _guard(
       _platform.requestPermission,
       NotificationPermission.unavailable,
     );
+    if (!_closed) permission.value = result;
+    return result;
   }
 
   /// Zapytanie o zgodę po zalogowaniu tam, gdzie system tego wymaga (Android 13+, iOS,
@@ -142,7 +148,7 @@ class NotificationHub {
   /// Fałsz, gdy nie udało się pokazać: usługa przestała działać albo nie ma zgody.
   Future<bool> show(SystemNotification notification) async {
     await initialize();
-    if (!systemAvailable) return false;
+    if (_closed || !systemAvailable) return false;
     try {
       await _platform.show(notification);
       _retryAt = null;
@@ -193,6 +199,7 @@ class NotificationHub {
   }
 
   Future<void> close() async {
+    if (_closed) return;
     _closed = true;
     await _responses?.cancel();
     _handlers.clear();

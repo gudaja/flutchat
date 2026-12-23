@@ -738,6 +738,25 @@ void main() {
     });
   });
 
+  group('zamknięcie huba', () {
+    test('w trakcie startu platformy: bez błędu po zamknięciu', () async {
+      final platform = FakeNotificationPlatform()
+        ..permissionGate = Completer<void>();
+      final hub = NotificationHub(platform, log: (_) {});
+      final starting = hub.initialize();
+      await pumpEventQueue();
+      await hub.close();
+      platform.permissionGate!.complete();
+      await expectLater(starting, completes);
+      expect(
+        await hub.show(
+          const SystemNotification(id: 1, title: 't', body: 'b', payload: '{}'),
+        ),
+        isFalse,
+      );
+    });
+  });
+
   group('zgoda', () {
     test('przeglądarka: bez działania użytkownika nie pyta', () async {
       final platform = FakeNotificationPlatform(
