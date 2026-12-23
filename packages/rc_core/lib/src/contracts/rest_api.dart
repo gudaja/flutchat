@@ -296,10 +296,9 @@ abstract interface class RcRestApi {
   });
 
   /// Dyskusje pokoju [rid] (`rooms.getDiscussions`), także te, do których nie należę.
-  /// [text] szuka w nazwie.
+  /// Bez szukania: serwer 9.1 pomija parametr `text`.
   Future<DiscussionPage> discussions(
     String rid, {
-    String? text,
     int count = 25,
     int offset = 0,
   });

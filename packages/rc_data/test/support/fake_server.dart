@@ -953,7 +953,6 @@ class FakeServer implements RcRestApi {
   @override
   Future<DiscussionPage> discussions(
     String rid, {
-    String? text,
     int count = 25,
     int offset = 0,
   }) => _call('discussions', rid, () {

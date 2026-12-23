@@ -323,7 +323,6 @@ void main() {
       when(
         () => deps.api.discussions(
           'r1',
-          text: any(named: 'text'),
           count: any(named: 'count'),
           offset: any(named: 'offset'),
         ),
@@ -336,6 +335,17 @@ void main() {
       await tester.tap(inBar(find.text('Dyskusja o planie')));
       await tester.pump();
       expect(location().path, '/pokoj/d1');
+    });
+
+    testWidgets('szukanie po nazwie', (tester) async {
+      await pump(tester, RoomPanelIds.discussions);
+      await tester.enterText(inBar(find.byType(TextField)), 'plan');
+      await tester.pump();
+      expect(inBar(find.text('Dyskusja o planie')), findsOneWidget);
+      await tester.enterText(inBar(find.byType(TextField)), 'budżet');
+      await tester.pump();
+      expect(inBar(find.text('Dyskusja o planie')), findsNothing);
+      expect(inBar(find.text('Brak wyników.')), findsOneWidget);
     });
 
     testWidgets('„Nowa dyskusja” otwiera okno z pokojem nadrzędnym', (

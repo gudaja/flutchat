@@ -767,13 +767,11 @@ class DioRestApi implements RcRestApi, RcCommandsApi, RcUiKitApi {
   @override
   Future<DiscussionPage> discussions(
     String rid, {
-    String? text,
     int count = 25,
     int offset = 0,
   }) async {
     final json = await _get('rooms.getDiscussions', {
       'roomId': rid,
-      if (text != null && text.trim().isNotEmpty) 'text': text.trim(),
       ..._page(count, offset),
     });
     return _parse('rooms.getDiscussions', () {

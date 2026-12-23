@@ -546,12 +546,11 @@ class CountingRest implements RcRestApi {
   @override
   Future<DiscussionPage> discussions(
     String rid, {
-    String? text,
     int count = 25,
     int offset = 0,
   }) => _count(
     'discussions',
-    () => _inner.discussions(rid, text: text, count: count, offset: offset),
+    () => _inner.discussions(rid, count: count, offset: offset),
   );
 
   // --- Pokoje, członkowie i preferencje (zadanie f4-pokoje) ---

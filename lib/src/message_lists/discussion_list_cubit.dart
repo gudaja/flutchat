@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutchat/src/app/failures.dart';
 import 'package:flutchat/src/message_lists/message_list_cubit.dart';
 import 'package:flutter/foundation.dart';
@@ -30,6 +28,19 @@ final class DiscussionListState {
 
   bool get hasMore =>
       status == MessageListStatus.ready && discussions.length < total;
+
+  /// Pobrane dyskusje z [text] w nazwie (bez względu na wielkość liter).
+  List<Room> get shown {
+    final query = text.trim().toLowerCase();
+    if (query.isEmpty) return discussions;
+    return [
+      for (final d in discussions)
+        if ('${d.friendlyName ?? ''} ${d.name ?? ''}'.toLowerCase().contains(
+          query,
+        ))
+          d,
+    ];
+  }
 
   DiscussionListState copyWith({
     MessageListStatus? status,
@@ -68,32 +79,24 @@ final class DiscussionListState {
   );
 }
 
-/// Dyskusje pokoju stronami (`rooms.getDiscussions`), z szukaniem po nazwie po [searchDelay].
-/// Odpowiedzi na nieaktualny tekst są odrzucane.
+/// Dyskusje pokoju stronami (`rooms.getDiscussions`). Szukanie filtruje pobrane, bo serwer
+/// pomija parametr `text`; lista doczytuje kolejne strony, gdy wyników jest mało.
 class DiscussionListCubit extends Cubit<DiscussionListState> {
   DiscussionListCubit({
     required this._rest,
     required this.rid,
     this.pageSize = 25,
-    this.searchDelay = const Duration(milliseconds: 300),
   }) : super(const DiscussionListState());
 
   final String rid;
   final int pageSize;
-  final Duration searchDelay;
   final RcRestApi _rest;
   int _generation = 0;
-  Timer? _debounce;
 
-  Future<DiscussionPage> _fetch(int offset) => _rest.discussions(
-    rid,
-    text: state.text.trim().isEmpty ? null : state.text.trim(),
-    count: pageSize,
-    offset: offset,
-  );
+  Future<DiscussionPage> _fetch(int offset) =>
+      _rest.discussions(rid, count: pageSize, offset: offset);
 
   Future<void> refresh() async {
-    _debounce?.cancel();
     final generation = ++_generation;
     emit(
       state.copyWith(
@@ -124,9 +127,7 @@ class DiscussionListCubit extends Cubit<DiscussionListState> {
   }
 
   Future<void> loadMore() async {
-    if (!state.hasMore || state.loadingMore || (_debounce?.isActive ?? false)) {
-      return;
-    }
+    if (!state.hasMore || state.loadingMore) return;
     final generation = _generation;
     emit(state.copyWith(loadingMore: true, failure: () => null));
     try {
@@ -158,17 +159,5 @@ class DiscussionListCubit extends Cubit<DiscussionListState> {
     }
   }
 
-  void search(String text) {
-    if (text == state.text) return;
-    emit(state.copyWith(text: text));
-    _debounce?.cancel();
-    _generation++;
-    _debounce = Timer(searchDelay, () => unawaited(refresh()));
-  }
-
-  @override
-  Future<void> close() {
-    _debounce?.cancel();
-    return super.close();
-  }
+  void search(String text) => emit(state.copyWith(text: text));
 }

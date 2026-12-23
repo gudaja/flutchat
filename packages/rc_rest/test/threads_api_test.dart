@@ -370,7 +370,7 @@ void main() {
       });
     });
 
-    test('lista dyskusji pokoju z tekstem i stroną', () async {
+    test('lista dyskusji pokoju stronami', () async {
       serve(
         (_) => FakeResponse.json({
           'discussions': [
@@ -382,17 +382,11 @@ void main() {
           'success': true,
         }),
       );
-      final page = await api.discussions(
-        'R1',
-        text: ' pier ',
-        count: 10,
-        offset: 5,
-      );
+      final page = await api.discussions('R1', count: 10, offset: 5);
       final request = only('rooms.getDiscussions');
       expect(request.method, 'GET');
       expect(request.uri.queryParameters, {
         'roomId': 'R1',
-        'text': 'pier',
         'count': '10',
         'offset': '5',
       });

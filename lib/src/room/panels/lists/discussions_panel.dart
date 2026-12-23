@@ -103,16 +103,21 @@ class _DiscussionsPanelState extends State<DiscussionsPanel> {
                   ].join(' '),
                   onRetry: _list.refresh,
                 ),
-                MessageListStatus.ready when state.discussions.isEmpty =>
-                  PanelNotice(text: l10n.messageListEmptyDiscussions),
+                MessageListStatus.ready
+                    when state.shown.isEmpty && !state.hasMore =>
+                  PanelNotice(
+                    text: state.discussions.isEmpty
+                        ? l10n.messageListEmptyDiscussions
+                        : l10n.messageListEmptySearch,
+                  ),
                 MessageListStatus.ready => PagedList(
-                  itemCount: state.discussions.length,
+                  itemCount: state.shown.length,
                   hasMore: state.hasMore,
                   loadingMore: state.loadingMore,
                   failure: state.failure,
                   onLoadMore: _list.loadMore,
                   itemBuilder: (context, i) {
-                    final discussion = state.discussions[i];
+                    final discussion = state.shown[i];
                     return DiscussionRow(
                       key: ValueKey(discussion.id),
                       discussion: discussion,

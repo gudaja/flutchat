@@ -156,7 +156,6 @@ List<(Size, RoomPageDeps, String)> _screens() {
   when(
     () => discussions.api.discussions(
       'r1',
-      text: any(named: 'text'),
       count: any(named: 'count'),
       offset: any(named: 'offset'),
     ),

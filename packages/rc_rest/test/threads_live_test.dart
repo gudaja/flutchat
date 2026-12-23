@@ -270,8 +270,6 @@ void main() {
         fromMessage.id,
       });
       expect(listed.total, 2);
-      final found = await alice!.discussions(rid!, text: 'z pokoju');
-      expect(found.discussions.map((d) => d.id), [fromRoom.id]);
     });
   });
 }

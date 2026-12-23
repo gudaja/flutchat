@@ -17,12 +17,7 @@ void main() {
   ];
 
   DiscussionListCubit cubit() {
-    final created = DiscussionListCubit(
-      rest: rest,
-      rid: 'r1',
-      pageSize: 2,
-      searchDelay: const Duration(milliseconds: 10),
-    );
+    final created = DiscussionListCubit(rest: rest, rid: 'r1', pageSize: 2);
     addTearDown(created.close);
     return created;
   }
@@ -41,19 +36,33 @@ void main() {
     expect(list.state.hasMore, isFalse);
   });
 
-  test('szukanie po chwili, z tekstem bez spacji na brzegach', () async {
-    when(() => rest.discussions('r1', count: 2))
-        .thenAnswer((_) async => (discussions: rooms(0, 2), total: 2));
-    when(() => rest.discussions('r1', text: 'plan', count: 2))
-        .thenAnswer((_) async => (discussions: rooms(5, 1), total: 1));
+  test('szukanie filtruje pobrane po nazwie, bez pytania serwera', () async {
+    when(() => rest.discussions('r1', count: 2)).thenAnswer(
+      (_) async => (
+        discussions: [
+          const Room(
+            id: 'd1',
+            type: RoomType.privateGroup,
+            name: 'x1',
+            friendlyName: 'Plan wydania',
+          ),
+          const Room(
+            id: 'd2',
+            type: RoomType.privateGroup,
+            name: 'x2',
+            friendlyName: 'Notatki',
+          ),
+        ],
+        total: 2,
+      ),
+    );
     final list = cubit();
     await list.refresh();
-    list
-      ..search('pl')
-      ..search(' plan ');
-    await Future<void>.delayed(const Duration(milliseconds: 30));
-    expect(list.state.discussions.map((d) => d.id), ['d5']);
-    verifyNever(() => rest.discussions('r1', text: 'pl', count: 2));
+    list.search(' PLAN ');
+    expect(list.state.shown.map((d) => d.id), ['d1']);
+    list.search('');
+    expect(list.state.shown.map((d) => d.id), ['d1', 'd2']);
+    verify(() => rest.discussions('r1', count: 2)).called(1);
   });
 
   test('błąd: stan z błędem, ponowienie', () async {

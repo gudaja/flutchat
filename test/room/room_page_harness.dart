@@ -141,7 +141,6 @@ final class RoomPageDeps {
     when(
       () => api.discussions(
         any(),
-        text: any(named: 'text'),
         count: any(named: 'count'),
         offset: any(named: 'offset'),
       ),
