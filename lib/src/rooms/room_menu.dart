@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutchat/src/app/failures.dart';
 import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/permissions/live_menu.dart';
 import 'package:flutchat/src/permissions/room_admin_rules.dart';
 import 'package:flutchat/src/permissions/room_rules.dart';
 import 'package:flutchat/src/room_info/panel_parts.dart';
@@ -64,31 +65,27 @@ Future<void> showRoomMenu(
 }) async {
   final l10n = context.l10n;
   final subscription = entry.subscription;
-  final rules = RoomAdminRules(
-    me: account.session.me,
-    entry: entry,
-    permissions: account.permissions.state,
-    settings: RoomAdminSettings.from(settings),
-  );
-  final actions = roomMenuActions(rules);
-  final apps = roomAppActions(
-    account,
-    RoomRules(
-      me: account.session.me,
-      entry: entry,
-      permissions: account.permissions.state,
-    ),
-    AppActionContext.roomSideBarAction,
-  );
-  if (actions.isEmpty && apps.isEmpty) return;
   final unread = roomMenuIsUnread(subscription);
   final favorite = subscription.favorite;
-  final choice = await showRcMenu<Object>(
-    context: context,
-    semanticLabel: l10n.roomMenuOptions(title),
-    anchorRect: anchor,
-    pointerKind: kind,
-    sections: [
+  // Liczone od nowa przy zmianie uprawnień i przycisków aplikacji, także w otwartym menu:
+  // uprawnienia i przyciski pobierają się przy pierwszym użyciu konta, więc pierwsze menu
+  // po zalogowaniu dostaje je chwilę po otwarciu.
+  List<RcMenuSection<Object>> build() {
+    final permissions = account.permissions.state;
+    final actions = roomMenuActions(
+      RoomAdminRules(
+        me: account.session.me,
+        entry: entry,
+        permissions: permissions,
+        settings: RoomAdminSettings.from(settings),
+      ),
+    );
+    final apps = roomAppActions(
+      account,
+      RoomRules(me: account.session.me, entry: entry, permissions: permissions),
+      AppActionContext.roomSideBarAction,
+    );
+    return [
       if (actions.isNotEmpty)
         RcMenuSection(
           items: [
@@ -122,8 +119,27 @@ Future<void> showRoomMenu(
           ],
         ),
       if (apps.isNotEmpty) appActionsSection(l10n, account, apps),
-    ],
-  );
+    ];
+  }
+
+  final live = LiveMenuSections<Object>(build, [
+    account.permissions.stream,
+    if (account.appActions case final apps?) apps.stream,
+  ]);
+  final Object? choice;
+  try {
+    if (live.value.isEmpty) return;
+    choice = await showRcMenu<Object>(
+      context: context,
+      semanticLabel: l10n.roomMenuOptions(title),
+      anchorRect: anchor,
+      pointerKind: kind,
+      sections: live.value,
+      live: live,
+    );
+  } finally {
+    live.dispose();
+  }
   if (choice == null || !context.mounted) return;
   final rooms = account.data.rooms;
   final rid = entry.rid;

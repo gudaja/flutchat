@@ -271,6 +271,17 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
     });
 
+    testWidgets('otwarte menu dostaje uprawnienia, które przyszły po '
+        'otwarciu', (tester) async {
+      await pump(tester);
+      await openMenu(tester, testRoom('r7', 'inny'));
+      expect(find.text('Ukryj'), findsOneWidget);
+      expect(find.text('Opuść pokój'), findsNothing);
+      deps.realtime.emit(const PermissionChanged('leave-c', {'user'}));
+      await tester.pumpAndSettle();
+      expect(find.text('Opuść pokój'), findsOneWidget);
+    });
+
     testWidgets('warunki przycisku sprawdzane dla pokoju z listy', (
       tester,
     ) async {
