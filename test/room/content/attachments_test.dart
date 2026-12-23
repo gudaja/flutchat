@@ -149,12 +149,17 @@ void main() {
       expect(tester.getSize(box), const Size(64, 48));
 
       h.media.serve(url, FakeMedia(tinyPng));
+      // Nieudany obraz znika z pamięci obrazów, więc `loadImages` też go pobiera:
+      // liczą się żądania od dotknięcia.
+      int requests() => h.media.requests.where((u) => u == url).length;
+      final before = requests();
       await tester.tap(find.text('Wczytaj ponownie'));
       await tester.pump();
+      expect(requests(), before + 1);
       await loadImages(tester);
 
       expect(find.text('Nie udało się wczytać obrazu.'), findsNothing);
-      expect(h.media.requests.where((u) => u == url), hasLength(2));
+      expect(requests(), before + 1);
       expect(tester.getSize(box), const Size(64, 48));
     });
 
