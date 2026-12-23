@@ -73,12 +73,16 @@ final class MessageLinks {
     RoomType.unknown => 'channel',
   };
 
-  /// Link do [message] w pokoju [room]. Rozmowa bezpośrednia i pokój bez nazwy: `rid`.
+  /// Link do [message] w pokoju [room]. Rozmowa bezpośrednia, omnichannel (`/live/` jest po
+  /// id, a nazwa to imię gościa) i pokój bez nazwy: `rid`.
   ///
   /// Nawiasy w nazwie są kodowane (`%28`, `%29`): `Uri` ich nie koduje, a nawias zamykający
   /// kończyłby link w cytacie `[ ](…)`. Serwer bierze z linku tylko host i `msg`.
   String permalink(Room room, Message message) {
-    final name = room.type == RoomType.direct || (room.name ?? '').isEmpty
+    final name =
+        room.type == RoomType.direct ||
+            room.type == RoomType.omnichannel ||
+            (room.name ?? '').isEmpty
         ? room.id
         : room.name!;
     final segments = [

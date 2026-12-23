@@ -30,13 +30,21 @@ void main() {
       );
     });
 
-    test('rozmowa bezpośrednia i pokój bez nazwy: rid', () {
+    test('rozmowa bezpośrednia, omnichannel i pokój bez nazwy: rid', () {
       expect(
         links.permalink(
           const Room(id: 'ab', type: RoomType.direct, name: 'bob'),
           msg,
         ),
         'https://chat.example.com/direct/ab?msg=m1',
+      );
+      // Nazwa pokoju omnichannel to imię gościa; ścieżka `/live/` jest po id.
+      expect(
+        links.permalink(
+          const Room(id: 'lc1', type: RoomType.omnichannel, name: 'Jan Nowak'),
+          msg,
+        ),
+        'https://chat.example.com/live/lc1?msg=m1',
       );
       expect(
         links.permalink(const Room(id: 'r3', type: RoomType.channel), msg),
