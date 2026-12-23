@@ -3630,16 +3630,6 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String linkOtherServer(String host, String current) {
-    return 'Link prowadzi do serwera $host, a bieżące konto jest na $current. Aplikacja obsługuje jedno konto naraz: wyloguj się i zaloguj na $host, aby go otworzyć.';
-  }
-
-  @override
-  String linkLoginWhileSignedIn(String host) {
-    return 'Link logowania na $host pominięty, bo konto jest już otwarte. Najpierw się wyloguj.';
-  }
-
-  @override
   String get linkRoomNotFound =>
       'Nie należysz do tego pokoju albo on nie istnieje.';
 
@@ -4381,4 +4371,79 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get logoutAnyway => 'Wyloguj mimo to';
+
+  @override
+  String get accountsBackToAccounts => 'Wróć do kont';
+
+  @override
+  String get accountsAdd => 'Dodaj konto';
+
+  @override
+  String accountsMentions(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count wzmianki',
+      many: '$count wzmianek',
+      few: '$count wzmianki',
+      one: '1 wzmianka',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get accountsUnread => 'nieprzeczytane';
+
+  @override
+  String get accountsMuted => 'powiadomienia wyciszone';
+
+  @override
+  String get accountsOffline => 'brak połączenia';
+
+  @override
+  String get accountsExpired => 'sesja wygasła';
+
+  @override
+  String get accountsOpening => 'otwiera się';
+
+  @override
+  String accountsSwitch(String server) {
+    return 'Przełącz konto, teraz $server';
+  }
+
+  @override
+  String accountsMenuTitle(String server) {
+    return 'Konto $server';
+  }
+
+  @override
+  String get accountsMute => 'Wycisz powiadomienia';
+
+  @override
+  String get accountsUnmute => 'Włącz powiadomienia';
+
+  @override
+  String get accountsTheme => 'Motyw tego serwera';
+
+  @override
+  String get accountsThemeGlobal => 'Jak globalnie';
+
+  @override
+  String get accountsMoveUp => 'Przesuń wyżej';
+
+  @override
+  String get accountsMoveDown => 'Przesuń niżej';
+
+  @override
+  String get accountsLogout => 'Wyloguj z tego serwera';
+
+  @override
+  String accountsExpiredNotice(String server) {
+    return 'Sesja na $server wygasła. Wybierz to konto na liście, aby zalogować się ponownie.';
+  }
+
+  @override
+  String linkAddAccount(String host) {
+    return 'Zaloguj się na $host, aby otworzyć link. Konto dojdzie do listy kont, a obecne zostaną.';
+  }
 }

@@ -284,10 +284,11 @@ void main() {
       expect(location(), Routes.room('r1'));
     });
 
-    testWidgets('inny serwer niż konto: jasny komunikat zamiast ciszy', (
+    testWidgets('inny serwer niż konto: dodanie konta obok obecnego (KS-06)', (
       tester,
     ) async {
       await pump(tester, store: signedIn());
+      final first = session.state.account;
       await open(
         tester,
         'rocketchat://room?host=obcy.example.org:8443&path=channel/general',
@@ -299,13 +300,44 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         find.textContaining(
-          'Link prowadzi do serwera obcy.example.org:8443, a bieżące konto jest na '
-          'chat.example.com.',
+          'Zaloguj się na obcy.example.org:8443, aby otworzyć link. Konto dojdzie '
+          'do listy kont',
         ),
         findsOneWidget,
       );
+      expect(session.state.adding, isTrue);
+      expect(session.state.account, same(first), reason: 'obecne zostaje');
+      expect(location(), Routes.login);
+      expect(hub.queue.state.requests.single.step, LinkStep.waitingForLogin);
+
+      await session.signIn(
+        testSession(
+          userId: 'u2',
+          baseUrl: Uri.parse('https://obcy.example.org:8443'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(session.state.accounts, hasLength(2));
+      expect(location(), Routes.room('r1'));
       expect(hub.queue.state.requests, isEmpty);
-      expect(location(), Routes.rooms);
+    });
+
+    testWidgets('serwer jednego z kont: pokój na tym koncie (KS-06)', (
+      tester,
+    ) async {
+      final other = testSession(
+        userId: 'u2',
+        baseUrl: Uri.parse('https://drugi.example.org'),
+      );
+      await pump(tester, store: MemorySessionStore([testSession(), other]));
+      session.activate(testSession().accountKey);
+      await open(
+        tester,
+        'rocketchat://room?host=drugi.example.org&path=channel/general',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Otworzyć link z innego serwera?'), findsNothing);
+      expect(location(), Routes.room('r1'));
     });
   });
 
@@ -453,20 +485,18 @@ void main() {
       },
     );
 
-    testWidgets('z otwartym kontem: pominięty z komunikatem', (tester) async {
+    testWidgets('z otwartym kontem: logowanie dodaje konto (KS-06)', (
+      tester,
+    ) async {
       await pump(tester, store: signedIn());
       await open(tester, link);
       expect(find.text('Ten serwer jest już w aplikacji.'), findsOneWidget);
       await tester.tap(button('Zaloguj'));
       await tester.pumpAndSettle();
-      expect(
-        find.text(
-          'Link logowania na chat.example.com pominięty, bo konto jest już '
-          'otwarte. Najpierw się wyloguj.',
-        ),
-        findsOneWidget,
-      );
-      expect(hub.pendingLogin.value, isNull);
+      expect(session.state.adding, isTrue);
+      expect(session.state.account, isNotNull, reason: 'obecne konto zostaje');
+      expect(hub.pendingLogin.value, isNotNull);
+      expect(location(), Routes.login);
     });
   });
 

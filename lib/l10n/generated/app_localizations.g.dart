@@ -6023,18 +6023,6 @@ abstract class AppLocalizations {
   /// **'Zaloguj się na {host}, aby otworzyć link.'**
   String linkWaitingForLogin(String host);
 
-  /// No description provided for @linkOtherServer.
-  ///
-  /// In pl, this message translates to:
-  /// **'Link prowadzi do serwera {host}, a bieżące konto jest na {current}. Aplikacja obsługuje jedno konto naraz: wyloguj się i zaloguj na {host}, aby go otworzyć.'**
-  String linkOtherServer(String host, String current);
-
-  /// No description provided for @linkLoginWhileSignedIn.
-  ///
-  /// In pl, this message translates to:
-  /// **'Link logowania na {host} pominięty, bo konto jest już otwarte. Najpierw się wyloguj.'**
-  String linkLoginWhileSignedIn(String host);
-
   /// No description provided for @linkRoomNotFound.
   ///
   /// In pl, this message translates to:
@@ -7264,6 +7252,120 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'Wyloguj mimo to'**
   String get logoutAnyway;
+
+  /// No description provided for @accountsBackToAccounts.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wróć do kont'**
+  String get accountsBackToAccounts;
+
+  /// No description provided for @accountsAdd.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dodaj konto'**
+  String get accountsAdd;
+
+  /// No description provided for @accountsMentions.
+  ///
+  /// In pl, this message translates to:
+  /// **'{count, plural, one{1 wzmianka} few{{count} wzmianki} many{{count} wzmianek} other{{count} wzmianki}}'**
+  String accountsMentions(int count);
+
+  /// No description provided for @accountsUnread.
+  ///
+  /// In pl, this message translates to:
+  /// **'nieprzeczytane'**
+  String get accountsUnread;
+
+  /// No description provided for @accountsMuted.
+  ///
+  /// In pl, this message translates to:
+  /// **'powiadomienia wyciszone'**
+  String get accountsMuted;
+
+  /// No description provided for @accountsOffline.
+  ///
+  /// In pl, this message translates to:
+  /// **'brak połączenia'**
+  String get accountsOffline;
+
+  /// No description provided for @accountsExpired.
+  ///
+  /// In pl, this message translates to:
+  /// **'sesja wygasła'**
+  String get accountsExpired;
+
+  /// No description provided for @accountsOpening.
+  ///
+  /// In pl, this message translates to:
+  /// **'otwiera się'**
+  String get accountsOpening;
+
+  /// No description provided for @accountsSwitch.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przełącz konto, teraz {server}'**
+  String accountsSwitch(String server);
+
+  /// No description provided for @accountsMenuTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Konto {server}'**
+  String accountsMenuTitle(String server);
+
+  /// No description provided for @accountsMute.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wycisz powiadomienia'**
+  String get accountsMute;
+
+  /// No description provided for @accountsUnmute.
+  ///
+  /// In pl, this message translates to:
+  /// **'Włącz powiadomienia'**
+  String get accountsUnmute;
+
+  /// No description provided for @accountsTheme.
+  ///
+  /// In pl, this message translates to:
+  /// **'Motyw tego serwera'**
+  String get accountsTheme;
+
+  /// No description provided for @accountsThemeGlobal.
+  ///
+  /// In pl, this message translates to:
+  /// **'Jak globalnie'**
+  String get accountsThemeGlobal;
+
+  /// No description provided for @accountsMoveUp.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przesuń wyżej'**
+  String get accountsMoveUp;
+
+  /// No description provided for @accountsMoveDown.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przesuń niżej'**
+  String get accountsMoveDown;
+
+  /// No description provided for @accountsLogout.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wyloguj z tego serwera'**
+  String get accountsLogout;
+
+  /// No description provided for @accountsExpiredNotice.
+  ///
+  /// In pl, this message translates to:
+  /// **'Sesja na {server} wygasła. Wybierz to konto na liście, aby zalogować się ponownie.'**
+  String accountsExpiredNotice(String server);
+
+  /// No description provided for @linkAddAccount.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zaloguj się na {host}, aby otworzyć link. Konto dojdzie do listy kont, a obecne zostaną.'**
+  String linkAddAccount(String host);
 }
 
 class _AppLocalizationsDelegate

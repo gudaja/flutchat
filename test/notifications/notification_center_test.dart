@@ -58,7 +58,6 @@ final class _Harness {
     this.activity = AppActivity.hidden,
     NotificationOptions options = const NotificationOptions(),
     this._messages = const {},
-    String? ownUsername = 'ja',
     DateTime Function()? clock,
   }) : platform = platform ?? FakeNotificationPlatform(),
        options = ValueNotifier(options),
@@ -68,7 +67,9 @@ final class _Harness {
       hub: hub,
       accountKey: _account,
       ownUserId: _me,
-      ownUsername: ownUsername,
+      ownUsername: () => ownUsername,
+      serverLabel: () => serverLabel,
+      muted: () => muted,
       events: events.stream,
       rooms: rooms.stream,
       preferences: preferences.stream,
@@ -89,6 +90,11 @@ final class _Harness {
     );
     center.banners.listen(banners.add);
   }
+
+  /// Własna nazwa (może się zmienić w trakcie, NAP-15), nazwa serwera i wyciszenie (KS-06).
+  String? ownUsername = 'ja';
+  String? serverLabel;
+  bool muted = false;
 
   final FakeNotificationPlatform platform;
   final AppActivity activity;
@@ -435,6 +441,20 @@ void main() {
       expect(h.lookups, isEmpty);
       await h.close();
     });
+
+    test(
+      'zmiana własnej nazwy działa bez ponownego logowania (NAP-15)',
+      () async {
+        final h = _Harness();
+        await h.init();
+        h.ownUsername = 'nowa';
+        await h.send(_event('r1', messageText: '@nowa zobacz'));
+        await h.send(_event('r1', id: 'm2', messageText: '@ja stara nazwa'));
+        expect(h.attention, 1);
+        expect(h.lookups, isEmpty);
+        await h.close();
+      },
+    );
 
     test('zwykła wiadomość w otwartym pokoju: bez pobierania', () async {
       final h = _Harness(activity: AppActivity.active);
@@ -899,5 +919,42 @@ void main() {
       expect(h.center.unread.value, const UnreadSummary(count: 2));
       await h.close();
     });
+  });
+
+  group('wiele kont (KS-06)', () {
+    test('tytuł mówi, z którego serwera jest powiadomienie', () async {
+      final h = _Harness()..serverLabel = 'Firma';
+      await h.init();
+      await h.send(_event('r1'));
+      expect(h.platform.shown.single.title, '#r1 · Firma');
+      await h.close();
+    });
+
+    test('baner też ma nazwę serwera', () async {
+      final h = _Harness(activity: AppActivity.active)..serverLabel = 'Firma';
+      await h.init();
+      await h.send(_event('r1'));
+      expect(h.banners.single.title, '#r1 · Firma');
+      await h.close();
+    });
+
+    test(
+      'wyciszony serwer: bez powiadomień i dźwięku, licznik zostaje',
+      () async {
+        final h = _Harness()..muted = true;
+        await h.init();
+        h.rooms.add([_room('r1', unread: 2)]);
+        await h.send(_event('r1', messageText: '@ja pilne'));
+        expect(h.platform.shown, isEmpty);
+        expect(h.banners, isEmpty);
+        expect(h.attention, 0);
+        expect(h.center.unread.value.count, 2);
+
+        h.muted = false;
+        await h.send(_event('r1', id: 'm2'));
+        expect(h.platform.shown, hasLength(1));
+        await h.close();
+      },
+    );
   });
 }

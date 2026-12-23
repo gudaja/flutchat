@@ -70,7 +70,8 @@ class AppearanceSync {
     required this._store,
     required this._accountKey,
     Stream<void>? reconnects,
-  }) {
+    bool Function()? pushLocalChanges,
+  }) : _pushLocalChanges = pushLocalChanges ?? _always {
     _subscription = _preferences.watchPreferences().listen(
       _onServer,
       onError: (Object _) {},
@@ -85,6 +86,12 @@ class AppearanceSync {
   final SettingsCubit _settings;
   final SettingsStore _store;
   final String _accountKey;
+
+  /// Fałsz: wartość z urządzenia, której serwer nie zna, nie idzie na serwer, tylko serwer
+  /// nadpisuje urządzenie (kilka kont: inne konto zmieniło urządzenie, KS-06). Wybór
+  /// użytkownika ([setThemeMode], [setFontScale]) idzie na serwer zawsze.
+  final bool Function() _pushLocalChanges;
+  static bool _always() => true;
   late final StreamSubscription<UserPreferences> _subscription;
   StreamSubscription<void>? _reconnects;
   final _writing = <String>{};
@@ -176,14 +183,17 @@ class AppearanceSync {
       }
       return;
     }
-    if (server == last) {
-      // Serwer bez zmian od ostatniego uzgodnienia: zmiana z urządzenia idzie na serwer.
-      if (local != (server ?? spec.byDefault)) await _write(key, local);
-      return;
-    }
-    if (server == null) {
-      // Serwer nie ma wartości (konto nigdy jej nie ustawiło): bierze ją z urządzenia.
-      if (local != spec.byDefault) await _write(key, local);
+    if (server == last || server == null) {
+      final value = server ?? spec.byDefault;
+      if (local == value) return;
+      if (!_pushLocalChanges()) {
+        await spec.apply(value);
+        if (server != null) await _save(key, last: server);
+        return;
+      }
+      // Serwer bez zmian od ostatniego uzgodnienia albo bez wartości (konto nigdy jej nie
+      // ustawiło): zmiana z urządzenia idzie na serwer.
+      await _write(key, local);
       return;
     }
     await spec.apply(server);

@@ -16,7 +16,7 @@ enum LinkStep {
   /// [AuthDeepLink].
   confirmLogin,
 
-  /// Trzeba być zalogowanym na [DeepLink.target]; link czeka do [LinkQueueCubit.sessionChanged].
+  /// Trzeba być zalogowanym na [DeepLink.target]; link czeka do [LinkQueueCubit.sessionsChanged].
   waitingForLogin,
 
   /// Do wykonania przez ekran; potem [LinkQueueCubit.complete].
@@ -110,14 +110,16 @@ final class LinkQueueState {
 /// Tokeny nie trafiają do logów: [toString] linków i stanu ich nie zawiera.
 class LinkQueueCubit extends Cubit<LinkQueueState> {
   LinkQueueCubit({required this._knownServers, Uri? loggedInServer})
-    : _loggedIn = loggedInServer,
+    : _loggedIn = [?loggedInServer],
       super(const LinkQueueState());
 
   /// Najwięcej linków naraz; nadmiar (np. zalew linków z cudzej strony) jest odrzucany.
   static const maxRequests = 10;
 
   final Iterable<KnownServer> Function() _knownServers;
-  Uri? _loggedIn;
+
+  /// Serwery otwartych kont (KS-06: może ich być kilka).
+  List<Uri> _loggedIn;
   int _nextId = 1;
   StreamSubscription<Uri>? _subscription;
 
@@ -203,10 +205,14 @@ class LinkQueueCubit extends Cubit<LinkQueueState> {
   /// Ekran wykonał link (albo zrezygnował): znika z kolejki.
   void complete(int id) => _remove(id);
 
-  /// Zalogowany serwer ([Uri] konta albo null po wylogowaniu). Linki czekające na ten serwer
-  /// stają się gotowe; gotowe linki do innego serwera wracają do czekania.
-  void sessionChanged(Uri? server) {
-    _loggedIn = server;
+  /// Zalogowany serwer ([Uri] konta albo null po wylogowaniu); przy jednym koncie to samo co
+  /// [sessionsChanged].
+  void sessionChanged(Uri? server) => sessionsChanged([?server]);
+
+  /// Serwery otwartych kont (KS-06). Linki czekające na któryś z nich stają się gotowe;
+  /// gotowe linki do serwera bez konta wracają do czekania.
+  void sessionsChanged(Iterable<Uri> servers) {
+    _loggedIn = servers.toList();
     if (isClosed) return;
     serversChanged();
     _emitRequests([
@@ -241,12 +247,14 @@ class LinkQueueCubit extends Cubit<LinkQueueState> {
       link is RoomDeepLink || link is ConferenceDeepLink;
 
   bool _isLoggedIn(DeepLink link) {
-    final server = _loggedIn;
-    if (server == null) return false;
-    if (sameServer(server, link.target)) return true;
+    if (_loggedIn.isEmpty) return false;
     // Link z adresem `Site_Url` innym niż adres konta.
     final known = findKnownServer(link.target, _knownServers());
-    return known != null && sameServer(known.baseUrl, server);
+    return _loggedIn.any(
+      (server) =>
+          sameServer(server, link.target) ||
+          (known != null && sameServer(known.baseUrl, server)),
+    );
   }
 
   void _update(int id, LinkRequest Function(LinkRequest) change) {

@@ -84,6 +84,14 @@ class SessionNotices extends StatelessWidget {
       children: [
         if (state.status == SessionStatus.tokenRejected)
           NoticeBar(icon: RcIcons.clock, text: l10n.loginSessionExpired),
+        // Wygasła sesja konta w tle (KS-06): reszta działa, to konto czeka na logowanie.
+        for (final entry in state.accounts)
+          if (entry.status == AccountEntryStatus.rejected &&
+              entry.key != state.activeKey)
+            NoticeBar(
+              icon: RcIcons.clock,
+              text: l10n.accountsExpiredNotice(entry.session.baseUrl.host),
+            ),
         if (state.failure == SessionFailure.storage)
           NoticeBar(icon: RcIcons.circleExclamation, text: l10n.errorStorage),
         if (state.failure == SessionFailure.accountOpen)

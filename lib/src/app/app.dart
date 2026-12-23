@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutchat/src/account_access/invite_flow.dart';
 import 'package:flutchat/src/app/account_services.dart';
+import 'package:flutchat/src/app/account_switcher.dart';
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/app/router.dart';
 import 'package:flutchat/src/app/routes.dart';
@@ -74,6 +75,7 @@ class _FlutchatAppState extends State<FlutchatApp> {
   late final SettingsCubit _settings;
   late final ServerCubit _server;
   late final SessionCubit _session;
+  late final AccountSwitcher _switcher;
   late final GoRouter _router;
   final _popups = PopupTracker();
 
@@ -96,13 +98,23 @@ class _FlutchatAppState extends State<FlutchatApp> {
       accountFactory: deps.accountFactory,
       preferredAccount: _settings.state.lastAccount,
       onAccountChanged: _settings.rememberAccount,
+      order: _settings.state.accountOrder,
+      onOrderChanged: _settings.rememberAccountOrder,
+    );
+    _switcher = AccountSwitcher(
+      session: _session,
+      server: _server,
+      store: deps.settingsStore,
     );
     _router = createRouter(
       session: _session,
       server: _server,
       initialLocation: widget.initialLocation,
       observers: [_popups],
+      lastLocation: _switcher.lastLocation,
+      onCancelEntry: _switcher.cancelAdding,
     );
+    _switcher.attach(_router);
     _session.restore();
     // Koniec z zasobnika: baza i połączenie konta zamykają się przed końcem procesu.
     deps.notifications?.closeAccounts = _session.close;
@@ -111,6 +123,7 @@ class _FlutchatAppState extends State<FlutchatApp> {
   @override
   void dispose() {
     if (widget.links == null) unawaited(_links.close());
+    _switcher.detach();
     _router.dispose();
     _session.close();
     _server.close();
@@ -126,6 +139,7 @@ class _FlutchatAppState extends State<FlutchatApp> {
       ),
       RepositoryProvider.value(value: widget.externalLogin),
       RepositoryProvider.value(value: _links),
+      RepositoryProvider.value(value: _switcher),
     ],
     child: MultiBlocProvider(
       providers: [
@@ -139,8 +153,12 @@ class _FlutchatAppState extends State<FlutchatApp> {
       child: BlocListener<SessionCubit, SessionState>(
         // Po odrzuceniu tokenu i po wylogowaniu wracamy do logowania na tym samym serwerze
         // (po przywróceniu sesji serwer nie był jeszcze sprawdzany).
-        listenWhen: (previous, current) => previous.status != current.status,
+        listenWhen: (previous, current) =>
+            previous.status != current.status ||
+            previous.activeKey != current.activeKey ||
+            previous.accounts.length != current.accounts.length,
         listener: (context, state) {
+          _forgetRemoved(state);
           final Uri? server;
           switch (state.status) {
             case SessionStatus.loggedIn:
@@ -162,19 +180,41 @@ class _FlutchatAppState extends State<FlutchatApp> {
           }
           unawaited(_server.check(server.toString()));
         },
-        child: BlocBuilder<SettingsCubit, AppSettings>(
-          buildWhen: (previous, current) =>
-              previous.themeMode != current.themeMode ||
-              previous.languageCode != current.languageCode ||
-              previous.fontScale != current.fontScale,
-          builder: _app,
+        // Motyw serwera aktywnego konta (THM-04) ma pierwszeństwo przed globalnym.
+        child: BlocSelector<SessionCubit, SessionState, Uri?>(
+          selector: (state) =>
+              state.entry(state.activeKey ?? '')?.session.baseUrl,
+          builder: (context, server) => BlocBuilder<SettingsCubit, AppSettings>(
+            buildWhen: (previous, current) =>
+                previous.themeFor(server) != current.themeFor(server) ||
+                previous.languageCode != current.languageCode ||
+                previous.fontScale != current.fontScale,
+            builder: (context, settings) => _app(context, settings, server),
+          ),
         ),
       ),
     ),
   );
 
-  Widget _app(BuildContext context, AppSettings settings) {
-    final themes = themesFor(settings.themeMode, fontScale: settings.fontScale);
+  /// Konta, które zniknęły z listy (wylogowane): ich kolejność, wyciszenie i ostatni adres.
+  final _known = <String>{};
+  void _forgetRemoved(SessionState state) {
+    final keys = {for (final entry in state.accounts) entry.key};
+    for (final key in _known.difference(keys)) {
+      // Odrzucony token zostaje na liście; tu tylko konta naprawdę usunięte.
+      unawaited(_settings.forgetAccount(key));
+      _switcher.forget(key);
+    }
+    _known
+      ..clear()
+      ..addAll(keys);
+  }
+
+  Widget _app(BuildContext context, AppSettings settings, Uri? server) {
+    final themes = themesFor(
+      settings.themeFor(server),
+      fontScale: settings.fontScale,
+    );
     final language = settings.languageCode;
     final deps = widget.dependencies;
     return MaterialApp.router(
@@ -205,24 +245,17 @@ class _FlutchatAppState extends State<FlutchatApp> {
             hub: _links,
             router: _router,
             sessionStore: deps.sessionStore,
-            child: BlocBuilder<SessionCubit, SessionState>(
-              buildWhen: (previous, current) =>
-                  !identical(previous.account, current.account),
-              builder: (context, session) {
-                final account = session.account;
-                final content = child ?? const SizedBox.shrink();
-                if (account == null) return content;
-                return AccountServices(
-                  key: ObjectKey(account),
-                  account: account,
-                  router: _router,
-                  settingsStore: deps.settingsStore,
-                  notifications: notifications,
-                  autoAway: deps.autoAway,
-                  popups: _popups.open,
-                  child: content,
-                );
-              },
+            child: AccountServices(
+              router: _router,
+              settingsStore: deps.settingsStore,
+              notifications: notifications,
+              autoAway: deps.autoAway,
+              popups: _popups.open,
+              onOpenTarget: (target) => _switcher.open(
+                target.accountKey,
+                notificationLocation(target),
+              ),
+              child: child ?? const SizedBox.shrink(),
             ),
           ),
         );

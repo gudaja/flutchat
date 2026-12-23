@@ -33,7 +33,9 @@ class NotificationCenter {
     required NotificationHub hub,
     required this.accountKey,
     required this._ownUserId,
-    this._ownUsername,
+    String? Function()? ownUsername,
+    this._serverLabel,
+    this._muted,
     required Stream<RealtimeEvent> events,
     required Stream<List<RoomEntry>> rooms,
     required Stream<UserPreferences> preferences,
@@ -48,6 +50,7 @@ class NotificationCenter {
     this._lookupTimeout = const Duration(seconds: 2),
     void Function(String message)? log,
   }) : _hub = hub,
+       _ownUsername = ownUsername ?? _noUsername,
        _options = options ?? ValueNotifier(const NotificationOptions()),
        _activity = activity ?? ValueNotifier(AppActivity.active),
        _texts = texts ?? NotificationTexts.polish,
@@ -68,9 +71,18 @@ class NotificationCenter {
   final NotificationHub _hub;
   final String _ownUserId;
 
-  /// Własna nazwa użytkownika: wzmiankę rozpoznajemy wtedy w treści powiadomienia, bez
-  /// pobierania wiadomości.
-  final String? _ownUsername;
+  static String? _noUsername() => null;
+
+  /// Bieżąca własna nazwa użytkownika (zmienia się bez ponownego logowania, NAP-15):
+  /// wzmiankę rozpoznajemy wtedy w treści powiadomienia, bez pobierania wiadomości.
+  final String? Function() _ownUsername;
+
+  /// Nazwa serwera dopisywana do tytułu, gdy kont jest kilka (KS-06); null: bez niej.
+  final String? Function()? _serverLabel;
+
+  /// Wyciszony serwer (KS-06): bez powiadomień, banerów, dźwięku i zwracania uwagi. Licznik
+  /// nieprzeczytanych liczy się dalej.
+  final bool Function()? _muted;
   final ReplySender _sendReply;
   final MessageLookup? _lookupMessage;
   final ValueListenable<NotificationOptions> _options;
@@ -147,7 +159,7 @@ class NotificationCenter {
         final reads = _reads[n.rid] ?? 0;
         _enqueue(
           () => _handle(
-            IncomingNotification.fromEvent(n, ownUsername: _ownUsername),
+            IncomingNotification.fromEvent(n, ownUsername: _ownUsername()),
             reads,
             encrypted: n.messageType == 'e2e',
           ),
@@ -195,6 +207,7 @@ class NotificationCenter {
   }) async {
     if (_closed) return;
     final handled = !_remember(incoming.dedupKey);
+    if (_muted?.call() ?? false) return;
     var n = incoming;
     var decision = decideNotification(_context(n, handled: handled));
     Message? fetched;
@@ -236,7 +249,9 @@ class NotificationCenter {
     final body = _options.value.hideContent
         ? _texts.hiddenContent
         : notificationPlainText(decrypted ?? n.text);
-    final title = notificationPlainText(n.title, limit: 100);
+    final server = _serverLabel?.call();
+    final plainTitle = notificationPlainText(n.title, limit: 100);
+    final title = server == null ? plainTitle : '$plainTitle · $server';
 
     var presentation = decision.presentation;
     if (presentation == NotificationPresentation.system) {
