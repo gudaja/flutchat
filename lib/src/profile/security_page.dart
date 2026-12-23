@@ -250,6 +250,7 @@ class _RuleRow extends StatelessWidget {
     final t = RcTypography.of(context);
     final color = met ? c.statusFontOnSuccess : c.fontHint;
     return Semantics(
+      container: true,
       label: met ? l10n.accountRuleMet(label) : l10n.accountRuleUnmet(label),
       excludeSemantics: true,
       child: Padding(

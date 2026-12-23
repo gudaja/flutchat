@@ -799,10 +799,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String get accountAvatarInvalidUrl => 'Nieprawidłowy adres obrazu.';
 
   @override
-  String get accountAvatarPreviewFailed =>
-      'Nie udało się wczytać obrazu z tego adresu.';
-
-  @override
   String get accountAvatarDiscard => 'Anuluj zmianę awatara';
 
   @override

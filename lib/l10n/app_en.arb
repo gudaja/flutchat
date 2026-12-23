@@ -264,7 +264,6 @@
   "accountAvatarUrl": "Use URL for avatar",
   "accountAvatarUrlAdd": "Add URL",
   "accountAvatarInvalidUrl": "Invalid image URL.",
-  "accountAvatarPreviewFailed": "Could not load an image from this address.",
   "accountAvatarDiscard": "Discard the new avatar",
   "accountAvatarDisabled": "The server doesn't allow changing the avatar.",
   "accountName": "Name",

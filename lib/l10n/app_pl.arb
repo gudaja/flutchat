@@ -264,7 +264,6 @@
   "accountAvatarUrl": "Użyj adresu URL jako awatara",
   "accountAvatarUrlAdd": "Dodaj adres",
   "accountAvatarInvalidUrl": "Nieprawidłowy adres obrazu.",
-  "accountAvatarPreviewFailed": "Nie udało się wczytać obrazu z tego adresu.",
   "accountAvatarDiscard": "Anuluj zmianę awatara",
   "accountAvatarDisabled": "Serwer nie pozwala zmieniać awatara.",
   "accountName": "Imię i nazwisko",

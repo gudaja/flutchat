@@ -791,10 +791,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get accountAvatarInvalidUrl => 'Invalid image URL.';
 
   @override
-  String get accountAvatarPreviewFailed =>
-      'Could not load an image from this address.';
-
-  @override
   String get accountAvatarDiscard => 'Discard the new avatar';
 
   @override

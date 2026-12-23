@@ -1716,8 +1716,7 @@ class DioRestApi
     return _parse(endpoint, () {
       final suggestions = json['suggestions'] as Json? ?? const {};
       return [
-        for (final item in suggestions.values.cast<Json>())
-          ?_suggestion(item),
+        for (final item in suggestions.values.cast<Json>()) ?_suggestion(item),
       ];
     });
   }

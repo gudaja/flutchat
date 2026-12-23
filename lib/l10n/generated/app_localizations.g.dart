@@ -1493,12 +1493,6 @@ abstract class AppLocalizations {
   /// **'Nieprawidłowy adres obrazu.'**
   String get accountAvatarInvalidUrl;
 
-  /// No description provided for @accountAvatarPreviewFailed.
-  ///
-  /// In pl, this message translates to:
-  /// **'Nie udało się wczytać obrazu z tego adresu.'**
-  String get accountAvatarPreviewFailed;
-
   /// No description provided for @accountAvatarDiscard.
   ///
   /// In pl, this message translates to:

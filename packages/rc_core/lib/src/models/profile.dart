@@ -79,8 +79,7 @@ final class UserProfile {
       customFields: {
         if (json['customFields'] case final Json fields)
           for (final MapEntry(:key, :value) in fields.entries)
-            if (value is String || value is num || value is bool)
-              key: '$value',
+            if (value is String || value is num || value is bool) key: '$value',
       },
     );
   }

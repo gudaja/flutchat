@@ -30,6 +30,8 @@ Future<void> showSecondFactorDialog<S>(
       bloc: cubit,
       listenWhen: (_, current) => prompt(current) == null,
       listener: (context, _) {
+        // Kolejne stany bez prośby przychodzą jeszcze w czasie zamykania okna.
+        if (closedByState) return;
         closedByState = true;
         Navigator.pop(context);
       },
@@ -271,11 +273,12 @@ Future<void> showBackupCodesDialog(BuildContext context, List<String> codes) =>
     showRcModal<void>(
       context: context,
       dismissible: false,
-      builder: (context) => _BackupCodesDialog(codes),
+      builder: (context) => BackupCodesDialog(codes),
     );
 
-class _BackupCodesDialog extends StatelessWidget {
-  const _BackupCodesDialog(this.codes);
+/// Treść okna kodów zapasowych (do pokazania przez [showBackupCodesDialog]).
+class BackupCodesDialog extends StatelessWidget {
+  const BackupCodesDialog(this.codes, {super.key});
 
   final List<String> codes;
 
@@ -349,7 +352,7 @@ Future<void> showDeleteAccountDialog(
 }) async {
   final pending = await showRcModal<(DeleteNeedsRelinquish, String)>(
     context: context,
-    builder: (_) => _DeleteAccountDialog(cubit, hasPassword: hasPassword),
+    builder: (_) => DeleteAccountDialog(cubit, hasPassword: hasPassword),
   );
   if (pending == null || !context.mounted) return;
   await showRcModal<void>(
@@ -358,17 +361,18 @@ Future<void> showDeleteAccountDialog(
   );
 }
 
-class _DeleteAccountDialog extends StatefulWidget {
-  const _DeleteAccountDialog(this.cubit, {required this.hasPassword});
+/// Pierwsze okno usuwania konta; wynik: pokoje bez innego właściciela i wpisany składnik.
+class DeleteAccountDialog extends StatefulWidget {
+  const DeleteAccountDialog(this.cubit, {required this.hasPassword, super.key});
 
   final OwnAccountCubit cubit;
   final bool hasPassword;
 
   @override
-  State<_DeleteAccountDialog> createState() => _DeleteAccountDialogState();
+  State<DeleteAccountDialog> createState() => _DeleteAccountDialogState();
 }
 
-class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
+class _DeleteAccountDialogState extends State<DeleteAccountDialog> {
   final _credential = TextEditingController();
   String? _error;
 

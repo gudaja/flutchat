@@ -419,34 +419,27 @@ class _AvatarEditorState extends State<_AvatarEditor> {
           ],
         ),
         SizedBox(height: m.spacing(16)),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Expanded(
-              child: RcTextField(
-                controller: _url,
-                label: l10n.accountAvatarUrl,
-                placeholder: 'https://',
-                enabled: enabled,
-                autocorrect: false,
-                enableSuggestions: false,
-                keyboardType: TextInputType.url,
-                textInputAction: TextInputAction.done,
-                onSubmitted: (_) => _useUrl(),
-              ),
+        ListenableBuilder(
+          listenable: _url,
+          builder: (context, _) => RcTextField(
+            controller: _url,
+            label: l10n.accountAvatarUrl,
+            placeholder: 'https://',
+            enabled: enabled,
+            autocorrect: false,
+            enableSuggestions: false,
+            keyboardType: TextInputType.url,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _useUrl(),
+            trailing: RcIconButton(
+              icon: RcIcons.plus,
+              size: RcIconButtonSize.small,
+              semanticLabel: l10n.accountAvatarUrlAdd,
+              onPressed: enabled && _url.text.trim().isNotEmpty
+                  ? _useUrl
+                  : null,
             ),
-            SizedBox(width: m.spacing(8)),
-            ListenableBuilder(
-              listenable: _url,
-              builder: (context, _) => RcButton(
-                variant: RcButtonVariant.secondary,
-                onPressed: enabled && _url.text.trim().isNotEmpty
-                    ? _useUrl
-                    : null,
-                child: Text(l10n.accountAvatarUrlAdd),
-              ),
-            ),
-          ],
+          ),
         ),
       ],
     );
@@ -633,7 +626,6 @@ class _EmailField extends StatelessWidget {
     final l10n = context.l10n;
     final c = RcColors.of(context);
     final m = RcMetrics.of(context);
-    final t = RcTypography.of(context);
     final state = context.watch<ProfileCubit>().state;
     final cubit = context.read<ProfileCubit>();
     final profile = state.profile;
@@ -652,7 +644,13 @@ class _EmailField extends StatelessWidget {
           builder: (context, controller) => RcTextField(
             controller: controller,
             label: l10n.accountEmail,
-            description: !state.rules.email ? l10n.accountFieldDisabled : null,
+            description: !state.rules.email
+                ? l10n.accountFieldDisabled
+                : !unchanged
+                ? null
+                : verified
+                ? l10n.accountEmailVerified
+                : l10n.accountEmailNotVerified,
             errorText: state.emailMissing
                 ? l10n.accountRequired
                 : state.emailValid
@@ -669,31 +667,21 @@ class _EmailField extends StatelessWidget {
                     verified ? RcIcons.circleCheck : RcIcons.mail,
                     size: m.iconSize,
                     color: verified ? c.statusFontOnSuccess : c.fontHint,
-                    semanticLabel: verified
-                        ? l10n.accountEmailVerified
-                        : l10n.accountEmailNotVerified,
                   )
                 : null,
           ),
         ),
-        if (unchanged && !verified) ...[
-          SizedBox(height: m.fieldHintGap),
-          Text(
-            l10n.accountEmailNotVerified,
-            style: t.c1.copyWith(color: c.fontHint),
-          ),
-          if (hasOwn) ...[
-            SizedBox(height: m.spacing(8)),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: RcButton(
-                variant: RcButtonVariant.secondary,
-                size: RcButtonSize.small,
-                onPressed: own == null ? () => _resend(context, saved) : null,
-                child: Text(l10n.accountEmailResend),
-              ),
+        if (unchanged && !verified && hasOwn) ...[
+          SizedBox(height: m.spacing(8)),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: RcButton(
+              variant: RcButtonVariant.secondary,
+              size: RcButtonSize.small,
+              onPressed: own == null ? () => _resend(context, saved) : null,
+              child: Text(l10n.accountEmailResend),
             ),
-          ],
+          ),
         ],
       ],
     );
