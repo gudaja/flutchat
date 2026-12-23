@@ -2705,6 +2705,18 @@ abstract class AppLocalizations {
   /// **'Odpowiedz w wątku'**
   String get messageTileReplyInThread;
 
+  /// No description provided for @messageTileThreadOrigin.
+  ///
+  /// In pl, this message translates to:
+  /// **'Odpowiedź w wątku'**
+  String get messageTileThreadOrigin;
+
+  /// No description provided for @messageTileThreadOriginOf.
+  ///
+  /// In pl, this message translates to:
+  /// **'Odpowiedź w wątku: {text}'**
+  String messageTileThreadOriginOf(String text);
+
   /// No description provided for @messageTileReply.
   ///
   /// In pl, this message translates to:

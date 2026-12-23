@@ -14,6 +14,7 @@ import 'package:flutchat/src/room/timeline.dart';
 import 'package:flutchat/src/room/timeline_keyboard.dart';
 import 'package:flutchat/src/room/timeline_tiles.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
@@ -121,10 +122,10 @@ class _RoomTimelineState extends State<RoomTimeline> {
   void initState() {
     super.initState();
     final lifecycle = WidgetsBinding.instance.lifecycleState;
-    _appActive = lifecycle == null || lifecycle == AppLifecycleState.resumed;
+    _appActive = lifecycle == null || _shown(lifecycle);
     _lifecycle = AppLifecycleListener(
       onStateChange: (state) {
-        _appActive = state == AppLifecycleState.resumed;
+        _appActive = _shown(state);
         _reportVisibility();
       },
     );
@@ -245,6 +246,12 @@ class _RoomTimelineState extends State<RoomTimeline> {
 
   List<TimelineItem> _merged() =>
       withEphemeral(_roomItems, widget.commands?.state.ephemeral ?? const []);
+
+  /// Okno widać: na pierwszym planie albo bez fokusu (`inactive`: okno obok innego na
+  /// pulpicie, wysunięty panel systemu). Licznik otwartego, widocznego pokoju nie rośnie
+  /// (NAP-28); oryginał w przeglądarce czeka z odczytem na fokus karty.
+  static bool _shown(AppLifecycleState state) =>
+      state == AppLifecycleState.resumed || state == AppLifecycleState.inactive;
 
   void _reportVisibility() => _room.setVisibility(
     onTop: _onTop,
@@ -460,8 +467,27 @@ class _RoomTimelineState extends State<RoomTimeline> {
   }
 
   bool _onScroll(ScrollNotification notification) {
-    if (notification.depth == 0) _checkPosition();
+    if (notification.depth == 0) _checkPositionSoon();
     return false;
+  }
+
+  /// Zasięg dołożony w układzie (szacunek nieułożonych kafelków okazał się za duży, doszły
+  /// nowsze) zmienia granice bez przewinięcia: bez tego przycisk „Przejdź do najnowszych”
+  /// zostaje na samym dole (NAP-35).
+  bool _onMetrics(ScrollMetricsNotification notification) {
+    if (notification.depth == 0) _checkPositionSoon();
+    return false;
+  }
+
+  /// Powiadomienie w trakcie układu (powrót w granice po zmianie zasięgu): `setState`
+  /// dopiero po klatce.
+  void _checkPositionSoon() {
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _checkPosition());
+    } else {
+      _checkPosition();
+    }
   }
 
   /// Dół osi i doczytanie starszych, gdy do góry zostało mniej niż jeden ekran.
@@ -577,44 +603,47 @@ class _RoomTimelineState extends State<RoomTimeline> {
               .where((item) => item.message.author.id != _myId)
               .length;
     final centerKey = ValueKey(('oś-kotwica', _generation));
-    final list = NotificationListener<ScrollNotification>(
-      onNotification: _onScroll,
-      child: CustomScrollView(
-        key: _listKey,
-        controller: _scroll,
-        reverse: true,
-        center: centerKey,
-        slivers: [
-          // Przed kotwicą listy są ułożone od niej w dół: pierwszy jest na samym dole.
-          if (loadingNewer) const SliverToBoxAdapter(child: _WindowEdge()),
-          SliverList(
-            key: ValueKey(('oś-nowsze', _generation)),
-            delegate: SliverChildBuilderDelegate(
-              (_, i) => _entry(items[anchor - 1 - i]),
-              childCount: anchor,
-              findChildIndexCallback: (key) => switch (_indexOf(key)) {
-                final i? when i < anchor => anchor - 1 - i,
-                _ => null,
-              },
+    final list = NotificationListener<ScrollMetricsNotification>(
+      onNotification: _onMetrics,
+      child: NotificationListener<ScrollNotification>(
+        onNotification: _onScroll,
+        child: CustomScrollView(
+          key: _listKey,
+          controller: _scroll,
+          reverse: true,
+          center: centerKey,
+          slivers: [
+            // Przed kotwicą listy są ułożone od niej w dół: pierwszy jest na samym dole.
+            if (loadingNewer) const SliverToBoxAdapter(child: _WindowEdge()),
+            SliverList(
+              key: ValueKey(('oś-nowsze', _generation)),
+              delegate: SliverChildBuilderDelegate(
+                (_, i) => _entry(items[anchor - 1 - i]),
+                childCount: anchor,
+                findChildIndexCallback: (key) => switch (_indexOf(key)) {
+                  final i? when i < anchor => anchor - 1 - i,
+                  _ => null,
+                },
+              ),
             ),
-          ),
-          SliverList(
-            key: centerKey,
-            delegate: SliverChildBuilderDelegate(
-              (_, i) => _entry(items[anchor + i]),
-              childCount: items.length - anchor,
-              findChildIndexCallback: (key) => switch (_indexOf(key)) {
-                final i? when i >= anchor => i - anchor,
-                _ => null,
-              },
+            SliverList(
+              key: centerKey,
+              delegate: SliverChildBuilderDelegate(
+                (_, i) => _entry(items[anchor + i]),
+                childCount: items.length - anchor,
+                findChildIndexCallback: (key) => switch (_indexOf(key)) {
+                  final i? when i >= anchor => i - anchor,
+                  _ => null,
+                },
+              ),
             ),
-          ),
-          SliverToBoxAdapter(
-            child: _inWindow
-                ? const _WindowHeader()
-                : _HistoryHeader(empty: items.isEmpty),
-          ),
-        ],
+            SliverToBoxAdapter(
+              child: _inWindow
+                  ? const _WindowHeader()
+                  : _HistoryHeader(empty: items.isEmpty),
+            ),
+          ],
+        ),
       ),
     );
     final timeline = MultiBlocListener(

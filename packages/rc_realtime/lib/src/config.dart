@@ -8,6 +8,7 @@ class DdpConfig {
     this.idleTimeout = const Duration(seconds: 35),
     this.pingTimeout = const Duration(seconds: 10),
     this.probeTimeout = const Duration(seconds: 2),
+    this.nudgeInterval = const Duration(seconds: 3),
     this.minBackoff = const Duration(seconds: 1),
     this.maxBackoff = const Duration(seconds: 30),
     this.backoffJitter = 0.2,
@@ -47,6 +48,11 @@ class DdpConfig {
   /// Czas na `pong` przy sprawdzaniu gniazda w `reconnectNow`. Też nie krótszy niż dwa
   /// zmierzone okrążenia.
   final Duration probeTimeout;
+
+  /// Najkrótszy odstęp między początkami prób wymuszonych przez `reconnectNow` (powrót
+  /// sieci, wznowienie aplikacji, ruch użytkownika): częste wywołania nie zasypują serwera.
+  /// Tyle też musi trwać otwieranie gniazda, zanim `reconnectNow` zacznie je od nowa.
+  final Duration nudgeInterval;
 
   /// Pierwsze opóźnienie ponowienia; kolejne są dwa razy dłuższe aż do [maxBackoff].
   final Duration minBackoff;

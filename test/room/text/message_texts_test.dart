@@ -84,6 +84,35 @@ void main() {
       );
     });
 
+    test(
+      'NAP-37: kody emoji jako znaki, własne emoji serwera zostają kodem',
+      () {
+        final fromServer = message(
+          author: anna,
+          text: 'super :smile: :zespol_logo:',
+          md: _paragraph([
+            _text('super '),
+            {'type': 'EMOJI', 'value': _text('smile'), 'shortCode': 'smile'},
+            _text(' '),
+            {
+              'type': 'EMOJI',
+              'value': _text('zespol_logo'),
+              'shortCode': 'zespol_logo',
+            },
+          ]),
+        );
+        expect(
+          preview(_entry(RoomType.channel, last: fromServer)),
+          'anna: super 😄 :zespol_logo:',
+        );
+        // Bez drzewa z serwera (np. niewysłana): tekst rozłożony parserem.
+        expect(
+          messagePlainText(pl, message(text: 'ok :thumbsup: i :+1:')),
+          'ok 👍 i 👍',
+        );
+      },
+    );
+
     test('własna wiadomość: „Ty:”', () {
       expect(
         preview(_entry(RoomType.channel, last: fromMe)),

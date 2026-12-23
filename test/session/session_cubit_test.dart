@@ -153,6 +153,23 @@ void main() {
     },
   );
 
+  test('po wylogowaniu sprzątanie (NAP-26): po zamknięciu konta, także bez '
+      'otwartego konta', () async {
+    store = MemorySessionStore([testSession()]);
+    final events = <String>[];
+    final cubit = SessionCubit(
+      store: store,
+      accountFactory: accounts.call,
+      onLoggedOut: (key) => events.add('wylogowane $key'),
+    );
+    await cubit.restore();
+    final key = cubit.state.activeKey!;
+    await cubit.logOut();
+    expect(events, ['wylogowane $key']);
+    expect(dataOf(accounts.created.single).calls.last, 'delete database');
+    await cubit.close();
+  });
+
   test('wylogowanie czyści pamięć plików otwartego konta', () async {
     store = MemorySessionStore([testSession()]);
     final cubit = build();

@@ -202,6 +202,61 @@ void main() {
     expect(fresh.existsSync(), isFalse);
   });
 
+  group('sprzątanie nie rusza trwających nagrań (NAP-26)', () {
+    test('nagranie w toku w tym procesie zostaje', () async {
+      final path = await createVoiceTarget('m4a');
+      File(path).writeAsBytesSync([1, 2, 3]);
+      final dir = File(path).parent;
+      addTearDown(() => discardRecording(path));
+      await sweepVoiceTemp(olderThan: Duration.zero);
+      expect(File(path).existsSync(), isTrue);
+      await discardRecording(path);
+      expect(dir.existsSync(), isFalse);
+    });
+
+    test('katalog z blokadą innej kopii aplikacji zostaje', () async {
+      final dir = await Directory.systemTemp.createTemp(voiceTempPrefix);
+      addTearDown(() {
+        if (dir.existsSync()) dir.deleteSync(recursive: true);
+      });
+      File('${dir.path}/voice.m4a').writeAsBytesSync([1, 2, 3]);
+      final lock = File('${dir.path}/.lock')..writeAsBytesSync([]);
+      // Drugi proces z blokadą fcntl, jak RandomAccessFile.lock w drugiej kopii.
+      final other = await Process.start('python3', [
+        '-c',
+        [
+          'import fcntl, sys',
+          'f = open(sys.argv[1], "a")',
+          'fcntl.lockf(f, fcntl.LOCK_EX)',
+          'print("ok", flush=True)',
+          'sys.stdin.read()',
+        ].join('\n'),
+        lock.path,
+      ]);
+      addTearDown(other.kill);
+      final ready = await other.stdout
+          .transform(const SystemEncoding().decoder)
+          .first;
+      expect(ready.trim(), 'ok');
+      await sweepVoiceTemp(olderThan: Duration.zero);
+      expect(dir.existsSync(), isTrue);
+
+      await other.stdin.close();
+      await other.exitCode;
+      await sweepVoiceTemp(olderThan: Duration.zero);
+      expect(dir.existsSync(), isFalse);
+    }, skip: Platform.isWindows ? 'blokada fcntl z python3' : false);
+
+    test('świeży katalog (blokada jeszcze nie założona) zostaje', () async {
+      final dir = await Directory.systemTemp.createTemp(voiceTempPrefix);
+      addTearDown(() {
+        if (dir.existsSync()) dir.deleteSync(recursive: true);
+      });
+      await sweepVoiceTemp();
+      expect(dir.existsSync(), isTrue);
+    });
+  });
+
   test('takeRecording usuwa plik także bez treści', () async {
     final dir = await Directory.systemTemp.createTemp(voiceTempPrefix);
     final file = File('${dir.path}/voice.m4a')..writeAsBytesSync([]);

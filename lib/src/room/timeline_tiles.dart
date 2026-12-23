@@ -239,6 +239,11 @@ class _MessageEntryState extends State<_MessageEntry> {
             (cubit) => cubit.state.of(message.author.id),
           );
     final onUser = scope.onUser;
+    // Odpowiedź z wątku pokazana też w kanale: nad treścią wiadomość, która zaczęła
+    // wątek (w panelu wątku zbędna).
+    final origin = scope.host == null && message.showInChannel
+        ? message.threadId
+        : null;
     return RcMessageTile(
       focusNode: widget.focusNode,
       sequential: continuation,
@@ -302,7 +307,16 @@ class _MessageEntryState extends State<_MessageEntry> {
           : null,
       body: hidden
           ? _IgnoredBody(onShow: () => setState(() => _shown = true))
-          : parts.body,
+          : origin == null
+          ? parts.body
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: m.spacing(4),
+              children: [
+                _ThreadOrigin(threadId: origin),
+                parts.body,
+              ],
+            ),
       attachments: hidden ? null : parts.attachments,
       // Niewysłana wiadomość nie ma podglądu linku z serwera, więc powód stoi w jego miejscu.
       linkPreview: block != null
@@ -339,6 +353,63 @@ class _MessageEntryState extends State<_MessageEntry> {
               toLocal: scope.toLocal,
               formats: scope.formats,
             ),
+    );
+  }
+}
+
+/// Nad odpowiedzią z wątku pokazaną też w kanale (`tshow`): początek wiadomości, która
+/// zaczęła wątek; kliknięcie otwiera wątek (NAP-28, `ThreadMessagePreview` oryginału).
+/// Wiadomość spoza wczytanej osi przychodzi z bazy albo z serwera.
+class _ThreadOrigin extends StatefulWidget {
+  const _ThreadOrigin({required this.threadId});
+
+  final String threadId;
+
+  @override
+  State<_ThreadOrigin> createState() => _ThreadOriginState();
+}
+
+class _ThreadOriginState extends State<_ThreadOrigin> {
+  Future<Message?>? _fetched;
+
+  Future<Message?> _fetch(RoomScopeData scope) async {
+    try {
+      return await scope.account.operations.findMessage(widget.threadId);
+    } on RcException {
+      return null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final scope = RoomScope.of(context);
+    final loaded = context.select<RoomCubit, Message?>(
+      (cubit) => cubit.state.items
+          .whereType<MessageItem>()
+          .where((item) => item.message.id == widget.threadId)
+          .firstOrNull
+          ?.message,
+    );
+    Widget row(Message? parent) {
+      final text = switch (parent) {
+        null => '',
+        _ => messagePlainText(l10n, parent, toLocal: scope.toLocal),
+      };
+      final open = scope.onOpenThread;
+      return RcThreadOriginRow(
+        text: text.isEmpty ? l10n.messageTileThreadOrigin : text,
+        semanticLabel: text.isEmpty
+            ? l10n.messageTileThreadOrigin
+            : l10n.messageTileThreadOriginOf(text),
+        onOpen: open == null ? null : () => open(widget.threadId),
+      );
+    }
+
+    if (loaded != null) return row(loaded);
+    return FutureBuilder<Message?>(
+      future: _fetched ??= _fetch(scope),
+      builder: (context, snapshot) => row(snapshot.data),
     );
   }
 }

@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
 
+import 'package:drift/drift.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_data/src/db/database.dart';
 import 'package:rc_data/src/e2ee/cipher.dart' show sendBlockReason;
@@ -45,7 +47,17 @@ bool _listEquals<T>(List<T> a, List<T> b) {
 /// nieprzeczytany, ulubiony i ukrycie czekają na nie i idą na serwer po jego powrocie;
 /// przeczytanie zawodzi od razu (otwarty pokój ponowi je sam).
 class SyncedRoomRepository implements RoomRepository {
-  SyncedRoomRepository(this._store, this._engine, this._rest, this._overlay);
+  SyncedRoomRepository(
+    this._store,
+    this._engine,
+    this._rest,
+    this._overlay, {
+    this._now = DateTime.now,
+  }) {
+    unawaited(_restorePending());
+  }
+
+  final DateTime Function() _now;
 
   final LocalStore _store;
   final SyncEngine _engine;
@@ -108,36 +120,147 @@ class SyncedRoomRepository implements RoomRepository {
   );
 
   @override
-  Future<void> markUnread(String rid) => guard(
-    () => _overlay.run(
-      rid,
-      (s) => s.copyWith(alert: true),
-      () => _rest.markUnread(rid),
-      whenOffline: true,
-    ),
-  );
+  Future<void> markUnread(String rid) =>
+      guard(() => _pending(rid, _RoomChange.unread, value: true));
 
   @override
-  Future<void> setFavorite(String rid, {required bool favorite}) => guard(
-    () => _overlay.run(
-      rid,
-      (s) => s.copyWith(favorite: favorite),
-      () => _rest.setFavorite(rid, favorite: favorite),
-      whenOffline: true,
-    ),
-  );
+  Future<void> setFavorite(String rid, {required bool favorite}) =>
+      guard(() => _pending(rid, _RoomChange.favorite, value: favorite));
 
   /// Pokój już ukryty na serwerze (np. z innego urządzenia) to nie błąd.
   @override
-  Future<void> hide(String rid) => guard(
-    () => _overlay.run(rid, (s) => s.copyWith(open: false), () async {
+  Future<void> hide(String rid) =>
+      guard(() => _pending(rid, _RoomChange.hide, value: true));
+
+  // --- Zmiany pokoju czekające na połączenie (NAP-33) ---
+  //
+  // Nieprzeczytany, ulubiony i ukryj bez połączenia czekają w nakładce na połączenie; do
+  // tego czasu leżą też w `server_cache` (`kind` = `room-pending`, klucz `rid|zmiana`,
+  // wartość JSON `{v, at, base}`: nowa wartość, czas urządzenia i wartość sprzed zmiany),
+  // więc zamknięcie aplikacji ich nie gubi: przy starcie wracają do nakładki i kolejki.
+  // Wpis znika po wykonaniu (także po błędzie serwera); zostaje tylko, gdy konto zamknięto,
+  // zanim zmiana poszła. Ostatnia zmiana tego samego rodzaju zastępuje poprzednią.
+
+  static const _pendingKind = 'room-pending';
+
+  Future<void> _pending(
+    String rid,
+    _RoomChange change, {
+    required bool value,
+    _PendingRecord? restored,
+  }) {
+    final saved = restored != null
+        ? Future.value(restored)
+        : _savePending(rid, change, value);
+    return _overlay.run(rid, (s) => change.apply(s, value), () async {
+      final record = await saved;
       try {
-        await _rest.hideRoom(rid);
-      } on RcApiException catch (error) {
-        if (error.code != RoomErrorCodes.alreadyHidden) rethrow;
+        if (await _alreadyDone(rid, change, record)) return;
+        await change.send(_rest, rid, value);
+      } finally {
+        await _forgetPending(rid, change, record);
       }
-    }, whenOffline: true),
-  );
+    }, whenOffline: true);
+  }
+
+  /// Serwer ma już tę wartość albo (dla nieprzeczytanego) zmienił subskrypcję po naszej
+  /// zmianie, np. pokój przeczytano na innym urządzeniu: nowszy stan serwera zostaje.
+  /// Ulubiony i ukrycie idą zawsze: serwer nie podaje, kiedy zmieniło się samo pole, a
+  /// `_updatedAt` przesuwa też każda nowa wiadomość.
+  Future<bool> _alreadyDone(
+    String rid,
+    _RoomChange change,
+    _PendingRecord record,
+  ) async {
+    final Subscription? fresh;
+    try {
+      fresh = await _rest.subscription(rid);
+    } on RcApiException {
+      return false;
+    }
+    if (fresh == null) return false;
+    if (change.read(fresh) == record.value) return true;
+    final updatedAt = fresh.updatedAt;
+    return change == _RoomChange.unread &&
+        updatedAt != null &&
+        updatedAt.isAfter(record.at);
+  }
+
+  Future<_PendingRecord> _savePending(
+    String rid,
+    _RoomChange change,
+    bool value,
+  ) async {
+    final stored = await _store.subscriptionFor(rid);
+    final record = _PendingRecord(
+      value: value,
+      at: _now().toUtc(),
+      base: stored == null ? null : change.read(stored.subscription),
+    );
+    if (_store.isWiped) return record;
+    try {
+      await _store.db
+          .into(_store.db.serverCache)
+          .insertOnConflictUpdate(
+            ServerCacheCompanion.insert(
+              kind: _pendingKind,
+              id: '$rid|${change.name}',
+              value: record.encode(),
+            ),
+          );
+    } on Object catch (error) {
+      // Bez zapisu zmiana i tak idzie po połączeniu, tylko nie przetrwa zamknięcia.
+      if (error is RcException) rethrow;
+    }
+    return record;
+  }
+
+  /// Usuwa wpis, o ile to nadal ten sam (późniejsza zmiana tego rodzaju go zastąpiła).
+  Future<void> _forgetPending(
+    String rid,
+    _RoomChange change,
+    _PendingRecord record,
+  ) async {
+    if (_store.isWiped) return;
+    final cache = _store.db.serverCache;
+    await (_store.db.delete(cache)..where(
+          (r) =>
+              r.kind.equals(_pendingKind) &
+              r.id.equals('$rid|${change.name}') &
+              r.value.equals(record.encode()),
+        ))
+        .go();
+  }
+
+  Future<void> _restorePending() async {
+    final List<ServerCacheRow> rows;
+    try {
+      rows = await (_store.db.select(
+        _store.db.serverCache,
+      )..where((r) => r.kind.equals(_pendingKind))).get();
+    } on Object {
+      // Baza zamknięta albo usunięta, zanim doszło do odczytu.
+      return;
+    }
+    for (final row in rows) {
+      final separator = row.id.lastIndexOf('|');
+      if (separator <= 0) continue;
+      final rid = row.id.substring(0, separator);
+      final change = _RoomChange.values
+          .where((c) => c.name == row.id.substring(separator + 1))
+          .firstOrNull;
+      final record = _PendingRecord.decode(row.value);
+      if (change == null || record == null) continue;
+      unawaited(
+        _pending(
+          rid,
+          change,
+          value: record.value,
+          restored: record,
+        ).then((_) {}, onError: (Object _) {}),
+      );
+    }
+  }
 
   @override
   Future<String> openDirectMessage(List<String> usernames) => guard(() async {
@@ -151,6 +274,69 @@ class SyncedRoomRepository implements RoomRepository {
     }
     return room.id;
   });
+}
+
+/// Zmiana pokoju, która może czekać na połączenie.
+enum _RoomChange {
+  unread,
+  favorite,
+  hide;
+
+  Subscription apply(Subscription s, bool value) => switch (this) {
+    unread => s.copyWith(alert: value),
+    favorite => s.copyWith(favorite: value),
+    hide => s.copyWith(open: !value),
+  };
+
+  bool read(Subscription s) => switch (this) {
+    unread => s.alert,
+    favorite => s.favorite,
+    hide => !s.open,
+  };
+
+  Future<void> send(RcRestApi rest, String rid, bool value) async {
+    switch (this) {
+      case unread:
+        await rest.markUnread(rid);
+      case favorite:
+        await rest.setFavorite(rid, favorite: value);
+      case hide:
+        try {
+          await rest.hideRoom(rid);
+        } on RcApiException catch (error) {
+          if (error.code != RoomErrorCodes.alreadyHidden) rethrow;
+        }
+    }
+  }
+}
+
+/// Zapamiętana zmiana: nowa wartość, czas urządzenia i wartość sprzed zmiany.
+final class _PendingRecord {
+  const _PendingRecord({required this.value, required this.at, this.base});
+
+  final bool value;
+  final DateTime at;
+  final bool? base;
+
+  String encode() =>
+      jsonEncode({'v': value, 'at': at.millisecondsSinceEpoch, 'base': base});
+
+  static _PendingRecord? decode(String json) {
+    try {
+      final value = jsonDecode(json);
+      if (value case {'v': final bool v, 'at': final int at}) {
+        final base = value['base'];
+        return _PendingRecord(
+          value: v,
+          at: DateTime.fromMillisecondsSinceEpoch(at, isUtc: true),
+          base: base is bool ? base : null,
+        );
+      }
+    } on FormatException {
+      return null;
+    }
+    return null;
+  }
 }
 
 class SyncedMessageRepository implements MessageRepository {

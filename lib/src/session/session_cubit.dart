@@ -163,6 +163,7 @@ class SessionCubit extends Cubit<SessionState> {
     this._onAccountChanged,
     this._order = const [],
     this._onOrderChanged,
+    this._onLoggedOut,
   }) : super(const SessionState());
 
   final SessionStore _store;
@@ -170,6 +171,10 @@ class SessionCubit extends Cubit<SessionState> {
   final String? _preferredAccount;
   final void Function(String? accountKey)? _onAccountChanged;
   final void Function(List<String> order)? _onOrderChanged;
+
+  /// Po wylogowaniu konta (dane usunięte, konto zamknięte), np. sprzątanie plików
+  /// tymczasowych nagrań.
+  final void Function(String accountKey)? _onLoggedOut;
 
   /// Zapamiętana kolejność kont (klucze); nieznane na końcu.
   final List<String> _order;
@@ -390,6 +395,7 @@ class SessionCubit extends Cubit<SessionState> {
       // Odrzucony token: na serwerze nie ma już czego kończyć.
       await _deleteStored(key);
       _removeEntry(key);
+      _onLoggedOut?.call(key);
       return;
     }
     _loggingOut.add(key);
@@ -404,6 +410,7 @@ class SessionCubit extends Cubit<SessionState> {
     } finally {
       _loggingOut.remove(key);
     }
+    _onLoggedOut?.call(key);
   }
 
   /// Usunięcie własnego konta (KS-16) na aktywnym koncie: [delete] woła serwer, a po sukcesie

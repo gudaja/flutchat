@@ -1647,6 +1647,14 @@ class AppLocalizationsPl extends AppLocalizations {
   String get messageTileReplyInThread => 'Odpowiedz w wątku';
 
   @override
+  String get messageTileThreadOrigin => 'Odpowiedź w wątku';
+
+  @override
+  String messageTileThreadOriginOf(String text) {
+    return 'Odpowiedź w wątku: $text';
+  }
+
+  @override
   String get messageTileReply => 'Odpowiedz';
 
   @override

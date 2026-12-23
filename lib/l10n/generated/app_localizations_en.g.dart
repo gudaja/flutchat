@@ -1629,6 +1629,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get messageTileReplyInThread => 'Reply in thread';
 
   @override
+  String get messageTileThreadOrigin => 'Thread reply';
+
+  @override
+  String messageTileThreadOriginOf(String text) {
+    return 'Thread reply: $text';
+  }
+
+  @override
   String get messageTileReply => 'Reply';
 
   @override

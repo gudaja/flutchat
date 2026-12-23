@@ -410,6 +410,90 @@ void main() {
       expect(node.hasPrimaryFocus, isTrue);
     });
 
+    testWidgets('sekcja w rzędzie: same znaki, etykieta w podpowiedzi '
+        'i semantyce, strzałki w bok', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final results = <String?>[];
+      final node = FocusNode();
+      addTearDown(node.dispose);
+      await _pump(
+        tester,
+        _Screen(
+          results: results,
+          node: node,
+          kind: null,
+          sections: const [
+            RcMenuSection(
+              title: 'Szybkie reakcje',
+              compact: true,
+              items: [
+                RcMenuItem(value: 'ok', label: ':ok:', leading: Text('A')),
+                RcMenuItem(value: 'tak', label: ':tak:', leading: Text('B')),
+              ],
+            ),
+            RcMenuSection(
+              items: [RcMenuItem(value: 'inna', label: 'Inna reakcja')],
+            ),
+          ],
+        ),
+      );
+      node.requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+
+      // Na pozycji sam znak (etykieta najwyżej w dymku podpowiedzi).
+      final bubbles = find.byType(RcTooltipBubble).evaluate().toSet();
+      for (final label in [':ok:', ':tak:']) {
+        final outsideBubble = find.text(label).evaluate().where((e) {
+          var inBubble = false;
+          e.visitAncestorElements((a) {
+            inBubble = bubbles.contains(a);
+            return !inBubble;
+          });
+          return !inBubble;
+        });
+        expect(outsideBubble, isEmpty, reason: label);
+      }
+      expect(find.byTooltip(':ok:'), findsOneWidget);
+      expect(find.bySemanticsLabel(':tak:'), findsOneWidget);
+      // Obok siebie, w kwadratach wysokości pozycji.
+      final metrics = RcMetrics.of(tester.element(find.text('A')));
+      Finder tile(String glyph) => find.ancestor(
+        of: find.text(glyph),
+        matching: find.byType(RcMenuItemTile),
+      );
+      final a = tester.getRect(tile('A'));
+      final b = tester.getRect(tile('B'));
+      expect(a.top, b.top);
+      expect(b.left, greaterThanOrEqualTo(a.right));
+      expect(a.size, Size.square(metrics.menuItemHeight));
+
+      Future<void> key(LogicalKeyboardKey k) async {
+        await tester.sendKeyEvent(k);
+        await tester.pump();
+      }
+
+      bool focusedOn(String glyph) => find
+          .descendant(
+            of: tile(glyph),
+            matching: find.byWidget(_focused!.context!.widget),
+          )
+          .evaluate()
+          .isNotEmpty;
+      expect(focusedOn('A'), isTrue);
+      await key(LogicalKeyboardKey.arrowRight);
+      expect(focusedOn('B'), isTrue);
+      await key(LogicalKeyboardKey.arrowRight);
+      expect(_isFocused(tester, 'Inna reakcja'), isTrue);
+      await key(LogicalKeyboardKey.arrowLeft);
+      expect(focusedOn('B'), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(results, ['tak']);
+      semantics.dispose();
+    });
+
     testWidgets(
       'otwarte myszą: bez podświetlonej pozycji, strzałka ją wybiera',
       (tester) async {

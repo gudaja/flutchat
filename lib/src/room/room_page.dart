@@ -147,6 +147,7 @@ class _RoomScreenState extends State<_RoomScreen> {
   CommandsCubit? _commands;
   StreamSubscription<RoomState>? _roomChanges;
   late RoomRolesCubit _roles;
+  StreamSubscription<RealtimeStatus>? _connection;
   StreamSubscription<RoomActionFailure>? _failures;
   late final StreamSubscription<ServerSettings> _settingsChanges;
   ServerSettings _settings = const ServerSettings({});
@@ -329,6 +330,15 @@ class _RoomScreenState extends State<_RoomScreen> {
             ),
           ),
     );
+    // Role pobrane bez sieci (start bez połączenia) przychodzą po jego powrocie; inaczej
+    // plakietki ról przy wiadomościach nie wróciłyby do zamknięcia pokoju (NAP-40).
+    // Pierwsze zdarzenie `statusChanges` to stan bieżący; odświeżamy dopiero na przejściu.
+    bool? connected;
+    _connection = account.realtime.statusChanges.listen((status) {
+      final now = status == RealtimeStatus.connected;
+      if (now && connected == false) unawaited(_roles.refresh());
+      connected = now;
+    });
     // Przed polem pisania: dostępność komend zależy od szyfrowania pokoju.
     _roomChanges = _room.stream.listen((_) => _syncCommands());
     _syncCommands();
@@ -351,6 +361,7 @@ class _RoomScreenState extends State<_RoomScreen> {
     unawaited(_jump.close());
     unawaited(_roomChanges?.cancel());
     unawaited(_commands?.close());
+    unawaited(_connection?.cancel());
     unawaited(_roles.close());
     await composer.close().whenComplete(room.close);
   }

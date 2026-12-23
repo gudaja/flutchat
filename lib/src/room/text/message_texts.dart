@@ -4,6 +4,7 @@ import 'package:flutchat/src/room/clock.dart';
 import 'package:flutchat/src/room/text/date_texts.dart';
 import 'package:flutchat/src/room/text/system_messages.dart';
 import 'package:intl/intl.dart';
+import 'package:rc_core/emoji.dart';
 import 'package:rc_core/md.dart';
 import 'package:rc_core/rc_core.dart';
 
@@ -53,8 +54,12 @@ String relativeTimeText(AppLocalizations l10n, DateTime time, DateTime now) {
       : l10n.relativeTimeIn(text);
 }
 
+final _shortcode = RegExp(r':([a-z0-9_+\-]+):');
+
 /// Treść zwykłej wiadomości jednym wierszem, bez składni (przez [plainText] z `rc_core`);
-/// spoilery ukryte. Pusta dla wiadomości z samym załącznikiem.
+/// spoilery ukryte, kody emoji (`:smile:`) jako znaki, jak w podglądach oryginału i w
+/// powiadomieniach; własne emoji serwera zostają kodem. Pusta dla wiadomości z samym
+/// załącznikiem.
 String messagePlainText(
   AppLocalizations l10n,
   Message message, {
@@ -63,7 +68,7 @@ String messagePlainText(
   messageBlocks(message),
   formatTimestamp: (timestamp) =>
       timestampText(l10n, timestamp, toLocal: toLocal),
-);
+).replaceAllMapped(_shortcode, (m) => EmojiTable.charOf(m[1]!) ?? m[0]!);
 
 /// Podgląd ostatniej wiadomości pokoju na liście pokoi.
 ///

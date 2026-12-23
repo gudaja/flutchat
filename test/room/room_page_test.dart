@@ -84,6 +84,12 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// Szybka reakcja z menu: sam znak, kod w podpowiedzi.
+  Future<void> chooseReaction(WidgetTester tester, String code) async {
+    await tester.tap(find.byTooltip(code).last);
+    await tester.pumpAndSettle();
+  }
+
   String? snackbar(WidgetTester tester) => find
       .descendant(of: find.byType(SnackBar), matching: find.byType(Text))
       .evaluate()
@@ -316,6 +322,83 @@ void main() {
       expect(edited.starredLabel, 'Oznaczona gwiazdką');
       expect(edited.time, '10:03');
       expect(find.byType(RcSystemMessageTile), findsOneWidget);
+    });
+
+    testWidgets('NAP-28: odpowiedź z wątku pokazana też w kanale: nad nią '
+        'początek wątku, kliknięcie otwiera wątek', (tester) async {
+      deps = RoomPageDeps(
+        messages: [
+          message(
+            'odp',
+            text: 'zgoda',
+            threadId: 'w1',
+            after: const Duration(minutes: 3),
+          ).copyWith(showInChannel: true),
+          message(
+            'stara',
+            text: 'też tak',
+            threadId: 'w0',
+            after: const Duration(minutes: 2),
+          ).copyWith(showInChannel: true),
+          message(
+            'w1',
+            text: 'Plan :smile:',
+            after: const Duration(minutes: 1),
+          ).copyWith(threadCount: 1),
+        ],
+      );
+      // Początku drugiego wątku nie ma na osi: przychodzi z bazy albo serwera.
+      deps.operations.found['w0'] = message('w0', text: 'Dawny wątek');
+      await pump(tester, threads: true);
+      final origins = find.byType(RcThreadOriginRow);
+      expect(origins, findsNWidgets(2));
+      expect(
+        find.descendant(
+          of: tile('zgoda'),
+          matching: find.widgetWithText(RcThreadOriginRow, 'Plan 😄'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: tile('też tak'),
+          matching: find.widgetWithText(RcThreadOriginRow, 'Dawny wątek'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel('Odpowiedź w wątku: Plan 😄'),
+        findsOneWidget,
+      );
+
+      await tester.tap(
+        find.descendant(of: origins, matching: find.text('Plan 😄')),
+      );
+      await tester.pumpAndSettle();
+      expect(deps.threads, ['w1']);
+    });
+
+    testWidgets('NAP-40: start bez sieci: plakietka roli wraca z połączeniem', (
+      tester,
+    ) async {
+      deps.realtime.status = RealtimeStatus.waiting;
+      deps.moderation
+        ..roles['r1'] = const [
+          RoomRoleHolder(user: bob, roles: ['owner']),
+        ]
+        ..errors['roomRoles'] = const RcNetworkException('brak sieci');
+      await pump(tester);
+      expect(find.text('Właściciel'), findsNothing);
+
+      deps.realtime.setStatus(RealtimeStatus.connecting);
+      deps.realtime.setStatus(RealtimeStatus.connected);
+      await tester.pumpAndSettle();
+      expect(find.text('Właściciel'), findsWidgets);
+      // Już połączone: kolejne „connected” nie pobiera ról od nowa.
+      final fetched = deps.moderation.calls.length;
+      deps.realtime.setStatus(RealtimeStatus.connected);
+      await tester.pumpAndSettle();
+      expect(deps.moderation.calls.length, fetched);
     });
 
     testWidgets('utworzenie dyskusji: nazwa i kafelek z wejściem', (
@@ -626,6 +709,18 @@ void main() {
       await tester.pump();
       expect(deps.data.rooms.markReadCalls, 2);
     });
+
+    testWidgets('NAP-28: okno widoczne bez fokusu (inactive) nadal czyta, '
+        'licznik nie rośnie', (tester) async {
+      await pump(tester);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      unreadAgain();
+      deps.clock.advance(const Duration(seconds: 5));
+      await tester.pump();
+      expect(deps.data.rooms.markReadCalls, 2);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    });
   });
 
   group('menu wiadomości', () {
@@ -684,11 +779,11 @@ void main() {
         FakeMedia(tinyPng),
       );
       await openMenu(tester, 'Wiadomość 2');
+      // Kod tylko w podpowiedzi (NAP-37): na pozycji sam znak.
+      expect(find.text(':thumbsup:'), findsNothing);
+      expect(find.text(':parrot:'), findsNothing);
       Finder glyphOf(String label) => find.descendant(
-        of: find.ancestor(
-          of: find.text(label),
-          matching: find.byType(RcMenuItemTile),
-        ),
+        of: find.byTooltip(label),
         matching: find.byType(RcEmojiGlyph),
       );
       expect(
@@ -708,7 +803,7 @@ void main() {
       await pump(tester);
       await openMenu(tester, 'Wiadomość 2');
       expect(find.text('Szybkie reakcje'), findsOneWidget);
-      await choose(tester, ':thumbsup:');
+      await chooseReaction(tester, ':thumbsup:');
       expect(deps.data.messages.calls, contains('react m2 :thumbsup:'));
     });
 
@@ -844,7 +939,7 @@ void main() {
         (menu().bottom - key.top).abs(),
       ].reduce((a, b) => a < b ? a : b);
       expect(gap, lessThan(24));
-      await choose(tester, ':thumbsup:');
+      await chooseReaction(tester, ':thumbsup:');
       expect(deps.data.messages.calls, contains('react m3 :thumbsup:'));
     });
 
@@ -1031,7 +1126,7 @@ void main() {
       await pump(tester);
       deps.data.messages.error = const RcNetworkException('offline');
       await openMenu(tester, 'Wiadomość 2');
-      await choose(tester, ':thumbsup:');
+      await chooseReaction(tester, ':thumbsup:');
       expect(snackbar(tester), startsWith('Nie udało się zmienić reakcji.'));
     });
 

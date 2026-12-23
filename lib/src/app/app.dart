@@ -18,6 +18,7 @@ import 'package:flutchat/src/session/account.dart';
 import 'package:flutchat/src/session/session_cubit.dart';
 import 'package:flutchat/src/settings/settings_cubit.dart';
 import 'package:flutchat/src/storage/settings_store.dart';
+import 'package:flutchat/src/voice/voice_files.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -100,6 +101,8 @@ class _FlutchatAppState extends State<FlutchatApp> {
       onAccountChanged: _settings.rememberAccount,
       order: _settings.state.accountOrder,
       onOrderChanged: _settings.rememberAccountOrder,
+      // Nagrania przerwane wylogowaniem; trwające (też w drugiej kopii) zostają.
+      onLoggedOut: (_) => unawaited(sweepVoiceTemp()),
     );
     _switcher = AccountSwitcher(
       session: _session,
