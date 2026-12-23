@@ -173,6 +173,91 @@ void main() {
     },
   );
 
+  test(
+    'kod e-mail jest jednorazowy: potwierdzenie TOTP nie powtarza zużytego',
+    () async {
+      // Jak serwer: kod e-mail działa raz, zły kod liczy się do limitu prób.
+      final used = <String>{};
+      var invalidAttempts = 0;
+      void checkEmail(TwoFactorCode? code) {
+        if (code == null) throw twoFactorRequired(TwoFactorMethod.email);
+        if (code.method != TwoFactorMethod.email || !used.add(code.code)) {
+          invalidAttempts++;
+          throw twoFactorRequired(TwoFactorMethod.email, invalid: true);
+        }
+      }
+
+      rest
+        ..current = const UserProfile(
+          id: 'u1',
+          username: 'anna',
+          emails: [UserEmail('a@b.c', verified: true)],
+          emailTwoFactorEnabled: true,
+        )
+        ..twoFactorHandlers['enableTotp'] = (_, code) {
+          checkEmail(code);
+          return const TotpSetup(secret: 'S', url: 'otpauth://totp/x');
+        }
+        ..twoFactorHandlers['verifyTotp'] = (_, code) {
+          checkEmail(code);
+          return ['k'];
+        };
+      final cubit = await ready();
+      await cubit.startTotp();
+      await cubit.confirmSecondFactor('111111');
+      expect(cubit.state.setup, isNotNull);
+
+      await cubit.verifyTotp('123456');
+      expect(cubit.state.secondFactor?.method, TwoFactorMethod.email);
+      expect(cubit.state.secondFactor?.invalidCode, isFalse);
+      expect(invalidAttempts, 0);
+      await cubit.confirmSecondFactor('222222');
+      expect(cubit.state.backupCodes, ['k']);
+      expect(invalidAttempts, 0);
+    },
+  );
+
+  test(
+    'hasło podane ponownie przy potwierdzeniu TOTP zastępuje stare',
+    () async {
+      var password = 'stare';
+      void checkPassword(TwoFactorCode? code) {
+        if (code == null) throw twoFactorRequired(TwoFactorMethod.password);
+        if (code != TwoFactorCode.password(password)) {
+          throw twoFactorRequired(TwoFactorMethod.password, invalid: true);
+        }
+      }
+
+      rest
+        ..twoFactorHandlers['enableTotp'] = (_, code) {
+          checkPassword(code);
+          return const TotpSetup(secret: 'S', url: 'otpauth://totp/x');
+        }
+        ..twoFactorHandlers['verifyTotp'] = (totpCode, code) {
+          checkPassword(code);
+          if (totpCode != '123456') {
+            throw const RcApiException(
+              'bad',
+              code: ProfileErrorCodes.invalidTotp,
+            );
+          }
+          return ['k'];
+        };
+      final cubit = await ready();
+      await cubit.startTotp();
+      await cubit.confirmSecondFactor('stare');
+      // Hasło zmienione na innym urządzeniu w trakcie włączania.
+      password = 'nowe';
+      await cubit.verifyTotp('000000');
+      expect(cubit.state.secondFactor?.method, TwoFactorMethod.password);
+      await cubit.confirmSecondFactor('nowe');
+      expect(cubit.state.invalidCode, isTrue, reason: 'zły kod z aplikacji');
+      await cubit.verifyTotp('123456');
+      expect(cubit.state.secondFactor, isNull);
+      expect(cubit.state.backupCodes, ['k']);
+    },
+  );
+
   group('z włączonym TOTP', () {
     setUp(() {
       rest.current = const UserProfile(
