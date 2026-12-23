@@ -432,6 +432,7 @@ class E2eeRoomBlockedView extends StatelessWidget {
               ),
             ),
             Semantics(
+              container: true,
               header: true,
               liveRegion: true,
               child: Text(
@@ -536,6 +537,7 @@ class E2eeUnencryptedHint extends StatelessWidget {
             0,
           ),
           child: Semantics(
+            container: true,
             liveRegion: true,
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,

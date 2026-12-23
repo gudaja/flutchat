@@ -265,6 +265,7 @@ class FailureText extends StatelessWidget {
     final c = RcColors.of(context);
     final t = RcTypography.of(context);
     return Semantics(
+      container: true,
       liveRegion: true,
       child: Text(text, style: t.p2.copyWith(color: c.fontDanger)),
     );

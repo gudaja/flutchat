@@ -103,6 +103,7 @@ class _LocalRoomSearchPanelState extends State<LocalRoomSearchPanel> {
                     Text(l10n.localSearchHint, style: note),
                     if (scopeNote != null)
                       Semantics(
+                        container: true,
                         liveRegion: state.offline,
                         child: Text(scopeNote, style: note),
                       ),

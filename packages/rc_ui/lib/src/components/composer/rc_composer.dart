@@ -742,6 +742,7 @@ class _RcComposerState extends State<RcComposer> {
             ),
             if (over)
               Semantics(
+                container: true,
                 liveRegion: true,
                 child: Text(
                   widget.labels.counter(length, max),
@@ -948,6 +949,7 @@ class _Blocked extends StatelessWidget {
         ),
       ),
       child: Semantics(
+        container: true,
         liveRegion: true,
         child: Text(
           reason,

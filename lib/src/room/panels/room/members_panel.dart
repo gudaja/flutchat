@@ -397,6 +397,7 @@ class _MembersPanelState extends State<MembersPanel> {
               m.spacing(8),
             ),
             child: Semantics(
+              container: true,
               liveRegion: true,
               child: Text(
                 l10n.membersShowing(state.members.length, state.total),

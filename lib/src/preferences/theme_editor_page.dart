@@ -287,6 +287,7 @@ class _ThemeEditorPageState extends State<ThemeEditorPage> {
                               ),
                               if (_status case final status?)
                                 Semantics(
+                                  container: true,
                                   liveRegion: true,
                                   child: Text(
                                     status,

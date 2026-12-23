@@ -163,6 +163,7 @@ class CommandPreviewPopup extends StatelessWidget {
                 Padding(
                   padding: EdgeInsets.all(m.spacing(12)),
                   child: Semantics(
+                    container: true,
                     liveRegion: true,
                     child: Text(
                       note,

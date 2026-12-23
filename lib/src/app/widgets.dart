@@ -38,6 +38,7 @@ class ErrorText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
+    container: true,
     liveRegion: true,
     child: Text(
       text,
@@ -67,6 +68,7 @@ class NoticeBar extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final action = this.action;
     return Semantics(
+      container: true,
       liveRegion: true,
       child: Material(
         color: scheme.secondaryContainer,

@@ -446,6 +446,7 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
         children: [
           controls,
           Semantics(
+            container: true,
             liveRegion: true,
             child: Text(
               error,
@@ -643,6 +644,7 @@ class _Controls extends StatelessWidget {
       return Padding(
         padding: EdgeInsets.all(m.spacing(4)),
         child: Semantics(
+          container: true,
           liveRegion: true,
           child: Text(
             l10n.mediaFailed,

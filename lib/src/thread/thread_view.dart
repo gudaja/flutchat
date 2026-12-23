@@ -614,6 +614,7 @@ class _Notice extends StatelessWidget {
         spacing: m.spacing(8),
         children: [
           Semantics(
+            container: true,
             liveRegion: error,
             child: Text(
               text,

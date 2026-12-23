@@ -333,6 +333,7 @@ class _CreateRoomDialogState extends State<CreateRoomDialog> {
                 Padding(
                   padding: EdgeInsets.only(top: m.spacing(8)),
                   child: Semantics(
+                    container: true,
                     liveRegion: true,
                     child: Text(
                       failureMessage(l10n, failure),
@@ -636,6 +637,7 @@ class _CreateDiscussionDialogState extends State<CreateDiscussionDialog> {
             Padding(
               padding: EdgeInsets.only(top: m.spacing(8)),
               child: Semantics(
+                container: true,
                 liveRegion: true,
                 child: Text(
                   '${l10n.discussionCreateFailed} '

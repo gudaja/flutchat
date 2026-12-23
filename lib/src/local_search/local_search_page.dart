@@ -641,6 +641,7 @@ class _PickerDialogState<T> extends State<_PickerDialog<T>> {
             Padding(
               padding: EdgeInsets.all(m.spacing(16)),
               child: Semantics(
+                container: true,
                 liveRegion: true,
                 child: Text(
                   l10n.localSearchPickEmpty,
@@ -961,6 +962,7 @@ class _Results extends StatelessWidget {
         // Liczba wyników dla czytnika ekranu po każdym wyszukaniu.
         if (state.status == MessageSearchStatus.ready)
           Semantics(
+            container: true,
             liveRegion: true,
             label: state.hasMore
                 ? null

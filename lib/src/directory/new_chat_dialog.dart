@@ -230,6 +230,7 @@ class _NewChatDialogState extends State<NewChatDialog> {
           if (_openError case final error?) ...[
             gap,
             Semantics(
+              container: true,
               liveRegion: true,
               child: Text(error, style: t.p2.copyWith(color: c.fontDanger)),
             ),
@@ -276,6 +277,7 @@ class _NewChatDialogState extends State<NewChatDialog> {
           if (status != null) ...[
             gap,
             Semantics(
+              container: true,
               liveRegion: true,
               child: Text(
                 status,

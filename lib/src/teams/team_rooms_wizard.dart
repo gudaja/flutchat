@@ -231,6 +231,7 @@ class _Loading extends StatelessWidget {
   Widget build(BuildContext context) {
     final m = RcMetrics.of(context);
     return Semantics(
+      container: true,
       liveRegion: true,
       label: text,
       child: Row(

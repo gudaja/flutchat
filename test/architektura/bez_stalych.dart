@@ -71,6 +71,12 @@ String? _balancedArgs(String code, int open) {
   return null;
 }
 
+/// [_balancedArgs] dla innych bramek (np. obszary_na_zywo.dart).
+String? balancedArgs(String code, int open) => _balancedArgs(code, open);
+
+/// [_withoutNested] dla innych bramek.
+String withoutNested(String args) => _withoutNested(args);
+
 /// Usuwa zagnieżdżone wywołania, np. `m.spacing(4)` -> `m.spacing`.
 String _withoutNested(String args) {
   final b = StringBuffer();

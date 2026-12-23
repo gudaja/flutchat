@@ -187,6 +187,7 @@ class _InviteLinkPanelState extends State<InviteLinkPanel> {
               ),
               if (state.failure case final failure?)
                 Semantics(
+                  container: true,
                   liveRegion: true,
                   child: Text(
                     failureMessage(l10n, failure),

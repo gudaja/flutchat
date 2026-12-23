@@ -607,6 +607,7 @@ class _Input extends StatelessWidget {
         if (scope.errors[element.actionId] case final error?
             when element is! UiKitTextInput)
           Semantics(
+            container: true,
             liveRegion: true,
             child: Text(error, style: t.c1.copyWith(color: c.fontDanger)),
           ),

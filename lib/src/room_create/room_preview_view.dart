@@ -180,6 +180,7 @@ class _RoomPreviewState extends State<RoomPreview> {
       child: Padding(
         padding: EdgeInsets.all(m.spacing(24)),
         child: Semantics(
+          container: true,
           liveRegion: error,
           child: Text(
             text,
@@ -299,6 +300,7 @@ class _RoomPreviewState extends State<RoomPreview> {
               SizedBox(height: m.spacing(12)),
             ] else if (error != null) ...[
               Semantics(
+                container: true,
                 liveRegion: true,
                 child: Text(
                   error,

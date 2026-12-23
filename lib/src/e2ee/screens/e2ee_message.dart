@@ -93,6 +93,7 @@ class E2eSendBlockNotice extends StatelessWidget {
             SizedBox(width: m.spacing(4)),
             Flexible(
               child: Semantics(
+                container: true,
                 liveRegion: true,
                 child: Text(
                   e2eSendBlockText(l10n, reason),

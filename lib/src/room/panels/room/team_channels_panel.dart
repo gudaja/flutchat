@@ -372,6 +372,7 @@ class _TeamChannelsPanelState extends State<TeamChannelsPanel> {
               m.spacing(8),
             ),
             child: Semantics(
+              container: true,
               liveRegion: true,
               child: Text(
                 l10n.teamChannelsShowing(state.rooms.length, state.total),

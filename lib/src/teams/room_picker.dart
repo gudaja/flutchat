@@ -145,6 +145,7 @@ class _RoomPickerState extends State<RoomPicker> {
           Padding(
             padding: EdgeInsets.only(top: m.fieldHintGap),
             child: Semantics(
+              container: true,
               liveRegion: true,
               child: Text(
                 widget.emptyText,
