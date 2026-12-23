@@ -3,6 +3,7 @@ import 'package:flutchat/src/local_search/message_search_cubit.dart';
 import 'package:flutchat/src/local_search/search_hit_tile.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_ui/rc_ui.dart';
 
@@ -168,6 +169,34 @@ void main() {
     await tester.pumpAndSettle();
     expect(deps.search.queries.last.from, isNull);
     expect(find.byType(SearchHitTile), findsNWidgets(3));
+  });
+
+  testWidgets('ekran dotykowy: fokus w polu po otwarciu, ale nie po powrocie '
+      'z wiadomości do wyników', (tester) async {
+    final deps = LocalSearchDeps();
+    await deps.start();
+    setView(tester, const Size(390, 800));
+    late GoRouter router;
+    await tester.pumpWidget(
+      deps.app(
+        theme: RcThemes.light(
+          metrics: RcMetrics.forProfile(RcInputProfile.touch),
+        ),
+        onRouter: (r) => router = r,
+      ),
+    );
+    await tester.pumpAndSettle();
+    bool focused() => tester.widget<TextField>(field()).focusNode!.hasFocus;
+    expect(focused(), isTrue);
+
+    await tester.enterText(field(), 'wyjazdu');
+    await tester.pumpAndSettle();
+    router.go('/pokoj/r2');
+    await tester.pumpAndSettle();
+    router.go(Routes.messageSearch);
+    await tester.pumpAndSettle();
+    expect(find.byType(SearchHitTile), findsWidgets);
+    expect(focused(), isFalse);
   });
 
   testWidgets('klawiatura: Tab z pola do filtrów i wyników, Enter otwiera '

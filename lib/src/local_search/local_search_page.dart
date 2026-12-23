@@ -118,10 +118,17 @@ class _SearchViewState extends State<_SearchView> {
   void initState() {
     super.initState();
     _cubit.rooms = _rooms;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _takeFocus();
-    });
     final initial = widget.initialText;
+    // Nowe szukanie, a nie powrót z wiadomości do wyników: fokus w polu także na ekranie
+    // dotykowym (klawiatura ekranowa od razu, jak w oryginale).
+    final opened =
+        _cubit.state.status == MessageSearchStatus.idle ||
+        (initial != null && initial != _cubit.state.text);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final requested = _cubit.takeFocusRequest();
+      if (requested || opened) _focus.requestFocus();
+    });
     if (initial != null && initial != _cubit.state.text) {
       _text.text = initial;
       _cubit.setText(initial);
