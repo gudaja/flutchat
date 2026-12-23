@@ -91,7 +91,11 @@ class ComposerDrafts {
     }
     _server = server;
     _encrypted = encrypted;
-    _known = {for (final entry in entries) entry.rid};
+    // Bez zapisanego pokoju nie wiadomo, czy jest szyfrowany.
+    _known = {
+      for (final entry in entries)
+        if (entry.room != null) entry.rid,
+    };
     _refreshMarks();
   }
 
