@@ -2,6 +2,9 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/e2ee/e2ee_cubit.dart';
+import 'package:flutchat/src/e2ee/screens/e2ee_dialogs.dart';
+import 'package:flutchat/src/e2ee/screens/logout_risks.dart';
 import 'package:flutchat/src/media/account_media.dart';
 import 'package:flutchat/src/preferences/status_cubit.dart';
 import 'package:flutchat/src/preferences/status_dialog.dart';
@@ -12,6 +15,7 @@ import 'package:flutchat/src/session/session_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/rc_core.dart';
+import 'package:rc_e2ee/rc_e2ee.dart';
 import 'package:rc_ui/rc_ui.dart';
 
 /// Górny pasek nad listą pokoi i treścią (`navbar` oryginału, zrzuty 02 i 03): przycisk
@@ -31,6 +35,7 @@ class RoomListTopBar extends StatelessWidget {
     this.onPreferences,
     this.onPreferenceChange,
     this.status,
+    this.e2ee,
     super.key,
   });
 
@@ -68,6 +73,9 @@ class RoomListTopBar extends StatelessWidget {
 
   /// Własny status w menu konta; null chowa statusy.
   final StatusCubit? status;
+
+  /// Klucze E2EE w menu konta (hasło, zmiana, reset); null chowa te pozycje.
+  final E2eeCubit? e2ee;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -159,6 +167,7 @@ class RoomListTopBar extends StatelessWidget {
             dialogContext: context,
             status: status,
             onPreferences: onPreferences,
+            e2ee: e2ee,
           ),
         ],
       );
@@ -447,6 +456,7 @@ class _AccountButton extends StatelessWidget {
     required this.dialogContext,
     required this.status,
     required this.onPreferences,
+    required this.e2ee,
   });
 
   final Me me;
@@ -454,6 +464,7 @@ class _AccountButton extends StatelessWidget {
   final BuildContext dialogContext;
   final StatusCubit? status;
   final VoidCallback? onPreferences;
+  final E2eeCubit? e2ee;
 
   @override
   Widget build(BuildContext context) {
@@ -547,6 +558,7 @@ class _AccountButton extends StatelessWidget {
             ],
           ],
         ),
+        ?_e2eeSection(l10n),
         RcMenuSection(
           items: [
             if (onPreferences != null)
@@ -575,6 +587,8 @@ class _AccountButton extends StatelessWidget {
         }
       case _AccountAction.logout:
         await _confirmLogout(dialogContext);
+      case final _E2eeAction action:
+        await _e2eeAction(action);
       case final UserPresence presence:
         await status?.setPresence(presence);
       case final CustomUserStatus custom:
@@ -583,9 +597,76 @@ class _AccountButton extends StatelessWidget {
     }
   }
 
+  /// Pozycje E2EE zależne od stanu kluczy (jak strona „Bezpieczeństwo” oryginału); bez
+  /// E2EE na serwerze i przed startem nie ma ich wcale.
+  RcMenuSection<Object>? _e2eeSection(AppLocalizations l10n) {
+    final state = e2ee?.state.state;
+    final items = [
+      if (state == E2eState.savePassword)
+        RcMenuItem(
+          value: _E2eeAction.save,
+          label: l10n.e2eeSaveTitle,
+          icon: RcIcons.key,
+        ),
+      if (state == E2eState.enterPassword)
+        RcMenuItem(
+          value: _E2eeAction.enter,
+          label: l10n.e2eeEnterTitle,
+          icon: RcIcons.key,
+        ),
+      if (state == E2eState.error)
+        RcMenuItem(
+          value: _E2eeAction.retry,
+          label: l10n.e2eeMenuRetry,
+          icon: RcIcons.refresh,
+        ),
+      if (state == E2eState.ready || state == E2eState.savePassword)
+        RcMenuItem(
+          value: _E2eeAction.change,
+          label: l10n.e2eeChangeTitle,
+          icon: RcIcons.lock,
+        ),
+      if (state == E2eState.ready ||
+          state == E2eState.savePassword ||
+          state == E2eState.enterPassword)
+        RcMenuItem(
+          value: _E2eeAction.reset,
+          label: l10n.e2eeResetTitle,
+          icon: RcIcons.refresh,
+          danger: true,
+        ),
+    ];
+    return items.isEmpty
+        ? null
+        : RcMenuSection<Object>(title: l10n.e2eeMenuSection, items: items);
+  }
+
+  Future<void> _e2eeAction(_E2eeAction action) async {
+    final cubit = e2ee;
+    if (cubit == null) return;
+    switch (action) {
+      case _E2eeAction.save:
+        await showSaveE2eePasswordDialog(dialogContext, cubit);
+      case _E2eeAction.enter:
+        await showEnterE2eePasswordDialog(dialogContext, cubit);
+      case _E2eeAction.retry:
+        await cubit.retry();
+      case _E2eeAction.change:
+        await showChangeE2eePasswordDialog(dialogContext, cubit);
+      case _E2eeAction.reset:
+        await showResetE2eeKeysDialog(dialogContext, cubit);
+    }
+  }
+
   Future<void> _confirmLogout(BuildContext context) async {
     final l10n = context.l10n;
     final session = context.read<SessionCubit>();
+    final account = session.state.account;
+    // Niezapisane hasło E2E i niewysłane wiadomości przepadają razem z danymi konta.
+    final risks = account == null
+        ? const LogoutRisks()
+        : await logoutRisks(account);
+    if (!context.mounted) return;
     final confirmed = await showRcModal<bool>(
       context: context,
       builder: (context) => RcModal(
@@ -602,10 +683,17 @@ class _AccountButton extends StatelessWidget {
             variant: RcButtonVariant.danger,
             size: RcButtonSize.medium,
             onPressed: () => Navigator.pop(context, true),
-            child: Text(l10n.logout),
+            child: Text(risks.any ? l10n.logoutAnyway : l10n.logout),
           ),
         ],
-        child: Text(l10n.logoutConfirmBody),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: RcMetrics.of(context).spacing(16),
+          children: [
+            Text(l10n.logoutConfirmBody),
+            if (risks.any) LogoutRisksView(risks: risks),
+          ],
+        ),
       ),
     );
     if (confirmed ?? false) await session.logOut();
@@ -613,6 +701,8 @@ class _AccountButton extends StatelessWidget {
 }
 
 enum _AccountAction { currentStatus, customStatus, preferences, logout }
+
+enum _E2eeAction { save, enter, retry, change, reset }
 
 /// Gotowe statusy w kolejności oryginału; niewidoczny tylko przy
 /// `Accounts_AllowInvisibleStatusOption`.

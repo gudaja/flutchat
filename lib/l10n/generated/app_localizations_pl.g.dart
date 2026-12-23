@@ -2630,4 +2630,339 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get catalogDescending => 'malejąco';
+
+  @override
+  String get e2eeBannerSaveTitle => 'Zapisz nowe hasło szyfrowania';
+
+  @override
+  String get e2eeBannerSaveBody =>
+      'Kliknij, żeby zobaczyć i zapisać nowe hasło szyfrowania.';
+
+  @override
+  String get e2eeBannerEnterTitle => 'Podaj hasło szyfrowania';
+
+  @override
+  String get e2eeBannerEnterBody =>
+      'Kliknij, żeby podać hasło i odczytać zaszyfrowane wiadomości.';
+
+  @override
+  String get e2eeBannerWrongBody =>
+      'Hasło szyfrowania wygląda na złe. Kliknij, żeby spróbować ponownie.';
+
+  @override
+  String get e2eeBannerError =>
+      'Nie udało się uruchomić szyfrowania end-to-end.';
+
+  @override
+  String get e2eeBannerMemoryOnly =>
+      'Brak systemowego magazynu haseł: klucze szyfrowania są tylko w pamięci. Po ponownym uruchomieniu trzeba będzie podać hasło szyfrowania.';
+
+  @override
+  String get e2eeBannerDismiss => 'Ukryj komunikat';
+
+  @override
+  String get e2eeSaveTitle => 'Zapisz hasło szyfrowania';
+
+  @override
+  String get e2eeSaveBody =>
+      'Twórz bezpieczne pokoje prywatne i rozmowy z szyfrowaniem end-to-end. To hasło nie jest przechowywane na serwerze. Możesz go użyć na wszystkich swoich urządzeniach.';
+
+  @override
+  String get e2eeSaveOnce =>
+      'Zapisz je teraz w bezpiecznym miejscu: bez niego nie odczytasz zaszyfrowanych wiadomości na innych urządzeniach.';
+
+  @override
+  String get e2eeSavePasswordIs => 'Twoje hasło szyfrowania:';
+
+  @override
+  String get e2eeSaveMemoryOnly =>
+      'To urządzenie nie ma systemowego magazynu haseł. Jeśli zamkniesz program przed zapisaniem hasła, przepadnie ono razem z dostępem do zaszyfrowanych wiadomości.';
+
+  @override
+  String get e2eeCopy => 'Kopiuj hasło';
+
+  @override
+  String get e2eeCopied => 'Hasło skopiowane do schowka';
+
+  @override
+  String get e2eeSaveLater => 'Później';
+
+  @override
+  String get e2eeSaveLaterHint => 'Możesz to zrobić później z menu konta.';
+
+  @override
+  String get e2eeSaveConfirm => 'Hasło zapisane';
+
+  @override
+  String get e2eeEnabledToast => 'Szyfrowanie end-to-end włączone';
+
+  @override
+  String get e2eeEnterTitle => 'Podaj hasło szyfrowania';
+
+  @override
+  String get e2eeEnterBody =>
+      'Żeby czytać zaszyfrowane pokoje prywatne i rozmowy, podaj hasło szyfrowania. Trzeba je podać na każdym urządzeniu, bo klucz nie jest przechowywany na serwerze.';
+
+  @override
+  String get e2eePasswordLabel => 'Hasło szyfrowania';
+
+  @override
+  String get e2eeUnlock => 'Odblokuj';
+
+  @override
+  String get e2eeForgotPassword => 'Nie pamiętasz hasła? Zresetuj je';
+
+  @override
+  String get e2eeWrongPassword => 'Złe hasło szyfrowania';
+
+  @override
+  String get e2eeInvalidPassword =>
+      'Hasło nie może być puste ani zawierać znaków spoza alfabetu łacińskiego (np. „ą”).';
+
+  @override
+  String get e2eeNetworkError =>
+      'Nie udało się połączyć z serwerem. Spróbuj ponownie.';
+
+  @override
+  String get e2eeNotAllowed => 'Tej operacji nie można teraz wykonać.';
+
+  @override
+  String get e2eeChangeTitle => 'Zmień hasło szyfrowania';
+
+  @override
+  String get e2eeChangeBody =>
+      'Hasło do szyfrowania i odszyfrowywania wiadomości nie jest zapisywane na serwerze. Przechowuj je bezpiecznie, bo będzie potrzebne na innych urządzeniach.';
+
+  @override
+  String get e2eeNewPassword => 'Nowe hasło szyfrowania';
+
+  @override
+  String get e2eeConfirmPassword => 'Powtórz nowe hasło szyfrowania';
+
+  @override
+  String get e2eePasswordsDiffer => 'Hasła się różnią';
+
+  @override
+  String get e2eeChangeSave => 'Zapisz zmiany';
+
+  @override
+  String get e2eeChangeDone => 'Hasło szyfrowania zostało zmienione';
+
+  @override
+  String get e2eeResetTitle => 'Resetuj hasło szyfrowania';
+
+  @override
+  String get e2eeResetBody =>
+      'Reset wyloguje cię na wszystkich urządzeniach, a po ponownym zalogowaniu powstanie nowe hasło szyfrowania. Odzyskasz dostęp do szyfrowanych pokoi, w których ktoś z członków jest online, ale nie do tych, w których nikogo nie ma.';
+
+  @override
+  String get e2eeResetWarning =>
+      'Wiadomości zaszyfrowane starymi kluczami mogą zostać nieczytelne na zawsze.';
+
+  @override
+  String get e2eeResetConfirm => 'Resetuj';
+
+  @override
+  String get e2eeResetTwoFactor => 'Potwierdź reset.';
+
+  @override
+  String get e2eeResetAccountPassword => 'Hasło do konta';
+
+  @override
+  String get e2eeResetInvalidCode => 'Zły kod albo hasło. Spróbuj ponownie.';
+
+  @override
+  String get e2eeMenuSection => 'Szyfrowanie end-to-end';
+
+  @override
+  String get e2eeMenuRetry => 'Uruchom szyfrowanie ponownie';
+
+  @override
+  String get e2eeEncrypted => 'Zaszyfrowany';
+
+  @override
+  String e2eeRoomIsEncrypted(String room) {
+    return '$room jest szyfrowany';
+  }
+
+  @override
+  String get e2eeRoomSaveToAccess =>
+      'Zapisz hasło szyfrowania end-to-end, żeby uzyskać dostęp';
+
+  @override
+  String get e2eeRoomEnterToAccess =>
+      'Podaj hasło szyfrowania end-to-end, żeby uzyskać dostęp';
+
+  @override
+  String get e2eeRoomCheckBack => 'Sprawdź później';
+
+  @override
+  String e2eeRoomWaitingKeys(String room) {
+    return 'Klucze szyfrowania pokoju $room muszą zostać zaktualizowane, żeby dać ci dostęp. Musi być wtedy online inny członek pokoju.';
+  }
+
+  @override
+  String get e2eeRoomRequestKey => 'Poproś ponownie o klucz';
+
+  @override
+  String get e2eeRoomKeyRequested => 'Poproszono członków pokoju o klucz';
+
+  @override
+  String get e2eeEnable => 'Włącz szyfrowanie E2E';
+
+  @override
+  String get e2eeDisable => 'Wyłącz szyfrowanie E2E';
+
+  @override
+  String get e2eeEnableTitle => 'Włączyć szyfrowanie?';
+
+  @override
+  String get e2eeEnableBody =>
+      'Szyfrowanie end-to-end chroni prywatność rozmowy: wiadomości i pliki w tym pokoju odczytają tylko jego członkowie. Wcześniejsze wiadomości zostaną bez szyfrowania.';
+
+  @override
+  String get e2eeEnableConfirm => 'Włącz szyfrowanie';
+
+  @override
+  String get e2eeDisableTitle => 'Wyłączyć szyfrowanie?';
+
+  @override
+  String get e2eeDisableBody =>
+      'Wyłączenie szyfrowania osłabi prywatność tego pokoju: nowe wiadomości i pliki będą wysyłane bez szyfrowania i serwer zobaczy ich treść. Szyfrowanie można później włączyć ponownie.';
+
+  @override
+  String get e2eeDisableConfirm => 'Wyłącz szyfrowanie';
+
+  @override
+  String e2eeEnabledForRoom(String room) {
+    return 'Szyfrowanie end-to-end włączone w $room';
+  }
+
+  @override
+  String e2eeDisabledForRoom(String room) {
+    return 'Szyfrowanie end-to-end wyłączone w $room';
+  }
+
+  @override
+  String get e2eeToggleFailed => 'Nie udało się zmienić szyfrowania pokoju.';
+
+  @override
+  String get e2eeEnforced => 'Serwer wymaga szyfrowania pokoi prywatnych.';
+
+  @override
+  String get e2eMsgEncrypted => 'Zaszyfrowana end-to-end';
+
+  @override
+  String get e2eMsgWaitingForKey => 'Czekam na klucz szyfrowania…';
+
+  @override
+  String get e2eMsgNotReady => 'Szyfrowanie end-to-end nie jest gotowe';
+
+  @override
+  String get e2eMsgUnknownKey =>
+      'Wiadomość zaszyfrowana kluczem, którego nie masz';
+
+  @override
+  String get e2eMsgCorrupted => 'Nie udało się odszyfrować wiadomości';
+
+  @override
+  String get e2eMsgUnsupported => 'Nieobsługiwany sposób szyfrowania';
+
+  @override
+  String get e2eBlockUnknownRoom => 'Wyślę po wczytaniu pokoju, zaszyfrowaną';
+
+  @override
+  String get e2eBlockNotReady => 'Wyślę, gdy szyfrowanie będzie gotowe';
+
+  @override
+  String get e2eBlockWaitingForKey =>
+      'Wyślę po otrzymaniu klucza szyfrowania pokoju';
+
+  @override
+  String get e2eBlockFilesDisabled =>
+      'Serwer nie pozwala wysyłać plików w pokojach szyfrowanych';
+
+  @override
+  String get e2eBlockEncryptionDisabled =>
+      'Pokój nie jest już szyfrowany, więc wiadomość nie poszła';
+
+  @override
+  String get e2eDiscard => 'Odrzuć';
+
+  @override
+  String get e2eSendUnencrypted => 'Wyślij bez szyfrowania';
+
+  @override
+  String get e2eSendUnencryptedTitle => 'Wysłać bez szyfrowania?';
+
+  @override
+  String get e2eSendUnencryptedBody =>
+      'Pokój przestał być szyfrowany. Wiadomości napisane w nim, gdy był szyfrowany, zostaną wysłane jawnie i serwer zobaczy ich treść.';
+
+  @override
+  String get e2eSendUnencryptedFailed =>
+      'Nie udało się wysłać wiadomości bez szyfrowania.';
+
+  @override
+  String e2eEditBlocked(String reason) {
+    return 'Nie można edytować tej wiadomości: $reason';
+  }
+
+  @override
+  String get e2eEditUndecryptable =>
+      'Nie można edytować wiadomości, której nie udało się odszyfrować';
+
+  @override
+  String get e2eFileCorrupted => 'Plik jest uszkodzony albo został podmieniony';
+
+  @override
+  String get e2eFileUnavailable => 'Nie można odszyfrować pliku';
+
+  @override
+  String get e2eDiscussionFirstMessageDisabled =>
+      'W tej dyskusji można wysyłać wiadomości szyfrowane end-to-end dopiero po jej utworzeniu.';
+
+  @override
+  String get e2eCreateEncryptedHint => 'Wiadomości będą szyfrowane end-to-end';
+
+  @override
+  String get e2eCreateEnforced =>
+      'Wymagane przez zasady bezpieczeństwa serwera';
+
+  @override
+  String get logoutE2eeUnsaved =>
+      'Hasło szyfrowania nie jest zapisane. Po wylogowaniu przepadnie, a zaszyfrowane wiadomości staną się nieczytelne. Zapisz je teraz:';
+
+  @override
+  String logoutUnsent(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count niewysłanej wiadomości zostanie usunięte z tego urządzenia.',
+      many:
+          '$count niewysłanych wiadomości zostanie usuniętych z tego urządzenia.',
+      few: '$count niewysłane wiadomości zostaną usunięte z tego urządzenia.',
+      one: 'Jedna niewysłana wiadomość zostanie usunięta z tego urządzenia.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String logoutUploads(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pliku jest jeszcze wysyłane i przepadnie.',
+      many:
+          '$count plików jest jeszcze wysyłanych albo czeka na ponowienie i przepadnie.',
+      few:
+          '$count pliki są jeszcze wysyłane albo czekają na ponowienie i przepadną.',
+      one: 'Jeden plik jest jeszcze wysyłany albo czeka na ponowienie i przepadnie.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get logoutAnyway => 'Wyloguj mimo to';
 }

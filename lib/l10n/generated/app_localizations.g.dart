@@ -4450,6 +4450,552 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'malejąco'**
   String get catalogDescending;
+
+  /// No description provided for @e2eeBannerSaveTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zapisz nowe hasło szyfrowania'**
+  String get e2eeBannerSaveTitle;
+
+  /// No description provided for @e2eeBannerSaveBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kliknij, żeby zobaczyć i zapisać nowe hasło szyfrowania.'**
+  String get e2eeBannerSaveBody;
+
+  /// No description provided for @e2eeBannerEnterTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Podaj hasło szyfrowania'**
+  String get e2eeBannerEnterTitle;
+
+  /// No description provided for @e2eeBannerEnterBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kliknij, żeby podać hasło i odczytać zaszyfrowane wiadomości.'**
+  String get e2eeBannerEnterBody;
+
+  /// No description provided for @e2eeBannerWrongBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Hasło szyfrowania wygląda na złe. Kliknij, żeby spróbować ponownie.'**
+  String get e2eeBannerWrongBody;
+
+  /// No description provided for @e2eeBannerError.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się uruchomić szyfrowania end-to-end.'**
+  String get e2eeBannerError;
+
+  /// No description provided for @e2eeBannerMemoryOnly.
+  ///
+  /// In pl, this message translates to:
+  /// **'Brak systemowego magazynu haseł: klucze szyfrowania są tylko w pamięci. Po ponownym uruchomieniu trzeba będzie podać hasło szyfrowania.'**
+  String get e2eeBannerMemoryOnly;
+
+  /// No description provided for @e2eeBannerDismiss.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ukryj komunikat'**
+  String get e2eeBannerDismiss;
+
+  /// No description provided for @e2eeSaveTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zapisz hasło szyfrowania'**
+  String get e2eeSaveTitle;
+
+  /// No description provided for @e2eeSaveBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Twórz bezpieczne pokoje prywatne i rozmowy z szyfrowaniem end-to-end. To hasło nie jest przechowywane na serwerze. Możesz go użyć na wszystkich swoich urządzeniach.'**
+  String get e2eeSaveBody;
+
+  /// No description provided for @e2eeSaveOnce.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zapisz je teraz w bezpiecznym miejscu: bez niego nie odczytasz zaszyfrowanych wiadomości na innych urządzeniach.'**
+  String get e2eeSaveOnce;
+
+  /// No description provided for @e2eeSavePasswordIs.
+  ///
+  /// In pl, this message translates to:
+  /// **'Twoje hasło szyfrowania:'**
+  String get e2eeSavePasswordIs;
+
+  /// No description provided for @e2eeSaveMemoryOnly.
+  ///
+  /// In pl, this message translates to:
+  /// **'To urządzenie nie ma systemowego magazynu haseł. Jeśli zamkniesz program przed zapisaniem hasła, przepadnie ono razem z dostępem do zaszyfrowanych wiadomości.'**
+  String get e2eeSaveMemoryOnly;
+
+  /// No description provided for @e2eeCopy.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kopiuj hasło'**
+  String get e2eeCopy;
+
+  /// No description provided for @e2eeCopied.
+  ///
+  /// In pl, this message translates to:
+  /// **'Hasło skopiowane do schowka'**
+  String get e2eeCopied;
+
+  /// No description provided for @e2eeSaveLater.
+  ///
+  /// In pl, this message translates to:
+  /// **'Później'**
+  String get e2eeSaveLater;
+
+  /// No description provided for @e2eeSaveLaterHint.
+  ///
+  /// In pl, this message translates to:
+  /// **'Możesz to zrobić później z menu konta.'**
+  String get e2eeSaveLaterHint;
+
+  /// No description provided for @e2eeSaveConfirm.
+  ///
+  /// In pl, this message translates to:
+  /// **'Hasło zapisane'**
+  String get e2eeSaveConfirm;
+
+  /// No description provided for @e2eeEnabledToast.
+  ///
+  /// In pl, this message translates to:
+  /// **'Szyfrowanie end-to-end włączone'**
+  String get e2eeEnabledToast;
+
+  /// No description provided for @e2eeEnterTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Podaj hasło szyfrowania'**
+  String get e2eeEnterTitle;
+
+  /// No description provided for @e2eeEnterBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Żeby czytać zaszyfrowane pokoje prywatne i rozmowy, podaj hasło szyfrowania. Trzeba je podać na każdym urządzeniu, bo klucz nie jest przechowywany na serwerze.'**
+  String get e2eeEnterBody;
+
+  /// No description provided for @e2eePasswordLabel.
+  ///
+  /// In pl, this message translates to:
+  /// **'Hasło szyfrowania'**
+  String get e2eePasswordLabel;
+
+  /// No description provided for @e2eeUnlock.
+  ///
+  /// In pl, this message translates to:
+  /// **'Odblokuj'**
+  String get e2eeUnlock;
+
+  /// No description provided for @e2eeForgotPassword.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie pamiętasz hasła? Zresetuj je'**
+  String get e2eeForgotPassword;
+
+  /// No description provided for @e2eeWrongPassword.
+  ///
+  /// In pl, this message translates to:
+  /// **'Złe hasło szyfrowania'**
+  String get e2eeWrongPassword;
+
+  /// No description provided for @e2eeInvalidPassword.
+  ///
+  /// In pl, this message translates to:
+  /// **'Hasło nie może być puste ani zawierać znaków spoza alfabetu łacińskiego (np. „ą”).'**
+  String get e2eeInvalidPassword;
+
+  /// No description provided for @e2eeNetworkError.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się połączyć z serwerem. Spróbuj ponownie.'**
+  String get e2eeNetworkError;
+
+  /// No description provided for @e2eeNotAllowed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Tej operacji nie można teraz wykonać.'**
+  String get e2eeNotAllowed;
+
+  /// No description provided for @e2eeChangeTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zmień hasło szyfrowania'**
+  String get e2eeChangeTitle;
+
+  /// No description provided for @e2eeChangeBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Hasło do szyfrowania i odszyfrowywania wiadomości nie jest zapisywane na serwerze. Przechowuj je bezpiecznie, bo będzie potrzebne na innych urządzeniach.'**
+  String get e2eeChangeBody;
+
+  /// No description provided for @e2eeNewPassword.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nowe hasło szyfrowania'**
+  String get e2eeNewPassword;
+
+  /// No description provided for @e2eeConfirmPassword.
+  ///
+  /// In pl, this message translates to:
+  /// **'Powtórz nowe hasło szyfrowania'**
+  String get e2eeConfirmPassword;
+
+  /// No description provided for @e2eePasswordsDiffer.
+  ///
+  /// In pl, this message translates to:
+  /// **'Hasła się różnią'**
+  String get e2eePasswordsDiffer;
+
+  /// No description provided for @e2eeChangeSave.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zapisz zmiany'**
+  String get e2eeChangeSave;
+
+  /// No description provided for @e2eeChangeDone.
+  ///
+  /// In pl, this message translates to:
+  /// **'Hasło szyfrowania zostało zmienione'**
+  String get e2eeChangeDone;
+
+  /// No description provided for @e2eeResetTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Resetuj hasło szyfrowania'**
+  String get e2eeResetTitle;
+
+  /// No description provided for @e2eeResetBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Reset wyloguje cię na wszystkich urządzeniach, a po ponownym zalogowaniu powstanie nowe hasło szyfrowania. Odzyskasz dostęp do szyfrowanych pokoi, w których ktoś z członków jest online, ale nie do tych, w których nikogo nie ma.'**
+  String get e2eeResetBody;
+
+  /// No description provided for @e2eeResetWarning.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wiadomości zaszyfrowane starymi kluczami mogą zostać nieczytelne na zawsze.'**
+  String get e2eeResetWarning;
+
+  /// No description provided for @e2eeResetConfirm.
+  ///
+  /// In pl, this message translates to:
+  /// **'Resetuj'**
+  String get e2eeResetConfirm;
+
+  /// No description provided for @e2eeResetTwoFactor.
+  ///
+  /// In pl, this message translates to:
+  /// **'Potwierdź reset.'**
+  String get e2eeResetTwoFactor;
+
+  /// No description provided for @e2eeResetAccountPassword.
+  ///
+  /// In pl, this message translates to:
+  /// **'Hasło do konta'**
+  String get e2eeResetAccountPassword;
+
+  /// No description provided for @e2eeResetInvalidCode.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zły kod albo hasło. Spróbuj ponownie.'**
+  String get e2eeResetInvalidCode;
+
+  /// No description provided for @e2eeMenuSection.
+  ///
+  /// In pl, this message translates to:
+  /// **'Szyfrowanie end-to-end'**
+  String get e2eeMenuSection;
+
+  /// No description provided for @e2eeMenuRetry.
+  ///
+  /// In pl, this message translates to:
+  /// **'Uruchom szyfrowanie ponownie'**
+  String get e2eeMenuRetry;
+
+  /// No description provided for @e2eeEncrypted.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zaszyfrowany'**
+  String get e2eeEncrypted;
+
+  /// No description provided for @e2eeRoomIsEncrypted.
+  ///
+  /// In pl, this message translates to:
+  /// **'{room} jest szyfrowany'**
+  String e2eeRoomIsEncrypted(String room);
+
+  /// No description provided for @e2eeRoomSaveToAccess.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zapisz hasło szyfrowania end-to-end, żeby uzyskać dostęp'**
+  String get e2eeRoomSaveToAccess;
+
+  /// No description provided for @e2eeRoomEnterToAccess.
+  ///
+  /// In pl, this message translates to:
+  /// **'Podaj hasło szyfrowania end-to-end, żeby uzyskać dostęp'**
+  String get e2eeRoomEnterToAccess;
+
+  /// No description provided for @e2eeRoomCheckBack.
+  ///
+  /// In pl, this message translates to:
+  /// **'Sprawdź później'**
+  String get e2eeRoomCheckBack;
+
+  /// No description provided for @e2eeRoomWaitingKeys.
+  ///
+  /// In pl, this message translates to:
+  /// **'Klucze szyfrowania pokoju {room} muszą zostać zaktualizowane, żeby dać ci dostęp. Musi być wtedy online inny członek pokoju.'**
+  String e2eeRoomWaitingKeys(String room);
+
+  /// No description provided for @e2eeRoomRequestKey.
+  ///
+  /// In pl, this message translates to:
+  /// **'Poproś ponownie o klucz'**
+  String get e2eeRoomRequestKey;
+
+  /// No description provided for @e2eeRoomKeyRequested.
+  ///
+  /// In pl, this message translates to:
+  /// **'Poproszono członków pokoju o klucz'**
+  String get e2eeRoomKeyRequested;
+
+  /// No description provided for @e2eeEnable.
+  ///
+  /// In pl, this message translates to:
+  /// **'Włącz szyfrowanie E2E'**
+  String get e2eeEnable;
+
+  /// No description provided for @e2eeDisable.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wyłącz szyfrowanie E2E'**
+  String get e2eeDisable;
+
+  /// No description provided for @e2eeEnableTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Włączyć szyfrowanie?'**
+  String get e2eeEnableTitle;
+
+  /// No description provided for @e2eeEnableBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Szyfrowanie end-to-end chroni prywatność rozmowy: wiadomości i pliki w tym pokoju odczytają tylko jego członkowie. Wcześniejsze wiadomości zostaną bez szyfrowania.'**
+  String get e2eeEnableBody;
+
+  /// No description provided for @e2eeEnableConfirm.
+  ///
+  /// In pl, this message translates to:
+  /// **'Włącz szyfrowanie'**
+  String get e2eeEnableConfirm;
+
+  /// No description provided for @e2eeDisableTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wyłączyć szyfrowanie?'**
+  String get e2eeDisableTitle;
+
+  /// No description provided for @e2eeDisableBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wyłączenie szyfrowania osłabi prywatność tego pokoju: nowe wiadomości i pliki będą wysyłane bez szyfrowania i serwer zobaczy ich treść. Szyfrowanie można później włączyć ponownie.'**
+  String get e2eeDisableBody;
+
+  /// No description provided for @e2eeDisableConfirm.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wyłącz szyfrowanie'**
+  String get e2eeDisableConfirm;
+
+  /// No description provided for @e2eeEnabledForRoom.
+  ///
+  /// In pl, this message translates to:
+  /// **'Szyfrowanie end-to-end włączone w {room}'**
+  String e2eeEnabledForRoom(String room);
+
+  /// No description provided for @e2eeDisabledForRoom.
+  ///
+  /// In pl, this message translates to:
+  /// **'Szyfrowanie end-to-end wyłączone w {room}'**
+  String e2eeDisabledForRoom(String room);
+
+  /// No description provided for @e2eeToggleFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się zmienić szyfrowania pokoju.'**
+  String get e2eeToggleFailed;
+
+  /// No description provided for @e2eeEnforced.
+  ///
+  /// In pl, this message translates to:
+  /// **'Serwer wymaga szyfrowania pokoi prywatnych.'**
+  String get e2eeEnforced;
+
+  /// No description provided for @e2eMsgEncrypted.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zaszyfrowana end-to-end'**
+  String get e2eMsgEncrypted;
+
+  /// No description provided for @e2eMsgWaitingForKey.
+  ///
+  /// In pl, this message translates to:
+  /// **'Czekam na klucz szyfrowania…'**
+  String get e2eMsgWaitingForKey;
+
+  /// No description provided for @e2eMsgNotReady.
+  ///
+  /// In pl, this message translates to:
+  /// **'Szyfrowanie end-to-end nie jest gotowe'**
+  String get e2eMsgNotReady;
+
+  /// No description provided for @e2eMsgUnknownKey.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wiadomość zaszyfrowana kluczem, którego nie masz'**
+  String get e2eMsgUnknownKey;
+
+  /// No description provided for @e2eMsgCorrupted.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się odszyfrować wiadomości'**
+  String get e2eMsgCorrupted;
+
+  /// No description provided for @e2eMsgUnsupported.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nieobsługiwany sposób szyfrowania'**
+  String get e2eMsgUnsupported;
+
+  /// No description provided for @e2eBlockUnknownRoom.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wyślę po wczytaniu pokoju, zaszyfrowaną'**
+  String get e2eBlockUnknownRoom;
+
+  /// No description provided for @e2eBlockNotReady.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wyślę, gdy szyfrowanie będzie gotowe'**
+  String get e2eBlockNotReady;
+
+  /// No description provided for @e2eBlockWaitingForKey.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wyślę po otrzymaniu klucza szyfrowania pokoju'**
+  String get e2eBlockWaitingForKey;
+
+  /// No description provided for @e2eBlockFilesDisabled.
+  ///
+  /// In pl, this message translates to:
+  /// **'Serwer nie pozwala wysyłać plików w pokojach szyfrowanych'**
+  String get e2eBlockFilesDisabled;
+
+  /// No description provided for @e2eBlockEncryptionDisabled.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pokój nie jest już szyfrowany, więc wiadomość nie poszła'**
+  String get e2eBlockEncryptionDisabled;
+
+  /// No description provided for @e2eDiscard.
+  ///
+  /// In pl, this message translates to:
+  /// **'Odrzuć'**
+  String get e2eDiscard;
+
+  /// No description provided for @e2eSendUnencrypted.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wyślij bez szyfrowania'**
+  String get e2eSendUnencrypted;
+
+  /// No description provided for @e2eSendUnencryptedTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wysłać bez szyfrowania?'**
+  String get e2eSendUnencryptedTitle;
+
+  /// No description provided for @e2eSendUnencryptedBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pokój przestał być szyfrowany. Wiadomości napisane w nim, gdy był szyfrowany, zostaną wysłane jawnie i serwer zobaczy ich treść.'**
+  String get e2eSendUnencryptedBody;
+
+  /// No description provided for @e2eSendUnencryptedFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się wysłać wiadomości bez szyfrowania.'**
+  String get e2eSendUnencryptedFailed;
+
+  /// No description provided for @e2eEditBlocked.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie można edytować tej wiadomości: {reason}'**
+  String e2eEditBlocked(String reason);
+
+  /// No description provided for @e2eEditUndecryptable.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie można edytować wiadomości, której nie udało się odszyfrować'**
+  String get e2eEditUndecryptable;
+
+  /// No description provided for @e2eFileCorrupted.
+  ///
+  /// In pl, this message translates to:
+  /// **'Plik jest uszkodzony albo został podmieniony'**
+  String get e2eFileCorrupted;
+
+  /// No description provided for @e2eFileUnavailable.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie można odszyfrować pliku'**
+  String get e2eFileUnavailable;
+
+  /// No description provided for @e2eDiscussionFirstMessageDisabled.
+  ///
+  /// In pl, this message translates to:
+  /// **'W tej dyskusji można wysyłać wiadomości szyfrowane end-to-end dopiero po jej utworzeniu.'**
+  String get e2eDiscussionFirstMessageDisabled;
+
+  /// No description provided for @e2eCreateEncryptedHint.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wiadomości będą szyfrowane end-to-end'**
+  String get e2eCreateEncryptedHint;
+
+  /// No description provided for @e2eCreateEnforced.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wymagane przez zasady bezpieczeństwa serwera'**
+  String get e2eCreateEnforced;
+
+  /// No description provided for @logoutE2eeUnsaved.
+  ///
+  /// In pl, this message translates to:
+  /// **'Hasło szyfrowania nie jest zapisane. Po wylogowaniu przepadnie, a zaszyfrowane wiadomości staną się nieczytelne. Zapisz je teraz:'**
+  String get logoutE2eeUnsaved;
+
+  /// No description provided for @logoutUnsent.
+  ///
+  /// In pl, this message translates to:
+  /// **'{count, plural, one{Jedna niewysłana wiadomość zostanie usunięta z tego urządzenia.} few{{count} niewysłane wiadomości zostaną usunięte z tego urządzenia.} many{{count} niewysłanych wiadomości zostanie usuniętych z tego urządzenia.} other{{count} niewysłanej wiadomości zostanie usunięte z tego urządzenia.}}'**
+  String logoutUnsent(int count);
+
+  /// No description provided for @logoutUploads.
+  ///
+  /// In pl, this message translates to:
+  /// **'{count, plural, one{Jeden plik jest jeszcze wysyłany albo czeka na ponowienie i przepadnie.} few{{count} pliki są jeszcze wysyłane albo czekają na ponowienie i przepadną.} many{{count} plików jest jeszcze wysyłanych albo czeka na ponowienie i przepadnie.} other{{count} pliku jest jeszcze wysyłane i przepadnie.}}'**
+  String logoutUploads(int count);
+
+  /// No description provided for @logoutAnyway.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wyloguj mimo to'**
+  String get logoutAnyway;
 }
 
 class _AppLocalizationsDelegate

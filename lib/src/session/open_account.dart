@@ -200,7 +200,14 @@ Future<Account> openAccount(
     permissionsCache: data,
     openE2ee: client == null
         ? null
-        : () => E2eeCubit(client, allowPlaintext: data.allowPlaintext),
+        : () => E2eeCubit(
+            client,
+            allowPlaintext: data.allowPlaintext,
+            keysPersistent: () => switch (keyStore) {
+              final SecureE2eKeyStore store => store.isPersistent,
+              _ => true,
+            },
+          ),
     commands: api is RcCommandsApi ? api as RcCommandsApi : null,
     uiKit: api is RcUiKitApi ? api as RcUiKitApi : null,
     preferences: data.preferences,

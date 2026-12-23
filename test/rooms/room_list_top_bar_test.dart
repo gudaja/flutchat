@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutchat/l10n/generated/app_localizations.g.dart';
 import 'package:flutchat/src/app/theme.dart';
+import 'package:flutchat/src/e2ee/e2ee_cubit.dart';
 import 'package:flutchat/src/media/server_image.dart';
 import 'package:flutchat/src/preferences/memory_preferences.dart';
 import 'package:flutchat/src/preferences/status_cubit.dart';
@@ -9,6 +10,7 @@ import 'package:flutchat/src/room/presence_registry.dart';
 import 'package:flutchat/src/rooms/room_list_cubit.dart';
 import 'package:flutchat/src/rooms/room_list_peers.dart';
 import 'package:flutchat/src/rooms/room_list_top_bar.dart';
+import 'package:flutchat/src/session/session_cubit.dart';
 import 'package:flutchat/src/storage/settings_store.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -16,8 +18,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:rc_core/rc_core.dart';
+import 'package:rc_e2ee/rc_e2ee.dart';
 import 'package:rc_ui/rc_ui.dart';
 
+import '../e2ee/e2ee_fakes.dart';
 import '../helpers/fakes.dart';
 import '../preferences/status_harness.dart';
 
@@ -56,6 +60,8 @@ void main() {
     StatusCubit? status,
     TargetPlatform platform = TargetPlatform.linux,
     double fontScale = 1,
+    E2eeCubit? e2ee,
+    SessionCubit? sessionCubit,
   }) async {
     tester.view
       ..physicalSize = Size(width, height)
@@ -89,6 +95,7 @@ void main() {
                 FakeAccountRepository(rooms: rooms),
               ),
             ),
+            if (sessionCubit != null) BlocProvider.value(value: sessionCubit),
             BlocProvider.value(
               value: peers ??= RoomListPeersCubit(
                 rest: rest,
@@ -122,6 +129,7 @@ void main() {
                     onPreferences: onPreferences,
                     onPreferenceChange: onPreferenceChange,
                     status: status,
+                    e2ee: e2ee,
                   ),
                 ],
               ),
@@ -568,5 +576,195 @@ void main() {
         epsilon: 1,
       ),
     );
+  });
+
+  group('szyfrowanie w menu konta', () {
+    Future<List<String>> menuLabels(WidgetTester tester) async {
+      await tester.tap(find.byType(RcAccountButton));
+      await tester.pumpAndSettle();
+      final labels = [
+        for (final label in [
+          'Zapisz hasło szyfrowania',
+          'Podaj hasło szyfrowania',
+          'Uruchom szyfrowanie ponownie',
+          'Zmień hasło szyfrowania',
+          'Resetuj hasło szyfrowania',
+        ])
+          if (find.text(label).evaluate().isNotEmpty) label,
+      ];
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      return labels;
+    }
+
+    for (final (state, expected) in [
+      (E2eState.notStarted, <String>[]),
+      (E2eState.loadingKeys, <String>[]),
+      (E2eState.disabled, <String>[]),
+      (
+        E2eState.savePassword,
+        [
+          'Zapisz hasło szyfrowania',
+          'Zmień hasło szyfrowania',
+          'Resetuj hasło szyfrowania',
+        ],
+      ),
+      (
+        E2eState.enterPassword,
+        ['Podaj hasło szyfrowania', 'Resetuj hasło szyfrowania'],
+      ),
+      (E2eState.error, ['Uruchom szyfrowanie ponownie']),
+      (
+        E2eState.ready,
+        ['Zmień hasło szyfrowania', 'Resetuj hasło szyfrowania'],
+      ),
+    ]) {
+      testWidgets('pozycje w stanie ${state.name}', (tester) async {
+        final e2ee = FakeE2eeCubit(E2eeStatus(state: state));
+        addTearDown(e2ee.close);
+        await pumpBar(tester, height: 900, e2ee: e2ee);
+        expect(await menuLabels(tester), expected);
+        if (expected.isNotEmpty) {
+          await tester.tap(find.byType(RcAccountButton));
+          await tester.pumpAndSettle();
+          expect(find.text('Szyfrowanie end-to-end'), findsOneWidget);
+        }
+      });
+    }
+
+    testWidgets('zmiana hasła z menu: różne hasła, potem zmiana', (
+      tester,
+    ) async {
+      final e2ee = FakeE2eeCubit(const E2eeStatus(state: E2eState.ready));
+      addTearDown(e2ee.close);
+      await pumpBar(tester, height: 900, e2ee: e2ee);
+      await tester.tap(find.byType(RcAccountButton));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Zmień hasło szyfrowania'));
+      await tester.pumpAndSettle();
+      final fields = find.descendant(
+        of: find.byType(RcModal),
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(fields.at(0), 'nowe haslo');
+      await tester.enterText(fields.at(1), 'inne haslo');
+      await tester.tap(find.text('Zapisz zmiany'));
+      await tester.pumpAndSettle();
+      expect(find.text('Hasła się różnią'), findsOneWidget);
+      expect(e2ee.calls, isEmpty);
+
+      await tester.enterText(fields.at(1), 'nowe haslo');
+      await tester.enterText(fields.at(0), 'nowe hasło');
+      await tester.enterText(fields.at(1), 'nowe hasło');
+      await tester.tap(find.text('Zapisz zmiany'));
+      await tester.pumpAndSettle();
+      // „ł” spoza Latin-1: klient web by go nie przyjął.
+      expect(find.textContaining('alfabetu łacińskiego'), findsOneWidget);
+
+      await tester.enterText(fields.at(0), 'nowe haslo');
+      await tester.enterText(fields.at(1), 'nowe haslo');
+      await tester.tap(find.text('Zapisz zmiany'));
+      await tester.pumpAndSettle();
+      expect(e2ee.calls, ['changePassword:10']);
+      expect(find.text('Hasło szyfrowania zostało zmienione'), findsOneWidget);
+    });
+
+    testWidgets('reset z menu konta pyta o kod i ostrzega o skutkach', (
+      tester,
+    ) async {
+      final e2ee = FakeE2eeCubit(const E2eeStatus(state: E2eState.ready))
+        ..resetChallenge = const RcTwoFactorRequiredException(
+          'totp-required',
+          method: TwoFactorMethod.totp,
+        );
+      addTearDown(e2ee.close);
+      await pumpBar(tester, height: 900, e2ee: e2ee);
+      await tester.tap(find.byType(RcAccountButton));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Resetuj hasło szyfrowania'));
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('wyloguje cię na wszystkich urządzeniach'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Resetuj'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Wpisz kod z aplikacji uwierzytelniającej.'),
+        findsOneWidget,
+      );
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(RcModal),
+          matching: find.byType(TextField),
+        ),
+        '123 456',
+      );
+      await tester.tap(find.text('Resetuj'));
+      await tester.pumpAndSettle();
+      expect(e2ee.lastTwoFactor?.code, '123456');
+      expect(find.text('Resetuj hasło szyfrowania'), findsNothing);
+    });
+  });
+
+  group('wylogowanie', () {
+    late FakeAccounts accounts;
+    late SessionCubit session;
+
+    setUp(() async {
+      accounts = FakeAccounts();
+      session = SessionCubit(
+        store: MemorySessionStore([testSession()]),
+        accountFactory: accounts.call,
+      );
+    });
+
+    tearDown(() => session.close());
+
+    Future<void> openLogout(WidgetTester tester, E2eeCubit? e2ee) async {
+      await tester.runAsync(session.restore);
+      await pumpBar(tester, height: 900, e2ee: e2ee, sessionCubit: session);
+      await tester.tap(find.byType(RcAccountButton));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Wyloguj'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('niezapisane hasło E2E: ostrzeżenie z hasłem i kopiowaniem', (
+      tester,
+    ) async {
+      final e2ee = FakeE2eeCubit.savePassword();
+      addTearDown(e2ee.close);
+      accounts.e2ee = () => e2ee;
+      await openLogout(tester, e2ee);
+      expect(find.text('Wylogować się?'), findsOneWidget);
+      expect(
+        find.textContaining('Hasło szyfrowania nie jest zapisane'),
+        findsOneWidget,
+      );
+      expect(find.text(testE2eePassword), findsOneWidget);
+      expect(find.text('Kopiuj hasło'), findsOneWidget);
+      // Nic nie ginie bez pytania: anulowanie zostawia konto.
+      await tester.tap(find.widgetWithText(RcButton, 'Anuluj'));
+      await tester.pumpAndSettle();
+      verifyNever(accounts.created.single.api.logout);
+
+      // Ponownie: potwierdzenie mówi wprost, że to wylogowanie mimo ostrzeżeń.
+      await tester.tap(find.byType(RcAccountButton));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Wyloguj'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(RcButton, 'Wyloguj mimo to'), findsOneWidget);
+    });
+
+    testWidgets('bez ryzyka zwykłe potwierdzenie', (tester) async {
+      final e2ee = FakeE2eeCubit(const E2eeStatus(state: E2eState.ready));
+      addTearDown(e2ee.close);
+      accounts.e2ee = () => e2ee;
+      await openLogout(tester, e2ee);
+      expect(find.textContaining('nie jest zapisane'), findsNothing);
+      expect(find.widgetWithText(RcButton, 'Wyloguj'), findsOneWidget);
+      expect(find.text('Wyloguj mimo to'), findsNothing);
+    });
   });
 }

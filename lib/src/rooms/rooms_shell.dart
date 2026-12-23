@@ -1,6 +1,7 @@
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/app/widgets.dart';
+import 'package:flutchat/src/e2ee/screens/e2ee_banner.dart';
 import 'package:flutchat/src/preferences/status_cubit.dart';
 import 'package:flutchat/src/rooms/room_list_cubit.dart';
 import 'package:flutchat/src/rooms/room_list_pane.dart';
@@ -269,8 +270,10 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
                     },
                     status: context.read<StatusCubit>(),
                     onPreferenceChange: _savePreferences,
+                    e2ee: widget.account.e2ee,
                   ),
                   const SessionNotices(),
+                  E2eeBanner(cubit: widget.account.e2ee),
                   Expanded(
                     // Pasek stanu zajmuje już górny pasek.
                     child: MediaQuery.removePadding(

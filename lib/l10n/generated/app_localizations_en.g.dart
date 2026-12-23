@@ -2594,4 +2594,329 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get catalogDescending => 'descending';
+
+  @override
+  String get e2eeBannerSaveTitle => 'Save your new E2EE password';
+
+  @override
+  String get e2eeBannerSaveBody =>
+      'Click here to view and save your new E2EE password.';
+
+  @override
+  String get e2eeBannerEnterTitle => 'Enter your E2E password';
+
+  @override
+  String get e2eeBannerEnterBody =>
+      'Click here to enter your password and read encrypted messages.';
+
+  @override
+  String get e2eeBannerWrongBody =>
+      'Your encryption password seems wrong. Click here to try again.';
+
+  @override
+  String get e2eeBannerError => 'Couldn\'t start end-to-end encryption.';
+
+  @override
+  String get e2eeBannerMemoryOnly =>
+      'No system password store: encryption keys are kept in memory only. After a restart you\'ll need to enter your encryption password.';
+
+  @override
+  String get e2eeBannerDismiss => 'Dismiss';
+
+  @override
+  String get e2eeSaveTitle => 'Save your encryption password';
+
+  @override
+  String get e2eeSaveBody =>
+      'Create secure private rooms and direct messages with end-to-end encryption. This password won\'t be stored on the server. You can use it on all your devices.';
+
+  @override
+  String get e2eeSaveOnce =>
+      'Save it now somewhere safe: without it you can\'t read encrypted messages on other devices.';
+
+  @override
+  String get e2eeSavePasswordIs => 'Your E2EE password is:';
+
+  @override
+  String get e2eeSaveMemoryOnly =>
+      'This device has no system password store. If you close the app before saving the password, it will be lost together with access to encrypted messages.';
+
+  @override
+  String get e2eeCopy => 'Copy password';
+
+  @override
+  String get e2eeCopied => 'Password copied to the clipboard';
+
+  @override
+  String get e2eeSaveLater => 'Do it later';
+
+  @override
+  String get e2eeSaveLaterHint =>
+      'You can do this later from the account menu.';
+
+  @override
+  String get e2eeSaveConfirm => 'I saved my password';
+
+  @override
+  String get e2eeEnabledToast => 'E2E encryption enabled';
+
+  @override
+  String get e2eeEnterTitle => 'Enter your E2E password';
+
+  @override
+  String get e2eeEnterBody =>
+      'To access your encrypted private groups and direct messages, enter your encryption password. You need to enter it on every device you use, since the key is not stored on the server.';
+
+  @override
+  String get e2eePasswordLabel => 'Encryption password';
+
+  @override
+  String get e2eeUnlock => 'Unlock';
+
+  @override
+  String get e2eeForgotPassword => 'Forgot your password? Reset it';
+
+  @override
+  String get e2eeWrongPassword => 'Wrong encryption password';
+
+  @override
+  String get e2eeInvalidPassword =>
+      'The password can\'t be empty or contain characters outside Latin-1 (such as “ą”).';
+
+  @override
+  String get e2eeNetworkError => 'Couldn\'t reach the server. Try again.';
+
+  @override
+  String get e2eeNotAllowed => 'This can\'t be done right now.';
+
+  @override
+  String get e2eeChangeTitle => 'Change E2EE password';
+
+  @override
+  String get e2eeChangeBody =>
+      'The password to encode and decode messages is not saved on the server. Store it securely, as it will be required on other devices.';
+
+  @override
+  String get e2eeNewPassword => 'New E2EE password';
+
+  @override
+  String get e2eeConfirmPassword => 'Confirm new E2EE password';
+
+  @override
+  String get e2eePasswordsDiffer => 'Passwords do not match';
+
+  @override
+  String get e2eeChangeSave => 'Save changes';
+
+  @override
+  String get e2eeChangeDone => 'Your encryption password was changed';
+
+  @override
+  String get e2eeResetTitle => 'Reset E2EE password';
+
+  @override
+  String get e2eeResetBody =>
+      'Resetting will log you out everywhere and generate a new E2EE password when you log back in. You\'ll regain access to encrypted rooms with online members, but not to those without any members online.';
+
+  @override
+  String get e2eeResetWarning =>
+      'Messages encrypted with your old keys may become unreadable for good.';
+
+  @override
+  String get e2eeResetConfirm => 'Reset';
+
+  @override
+  String get e2eeResetTwoFactor => 'Confirm the reset.';
+
+  @override
+  String get e2eeResetAccountPassword => 'Account password';
+
+  @override
+  String get e2eeResetInvalidCode => 'Wrong code or password. Try again.';
+
+  @override
+  String get e2eeMenuSection => 'End-to-end encryption';
+
+  @override
+  String get e2eeMenuRetry => 'Start encryption again';
+
+  @override
+  String get e2eeEncrypted => 'Encrypted';
+
+  @override
+  String e2eeRoomIsEncrypted(String room) {
+    return '$room is encrypted';
+  }
+
+  @override
+  String get e2eeRoomSaveToAccess =>
+      'Save your end-to-end encryption password to access';
+
+  @override
+  String get e2eeRoomEnterToAccess =>
+      'Enter your end-to-end encryption password to access';
+
+  @override
+  String get e2eeRoomCheckBack => 'Check back later';
+
+  @override
+  String e2eeRoomWaitingKeys(String room) {
+    return '$room encryption keys need to be updated to give you access. Another room member needs to be online for this to happen.';
+  }
+
+  @override
+  String get e2eeRoomRequestKey => 'Request the key again';
+
+  @override
+  String get e2eeRoomKeyRequested => 'Asked the room members for the key';
+
+  @override
+  String get e2eeEnable => 'Enable E2E encryption';
+
+  @override
+  String get e2eeDisable => 'Disable E2E encryption';
+
+  @override
+  String get e2eeEnableTitle => 'Enable encryption?';
+
+  @override
+  String get e2eeEnableBody =>
+      'End-to-end encryption keeps the conversation private: only room members can read messages and files in this room. Earlier messages stay unencrypted.';
+
+  @override
+  String get e2eeEnableConfirm => 'Enable encryption';
+
+  @override
+  String get e2eeDisableTitle => 'Disable encryption?';
+
+  @override
+  String get e2eeDisableBody =>
+      'Disabling encryption will compromise the privacy of this room: new messages and files will be sent unencrypted and the server will see them. Encryption can be re-enabled later.';
+
+  @override
+  String get e2eeDisableConfirm => 'Disable encryption';
+
+  @override
+  String e2eeEnabledForRoom(String room) {
+    return 'End-to-end encryption enabled for $room';
+  }
+
+  @override
+  String e2eeDisabledForRoom(String room) {
+    return 'End-to-end encryption disabled for $room';
+  }
+
+  @override
+  String get e2eeToggleFailed => 'Couldn\'t change the room\'s encryption.';
+
+  @override
+  String get e2eeEnforced => 'The server enforces encryption of private rooms.';
+
+  @override
+  String get e2eMsgEncrypted => 'End-to-end encrypted';
+
+  @override
+  String get e2eMsgWaitingForKey => 'Waiting for the encryption key…';
+
+  @override
+  String get e2eMsgNotReady => 'End-to-end encryption is not ready';
+
+  @override
+  String get e2eMsgUnknownKey => 'Message encrypted with a key you don\'t have';
+
+  @override
+  String get e2eMsgCorrupted => 'Couldn\'t decrypt the message';
+
+  @override
+  String get e2eMsgUnsupported => 'Unsupported encryption';
+
+  @override
+  String get e2eBlockUnknownRoom => 'Will send encrypted once the room loads';
+
+  @override
+  String get e2eBlockNotReady => 'Will send once encryption is ready';
+
+  @override
+  String get e2eBlockWaitingForKey =>
+      'Will send once the room\'s encryption key arrives';
+
+  @override
+  String get e2eBlockFilesDisabled =>
+      'The server doesn\'t allow files in encrypted rooms';
+
+  @override
+  String get e2eBlockEncryptionDisabled =>
+      'This room is no longer encrypted, so the message wasn\'t sent';
+
+  @override
+  String get e2eDiscard => 'Discard';
+
+  @override
+  String get e2eSendUnencrypted => 'Send unencrypted';
+
+  @override
+  String get e2eSendUnencryptedTitle => 'Send unencrypted?';
+
+  @override
+  String get e2eSendUnencryptedBody =>
+      'This room is no longer encrypted. Messages written while it was encrypted will be sent in plain text and the server will see them.';
+
+  @override
+  String get e2eSendUnencryptedFailed =>
+      'Couldn\'t send the messages unencrypted.';
+
+  @override
+  String e2eEditBlocked(String reason) {
+    return 'This message can\'t be edited: $reason';
+  }
+
+  @override
+  String get e2eEditUndecryptable =>
+      'A message that couldn\'t be decrypted can\'t be edited';
+
+  @override
+  String get e2eFileCorrupted => 'The file is corrupted or was tampered with';
+
+  @override
+  String get e2eFileUnavailable => 'The file can\'t be decrypted';
+
+  @override
+  String get e2eDiscussionFirstMessageDisabled =>
+      'You can start sending end-to-end encrypted messages in this discussion after its creation.';
+
+  @override
+  String get e2eCreateEncryptedHint => 'Messages will be end-to-end encrypted';
+
+  @override
+  String get e2eCreateEnforced => 'Enforced by workspace security policy';
+
+  @override
+  String get logoutE2eeUnsaved =>
+      'Your encryption password isn\'t saved yet. After logging out it will be lost and encrypted messages will become unreadable. Save it now:';
+
+  @override
+  String logoutUnsent(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count unsent messages will be removed from this device.',
+      one: 'One unsent message will be removed from this device.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String logoutUploads(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count files are still uploading or waiting for a retry and will be lost.',
+      one: 'One file is still uploading or waiting for a retry and will be lost.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get logoutAnyway => 'Log out anyway';
 }

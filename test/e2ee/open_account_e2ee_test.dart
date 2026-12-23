@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
+import 'package:flutchat/src/e2ee/screens/logout_risks.dart';
+import 'package:flutchat/src/e2ee/secure_e2e_key_store.dart';
 import 'package:flutchat/src/session/account.dart';
 import 'package:flutchat/src/session/open_account.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -82,15 +84,16 @@ void main() {
     rest.e2eCalls.clear();
   });
 
-  Future<Account> open({NativeDatabase? executor}) => openAccount(
-    testSession(),
-    serverApi: serverApi,
-    onTokenRejected: () => rejected++,
-    rest: rest,
-    realtime: realtime,
-    executor: executor ?? NativeDatabase.memory(),
-    e2eKeys: keys,
-  );
+  Future<Account> open({NativeDatabase? executor, E2eKeyStore? store}) =>
+      openAccount(
+        testSession(),
+        serverApi: serverApi,
+        onTokenRejected: () => rejected++,
+        rest: rest,
+        realtime: realtime,
+        executor: executor ?? NativeDatabase.memory(),
+        e2eKeys: store ?? keys,
+      );
 
   Future<void> settle() =>
       Future<void>.delayed(const Duration(milliseconds: 30));
@@ -148,6 +151,59 @@ void main() {
       await account.close();
     },
   );
+
+  test('bez systemowego magazynu haseł ekrany wiedzą, że klucze są tylko w '
+      'pamięci', () async {
+    serverSettings({'E2E_Enable': true});
+    final account = await open(
+      store: SecureE2eKeyStore('konto', systemStoreUsable: () async => false),
+    );
+    final e2ee = account.e2ee!;
+    expect(e2ee.state.keysPersistent, isTrue);
+    await account.data.start();
+    status.add(RealtimeStatus.connected);
+    await settle();
+    expect(e2ee.state.state, E2eState.error);
+    expect(e2ee.state.keysPersistent, isFalse);
+    expect(e2ee.state.toString(), contains('persistent: false'));
+    await account.close();
+  });
+
+  test('magazyn trwały: klucze nie są oznaczone jako ulotne', () async {
+    serverSettings({'E2E_Enable': true});
+    final account = await open();
+    await account.data.start();
+    status.add(RealtimeStatus.connected);
+    await settle();
+    expect(account.e2ee!.state.keysPersistent, isTrue);
+    await account.close();
+  });
+
+  test('liczy niewysłane wiadomości we wszystkich pokojach (ostrzeżenie przy '
+      'wylogowaniu)', () async {
+    serverSettings({});
+    final account = await open();
+    expect(await countUnsentMessages(account.data), 0);
+    // Bez sieci wiadomości czekają w kolejce.
+    when(
+      () => rest.sendMessage(
+        id: any(named: 'id'),
+        rid: any(named: 'rid'),
+        text: any(named: 'text'),
+        threadId: any(named: 'threadId'),
+        showInChannel: any(named: 'showInChannel'),
+      ),
+    ).thenAnswer((_) => Future.error(const RcNetworkException('brak sieci')));
+    await account.data.messages.send('r1', 'pierwsza');
+    await account.data.messages.send('r2', 'druga');
+    await settle();
+    expect(await countUnsentMessages(account.data), 2);
+    final risks = await logoutRisks(account);
+    expect(risks.unsentMessages, 2);
+    expect(risks.unsavedPassword, isNull);
+    expect(risks.any, isTrue);
+    await account.close();
+  });
 
   group('baza na dysku', () {
     late Directory dir;
