@@ -674,8 +674,17 @@ class _RoomScreenState extends State<_RoomScreen> {
     );
   }
 
-  RoomPanel? _panelIn(RoomState state) =>
-      availableRoomPanel(widget.panels, widget.panel, state.rules);
+  /// Panele, które może otworzyć podgląd pokoju spoza listy (NAP-23).
+  Set<String> _previewPanels = const {};
+
+  RoomPanel? _panelIn(RoomState state) => state.status == RoomStatus.unavailable
+      ? widget.panels
+            .where(
+              (panel) =>
+                  panel.id == widget.panel && _previewPanels.contains(panel.id),
+            )
+            .firstOrNull
+      : availableRoomPanel(widget.panels, widget.panel, state.rules);
 
   @override
   Widget build(BuildContext context) => BlocBuilder<RoomCubit, RoomState>(
@@ -825,6 +834,14 @@ class _RoomScreenState extends State<_RoomScreen> {
         return RoomPreview(
           rid: widget.rid,
           onJoined: () => unawaited(_reopen()),
+          activePanel: widget.panel,
+          onPanel: (id, opener) {
+            final panel = widget.panels.where((p) => p.id == id).firstOrNull;
+            if (panel != null) _togglePanel(panel, opener);
+          },
+          onPanelsChanged: (panels) {
+            if (mounted) setState(() => _previewPanels = panels);
+          },
         );
       case RoomStatus.failed:
         return _Notice(

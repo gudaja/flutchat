@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutchat/src/app/failures.dart';
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/room/content/message_parts.dart';
+import 'package:flutchat/src/room/panels/room_panels.dart';
 import 'package:flutchat/src/room/room_scope.dart';
 import 'package:flutchat/src/room/text/texts.dart';
 import 'package:flutchat/src/room/timeline.dart';
@@ -10,6 +11,7 @@ import 'package:flutchat/src/room/timeline_tiles.dart';
 import 'package:flutchat/src/room_create/room_preview_cubit.dart';
 import 'package:flutchat/src/session/account.dart';
 import 'package:flutchat/src/teams/team_parent_link.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/rc_core.dart';
@@ -18,11 +20,30 @@ import 'package:rc_ui/rc_ui.dart';
 /// Kanał, do którego nie należę (`RoomNotFound`/podgląd oryginału): nagłówek, historia
 /// tylko do odczytu (z `preview-c-room`) i pasek „Dołącz” zamiast pola wiadomości, z hasłem,
 /// gdy pokój go wymaga. Po dołączeniu [onJoined] (ekran otwiera zwykły widok pokoju).
+///
+/// W nagłówku akcje „Informacje o pokoju” i „Członkowie” jak w web (NAP-23); członkowie
+/// tylko przy prawie do listy (`RoomAdminRules.canViewMembers`). Dostępne panele podgląd
+/// zgłasza przez [onPanelsChanged] (także po zmianie uprawnień na żywo), a otwiera przez
+/// [onPanel].
 class RoomPreview extends StatefulWidget {
-  const RoomPreview({required this.rid, required this.onJoined, super.key});
+  const RoomPreview({
+    required this.rid,
+    required this.onJoined,
+    this.activePanel,
+    this.onPanel,
+    this.onPanelsChanged,
+    super.key,
+  });
 
   final String rid;
   final VoidCallback onJoined;
+
+  /// Otwarty panel: jego przycisk jest wciśnięty.
+  final String? activePanel;
+
+  /// Akcja nagłówka; `opener` dostanie fokus po zamknięciu panelu.
+  final void Function(String panel, FocusNode opener)? onPanel;
+  final ValueChanged<Set<String>>? onPanelsChanged;
 
   @override
   State<RoomPreview> createState() => _RoomPreviewState();
@@ -31,6 +52,7 @@ class RoomPreview extends StatefulWidget {
 class _RoomPreviewState extends State<RoomPreview> {
   late final RoomScopeData _scope = RoomScope.read(context);
   Account get _account => _scope.account;
+  bool _joinedReported = false;
   late final RoomPreviewCubit _cubit = RoomPreviewCubit(
     rid: widget.rid,
     rooms: _account.data.rooms,
@@ -39,11 +61,38 @@ class _RoomPreviewState extends State<RoomPreview> {
     permissions: _account.permissions,
   );
   final _joinCode = TextEditingController();
+  final _nodes = <String, FocusNode>{};
+  Set<String> _panels = const {};
+
+  FocusNode _node(String id) =>
+      _nodes[id] ??= FocusNode(debugLabel: 'Akcja podglądu $id');
+
+  static Set<String> _panelsOf(RoomPreviewState state) {
+    if (state.room == null || state.status != RoomPreviewStatus.ready) {
+      return const {};
+    }
+    return {
+      RoomPanelIds.info,
+      if (state.rules.canViewMembers) RoomPanelIds.members,
+    };
+  }
+
+  void _reportPanels(RoomPreviewState state) {
+    final panels = _panelsOf(state);
+    if (setEquals(panels, _panels)) return;
+    _panels = panels;
+    widget.onPanelsChanged?.call(panels);
+  }
 
   @override
   void dispose() {
     unawaited(_cubit.close());
     _joinCode.dispose();
+    for (final node in _nodes.values) {
+      node.dispose();
+    }
+    // Strona pokoju nie może dalej otwierać paneli podglądu.
+    if (_panels.isNotEmpty) widget.onPanelsChanged?.call(const {});
     super.dispose();
   }
 
@@ -57,10 +106,27 @@ class _RoomPreviewState extends State<RoomPreview> {
   Widget build(BuildContext context) =>
       BlocConsumer<RoomPreviewCubit, RoomPreviewState>(
         bloc: _cubit,
-        listenWhen: (previous, current) => !previous.joined && current.joined,
-        listener: (context, state) => widget.onJoined(),
+        listener: (context, state) {
+          _reportPanels(state);
+          if (state.joined && !_joinedReported) {
+            _joinedReported = true;
+            widget.onJoined();
+          }
+        },
         builder: (context, state) {
           final room = state.room;
+          final l10n = context.l10n;
+          // Bez [RoomPreview.onPanel] (podgląd poza stroną pokoju) nie ma czego otworzyć.
+          final panels = widget.onPanel == null
+              ? const <String>{}
+              : _panelsOf(state);
+          Widget action(String id, IconData icon, String label) => RcIconButton(
+            icon: icon,
+            semanticLabel: label,
+            active: widget.activePanel == id,
+            focusNode: _node(id),
+            onPressed: () => widget.onPanel?.call(id, _node(id)),
+          );
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -82,6 +148,20 @@ class _RoomPreviewState extends State<RoomPreview> {
                       TeamParentLink(api: teams, teamId: teamId),
                     _ => null,
                   },
+                  actions: [
+                    if (panels.contains(RoomPanelIds.info))
+                      action(
+                        RoomPanelIds.info,
+                        RcIcons.infoCircled,
+                        l10n.roomPanelInfo,
+                      ),
+                    if (panels.contains(RoomPanelIds.members))
+                      action(
+                        RoomPanelIds.members,
+                        RcIcons.members,
+                        l10n.roomPanelMembers,
+                      ),
+                  ],
                 ),
               Expanded(child: _body(context, state)),
               if (state.status == RoomPreviewStatus.ready && room != null)
