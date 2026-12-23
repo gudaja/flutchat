@@ -44,22 +44,24 @@ void main() {
   ) async {
     await pumpPage(tester);
 
-    // Nagłówek to osobny węzeł w przycisku: jeden węzeł z obiema rolami przeglądarka
-    // pokazuje jako sam nagłówek, bez stanu rozwinięcia.
+    // Nagłówek z przyciskiem w środku (akordeon WAI-ARIA): przycisk ma nazwę sekcji
+    // i stan rozwinięcia; jeden węzeł z obiema rolami przeglądarka pokazałaby jako
+    // sam nagłówek, bez stanu rozwinięcia.
     expect(
       tester.getSemantics(section('Wygląd i dostępność')),
       isSemantics(
         label: 'Wygląd i dostępność',
-        isHeader: true,
-        isButton: false,
+        isHeader: false,
+        isExpanded: true,
+        isButton: true,
       ),
     );
     expect(
       tester.getSemantics(section('Wygląd i dostępność')).parent,
-      isSemantics(isHeader: false, isExpanded: true, isButton: true),
+      isSemantics(label: '', isHeader: true, isButton: false),
     );
     expect(
-      tester.getSemantics(section('Powiadomienia')).parent,
+      tester.getSemantics(section('Powiadomienia')),
       isSemantics(isHeader: false, isExpanded: false, isButton: true),
     );
     expect(
@@ -70,7 +72,7 @@ void main() {
     await tapVisible(tester, find.text('Powiadomienia'));
     expect(find.text('Powiadomienia na komputerze'), findsOneWidget);
     expect(
-      tester.getSemantics(section('Powiadomienia')).parent,
+      tester.getSemantics(section('Powiadomienia')),
       isSemantics(isExpanded: true),
     );
   });
