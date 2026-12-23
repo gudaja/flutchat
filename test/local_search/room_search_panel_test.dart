@@ -146,6 +146,36 @@ void main() {
     );
   });
 
+  testWidgets('pisanie z krótkimi przerwami nie pyta serwera o każdy znak', (
+    tester,
+  ) async {
+    // `chat.search` ma limit żądań na minutę, jak w panelu bez szukania lokalnego.
+    setUpDeps();
+    when(
+      () => deps.api.searchMessages(
+        'r1',
+        any(),
+        count: any(named: 'count'),
+        offset: any(named: 'offset'),
+      ),
+    ).thenAnswer((_) async => (messages: <Message>[], total: 0));
+    await pump(tester);
+    for (final text in ['p', 'pl', 'pla']) {
+      await tester.enterText(inBar(find.byType(TextField)), text);
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump();
+    }
+    await type(tester, 'plan');
+    verify(
+      () => deps.api.searchMessages(
+        'r1',
+        any(),
+        count: any(named: 'count'),
+        offset: any(named: 'offset'),
+      ),
+    ).called(1);
+  });
+
   testWidgets('pokój szyfrowany: tylko wyniki z urządzenia', (tester) async {
     setUpDeps(encrypted: true);
     await pump(tester);

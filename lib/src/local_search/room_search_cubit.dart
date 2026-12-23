@@ -104,7 +104,7 @@ class RoomMessageSearchCubit extends Cubit<RoomSearchState> {
     required this._rest,
     required this.rid,
     required this.localOnly,
-    this.delay = const Duration(milliseconds: 150),
+    this.delay = const Duration(milliseconds: 300),
     this.pageSize = 25,
   }) : super(const RoomSearchState()) {
     unawaited(_loadOldest());
@@ -117,6 +117,10 @@ class RoomMessageSearchCubit extends Cubit<RoomSearchState> {
   /// Serwer nie umie szukać w treści szyfrowanej. Funkcja, bo dane pokoju mogą
   /// dojść po otwarciu panelu.
   final bool Function() localOnly;
+
+  /// Opóźnienie szukania po ostatniej zmianie tekstu. Krótka lista z urządzenia od razu
+  /// dobiera wyniki z serwera, a `chat.search` ma limit żądań na minutę, więc jak
+  /// w panelu bez szukania lokalnego.
   final Duration delay;
   final int pageSize;
 
