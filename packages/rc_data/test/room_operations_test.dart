@@ -140,6 +140,69 @@ void main() {
       expect((await entry('r1'))!.hasUnread, isTrue);
     });
 
+    test('nieprzeczytany, potem przeczytany: spóźnione zdarzenie pierwszej '
+        'operacji nie przywraca nieprzeczytanego', () async {
+      final rooms = Recorder(h.rooms.watchRoom('r1'));
+      await pumpEventQueue();
+      // Zdarzenia obu operacji są jeszcze w drodze, gdy odpowiedzi już przyszły.
+      h.realtime.queueing = true;
+      final unread = h.rooms.markUnread('r1');
+      final read = h.rooms.markRead('r1');
+      await Future.wait([unread, read]);
+      final mark = rooms.values.length;
+      h.realtime.flush();
+      await h.idle();
+      final after = [for (final e in rooms.values.skip(mark)) e!.hasUnread];
+      expect(after, everyElement(isFalse));
+      expect((await entry('r1'))!.hasUnread, isFalse);
+      expect((await stored('r1'))!.alert, isFalse);
+      await rooms.cancel();
+    });
+
+    test('przeczytany z nową wiadomością w trakcie: bez mignięcia licznika, '
+        'nowsza zmiana z innego urządzenia zostaje', () async {
+      h.server.updateSubscription(
+        'r1',
+        (s) => s.copyWith(alert: true, unread: 3),
+      );
+      await h.idle();
+      final rooms = Recorder(h.rooms.watchRoom('r1'));
+      await pumpEventQueue();
+      final gate = Completer<void>();
+      h.server.gates['markRead'] = gate.future;
+      final read = h.rooms.markRead('r1');
+      await pumpEventQueue();
+      // Nowa wiadomość dociera, zanim serwer oznaczy pokój; zdarzenie przeczytania
+      // przyjdzie dopiero po odpowiedzi.
+      h.server.updateSubscription('r1', (s) => s.copyWith(unread: 4));
+      await pumpEventQueue();
+      h.realtime.queueing = true;
+      gate.complete();
+      await read;
+      await pumpEventQueue();
+      final values = [for (final e in rooms.values) e!.subscription.unread];
+      expect(values.skipWhile((u) => u != 0), everyElement(0));
+      expect((await entry('r1'))!.hasUnread, isFalse);
+      h.realtime.flush();
+      await h.idle();
+      expect((await entry('r1'))!.hasUnread, isFalse);
+
+      // Zmiana z innego urządzenia po operacji wygrywa z jej odpowiedzią.
+      h.realtime.queueing = false;
+      final response = Completer<void>();
+      h.server.responseGates['setFavorite'] = response.future;
+      final favorite = h.rooms.setFavorite('r1', favorite: true);
+      await pumpEventQueue();
+      await pumpEventQueue();
+      h.server.updateSubscription('r1', (s) => s.copyWith(favorite: false));
+      await pumpEventQueue();
+      response.complete();
+      await favorite;
+      await h.idle();
+      expect((await entry('r1'))!.subscription.favorite, isFalse);
+      await rooms.cancel();
+    });
+
     test(
       'ukryj: znika od razu, po błędzie wraca; już ukryty to nie błąd',
       () async {
@@ -154,10 +217,14 @@ void main() {
         await expectLater(hidden, throwsA(isA<RcNetworkException>()));
         expect(await listed(), unorderedEquals(['r1', 'r2']));
 
-        h.server.fail(
-          'hideRoom',
-          const RcApiException('x', code: RoomErrorCodes.alreadyHidden),
-        );
+        // Ukryty na innym urządzeniu; zdarzenie jeszcze nie doszło.
+        h.realtime.queueing = true;
+        h.server
+          ..updateSubscription('r1', (s) => s.copyWith(open: false))
+          ..fail(
+            'hideRoom',
+            const RcApiException('x', code: RoomErrorCodes.alreadyHidden),
+          );
         await h.rooms.hide('r1');
         expect(await listed(), ['r2']);
         expect(await entry('r1'), isNotNull, reason: 'ukryty, ale nasz');

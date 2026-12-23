@@ -13,10 +13,11 @@ import 'package:rc_data/src/sync_engine.dart';
 ///
 /// Operacje na jednym pokoju idą po kolei (serwer dostaje je w kolejności kliknięć).
 class SubscriptionOverlay {
-  SubscriptionOverlay(this._store, this._engine);
+  SubscriptionOverlay(this._store, this._engine, this._rest);
 
   final LocalStore _store;
   final SyncEngine _engine;
+  final RcRestApi _rest;
   final _patches = <String, List<_Patch>>{};
   final _queues = <String, Future<void>>{};
   final _changes = StreamController<void>.broadcast(sync: true);
@@ -49,9 +50,14 @@ class SubscriptionOverlay {
   /// tym pokoju), potem [confirm] w bazie i zdejmuje zmianę z nakładki. Po błędzie zmiana
   /// znika, a błąd leci dalej.
   ///
-  /// Domyślne [confirm] zapisuje [change] w bazie tylko wtedy, gdy od początku operacji nie
-  /// przyszła nowsza wersja subskrypcji: ta pochodzi z serwera i ma pierwszeństwo (zawiera
-  /// tę zmianę albo jej zdarzenie zaraz przyjdzie).
+  /// Domyślne [confirm] pobiera subskrypcję z serwera (`subscriptions.getOne`) i zapisuje ją
+  /// jak zdarzenie, czyli tylko gdy nie jest starsza od zapisanej. Zdarzenia tej i
+  /// poprzednich operacji mogą być jeszcze w drodze: zapis samej [change] (albo brak zapisu,
+  /// gdy w międzyczasie przyszło inne zdarzenie) pokazałby na chwilę stan sprzed operacji,
+  /// np. nieprzeczytany wracałby po „przeczytany”. Wersja z serwera ma czas późniejszy niż
+  /// te zdarzenia, więc po niej już nic nie mignie, a nowsza zmiana z innego urządzenia i tak
+  /// wygrywa. Gdy pobranie się nie uda, [change] trafia do bazy tylko wtedy, gdy od początku
+  /// operacji nie przyszła nowsza wersja subskrypcji.
   Future<void> run(
     String rid,
     Subscription Function(Subscription) change,
@@ -69,13 +75,15 @@ class SubscriptionOverlay {
         await action();
         if (confirm != null) {
           await confirm();
-        } else if (before != null) {
+        } else if (!await _confirmFromServer(rid) && before != null) {
           await _store.patchSubscription(
             rid,
             change,
             onlyIfUpdatedAt: (updatedAt: before.updatedAt),
           );
         }
+        // Bez tego lista na chwilę pokazałaby poprzedni wynik zapytania bez zmiany.
+        await _store.settle();
       } finally {
         _remove(rid, patch);
       }
@@ -88,6 +96,19 @@ class SubscriptionOverlay {
       }),
     );
     return result;
+  }
+
+  /// Zapisuje subskrypcję pobraną z serwera; false, gdy się nie udało.
+  Future<bool> _confirmFromServer(String rid) async {
+    final Subscription? fresh;
+    try {
+      fresh = await _rest.subscription(rid);
+    } on RcException {
+      return false;
+    }
+    if (fresh == null) return false;
+    await _store.upsertSubscription(fresh);
+    return true;
   }
 
   void _remove(String rid, _Patch patch) {

@@ -912,6 +912,16 @@ class LocalStore {
     return patched;
   }
 
+  /// Czeka, aż obserwowane zapytania (np. [watchRoomEntries]) odczytają i wyemitują
+  /// dotychczasowe zapisy: drift odświeża je asynchronicznie po zatwierdzeniu transakcji.
+  Future<void> settle() async {
+    // Powiadomienie o zmianie tabel dociera w mikrozadaniu i dopiero wtedy kolejkuje odczyt.
+    await Future<void>.delayed(Duration.zero);
+    // Zapytania idą po kolei, więc to kończy się po odczytach obserwowanych zapytań.
+    await db.customSelect('SELECT 1').get();
+    await Future<void>.delayed(Duration.zero);
+  }
+
   /// Subskrypcja pokoju z czasem zapisanej wersji (ms) albo null, gdy jej nie ma.
   Future<({Subscription subscription, int? updatedAt})?> subscriptionFor(
     String rid,
