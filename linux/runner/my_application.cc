@@ -200,7 +200,10 @@ static gboolean my_application_local_command_line(GApplication* application,
   g_application_activate(application);
   *exit_status = 0;
 
-  return TRUE;
+  // FALSE: GApplication obsłuży jeszcze wiersz poleceń sygnałem „command-line”, z którego
+  // app_links czyta link (rocketchat://…). W drugiej kopii (przy jednej uruchomionej) idzie
+  // on przez D-Bus do pierwszej, a druga kończy pracę. Bez linku nic się nie zmienia.
+  return FALSE;
 }
 
 // Implements GApplication::startup.
@@ -263,7 +266,10 @@ MyApplication* my_application_new() {
 
   return MY_APPLICATION(g_object_new(
       my_application_get_type(), "application-id", APPLICATION_ID, "flags",
-      single_instance() ? G_APPLICATION_DEFAULT_FLAGS
-                        : G_APPLICATION_NON_UNIQUE,
+      // HANDLES_COMMAND_LINE i HANDLES_OPEN: wiersz poleceń z linkiem trafia do działającej
+      // kopii (app_links, lib/src/links/link_source.dart).
+      (single_instance() ? G_APPLICATION_DEFAULT_FLAGS
+                         : G_APPLICATION_NON_UNIQUE) |
+          G_APPLICATION_HANDLES_COMMAND_LINE | G_APPLICATION_HANDLES_OPEN,
       nullptr));
 }

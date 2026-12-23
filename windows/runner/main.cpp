@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <cwchar>
 
+#include "app_links/app_links_plugin_c_api.h"
 #include "flutter_window.h"
 #include "utils.h"
 
@@ -40,6 +41,9 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   if (SingleInstance()) {
     ::CreateMutexW(nullptr, TRUE, L"Local\\io.github.gudaja.flutchat");
     if (::GetLastError() == ERROR_ALREADY_EXISTS) {
+      // Link z wiersza poleceń (rocketchat://…) idzie do pierwszej kopii (app_links,
+      // WM_COPYDATA); bez linku funkcja nic nie robi.
+      SendAppLinkToInstance();
       ::AllowSetForegroundWindow(ASFW_ANY);
       ::PostMessageW(HWND_BROADCAST, FlutterWindow::ActivateMessage(), 0, 0);
       return EXIT_SUCCESS;
