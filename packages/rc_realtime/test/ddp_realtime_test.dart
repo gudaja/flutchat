@@ -484,6 +484,89 @@ void main() {
       expect(h.statuses, isNot(contains(RealtimeStatus.waiting)));
     });
 
+    test('NAP-40: częste wywołania nie zasypują serwera próbami', () async {
+      final h = Harness();
+      await h.connect();
+      h.channel.serverClose(1006);
+      await h.pump();
+      h.realtime.reconnectNow();
+      await h.pump();
+      expect(h.channels, hasLength(2));
+      // Druga próba od razu pada (sieć jeszcze nie wróciła).
+      h.channel.serverClose(1006);
+      await h.pump();
+      for (var i = 0; i < 7; i++) {
+        h.realtime.reconnectNow();
+        await h.clock.elapse(const Duration(milliseconds: 250));
+      }
+      // Wywołania same nie zaczynają prób; kolejna przychodzi po zwykłym opóźnieniu (2 s).
+      expect(h.channels, hasLength(2));
+      await h.clock.elapse(const Duration(milliseconds: 250));
+      expect(h.channels, hasLength(3));
+      // Trzecia też pada: kolejne opóźnienie to 4 s, a wymuszona próba czeka tylko do
+      // 3 s od początku poprzedniej.
+      h.channel.serverClose(1006);
+      await h.pump();
+      h.realtime.reconnectNow();
+      await h.clock.elapse(const Duration(milliseconds: 2999));
+      expect(h.channels, hasLength(3));
+      await h.clock.elapse(const Duration(milliseconds: 1));
+      expect(h.channels, hasLength(4));
+    });
+
+    test(
+      'NAP-40: limit logowań serwera obowiązuje także wymuszoną próbę',
+      () async {
+        final h = Harness()..realtime.start();
+        await h.pump();
+        await h.handshake();
+        await h.answerLogin(error: _tooManyRequests(9887));
+        h.realtime.reconnectNow();
+        await h.clock.elapse(const Duration(seconds: 5));
+        h.realtime.reconnectNow();
+        await h.pump();
+        expect(h.channels, hasLength(1));
+        await h.clock.elapse(const Duration(milliseconds: 4887 + 250));
+        expect(h.channels, hasLength(2));
+      },
+    );
+
+    test(
+      'NAP-40: otwieranie gniazda jeszcze bez sieci zaczyna się od nowa',
+      () async {
+        final h = Harness()..realtime.start();
+        await h.pump();
+        // Gniazdo się nie otwiera (pakiety giną); po 3 s można zacząć od nowa.
+        await h.clock.elapse(const Duration(seconds: 1));
+        h.realtime.reconnectNow();
+        await h.pump();
+        expect(h.channels, hasLength(1));
+        await h.clock.elapse(const Duration(seconds: 2));
+        h.realtime.reconnectNow();
+        await h.pump();
+        expect(h.channels, hasLength(2));
+        expect(h.channels.first.sinkClosed, isTrue);
+        await h.handshake();
+        await h.answerLogin();
+        await h.readyAll();
+        expect(h.realtime.status, RealtimeStatus.connected);
+      },
+    );
+
+    test('NAP-40: kolejne wywołania nie odsuwają końca sprawdzenia', () async {
+      final h = Harness();
+      await h.connect();
+      h.realtime.reconnectNow();
+      await h.clock.elapse(const Duration(milliseconds: 1500));
+      h.realtime.reconnectNow();
+      await h.clock.elapse(const Duration(milliseconds: 500));
+      expect(h.channels, hasLength(2));
+      expect(
+        h.channels.first.sent.where((f) => f['msg'] == 'ping'),
+        hasLength(1),
+      );
+    });
+
     test('po stop i przy złym tokenie nic nie robi', () async {
       final h = Harness()..realtime.reconnectNow();
       await h.pump();

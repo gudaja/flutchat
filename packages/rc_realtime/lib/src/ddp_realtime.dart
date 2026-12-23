@@ -232,6 +232,12 @@ class DdpRealtime
   _Connection? _connection;
   Timer? _backoffTimer;
   int _attempt = 0;
+
+  /// Początek ostatniej próby, chwila zaplanowanej następnej i najwcześniejsza dozwolona
+  /// (limit logowań serwera) — według zegara [_clock].
+  Duration? _lastAttemptAt;
+  Duration? _retryAt;
+  Duration _notBefore = Duration.zero;
   int _nextId = 0;
 
   /// Klucz `nazwa|eventName`, w kolejności zakładania.
@@ -281,6 +287,7 @@ class DdpRealtime
     _activityTimer = null;
     _backoffTimer?.cancel();
     _backoffTimer = null;
+    _retryAt = null;
     final connection = _connection;
     if (connection != null) _teardown(connection);
     _setPhase(_Phase.stopped);
@@ -288,11 +295,32 @@ class DdpRealtime
 
   @override
   void reconnectNow() {
+    final now = _clock.elapsed;
     switch (_phase) {
       case _Phase.waiting:
+        // Od razu, ale nie częściej niż co [DdpConfig.nudgeInterval] i nie przed końcem
+        // limitu serwera; licznik prób zostaje, więc kolejne porażki nadal czekają dłużej.
+        var at = _notBefore;
+        if (_lastAttemptAt case final last?) {
+          final earliest = last + config.nudgeInterval;
+          if (earliest > at) at = earliest;
+        }
+        if (at <= now) {
+          _connect();
+        } else if (_retryAt == null || at < _retryAt!) {
+          _schedule(at - now);
+        }
+      case _Phase.opening || _Phase.handshaking:
+        // Gniazdo otwierane jeszcze bez sieci potrafi czekać do [DdpConfig.openTimeout].
+        final connection = _connection!;
+        if (now - connection.startedAt < config.nudgeInterval) return;
+        _log('DDP: łączenie trwa, zaczynam od nowa');
+        _teardown(connection);
         _connect();
       case _Phase.live:
         final connection = _connection!;
+        // Trwające sprawdzenie zostaje: kolejne wywołania nie odsuwają jego końca.
+        if (connection.probeId != null) return;
         _probe(
           connection,
           _patience(connection, config.probeTimeout),
@@ -304,8 +332,6 @@ class DdpRealtime
         );
       case _Phase.stopped ||
           _Phase.unauthorized ||
-          _Phase.opening ||
-          _Phase.handshaking ||
           _Phase.authenticating ||
           _Phase.subscribing:
         break;
@@ -454,6 +480,8 @@ class DdpRealtime
   void _connect() {
     _backoffTimer?.cancel();
     _backoffTimer = null;
+    _retryAt = null;
+    _lastAttemptAt = _clock.elapsed;
     final connection = _Connection(_clock.elapsed);
     _connection = connection;
     _setPhase(_Phase.opening);
@@ -513,7 +541,14 @@ class DdpRealtime
     _log('DDP: $reason');
     _teardown(connection);
     final delay = _nextBackoff(atLeast);
+    _notBefore = atLeast == null ? Duration.zero : _clock.elapsed + atLeast;
     _setPhase(_Phase.waiting);
+    _schedule(delay);
+  }
+
+  void _schedule(Duration delay) {
+    _backoffTimer?.cancel();
+    _retryAt = _clock.elapsed + delay;
     _backoffTimer = _clock.timer(delay, () {
       _backoffTimer = null;
       _connect();
@@ -823,6 +858,9 @@ class DdpRealtime
     connection.phaseTimer?.cancel();
     connection.phaseTimer = null;
     _attempt = 0;
+    // Połączenie, które działało, może po zerwaniu wrócić od razu: odstęp z
+    // [DdpConfig.nudgeInterval] dotyczy tylko kolejnych nieudanych prób.
+    _lastAttemptAt = null;
     // Wejście w `connected` samo jest sygnałem do uzupełnienia tych pokoi.
     _startedRooms
       ..clear()
