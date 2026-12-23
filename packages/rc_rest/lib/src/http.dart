@@ -501,7 +501,15 @@ RcException mapErrorResponse(
     // Brama lub serwer chwilowo niedostępny: nie wiadomo, czy operacja się wykonała.
     return RcNetworkException(message);
   }
-  return RcApiException(message, code: code, statusCode: status);
+  return RcApiException(
+    message,
+    code: code,
+    statusCode: status,
+    serverReason: switch (json['reason']) {
+      final String reason when reason.trim().isNotEmpty => reason.trim(),
+      _ => null,
+    },
+  );
 }
 
 RcTwoFactorRequiredException _twoFactor(

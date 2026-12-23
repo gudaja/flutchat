@@ -510,6 +510,46 @@ void main() {
       );
     });
 
+    test('rejestracja: odmowa pola własnego z tekstem serwera (na żywo 9.1.2)', () async {
+      serveServer(
+        (_) => FakeResponse.json({
+          'isClientSafe': true,
+          'errorType': 'Meteor.Error',
+          'error': 'error-user-registration-custom-field',
+          'reason': 'Field dzial is required',
+          'message':
+              'Field dzial is required [error-user-registration-custom-field]',
+          'details': {'method': 'registerUser'},
+          'success': false,
+        }, status: 400),
+      );
+      await expectLater(
+        server.register(
+          base,
+          const RegistrationRequest(
+            username: 'u',
+            name: 'n',
+            email: 'e@f.pl',
+            password: 'p',
+          ),
+        ),
+        throwsA(
+          isA<RcApiException>()
+              .having(
+                (e) => e.serverReason,
+                'serverReason',
+                'Field dzial is required',
+              )
+              .having((e) => e.code, 'code', 'Meteor.Error')
+              .having(
+                (e) => e.message,
+                'message',
+                contains(AccountAccessErrorCodes.customField),
+              ),
+        ),
+      );
+    });
+
     test('reset hasła i token zaproszenia', () async {
       serveServer(
         (r) => r.endpoint == 'validateInviteToken'

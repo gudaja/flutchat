@@ -4787,6 +4787,18 @@ abstract class AppLocalizations {
   /// **'Serwer odrzucił pola dodatkowe.'**
   String get registerCustomFieldRejected;
 
+  /// No description provided for @registerCustomFieldRejectedField.
+  ///
+  /// In pl, this message translates to:
+  /// **'Serwer odrzucił pole „{field}”.'**
+  String registerCustomFieldRejectedField(String field);
+
+  /// No description provided for @registerCustomFieldRejectedReason.
+  ///
+  /// In pl, this message translates to:
+  /// **'Serwer odrzucił pola dodatkowe: {reason}'**
+  String registerCustomFieldRejectedReason(String reason);
+
   /// No description provided for @registerDisabledNow.
   ///
   /// In pl, this message translates to:

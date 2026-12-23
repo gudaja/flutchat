@@ -41,6 +41,55 @@ void main() {
       expect(CustomFieldDefinition.parse('[1]'), isEmpty);
     });
 
+    test('etykieta z ustawienia, jak web: label albo nazwa', () {
+      final fields = CustomFieldDefinition.parse(
+        '{"dzial": {"type": "text", "label": "Dział firmy"},'
+        ' "kod": {"type": "text", "label": "  "}, "tel": {"type": "text"}}',
+      );
+      expect(fields.map((f) => f.label), ['Dział firmy', null, null]);
+      expect(fields.map((f) => f.title), ['Dział firmy', 'kod', 'tel']);
+      expect(fields.first, isNot(const CustomFieldDefinition(name: 'dzial')));
+    });
+
+    group('CustomFieldRejection: tekst serwera (validateCustomFields.js)', () {
+      final fields = CustomFieldDefinition.parse(
+        '{"dzial": {"type": "select", "options": ["IT"]},'
+        ' "lista ze spacją": {"type": "text"}, "kod": {"type": "text"}}',
+      );
+      for (final (reason, field, error, limit) in [
+        ('Field dzial is required', 'dzial', CustomFieldError.required, null),
+        (
+          'Value for field dzial is invalid',
+          'dzial',
+          CustomFieldError.notAnOption,
+          null,
+        ),
+        (
+          'Max length of field lista ze spacją 5',
+          'lista ze spacją',
+          CustomFieldError.tooLong,
+          5,
+        ),
+        ('Min length of field kod 3', 'kod', CustomFieldError.tooShort, 3),
+      ]) {
+        test(reason, () {
+          final rejection = CustomFieldRejection.parse(reason, fields)!;
+          expect(rejection.field.name, field);
+          expect(rejection.error, error);
+          expect(rejection.limit, limit);
+        });
+      }
+
+      test('nieznane pole albo inny tekst: null', () {
+        expect(
+          CustomFieldRejection.parse('Field inne is required', fields),
+          isNull,
+        );
+        expect(CustomFieldRejection.parse('Invalid JSON', fields), isNull);
+        expect(CustomFieldRejection.parse(null, fields), isNull);
+      });
+    });
+
     test('sprawdzanie jak validateCustomFields', () {
       const select = CustomFieldDefinition(
         name: 'rola',

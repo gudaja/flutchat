@@ -71,6 +71,7 @@ final class RegistrationState {
     this.submitting = false,
     this.outcome,
     this.error,
+    this.serverReason,
     this.failure,
   });
 
@@ -93,7 +94,16 @@ final class RegistrationState {
   final bool submitting;
   final RegistrationOutcome? outcome;
   final RegistrationError? error;
+
+  /// Opis odmowy od serwera (po angielsku) przy [RegistrationError.customField].
+  final String? serverReason;
   final Failure? failure;
+
+  /// Pole własne odrzucone przez serwer, gdy jego tekst je wskazuje.
+  CustomFieldRejection? get customFieldRejection =>
+      error == RegistrationError.customField
+      ? CustomFieldRejection.parse(serverReason, settings.customFields)
+      : null;
 
   /// Formularz jest dostępny: rejestracja publiczna albo z sekretem w trybie sekretnego adresu.
   /// Inaczej ekran pokazuje [RegistrationSettings.disabledText].
@@ -155,6 +165,7 @@ final class RegistrationState {
     bool? submitting,
     RegistrationOutcome? Function()? outcome,
     RegistrationError? Function()? error,
+    String? Function()? serverReason,
     Failure? Function()? failure,
   }) => RegistrationState(
     status: status ?? this.status,
@@ -172,6 +183,7 @@ final class RegistrationState {
     submitting: submitting ?? this.submitting,
     outcome: outcome == null ? this.outcome : outcome(),
     error: error == null ? this.error : error(),
+    serverReason: serverReason == null ? this.serverReason : serverReason(),
     failure: failure == null ? this.failure : failure(),
   );
 
@@ -193,6 +205,7 @@ final class RegistrationState {
       other.submitting == submitting &&
       other.outcome == outcome &&
       other.error == error &&
+      other.serverReason == serverReason &&
       other.failure == failure;
 
   @override
@@ -214,6 +227,7 @@ final class RegistrationState {
     submitting,
     outcome,
     error,
+    serverReason,
     failure,
   );
 
@@ -323,9 +337,11 @@ class RegistrationCubit extends Cubit<RegistrationState> {
   /// Zmiana pola gasi błąd serwera, który go dotyczył.
   void _edit(RegistrationState next, Set<RegistrationError> clears) {
     if (state.submitting || state.outcome != null) return;
+    final cleared = clears.contains(next.error);
     emit(
       next.copyWith(
-        error: clears.contains(next.error) ? () => null : null,
+        error: cleared ? () => null : null,
+        serverReason: cleared ? () => null : null,
         failure: () => null,
       ),
     );
@@ -348,7 +364,12 @@ class RegistrationCubit extends Cubit<RegistrationState> {
       },
     );
     emit(
-      state.copyWith(submitting: true, error: () => null, failure: () => null),
+      state.copyWith(
+        submitting: true,
+        error: () => null,
+        serverReason: () => null,
+        failure: () => null,
+      ),
     );
     final RegisteredUser user;
     try {
@@ -360,6 +381,9 @@ class RegistrationCubit extends Cubit<RegistrationState> {
         state.copyWith(
           submitting: false,
           error: () => mapped,
+          serverReason: () => mapped == RegistrationError.customField
+              ? (error as RcApiException).serverReason
+              : null,
           failure: () => mapped == null ? Failure.fromRc(error) : null,
         ),
       );

@@ -382,157 +382,188 @@ class _RegistrationFormState extends State<_RegistrationForm> {
           : l10n.registerPasswordPolicy;
     }
 
+    final rejection = state.customFieldRejection;
+    final serverReason = state.serverReason;
     final general = switch (error) {
       RegistrationError.secretInvalid => l10n.registerSecretInvalid,
+      RegistrationError.customField when rejection != null =>
+        l10n.registerCustomFieldRejectedField(rejection.field.title),
+      RegistrationError.customField when serverReason != null =>
+        l10n.registerCustomFieldRejectedReason(serverReason),
       RegistrationError.customField => l10n.registerCustomFieldRejected,
       RegistrationError.disabled => l10n.registerDisabledNow,
       _ => null,
     };
     final failure = state.failure;
     final rules = state.policy.rules;
-    return RcCard(
-      title: Text(l10n.registerTitle),
-      body: AutofillGroup(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            RcTextField(
-              focusNode: _focus[_Field.name],
-              label: l10n.registerName,
-              isRequired: settings.requireName,
-              autofocus: true,
-              enabled: !busy,
-              errorText: nameError(),
-              textCapitalization: TextCapitalization.words,
-              textInputAction: TextInputAction.next,
-              autofillHints: const [AutofillHints.name],
-              onChanged: cubit.setName,
-            ),
-            gap,
-            RcTextField(
-              focusNode: _focus[_Field.email],
-              label: l10n.registerEmail,
-              isRequired: true,
-              enabled: !busy,
-              errorText: emailError(),
-              autocorrect: false,
-              enableSuggestions: false,
-              keyboardType: TextInputType.emailAddress,
-              textInputAction: TextInputAction.next,
-              autofillHints: const [AutofillHints.email],
-              onChanged: cubit.setEmail,
-            ),
-            gap,
-            RcTextField(
-              focusNode: _focus[_Field.username],
-              label: l10n.usernameLabel,
-              isRequired: true,
-              enabled: !busy,
-              errorText: usernameError(),
-              autocorrect: false,
-              enableSuggestions: false,
-              textInputAction: TextInputAction.next,
-              autofillHints: const [AutofillHints.newUsername],
-              onChanged: cubit.setUsername,
-            ),
-            gap,
-            RcPasswordField(
-              focusNode: _focus[_Field.password],
-              label: l10n.loginPasswordLabel,
-              isRequired: true,
-              showLabel: l10n.loginShowPassword,
-              hideLabel: l10n.loginHidePassword,
-              enabled: !busy,
-              errorText: passwordError(),
-              autofillHints: const [AutofillHints.newPassword],
-              textInputAction: TextInputAction.next,
-              onChanged: cubit.setPassword,
-            ),
-            if (rules.isNotEmpty) ...[
-              SizedBox(height: m.spacing(8)),
-              PasswordRulesList(rules: rules, unmet: state.unmetPasswordRules),
-            ],
-            if (settings.requirePasswordConfirmation) ...[
+    // Odmowa serwera przy konkretnym polu własnym: fokus w nim, jak przy błędach formularza.
+    return BlocListener<RegistrationCubit, RegistrationState>(
+      listenWhen: (previous, current) =>
+          current.customFieldRejection != null &&
+          previous.customFieldRejection != current.customFieldRejection,
+      listener: (context, state) =>
+          _custom(state.customFieldRejection!.field.name).requestFocus(),
+      child: RcCard(
+        title: Text(l10n.registerTitle),
+        body: AutofillGroup(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              RcTextField(
+                focusNode: _focus[_Field.name],
+                label: l10n.registerName,
+                isRequired: settings.requireName,
+                autofocus: true,
+                enabled: !busy,
+                errorText: nameError(),
+                textCapitalization: TextCapitalization.words,
+                textInputAction: TextInputAction.next,
+                autofillHints: const [AutofillHints.name],
+                onChanged: cubit.setName,
+              ),
+              gap,
+              RcTextField(
+                focusNode: _focus[_Field.email],
+                label: l10n.registerEmail,
+                isRequired: true,
+                enabled: !busy,
+                errorText: emailError(),
+                autocorrect: false,
+                enableSuggestions: false,
+                keyboardType: TextInputType.emailAddress,
+                textInputAction: TextInputAction.next,
+                autofillHints: const [AutofillHints.email],
+                onChanged: cubit.setEmail,
+              ),
+              gap,
+              RcTextField(
+                focusNode: _focus[_Field.username],
+                label: l10n.usernameLabel,
+                isRequired: true,
+                enabled: !busy,
+                errorText: usernameError(),
+                autocorrect: false,
+                enableSuggestions: false,
+                textInputAction: TextInputAction.next,
+                autofillHints: const [AutofillHints.newUsername],
+                onChanged: cubit.setUsername,
+              ),
               gap,
               RcPasswordField(
-                focusNode: _focus[_Field.confirm],
-                label: l10n.registerConfirmPassword,
+                focusNode: _focus[_Field.password],
+                label: l10n.loginPasswordLabel,
                 isRequired: true,
                 showLabel: l10n.loginShowPassword,
                 hideLabel: l10n.loginHidePassword,
                 enabled: !busy,
-                errorText:
-                    _shows(_Field.confirm) &&
-                        state.confirmPassword.isNotEmpty &&
-                        !state.passwordsMatch
-                    ? l10n.registerPasswordsDontMatch
-                    : _attempted && !state.passwordsMatch
-                    ? l10n.registerPasswordsDontMatch
-                    : null,
+                errorText: passwordError(),
                 autofillHints: const [AutofillHints.newPassword],
                 textInputAction: TextInputAction.next,
-                onChanged: cubit.setConfirmPassword,
+                onChanged: cubit.setPassword,
               ),
+              if (rules.isNotEmpty) ...[
+                SizedBox(height: m.spacing(8)),
+                PasswordRulesList(
+                  rules: rules,
+                  unmet: state.unmetPasswordRules,
+                ),
+              ],
+              if (settings.requirePasswordConfirmation) ...[
+                gap,
+                RcPasswordField(
+                  focusNode: _focus[_Field.confirm],
+                  label: l10n.registerConfirmPassword,
+                  isRequired: true,
+                  showLabel: l10n.loginShowPassword,
+                  hideLabel: l10n.loginHidePassword,
+                  enabled: !busy,
+                  errorText:
+                      _shows(_Field.confirm) &&
+                          state.confirmPassword.isNotEmpty &&
+                          !state.passwordsMatch
+                      ? l10n.registerPasswordsDontMatch
+                      : _attempted && !state.passwordsMatch
+                      ? l10n.registerPasswordsDontMatch
+                      : null,
+                  autofillHints: const [AutofillHints.newPassword],
+                  textInputAction: TextInputAction.next,
+                  onChanged: cubit.setConfirmPassword,
+                ),
+              ],
+              if (settings.manualApproval) ...[
+                gap,
+                RcTextField(
+                  focusNode: _focus[_Field.reason],
+                  label: l10n.registerReason,
+                  isRequired: true,
+                  enabled: !busy,
+                  maxLines: 3,
+                  minLines: 2,
+                  errorText:
+                      _shows(_Field.reason) &&
+                          invalid.contains(RegistrationField.reason)
+                      ? l10n.registerRequired
+                      : null,
+                  onChanged: cubit.setReason,
+                ),
+              ],
+              for (final field in settings.customFields) ...[
+                gap,
+                _CustomField(
+                  field: field,
+                  value: state.customFields[field.name] ?? '',
+                  focusNode: _custom(field.name),
+                  enabled: !busy,
+                  error:
+                      (_shows('custom/${field.name}')
+                          ? _customError(l10n, field, state.customFieldErrors)
+                          : null) ??
+                      (rejection?.field.name == field.name
+                          ? _rejectionText(l10n, rejection!)
+                          : null),
+                  onChanged: (value) => cubit.setCustomField(field.name, value),
+                ),
+              ],
+              if (general != null) ...[
+                gap,
+                EntryNotice(general, kind: EntryNoticeKind.error),
+              ],
+              if (failure != null) ...[
+                gap,
+                EntryNotice(
+                  failureMessage(l10n, failure),
+                  kind: EntryNoticeKind.error,
+                ),
+              ],
             ],
-            if (settings.manualApproval) ...[
-              gap,
-              RcTextField(
-                focusNode: _focus[_Field.reason],
-                label: l10n.registerReason,
-                isRequired: true,
-                enabled: !busy,
-                maxLines: 3,
-                minLines: 2,
-                errorText:
-                    _shows(_Field.reason) &&
-                        invalid.contains(RegistrationField.reason)
-                    ? l10n.registerRequired
-                    : null,
-                onChanged: cubit.setReason,
-              ),
-            ],
-            for (final field in settings.customFields) ...[
-              gap,
-              _CustomField(
-                field: field,
-                value: state.customFields[field.name] ?? '',
-                focusNode: _custom(field.name),
-                enabled: !busy,
-                error: _shows('custom/${field.name}')
-                    ? _customError(l10n, field, state.customFieldErrors)
-                    : null,
-                onChanged: (value) => cubit.setCustomField(field.name, value),
-              ),
-            ],
-            if (general != null) ...[
-              gap,
-              EntryNotice(general, kind: EntryNoticeKind.error),
-            ],
-            if (failure != null) ...[
-              gap,
-              EntryNotice(
-                failureMessage(l10n, failure),
-                kind: EntryNoticeKind.error,
-              ),
-            ],
+          ),
+        ),
+        footer: EntryButtons(
+          children: [
+            RcButton(
+              onPressed: busy ? null : _submit,
+              child: Text(busy ? l10n.registerSubmitting : l10n.registerSubmit),
+            ),
+            RcButton(
+              variant: RcButtonVariant.secondary,
+              onPressed: busy ? null : widget.onBack,
+              child: Text(l10n.registerBackToLogin),
+            ),
           ],
         ),
       ),
-      footer: EntryButtons(
-        children: [
-          RcButton(
-            onPressed: busy ? null : _submit,
-            child: Text(busy ? l10n.registerSubmitting : l10n.registerSubmit),
-          ),
-          RcButton(
-            variant: RcButtonVariant.secondary,
-            onPressed: busy ? null : widget.onBack,
-            child: Text(l10n.registerBackToLogin),
-          ),
-        ],
-      ),
     );
   }
+
+  static String _rejectionText(
+    AppLocalizations l10n,
+    CustomFieldRejection rejection,
+  ) => switch (rejection.error) {
+    CustomFieldError.required => l10n.registerRequired,
+    CustomFieldError.notAnOption => l10n.registerChooseOption,
+    CustomFieldError.tooShort => l10n.registerTooShort(rejection.limit ?? 0),
+    CustomFieldError.tooLong => l10n.registerTooLong(rejection.limit ?? 0),
+  };
 
   static String? _customError(
     AppLocalizations l10n,
@@ -570,7 +601,7 @@ class _CustomField extends StatelessWidget {
     if (field.type == CustomFieldType.text) {
       return RcTextField(
         focusNode: focusNode,
-        label: field.name,
+        label: field.title,
         isRequired: field.required,
         enabled: enabled,
         errorText: error,
@@ -586,7 +617,7 @@ class _CustomField extends StatelessWidget {
       children: [
         Text.rich(
           TextSpan(
-            text: field.name,
+            text: field.title,
             children: [
               if (field.required)
                 TextSpan(

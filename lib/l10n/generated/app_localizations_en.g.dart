@@ -2786,6 +2786,16 @@ class AppLocalizationsEn extends AppLocalizations {
       'The server rejected the additional fields.';
 
   @override
+  String registerCustomFieldRejectedField(String field) {
+    return 'The server rejected the field “$field”.';
+  }
+
+  @override
+  String registerCustomFieldRejectedReason(String reason) {
+    return 'The server rejected the additional fields: $reason';
+  }
+
+  @override
   String get registerDisabledNow => 'Registration has just been disabled.';
 
   @override

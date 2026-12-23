@@ -2820,6 +2820,16 @@ class AppLocalizationsPl extends AppLocalizations {
   String get registerCustomFieldRejected => 'Serwer odrzucił pola dodatkowe.';
 
   @override
+  String registerCustomFieldRejectedField(String field) {
+    return 'Serwer odrzucił pole „$field”.';
+  }
+
+  @override
+  String registerCustomFieldRejectedReason(String reason) {
+    return 'Serwer odrzucił pola dodatkowe: $reason';
+  }
+
+  @override
   String get registerDisabledNow => 'Rejestracja została właśnie wyłączona.';
 
   @override

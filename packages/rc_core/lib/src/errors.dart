@@ -72,11 +72,20 @@ final class RcForbiddenException extends RcException {
 
 /// Każda inna odmowa serwera.
 final class RcApiException extends RcException {
-  const RcApiException(super.message, {this.code, this.statusCode});
+  const RcApiException(
+    super.message, {
+    this.code,
+    this.statusCode,
+    this.serverReason,
+  });
 
   /// Kod serwera, np. `error-message-size-exceeded`.
   final String? code;
   final int? statusCode;
+
+  /// Opis odmowy od serwera (`reason` z `Meteor.Error`), po angielsku, np. „Field dzial is
+  /// required”. Null, gdy serwer go nie podał.
+  final String? serverReason;
 }
 
 /// Wiadomości w pokoju szyfrowanym end-to-end nie da się zaszyfrować, a jawnie jej nie
