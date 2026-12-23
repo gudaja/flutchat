@@ -120,9 +120,9 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 ### Wiadomości
 
 - [ ] **MSG-09** Reakcje (dodaj/usuń, lista kto) _(S; po: CMP-03)_
-- [ ] **MSG-10** Przypinanie i lista przypiętych _(S; po: MSG-04)_
+- [x] **MSG-10** Przypinanie i lista przypiętych _(S; po: MSG-04)_
 - [ ] **MSG-11** Gwiazdki i lista _(S)_
-- [ ] **MSG-12** Cytowanie i przekazywanie (forward) _(M; po: MSG-13)_
+- [x] **MSG-12** Cytowanie i przekazywanie (forward) _(M; po: MSG-13)_
 - [ ] **MSG-13** Permalink (kopiuj) i skok do wiadomości _(M; po: MSG-01)_
 - [x] **MSG-18** „X pisze…” _(S; po: F-02)_
 - [x] **MSG-20** Podglądy linków (OpenGraph) _(M; po: MSG-04)_
@@ -149,9 +149,9 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 ### Wątki
 
 - [x] **THR-01** Podsumowanie wątku pod wiadomością (liczba odpowiedzi, ostatnia, uczestnicy) _(S; po: MSG-04)_
-- [ ] **THR-02** Widok wątku (historia + realtime) _(M; po: MSG-02)_
-- [ ] **THR-03** Odpowiedź w wątku, opcja „wyślij też na kanał” _(S; po: THR-02)_
-- [ ] **THR-04** Lista wątków pokoju (wszystkie / obserwowane / nieprzeczytane) _(S)_
+- [x] **THR-02** Widok wątku (historia + realtime) _(M; po: MSG-02)_
+- [x] **THR-03** Odpowiedź w wątku, opcja „wyślij też na kanał” _(S; po: THR-02)_
+- [x] **THR-04** Lista wątków pokoju (wszystkie / obserwowane / nieprzeczytane) _(S)_
 
 ### Dyskusje
 
@@ -159,7 +159,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 
 ### Wyszukiwanie
 
-- [ ] **SRCH-01** Szukaj w pokoju _(S; po: MSG-04)_
+- [x] **SRCH-01** Szukaj w pokoju _(S; po: MSG-04)_
 - [ ] **SRCH-03** Katalog (kanały, użytkownicy, zespoły) _(S)_
 
 ### Powiadomienia
@@ -227,18 +227,18 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 
 - [ ] **MED-05** Odtwarzacz wideo _(M)_
 - [ ] **MED-07** Nagrywanie wiadomości głosowej _(M; po: MED-01)_
-- [ ] **MED-09** Lista plików pokoju _(S)_
+- [x] **MED-09** Lista plików pokoju _(S)_
 
 ### Wątki
 
-- [ ] **THR-05** Obserwuj / przestań obserwować _(S)_
-- [ ] **THR-06** Nieprzeczytane wątki (`tunread`, `tunreadUser`, `tunreadGroup`) i oznaczanie _(M; po: RL-03)_
+- [x] **THR-05** Obserwuj / przestań obserwować _(S)_
+- [x] **THR-06** Nieprzeczytane wątki (`tunread`, `tunreadUser`, `tunreadGroup`) i oznaczanie _(M; po: RL-03)_
 
 ### Dyskusje
 
-- [ ] **DSC-02** Utworzenie dyskusji (z wiadomości lub nowej) _(S)_
-- [ ] **DSC-03** Lista dyskusji pokoju _(S)_
-- [ ] **DSC-04** Pokój-dyskusja (`prid`) w liście i nagłówku z linkiem do rodzica _(S; po: RL-01)_
+- [x] **DSC-02** Utworzenie dyskusji (z wiadomości lub nowej) _(S)_
+- [x] **DSC-03** Lista dyskusji pokoju _(S)_
+- [x] **DSC-04** Pokój-dyskusja (`prid`) w liście i nagłówku z linkiem do rodzica _(S; po: RL-01)_
 
 ### Zespoły (Teams)
 
@@ -250,7 +250,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 
 ### Wyszukiwanie
 
-- [ ] **SRCH-04** Moje wzmianki w pokoju _(S)_
+- [x] **SRCH-04** Moje wzmianki w pokoju _(S)_
 
 ### Powiadomienia
 
