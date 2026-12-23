@@ -100,7 +100,7 @@ class FakeE2eeCubit extends Cubit<E2eeStatus> implements E2eeCubit {
 
   @override
   Future<void> changePassword(String password) =>
-      _run('changePassword:${password.length}', () => _with());
+      _run('changePassword:${password.length}', _with);
 
   @override
   Future<void> resetKeys({TwoFactorCode? twoFactor}) {
