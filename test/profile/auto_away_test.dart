@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutchat/src/profile/auto_away.dart';
 import 'package:flutchat/src/profile/flutter_activity_source.dart';
+import 'package:flutchat/src/room/clock.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -25,6 +26,22 @@ class _Source implements ActivitySource {
   Stream<ActivitySignal> get signals => controller.stream;
 
   void add(ActivitySignal signal) => controller.add(signal);
+}
+
+/// Zegar ścienny, który można cofnąć, podczas gdy liczniki biegną dalej (jak po zmianie
+/// czasu w systemie: liczniki Darta liczą czas monotoniczny).
+class _JumpClock implements RoomClock {
+  _JumpClock(this.inner);
+
+  final FakeClock inner;
+  Duration offset = Duration.zero;
+
+  @override
+  DateTime now() => inner.now().add(offset);
+
+  @override
+  Timer timer(Duration duration, void Function() callback) =>
+      inner.timer(duration, callback);
 }
 
 UserPreferences _prefs({bool enabled = true, int seconds = 300}) =>
@@ -126,6 +143,34 @@ void main() {
       expect(clock.pendingTimers, 0);
     },
   );
+
+  test('cofnięcie zegara nie opóźnia nieobecności o całe cofnięcie', () {
+    final jump = _JumpClock(clock);
+    final controller = AutoAwayController(
+      realtime: realtime,
+      source: source,
+      preferences: _prefs(),
+      preferenceChanges: prefs.stream,
+      clock: jump,
+    );
+    addTearDown(controller.dispose);
+    clock.advance(const Duration(seconds: 100));
+    jump.offset = const Duration(hours: -1);
+    clock.advance(const Duration(seconds: 200));
+    expect(controller.away, isFalse);
+    // Najpóźniej limit po zauważeniu cofnięcia, nie godzinę później.
+    clock.advance(const Duration(seconds: 300));
+    expect(controller.away, isTrue);
+    expect(realtime.calls, [true, false]);
+
+    // Cofnięcie przy zmianie ustawień też liczy się od teraz.
+    source.add(ActivitySignal.input);
+    jump.offset = const Duration(hours: -3);
+    prefs.add(_prefs(seconds: 120));
+    clock.advance(const Duration(seconds: 120));
+    expect(controller.away, isTrue);
+    expect(realtime.calls, [true, false, true, false]);
+  });
 
   test('krótszy limit działa od razu, zbyt krótki jest podnoszony', () {
     final controller = start();
