@@ -110,12 +110,15 @@ final class ComposerState {
   /// Treść, która zostanie wysłana: bez białych znaków na początku i końcu.
   String get trimmed => text.trim();
 
-  bool get isTooLong => trimmed.length > maxLength;
+  /// Serwer liczy całą treść, razem z linkami cytatów (edycja ich nie dokleja).
+  bool get isTooLong =>
+      (isEditing ? trimmed : quoteText(quotes, trimmed)).length > maxLength;
 
+  /// Jak [ComposerCubit.submit]: sam cytat wystarczy tylko dla nowej wiadomości.
   bool get canSubmit =>
       block == null &&
       !saving &&
-      (trimmed.isNotEmpty || quotes.isNotEmpty) &&
+      (trimmed.isNotEmpty || (quotes.isNotEmpty && !isEditing)) &&
       !isTooLong;
 
   ComposerState copyWith({

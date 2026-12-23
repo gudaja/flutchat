@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutchat/src/message_lists/message_links.dart';
 import 'package:flutchat/src/message_lists/message_list_cubit.dart';
 import 'package:flutchat/src/room/composer_cubit.dart';
 import 'package:flutchat/src/room/room_cubit.dart';
@@ -226,6 +227,39 @@ void main() {
   });
 
   group('cytaty w polu wiadomości', () {
+    const link = 'https://a/channel/x?msg=1';
+
+    test('przy edycji cytaty nie wystarczą do wysłania', () {
+      final editing = ComposerState(
+        quotes: const [link],
+        editing: message('m1'),
+      );
+      expect(editing.canSubmit, isFalse);
+      expect(const ComposerState(quotes: [link]).canSubmit, isTrue);
+    });
+
+    test('długość liczona razem z cytatami, jak na serwerze', () {
+      final text = 'a' * 90;
+      final state = ComposerState(
+        text: text,
+        quotes: const [link],
+        maxLength: 100,
+      );
+      expect(quoteText(state.quotes, text).length, greaterThan(100));
+      expect(state.isTooLong, isTrue);
+      expect(state.canSubmit, isFalse);
+      // Edycja nie dokleja cytatów.
+      expect(
+        ComposerState(
+          text: text,
+          quotes: const [link],
+          maxLength: 100,
+          editing: message('m1'),
+        ).isTooLong,
+        isFalse,
+      );
+    });
+
     test('wysłane przed treścią, puste pole z cytatem też', () async {
       final account = RoomTestAccount(messages: ThreadMessageRepository())
         ..rooms.current = [roomEntry()];
