@@ -106,6 +106,39 @@ void main() {
     expect(find.text('z innego pokoju'), findsNothing);
   });
 
+  testWidgets('komunikat efemeryczny ogłaszany czytnikowi ekranu', (
+    tester,
+  ) async {
+    final announced = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockDecodedMessageHandler<Object?>(
+      SystemChannels.accessibility,
+      (message) async {
+        final map = message! as Map<Object?, Object?>;
+        if (map['type'] == 'announce') {
+          announced.add((map['data']! as Map)['message'] as String);
+        }
+        return null;
+      },
+    );
+    await pump(tester);
+    // Odpowiedź na komendę jest jedyną informacją, że się nie udała.
+    await send(tester, '/nieznana abc');
+    await tester.pump(const Duration(seconds: 1));
+    expect(announced, [contains('/nieznana')]);
+
+    deps.realtime.emit(
+      EphemeralMessageReceived(
+        ephemeral(
+          'e1',
+          'Nie ma takiej osoby',
+        ).copyWith(ts: t0.add(const Duration(hours: 3))),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(announced.last, contains('Nie ma takiej osoby'));
+  });
+
   testWidgets('pokój szyfrowany: bez komend, tekst idzie jako wiadomość', (
     tester,
   ) async {

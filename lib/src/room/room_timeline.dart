@@ -164,7 +164,11 @@ class _RoomTimelineState extends State<RoomTimeline> {
         known = true;
         break;
       }
-      if (item case MessageItem(:final message)) fresh.add(message);
+      // Odpowiedź komendy (widoczna tylko dla mnie) też: często to jedyny ślad, że się nie udała.
+      if (item
+          case MessageItem(:final message) || EphemeralItem(:final message)) {
+        fresh.add(message);
+      }
     }
     // Bez znanego punktu odniesienia (pierwsze dane, usunięta najnowsza) nic nie jest nowe.
     if (!known) fresh.clear();
