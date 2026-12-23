@@ -47,7 +47,10 @@ class RoomTimeline extends StatefulWidget {
 }
 
 class _RoomTimelineState extends State<RoomTimeline> {
-  static const _centerKey = ValueKey('oś-kotwica');
+  /// Rośnie przy przestawieniu kotwicy w inne miejsce osi (skok do wiadomości, na dół, okno
+  /// historii): obie listy powstają wtedy od nowa. Inaczej zachowałyby położenia kafelków
+  /// sprzed przestawienia i szybkie przewijanie zatrzymywało się na starych granicach.
+  int _generation = 0;
 
   late final RoomCubit _room = context.read<RoomCubit>();
   late final JumpCubit _jump = context.read<JumpCubit>();
@@ -83,6 +86,11 @@ class _RoomTimelineState extends State<RoomTimeline> {
   /// Lista zmieniła się w trakcie doczytywania starszych.
   bool _grewWhileLoading = false;
 
+  /// Okno skoku dostało wiadomości przed końcem doczytywania strony: sprawdzenie krawędzi
+  /// trafiło wtedy na trwające doczytywanie, więc po nim trzeba je powtórzyć (kółko przy
+  /// krawędzi nie przewija, więc samo by go nie wywołało).
+  bool _windowGrew = false;
+
   bool _atBottom = true;
   bool _onTop = true;
   bool _appActive = true;
@@ -90,7 +98,6 @@ class _RoomTimelineState extends State<RoomTimeline> {
 
   final _toAnnounce = <Message>[];
   Timer? _announceTimer;
-  Timer? _midnight;
 
   @override
   void initState() {
@@ -124,36 +131,10 @@ class _RoomTimelineState extends State<RoomTimeline> {
       _onTop = onTop;
       _reportVisibility();
     }
-    if (_midnight == null) _scheduleMidnight();
-  }
-
-  /// O północy „Dzisiaj” w separatorach dnia staje się „Wczoraj”: kafelki separatorów
-  /// budują się wtedy od nowa.
-  void _scheduleMidnight() {
-    final scope = context.getInheritedWidgetOfExactType<RoomScope>()!.data;
-    final wall = scope.toLocal(scope.clock.now());
-    // Czas ścienny jako UTC: odstęp do północy w strefie liczenia dni.
-    final now = DateTime.utc(
-      wall.year,
-      wall.month,
-      wall.day,
-      wall.hour,
-      wall.minute,
-      wall.second,
-      wall.millisecond,
-      wall.microsecond,
-    );
-    final midnight = DateTime.utc(wall.year, wall.month, wall.day + 1);
-    _midnight = scope.clock.timer(midnight.difference(now), () {
-      if (!mounted) return;
-      setState(() => _entries.removeWhere((_, e) => e.$1 is DaySeparator));
-      _scheduleMidnight();
-    });
   }
 
   @override
   void dispose() {
-    _midnight?.cancel();
     _announceTimer?.cancel();
     _lifecycle.dispose();
     _scroll.dispose();
@@ -231,6 +212,7 @@ class _RoomTimelineState extends State<RoomTimeline> {
         _setItems(items);
         if (!_indexes.containsKey(oldAnchor)) {
           _anchor = _nextKnown(previous, oldAnchor) ?? items.firstOrNull?.key;
+          _generation++;
         }
       });
       WidgetsBinding.instance.addPostFrameCallback((_) => _checkPosition());
@@ -263,6 +245,7 @@ class _RoomTimelineState extends State<RoomTimeline> {
         _newestAtJump = null;
       } else if (!_indexes.containsKey(oldAnchor)) {
         _anchor = _nextKnown(previous, oldAnchor) ?? items.firstOrNull?.key;
+        _generation++;
       }
     });
     if (follow) _jumpToEnd();
@@ -294,7 +277,10 @@ class _RoomTimelineState extends State<RoomTimeline> {
       unawaited(_jump.leave());
       return;
     }
-    setState(() => _anchor = _items.firstOrNull?.key);
+    setState(() {
+      _anchor = _items.firstOrNull?.key;
+      _generation++;
+    });
     _jumpToEnd();
     // Granice przewijania zmieniają się dopiero w układzie po skoku.
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkPosition());
@@ -310,16 +296,27 @@ class _RoomTimelineState extends State<RoomTimeline> {
     if (fresh && arrived) _jumpSerial = jump.serial;
     if (window != _inWindow) {
       _inWindow = window;
+      _generation++;
       // Okno połączone z osią: nowe są dopiero wiadomości nowsze od dzisiejszej osi.
       if (!window) _newestAtJump = _roomItems.firstOrNull?.key;
       _onItems(window ? jump.items : _merged());
     } else if (window && jump.items != _items) {
+      if (jump.loadingOlder || jump.loadingNewer) _windowGrew = true;
       _onItems(jump.items);
+    } else if (window &&
+        _windowGrew &&
+        !jump.loadingOlder &&
+        !jump.loadingNewer) {
+      _windowGrew = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _checkPosition());
     }
     if (!fresh || !arrived) return;
     _pendingCenter = null;
     if (jump.status == JumpStatus.idle) {
-      setState(() => _anchor = _items.firstOrNull?.key);
+      setState(() {
+        _anchor = _items.firstOrNull?.key;
+        _generation++;
+      });
       _jumpToEnd();
       WidgetsBinding.instance.addPostFrameCallback((_) => _checkPosition());
     } else if (jump.target case final target?) {
@@ -337,6 +334,7 @@ class _RoomTimelineState extends State<RoomTimeline> {
     _pendingCenter = null;
     setState(() {
       _anchor = key;
+      _generation++;
       // Bez wiadomości widocznych tylko dla mnie: zamknięta zniknęłaby razem z tą granicą.
       _newestAtJump = (_inWindow ? _items : _roomItems).firstOrNull?.key;
     });
@@ -401,7 +399,7 @@ class _RoomTimelineState extends State<RoomTimeline> {
     _announceTimer = null;
     if (!mounted || _toAnnounce.isEmpty) return;
     final l10n = context.l10n;
-    final scope = context.getInheritedWidgetOfExactType<RoomScope>()!.data;
+    final scope = RoomScope.read(context);
     final text = _toAnnounce.length == 1
         ? messageSemanticsLabel(
             l10n,
@@ -476,16 +474,18 @@ class _RoomTimelineState extends State<RoomTimeline> {
               .whereType<MessageItem>()
               .where((item) => item.message.author.id != _myId)
               .length;
+    final centerKey = ValueKey(('oś-kotwica', _generation));
     final list = NotificationListener<ScrollNotification>(
       onNotification: _onScroll,
       child: CustomScrollView(
         controller: _scroll,
         reverse: true,
-        center: _centerKey,
+        center: centerKey,
         slivers: [
           // Przed kotwicą listy są ułożone od niej w dół: pierwszy jest na samym dole.
           if (loadingNewer) const SliverToBoxAdapter(child: _WindowEdge()),
           SliverList(
+            key: ValueKey(('oś-nowsze', _generation)),
             delegate: SliverChildBuilderDelegate(
               (_, i) => _entry(items[anchor - 1 - i]),
               childCount: anchor,
@@ -496,7 +496,7 @@ class _RoomTimelineState extends State<RoomTimeline> {
             ),
           ),
           SliverList(
-            key: _centerKey,
+            key: centerKey,
             delegate: SliverChildBuilderDelegate(
               (_, i) => _entry(items[anchor + i]),
               childCount: items.length - anchor,

@@ -134,6 +134,45 @@ void main() {
       expect(find.text('Wczoraj'), findsNothing);
     });
 
+    testWidgets(
+      'po uśpieniu komputera „Wczoraj” pojawia się zaraz po północy',
+      (tester) async {
+        deps = RoomPageDeps(messages: conversation(3))
+          ..data.messages.hasOlder = false;
+        await pump(tester);
+        // 12:00 → 23:50 we śnie, potem jeszcze 15 minut pracy.
+        deps.clock.sleep(const Duration(hours: 11, minutes: 50));
+        deps.clock.advance(const Duration(minutes: 15));
+        await tester.pump();
+        expect(find.text('Dzisiaj'), findsNothing);
+        expect(find.text('Wczoraj'), findsOneWidget);
+      },
+    );
+
+    testWidgets('czas względny w treści odświeża się co minutę', (
+      tester,
+    ) async {
+      final at = deps.clock.now().add(const Duration(minutes: 3));
+      final seconds = at.millisecondsSinceEpoch ~/ 1000;
+      deps = RoomPageDeps(
+        messages: [
+          message(
+            't',
+            after: const Duration(hours: 2),
+            text: 'Start <t:$seconds:R>',
+          ),
+        ],
+      )..data.messages.hasOlder = false;
+      await pump(tester);
+      expect(find.textContaining('za 3 minuty'), findsOneWidget);
+      deps.clock.advance(const Duration(minutes: 1));
+      await tester.pump();
+      expect(find.textContaining('za 2 minuty'), findsOneWidget);
+      deps.clock.advance(const Duration(minutes: 5));
+      await tester.pump();
+      expect(find.textContaining('3 minuty temu'), findsOneWidget);
+    });
+
     testWidgets('pusta rozmowa', (tester) async {
       deps = RoomPageDeps()..data.messages.hasOlder = false;
       await pump(tester);

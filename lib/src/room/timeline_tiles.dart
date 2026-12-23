@@ -100,7 +100,7 @@ class TimelineEntry extends StatelessWidget {
       onMenu: onMenu,
     ),
     SystemMessageItem(:final message) => _SystemEntry(message: message),
-    DaySeparator(:final day) => _DayEntry(day: day),
+    DaySeparator(:final day) => DayEntry(day: day),
     UnreadSeparator() => RcUnreadDivider(label: context.l10n.messageTileUnread),
     EphemeralItem(:final message) => _EphemeralEntry(
       message: message,
@@ -252,7 +252,7 @@ class _MessageEntryState extends State<_MessageEntry> {
       editedLabel: editedText(
         l10n,
         message,
-        now: scope.clock.now(),
+        now: RoomScope.today(context),
         toLocal: scope.toLocal,
         formats: scope.formats,
         useRealName: useRealName,
@@ -511,8 +511,9 @@ class _SystemEntry extends StatelessWidget {
   }
 }
 
-class _DayEntry extends StatelessWidget {
-  const _DayEntry({required this.day});
+/// Separator dnia; „Dzisiaj” i „Wczoraj” zmieniają się same po północy.
+class DayEntry extends StatelessWidget {
+  const DayEntry({required this.day, super.key});
 
   final CalendarDay day;
 
@@ -523,7 +524,7 @@ class _DayEntry extends StatelessWidget {
       label: daySeparatorText(
         context.l10n,
         day,
-        now: scope.clock.now(),
+        now: RoomScope.today(context),
         toLocal: scope.toLocal,
         formats: scope.formats,
       ),

@@ -50,7 +50,7 @@ class _ThreadViewState extends State<ThreadView> {
   @override
   void initState() {
     super.initState();
-    final scope = context.getInheritedWidgetOfExactType<RoomScope>()!.data;
+    final scope = RoomScope.read(context);
     final account = scope.account;
     _thread = ThreadCubit(
       account: account.data,

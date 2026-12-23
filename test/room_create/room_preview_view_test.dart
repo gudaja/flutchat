@@ -67,6 +67,26 @@ void main() {
     expect(deps.roomOperations.calls, contains('join pub'));
   });
 
+  testWidgets('historia z separatorami dni, jak na osi pokoju', (tester) async {
+    deps.roomOperations.history['pub'] = [
+      Message(id: 'p2', rid: 'pub', text: 'Dzisiejsza', author: bob, ts: t0),
+      Message(
+        id: 'p1',
+        rid: 'pub',
+        text: 'Wczorajsza',
+        author: bob,
+        ts: t0.subtract(const Duration(days: 1)),
+      ),
+    ];
+    await pump(tester);
+
+    final today = tester.getTopLeft(find.text('Dzisiaj')).dy;
+    final yesterday = tester.getTopLeft(find.text('Wczoraj')).dy;
+    expect(yesterday, lessThan(tester.getTopLeft(find.text('Wczorajsza')).dy));
+    expect(tester.getTopLeft(find.text('Wczorajsza')).dy, lessThan(today));
+    expect(today, lessThan(tester.getTopLeft(find.text('Dzisiejsza')).dy));
+  });
+
   testWidgets('po dołączeniu pokój otwiera się od nowa: najpierw zamknięcie', (
     tester,
   ) async {

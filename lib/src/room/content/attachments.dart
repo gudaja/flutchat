@@ -9,6 +9,7 @@ import 'package:flutchat/src/room/content/file_download.dart';
 import 'package:flutchat/src/room/content/image_attachment.dart';
 import 'package:flutchat/src/room/content/media_player.dart';
 import 'package:flutchat/src/room/content/uikit_content.dart';
+import 'package:flutchat/src/room/room_scope.dart';
 import 'package:flutchat/src/room/text/date_texts.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/md.dart';
@@ -393,7 +394,11 @@ class _Quote extends StatelessWidget {
                   builder: (context, state) => Text(
                     ts == null
                         ? l10n.contentGoToMessage
-                        : roomListTimeText(l10n, ts, now: DateTime.now()),
+                        : roomListTimeText(
+                            l10n,
+                            ts,
+                            now: RoomScope.today(context),
+                          ),
                     style: t.c1.copyWith(
                       color: link == null ? c.fontSecondaryInfo : c.fontInfo,
                       decoration: state.hovered || state.focused
