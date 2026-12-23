@@ -641,6 +641,110 @@ class CountingRest implements RcRestApi {
     'saveRoomNotifications',
     () => _inner.saveRoomNotifications(rid, settings),
   );
+
+  // --- Profil, 2FA, katalog i zaproszenia (zadanie f5-profil) ---
+
+  @override
+  Future<UserProfile> profile() => _count('profile', _inner.profile);
+
+  @override
+  Future<UserProfile> updateProfile(
+    ProfileChange change, {
+    TwoFactorCode? twoFactor,
+  }) => _count(
+    'updateProfile',
+    () => _inner.updateProfile(change, twoFactor: twoFactor),
+  );
+
+  @override
+  Future<bool> usernameAvailable(String username) =>
+      _count('usernameAvailable', () => _inner.usernameAvailable(username));
+
+  @override
+  Future<void> setAvatarFromFile({
+    required String fileName,
+    required int length,
+    required Stream<List<int>> Function() read,
+    String? mimeType,
+    void Function(int sent, int total)? onProgress,
+    RcCancelToken? cancel,
+  }) => _count(
+    'setAvatarFromFile',
+    () => _inner.setAvatarFromFile(
+      fileName: fileName,
+      length: length,
+      read: read,
+      mimeType: mimeType,
+      onProgress: onProgress,
+      cancel: cancel,
+    ),
+  );
+
+  @override
+  Future<void> setAvatarFromUrl(Uri url) =>
+      _count('setAvatarFromUrl', () => _inner.setAvatarFromUrl(url));
+
+  @override
+  Future<void> resetAvatar() => _count('resetAvatar', _inner.resetAvatar);
+
+  @override
+  Future<TotpSetup> enableTotp({TwoFactorCode? twoFactor}) =>
+      _count('enableTotp', () => _inner.enableTotp(twoFactor: twoFactor));
+
+  @override
+  Future<List<String>> verifyTotp(String code, {TwoFactorCode? twoFactor}) =>
+      _count('verifyTotp', () => _inner.verifyTotp(code, twoFactor: twoFactor));
+
+  @override
+  Future<bool> disableTotp(String code) =>
+      _count('disableTotp', () => _inner.disableTotp(code));
+
+  @override
+  Future<List<String>> regenerateBackupCodes(String code) =>
+      _count('regenerateBackupCodes', () => _inner.regenerateBackupCodes(code));
+
+  @override
+  Future<int> backupCodesRemaining() =>
+      _count('backupCodesRemaining', _inner.backupCodesRemaining);
+
+  @override
+  Future<void> enableEmailTwoFactor() =>
+      _count('enableEmailTwoFactor', _inner.enableEmailTwoFactor);
+
+  @override
+  Future<void> disableEmailTwoFactor({TwoFactorCode? twoFactor}) => _count(
+    'disableEmailTwoFactor',
+    () => _inner.disableEmailTwoFactor(twoFactor: twoFactor),
+  );
+
+  @override
+  Future<DirectoryPage> directory(
+    DirectoryType type, {
+    String text = '',
+    DirectorySort sort = DirectorySort.byName,
+    int offset = 0,
+    int count = 25,
+  }) => _count(
+    'directory',
+    () => _inner.directory(
+      type,
+      text: text,
+      sort: sort,
+      offset: offset,
+      count: count,
+    ),
+  );
+
+  @override
+  Future<Invite> createInvite(String rid, {int days = 1, int maxUses = 0}) =>
+      _count(
+        'createInvite',
+        () => _inner.createInvite(rid, days: days, maxUses: maxUses),
+      );
+
+  @override
+  Future<InviteRoom> useInvite(String token) =>
+      _count('useInvite', () => _inner.useInvite(token));
 }
 
 // --- Porównanie z REST -----------------------------------------------------------

@@ -360,6 +360,10 @@ final _bareWord = RegExp(r'^[\w-]+$');
 /// Sam kod zamiast komunikatu, np. `{"error":"error-room-already-hidden"}` z `rooms.hide`.
 final _bareErrorCode = RegExp(r'^error-[\w-]+$');
 
+/// Kody bez przedrostka `error-`, które serwer podaje samym polem `error`
+/// (`users.regenerateTotpCodes`: `{"error":"invalid-totp"}`).
+const _bareCodes = {'invalid-totp'};
+
 const _forbiddenCodes = {
   'error-forbidden',
   'error-not-allowed',
@@ -389,7 +393,9 @@ RcException mapErrorResponse(
   final code =
       errorType ??
       (error == null ? null : _codeInMessage.firstMatch(error)?.group(1)) ??
-      (error != null && (isLogin ? _bareWord : _bareErrorCode).hasMatch(error)
+      (error != null &&
+              ((isLogin ? _bareWord : _bareErrorCode).hasMatch(error) ||
+                  _bareCodes.contains(error))
           ? error
           : null);
   final serverMessage = switch (json['message']) {

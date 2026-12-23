@@ -1213,4 +1213,75 @@ class FakeServer implements RcRestApi {
   ) => _call('saveRoomNotifications', rid, () {
     updateSubscription(rid, settings.applyTo);
   });
+
+  // --- Profil, 2FA, katalog i zaproszenia (zadanie f5-profil): synchronizacja ich nie używa ---
+
+  @override
+  Future<UserProfile> profile() => throw UnimplementedError();
+
+  @override
+  Future<UserProfile> updateProfile(
+    ProfileChange change, {
+    TwoFactorCode? twoFactor,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<bool> usernameAvailable(String username) => throw UnimplementedError();
+
+  @override
+  Future<void> setAvatarFromFile({
+    required String fileName,
+    required int length,
+    required Stream<List<int>> Function() read,
+    String? mimeType,
+    void Function(int sent, int total)? onProgress,
+    RcCancelToken? cancel,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<void> setAvatarFromUrl(Uri url) => throw UnimplementedError();
+
+  @override
+  Future<void> resetAvatar() => throw UnimplementedError();
+
+  @override
+  Future<TotpSetup> enableTotp({TwoFactorCode? twoFactor}) =>
+      throw UnimplementedError();
+
+  @override
+  Future<List<String>> verifyTotp(String code, {TwoFactorCode? twoFactor}) =>
+      throw UnimplementedError();
+
+  @override
+  Future<bool> disableTotp(String code) => throw UnimplementedError();
+
+  @override
+  Future<List<String>> regenerateBackupCodes(String code) =>
+      throw UnimplementedError();
+
+  @override
+  Future<int> backupCodesRemaining() => throw UnimplementedError();
+
+  @override
+  Future<void> enableEmailTwoFactor() => throw UnimplementedError();
+
+  @override
+  Future<void> disableEmailTwoFactor({TwoFactorCode? twoFactor}) =>
+      throw UnimplementedError();
+
+  @override
+  Future<DirectoryPage> directory(
+    DirectoryType type, {
+    String text = '',
+    DirectorySort sort = DirectorySort.byName,
+    int offset = 0,
+    int count = 25,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<Invite> createInvite(String rid, {int days = 1, int maxUses = 0}) =>
+      throw UnimplementedError();
+
+  @override
+  Future<InviteRoom> useInvite(String token) => throw UnimplementedError();
 }

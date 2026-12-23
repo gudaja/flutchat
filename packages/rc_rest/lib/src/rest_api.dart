@@ -46,13 +46,18 @@ class DioRestApi implements RcRestApi {
   Future<Json> _post(String endpoint, Json body) =>
       _call('POST', apiUri(session.baseUrl, endpoint), body: body);
 
-  Future<Json> _call(String method, Uri uri, {Json? body}) async {
+  Future<Json> _call(
+    String method,
+    Uri uri, {
+    Json? body,
+    TwoFactorCode? twoFactor,
+  }) async {
     try {
       return await _http.call(
         method,
         uri,
         body: body,
-        headers: _auth,
+        headers: {..._auth, ...?twoFactor?.headers},
         retry: true,
       );
     } on RcUnauthorizedException {
@@ -944,6 +949,266 @@ class DioRestApi implements RcRestApi {
     'roomId': rid,
     'notifications': settings.toJson(),
   });
+
+  // --- Profil, 2FA, katalog i zaproszenia (zadanie f5-profil) ------------------------------
+  //
+  // Treść w rozszerzeniu na końcu pliku.
+
+  @override
+  Future<UserProfile> profile() => _profile();
+
+  @override
+  Future<UserProfile> updateProfile(
+    ProfileChange change, {
+    TwoFactorCode? twoFactor,
+  }) => _updateProfile(change, twoFactor);
+
+  @override
+  Future<bool> usernameAvailable(String username) =>
+      _usernameAvailable(username);
+
+  @override
+  Future<void> setAvatarFromFile({
+    required String fileName,
+    required int length,
+    required Stream<List<int>> Function() read,
+    String? mimeType,
+    void Function(int sent, int total)? onProgress,
+    RcCancelToken? cancel,
+  }) => _setAvatarFromFile(
+    fileName: fileName,
+    length: length,
+    read: read,
+    mimeType: mimeType,
+    onProgress: onProgress,
+    cancel: cancel,
+  );
+
+  @override
+  Future<void> setAvatarFromUrl(Uri url) =>
+      _post('users.setAvatar', {'avatarUrl': url.toString()});
+
+  /// Serwer wymaga wskazania użytkownika także przy własnym awatarze.
+  @override
+  Future<void> resetAvatar() =>
+      _post('users.resetAvatar', {'userId': session.userId});
+
+  @override
+  Future<TotpSetup> enableTotp({TwoFactorCode? twoFactor}) =>
+      _enableTotp(twoFactor);
+
+  @override
+  Future<List<String>> verifyTotp(String code, {TwoFactorCode? twoFactor}) =>
+      _codes('users.validateTotp', code, twoFactor);
+
+  @override
+  Future<bool> disableTotp(String code) async {
+    final json = await _post('users.disableTotp', {'code': code});
+    return _parse('users.disableTotp', () => json['disabled']! as bool);
+  }
+
+  @override
+  Future<List<String>> regenerateBackupCodes(String code) =>
+      _codes('users.regenerateTotpCodes', code);
+
+  @override
+  Future<int> backupCodesRemaining() async {
+    final json = await _get('users.totpCodesRemaining');
+    return _parse(
+      'users.totpCodesRemaining',
+      () => (json['remaining']! as num).toInt(),
+    );
+  }
+
+  @override
+  Future<void> enableEmailTwoFactor() =>
+      _post('users.2fa.enableEmail', const {});
+
+  @override
+  Future<void> disableEmailTwoFactor({TwoFactorCode? twoFactor}) => _call(
+    'POST',
+    apiUri(session.baseUrl, 'users.2fa.disableEmail'),
+    body: const {},
+    twoFactor: twoFactor,
+  );
+
+  @override
+  Future<DirectoryPage> directory(
+    DirectoryType type, {
+    String text = '',
+    DirectorySort sort = DirectorySort.byName,
+    int offset = 0,
+    int count = 25,
+  }) => _directory(type, text, sort, offset, count);
+
+  @override
+  Future<Invite> createInvite(
+    String rid, {
+    int days = 1,
+    int maxUses = 0,
+  }) async {
+    final json = await _post('findOrCreateInvite', {
+      'rid': rid,
+      'days': days,
+      'maxUses': maxUses,
+    });
+    return _parse('findOrCreateInvite', () => Invite.fromJson(json));
+  }
+
+  @override
+  Future<InviteRoom> useInvite(String token) async {
+    final json = await _post('useInviteToken', {'token': token});
+    return _parse(
+      'useInviteToken',
+      () => InviteRoom.fromJson(json['room']! as Json),
+    );
+  }
+}
+
+// --- Profil, 2FA, katalog i zaproszenia (zadanie f5-profil) --------------------------------
+
+/// Implementacja bloku f5-profil z [RcRestApi]. Rozszerzenie, a nie metody klasy, żeby blok
+/// był w jednym miejscu; `DioRestApi` deleguje do niego.
+extension on DioRestApi {
+  Future<UserProfile> _profile() async {
+    final json = await _get('me');
+    return _parse('me', () => UserProfile.fromJson(json));
+  }
+
+  /// Kod hasła i TOTP w `currentPassword` (działa bez nagłówków, także w przeglądarce), kod
+  /// e-mail w nagłówkach. Po udanej zmianie profil z `me`: odpowiedź serwera nie ma usług
+  /// (`services`), więc nie wiadomo by z niej, czy konto ma hasło i 2FA.
+  Future<UserProfile> _updateProfile(
+    ProfileChange change,
+    TwoFactorCode? twoFactor,
+  ) async {
+    final inBody = switch (twoFactor?.method) {
+      TwoFactorMethod.password || TwoFactorMethod.totp => twoFactor!.code,
+      _ => null,
+    };
+    await _call(
+      'POST',
+      apiUri(session.baseUrl, 'users.updateOwnBasicInfo'),
+      body: change.toJson(currentPassword: inBody),
+      twoFactor: inBody == null ? twoFactor : null,
+    );
+    return _profile();
+  }
+
+  Future<bool> _usernameAvailable(String username) async {
+    final json = await _get('users.checkUsernameAvailability', {
+      'username': username,
+    });
+    return _parse(
+      'users.checkUsernameAvailability',
+      () => json['result']! as bool,
+    );
+  }
+
+  Future<void> _setAvatarFromFile({
+    required String fileName,
+    required int length,
+    required Stream<List<int>> Function() read,
+    String? mimeType,
+    void Function(int sent, int total)? onProgress,
+    RcCancelToken? cancel,
+  }) async {
+    final uri = apiUri(session.baseUrl, 'users.setAvatar');
+    final type = DioMediaType.parse(effectiveMimeType(fileName, mimeType));
+    final RawResponse response;
+    try {
+      response = await _http.send(
+        'POST',
+        uri,
+        data: () => FormData()
+          ..files.add(
+            MapEntry(
+              'image',
+              MultipartFile.fromStream(
+                read,
+                length,
+                filename: fileName,
+                contentType: type,
+              ),
+            ),
+          ),
+        headers: _auth,
+        retry: true,
+        cancelToken: dioCancelToken(cancel),
+        onSendProgress: onProgress,
+      );
+    } on RcRateLimitedException {
+      if (cancel?.isCancelled ?? false) {
+        throw RcCancelledException('POST ${uri.path}: przerwano');
+      }
+      rethrow;
+    }
+    try {
+      _http.checked('POST', uri, response);
+    } on RcUnauthorizedException {
+      _onUnauthorized?.call();
+      rethrow;
+    }
+  }
+
+  Future<TotpSetup> _enableTotp(TwoFactorCode? twoFactor) async {
+    final json = await _call(
+      'POST',
+      apiUri(session.baseUrl, 'users.enableTotp'),
+      body: const {},
+      twoFactor: twoFactor,
+    );
+    return _parse(
+      'users.enableTotp',
+      () => TotpSetup(
+        secret: json['secret']! as String,
+        url: json['url']! as String,
+      ),
+    );
+  }
+
+  Future<List<String>> _codes(
+    String endpoint,
+    String code, [
+    TwoFactorCode? twoFactor,
+  ]) async {
+    final json = await _call(
+      'POST',
+      apiUri(session.baseUrl, endpoint),
+      body: {'code': code},
+      twoFactor: twoFactor,
+    );
+    return _parse(endpoint, () => (json['codes']! as List).cast<String>());
+  }
+
+  Future<DirectoryPage> _directory(
+    DirectoryType type,
+    String text,
+    DirectorySort sort,
+    int offset,
+    int count,
+  ) async {
+    final json = await _get('directory', {
+      'type': type.name,
+      if (text.trim().isNotEmpty) 'text': text.trim(),
+      'sort': sort.query,
+      ..._page(count, offset),
+    });
+    return _parse('directory', () {
+      final users = type == DirectoryType.users;
+      final entries = <DirectoryEntry>[
+        for (final item in _list(json['result']))
+          if (users)
+            DirectoryUser.fromJson(item)
+          else
+            DirectoryRoom.fromJson(item),
+      ];
+      return (
+        entries: entries,
+        total: (json['total'] as num?)?.toInt() ?? offset + entries.length,
+      );
+    });
+  }
 }
 
 /// Lista obiektów JSON; brak pola to pusta lista.
