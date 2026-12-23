@@ -1,0 +1,314 @@
+import 'package:flutchat/src/external_login/external_login_cubit.dart';
+import 'package:flutchat/src/external_login/login_flow.dart';
+import 'package:flutchat/src/external_login/login_services.dart';
+import 'package:flutchat/src/external_login/web_authenticator.dart';
+import 'package:flutchat/src/links/deep_link.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:rc_core/rc_core.dart';
+
+import '../helpers/external_login_fakes.dart';
+import '../helpers/fakes.dart';
+
+void main() {
+  final server = Uri.parse('https://chat.firma.pl');
+  const github = LoginService(kind: LoginServiceKind.oauth, name: 'github');
+  const tokenCallback =
+      'rocketchat://auth?host=https://chat.firma.pl&token=TOKEN12345&userId=u1';
+
+  late FakeExternalAuthApi api;
+  late FakeWebAuthenticator browser;
+  late MockRestApi rest;
+  late List<Session> opened;
+  late bool openResult;
+
+  setUpAll(() => registerFallbackValue(const ProfileChange()));
+
+  setUp(() {
+    api = FakeExternalAuthApi();
+    browser = FakeWebAuthenticator();
+    rest = MockRestApi();
+    when(() => rest.logout()).thenAnswer((_) async {});
+    opened = [];
+    openResult = true;
+  });
+
+  ExternalLoginCubit cubit({ServerSettings? settings, bool supported = true}) {
+    if (!supported) browser = FakeWebAuthenticator(isSupported: false);
+    final c = ExternalLoginCubit(
+      api: api,
+      authenticator: browser,
+      baseUrl: server,
+      onSession: (session) async {
+        opened.add(session);
+        return openResult;
+      },
+      restFor: (_) => rest,
+      settings: settings ?? const ServerSettings({}),
+      client: LoginClient.mobile,
+    );
+    addTearDown(c.close);
+    return c;
+  }
+
+  test('lista usług z serwera', () async {
+    api.services = [
+      {'name': 'github'},
+    ];
+    final c = cubit();
+    await c.loadServices();
+    expect(c.state.step, ExternalLoginStep.choosing);
+    expect(c.state.services, [github]);
+  });
+
+  test('web: nieobsługiwane, bez zapytań do serwera', () async {
+    final c = cubit(supported: false);
+    await c.loadServices();
+    expect(c.state.problem, ExternalLoginProblem.unsupported);
+    await c.start(github);
+    expect(browser.opened, isEmpty);
+  });
+
+  test('błąd listy usług', () async {
+    api.servicesError = const RcNetworkException('brak sieci');
+    final c = cubit();
+    await c.loadServices();
+    expect(c.state.problem, ExternalLoginProblem.servicesUnavailable);
+    expect(c.state.step, ExternalLoginStep.choosing);
+  });
+
+  test('OAuth: okno, powrót, wymiana tokenu, otwarcie sesji', () async {
+    api.responses.add(fakeSession(server));
+    final c = cubit();
+    final done = c.start(github);
+    expect(c.state.step, ExternalLoginStep.browser);
+    expect(
+      browser.opened.single.toString(),
+      'https://chat.firma.pl/oauth/github?loginClient=mobile',
+    );
+    expect(browser.schemes.single, 'rocketchat');
+    browser.returnTo(tokenCallback);
+    await done;
+    expect(api.logins.single.credential, {'resume': 'TOKEN12345'});
+    expect(api.logins.single.baseUrl, server);
+    expect(opened.single.me.username, 'jan');
+    expect(c.state.step, ExternalLoginStep.done);
+    expect(c.state.toString(), isNot(contains('TOKEN12345')));
+  });
+
+  test('zamknięcie okna: powrót do wyboru z informacją', () async {
+    final c = cubit();
+    final done = c.start(github);
+    browser.fail(const WebAuthCancelled());
+    await done;
+    expect(c.state.step, ExternalLoginStep.choosing);
+    expect(c.state.problem, ExternalLoginProblem.cancelled);
+    expect(api.logins, isEmpty);
+  });
+
+  test('brak WebView', () async {
+    final c = cubit();
+    final done = c.start(github);
+    browser.fail(const WebAuthUnavailable('brak WebView'));
+    await done;
+    expect(c.state.problem, ExternalLoginProblem.browserUnavailable);
+  });
+
+  test('przerwanie: późny wynik okna jest pomijany', () async {
+    final c = cubit();
+    final done = c.start(github);
+    await c.cancel();
+    expect(c.state.step, ExternalLoginStep.choosing);
+    browser.returnTo(tokenCallback);
+    await done;
+    expect(api.logins, isEmpty);
+    expect(opened, isEmpty);
+    expect(c.state.step, ExternalLoginStep.choosing);
+  });
+
+  test('powrót z innego hosta: token nie trafia nigdzie', () async {
+    final c = cubit();
+    final done = c.start(github);
+    browser.returnTo(
+      'rocketchat://auth?host=https://evil.example.com&token=TOKEN12345&userId=u1',
+    );
+    await done;
+    expect(c.state.problem, ExternalLoginProblem.hostMismatch);
+    expect(api.logins, isEmpty);
+  });
+
+  test('powrót nie będący linkiem auth', () async {
+    final c = cubit();
+    final done = c.start(github);
+    browser.returnTo('rocketchat://room?host=chat.firma.pl&path=channel/a');
+    await done;
+    expect(c.state.problem, ExternalLoginProblem.invalidCallback);
+  });
+
+  test('SAML: powrót z credentialToken, 2FA, ponowienie z kodem', () async {
+    api.responses.addAll([
+      const RcTwoFactorRequiredException('totp', method: TwoFactorMethod.totp),
+      const RcTwoFactorRequiredException(
+        'zły',
+        method: TwoFactorMethod.totp,
+        invalidCode: true,
+      ),
+      fakeSession(server),
+    ]);
+    final c = cubit();
+    final done = c.start(
+      const LoginService(kind: LoginServiceKind.saml, name: 'idp'),
+    );
+    browser.returnTo(
+      'rocketchat://auth?type=saml&host=https://chat.firma.pl&credentialToken=CRED12345',
+    );
+    await done;
+    expect(c.state.step, ExternalLoginStep.twoFactor);
+    expect(c.state.method, TwoFactorMethod.totp);
+    await c.submitCode(' 000000 ');
+    expect(c.state.step, ExternalLoginStep.twoFactor);
+    expect(c.state.problem, ExternalLoginProblem.rejected);
+    await c.submitCode('123456');
+    expect(api.logins.map((l) => l.credential), [
+      {'saml': true, 'credentialToken': 'CRED12345'},
+      {'saml': true, 'credentialToken': 'CRED12345'},
+      {'saml': true, 'credentialToken': 'CRED12345'},
+    ]);
+    expect(api.logins.map((l) => l.code), [null, '000000', '123456']);
+    expect(c.state.step, ExternalLoginStep.done);
+  });
+
+  test('odrzucony token', () async {
+    api.responses.add(const RcUnauthorizedException('401'));
+    final c = cubit();
+    final done = c.start(github);
+    browser.returnTo(tokenCallback);
+    await done;
+    expect(c.state.problem, ExternalLoginProblem.rejected);
+    expect(c.state.step, ExternalLoginStep.choosing);
+  });
+
+  test('nieudane otwarcie konta', () async {
+    api.responses.add(fakeSession(server));
+    openResult = false;
+    final c = cubit();
+    final done = c.start(github);
+    browser.returnTo(tokenCallback);
+    await done;
+    expect(c.state.problem, ExternalLoginProblem.sessionOpen);
+  });
+
+  group('pierwsze logowanie bez nazwy użytkownika', () {
+    Future<ExternalLoginCubit> atUsername({ServerSettings? settings}) async {
+      api.responses.add(fakeSession(server, username: ''));
+      api.suggestion = 'jan.nowak';
+      final c = cubit(settings: settings);
+      final done = c.start(github);
+      browser.returnTo(tokenCallback);
+      await done;
+      return c;
+    }
+
+    test('propozycja, sprawdzenie, zapis, sesja z nazwą', () async {
+      when(() => rest.usernameAvailable('jan.nowak'))
+          .thenAnswer((_) async => true);
+      when(() => rest.updateProfile(any())).thenAnswer(
+        (_) async =>
+            UserProfile.fromJson(const {'_id': 'u1', 'username': 'jan.nowak'}),
+      );
+      final c = await atUsername();
+      expect(c.state.step, ExternalLoginStep.username);
+      expect(c.state.usernameSuggestion, 'jan.nowak');
+      expect(opened, isEmpty);
+      await c.submitUsername(' jan.nowak ');
+      final change =
+          verify(() => rest.updateProfile(captureAny())).captured.single
+              as ProfileChange;
+      expect(change.username, 'jan.nowak');
+      expect(opened.single.me.username, 'jan.nowak');
+      expect(c.state.step, ExternalLoginStep.done);
+    });
+
+    test('zajęta nazwa', () async {
+      when(() => rest.usernameAvailable(any())).thenAnswer((_) async => false);
+      final c = await atUsername();
+      await c.submitUsername('zajety');
+      expect(c.state.problem, ExternalLoginProblem.usernameTaken);
+      expect(c.state.step, ExternalLoginStep.username);
+      verifyNever(() => rest.updateProfile(any()));
+    });
+
+    test('pusta i niezgodna ze wzorcem serwera', () async {
+      final c = await atUsername(
+        settings: const ServerSettings({
+          'UTF8_User_Names_Validation': '[a-z]+',
+        }),
+      );
+      await c.submitUsername('  ');
+      expect(c.state.problem, ExternalLoginProblem.usernameEmpty);
+      await c.submitUsername('Jan.Nowak');
+      expect(c.state.problem, ExternalLoginProblem.usernameInvalid);
+      verifyNever(() => rest.usernameAvailable(any()));
+    });
+
+    test('zablokowana nazwa', () async {
+      when(() => rest.usernameAvailable(any())).thenAnswer((_) async => true);
+      when(() => rest.updateProfile(any())).thenThrow(
+        const RcApiException('x', code: ProfileErrorCodes.blockedUsername),
+      );
+      final c = await atUsername();
+      await c.submitUsername('admin');
+      expect(c.state.problem, ExternalLoginProblem.usernameInvalid);
+    });
+
+    test('rezygnacja wylogowuje sesję bez nazwy', () async {
+      when(() => rest.logout()).thenAnswer((_) async {});
+      final c = await atUsername();
+      await c.cancel();
+      verify(() => rest.logout()).called(1);
+      expect(c.state.step, ExternalLoginStep.choosing);
+      expect(opened, isEmpty);
+    });
+
+    test('zamknięcie ekranu też wylogowuje', () async {
+      when(() => rest.logout()).thenAnswer((_) async {});
+      final c = await atUsername();
+      await c.close();
+      await pumpEventQueue();
+      verify(() => rest.logout()).called(1);
+    });
+  });
+
+  group('loginWithLink', () {
+    test('link auth do tego serwera', () async {
+      api.responses.add(fakeSession(server));
+      final c = cubit();
+      final link = parseDeepLink(tokenCallback)! as AuthDeepLink;
+      await c.loginWithLink(link);
+      expect(api.logins.single.credential, {'resume': 'TOKEN12345'});
+      expect(c.state.step, ExternalLoginStep.done);
+      expect(browser.opened, isEmpty);
+    });
+
+    test('link do innego serwera jest odrzucany', () async {
+      final c = cubit();
+      final link =
+          parseDeepLink(
+                'rocketchat://auth?host=inny.example.com&token=TOKEN12345&userId=u1',
+              )!
+              as AuthDeepLink;
+      await c.loginWithLink(link);
+      expect(c.state.problem, ExternalLoginProblem.hostMismatch);
+      expect(api.logins, isEmpty);
+    });
+  });
+
+  test('druga próba w trakcie pierwszej jest pomijana', () async {
+    final c = cubit();
+    final first = c.start(github);
+    await c.start(github);
+    expect(browser.opened, hasLength(1));
+    browser.fail(const WebAuthCancelled());
+    await first;
+  });
+}
