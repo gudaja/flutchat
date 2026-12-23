@@ -125,8 +125,15 @@ final class ArchiveTransfer {
     final kept = this.kept;
     if (files && kept != null) {
       await kept.load();
-      for (final file in kept.entries.toList()) {
-        if (encrypted.contains(file.messageId)) continue;
+      // Najnowsze pierwsze: przy limicie miejsca drugiego urządzenia zostają najnowsze.
+      final entries = kept.entries.toList()
+        ..sort((a, b) => b.ts.compareTo(a.ts));
+      for (final file in entries) {
+        // Bez kopii wiadomości, których już nie ma (np. usuniętych ręcznie).
+        if (encrypted.contains(file.messageId) ||
+            (await archive.missingMessages({file.messageId})).isNotEmpty) {
+          continue;
+        }
         final response = kept.open(file.key);
         if (response == null) continue;
         yield _json(_Kind.fileStart, file.toJson());
@@ -191,6 +198,15 @@ final class ArchiveTransfer {
     var fileBytes = 0;
     StreamController<List<int>>? body;
     Future<void>? writing;
+    KeptFilesSettings? settings;
+    // Zapis kopii czeka na kolejną porcję: odczyt pliku nie wyprzedza dysku.
+    Completer<void>? ready;
+    void wake() {
+      final waiting = ready;
+      ready = null;
+      waiting?.complete();
+    }
+
     try {
       await for (final (kind, payload) in _records(
         openSealedStream(counted, password),
@@ -214,8 +230,19 @@ final class ArchiveTransfer {
             if (file == null) throw _corrupted;
             fileBytes = 0;
             final kept = this.kept;
-            if (apply && kept != null && !kept.has(file.key)) {
-              final controller = body = StreamController<List<int>>();
+            if (apply &&
+                kept != null &&
+                !kept.has(file.key) &&
+                await _fits(
+                  kept,
+                  file,
+                  settings ??= await archive.watchFileSettings().first,
+                )) {
+              final controller = body = StreamController<List<int>>(
+                onListen: wake,
+                onResume: wake,
+                onCancel: wake,
+              );
               // Błąd zapisu wychodzi przy końcu pliku, nie jako nieobsłużony.
               writing = kept.keep(
                 file,
@@ -226,11 +253,20 @@ final class ArchiveTransfer {
           case _Kind.fileData:
             if (file == null) throw _corrupted;
             fileBytes += payload.length;
-            body?.add(payload);
+            if (body case final sink?) {
+              sink.add(payload);
+              if (sink.isPaused) {
+                await Future.any([
+                  (ready = Completer<void>()).future,
+                  writing!,
+                ]);
+              }
+            }
           case _Kind.fileEnd:
             if (file == null || fileBytes != file.size) throw _corrupted;
             if (body != null) {
-              await body.close();
+              // Bez czekania na zamknięcie: zapis, który nie ruszył, nigdy by go nie odebrał.
+              unawaited(body.close());
               await writing;
               keptFiles++;
             }
@@ -262,12 +298,26 @@ final class ArchiveTransfer {
     } finally {
       if (body != null) {
         body.addError(_corrupted);
-        await body.close();
+        unawaited(body.close());
         await writing?.then<void>((_) {}, onError: (Object _) {});
       }
     }
     if (!ended) throw _corrupted;
     return (messages: added, files: keptFiles);
+  }
+
+  /// Czy kopię [file] zapisać: mieści się w limitach tego urządzenia, a jej wiadomość jest
+  /// w bazie (nie jest znana jako usunięta).
+  Future<bool> _fits(
+    KeptFiles kept,
+    KeptFile file,
+    KeptFilesSettings settings,
+  ) async {
+    final maxFile = settings.maxFileBytes;
+    final max = settings.maxBytes;
+    if (maxFile != null && file.size > maxFile) return false;
+    if (max != null && kept.totalBytes + file.size > max) return false;
+    return (await archive.missingMessages({file.messageId})).isEmpty;
   }
 
   static const _corrupted = ArchiveTransferException(

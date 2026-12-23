@@ -118,6 +118,34 @@ void main() {
     expect(await b.stored('r1'), hasLength(5));
   });
 
+  test('pokój niepobrany na pierwszym urządzeniu: automat pobiera po '
+      'przywróceniu resztę jego historii', () async {
+    final a = profile();
+    a.server.addRoom('r1');
+    a.server.addRoom('r2');
+    for (var i = 0; i < 200; i++) {
+      a.server.post('r1', 'r1 $i');
+    }
+    a.server.post('r2', 'r2');
+    await a.connect();
+    await a.account.archive.download(rids: {'r2'});
+    await a.idle();
+    await a.messages.openRoom('r1');
+    await a.idle();
+    expect((await a.stored('r1')).length, lessThan(200));
+    final batches = await export(a);
+    await a.dispose();
+    harnesses.remove(a);
+
+    final b = profile(server: a.server);
+    await b.connect();
+    await restore(b, batches);
+    final progress = await b.account.archive.watchDownload().first;
+    expect(progress.rooms.keys.toSet(), {'r1', 'r2'});
+    expect(progress.done, isTrue);
+    expect(await b.stored('r1'), hasLength(200));
+  });
+
   test('nie nadpisuje nowszych danych i nie przywraca usuniętych ręcznie; '
       'nieodszyfrowaną zastępuje odszyfrowaną', () async {
     final a = profile();
@@ -203,10 +231,23 @@ void main() {
       ),
     );
 
-    final text = jsonEncode([for (final b in await export(a)) b.toJson()]);
+    final batches = await export(a);
+    final text = jsonEncode([for (final b in batches) b.toJson()]);
     expect(text, contains('tajny.pdf'));
     expect(text, isNot(contains('klucz-pliku')));
-    expect(text, isNot(contains('"encryption"')));
     expect(text, isNot(contains(testSession().authToken)));
+
+    // Po przywróceniu plik dalej jest szyfrowany, tylko bez klucza: aplikacja pokaże, że
+    // jest niedostępny, zamiast brać szyfrogram z serwera za zwykły plik.
+    final b = profile(server: a.server);
+    await b.connect();
+    // Przed uzgodnieniem: atrapa serwera podaje klucz jawnie.
+    for (final batch in batches) {
+      await b.account.archive.restoreBatch(batch);
+    }
+    final restored = (await b.local(m.id))!.attachments.single;
+    expect(restored.title, 'tajny.pdf');
+    expect(restored.encryption, isNotNull);
+    expect(restored.encryption, isNot(contains('key')));
   });
 }

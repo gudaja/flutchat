@@ -195,9 +195,14 @@ class SyncedMessageArchive implements MessageArchive {
             row.rid,
         };
     for (final rid in targets) {
-      if (_jobs.containsKey(rid)) continue;
       if (rids == null && _excluded.contains(rid)) continue;
-      final job = _Job();
+      final current = _jobs[rid];
+      if (current != null && !current.partial) continue;
+      // Pokój z przywróconego pliku pobiera całą historię, a potem uzgadnia od znaczników
+      // z pliku.
+      final job = _Job()
+        ..updated = current?.updated
+        ..deleted = current?.deleted;
       _jobs[rid] = job;
       await _put(ArchiveKeys.job(rid), job.encode());
     }
@@ -277,8 +282,8 @@ class SyncedMessageArchive implements MessageArchive {
       guard(() => _store.messagesWithFiles(next: next, limit: limit));
 
   @override
-  Future<Set<String>> deletedMessages(Set<String> ids) =>
-      guard(() => _store.deletedMessages(ids));
+  Future<Set<String>> missingMessages(Set<String> ids) =>
+      guard(() => _store.missingMessages(ids));
 
   @override
   Stream<ArchiveBatch> exportBatches({int size = 500}) async* {
@@ -293,6 +298,10 @@ class SyncedMessageArchive implements MessageArchive {
         'room': _exportedRoom(room),
         'updated': ?updated,
         'deleted': ?deleted,
+        'downloaded':
+            job != null &&
+            !job.partial &&
+            job.phase == ArchiveDownloadPhase.done,
       });
       if (rooms.length == size) {
         yield ArchiveBatch(rooms: [...rooms]);
@@ -310,7 +319,8 @@ class SyncedMessageArchive implements MessageArchive {
   }
 
   /// Wiersz do eksportu: bez kluczy plików szyfrowanych (`encryption` w załącznikach
-  /// odszyfrowanej wiadomości, także ostatniej wiadomości pokoju).
+  /// odszyfrowanej wiadomości, także ostatniej wiadomości pokoju). Puste `encryption`
+  /// zostaje: plik jest szyfrowany, więc bez klucza jest niedostępny, a nie zwykłym plikiem.
   static Json _exported(MessageRow row) {
     final json = row.toJson();
     if (row.e2e == null) return json;
@@ -328,7 +338,7 @@ class SyncedMessageArchive implements MessageArchive {
     Object? strip(Object? value) => switch (value) {
       final Map<String, Object?> map => {
         for (final MapEntry(:key, :value) in map.entries)
-          if (key != 'encryption') key: strip(value),
+          key: key == 'encryption' ? const <String, Object?>{} : strip(value),
       },
       final List<Object?> list => [for (final item in list) strip(item)],
       _ => value,
@@ -346,7 +356,10 @@ class SyncedMessageArchive implements MessageArchive {
       for (final row in batch.messages) MessageRow.fromJson(row),
     ]);
     // Przywrócone wiadomości mają zostać, także gdy serwer usunie je po terminie.
-    if (batch.messages.isNotEmpty) await _put(ArchiveKeys.enabled, 'true');
+    if (batch.messages.isNotEmpty) {
+      await _put(ArchiveKeys.enabled, 'true');
+      _scheduleEnroll();
+    }
     // Przywrócone pokoje są uzgadniane z serwerem od znaczników z eksportu jak pobrane:
     // zmiany i usunięcia z czasu między eksportem a przywróceniem.
     var jobs = false;
@@ -357,11 +370,14 @@ class SyncedMessageArchive implements MessageArchive {
       if (_jobs.containsKey(rid) || updated == null || deleted == null) {
         continue;
       }
+      // Pokój niepobrany na tamtym urządzeniu ma tylko jego wiadomości: jest uzgadniany,
+      // ale „Pobierz” pobierze jego historię.
       final job = _Job()
         ..phase = ArchiveDownloadPhase.done
         ..started = true
         ..updated = updated
-        ..deleted = deleted;
+        ..deleted = deleted
+        ..partial = entry['downloaded'] != true;
       _jobs[rid] = job;
       await _put(ArchiveKeys.job(rid), job.encode());
       jobs = true;
@@ -370,6 +386,7 @@ class SyncedMessageArchive implements MessageArchive {
       _reconcileDue = true;
       _emitProgress();
       _poke();
+      _scheduleEnroll();
     }
     return added;
   });
@@ -384,12 +401,13 @@ class SyncedMessageArchive implements MessageArchive {
   ArchiveDownloadProgress get _progress => ArchiveDownloadProgress(
     rooms: {
       for (final MapEntry(key: rid, value: job) in _jobs.entries)
-        rid: RoomDownloadProgress(
-          rid: rid,
-          phase: job.phase,
-          messages: job.messages,
-          threadsLeft: job.threads.length,
-        ),
+        if (!job.partial)
+          rid: RoomDownloadProgress(
+            rid: rid,
+            phase: job.phase,
+            messages: job.messages,
+            threadsLeft: job.threads.length,
+          ),
     },
     waitingForNetwork: _waitingForNetwork,
     paused: _paused,
@@ -562,6 +580,15 @@ class SyncedMessageArchive implements MessageArchive {
       }
     }
     if (drop.isNotEmpty) await cancelDownload(rids: drop);
+    // Pokoje z przywróconego pliku bez całej historii: automat pobiera resztę.
+    final partial = {
+      for (final MapEntry(key: rid, value: job) in _jobs.entries)
+        if (job.partial && account.rooms.contains(rid)) rid,
+    };
+    if (partial.isNotEmpty) {
+      _order = null;
+      await download(rids: partial);
+    }
   }
 
   /// Następny pokój do pobrania według kolejki ([planDownloads]), układanej na nowo po
@@ -985,6 +1012,9 @@ class _Job {
   String? seen;
   int? checkedAt;
 
+  /// Pokój z przywróconego pliku bez całej historii: tylko uzgadnianie, poza postępem.
+  bool partial = false;
+
   String encode() => jsonEncode({
     'phase': phase.name,
     'started': started,
@@ -996,6 +1026,7 @@ class _Job {
     'messages': messages,
     'seen': seen,
     'checkedAt': checkedAt,
+    'partial': partial,
   });
 
   static _Job? decode(String value) {
@@ -1014,7 +1045,8 @@ class _Job {
         ..deleted = (json['deleted'] as num?)?.toInt()
         ..messages = (json['messages'] as num?)?.toInt() ?? 0
         ..seen = json['seen'] as String?
-        ..checkedAt = (json['checkedAt'] as num?)?.toInt();
+        ..checkedAt = (json['checkedAt'] as num?)?.toInt()
+        ..partial = json['partial'] == true;
     } on Object {
       return null;
     }

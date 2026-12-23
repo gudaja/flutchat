@@ -619,7 +619,8 @@ class SyncEngine {
   /// Czasy usunięcia (kosz serwera, `chat.syncMessages`) wiadomości, które archiwum
   /// zachowałoby po długiej przerwie tylko z powodu wieku
   /// ([LocalStore.ageArchiveCandidates]): usunięta ręcznie przed terminem nie trafia do
-  /// archiwum. Kosz przegląda od najstarszej z nich, najwyżej [SyncConfig.maxSyncPages]
+  /// archiwum. Kosz przegląda od najstarszej z nich, ale nie sprzed znacznika usunięć
+  /// pokoju (wcześniejsze usunięcia urządzenie już zna), najwyżej [SyncConfig.maxSyncPages]
   /// stron; czego nie znajdzie (albo bez sieci), rozstrzyga wiek.
   Future<Map<String, DateTime>> _trashTimes(
     String rid, {
@@ -628,7 +629,12 @@ class SyncEngine {
     final candidates = await store.ageArchiveCandidates(rid, ids: ids);
     if (candidates.isEmpty) return const {};
     final found = <String, DateTime>{};
-    var cursor = '${candidates.values.reduce(min) - 1}';
+    final state = await store.roomSync(rid);
+    final known = state?.deletedCursor ?? state?.updatedCursor;
+    final from = candidates.values.reduce(min) - 1;
+    var cursor = known == null
+        ? '$from'
+        : '${max(from, known - config.overlap.inMilliseconds)}';
     try {
       for (var pages = 0; pages < config.maxSyncPages; pages++) {
         final page = await rest.deletedMessages(

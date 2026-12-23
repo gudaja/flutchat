@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutchat/src/media/kept_files.dart';
@@ -324,8 +325,12 @@ class MemoryKeptFiles extends KeptFiles {
 
   @override
   MediaResponse? open(String key) => switch (_files[key]) {
+    // Porcjami jak odczyt pliku z dysku.
     (final file, final bytes) => MediaResponse(
-      body: Stream.value(bytes),
+      body: Stream.fromIterable([
+        for (var i = 0; i < bytes.length; i += 1 << 16)
+          Uint8List.sublistView(bytes, i, min(i + (1 << 16), bytes.length)),
+      ]),
       contentType: file.contentType,
       length: bytes.length,
     ),

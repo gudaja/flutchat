@@ -57,9 +57,9 @@ abstract interface class MessageArchive {
   /// [next] z poprzedniej strony daje starsze.
   Future<MessagesPage> messagesWithFiles({String? next, int limit = 100});
 
-  /// Które z [ids] urządzenie zna jako usunięte (znacznik usunięcia bez wiadomości w bazie):
-  /// ich kopie plików trzeba usunąć.
-  Future<Set<String>> deletedMessages(Set<String> ids);
+  /// Których z [ids] nie ma już na urządzeniu (usunięte ręcznie, razem z pokojem, z wyczyszczonego
+  /// archiwum): ich kopie plików trzeba usunąć.
+  Future<Set<String>> missingMessages(Set<String> ids);
 
   /// Archiwum konta do przeniesienia na inne urządzenie (ARC-04), porcjami: najpierw pokoje
   /// potrzebne do pokazania wiadomości (ze znacznikami uzgadniania), potem wiadomości
@@ -70,8 +70,10 @@ abstract interface class MessageArchive {
   /// Dopisuje porcję z [exportBatches] innego urządzenia tego samego konta. Nie nadpisuje
   /// tego, co już jest w bazie (wyjątek: wiadomość, której to urządzenie nie odszyfrowało),
   /// nie przywraca wiadomości, które to urządzenie zna jako usunięte ręcznie, i włącza
-  /// archiwum. Pokoje dostają uzgadnianie z serwerem od znaczników z eksportu. Ponowne
-  /// przywrócenie tej samej porcji niczego nie zmienia. Zwraca liczbę dodanych wiadomości.
+  /// archiwum. Pokoje dostają uzgadnianie z serwerem od znaczników z eksportu; pokój, którego
+  /// tamto urządzenie nie pobrało całego, nie liczy się jako pobrany ([download] go pobierze).
+  /// Ponowne przywrócenie tej samej porcji niczego nie zmienia. Zwraca liczbę dodanych
+  /// wiadomości.
   Future<int> restoreBatch(ArchiveBatch batch);
 }
 
