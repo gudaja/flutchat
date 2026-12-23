@@ -1,0 +1,17 @@
+name: rc_e2ee
+description: Szyfrowanie end-to-end Rocket.Chat (klucze, pokoje, wiadomości, pliki), bez wyglądu.
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  rc_core: any
+  # Jedyna implementacja kryptografii (BoringSSL natywnie, WebCrypto w przeglądarce).
+  webcrypto: ^0.6.4
+
+dev_dependencies:
+  dio: ^5.11.1
+  rc_rest: any
+  test: any
