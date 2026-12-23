@@ -884,6 +884,26 @@ void main() {
       expect(find.text('lista pokoi'), findsOneWidget);
     });
 
+    testWidgets(
+      'nieprzeczytane od tej: zdarzenie przed zamknięciem nie oznacza',
+      (tester) async {
+        await pump(tester);
+        final before = deps.data.rooms.markReadCalls;
+        // Serwer wysyła zdarzenie subskrypcji, zanim odpowie na żądanie.
+        deps.operations.onMarkUnread = () async {
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+          deps.data.rooms.emit([
+            roomEntry(roles: ['owner'], unread: 1),
+          ]);
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+        };
+        await openMenu(tester, 'Wiadomość 2');
+        await choose(tester, 'Oznacz jako nieprzeczytane');
+        expect(find.text('lista pokoi'), findsOneWidget);
+        expect(deps.data.rooms.markReadCalls, before);
+      },
+    );
+
     testWidgets('zgłoszenie z powodem', (tester) async {
       await pump(tester);
       await openMenu(tester, 'Wiadomość 2');

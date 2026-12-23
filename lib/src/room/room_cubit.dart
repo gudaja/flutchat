@@ -469,8 +469,20 @@ class RoomCubit extends Cubit<RoomState> implements MessageHost {
 
   // --- Przeczytane -------------------------------------------------------------
 
+  bool _readingHeld = false;
+
   bool get _reading =>
-      _visibility.onTop && _visibility.appActive && _visibility.atBottom;
+      !_readingHeld &&
+      _visibility.onTop &&
+      _visibility.appActive &&
+      _visibility.atBottom;
+
+  /// Wstrzymuje oznaczanie jako przeczytany przy „nieprzeczytane od tej”: zdarzenie
+  /// subskrypcji z serwera przychodzi, zanim pokój się zamknie.
+  void holdReading({required bool hold}) {
+    _readingHeld = hold;
+    _maybeMarkRead();
+  }
 
   /// Ekran zgłasza, czy pokój jest na wierzchu, aplikacja aktywna i oś przewinięta na dół.
   void setVisibility({
