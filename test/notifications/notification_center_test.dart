@@ -36,12 +36,18 @@ NotificationReceived _event(
   String id = 'm1',
   String sender = 'alice',
   String text = 'alice: *cześć*',
+  String? threadId,
+  String? messageText,
+  RoomType? roomType = RoomType.channel,
 }) => NotificationReceived(
   rid: rid,
   title: '#$rid',
   text: text,
   messageId: id,
   sender: UserRef(id: sender, username: sender),
+  threadId: threadId,
+  roomType: roomType,
+  messageText: messageText,
 );
 
 final class _Harness {
@@ -50,6 +56,7 @@ final class _Harness {
     this.activity = AppActivity.hidden,
     NotificationOptions options = const NotificationOptions(),
     this._messages = const {},
+    String? ownUsername,
   }) : platform = platform ?? FakeNotificationPlatform(),
        options = ValueNotifier(options),
        activityValue = ValueNotifier(activity) {
@@ -58,6 +65,7 @@ final class _Harness {
       hub: hub,
       accountKey: _account,
       ownUserId: _me,
+      ownUsername: ownUsername,
       events: events.stream,
       rooms: rooms.stream,
       preferences: preferences.stream,
@@ -66,6 +74,7 @@ final class _Harness {
           replies.add((rid, text, threadId)),
       lookupMessage: (id) async {
         lookups.add(id);
+        if (failLookup) throw StateError('brak sieci');
         return _messages[id];
       },
       options: this.options,
@@ -82,6 +91,7 @@ final class _Harness {
   final ValueNotifier<NotificationOptions> options;
   final ValueNotifier<AppActivity> activityValue;
   final Map<String, Message> _messages;
+  bool failLookup = false;
   late final NotificationHub hub;
   late final NotificationCenter center;
   final events = StreamController<RealtimeEvent>(sync: true);
@@ -272,24 +282,35 @@ void main() {
       mentions: const [UserRef(id: _me)],
     );
 
-    test('odpowiedź w otwartym wątku aktywnego okna: nic', () async {
-      final h = _Harness(activity: AppActivity.active, messages: {'m1': reply});
-      await h.init();
-      h.center.setVisibleConversation(
-        const VisibleConversation('r1', threadId: 't1', timelineVisible: false),
-      );
-      await h.send(_event('r1'));
-      expect(h.banners, isEmpty);
-      expect(h.sound.played, isEmpty);
-      await h.close();
-    });
+    test(
+      'odpowiedź w otwartym wątku aktywnego okna: nic, bez pobierania',
+      () async {
+        final h = _Harness(
+          activity: AppActivity.active,
+          messages: {'m1': reply},
+        );
+        await h.init();
+        h.center.setVisibleConversation(
+          const VisibleConversation(
+            'r1',
+            threadId: 't1',
+            timelineVisible: false,
+          ),
+        );
+        await h.send(_event('r1', threadId: 't1'));
+        expect(h.banners, isEmpty);
+        expect(h.sound.played, isEmpty);
+        expect(h.lookups, isEmpty, reason: 'wątek jest w zdarzeniu');
+        await h.close();
+      },
+    );
 
     test(
       'odpowiedź w wątku: kliknięcie prowadzi do wątku i wiadomości',
       () async {
         final h = _Harness(messages: {'m1': reply});
         await h.init();
-        await h.send(_event('r1'));
+        await h.send(_event('r1', threadId: 't1'));
         final target = NotificationPayload.decode(
           h.platform.shown.single.payload,
         )!;
@@ -300,15 +321,84 @@ void main() {
       },
     );
 
-    test('wiadomości nie da się pobrać: decyzja po samym pokoju', () async {
-      final h = _Harness(activity: AppActivity.active);
+    test('wzmianka w treści zdarzenia: bez pobierania wiadomości', () async {
+      final h = _Harness(ownUsername: 'ja');
+      await h.init();
+      await h.send(_event('r1', messageText: '@ja zobacz'));
+      await h.send(_event('r1', id: 'm2', messageText: 'bez wzmianki @jan'));
+      await h.send(_event('r1', id: 'm3', messageText: 'do @all.'));
+      expect(h.platform.shown, hasLength(3));
+      expect(h.attention, 1, reason: '`@all.` to inna nazwa, jak na serwerze');
+      expect(h.lookups, isEmpty);
+      await h.close();
+    });
+
+    test('zwykła wiadomość w otwartym pokoju: bez pobierania', () async {
+      final h = _Harness(activity: AppActivity.active, ownUsername: 'ja');
       await h.init();
       h.center.setVisibleConversation(const VisibleConversation('r1'));
-      await h.send(_event('r1'));
-      expect(h.lookups, ['m1']);
+      await h.send(_event('r1', messageText: 'hej'));
+      expect(h.lookups, isEmpty);
       expect(h.banners, isEmpty);
       await h.close();
     });
+
+    test(
+      'odpowiedź w wątku przy widocznej osi: `tshow` z pobranej wiadomości',
+      () async {
+        final shown = Message(
+          id: 'm1',
+          rid: 'r1',
+          text: 'też na kanale',
+          ts: DateTime.utc(2026),
+          author: const UserRef(id: 'alice'),
+          threadId: 't1',
+          showInChannel: true,
+        );
+        final h = _Harness(
+          activity: AppActivity.active,
+          messages: {'m1': shown},
+          ownUsername: 'ja',
+        );
+        await h.init();
+        h.center.setVisibleConversation(const VisibleConversation('r1'));
+        await h.send(_event('r1', threadId: 't1', messageText: 'też'));
+        expect(h.lookups, ['m1']);
+        expect(h.banners, isEmpty, reason: 'widać ją na osi');
+
+        h.center.setVisibleConversation(const VisibleConversation('r2'));
+        await h.send(_event('r1', id: 'm2', threadId: 't1'));
+        expect(h.lookups, [
+          'm1',
+        ], reason: 'w innym pokoju `tshow` nic nie zmienia');
+        await h.close();
+      },
+    );
+
+    test('wiadomości nie da się pobrać: odpowiedź w wątku to baner', () async {
+      final h = _Harness(activity: AppActivity.active, ownUsername: 'ja')
+        ..failLookup = true;
+      await h.init();
+      h.center.setVisibleConversation(const VisibleConversation('r1'));
+      await h.send(_event('r1', threadId: 't1'));
+      expect(h.lookups, ['m1']);
+      expect(h.banners.single.target.threadId, 't1');
+      await h.close();
+    });
+
+    test(
+      'pokoju nie ma na liście: rozmowa bezpośrednia z typu w zdarzeniu',
+      () async {
+        final h = _Harness(ownUsername: 'ja');
+        await h.init();
+        await h.send(
+          _event('d1', roomType: RoomType.direct, messageText: 'hej'),
+        );
+        expect(h.platform.shown, hasLength(1));
+        expect(h.attention, 1);
+        await h.close();
+      },
+    );
   });
 
   group('usuwanie', () {

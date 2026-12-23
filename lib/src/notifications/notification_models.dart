@@ -4,9 +4,9 @@ import 'package:rc_core/rc_core.dart';
 /// Powiadomienie od serwera (`stream-notify-user <uid>/notification`) uzupełnione o to, co da się
 /// ustalić z samej wiadomości.
 ///
-/// Zdarzenie `NotificationReceived` nie niesie `tmid`, `tshow` ani wzmianek, więc [threadId],
-/// [showInChannel] i [mentionsMe] pochodzą z wiadomości pobranej osobno; gdy jej nie udało się
-/// pobrać, zostają puste i decyzja zachowuje się jak klient web (patrzy tylko na pokój).
+/// Serwer podaje wątek, typ pokoju i surową treść, ale nie `tshow` ani listy wzmianek.
+/// [showInChannel] i [mentionsMe] są więc null („nie wiadomo”), dopóki nie wynikną z treści
+/// (wzmianka po nazwie użytkownika) albo z wiadomości pobranej osobno.
 @immutable
 final class IncomingNotification {
   const IncomingNotification({
@@ -17,19 +17,36 @@ final class IncomingNotification {
     this.senderId,
     this.senderUsername,
     this.threadId,
-    this.showInChannel = false,
+    this.showInChannel,
     this.mentionsMe,
+    this.roomType,
+    this.audioNotificationValue,
   });
 
-  factory IncomingNotification.fromEvent(NotificationReceived event) =>
-      IncomingNotification(
-        rid: event.rid,
-        title: event.title,
-        text: event.text,
-        messageId: event.messageId,
-        senderId: event.sender?.id,
-        senderUsername: event.sender?.username,
-      );
+  /// [ownUsername] pozwala rozpoznać wzmiankę w treści bez pobierania wiadomości.
+  factory IncomingNotification.fromEvent(
+    NotificationReceived event, {
+    String? ownUsername,
+  }) {
+    final raw = event.messageText;
+    return IncomingNotification(
+      rid: event.rid,
+      title: event.title,
+      text: event.text,
+      messageId: event.messageId,
+      senderId: event.sender?.id,
+      senderUsername: event.sender?.username,
+      threadId: event.threadId,
+      // Odpowiedź w wątku może być pokazana na kanale; bez wątku to zwykła wiadomość.
+      showInChannel: event.threadId == null ? false : null,
+      mentionsMe:
+          raw == null || event.messageType == 'e2e' || ownUsername == null
+          ? null
+          : mentionsUser(raw, ownUsername),
+      roomType: event.roomType,
+      audioNotificationValue: event.audioNotificationValue,
+    );
+  }
 
   final String rid;
   final String title;
@@ -40,14 +57,20 @@ final class IncomingNotification {
   final String? senderId;
   final String? senderUsername;
 
-  /// Wątek, w którym padła wiadomość; null: główna oś albo nie wiadomo.
+  /// Wątek, w którym padła wiadomość; null: główna oś.
   final String? threadId;
 
-  /// Odpowiedź w wątku pokazana też na kanale.
-  final bool showInChannel;
+  /// Odpowiedź w wątku pokazana też na kanale; null: nie wiadomo.
+  final bool? showInChannel;
 
   /// Wzmianka o mnie, `@all` albo `@here`; null: nie wiadomo.
   final bool? mentionsMe;
+
+  /// Typ pokoju od serwera; null: nie podał.
+  final RoomType? roomType;
+
+  /// Dźwięk pokoju z chwili wysłania (gdy pokoju nie ma jeszcze na liście).
+  final String? audioNotificationValue;
 
   /// Klucz do rozpoznawania powtórzeń tego samego zdarzenia.
   String get dedupKey => '$rid|${messageId ?? text}';
@@ -72,6 +95,8 @@ final class IncomingNotification {
             (m) => m.id == ownUserId || m.id == 'all' || m.id == 'here',
           ) ||
           RegExp(r'(^|\s)@(all|here)\b').hasMatch(text),
+      roomType: roomType,
+      audioNotificationValue: audioNotificationValue,
     );
   }
 
@@ -86,7 +111,9 @@ final class IncomingNotification {
       other.senderUsername == senderUsername &&
       other.threadId == threadId &&
       other.showInChannel == showInChannel &&
-      other.mentionsMe == mentionsMe;
+      other.mentionsMe == mentionsMe &&
+      other.roomType == roomType &&
+      other.audioNotificationValue == audioNotificationValue;
 
   @override
   int get hashCode => Object.hash(
@@ -99,12 +126,25 @@ final class IncomingNotification {
     threadId,
     showInChannel,
     mentionsMe,
+    roomType,
+    audioNotificationValue,
   );
 
   @override
   String toString() =>
       'IncomingNotification($rid, $messageId, wątek: $threadId, wzmianka: $mentionsMe)';
 }
+
+// Jak `MentionsParser` serwera z domyślnym `UTF8_User_Names_Validation`, rozszerzone o litery
+// spoza ASCII: wzmianka zaczyna się na początku, po odstępie albo `>`, a nazwa obejmuje też
+// kropki, więc `@ala.` nie jest wzmianką `ala`.
+final _mention = RegExp(r'(?:^|\s|>)@([\p{L}\p{N}\-_.]+)', unicode: true);
+
+/// Czy surowa treść wiadomości wspomina [username], `@all` albo `@here`.
+bool mentionsUser(String text, String username) => _mention
+    .allMatches(text)
+    .map((m) => m[1])
+    .any((name) => name == username || name == 'all' || name == 'here');
 
 /// Czy aplikacja jest na wierzchu.
 enum AppActivity {

@@ -33,6 +33,7 @@ class NotificationCenter {
     required NotificationHub hub,
     required this.accountKey,
     required this._ownUserId,
+    this._ownUsername,
     required Stream<RealtimeEvent> events,
     required Stream<List<RoomEntry>> rooms,
     required Stream<UserPreferences> preferences,
@@ -66,6 +67,10 @@ class NotificationCenter {
 
   final NotificationHub _hub;
   final String _ownUserId;
+
+  /// Własna nazwa użytkownika: wzmiankę rozpoznajemy wtedy w treści powiadomienia, bez
+  /// pobierania wiadomości.
+  final String? _ownUsername;
   final ReplySender _sendReply;
   final MessageLookup? _lookupMessage;
   final ValueListenable<NotificationOptions> _options;
@@ -122,7 +127,11 @@ class NotificationCenter {
   void _onEvent(RealtimeEvent event) {
     if (event is! NotificationReceived || event.rid.isEmpty) return;
     _queue = _queue
-        .then((_) => _handle(IncomingNotification.fromEvent(event)))
+        .then(
+          (_) => _handle(
+            IncomingNotification.fromEvent(event, ownUsername: _ownUsername),
+          ),
+        )
         .catchError((Object error) {
           _log('Powiadomienie: ${error.runtimeType}');
         });
@@ -149,12 +158,8 @@ class NotificationCenter {
     final handled = !_remember(incoming.dedupKey);
     var n = incoming;
     var decision = decideNotification(_context(n, handled: handled));
-    // Wiadomość (wątek, wzmianki) pobieramy tylko wtedy, gdy może zmienić wynik.
-    if ((decision.skip == null ||
-            decision.skip == NotificationSkip.focusedConversation) &&
-        n.messageId != null &&
-        _lookupMessage != null) {
-      final message = await _lookup(n.messageId!);
+    if (_needsLookup(n, decision)) {
+      final (_, message) = await _lookup(n.messageId!);
       if (_closed) return;
       if (message != null) {
         n = n.withMessage(message, ownUserId: _ownUserId);
@@ -213,13 +218,42 @@ class NotificationCenter {
     if (decision.drawAttention) _drawAttention?.call();
   }
 
-  Future<Message?> _lookup(String messageId) async {
+  /// Wiadomość pobieramy tylko wtedy, gdy brakujące dane mogą zmienić wynik: `tshow` odpowiedzi
+  /// w wątku, gdy widać oś tego pokoju (ale nie ten wątek), i wzmianka, od której zależy
+  /// zwrócenie uwagi na okno.
+  bool _needsLookup(IncomingNotification n, NotificationDecision decision) {
+    if (n.messageId == null || _lookupMessage == null) return false;
+    if (decision.skip != null &&
+        decision.skip != NotificationSkip.focusedConversation) {
+      return false;
+    }
+    final visible = _visible;
+    final active = _activity.value == AppActivity.active;
+    final threadUnknown =
+        n.threadId != null &&
+        n.showInChannel == null &&
+        active &&
+        visible != null &&
+        visible.rid == n.rid &&
+        visible.timelineVisible &&
+        visible.threadId != n.threadId;
+    final type = n.roomType ?? _roomsByRid[n.rid]?.type;
+    final mentionUnknown =
+        n.mentionsMe == null &&
+        _drawAttention != null &&
+        !active &&
+        type != RoomType.direct;
+    return threadUnknown || mentionUnknown;
+  }
+
+  /// (czy serwer odpowiedział, wiadomość); wiadomość null przy odpowiedzi: usunięta.
+  Future<(bool, Message?)> _lookup(String messageId) async {
     try {
-      return await _lookupMessage!(messageId).timeout(_lookupTimeout);
+      return (true, await _lookupMessage!(messageId).timeout(_lookupTimeout));
     } on Object catch (error) {
       // Bez wiadomości decyzja jak w kliencie web: tylko po pokoju.
       _log('Powiadomienie: brak wiadomości (${error.runtimeType})');
-      return null;
+      return (false, null);
     }
   }
 
