@@ -11,6 +11,7 @@ import 'package:flutchat/src/first_sync/first_sync_gate.dart';
 import 'package:flutchat/src/preferences/status_cubit.dart';
 import 'package:flutchat/src/profile/account_nav.dart';
 import 'package:flutchat/src/rooms/keyboard_shortcuts.dart';
+import 'package:flutchat/src/rooms/reconnect_nudge.dart';
 import 'package:flutchat/src/rooms/room_list_cubit.dart';
 import 'package:flutchat/src/rooms/room_list_pane.dart';
 import 'package:flutchat/src/rooms/room_list_peers.dart';
@@ -101,9 +102,16 @@ class RoomsShell extends StatelessWidget {
             ],
           )
         : content;
+    final nudged = ReconnectNudge(
+      targets: () => [
+        for (final entry in context.read<SessionCubit>().state.accounts)
+          if (entry.account case final account?) account.realtime,
+      ],
+      child: body,
+    );
     return shortcuts.isEmpty
-        ? body
-        : CallbackShortcuts(bindings: shortcuts, child: body);
+        ? nudged
+        : CallbackShortcuts(bindings: shortcuts, child: nudged);
   }
 
   Widget _accountShell(Account account, {required bool header}) {
