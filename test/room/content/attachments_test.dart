@@ -28,6 +28,9 @@ class _FakePicker extends FilePickerPlatform {
   /// Nazwa, którą użytkownik wpisał w oknie zapisu zamiast proponowanej.
   String? renameTo;
 
+  /// Miejsce zwracane zamiast pliku w `/pobrane`.
+  Uri? returns;
+
   @override
   bool get supportsSaveFileFromStream => true;
 
@@ -52,7 +55,7 @@ class _FakePicker extends FilePickerPlatform {
     }
     final name = renameTo ?? fileName;
     saved[name] = bytes;
-    return Uri.file('/pobrane/$name');
+    return returns ?? Uri.file('/pobrane/$name');
   }
 }
 
@@ -553,6 +556,17 @@ void main() {
         await tester.pumpAndSettle();
         expect(launched, ['file:///pobrane/notatka.txt']);
         expect(find.text('Nie udało się otworzyć pliku.'), findsOneWidget);
+      });
+
+      // Android (f28): `file_picker` zwraca samą ścieżkę z adresu dokumentu SAF (bez
+      // schematu i dostawcy), więc „Otwórz plik” dawał tylko „Nie udało się otworzyć”.
+      testWidgets('miejsce zapisu bez schematu: zapisano, bez „Otwórz plik”', (
+        tester,
+      ) async {
+        picker.returns = Uri.parse('/document/primary:Download/notatka.txt');
+        await download(tester);
+        expect(find.text('Zapisano'), findsOneWidget);
+        expect(find.bySemanticsLabel('Otwórz plik'), findsNothing);
       });
 
       testWidgets('program: bez „Otwórz”, tylko folder i ostrzeżenie', (

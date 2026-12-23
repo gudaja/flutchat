@@ -8,6 +8,7 @@ import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/app/reduced_motion.dart';
 import 'package:flutchat/src/app/router.dart';
 import 'package:flutchat/src/app/routes.dart';
+import 'package:flutchat/src/app/system_bars.dart';
 import 'package:flutchat/src/app/theme.dart';
 import 'package:flutchat/src/external_login/external_login_factory.dart';
 import 'package:flutchat/src/links/link_hub.dart';
@@ -21,6 +22,7 @@ import 'package:flutchat/src/session/session_cubit.dart';
 import 'package:flutchat/src/settings/settings_cubit.dart';
 import 'package:flutchat/src/storage/settings_store.dart';
 import 'package:flutchat/src/voice/voice_files.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -248,7 +250,7 @@ class _FlutchatAppState extends State<FlutchatApp> {
         final media = MediaQuery.of(context);
         final notifications = deps.notifications;
         notifications?.setLanguage(context.l10n);
-        final app = MediaQuery(
+        final content = MediaQuery(
           data: media.copyWith(
             textScaler: scaledTextScaler(media.textScaler, settings.fontScale),
           ),
@@ -274,6 +276,11 @@ class _FlutchatAppState extends State<FlutchatApp> {
               ),
             ),
           ),
+        );
+        // Ikony paska stanu na tle ekranu; górny pasek listy ma własne (ciemny nagłówek).
+        final app = AnnotatedRegion<SystemUiOverlayStyle>(
+          value: statusBarOver(Theme.of(context).brightness),
+          child: content,
         );
         if (notifications == null) return app;
         // Licznik w tytule tylko tutaj: przebudowa całej aplikacji przy każdej nowej

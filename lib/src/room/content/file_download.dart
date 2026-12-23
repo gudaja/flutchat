@@ -127,8 +127,13 @@ final class FileDownload extends ChangeNotifier {
       isProgramFile(savedTo?.pathSegments.lastOrNull ?? '');
 
   /// Zapisany plik można otworzyć w programie systemu (program tylko z folderu).
+  ///
+  /// Na Androidzie `file_picker` zwraca samą ścieżkę z adresu dokumentu (bez schematu
+  /// i dostawcy): takiego miejsca nie da się otworzyć, więc przycisku nie ma.
   bool get canOpen =>
-      phase == DownloadPhase.done && savedTo != null && !isProgram;
+      phase == DownloadPhase.done &&
+      (savedTo?.hasScheme ?? false) &&
+      !isProgram;
 
   /// Folder pliku w menedżerze plików: tylko na komputerze, gdzie zapis daje ścieżkę.
   bool get canShowFolder =>
