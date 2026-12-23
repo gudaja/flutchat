@@ -202,6 +202,45 @@ void main() {
       expect(activations, hasLength(1));
       desktop.dispose();
     });
+
+    test(
+      'aktywacja dociera mimo drugiego kanału (licznik i okno osobno)',
+      () async {
+        // Okno słucha aktywacji, a licznik w doku tworzy własny kanał później.
+        final shell = DesktopChannel(
+          channel: channel,
+          platform: TargetPlatform.linux,
+        );
+        final activations = <void>[];
+        shell.activations.listen(activations.add);
+        final badge = DesktopChannel(
+          channel: channel,
+          platform: TargetPlatform.linux,
+        );
+        Future<void> activate() => TestDefaultBinaryMessengerBinding
+            .instance
+            .defaultBinaryMessenger
+            .handlePlatformMessage(
+              channel.name,
+              const StandardMethodCodec().encodeMethodCall(
+                const MethodCall('activated'),
+              ),
+              (_) {},
+            );
+        await activate();
+        await pumpEventQueue();
+        expect(activations, hasLength(1));
+        badge.dispose();
+        await activate();
+        await pumpEventQueue();
+        expect(
+          activations,
+          hasLength(2),
+          reason: 'zamknięcie drugiego nie odcina',
+        );
+        shell.dispose();
+      },
+    );
   });
 
   group('ustawienia lokalne', () {
