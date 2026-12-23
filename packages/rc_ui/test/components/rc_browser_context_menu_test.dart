@@ -125,7 +125,9 @@ void main() {
     // Zwykły tekst tej samej wiadomości: menu aplikacji.
     final plain = paragraph.localToGlobal(
       paragraph
-          .getBoxesForSelection(const TextSelection(baseOffset: 0, extentOffset: 3))
+          .getBoxesForSelection(
+            const TextSelection(baseOffset: 0, extentOffset: 3),
+          )
           .first
           .toRect()
           .center,
