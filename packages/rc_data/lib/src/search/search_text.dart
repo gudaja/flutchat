@@ -81,6 +81,16 @@ List<String> searchTerms(String query) {
   return terms;
 }
 
+/// Wykluczone słowa i frazy po ujednoliceniu, bez pustych i powtórzeń. Każdy element to
+/// jeden napis (bez rozbioru na słowa): fraza wyklucza się tylko w całości.
+List<String> searchExclusions(List<String> exclude) => [
+  for (final term in {
+    for (final text in exclude)
+      foldForSearch(text.replaceAll('\n', ' ').trim()),
+  })
+    if (term.isNotEmpty) term,
+];
+
 /// Bity `search_docs.flags`.
 abstract final class SearchFlags {
   static const file = 1;

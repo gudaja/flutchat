@@ -203,7 +203,7 @@ class _CatalogViewState extends State<_CatalogView> {
     final m = RcMetrics.of(context);
     final t = RcTypography.of(context);
     if (state.loading && state.entries.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
+      return Center(child: RcLoadingIndicator(label: context.l10n.loading));
     }
     final failure = state.failure;
     if (state.entries.isEmpty) {
@@ -248,7 +248,7 @@ class _CatalogViewState extends State<_CatalogView> {
               padding: EdgeInsets.all(m.spacing(16)),
               child: Center(
                 child: failure == null
-                    ? const CircularProgressIndicator()
+                    ? RcLoadingIndicator(label: context.l10n.loading)
                     : RcButton(
                         variant: RcButtonVariant.secondary,
                         size: RcButtonSize.medium,

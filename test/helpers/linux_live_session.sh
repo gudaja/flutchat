@@ -16,6 +16,10 @@
 # Po MAKS_SEKUND (domyślnie 900) sesja kończy się sama. Aplikacja startuje z biblioteką
 # KATALOG/../bin/ptracer.so, jeśli istnieje (prctl PR_SET_PTRACER_ANY), żeby gdb mógł się
 # podłączyć dopiero po zamrożeniu mimo kernel.yama.ptrace_scope=1.
+# A11Y=1 włącza most dostępności: własna szyna AT-SPI (at-spi-bus-launcher z org.a11y.Status
+# IsEnabled) na własnej szynie sesji, nigdy szyna pulpitu. Adres szyny sesji trafia do
+# KATALOG/bus.env, więc test/helpers/atspi_tree.py czyta drzewo z zewnątrz:
+#   env $(cat KATALOG/bus.env) DISPLAY=:N python3 test/helpers/atspi_tree.py tree
 set -uo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
@@ -35,14 +39,30 @@ fi
 Xvfb "$display" -screen 0 ${XVFB_SIZE:-1400x900}x24 -nolisten tcp >"$dir/xvfb.log" 2>&1 &
 xvfb=$!
 echo $xvfb >"$dir/xvfb.pid"
-trap 'kill $xvfb 2>/dev/null; rm -f "$dir/ctl" "$dir/xvfb.pid"' EXIT
+trap 'kill $xvfb 2>/dev/null; rm -f "$dir/ctl" "$dir/xvfb.pid" "$dir/bus.env"' EXIT
 sleep 1
 kill -0 $xvfb 2>/dev/null || { echo "Xvfb $display nie wystartował" >&2; exit 2; }
 
+# Opcje env (przed przypisaniami) i zmienne mostu dostępności.
+a11y_unset=()
+a11y_env=(NO_AT_BRIDGE=1)
+if [[ ${A11Y:-0} == 1 ]]; then
+  a11y_unset=(-u NO_AT_BRIDGE -u AT_SPI_BUS_ADDRESS)
+  a11y_env=(GTK_MODULES=)
+  launcher=""
+  for p in /usr/libexec/at-spi-bus-launcher /usr/lib/at-spi2-core/at-spi-bus-launcher \
+    /usr/lib/at-spi-bus-launcher; do
+    [[ -x $p ]] && launcher=$p && break
+  done
+  [[ -n $launcher ]] || { echo "brak at-spi-bus-launcher" >&2; exit 2; }
+  export launcher
+fi
+rm -f "$dir/bus.env"
+
 export dir bundle root max
-env -u WAYLAND_DISPLAY -u DBUS_SESSION_BUS_ADDRESS GDK_BACKEND=x11 DISPLAY="$display" \
+env "${a11y_unset[@]}" -u WAYLAND_DISPLAY -u DBUS_SESSION_BUS_ADDRESS GDK_BACKEND=x11 DISPLAY="$display" \
   XDG_RUNTIME_DIR="$dir/run" HOME="$dir/home" XDG_DATA_HOME="$dir/data" \
-  XDG_CACHE_HOME="$dir/cache" XDG_CONFIG_HOME="$dir/config" NO_AT_BRIDGE=1 \
+  XDG_CACHE_HOME="$dir/cache" XDG_CONFIG_HOME="$dir/config" "${a11y_env[@]}" \
   dbus-run-session --config-file="$root/test/helpers/linux_session_bus.conf" -- bash -c '
 set -uo pipefail
 eval "$(gnome-keyring-daemon --unlock --components=secrets <"$dir/keyring.pass")"
@@ -88,13 +108,28 @@ EOF
   wireplumber >"$dir/wireplumber.log" 2>&1 & wp=$!
   sleep 1
 fi
+# Szyna dostępności tylko na naszej szynie sesji: launcher rejestruje org.a11y.Bus u nas,
+# a jego dbus-daemon i rejestr (at-spi2-registryd) giną razem z nim.
+a11y=""
+if [[ ${A11Y:-0} == 1 ]]; then
+  "$launcher" --launch-immediately --a11y=1 >"$dir/a11y.log" 2>&1 & a11y=$!
+  for _ in $(seq 50); do
+    dbus-send --session --print-reply --dest=org.freedesktop.DBus / org.freedesktop.DBus.NameHasOwner \
+      string:org.a11y.Bus 2>/dev/null | grep -q true && break
+    sleep 0.1
+  done
+  dbus-send --session --print-reply --dest=org.a11y.Bus /org/a11y/bus \
+    org.freedesktop.DBus.Properties.Set string:org.a11y.Status string:IsEnabled \
+    variant:boolean:true >/dev/null
+fi
+(umask 077; echo "DBUS_SESSION_BUS_ADDRESS=$DBUS_SESSION_BUS_ADDRESS" >"$dir/bus.env")
 desk=""
 if [[ ${NO_DESKTOP_BUS:-0} != 1 ]]; then
   python3 "$root/test/helpers/fake_desktop_bus.py" "$dir/bus.jsonl" \
     ${TEXT_SCALE:+--text-scale "$TEXT_SCALE"} >"$dir/bus.log" 2>&1 &
   desk=$!
 fi
-echo "keyring=$keyring desk=$desk pipewire=$pw wireplumber=$wp" >"$dir/session.env"
+echo "keyring=$keyring desk=$desk pipewire=$pw wireplumber=$wp a11y=$a11y" >"$dir/session.env"
 preload=""
 [[ -f "$dir/../bin/ptracer.so" ]] && preload=$(realpath "$dir/../bin/ptracer.so")
 app=""
@@ -126,6 +161,7 @@ done
 stop_app
 [[ -n $keyring ]] && kill "$keyring" 2>/dev/null
 [[ -n $desk ]] && kill "$desk" 2>/dev/null
+[[ -n $a11y ]] && { kill "$a11y"; wait "$a11y"; } 2>/dev/null
 [[ -n $wp ]] && kill "$wp" 2>/dev/null
 [[ -n $pw ]] && { kill -CONT "$pw"; kill "$pw"; } 2>/dev/null
 echo done >"$dir/state"

@@ -231,7 +231,7 @@ class _UserCardState extends State<UserCard> {
     if (info == null) {
       return Center(
         child: _error == null
-            ? const CircularProgressIndicator()
+            ? RcLoadingIndicator(label: context.l10n.loading)
             : Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [

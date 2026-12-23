@@ -193,7 +193,7 @@ class _RoomPreviewState extends State<RoomPreview> {
     );
     switch (state.status) {
       case RoomPreviewStatus.loading:
-        return const Center(child: CircularProgressIndicator());
+        return Center(child: RcLoadingIndicator(label: context.l10n.loading));
       case RoomPreviewStatus.failed:
         // Pokój usunięty przez kogoś innego to nie błąd wczytania, tylko brak pokoju.
         final missing =

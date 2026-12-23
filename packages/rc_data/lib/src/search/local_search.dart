@@ -109,11 +109,24 @@ class SyncedLocalSearch implements LocalMessageSearch {
     final docid = indexed.isEmpty ? 'd.docid' : 'message_fts.rowid';
     final where = <String>[];
     final args = <Object>[];
+    final excluded = searchExclusions(query.exclude);
+    // Z dodatnim słowem w indeksie wykluczenia od trzech znaków odrzuca indeks (`NOT`),
+    // pozostałe sprawdza `NOT LIKE` na treści dokumentu już po filtrach.
+    final excludedInIndex = indexed.isEmpty
+        ? const <String>[]
+        : [
+            for (final term in excluded)
+              if (trigrams(term)) term,
+          ];
     if (indexed.isNotEmpty) {
       where.add('message_fts MATCH ?');
       // Każde słowo jako napis w cudzysłowie: zapytanie użytkownika nie jest składnią FTS5.
+      String quoted(String t) => '"${t.replaceAll('"', '""')}"';
+      final positive = indexed.map(quoted).join(' AND ');
       args.add(
-        indexed.map((t) => '"${t.replaceAll('"', '""')}"').join(' AND '),
+        excludedInIndex.isEmpty
+            ? positive
+            : '($positive)${excludedInIndex.map((t) => ' NOT ${quoted(t)}').join()}',
       );
     }
     void range(String op, int? value) {
@@ -147,12 +160,17 @@ class SyncedLocalSearch implements LocalMessageSearch {
       where.add('d.flags & ? = ?');
       args.addAll([flags, flags]);
     }
+    String like(String term) =>
+        '%${term.replaceAllMapped(RegExp(r'[%_\\]'), (m) => '\\${m[0]}')}%';
     for (final term in terms) {
       if (trigrams(term)) continue;
       where.add(r"d.body LIKE ? ESCAPE '\'");
-      args.add(
-        '%${term.replaceAllMapped(RegExp(r'[%_\\]'), (m) => '\\${m[0]}')}%',
-      );
+      args.add(like(term));
+    }
+    for (final term in excluded) {
+      if (excludedInIndex.contains(term)) continue;
+      where.add(r"d.body NOT LIKE ? ESCAPE '\'");
+      args.add(like(term));
     }
     final from = indexed.isEmpty
         ? 'search_docs d'

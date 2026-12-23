@@ -269,6 +269,75 @@ void main() {
     });
 
     test(
+      'wykluczenia (SRCH-05): słowa i frazy, krótkie i długie, z indeksem '
+      'i bez dodatniego słowa; tekst wykluczenia nie jest składnią',
+      () async {
+        h = Harness();
+        await room([
+          'raport szkic wersji',
+          'raport gotowy',
+          'raport stara wersja',
+          'ok raport',
+          'Zażółć raport',
+          r'raport 100% "AND" NOT x_y',
+        ]);
+        Future<List<String>> excluding(String text, List<String> exclude) =>
+            texts(
+              '',
+              query: MessageSearchQuery(text: text, exclude: exclude),
+            );
+        expect(await excluding('raport', ['szkic']), [
+          r'raport 100% "AND" NOT x_y',
+          'Zażółć raport',
+          'ok raport',
+          'raport stara wersja',
+          'raport gotowy',
+        ]);
+        // Fraza wyklucza się tylko w całości; fragment słowa też wyklucza.
+        expect(await excluding('raport', ['stara wersja', 'zkic', 'GOTOW']), [
+          r'raport 100% "AND" NOT x_y',
+          'Zażółć raport',
+          'ok raport',
+        ]);
+        // Krótkie słowa (poza indeksem trygramów) i ogonki bez znaczenia.
+        expect(await excluding('rap', ['ok', 'zazolc', '%', 'x_']), [
+          'raport stara wersja',
+          'raport gotowy',
+          'raport szkic wersji',
+        ]);
+        // Bez słowa do szukania: same wykluczenia.
+        expect(await excluding('', ['raport']), isEmpty);
+        expect(
+          await excluding('', ['wersj', 'ok', '"and"', 'zażółć', 'gotowy']),
+          isEmpty,
+        );
+        expect(await excluding('', ['   ', '']), hasLength(6));
+        // Składnia FTS5 i LIKE w wykluczeniu to zwykły tekst.
+        expect(await excluding('raport', ['NOT', '"']), [
+          'Zażółć raport',
+          'ok raport',
+          'raport stara wersja',
+          'raport gotowy',
+          'raport szkic wersji',
+        ]);
+        // Sprawdzenie wyników po zmianie bierze wykluczenia pod uwagę.
+        final page = await h.account.search.search(
+          const MessageSearchQuery(text: 'raport'),
+        );
+        final fresh = await h.account.search.recheck(
+          const MessageSearchQuery(text: 'raport', exclude: ['wersj']),
+          page.hits,
+        );
+        expect(fresh.map((hit) => hit.message.text), [
+          r'raport 100% "AND" NOT x_y',
+          'Zażółć raport',
+          'ok raport',
+          'raport gotowy',
+        ]);
+      },
+    );
+
+    test(
       'najstarsza wiadomość na urządzeniu, w pokoju i we wszystkich',
       () async {
         h = Harness();

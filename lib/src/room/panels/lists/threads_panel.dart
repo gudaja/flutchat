@@ -96,8 +96,9 @@ class _ThreadsPanelState extends State<ThreadsPanel> {
             ),
             Expanded(
               child: switch (state.status) {
-                MessageListStatus.idle || MessageListStatus.loading =>
-                  const Center(child: CircularProgressIndicator()),
+                MessageListStatus.idle || MessageListStatus.loading => Center(
+                  child: RcLoadingIndicator(label: context.l10n.loading),
+                ),
                 MessageListStatus.failed => PanelNotice(
                   text: [
                     l10n.messageListLoadFailed,

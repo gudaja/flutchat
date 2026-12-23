@@ -4775,6 +4775,74 @@ class AppLocalizationsEn extends AppLocalizations {
   String get localSearchAllRooms => 'Search all rooms';
 
   @override
+  String get localSearchOpsTitle => 'Operators (Polish ones work too)';
+
+  @override
+  String get localSearchOpAuthorExample => 'from:anna';
+
+  @override
+  String get localSearchOpAuthor => 'messages by a person (also od:)';
+
+  @override
+  String get localSearchOpRoomExample => 'in:general';
+
+  @override
+  String get localSearchOpRoom => 'in a room (w:)';
+
+  @override
+  String get localSearchOpHasExample => 'has:file  has:link';
+
+  @override
+  String get localSearchOpHas => 'with a file or a link (ma:plik, ma:link)';
+
+  @override
+  String get localSearchOpDateExample => 'after:2026-12-01  before:today';
+
+  @override
+  String get localSearchOpDate => 'after or before a day (po:, przed:)';
+
+  @override
+  String get localSearchOpPinnedExample => 'is:pinned';
+
+  @override
+  String get localSearchOpPinned => 'pinned only (przypięte:)';
+
+  @override
+  String get localSearchOpExcludeExample => '-word';
+
+  @override
+  String get localSearchOpExclude => 'without this word or phrase';
+
+  @override
+  String get localSearchOpQuotedExample => 'from:\"Anna Nowak\"';
+
+  @override
+  String get localSearchOpQuoted => 'names with spaces in quotes';
+
+  @override
+  String localSearchMissingPerson(String name) {
+    return 'There are no messages from “$name” on this device. Pick a person from the suggestions or the filter.';
+  }
+
+  @override
+  String localSearchMissingRoom(String name) {
+    return 'There’s no room “$name”. Pick a room from the suggestions or the filter.';
+  }
+
+  @override
+  String get localSearchSuggestions => 'Suggestions';
+
+  @override
+  String localSearchDateFrom(String date) {
+    return 'from $date';
+  }
+
+  @override
+  String localSearchDateUntil(String date) {
+    return 'until $date';
+  }
+
+  @override
   String get deviceHistoryTitle => 'History on this device';
 
   @override
@@ -4913,4 +4981,215 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deviceHistoryFailed => 'Couldn’t make the change.';
+
+  @override
+  String get themeCustomNew => 'New theme';
+
+  @override
+  String get themeCustomImport => 'Import theme…';
+
+  @override
+  String get themeCustomEdit => 'Edit theme';
+
+  @override
+  String themeCustomCopyName(String name) {
+    return '$name (copy)';
+  }
+
+  @override
+  String get themeEditorTitle => 'Theme editor';
+
+  @override
+  String get themeEditorBack => 'Back to settings';
+
+  @override
+  String get themeEditorName => 'Theme name';
+
+  @override
+  String themeEditorNameInvalid(int max) {
+    return 'The name must have 1 to $max characters.';
+  }
+
+  @override
+  String themeEditorBase(String name) {
+    return 'Based on: $name. Unchanged colors come from it.';
+  }
+
+  @override
+  String get themeEditorUndo => 'Undo';
+
+  @override
+  String get themeEditorRedo => 'Redo';
+
+  @override
+  String themeEditorReset(String token) {
+    return 'Restore value of $token';
+  }
+
+  @override
+  String get themeEditorExport => 'Export…';
+
+  @override
+  String get themeEditorExported => 'Theme file saved.';
+
+  @override
+  String get themeEditorExportFailed => 'Couldn’t save the file.';
+
+  @override
+  String get themeEditorDelete => 'Delete theme';
+
+  @override
+  String themeEditorDeleteTitle(String name) {
+    return 'Delete theme “$name”?';
+  }
+
+  @override
+  String get themeEditorDeleteBody =>
+      'The theme will be removed from this device for all accounts. A previously exported file stays.';
+
+  @override
+  String get themeEditorDeleteConfirm => 'Delete';
+
+  @override
+  String get themeEditorPreview => 'Preview';
+
+  @override
+  String get themeEditorContrastTitle => 'Low contrast after your changes';
+
+  @override
+  String themeEditorContrastPair(String pair, String ratio, String required) {
+    return '$pair: $ratio:1, needs $required:1';
+  }
+
+  @override
+  String themeEditorColor(String token, String value) {
+    return '$token: $value';
+  }
+
+  @override
+  String get themeEditorChanged => 'changed';
+
+  @override
+  String themeEditorPickTitle(String token) {
+    return 'Color: $token';
+  }
+
+  @override
+  String get themeEditorHue => 'Hue';
+
+  @override
+  String get themeEditorSaturation => 'Saturation';
+
+  @override
+  String get themeEditorBrightness => 'Brightness';
+
+  @override
+  String get themeEditorOpacity => 'Opacity';
+
+  @override
+  String get themeEditorHex => 'Color code';
+
+  @override
+  String get themeEditorHexHint => '#RRGGBB or #RRGGBBAA';
+
+  @override
+  String get themeEditorHexInvalid =>
+      'Enter the color as #RRGGBB or #RRGGBBAA.';
+
+  @override
+  String get themeEditorApply => 'Apply';
+
+  @override
+  String get themeGroupSurface => 'Backgrounds';
+
+  @override
+  String get themeGroupStroke => 'Borders';
+
+  @override
+  String get themeGroupFont => 'Text';
+
+  @override
+  String get themeGroupStatus => 'Messages and statuses';
+
+  @override
+  String get themeGroupBadge => 'Badges';
+
+  @override
+  String get themeGroupPresence => 'Presence';
+
+  @override
+  String get themeGroupShadow => 'Shadows and focus';
+
+  @override
+  String get themeGroupButton => 'Buttons';
+
+  @override
+  String get themeGroupNav => 'Navigation';
+
+  @override
+  String get themeGroupCode => 'Code block';
+
+  @override
+  String get themeImportFailedTitle => 'Couldn’t import the theme';
+
+  @override
+  String themeImportTooLarge(int max) {
+    return 'The file is too large: a theme has at most $max KB.';
+  }
+
+  @override
+  String get themeImportNotJson => 'This isn’t a JSON file.';
+
+  @override
+  String get themeImportNotTheme => 'This isn’t a flutchat theme file.';
+
+  @override
+  String get themeImportNewer =>
+      'The file comes from a newer app version. Update the app to open it.';
+
+  @override
+  String themeImportBadName(int max) {
+    return 'The theme has no valid name (1 to $max characters).';
+  }
+
+  @override
+  String themeImportBadBase(String base) {
+    return 'Unknown base theme “$base”.';
+  }
+
+  @override
+  String themeImportUnknownToken(String token) {
+    return 'Unknown color “$token”. The file is damaged or comes from another app.';
+  }
+
+  @override
+  String themeImportBadColor(String token) {
+    return 'Invalid color “$token”: use #RRGGBB or #RRGGBBAA.';
+  }
+
+  @override
+  String get themeImportReadFailed => 'Couldn’t read the file.';
+
+  @override
+  String themeImported(String name) {
+    return 'Imported theme “$name”.';
+  }
+
+  @override
+  String get themePreviewRoom => 'project';
+
+  @override
+  String get themePreviewFirst => 'Hi! Trying the new theme?';
+
+  @override
+  String get themePreviewSecond => 'Yes, code and links have their colors too:';
+
+  @override
+  String get themePreviewLink => 'documentation';
+
+  @override
+  String get themePreviewSend => 'Send';
+
+  @override
+  String get themePreviewMention => 'mention';
 }

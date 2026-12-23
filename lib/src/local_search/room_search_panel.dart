@@ -134,8 +134,8 @@ class _LocalRoomSearchPanelState extends State<LocalRoomSearchPanel> {
     final scope = RoomScope.of(context);
     return switch (state.status) {
       RoomSearchStatus.idle => const SizedBox.shrink(),
-      RoomSearchStatus.loading => const Center(
-        child: CircularProgressIndicator(),
+      RoomSearchStatus.loading => Center(
+        child: RcLoadingIndicator(label: context.l10n.loading),
       ),
       RoomSearchStatus.failed => PanelNotice(
         text: l10n.localSearchFailed,

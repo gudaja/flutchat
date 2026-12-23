@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_ui/src/components/rc_icon_button.dart';
+import 'package:rc_ui/src/components/rc_loading_indicator.dart';
 import 'package:rc_ui/src/theme/generated/rc_colors.g.dart';
 import 'package:rc_ui/src/theme/generated/rc_icons.g.dart';
 import 'package:rc_ui/src/theme/rc_metrics.dart';
@@ -60,7 +61,8 @@ class RcVoiceRecorder extends StatelessWidget {
                     padding: EdgeInsets.symmetric(horizontal: m.spacing(8)),
                     child: SizedBox.square(
                       dimension: m.iconSizeSmall,
-                      child: CircularProgressIndicator(
+                      child: RcLoadingIndicator(
+                        label: label,
                         strokeWidth: m.borderMedium,
                         color: c.fontSecondaryInfo,
                       ),

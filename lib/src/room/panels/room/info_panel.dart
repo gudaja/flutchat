@@ -301,8 +301,8 @@ class _RoomInfoPanelState extends State<RoomInfoPanel> {
             previous.actionFailure != current.actionFailure,
         listener: _onState,
         builder: (context, state) => switch (state.status) {
-          RoomInfoStatus.loading => const Center(
-            child: CircularProgressIndicator(),
+          RoomInfoStatus.loading => Center(
+            child: RcLoadingIndicator(label: context.l10n.loading),
           ),
           RoomInfoStatus.failed => _Failed(
             failure: state.failure,

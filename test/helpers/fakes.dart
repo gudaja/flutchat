@@ -366,6 +366,13 @@ class FakeAccounts {
   LocalMessageSearch? localSearch;
   MessageArchive? archive;
 
+  /// Wątki i zespoły nowych kont; null: domyślna atrapa wątków, konta bez zespołów.
+  ThreadRepository? threads;
+  RcTeamsApi? teams;
+
+  /// Operacje na pokojach nowych kont; null: pusta atrapa.
+  RoomOperations? roomOperations;
+
   Future<Account> call(
     Session session, {
     required void Function() onTokenRejected,
@@ -399,6 +406,9 @@ class FakeAccounts {
       deleteDatabase: () async => data.calls.add('delete database'),
       localSearch: localSearch,
       archive: archive,
+      threads: threads,
+      teams: teams,
+      roomOperations: roomOperations,
     );
     created.add(account);
     tokenRejected[session.accountKey] = onTokenRejected;

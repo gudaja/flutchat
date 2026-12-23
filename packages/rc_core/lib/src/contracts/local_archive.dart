@@ -172,6 +172,7 @@ final class ArchiveDownloadProgress {
 final class MessageSearchQuery {
   const MessageSearchQuery({
     this.text = '',
+    this.exclude = const [],
     this.authorId,
     this.rids,
     this.from,
@@ -182,6 +183,10 @@ final class MessageSearchQuery {
   });
 
   final String text;
+
+  /// Bez wiadomości, w których występuje któreś z tych słów albo fraz (także jako fragment
+  /// słowa, w tych samych polach co [text]); każdy element to zwykły tekst, nie składnia.
+  final List<String> exclude;
 
   /// Tylko wiadomości tego użytkownika (id).
   final String? authorId;

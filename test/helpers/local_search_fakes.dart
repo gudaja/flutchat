@@ -39,6 +39,9 @@ class FakeLocalSearch implements LocalMessageSearch {
         for (final f in m.files) f.name,
       ].join(' '),
     );
+    if (q.pinnedOnly && !m.pinned) return false;
+    if (q.hasLink && m.urls.isEmpty && !m.text.contains('://')) return false;
+    if (q.exclude.any((e) => body.contains(searchKey(e.trim())))) return false;
     return _terms(q.text).every(body.contains);
   }
 

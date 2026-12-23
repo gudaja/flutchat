@@ -1,6 +1,7 @@
 import 'package:flutchat/src/settings/settings_cubit.dart';
 import 'package:flutchat/src/storage/settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rc_ui/rc_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -59,5 +60,26 @@ void main() {
     expect(cubit.state.accountOrder, ['b']);
     expect(cubit.state.mutedAccounts, isEmpty);
     expect(store.read(), cubit.state);
+  });
+
+  test('motywy własne: zapis, zamiana, wybór i usunięcie wybranego', () async {
+    final cubit = SettingsCubit(store);
+    const a = RcCustomTheme(id: 'a', name: 'A', base: 'light');
+    const b = RcCustomTheme(id: 'b', name: 'B', base: 'dark');
+    await cubit.saveCustomTheme(a);
+    await cubit.saveCustomTheme(b);
+    await cubit.saveCustomTheme(a.copyWith(name: 'A2'));
+    expect(cubit.state.customThemes.map((t) => t.name), ['A2', 'B']);
+    await cubit.selectCustomTheme('b');
+    expect(cubit.state.activeCustomTheme, b);
+    expect(store.read().customTheme, 'b');
+    await cubit.deleteCustomTheme('a');
+    expect(cubit.state.customTheme, 'b');
+    await cubit.deleteCustomTheme('b');
+    expect(cubit.state.customTheme, isNull);
+    expect(cubit.state.customThemes, isEmpty);
+    expect(store.read(), cubit.state);
+    // Motyw wbudowany zostaje, jak był.
+    expect(cubit.state.themeMode, AppThemeMode.dark);
   });
 }

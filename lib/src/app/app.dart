@@ -25,6 +25,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/rc_core.dart';
+import 'package:rc_ui/rc_ui.dart';
 
 /// Zależności aplikacji, wyłącznie przez interfejsy; składa je `main`, a testy podają atrapy.
 final class AppDependencies {
@@ -192,6 +193,8 @@ class _FlutchatAppState extends State<FlutchatApp> {
           builder: (context, server) => BlocBuilder<SettingsCubit, AppSettings>(
             buildWhen: (previous, current) =>
                 previous.themeFor(server) != current.themeFor(server) ||
+                previous.customThemeFor(server) !=
+                    current.customThemeFor(server) ||
                 previous.languageCode != current.languageCode ||
                 previous.fontScale != current.fontScale,
             builder: (context, settings) => _app(context, settings, server),
@@ -219,6 +222,7 @@ class _FlutchatAppState extends State<FlutchatApp> {
     final themes = themesFor(
       settings.themeFor(server),
       fontScale: settings.fontScale,
+      custom: settings.customThemeFor(server),
     );
     final language = settings.languageCode;
     final deps = widget.dependencies;
@@ -248,22 +252,25 @@ class _FlutchatAppState extends State<FlutchatApp> {
           data: media.copyWith(
             textScaler: scaledTextScaler(media.textScaler, settings.fontScale),
           ),
-          child: DebugDirection(
-            child: SystemLinks(
-              hub: _links,
-              router: _router,
-              sessionStore: deps.sessionStore,
-              child: AccountServices(
+          // Linux nie ogłasza obszarów na żywo sam (A11Y-01).
+          child: RcLiveRegionAnnouncer(
+            child: DebugDirection(
+              child: SystemLinks(
+                hub: _links,
                 router: _router,
-                settingsStore: deps.settingsStore,
-                notifications: notifications,
-                autoAway: deps.autoAway,
-                popups: _popups.open,
-                onOpenTarget: (target) => _switcher.open(
-                  target.accountKey,
-                  notificationLocation(target),
+                sessionStore: deps.sessionStore,
+                child: AccountServices(
+                  router: _router,
+                  settingsStore: deps.settingsStore,
+                  notifications: notifications,
+                  autoAway: deps.autoAway,
+                  popups: _popups.open,
+                  onOpenTarget: (target) => _switcher.open(
+                    target.accountKey,
+                    notificationLocation(target),
+                  ),
+                  child: child ?? const SizedBox.shrink(),
                 ),
-                child: child ?? const SizedBox.shrink(),
               ),
             ),
           ),

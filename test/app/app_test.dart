@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutchat/src/account_access/invite_flow.dart';
 import 'package:flutchat/src/account_access/invite_link.dart';
@@ -1112,6 +1113,45 @@ void main() {
     expect(app.themeMode, ThemeMode.dark);
     expect(app.darkTheme!.colorScheme.surface, const Color(0xFF000000));
     expect(app.locale, const Locale('en'));
+  });
+
+  testWidgets('motyw własny już w pierwszej klatce, bez mignięcia (THM-03)', (
+    tester,
+  ) async {
+    await pumpApp(
+      tester,
+      prefs: {
+        'motyw': 'light',
+        'jezyk': 'pl',
+        'motyw_wlasny': 'w1',
+        'motywy_wlasne': [
+          jsonEncode({
+            'id': 'w1',
+            'format': 'flutchat-theme',
+            'version': 1,
+            'name': 'Nocny',
+            'base': 'dark',
+            'colors': {'surface-room': '#101820'},
+          }),
+        ],
+      },
+      settle: false,
+    );
+
+    final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
+    expect(app.themeMode, ThemeMode.dark);
+    expect(
+      app.darkTheme!.extension<RcColors>()!.surfaceRoom,
+      const Color(0xFF101820),
+    );
+    expect(app.theme, same(app.darkTheme));
+  });
+
+  testWidgets('obszary na żywo ogłaszane w całej aplikacji (A11Y-01)', (
+    tester,
+  ) async {
+    await pumpApp(tester, settle: false);
+    expect(find.byType(RcLiveRegionAnnouncer), findsOneWidget);
   });
 
   testWidgets('zmiana motywu, czcionki i języka w preferencjach konta', (

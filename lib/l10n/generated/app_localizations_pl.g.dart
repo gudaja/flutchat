@@ -4843,6 +4843,75 @@ class AppLocalizationsPl extends AppLocalizations {
   String get localSearchAllRooms => 'Szukaj we wszystkich pokojach';
 
   @override
+  String get localSearchOpsTitle => 'Operatory (działają też angielskie)';
+
+  @override
+  String get localSearchOpAuthorExample => 'od:anna';
+
+  @override
+  String get localSearchOpAuthor => 'wiadomości osoby (także from:)';
+
+  @override
+  String get localSearchOpRoomExample => 'w:general';
+
+  @override
+  String get localSearchOpRoom => 'w pokoju (in:)';
+
+  @override
+  String get localSearchOpHasExample => 'ma:plik  ma:link';
+
+  @override
+  String get localSearchOpHas =>
+      'z plikiem albo odnośnikiem (has:file, has:link)';
+
+  @override
+  String get localSearchOpDateExample => 'po:1.12.2026  przed:dziś';
+
+  @override
+  String get localSearchOpDate => 'po dniu albo przed dniem (after:, before:)';
+
+  @override
+  String get localSearchOpPinnedExample => 'przypięte:';
+
+  @override
+  String get localSearchOpPinned => 'tylko przypięte (is:pinned)';
+
+  @override
+  String get localSearchOpExcludeExample => '-słowo';
+
+  @override
+  String get localSearchOpExclude => 'bez tego słowa albo frazy';
+
+  @override
+  String get localSearchOpQuotedExample => 'od:\"Anna Nowak\"';
+
+  @override
+  String get localSearchOpQuoted => 'nazwy ze spacją w cudzysłowie';
+
+  @override
+  String localSearchMissingPerson(String name) {
+    return 'Na tym urządzeniu nie ma wiadomości osoby „$name”. Wybierz osobę z podpowiedzi albo w filtrze.';
+  }
+
+  @override
+  String localSearchMissingRoom(String name) {
+    return 'Nie ma pokoju „$name”. Wybierz pokój z podpowiedzi albo w filtrze.';
+  }
+
+  @override
+  String get localSearchSuggestions => 'Podpowiedzi';
+
+  @override
+  String localSearchDateFrom(String date) {
+    return 'od $date';
+  }
+
+  @override
+  String localSearchDateUntil(String date) {
+    return 'do $date';
+  }
+
+  @override
   String get deviceHistoryTitle => 'Historia na tym urządzeniu';
 
   @override
@@ -4986,4 +5055,216 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get deviceHistoryFailed => 'Nie udało się wykonać zmiany.';
+
+  @override
+  String get themeCustomNew => 'Nowy motyw';
+
+  @override
+  String get themeCustomImport => 'Importuj motyw…';
+
+  @override
+  String get themeCustomEdit => 'Edytuj motyw';
+
+  @override
+  String themeCustomCopyName(String name) {
+    return '$name (kopia)';
+  }
+
+  @override
+  String get themeEditorTitle => 'Edytor motywu';
+
+  @override
+  String get themeEditorBack => 'Wróć do ustawień';
+
+  @override
+  String get themeEditorName => 'Nazwa motywu';
+
+  @override
+  String themeEditorNameInvalid(int max) {
+    return 'Nazwa musi mieć od 1 do $max znaków.';
+  }
+
+  @override
+  String themeEditorBase(String name) {
+    return 'Na podstawie motywu: $name. Kolory bez zmian biorą wartość z niego.';
+  }
+
+  @override
+  String get themeEditorUndo => 'Cofnij';
+
+  @override
+  String get themeEditorRedo => 'Ponów';
+
+  @override
+  String themeEditorReset(String token) {
+    return 'Przywróć wartość $token';
+  }
+
+  @override
+  String get themeEditorExport => 'Eksportuj…';
+
+  @override
+  String get themeEditorExported => 'Zapisano plik motywu.';
+
+  @override
+  String get themeEditorExportFailed => 'Nie udało się zapisać pliku.';
+
+  @override
+  String get themeEditorDelete => 'Usuń motyw';
+
+  @override
+  String themeEditorDeleteTitle(String name) {
+    return 'Usunąć motyw „$name”?';
+  }
+
+  @override
+  String get themeEditorDeleteBody =>
+      'Motyw zniknie z tego urządzenia dla wszystkich kont. Wyeksportowany wcześniej plik zostaje.';
+
+  @override
+  String get themeEditorDeleteConfirm => 'Usuń';
+
+  @override
+  String get themeEditorPreview => 'Podgląd';
+
+  @override
+  String get themeEditorContrastTitle => 'Za mały kontrast po zmianach';
+
+  @override
+  String themeEditorContrastPair(String pair, String ratio, String required) {
+    return '$pair: $ratio:1, wymagane $required:1';
+  }
+
+  @override
+  String themeEditorColor(String token, String value) {
+    return '$token: $value';
+  }
+
+  @override
+  String get themeEditorChanged => 'zmieniony';
+
+  @override
+  String themeEditorPickTitle(String token) {
+    return 'Kolor: $token';
+  }
+
+  @override
+  String get themeEditorHue => 'Odcień';
+
+  @override
+  String get themeEditorSaturation => 'Nasycenie';
+
+  @override
+  String get themeEditorBrightness => 'Jasność';
+
+  @override
+  String get themeEditorOpacity => 'Krycie';
+
+  @override
+  String get themeEditorHex => 'Kod koloru';
+
+  @override
+  String get themeEditorHexHint => '#RRGGBB albo #RRGGBBAA';
+
+  @override
+  String get themeEditorHexInvalid =>
+      'Wpisz kolor jako #RRGGBB albo #RRGGBBAA.';
+
+  @override
+  String get themeEditorApply => 'Zastosuj';
+
+  @override
+  String get themeGroupSurface => 'Tła';
+
+  @override
+  String get themeGroupStroke => 'Ramki';
+
+  @override
+  String get themeGroupFont => 'Tekst';
+
+  @override
+  String get themeGroupStatus => 'Komunikaty i statusy';
+
+  @override
+  String get themeGroupBadge => 'Plakietki';
+
+  @override
+  String get themeGroupPresence => 'Obecność';
+
+  @override
+  String get themeGroupShadow => 'Cienie i fokus';
+
+  @override
+  String get themeGroupButton => 'Przyciski';
+
+  @override
+  String get themeGroupNav => 'Nawigacja';
+
+  @override
+  String get themeGroupCode => 'Blok kodu';
+
+  @override
+  String get themeImportFailedTitle => 'Nie udało się zaimportować motywu';
+
+  @override
+  String themeImportTooLarge(int max) {
+    return 'Plik jest za duży: motyw ma najwyżej $max KB.';
+  }
+
+  @override
+  String get themeImportNotJson => 'To nie jest plik JSON.';
+
+  @override
+  String get themeImportNotTheme => 'To nie jest plik motywu flutchat.';
+
+  @override
+  String get themeImportNewer =>
+      'Plik pochodzi z nowszej wersji aplikacji. Zaktualizuj aplikację, żeby go otworzyć.';
+
+  @override
+  String themeImportBadName(int max) {
+    return 'Motyw nie ma poprawnej nazwy (od 1 do $max znaków).';
+  }
+
+  @override
+  String themeImportBadBase(String base) {
+    return 'Nieznany motyw bazowy „$base”.';
+  }
+
+  @override
+  String themeImportUnknownToken(String token) {
+    return 'Nieznany kolor „$token”. Plik jest uszkodzony albo pochodzi z innej aplikacji.';
+  }
+
+  @override
+  String themeImportBadColor(String token) {
+    return 'Zły zapis koloru „$token”: użyj #RRGGBB albo #RRGGBBAA.';
+  }
+
+  @override
+  String get themeImportReadFailed => 'Nie udało się odczytać pliku.';
+
+  @override
+  String themeImported(String name) {
+    return 'Zaimportowano motyw „$name”.';
+  }
+
+  @override
+  String get themePreviewRoom => 'projekt';
+
+  @override
+  String get themePreviewFirst => 'Cześć! Sprawdzasz nowy motyw?';
+
+  @override
+  String get themePreviewSecond =>
+      'Tak, kod i odnośniki też mają swoje kolory:';
+
+  @override
+  String get themePreviewLink => 'dokumentacja';
+
+  @override
+  String get themePreviewSend => 'Wyślij';
+
+  @override
+  String get themePreviewMention => 'wzmianka';
 }

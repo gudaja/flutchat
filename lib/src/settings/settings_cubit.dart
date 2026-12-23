@@ -1,5 +1,6 @@
 import 'package:flutchat/src/storage/settings_store.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:rc_ui/rc_ui.dart';
 
 /// Ustawienia lokalne: stan to zawsze to, co zapisano w [SettingsStore].
 class SettingsCubit extends Cubit<AppSettings> {
@@ -51,6 +52,32 @@ class SettingsCubit extends Cubit<AppSettings> {
     if (mode != null) next[key] = mode;
     return _update(state.copyWith(serverThemes: Map.unmodifiable(next)));
   }
+
+  /// Zapisuje motyw własny (nowy na końcu listy, istniejący w miejscu poprzedniego).
+  Future<void> saveCustomTheme(RcCustomTheme theme) {
+    final themes = [...state.customThemes];
+    final i = themes.indexWhere((t) => t.id == theme.id);
+    if (i < 0) {
+      themes.add(theme);
+    } else {
+      themes[i] = theme;
+    }
+    return _update(state.copyWith(customThemes: List.unmodifiable(themes)));
+  }
+
+  /// Usuwa motyw własny; wybrany wraca do motywu z [AppSettings.themeMode].
+  Future<void> deleteCustomTheme(String id) => _update(
+    state.copyWith(
+      customThemes: List.unmodifiable(
+        state.customThemes.where((t) => t.id != id),
+      ),
+      customTheme: state.customTheme == id ? () => null : null,
+    ),
+  );
+
+  /// Wybór motywu własnego; null: motyw wbudowany z [AppSettings.themeMode].
+  Future<void> selectCustomTheme(String? id) =>
+      _update(state.copyWith(customTheme: () => id));
 
   /// Zapomina konto: kolejność i wyciszenie (po wylogowaniu).
   Future<void> forgetAccount(String accountKey) => _update(

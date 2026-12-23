@@ -35,6 +35,7 @@ Future<void> pumpRtlApp(
   void Function(MockRestApi api)? stubApi,
   void Function(MockServerApi api)? stubServer,
   List<Session>? sessions,
+  void Function(FakeAccounts accounts)? configure,
 }) async {
   final api = MockServerApi();
   when(() => api.publicSettings(any()))
@@ -48,6 +49,7 @@ Future<void> pumpRtlApp(
       testRoom('d1', 'ewa', type: RoomType.direct),
     ]
     ..stubApi = stubApi;
+  configure?.call(accounts);
   SharedPreferences.setMockInitialValues({'jezyk': 'pl', 'motyw': theme});
   final shared = await SharedPreferences.getInstance();
   tester.view

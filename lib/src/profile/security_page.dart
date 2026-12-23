@@ -377,7 +377,7 @@ class _TwoFactorForm extends StatelessWidget {
     final state = context.watch<TwoFactorCubit>().state;
     final cubit = context.read<TwoFactorCubit>();
     if (state.status == TwoFactorStatus.loading) {
-      return const Center(child: CircularProgressIndicator());
+      return Center(child: RcLoadingIndicator(label: context.l10n.loading));
     }
     if (state.status == TwoFactorStatus.failed) {
       return Text(l10n.accountLoadFailed);

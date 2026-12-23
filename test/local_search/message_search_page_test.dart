@@ -199,6 +199,86 @@ void main() {
     );
   });
 
+  testWidgets('operatory (SRCH-05): ściąga w pustym stanie, podpowiedzi osób '
+      'i pokoi, filtry pokazują to samo co tekst', (tester) async {
+    final deps = LocalSearchDeps();
+    await deps.start();
+    setView(tester, const Size(900, 900));
+    await tester.pumpWidget(deps.app());
+    await tester.pumpAndSettle();
+    expect(find.text('Operatory (działają też angielskie)'), findsOneWidget);
+    expect(find.text('od:anna'), findsOneWidget);
+    expect(find.text('ma:plik  ma:link'), findsOneWidget);
+    expect(find.text('-słowo'), findsOneWidget);
+
+    String fieldText() => tester.widget<TextField>(field()).controller!.text;
+
+    await tester.enterText(field(), 'raport od:e');
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Podpowiedzi'), findsOneWidget);
+    // Jedyna pasująca osoba działa już w trakcie pisania.
+    expect(find.text('Osoba: ewa'), findsOneWidget);
+    await tester.tap(find.widgetWithText(RcMenuItemTile, 'ewa'));
+    await tester.pumpAndSettle();
+    expect(fieldText(), 'raport od:ewa ');
+    expect(find.bySemanticsLabel('Podpowiedzi'), findsNothing);
+    expect(find.text('Osoba: ewa'), findsOneWidget);
+    expect(deps.search.queries.last.authorId, ewa.id);
+    expect(find.byType(SearchHitTile), findsOneWidget);
+
+    // Wybór w filtrze zastępuje operator w polu.
+    await tester.tap(find.text('Osoba: ewa'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('wszyscy'));
+    await tester.pumpAndSettle();
+    expect(fieldText(), 'raport');
+    expect(find.text('Osoba: wszyscy'), findsOneWidget);
+    expect(find.byType(SearchHitTile), findsNWidgets(3));
+
+    // Angielska nazwa operatora zostaje po wyborze podpowiedzi pokoju.
+    await tester.enterText(field(), 'raport in:wyj');
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(RcMenuItemTile, 'wyjazdy'));
+    await tester.pumpAndSettle();
+    expect(fieldText(), 'raport in:wyjazdy ');
+    expect(find.text('Pokój: wyjazdy'), findsOneWidget);
+    expect(deps.search.queries.last.rids, {'r2'});
+
+    // `ma:plik` zaznacza pole wyboru, odznaczenie usuwa operator.
+    await tester.enterText(field(), 'raport ma:plik');
+    await tester.pumpAndSettle();
+    expect(tester.widget<RcCheckbox>(find.byType(RcCheckbox)).value, isTrue);
+    expect(find.byType(SearchHitTile), findsOneWidget);
+    await tester.tap(find.text('Tylko z plikami'));
+    await tester.pumpAndSettle();
+    expect(fieldText(), 'raport');
+    expect(tester.widget<RcCheckbox>(find.byType(RcCheckbox)).value, isFalse);
+
+    // Daty z operatorów w filtrze daty: dni graniczne poza zakresem.
+    await tester.enterText(field(), 'raport po:2026-12-01 przed:2026-12-10');
+    await tester.pumpAndSettle();
+    expect(find.text('Data: 2.12.2026 – 9.12.2026'), findsOneWidget);
+    await tester.enterText(field(), 'raport po:dziś');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Data: od '), findsOneWidget);
+
+    // Osoba spoza urządzenia i niepełny operator.
+    await tester.enterText(field(), 'raport od:zenon');
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Na tym urządzeniu nie ma wiadomości osoby „zenon”. Wybierz osobę '
+        'z podpowiedzi albo w filtrze.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Osoba: zenon'), findsOneWidget);
+    await tester.enterText(field(), 'raport przed:2026-1');
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(SearchHitTile), findsNWidgets(3));
+  });
+
   for (final (width, scale) in [(320.0, 1.0), (320.0, 2.0), (700.0, 1.5)]) {
     testWidgets('okno $width, tekst ×$scale: bez przepełnień', (tester) async {
       final deps = LocalSearchDeps();

@@ -96,7 +96,10 @@ class RcRoomHeader extends StatelessWidget {
                   child: Row(
                     children: [
                       Flexible(
+                        // Własny węzeł: inaczej nazwa trafia na węzeł całej strony
+                        // i czytnik czyta ją po polu wiadomości.
                         child: Semantics(
+                          container: true,
                           header: true,
                           label: [title, ?presenceLabel].join(', '),
                           excludeSemantics: true,
