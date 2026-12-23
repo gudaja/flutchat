@@ -206,6 +206,28 @@ void main() {
     expect(api.count('e2e.setUserPublicAndPrivateKeys'), lessThanOrEqualTo(2));
   });
 
+  test('liczba iteracji PBKDF2 z serwera: ogromna odrzucona od razu', () async {
+    final (_, password) = await readyClient(server, 'alice');
+    final stored = jsonDecode(server.keys['alice']!.privateKey!) as Json;
+    for (final iterations in [5000000, 1e9, 0, -5]) {
+      final watch = Stopwatch()..start();
+      await expectLater(
+        decryptPrivateKey(
+          jsonEncode({...stored, 'iterations': iterations}),
+          password,
+          'alice',
+        ),
+        throwsA(isA<E2eFormatException>()),
+      );
+      expect(watch.elapsed, lessThan(const Duration(milliseconds: 500)));
+    }
+    // Wartość standardowa (100 000) działa.
+    expect(
+      await decryptPrivateKey(jsonEncode(stored), password, 'alice'),
+      contains('"d"'),
+    );
+  });
+
   test('błąd sieci przy starcie: stan error, ponowny start działa', () async {
     final api = server.api('alice')..offline = true;
     final client = fakeClient(server, 'alice', api: api);

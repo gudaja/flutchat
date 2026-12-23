@@ -15,6 +15,11 @@ import 'package:rc_e2ee/src/errors.dart';
 /// Liczba iteracji PBKDF2 dla nowych zapisów.
 const keychainIterations = 100000;
 
+/// Najwięcej iteracji przyjmowanych z serwera (10 razy więcej niż zapisuje klient web).
+/// Liczbę podaje serwer, a PBKDF2 liczy się w bieżącym izolacie: ogromna wartość
+/// zawieszałaby aplikację przy każdej próbie hasła.
+const maxKeychainIterations = 1000000;
+
 /// Odrzuca hasła, których klient web nie umie użyć.
 void checkE2ePassword(String password) {
   if (password.isEmpty) {
@@ -86,7 +91,7 @@ _StoredKey _parseStored(String stored, String userId) {
         'salt': final String salt,
         'iterations': final num iterations,
       }
-      when iterations >= 1 && iterations <= 10000000) {
+      when iterations >= 1 && iterations <= maxKeychainIterations) {
     return (
       iv: decodeBase64(iv),
       ciphertext: decodeBase64(ciphertext),
