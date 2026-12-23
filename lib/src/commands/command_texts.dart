@@ -116,6 +116,8 @@ const _pl = <String, String>{
   'Slash_LennyFace_Description': 'Dodaje ( ͡° ͜ʖ ͡°) po wiadomości',
   // W pl.i18n.json 9.1.2 z rozstrzelonymi znakami (`¯ \ _ (ツ) _ / ¯`).
   'Slash_Shrug_Description': r'Wyświetla ¯\_(ツ)_/¯ po wiadomości',
+  // Web pokazuje dosłowny opis komendy `/xmpp-join` (nie jest kluczem).
+  'Join xmpp rooms': 'Dołącz do pokojów XMPP',
   'Slash_Tableflip_Description': 'Dodaje (╯°□°）╯︵ ┻━┻',
   'Slash_TableUnflip_Description': 'Dodaje ┬─┬ ノ( ゜-゜ノ)',
   'your_message_optional': 'twoja wiadomość (opcjonalnie)',
