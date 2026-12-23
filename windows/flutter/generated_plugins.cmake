@@ -8,9 +8,11 @@ list(APPEND FLUTTER_PLUGIN_LIST
   desktop_drop
   desktop_webview_window
   flutter_secure_storage_windows
+  media_kit_libs_windows_video
   pasteboard
   record_windows
   url_launcher_windows
+  media_kit_video
   window_to_front
   windows_taskbar
 )

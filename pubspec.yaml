@@ -29,6 +29,9 @@ dependencies:
   go_router: ^18.2.1
   intl: any
   material_ui: ^1.14.0
+  media_kit: ^1.2.6
+  media_kit_libs_video: ^1.0.7
+  media_kit_video: ^2.0.1
   package_info_plus: ^10.2.2
   pasteboard: ^0.6.2
   rc_core: any

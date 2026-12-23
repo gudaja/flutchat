@@ -1949,6 +1949,108 @@ abstract class AppLocalizations {
   /// **'Otwórz'**
   String get contentLinkCheckOpen;
 
+  /// No description provided for @commandsTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Komendy'**
+  String get commandsTitle;
+
+  /// No description provided for @commandEphemeral.
+  ///
+  /// In pl, this message translates to:
+  /// **'Widoczne tylko dla Ciebie'**
+  String get commandEphemeral;
+
+  /// No description provided for @commandDismiss.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zamknij'**
+  String get commandDismiss;
+
+  /// No description provided for @commandPreviewLoading.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wczytywanie podglądu…'**
+  String get commandPreviewLoading;
+
+  /// No description provided for @commandNoPreview.
+  ///
+  /// In pl, this message translates to:
+  /// **'Brak podglądu'**
+  String get commandNoPreview;
+
+  /// No description provided for @commandPreviewFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się pobrać podglądu'**
+  String get commandPreviewFailed;
+
+  /// No description provided for @commandRunning.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wykonywanie komendy…'**
+  String get commandRunning;
+
+  /// No description provided for @commandRoomNotFound.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie znaleziono pokoju {name}.'**
+  String commandRoomNotFound(String name);
+
+  /// No description provided for @uiKitSelect.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wybierz'**
+  String get uiKitSelect;
+
+  /// No description provided for @uiKitDate.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wybierz datę'**
+  String get uiKitDate;
+
+  /// No description provided for @uiKitVideoConference.
+  ///
+  /// In pl, this message translates to:
+  /// **'Rozmowa wideo'**
+  String get uiKitVideoConference;
+
+  /// No description provided for @uiKitUnsupported.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ta akcja nie jest jeszcze obsługiwana.'**
+  String get uiKitUnsupported;
+
+  /// No description provided for @mediaPlay.
+  ///
+  /// In pl, this message translates to:
+  /// **'Odtwórz {name}'**
+  String mediaPlay(String name);
+
+  /// No description provided for @mediaPause.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wstrzymaj {name}'**
+  String mediaPause(String name);
+
+  /// No description provided for @mediaPosition.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pozycja odtwarzania'**
+  String get mediaPosition;
+
+  /// No description provided for @mediaSpeed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Prędkość odtwarzania: {speed}'**
+  String mediaSpeed(String speed);
+
+  /// No description provided for @mediaFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się odtworzyć pliku.'**
+  String get mediaFailed;
+
   /// No description provided for @typingOne.
   ///
   /// In pl, this message translates to:

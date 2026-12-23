@@ -7,9 +7,11 @@ list(APPEND FLUTTER_PLUGIN_LIST
   desktop_drop
   desktop_webview_window
   flutter_secure_storage_linux
+  media_kit_libs_linux
   pasteboard
   record_linux
   url_launcher_linux
+  media_kit_video
   window_to_front
 )
 

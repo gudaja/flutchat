@@ -4,7 +4,9 @@ import 'package:flutchat/src/media/account_media.dart';
 import 'package:flutchat/src/media/media_cache.dart' as cache;
 import 'package:flutchat/src/permissions/permissions_cubit.dart';
 import 'package:flutchat/src/room/composer_cubit.dart';
+import 'package:flutchat/src/room/content/markdown_cache.dart';
 import 'package:flutchat/src/room/presence_registry.dart';
+import 'package:flutchat/src/uikit/uikit_triggers.dart';
 import 'package:rc_core/rc_core.dart';
 
 /// Zalogowane konto złożone przez aplikację: klient REST, połączenie na żywo, dane
@@ -20,6 +22,8 @@ final class Account {
     required this._emojiStore,
     required this._openMedia,
     this.permissionsCache,
+    this.commands,
+    this.uiKit,
     this._wipeClosedMedia,
     this._onClose,
     this._openE2ee,
@@ -43,6 +47,10 @@ final class Account {
   /// Role uprawnień zapamiętane w bazie konta, dla `PermissionsCubit`. Null, gdy konto ich
   /// nie przechowuje (np. w testach).
   final PermissionsCache? permissionsCache;
+
+  /// Komendy slash i akcje UiKit; null, gdy klient REST ich nie obsługuje (np. w testach).
+  final RcCommandsApi? commands;
+  final RcUiKitApi? uiKit;
   final EmojiRepository _emojiStore;
   final AccountMedia Function() _openMedia;
   final Future<void> Function()? _wipeClosedMedia;
@@ -89,6 +97,19 @@ final class Account {
   /// Szkice wiadomości do końca pracy z kontem.
   final ComposerDrafts drafts = ComposerDrafts();
 
+  UiKitTriggers? _triggers;
+  AccountMarkdown? _markdown;
+
+  /// Odpowiedzi aplikacji UiKit na interakcje z tego konta.
+  UiKitTriggers get uiKitTriggers => _triggers ??= _create<UiKitTriggers>(
+    () => UiKitTriggers(events: realtime.events),
+  );
+
+  /// Opcje markdown z ustawień serwera i rozłożona treść wiadomości.
+  AccountMarkdown get markdown => _markdown ??= _create<AccountMarkdown>(
+    () => AccountMarkdown(data.watchSettings()),
+  );
+
   Session get session => api.session;
 
   /// Po wylogowaniu: usuwa z urządzenia dane konta i jego pliki. Pamięć plików znika także
@@ -112,6 +133,8 @@ final class Account {
   Future<void> close() async {
     _closed = true;
     await _e2ee?.close();
+    await _triggers?.close();
+    await _markdown?.close();
     await _emoji?.close();
     await _permissions?.close();
     await _media?.close();

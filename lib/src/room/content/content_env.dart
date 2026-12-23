@@ -16,6 +16,7 @@ final class ContentEnv {
     required this.useRealName,
     required this.actions,
     this.highlight,
+    this.message,
   });
 
   final Account account;
@@ -24,6 +25,9 @@ final class ContentEnv {
 
   /// Szukany tekst wyróżniony w treści (wyniki wyszukiwania).
   final String? highlight;
+
+  /// Wiadomość, której części budujemy (np. dla starych przycisków załączników).
+  final Message? message;
 
   AccountMedia get media => account.media;
   Session get session => account.session;
@@ -54,10 +58,17 @@ final class ContentEnv {
       other.account == account &&
       other.useRealName == useRealName &&
       other.actions == actions &&
-      other.highlight == highlight;
+      other.highlight == highlight &&
+      identical(other.message, message);
 
   @override
-  int get hashCode => Object.hash(account, useRealName, actions, highlight);
+  int get hashCode => Object.hash(
+    account,
+    useRealName,
+    actions,
+    highlight,
+    identityHashCode(message),
+  );
 }
 
 // Także litery spoza ASCII: tekst z łudząco podobnym znakiem ma być ostrzeżeniem.

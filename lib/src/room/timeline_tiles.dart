@@ -73,10 +73,18 @@ typedef OpenMessageMenu = void Function(
 
 /// Element osi rozmowy: wiadomość, wiadomość systemowa albo separator.
 class TimelineEntry extends StatelessWidget {
-  const TimelineEntry({required this.item, required this.onMenu, super.key});
+  const TimelineEntry({
+    required this.item,
+    required this.onMenu,
+    this.onDismiss,
+    super.key,
+  });
 
   final TimelineItem item;
   final OpenMessageMenu onMenu;
+
+  /// Zamknięcie wiadomości widocznej tylko dla mnie ([EphemeralItem]).
+  final void Function(String messageId)? onDismiss;
 
   @override
   Widget build(BuildContext context) => switch (item) {
@@ -88,6 +96,10 @@ class TimelineEntry extends StatelessWidget {
     SystemMessageItem(:final message) => _SystemEntry(message: message),
     DaySeparator(:final day) => _DayEntry(day: day),
     UnreadSeparator() => RcUnreadDivider(label: context.l10n.messageTileUnread),
+    EphemeralItem(:final message) => _EphemeralEntry(
+      message: message,
+      onDismiss: onDismiss == null ? null : () => onDismiss!(message.id),
+    ),
   };
 }
 
@@ -238,6 +250,83 @@ class _MessageEntry extends StatelessWidget {
         toLocal: scope.toLocal,
         formats: scope.formats,
       ),
+    );
+  }
+}
+
+/// Wiadomość widoczna tylko dla mnie: oznaczenie jak tag roli i zamknięcie (przycisk pod
+/// treścią i akcja paska).
+class _EphemeralEntry extends StatelessWidget {
+  const _EphemeralEntry({required this.message, required this.onDismiss});
+
+  final Message message;
+  final VoidCallback? onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final scope = RoomScope.of(context);
+    final m = RcMetrics.of(context);
+    final name = authorName(message, useRealName: scope.useRealName);
+    final time = messageTimeText(
+      l10n,
+      message.ts,
+      formats: scope.formats,
+      toLocal: scope.toLocal,
+    );
+    final parts = buildMessageParts(
+      context,
+      message,
+      account: scope.account,
+      useRealName: scope.useRealName,
+      actions: scope.partsActions,
+      canReact: false,
+    );
+    final dismiss = onDismiss;
+    return RcMessageTile(
+      avatar: RcAvatar(
+        name: message.author.username ?? name,
+        size: m.messageAvatar,
+        image: _userAvatar(context, scope, message, m.messageAvatar),
+      ),
+      name: name,
+      roles: [l10n.commandEphemeral],
+      time: time,
+      timeTooltip: _timeTooltip(l10n, scope, message.ts, time),
+      body: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: m.spacing(4),
+        children: [
+          parts.body,
+          if (dismiss != null)
+            RcButton(
+              variant: RcButtonVariant.secondary,
+              size: RcButtonSize.small,
+              onPressed: dismiss,
+              child: Text(l10n.commandDismiss),
+            ),
+        ],
+      ),
+      attachments: parts.attachments,
+      actions: [
+        if (dismiss != null)
+          RcMessageAction(
+            icon: RcIcons.cross,
+            label: l10n.commandDismiss,
+            onPressed: dismiss,
+          ),
+      ],
+      semanticLabel: [
+        l10n.commandEphemeral,
+        messageSemanticsLabel(
+          l10n,
+          message,
+          useRealName: scope.useRealName,
+          toLocal: scope.toLocal,
+          formats: scope.formats,
+        ),
+      ].join(', '),
     );
   }
 }

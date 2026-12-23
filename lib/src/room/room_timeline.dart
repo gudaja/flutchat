@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutchat/src/app/failures.dart';
 import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/commands/commands_cubit.dart';
 import 'package:flutchat/src/message_lists/jump_cubit.dart';
 import 'package:flutchat/src/room/composer_cubit.dart';
 import 'package:flutchat/src/room/message_actions.dart';
@@ -36,7 +37,10 @@ const _announceDelay = Duration(seconds: 1);
 /// Cel spoza pobranej historii pokazuje okno wokół niego zamiast osi: rośnie w obie strony,
 /// a „Przejdź do najnowszych” wraca do osi.
 class RoomTimeline extends StatefulWidget {
-  const RoomTimeline({super.key});
+  const RoomTimeline({this.commands, super.key});
+
+  /// Komendy pola pokoju: ich wiadomości widoczne tylko dla mnie stoją na osi.
+  final CommandsCubit? commands;
 
   @override
   State<RoomTimeline> createState() => _RoomTimelineState();
@@ -63,6 +67,10 @@ class _RoomTimelineState extends State<RoomTimeline> {
   late final AppLifecycleListener _lifecycle;
 
   List<TimelineItem> _items = const [];
+
+  /// Oś z cubitu pokoju, bez wiadomości widocznych tylko dla mnie.
+  List<TimelineItem> _roomItems = const [];
+  int _ephemeralCount = 0;
   Map<String, int> _indexes = const {};
 
   /// Najnowszy element starszej części listy.
@@ -95,7 +103,9 @@ class _RoomTimelineState extends State<RoomTimeline> {
         _reportVisibility();
       },
     );
-    _setItems(_room.state.items);
+    _roomItems = _room.state.items;
+    _ephemeralCount = widget.commands?.state.ephemeral.length ?? 0;
+    _setItems(_merged());
     _anchor = _items.firstOrNull?.key;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -150,6 +160,9 @@ class _RoomTimelineState extends State<RoomTimeline> {
     super.dispose();
   }
 
+  List<TimelineItem> _merged() =>
+      withEphemeral(_roomItems, widget.commands?.state.ephemeral ?? const []);
+
   void _reportVisibility() => _room.setVisibility(
     onTop: _onTop,
     appActive: _appActive,
@@ -163,6 +176,51 @@ class _RoomTimelineState extends State<RoomTimeline> {
   }
 
   String get _myId => _room.state.rules.me.id;
+
+  void _onRoom(RoomState state) {
+    if (state.items != _roomItems) {
+      final previous = _roomItems;
+      _roomItems = state.items;
+      if (_inWindow) {
+        // Własna wiadomość wysłana z okna skoku: wraca na dół osi, inaczej nie byłoby jej widać.
+        if (_sentByMe(previous, state.items)) unawaited(_jump.leave());
+        return;
+      }
+      if (state.history == HistoryStatus.loading) _grewWhileLoading = true;
+      _onItems(_merged());
+    }
+    // Strona mogła dodać mało widocznych wiadomości: góra osi nadal widoczna, a
+    // sprawdzenie po zmianie listy trafiło jeszcze na trwające doczytywanie.
+    if (state.history == HistoryStatus.idle && _grewWhileLoading) {
+      _grewWhileLoading = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _checkPosition());
+    }
+  }
+
+  /// Na dole osi przybyła moja wiadomość w drodze na serwer.
+  bool _sentByMe(List<TimelineItem> previous, List<TimelineItem> items) {
+    final known = {for (final item in previous) item.key};
+    return items
+        .takeWhile((item) => !known.contains(item.key))
+        .whereType<MessageItem>()
+        .any((item) => _isOwnUnsent(item.message));
+  }
+
+  bool _isOwnUnsent(Message m) =>
+      m.author.id == _myId &&
+      (m.delivery == DeliveryStatus.pending ||
+          m.delivery == DeliveryStatus.waiting);
+
+  void _onEphemeral(CommandsState state) {
+    final added = state.ephemeral.length > _ephemeralCount;
+    _ephemeralCount = state.ephemeral.length;
+    if (!_inWindow) {
+      _onItems(_merged());
+    } else if (added) {
+      // Odpowiedź komendy uruchomionej z okna skoku: jak własna wiadomość.
+      unawaited(_jump.leave());
+    }
+  }
 
   void _onItems(List<TimelineItem> items) {
     if (_inWindow) {
@@ -187,16 +245,15 @@ class _RoomTimelineState extends State<RoomTimeline> {
         known = true;
         break;
       }
-      if (item case MessageItem(:final message)) fresh.add(message);
+      // Odpowiedź komendy (widoczna tylko dla mnie) też: często to jedyny ślad, że się nie udała.
+      if (item
+          case MessageItem(:final message) || EphemeralItem(:final message)) {
+        fresh.add(message);
+      }
     }
     // Bez znanego punktu odniesienia (pierwsze dane, usunięta najnowsza) nic nie jest nowe.
     if (!known) fresh.clear();
-    final ownSent = fresh.any(
-      (m) =>
-          m.author.id == _myId &&
-          (m.delivery == DeliveryStatus.pending ||
-              m.delivery == DeliveryStatus.waiting),
-    );
+    final ownSent = fresh.any(_isOwnUnsent);
     final follow = _atBottom || ownSent || _anchor == null;
     final oldAnchor = _anchor;
     setState(() {
@@ -254,8 +311,8 @@ class _RoomTimelineState extends State<RoomTimeline> {
     if (window != _inWindow) {
       _inWindow = window;
       // Okno połączone z osią: nowe są dopiero wiadomości nowsze od dzisiejszej osi.
-      if (!window) _newestAtJump = _room.state.items.firstOrNull?.key;
-      _onItems(window ? jump.items : _room.state.items);
+      if (!window) _newestAtJump = _roomItems.firstOrNull?.key;
+      _onItems(window ? jump.items : _merged());
     } else if (window && jump.items != _items) {
       _onItems(jump.items);
     }
@@ -280,7 +337,8 @@ class _RoomTimelineState extends State<RoomTimeline> {
     _pendingCenter = null;
     setState(() {
       _anchor = key;
-      _newestAtJump = _items.firstOrNull?.key;
+      // Bez wiadomości widocznych tylko dla mnie: zamknięta zniknęłaby razem z tą granicą.
+      _newestAtJump = (_inWindow ? _items : _roomItems).firstOrNull?.key;
     });
     void center({required bool again}) {
       if (!mounted || !_scroll.hasClients) return;
@@ -390,6 +448,7 @@ class _RoomTimelineState extends State<RoomTimeline> {
       key: ValueKey(item.key),
       item: item,
       onMenu: _openMenu,
+      onDismiss: widget.commands?.dismissEphemeral,
     );
     _entries[item.key] = (item, entry);
     return entry;
@@ -455,32 +514,16 @@ class _RoomTimelineState extends State<RoomTimeline> {
         ],
       ),
     );
-    return MultiBlocListener(
+    final timeline = MultiBlocListener(
       listeners: [
         BlocListener<JumpCubit, JumpState>(
           listener: (_, jump) => _onJump(jump),
         ),
         BlocListener<RoomCubit, RoomState>(
           listenWhen: (previous, current) =>
-              !_inWindow &&
-              (previous.items != current.items ||
-                  previous.history != current.history),
-          listener: (_, state) {
-            if (state.items != _items) {
-              if (state.history == HistoryStatus.loading) {
-                _grewWhileLoading = true;
-              }
-              _onItems(state.items);
-            }
-            // Strona mogła dodać mało widocznych wiadomości: góra osi nadal widoczna, a
-            // sprawdzenie po zmianie listy trafiło jeszcze na trwające doczytywanie.
-            if (state.history == HistoryStatus.idle && _grewWhileLoading) {
-              _grewWhileLoading = false;
-              WidgetsBinding.instance.addPostFrameCallback(
-                (_) => _checkPosition(),
-              );
-            }
-          },
+              previous.items != current.items ||
+              previous.history != current.history,
+          listener: (_, state) => _onRoom(state),
         ),
       ],
       child: TileStates(
@@ -513,6 +556,15 @@ class _RoomTimelineState extends State<RoomTimeline> {
           ],
         ),
       ),
+    );
+    final commands = widget.commands;
+    if (commands == null) return timeline;
+    return BlocListener<CommandsCubit, CommandsState>(
+      bloc: commands,
+      listenWhen: (previous, current) =>
+          previous.ephemeral != current.ephemeral,
+      listener: (_, state) => _onEphemeral(state),
+      child: timeline,
     );
   }
 }

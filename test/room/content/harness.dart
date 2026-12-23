@@ -31,7 +31,7 @@ List<String> allMessageFixtures() => [
 
 /// Konto z atrapami i dziennik akcji części wiadomości.
 final class ContentHarness {
-  ContentHarness() {
+  ContentHarness({AccountRepository? data, RcUiKitApi? uiKit}) {
     // Klucz obrazu to konto i adres, a konto testowe jest zawsze to samo: obraz z
     // poprzedniego testu nie może podmienić wyniku.
     PaintingBinding.instance.imageCache
@@ -39,10 +39,13 @@ final class ContentHarness {
       ..clearLiveImages();
     final api = MockRestApi();
     when(() => api.session).thenReturn(testSession(userId: 'uAnna'));
+    final realtime = MockRealtime();
+    when(() => realtime.events).thenAnswer((_) => const Stream.empty());
     account = testAccount(
       api: api,
-      realtime: MockRealtime(),
-      data: FakeAccountRepository(),
+      realtime: realtime,
+      data: data ?? FakeAccountRepository(),
+      uiKit: uiKit,
       emoji: emoji,
       threads: threads,
       mediaClient: media,
@@ -62,6 +65,8 @@ final class ContentHarness {
     onRoomMention: (room) => calls.add('pokój $room'),
     onOpenThread: (id) => calls.add('wątek $id'),
     onAddReaction: (id) => calls.add('dodaj reakcję $id'),
+    onFillComposer: (text) => calls.add('do pola $text'),
+    onQuoteMessage: (id) => calls.add('cytat $id'),
   );
 
   /// Bez czekania: subskrypcje powstały w udawanym czasie testu widżetów.

@@ -17,7 +17,12 @@ const initialsSvg =
 
 /// Odpowiedź atrapy klienta plików.
 final class FakeMedia {
-  FakeMedia(this.bytes, {this.contentType = 'image/png', this.fileName});
+  FakeMedia(
+    this.bytes, {
+    this.contentType = 'image/png',
+    this.fileName,
+    this.redirectedTo,
+  });
 
   FakeMedia.svg()
     : this(utf8.encode(initialsSvg), contentType: 'image/svg+xml');
@@ -25,6 +30,9 @@ final class FakeMedia {
   final List<int> bytes;
   final String? contentType;
   final String? fileName;
+
+  /// Adres po przekierowaniach (jak [MediaResponse.url]); null: adres żądania.
+  final Uri? redirectedTo;
 }
 
 /// [RcMediaClient] w pamięci: adres (bez tokenu) → treść albo błąd. Zapisuje żądania.
@@ -71,6 +79,7 @@ class FakeMediaClient implements RcMediaClient {
           contentType: media.contentType,
           length: media.bytes.length,
           fileName: media.fileName,
+          url: media.redirectedTo ?? url,
         );
       default:
         throw RcApiException('GET ${url.path}: HTTP 404', statusCode: 404);

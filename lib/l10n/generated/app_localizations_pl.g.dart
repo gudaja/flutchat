@@ -1168,6 +1168,65 @@ class AppLocalizationsPl extends AppLocalizations {
   String get contentLinkCheckOpen => 'Otwórz';
 
   @override
+  String get commandsTitle => 'Komendy';
+
+  @override
+  String get commandEphemeral => 'Widoczne tylko dla Ciebie';
+
+  @override
+  String get commandDismiss => 'Zamknij';
+
+  @override
+  String get commandPreviewLoading => 'Wczytywanie podglądu…';
+
+  @override
+  String get commandNoPreview => 'Brak podglądu';
+
+  @override
+  String get commandPreviewFailed => 'Nie udało się pobrać podglądu';
+
+  @override
+  String get commandRunning => 'Wykonywanie komendy…';
+
+  @override
+  String commandRoomNotFound(String name) {
+    return 'Nie znaleziono pokoju $name.';
+  }
+
+  @override
+  String get uiKitSelect => 'Wybierz';
+
+  @override
+  String get uiKitDate => 'Wybierz datę';
+
+  @override
+  String get uiKitVideoConference => 'Rozmowa wideo';
+
+  @override
+  String get uiKitUnsupported => 'Ta akcja nie jest jeszcze obsługiwana.';
+
+  @override
+  String mediaPlay(String name) {
+    return 'Odtwórz $name';
+  }
+
+  @override
+  String mediaPause(String name) {
+    return 'Wstrzymaj $name';
+  }
+
+  @override
+  String get mediaPosition => 'Pozycja odtwarzania';
+
+  @override
+  String mediaSpeed(String speed) {
+    return 'Prędkość odtwarzania: $speed';
+  }
+
+  @override
+  String get mediaFailed => 'Nie udało się odtworzyć pliku.';
+
+  @override
   String typingOne(String name) {
     return '$name pisze…';
   }

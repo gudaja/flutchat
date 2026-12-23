@@ -6,6 +6,8 @@ import 'package:flutchat/src/room/content/content_env.dart';
 import 'package:flutchat/src/room/content/file_card.dart';
 import 'package:flutchat/src/room/content/file_download.dart';
 import 'package:flutchat/src/room/content/image_attachment.dart';
+import 'package:flutchat/src/room/content/media_player.dart';
+import 'package:flutchat/src/room/content/uikit_content.dart';
 import 'package:flutchat/src/room/text/date_texts.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/md.dart';
@@ -34,9 +36,14 @@ String? _fileLink(Attachment a) =>
     _nonEmpty(a.audioUrl) ??
     _nonEmpty(a.videoUrl);
 
+/// Stary załącznik z przyciskami (`actions`): pokazuje tylko je, jak `ActionAttachment` web.
+bool _hasActions(Attachment a) =>
+    !_isFile(a) && !a.isQuote && parseAttachmentActions(a.actions).isNotEmpty;
+
 bool _hasContent(Attachment a) => _isFile(a)
     ? _fileLink(a) != null
-    : a.isQuote ||
+    : _hasActions(a) ||
+          a.isQuote ||
           a.fields.isNotEmpty ||
           [
             a.title,
@@ -88,7 +95,9 @@ class AttachmentList extends StatelessWidget {
       spacing: m.spacing(4),
       children: [
         for (final a in attachments)
-          if (a.isQuote)
+          if (_hasActions(a))
+            AttachmentActionsView(attachment: a, env: env)
+          else if (a.isQuote)
             _Quote(attachment: a, env: env, depth: depth)
           else if (_isFile(a))
             switch (_gallery(a)) {
@@ -98,6 +107,8 @@ class AttachmentList extends StatelessWidget {
                 gallery: images,
                 env: env,
               ),
+              null when _mediaLink(a) != null && MessageMediaPlayer.available =>
+                _MediaAttachment(attachment: a, env: env),
               null => _FileAttachment(attachment: a, env: env),
             }
           else
@@ -111,7 +122,10 @@ class AttachmentList extends StatelessWidget {
 Widget? _description(Attachment a, ContentEnv env) =>
     a.descriptionMd == null && _nonEmpty(a.description) == null
     ? null
-    : ContentBody(blocks: mdOrText(a.descriptionMd, a.description), env: env);
+    : ContentBody(
+        blocks: env.account.markdown.content(a.descriptionMd, a.description),
+        env: env,
+      );
 
 bool _collapsedByDefault(ContentEnv env) =>
     env.session.me.preferences['collapseMediaByDefault'] == true;
@@ -174,6 +188,7 @@ class _ImageAttachmentState extends State<_ImageAttachment> {
         images: widget.gallery,
         index: index < 0 ? 0 : index,
         media: widget.env.media,
+        roomImages: widget.env.actions.roomImages,
       ),
     );
     return Column(
@@ -195,6 +210,82 @@ class _ImageAttachmentState extends State<_ImageAttachment> {
               DownloadButton(download: _download, size: RcIconButtonSize.small),
             ],
             child: box,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Dźwięk albo wideo do odtworzenia w wiadomości (`audio_url`, `video_url`).
+String? _mediaLink(Attachment a) =>
+    _nonEmpty(a.audioUrl) ?? _nonEmpty(a.videoUrl);
+
+/// Dźwięk albo wideo: tytuł z rozmiarem i pobieraniem, pod nim odtwarzacz.
+class _MediaAttachment extends StatefulWidget {
+  const _MediaAttachment({required this.attachment, required this.env});
+
+  final Attachment attachment;
+  final ContentEnv env;
+
+  @override
+  State<_MediaAttachment> createState() => _MediaAttachmentState();
+}
+
+class _MediaAttachmentState extends State<_MediaAttachment> {
+  late FileDownload _download = _create();
+
+  String get _link => _mediaLink(widget.attachment)!;
+
+  String get _title =>
+      _nonEmpty(widget.attachment.title) ??
+      Uri.tryParse(_link)?.pathSegments.lastOrNull ??
+      _link;
+
+  FileDownload _create() => FileDownload.of(
+    widget.env.media,
+    _nonEmpty(widget.attachment.titleLink) ?? _link,
+    fileName: _title,
+    mimeType: widget.attachment.audioType ?? widget.attachment.videoType,
+  );
+
+  @override
+  void didUpdateWidget(_MediaAttachment oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_mediaLink(oldWidget.attachment) != _link ||
+        oldWidget.env.media != widget.env.media) {
+      _download = _create();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final a = widget.attachment;
+    final description = _description(a, widget.env);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ?description,
+        ListenableBuilder(
+          listenable: _download,
+          builder: (context, _) => ContentCollapsible(
+            title: _title,
+            details:
+                downloadStatusText(l10n, _download) ??
+                _nonEmpty(fileDetailsText(l10n.localeName, size: a.size)),
+            initiallyCollapsed: a.collapsed || _collapsedByDefault(widget.env),
+            trailing: [
+              DownloadButton(download: _download, size: RcIconButtonSize.small),
+            ],
+            child: MessageMediaPlayer(
+              key: ValueKey(_link),
+              media: widget.env.media,
+              link: _link,
+              title: _title,
+              video: _nonEmpty(a.audioUrl) == null,
+            ),
           ),
         ),
       ],
@@ -308,7 +399,10 @@ class _Quote extends StatelessWidget {
               ],
             ),
             if (a.md != null || _nonEmpty(a.text) != null)
-              ContentBody(blocks: mdOrText(a.md, a.text), env: env),
+              ContentBody(
+                blocks: env.account.markdown.content(a.md, a.text),
+                env: env,
+              ),
             if (nested.isNotEmpty && depth < _maxDepth)
               AttachmentList(attachments: nested, env: env, depth: depth + 1),
           ],
@@ -398,7 +492,10 @@ class _Generic extends StatelessWidget {
 
     final content = [
       if (_nonEmpty(a.text) != null || a.md != null)
-        ContentBody(blocks: mdOrText(a.md, a.text), env: env),
+        ContentBody(
+          blocks: env.account.markdown.content(a.md, a.text),
+          env: env,
+        ),
       if (fields.isNotEmpty) _Fields(fields: fields, env: env),
       if (image != null)
         AttachmentImageBox(

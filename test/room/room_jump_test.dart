@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_ui/rc_ui.dart';
 
+import '../helpers/command_fakes.dart';
 import '../helpers/jump_fakes.dart';
 import 'fakes.dart';
 import 'room_page_harness.dart';
@@ -198,6 +199,57 @@ void main() {
       expect(onScreen(tester, 'Stara 2'), isTrue);
       expect(recent, findsOneWidget);
       expect(find.textContaining('nowych wiadomości'), findsNothing);
+    });
+
+    testWidgets('własna wiadomość wysłana z okna wraca na dół osi', (
+      tester,
+    ) async {
+      await pump(tester, location: Routes.withMessage(Routes.room('r1'), 's2'));
+      deps.data.messages.setTimeline([
+        message(
+          'moja',
+          text: 'Moja nowa',
+          author: me,
+          after: const Duration(hours: 1),
+          delivery: DeliveryStatus.pending,
+        ),
+        ...conversation(30),
+      ]);
+      await tester.pumpAndSettle();
+      expect(onScreen(tester, 'Moja nowa'), isTrue);
+      expect(find.text('Stara 2'), findsNothing);
+      expect(recent, findsNothing);
+    });
+
+    testWidgets('cudza nowa wiadomość nie zabiera z okna', (tester) async {
+      await pump(tester, location: Routes.withMessage(Routes.room('r1'), 's2'));
+      deps.data.messages.setTimeline([
+        message('cudza', text: 'Cudza nowa', after: const Duration(hours: 1)),
+        ...conversation(30),
+      ]);
+      await tester.pumpAndSettle();
+      expect(onScreen(tester, 'Stara 2'), isTrue);
+
+      await tester.tap(recent);
+      await tester.pumpAndSettle();
+      expect(onScreen(tester, 'Cudza nowa'), isTrue);
+    });
+
+    testWidgets('odpowiedź komendy w oknie wraca na dół osi', (tester) async {
+      deps.commands = FakeCommandsApi();
+      await pump(tester, location: Routes.withMessage(Routes.room('r1'), 's2'));
+      deps.realtime.emit(
+        EphemeralMessageReceived(
+          message(
+            'tylko-ja',
+            text: 'Odpowiedź komendy',
+            after: const Duration(hours: 1),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(onScreen(tester, 'Odpowiedź komendy'), isTrue);
+      expect(find.text('Stara 2'), findsNothing);
     });
 
     testWidgets('w oknie menu wiadomości działa', (tester) async {

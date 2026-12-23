@@ -6,6 +6,7 @@ import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/media/account_media.dart';
 import 'package:flutchat/src/media/image_preview.dart';
 import 'package:flutchat/src/room/content/file_download.dart';
+import 'package:flutchat/src/room/content/room_gallery.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_ui/rc_ui.dart';
@@ -256,33 +257,42 @@ class _ImageError extends StatelessWidget {
   }
 }
 
-/// Podgląd pełnoekranowy obrazów jednej wiadomości, od [index].
+/// Podgląd pełnoekranowy obrazów jednej wiadomości, od [index]; z [roomImages] strzałki
+/// chodzą po obrazach całego pokoju ([RoomGallery]).
 Future<void> showImageViewer(
   BuildContext context, {
   required List<GalleryImage> images,
   required int index,
   required AccountMedia media,
-}) => Navigator.of(context, rootNavigator: true).push(
-  PageRouteBuilder<void>(
-    pageBuilder: (context, _, _) =>
-        ImageViewer(images: images, initialIndex: index, media: media),
-    transitionDuration: Duration.zero,
-    reverseTransitionDuration: Duration.zero,
-  ),
-);
+  RoomImagesLoader? roomImages,
+}) async {
+  final gallery = RoomGallery(
+    images: images,
+    index: index,
+    load: roomImages,
+    toImage: (file) => galleryImageOfFile(media, file),
+  );
+  unawaited(gallery.start());
+  try {
+    await Navigator.of(context, rootNavigator: true).push(
+      PageRouteBuilder<void>(
+        pageBuilder: (context, _, _) =>
+            ImageViewer(gallery: gallery, media: media),
+        transitionDuration: Duration.zero,
+        reverseTransitionDuration: Duration.zero,
+      ),
+    );
+  } finally {
+    gallery.dispose();
+  }
+}
 
 /// Obraz na cały ekran: powiększanie gestem, kółkiem i klawiszami `+`, `-`, `0`, strzałki
-/// między obrazami wiadomości, Esc zamyka, pobranie oryginału.
+/// między obrazami galerii (wiadomości albo pokoju), Esc zamyka, pobranie oryginału.
 class ImageViewer extends StatefulWidget {
-  const ImageViewer({
-    required this.images,
-    required this.initialIndex,
-    required this.media,
-    super.key,
-  });
+  const ImageViewer({required this.gallery, required this.media, super.key});
 
-  final List<GalleryImage> images;
-  final int initialIndex;
+  final RoomGallery gallery;
   final AccountMedia media;
 
   @override
@@ -290,17 +300,31 @@ class ImageViewer extends StatefulWidget {
 }
 
 class _ImageViewerState extends State<ImageViewer> {
-  late int _index = widget.initialIndex.clamp(0, widget.images.length - 1);
   final _zoom = TransformationController();
   Size _viewport = Size.zero;
   FileDownload? _download;
+  GalleryImage? _shown;
 
-  GalleryImage get _image => widget.images[_index];
+  RoomGallery get _gallery => widget.gallery;
+
+  GalleryImage get _image => _gallery.current;
 
   @override
   void initState() {
     super.initState();
+    _shown = _image;
     _download = _downloadFor(_image);
+    _gallery.addListener(_onGallery);
+  }
+
+  /// Inny obraz (strzałka albo strona z serwera): powiększenie od nowa, nowe pobieranie.
+  void _onGallery() {
+    setState(() {
+      if (identical(_shown, _image)) return;
+      _shown = _image;
+      _zoom.value = Matrix4.identity();
+      _download = _downloadFor(_image);
+    });
   }
 
   FileDownload? _downloadFor(GalleryImage image) => switch (image.link) {
@@ -315,19 +339,12 @@ class _ImageViewerState extends State<ImageViewer> {
 
   @override
   void dispose() {
+    _gallery.removeListener(_onGallery);
     _zoom.dispose();
     super.dispose();
   }
 
-  void _go(int delta) {
-    final next = _index + delta;
-    if (next < 0 || next >= widget.images.length) return;
-    setState(() {
-      _index = next;
-      _zoom.value = Matrix4.identity();
-      _download = _downloadFor(_image);
-    });
-  }
+  void _go(int delta) => unawaited(_gallery.go(delta));
 
   /// Powiększenie wokół środka widoku.
   void _scale(double factor) {
@@ -349,7 +366,7 @@ class _ImageViewerState extends State<ImageViewer> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final count = widget.images.length;
+    final count = _gallery.count;
     final rtl = Directionality.of(context) == TextDirection.rtl;
     return CallbackShortcuts(
       bindings: {
@@ -389,7 +406,7 @@ class _ImageViewerState extends State<ImageViewer> {
                               Expanded(
                                 child: Text(
                                   count > 1
-                                      ? '${_image.title} · ${l10n.contentViewerPosition(_index + 1, count)}'
+                                      ? '${_image.title} · ${l10n.contentViewerPosition(_gallery.position, count)}'
                                       : _image.title,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -428,14 +445,14 @@ class _ImageViewerState extends State<ImageViewer> {
                                     maxScale: _maxZoom,
                                     child: SizedBox.expand(
                                       child: _ViewerImage(
-                                        key: ValueKey(_index),
+                                        key: ObjectKey(_image),
                                         image: _image,
                                       ),
                                     ),
                                   );
                                 },
                               ),
-                              if (count > 1) ...[
+                              if (count > 1 || _gallery.canGoBack) ...[
                                 Align(
                                   alignment: AlignmentDirectional.centerStart,
                                   child: Padding(
@@ -443,7 +460,7 @@ class _ImageViewerState extends State<ImageViewer> {
                                     child: RcIconButton(
                                       icon: _Icons.previous,
                                       semanticLabel: l10n.contentViewerPrevious,
-                                      onPressed: _index > 0
+                                      onPressed: _gallery.canGoBack
                                           ? () => _go(-1)
                                           : null,
                                     ),
@@ -456,7 +473,7 @@ class _ImageViewerState extends State<ImageViewer> {
                                     child: RcIconButton(
                                       icon: _Icons.next,
                                       semanticLabel: l10n.contentViewerNext,
-                                      onPressed: _index < count - 1
+                                      onPressed: _gallery.canGoForward
                                           ? () => _go(1)
                                           : null,
                                     ),

@@ -1,0 +1,278 @@
+import 'dart:async';
+
+import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/commands/command_texts.dart';
+import 'package:flutchat/src/room/content/content_body.dart';
+import 'package:flutchat/src/room/content/content_env.dart';
+import 'package:flutchat/src/uikit/uikit_cubit.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:rc_core/md.dart';
+import 'package:rc_core/rc_core.dart';
+import 'package:rc_ui/rc_ui.dart';
+
+/// Czy wiadomość ma bloki UiKit do pokazania.
+bool hasUiKitBlocks(Message message) => message.blocks?.isNotEmpty ?? false;
+
+/// Bloki UiKit wiadomości (UIK-01, UIK-02) z akcjami przez [UiKitCubit]: potwierdzenie przed
+/// akcją z `confirm`, elementy nieaktywne w trakcie akcji i komunikat po błędzie.
+///
+/// Cubit czyta bloki raz, więc zmiana wiadomości (np. aplikacja podmienia bloki) tworzy nowy.
+class MessageUiKitBlocks extends StatefulWidget {
+  const MessageUiKitBlocks({
+    required this.message,
+    required this.env,
+    super.key,
+  });
+
+  final Message message;
+  final ContentEnv env;
+
+  @override
+  State<MessageUiKitBlocks> createState() => _MessageUiKitBlocksState();
+}
+
+class _MessageUiKitBlocksState extends State<MessageUiKitBlocks> {
+  UiKitCubit? _cubit;
+
+  @override
+  void initState() {
+    super.initState();
+    _cubit = _create();
+  }
+
+  UiKitCubit? _create() {
+    final account = widget.env.account;
+    final api = account.uiKit;
+    if (api == null) return null;
+    return UiKitCubit(
+      message: widget.message,
+      api: api,
+      triggers: account.uiKitTriggers,
+    );
+  }
+
+  @override
+  void didUpdateWidget(MessageUiKitBlocks oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final before = oldWidget.message;
+    final now = widget.message;
+    if (before.id != now.id ||
+        before.updatedAt != now.updatedAt ||
+        oldWidget.env.account != widget.env.account) {
+      unawaited(_cubit?.close());
+      _cubit = _create();
+    }
+  }
+
+  @override
+  void dispose() {
+    unawaited(_cubit?.close());
+    super.dispose();
+  }
+
+  Future<void> _onAction(UiKitElement element, Object? value) async {
+    final cubit = _cubit;
+    if (cubit == null) return;
+    final confirm = element.confirm;
+    if (confirm != null && !await _confirmed(confirm)) return;
+    final outcome = await cubit.action(element, value: value);
+    if (!mounted) return;
+    final env = widget.env;
+    switch (outcome) {
+      case UiKitOpenUrl(:final url):
+        env.actions.onLink(url.toString(), null);
+      case UiKitCoreOutcome():
+        _notify(context.l10n.uiKitUnsupported);
+      case UiKitNothing() ||
+          UiKitSendMessage() ||
+          UiKitFillComposer() ||
+          UiKitQuoteMessage():
+        break;
+    }
+    // Opcja menu z adresem: adres otwiera klient, wybór i tak idzie do aplikacji.
+    if (element case UiKitOverflow(:final options)) {
+      final url = options.where((o) => o.value == value).firstOrNull?.url;
+      if (url != null) env.actions.onLink(url.toString(), null);
+    }
+  }
+
+  Future<bool> _confirmed(UiKitConfirmation confirm) async {
+    final ok = await showRcModal<bool>(
+      context: context,
+      builder: (context) => RcModal(
+        title: uiKitPlainText(context, confirm.title),
+        actions: [
+          RcButton(
+            variant: RcButtonVariant.secondary,
+            autofocus: true,
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(uiKitPlainText(context, confirm.deny)),
+          ),
+          RcButton(
+            variant: confirm.danger
+                ? RcButtonVariant.danger
+                : RcButtonVariant.primary,
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(uiKitPlainText(context, confirm.confirm)),
+          ),
+        ],
+        child: Text(uiKitPlainText(context, confirm.text)),
+      ),
+    );
+    return ok ?? false;
+  }
+
+  void _notify(String text) =>
+      ScaffoldMessenger.maybeOf(context)
+          ?.showSnackBar(SnackBar(content: Text(text)));
+
+  void _onError(UiKitState state) {
+    final texts = CommandTexts(context.l10n.localeName);
+    _notify(
+      texts.translate(switch (state.error) {
+        UiKitActionError.timeout => CommandTextKeys.uiKitTimeout,
+        _ => CommandTextKeys.somethingWentWrong,
+      }),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cubit = _cubit;
+    final blocks =
+        cubit?.state.blocks ?? parseUiKitBlocks(widget.message.blocks);
+    Widget view(bool busy) => RcUiKitBlocks(
+      // Nowa wersja wiadomości: wybory i pola od nowa z jej wartości początkowych.
+      key: ValueKey((widget.message.id, widget.message.updatedAt)),
+      blocks: blocks,
+      scope: uiKitScope(
+        context,
+        widget.env,
+        busy: busy || cubit == null,
+        onAction: (element, value) => unawaited(_onAction(element, value)),
+      ),
+    );
+    if (cubit == null) return view(true);
+    return BlocConsumer<UiKitCubit, UiKitState>(
+      bloc: cubit,
+      listenWhen: (previous, current) =>
+          current.errorSerial != previous.errorSerial && current.error != null,
+      listener: (context, state) => _onError(state),
+      buildWhen: (previous, current) => previous.busy != current.busy,
+      builder: (context, state) => view(state.busy),
+    );
+  }
+}
+
+/// Tekst UiKit jednowierszowy: na razie bez słowników aplikacji, więc sam [UiKitText.text]
+/// z podstawionymi argumentami `{{x}}`.
+String uiKitPlainText(BuildContext context, UiKitText text) {
+  if (text.i18nArgs.isEmpty) return text.text;
+  return text.text.replaceAllMapped(
+    RegExp(r'{{\s*(\w+)\s*}}'),
+    (match) => text.i18nArgs[match[1]] ?? match[0]!,
+  );
+}
+
+/// [RcUiKitScope] wiadomości z kontem [env]: `mrkdwn` przez parser z opcjami konta, obrazy
+/// przez pliki konta (dane logowania tylko dla serwera).
+RcUiKitScope uiKitScope(
+  BuildContext context,
+  ContentEnv env, {
+  required bool busy,
+  required void Function(UiKitElement element, Object? value) onAction,
+}) {
+  final l10n = context.l10n;
+  return RcUiKitScope(
+    labels: RcUiKitLabels(
+      selectPlaceholder: l10n.uiKitSelect,
+      datePlaceholder: l10n.uiKitDate,
+      more: l10n.messageTileMore,
+      videoConference: l10n.uiKitVideoConference,
+    ),
+    busy: busy,
+    plain: (text) => uiKitPlainText(context, text),
+    // Adresy przeszły `uiKitSafeUrl` (tylko http i https), więc obraz zawsze jest.
+    image: (url) => env.media.attachmentImage(url.toString())!,
+    onAction: onAction,
+    text: (context, text, style) => switch (text) {
+      UiKitMarkdown(:final verbatim) => DefaultTextStyle.merge(
+        style: style,
+        child: ContentBody(
+          blocks: verbatim
+              ? textBlocks(uiKitPlainText(context, text))
+              : markdownBlocks(
+                  uiKitPlainText(context, text),
+                  options: env.account.markdown.options,
+                ),
+          env: env,
+        ),
+      ),
+      UiKitPlainText() => Text(uiKitPlainText(context, text), style: style),
+    },
+  );
+}
+
+/// Stare przyciski załącznika (UIK-05) jak `ActionAttachment` web: adres otwiera
+/// przeglądarkę, wiadomość idzie od razu do pokoju z pominięciem komend slash (przycisk
+/// nieaktywny do końca wysyłki), odpowiedź trafia do pola pisania, cytat do cytatów.
+class AttachmentActionsView extends StatefulWidget {
+  const AttachmentActionsView({
+    required this.attachment,
+    required this.env,
+    super.key,
+  });
+
+  final Attachment attachment;
+  final ContentEnv env;
+
+  @override
+  State<AttachmentActionsView> createState() => _AttachmentActionsViewState();
+}
+
+class _AttachmentActionsViewState extends State<AttachmentActionsView> {
+  bool _busy = false;
+
+  Future<void> _press(AttachmentAction action) async {
+    final env = widget.env;
+    final message = env.message;
+    switch (attachmentActionOutcome(action)) {
+      case UiKitOpenUrl(:final url):
+        env.actions.onLink(url.toString(), null);
+      case UiKitSendMessage(:final text):
+        if (message == null) return;
+        setState(() => _busy = true);
+        try {
+          await env.account.data.messages.send(
+            message.rid,
+            text,
+            threadId: message.threadId,
+          );
+        } on RcException {
+          if (mounted) {
+            ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+              SnackBar(content: Text(context.l10n.composerSendFailed)),
+            );
+          }
+        } finally {
+          if (mounted) setState(() => _busy = false);
+        }
+      case UiKitFillComposer(:final text):
+        env.actions.onFillComposer?.call(text);
+      case UiKitQuoteMessage(:final messageId):
+        env.actions.onQuoteMessage?.call(messageId);
+      case UiKitNothing() || UiKitCoreOutcome():
+        break;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => RcAttachmentActions(
+    actions: parseAttachmentActions(widget.attachment.actions),
+    busy: _busy,
+    // Adresy przeszły `uiKitSafeUrl` (tylko http i https), więc obraz zawsze jest.
+    image: (url) => widget.env.media.attachmentImage(url.toString())!,
+    onPressed: (action) => unawaited(_press(action)),
+  );
+}

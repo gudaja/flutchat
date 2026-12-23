@@ -18,6 +18,7 @@ List<String> describe(List<TimelineItem> items) => [
       DaySeparator(:final day) => 'D $day',
       UnreadSeparator() => 'U',
       SystemMessageItem(:final message) => 'S:${message.id}',
+      EphemeralItem(:final message) => 'E:${message.id}',
       MessageItem(:final message, :final continuation) =>
         '${continuation ? '+' : ''}${message.id}',
     },
@@ -266,5 +267,47 @@ void main() {
       greaterThan(0),
     );
     expect(const CalendarDay(2026, 3, 4).asDateTime, DateTime(2026, 3, 4));
+  });
+
+  group('wiadomości efemeryczne', () {
+    List<String> merged(List<Message> oldestFirst, List<Message> ephemeral) =>
+        describe(
+          withEphemeral(
+            buildTimeline(oldestFirst.reversed.toList(), toLocal: utc),
+            ephemeral,
+          ),
+        );
+
+    test('według czasu między wiadomościami, nad separatorem swojego dnia', () {
+      const day = Duration(days: 1);
+      expect(
+        merged(
+          [message('a'), message('b', after: day)],
+          [message('e1', after: minute), message('e2', after: day + minute)],
+        ),
+        ['E:e2', 'b', 'D 2026-12-23', 'E:e1', 'a', 'D 2026-12-22'],
+      );
+    });
+
+    test('kolejne efemeryczne po kolei także pod nowszą wiadomością', () {
+      // Druga odpowiedź przyszła po pierwszej, a w pokoju jest już nowsza wiadomość.
+      expect(
+        merged(
+          [message('a'), message('b', after: minute * 3)],
+          [message('e1', after: minute), message('e2', after: minute * 2)],
+        ),
+        // Bez nagłówka „b” wyglądałaby na ciąg dalszy wiadomości rocket.cat.
+        ['b', 'E:e2', 'E:e1', 'a', 'D 2026-12-22'],
+      );
+    });
+
+    test('bez efemerycznych ta sama lista; klucz osobny od wiadomości', () {
+      final items = buildTimeline([message('a')], toLocal: utc);
+      expect(identical(withEphemeral(items, const []), items), isTrue);
+      expect(
+        EphemeralItem(message('a')).key,
+        isNot(MessageItem(message('a')).key),
+      );
+    });
   });
 }
