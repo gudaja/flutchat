@@ -411,6 +411,7 @@ class ExternalLoginCubit extends Cubit<ExternalLoginState> {
     final pending = _pending;
     _pending = null;
     if (state.step == ExternalLoginStep.done) return;
+    _closeWindow();
     _back(null);
     if (pending != null) {
       try {
@@ -526,12 +527,23 @@ class ExternalLoginCubit extends Cubit<ExternalLoginState> {
   /// Zamknięcie ekranu w trakcie wyboru nazwy też wylogowuje sesję bez nazwy.
   @override
   Future<void> close() async {
+    _closeWindow();
     final pending = _pending;
     _pending = null;
     _credential = null;
     ++_attempt;
     if (pending != null) _logoutQuietly(pending);
     return super.close();
+  }
+
+  /// Okno logowania zostawione po rezygnacji dałoby się dokończyć: serwer wydałby token,
+  /// którego nikt nie ma i nikt nie wyloguje.
+  void _closeWindow() {
+    if (state.step != ExternalLoginStep.browser) return;
+    unawaited(
+      Future.sync(_authenticator.cancel)
+          .then<void>((_) {}, onError: (Object _) {}),
+    );
   }
 
   /// Wylogowanie porzuconej sesji w tle; błąd nic nie zmienia (token i tak wygaśnie).

@@ -149,6 +149,32 @@ void main() {
     });
   });
 
+  group('okno logowania zamykane razem z próbą', () {
+    // Okno zostawione po „Przerwij” dało się dokończyć: serwer wydawał token, którego nikt
+    // nie miał (sprawdzone na żywo w WebKitGTK).
+    test('Przerwij', () async {
+      final c = cubit();
+      unawaited(c.start(github));
+      expect(browser.isOpen, isTrue);
+      await c.cancel();
+      expect(browser.cancels, 1);
+    });
+
+    test('zamknięcie ekranu (zmiana serwera)', () async {
+      final c = cubit();
+      unawaited(c.start(github));
+      await c.close();
+      expect(browser.cancels, 1);
+    });
+
+    test('bez otwartego okna nic nie zamyka', () async {
+      final c = cubit();
+      await c.cancel();
+      await c.close();
+      expect(browser.cancels, 0);
+    });
+  });
+
   test('przerwanie: późny wynik okna jest pomijany', () async {
     final c = cubit();
     final done = c.start(github);

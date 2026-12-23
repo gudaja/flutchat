@@ -367,6 +367,9 @@ class RedirectFollowingAuthenticator implements WebAuthenticator {
   bool get isSupported => true;
 
   @override
+  Future<void> cancel() async {}
+
+  @override
   Future<Uri> authenticate(Uri url, {required String callbackScheme}) async {
     final client = HttpClient();
     final cookies = <String, Map<String, String>>{};
