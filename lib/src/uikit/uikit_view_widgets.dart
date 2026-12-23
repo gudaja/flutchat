@@ -154,7 +154,6 @@ class UiKitModalView extends StatelessWidget {
         if (open == null) return const SizedBox.shrink();
         final view = open.view;
         final title = view.title;
-        final m = RcMetrics.of(context);
         return PopScope(
           canPop: false,
           onPopInvokedWithResult: (didPop, _) {
@@ -182,14 +181,12 @@ class UiKitModalView extends StatelessWidget {
                       : () => unawaited(views.submit(viewId)),
                 ),
             ],
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: m.spacing(16),
-              children: [
-                uiKitAppMark(context, account, view.appId),
-                UiKitViewBlocks(account: account, views: views, viewId: viewId),
-              ],
+            // Tytuł i znak aplikacji stoją w miejscu, przewija się treść (jak w web).
+            header: uiKitAppMark(context, account, view.appId),
+            child: UiKitViewBlocks(
+              account: account,
+              views: views,
+              viewId: viewId,
             ),
           ),
         );

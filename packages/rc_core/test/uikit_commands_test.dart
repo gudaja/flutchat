@@ -59,6 +59,114 @@ void main() {
       ]);
     });
 
+    test('time_picker, linear_scale i callout jak w ui-kit 3.0 (NAP-31)', () {
+      final blocks = parseUiKitBlocks([
+        {
+          'type': 'actions',
+          'appId': 'app-1',
+          'blockId': 'b1',
+          'elements': [
+            {
+              'type': 'time_picker',
+              'actionId': 'godzina',
+              'initialTime': '09:30',
+              'timezone': 'Europe/Warsaw',
+              'placeholder': {'type': 'plain_text', 'text': 'Kiedy?'},
+            },
+            {'type': 'timepicker', 'actionId': 'stara'},
+            {
+              'type': 'linear_scale',
+              'actionId': 'ocena',
+              'minValue': 1,
+              'maxValue': 5,
+              'initialValue': 3,
+              'preLabel': {'type': 'plain_text', 'text': 'źle'},
+              'postLabel': {'type': 'plain_text', 'text': 'dobrze'},
+            },
+            {'type': 'linear_scale', 'actionId': 'domyślna'},
+          ],
+        },
+        {
+          'type': 'callout',
+          'appId': 'app-1',
+          'blockId': 'c1',
+          'variant': 'warning',
+          'title': {'type': 'plain_text', 'text': 'Uwaga'},
+          'text': {'type': 'mrkdwn', 'text': '*Pilne*'},
+          'accessory': {
+            'type': 'button',
+            'actionId': 'ok',
+            'text': {'type': 'plain_text', 'text': 'OK'},
+          },
+        },
+        {
+          'type': 'callout',
+          'text': {'type': 'plain_text', 'text': 'bez wariantu'},
+        },
+        {'type': 'callout'},
+      ]);
+      final elements = (blocks[0] as UiKitActions).elements;
+      final time = elements[0] as UiKitTimePicker;
+      expect(
+        (time.initialTime, time.timezone, time.placeholder?.text, time.appId),
+        ('09:30', 'Europe/Warsaw', 'Kiedy?', 'app-1'),
+      );
+      expect(elements[1], isA<UiKitTimePicker>());
+      final scale = elements[2] as UiKitLinearScale;
+      expect(scale.values, [1, 2, 3, 4, 5]);
+      expect(
+        (scale.initialValue, scale.preLabel?.text, scale.postLabel?.text),
+        (3, 'źle', 'dobrze'),
+      );
+      expect((elements[3] as UiKitLinearScale).values, [
+        for (var i = 0; i <= 10; i++) i,
+      ]);
+      final callout = blocks[1] as UiKitCallout;
+      expect(callout.variant, UiKitCalloutVariant.warning);
+      expect(callout.title?.text, 'Uwaga');
+      expect(callout.text, isA<UiKitMarkdown>());
+      expect((callout.accessory! as UiKitButton).appId, 'app-1');
+      expect((blocks[2] as UiKitCallout).variant, UiKitCalloutVariant.neutral);
+      expect(blocks[3], isA<UiKitUnknownBlock>());
+    });
+
+    test('skala: najwyżej 100 przycisków i co najmniej jeden', () {
+      expect(
+        const UiKitLinearScale(maxValue: 1000).values,
+        hasLength(UiKitLinearScale.maxButtons),
+      );
+      expect(const UiKitLinearScale(minValue: 5, maxValue: 1).values, [5]);
+    });
+
+    test('conditional: bloki dla silnika rocket.chat, inne znikają', () {
+      Map<String, Object?> divider(String id) => {
+        'type': 'divider',
+        'blockId': id,
+      };
+      final blocks = parseUiKitBlocks([
+        divider('a'),
+        {
+          'type': 'conditional',
+          'when': {
+            'engine': ['rocket.chat'],
+          },
+          'render': [divider('rc'), divider('rc2')],
+        },
+        {
+          'type': 'conditional',
+          'when': {
+            'engine': ['livechat'],
+          },
+          'render': [divider('livechat')],
+        },
+        {
+          'type': 'conditional',
+          'render': [divider('zawsze')],
+        },
+      ]);
+      expect([for (final b in blocks) b.blockId], ['a', 'rc', 'rc2', 'zawsze']);
+    });
+
     test('section z mrkdwn, polami i przyciskiem; akcje dziedziczą appId', () {
       final blocks = parseUiKitBlocks([
         {

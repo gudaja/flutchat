@@ -98,6 +98,14 @@ void main() {
     expect(find.text('kontekst bloku'), findsOneWidget);
     expect(find.text('Głosuj'), findsOneWidget);
     expect(find.text('Wybierz opcję'), findsOneWidget);
+    // Bloki wiadomości mają szerokość bloku wiadomości jak w web (NAP-31).
+    final blocks = find.byType(RcUiKitBlocks);
+    expect(tester.widget<RcUiKitBlocks>(blocks).message, isTrue);
+    expect(
+      // Linia zajmuje całą szerokość bloków.
+      tester.getSize(find.byType(RcDivider)).width,
+      lessThanOrEqualTo(RcMetrics.of(tester.element(blocks)).linkPreviewWidth),
+    );
   });
 
   testWidgets('przycisk: akcja do aplikacji, w trakcie nieaktywny', (

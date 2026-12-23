@@ -134,6 +134,7 @@ class _MessageUiKitBlocksState extends State<MessageUiKitBlocks> {
       // Nowa wersja wiadomości: wybory i pola od nowa z jej wartości początkowych.
       key: ValueKey((widget.message.id, widget.message.updatedAt)),
       blocks: blocks,
+      message: true,
       scope: uiKitScope(
         context,
         widget.env,
@@ -221,6 +222,8 @@ RcUiKitScope uiKitScope(
       datePlaceholder: l10n.uiKitDate,
       more: l10n.messageTileMore,
       videoConference: l10n.uiKitVideoConference,
+      timePlaceholder: l10n.uiKitTime,
+      showMore: l10n.uiKitShowMore,
     ),
     busy: busy,
     plain: (text) => uiKitPlainText(context, text),

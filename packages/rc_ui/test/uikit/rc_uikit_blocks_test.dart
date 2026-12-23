@@ -1,3 +1,6 @@
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -20,6 +23,12 @@ void main() {
     double textScale = 1,
     RcInputProfile profile = RcInputProfile.desktop,
     Future<String?> Function(BuildContext, String?)? pickDate,
+    Future<String?> Function(BuildContext, String?)? pickTime,
+    ImageProvider Function(Uri url)? image,
+    Map<String, String> errors = const {},
+    bool message = false,
+    Locale? locale,
+    bool use24h = false,
   }) async {
     tester.view
       ..devicePixelRatio = 1
@@ -27,23 +36,36 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
+        locale: locale,
+        supportedLocales: const [Locale('en'), Locale('pl')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
         theme: buildThemeData(
           RcThemes.light(metrics: RcMetrics.forProfile(profile)),
         ),
-        home: MediaQuery.withClampedTextScaling(
-          minScaleFactor: textScale,
-          maxScaleFactor: textScale,
-          child: Scaffold(
-            body: SingleChildScrollView(
-              child: Builder(
-                builder: (context) => RcUiKitBlocks(
-                  blocks: blocks,
-                  scope: testScope(
-                    context,
-                    busy: busy,
-                    pickDate: pickDate,
-                    onAction: (element, value) =>
-                        actions.add('${element.actionId} $value'),
+        home: Builder(
+          builder: (context) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(alwaysUse24HourFormat: use24h),
+            child: MediaQuery.withClampedTextScaling(
+              minScaleFactor: textScale,
+              maxScaleFactor: textScale,
+              child: Scaffold(
+                body: SingleChildScrollView(
+                  child: Builder(
+                    builder: (context) => RcUiKitBlocks(
+                      blocks: blocks,
+                      message: message,
+                      scope: testScope(
+                        context,
+                        busy: busy,
+                        pickDate: pickDate,
+                        pickTime: pickTime,
+                        image: image,
+                        errors: errors,
+                        onAction: (element, value) =>
+                            actions.add('${element.actionId} $value'),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -301,4 +323,366 @@ void main() {
     final many = tester.getSize(find.byType(RcTextField).last).height;
     expect(many, greaterThan(one * 3));
   });
+
+  group('NAP-31', () {
+    List<UiKitBlock> actionsOf(List<Object?> elements) => blocks([
+      {'type': 'actions', 'blockId': 'b', 'elements': elements},
+    ]);
+
+    testWidgets('data w krótkim formacie języka, akcja dostaje rrrr-mm-dd', (
+      tester,
+    ) async {
+      final date = actionsOf([
+        {'type': 'datepicker', 'actionId': 'date', 'initialDate': '2026-12-24'},
+      ]);
+      await pump(tester, date, locale: const Locale('pl'));
+      expect(find.text('24.12.2026'), findsOneWidget);
+      expect(find.text('2026-12-24'), findsNothing);
+
+      await pump(
+        tester,
+        date,
+        locale: const Locale('en'),
+        pickDate: (context, initial) async {
+          expect(initial, '2026-12-24');
+          return '2027-01-02';
+        },
+      );
+      expect(find.text('12/24/2026'), findsOneWidget);
+      await tester.tap(find.text('12/24/2026'));
+      await tester.pump();
+      expect(find.text('1/2/2027'), findsOneWidget);
+      expect(actions, ['date 2027-01-02']);
+    });
+
+    testWidgets('time_picker: godzina w formacie języka, akcja dostaje HH:mm', (
+      tester,
+    ) async {
+      final time = actionsOf([
+        {'type': 'time_picker', 'actionId': 'when', 'initialTime': '14:30'},
+        {
+          'type': 'time_picker',
+          'actionId': 'zone',
+          'initialTime': '08:00',
+          'timezone': 'Europe/Warsaw',
+        },
+        {'type': 'time_picker', 'actionId': 'empty'},
+      ]);
+      await pump(
+        tester,
+        time,
+        locale: const Locale('en'),
+        pickTime: (context, initial) async {
+          expect(initial, '14:30');
+          return '09:05';
+        },
+      );
+      expect(find.text('2:30 PM'), findsOneWidget);
+      expect(find.text('8:00 AM Europe/Warsaw'), findsOneWidget);
+      expect(find.text('Wybierz godzinę'), findsOneWidget);
+      await tester.tap(find.text('2:30 PM'));
+      await tester.pump();
+      expect(find.text('9:05 AM'), findsOneWidget);
+      expect(actions, ['when 09:05']);
+
+      await tester.pumpWidget(const SizedBox());
+      await pump(tester, time, locale: const Locale('pl'), use24h: true);
+      expect(find.text('14:30'), findsOneWidget);
+    });
+
+    testWidgets('time_picker: domyślnie okno wyboru godziny', (tester) async {
+      await pump(
+        tester,
+        actionsOf([
+          {'type': 'time_picker', 'actionId': 'when', 'initialTime': '14:30'},
+        ]),
+        use24h: true,
+      );
+      await tester.tap(find.text('14:30'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TimePickerDialog), findsOneWidget);
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(actions, ['when 14:30']);
+    });
+
+    testWidgets('linear_scale: przyciski od min do max, wartość jako tekst', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pump(
+        tester,
+        actionsOf([
+          {
+            'type': 'linear_scale',
+            'actionId': 'scale',
+            'minValue': 1,
+            'maxValue': 5,
+            'initialValue': 2,
+            'preLabel': plain('Słabo'),
+            'postLabel': plain('Świetnie'),
+          },
+        ]),
+      );
+      expect(find.byType(RcButton), findsNWidgets(5));
+      expect(find.text('Słabo'), findsOneWidget);
+      expect(find.text('Świetnie'), findsOneWidget);
+      RcButton button(String text) => tester.widget<RcButton>(
+        find.ancestor(of: find.text(text), matching: find.byType(RcButton)),
+      );
+      expect(button('2').variant, RcButtonVariant.primary);
+      expect(button('3').variant, RcButtonVariant.secondary);
+      await tester.tap(find.text('3'));
+      await tester.pump();
+      expect(actions, ['scale 3']);
+      expect(actions.single.split(' ').last, isA<String>());
+      expect(button('3').variant, RcButtonVariant.primary);
+      expect(button('2').variant, RcButtonVariant.secondary);
+      expect(
+        tester.getSemantics(find.text('3')),
+        isSemantics(isSelected: true, hasSelectedState: true),
+      );
+      handle.dispose();
+    });
+
+    testWidgets('linear_scale: domyślnie 0–10 w jednym rzędzie bloku', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        actionsOf([
+          {'type': 'linear_scale', 'actionId': 'nps'},
+        ]),
+        message: true,
+      );
+      expect(find.byType(RcButton), findsNWidgets(11));
+      expect(
+        tester.getTopLeft(find.text('10')).dy,
+        tester.getTopLeft(find.text('0')).dy,
+      );
+    });
+
+    testWidgets('linear_scale: błąd pola zaznacza przyciski', (tester) async {
+      await pump(
+        tester,
+        blocks([
+          {
+            'type': 'input',
+            'label': plain('Ocena'),
+            'element': {
+              'type': 'linear_scale',
+              'actionId': 'scale',
+              'maxValue': 2,
+            },
+          },
+        ]),
+        errors: {'scale': 'Wybierz ocenę'},
+      );
+      expect(find.text('Wybierz ocenę'), findsOneWidget);
+      for (final b in tester.widgetList<RcButton>(find.byType(RcButton))) {
+        expect(b.variant, RcButtonVariant.danger);
+      }
+    });
+
+    testWidgets('callout: tytuł, tekst i przycisk z boku', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pump(
+        tester,
+        blocks([
+          {
+            'type': 'callout',
+            'variant': 'warning',
+            'title': plain('Uwaga'),
+            'text': plain('Sprawdź dane przed wysłaniem'),
+            'accessory': {
+              'type': 'button',
+              'actionId': 'fix',
+              'text': plain('Popraw'),
+            },
+          },
+          {'type': 'callout', 'text': plain('Zwykła informacja')},
+        ]),
+      );
+      expect(find.text('Sprawdź dane przed wysłaniem'), findsOneWidget);
+      expect(
+        tester.getSemantics(find.text('Uwaga')),
+        isSemantics(label: 'Uwaga', isHeader: true),
+      );
+      expect(find.byIcon(RcIcons.warning), findsOneWidget);
+      expect(find.byIcon(RcIcons.infoCircled), findsOneWidget);
+      await tester.tap(find.text('Popraw'));
+      expect(actions, ['fix null']);
+      handle.dispose();
+    });
+
+    testWidgets('conditional: bloki tylko dla rocket.chat', (tester) async {
+      await pump(
+        tester,
+        blocks([
+          {
+            'type': 'conditional',
+            'when': {
+              'engine': ['rocket.chat'],
+            },
+            'render': [
+              {'type': 'section', 'text': plain('Dla nas')},
+            ],
+          },
+          {
+            'type': 'conditional',
+            'when': {
+              'engine': ['livechat'],
+            },
+            'render': [
+              {'type': 'section', 'text': plain('Dla livechatu')},
+            ],
+          },
+        ]),
+      );
+      expect(find.text('Dla nas'), findsOneWidget);
+      expect(find.text('Dla livechatu'), findsNothing);
+    });
+
+    testWidgets('actions: ponad 5 elementów, reszta po „Pokaż więcej”', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        actionsOf([
+          for (var i = 1; i <= 7; i++)
+            {'type': 'button', 'actionId': 'b$i', 'text': plain('Przycisk $i')},
+        ]),
+      );
+      expect(find.text('Przycisk 5'), findsOneWidget);
+      expect(find.text('Przycisk 6'), findsNothing);
+      await tester.tap(find.text('Pokaż więcej'));
+      await tester.pump();
+      expect(find.text('Przycisk 6'), findsOneWidget);
+      expect(find.text('Przycisk 7'), findsOneWidget);
+      expect(find.text('Pokaż więcej'), findsNothing);
+      expect(actions, isEmpty);
+
+      await pump(
+        tester,
+        actionsOf([
+          for (var i = 1; i <= 5; i++)
+            {'type': 'button', 'actionId': 'b$i', 'text': plain('Przycisk $i')},
+        ]),
+      );
+      expect(find.text('Pokaż więcej'), findsNothing);
+    });
+
+    testWidgets('obraz: najwyżej 360 wysokości, w wiadomości szerokość bloku', (
+      tester,
+    ) async {
+      ImageProvider sized(Size size) => _SizedImage(size);
+      final image = blocks([
+        {
+          'type': 'image',
+          'imageUrl': 'https://example.com/a.png',
+          'altText': 'obraz',
+        },
+      ]);
+      Size shown() => tester.getSize(find.byType(Image));
+
+      await pump(tester, image, image: (_) => sized(const Size(200, 800)));
+      expect(shown(), const Size(90, 360));
+
+      await pump(
+        tester,
+        image,
+        message: true,
+        image: (_) => sized(const Size(1000, 100)),
+      );
+      final m = RcMetrics.of(tester.element(find.byType(Image)));
+      expect(shown().width, m.linkPreviewWidth);
+      expect(shown().height, closeTo(m.linkPreviewWidth / 10, 0.5));
+
+      await pump(tester, image, image: (_) => sized(const Size(100, 50)));
+      expect(shown(), const Size(100, 50));
+      // W oknie obraz stoi na środku, w wiadomości od początku.
+      expect(tester.getCenter(find.byType(Image)).dx, 300);
+      await pump(
+        tester,
+        image,
+        message: true,
+        image: (_) => sized(const Size(100, 50)),
+      );
+      expect(tester.getTopLeft(find.byType(Image)).dx, 0);
+    });
+
+    testWidgets('w wiadomości bloki mają najwyżej szerokość bloku', (
+      tester,
+    ) async {
+      await pump(tester, otherBlocks, message: true);
+      final m = RcMetrics.of(tester.element(find.byType(RcUiKitBlocks)));
+      expect(
+        tester.getSize(find.byType(TextField)).width,
+        lessThanOrEqualTo(m.linkPreviewWidth),
+      );
+      await pump(tester, otherBlocks);
+      expect(tester.getSize(find.byType(TextField)).width, greaterThan(400));
+    });
+
+    for (final profile in RcInputProfile.values) {
+      testWidgets(
+        '${profile.name}: nowe bloki przy 320 i 200% bez przepełnień',
+        (tester) async {
+          await pump(
+            tester,
+            blocks(nap31Json),
+            width: 320,
+            textScale: 2,
+            profile: profile,
+            message: true,
+          );
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+
+    testWidgets('klawiatura: Tab do skali i Enter wybiera', (tester) async {
+      await pump(
+        tester,
+        actionsOf([
+          {'type': 'linear_scale', 'actionId': 'scale', 'maxValue': 2},
+        ]),
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(actions, ['scale 1']);
+    });
+  });
+}
+
+/// Obraz o zadanym rozmiarze w pikselach (jednolity kolor).
+final class _SizedImage extends ImageProvider<_SizedImage> {
+  const _SizedImage(this.size);
+
+  final Size size;
+
+  @override
+  Future<_SizedImage> obtainKey(ImageConfiguration configuration) =>
+      SynchronousFuture(this);
+
+  @override
+  ImageStreamCompleter loadImage(_SizedImage key, ImageDecoderCallback decode) {
+    final recorder = ui.PictureRecorder();
+    Canvas(recorder).drawRect(Offset.zero & size, Paint());
+    final image = recorder.endRecording().toImageSync(
+      size.width.toInt(),
+      size.height.toInt(),
+    );
+    return OneFrameImageStreamCompleter(
+      SynchronousFuture(ImageInfo(image: image)),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) => other is _SizedImage && other.size == size;
+
+  @override
+  int get hashCode => size.hashCode;
 }

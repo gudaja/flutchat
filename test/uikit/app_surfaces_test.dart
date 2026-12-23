@@ -215,6 +215,40 @@ void main() {
       expect(h.field.hasFocus, isTrue);
     });
 
+    testWidgets('długa treść: tytuł i znak aplikacji stoją przy przewijaniu '
+        '(NAP-31)', (tester) async {
+      await pumpApp(tester);
+      h.reply(
+        'modal.open',
+        view: {
+          ..._modalView(),
+          'blocks': [
+            for (var i = 0; i < 40; i++)
+              {
+                'type': 'section',
+                'text': {'type': 'plain_text', 'text': 'Wiersz $i'},
+              },
+          ],
+        },
+      );
+      await tester.pumpAndSettle();
+      final title = tester.getTopLeft(find.text('Nowe zgłoszenie'));
+      final mark = tester.getTopLeft(find.text('Od aplikacji'));
+      await tester.scrollUntilVisible(
+        find.text('Wiersz 39'),
+        200,
+        scrollable: find
+            .descendant(
+              of: find.byType(RcModal),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      expect(tester.getTopLeft(find.text('Nowe zgłoszenie')), title);
+      expect(tester.getTopLeft(find.text('Od aplikacji')), mark);
+      expect(find.text('Wiersz 0').hitTestable(), findsNothing);
+    });
+
     testWidgets('wysłanie: wpisana wartość w stanie, błąd pola pod polem', (
       tester,
     ) async {

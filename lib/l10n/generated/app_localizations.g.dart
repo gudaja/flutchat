@@ -3215,6 +3215,18 @@ abstract class AppLocalizations {
   /// **'Wybierz datę'**
   String get uiKitDate;
 
+  /// No description provided for @uiKitTime.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wybierz godzinę'**
+  String get uiKitTime;
+
+  /// No description provided for @uiKitShowMore.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pokaż więcej'**
+  String get uiKitShowMore;
+
   /// No description provided for @uiKitVideoConference.
   ///
   /// In pl, this message translates to:

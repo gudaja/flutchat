@@ -1911,6 +1911,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get uiKitDate => 'Select a date';
 
   @override
+  String get uiKitTime => 'Select a time';
+
+  @override
+  String get uiKitShowMore => 'Show more';
+
+  @override
   String get uiKitVideoConference => 'Video call';
 
   @override

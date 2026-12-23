@@ -26,10 +26,15 @@ class RcModal extends StatelessWidget {
     this.showCloseButton = true,
     this.onClose,
     this.closeLabel,
+    this.header,
     super.key,
   });
 
   final String title;
+
+  /// Treść pod tytułem przypięta razem z nim (np. znak aplikacji). Z nią tytuł stoi w
+  /// miejscu, a przewija się tylko [child], jak nagłówek okna aplikacji w web.
+  final Widget? header;
 
   /// Treść (p2, `fontDefault`); przewija się, gdy nie mieści się w oknie.
   final Widget child;
@@ -73,6 +78,7 @@ class RcModal extends StatelessWidget {
 
     final content = _ModalContent(
       title: title,
+      header: header,
       fullScreen: fullScreen,
       footer: footer,
       close: showCloseButton
@@ -128,9 +134,11 @@ class _ModalContent extends StatefulWidget {
     required this.footer,
     required this.close,
     required this.child,
+    this.header,
   });
 
   final String title;
+  final Widget? header;
   final bool fullScreen;
   final Widget? footer;
   final Widget? close;
@@ -185,8 +193,20 @@ class _ModalContentState extends State<_ModalContent> {
         // Środek przycisku zamykania na wysokości środka pierwszej linii tytułu; jego
         // obszar trafienia na dotyku (48) wchodzi w margines okna.
         final line = scaler.scale(titleStyle.fontSize!) * titleStyle.height!;
+        final title = Padding(
+          padding: EdgeInsetsDirectional.only(end: closeSpace),
+          child: Semantics(
+            header: true,
+            child: Text(widget.title, style: titleStyle),
+          ),
+        );
+        final body = DefaultTextStyle(
+          style: t.p2.copyWith(color: c.fontDefault),
+          child: widget.child,
+        );
+        final header = widget.header;
         // Tylko przewijanie samego okna (`depth == 0`), nie list w treści.
-        final scroll = NotificationListener<ScrollMetricsNotification>(
+        Widget scroll = NotificationListener<ScrollMetricsNotification>(
           onNotification: (n) => n.depth == 0 && _onMetrics(n.metrics),
           child: NotificationListener<ScrollNotification>(
             onNotification: (n) => n.depth == 0 && _onMetrics(n.metrics),
@@ -199,30 +219,51 @@ class _ModalContentState extends State<_ModalContent> {
                     .copyWith(scrollbars: false),
                 child: SingleChildScrollView(
                   controller: _controller,
-                  padding: EdgeInsets.fromLTRB(pad.left, pad.top, pad.right, 0),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Padding(
-                        padding: EdgeInsetsDirectional.only(end: closeSpace),
-                        child: Semantics(
-                          header: true,
-                          child: Text(widget.title, style: titleStyle),
-                        ),
-                      ),
-                      SizedBox(height: m.modalHeaderGap),
-                      DefaultTextStyle(
-                        style: t.p2.copyWith(color: c.fontDefault),
-                        child: widget.child,
-                      ),
-                    ],
+                  padding: EdgeInsets.fromLTRB(
+                    pad.left,
+                    header == null ? pad.top : 0,
+                    pad.right,
+                    0,
                   ),
+                  child: header != null
+                      ? body
+                      : Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            title,
+                            SizedBox(height: m.modalHeaderGap),
+                            body,
+                          ],
+                        ),
                 ),
               ),
             ),
           ),
         );
+        if (header != null) {
+          scroll = Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  pad.left,
+                  pad.top,
+                  pad.right,
+                  m.modalHeaderGap,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: m.modalHeaderGap,
+                  children: [title, header],
+                ),
+              ),
+              Flexible(child: scroll),
+            ],
+          );
+        }
         final close = widget.close;
         if (close == null) return scroll;
         return Stack(

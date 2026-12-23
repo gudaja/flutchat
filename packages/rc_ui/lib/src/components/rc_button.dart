@@ -25,6 +25,7 @@ class RcButton extends StatefulWidget {
     this.focusNode,
     this.autofocus = false,
     this.expand = false,
+    this.compact = false,
     super.key,
   });
 
@@ -38,6 +39,10 @@ class RcButton extends StatefulWidget {
 
   /// Przycisk zajmuje całą dostępną szerokość (`ButtonGroup stretch`, np. stopka panelu).
   final bool expand;
+
+  /// Bez najmniejszej szerokości rozmiaru (fuselage `compact`), np. przyciski z liczbą
+  /// w skali; najwęższy jest kwadratem.
+  final bool compact;
 
   bool get enabled => onPressed != null;
 
@@ -132,7 +137,7 @@ class _RcButtonState extends State<RcButton> {
     final visual = Container(
       width: widget.expand ? double.infinity : null,
       height: height,
-      constraints: BoxConstraints(minWidth: minWidth),
+      constraints: BoxConstraints(minWidth: widget.compact ? height : minWidth),
       padding: EdgeInsets.symmetric(horizontal: padding),
       decoration: BoxDecoration(
         color: background,

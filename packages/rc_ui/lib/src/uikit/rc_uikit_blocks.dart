@@ -23,6 +23,8 @@ final class RcUiKitLabels {
     required this.datePlaceholder,
     required this.more,
     required this.videoConference,
+    required this.timePlaceholder,
+    required this.showMore,
   });
 
   /// Pusta lista wyboru bez własnego `placeholder`, np. „Wybierz”.
@@ -36,6 +38,13 @@ final class RcUiKitLabels {
 
   /// Nagłówek bloku `video_conf`, np. „Rozmowa wideo”.
   final String videoConference;
+
+  /// Godzina bez wartości, np. „Wybierz godzinę”.
+  final String timePlaceholder;
+
+  /// Przycisk bloku `actions` z ponad [RcUiKitBlocks.visibleActions] elementami, np.
+  /// „Pokaż więcej”.
+  final String showMore;
 }
 
 /// Wszystko, czego bloki potrzebują od aplikacji: teksty, obrazy i akcje.
@@ -49,6 +58,7 @@ final class RcUiKitScope {
     required this.onAction,
     this.busy = false,
     this.pickDate,
+    this.pickTime,
     this.valueOf,
     this.onChanged,
     this.onSubmit,
@@ -78,6 +88,10 @@ final class RcUiKitScope {
   final Future<String?> Function(BuildContext context, String? initial)?
   pickDate;
 
+  /// Wybór godziny (domyślnie okno Material); dostaje i zwraca `HH:mm` albo null.
+  final Future<String?> Function(BuildContext context, String? initial)?
+  pickTime;
+
   /// Bieżąca wartość elementu w formularzu okna albo panelu; null: wartość początkowa
   /// z bloku.
   final Object? Function(UiKitElement element)? valueOf;
@@ -98,23 +112,44 @@ final class RcUiKitScope {
   videoConference;
 }
 
-/// Bloki UiKit wiadomości jak `fuselage-ui-kit` w powierzchni wiadomości: `section`,
-/// `divider`, `context`, `actions`, `image`, `preview`, `input` i `video_conf`. Bloki
-/// nieznane są pomijane.
+/// Bloki UiKit jak `fuselage-ui-kit`: `section`, `divider`, `context`, `actions`, `image`,
+/// `preview`, `input`, `callout` i `video_conf`. Bloki nieznane są pomijane.
 class RcUiKitBlocks extends StatelessWidget {
-  const RcUiKitBlocks({required this.blocks, required this.scope, super.key});
+  const RcUiKitBlocks({
+    required this.blocks,
+    required this.scope,
+    this.message = false,
+    super.key,
+  });
+
+  /// Ile elementów bloku `actions` widać przed „Pokaż więcej” (web: 5).
+  static const visibleActions = 5;
 
   final List<UiKitBlock> blocks;
   final RcUiKitScope scope;
 
+  /// Bloki w wiadomości: najwyżej stała szerokość bloku wiadomości (web
+  /// `--rcx-message-block-width-fixed`, ta sama co podgląd linku) i obrazy od początku
+  /// wiersza. W oknie i panelu bloki zajmują całą szerokość, a obrazy stoją na środku.
+  final bool message;
+
   @override
   Widget build(BuildContext context) {
     final m = RcMetrics.of(context);
-    return Column(
+    final column = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: m.spacing(8),
       children: [for (final block in blocks) ?_block(context, block)],
+    );
+    if (!message) return column;
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      widthFactor: 1,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: m.linkPreviewWidth),
+        child: column,
+      ),
     );
   }
 
@@ -125,24 +160,145 @@ class RcUiKitBlocks extends StatelessWidget {
       elements: elements,
       scope: scope,
     ),
-    UiKitActions(:final elements) => Wrap(
-      spacing: RcMetrics.of(context).spacing(8),
-      runSpacing: RcMetrics.of(context).spacing(8),
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
+    UiKitActions(:final elements) => _Actions(
+      elements: [
         for (final element in elements)
-          if (RcUiKitElement.supports(element))
-            RcUiKitElement(element: element, scope: scope),
+          if (RcUiKitElement.supports(element)) element,
       ],
+      scope: scope,
     ),
-    UiKitImageBlock() => _ImageBlock(block: block, scope: scope),
+    UiKitImageBlock() => _ImageBlock(
+      block: block,
+      scope: scope,
+      start: message,
+    ),
     UiKitPreview() => _Preview(block: block, scope: scope),
     UiKitInput() => _Input(block: block, scope: scope),
+    UiKitCallout() => _Callout(block: block, scope: scope),
     UiKitVideoConference() =>
       scope.videoConference?.call(context, block) ??
           RcUiKitVideoConferenceCard(label: scope.labels.videoConference),
     UiKitUnknownBlock() => null,
   };
+}
+
+/// Blok `actions`: elementy w zawijanym wierszu. Przy ponad
+/// [RcUiKitBlocks.visibleActions] widać pierwsze z nich i „Pokaż więcej”, które odsłania
+/// resztę (jak `ActionsLayoutBlock` w fuselage-ui-kit).
+class _Actions extends StatefulWidget {
+  const _Actions({required this.elements, required this.scope});
+
+  final List<UiKitElement> elements;
+  final RcUiKitScope scope;
+
+  @override
+  State<_Actions> createState() => _ActionsState();
+}
+
+class _ActionsState extends State<_Actions> {
+  bool _all = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final m = RcMetrics.of(context);
+    final elements = widget.elements;
+    final folded = !_all && elements.length > RcUiKitBlocks.visibleActions;
+    return Wrap(
+      spacing: m.spacing(8),
+      runSpacing: m.spacing(8),
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        for (final element
+            in folded ? elements.take(RcUiKitBlocks.visibleActions) : elements)
+          RcUiKitElement(element: element, scope: widget.scope),
+        if (folded)
+          RcButton(
+            size: RcButtonSize.small,
+            variant: RcButtonVariant.secondary,
+            onPressed: () => setState(() => _all = true),
+            child: Text(widget.scope.labels.showMore),
+          ),
+      ],
+    );
+  }
+}
+
+/// Blok `callout` jak `Callout` z fuselage: ramka w kolorze rodzaju, ikona, tytuł, tekst
+/// i pod nimi przycisk albo menu.
+class _Callout extends StatelessWidget {
+  const _Callout({required this.block, required this.scope});
+
+  final UiKitCallout block;
+  final RcUiKitScope scope;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = RcColors.of(context);
+    final m = RcMetrics.of(context);
+    final t = RcTypography.of(context);
+    final (color, icon) = switch (block.variant) {
+      UiKitCalloutVariant.neutral => (c.fontSecondaryInfo, RcIcons.infoCircled),
+      UiKitCalloutVariant.info => (c.statusFontOnInfo, RcIcons.infoCircled),
+      UiKitCalloutVariant.success => (
+        c.statusFontOnSuccess,
+        RcIcons.circleCheck,
+      ),
+      UiKitCalloutVariant.warning => (c.statusFontOnWarning, RcIcons.warning),
+      UiKitCalloutVariant.danger => (c.statusFontOnDanger, RcIcons.ban),
+    };
+    final accessory = block.accessory;
+    return Container(
+      padding: EdgeInsets.all(m.spacing(12)),
+      decoration: BoxDecoration(
+        color: c.surfaceLight,
+        borderRadius: BorderRadius.circular(m.radiusMedium),
+        border: Border.all(color: color, width: m.borderDefault),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: m.spacing(12),
+        children: [
+          Icon(icon, size: m.iconSize, color: color),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: m.spacing(4),
+              children: [
+                if (block.title case final title?)
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      scope.plain(title),
+                      style: t.p2b.copyWith(color: c.fontDefault),
+                    ),
+                  ),
+                scope.text(
+                  context,
+                  block.text,
+                  t.p2.copyWith(color: c.fontDefault),
+                ),
+                // Pod treścią jak `rcx-callout__wrapper` (odstęp 12): na wąskim ekranie
+                // tekst nie ściska się obok przycisku.
+                if (accessory != null && RcUiKitElement.supports(accessory))
+                  Padding(
+                    padding: EdgeInsets.only(top: m.spacing(8)),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: RcUiKitElement(
+                        element: accessory,
+                        scope: scope,
+                        accessory: true,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _Section extends StatelessWidget {
@@ -277,11 +433,20 @@ class _Image extends StatelessWidget {
   }
 }
 
+/// Blok `image` jak w fuselage-ui-kit: własny rozmiar obrazu, ale najwyżej wysokość
+/// [RcMetrics.attachmentImageMaxHeight] (web 360) i szerokość bloku, z zachowaniem proporcji.
 class _ImageBlock extends StatelessWidget {
-  const _ImageBlock({required this.block, required this.scope});
+  const _ImageBlock({
+    required this.block,
+    required this.scope,
+    required this.start,
+  });
 
   final UiKitImageBlock block;
   final RcUiKitScope scope;
+
+  /// Obraz od początku wiersza (wiadomość), a nie na środku (okno, panel).
+  final bool start;
 
   @override
   Widget build(BuildContext context) {
@@ -290,21 +455,31 @@ class _ImageBlock extends StatelessWidget {
     final t = RcTypography.of(context);
     return Column(
       mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: start
+          ? CrossAxisAlignment.start
+          : CrossAxisAlignment.center,
       spacing: m.spacing(4),
       children: [
         if (block.title case final title?)
           scope.text(context, title, t.c1.copyWith(color: c.fontHint)),
         ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: m.attachmentImageMaxWidth,
-            maxHeight: m.attachmentImageMaxHeight,
-          ),
+          constraints: BoxConstraints(maxHeight: m.attachmentImageMaxHeight),
           child: Semantics(
             image: true,
             label: block.altText,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(m.radiusMedium),
+            child: Container(
+              foregroundDecoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(m.radiusLarge),
+                border: Border.all(
+                  color: c.strokeExtraLight,
+                  width: m.borderDefault,
+                ),
+              ),
+              decoration: BoxDecoration(
+                color: c.surfaceTint,
+                borderRadius: BorderRadius.circular(m.radiusLarge),
+              ),
+              clipBehavior: Clip.antiAlias,
               child: Image(
                 image: scope.image(block.imageUrl),
                 fit: BoxFit.contain,
@@ -479,8 +654,8 @@ class RcUiKitVideoConferenceCard extends StatelessWidget {
   }
 }
 
-/// Element interaktywny bloku: przycisk, lista wyboru, menu `overflow`, data, pole tekstu,
-/// przełączniki albo obrazek.
+/// Element interaktywny bloku: przycisk, lista wyboru, menu `overflow`, data, godzina,
+/// skala, pole tekstu, przełączniki albo obrazek.
 class RcUiKitElement extends StatelessWidget {
   const RcUiKitElement({
     required this.element,
@@ -509,6 +684,8 @@ class RcUiKitElement extends StatelessWidget {
     UiKitSelect() ||
     UiKitOverflow() ||
     UiKitDatePicker() ||
+    UiKitTimePicker() ||
+    UiKitLinearScale() ||
     UiKitTextInput() ||
     UiKitToggle() ||
     UiKitImageElement() => true,
@@ -569,6 +746,18 @@ class RcUiKitElement extends StatelessWidget {
       final UiKitDatePicker picker => _DatePicker(
         key: key,
         picker: picker,
+        scope: scope,
+        onChanged: act,
+      ),
+      final UiKitTimePicker picker => _TimePicker(
+        key: key,
+        picker: picker,
+        scope: scope,
+        onChanged: act,
+      ),
+      final UiKitLinearScale scale => _LinearScale(
+        key: key,
+        scale: scale,
         scope: scope,
         onChanged: act,
       ),
@@ -650,8 +839,11 @@ class _SelectField extends StatelessWidget {
       semanticLabel: semanticLabel,
       expandHitArea: false,
       builder: (context, state) => Container(
-        height: m.inputHeightSmall,
-        constraints: BoxConstraints(minWidth: m.menuMinWidth),
+        // Najmniejsza, a nie stała wysokość: przy dużym tekście wartość się nie ucina.
+        constraints: BoxConstraints(
+          minWidth: m.menuMinWidth,
+          minHeight: m.inputHeightSmall,
+        ),
         padding: EdgeInsets.symmetric(horizontal: m.inputPaddingHSmall),
         decoration: BoxDecoration(
           color: enabled ? c.surfaceLight : c.surfaceDisabled,
@@ -830,12 +1022,191 @@ class _DatePickerState extends State<_DatePicker> {
       final text? => scope.plain(text),
       null => scope.labels.datePlaceholder,
     };
+    final value = _value;
+    final shown = value == null ? null : uiKitDateText(context, value);
     return _SelectField(
-      text: _value ?? placeholder,
-      placeholder: _value == null,
+      text: shown ?? placeholder,
+      placeholder: shown == null,
       icon: RcIcons.calendar,
-      semanticLabel: [placeholder, ?_value].join(': '),
+      semanticLabel: [placeholder, ?shown].join(': '),
       onTap: scope.busy ? null : () => unawaited(_pick()),
+    );
+  }
+}
+
+/// Data `rrrr-mm-dd` w krótkim formacie języka (jak pole daty przeglądarki w web, np.
+/// `24.12.2026`); wartość, której nie da się odczytać, zostaje bez zmian.
+String uiKitDateText(BuildContext context, String value) {
+  final date = RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value)
+      ? DateTime.tryParse(value)
+      : null;
+  if (date == null) return value;
+  return MaterialLocalizations.of(context).formatCompactDate(date);
+}
+
+/// Godzina `HH:mm` w formacie języka i urządzenia (12 albo 24 h, jak pole godziny
+/// przeglądarki); wartość, której nie da się odczytać, zostaje bez zmian.
+String uiKitTimeText(BuildContext context, String value) {
+  final time = _parseTime(value);
+  if (time == null) return value;
+  return MaterialLocalizations.of(context).formatTimeOfDay(
+    time,
+    alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+  );
+}
+
+TimeOfDay? _parseTime(String? value) {
+  final match = RegExp(r'^(\d{1,2}):(\d{2})').firstMatch(value ?? '');
+  if (match == null) return null;
+  final hour = int.parse(match[1]!);
+  final minute = int.parse(match[2]!);
+  if (hour > 23 || minute > 59) return null;
+  return TimeOfDay(hour: hour, minute: minute);
+}
+
+/// Godzina w formacie UiKit (`HH:mm`).
+String uiKitTime(TimeOfDay time) =>
+    '${time.hour.toString().padLeft(2, '0')}:'
+    '${time.minute.toString().padLeft(2, '0')}';
+
+Future<String?> _materialTime(BuildContext context, String? initial) async {
+  final time = await showTimePicker(
+    context: context,
+    initialTime: _parseTime(initial) ?? TimeOfDay.now(),
+  );
+  return time == null ? null : uiKitTime(time);
+}
+
+/// `time_picker`: pole jak lista wyboru z godziną; strefa [UiKitTimePicker.timezone] stoi
+/// za godziną (web: krótka nazwa strefy w polu).
+class _TimePicker extends StatefulWidget {
+  const _TimePicker({
+    required this.picker,
+    required this.scope,
+    required this.onChanged,
+    super.key,
+  });
+
+  final UiKitTimePicker picker;
+  final RcUiKitScope scope;
+  final ValueChanged<Object?> onChanged;
+
+  @override
+  State<_TimePicker> createState() => _TimePickerState();
+}
+
+class _TimePickerState extends State<_TimePicker> {
+  late String? _value = switch (widget.scope.valueOf?.call(widget.picker)) {
+    final String value => value,
+    _ => widget.picker.initialTime,
+  };
+
+  Future<void> _pick() async {
+    final pick = widget.scope.pickTime ?? _materialTime;
+    final value = await pick(context, _value);
+    if (value == null || !mounted) return;
+    setState(() => _value = value);
+    widget.onChanged(value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scope = widget.scope;
+    final placeholder = switch (widget.picker.placeholder) {
+      final text? => scope.plain(text),
+      null => scope.labels.timePlaceholder,
+    };
+    final value = _value;
+    final time = value == null ? null : uiKitTimeText(context, value);
+    final zone = widget.picker.timezone;
+    // Strefa po godzinie: w wąskim polu ucina się strefa, a nie godzina.
+    final shown = time == null || zone == null ? time : '$time $zone';
+    return _SelectField(
+      text: shown ?? placeholder,
+      placeholder: shown == null,
+      icon: RcIcons.clock,
+      semanticLabel: [placeholder, ?shown].join(': '),
+      onTap: scope.busy ? null : () => unawaited(_pick()),
+    );
+  }
+}
+
+/// `linear_scale`: rząd małych przycisków z liczbami i opisy po bokach. Wybrany jest
+/// główny, przy błędzie pola wszystkie są czerwone, a akcja dostaje liczbę jako tekst
+/// (jak `LinearScaleElement` w fuselage-ui-kit).
+class _LinearScale extends StatefulWidget {
+  const _LinearScale({
+    required this.scale,
+    required this.scope,
+    required this.onChanged,
+    super.key,
+  });
+
+  final UiKitLinearScale scale;
+  final RcUiKitScope scope;
+  final ValueChanged<Object?> onChanged;
+
+  @override
+  State<_LinearScale> createState() => _LinearScaleState();
+}
+
+class _LinearScaleState extends State<_LinearScale> {
+  late String? _value = switch (widget.scope.valueOf?.call(widget.scale)) {
+    final String value => value,
+    final int value => '$value',
+    _ => widget.scale.initialValue?.toString(),
+  };
+
+  void _set(String value) {
+    setState(() => _value = value);
+    widget.onChanged(value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = RcColors.of(context);
+    final m = RcMetrics.of(context);
+    final t = RcTypography.of(context);
+    final scope = widget.scope;
+    final scale = widget.scale;
+    final error = scope.errors.containsKey(scale.actionId);
+    final label = t.c2.copyWith(color: c.fontDefault);
+    // Opisy nad i pod rzędem, a nie obok: na wąskim ekranie przyciski mają całą
+    // szerokość i zawijają się zamiast wychodzić poza wiadomość.
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: m.spacing(4),
+      children: [
+        if (scale.preLabel case final pre?) scope.text(context, pre, label),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: m.spacing(4),
+          runSpacing: m.spacing(4),
+          children: [
+            for (final number in scale.values)
+              Semantics(
+                selected: _value == '$number',
+                child: RcButton(
+                  size: RcButtonSize.small,
+                  compact: true,
+                  variant: error
+                      ? RcButtonVariant.danger
+                      : _value == '$number'
+                      ? RcButtonVariant.primary
+                      : RcButtonVariant.secondary,
+                  onPressed: scope.busy ? null : () => _set('$number'),
+                  child: Text('$number'),
+                ),
+              ),
+          ],
+        ),
+        if (scale.postLabel case final post?)
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: scope.text(context, post, label),
+          ),
+      ],
     );
   }
 }

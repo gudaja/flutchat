@@ -646,6 +646,8 @@
 
   "uiKitSelect": "Select",
   "uiKitDate": "Select a date",
+  "uiKitTime": "Select a time",
+  "uiKitShowMore": "Show more",
   "uiKitVideoConference": "Video call",
   "uiKitUnsupported": "This action isn't supported yet.",
   "uiKitFromApp": "From an app",

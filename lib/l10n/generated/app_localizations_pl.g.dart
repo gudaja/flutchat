@@ -1932,6 +1932,12 @@ class AppLocalizationsPl extends AppLocalizations {
   String get uiKitDate => 'Wybierz datę';
 
   @override
+  String get uiKitTime => 'Wybierz godzinę';
+
+  @override
+  String get uiKitShowMore => 'Pokaż więcej';
+
+  @override
   String get uiKitVideoConference => 'Rozmowa wideo';
 
   @override

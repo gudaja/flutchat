@@ -116,6 +116,8 @@ final class UiKitViewsState {
 Object? uiKitInitialValue(UiKitElement element) => switch (element) {
   UiKitTextInput(:final initialValue) => initialValue,
   UiKitDatePicker(:final initialDate) => initialDate,
+  UiKitTimePicker(:final initialTime) => initialTime,
+  UiKitLinearScale(:final initialValue) => initialValue,
   UiKitSelect(:final multiple, :final initialValues) =>
     multiple
         ? (initialValues.isEmpty ? null : initialValues)

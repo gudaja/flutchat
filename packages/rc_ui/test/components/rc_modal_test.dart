@@ -17,6 +17,7 @@ class _Screen extends StatelessWidget {
     this.dismissible = true,
     this.body,
     this.title = 'Utwórz kanał',
+    this.header,
   });
 
   final List<String?> results;
@@ -24,6 +25,7 @@ class _Screen extends StatelessWidget {
   final bool dismissible;
   final Widget? body;
   final String title;
+  final Widget? header;
 
   @override
   Widget build(BuildContext context) => Center(
@@ -35,6 +37,7 @@ class _Screen extends StatelessWidget {
           dismissible: dismissible,
           builder: (context) => RcModal(
             title: title,
+            header: header,
             closeLabel: 'Zamknij',
             actions: [
               RcButton(
@@ -242,6 +245,51 @@ void main() {
       await tester.scrollUntilVisible(find.text('Wiersz 39'), 100);
       expect(find.text('Wiersz 39').hitTestable(), findsOneWidget);
     });
+
+    testWidgets(
+      'nagłówek przypięty: tytuł i nagłówek stoją, treść się przewija',
+      (tester) async {
+        final long = Column(
+          children: [for (var i = 0; i < 40; i++) Text('Wiersz $i')],
+        );
+        await _pump(
+          tester,
+          _Screen(
+            results: _results(),
+            header: const Text('Od aplikacji'),
+            body: long,
+          ),
+          size: const Size(800, 500),
+        );
+        await _open(tester);
+        expect(tester.takeException(), isNull);
+        final title = tester.getTopLeft(find.text('Utwórz kanał'));
+        final header = tester.getTopLeft(find.text('Od aplikacji'));
+        expect(header.dy, greaterThan(title.dy));
+        await tester.scrollUntilVisible(find.text('Wiersz 39'), 100);
+        expect(find.text('Wiersz 39').hitTestable(), findsOneWidget);
+        expect(tester.getTopLeft(find.text('Utwórz kanał')), title);
+        expect(tester.getTopLeft(find.text('Od aplikacji')), header);
+        expect(find.text('Od aplikacji').hitTestable(), findsOneWidget);
+        expect(find.bySemanticsLabel('Zamknij').hitTestable(), findsOneWidget);
+
+        // Bez nagłówka tytuł przewija się z treścią (duży tekst na wąskim ekranie).
+        Navigator.of(tester.element(find.text('Wiersz 0'))).pop();
+        await tester.pumpAndSettle();
+        await _pump(
+          tester,
+          _Screen(results: _results(), body: long),
+          size: const Size(800, 500),
+        );
+        await _open(tester);
+        final before = tester.getTopLeft(find.text('Utwórz kanał'));
+        await tester.scrollUntilVisible(find.text('Wiersz 39'), 100);
+        expect(
+          tester.getTopLeft(find.text('Utwórz kanał')).dy,
+          lessThan(before.dy),
+        );
+      },
+    );
 
     // NAP-05: 320 px i tekst 200% (golden okna zgody linku z przeglądu f11).
     testWidgets('tekst 200% na 320 px: tytuł nie łamie się w środku słowa', (

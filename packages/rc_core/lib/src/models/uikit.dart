@@ -2,8 +2,9 @@ import 'package:freezed_annotation/freezed_annotation.dart' show immutable;
 import 'package:rc_core/src/json.dart';
 
 // Model UiKit z `@rocket.chat/ui-kit` (Rocket.Chat 9.1.2) w zakresie wiadomości: bloki
-// `section`, `divider`, `context`, `actions`, `image`, `input`, `preview`, `video_conf` oraz
-// elementy przycisków, list wyboru, menu, daty, pól tekstowych i przełączników. Inne typy nie
+// `section`, `divider`, `context`, `actions`, `image`, `input`, `preview`, `video_conf`,
+// `callout` (i `conditional`, rozwijany przy odczycie) oraz elementy przycisków, list wyboru,
+// menu, daty, godziny, skali, pól tekstowych i przełączników. Inne typy nie
 // psują odczytu: zostają jako [UiKitUnknownBlock] i [UiKitUnknownElement] z surowym JSON-em.
 // Adresy (przyciski, obrazy, podglądy) przechodzą tylko jako http i https.
 
@@ -420,6 +421,94 @@ final class UiKitDatePicker extends UiKitElement {
       Object.hash(placeholder, initialDate, appId, blockId, actionId);
 }
 
+/// `time_picker` (`timepicker`): godzina `HH:mm`, opcjonalnie w strefie [timezone] (IANA).
+final class UiKitTimePicker extends UiKitElement {
+  const UiKitTimePicker({
+    this.placeholder,
+    this.initialTime,
+    this.timezone,
+    super.appId,
+    super.blockId,
+    super.actionId,
+    super.confirm,
+    super.dispatchActionConfig,
+  });
+
+  final UiKitText? placeholder;
+  final String? initialTime;
+  final String? timezone;
+
+  @override
+  bool operator ==(Object other) =>
+      other is UiKitTimePicker &&
+      other.placeholder == placeholder &&
+      other.initialTime == initialTime &&
+      other.timezone == timezone &&
+      other.appId == appId &&
+      other.blockId == blockId &&
+      other.actionId == actionId;
+
+  @override
+  int get hashCode =>
+      Object.hash(placeholder, initialTime, timezone, appId, blockId, actionId);
+}
+
+/// `linear_scale`: przyciski z liczbami od [minValue] do [maxValue] (najwyżej
+/// [maxButtons], jak w web) z opisami po bokach.
+final class UiKitLinearScale extends UiKitElement {
+  const UiKitLinearScale({
+    this.minValue = 0,
+    this.maxValue = 10,
+    this.initialValue,
+    this.preLabel,
+    this.postLabel,
+    super.appId,
+    super.blockId,
+    super.actionId,
+    super.confirm,
+    super.dispatchActionConfig,
+  });
+
+  /// Najwięcej przycisków skali (`MAX_ITEMS` w fuselage-ui-kit).
+  static const maxButtons = 100;
+
+  final int minValue;
+  final int maxValue;
+  final int? initialValue;
+  final UiKitText? preLabel;
+  final UiKitText? postLabel;
+
+  /// Wartości przycisków: od [minValue], co najmniej jedna, najwyżej [maxButtons].
+  List<int> get values => [
+    for (var i = 0; i < (maxValue - minValue + 1).clamp(1, maxButtons); i++)
+      minValue + i,
+  ];
+
+  @override
+  bool operator ==(Object other) =>
+      other is UiKitLinearScale &&
+      other.minValue == minValue &&
+      other.maxValue == maxValue &&
+      other.initialValue == initialValue &&
+      other.preLabel == preLabel &&
+      other.postLabel == postLabel &&
+      other.appId == appId &&
+      other.blockId == blockId &&
+      other.actionId == actionId;
+
+  @override
+  int get hashCode => Object.hash(
+    minValue,
+    maxValue,
+    initialValue,
+    preLabel,
+    postLabel,
+    appId,
+    blockId,
+    actionId,
+  );
+}
+
 enum UiKitTextInputKind { plain, number, email, url }
 
 /// Pola tekstowe: `plain_text_input`, `number_input`, `email_text_input`, `url_text_input`.
@@ -763,6 +852,43 @@ final class UiKitVideoConference extends UiKitBlock {
   int get hashCode => Object.hash(callId, blockId, appId);
 }
 
+enum UiKitCalloutVariant { neutral, info, danger, warning, success }
+
+/// `callout`: wyróżniona ramka z tytułem, tekstem i przyciskiem albo menu z boku.
+final class UiKitCallout extends UiKitBlock {
+  const UiKitCallout({
+    required this.text,
+    this.title,
+    this.variant = UiKitCalloutVariant.neutral,
+    this.accessory,
+    super.blockId,
+    super.appId,
+  });
+
+  final UiKitText? title;
+  final UiKitText text;
+  final UiKitCalloutVariant variant;
+
+  /// Przycisk albo menu `overflow`.
+  final UiKitElement? accessory;
+
+  @override
+  bool operator ==(Object other) =>
+      other is UiKitCallout &&
+      other.title == title &&
+      other.text == text &&
+      other.variant == variant &&
+      other.accessory == accessory &&
+      other.blockId == blockId &&
+      other.appId == appId;
+
+  @override
+  int get hashCode => Object.hash(title, text, variant, accessory, blockId);
+}
+
+/// Silnik, w którego imieniu klient rozwija bloki `conditional` (`engine` w web).
+const uiKitEngine = 'rocket.chat';
+
 /// Blok nieobsługiwanego typu albo uszkodzony.
 final class UiKitUnknownBlock extends UiKitBlock {
   const UiKitUnknownBlock(this.type, this.json, {super.blockId, super.appId});
@@ -775,12 +901,26 @@ final class UiKitUnknownBlock extends UiKitBlock {
 }
 
 /// Bloki z `Message.blocks` (albo widoku). Wartości, które nie są obiektami, są pomijane.
+///
+/// Blok `conditional` zamienia się w swoje bloki `render`, gdy jego `when.engine` nie ma
+/// albo zawiera [uiKitEngine], a inaczej znika (`resolveConditionalBlocks` z ui-kit, z
+/// `engine: 'rocket.chat'` jak klient web).
 List<UiKitBlock> parseUiKitBlocks(Object? json) {
   if (json is! List<Object?>) return const [];
   return List.unmodifiable([
     for (final item in json)
-      if (item is Json) UiKitBlock.fromJson(item),
+      if (item is Json) ..._resolved(item),
   ]);
+}
+
+List<UiKitBlock> _resolved(Json block) {
+  if (block['type'] != 'conditional') return [UiKitBlock.fromJson(block)];
+  final when = block['when'];
+  final engines = when is Json ? when['engine'] : null;
+  if (engines is List<Object?> && !engines.contains(uiKitEngine)) {
+    return const [];
+  }
+  return parseUiKitBlocks(block['render']);
 }
 
 // --- Interakcje -------------------------------------------------------------------------
@@ -1101,6 +1241,30 @@ UiKitElement _element(Json json, String? parentAppId, String? parentBlockId) {
         confirm: confirm,
         dispatchActionConfig: dispatch,
       );
+    case 'time_picker' || 'timepicker':
+      return UiKitTimePicker(
+        placeholder: placeholder,
+        initialTime: _string(json['initialTime']),
+        timezone: _string(json['timezone']),
+        appId: appId,
+        blockId: blockId,
+        actionId: actionId,
+        confirm: confirm,
+        dispatchActionConfig: dispatch,
+      );
+    case 'linear_scale':
+      return UiKitLinearScale(
+        minValue: _int(json['minValue']) ?? 0,
+        maxValue: _int(json['maxValue']) ?? 10,
+        initialValue: _int(json['initialValue']),
+        preLabel: UiKitText.fromJson(json['preLabel']),
+        postLabel: UiKitText.fromJson(json['postLabel']),
+        appId: appId,
+        blockId: blockId,
+        actionId: actionId,
+        confirm: confirm,
+        dispatchActionConfig: dispatch,
+      );
     case 'datepicker':
       return UiKitDatePicker(
         placeholder: placeholder,
@@ -1261,6 +1425,23 @@ UiKitBlock _block(Json json) {
         image: _previewImage(json['preview']),
         externalUrl: uiKitSafeUrl(json['externalUrl']),
         footer: parsedFooter is UiKitContext ? parsedFooter : null,
+        blockId: blockId,
+        appId: appId,
+      );
+    case 'callout':
+      final text = UiKitText.fromJson(json['text']);
+      if (text == null) break;
+      final accessory = json['accessory'];
+      return UiKitCallout(
+        title: UiKitText.fromJson(json['title']),
+        text: text,
+        variant: UiKitCalloutVariant.values.firstWhere(
+          (v) => v.name == json['variant'],
+          orElse: () => UiKitCalloutVariant.neutral,
+        ),
+        accessory: accessory is Json
+            ? UiKitElement.fromJson(accessory, appId: appId, blockId: blockId)
+            : null,
         blockId: blockId,
         appId: appId,
       );
