@@ -115,7 +115,11 @@ class DeviceFilesSection extends StatelessWidget {
                     change(files.copyWith(maxFileBytes: () => setting(bytes))),
         ),
         SizedBox(height: m.spacing(16)),
-        Semantics(liveRegion: true, child: Text(status, style: body)),
+        Semantics(
+          container: true,
+          liveRegion: true,
+          child: Text(status, style: body),
+        ),
         SizedBox(height: m.spacing(16)),
         Align(
           alignment: AlignmentDirectional.centerStart,

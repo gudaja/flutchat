@@ -71,6 +71,7 @@ class ArchiveTransferSection extends StatelessWidget {
         if (status != null) ...[
           SizedBox(height: m.spacing(16)),
           Semantics(
+            container: true,
             liveRegion: true,
             child: Text(
               status,
