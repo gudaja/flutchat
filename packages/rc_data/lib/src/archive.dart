@@ -11,7 +11,7 @@ import 'package:rc_data/src/sync_engine.dart';
 
 /// Lokalne archiwum konta (ARC-01) i pobieranie historii w tle (ARC-02).
 ///
-/// Ustawienie i zlecenia pobierania są w `server_cache` (`kind` = `archive`), więc znikają
+/// Ustawienie i zlecenia pobierania są w `server_cache` ([ArchiveKeys]), więc znikają
 /// razem z danymi konta przy wylogowaniu. Pobieranie idzie po jednym żądaniu, z przerwą
 /// [SyncConfig.archiveRequestDelay], czeka na połączenie i zwalnia po odmowie z powodu
 /// limitu żądań. Zaczyna od dolnej granicy osi pokoju (oś i jej znaczniki zostają bez
@@ -38,13 +38,9 @@ class SyncedMessageArchive implements MessageArchive {
   final ServerSettings Function() _settings;
   final ErrorReporter _onError;
 
-  static const _kind = 'archive';
-  static const _enabledId = 'enabled';
-  static const _jobPrefix = 'job:';
-
-  bool _enabled = false;
+  /// Zlecenia pobierania prowadzone przez to połączenie z bazą. Ustawienie i zlecenia są
+  /// w bazie ([ArchiveKeys]), więc ich zmiany z innej karty przeglądarki działają od razu.
   final _jobs = <String, _Job>{};
-  final _enabledChanges = StreamController<bool>.broadcast();
   final _progressChanges =
       StreamController<ArchiveDownloadProgress>.broadcast();
   var _waitingForNetwork = false;
@@ -62,46 +58,36 @@ class SyncedMessageArchive implements MessageArchive {
 
   Future<void> _loaded = Future.value();
 
-  /// Wczytuje ustawienie i zlecenia (przed startem synchronizacji).
+  /// Wczytuje zlecenia (przed startem synchronizacji).
   Future<void> load() => _loaded = _load();
 
   Future<void> _load() async {
-    final rows = await (_store.db.select(
-      _store.db.serverCache,
-    )..where((r) => r.kind.equals(_kind))).get();
-    for (final row in rows) {
-      if (row.id == _enabledId) {
-        _enabled = row.value == 'true';
-      } else if (row.id.startsWith(_jobPrefix)) {
-        final job = _Job.decode(row.value);
-        if (job != null) _jobs[row.id.substring(_jobPrefix.length)] = job;
-      }
+    _store.retention = (room) => RetentionPolicy.of(room, _settings());
+    for (final row in await _rows().get()) {
+      final rid = _jobRid(row.id);
+      final job = _Job.decode(row.value);
+      if (rid != null && job != null) _jobs[rid] = job;
     }
-    _applyPolicy();
-    _store.keptRooms
-      ..clear()
-      ..addAll(_jobs.keys);
   }
 
-  void _applyPolicy() => _store.archive = _enabled
-      ? (room) => RetentionPolicy.of(room, _settings())
-      : null;
+  SimpleSelectStatement<$ServerCacheTable, ServerCacheRow> _rows() =>
+      _store.db.select(_store.db.serverCache)
+        ..where((r) => r.kind.equals(ArchiveKeys.kind));
 
-  @override
-  Stream<bool> watchEnabled() async* {
-    await _loaded;
-    yield _enabled;
-    yield* _enabledChanges.stream;
+  static String? _jobRid(String id) {
+    final prefix = ArchiveKeys.job('');
+    return id.startsWith(prefix) ? id.substring(prefix.length) : null;
   }
 
   @override
-  Future<void> setEnabled({required bool enabled}) => guard(() async {
-    await _loaded;
-    await _put(_enabledId, enabled ? 'true' : null);
-    _enabled = enabled;
-    _applyPolicy();
-    if (!_enabledChanges.isClosed) _enabledChanges.add(enabled);
-  });
+  Stream<bool> watchEnabled() => _rows()
+      .watch()
+      .map((rows) => rows.any((r) => r.id == ArchiveKeys.enabled))
+      .distinct();
+
+  @override
+  Future<void> setEnabled({required bool enabled}) =>
+      guard(() => _put(ArchiveKeys.enabled, enabled ? 'true' : null));
 
   @override
   Future<void> clearArchived() => guard(_store.clearArchived);
@@ -120,8 +106,7 @@ class SyncedMessageArchive implements MessageArchive {
       if (_jobs.containsKey(rid)) continue;
       final job = _Job();
       _jobs[rid] = job;
-      _store.keptRooms.add(rid);
-      await _save(rid, job);
+      await _put(ArchiveKeys.job(rid), job.encode());
     }
     _emitProgress();
     _poke();
@@ -130,10 +115,16 @@ class SyncedMessageArchive implements MessageArchive {
   @override
   Future<void> cancelDownload({Set<String>? rids}) => guard(() async {
     await _loaded;
-    for (final rid in (rids ?? _jobs.keys).toList()) {
-      if (_jobs.remove(rid) == null) continue;
-      _store.keptRooms.remove(rid);
-      await _put('$_jobPrefix$rid', null);
+    // Także zlecenia innej karty przeglądarki: zapis postępu ich nie przywróci ([_save]).
+    final targets =
+        rids ??
+        {
+          ..._jobs.keys,
+          for (final row in await _rows().get()) ?_jobRid(row.id),
+        };
+    for (final rid in targets) {
+      _jobs.remove(rid);
+      await _put(ArchiveKeys.job(rid), null);
     }
     _emitProgress();
   });
@@ -202,17 +193,11 @@ class SyncedMessageArchive implements MessageArchive {
   Future<void> get stopped => _loop ?? Future.value();
 
   /// Zapomina zlecenia (po usunięciu danych konta).
-  void forget() {
-    _jobs.clear();
-    _store.keptRooms.clear();
-    _enabled = false;
-    _applyPolicy();
-  }
+  void forget() => _jobs.clear();
 
   Future<void> close() async {
     await stop();
     await stopped;
-    await _enabledChanges.close();
     await _progressChanges.close();
   }
 
@@ -466,9 +451,19 @@ class SyncedMessageArchive implements MessageArchive {
     return newest;
   }
 
+  /// Zapisuje postęp zlecenia, które jeszcze jest w bazie: anulowane (także w innej karcie
+  /// przeglądarki) nie wraca, a to połączenie przestaje je prowadzić.
   Future<void> _save(String rid, _Job job) async {
-    if (!identical(_jobs[rid], job)) return;
-    await _put('$_jobPrefix$rid', job.encode());
+    if (!identical(_jobs[rid], job) || _store.isWiped) return;
+    final db = _store.db;
+    final saved =
+        await (db.update(db.serverCache)..where(
+              (r) =>
+                  r.kind.equals(ArchiveKeys.kind) &
+                  r.id.equals(ArchiveKeys.job(rid)),
+            ))
+            .write(ServerCacheCompanion(value: Value(job.encode())));
+    if (saved == 0) _jobs.remove(rid);
     _emitProgress();
   }
 
@@ -478,13 +473,17 @@ class SyncedMessageArchive implements MessageArchive {
     if (value == null) {
       await (db.delete(
         db.serverCache,
-      )..where((r) => r.kind.equals(_kind) & r.id.equals(id))).go();
+      )..where((r) => r.kind.equals(ArchiveKeys.kind) & r.id.equals(id))).go();
       return;
     }
     await db
         .into(db.serverCache)
         .insertOnConflictUpdate(
-          ServerCacheCompanion.insert(kind: _kind, id: id, value: value),
+          ServerCacheCompanion.insert(
+            kind: ArchiveKeys.kind,
+            id: id,
+            value: value,
+          ),
         );
   }
 }

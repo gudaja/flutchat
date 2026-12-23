@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
@@ -390,6 +391,110 @@ void main() {
         }
       },
     );
+
+    group('druga karta przeglądarki (wspólna baza)', () {
+      /// Konto [h] i druga karta na tej samej bazie; zdarzenia serwera dostaje [h].
+      Future<Harness> twoTabs() async {
+        final dir = await Directory.systemTemp.createTemp('rc_data_tabs');
+        addTearDown(() => dir.delete(recursive: true));
+        driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+        addTearDown(
+          () => driftRuntimeOptions.dontWarnAboutMultipleDatabases = false,
+        );
+        final file = File('${dir.path}/konto.sqlite');
+        h = Harness(
+          settings: retention,
+          executor: NativeDatabase(file),
+          sharedDatabase: true,
+        );
+        // Jedna karta zakłada bazę, druga otwiera gotową.
+        await h.db.customSelect('SELECT 1').get();
+        final other = Harness(
+          settings: retention,
+          executor: NativeDatabase(file),
+          server: h.server,
+          sharedDatabase: true,
+        );
+        addTearDown(other.dispose);
+        h.server.realtime = h.realtime;
+        return other;
+      }
+
+      test('archiwum włączone w drugiej karcie działa od razu', () async {
+        final other = await twoTabs();
+        h.server.addRoom('r1');
+        for (final text in ['stara 1', 'stara 2', 'stara 3']) {
+          h.server.post('r1', text);
+        }
+        await h.connect();
+        await h.messages.openRoom('r1');
+        await h.idle();
+        await other.account.archive.setEnabled(enabled: true);
+        h.server.clock += 2 * maxAge;
+        h.server.post('r1', 'nowa');
+        await h.idle();
+
+        await pruneOld();
+        expect(await h.timelineTexts('r1'), [
+          'nowa',
+          'stara 3',
+          'stara 2',
+          'stara 1',
+        ]);
+      });
+
+      test(
+        'pokój pobierany z drugiej karty: pobranie od nowa tu go nie czyści',
+        () async {
+          final other = await twoTabs();
+          h.server.addRoom('r1');
+          for (var i = 0; i < 5; i++) {
+            h.server.post('r1', 'w$i');
+          }
+          await h.connect();
+          await h.messages.openRoom('r1');
+          await h.idle();
+          await h.messages.closeRoom('r1');
+          await other.account.archive.download(rids: {'r1'});
+
+          h.realtime.emit(const MessagesDeleted('r1'));
+          await h.idle();
+          expect(await h.stored('r1'), hasLength(5));
+        },
+      );
+
+      test(
+        'anulowanie w drugiej karcie nie wraca przez zapis postępu',
+        () async {
+          final other = await twoTabs();
+          h.server.addRoom('r1');
+          for (var i = 0; i < 5; i++) {
+            h.server.post('r1', 'w$i');
+          }
+          await h.connect();
+          final gate = Completer<void>();
+          h.server.gates['history'] = gate.future;
+          await h.account.archive.download(rids: {'r1'});
+          await pumpEventQueue();
+          expect(h.server.count('history'), 1);
+
+          await other.account.archive.cancelDownload();
+          gate.complete();
+          await h.idle();
+          expect(
+            (await h.account.archive.watchDownload().first).rooms,
+            isEmpty,
+          );
+          expect(
+            await (h.db.select(
+              h.db.serverCache,
+            )..where((r) => r.kind.equals('archive'))).get(),
+            isEmpty,
+          );
+          expect(h.server.count('history'), 1);
+        },
+      );
+    });
 
     test('przeżywa restart z bazą na dysku', () async {
       final dir = await Directory.systemTemp.createTemp('rc_data_archive');

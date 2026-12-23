@@ -184,5 +184,44 @@ void main() {
         client.expectNoErrors();
       },
     );
+
+    test(
+      'czyszczenie historii przez administratora (formularz) zawsze usuwa',
+      () async {
+        final rid = await newChannel('admin');
+        final sent = [
+          for (final text in ['pierwsza', 'druga']) await send(rid, text),
+        ];
+        final client = await LiveClient.create(user, rest, settings);
+        addTearDown(client.dispose);
+        await client.account.archive.setEnabled(enabled: true);
+        await client.start();
+        await client.account.messages.openRoom(rid);
+        await eventually('pobranie', () async {
+          for (final m in sent) {
+            if (await client.local(m.id) == null) return 'brak ${m.text}';
+          }
+          return null;
+        });
+
+        // Jak formularz: początek domyślny w strefie przeglądarki, koniec „teraz”, bez
+        // „włącznie”. Przy limicie kanałów do 2 min koniec mieści się w zapasie, z jakim
+        // klient rozpoznaje granicę zadania polityki.
+        await rawPost(admin, 'rooms.cleanHistory', {
+          'roomId': rid,
+          'oldest': '0001-01-01T00:00:00.000+01:00',
+          'latest': DateTime.now().toUtc().toIso8601String(),
+          'inclusive': false,
+        });
+        await eventually('usunięcie', () async {
+          for (final m in sent) {
+            final local = await client.local(m.id);
+            if (local != null) return '${m.text}: ${local.archivedAt}';
+          }
+          return null;
+        });
+        client.expectNoErrors();
+      },
+    );
   });
 }

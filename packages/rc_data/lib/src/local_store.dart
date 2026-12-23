@@ -7,6 +7,15 @@ import 'package:rc_data/src/db/database.dart';
 import 'package:rc_data/src/e2ee/e2e_messages.dart';
 import 'package:rc_data/src/search/search_text.dart';
 
+/// Wpisy lokalnego archiwum w `server_cache` (`kind` = [kind]): ustawienie (jest, gdy
+/// archiwum jest włączone) i zlecenia pobierania pokoi. Decyzje o usuwaniu wiadomości czytają
+/// je z bazy, bo zmienia je też inna karta przeglądarki (wspólna baza).
+abstract final class ArchiveKeys {
+  static const kind = 'archive';
+  static const enabled = 'enabled';
+  static String job(String rid) => 'job:$rid';
+}
+
 /// Klucze znaczników listy pokoi w tabeli `SyncMarks`.
 abstract final class MarkKeys {
   static const subscriptions = 'subscriptions';
@@ -182,14 +191,10 @@ class LocalStore {
   /// E2EE. Null: wiadomości zapisywane tak, jak przyszły.
   E2eMessages? e2e;
 
-  /// Polityka przechowywania pokoju, gdy lokalne archiwum jest włączone (ARC-01); null:
-  /// archiwum wyłączone. Wiadomości usunięte przez serwer po terminie (patrz
-  /// [RetentionPolicy.expiredAt]) zostają wtedy w bazie z [MessageRow.archivedAt].
-  RetentionPolicy? Function(Room room)? archive;
-
-  /// Pokoje pobierane przez archiwum (ARC-02). Ich wiadomości uzgadnia pobieranie, więc
-  /// pobranie pokoju od nowa ich nie zapomina.
-  final keptRooms = <String>{};
+  /// Polityka przechowywania pokoju (ARC-01). Gdy lokalne archiwum jest włączone
+  /// ([ArchiveKeys.enabled]), wiadomości usunięte przez serwer po terminie (patrz
+  /// [RetentionPolicy.expiredAt]) zostają w bazie z [MessageRow.archivedAt].
+  RetentionPolicy? Function(Room room)? retention;
 
   /// Zegar urządzenia (testy podają czas serwera atrapy).
   DateTime Function() now = DateTime.now;
@@ -903,11 +908,23 @@ class LocalStore {
 
   /// Polityka pokoju, gdy archiwum jest włączone i limit da się ustalić.
   Future<RetentionPolicy?> _policy(String rid) async {
-    final archive = this.archive;
-    if (archive == null) return null;
+    final retention = this.retention;
+    if (retention == null || !await _archiveEntry(ArchiveKeys.enabled)) {
+      return null;
+    }
     final room = await this.room(rid);
-    return room == null ? null : archive(room);
+    return room == null ? null : retention(room);
   }
+
+  /// Czy pokój pobiera archiwum (ARC-02): jego wiadomości uzgadnia pobieranie, więc pobranie
+  /// pokoju od nowa ich nie zapomina.
+  Future<bool> _kept(String rid) => _archiveEntry(ArchiveKeys.job(rid));
+
+  Future<bool> _archiveEntry(String id) async =>
+      await (db.select(db.serverCache)
+            ..where((r) => r.kind.equals(ArchiveKeys.kind) & r.id.equals(id)))
+          .getSingleOrNull() !=
+      null;
 
   /// Oznacza jako archiwalne wiadomości pokoju z [filter] starsze niż limit [policy] (teraz).
   Future<void> _archiveExpired(
@@ -1007,21 +1024,23 @@ class LocalStore {
   /// mogło już nie być, więc nikt by go nie otworzył).
   ///
   /// Archiwum: wiadomości archiwalne zostają, starsze niż limit polityki stają się
-  /// archiwalne, a w pokoju pobieranym przez archiwum ([keptRooms]) odpowiedzi zostają (bez
+  /// archiwalne, a w pokoju pobieranym przez archiwum odpowiedzi zostają (bez
   /// okien), bo uzgadnia je pobieranie.
   Future<void> forgetWindowlessReplies(
     String rid, {
     Set<String> openThreads = const {},
   }) async {
     final policy = await _policy(rid);
-    await _forgetWindowlessReplies(rid, openThreads, policy);
+    final kept = await _kept(rid);
+    await _forgetWindowlessReplies(rid, openThreads, policy, kept: kept);
   }
 
   Future<void> _forgetWindowlessReplies(
     String rid,
     Set<String> openThreads,
-    RetentionPolicy? policy,
-  ) => _write((touched) async {
+    RetentionPolicy? policy, {
+    required bool kept,
+  }) => _write((touched) async {
     Expression<bool> replies($MessagesTable m) =>
         m.rid.equals(rid) &
         m.delivery.equals(DeliveryStatus.sent.index) &
@@ -1051,7 +1070,7 @@ class LocalStore {
             .go();
       }
     }
-    if (windowless.isEmpty || keptRooms.contains(rid)) {
+    if (windowless.isEmpty || kept) {
       return;
     }
     if (policy != null) {
@@ -1380,12 +1399,12 @@ class LocalStore {
   ///
   /// Archiwum: wiadomości archiwalne zostają, starsze niż limit polityki stają się
   /// archiwalne (luki nie da się sprawdzić, a serwer i tak je usuwa), a w pokoju pobieranym
-  /// przez archiwum ([keptRooms]) zostają wszystkie, bo uzgadnia je pobieranie.
+  /// przez archiwum zostają wszystkie, bo uzgadnia je pobieranie.
   Future<void> resetRoomMessages(
     String rid, {
     List<({Bound low, Bound high})> keep = const [],
   }) async {
-    final kept = keptRooms.contains(rid);
+    final kept = await _kept(rid);
     final policy = kept ? null : await _policy(rid);
     await _write((touched) async {
       if (policy != null) {
