@@ -312,5 +312,8 @@ class SyncedMessageWindow implements MessageWindow {
   });
 
   @override
-  Future<void> close() => _changes.close();
+  Future<void> close() {
+    _engine.closeWindow(_state);
+    return _changes.close();
+  }
 }

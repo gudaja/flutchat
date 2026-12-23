@@ -657,11 +657,23 @@ class LocalStore {
   /// Za duża luka: zapomina wiadomości z serwera i stan synchronizacji pokoju, także okna
   /// wątków. Wiadomości niewysłane zostają. Znaczniki usunięcia też, bo chronią przed
   /// spóźnionymi zdarzeniami.
-  Future<void> resetRoomMessages(String rid) => _write((touched) async {
-    await (db.delete(db.messages)..where(
-          (m) =>
-              m.rid.equals(rid) & m.delivery.equals(DeliveryStatus.sent.index),
-        ))
+  Future<void> resetRoomMessages(
+    String rid, {
+    List<({Bound low, Bound high})> keep = const [],
+  }) => _write((touched) async {
+    await (db.delete(db.messages)..where((m) {
+          var condition =
+              m.rid.equals(rid) & m.delivery.equals(DeliveryStatus.sent.index);
+          for (final range in keep) {
+            condition =
+                condition &
+                (_onTimeline(m) &
+                        _notBefore(m, range.low) &
+                        _notAfter(m, range.high))
+                    .not();
+          }
+          return condition;
+        }))
         .go();
     await (db.delete(db.roomSyncStates)..where((s) => s.rid.equals(rid))).go();
     await _deleteRoomMarks(rid);
