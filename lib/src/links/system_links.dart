@@ -161,6 +161,19 @@ class _SystemLinksState extends State<SystemLinks> {
     return _session.state.openAccounts.where(matches).firstOrNull;
   }
 
+  /// Wpis listy kont (także otwierany albo z odrzuconym tokenem) na serwerze [target].
+  AccountEntry? _entryFor(Uri target) {
+    final known = findKnownServer(target, _known());
+    return _session.state.accounts
+        .where(
+          (entry) =>
+              sameServer(entry.session.baseUrl, target) ||
+              (known != null &&
+                  sameServer(entry.session.baseUrl, known.baseUrl)),
+        )
+        .firstOrNull;
+  }
+
   Iterable<KnownServer> _known() => [
     for (final account in _accounts.keys)
       KnownServer(account.session.baseUrl, siteUrl: _siteUrls[account] ?? ''),
@@ -191,6 +204,10 @@ class _SystemLinksState extends State<SystemLinks> {
     }
     for (final session in _stored) {
       add(session.baseUrl);
+    }
+    // Konta otwierane w tle i z odrzuconym tokenem (sesji odrzuconej nie ma już w magazynie).
+    for (final entry in _session.state.accounts) {
+      add(entry.session.baseUrl);
     }
     final chosen = _server.state.server;
     if (_server.state.status == ServerStatus.ready && chosen != null) {
@@ -300,6 +317,21 @@ class _SystemLinksState extends State<SystemLinks> {
   Future<void> _waiting(LinkRequest request) async {
     final l10n = context.l10n;
     final host = serverLabel(request.link.target);
+    final entry = _entryFor(request.link.target);
+    switch (entry?.status) {
+      case AccountEntryStatus.opening:
+        // Zimny start: konto z linku otwiera się w tle. Link wykona się, gdy będzie gotowe;
+        // jeśli się nie otworzy, przy następnej zmianie kont zapytamy o logowanie.
+        _noticed.remove(request.id);
+        return;
+      case AccountEntryStatus.rejected:
+        // Konto jest, ale token odrzucono: ponowne logowanie na nim, nie drugie konto.
+        _tell(l10n.linkWaitingForLogin(host));
+        _session.activate(entry!.key);
+        return;
+      case AccountEntryStatus.open || null:
+        break;
+    }
     if (_session.state.openAccounts.isNotEmpty) {
       // Serwer bez konta: dodanie konta obok obecnych, a nie zastąpienie (KS-06).
       _tell(l10n.linkAddAccount(host));

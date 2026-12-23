@@ -10,6 +10,7 @@ import 'package:flutchat/src/links/link_queue_cubit.dart';
 import 'package:flutchat/src/links/link_source.dart';
 import 'package:flutchat/src/links/system_links.dart';
 import 'package:flutchat/src/server/server_cubit.dart';
+import 'package:flutchat/src/session/account.dart';
 import 'package:flutchat/src/session/session_cubit.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -84,10 +85,14 @@ void main() {
     SessionStore? store,
     bool hubReady = false,
     bool awaitRestore = true,
+    AccountFactory? accountFactory,
   }) async {
     if (!hubReady) createHub();
     final sessions = store ?? MemorySessionStore();
-    session = SessionCubit(store: sessions, accountFactory: accounts.call);
+    session = SessionCubit(
+      store: sessions,
+      accountFactory: accountFactory ?? accounts.call,
+    );
     server = ServerCubit(api);
     flow = InviteFlow(api: api);
     addTearDown(server.close);
@@ -338,6 +343,69 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Otworzyć link z innego serwera?'), findsNothing);
       expect(location(), Routes.room('r1'));
+    });
+  });
+
+  group('zimny start z kilkoma kontami', () {
+    final other = testSession(
+      userId: 'u2',
+      baseUrl: Uri.parse('https://drugi.example.org'),
+    );
+
+    testWidgets(
+      'konto z linku jeszcze się otwiera: czekanie, bez dodawania konta',
+      (tester) async {
+        final gate = Completer<void>();
+        await pump(
+          tester,
+          store: MemorySessionStore([testSession(), other]),
+          awaitRestore: false,
+          accountFactory: (s, {required onTokenRejected}) async {
+            if (s.accountKey == other.accountKey) await gate.future;
+            return accounts.call(s, onTokenRejected: onTokenRejected);
+          },
+        );
+        // Odtwarzanie czeka na drugie konto, więc bez `await` na nim.
+        await tester.pumpAndSettle();
+        expect(
+          session.state.entry(other.accountKey)!.status,
+          AccountEntryStatus.opening,
+        );
+        await open(
+          tester,
+          'rocketchat://room?host=drugi.example.org&path=channel/general',
+        );
+        expect(session.state.adding, isFalse, reason: 'konto już jest');
+        expect(location(), Routes.rooms);
+        expect(find.textContaining('Konto dojdzie'), findsNothing);
+
+        gate.complete();
+        await tester.pumpAndSettle();
+        // Przełączenie konta robi AccountSwitcher (poza tym testem); tu sam adres.
+        expect(location(), Routes.room('r1'));
+        expect(hub.queue.state.requests, isEmpty);
+      },
+    );
+
+    testWidgets('konto z linku ma odrzucony token: ponowne logowanie na nim', (
+      tester,
+    ) async {
+      await pump(tester, store: MemorySessionStore([testSession(), other]));
+      session.activate(testSession().accountKey);
+      accounts.tokenRejected[other.accountKey]!();
+      await tester.pumpAndSettle();
+      expect(
+        session.state.entry(other.accountKey)!.status,
+        AccountEntryStatus.rejected,
+      );
+      await open(
+        tester,
+        'rocketchat://room?host=drugi.example.org&path=channel/general',
+      );
+      expect(session.state.adding, isFalse, reason: 'bez drugiego wpisu');
+      expect(session.state.activeKey, other.accountKey);
+      expect(find.textContaining('Konto dojdzie'), findsNothing);
+      expect(hub.queue.state.requests.single.step, LinkStep.waitingForLogin);
     });
   });
 
