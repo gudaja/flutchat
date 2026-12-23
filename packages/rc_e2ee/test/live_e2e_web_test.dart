@@ -336,6 +336,37 @@ void main() {
       expect((await webInDart.decryptMessage(fromWeb)).message['msg'], toDart);
 
       expect(await web.call('errors', {'session': 'web'}), isEmpty);
+      expect(await web.call('httpErrors', {'session': 'web'}), isEmpty);
+
+      // NAP-25: Dart zmienia klucz pokoju (`e2e.resetRoomKey`), rozdaje go czekającym,
+      // a klient web czyta wiadomość zaszyfrowaną nowym kluczem.
+      final oldKeyId = (await dartApi.roomInfo(rid)).e2eKeyId;
+      await dart.resetRoomKey(rid);
+      expect(dart.roomState(rid), E2eRoomState.ready);
+      expect((await dartApi.roomInfo(rid)).e2eKeyId, isNot(oldKeyId));
+      await feed(dart, dartApi, rid);
+      await Future<void>.delayed(const Duration(seconds: 3));
+      const afterReset = 'Po zmianie klucza pokoju: nowy klucz';
+      await dart.sendText(id: newRcId(), rid: rid, text: afterReset);
+      await web.call('waitText', {'session': 'web', 'text': afterReset});
+      // Stara historia zostaje czytelna dla Darta (stary klucz lokalnie).
+      expect((await dart.decryptMessage(fromWeb)).message['msg'], toDart);
+      // Klient web 9.1.2 przyjmuje sugerowany klucz przy każdej zmianie listy
+      // subskrypcji, więc po zmianie klucza drugie `acceptSuggestedGroupKey` dostaje
+      // „brak klucza” i zostawia odrzuconą obietnicę („Object”). Innych błędów nie ma.
+      final httpErrors =
+          ((await web.call('httpErrors', {'session': 'web'}))! as List)
+              .cast<String>();
+      expect(
+        httpErrors,
+        everyElement(
+          '400 /api/v1/e2e.acceptSuggestedGroupKey '
+          'error-no-suggested-key-available',
+        ),
+      );
+      expect(await web.call('errors', {'session': 'web'}), [
+        for (final _ in httpErrors) 'Object',
+      ]);
       await webInDart.dispose();
       await dart.dispose();
     }, timeout: const Timeout(Duration(minutes: 8)));
