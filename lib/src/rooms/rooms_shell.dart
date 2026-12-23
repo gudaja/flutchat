@@ -1,6 +1,7 @@
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/app/widgets.dart';
+import 'package:flutchat/src/first_sync/first_sync_gate.dart';
 import 'package:flutchat/src/rooms/room_list_cubit.dart';
 import 'package:flutchat/src/rooms/room_list_pane.dart';
 import 'package:flutchat/src/rooms/room_list_peers.dart';
@@ -222,19 +223,22 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
                     child: MediaQuery.removePadding(
                       context: context,
                       removeTop: true,
-                      child: RcRoomListPane(
-                        drawerOpen: drawerOpen,
-                        // Pisanie w polu otwiera szufladę: fokus zostaje w polu.
-                        focusOnOpen: !_searchFocus.hasFocus,
-                        onDismiss: () => _setDrawer(open: false),
-                        dismissLabel: l10n.roomsHideList,
-                        list: RoomListPane(
-                          selectedRid: widget.selectedRid,
-                          me: me,
-                          media: widget.account.media,
-                          onOpen: _open,
+                      child: FirstSyncGate(
+                        account: widget.account,
+                        child: RcRoomListPane(
+                          drawerOpen: drawerOpen,
+                          // Pisanie w polu otwiera szufladę: fokus zostaje w polu.
+                          focusOnOpen: !_searchFocus.hasFocus,
+                          onDismiss: () => _setDrawer(open: false),
+                          dismissLabel: l10n.roomsHideList,
+                          list: RoomListPane(
+                            selectedRid: widget.selectedRid,
+                            me: me,
+                            media: widget.account.media,
+                            onOpen: _open,
+                          ),
+                          content: widget.child,
                         ),
-                        content: widget.child,
                       ),
                     ),
                   ),
