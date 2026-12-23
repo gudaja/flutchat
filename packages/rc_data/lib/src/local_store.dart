@@ -812,29 +812,69 @@ class LocalStore {
       _write((touched) => _deleteRoomData(rid, touched));
 
   /// Zmienia subskrypcję po potwierdzonej operacji, bez zmiany `_updatedAt`.
-  Future<void> patchSubscription(
+  ///
+  /// Z [onlyIfUpdatedAt] (ms albo null dla subskrypcji bez czasu) tylko wtedy, gdy zapisana
+  /// wersja jest nadal tą sprzed operacji: nowsza przyszła już z serwera i ma pierwszeństwo.
+  /// Zwraca, czy zmieniono.
+  Future<bool> patchSubscription(
     String rid,
-    Subscription Function(Subscription) patch,
-  ) => _write((_) async {
+    Subscription Function(Subscription) patch, {
+    ({int? updatedAt})? onlyIfUpdatedAt,
+  }) async {
+    var patched = false;
+    await _write((_) async {
+      final row = await (db.select(
+        db.subscriptions,
+      )..where((s) => s.rid.equals(rid))).getSingleOrNull();
+      if (row == null ||
+          (onlyIfUpdatedAt != null &&
+              row.updatedAt != onlyIfUpdatedAt.updatedAt)) {
+        return;
+      }
+      await _upsertSubscription(
+        patch(_decodeSubscription(row.json)),
+        force: true,
+      );
+      patched = true;
+    });
+    return patched;
+  }
+
+  /// Subskrypcja pokoju z czasem zapisanej wersji (ms) albo null, gdy jej nie ma.
+  Future<({Subscription subscription, int? updatedAt})?> subscriptionFor(
+    String rid,
+  ) async {
     final row = await (db.select(
       db.subscriptions,
     )..where((s) => s.rid.equals(rid))).getSingleOrNull();
-    if (row == null) {
-      return;
-    }
-    await _upsertSubscription(
-      patch(_decodeSubscription(row.json)),
-      force: true,
-    );
-  });
+    return row == null
+        ? null
+        : (
+            subscription: _decodeSubscription(row.json),
+            updatedAt: row.updatedAt,
+          );
+  }
 
-  Stream<List<RoomEntry>> watchRoomEntries({String? rid}) {
+  /// Zapisany pokój albo null.
+  Future<Room?> room(String rid) async {
+    final row = await (db.select(
+      db.rooms,
+    )..where((r) => r.id.equals(rid))).getSingleOrNull();
+    return row == null ? null : _decodeRoom(row.json);
+  }
+
+  /// Pozycje listy: pokój [rid] (także ukryty) albo wszystkie otwarte, z [includeHidden]
+  /// także ukryte.
+  Stream<List<RoomEntry>> watchRoomEntries({
+    String? rid,
+    bool includeHidden = false,
+  }) {
     final query = db.select(db.subscriptions).join([
       leftOuterJoin(db.rooms, db.rooms.id.equalsExp(db.subscriptions.rid)),
     ]);
     if (rid != null) {
       query.where(db.subscriptions.rid.equals(rid));
-    } else {
+    } else if (!includeHidden) {
       query.where(db.subscriptions.open.equals(true));
     }
     return query.watch().map(

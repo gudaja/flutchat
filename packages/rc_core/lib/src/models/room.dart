@@ -41,6 +41,9 @@ abstract class Room with _$Room {
     @Default(false) bool encrypted,
     @Default(<String>[]) List<String> muted,
 
+    /// Dołączenie wymaga hasła (`joinCodeRequired`, tylko w `rooms.info`).
+    @Default(false) bool joinCodeRequired,
+
     /// Pokój nadrzędny, jeśli to dyskusja.
     @JsonKey(name: 'prid') String? parentRoomId,
     String? teamId,
@@ -96,6 +99,22 @@ abstract class Subscription with _$Subscription {
     @Default(false) bool hideUnreadStatus,
     @Default(false) bool hideMentionStatus,
     @Default(false) bool disableNotifications,
+
+    /// Bez powiadomień o wzmiankach grupowych (`@all`, `@here`).
+    @Default(false) bool muteGroupMentions,
+
+    /// Powiadomienia na pulpicie w tym pokoju: `all`, `mentions`, `nothing`; null to
+    /// preferencja użytkownika.
+    String? desktopNotifications,
+
+    /// Powiadomienia push: jak [desktopNotifications].
+    String? mobilePushNotifications,
+
+    /// Powiadomienia e-mail: jak [desktopNotifications].
+    String? emailNotifications,
+
+    /// Dźwięk powiadomienia w tym pokoju (id dźwięku, `none` albo null: preferencja).
+    String? audioNotificationValue,
     @Default(false) bool archived,
     @Default(false) bool blocked,
     @Default(false) bool blocker,

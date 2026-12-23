@@ -5,6 +5,7 @@ import 'package:rc_core/src/json.dart';
 import 'package:rc_core/src/models/media.dart';
 import 'package:rc_core/src/models/message.dart';
 import 'package:rc_core/src/models/room.dart';
+import 'package:rc_core/src/models/room_admin.dart';
 import 'package:rc_core/src/models/server.dart';
 import 'package:rc_core/src/models/session.dart';
 import 'package:rc_core/src/models/user.dart';
@@ -270,4 +271,72 @@ abstract interface class RcRestApi {
     String? reply,
     List<String> users = const [],
   });
+
+  // --- Pokoje, członkowie i preferencje (zadanie f4-pokoje) -------------------------------
+  //
+  // Operacje zależne od typu pokoju (`channels.*` / `groups.*` / `im.*`) dostają [RoomType];
+  // rozmowa bezpośrednia nie ma ról ani zaproszeń: [ArgumentError].
+
+  /// `rooms.open`: pokazuje ukryty pokój na liście.
+  Future<void> openRoom(String rid);
+
+  /// `rooms.leave`. Ostatni właściciel: `RcApiException` z [RoomErrorCodes.lastOwner].
+  Future<void> leaveRoom(String rid);
+
+  /// `rooms.join` z hasłem pokoju ([joinCode]), gdy jest wymagane.
+  Future<void> joinRoom(String rid, {String? joinCode});
+
+  /// `channels.create` albo `groups.create`; zwraca nowy pokój.
+  Future<Room> createRoom(CreateRoomRequest request);
+
+  /// `rooms.nameExists`.
+  Future<bool> roomNameExists(String name);
+
+  /// `subscriptions.getOne`; null, gdy nie należę do pokoju.
+  Future<Subscription?> subscription(String rid);
+
+  /// `rooms.saveRoomSettings`. Serwer zapisuje wszystko albo nic.
+  Future<void> saveRoomSettings(String rid, RoomSettingsChange change);
+
+  /// Członkowie z rolami, właściciele pierwsi: `rooms.membersOrderedByRole` (kanały i grupy)
+  /// albo `im.members` (rozmowy bezpośrednie, bez ról). [statuses] to wartości `status[]`.
+  Future<MemberPage> roomMembers(
+    String rid,
+    RoomType type, {
+    String filter = '',
+    List<String> statuses = const [],
+    int offset = 0,
+    int count = 50,
+  });
+
+  /// `channels|groups.addOwner|removeOwner|addModerator|removeModerator|addLeader|removeLeader`.
+  Future<void> setRoomRole(
+    String rid,
+    RoomType type,
+    String userId,
+    RoomRole role, {
+    required bool granted,
+  });
+
+  /// `channels.invite` albo `groups.invite`.
+  Future<void> inviteToRoom(String rid, RoomType type, String userId);
+
+  /// `channels.kick` albo `groups.kick`.
+  Future<void> kickFromRoom(String rid, RoomType type, String userId);
+
+  /// `channels|groups|im.files`, od najnowszego.
+  Future<FilePage> roomFiles(
+    String rid,
+    RoomType type, {
+    String? typeGroup,
+    String? name,
+    int offset = 0,
+    int count = 50,
+  });
+
+  /// `rooms.saveNotification`.
+  Future<void> saveRoomNotifications(
+    String rid,
+    RoomNotificationSettings settings,
+  );
 }

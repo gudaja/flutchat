@@ -355,6 +355,10 @@ Object? _decode(String text) {
 
 final _codeInMessage = RegExp(r'\[([\w.:-]+)\]$');
 final _waitSeconds = RegExp(r'wait (\d+) seconds?');
+final _bareWord = RegExp(r'^[\w-]+$');
+
+/// Sam kod zamiast komunikatu, np. `{"error":"error-room-already-hidden"}` z `rooms.hide`.
+final _bareErrorCode = RegExp(r'^error-[\w-]+$');
 
 const _forbiddenCodes = {
   'error-forbidden',
@@ -368,8 +372,8 @@ const _twoFactorCodes = {'totp-required', 'totp-invalid'};
 
 /// Zamienia odpowiedź z błędem na [RcException] według §12 badania REST.
 ///
-/// Kod błędu: najpierw `errorType`, potem `[kod]` na końcu `error`, a przy logowaniu samo `error`
-/// (np. `totp-required`). 401 poza logowaniem oznacza nieważny token.
+/// Kod błędu: najpierw `errorType`, potem `[kod]` na końcu `error`, potem samo `error`, gdy jest
+/// kodem: przy logowaniu dowolne słowo (np. `totp-required`), poza nim `error-…`. 401 poza logowaniem oznacza nieważny token.
 RcException mapErrorResponse(
   String where,
   int status,
@@ -385,7 +389,7 @@ RcException mapErrorResponse(
   final code =
       errorType ??
       (error == null ? null : _codeInMessage.firstMatch(error)?.group(1)) ??
-      (isLogin && error != null && RegExp(r'^[\w-]+$').hasMatch(error)
+      (error != null && (isLogin ? _bareWord : _bareErrorCode).hasMatch(error)
           ? error
           : null);
   final serverMessage = switch (json['message']) {

@@ -57,6 +57,9 @@ class FakeServer implements RcRestApi {
   final roomStore = <String, Room>{};
   final removedRooms = <String, DateTime>{};
 
+  /// Zalogowany użytkownik z `/me` (preferencje, status).
+  Me meValue = testMe;
+
   /// Dziennik wywołań: nazwa metody i najważniejsze argumenty.
   final calls = <String>[];
 
@@ -307,8 +310,18 @@ class FakeServer implements RcRestApi {
   @override
   Session get session => testSession();
 
+  /// Poza dziennikiem [calls] (pobierają je preferencje po każdym połączeniu, co nie
+  /// dotyczy testów synchronizacji); [meError] udaje błąd.
   @override
-  Future<Me> me() async => testMe;
+  Future<Me> me() async {
+    meCalls++;
+    await Future<void>.delayed(Duration.zero);
+    if (meError case final RcException error) throw error;
+    return meValue;
+  }
+
+  int meCalls = 0;
+  RcException? meError;
 
   @override
   Future<void> logout() async {}
@@ -618,12 +631,34 @@ class FakeServer implements RcRestApi {
   Future<Map<String, UserPresence>> presence(Set<String> userIds) =>
       throw UnimplementedError();
 
+  /// Jak serwer: zmiana idzie zdarzeniem `userData` ([OwnUserChanged]).
   @override
   Future<void> setStatus(UserPresence status, {String? text}) =>
-      throw UnimplementedError();
+      _call('setStatus', '${status.name} ${text ?? ''}'.trim(), () {
+        meValue = meValue.copyWith(
+          status: status,
+          statusText: text ?? meValue.statusText,
+        );
+        _emit(OwnUserChanged({'status': status.name, 'statusText': ?text}));
+      });
 
+  /// Jak serwer: zapis kluczy bez sprawdzania wartości, zdarzenie z kluczami z kropkami.
   @override
-  Future<void> setPreferences(Json preferences) => throw UnimplementedError();
+  Future<void> setPreferences(Json preferences) =>
+      _call('setPreferences', preferences.keys.join(','), () {
+        meValue = meValue.copyWith(
+          settings: {
+            ...meValue.settings,
+            'preferences': {...meValue.preferences, ...preferences},
+          },
+        );
+        _emit(
+          OwnUserChanged({
+            for (final MapEntry(:key, :value) in preferences.entries)
+              'settings.preferences.$key': value,
+          }),
+        );
+      });
 
   // --- Pliki i emoji (f3-pliki) ---
 
@@ -908,5 +943,269 @@ class FakeServer implements RcRestApi {
     );
     roomStore[rid] = discussion;
     return discussion;
+  });
+
+  // --- Pokoje, członkowie i preferencje (zadanie f4-pokoje) ---
+
+  /// Członkowie pokoi (`rid` → id użytkownika → role) i znani użytkownicy.
+  final members = <String, Map<String, List<String>>>{};
+  final users = <String, UserRef>{other.id: other, testMe.id: meRef};
+
+  /// Hasła pokoi (`joinCode`).
+  final joinCodes = <String, String>{};
+
+  /// Pliki pokoi, od najnowszego.
+  final files = <String, List<RoomFile>>{};
+
+  Subscription? _subscriptionOf(String rid) =>
+      subs.values.where((s) => s.rid == rid).firstOrNull;
+
+  /// Jak serwer: operacja na nieistniejącym pokoju to błąd.
+  void _requireRoom(String rid) {
+    if (!roomStore.containsKey(rid)) {
+      throw const RcApiException(
+        'Room not found',
+        code: 'error-room-not-found',
+      );
+    }
+  }
+
+  @override
+  Future<void> openRoom(String rid) => _call('openRoom', rid, () {
+    updateSubscription(rid, (s) => s.copyWith(open: true));
+  });
+
+  /// Ostatni właściciel nie może wyjść, jak na serwerze.
+  @override
+  Future<void> leaveRoom(String rid) => _call('leaveRoom', rid, () {
+    final roles = members[rid] ?? const {};
+    final owners = [
+      for (final MapEntry(:key, :value) in roles.entries)
+        if (value.contains('owner')) key,
+    ];
+    if (owners.length == 1 && owners.single == testMe.id) {
+      throw const RcApiException(
+        'You are the last owner. [error-you-are-last-owner]',
+        code: RoomErrorCodes.lastOwner,
+        statusCode: 400,
+      );
+    }
+    members[rid]?.remove(testMe.id);
+    kick(rid);
+  });
+
+  @override
+  Future<void> joinRoom(String rid, {String? joinCode}) =>
+      _call('joinRoom', rid, () {
+        _requireRoom(rid);
+        final code = joinCodes[rid];
+        if (code != null && (joinCode == null || joinCode.isEmpty)) {
+          throw const RcApiException(
+            'Code required',
+            code: RoomErrorCodes.joinCodeRequired,
+          );
+        }
+        if (code != null && code != joinCode) {
+          throw const RcApiException(
+            'Invalid code',
+            code: RoomErrorCodes.joinCodeInvalid,
+          );
+        }
+        if (_subscriptionOf(rid) != null) return;
+        final room = roomStore[rid]!;
+        final now = tick();
+        final sub = Subscription(
+          id: 'sub-$rid',
+          rid: rid,
+          type: room.type,
+          name: room.name ?? rid,
+          joinedAt: now,
+          updatedAt: now,
+        );
+        subs[sub.id] = sub;
+        removedSubs.remove(sub.id);
+        (members[rid] ??= {})[testMe.id] = [];
+        _emit(SubscriptionChanged(sub));
+      });
+
+  @override
+  Future<Room> createRoom(CreateRoomRequest request) =>
+      _call('createRoom', request.name, () {
+        if (roomStore.values.any((r) => r.name == request.name)) {
+          throw const RcApiException(
+            'exists',
+            code: RoomErrorCodes.duplicateName,
+          );
+        }
+        final rid = 'new-${request.name}';
+        addRoom(
+          rid,
+          type: request.private ? RoomType.privateGroup : RoomType.channel,
+          name: request.name,
+        );
+        final room = roomStore[rid]!.copyWith(
+          readOnly: request.readOnly || request.broadcast,
+          broadcast: request.broadcast,
+          topic: request.topic,
+          usersCount: 1 + request.members.length,
+        );
+        roomStore[rid] = room;
+        members[rid] = {
+          testMe.id: ['owner'],
+        };
+        updateSubscription(rid, (s) => s.copyWith(roles: ['owner']));
+        return room;
+      });
+
+  @override
+  Future<bool> roomNameExists(String name) => _call(
+    'roomNameExists',
+    name,
+    () => roomStore.values.any((r) => r.name == name),
+  );
+
+  @override
+  Future<Subscription?> subscription(String rid) =>
+      _call('subscription', rid, () => _subscriptionOf(rid));
+
+  @override
+  Future<void> saveRoomSettings(String rid, RoomSettingsChange change) =>
+      _call('saveRoomSettings', rid, () {
+        _requireRoom(rid);
+        final room = roomStore[rid]!;
+        if (room.broadcast &&
+            (change.readOnly != null || change.reactWhenReadOnly != null)) {
+          throw const RcForbiddenException(
+            'not allowed',
+            code: RoomErrorCodes.actionNotAllowed,
+          );
+        }
+        final updated = room.copyWith(
+          name: change.name ?? room.name,
+          topic: change.topic ?? room.topic,
+          announcement: change.announcement ?? room.announcement,
+          description: change.description ?? room.description,
+          readOnly: change.readOnly ?? room.readOnly,
+          reactWhenReadOnly: change.reactWhenReadOnly ?? room.reactWhenReadOnly,
+          type: switch (change.private) {
+            true => RoomType.privateGroup,
+            false => RoomType.channel,
+            null => room.type,
+          },
+          joinCodeRequired: switch (change.joinCode) {
+            null => room.joinCodeRequired,
+            final code => code.isNotEmpty,
+          },
+          updatedAt: tickAfter(room.updatedAt),
+        );
+        if (change.joinCode case final code?) {
+          if (code.isEmpty) {
+            joinCodes.remove(rid);
+          } else {
+            joinCodes[rid] = code;
+          }
+        }
+        roomStore[rid] = updated;
+        _emit(RoomChanged(updated));
+      });
+
+  @override
+  Future<MemberPage> roomMembers(
+    String rid,
+    RoomType type, {
+    String filter = '',
+    List<String> statuses = const [],
+    int offset = 0,
+    int count = 50,
+  }) => _call('roomMembers', '$rid ${type.name} $filter $offset', () {
+    final all =
+        [
+            for (final MapEntry(:key, :value)
+                in (members[rid] ?? const {}).entries)
+              RoomMember(
+                user: users[key] ?? UserRef(id: key),
+                roles: value,
+              ),
+          ].where((m) {
+            final needle = filter.toLowerCase();
+            return needle.isEmpty ||
+                (m.user.username ?? '').toLowerCase().contains(needle) ||
+                (m.user.name ?? '').toLowerCase().contains(needle);
+          }).toList()
+          ..sort((a, b) {
+            final byOwner =
+                (b.hasRole(RoomRole.owner) ? 1 : 0) -
+                (a.hasRole(RoomRole.owner) ? 1 : 0);
+            return byOwner != 0
+                ? byOwner
+                : (a.user.username ?? '').compareTo(b.user.username ?? '');
+          });
+    return (members: all.skip(offset).take(count).toList(), total: all.length);
+  });
+
+  @override
+  Future<void> setRoomRole(
+    String rid,
+    RoomType type,
+    String userId,
+    RoomRole role, {
+    required bool granted,
+  }) => _call('setRoomRole', '$rid $userId ${role.id} $granted', () {
+    final roles = members[rid]?[userId];
+    if (roles == null) {
+      throw const RcApiException('not in room', code: 'error-user-not-in-room');
+    }
+    if (granted == roles.contains(role.id)) {
+      throw RcApiException(
+        'already',
+        code: granted
+            ? 'error-user-already-${role.id}'
+            : 'error-user-not-${role.id}',
+      );
+    }
+    granted ? roles.add(role.id) : roles.remove(role.id);
+    if (userId == testMe.id) {
+      updateSubscription(rid, (s) => s.copyWith(roles: List.of(roles)));
+    }
+  });
+
+  @override
+  Future<void> inviteToRoom(String rid, RoomType type, String userId) =>
+      _call('inviteToRoom', '$rid $userId', () {
+        _requireRoom(rid);
+        (members[rid] ??= {})[userId] ??= [];
+      });
+
+  @override
+  Future<void> kickFromRoom(String rid, RoomType type, String userId) =>
+      _call('kickFromRoom', '$rid $userId', () {
+        members[rid]?.remove(userId);
+      });
+
+  @override
+  Future<FilePage> roomFiles(
+    String rid,
+    RoomType type, {
+    String? typeGroup,
+    String? name,
+    int offset = 0,
+    int count = 50,
+  }) => _call('roomFiles', '$rid ${type.name} ${typeGroup ?? ''} $offset', () {
+    final all = [
+      for (final file in files[rid] ?? const <RoomFile>[])
+        if ((typeGroup == null ||
+                (file.type ?? '').startsWith('$typeGroup/')) &&
+            (name == null || file.name.contains(name)))
+          file,
+    ];
+    return (files: all.skip(offset).take(count).toList(), total: all.length);
+  });
+
+  @override
+  Future<void> saveRoomNotifications(
+    String rid,
+    RoomNotificationSettings settings,
+  ) => _call('saveRoomNotifications', rid, () {
+    updateSubscription(rid, settings.applyTo);
   });
 }

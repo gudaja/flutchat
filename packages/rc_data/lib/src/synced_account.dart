@@ -6,7 +6,9 @@ import 'package:rc_data/src/custom_emoji_store.dart';
 import 'package:rc_data/src/custom_emoji_sync.dart';
 import 'package:rc_data/src/db/database.dart';
 import 'package:rc_data/src/local_store.dart';
+import 'package:rc_data/src/preferences.dart';
 import 'package:rc_data/src/repositories.dart';
+import 'package:rc_data/src/room_operations.dart';
 import 'package:rc_data/src/sync_config.dart';
 import 'package:rc_data/src/sync_engine.dart';
 import 'package:rc_data/src/threads.dart';
@@ -81,7 +83,8 @@ class SyncedAccount
       store: _store,
       onError: onError,
     );
-    rooms = SyncedRoomRepository(_store, _engine, rest);
+    _overlay = SubscriptionOverlay(_store, _engine);
+    rooms = SyncedRoomRepository(_store, _engine, rest, _overlay);
     messages = SyncedMessageRepository(
       store: _store,
       engine: _engine,
@@ -105,12 +108,28 @@ class SyncedAccount
       session: session,
       ready: _ready,
     );
+    roomOperations = SyncedRoomOperations(
+      store: _store,
+      engine: _engine,
+      rest: rest,
+      overlay: _overlay,
+      ready: _ready,
+    );
+    _preferences = SyncedPreferences(
+      rest: rest,
+      realtime: realtime,
+      store: _store,
+      session: session,
+      onError: onError,
+    );
   }
 
   final LocalStore _store;
   final ErrorReporter _onError;
   late final SyncEngine _engine;
   late final CustomEmojiSync _emoji;
+  late final SubscriptionOverlay _overlay;
+  late final SyncedPreferences _preferences;
   late final Future<void> _ready;
   ServerSettings _settings;
   Map<String, Set<String>>? _permissions;
@@ -138,6 +157,13 @@ class SyncedAccount
 
   /// Przypinanie, gwiazdki, „nieprzeczytane od tej”, zgłoszenia, dyskusje i skok do wiadomości.
   late final MessageOperations operations;
+
+  /// Otwarcie ukrytego, opuszczenie, tworzenie, dołączenie, informacje, członkowie, role,
+  /// pliki, ustawienia i powiadomienia pokoju (f4-pokoje).
+  late final RoomOperations roomOperations;
+
+  /// Preferencje i własny status (f4-pokoje).
+  PreferencesRepository get preferences => _preferences;
 
   /// Baza konta, do testów i diagnostyki.
   RcDatabase get database => _store.db;
@@ -226,12 +252,14 @@ class SyncedAccount
   Future<void> start() => guard(() async {
     await _ready;
     _emoji.start();
+    _preferences.start();
     _engine.start();
   });
 
   @override
   Future<void> stop() => guard(() async {
     await _emoji.stop();
+    await _preferences.stop();
     await _engine.stop();
   });
 
@@ -239,9 +267,12 @@ class SyncedAccount
   @override
   Future<void> wipe() => guard(() async {
     await _emoji.stop();
+    await _preferences.stop();
     await _engine.stop();
     _engine.forgetRooms();
     _emoji.forget();
+    _preferences.forget();
+    _overlay.forget();
     _permissions = null;
     await _ready;
     await _store.wipe();
@@ -274,7 +305,9 @@ class SyncedAccount
   /// Zamyka bazę. Po [wipe] aplikacja może potem usunąć jej plik.
   Future<void> close() async {
     await _emoji.close();
+    await _preferences.close();
     await _engine.stop();
+    await _overlay.close();
     await _settingsChanges.close();
     await _persistence;
     await _store.close();
