@@ -299,17 +299,16 @@ class ExternalLoginCubit extends Cubit<ExternalLoginState> {
   }
 
   /// Logowanie linkiem `auth` z systemu. Potwierdzenie użytkownika musi być wcześniej
-  /// (`LinkQueueCubit`, krok `confirmLogin`). Link musi prowadzić do tego serwera.
+  /// (`LinkQueueCubit`, krok `confirmLogin`). Link musi prowadzić do adresu tego serwera;
+  /// `Site_Url` się nie liczy (serwer mógłby tam wpisać adres cudzego serwera i dostać jego
+  /// token). Powrót z okna logowania ([start]) dalej przyjmuje host `Site_Url`, bo tam token
+  /// pochodzi z tego serwera i do niego wraca.
   Future<void> loginWithLink(AuthDeepLink link) async {
     if (!_canStart) return;
     ++_attempt;
     final matches =
         sameServer(link.target, _baseUrl) ||
-        matchesServer(
-          link.server,
-          server: _baseUrl,
-          siteUrl: _settings.text('Site_Url'),
-        );
+        matchesServer(link.server, server: _baseUrl);
     if (!matches) {
       _back(ExternalLoginProblem.hostMismatch);
       return;

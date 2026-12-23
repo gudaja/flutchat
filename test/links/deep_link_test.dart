@@ -51,13 +51,58 @@ void main() {
       expect(link.server, Uri.parse('https://obcy.example.com'));
     });
 
-    test('host = Site_Url innego adresu znanego serwera', () {
+    // Przegląd f7: `Site_Url` podaje serwer i może podać cudzy adres. Token z linku idzie pod
+    // [DeepLink.target], więc dla `auth` liczy się tylko adres konta; inaczej złośliwy serwer z
+    // listy z `Site_Url` = adres banku dostałby token banku (strona RC z `loginClient=desktop`
+    // sama przekierowuje do `rocketchat://auth` z tokenem zalogowanej przeglądarki).
+    test('host = Site_Url znanego serwera: auth traktuje jak obcy serwer', () {
       final link = parse(
         'rocketchat://auth?host=https://rc.lan.test/sub&token=tokentoken&userId=u2',
       )!;
-      expect(link.knownServer, lan);
-      expect(link.target, lan.baseUrl);
+      expect(link.isKnownServer, isFalse);
+      expect(link.target, Uri.parse('https://rc.lan.test/sub'));
     });
+
+    test('Site_Url złośliwego serwera nie przejmuje linku auth', () {
+      final evil = KnownServer(
+        Uri.parse('https://zly.example'),
+        siteUrl: 'https://bank.example',
+      );
+      final link = parseDeepLink(
+        'rocketchat://auth?host=https://bank.example&token=tokentoken&userId=u1',
+        knownServers: [evil],
+      )!;
+      expect(link.isKnownServer, isFalse);
+      expect(link.target, Uri.parse('https://bank.example'));
+    });
+
+    test(
+      'adres konta wygrywa z cudzym Site_Url, niezależnie od kolejności',
+      () {
+        final bank = KnownServer(Uri.parse('https://bank.example'));
+        final evil = KnownServer(
+          Uri.parse('https://zly.example'),
+          siteUrl: 'https://bank.example',
+        );
+        for (final servers in [
+          [evil, bank],
+          [bank, evil],
+        ]) {
+          for (final raw in [
+            'rocketchat://auth?host=bank.example&token=tokentoken&userId=u1',
+            'rocketchat://room?host=bank.example&path=channel/general',
+            'https://bank.example/channel/general',
+            'rocketchat://conference?host=bank.example&path=conference/c1',
+          ]) {
+            expect(
+              parseDeepLink(raw, knownServers: servers)!.knownServer,
+              bank,
+              reason: raw,
+            );
+          }
+        }
+      },
+    );
 
     for (final bad in [
       'rocketchat://auth?token=tokentoken&userId=u1',

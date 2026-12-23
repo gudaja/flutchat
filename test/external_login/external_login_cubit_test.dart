@@ -301,6 +301,22 @@ void main() {
       expect(c.state.problem, ExternalLoginProblem.hostMismatch);
       expect(api.logins, isEmpty);
     });
+
+    test('link do hosta z Site_Url tego serwera jest odrzucany', () async {
+      // Złośliwy serwer może podać jako `Site_Url` adres innego serwera; token z linku do
+      // tamtego serwera nie może trafić tutaj.
+      final c = cubit(
+        settings: const ServerSettings({'Site_Url': 'https://bank.example'}),
+      );
+      final link =
+          parseDeepLink(
+                'rocketchat://auth?host=https://bank.example&token=TOKEN12345&userId=u1',
+              )!
+              as AuthDeepLink;
+      await c.loginWithLink(link);
+      expect(c.state.problem, ExternalLoginProblem.hostMismatch);
+      expect(api.logins, isEmpty);
+    });
   });
 
   test('druga próba w trakcie pierwszej jest pomijana', () async {

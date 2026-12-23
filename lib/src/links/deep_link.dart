@@ -52,6 +52,7 @@ enum AuthLinkKind {
 ///
 /// Token jest tylko w [secret]; [toString] go nie pokazuje. Logowanie z takiego linku zawsze
 /// wymaga potwierdzenia użytkownika (cudza strona mogłaby podsunąć token swojego konta).
+/// Znany serwer to tylko serwer o tym samym adresie konta; `Site_Url` się tu nie liczy.
 final class AuthDeepLink extends DeepLink {
   const AuthDeepLink({
     required super.server,
@@ -286,7 +287,8 @@ Uri? _hostParam(Map<String, String> params) {
 DeepLink? _auth(Map<String, String> params, Iterable<KnownServer> known) {
   final server = _hostParam(params);
   if (server == null) return null;
-  final match = findKnownServer(server, known);
+  // Token idzie pod [DeepLink.target]: tylko adres konta, nie `Site_Url` (patrz findKnownServer).
+  final match = findKnownServer(server, known, siteUrl: false);
   final type = params['type'];
   if (type == 'saml') {
     final token = params['credentialToken'];
@@ -416,19 +418,22 @@ DeepLink? _serverUrl(Uri uri, String text, Iterable<KnownServer> known) {
     queryParameters: {'msg': messageId ?? _noMessage},
   ).toString();
 
-  // Znany serwer: jego adres i `Site_Url`.
-  for (final server in known) {
-    final MessageLink? link;
-    try {
-      link = MessageLinks(
-        siteUrl: server.siteUrl,
-        serverUrl: server.baseUrl,
-      ).parse(probeText);
-    } on FormatException {
-      continue;
-    }
-    if (link != null) {
-      return _roomFromMessageLink(link, server.baseUrl, messageId, server);
+  // Znany serwer: najpierw adresy kont wszystkich serwerów, potem `Site_Url` (serwer może
+  // podać cudzy adres jako `Site_Url`; patrz findKnownServer).
+  for (final withSiteUrl in [false, true]) {
+    for (final server in known) {
+      final MessageLink? link;
+      try {
+        link = MessageLinks(
+          siteUrl: withSiteUrl ? server.siteUrl : '',
+          serverUrl: server.baseUrl,
+        ).parse(probeText);
+      } on FormatException {
+        continue;
+      }
+      if (link != null) {
+        return _roomFromMessageLink(link, server.baseUrl, messageId, server);
+      }
     }
   }
 
