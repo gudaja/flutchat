@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_ui/rc_ui.dart';
 
+import '../helpers/fakes.dart' show testRoom;
 import '../login/entry_harness.dart' show setView;
 import 'local_search_harness.dart';
 
@@ -162,6 +163,31 @@ void main() {
     expect(find.text('Wstrzymaj'), findsNothing);
     expect(find.text('Wznów'), findsNothing);
     // Wszystkie pokoje z listy pobrane: nie ma czego dodać.
+    expect(find.text('Pobierz'), findsNothing);
+  });
+
+  testWidgets('zaproszenie bez odpowiedzi nie przywraca „Pobierz” po końcu', (
+    tester,
+  ) async {
+    // Archiwum nie pobiera zaproszeń (zlecenie od razu znika), więc pokoju nigdy nie ma
+    // w postępie.
+    final deps = LocalSearchDeps();
+    final invite = testRoom('r3', 'zaproszenie');
+    deps.accounts.rooms.current = [
+      ...deps.accounts.rooms.current,
+      RoomEntry(
+        subscription: invite.subscription.copyWith(
+          status: SubscriptionStatus.invited,
+          inviter: const UserRef(id: 'u2', username: 'ewa'),
+        ),
+      ),
+    ];
+    deps.archive.progress = _progress(done: 2);
+    await deps.start();
+    setView(tester, const Size(900, 1000));
+    await tester.pumpWidget(deps.app(location: Routes.deviceHistory));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Historia pobrana.'), findsOneWidget);
     expect(find.text('Pobierz'), findsNothing);
   });
 

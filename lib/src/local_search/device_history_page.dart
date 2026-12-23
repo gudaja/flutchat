@@ -199,10 +199,13 @@ class _Download extends StatelessWidget {
         .select<DeviceHistoryCubit, ArchiveDownloadProgress>(
           (cubit) => cubit.state.progress,
         );
-    // Pokoje dołączone po poprzednim pobraniu: „Pobierz” je doda.
+    // Pokoje dołączone po poprzednim pobraniu: „Pobierz” je doda. Zaproszeń archiwum
+    // nie pobiera (zlecenie od razu znika).
     final missing = context.select<RoomListCubit, bool>(
       (list) => list.state.rooms.any(
-        (entry) => !progress.rooms.containsKey(entry.rid),
+        (entry) =>
+            !entry.subscription.isInvite &&
+            !progress.rooms.containsKey(entry.rid),
       ),
     );
     final total = progress.rooms.length;
