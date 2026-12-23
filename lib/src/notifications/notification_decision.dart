@@ -25,6 +25,10 @@ enum NotificationSkip {
   /// Status „zajęty”.
   busy,
 
+  /// Zaproszenie czekające na przyjęcie (RL-15): bez treści pokoju, jak ekran zaproszenia
+  /// bez historii. Serwer wysyła powiadomienia także zaproszonym.
+  invite,
+
   /// Pokój wyciszony (`disableNotifications`).
   roomMuted,
 
@@ -148,6 +152,9 @@ NotificationDecision decideNotification(NotificationContext c) {
     return const NotificationDecision.skip(NotificationSkip.busy);
   }
   final subscription = c.room?.subscription;
+  if (subscription != null && subscription.isInvite) {
+    return const NotificationDecision.skip(NotificationSkip.invite);
+  }
   if (subscription != null && subscription.disableNotifications) {
     return const NotificationDecision.skip(NotificationSkip.roomMuted);
   }

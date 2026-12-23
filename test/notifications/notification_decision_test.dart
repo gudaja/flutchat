@@ -11,12 +11,15 @@ RoomEntry _room({
   bool disableNotifications = false,
   String? desktop,
   String? audio,
+  bool invited = false,
 }) => RoomEntry(
   subscription: Subscription(
     id: 's-$_rid',
     rid: _rid,
     type: type,
     name: 'ogolny',
+    status: invited ? SubscriptionStatus.invited : null,
+    inviter: invited ? const UserRef(id: 'u2', username: 'bob') : null,
     disableNotifications: disableNotifications,
     desktopNotifications: desktop,
     audioNotificationValue: audio,
@@ -96,6 +99,16 @@ void main() {
         activity: AppActivity.hidden,
       ),
       NotificationSkip.roomMuted,
+    ),
+    (
+      'zaproszenie przed przyjęciem: bez treści pokoju',
+      NotificationContext(
+        notification: _n(mentionsMe: true),
+        ownUserId: _me,
+        room: _room(invited: true),
+        activity: AppActivity.hidden,
+      ),
+      NotificationSkip.invite,
     ),
     (
       'poziom pokoju „nic”',
