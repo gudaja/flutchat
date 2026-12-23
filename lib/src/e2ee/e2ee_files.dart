@@ -264,8 +264,10 @@ Json encryptedFileAttachment(
     '${kind}_size': upload.length,
     if (kind == 'image' && imageDimensions != null)
       'image_dimensions': imageDimensions,
+    // Opis jest podpisem jak w pokoju zwykłym (serwer daje tam `description`); przy
+    // obrazie także tekstem alternatywnym, jak `altText` klienta web.
     if (kind == 'image' && description != null) 'image_alt': description,
-    if (kind != 'image' && description != null) 'description': description,
+    'description': ?description,
   };
 }
 

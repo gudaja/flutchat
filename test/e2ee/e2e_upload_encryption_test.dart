@@ -137,7 +137,11 @@ void main() {
       );
     });
 
-    Future<Map<String, Object?>> send(String mimeType, List<int> bytes) async {
+    Future<Map<String, Object?>> send(
+      String mimeType,
+      List<int> bytes, {
+      String? description,
+    }) async {
       final encryption = E2eUploadEncryption(
         mocked,
         api,
@@ -154,6 +158,7 @@ void main() {
         'r1',
         upload!,
         const UploadedFile(id: 'f1', url: '/file-upload/f1/x'),
+        description: description,
       );
       final message = encrypted.last;
       return (message['attachments']! as List).single as Map<String, Object?>;
@@ -166,6 +171,17 @@ void main() {
         expect(attachment['image_dimensions'], {'width': 7, 'height': 3});
       },
     );
+
+    test('opis obrazu jest podpisem jak w pokoju zwykłym i tekstem '
+        'alternatywnym', () async {
+      final attachment = await send(
+        'image/png',
+        await _png(7, 3),
+        description: 'kot na płocie',
+      );
+      expect(attachment['description'], 'kot na płocie');
+      expect(attachment['image_alt'], 'kot na płocie');
+    });
 
     test('plik, który nie jest obrazem: bez wymiarów', () async {
       final attachment = await send('application/pdf', await _png(7, 3));
