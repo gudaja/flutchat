@@ -331,8 +331,8 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 ### Administracja pokoju i workspace
 
 - [x] **ADM-05** Wycisz / odcisz _(S)_
-- [ ] **ADM-06** Ban / unban (nowe w 9.x) _(S)_
-- [ ] **ADM-07** Archiwizacja _(S)_
+- [x] **ADM-06** Ban / unban (nowe w 9.x) _(S)_
+- [x] **ADM-07** Archiwizacja _(S)_
 - [x] **ADM-10** Blokowanie użytkownika w DM _(S)_
 - [x] **ADM-11** Zgłoszenie użytkownika _(S)_
 
@@ -346,13 +346,14 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 
 ### Rozmowy audio/wideo
 
-- [ ] **CALL-01** Wideokonferencja przez aplikację-providera (Jitsi/Pexip/BBB): start, dołącz, anuluj, render `t:"videoconf"` z blokiem `video_conf` _(M; po: UIK-01, SYS-04)_
+- [x] **CALL-01** Wideokonferencja przez aplikację-providera (Jitsi/Pexip/BBB): start, dołącz, anuluj, render `t:"videoconf"` z blokiem `video_conf` _(M; po: UIK-01, SYS-04)_
 
 ### UiKit i aplikacje
 
-- [ ] **UIK-02** Interakcje (klik przycisku, wybór) _(M; po: UIK-01)_
-- [ ] **UIK-03** Modale, panel boczny, banery z aplikacji (`modal.open/update/close/push/clear`, `contextual_bar.*`, `banner.*`, `errors`) _(L; po: UIK-02)_
-- [ ] **UIK-04** Przyciski akcji aplikacji (menu wiadomości, nagłówek pokoju) _(M; po: UIK-02)_
+- [x] **UIK-02** Interakcje (klik przycisku, wybór) _(M; po: UIK-01)_
+- [x] **UIK-03** Modale, panel boczny, banery z aplikacji (`modal.open/update/close/push/clear`, `contextual_bar.*`, `banner.*`, `errors`) _(L; po: UIK-02)_
+      Sprawdzone obok klienta web z emulatorem aplikacji: serwer bez licencji nie włącza aplikacji prywatnych (`docs/raporty/f14-aplikacje.md`).
+- [x] **UIK-04** Przyciski akcji aplikacji (menu wiadomości, nagłówek pokoju) _(M; po: UIK-02)_
 
 ### Integracja z systemem
 
@@ -386,7 +387,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 - [ ] **NAP-18** Wątek i odpowiedzi: edycja wiadomości nieczytelnej w wątku, odpowiedź prywatna jako cytat w polu, panel edycji otwiera się ponownie po powrocie roli, jedno nagranie głosu naraz _(S)_
 - [ ] **NAP-19** Status obecności członków nie odświeża się w panelu _(S)_
 - [ ] **NAP-20** Klawiatura: strzałkami po wiadomościach (jeden przystanek Tab) _(M; do A11Y-03)_
-- [ ] **NAP-21** Zamiana zespołu w kanał: inni członkowie widzą stary stan do ponownego pobrania pokoju _(S)_
+- [x] **NAP-21** Zamiana zespołu w kanał: inni członkowie widzą stary stan do ponownego pobrania pokoju _(S)_
 - [ ] **NAP-22** Panel członków nie odświeża się po dodaniu albo usunięciu osoby _(S; razem z NAP-19)_
 - [ ] **NAP-23** Podgląd pokoju bez akcji w nagłówku (informacje, członkowie) _(S)_
 - [ ] **NAP-24** Start bez sieci pokazuje błąd szyfrowania, choć klucze są lokalnie _(M)_
@@ -395,6 +396,9 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 - [ ] **NAP-27** Zdjęcia z obrotem EXIF mają zamienione wymiary w zaszyfrowanym załączniku _(S)_
 - [ ] **NAP-28** Oznaczenie „pokazane też w kanale” przy odpowiedzi z wątku; ikona grupy prywatnej w części miejsc to `#`; licznik rośnie przy otwartym pokoju _(S)_
 - [ ] **NAP-29** Web: brak zapasowego kroju dla pisma chińskiego, japońskiego, koreańskiego i arabskiego _(S; decyzja o rozmiarze pobierania)_
+- [ ] **NAP-30** Zmiana uprawnień roli nie dociera na żywo (`permissions-changed`), dopiero po ponownym uruchomieniu _(S)_
+- [ ] **NAP-31** Bloki aplikacji: `time_picker`, `linear_scale`, `callout`, `conditional`, data w formacie języka, rozmiar obrazka, „Pokaż więcej” przy wielu przyciskach _(M; do UIK-01)_
+- [ ] **NAP-32** Wyszukiwarka nie znajduje pokoi zarchiwizowanych i ukrytych; przyciski aplikacji w menu pokoju na liście (`roomSideBarAction`) _(S)_
 
 ## Etap 5: publikacja jako open source
 
