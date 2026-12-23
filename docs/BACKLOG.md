@@ -389,8 +389,8 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 - [x] **NAP-19** Status obecności członków nie odświeża się w panelu _(S)_
 - [x] **NAP-20** Klawiatura: strzałkami po wiadomościach (jeden przystanek Tab) _(M; do A11Y-03)_
 - [x] **NAP-21** Zamiana zespołu w kanał: inni członkowie widzą stary stan do ponownego pobrania pokoju _(S)_
-- [ ] **NAP-22** Panel członków nie odświeża się po dodaniu albo usunięciu osoby _(S; razem z NAP-19)_
-- [ ] **NAP-23** Podgląd pokoju bez akcji w nagłówku (informacje, członkowie) _(S)_
+- [x] **NAP-22** Panel członków nie odświeża się po dodaniu albo usunięciu osoby _(S; razem z NAP-19)_
+- [x] **NAP-23** Podgląd pokoju bez akcji w nagłówku (informacje, członkowie) _(S)_
 - [ ] **NAP-24** Start bez sieci pokazuje błąd szyfrowania, choć klucze są lokalnie _(M)_
       Kod gotowy; do sprawdzenia w działającej aplikacji.
 - [ ] **NAP-25** Rotacja klucza pokoju z aplikacji („Reset E2E key”) i jasny komunikat po resecie kluczy konta zamiast „Sesja wygasła” _(S)_
@@ -402,7 +402,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 - [x] **NAP-30** Zmiana uprawnień roli nie dociera na żywo (`permissions-changed`), dopiero po ponownym uruchomieniu _(S)_
 - [ ] **NAP-31** Bloki aplikacji: `time_picker`, `linear_scale`, `callout`, `conditional`, data w formacie języka, rozmiar obrazka, „Pokaż więcej” przy wielu przyciskach _(M; do UIK-01)_
       Kod gotowy; do sprawdzenia w działającej aplikacji.
-- [ ] **NAP-32** Przyciski aplikacji w menu pokoju na liście (`roomSideBarAction`) _(S)_
+- [x] **NAP-32** Przyciski aplikacji w menu pokoju na liście (`roomSideBarAction`) _(S)_
 - [ ] **NAP-33** Kolejka zmian pokoju (nieprzeczytany, ulubiony, ukryj) bez sieci ginie po zamknięciu aplikacji _(S)_
 - [ ] **NAP-34** Web: prawy przycisk pokazuje też menu przeglądarki _(S)_
 - [ ] **NAP-35** „Przejdź do najnowszych” zostaje po dojechaniu kółkiem do końca okna skoku _(S)_
