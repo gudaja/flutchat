@@ -632,6 +632,18 @@ void main() {
       await tester.pump();
       expect(deps.data.rooms.markReadCalls, 2);
     });
+
+    testWidgets('NAP-28: okno widoczne bez fokusu (inactive) nadal czyta, '
+        'licznik nie rośnie', (tester) async {
+      await pump(tester);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      unreadAgain();
+      deps.clock.advance(const Duration(seconds: 5));
+      await tester.pump();
+      expect(deps.data.rooms.markReadCalls, 2);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    });
   });
 
   group('menu wiadomości', () {

@@ -122,10 +122,10 @@ class _RoomTimelineState extends State<RoomTimeline> {
   void initState() {
     super.initState();
     final lifecycle = WidgetsBinding.instance.lifecycleState;
-    _appActive = lifecycle == null || lifecycle == AppLifecycleState.resumed;
+    _appActive = lifecycle == null || _shown(lifecycle);
     _lifecycle = AppLifecycleListener(
       onStateChange: (state) {
-        _appActive = state == AppLifecycleState.resumed;
+        _appActive = _shown(state);
         _reportVisibility();
       },
     );
@@ -246,6 +246,12 @@ class _RoomTimelineState extends State<RoomTimeline> {
 
   List<TimelineItem> _merged() =>
       withEphemeral(_roomItems, widget.commands?.state.ephemeral ?? const []);
+
+  /// Okno widać: na pierwszym planie albo bez fokusu (`inactive`: okno obok innego na
+  /// pulpicie, wysunięty panel systemu). Licznik otwartego, widocznego pokoju nie rośnie
+  /// (NAP-28); oryginał w przeglądarce czeka z odczytem na fokus karty.
+  static bool _shown(AppLifecycleState state) =>
+      state == AppLifecycleState.resumed || state == AppLifecycleState.inactive;
 
   void _reportVisibility() => _room.setVisibility(
     onTop: _onTop,
