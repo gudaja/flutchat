@@ -230,7 +230,9 @@ void main() {
           lessThanOrEqualTo(markdownStepBudget(value.length) + value.length),
           reason: key,
         );
-        expect(watch.elapsed, lessThan(const Duration(seconds: 10)));
+        // Przed zawieszeniem chroni budżet kroków; zegar jest luźny, bo testy pakietów
+        // idą równolegle, a serwer CI jest kilka razy wolniejszy.
+        expect(watch.elapsed, lessThan(const Duration(seconds: 60)));
       }
     });
 
