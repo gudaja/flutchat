@@ -577,7 +577,12 @@ class _CreateDiscussionDialogState extends State<CreateDiscussionDialog> {
               label: l10n.createDiscussionParent,
               readOnly: true,
               leading: Icon(
-                RcIcons.hash,
+                switch (widget.rooms
+                    .where((e) => e.rid == parent.$1)
+                    .firstOrNull) {
+                  final entry? => roomTypeIcon(entry),
+                  null => RcIcons.hash,
+                },
                 size: m.iconSizeSmall,
                 color: c.fontSecondaryInfo,
               ),

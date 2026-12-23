@@ -1,6 +1,7 @@
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/media/account_media.dart';
 import 'package:flutchat/src/room_create/user_picker_cubit.dart';
+import 'package:flutchat/src/rooms/room_list_pane.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/rc_core.dart';
@@ -111,7 +112,10 @@ class _UserPickerFieldState extends State<UserPickerField> {
                       SizedBox.square(
                         dimension: m.memberAvatar,
                         child: Icon(
-                          RcIcons.hash,
+                          switch (recipient.entry) {
+                            final entry? => roomTypeIcon(entry),
+                            null => RcIcons.hash,
+                          },
                           size: m.iconSize,
                           color: c.fontSecondaryInfo,
                         ),

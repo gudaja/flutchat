@@ -12,9 +12,10 @@ final class Recipient {
     : id = user.id,
       label = user.username ?? user.name ?? user.id,
       username = user.username,
-      rid = null;
+      rid = null,
+      entry = null;
 
-  Recipient.room(RoomEntry entry, {required bool useRealName})
+  Recipient.room(RoomEntry this.entry, {required bool useRealName})
     : id = entry.rid,
       label = entry.title(useRealName: useRealName),
       username = null,
@@ -32,6 +33,9 @@ final class Recipient {
 
   /// Pokój z mojej listy; null dla osoby.
   final String? rid;
+
+  /// Pokój z rodzajem (ikona); null dla osoby.
+  final RoomEntry? entry;
 
   @override
   bool operator ==(Object other) => other is Recipient && other.id == id;

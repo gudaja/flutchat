@@ -28,6 +28,7 @@ void main() {
             rooms: [
               roomEntry(roles: ['owner']),
               roomEntry(rid: 'zespol'),
+              roomEntry(rid: 'tajna', type: RoomType.privateGroup),
             ],
             messages: conversation(4),
           )
@@ -125,6 +126,21 @@ void main() {
         'send dm-bob [ ]($_permalink)',
       ]);
       expect(snackbar(tester), 'Wiadomość przekazana.');
+    });
+
+    testWidgets('ikona odbiorcy zgodna z rodzajem pokoju', (tester) async {
+      await pump(tester);
+      await menu(tester, 'Wiadomość 2', 'Przekaż');
+      Finder icon(IconData data) => find.descendant(
+        of: find.byType(ForwardForm),
+        matching: find.byIcon(data),
+      );
+      await tester.enterText(field('Osoba albo pokój'), 'taj');
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('Dodaj tajna'), findsWidgets);
+      expect(icon(RcIcons.hashLock), findsOneWidget);
+      expect(icon(RcIcons.hash), findsNothing);
     });
 
     testWidgets('błąd: okno zostaje z listą nieudanych', (tester) async {
