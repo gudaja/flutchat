@@ -1,5 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_ui/rc_ui.dart';
@@ -124,6 +125,37 @@ void main() {
       );
       expect(tester.getSize(_visual).height, 60);
     });
+
+    // Napis nie może wychodzić poza przycisk (dawniej stała wysokość ucinała go od dołu).
+    for (final size in RcButtonSize.values) {
+      testWidgets('${size.name}: tekst 200% mieści się w przycisku', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          MediaQuery(
+            data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+            child: _app(
+              RcThemes.light(),
+              RcButton(
+                onPressed: () {},
+                size: size,
+                child: const Text('Wyślij'),
+              ),
+            ),
+          ),
+        );
+        final box = tester.getRect(_visual);
+        final text = tester.renderObject<RenderParagraph>(find.text('Wyślij'));
+        // Akapit dostaje wysokość przycisku, a rysuje całą linię: porównanie z wysokością,
+        // której naprawdę potrzebuje.
+        final needed = text.getMaxIntrinsicHeight(double.infinity);
+        expect(text.size.height, greaterThanOrEqualTo(needed));
+        final top = text.localToGlobal(Offset.zero).dy;
+        expect(top, greaterThanOrEqualTo(box.top));
+        expect(top + needed, lessThanOrEqualTo(box.bottom));
+        expect(tester.getSize(find.byType(RcButton)).height, box.height);
+      });
+    }
   });
 
   group('zachowanie', () {
