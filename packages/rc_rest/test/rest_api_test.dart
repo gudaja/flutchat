@@ -367,32 +367,88 @@ void main() {
       expect(seen, server.ids.toSet());
     });
 
+    // Masowa zmiana (np. zmiana nazwy użytkownika, `updateMany`) nadaje wielu wiadomościom ten sam
+    // `_updatedAt`. Kursor serwera (`$gt`) nie umie przejść przez taką grupę większą niż strona.
+    for (final (name, group) in <(String, ({int from, int size})?)>[
+      ('bez grupy', null),
+      ('w środku', (from: 9, size: 23)),
+      ('tuż za kursorem', (from: 0, size: 12)),
+      ('na końcu', (from: 40, size: 17)),
+    ]) {
+      test('zmiany: wszystkie strony, grupa o jednym czasie ($name)', () async {
+        final server = _ChangesServer(57, group: group);
+        serve(server.handle);
+        final seen = <String>{};
+        String? next = '${_ChangesServer.base}';
+        var pages = 0;
+        while (next != null) {
+          final page = await api.updatedMessages('R', cursor: next, count: 5);
+          seen.addAll(page.updated.map((m) => m.id));
+          next = page.next;
+          expect(++pages, lessThan(30));
+        }
+        expect(seen, server.updatedIds);
+      });
+
+      test('usunięcia w innej kolejności niż _updatedAt ($name)', () async {
+        final server = _ChangesServer(57, group: group);
+        serve(server.handle);
+        final seen = <String>{};
+        String? next = '${_ChangesServer.base}';
+        var pages = 0;
+        while (next != null) {
+          final page = await api.deletedMessages('R', cursor: next, count: 5);
+          seen.addAll(page.deleted.map((d) => d.id));
+          next = page.next;
+          expect(++pages, lessThan(30));
+        }
+        expect(seen, server.deletedIds);
+      });
+    }
+
     test(
-      'więcej zmian o jednym czasie niż strona: next równe kursorowi',
+      'grupa większa niż strona: reszta zmian w jednym żądaniu lastUpdate',
       () async {
-        serve(
-          (_) => FakeResponse.json({
-            'result': {
-              'updated': <Object>[],
-              'deleted': [
-                for (var i = 0; i < 2; i++)
-                  {'_id': 'D$i', '_deletedAt': '2026-12-22T20:52:49.739Z'},
-              ],
-              'cursor': {'next': '1797972769739', 'previous': null},
-            },
-            'success': true,
-          }),
+        final server = _ChangesServer(20, group: (from: 3, size: 8));
+        serve(server.handle);
+        final first = await api.updatedMessages(
+          'R',
+          cursor: '${_ChangesServer.base}',
+          count: 5,
         );
-        // Pierwsza strona: jest postęp, więc kursor stoi 1 ms przed całą grupą.
-        final first = await api.deletedMessages('R', cursor: '0', count: 2);
-        expect(first.next, '1797972769738');
-        // Druga: ta sama grupa, dalej się nie da.
-        final second = await api.deletedMessages(
+        // Strona 1: wiadomości 1–3 i początek grupy 4–11; kursor 1 ms przed grupą.
+        expect(first.next, '${_ChangesServer.base + 3}');
+        final second = await api.updatedMessages(
           'R',
           cursor: first.next!,
-          count: 2,
+          count: 5,
         );
-        expect(second.next, first.next);
+        final requests = adapter.requests
+            .where((r) => r.uri.path.endsWith('chat.syncMessages'))
+            .toList();
+        expect(requests, hasLength(3));
+        expect(requests.last.uri.queryParameters, {
+          'roomId': 'R',
+          'lastUpdate': DateTime.fromMillisecondsSinceEpoch(
+            _ChangesServer.base + 3,
+            isUtc: true,
+          ).toIso8601String(),
+        });
+        // Wszystko od grupy do końca, rosnąco; dalej nie ma czego pobierać.
+        expect(second.next, isNull);
+        expect(
+          second.updated.map((m) => m.id),
+          unorderedEquals([for (var i = 4; i <= 20; i++) 'U$i']),
+        );
+        expect(
+          second.updated.map((m) => m.updatedAt!.millisecondsSinceEpoch),
+          orderedEquals(
+            second.updated
+                .map((m) => m.updatedAt!.millisecondsSinceEpoch)
+                .toList()
+              ..sort(),
+          ),
+        );
       },
     );
   });
@@ -1139,6 +1195,105 @@ class _SyncServer {
         'cursor': {
           'next': page.length < count ? null : '${_updated(page.last)}',
           'previous': page.isEmpty ? null : '${_updated(page.first)}',
+        },
+      },
+      'success': true,
+    });
+  }
+}
+
+/// Atrapa `chat.syncMessages` wierna 9.1.2 (`server/publications/messages.ts`).
+///
+/// Kursor: `_updatedAt`/`_deletedAt` `$gt next`, limit `count + 1`, sortowanie zawsze po
+/// `_updatedAt` (także dla usuniętych), `next` z przedostatniej, null przy niepełnej stronie.
+/// `lastUpdate`: wszystkie zmiany i usunięcia `$gt lastUpdate`, bez limitu, malejąco po `ts`.
+///
+/// Wiadomości `U1…Un` mają `_updatedAt` = [base] + i; usunięte `D1…Dn` mają `_deletedAt` =
+/// [base] + i, a `_updatedAt` odwrotnie (usuwane od najnowszej). [group] nadaje wiadomościom
+/// `from + 1 … from + size` jeden czas, jak masowa zmiana.
+class _ChangesServer {
+  _ChangesServer(int total, {({int from, int size})? group}) {
+    int time(int i) =>
+        group != null && i > group.from && i <= group.from + group.size
+        ? base + group.from + 1
+        : base + i;
+    for (var i = 1; i <= total; i++) {
+      updated.add(_message('U$i', ts: i, updatedAt: time(i)));
+      deleted.add((
+        id: 'D$i',
+        ts: i,
+        updatedAt: base + total - i,
+        deletedAt: time(i),
+      ));
+    }
+  }
+
+  static const base = 1797970000000;
+
+  final updated = <Json>[];
+  final deleted = <({String id, int ts, int updatedAt, int deletedAt})>[];
+
+  Set<String> get updatedIds => {for (final m in updated) m['_id']! as String};
+  Set<String> get deletedIds => {for (final d in deleted) d.id};
+
+  static int _ms(Object? iso) =>
+      DateTime.parse(iso! as String).millisecondsSinceEpoch;
+
+  static String _iso(int ms) =>
+      DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true).toIso8601String();
+
+  static Json _deletedJson(
+    ({String id, int ts, int updatedAt, int deletedAt}) d,
+  ) => {'_id': d.id, '_deletedAt': _iso(d.deletedAt)};
+
+  FakeResponse handle(RecordedRequest r) {
+    final q = r.uri.queryParameters;
+    if (q['lastUpdate'] case final lastUpdate?) {
+      final after = _ms(lastUpdate);
+      return FakeResponse.json({
+        'result': {
+          'updated': [
+            for (final m in updated.reversed)
+              if (_ms(m['_updatedAt']) > after) m,
+          ],
+          'deleted': [
+            for (final d in deleted.reversed)
+              if (d.deletedAt > after) _deletedJson(d),
+          ],
+        },
+        'success': true,
+      });
+    }
+    final next = int.parse(q['next']!);
+    final count = int.parse(q['count']!);
+    final isUpdated = q['type'] == 'UPDATED';
+    final List<({Json json, int time, int sortKey})> matching = isUpdated
+        ? [
+            for (final m in updated)
+              (
+                json: m,
+                time: _ms(m['_updatedAt']),
+                sortKey: _ms(m['_updatedAt']),
+              ),
+          ]
+        : [
+            for (final d in deleted)
+              (json: _deletedJson(d), time: d.deletedAt, sortKey: d.updatedAt),
+          ];
+    final page =
+        (matching.where((e) => e.time > next).toList()
+              ..sort((a, b) => a.sortKey.compareTo(b.sortKey)))
+            .take(count + 1)
+            .toList();
+    final cursor = page.length > count ? '${page[page.length - 2].time}' : null;
+    if (page.length > count) page.removeLast();
+    return FakeResponse.json({
+      'result': {
+        'updated': isUpdated ? [for (final e in page) e.json] : <Object>[],
+        'deleted': isUpdated ? <Object>[] : [for (final e in page) e.json],
+        'cursor': {
+          'next': cursor,
+          'previous': page.isEmpty ? null : '${page.first.time}',
         },
       },
       'success': true,

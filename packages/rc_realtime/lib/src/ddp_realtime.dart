@@ -63,14 +63,19 @@ class _PresenceRequest {
 
 /// Jedno gniazdo. Ramki i timery należą do niego; po wymianie gniazda stare są ignorowane.
 class _Connection {
-  _Connection(this.lastInbound);
+  _Connection(this.startedAt) : lastInbound = startedAt;
 
+  final Duration startedAt;
   WebSocketChannel? channel;
   StreamSubscription<Object?>? subscription;
   bool connectSent = false;
   bool connected = false;
   bool loggedIn = false;
   Duration lastInbound;
+
+  /// Kiedy wysłano `connect` i ile trwało jedno okrążenie do `connected`.
+  Duration? connectSentAt;
+  Duration roundTrip = Duration.zero;
 
   Timer? phaseTimer;
   Timer? watchdog;
@@ -287,7 +292,7 @@ class DdpRealtime
         final connection = _connection!;
         _probe(
           connection,
-          config.probeTimeout,
+          _patience(connection, config.probeTimeout),
           onFail: () {
             _log('DDP: brak odpowiedzi na sprawdzenie, łączę od nowa');
             _teardown(connection);
@@ -450,8 +455,8 @@ class DdpRealtime
     _connection = connection;
     _setPhase(_Phase.opening);
     connection.phaseTimer = _clock.timer(
-      config.handshakeTimeout,
-      () => _fail(connection, 'brak odpowiedzi na connect'),
+      config.openTimeout,
+      () => _fail(connection, 'gniazdo nie otworzyło się w czasie'),
     );
     final WebSocketChannel channel;
     try {
@@ -473,6 +478,16 @@ class DdpRealtime
     channel.ready.then(
       (_) {
         if (!_isCurrent(connection)) return;
+        final now = _clock.elapsed;
+        // Otwarcie gniazda trwa kilka okrążeń sieci, więc wolna sieć dostaje dłuższy
+        // limit na `connected`, a milczący serwer w szybkiej sieci nadal wychodzi szybko.
+        connection
+          ..phaseTimer?.cancel()
+          ..phaseTimer = _clock.timer(
+            config.handshakeTimeout + (now - connection.startedAt),
+            () => _fail(connection, 'brak odpowiedzi na connect'),
+          )
+          ..connectSentAt = now;
         // `connect` musi być pierwszą ramką: inaczej serwer zamyka gniazdo kodem 1002.
         connection.connectSent = true;
         _send(connection, {
@@ -571,6 +586,12 @@ class DdpRealtime
     return completer.future;
   }
 
+  /// Limit odpowiedzi na żywym gnieździe: nie krótszy niż dwa zmierzone okrążenia.
+  Duration _patience(_Connection connection, Duration limit) {
+    final twice = connection.roundTrip * 2;
+    return twice > limit ? twice : limit;
+  }
+
   void _probe(
     _Connection connection,
     Duration timeout, {
@@ -598,7 +619,7 @@ class DdpRealtime
       if (connection.probeId == null) {
         _probe(
           connection,
-          config.pingTimeout,
+          _patience(connection, config.pingTimeout),
           onFail: () => _fail(connection, 'brak pong na ping'),
         );
       }
@@ -672,6 +693,7 @@ class DdpRealtime
     if (!connection.connectSent || connection.connected) return;
     connection
       ..connected = true
+      ..roundTrip = _clock.elapsed - connection.connectSentAt!
       ..phaseTimer?.cancel();
     _armWatchdog(connection, config.idleTimeout);
     _setPhase(_Phase.authenticating);

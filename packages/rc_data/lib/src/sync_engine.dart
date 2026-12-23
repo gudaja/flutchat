@@ -555,8 +555,9 @@ class SyncEngine {
   /// było więcej niż [SyncConfig.maxSyncPages] albo strona nie zrobiła postępu.
   ///
   /// Kursor `next` już zachodzi na poprzednią stronę (robi to [RcRestApi]), a powtórki znoszą się
-  /// przy zapisie po `_id`. `next` równe kursorowi żądania znaczy, że zmian o jednym czasie (kursor
-  /// + 1 ms) jest więcej, niż mieści strona: dalej się nie da, więc to samo co zbyt duża luka.
+  /// przy zapisie po `_id`. Grupę o jednym czasie większą niż strona [RcRestApi] oddaje w całości.
+  /// Gdyby jednak `next` wrócił równy kursorowi żądania, dalej się nie da: to samo co zbyt duża
+  /// luka, więc pętla nie stoi w miejscu.
   Future<int?> _pages(
     int from,
     int? floor,

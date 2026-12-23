@@ -374,8 +374,13 @@ class _LinkPrompt extends StatelessWidget {
     final l10n = context.l10n;
     final m = RcMetrics.of(context);
     final link = request.link;
-    final host = serverLabelInline(link.target);
     final login = request.step == LinkStep.confirmLogin;
+    final t = RcTypography.of(context);
+    final c = RcColors.of(context);
+    final gap = SizedBox(height: m.spacing(8));
+    // Najpierw to, co ostrzega (serwer spoza aplikacji), potem adres w osobnym wierszu: przy
+    // wąskim oknie i dużym tekście ostrzeżenie jest widoczne bez przewijania, a adres łamie
+    // się w czytelnych miejscach.
     return RcModal(
       title: login ? l10n.linkConfirmLoginTitle : l10n.linkConfirmServerTitle,
       closeLabel: l10n.close,
@@ -398,19 +403,26 @@ class _LinkPrompt extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            login
-                ? l10n.linkConfirmLoginBody(host)
-                : l10n.linkConfirmServerBody(host),
-          ),
           if (login) ...[
-            SizedBox(height: m.spacing(8)),
             Text(
               link.isKnownServer
                   ? l10n.linkServerKnown
                   : l10n.linkServerUnknown,
+              style: link.isKnownServer
+                  ? null
+                  : t.p2b.copyWith(color: c.fontDefault),
             ),
+            gap,
           ],
+          Text(login ? l10n.linkConfirmLoginLead : l10n.linkConfirmServerLead),
+          gap,
+          Text(
+            serverLabelBreakable(link.target),
+            semanticsLabel: serverLabel(link.target),
+            style: t.p2b.copyWith(color: c.fontDefault),
+          ),
+          gap,
+          Text(login ? l10n.linkConfirmLoginHint : l10n.linkConfirmServerHint),
         ],
       ),
     );

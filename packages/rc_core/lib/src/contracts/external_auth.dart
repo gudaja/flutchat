@@ -5,6 +5,15 @@ import 'package:rc_core/src/models/session.dart';
 // wersje serwera (KS-12). Osobny kontrakt zamiast nowych metod w [RcServerApi], żeby nie
 // ruszać jego implementacji i atrap.
 
+/// Co serwer mówi o usługach zewnętrznych konta (`GET me`).
+///
+/// - `external`: `isOAuthUser`, czyli czy konto ma jakąkolwiek usługę zewnętrzną (OAuth, SAML,
+///   CAS, LDAP…); null, gdy serwer tego nie podaje. Udane logowanie przez usługę zawsze ją
+///   kontu dopisuje, więc `false` znaczy, że konto przez żadną usługę się nie logowało.
+/// - `named`: usługi widoczne w `services` z nazwy (Rocket.Chat 9.1 pokazuje tylko `github`
+///   i `gitlab`, `getUserInfo.ts`); null, gdy serwer nie podał `services`.
+typedef AccountExternalServices = ({bool? external, Set<String>? named});
+
 /// Operacje logowania przez usługi zewnętrzne (OAuth, SAML, CAS, token z linku) i surowe
 /// informacje o serwerze.
 ///
@@ -32,4 +41,8 @@ abstract interface class RcExternalAuthApi {
   /// Propozycja nazwy użytkownika dla konta bez nazwy (`users.getUsernameSuggestion`);
   /// null, gdy serwer nic nie zaproponował.
   Future<String?> usernameSuggestion(Session session);
+
+  /// Usługi zewnętrzne konta zalogowanego sesją [session] (`GET me`), do sprawdzenia, czy
+  /// token z okna logowania należy do konta, które ma wybraną usługę.
+  Future<AccountExternalServices> accountServices(Session session);
 }

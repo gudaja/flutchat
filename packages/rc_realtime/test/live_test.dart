@@ -16,6 +16,8 @@ import 'package:rc_realtime/rc_realtime.dart';
 import 'package:test/test.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
+import 'support/slow_proxy.dart';
+
 final _url = Platform.environment['RC_URL'];
 final _password = Platform.environment['RC_TEST_PASSWORD'];
 const _wait = Duration(seconds: 20);
@@ -368,5 +370,47 @@ void main() {
     expect(ephemeral.message.author.username, 'rocket.cat');
     expect(ephemeral.message.text, contains('nie-ma-$stamp'));
     expect(ephemeral.message.ts.isUtc, isTrue);
+  }, skip: skip);
+
+  test('RTT 5 s przez wolnego pośrednika: connected za pierwszym razem, '
+      'wiadomość w obserwowanym pokoju dochodzi', () async {
+    final base = Uri.parse(_url!.endsWith('/') ? _url! : '$_url/');
+    final aliceRest = _Rest(base);
+    addTearDown(aliceRest.close);
+    final aliceSession = await aliceRest.login('alice', _password!);
+
+    final stamp = DateTime.now().millisecondsSinceEpoch;
+    final created = await aliceRest.call('POST', 'groups.create', {
+      'name': 'f12-wolna-siec-$stamp',
+    });
+    final rid = (created['group']! as Map<String, Object?>)['_id']! as String;
+    addTearDown(() => aliceRest.call('POST', 'groups.delete', {'roomId': rid}));
+
+    final slow = await SlowProxy.start(base, rtt: const Duration(seconds: 5));
+    addTearDown(slow.close);
+    final alice = _Client(aliceSession.copyWith(baseUrl: slow.baseUrl));
+    addTearDown(alice.realtime.stop);
+    alice.realtime
+      ..watchRoom(rid)
+      ..start();
+    await alice.realtime.statusChanges
+        .firstWhere((s) => s == RealtimeStatus.connected)
+        .timeout(
+          const Duration(seconds: 60),
+          onTimeout: () => fail('Brak connected. Log: ${alice.logs}'),
+        );
+    expect(slow.accepted, 1, reason: 'Log: ${alice.logs}');
+    expect(alice.statuses, isNot(contains(RealtimeStatus.waiting)));
+
+    final sent = await aliceRest.call('POST', 'chat.sendMessage', {
+      'message': {'rid': rid, 'msg': 'wolna sieć $stamp'},
+    });
+    final messageId =
+        (sent['message']! as Map<String, Object?>)['_id']! as String;
+    final received = await alice.next<MessageChanged>(
+      (e) => e.message.id == messageId,
+    );
+    expect(received.message.text, 'wolna sieć $stamp');
+    expect(slow.accepted, 1);
   }, skip: skip);
 }

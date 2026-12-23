@@ -26,4 +26,22 @@ void main() {
       'xn-\u2060-\u2060pple-\u206043d.com:8443/\u2060rc',
     );
   });
+
+  test(
+    'w osobnym wierszu: łamanie po kropce, ukośniku, myślniku i przed portem',
+    () {
+      String breakable(String uri) =>
+          serverLabelBreakable(Uri.parse(uri)).replaceAll('\u200B', '|');
+      expect(
+        breakable('https://xn--czat-dugi-9kc.example.org:8443/rocket/chat'),
+        'xn--|czat-|dugi-|9kc.|example.|org|:8443/|rocket/|chat',
+      );
+      expect(breakable('http://10.0.0.5:3000'), 'http://10.|0.|0.|5|:3000');
+      expect(
+        breakable('https://[2001:db8::1]:3000/rc'),
+        '[2001:db8::1]|:3000/|rc',
+      );
+      expect(breakable('https://chat.example.com/'), 'chat.|example.|com');
+    },
+  );
 }

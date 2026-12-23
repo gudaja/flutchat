@@ -98,6 +98,125 @@ void main() {
     expect(c.state.toString(), isNot(contains('TOKEN12345')));
   });
 
+  // Strona w oknie logowania może przekierować na `rocketchat://auth` z tokenem innego konta
+  // (powrót nie niesie `state` próby). `GET me` 9.1.2: `isOAuthUser` dla każdej usługi
+  // zewnętrznej, z nazwy tylko `services.github` i `services.gitlab`.
+  group('konto z okna logowania a wybrana usługa', () {
+    const google = LoginService(kind: LoginServiceKind.oauth, name: 'google');
+    const saml = LoginService(kind: LoginServiceKind.saml, name: 'firma');
+    const samlCallback =
+        'rocketchat://auth?host=https://chat.firma.pl&type=saml&credentialToken=CRED12345';
+
+    Future<ExternalLoginCubit> signIn(
+      LoginService service,
+      AccountExternalServices account, {
+      String callback = tokenCallback,
+    }) async {
+      api
+        ..responses.add(fakeSession(server))
+        ..account = account;
+      final c = cubit();
+      final done = c.start(service);
+      browser.returnTo(callback);
+      await done;
+      await pumpEventQueue();
+      return c;
+    }
+
+    void expectRefused(ExternalLoginCubit c) {
+      expect(opened, isEmpty);
+      expect(c.state.step, ExternalLoginStep.choosing);
+      expect(c.state.problem, ExternalLoginProblem.otherAccount);
+      verify(() => rest.logout()).called(1);
+    }
+
+    void expectOpened(ExternalLoginCubit c) {
+      expect(opened, hasLength(1));
+      expect(c.state.step, ExternalLoginStep.done);
+      verifyNever(() => rest.logout());
+    }
+
+    test(
+      'konto bez żadnej usługi zewnętrznej: wylogowane, komunikat',
+      () async {
+        expectRefused(
+          await signIn(github, (external: false, named: <String>{})),
+        );
+        expect(
+          api.accountChecks.single.authToken,
+          fakeSession(server).authToken,
+        );
+      },
+    );
+
+    test('GitHub wybrany, konto ma tylko GitLab: wylogowane', () async {
+      expectRefused(await signIn(github, (external: true, named: {'gitlab'})));
+    });
+
+    test('GitHub wybrany, konto ma GitHub: zalogowano', () async {
+      expectOpened(await signIn(github, (external: true, named: {'github'})));
+    });
+
+    test(
+      'Google: serwer mówi tylko, że jest jakaś usługa: zalogowano',
+      () async {
+        expectOpened(await signIn(google, (external: true, named: <String>{})));
+      },
+    );
+
+    test('SAML, konto bez usług zewnętrznych: wylogowane', () async {
+      expectRefused(
+        await signIn(saml, (
+          external: false,
+          named: <String>{},
+        ), callback: samlCallback),
+      );
+    });
+
+    test('serwer nic nie mówi albo błąd sprawdzenia: bez zmian', () async {
+      expectOpened(await signIn(github, (external: null, named: null)));
+      api.accountError = const RcNetworkException('brak sieci');
+      opened.clear();
+      final c = await signIn(github, (external: false, named: null));
+      expect(opened, hasLength(1));
+      expect(c.state.step, ExternalLoginStep.done);
+    });
+
+    test('„Inna metoda w przeglądarce”: bez sprawdzania', () async {
+      expectOpened(
+        await signIn(LoginService.browser, (external: false, named: null)),
+      );
+      expect(api.accountChecks, isEmpty);
+    });
+
+    test('link auth z systemu (po zgodzie): bez sprawdzania', () async {
+      api
+        ..responses.add(fakeSession(server))
+        ..account = (external: false, named: null);
+      final c = cubit();
+      await c.loginWithLink(parseDeepLink(tokenCallback)! as AuthDeepLink);
+      expect(opened, hasLength(1));
+      expect(api.accountChecks, isEmpty);
+    });
+
+    test('przerwanie w trakcie sprawdzania: sesja wylogowana', () async {
+      api
+        ..responses.add(fakeSession(server))
+        ..account = (external: true, named: {'github'})
+        ..accountGate = Completer<void>();
+      final c = cubit();
+      unawaited(c.start(github));
+      browser.returnTo(tokenCallback);
+      await pumpEventQueue();
+      expect(api.accountChecks, hasLength(1));
+      await c.cancel();
+      api.accountGate!.complete();
+      await pumpEventQueue();
+      expect(opened, isEmpty);
+      verify(() => rest.logout()).called(1);
+    });
+  });
+
   test('zamknięcie okna: powrót do wyboru z informacją', () async {
     final c = cubit();
     final done = c.start(github);

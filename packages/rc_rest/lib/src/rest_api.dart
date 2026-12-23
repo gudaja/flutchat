@@ -214,8 +214,15 @@ class DioRestApi
   }) => _changes(rid, 'DELETED', cursor, count);
 
   /// `chat.syncMessages` z kursorem `next`. Serwer porównuje `$gt`, więc kursor wynikowy jest
-  /// cofnięty o 1 ms. Gdy cała strona ma jeden czas tuż za [cursor], wynik jest równy [cursor]:
-  /// przejście dalej zgubiłoby po cichu resztę zmian o tym czasie.
+  /// cofnięty o 1 ms: następna strona powtarza wiadomości z granicy (usuwa je zapis po `_id`).
+  ///
+  /// Dwa przypadki, w których kursor serwera 9.1.2 (`server/publications/messages.ts`) gubiłby
+  /// zmiany. Wtedy reszta przychodzi z `lastUpdate`: serwer zwraca wszystkie zmiany i usunięcia
+  /// nowsze niż ten czas, bez limitu. Wynik ma wtedy `next` równe null.
+  /// - Cała strona zmian ma jeden `_updatedAt` (masowa zmiana, np. nazwy użytkownika): grupa może
+  ///   być większa niż strona, a przez `$gt` nie da się przejść jej po kawałku.
+  /// - Pełna strona usunięć: serwer sortuje je po `_updatedAt` wiadomości, a kursor bierze
+  ///   z `_deletedAt`, więc usunięcia w innej kolejności niż zmiany wypadałyby między stronami.
   Future<MessageChangesPage> _changes(
     String rid,
     String type,
@@ -233,38 +240,78 @@ class DioRestApi
       final cursors = result['cursor'] is Json
           ? result['cursor']! as Json
           : const <String, Object?>{};
-      return (
-        updated: _list(result['updated']).map(Message.fromJson).toList(),
-        deleted: _list(result['deleted'])
-            .map(
-              (item) => (
-                id: item['_id']! as String,
-                deletedAt: const RcDateConverter().fromJson(
-                  item['_deletedAt']!,
-                ),
-              ),
-            )
-            .toList(),
-        next: _shift(cursors['next'], -1),
-      );
+      return (changes: _syncResult(result), next: _cursorMs(cursors['next']));
     });
+    var (:changes, :next) = page;
+    if (next != null && type == 'DELETED') {
+      final all = await _changesAfter(rid, int.parse(cursor));
+      (changes, next) = ((updated: const [], deleted: all.deleted), null);
+    } else if (next != null &&
+        changes.updated.firstOrNull?.updatedAt?.millisecondsSinceEpoch ==
+            next) {
+      final all = await _changesAfter(rid, next - 1);
+      (changes, next) = ((updated: all.updated, deleted: const []), null);
+    } else if (next != null) {
+      next -= 1;
+    }
     return (
-      updated: await _out(page.updated),
-      deleted: page.deleted,
-      next: page.next,
+      updated: await _out(changes.updated),
+      deleted: changes.deleted,
+      next: next?.toString(),
     );
   }
+
+  /// `chat.syncMessages` z `lastUpdate`: wszystkie zmiany i usunięcia pokoju nowsze niż [afterMs],
+  /// rosnąco po czasie zmiany albo usunięcia.
+  Future<
+    ({List<Message> updated, List<({String id, DateTime deletedAt})> deleted})
+  >
+  _changesAfter(String rid, int afterMs) async {
+    final json = await _get('chat.syncMessages', {
+      'roomId': rid,
+      'lastUpdate': DateTime.fromMillisecondsSinceEpoch(
+        afterMs,
+        isUtc: true,
+      ).toIso8601String(),
+    });
+    final changes = _parse(
+      'chat.syncMessages',
+      () => _syncResult(json['result']! as Json),
+    );
+    int updatedMs(Message m) => (m.updatedAt ?? m.ts).millisecondsSinceEpoch;
+    return (
+      updated: changes.updated
+        ..sort((a, b) => updatedMs(a).compareTo(updatedMs(b))),
+      deleted: changes.deleted
+        ..sort((a, b) => a.deletedAt.compareTo(b.deletedAt)),
+    );
+  }
+
+  ({List<Message> updated, List<({String id, DateTime deletedAt})> deleted})
+  _syncResult(Json result) => (
+    updated: _list(result['updated']).map(Message.fromJson).toList(),
+    deleted: _list(result['deleted'])
+        .map(
+          (item) => (
+            id: item['_id']! as String,
+            deletedAt: const RcDateConverter().fromJson(item['_deletedAt']!),
+          ),
+        )
+        .toList(),
+  );
+
+  static int? _cursorMs(Object? serverCursor) => switch (serverCursor) {
+    final String text => int.tryParse(text),
+    final num n => n.toInt(),
+    _ => null,
+  };
 
   int _pageSize(int count) => count.clamp(1, maxPageSize);
 
   /// Przesuwa kursor serwera o [delta] ms. Bez przesunięcia, gdy wynik nie ruszyłby się względem
   /// kursora żądania [from] (inaczej pętla stronicowania stanęłaby w miejscu).
   static String? _shift(Object? serverCursor, int delta, {String? from}) {
-    final value = switch (serverCursor) {
-      final String text => int.tryParse(text),
-      final num n => n.toInt(),
-      _ => null,
-    };
+    final value = _cursorMs(serverCursor);
     if (value == null) return null;
     final shifted = value + delta;
     final previous = from == null ? null : int.tryParse(from);

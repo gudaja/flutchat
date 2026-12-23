@@ -92,6 +92,40 @@ class DioExternalAuthApi implements RcExternalAuthApi {
     }
   }
 
+  /// Klucze `services`, które nie są usługami logowania zewnętrznego.
+  static const _ownServices = {
+    'password',
+    'email2fa',
+    'totp',
+    'emailCode',
+    'resume',
+    'email',
+  };
+
+  @override
+  Future<AccountExternalServices> accountServices(Session session) async {
+    final uri = apiUri(session.baseUrl, 'me');
+    final json = await _http.call(
+      'GET',
+      uri,
+      headers: {'X-User-Id': session.userId, 'X-Auth-Token': session.authToken},
+      retry: true,
+    );
+    return (
+      external: switch (json['isOAuthUser']) {
+        final bool value => value,
+        _ => null,
+      },
+      named: switch (json['services']) {
+        final Json services => {
+          for (final key in services.keys)
+            if (!_ownServices.contains(key)) key,
+        },
+        _ => null,
+      },
+    );
+  }
+
   /// Zamyka klienta HTTP.
   void close() => _http.close();
 }

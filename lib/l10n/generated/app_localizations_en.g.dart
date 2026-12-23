@@ -3212,6 +3212,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get externalLoginFailed => 'Sign-in failed.';
 
   @override
+  String get externalLoginOtherAccount =>
+      'The sign-in window returned an account that doesn\'t sign in with the selected service. Sign-in was stopped and that account\'s session was closed.';
+
+  @override
   String signedInAs(String name, String username, String host) {
     return 'Signed in as $name (@$username) on $host';
   }
@@ -3323,6 +3327,16 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get registerCustomFieldRejected =>
       'The server rejected the additional fields.';
+
+  @override
+  String registerCustomFieldRejectedField(String field) {
+    return 'The server rejected the field “$field”.';
+  }
+
+  @override
+  String registerCustomFieldRejectedReason(String reason) {
+    return 'The server rejected the additional fields: $reason';
+  }
 
   @override
   String get registerDisabledNow => 'Registration has just been disabled.';
@@ -3502,17 +3516,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get linkConfirmServerTitle => 'Open a link from another server?';
 
   @override
-  String linkConfirmServerBody(String host) {
-    return 'This link points to $host, which isn\'t in the app. Open it only if you trust this server.';
-  }
+  String get linkConfirmServerLead =>
+      'This link points to a server that isn\'t in the app:';
+
+  @override
+  String get linkConfirmServerHint => 'Open it only if you trust this server.';
 
   @override
   String get linkConfirmLoginTitle => 'Sign in from a link?';
 
   @override
-  String linkConfirmLoginBody(String host) {
-    return 'This link will sign you in to $host. Continue only if you opened it yourself.';
-  }
+  String get linkConfirmLoginLead => 'This link will sign you in to:';
+
+  @override
+  String get linkConfirmLoginHint => 'Continue only if you opened it yourself.';
 
   @override
   String get linkServerKnown => 'This server is already in the app.';

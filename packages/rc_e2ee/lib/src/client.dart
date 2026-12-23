@@ -192,8 +192,10 @@ class E2eClient implements RoomHost {
   /// Id bieżącego klucza pokoju.
   String? roomKeyId(String rid) => _sessions[rid]?.keyId;
 
+  /// Po [dispose] nic nie zmienia: operacje, które czekały w chwili zamknięcia, mogą kończyć
+  /// się później ([resetKeys], [stop]).
   void _setState(E2eState next) {
-    if (_state == next) return;
+    if (_state == next || _states.isClosed) return;
     _state = next;
     _states.add(next);
   }
@@ -305,14 +307,18 @@ class E2eClient implements RoomHost {
         _randomPassword != null ? E2eState.savePassword : E2eState.ready,
       );
       _onReady();
-    } on _Stopped {
+    } on Object catch (error) {
+      // Błąd operacji, która skończyła się już po zatrzymaniu, to też przerwanie: stan
+      // ustawiło zatrzymanie, a strumień stanów może być zamknięty.
+      if (error is! _Stopped && epoch == _epoch) {
+        log('start: ${_kind(error)}');
+        _keys = null;
+        _setState(E2eState.error);
+        return;
+      }
       log('start: przerwany przez zatrzymanie');
       // Zapis mógł skończyć się już po usunięciu kluczy przez [stop].
       if (wrote && _forgottenSince(epoch)) await _store.delete();
-    } on Object catch (error) {
-      log('start: ${_kind(error)}');
-      _keys = null;
-      _setState(E2eState.error);
     }
   }
 
@@ -369,6 +375,7 @@ class E2eClient implements RoomHost {
           UserKeyPair.load(publicKey: publicKey, privateKey: privateKey),
         );
       } on E2eFormatException {
+        if (epoch != _epoch) throw const _Stopped();
         _setState(E2eState.error);
         rethrow;
       }

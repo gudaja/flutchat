@@ -1,6 +1,7 @@
 /// Czasy i limity połączenia DDP. Wartości domyślne według `docs/research/02-realtime-ddp.md`.
 class DdpConfig {
   const DdpConfig({
+    this.openTimeout = const Duration(seconds: 30),
     this.handshakeTimeout = const Duration(seconds: 10),
     this.loginTimeout = const Duration(seconds: 15),
     this.subscribeTimeout = const Duration(seconds: 30),
@@ -21,7 +22,13 @@ class DdpConfig {
     this.typingExpiry = const Duration(seconds: 15),
   });
 
-  /// Od rozpoczęcia łączenia do ramki `connected`.
+  /// Od rozpoczęcia łączenia do otwarcia gniazda: DNS, TCP, TLS i upgrade WebSocket,
+  /// czyli kilka okrążeń sieci. Przy opóźnieniu 5 s to 10–20 s, stąd zapas.
+  final Duration openTimeout;
+
+  /// Od wysłania `connect` do ramki `connected`, wydłużany o czas otwierania gniazda:
+  /// w szybkiej sieci milczący serwer wychodzi po tym czasie, w wolnej limit rośnie
+  /// razem ze zmierzonym opóźnieniem.
   final Duration handshakeTimeout;
 
   /// Na odpowiedź na `login {resume}`.
@@ -34,9 +41,11 @@ class DdpConfig {
   final Duration idleTimeout;
 
   /// Czas na `pong` po pingu z [idleTimeout]. Brak odpowiedzi kończy połączenie.
+  /// Nie krótszy niż dwa okrążenia zmierzone między `connect` a `connected`.
   final Duration pingTimeout;
 
-  /// Czas na `pong` przy sprawdzaniu gniazda w `reconnectNow`.
+  /// Czas na `pong` przy sprawdzaniu gniazda w `reconnectNow`. Też nie krótszy niż dwa
+  /// zmierzone okrążenia.
   final Duration probeTimeout;
 
   /// Pierwsze opóźnienie ponowienia; kolejne są dwa razy dłuższe aż do [maxBackoff].

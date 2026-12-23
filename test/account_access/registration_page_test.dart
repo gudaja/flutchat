@@ -366,6 +366,71 @@ void main() {
     });
   });
 
+  group('pola własne serwera', () {
+    const withLabels = ServerSettings({
+      'Accounts_RegistrationForm': 'Public',
+      'Accounts_RequirePasswordConfirmation': false,
+      'Accounts_CustomFields':
+          '{"dzial": {"type": "text", "label": "Dział firmy", "maxLength": 9},'
+          ' "rola": {"type": "select", "options": ["IT", "HR"],'
+          ' "label": "Rola w zespole"}, "kod": {"type": "text"}}',
+    });
+
+    RcApiException rejection(String reason) => RcApiException(
+      'POST /api/v1/users.register: HTTP 400 [Meteor.Error]: '
+      'error-user-registration-custom-field',
+      code: 'Meteor.Error',
+      statusCode: 400,
+      serverReason: reason,
+    );
+
+    testWidgets('etykieta z ustawienia zamiast klucza pola', (tester) async {
+      await pump(tester, settings: withLabels);
+      expect(field('Dział firmy'), findsOneWidget);
+      expect(
+        find.textContaining('Rola w zespole', findRichText: true),
+        findsOneWidget,
+      );
+      expect(field('kod'), findsOneWidget);
+      expect(field('dzial'), findsNothing);
+    });
+
+    testWidgets('odmowa serwera przy konkretnym polu: komunikat i fokus', (
+      tester,
+    ) async {
+      stubRegister(error: rejection('Max length of field dzial 4'));
+      await pump(tester, settings: withLabels);
+      await fill(tester);
+      await tester.enterText(field('Dział firmy'), 'sprzedaz');
+      await tapVisible(tester, submit);
+      await tester.pumpAndSettle();
+      // Granica z tekstu serwera (4), nie z ustawień w pamięci (9).
+      expect(find.text('Najwyżej 4 znaki.'), findsOneWidget);
+      expect(find.text('Serwer odrzucił pole „Dział firmy”.'), findsOneWidget);
+      expect(hasFocusWithin(field('Dział firmy')), isTrue);
+      // Zmiana pola gasi odmowę.
+      await tester.enterText(field('Dział firmy'), 'it');
+      await tester.pump();
+      expect(find.text('Najwyżej 4 znaki.'), findsNothing);
+    });
+
+    testWidgets('odmowa nierozpoznana: tekst serwera w komunikacie', (
+      tester,
+    ) async {
+      stubRegister(error: rejection('Invalid JSON for Custom Fields'));
+      await pump(tester, settings: withLabels);
+      await fill(tester);
+      await tapVisible(tester, submit);
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'Serwer odrzucił pola dodatkowe: Invalid JSON for Custom Fields',
+        ),
+        findsOneWidget,
+      );
+    });
+  });
+
   for (final scale in [1.0, 2.0]) {
     testWidgets('wąskie okno 320, tekst ×$scale: bez przepełnień', (
       tester,

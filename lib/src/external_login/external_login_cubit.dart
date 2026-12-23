@@ -66,6 +66,10 @@ enum ExternalLoginProblem {
   /// Zalogowano, ale nie udało się otworzyć konta.
   sessionOpen,
 
+  /// Okno logowania zwróciło token konta, które na pewno nie ma wybranej usługi (np. strona
+  /// dostawcy podsunęła token swojego konta). Sesja jest wylogowana.
+  otherAccount,
+
   /// Pusta nazwa użytkownika.
   usernameEmpty,
 
@@ -452,6 +456,7 @@ class ExternalLoginCubit extends Cubit<ExternalLoginState> {
         _logoutQuietly(session);
         return;
       }
+      if (!await _hasChosenService(session, number)) return;
       if (session.me.username.isEmpty) {
         await _askUsername(session, number);
         return;
@@ -475,6 +480,31 @@ class ExternalLoginCubit extends Cubit<ExternalLoginState> {
       if (!_current(number)) return;
       _back(ExternalLoginProblem.failed, failure: Failure.fromRc(error));
     }
+  }
+
+  /// Powrót z okna logowania nie niesie `state` próby, więc strona otwarta w oknie (np.
+  /// dostawca) może przekierować na `rocketchat://auth` z tokenem innego konta. Sesję konta,
+  /// które według serwera na pewno nie ma wybranej usługi, wylogowujemy z komunikatem. Gdy
+  /// serwer nie daje pewnej informacji (brak pól, błąd), nic nie zmieniamy.
+  Future<bool> _hasChosenService(Session session, int number) async {
+    final service = state.service;
+    if (service == null || service.kind == LoginServiceKind.browser) {
+      return true;
+    }
+    AccountExternalServices account;
+    try {
+      account = await _api.accountServices(session);
+    } on RcException {
+      account = (external: null, named: null);
+    }
+    if (!_current(number)) {
+      _logoutQuietly(session);
+      return false;
+    }
+    if (accountMayUseService(account, service)) return true;
+    _logoutQuietly(session);
+    _back(ExternalLoginProblem.otherAccount);
+    return false;
   }
 
   Future<void> _askUsername(Session session, int number) async {

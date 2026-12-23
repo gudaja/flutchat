@@ -37,6 +37,7 @@ enum CustomFieldError { required, notAnOption, tooShort, tooLong }
 final class CustomFieldDefinition {
   const CustomFieldDefinition({
     required this.name,
+    this.label,
     this.type = CustomFieldType.text,
     this.required = false,
     this.defaultValue,
@@ -48,6 +49,10 @@ final class CustomFieldDefinition {
   factory CustomFieldDefinition._fromJson(String name, Json json) =>
       CustomFieldDefinition(
         name: name,
+        label: switch (json['label']) {
+          final String label when label.trim().isNotEmpty => label.trim(),
+          _ => null,
+        },
         type: json['type'] == 'select'
             ? CustomFieldType.select
             : CustomFieldType.text,
@@ -83,7 +88,15 @@ final class CustomFieldDefinition {
     ];
   }
 
+  /// Klucz pola w `customFields` (wysyłany na serwer).
   final String name;
+
+  /// Etykieta ustawiona przez administratora (`label`); null, gdy jej nie ma.
+  final String? label;
+
+  /// Tekst do pokazania przy polu: [label], a bez niej [name] (jak klient web 9.1.2,
+  /// `CustomFieldsForm.tsx`).
+  String get title => label ?? name;
   final CustomFieldType type;
   final bool required;
   final String? defaultValue;
@@ -115,6 +128,7 @@ final class CustomFieldDefinition {
   bool operator ==(Object other) =>
       other is CustomFieldDefinition &&
       other.name == name &&
+      other.label == label &&
       other.type == type &&
       other.required == required &&
       other.defaultValue == defaultValue &&
@@ -125,6 +139,7 @@ final class CustomFieldDefinition {
   @override
   int get hashCode => Object.hash(
     name,
+    label,
     type,
     required,
     defaultValue,
@@ -135,6 +150,75 @@ final class CustomFieldDefinition {
 
   @override
   String toString() => 'CustomFieldDefinition($name, ${type.name})';
+}
+
+/// Odmowa serwera dla pola własnego (`error-user-registration-custom-field`) rozpoznana
+/// z tekstu `reason` (`RcApiException.serverReason`). Serwer 9.1.2 (`validateCustomFields.js`) pisze
+/// go po angielsku z nazwą pola, np. „Field dzial is required”; tak samo przy rejestracji
+/// i przy zapisie profilu.
+@immutable
+final class CustomFieldRejection {
+  const CustomFieldRejection({
+    required this.field,
+    required this.error,
+    this.limit,
+  });
+
+  /// Pole, którego dotyczy odmowa, albo null, gdy tekst nie pasuje do żadnego z [fields].
+  static CustomFieldRejection? parse(
+    String? reason,
+    List<CustomFieldDefinition> fields,
+  ) {
+    if (reason == null) return null;
+    final text = reason.trim();
+    for (final field in fields) {
+      final name = field.name;
+      if (text == 'Field $name is required') {
+        return CustomFieldRejection(
+          field: field,
+          error: CustomFieldError.required,
+        );
+      }
+      if (text == 'Value for field $name is invalid') {
+        return CustomFieldRejection(
+          field: field,
+          error: CustomFieldError.notAnOption,
+        );
+      }
+      for (final (prefix, error) in [
+        ('Max length of field $name ', CustomFieldError.tooLong),
+        ('Min length of field $name ', CustomFieldError.tooShort),
+      ]) {
+        if (!text.startsWith(prefix)) continue;
+        final limit = int.tryParse(text.substring(prefix.length));
+        if (limit != null) {
+          return CustomFieldRejection(field: field, error: error, limit: limit);
+        }
+      }
+    }
+    return null;
+  }
+
+  final CustomFieldDefinition field;
+  final CustomFieldError error;
+
+  /// Granica długości z tekstu serwera przy [CustomFieldError.tooLong] i
+  /// [CustomFieldError.tooShort] (może być nowsza niż ta z ustawień w pamięci).
+  final int? limit;
+
+  @override
+  bool operator ==(Object other) =>
+      other is CustomFieldRejection &&
+      other.field == field &&
+      other.error == error &&
+      other.limit == limit;
+
+  @override
+  int get hashCode => Object.hash(field, error, limit);
+
+  @override
+  String toString() =>
+      'CustomFieldRejection(${field.name}, ${error.name}, $limit)';
 }
 
 /// Ustawienia publiczne serwera dotyczące rejestracji i resetu hasła.

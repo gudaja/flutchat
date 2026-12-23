@@ -1,5 +1,6 @@
 import 'dart:ui' show Tristate;
 
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -60,8 +61,11 @@ Future<void> _pump(
   Widget screen, {
   Size size = const Size(1400, 900),
   RcMetrics? metrics,
+  double textScale = 1,
 }) async {
   useFixedView(tester, size: size);
+  // Po useFixedView, które ustawia skalę 1.
+  tester.platformDispatcher.textScaleFactorTestValue = textScale;
   await tester.pumpWidget(
     MaterialApp(
       theme: buildThemeData(RcThemes.light(metrics: metrics)),
@@ -77,6 +81,25 @@ Future<void> _open(WidgetTester tester) async {
 }
 
 Finder get _modal => find.byType(RcModal);
+
+/// Czy nad przyciskami okna jest linia (treść ciągnie się niżej).
+bool _footerDivider(WidgetTester tester) => tester
+    .widgetList<DecoratedBox>(
+      find.ancestor(
+        of: find.text('Utwórz'),
+        matching: find.byType(DecoratedBox),
+      ),
+    )
+    .any(
+      (box) => switch (box.decoration) {
+        // Sama linia u góry (ramka okna i przycisków ma wszystkie boki).
+        BoxDecoration(border: Border(top: final top, bottom: final bottom)) =>
+          top.style != BorderStyle.none &&
+              top.width > 0 &&
+              bottom.style == BorderStyle.none,
+        _ => false,
+      },
+    );
 
 // Nowa, zmienna lista na każde wywołanie: ekran dopisuje do niej wyniki.
 List<String?> _results() => <String?>[];
@@ -220,11 +243,84 @@ void main() {
       expect(find.text('Wiersz 39').hitTestable(), findsOneWidget);
     });
 
+    // NAP-05: 320 px i tekst 200% (golden okna zgody linku z przeglądu f11).
+    testWidgets('tekst 200% na 320 px: tytuł nie łamie się w środku słowa', (
+      tester,
+    ) async {
+      const title = 'Zalogować się z linku?';
+      await _pump(
+        tester,
+        _Screen(results: _results(), title: title),
+        size: const Size(320, 640),
+        textScale: 2,
+      );
+      await _open(tester);
+      expect(tester.takeException(), isNull);
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.descendant(of: _modal, matching: find.text(title)),
+      );
+      for (final match in RegExp(r'\S+').allMatches(title)) {
+        final boxes = paragraph.getBoxesForSelection(
+          TextSelection(baseOffset: match.start, extentOffset: match.end),
+        );
+        expect(
+          boxes.map((b) => b.top).toSet(),
+          hasLength(1),
+          reason: '„${match[0]}” w jednym wierszu',
+        );
+      }
+      // Bez potrzeby tytuł się nie zmniejsza.
+      await tester.tap(find.text('Anuluj'));
+      await tester.pumpAndSettle();
+      tester.platformDispatcher.textScaleFactorTestValue = 1;
+      await _open(tester);
+      final size = tester
+          .widget<Text>(find.descendant(of: _modal, matching: find.text(title)))
+          .style
+          ?.fontSize;
+      expect(size, RcTypography.of(tester.element(_modal)).h2.fontSize);
+    });
+
+    testWidgets('treść pod zgięciem: widoczny pasek i linia nad przyciskami', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        _Screen(
+          results: _results(),
+          body: Column(
+            children: [for (var i = 0; i < 40; i++) Text('Wiersz $i')],
+          ),
+        ),
+        size: const Size(800, 500),
+      );
+      await _open(tester);
+      final scrollbar = tester.widget<Scrollbar>(
+        find.descendant(of: _modal, matching: find.byType(Scrollbar)),
+      );
+      expect(scrollbar.thumbVisibility, isTrue);
+      expect(_footerDivider(tester), isTrue);
+      await tester.scrollUntilVisible(find.text('Wiersz 39'), 100);
+      await tester.pumpAndSettle();
+      expect(_footerDivider(tester), isFalse);
+    });
+
+    testWidgets('krótka treść: bez paska i bez linii', (tester) async {
+      await _pump(tester, _Screen(results: _results()));
+      await _open(tester);
+      final scrollbar = find.descendant(
+        of: _modal,
+        matching: find.byType(Scrollbar),
+      );
+      for (final element in scrollbar.evaluate()) {
+        expect((element.widget as Scrollbar).thumbVisibility, isNot(isTrue));
+      }
+      expect(_footerDivider(tester), isFalse);
+    });
+
     testWidgets('skala 1,5, długi tytuł i przyciski na wąskim ekranie', (
       tester,
     ) async {
-      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       await _pump(
         tester,
         _Screen(
@@ -233,6 +329,7 @@ void main() {
         ),
         size: const Size(320, 640),
         metrics: RcMetrics.touch(),
+        textScale: 1.5,
       );
       await _open(tester);
       expect(tester.takeException(), isNull);
