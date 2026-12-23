@@ -2,9 +2,11 @@ import 'dart:async';
 
 import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/app/start_page.dart';
+import 'package:flutchat/src/catalog/catalog_page.dart';
 import 'package:flutchat/src/directory/new_chat_dialog.dart';
 import 'package:flutchat/src/login/login_page.dart';
 import 'package:flutchat/src/room/room_page.dart';
+import 'package:flutchat/src/room_create/create_dialogs.dart';
 import 'package:flutchat/src/rooms/rooms_shell.dart';
 import 'package:flutchat/src/server/server_cubit.dart';
 import 'package:flutchat/src/server/server_page.dart';
@@ -36,6 +38,8 @@ GoRouter createRouter({
       builder: (context, state, child) => RoomsShell(
         selectedRid: state.pathParameters['rid'],
         onNewChat: () => showNewChat(context),
+        onCreate: showCreateMenu,
+        directory: state.uri.path == Routes.directory,
         child: child,
       ),
       routes: [
@@ -43,6 +47,11 @@ GoRouter createRouter({
           path: Routes.rooms,
           pageBuilder: (_, state) =>
               NoTransitionPage(key: state.pageKey, child: const RoomsHome()),
+        ),
+        GoRoute(
+          path: Routes.directory,
+          pageBuilder: (_, state) =>
+              NoTransitionPage(key: state.pageKey, child: const CatalogPage()),
         ),
         for (final path in [
           Routes.roomPattern,

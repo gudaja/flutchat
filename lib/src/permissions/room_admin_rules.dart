@@ -44,6 +44,7 @@ abstract final class RoomPermissionIds {
   static const createTeamGroup = 'create-team-group';
 
   /// Usunięcie kanału z zespołu (w zakresie głównego pokoju zespołu).
+  static const deleteTeam = 'delete-team';
   static const deleteTeamChannel = 'delete-team-channel';
   static const deleteTeamGroup = 'delete-team-group';
 
@@ -56,6 +57,18 @@ abstract final class RoomPermissionIds {
 
   /// Dołączenie bez hasła pokoju (admin, bot, app).
   static const joinWithoutJoinCode = 'join-without-join-code';
+
+  /// Wyciszenie i ban członka (admin, owner, moderator).
+  static const muteUser = 'mute-user';
+  static const banUser = 'ban-user';
+
+  /// Link zaproszenia do pokoju (admin, owner, moderator).
+  static const createInviteLinks = 'create-invite-links';
+
+  /// Zespół i dyskusja (tworzenie).
+  static const createTeam = 'create-team';
+  static const startDiscussion = 'start-discussion';
+  static const startDiscussionOtherUser = 'start-discussion-other-user';
 }
 
 /// Ustawienia serwera dotyczące pokoi.
@@ -216,9 +229,10 @@ final class RoomAdminRules {
 
   /// Usunięcie (`rooms.delete`): `delete-c` / `delete-p`; kanał w zespole także
   /// `delete-team-channel` / `delete-team-group` w zakresie głównego pokoju zespołu. Główny
-  /// pokój zespołu nie: serwer odmawia (`error-cannot-delete-team-channel`), to `teams.delete`.
+  /// pokój zespołu usuwa `teams.delete` z uprawnieniem `delete-team`.
   bool get canDelete {
-    if (!_isGroupLike || _room?.teamMain == true) return false;
+    if (!_isGroupLike) return false;
+    if (_room?.teamMain ?? false) return has(RoomPermissionIds.deleteTeam);
     final channel = _type == RoomType.channel;
     if (_inTeam &&
         !_hasGlobally(
@@ -266,6 +280,21 @@ final class RoomAdminRules {
         RoomRole.moderator => RoomPermissionIds.setModerator,
         RoomRole.leader => RoomPermissionIds.setLeader,
       });
+
+  /// Wyciszenie członka (`mute-user`), nie siebie.
+  bool canMute(RoomMember member) =>
+      _isGroupLike && member.id != me.id && has(RoomPermissionIds.muteUser);
+
+  /// Ban członka (`ban-user`), nie siebie.
+  bool canBan(RoomMember member) =>
+      _isGroupLike && member.id != me.id && has(RoomPermissionIds.banUser);
+
+  /// Ukrycie wiadomości innego użytkownika w moim pokoju.
+  bool canIgnore(RoomMember member) => isMember && member.id != me.id;
+
+  /// Link zaproszenia (`create-invite-links`).
+  bool get canInvite =>
+      _isGroupLike && has(RoomPermissionIds.createInviteLinks);
 
   // --- Podgląd i dołączenie ---
 
@@ -320,6 +349,10 @@ final class CreateRoomRules {
   bool get canCreateChannel => _has(RoomPermissionIds.createChannel);
   bool get canCreateGroup => _has(RoomPermissionIds.createGroup);
   bool get canCreateAny => canCreateChannel || canCreateGroup;
+  bool get canCreateTeam => _has(RoomPermissionIds.createTeam);
+  bool get canCreateDiscussion =>
+      _has(RoomPermissionIds.startDiscussion) ||
+      _has(RoomPermissionIds.startDiscussionOtherUser);
 
   bool canCreate({required bool private}) =>
       private ? canCreateGroup : canCreateChannel;

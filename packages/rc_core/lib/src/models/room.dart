@@ -116,6 +116,9 @@ abstract class Subscription with _$Subscription {
     /// Dźwięk powiadomienia w tym pokoju (id dźwięku, `none` albo null: preferencja).
     String? audioNotificationValue,
     @Default(false) bool archived,
+
+    /// Użytkownicy, których wiadomości ukrywam w tym pokoju (`ignored`, id).
+    @Default(<String>[]) List<String> ignored,
     @Default(false) bool blocked,
     @Default(false) bool blocker,
     @JsonKey(name: 'ts') DateTime? joinedAt,

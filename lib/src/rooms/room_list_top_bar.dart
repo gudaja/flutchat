@@ -20,6 +20,9 @@ class RoomListTopBar extends StatelessWidget {
     required this.onNewChat,
     this.onHome,
     this.home = false,
+    this.onCreate,
+    this.onDirectory,
+    this.directory = false,
     super.key,
   });
 
@@ -39,12 +42,24 @@ class RoomListTopBar extends StatelessWidget {
   /// Strona główna jest otwarta: przycisk jest wciśnięty.
   final bool home;
 
+  /// Menu „Utwórz nowe” pod przyciskiem „+” (`CreateNewMenu`); gdy jest, zastępuje
+  /// [onNewChat].
+  final void Function(BuildContext button)? onCreate;
+
+  /// Katalog; null chowa przycisk.
+  final VoidCallback? onDirectory;
+
+  /// Katalog jest otwarty: przycisk jest wciśnięty.
+  final bool directory;
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final toggle = onToggleList;
     final newChat = onNewChat;
     final goHome = onHome;
+    final create = onCreate;
+    final openDirectory = onDirectory;
     return RcAppTopBar(
       leading: [
         if (toggle != null) ...[
@@ -58,7 +73,22 @@ class RoomListTopBar extends StatelessWidget {
             active: home,
             onPressed: goHome,
           ),
-        if (newChat != null)
+        if (openDirectory != null)
+          RcIconButton(
+            icon: RcIcons.notebookHashtag,
+            semanticLabel: l10n.catalogTitle,
+            active: directory,
+            onPressed: openDirectory,
+          ),
+        if (create != null)
+          Builder(
+            builder: (button) => RcIconButton(
+              icon: RcIcons.plus,
+              semanticLabel: l10n.createNew,
+              onPressed: () => create(button),
+            ),
+          )
+        else if (newChat != null)
           RcIconButton(
             icon: RcIcons.plus,
             semanticLabel: l10n.roomsNewChat,

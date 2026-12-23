@@ -122,10 +122,23 @@ void main() {
       ),
       (
         // Serwer zmienia typ zespołu razem z pokojem; rooms.delete odmawia
-        // (error-cannot-delete-team-channel), usuwa się przez teams.delete.
+        // (error-cannot-delete-team-channel), usuwa się przez teams.delete
+        // z uprawnieniem delete-team, którego tu nie ma.
         name: 'właściciel głównego pokoju zespołu: zmiana typu, bez usunięcia',
         rules: _rules(roomRoles: ['owner'], teamMain: true),
         expected: [true, true, true, true, false, true, true, true, true],
+      ),
+      (
+        name: 'właściciel głównego pokoju zespołu z delete-team: usunięcie',
+        rules: _rules(
+          roomRoles: ['owner'],
+          teamMain: true,
+          permissions: Permissions(
+            Map.of(defaultPermissions.roles)
+              ..['delete-team'] = const {'admin', 'owner'},
+          ),
+        ),
+        expected: [true, true, true, true, true, true, true, true, true],
       ),
       (
         // create-team-group i delete-team-channel w zakresie głównego pokoju zespołu,

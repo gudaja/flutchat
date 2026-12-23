@@ -1,0 +1,405 @@
+import 'package:flutchat/src/app/routes.dart';
+import 'package:flutchat/src/room/composer_cubit.dart';
+import 'package:flutchat/src/room/panels/room_panels.dart';
+import 'package:flutchat/src/room_info/user_card.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:rc_core/rc_core.dart';
+import 'package:rc_ui/rc_ui.dart';
+
+import '../room/fakes.dart';
+import '../room/room_page_harness.dart';
+import 'room_info_harness.dart';
+
+void main() {
+  late RoomPageDeps deps;
+  late GoRouter router;
+
+  void setUpDeps({
+    List<String> roles = const ['owner'],
+    String? announcement,
+    bool team = false,
+  }) {
+    deps = roomInfoDeps(roles: roles, announcement: announcement, team: team);
+  }
+
+  Future<void> pump(
+    WidgetTester tester, {
+    String? panel,
+    String? param,
+    Size size = const Size(1100, 800),
+    double textScale = 1,
+  }) async {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = size;
+    tester.platformDispatcher.textScaleFactorTestValue = textScale;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await deps.start();
+    await tester.pumpWidget(
+      roomApp(
+        deps,
+        location: panel == null
+            ? Routes.room('r1')
+            : Routes.roomPanel('r1', panel, param),
+        router: (value) => router = value,
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  String location() => router.routerDelegate.currentConfiguration.uri.path;
+
+  Future<void> confirm(WidgetTester tester, String label) async {
+    await tester.tap(
+      find.descendant(
+        of: find.byType(RcModal),
+        matching: find.widgetWithText(RcButton, label),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  group('informacje o pokoju', () {
+    testWidgets('opis, ogłoszenie i temat; akcje właściciela', (tester) async {
+      setUpDeps(announcement: 'Spotkanie o 10');
+      await pump(tester, panel: RoomPanelIds.info);
+
+      expect(find.text('Kanał zespołu'), findsOneWidget);
+      expect(find.text('Planowanie'), findsWidgets);
+      expect(find.widgetWithText(RcButton, 'Ukryj'), findsOneWidget);
+      expect(find.widgetWithText(RcButton, 'Edytuj'), findsOneWidget);
+
+      await tester.tap(find.bySemanticsLabel('Więcej akcji pokoju'));
+      await tester.pumpAndSettle();
+      expect(find.text('Opuść'), findsOneWidget);
+      expect(find.text('Archiwizuj'), findsOneWidget);
+      expect(find.text('Usuń'), findsOneWidget);
+    });
+
+    testWidgets('zwykły członek: bez edycji, archiwizacji i usuwania', (
+      tester,
+    ) async {
+      setUpDeps(roles: const []);
+      await pump(tester, panel: RoomPanelIds.info);
+
+      expect(find.widgetWithText(RcButton, 'Ukryj'), findsOneWidget);
+      expect(find.widgetWithText(RcButton, 'Opuść'), findsOneWidget);
+      expect(find.text('Edytuj'), findsNothing);
+      expect(find.bySemanticsLabel('Więcej akcji pokoju'), findsNothing);
+    });
+
+    testWidgets('usunięcie pyta o zgodę; po zgodzie wraca do listy', (
+      tester,
+    ) async {
+      setUpDeps();
+      await pump(tester, panel: RoomPanelIds.info);
+
+      Future<void> chooseDelete() async {
+        await tester.tap(find.bySemanticsLabel('Więcej akcji pokoju'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Usuń'));
+        await tester.pumpAndSettle();
+      }
+
+      await chooseDelete();
+      expect(find.text('Usunąć pokój?'), findsOneWidget);
+      await confirm(tester, 'Anuluj');
+      expect(deps.moderation.calls, isNot(contains(startsWith('deleteRoom'))));
+
+      await chooseDelete();
+      await confirm(tester, 'Usuń');
+      expect(deps.moderation.calls, contains('deleteRoom r1'));
+      expect(location(), Routes.rooms);
+    });
+
+    testWidgets('zespół: tytuł panelu i usunięcie całego zespołu', (
+      tester,
+    ) async {
+      setUpDeps(team: true);
+      await pump(tester, panel: RoomPanelIds.info);
+      expect(find.text('Informacje o zespole'), findsOneWidget);
+
+      await tester.tap(find.bySemanticsLabel('Więcej akcji pokoju'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Usuń'));
+      await tester.pumpAndSettle();
+      expect(find.text('Usunąć zespół?'), findsOneWidget);
+      await confirm(tester, 'Usuń');
+      expect(deps.moderation.calls, contains('deleteRoom r1 t1'));
+      expect(location(), Routes.rooms);
+    });
+
+    testWidgets('wyjście z pokoju wraca do listy także po zamknięciu panelu', (
+      tester,
+    ) async {
+      setUpDeps(roles: const []);
+      await pump(tester, panel: RoomPanelIds.info);
+
+      await tester.tap(find.widgetWithText(RcButton, 'Opuść'));
+      await tester.pumpAndSettle();
+      // Pokój znika z listy, zanim serwer odpowie: panel jest już zamknięty.
+      deps.data.rooms.current = const [];
+      await confirm(tester, 'Opuść');
+
+      expect(deps.roomOperations.calls, contains('leave r1'));
+      expect(location(), Routes.rooms);
+    });
+  });
+
+  group('członkowie', () {
+    testWidgets('wyciszenie po potwierdzeniu, potem „Pozwól pisać”', (
+      tester,
+    ) async {
+      setUpDeps();
+      await pump(tester, panel: RoomPanelIds.members);
+
+      expect(find.text('bob'), findsWidgets);
+      await tester.tap(find.bySemanticsLabel('Akcje: bob'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Wycisz'));
+      await tester.pumpAndSettle();
+      expect(find.text('Wyciszyć użytkownika?'), findsOneWidget);
+      await confirm(tester, 'Wycisz');
+
+      expect(deps.moderation.calls, contains('setMuted r1 uBob456 true'));
+    });
+
+    testWidgets('bez uprawnienia mute-user nie ma „Wycisz”', (tester) async {
+      setUpDeps();
+      deps.permissions = {...roomInfoPermissions}..remove('mute-user');
+      await pump(tester, panel: RoomPanelIds.members);
+
+      await tester.tap(find.bySemanticsLabel('Akcje: bob'));
+      await tester.pumpAndSettle();
+      expect(find.text('Nadaj rolę moderatora'), findsOneWidget);
+      expect(find.text('Wycisz'), findsNothing);
+    });
+
+    testWidgets('nadanie roli odświeża znaczniki ról przy wiadomościach', (
+      tester,
+    ) async {
+      setUpDeps();
+      await pump(tester, panel: RoomPanelIds.members);
+      expect(find.text('Moderator'), findsNothing);
+
+      deps.moderation.roles['r1'] = const [
+        RoomRoleHolder(user: bob, roles: ['moderator']),
+      ];
+      await tester.tap(find.bySemanticsLabel('Akcje: bob'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Nadaj rolę moderatora'));
+      await tester.pumpAndSettle();
+
+      expect(
+        deps.roomOperations.calls,
+        contains('setRole r1 uBob456 moderator true'),
+      );
+      expect(
+        find.descendant(
+          of: find.byType(RcMessageTile),
+          matching: find.text('Moderator'),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('wiersz otwiera kartę osoby, „wstecz” wraca do listy', (
+      tester,
+    ) async {
+      setUpDeps();
+      await pump(tester, panel: RoomPanelIds.members);
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(RcContextualBar),
+          matching: find.text('bob'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(UserCard), findsOneWidget);
+      expect(find.text('Lubi testy'), findsOneWidget);
+
+      await tester.tap(find.bySemanticsLabel('Wstecz'));
+      await tester.pumpAndSettle();
+      expect(find.byType(UserCard), findsNothing);
+      expect(find.bySemanticsLabel('Akcje: bob'), findsOneWidget);
+    });
+
+    testWidgets('wiersz z klawiatury: Enter otwiera kartę osoby', (
+      tester,
+    ) async {
+      setUpDeps();
+      await pump(tester, panel: RoomPanelIds.members);
+
+      Focus.of(
+        tester.element(
+          find.descendant(
+            of: find.byType(RcContextualBar),
+            matching: find.text('bob'),
+          ),
+        ),
+      ).requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.byType(UserCard), findsOneWidget);
+    });
+
+    testWidgets('link zaproszenia i dodawanie osób według uprawnień', (
+      tester,
+    ) async {
+      setUpDeps(roles: const []);
+      await pump(tester, panel: RoomPanelIds.members);
+
+      expect(find.text('Link zaproszenia'), findsNothing);
+      expect(find.widgetWithText(RcButton, 'Dodaj'), findsNothing);
+      // Ignorować może każdy; reszta akcji wymaga uprawnień.
+      await tester.tap(find.bySemanticsLabel('Akcje: bob'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ignoruj'), findsOneWidget);
+      expect(find.text('Usuń z pokoju'), findsNothing);
+      expect(find.text('Wycisz'), findsNothing);
+    });
+
+    for (final scale in [1.5, 2.0]) {
+      testWidgets('320 px, tekst ×$scale: bez przepełnień', (tester) async {
+        setUpDeps();
+        await pump(
+          tester,
+          panel: RoomPanelIds.members,
+          size: const Size(320, 700),
+          textScale: scale,
+        );
+        expect(tester.takeException(), isNull);
+        await tester.tap(find.bySemanticsLabel('Akcje: bob'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
+
+  group('karta osoby', () {
+    testWidgets('klik w autora otwiera kartę; „Wspomnij” wstawia @bob', (
+      tester,
+    ) async {
+      setUpDeps();
+      await pump(tester);
+
+      await tester.tap(
+        find
+            .descendant(
+              of: find.byType(RcMessageTile),
+              matching: find.text('bob'),
+            )
+            .first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(UserCard), findsOneWidget);
+      expect(location(), Routes.roomPanel('r1', RoomPanelIds.user, 'bob'));
+
+      await tester.tap(find.widgetWithText(RcButton, 'Wspomnij'));
+      await tester.pumpAndSettle();
+      final composer = BlocProvider.of<ComposerCubit>(
+        tester.element(find.byType(RcRoomHeader)),
+      );
+      expect(composer.state.text, '@bob ');
+    });
+
+    testWidgets('„Napisz” otwiera rozmowę bezpośrednią', (tester) async {
+      setUpDeps();
+      await pump(tester, panel: RoomPanelIds.user, param: 'bob');
+
+      await tester.tap(find.widgetWithText(RcButton, 'Napisz'));
+      await tester.pumpAndSettle();
+      expect(deps.rooms.directs, [
+        ['bob'],
+      ]);
+      expect(location(), Routes.room('dm-bob'));
+    });
+
+    testWidgets('zgłoszenie z powodem', (tester) async {
+      setUpDeps();
+      await pump(tester, panel: RoomPanelIds.user, param: 'bob');
+
+      await tester.tap(find.bySemanticsLabel('Więcej akcji użytkownika'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Zgłoś'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(RcModal),
+          matching: find.byType(TextField),
+        ),
+        'Spam',
+      );
+      await tester.pump();
+      await confirm(tester, 'Zgłoś');
+
+      expect(deps.moderation.calls, contains('reportUser uBob456 Spam'));
+    });
+  });
+
+  group('ogłoszenie', () {
+    testWidgets('pasek nad rozmową otwiera pełny tekst; Enter z klawiatury', (
+      tester,
+    ) async {
+      setUpDeps(announcement: 'Spotkanie o 10');
+      await pump(tester);
+
+      final bar = find.bySemanticsLabel('Ogłoszenie: Spotkanie o 10');
+      expect(bar, findsOneWidget);
+      await tester.tap(bar);
+      await tester.pumpAndSettle();
+      expect(find.byType(RcModal), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(RcModal), findsNothing);
+    });
+
+    testWidgets('bez ogłoszenia nie ma paska', (tester) async {
+      setUpDeps();
+      await pump(tester);
+      expect(find.bySemanticsLabel(RegExp('^Ogłoszenie:')), findsNothing);
+    });
+  });
+
+  testWidgets('powiadomienia: zmiana i zapis', (tester) async {
+    setUpDeps();
+    await pump(tester, panel: RoomPanelIds.notifications);
+
+    await tester.tap(
+      find.descendant(
+        of: find.widgetWithText(Row, 'Ukryj licznik nieprzeczytanych'),
+        matching: find.byType(RcToggle),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(RcButton, 'Zapisz'));
+    await tester.pumpAndSettle();
+
+    expect(deps.roomOperations.calls, contains('saveNotifications r1'));
+    expect(deps.roomOperations.notifications['r1']!.hideUnreadStatus, isTrue);
+  });
+
+  testWidgets('edycja: zapis zmienionego tematu', (tester) async {
+    setUpDeps();
+    await pump(tester, panel: RoomPanelIds.edit);
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Planowanie'),
+      'Nowy temat',
+    );
+    await tester.tap(find.widgetWithText(RcButton, 'Zapisz'));
+    await tester.pumpAndSettle();
+
+    expect(
+      deps.roomOperations.calls,
+      contains(allOf(startsWith('saveSettings r1'), contains('Nowy temat'))),
+    );
+  });
+}

@@ -107,6 +107,17 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// „+” w górnym pasku, potem „Wiadomość bezpośrednia” w menu „Utwórz nowe”.
+  Future<void> openNewChat(
+    WidgetTester tester, {
+    PointerDeviceKind kind = PointerDeviceKind.touch,
+  }) async {
+    await tester.tap(find.bySemanticsLabel('Utwórz nowe'), kind: kind);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Wiadomość bezpośrednia'), kind: kind);
+    await tester.pumpAndSettle();
+  }
+
   /// Pole ekranów wejścia: etykieta [RcTextField] leży nad polem, nie w nim.
   Finder entry(String label) => find.descendant(
     of: find.byWidgetPredicate((w) => w is RcTextField && w.label == label),
@@ -520,8 +531,7 @@ void main() {
     // Bez wybranego pokoju szuflada jest od razu otwarta.
     await pumpApp(tester);
     expect(roomList, findsNWidgets(3));
-    await tester.tap(find.bySemanticsLabel('Nowa rozmowa'));
-    await tester.pumpAndSettle();
+    await openNewChat(tester);
     expect(find.byType(NewChatDialog), findsOneWidget);
 
     expect(await tester.binding.handlePopRoute(), isTrue);
@@ -545,13 +555,14 @@ void main() {
     expect(roomList, findsNWidgets(3));
   });
 
-  testWidgets('„Nowa rozmowa” w górnym pasku otwiera okno', (tester) async {
+  testWidgets('„Nowa rozmowa” z menu „Utwórz nowe” otwiera okno', (
+    tester,
+  ) async {
     store = MemorySessionStore([testSession()]);
     await pumpApp(tester, size: wide);
     expect(find.bySemanticsLabel('Pokaż listę pokoi'), findsNothing);
 
-    await tester.tap(find.bySemanticsLabel('Nowa rozmowa'));
-    await tester.pumpAndSettle();
+    await openNewChat(tester);
 
     expect(find.byType(NewChatDialog), findsOneWidget);
   });
@@ -569,11 +580,7 @@ void main() {
           tester.widget<EditableText>(composer).focusNode.hasFocus;
       expect(composerFocused(), isTrue);
 
-      await tester.tap(
-        find.bySemanticsLabel('Nowa rozmowa'),
-        kind: PointerDeviceKind.mouse,
-      );
-      await tester.pumpAndSettle();
+      await openNewChat(tester, kind: PointerDeviceKind.mouse);
       expect(find.byType(NewChatDialog), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();

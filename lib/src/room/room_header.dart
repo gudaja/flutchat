@@ -97,6 +97,11 @@ class _RoomHeaderBarState extends State<RoomHeaderBar> {
           ),
         );
     final entry = rules.entry;
+    // Podgląd pokoju spoza listy ma własny nagłówek.
+    final unavailable = context.select<RoomCubit, bool>(
+      (cubit) => cubit.state.status == RoomStatus.unavailable,
+    );
+    if (unavailable) return const SizedBox.shrink();
     if (entry == null) return const RcRoomHeader(title: '');
     final favorite = entry.subscription.favorite;
     final actions = headerRoomPanels(widget.panels, rules);

@@ -41,6 +41,9 @@ void main() {
     VoidCallback? onToggleList,
     VoidCallback? onHome,
     bool home = false,
+    void Function(BuildContext button)? onCreate,
+    VoidCallback? onDirectory,
+    bool directory = false,
     double width = 800,
     double textScale = 1,
   }) async {
@@ -102,6 +105,9 @@ void main() {
                     onNewChat: onNewChat,
                     onHome: onHome,
                     home: home,
+                    onCreate: onCreate,
+                    onDirectory: onDirectory,
+                    directory: directory,
                   ),
                 ],
               ),
@@ -134,6 +140,52 @@ void main() {
     );
     await tester.tap(newChat());
     expect(calls, 1);
+  });
+
+  testWidgets('„Utwórz nowe” zastępuje „Nową rozmowę” i dostaje przycisk', (
+    tester,
+  ) async {
+    BuildContext? anchor;
+    await pumpBar(
+      tester,
+      onNewChat: () {},
+      onCreate: (button) => anchor = button,
+    );
+    expect(newChat(), findsNothing);
+
+    await tester.tap(find.bySemanticsLabel('Utwórz nowe'));
+    // Menu otwiera się pod przyciskiem „+”.
+    expect(
+      tester.getRect(find.byWidget(anchor!.widget)),
+      tester.getRect(find.bySemanticsLabel('Utwórz nowe')),
+    );
+  });
+
+  testWidgets('katalog przed „+”, wciśnięty, gdy jest otwarty', (tester) async {
+    var opened = 0;
+    await pumpBar(
+      tester,
+      onCreate: (_) {},
+      onDirectory: () => opened++,
+      directory: true,
+    );
+    final directory = find.bySemanticsLabel('Katalog');
+    expect(
+      tester.getRect(directory).right,
+      lessThanOrEqualTo(
+        tester.getRect(find.bySemanticsLabel('Utwórz nowe')).left,
+      ),
+    );
+    expect(
+      tester
+          .widget<RcIconButton>(
+            find.ancestor(of: directory, matching: find.byType(RcIconButton)),
+          )
+          .active,
+      isTrue,
+    );
+    await tester.tap(directory);
+    expect(opened, 1);
   });
 
   testWidgets('przycisk listy z sumą nieprzeczytanych', (tester) async {

@@ -23,6 +23,8 @@ class RoomsShell extends StatelessWidget {
     required this.selectedRid,
     required this.child,
     this.onNewChat,
+    this.onCreate,
+    this.directory = false,
     super.key,
   });
 
@@ -31,6 +33,12 @@ class RoomsShell extends StatelessWidget {
 
   /// Przycisk „Nowa rozmowa” w górnym pasku; null go chowa.
   final VoidCallback? onNewChat;
+
+  /// Menu „Utwórz nowe” pod przyciskiem „+”; ma pierwszeństwo przed [onNewChat].
+  final void Function(BuildContext button)? onCreate;
+
+  /// Otwarty jest katalog (`/katalog`).
+  final bool directory;
 
   @override
   Widget build(BuildContext context) {
@@ -56,6 +64,8 @@ class RoomsShell extends StatelessWidget {
         account: account,
         selectedRid: selectedRid,
         onNewChat: onNewChat,
+        onCreate: onCreate,
+        directory: directory,
         child: child,
       ),
     );
@@ -67,12 +77,16 @@ class _RoomsLayout extends StatefulWidget {
     required this.account,
     required this.selectedRid,
     required this.onNewChat,
+    required this.onCreate,
+    required this.directory,
     required this.child,
   });
 
   final Account account;
   final String? selectedRid;
   final VoidCallback? onNewChat;
+  final void Function(BuildContext button)? onCreate;
+  final bool directory;
   final Widget child;
 
   @override
@@ -211,8 +225,11 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
                         ? () => _setDrawer(open: !_drawerOpen)
                         : null,
                     onHome: () => context.go(Routes.rooms),
-                    home: widget.selectedRid == null,
+                    home: widget.selectedRid == null && !widget.directory,
                     onNewChat: widget.onNewChat,
+                    onCreate: widget.onCreate,
+                    onDirectory: () => context.go(Routes.directory),
+                    directory: widget.directory,
                   ),
                   const SessionNotices(),
                   Expanded(

@@ -6,6 +6,8 @@ import 'package:flutchat/src/room/room_cubit.dart';
 import 'package:flutchat/src/room/room_scope.dart';
 import 'package:flutchat/src/room/text/texts.dart';
 import 'package:flutchat/src/room/timeline.dart';
+import 'package:flutchat/src/room_info/member_actions.dart';
+import 'package:flutchat/src/room_info/room_roles_cubit.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -164,6 +166,12 @@ class _MessageEntry extends StatelessWidget {
     );
     final failed = message.delivery == DeliveryStatus.failed;
     final idle = !state.busy;
+    final roles = continuation
+        ? const <String>[]
+        : context.select<RoomRolesCubit, List<String>>(
+            (cubit) => cubit.state.of(message.author.id),
+          );
+    final onUser = scope.onUser;
     return RcMessageTile(
       sequential: continuation,
       avatar: continuation
@@ -182,6 +190,11 @@ class _MessageEntry extends StatelessWidget {
               username != name
           ? '@$username'
           : null,
+      roles: roomRoleTags(l10n, roles),
+      onAuthor: onUser == null || username == null || continuation
+          ? null
+          : () => onUser(username),
+      authorLabel: l10n.roomUserInfoOf(name),
       time: time,
       timeTooltip: _timeTooltip(l10n, scope, message.ts, time),
       editedLabel: editedText(

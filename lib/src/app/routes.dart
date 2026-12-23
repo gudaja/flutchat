@@ -6,6 +6,9 @@ abstract final class Routes {
   static const server = '/serwer';
   static const login = '/logowanie';
   static const rooms = '/pokoje';
+
+  /// Katalog kanałów, użytkowników i zespołów.
+  static const directory = '/katalog';
   static const roomPattern = '/pokoj/:rid';
 
   /// Pokój z otwartym panelem bocznym (`RoomPanel.id`), np. `/pokoj/abc/watki`.

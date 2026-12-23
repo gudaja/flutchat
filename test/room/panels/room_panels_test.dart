@@ -54,10 +54,13 @@ void main() {
   group('rejestr', () {
     test('panel bez treści jest niewidoczny', () {
       final rules = _rules(roomEntry());
-      expect(roomPanels.every((panel) => panel.builder == null), isTrue);
-      expect(_header(rules, roomPanels), isEmpty);
-      for (final panel in roomPanels) {
-        expect(availableRoomPanel(roomPanels, panel.id, rules), isNull);
+      final empty = [
+        for (final panel in roomPanels)
+          if (panel.builder == null) panel.id,
+      ];
+      expect(_header(rules, roomPanels), isNot(anyElement(isIn(empty))));
+      for (final id in empty) {
+        expect(availableRoomPanel(roomPanels, id, rules), isNull);
       }
     });
 

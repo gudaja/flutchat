@@ -318,6 +318,16 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
+  String roomAnnouncementLabel(String text) {
+    return 'Ogłoszenie: $text';
+  }
+
+  @override
+  String roomUserInfoOf(String name) {
+    return 'Informacje o $name';
+  }
+
+  @override
   String get roomPanelInfo => 'Informacje o pokoju';
 
   @override
@@ -1446,4 +1456,649 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get uploadDescriptionHint => 'Opis pliku (opcjonalnie)';
+
+  @override
+  String get roomInfoHide => 'Ukryj';
+
+  @override
+  String get roomInfoReopen => 'Pokaż na liście';
+
+  @override
+  String get roomInfoEdit => 'Edytuj';
+
+  @override
+  String get roomInfoLeave => 'Opuść';
+
+  @override
+  String get roomInfoArchive => 'Archiwizuj';
+
+  @override
+  String get roomInfoUnarchive => 'Przywróć z archiwum';
+
+  @override
+  String get roomInfoDelete => 'Usuń';
+
+  @override
+  String get roomInfoMore => 'Więcej akcji pokoju';
+
+  @override
+  String get roomInfoHideTitle => 'Ukryć pokój?';
+
+  @override
+  String roomInfoHideBody(String name) {
+    return 'Pokój $name zniknie z listy. Wróci, gdy ktoś napisze albo otworzysz go z katalogu.';
+  }
+
+  @override
+  String get roomInfoLeaveTitle => 'Opuścić pokój?';
+
+  @override
+  String roomInfoLeaveBody(String name) {
+    return 'Czy na pewno chcesz opuścić pokój $name?';
+  }
+
+  @override
+  String get roomInfoArchiveTitle => 'Zarchiwizować pokój?';
+
+  @override
+  String roomInfoArchiveBody(String name) {
+    return 'W pokoju $name nie będzie można pisać, dopóki nie wróci z archiwum.';
+  }
+
+  @override
+  String get roomInfoUnarchiveTitle => 'Przywrócić pokój z archiwum?';
+
+  @override
+  String roomInfoUnarchiveBody(String name) {
+    return 'W pokoju $name znów będzie można pisać.';
+  }
+
+  @override
+  String get roomInfoDeleteTitle => 'Usunąć pokój?';
+
+  @override
+  String roomInfoDeleteBody(String name) {
+    return 'Pokój $name i wszystkie jego wiadomości zostaną usunięte. Tego nie da się cofnąć.';
+  }
+
+  @override
+  String get roomInfoTeamTitle => 'Informacje o zespole';
+
+  @override
+  String get roomInfoDeleteTeamTitle => 'Usunąć zespół?';
+
+  @override
+  String roomInfoDeleteTeamBody(String name) {
+    return 'Zespół $name i wszystkie jego wiadomości zostaną usunięte. Kanały zespołu zostaną odłączone. Tego nie da się cofnąć.';
+  }
+
+  @override
+  String get roomInfoLastOwner =>
+      'Jesteś ostatnim właścicielem. Przed wyjściem nadaj komuś rolę właściciela.';
+
+  @override
+  String get roomInfoArchived => 'Zarchiwizowany';
+
+  @override
+  String get roomInfoDescription => 'Opis';
+
+  @override
+  String get roomInfoAnnouncement => 'Ogłoszenie';
+
+  @override
+  String get roomInfoTopic => 'Temat';
+
+  @override
+  String get roomInfoLoadFailed => 'Nie udało się wczytać informacji o pokoju.';
+
+  @override
+  String get roomEditAvatarUpload => 'Wgraj awatar';
+
+  @override
+  String get roomEditAvatarReset => 'Przywróć domyślny';
+
+  @override
+  String get roomEditName => 'Nazwa';
+
+  @override
+  String get roomEditNameRequired => 'Podaj nazwę';
+
+  @override
+  String get roomEditNameTaken => 'Ta nazwa jest zajęta';
+
+  @override
+  String get roomEditNameInvalid => 'Nazwa zawiera niedozwolone znaki';
+
+  @override
+  String get roomEditTopic => 'Temat';
+
+  @override
+  String get roomEditAnnouncement => 'Ogłoszenie';
+
+  @override
+  String get roomEditDescription => 'Opis';
+
+  @override
+  String get roomEditPrivate => 'Prywatny';
+
+  @override
+  String get roomEditPrivateHint => 'Dołączyć można tylko z zaproszeniem.';
+
+  @override
+  String get roomEditReadOnly => 'Tylko do odczytu';
+
+  @override
+  String get roomEditReadOnlyHint => 'Pisać mogą tylko osoby z uprawnieniem.';
+
+  @override
+  String get roomEditReactWhenReadOnly => 'Reakcje w trybie tylko do odczytu';
+
+  @override
+  String get roomEditPassword => 'Hasło do pokoju';
+
+  @override
+  String get roomEditPasswordKeep => 'Bez zmian';
+
+  @override
+  String get roomEditSave => 'Zapisz';
+
+  @override
+  String get roomEditSaved => 'Zapisano ustawienia pokoju';
+
+  @override
+  String get membersSearch => 'Szukaj członków';
+
+  @override
+  String get membersSearchClear => 'Wyczyść wyszukiwanie';
+
+  @override
+  String get membersStatusFilter => 'Pokaż';
+
+  @override
+  String get membersOnline => 'Dostępni';
+
+  @override
+  String get membersAll => 'Wszyscy';
+
+  @override
+  String membersShowing(int count, int total) {
+    return 'Widoczni: $count z $total';
+  }
+
+  @override
+  String get membersGroupOwners => 'Właściciele';
+
+  @override
+  String get membersGroupModerators => 'Moderatorzy';
+
+  @override
+  String get membersGroupMembers => 'Członkowie';
+
+  @override
+  String get membersEmpty => 'Brak członków do pokazania';
+
+  @override
+  String get membersLoadFailed => 'Nie udało się wczytać członków.';
+
+  @override
+  String membersActions(String name) {
+    return 'Akcje: $name';
+  }
+
+  @override
+  String get membersRoleOwner => 'Właściciel';
+
+  @override
+  String get membersRoleModerator => 'Moderator';
+
+  @override
+  String get membersRoleLeader => 'Lider';
+
+  @override
+  String get membersSetOwner => 'Nadaj rolę właściciela';
+
+  @override
+  String get membersRemoveOwner => 'Odbierz rolę właściciela';
+
+  @override
+  String get membersSetLeader => 'Nadaj rolę lidera';
+
+  @override
+  String get membersRemoveLeader => 'Odbierz rolę lidera';
+
+  @override
+  String get membersSetModerator => 'Nadaj rolę moderatora';
+
+  @override
+  String get membersRemoveModerator => 'Odbierz rolę moderatora';
+
+  @override
+  String get membersIgnore => 'Ignoruj';
+
+  @override
+  String get membersUnignore => 'Przestań ignorować';
+
+  @override
+  String get membersMute => 'Wycisz';
+
+  @override
+  String get membersUnmute => 'Pozwól pisać';
+
+  @override
+  String get membersRemove => 'Usuń z pokoju';
+
+  @override
+  String get membersBan => 'Zablokuj w pokoju';
+
+  @override
+  String get membersMuteTitle => 'Wyciszyć użytkownika?';
+
+  @override
+  String membersMuteBody(String name) {
+    return '$name nie będzie mógł pisać w tym pokoju.';
+  }
+
+  @override
+  String get membersRemoveTitle => 'Usunąć z pokoju?';
+
+  @override
+  String membersRemoveBody(String name) {
+    return '$name zostanie usunięty z pokoju.';
+  }
+
+  @override
+  String get membersBanTitle => 'Zablokować w pokoju?';
+
+  @override
+  String membersBanBody(String name) {
+    return '$name zostanie usunięty z pokoju i nie będzie mógł do niego wrócić.';
+  }
+
+  @override
+  String get membersAdd => 'Dodaj';
+
+  @override
+  String get membersChooseUsers => 'Wybierz osoby';
+
+  @override
+  String get membersAddSelected => 'Dodaj wybrane';
+
+  @override
+  String membersAdded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Dodano $count osoby',
+      many: 'Dodano $count osób',
+      few: 'Dodano $count osoby',
+      one: 'Dodano $count osobę',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get membersInviteLink => 'Link zaproszenia';
+
+  @override
+  String get membersInviteDays => 'Wygasa po';
+
+  @override
+  String membersInviteDaysValue(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count dniach',
+      one: '$count dniu',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get membersInviteUses => 'Najwięcej użyć';
+
+  @override
+  String membersInviteUsesValue(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count użycia',
+      many: '$count użyć',
+      few: '$count użycia',
+      one: '$count użycie',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get membersInviteNoLimit => 'Bez limitu';
+
+  @override
+  String get membersInviteGenerate => 'Utwórz nowy link';
+
+  @override
+  String get membersInviteCopy => 'Kopiuj link';
+
+  @override
+  String get membersInviteCopied => 'Skopiowano link';
+
+  @override
+  String get membersInviteForever => 'Link nie wygasa.';
+
+  @override
+  String membersInviteExpires(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Link wygaśnie za $count dni.',
+      one: 'Link wygaśnie za $count dzień.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get userInfoDirect => 'Napisz';
+
+  @override
+  String get userInfoMention => 'Wspomnij';
+
+  @override
+  String get userInfoMore => 'Więcej akcji użytkownika';
+
+  @override
+  String get userInfoBlocked => 'Zablokowany';
+
+  @override
+  String get userInfoBio => 'O mnie';
+
+  @override
+  String get userInfoNickname => 'Pseudonim';
+
+  @override
+  String get userInfoLocalTime => 'Czas lokalny';
+
+  @override
+  String get userInfoLoadFailed =>
+      'Nie udało się wczytać informacji o użytkowniku.';
+
+  @override
+  String get userInfoBlock => 'Zablokuj';
+
+  @override
+  String get userInfoUnblock => 'Odblokuj';
+
+  @override
+  String get userInfoBlockTitle => 'Zablokować użytkownika?';
+
+  @override
+  String userInfoBlockBody(String name) {
+    return '$name nie będzie mógł pisać do Ciebie w tej rozmowie.';
+  }
+
+  @override
+  String get userInfoReport => 'Zgłoś';
+
+  @override
+  String userInfoReportTitle(String name) {
+    return 'Zgłoś: $name';
+  }
+
+  @override
+  String get userInfoReportReason => 'Powód zgłoszenia';
+
+  @override
+  String get userInfoReported => 'Zgłoszenie wysłane';
+
+  @override
+  String get roomNotifyMute => 'Wycisz powiadomienia';
+
+  @override
+  String get roomNotifyMuteHint => 'Bez powiadomień z tego pokoju.';
+
+  @override
+  String get roomNotifyMuteGroup => 'Wycisz @all i @here';
+
+  @override
+  String get roomNotifyHideUnread => 'Ukryj licznik nieprzeczytanych';
+
+  @override
+  String get roomNotifyHideMentions => 'Ukryj licznik wzmianek';
+
+  @override
+  String get roomNotifyDesktop => 'Komputer';
+
+  @override
+  String get roomNotifyMobile => 'Telefon';
+
+  @override
+  String get roomNotifyEmail => 'E-mail';
+
+  @override
+  String get roomNotifyDefault => 'Domyślnie';
+
+  @override
+  String get roomNotifyAll => 'Wszystkie wiadomości';
+
+  @override
+  String get roomNotifyMentions => 'Wzmianki';
+
+  @override
+  String get roomNotifyNothing => 'Nic';
+
+  @override
+  String get roomNotifySave => 'Zapisz';
+
+  @override
+  String get roomNotifySaved => 'Zapisano powiadomienia';
+
+  @override
+  String get roomJoin => 'Dołącz';
+
+  @override
+  String get roomJoinHint => 'Nie należysz do tego pokoju.';
+
+  @override
+  String get roomJoinPassword => 'Hasło do pokoju';
+
+  @override
+  String get roomJoinWrongPassword => 'Nieprawidłowe hasło';
+
+  @override
+  String get roomJoinNotAllowed => 'Nie możesz dołączyć do tego pokoju.';
+
+  @override
+  String get roomJoinNoPreview =>
+      'Podgląd wiadomości jest wyłączony. Dołącz, aby je zobaczyć.';
+
+  @override
+  String get roomJoinEmpty => 'W tym pokoju nie ma jeszcze wiadomości.';
+
+  @override
+  String get roomJoinLoadOlder => 'Wczytaj starsze';
+
+  @override
+  String get roomJoinLoadFailed => 'Nie udało się wczytać podglądu pokoju.';
+
+  @override
+  String get createNew => 'Utwórz nowe';
+
+  @override
+  String get createDirect => 'Wiadomość bezpośrednia';
+
+  @override
+  String get createDiscussion => 'Dyskusja';
+
+  @override
+  String get createChannel => 'Kanał';
+
+  @override
+  String get createTeam => 'Zespół';
+
+  @override
+  String get createChannelTitle => 'Utwórz kanał';
+
+  @override
+  String get createTeamTitle => 'Utwórz zespół';
+
+  @override
+  String get createName => 'Nazwa';
+
+  @override
+  String get createNameHint => 'Bez spacji i znaków specjalnych.';
+
+  @override
+  String get createNameChecking => 'Sprawdzanie…';
+
+  @override
+  String get createNameAvailable => 'Nazwa dostępna';
+
+  @override
+  String get createNameInvalid => 'Nazwa zawiera niedozwolone znaki';
+
+  @override
+  String get createNameTaken => 'Ta nazwa jest zajęta';
+
+  @override
+  String get createTopic => 'Temat';
+
+  @override
+  String get createTopicHint => 'Widoczny w nagłówku pokoju';
+
+  @override
+  String get createMembers => 'Członkowie';
+
+  @override
+  String get createMembersHint => 'Dodaj osoby';
+
+  @override
+  String createMembersAdd(String name) {
+    return 'Dodaj $name';
+  }
+
+  @override
+  String createMembersRemove(String name) {
+    return 'Usuń $name';
+  }
+
+  @override
+  String get createPrivate => 'Prywatny';
+
+  @override
+  String get createPrivateHint => 'Dołączyć można tylko z zaproszeniem.';
+
+  @override
+  String get createPublicHint => 'Każdy może znaleźć i dołączyć.';
+
+  @override
+  String get createAdvanced => 'Ustawienia zaawansowane';
+
+  @override
+  String get createReadOnly => 'Tylko do odczytu';
+
+  @override
+  String get createReadOnlyHint => 'Pisać mogą tylko osoby z uprawnieniem.';
+
+  @override
+  String get createBroadcast => 'Rozgłaszanie';
+
+  @override
+  String get createBroadcastHint =>
+      'Pisać mogą tylko osoby z uprawnieniem; odpowiedzi idą w wiadomości bezpośredniej.';
+
+  @override
+  String get createEncrypted => 'Szyfrowanie end-to-end';
+
+  @override
+  String get createNotAllowed => 'Nie masz uprawnień, aby utworzyć taki pokój.';
+
+  @override
+  String get createSubmit => 'Utwórz';
+
+  @override
+  String get createDiscussionTitle => 'Utwórz dyskusję';
+
+  @override
+  String get createDiscussionHint =>
+      'Dyskusja to osobny pokój powiązany z kanałem, w którym rozmowa nie miesza się z resztą.';
+
+  @override
+  String get createDiscussionParent => 'Kanał lub grupa nadrzędna';
+
+  @override
+  String get createDiscussionParentHint => 'Szukaj pokoju';
+
+  @override
+  String get createDiscussionParentChange => 'Zmień pokój nadrzędny';
+
+  @override
+  String get createDiscussionName => 'Nazwa';
+
+  @override
+  String get createDiscussionMessage => 'Wiadomość';
+
+  @override
+  String get createDiscussionMessageHint => 'Pierwsza wiadomość (opcjonalnie)';
+
+  @override
+  String get catalogTitle => 'Katalog';
+
+  @override
+  String get catalogChannels => 'Kanały';
+
+  @override
+  String get catalogUsers => 'Użytkownicy';
+
+  @override
+  String get catalogTeams => 'Zespoły';
+
+  @override
+  String get catalogSearchHint => 'Szukaj';
+
+  @override
+  String get catalogSearchClear => 'Wyczyść wyszukiwanie';
+
+  @override
+  String get catalogEmpty => 'Brak wyników';
+
+  @override
+  String get catalogColName => 'Nazwa';
+
+  @override
+  String get catalogColMembers => 'Członkowie';
+
+  @override
+  String get catalogColChannels => 'Kanały';
+
+  @override
+  String get catalogColCreated => 'Utworzono';
+
+  @override
+  String get catalogColLastMessage => 'Ostatnia wiadomość';
+
+  @override
+  String get catalogColBelongsTo => 'Należy do';
+
+  @override
+  String get catalogColUsername => 'Nazwa użytkownika';
+
+  @override
+  String get catalogColEmail => 'E-mail';
+
+  @override
+  String get catalogColJoined => 'Dołączył';
+
+  @override
+  String catalogSortBy(String column) {
+    return 'Sortuj według: $column';
+  }
+
+  @override
+  String catalogSorted(String column, String direction) {
+    return '$column, sortowanie $direction';
+  }
+
+  @override
+  String get catalogAscending => 'rosnąco';
+
+  @override
+  String get catalogDescending => 'malejąco';
 }

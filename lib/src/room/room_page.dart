@@ -21,6 +21,9 @@ import 'package:flutchat/src/room/room_timeline.dart';
 import 'package:flutchat/src/room/text/date_texts.dart';
 import 'package:flutchat/src/room/text/room_texts.dart';
 import 'package:flutchat/src/room/timeline.dart';
+import 'package:flutchat/src/room_create/room_preview_view.dart';
+import 'package:flutchat/src/room_info/announcement_bar.dart';
+import 'package:flutchat/src/room_info/room_roles_cubit.dart';
 import 'package:flutchat/src/rooms/room_list_cubit.dart';
 import 'package:flutchat/src/session/account.dart';
 import 'package:flutchat/src/session/session_cubit.dart';
@@ -113,6 +116,7 @@ class _RoomScreen extends StatefulWidget {
 class _RoomScreenState extends State<_RoomScreen> {
   late RoomCubit _room;
   late ComposerCubit _composer;
+  late RoomRolesCubit _roles;
   StreamSubscription<RoomActionFailure>? _failures;
   late final StreamSubscription<ServerSettings> _settingsChanges;
   ServerSettings _settings = const ServerSettings({});
@@ -137,7 +141,7 @@ class _RoomScreenState extends State<_RoomScreen> {
   late final _partsActions = MessagePartsActions(
     onReaction: (id, code) => unawaited(toggleReaction(_scopeData(), id, code)),
     onLink: (url, label) => unawaited(_openLink(url, label)),
-    onUserMention: (username) => unawaited(_openDirect(username)),
+    onUserMention: _openUser,
     onRoomMention: _openRoom,
     onOpenThread: _onOpenThread,
     onAddReaction: _addReaction,
@@ -196,6 +200,17 @@ class _RoomScreenState extends State<_RoomScreen> {
       drafts: account.drafts,
     );
     _failures = _room.failures.listen(_onFailure);
+    _roles = RoomRolesCubit(
+      rid: widget.rid,
+      api: account.moderation,
+      systemMessages: _room.stream
+          .where((state) => state.status == RoomStatus.ready)
+          .map(
+            (state) => state.items.whereType<SystemMessageItem>().map(
+              (item) => item.message,
+            ),
+          ),
+    );
   }
 
   /// Najpierw pole (kończy „pisze…”), potem pokój, który zamyka pokój w repozytorium.
@@ -203,6 +218,7 @@ class _RoomScreenState extends State<_RoomScreen> {
     final room = _room;
     final composer = _composer;
     unawaited(_failures?.cancel());
+    unawaited(_roles.close());
     unawaited(composer.close().whenComplete(room.close));
   }
 
@@ -233,7 +249,22 @@ class _RoomScreenState extends State<_RoomScreen> {
       focusComposer: _composerControl.focus,
       quickReactions: _quickReactions,
       onOpenThread: _onOpenThread,
+      onUser: _onUser,
     );
+  }
+
+  /// Karta użytkownika w panelu, gdy panel ma treść; inaczej rozmowa z nim (jak dotąd).
+  late final void Function(String username)? _onUser =
+      widget.panels.any((p) => p.id == RoomPanelIds.user && p.builder != null)
+      ? (username) => _openPanel(RoomPanelIds.user, param: username)
+      : null;
+
+  void _openUser(String username) {
+    if (_onUser case final open?) {
+      open(username);
+    } else {
+      unawaited(_openDirect(username));
+    }
   }
 
   ServerSettings? _scopeSettings;
@@ -443,6 +474,7 @@ class _RoomScreenState extends State<_RoomScreen> {
       providers: [
         BlocProvider.value(value: _room),
         BlocProvider.value(value: _composer),
+        BlocProvider.value(value: _roles),
       ],
       child: RoomScope(
         data: _scopeData(),
@@ -472,14 +504,23 @@ class _RoomScreenState extends State<_RoomScreen> {
                       child: Stack(
                         children: [
                           Positioned.fill(
-                            child: BlocConsumer<RoomCubit, RoomState>(
-                              listenWhen: (previous, current) =>
-                                  previous.status != current.status,
-                              listener: _onStatus,
-                              buildWhen: (previous, current) =>
-                                  previous.status != current.status,
-                              builder: (context, state) =>
-                                  _body(context, state.status),
+                            // Ogłoszenie nad rozmową, obok panelu (`RoomBody`).
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                const RoomAnnouncementBar(),
+                                Expanded(
+                                  child: BlocConsumer<RoomCubit, RoomState>(
+                                    listenWhen: (previous, current) =>
+                                        previous.status != current.status,
+                                    listener: _onStatus,
+                                    buildWhen: (previous, current) =>
+                                        previous.status != current.status,
+                                    builder: (context, state) =>
+                                        _body(context, state.status),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                           if (_dragging)
@@ -554,7 +595,10 @@ class _RoomScreenState extends State<_RoomScreen> {
       case RoomStatus.loading:
         return const Center(child: CircularProgressIndicator());
       case RoomStatus.unavailable:
-        return _Notice(text: l10n.roomNotFound);
+        // Pokój spoza mojej listy: podgląd z „Dołącz”, potem zwykły widok od nowa.
+        return _account.roomOperations == null
+            ? _Notice(text: l10n.roomNotFound)
+            : RoomPreview(rid: widget.rid, onJoined: _reopen);
       case RoomStatus.failed:
         return _Notice(
           text: l10n.roomLoadFailed,

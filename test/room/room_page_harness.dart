@@ -13,6 +13,8 @@ import 'package:rc_core/rc_core.dart';
 import 'package:rc_ui/rc_ui.dart';
 
 import '../helpers/fakes.dart';
+import '../helpers/moderation_fakes.dart';
+import '../helpers/room_admin_fakes.dart' show FakeRoomOperations;
 import 'fakes.dart';
 
 /// Strefa testów: czas jak w UTC, niezależnie od maszyny.
@@ -57,21 +59,28 @@ final class RoomPageDeps {
     List<RoomEntry>? rooms,
     List<Message> messages = const [],
     ServerSettings settings = const ServerSettings({}),
-  }) : data = RoomTestAccount(
+    Session? session,
+  }) : sessionData = session ?? testSession(),
+       data = RoomTestAccount(
          rooms: RecordingRoomRepository(),
          settings: settings,
        ) {
     data.rooms.current = rooms ?? [roomEntry()];
     data.messages.timeline = messages;
-    when(() => api.session).thenReturn(testSession());
+    when(() => api.session).thenReturn(sessionData);
     when(() => api.presence(any())).thenAnswer((_) async => presence);
     when(api.permissions).thenAnswer((_) async => permissions);
   }
 
   final RoomTestAccount data;
+
+  /// Sesja konta (domyślnie [testSession], bez ról globalnych).
+  final Session sessionData;
   final realtime = FakeRoomRealtime();
   final api = MockRestApi();
   final operations = FailingMessageOperations();
+  final roomOperations = FakeRoomOperations();
+  final moderation = FakeModerationApi();
   Map<String, UserPresence> presence = const {};
   Map<String, Set<String>> permissions = const {};
   late final SessionCubit session;
@@ -88,13 +97,15 @@ final class RoomPageDeps {
   /// czekałby na zdarzenia, których ona nie obsłuży.
   Future<void> start() async {
     session = SessionCubit(
-      store: MemorySessionStore([testSession()]),
+      store: MemorySessionStore([sessionData]),
       accountFactory: (session, {required onTokenRejected}) async =>
           testAccount(
             api: api,
             realtime: realtime,
             data: data,
             operations: operations,
+            roomOperations: roomOperations,
+            moderation: moderation,
           ),
     );
     await session.restore();

@@ -190,6 +190,14 @@ final roomPanels = <RoomPanel>[
     visible: (rules) => _admin(rules).canEdit,
     builder: editPanel,
   ),
+  // Karta dowolnego użytkownika (`uzytkownik/<login>`, np. z awatara) w każdym pokoju;
+  // w nagłówku tylko rozmówca rozmowy bezpośredniej (wpis wyżej).
+  RoomPanel(
+    id: RoomPanelIds.user,
+    icon: RcIcons.user,
+    label: (l10n) => l10n.roomPanelUser,
+    builder: userPanel,
+  ),
   RoomPanel(
     id: RoomPanelIds.addMembers,
     icon: RcIcons.userPlus,
