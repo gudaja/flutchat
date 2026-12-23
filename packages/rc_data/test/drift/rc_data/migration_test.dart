@@ -54,6 +54,17 @@ void main() {
     },
   );
 
+  test('migracja do 3 przerwana w połowie: następne otwarcie ją kończy', () async {
+    // Drift nie zamyka migracji w transakcji, a numer wersji zapisuje na końcu.
+    final schema = await verifier.schemaAt(2);
+    schema.rawDatabase.execute(
+      'ALTER TABLE "messages" ADD COLUMN "e2e" INTEGER NULL',
+    );
+    final db = RcDatabase(schema.newConnection());
+    await verifier.migrateAndValidate(db, 3);
+    await db.close();
+  });
+
   test('z 1 do 2: dane konta zostają, pamięć serwera jest pusta', () async {
     const roomJson = '{"_id":"R1","t":"c","name":"ogolny"}';
     const subJson = '{"_id":"S1","rid":"R1","t":"c","name":"ogolny"}';
