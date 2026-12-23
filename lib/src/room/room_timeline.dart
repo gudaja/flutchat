@@ -53,6 +53,9 @@ class _RoomTimelineState extends State<RoomTimeline> {
   // po zmianie swojej wiadomości.
   final _entries = <String, (TimelineItem, Widget)>{};
 
+  /// Lista zmieniła się w trakcie doczytywania starszych.
+  bool _grewWhileLoading = false;
+
   bool _atBottom = true;
   bool _onTop = true;
   bool _appActive = true;
@@ -301,8 +304,21 @@ class _RoomTimelineState extends State<RoomTimeline> {
       ),
     );
     return BlocListener<RoomCubit, RoomState>(
-      listenWhen: (previous, current) => previous.items != current.items,
-      listener: (_, state) => _onItems(state.items),
+      listenWhen: (previous, current) =>
+          previous.items != current.items ||
+          previous.history != current.history,
+      listener: (_, state) {
+        if (state.items != _items) {
+          if (state.history == HistoryStatus.loading) _grewWhileLoading = true;
+          _onItems(state.items);
+        }
+        // Strona mogła dodać mało widocznych wiadomości: góra osi nadal widoczna, a
+        // sprawdzenie po zmianie listy trafiło jeszcze na trwające doczytywanie.
+        if (state.history == HistoryStatus.idle && _grewWhileLoading) {
+          _grewWhileLoading = false;
+          WidgetsBinding.instance.addPostFrameCallback((_) => _checkPosition());
+        }
+      },
       child: TileStates(
         busy: busy,
         editingId: editingId,

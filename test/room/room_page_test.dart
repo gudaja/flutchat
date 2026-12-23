@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutchat/src/room/composer_cubit.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -301,6 +303,67 @@ void main() {
       ]);
       await tester.pumpAndSettle();
       expect(tester.getTopLeft(tile('Wiadomość 1')), before);
+    });
+
+    testWidgets('strona historii bez widocznych wiadomości: doczytuje dalej', (
+      tester,
+    ) async {
+      deps = RoomPageDeps(
+        messages: conversation(60),
+        settings: const ServerSettings({
+          'Hide_System_Messages': ['uj'],
+        }),
+      );
+      await pump(tester);
+      int older() =>
+          deps.data.messages.calls.where((c) => c == 'older r1').length;
+      final page = deps.data.messages.older = Completer<bool>();
+      position(tester).jumpTo(position(tester).maxScrollExtent);
+      await tester.pump();
+      await tester.pump();
+      expect(older(), 1);
+
+      // Strona z samymi ukrytymi wiadomościami systemowymi: oś się nie zmienia.
+      deps.data.messages
+        ..older = null
+        ..hasOlder = false
+        ..setTimeline([
+          ...deps.data.messages.timeline,
+          message('ukryta', systemType: 'uj', after: const Duration(hours: -3)),
+        ]);
+      await tester.pump();
+      expect(find.textContaining('dołącza'), findsNothing);
+      page.complete(true);
+      await tester.pump();
+      await tester.pump();
+      expect(older(), 2);
+    });
+
+    testWidgets('strona z jedną krótką wiadomością: doczytuje dalej', (
+      tester,
+    ) async {
+      deps = RoomPageDeps(messages: conversation(30));
+      await pump(tester);
+      int older() =>
+          deps.data.messages.calls.where((c) => c == 'older r1').length;
+      final page = deps.data.messages.older = Completer<bool>();
+      position(tester).jumpTo(position(tester).maxScrollExtent);
+      await tester.pump();
+      await tester.pump();
+      expect(older(), 1);
+
+      deps.data.messages
+        ..older = null
+        ..hasOlder = false
+        ..setTimeline([
+          ...deps.data.messages.timeline,
+          message('stara', text: 'Stara', after: const Duration(hours: -3)),
+        ]);
+      await tester.pump();
+      page.complete(true);
+      await tester.pump();
+      await tester.pump();
+      expect(older(), 2);
     });
 
     testWidgets('na dole nowa wiadomość zostaje widoczna', (tester) async {
