@@ -1227,3 +1227,108 @@ bool _sameMap(Map<String, String> a, Map<String, String> b) {
   }
   return true;
 }
+
+// --- Stare akcje załączników (`attachments[].actions`) -----------------------------------
+
+/// Co robi przycisk starej akcji bez adresu (`msg_processing_type`).
+enum AttachmentActionProcessing {
+  /// Wysyła [AttachmentAction.message] jako wiadomość (domyślne).
+  sendMessage,
+
+  /// Wstawia [AttachmentAction.message] do pola pisania.
+  respondWithMessage,
+
+  /// Cytuje wiadomość [AttachmentAction.messageId] w polu pisania.
+  respondWithQuotedMessage,
+}
+
+/// Przycisk z `attachments[].actions` (`MessageAttachmentAction` w core-typings 9.1.2).
+@immutable
+final class AttachmentAction {
+  const AttachmentAction({
+    this.text = '',
+    this.imageUrl,
+    this.url,
+    this.isWebview = false,
+    this.message,
+    this.processing = AttachmentActionProcessing.sendMessage,
+    this.messageId,
+  });
+
+  /// Napis przycisku (gdy brak [imageUrl]).
+  final String text;
+
+  /// Obrazek zamiast napisu (tylko http i https).
+  final Uri? imageUrl;
+
+  /// Adres do otwarcia (tylko http i https); z nim przycisk niczego nie wysyła.
+  final Uri? url;
+
+  /// Wskazówka, żeby otworzyć adres w oknie w aplikacji.
+  final bool isWebview;
+
+  /// Treść `msg` dla [processing].
+  final String? message;
+  final AttachmentActionProcessing processing;
+
+  /// `msgId` dla [AttachmentActionProcessing.respondWithQuotedMessage].
+  final String? messageId;
+
+  @override
+  bool operator ==(Object other) =>
+      other is AttachmentAction &&
+      other.text == text &&
+      other.imageUrl == imageUrl &&
+      other.url == url &&
+      other.isWebview == isWebview &&
+      other.message == message &&
+      other.processing == processing &&
+      other.messageId == messageId;
+
+  @override
+  int get hashCode => Object.hash(
+    text,
+    imageUrl,
+    url,
+    isWebview,
+    message,
+    processing,
+    messageId,
+  );
+
+  @override
+  String toString() => 'AttachmentAction($text, $url, ${processing.name})';
+}
+
+/// Przyciski do pokazania z surowego `Attachment.actions`, z tym samym filtrem co web:
+/// tylko `type: button` z napisem albo obrazkiem i z adresem albo `msg_in_chat_window`.
+/// Adres spoza http(s) dyskwalifikuje przycisk z adresem.
+List<AttachmentAction> parseAttachmentActions(Object? actions) {
+  if (actions is! List<Object?>) return const [];
+  final result = <AttachmentAction>[];
+  for (final item in actions) {
+    if (item is! Json || item['type'] != 'button') continue;
+    final text = _string(item['text']) ?? '';
+    final image = uiKitSafeUrl(item['image_url']);
+    if (text.isEmpty && image == null) continue;
+    final rawUrl = _string(item['url']);
+    final url = uiKitSafeUrl(rawUrl);
+    if (rawUrl != null && rawUrl.isNotEmpty && url == null) continue;
+    if (url == null && item['msg_in_chat_window'] != true) continue;
+    result.add(
+      AttachmentAction(
+        text: text,
+        imageUrl: image,
+        url: url,
+        isWebview: item['is_webview'] == true,
+        message: _string(item['msg']),
+        processing: AttachmentActionProcessing.values.firstWhere(
+          (p) => p.name == item['msg_processing_type'],
+          orElse: () => AttachmentActionProcessing.sendMessage,
+        ),
+        messageId: _string(item['msgId']),
+      ),
+    );
+  }
+  return List.unmodifiable(result);
+}
