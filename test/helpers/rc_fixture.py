@@ -4,6 +4,7 @@
   rc_fixture.py setup  STAN URL=ENV [URL=ENV ...]   konta app1, app2, nadawca i pokój na każdym serwerze
   rc_fixture.py burst  STAN [n] [odstęp_s] [0,1]    seria wzmianek do kont (wszystkich serwerów) naraz
   rc_fixture.py upload STAN INDEKS PLIK...         pliki (filmy, nagrania) do pokoju serwera INDEKS
+  rc_fixture.py bulk   STAN INDEKS [POKOJE] [WIAD]  duże konto app2: wiele pokoi z wiadomościami
   rc_fixture.py creds  STAN INDEKS                  login i hasło konta aplikacji (dla potoku do aplikacji)
   rc_fixture.py revoke STAN INDEKS [ROLA]           unieważnia tokeny konta (odrzucony token)
   rc_fixture.py cleanup STAN                        usuwa utworzone konta i pokoje
@@ -151,6 +152,47 @@ def upload(path, index, files, text_between=3):
     print('wysłane', len(files))
 
 
+def bulk(path, index, rooms=100, messages=20):
+    """Duże konto: ROOMS prywatnych pokoi od nadawcy z kontem app2, w każdym MESSAGES wiadomości
+    (pierwsza synchronizacja trwa). Pokoje trafiają do STANU, więc cleanup je usuwa."""
+    from concurrent.futures import ThreadPoolExecutor
+    rooms, messages = int(rooms), int(messages)
+    state = load(path)
+    server = state['servers'][int(index)]
+    sender = next(u for u in server['users'] if u['role'] == 'nad')
+    member = next(u for u in server['users'] if u['role'] == 'app2')
+    auth = login(server['url'], sender['username'], sender['password'])
+    tag = secrets.token_hex(2)
+
+    def one(i):
+        r = call(server['url'], 'POST', 'groups.create',
+                 {'name': f'f21-duze-{tag}-{i:03d}', 'members': [member['username']]}, auth=auth)
+        rid = r['group']['_id']
+        for m in range(messages):
+            call(server['url'], 'POST', 'chat.postMessage',
+                 {'roomId': rid, 'text': f'wiadomość {m} w pokoju {i}'}, auth=auth)
+        return {'id': rid, 'name': r['group']['name']}
+
+    try:
+        with ThreadPoolExecutor(8) as pool:
+            list(pool.map(one, range(rooms)))
+    finally:
+        # Także po błędzie: wszystkie utworzone pokoje nadawcy z tym przedrostkiem do STANU.
+        known = {r['id'] for r in server['rooms']}
+        mine = []
+        while True:
+            page = call(server['url'], 'GET', f'groups.list?count=100&offset={len(mine)}',
+                        auth=auth)
+            mine += page['groups']
+            if not page['groups'] or len(mine) >= page['total']:
+                break
+        created = [{'id': g['_id'], 'name': g['name']} for g in mine
+                   if g['name'].startswith('f21-duze-') and g['_id'] not in known]
+        server['rooms'].extend(created)
+        save(path, state)
+        print('pokoje', len(created))
+
+
 def creds(path, index, role='app1'):
     server = load(path)['servers'][int(index)]
     user = next(u for u in server['users'] if u['role'] == role)
@@ -197,6 +239,8 @@ if __name__ == '__main__':
               rest[2] if len(rest) > 2 else None)
     elif cmd == 'upload':
         upload(path, rest[0], rest[1:])
+    elif cmd == 'bulk':
+        bulk(path, *rest)
     elif cmd == 'creds':
         creds(path, *rest)
     elif cmd == 'revoke':
