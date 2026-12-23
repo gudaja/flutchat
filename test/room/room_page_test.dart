@@ -1305,6 +1305,29 @@ void main() {
       expect(focusedMessage(tester), contains('Nowa'));
     });
 
+    testWidgets('usunięta kotwica osi nie zabiera fokusu wiadomości', (
+      tester,
+    ) async {
+      deps = RoomPageDeps(messages: conversation(60))
+        ..data.messages.hasOlder = false;
+      await pump(tester);
+      await press(tester, LogicalKeyboardKey.tab, shift: true);
+      for (var i = 0; i < 15; i++) {
+        await press(tester, LogicalKeyboardKey.arrowUp);
+      }
+      expect(focusedMessage(tester), contains('Wiadomość 44'));
+      expect(find.text('Przejdź do najnowszych'), findsOneWidget);
+      // Najnowsza (kotwica osi czytanej wyżej) znika, np. usunięta przez autora.
+      deps.data.messages.setTimeline(
+        deps.data.messages.timeline.skip(1).toList(),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Wiadomość 59'), findsNothing);
+      expect(focusedMessage(tester), contains('Wiadomość 44'));
+      await press(tester, LogicalKeyboardKey.arrowUp);
+      expect(focusedMessage(tester), contains('Wiadomość 43'));
+    });
+
     testWidgets('wiadomość systemowa też jest na drodze strzałek', (
       tester,
     ) async {

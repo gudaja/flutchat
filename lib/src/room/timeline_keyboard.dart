@@ -31,21 +31,27 @@ final class TimelineKeyboard {
   FocusNode _attach(String id) {
     final node = FocusNode(debugLabel: 'Wiadomość $id');
     _nodes[id] = node;
-    if (pending == id) {
-      // Kafelek bywa zbudowany i zaraz zastąpiony (np. przy przestawieniu kotwicy):
-      // czekanie trwa do kafelka, który przetrwa klatkę.
+    if (pending == id) _focusAfterFrame(id, node);
+    return node;
+  }
+
+  /// Kafelek bywa zbudowany i zaraz zastąpiony (np. przy przestawieniu kotwicy): czekanie
+  /// trwa do kafelka, który przetrwa klatkę.
+  void _focusAfterFrame(String id, FocusNode node) =>
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (pending != id || _nodes[id] != node) return;
         pending = null;
         node.requestFocus();
       });
-    }
-    return node;
-  }
 
   void _detach(String id, FocusNode node, {required bool focused}) {
-    // Przejście do innej wiadomości już czeka: ta oddaje fokus jej.
-    if (focused) pending ??= id;
+    if (focused && pending == null) {
+      pending = id;
+      // Lista zbudowana od nowa: nowy kafelek tej wiadomości już jest.
+      if (_nodes[id] case final replacement? when replacement != node) {
+        _focusAfterFrame(id, replacement);
+      }
+    }
     if (_nodes[id] == node) _nodes.remove(id);
     node.dispose();
   }
