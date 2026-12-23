@@ -486,6 +486,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(tile('general'), findsOneWidget);
   });
+
+  testWidgets('ponowne logowanie konta z wygasłą sesją zostaje na tym koncie', (
+    tester,
+  ) async {
+    store = MemorySessionStore([firma, dom]);
+    stubDiscover(api);
+    await pumpApp(tester, prefs: {'ostatnie_konto': firma.accountKey});
+    final cubit = session(tester);
+
+    accounts.tokenRejected[dom.accountKey]!();
+    await tester.pumpAndSettle();
+    await tester.tap(barItem('D'));
+    await tester.pumpAndSettle();
+    expect(cubit.state.activeKey, dom.accountKey);
+
+    // To samo, co ekran logowania robi po udanym logowaniu.
+    await cubit.signIn(dom);
+    await tester.pumpAndSettle();
+
+    expect(cubit.state.activeKey, dom.accountKey);
+    expect(tile('ogrod'), findsOneWidget);
+    expect(tile('general'), findsNothing);
+  });
 }
 
 void stubDiscover(MockServerApi api) =>

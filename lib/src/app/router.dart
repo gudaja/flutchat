@@ -64,7 +64,7 @@ String? _redirect(
   String? bySession() => sessionRedirect(
     status: session.state.status,
     serverReady: server.state.status == ServerStatus.ready,
-    location: location,
+    location: withoutForeignAccount(session.state, location),
     adding: session.state.adding,
   );
   final first = bySession();
