@@ -396,6 +396,21 @@ void main() {
       expect(hub.pendingLogin.value, isA<AuthDeepLink>());
     });
 
+    testWidgets('serwer z linku nie odpowiada: token zapomniany, komunikat', (
+      tester,
+    ) async {
+      when(() => api.discover(any()))
+          .thenThrow(const RcNetworkException('brak sieci'));
+      await pump(tester);
+      await open(tester, link);
+      await tester.tap(button('Zaloguj'));
+      await tester.pumpAndSettle();
+      // Bez tego token czekałby w pamięci i zalogował po cichu przy późniejszym ręcznym
+      // wyborze tego serwera.
+      expect(hub.pendingLogin.value, isNull);
+      expect(find.text('Nie udało się otworzyć linku.'), findsOneWidget);
+    });
+
     testWidgets(
       'Enter i spacja nie potwierdzają okna, które właśnie wyskoczyło',
       (tester) async {

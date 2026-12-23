@@ -283,16 +283,18 @@ class _SystemLinksState extends State<SystemLinks> {
   }
 
   /// Ekran logowania na [server] (najpierw sprawdzenie serwera, jeśli inny niż wybrany).
-  Future<void> _signInOn(Uri server) async {
+  /// Fałsz, gdy do niego nie doszło (serwer nie odpowiada, konto już otwarte).
+  Future<bool> _signInOn(Uri server) async {
     final current = _server.state.server;
     final ready =
         _server.state.status == ServerStatus.ready &&
         current != null &&
         sameServer(current.baseUrl, server);
     if (!ready) await _server.check(server.toString());
-    if (!mounted || _server.state.status != ServerStatus.ready) return;
-    if (_session.state.status == SessionStatus.loggedIn) return;
+    if (!mounted || _server.state.status != ServerStatus.ready) return false;
+    if (_session.state.status == SessionStatus.loggedIn) return false;
     widget.router.go(Routes.login);
+    return true;
   }
 
   // --- Wykonanie --------------------------------------------------------------
@@ -317,7 +319,13 @@ class _SystemLinksState extends State<SystemLinks> {
           return;
         }
         widget.hub.pendingLogin.value = link;
-        await _signInOn(link.target);
+        if (!await _signInOn(link.target)) {
+          // Token nie czeka w pamięci na późniejszy, ręczny wybór tego serwera.
+          if (identical(widget.hub.pendingLogin.value, link)) {
+            widget.hub.pendingLogin.value = null;
+          }
+          if (mounted) _tell(l10n.linkOpenFailed);
+        }
       case final ConferenceDeepLink link:
         var opened = false;
         try {
