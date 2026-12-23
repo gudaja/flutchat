@@ -138,6 +138,15 @@ class E2eClient implements RoomHost {
   /// trakcie startu nie może przywrócić klucza prywatnego na urządzenie).
   int _epoch = 0;
 
+  /// Epoka po ostatnim zatrzymaniu, które usunęło klucze z urządzenia ([stop] z
+  /// `forgetLocalKeys`, [resetKeys]). Zapis kluczy dokończony po zatrzymaniu jest usuwany
+  /// tylko wtedy, gdy od początku operacji klucze miały zniknąć; [dispose] (zamknięcie konta)
+  /// i `stop(forgetLocalKeys: false)` zostawiają go, bo serwer mógł już dostać klucz prywatny
+  /// zaszyfrowany losowym hasłem, którego nie ma nigdzie indziej.
+  int _forgottenAt = -1;
+
+  bool _forgottenSince(int epoch) => _forgottenAt > epoch;
+
   final _rooms = <String, E2eRoomInfo>{};
   final _subs = <String, E2eSubscriptionKeys>{};
   final _sessions = <String, E2eRoomSession>{};
@@ -299,7 +308,7 @@ class E2eClient implements RoomHost {
     } on _Stopped {
       log('start: przerwany przez zatrzymanie');
       // Zapis mógł skończyć się już po usunięciu kluczy przez [stop].
-      if (wrote) await _store.delete();
+      if (wrote && _forgottenSince(epoch)) await _store.delete();
     } on Object catch (error) {
       log('start: ${_kind(error)}');
       _keys = null;
@@ -372,7 +381,7 @@ class E2eClient implements RoomHost {
       _keys = keys;
     } on _Stopped {
       // Wylogowanie w trakcie: zapis mógł się skończyć po usunięciu kluczy.
-      await _store.delete();
+      if (_forgottenSince(epoch)) await _store.delete();
       throw const E2eNotReadyException('klient zatrzymany');
     }
     _setState(E2eState.ready);
@@ -387,7 +396,7 @@ class E2eClient implements RoomHost {
     if (epoch != _epoch) return;
     if (local != null) await _store.write(local.withoutRandomPassword());
     if (epoch != _epoch) {
-      await _store.delete();
+      if (_forgottenSince(epoch)) await _store.delete();
       return;
     }
     _randomPassword = null;
@@ -411,7 +420,7 @@ class E2eClient implements RoomHost {
       if (epoch != _epoch) return;
       if (local != null) await _store.write(local.withoutRandomPassword());
       if (epoch != _epoch) {
-        await _store.delete();
+        if (_forgottenSince(epoch)) await _store.delete();
         return;
       }
       _randomPassword = null;
@@ -426,6 +435,7 @@ class E2eClient implements RoomHost {
     await _api.resetOwnKeys(twoFactor: twoFactor);
     await _store.delete();
     _clearKeys();
+    _forgottenAt = _epoch;
     _setState(E2eState.notStarted);
   }
 
@@ -434,6 +444,7 @@ class E2eClient implements RoomHost {
   Future<void> stop({bool forgetLocalKeys = true}) async {
     if (forgetLocalKeys) await _store.delete();
     _clearKeys();
+    if (forgetLocalKeys) _forgottenAt = _epoch;
     _setState(E2eState.disabled);
   }
 

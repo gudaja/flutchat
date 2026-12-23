@@ -343,6 +343,41 @@ void main() {
     expect(await store.read(), isNull);
   });
 
+  for (final (name, halt) in [
+    ('zamknięcie klienta', (E2eClient c) => c.dispose()),
+    (
+      'zatrzymanie bez usuwania kluczy',
+      (E2eClient c) => c.stop(forgetLocalKeys: false),
+    ),
+  ]) {
+    test(
+      '$name w trakcie zapisu kluczy na serwerze: losowe hasło zostaje na urządzeniu',
+      () async {
+        final store = MemoryE2eKeyStore();
+        final gate = Completer<void>();
+        final api = _GatedSetKeysApi(server.api('alice'), gate.future);
+        final client = fakeClient(server, 'alice', store: store, api: api);
+        final starting = client.start();
+        while (!api.waiting) {
+          await Future<void>.delayed(Duration.zero);
+        }
+        await halt(client);
+        gate.complete();
+        await starting;
+        // Serwer ma klucz prywatny zaszyfrowany losowym hasłem: bez lokalnej kopii hasła
+        // nikt go już nie odszyfruje.
+        final local = await store.read();
+        expect(local?.randomPassword, isNotNull);
+        final private = await decryptPrivateKey(
+          server.keys['alice']!.privateKey!,
+          local!.randomPassword!,
+          'alice',
+        );
+        expect(private, local.privateKey);
+      },
+    );
+  }
+
   test(
     'wylogowanie w trakcie potwierdzania hasła: klucze nie wracają',
     () async {
@@ -426,6 +461,30 @@ final class _GatedApi extends FakeE2eApi {
   Future<E2eUserKeys> fetchMyKeys() async {
     await gate;
     return super.fetchMyKeys();
+  }
+}
+
+/// Zapis kluczy na serwerze wykonuje się dopiero po [gate].
+final class _GatedSetKeysApi extends FakeE2eApi {
+  _GatedSetKeysApi(FakeE2eApi inner, this.gate)
+    : super(inner.server, inner.userId);
+
+  final Future<void> gate;
+  bool waiting = false;
+
+  @override
+  Future<void> setUserKeys({
+    required String publicKey,
+    required String privateKey,
+    bool force = false,
+  }) async {
+    waiting = true;
+    await gate;
+    return super.setUserKeys(
+      publicKey: publicKey,
+      privateKey: privateKey,
+      force: force,
+    );
   }
 }
 
