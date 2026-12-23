@@ -2,6 +2,7 @@
 // klucze użytkowników, klucze pokoi, kolejka oczekujących, sugestie, reset i wiadomości.
 // Każde żądanie trafia do [FakeE2eServer.traffic] w postaci, jaką wysłałby klient REST.
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:rc_core/rc_core.dart';
@@ -142,6 +143,10 @@ class FakeE2eApi implements RcE2eApi {
   /// Kolejne wywołania rzucą błąd sieci.
   bool offline = false;
 
+  /// Sieć, która nie odpowiada: `fetchMyKeys` czeka na ten sygnał (a potem odpowiada albo
+  /// rzuca, zależnie od [offline] w chwili sygnału).
+  Completer<void>? stall;
+
   final calls = <String, int>{};
 
   int count(String endpoint) => calls[endpoint] ?? 0;
@@ -157,6 +162,7 @@ class FakeE2eApi implements RcE2eApi {
 
   @override
   Future<E2eUserKeys> fetchMyKeys() async {
+    if (stall case final stall?) await stall.future;
     _rec('e2e.fetchMyKeys');
     return server.keys[userId] ?? const E2eUserKeys();
   }
