@@ -52,6 +52,10 @@ class LocalNotificationsPlatform implements NotificationPlatform {
   ReceivePort? _port;
   NotificationTexts _texts = NotificationTexts.polish;
 
+  /// Linux: demon interpretuje treść jako znaczniki (`body-markup`), więc `<`, `>` i `&`
+  /// z wiadomości trzeba zamienić na encje; inaczej obcy tekst wstawiłby link albo obrazek.
+  bool _linuxBodyMarkup = false;
+
   @override
   NotificationCapabilities get capabilities => NotificationCapabilities(
     reply: _platform != TargetPlatform.linux,
@@ -96,11 +100,12 @@ class LocalNotificationsPlatform implements NotificationPlatform {
     if (ok != true) return false;
     if (_platform == TargetPlatform.linux) {
       // Wtyczka nie sprawdza demona przy starcie; bez niego to wywołanie rzuci.
-      await _plugin
+      final caps = await _plugin
           .resolvePlatformSpecificImplementation<
             fln.LinuxFlutterLocalNotificationsPlugin
           >()
           ?.getCapabilities();
+      _linuxBodyMarkup = caps?.bodyMarkup ?? false;
     }
     return true;
   }
@@ -217,10 +222,19 @@ class LocalNotificationsPlatform implements NotificationPlatform {
   Future<void> show(SystemNotification n) => _plugin.show(
     id: n.id,
     title: n.title,
-    body: n.body,
+    body: _platform == TargetPlatform.linux && _linuxBodyMarkup
+        ? escapeMarkup(n.body)
+        : n.body,
     payload: n.payload,
     notificationDetails: details(n, _texts),
   );
+
+  /// Tekst jako treść ze znacznikami specyfikacji Desktop Notifications.
+  @visibleForTesting
+  static String escapeMarkup(String text) => text
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;');
 
   /// Szczegóły dla każdej platformy (osobno, żeby dało się je sprawdzić w testach).
   @visibleForTesting

@@ -328,7 +328,7 @@ void main() {
     );
 
     test('wzmianka w treści zdarzenia: bez pobierania wiadomości', () async {
-      final h = _Harness(ownUsername: 'ja');
+      final h = _Harness();
       await h.init();
       await h.send(_event('r1', messageText: '@ja zobacz'));
       await h.send(_event('r1', id: 'm2', messageText: 'bez wzmianki @jan'));
@@ -340,7 +340,7 @@ void main() {
     });
 
     test('zwykła wiadomość w otwartym pokoju: bez pobierania', () async {
-      final h = _Harness(activity: AppActivity.active, ownUsername: 'ja');
+      final h = _Harness(activity: AppActivity.active);
       await h.init();
       h.center.setVisibleConversation(const VisibleConversation('r1'));
       await h.send(_event('r1', messageText: 'hej'));
@@ -364,7 +364,6 @@ void main() {
         final h = _Harness(
           activity: AppActivity.active,
           messages: {'m1': shown},
-          ownUsername: 'ja',
         );
         await h.init();
         h.center.setVisibleConversation(const VisibleConversation('r1'));
@@ -382,8 +381,7 @@ void main() {
     );
 
     test('wiadomości nie da się pobrać: odpowiedź w wątku to baner', () async {
-      final h = _Harness(activity: AppActivity.active, ownUsername: 'ja')
-        ..failLookup = true;
+      final h = _Harness(activity: AppActivity.active)..failLookup = true;
       await h.init();
       h.center.setVisibleConversation(const VisibleConversation('r1'));
       await h.send(_event('r1', threadId: 't1'));
@@ -395,7 +393,7 @@ void main() {
     test(
       'pokoju nie ma na liście: rozmowa bezpośrednia z typu w zdarzeniu',
       () async {
-        final h = _Harness(ownUsername: 'ja');
+        final h = _Harness();
         await h.init();
         await h.send(
           _event('d1', roomType: RoomType.direct, messageText: 'hej'),
@@ -502,7 +500,7 @@ void main() {
     test('przed pokazaniem: bez powiadomienia z jej treścią', () async {
       // Bez nazwy użytkownika wzmianka jest nieznana, więc centrum pyta o wiadomość,
       // a serwer odpowiada, że jej nie ma.
-      final h = _Harness(ownUsername: 'ja');
+      final h = _Harness();
       await h.init();
       await h.send(_event('r1', messageText: null));
       expect(h.lookups, ['m1']);
@@ -512,7 +510,7 @@ void main() {
     });
 
     test('po pokazaniu: powiadomienie z jej treścią znika', () async {
-      final h = _Harness(ownUsername: 'ja');
+      final h = _Harness();
       await h.init();
       h.rooms.add([_room('r1', alert: true)]);
       await h.send(_event('r1', messageText: 'ups'));
@@ -525,7 +523,7 @@ void main() {
     });
 
     test('po pokazaniu: usunięcie zbiorcze', () async {
-      final h = _Harness(ownUsername: 'ja');
+      final h = _Harness();
       await h.init();
       await h.send(_event('r1', messageText: 'ups'));
       await h.send(const MessagesDeleted('r1', ids: ['m0', 'm1']));
