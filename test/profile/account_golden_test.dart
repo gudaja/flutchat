@@ -36,31 +36,35 @@ class _OpenedState extends State<_Opened> {
 void main() {
   setUpAll(loadGoldenFonts);
 
-  for (final id in goldenThemeIds) {
+  for (final (:id, :direction) in goldenVariants) {
     for (final profile in RcInputProfile.values) {
       final theme = RcThemes.byId(id, metrics: RcMetrics.forProfile(profile))!;
 
-      testWidgets('profil i bezpieczeństwo: $id, ${profile.name}', (
+      testWidgets(
+        'profil i bezpieczeństwo: $id, ${profile.name}${rtlSuffix(direction)}',
+        (tester) async {
+          final deps = AccountDeps();
+          final security = AccountDeps();
+          addTearDown(deps.dispose);
+          addTearDown(security.dispose);
+          await expectGoldenFrames(
+            tester,
+            theme: theme,
+            screens: [profileScreen(deps), securityScreen(security)],
+            file: goldenPath('konto', id, profile, direction: direction),
+            direction: direction,
+            prepare: () async {
+              deps.profile.setNickname('Ania');
+              await security.twoFactor.startTotp();
+              await tester.pumpAndSettle();
+            },
+          );
+        },
+      );
+
+      testWidgets('panel konta: $id, ${profile.name}${rtlSuffix(direction)}', (
         tester,
       ) async {
-        final deps = AccountDeps();
-        final security = AccountDeps();
-        addTearDown(deps.dispose);
-        addTearDown(security.dispose);
-        await expectGoldenFrames(
-          tester,
-          theme: theme,
-          screens: [profileScreen(deps), securityScreen(security)],
-          file: 'goldens/konto/${id}_${profile.name}.png',
-          prepare: () async {
-            deps.profile.setNickname('Ania');
-            await security.twoFactor.startTotp();
-            await tester.pumpAndSettle();
-          },
-        );
-      });
-
-      testWidgets('panel konta: $id, ${profile.name}', (tester) async {
         await expectGoldenFrames(
           tester,
           theme: theme,
@@ -94,49 +98,76 @@ void main() {
               ),
             ),
           ],
-          file: 'goldens/konto/panel_${id}_${profile.name}.png',
+          file: goldenPath(
+            'konto',
+            id,
+            profile,
+            direction: direction,
+            prefix: 'panel_',
+          ),
+          direction: direction,
         );
       });
 
-      testWidgets('kody zapasowe: $id, ${profile.name}', (tester) async {
-        await expectGoldenFrames(
-          tester,
-          theme: theme,
-          screens: [
-            _Opened(
-              (context) => showRcModal<void>(
-                context: context,
-                useRootNavigator: false,
-                builder: (_) => BackupCodesDialog([
-                  for (var i = 0; i < 12; i++)
-                    '${(i * 7919) % 100000}'.padLeft(8, '4'),
-                ]),
+      testWidgets(
+        'kody zapasowe: $id, ${profile.name}${rtlSuffix(direction)}',
+        (tester) async {
+          await expectGoldenFrames(
+            tester,
+            theme: theme,
+            screens: [
+              _Opened(
+                (context) => showRcModal<void>(
+                  context: context,
+                  useRootNavigator: false,
+                  builder: (_) => BackupCodesDialog([
+                    for (var i = 0; i < 12; i++)
+                      '${(i * 7919) % 100000}'.padLeft(8, '4'),
+                  ]),
+                ),
               ),
+            ],
+            file: goldenPath(
+              'konto',
+              id,
+              profile,
+              direction: direction,
+              prefix: 'kody_',
             ),
-          ],
-          file: 'goldens/konto/kody_${id}_${profile.name}.png',
-        );
-      });
+            direction: direction,
+          );
+        },
+      );
 
-      testWidgets('usunięcie konta: $id, ${profile.name}', (tester) async {
-        final deps = AccountDeps();
-        addTearDown(deps.dispose);
-        await expectGoldenFrames(
-          tester,
-          theme: theme,
-          screens: [
-            _Opened(
-              (context) => showRcModal<void>(
-                context: context,
-                useRootNavigator: false,
-                builder: (_) =>
-                    DeleteAccountDialog(deps.ownAccount, hasPassword: true),
+      testWidgets(
+        'usunięcie konta: $id, ${profile.name}${rtlSuffix(direction)}',
+        (tester) async {
+          final deps = AccountDeps();
+          addTearDown(deps.dispose);
+          await expectGoldenFrames(
+            tester,
+            theme: theme,
+            screens: [
+              _Opened(
+                (context) => showRcModal<void>(
+                  context: context,
+                  useRootNavigator: false,
+                  builder: (_) =>
+                      DeleteAccountDialog(deps.ownAccount, hasPassword: true),
+                ),
               ),
+            ],
+            file: goldenPath(
+              'konto',
+              id,
+              profile,
+              direction: direction,
+              prefix: 'usuniecie_',
             ),
-          ],
-          file: 'goldens/konto/usuniecie_${id}_${profile.name}.png',
-        );
-      });
+            direction: direction,
+          );
+        },
+      );
     }
   }
 }

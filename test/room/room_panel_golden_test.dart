@@ -48,60 +48,67 @@ void main() {
     await loadGoldenFonts();
   });
 
-  for (final id in goldenThemeIds) {
+  for (final (:id, :direction) in goldenVariants) {
     for (final profile in RcInputProfile.values) {
-      testWidgets('panel boczny pokoju: $id, ${profile.name}', (tester) async {
-        final screens = [for (final _ in _frames) _channel()];
-        for (final deps in screens) {
-          await deps.start();
-        }
-        setView(
-          tester,
-          Size(
-            _frames.fold(0, (width, frame) => width + frame.width),
-            _frames.first.height,
-          ),
-        );
-        debugDisableShadows = false;
-        addTearDown(() => debugDisableShadows = true);
-        await tester.pumpWidget(
-          testApp(
-            theme: RcThemes.byId(id, metrics: RcMetrics.forProfile(profile)),
-            RepaintBoundary(
-              key: _key,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (final (i, frame) in _frames.indexed)
-                    SizedBox.fromSize(
-                      size: frame,
-                      child: ClipRect(
-                        child: Builder(
-                          builder: (context) => MediaQuery(
-                            data: MediaQuery.of(context).copyWith(size: frame),
-                            child: Navigator(
-                              onGenerateRoute: (_) => PageRouteBuilder<void>(
-                                pageBuilder: (_, _, _) => screens[i].page(
-                                  panel: RoomPanelIds.threads,
-                                  panels: _panels,
+      testWidgets(
+        'panel boczny pokoju: $id, ${profile.name}${rtlSuffix(direction)}',
+        (tester) async {
+          final screens = [for (final _ in _frames) _channel()];
+          for (final deps in screens) {
+            await deps.start();
+          }
+          setView(
+            tester,
+            Size(
+              _frames.fold(0, (width, frame) => width + frame.width),
+              _frames.first.height,
+            ),
+          );
+          debugDisableShadows = false;
+          addTearDown(() => debugDisableShadows = true);
+          await tester.pumpWidget(
+            testApp(
+              theme: RcThemes.byId(id, metrics: RcMetrics.forProfile(profile)),
+              direction: direction,
+              RepaintBoundary(
+                key: _key,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final (i, frame) in _frames.indexed)
+                      SizedBox.fromSize(
+                        size: frame,
+                        child: ClipRect(
+                          child: Builder(
+                            builder: (context) => MediaQuery(
+                              data: MediaQuery.of(context)
+                                  .copyWith(size: frame),
+                              child: Navigator(
+                                onGenerateRoute: (_) => PageRouteBuilder<void>(
+                                  pageBuilder: (_, _, _) => screens[i].page(
+                                    panel: RoomPanelIds.threads,
+                                    panels: _panels,
+                                  ),
                                 ),
                               ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
-        );
-        await tester.pumpAndSettle();
-        await expectLater(
-          find.byKey(_key),
-          matchesGoldenFile('goldens/panel/${id}_${profile.name}.png'),
-        );
-      });
+          );
+          await tester.pumpAndSettle();
+          await expectLater(
+            find.byKey(_key),
+            matchesGoldenFile(
+              goldenPath('panel', id, profile, direction: direction),
+            ),
+          );
+        },
+      );
     }
   }
 }

@@ -84,9 +84,11 @@ void main() {
     await loadGoldenFonts();
   });
 
-  for (final id in goldenThemeIds) {
+  for (final (:id, :direction) in goldenVariants) {
     for (final profile in RcInputProfile.values) {
-      testWidgets('ekran pokoju: $id, ${profile.name}', (tester) async {
+      testWidgets('ekran pokoju: $id, ${profile.name}${rtlSuffix(direction)}', (
+        tester,
+      ) async {
         final channel = _channel();
         final direct = _direct();
         await channel.start();
@@ -98,7 +100,8 @@ void main() {
             channel.page(),
             direct.page(rid: 'd1'),
           ],
-          file: 'goldens/pokoj/${id}_${profile.name}.png',
+          file: goldenPath('pokoj', id, profile, direction: direction),
+          direction: direction,
           prepare: () async {
             direct.realtime.setStatus(RealtimeStatus.waiting);
             await tester.pumpAndSettle();
@@ -107,7 +110,7 @@ void main() {
       });
 
       testWidgets(
-        'menu wiadomości z szybkimi reakcjami: $id, ${profile.name}',
+        'menu wiadomości z szybkimi reakcjami: $id, ${profile.name}${rtlSuffix(direction)}',
         (tester) async {
           final channel = _channel();
           await channel.start();
@@ -115,7 +118,13 @@ void main() {
             tester,
             theme: RcThemes.byId(id, metrics: RcMetrics.forProfile(profile))!,
             screens: [channel.page()],
-            file: 'goldens/menu_wiadomosci/${id}_${profile.name}.png',
+            file: goldenPath(
+              'menu_wiadomosci',
+              id,
+              profile,
+              direction: direction,
+            ),
+            direction: direction,
             wholeView: true,
             prepare: () async {
               final gesture = await tester.startGesture(

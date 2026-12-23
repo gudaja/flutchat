@@ -8,6 +8,31 @@ import 'entry_harness.dart';
 /// Motywy goldenów, jak w komponentach `rc_ui`.
 const goldenThemeIds = ['light', 'dark', 'high-contrast', 'black', 'canary'];
 
+/// Motywy goldenów od prawej do lewej (I18N-03): jasny i ciemny.
+const rtlGoldenThemeIds = ['light', 'dark'];
+
+/// Warianty goldenów głównych ekranów: wszystkie motywy od lewej do prawej
+/// i [rtlGoldenThemeIds] od prawej do lewej.
+final goldenVariants = <({String id, TextDirection? direction})>[
+  for (final id in goldenThemeIds) (id: id, direction: null),
+  for (final id in rtlGoldenThemeIds) (id: id, direction: TextDirection.rtl),
+];
+
+/// Plik goldenu w katalogu [dir]; od prawej do lewej z przedrostkiem `rtl_`.
+String goldenPath(
+  String dir,
+  String id,
+  RcInputProfile profile, {
+  TextDirection? direction,
+  String prefix = '',
+}) =>
+    'goldens/$dir/$prefix${direction == null ? '' : 'rtl_'}'
+    '${id}_${profile.name}.png';
+
+/// Dopisek do nazwy testu wariantu od prawej do lewej.
+String rtlSuffix(TextDirection? direction) =>
+    direction == null ? '' : ', od prawej do lewej';
+
 /// Fonty Inter i ikon z `rc_ui`, żeby goldeny wyglądały jak aplikacja.
 Future<void> loadGoldenFonts() => loadRcFonts(fontsDir: 'packages/rc_ui/fonts');
 
@@ -21,7 +46,8 @@ const _framesKey = ValueKey('ekrany');
 /// Rysuje [screens] obok siebie, każdy w oknie [goldenFrame] z własnym nawigatorem
 /// (okna modalne otwierają się w jego obrębie), i porównuje z goldenem [file].
 /// [prepare] może jeszcze coś wpisać albo kliknąć przed porównaniem. [wholeView] porównuje
-/// całe okno testu, razem z menu otwartymi w głównym nawigatorze.
+/// całe okno testu, razem z menu otwartymi w głównym nawigatorze. [direction] wymusza
+/// kierunek interfejsu (goldeny od prawej do lewej).
 Future<void> expectGoldenFrames(
   WidgetTester tester, {
   required RcThemeBundle theme,
@@ -29,6 +55,7 @@ Future<void> expectGoldenFrames(
   required String file,
   Future<void> Function()? prepare,
   bool wholeView = false,
+  TextDirection? direction,
 }) async {
   final frame = goldenFrame(theme.metrics.profile);
   setView(tester, Size(frame.width * screens.length, frame.height));
@@ -38,6 +65,7 @@ Future<void> expectGoldenFrames(
   await tester.pumpWidget(
     testApp(
       theme: theme,
+      direction: direction,
       RepaintBoundary(
         key: _framesKey,
         child: Row(

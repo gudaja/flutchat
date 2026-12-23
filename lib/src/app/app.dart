@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutchat/src/account_access/invite_flow.dart';
 import 'package:flutchat/src/app/account_services.dart';
 import 'package:flutchat/src/app/account_switcher.dart';
+import 'package:flutchat/src/app/debug_direction.dart';
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/app/router.dart';
 import 'package:flutchat/src/app/routes.dart';
@@ -241,21 +242,23 @@ class _FlutchatAppState extends State<FlutchatApp> {
           data: media.copyWith(
             textScaler: scaledTextScaler(media.textScaler, settings.fontScale),
           ),
-          child: SystemLinks(
-            hub: _links,
-            router: _router,
-            sessionStore: deps.sessionStore,
-            child: AccountServices(
+          child: DebugDirection(
+            child: SystemLinks(
+              hub: _links,
               router: _router,
-              settingsStore: deps.settingsStore,
-              notifications: notifications,
-              autoAway: deps.autoAway,
-              popups: _popups.open,
-              onOpenTarget: (target) => _switcher.open(
-                target.accountKey,
-                notificationLocation(target),
+              sessionStore: deps.sessionStore,
+              child: AccountServices(
+                router: _router,
+                settingsStore: deps.settingsStore,
+                notifications: notifications,
+                autoAway: deps.autoAway,
+                popups: _popups.open,
+                onOpenTarget: (target) => _switcher.open(
+                  target.accountKey,
+                  notificationLocation(target),
+                ),
+                child: child ?? const SizedBox.shrink(),
               ),
-              child: child ?? const SizedBox.shrink(),
             ),
           ),
         );

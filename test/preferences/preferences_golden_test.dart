@@ -55,73 +55,74 @@ class _StatusOpenedState extends State<_StatusOpened> {
 void main() {
   setUpAll(loadGoldenFonts);
 
-  for (final id in goldenThemeIds) {
+  for (final (:id, :direction) in goldenVariants) {
     for (final profile in RcInputProfile.values) {
-      testWidgets('preferencje, status i baner: $id, ${profile.name}', (
-        tester,
-      ) async {
-        final deps = PreferencesDeps();
-        await deps.start();
-        await deps.settings.setThemeMode(AppThemeMode.dark);
-        final status = StatusCubit(
-          preferences: MemoryPreferences(
-            const Me(
-              id: 'u1',
-              username: 'anna',
-              status: UserPresence.busy,
-              statusText: 'Na spotkaniu',
-            ),
-          ),
-          api: FakeStatusApi(),
-        );
-        addTearDown(() => unawaited(status.close()));
-        final banners = StreamController<InAppBanner>.broadcast(sync: true);
-        addTearDown(banners.close);
-
-        await expectGoldenFrames(
-          tester,
-          theme: RcThemes.byId(id, metrics: RcMetrics.forProfile(profile))!,
-          screens: [
-            MultiBlocProvider(
-              providers: [
-                BlocProvider.value(value: deps.session),
-                BlocProvider.value(value: deps.settings),
-              ],
-              child: AccountServicesScope(
-                appearance: deps.appearance,
-                notifications: deps.notifications,
-                center: null,
-                child: const PreferencesPage(),
+      testWidgets(
+        'preferencje, status i baner: $id, ${profile.name}${rtlSuffix(direction)}',
+        (tester) async {
+          final deps = PreferencesDeps();
+          await deps.start();
+          await deps.settings.setThemeMode(AppThemeMode.dark);
+          final status = StatusCubit(
+            preferences: MemoryPreferences(
+              const Me(
+                id: 'u1',
+                username: 'anna',
+                status: UserPresence.busy,
+                statusText: 'Na spotkaniu',
               ),
             ),
-            _StatusOpened(status),
-            NotificationBanners(
-              banners: banners.stream,
-              onOpen: (_) {},
-              closeLabel: 'Zamknij',
-              child: Builder(
-                builder: (context) => ColoredBox(
-                  color: RcColors.of(context).surfaceRoom,
-                  child: const SizedBox.expand(),
+            api: FakeStatusApi(),
+          );
+          addTearDown(() => unawaited(status.close()));
+          final banners = StreamController<InAppBanner>.broadcast(sync: true);
+          addTearDown(banners.close);
+
+          await expectGoldenFrames(
+            tester,
+            theme: RcThemes.byId(id, metrics: RcMetrics.forProfile(profile))!,
+            screens: [
+              MultiBlocProvider(
+                providers: [
+                  BlocProvider.value(value: deps.session),
+                  BlocProvider.value(value: deps.settings),
+                ],
+                child: AccountServicesScope(
+                  appearance: deps.appearance,
+                  notifications: deps.notifications,
+                  center: null,
+                  child: const PreferencesPage(),
                 ),
               ),
-            ),
-          ],
-          file: 'goldens/preferencje/${id}_${profile.name}.png',
-          prepare: () async {
-            banners.add(
-              const InAppBanner(
-                target: NotificationTarget(accountKey: 'konto', rid: 'r1'),
-                title: 'Anna Kowalska w #general',
-                body:
-                    'Spotkanie przeniesione na 15:00, sala na drugim piętrze.',
-                senderUsername: 'anna',
+              _StatusOpened(status),
+              NotificationBanners(
+                banners: banners.stream,
+                onOpen: (_) {},
+                closeLabel: 'Zamknij',
+                child: Builder(
+                  builder: (context) => ColoredBox(
+                    color: RcColors.of(context).surfaceRoom,
+                    child: const SizedBox.expand(),
+                  ),
+                ),
               ),
-            );
-            await tester.pumpAndSettle();
-          },
-        );
-      });
+            ],
+            file: goldenPath('preferencje', id, profile, direction: direction),
+            direction: direction,
+            prepare: () async {
+              banners.add(
+                const InAppBanner(
+                  target: NotificationTarget(accountKey: 'konto', rid: 'r1'),
+                  title: 'Anna Kowalska w #general',
+                  body: 'Spotkanie przeniesione na 15:00, sala na drugim piętrze.',
+                  senderUsername: 'anna',
+                ),
+              );
+              await tester.pumpAndSettle();
+            },
+          );
+        },
+      );
     }
   }
 }

@@ -155,22 +155,29 @@ void main() {
     await loadGoldenFonts();
   });
 
-  for (final id in goldenThemeIds) {
+  for (final (:id, :direction) in goldenVariants) {
     for (final profile in RcInputProfile.values) {
-      testWidgets('szukanie na serwerze i skróty: $id, ${profile.name}', (
-        tester,
-      ) async {
-        await expectGoldenFrames(
-          tester,
-          theme: RcThemes.byId(id, metrics: RcMetrics.forProfile(profile))!,
-          screens: const [
-            _SearchScreen(failed: false),
-            _SearchScreen(failed: true),
-            _ShortcutsScreen(),
-          ],
-          file: 'goldens/szukanie_skroty/${id}_${profile.name}.png',
-        );
-      });
+      testWidgets(
+        'szukanie na serwerze i skróty: $id, ${profile.name}${rtlSuffix(direction)}',
+        (tester) async {
+          await expectGoldenFrames(
+            tester,
+            theme: RcThemes.byId(id, metrics: RcMetrics.forProfile(profile))!,
+            screens: const [
+              _SearchScreen(failed: false),
+              _SearchScreen(failed: true),
+              _ShortcutsScreen(),
+            ],
+            file: goldenPath(
+              'szukanie_skroty',
+              id,
+              profile,
+              direction: direction,
+            ),
+            direction: direction,
+          );
+        },
+      );
     }
   }
 }
