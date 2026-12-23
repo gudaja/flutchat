@@ -94,7 +94,7 @@ void main() {
       );
     });
 
-    test('hasło i TOTP w currentPassword, e-mail w nagłówkach', () async {
+    test('hasło, TOTP i kod e-mail w currentPassword, bez nagłówków', () async {
       serve((r) => r.endpoint == 'me' ? FakeResponse.json(_meJson) : _ok);
       await api.updateProfile(
         const ProfileChange(newPassword: 'Nowe-Haslo-123'),
@@ -120,9 +120,17 @@ void main() {
         'email': 'n@firma.pl',
         'currentPassword': '123456',
       });
-      expect(updates[2].json['data'], {'email': 'm@firma.pl'});
-      expect(updates[2].headers['x-2fa-code'], '654321');
-      expect(updates[2].headers['x-2fa-method'], 'email');
+      // Serwer sprawdza currentPassword pierwszą włączoną metodą użytkownika (tą, o którą
+      // prosił), więc kod e-mail też działa z ciała, a nagłówków x-2fa-* CORS serwera nie
+      // przepuszcza (web z innej domeny).
+      expect(updates[2].json['data'], {
+        'email': 'm@firma.pl',
+        'currentPassword': '654321',
+      });
+      for (final update in updates) {
+        expect(update.headers.containsKey('x-2fa-code'), isFalse);
+        expect(update.headers.containsKey('x-2fa-method'), isFalse);
+      }
     });
 
     test('dostępność nazwy i nazwa zablokowana', () async {
