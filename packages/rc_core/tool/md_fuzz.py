@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
 """Losowy korpus do sprawdzania zgodności parsera markdown z serwerem.
 
-  python3 -I tool/md_fuzz.py [ziarno] [liczba] > /tmp/fuzz_inputs.json
+  python3 -I tool/md_fuzz.py [ziarno] [liczba] [zwykly|gesty] > /tmp/fuzz_inputs.json
   RC_URL=... RC_TEST_PASSWORD=... \
     python3 -I tool/md_corpus.py record /tmp/fuzz_inputs.json /tmp/fuzz_pairs.json
   dart run tool/md_compare.dart /tmp/fuzz_pairs.json
 
 Generator składa teksty z losowych kawałków: znaczników (domkniętych i nie), wzmianek, adresów,
 e-maili, telefonów, emoji, emotikonów, polskich znaków, tekstu RTL, list, cytatów, nagłówków,
-tabel, bloków kodu, znaczników czasu, KaTeX i ucieczek. Ziarno jest stałe, więc ten sam wywołanie
+tabel, bloków kodu, znaczników czasu, KaTeX i ucieczek. Tryb `gesty` składa krótkie teksty
+prawie z samych znaków specjalnych gramatyki, żeby trafiać w przypadki brzegowe. Ziarno jest stałe, więc ten sam wywołanie
 daje te same teksty. Nagranych par nie trzymamy w repo: do danych testowych trafiają tylko
 przypadki, które wykryły błąd.
 """
@@ -220,14 +221,27 @@ def text(r):
     return t
 
 
+DENSE = ['*', '*', '**', '_', '_', '__', '~', '~~', '`', '```', '|', '||', '[', ']', '(', ')',
+         '<', '>', '#', '@', '\\', ':', '!', '$', '-', '.', ',', '\n', '\n', ' ', ' ', ' ', 'a',
+         'b', 'ą', 'Ż', '😀', '❤️', 'http://a.com', 'a.com', 'x@a.pl', '1.', '> ', '- ', '<t:',
+         '0', '\t', '{', '}', '+', '=', '^', '"', "'", '?', '&', '%', ':)', ':smile:', '\\(',
+         '\\)', '\\[', '\\]', '\r\n', '\u00a0', 'www.', '/', '#a', '@a', 't:1>', '10:00',
+         'color:#', 'fff', '+48', '123456789', '- [ ] ', '| ', ' |', '---']
+
+
+def dense(r):
+    return ''.join(r.choice(DENSE) for _ in range(r.randint(2, 40)))
+
+
 def main():
     seed = int(sys.argv[1]) if len(sys.argv) > 1 else 20261223
     count = int(sys.argv[2]) if len(sys.argv) > 2 else 1200
+    make = dense if len(sys.argv) > 3 and sys.argv[3] == 'gesty' else text
     r = random.Random(seed)
     seen = set()
     out = []
     while len(out) < count:
-        t = text(r)
+        t = make(r)
         if not t.strip() or t in seen or len(t) > 4000:
             continue
         seen.add(t)
