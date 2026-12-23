@@ -2905,12 +2905,26 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String e2eEditBlocked(String reason) {
-    return 'Nie można edytować tej wiadomości: $reason';
+    return 'Nie można edytować tej wiadomości. $reason';
   }
 
   @override
   String get e2eEditUndecryptable =>
       'Nie można edytować wiadomości, której nie udało się odszyfrować';
+
+  @override
+  String get e2eReasonNotReady => 'Szyfrowanie end-to-end nie jest gotowe.';
+
+  @override
+  String get e2eReasonNoKey => 'Brak klucza szyfrowania pokoju.';
+
+  @override
+  String get e2eReasonFiles =>
+      'Serwer nie pozwala wysyłać plików w pokojach szyfrowanych.';
+
+  @override
+  String get e2eReasonDisabled =>
+      'Pokój nie jest już szyfrowany. Najpierw wyślij jego wiadomości bez szyfrowania.';
 
   @override
   String get e2eFileCorrupted => 'Plik jest uszkodzony albo został podmieniony';

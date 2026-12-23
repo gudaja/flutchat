@@ -34,9 +34,19 @@ String e2eSendBlockText(AppLocalizations l10n, E2eSendBlockReason reason) =>
       E2eSendBlockReason.encryptionDisabled => l10n.e2eBlockEncryptionDisabled,
     };
 
+/// Dlaczego szyfrowanie nie pozwala teraz na operację (edycja, plik), jednym zdaniem.
+String e2eBlockReasonText(AppLocalizations l10n, E2eSendBlockReason reason) =>
+    switch (reason) {
+      E2eSendBlockReason.unknownRoom ||
+      E2eSendBlockReason.notReady => l10n.e2eReasonNotReady,
+      E2eSendBlockReason.waitingForKey => l10n.e2eReasonNoKey,
+      E2eSendBlockReason.filesDisabled => l10n.e2eReasonFiles,
+      E2eSendBlockReason.encryptionDisabled => l10n.e2eReasonDisabled,
+    };
+
 /// Komunikat po nieudanej edycji wiadomości w pokoju szyfrowanym.
 String e2eEditBlockedText(AppLocalizations l10n, E2eSendBlockReason reason) =>
-    l10n.e2eEditBlocked(e2eSendBlockText(l10n, reason));
+    l10n.e2eEditBlocked(e2eBlockReasonText(l10n, reason));
 
 /// Czy tekst da się zapisać w Latin-1, jak wymaga klient web (hasło E2E).
 bool isLatin1(String text) => text.runes.every((rune) => rune <= 0xFF);

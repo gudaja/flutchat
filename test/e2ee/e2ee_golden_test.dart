@@ -4,6 +4,7 @@ library;
 import 'package:flutchat/src/e2ee/e2ee_cubit.dart';
 import 'package:flutchat/src/e2ee/screens/e2ee_banner.dart';
 import 'package:flutchat/src/e2ee/screens/e2ee_dialogs.dart';
+import 'package:flutchat/src/e2ee/screens/e2ee_message.dart';
 import 'package:flutchat/src/e2ee/screens/e2ee_room.dart';
 import 'package:flutchat/src/e2ee/screens/logout_risks.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -169,6 +170,80 @@ void main() {
           theme: RcThemes.byId(id, metrics: RcMetrics.forProfile(profile))!,
           file: 'goldens/pokoj/${id}_${profile.name}.png',
           screens: [for (final block in E2eeRoomBlock.values) room(block)],
+        );
+      });
+    }
+  }
+
+  for (final id in goldenThemeIds) {
+    for (final profile in RcInputProfile.values) {
+      testWidgets('wiadomości szyfrowane: $id, ${profile.name}', (
+        tester,
+      ) async {
+        RcMessageTile tile(
+          String name,
+          Widget body, {
+          String? encrypted,
+          bool pending = false,
+          Widget? notice,
+        }) => RcMessageTile(
+          avatar: RcAvatar(name: name, size: 36),
+          name: name,
+          time: '14:05',
+          body: body,
+          encryptedLabel: encrypted,
+          pending: pending,
+          linkPreview: notice,
+          semanticLabel: name,
+        );
+        await expectGoldenFrames(
+          tester,
+          theme: RcThemes.byId(id, metrics: RcMetrics.forProfile(profile))!,
+          file: 'goldens/wiadomosci/${id}_${profile.name}.png',
+          screens: [
+            Builder(
+              builder: (context) => Material(
+                color: RcColors.of(context).surfaceRoom,
+                child: ListView(
+                  children: [
+                    tile(
+                      'ewa',
+                      const Text('Odszyfrowana treść'),
+                      encrypted: 'Zaszyfrowana end-to-end',
+                    ),
+                    for (final state in [
+                      E2eMessageState.waitingForKey,
+                      E2eMessageState.unknownKey,
+                      E2eMessageState.corrupted,
+                    ])
+                      tile('bob', E2eUndecryptableBody(state: state)),
+                    tile(
+                      'anna',
+                      const Text('Czeka na klucze'),
+                      encrypted: 'Zaszyfrowana end-to-end',
+                      pending: true,
+                      notice: const E2eSendBlockNotice(
+                        reason: E2eSendBlockReason.waitingForKey,
+                        failed: false,
+                        onDiscard: _noop,
+                      ),
+                    ),
+                    tile(
+                      'anna',
+                      const Text('Pokój przestał szyfrować'),
+                      notice: const E2eSendBlockNotice(
+                        reason: E2eSendBlockReason.encryptionDisabled,
+                        failed: true,
+                        onRetry: _noop,
+                        onDiscard: _noop,
+                        onSendUnencrypted: _noop,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         );
       });
     }

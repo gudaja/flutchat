@@ -601,6 +601,82 @@ void main() {
     );
   });
 
+  group('szyfrowanie end-to-end', () {
+    final readable = message(
+      'jawna',
+      author: me,
+      systemType: 'e2e',
+    ).copyWith(e2e: E2eMessageState.encrypted);
+    final locked = message(
+      'zamknieta',
+      author: me,
+      text: '',
+      systemType: 'e2e',
+      after: minute,
+    ).copyWith(e2e: E2eMessageState.waitingForKey);
+    final raw = message(
+      'surowa',
+      author: me,
+      text: '',
+      systemType: 'e2e',
+      after: minute * 2,
+    );
+    final waiting = message(
+      'czeka',
+      author: me,
+      after: minute * 3,
+      delivery: DeliveryStatus.waiting,
+    ).copyWith(sendBlock: E2eSendBlockReason.notReady);
+    final foreignWaiting = message(
+      'cudza',
+      after: minute * 4,
+      delivery: DeliveryStatus.waiting,
+    ).copyWith(sendBlock: E2eSendBlockReason.notReady);
+
+    setUp(
+      () => account.messages.timeline = [
+        foreignWaiting,
+        waiting,
+        raw,
+        locked,
+        readable,
+      ],
+    );
+
+    test('bez odszyfrowanej treści nie ma edycji', () async {
+      final cubit = create();
+      await settle();
+      expect(cubit.actionsFor(readable), contains(MessageAction.edit));
+      expect(cubit.actionsFor(locked), isNot(contains(MessageAction.edit)));
+      expect(cubit.actionsFor(raw), isNot(contains(MessageAction.edit)));
+      expect(cubit.lastEditableOwnMessage(), readable);
+    });
+
+    test('własną wiadomość czekającą na szyfrowanie można odrzucić', () async {
+      final cubit = create();
+      await settle();
+      expect(cubit.actionsFor(waiting), {MessageAction.discard});
+      expect(cubit.actionsFor(foreignWaiting), isEmpty);
+      expect(await cubit.discard('czeka'), isTrue);
+      expect(account.messages.calls.last, 'discard czeka');
+    });
+
+    test('edycja zatrzymana przez szyfrowanie podaje powód', () async {
+      final cubit = create();
+      await settle();
+      final failures = <RoomActionFailure>[];
+      final subscription = cubit.failures.listen(failures.add);
+      account.messages.error = const RcE2eBlockedException(
+        E2eSendBlockReason.notReady,
+      );
+      expect(await cubit.edit('jawna', 'x'), isFalse);
+      await settle();
+      expect(failures.single.e2eBlock, E2eSendBlockReason.notReady);
+      expect(failures.single.action, MessageAction.edit);
+      await subscription.cancel();
+    });
+  });
+
   test('pisanie zablokowane w pokoju zarchiwizowanym', () async {
     account.rooms.current = [roomEntry(archived: true)];
     final cubit = create();

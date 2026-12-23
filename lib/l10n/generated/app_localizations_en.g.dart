@@ -2867,12 +2867,26 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String e2eEditBlocked(String reason) {
-    return 'This message can\'t be edited: $reason';
+    return 'This message can\'t be edited. $reason';
   }
 
   @override
   String get e2eEditUndecryptable =>
       'A message that couldn\'t be decrypted can\'t be edited';
+
+  @override
+  String get e2eReasonNotReady => 'End-to-end encryption isn\'t ready.';
+
+  @override
+  String get e2eReasonNoKey => 'The room encryption key is missing.';
+
+  @override
+  String get e2eReasonFiles =>
+      'The server doesn\'t allow files in encrypted rooms.';
+
+  @override
+  String get e2eReasonDisabled =>
+      'The room is no longer encrypted. Send its messages without encryption first.';
 
   @override
   String get e2eFileCorrupted => 'The file is corrupted or was tampered with';

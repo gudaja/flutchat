@@ -677,6 +677,26 @@ void main() {
       );
     });
 
+    testWidgets('zaszyfrowana: klucz z podpowiedzią przed innymi znacznikami', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _app(
+          testTile(
+            encryptedLabel: 'Zaszyfrowana end-to-end',
+            pinnedLabel: 'Przypięta',
+          ),
+        ),
+      );
+      expect(find.byTooltip('Zaszyfrowana end-to-end'), findsOneWidget);
+      expect(
+        tester.getRect(find.byIcon(RcIcons.key)).left,
+        lessThan(tester.getRect(find.byIcon(RcIcons.pin)).left),
+      );
+      await tester.pumpWidget(_app(testTile()));
+      expect(find.byIcon(RcIcons.key), findsNothing);
+    });
+
     testWidgets('miejsca w kolejności: załączniki, podgląd, reakcje, wątek', (
       tester,
     ) async {

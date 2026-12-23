@@ -4934,7 +4934,7 @@ abstract class AppLocalizations {
   /// No description provided for @e2eEditBlocked.
   ///
   /// In pl, this message translates to:
-  /// **'Nie można edytować tej wiadomości: {reason}'**
+  /// **'Nie można edytować tej wiadomości. {reason}'**
   String e2eEditBlocked(String reason);
 
   /// No description provided for @e2eEditUndecryptable.
@@ -4942,6 +4942,30 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'Nie można edytować wiadomości, której nie udało się odszyfrować'**
   String get e2eEditUndecryptable;
+
+  /// No description provided for @e2eReasonNotReady.
+  ///
+  /// In pl, this message translates to:
+  /// **'Szyfrowanie end-to-end nie jest gotowe.'**
+  String get e2eReasonNotReady;
+
+  /// No description provided for @e2eReasonNoKey.
+  ///
+  /// In pl, this message translates to:
+  /// **'Brak klucza szyfrowania pokoju.'**
+  String get e2eReasonNoKey;
+
+  /// No description provided for @e2eReasonFiles.
+  ///
+  /// In pl, this message translates to:
+  /// **'Serwer nie pozwala wysyłać plików w pokojach szyfrowanych.'**
+  String get e2eReasonFiles;
+
+  /// No description provided for @e2eReasonDisabled.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pokój nie jest już szyfrowany. Najpierw wyślij jego wiadomości bez szyfrowania.'**
+  String get e2eReasonDisabled;
 
   /// No description provided for @e2eFileCorrupted.
   ///

@@ -1,3 +1,4 @@
+import 'package:flutchat/src/e2ee/screens/e2ee_message.dart';
 import 'package:flutchat/src/message_lists/message_links.dart';
 import 'package:flutchat/src/room/content/attachments.dart';
 import 'package:flutchat/src/room/content/content_body.dart';
@@ -91,6 +92,14 @@ MessageParts buildMessageParts(
     highlight: highlight,
     message: message,
   );
+  // Szyfrogramu nie pokazujemy: tylko stan odszyfrowania, reakcje i wątek.
+  if (message.isUndecryptable || message.needsDecryption) {
+    return MessageParts(
+      body: E2eUndecryptableBody(state: message.e2e),
+      reactions: messageReactions(message, env, canAdd: canReact),
+      thread: messageThread(message, env) ?? messageDiscussion(message, env),
+    );
+  }
   final body = ContentBody(blocks: _bodyBlocks(message, env), env: env);
   return MessageParts(
     // Bloki UiKit stoją pod treścią, przed załącznikami, jak w oryginale.
