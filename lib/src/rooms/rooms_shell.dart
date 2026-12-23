@@ -135,6 +135,17 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
     if (first != null) _open(first.rid);
   }
 
+  /// Alt+↑ i Alt+↓: poprzedni i następny pokój w kolejności listy.
+  void _openNext(int step) {
+    final rooms = [
+      for (final (_, entries) in context.read<RoomListCubit>().state.groups)
+        ...entries,
+    ];
+    final index = rooms.indexWhere((e) => e.rid == widget.selectedRid);
+    final next = index < 0 ? (step > 0 ? 0 : rooms.length - 1) : index + step;
+    if (next >= 0 && next < rooms.length) _open(rooms[next].rid);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -164,6 +175,10 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
           for (final key in [LogicalKeyboardKey.keyK, LogicalKeyboardKey.keyF])
             SingleActivator(key, control: !apple, meta: apple):
                 _searchFocus.requestFocus,
+          const SingleActivator(LogicalKeyboardKey.arrowUp, alt: true): () =>
+              _openNext(-1),
+          const SingleActivator(LogicalKeyboardKey.arrowDown, alt: true): () =>
+              _openNext(1),
         },
         // Przed trasami (także przed „wstecz” pokoju, które wraca do listy).
         child: BackButtonListener(

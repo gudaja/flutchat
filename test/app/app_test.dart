@@ -441,6 +441,29 @@ void main() {
     expect(roomList, findsNothing);
   });
 
+  testWidgets('Alt+↑ i Alt+↓ przełączają pokoje, także z pola wiadomości', (
+    tester,
+  ) async {
+    store = MemorySessionStore([testSession()]);
+    await pumpApp(tester, size: wide, initialLocation: Routes.room('r2'));
+    bool selected(String title) =>
+        tester.widget<RcRoomTile>(tile(title)).selected;
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(selected('nowosci'), isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(selected('nowosci'), isTrue, reason: 'ostatni pokój');
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pumpAndSettle();
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+    expect(selected('general'), isTrue);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
   testWidgets('Enter w polu szukania otwiera pierwszy wynik', (tester) async {
     store = MemorySessionStore([testSession()]);
     await pumpApp(tester, initialLocation: Routes.room('r2'));
