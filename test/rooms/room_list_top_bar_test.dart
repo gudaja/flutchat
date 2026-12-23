@@ -52,6 +52,7 @@ void main() {
     double textScale = 1,
     double height = 200,
     VoidCallback? onPreferences,
+    VoidCallback? onProfile,
     ValueChanged<Map<String, Object?>>? onPreferenceChange,
     StatusCubit? status,
     TargetPlatform platform = TargetPlatform.linux,
@@ -120,6 +121,7 @@ void main() {
                     onDirectory: onDirectory,
                     directory: directory,
                     onPreferences: onPreferences,
+                    onProfile: onProfile,
                     onPreferenceChange: onPreferenceChange,
                     status: status,
                   ),
@@ -344,6 +346,30 @@ void main() {
 
       await openMenu(tester);
       await tester.tap(find.text('Preferencje'));
+      await tester.pumpAndSettle();
+      expect(opened, 1);
+    });
+
+    testWidgets('profil także bez zmiany profilu: tam wylogowanie z innych '
+        'miejsc i usunięcie konta', (tester) async {
+      list = RoomListCubit(
+        FakeAccountRepository(
+          rooms: rooms,
+          settings: const ServerSettings({
+            'Accounts_AllowUserProfileChange': false,
+          }),
+        ),
+      );
+      var opened = 0;
+      await pumpBar(
+        tester,
+        status: status,
+        onProfile: () => opened++,
+        height: 900,
+      );
+      await openMenu(tester);
+
+      await tester.tap(find.text('Profil'));
       await tester.pumpAndSettle();
       expect(opened, 1);
     });

@@ -9,6 +9,7 @@ export 'src/contracts/e2e.dart';
 export 'src/contracts/external_auth.dart';
 export 'src/contracts/media.dart';
 export 'src/contracts/message_operations.dart';
+export 'src/contracts/own_account_api.dart';
 export 'src/contracts/realtime.dart';
 export 'src/contracts/repositories.dart';
 export 'src/contracts/rest_api.dart';

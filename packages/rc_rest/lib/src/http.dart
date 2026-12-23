@@ -497,6 +497,18 @@ RcException mapErrorResponse(
   if (status == 403 || (code != null && _forbiddenCodes.contains(code))) {
     return RcForbiddenException(message, code: code);
   }
+  if (code == 'user-last-owner') {
+    final details = json['details'] is Json ? json['details']! as Json : null;
+    List<String> names(String key) => [
+      for (final name in details?[key] as List<Object?>? ?? const [])
+        if (name is String) name,
+    ];
+    return RcLastOwnerException(
+      message,
+      changeOwner: names('shouldChangeOwner'),
+      removed: names('shouldBeRemoved'),
+    );
+  }
   if (status == 502 || status == 503 || status == 504) {
     // Brama lub serwer chwilowo niedostępny: nie wiadomo, czy operacja się wykonała.
     return RcNetworkException(message);

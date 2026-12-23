@@ -188,6 +188,44 @@ void main() {
     },
   );
 
+  test('usunięcie konta: 401 w trakcie nie przerywa, potem wylogowanie z danymi', () async {
+    store = MemorySessionStore([testSession()]);
+    final cubit = build();
+    await cubit.restore();
+    final statuses = <SessionStatus>[];
+    final subscription = cubit.stream.listen((s) => statuses.add(s.status));
+
+    await cubit.deleteAccount(() async {
+      // Serwer usunął konto: token przestaje działać jeszcze przed odpowiedzią.
+      accounts.tokenRejected[testSession().accountKey]!();
+    });
+    await subscription.cancel();
+
+    expect(statuses, [SessionStatus.loggedOut]);
+    expect(dataOf(accounts.created.single).calls, contains('wipe'));
+    expect(store.sessions, isEmpty);
+    await cubit.close();
+  });
+
+  test('usunięcie konta odrzucone przez serwer zostawia sesję', () async {
+    store = MemorySessionStore([testSession()]);
+    final cubit = build();
+    await cubit.restore();
+
+    await expectLater(
+      cubit.deleteAccount(
+        () async =>
+            throw const RcApiException('x', code: 'error-invalid-password'),
+      ),
+      throwsA(isA<RcApiException>()),
+    );
+
+    expect(cubit.state.status, SessionStatus.loggedIn);
+    expect(cubit.state.account, isNotNull);
+    expect(dataOf(accounts.created.single).calls, isNot(contains('wipe')));
+    await cubit.close();
+  });
+
   blocTest<SessionCubit, SessionState>(
     'token odrzucony podczas pracy: zatrzymanie, usunięcie tokenu, bez kasowania danych',
     setUp: () => store = MemorySessionStore([testSession()]),

@@ -730,6 +730,345 @@ class AppLocalizationsEn extends AppLocalizations {
       'The account data will be removed from this device.';
 
   @override
+  String get accountTitle => 'Account';
+
+  @override
+  String get accountProfile => 'Profile';
+
+  @override
+  String get accountSecurity => 'Security';
+
+  @override
+  String get accountLoadFailed => 'Could not load the profile.';
+
+  @override
+  String get accountSave => 'Save changes';
+
+  @override
+  String get accountSaved => 'Changes saved.';
+
+  @override
+  String get accountFieldDisabled =>
+      'The server doesn\'t allow changing this field.';
+
+  @override
+  String accountTooLong(int count) {
+    return 'At most $count characters.';
+  }
+
+  @override
+  String get accountRequired => 'This field is required.';
+
+  @override
+  String get accountUnsavedTitle => 'Unsaved changes';
+
+  @override
+  String get accountUnsavedBody =>
+      'The changes on this page haven\'t been saved and will be lost.';
+
+  @override
+  String get accountUnsavedDiscard => 'Discard changes';
+
+  @override
+  String get accountUnsavedStay => 'Keep editing';
+
+  @override
+  String get accountAvatar => 'Profile picture';
+
+  @override
+  String get accountAvatarNew => 'New profile picture (preview)';
+
+  @override
+  String get accountAvatarReset => 'Set default avatar';
+
+  @override
+  String get accountAvatarUpload => 'Upload picture';
+
+  @override
+  String accountAvatarSuggestion(String service) {
+    return 'Avatar from $service';
+  }
+
+  @override
+  String get accountAvatarUrl => 'Use URL for avatar';
+
+  @override
+  String get accountAvatarUrlAdd => 'Add URL';
+
+  @override
+  String get accountAvatarInvalidUrl => 'Invalid image URL.';
+
+  @override
+  String get accountAvatarDiscard => 'Discard the new avatar';
+
+  @override
+  String get accountAvatarDisabled =>
+      'The server doesn\'t allow changing the avatar.';
+
+  @override
+  String get accountName => 'Name';
+
+  @override
+  String get accountUsername => 'Username';
+
+  @override
+  String get accountUsernameChecking => 'Checking…';
+
+  @override
+  String get accountUsernameAvailable => 'Username available.';
+
+  @override
+  String get accountUsernameTaken => 'This username is taken.';
+
+  @override
+  String get accountUsernameInvalid =>
+      'The username contains invalid characters.';
+
+  @override
+  String get accountUsernameBlocked => 'This username is blocked.';
+
+  @override
+  String get accountNickname => 'Nickname';
+
+  @override
+  String get accountBio => 'Bio';
+
+  @override
+  String get accountEmail => 'Email';
+
+  @override
+  String get accountEmailVerified => 'Email verified';
+
+  @override
+  String get accountEmailNotVerified => 'Email not verified';
+
+  @override
+  String get accountEmailInvalid => 'Invalid email address.';
+
+  @override
+  String get accountEmailResend => 'Resend verification email';
+
+  @override
+  String get accountEmailSent => 'Verification email sent.';
+
+  @override
+  String accountCustomTooShort(int count) {
+    return 'At least $count characters.';
+  }
+
+  @override
+  String get accountCustomChoose => 'Choose one of the options.';
+
+  @override
+  String get accountErrorIdentity => 'This name can\'t be used.';
+
+  @override
+  String get accountErrorEmailUnavailable => 'This email is already in use.';
+
+  @override
+  String get accountErrorSamePassword =>
+      'The new password must differ from the current one.';
+
+  @override
+  String get accountErrorPasswordHistory =>
+      'This password was used before. Choose another one.';
+
+  @override
+  String get accountErrorPasswordPolicy =>
+      'The password doesn\'t meet the server\'s rules.';
+
+  @override
+  String get accountLogoutOthers => 'Log out from other locations';
+
+  @override
+  String get accountLogoutOthersDone => 'Logged out from other locations.';
+
+  @override
+  String get accountDelete => 'Delete my account';
+
+  @override
+  String get accountDeleteTitle => 'Delete account?';
+
+  @override
+  String get accountDeletePassword =>
+      'Enter your password to delete your account';
+
+  @override
+  String get accountDeleteUsername =>
+      'Enter your username to delete your account';
+
+  @override
+  String get accountDeleteWarning =>
+      'Your account and all your messages will be deleted. This can\'t be undone.';
+
+  @override
+  String get accountDeleteConfirm => 'Delete account';
+
+  @override
+  String get accountDeleteInvalidPassword => 'Invalid password.';
+
+  @override
+  String get accountDeleteInvalidUsername => 'Invalid username.';
+
+  @override
+  String get accountDeleteOwnerTitle => 'You are the only owner of some rooms';
+
+  @override
+  String accountDeleteChangeOwner(String rooms) {
+    return 'A new owner will be assigned automatically in: $rooms.';
+  }
+
+  @override
+  String accountDeleteRemoved(String rooms) {
+    return 'These empty rooms will be removed: $rooms.';
+  }
+
+  @override
+  String get accountPassword => 'Password';
+
+  @override
+  String get accountNewPassword => 'New password';
+
+  @override
+  String get accountConfirmPassword => 'Confirm password';
+
+  @override
+  String get accountPasswordsDiffer => 'Passwords don\'t match.';
+
+  @override
+  String get accountPasswordRules => 'The password must meet these rules:';
+
+  @override
+  String accountRuleMinLength(int count) {
+    return 'at least $count characters';
+  }
+
+  @override
+  String accountRuleMaxLength(int count) {
+    return 'at most $count characters';
+  }
+
+  @override
+  String accountRuleRepeating(int count) {
+    return 'at most $count repeated characters in a row';
+  }
+
+  @override
+  String get accountRuleLowercase => 'a lowercase letter';
+
+  @override
+  String get accountRuleUppercase => 'an uppercase letter';
+
+  @override
+  String get accountRuleNumber => 'a number';
+
+  @override
+  String get accountRuleSpecial => 'a special character';
+
+  @override
+  String accountRuleMet(String rule) {
+    return '$rule: met';
+  }
+
+  @override
+  String accountRuleUnmet(String rule) {
+    return '$rule: not met';
+  }
+
+  @override
+  String get accountPasswordChanged => 'Password changed.';
+
+  @override
+  String get accountPasswordDisabled =>
+      'The server doesn\'t allow changing the password.';
+
+  @override
+  String get accountTotp => 'Two-factor authentication via TOTP';
+
+  @override
+  String get accountTotpScan =>
+      'Scan the QR code with an authenticator app, such as Google Authenticator or Authy.';
+
+  @override
+  String get accountTotpQr => 'QR code for the authenticator app';
+
+  @override
+  String get accountTotpManual =>
+      'If you can\'t scan the code, enter this key in the app:';
+
+  @override
+  String get accountTotpCopyKey => 'Copy key';
+
+  @override
+  String get accountTotpCopyLink => 'Copy otpauth link';
+
+  @override
+  String get accountTotpCode => 'Code from the app';
+
+  @override
+  String get accountTotpOtherSessions =>
+      'Your other devices will be logged out when you turn this on.';
+
+  @override
+  String get accountTotpEnabled => 'Two-factor authentication enabled.';
+
+  @override
+  String get accountTotpDisabled => 'Two-factor authentication disabled.';
+
+  @override
+  String get accountTotpDisableTitle =>
+      'Turn off authenticator app verification?';
+
+  @override
+  String get accountTotpCodeHint =>
+      'Enter a code from the app or a backup code.';
+
+  @override
+  String get accountBackupCodes => 'Backup codes';
+
+  @override
+  String accountBackupCodesRemaining(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'You have $count codes left.',
+      one: 'You have $count code left.',
+      zero: 'You have no backup codes left.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get accountBackupCodesRegenerate => 'Regenerate codes';
+
+  @override
+  String get accountBackupCodesRegenerateHint =>
+      'Enter a code from the app. Your current codes will stop working.';
+
+  @override
+  String get accountBackupCodesOnce =>
+      'Save these codes somewhere safe. Each works once when you can\'t use the app. You won\'t see them again.';
+
+  @override
+  String get accountBackupCodesCopy => 'Copy codes';
+
+  @override
+  String get accountBackupCodesCopied => 'Codes copied.';
+
+  @override
+  String get accountBackupCodesDone => 'I saved the codes';
+
+  @override
+  String get accountEmailTwoFactor => 'Two-factor authentication via email';
+
+  @override
+  String get accountEmailTwoFactorNeedsVerified =>
+      'Verify your email address in the profile first.';
+
+  @override
+  String get accountCopied => 'Copied.';
+
+  @override
   String sysUserJoined(String user) {
     return '$user joined the channel';
   }

@@ -29,6 +29,7 @@ class RoomListTopBar extends StatelessWidget {
     this.onDirectory,
     this.directory = false,
     this.onPreferences,
+    this.onProfile,
     this.onPreferenceChange,
     this.status,
     super.key,
@@ -62,6 +63,9 @@ class RoomListTopBar extends StatelessWidget {
 
   /// Strona preferencji konta; null chowa pozycję menu konta.
   final VoidCallback? onPreferences;
+
+  /// Strona profilu; null chowa pozycję menu konta.
+  final VoidCallback? onProfile;
 
   /// Zapis preferencji listy z menu „Wyświetlanie”; null chowa przycisk.
   final ValueChanged<Map<String, Object?>>? onPreferenceChange;
@@ -159,6 +163,7 @@ class RoomListTopBar extends StatelessWidget {
             dialogContext: context,
             status: status,
             onPreferences: onPreferences,
+            onProfile: onProfile,
           ),
         ],
       );
@@ -447,6 +452,7 @@ class _AccountButton extends StatelessWidget {
     required this.dialogContext,
     required this.status,
     required this.onPreferences,
+    required this.onProfile,
   });
 
   final Me me;
@@ -454,6 +460,7 @@ class _AccountButton extends StatelessWidget {
   final BuildContext dialogContext;
   final StatusCubit? status;
   final VoidCallback? onPreferences;
+  final VoidCallback? onProfile;
 
   @override
   Widget build(BuildContext context) {
@@ -549,6 +556,14 @@ class _AccountButton extends StatelessWidget {
         ),
         RcMenuSection(
           items: [
+            // Także bez zmiany profilu, jak w oryginale: na stronie profilu jest wylogowanie
+            // z innych miejsc i usunięcie konta.
+            if (onProfile != null)
+              RcMenuItem(
+                value: _AccountAction.profile,
+                label: l10n.accountProfile,
+                icon: RcIcons.user,
+              ),
             if (onPreferences != null)
               RcMenuItem(
                 value: _AccountAction.preferences,
@@ -567,6 +582,8 @@ class _AccountButton extends StatelessWidget {
     );
     if (!dialogContext.mounted) return;
     switch (choice) {
+      case _AccountAction.profile:
+        onProfile?.call();
       case _AccountAction.preferences:
         onPreferences?.call();
       case _AccountAction.customStatus:
@@ -612,7 +629,13 @@ class _AccountButton extends StatelessWidget {
   }
 }
 
-enum _AccountAction { currentStatus, customStatus, preferences, logout }
+enum _AccountAction {
+  currentStatus,
+  customStatus,
+  profile,
+  preferences,
+  logout,
+}
 
 /// Gotowe statusy w kolejności oryginału; niewidoczny tylko przy
 /// `Accounts_AllowInvisibleStatusOption`.
