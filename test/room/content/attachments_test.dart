@@ -631,6 +631,47 @@ void main() {
       expect(h.calls, ['link https://example.com/build/42']);
     });
 
+    testWidgets('pola w markdownie, pole bez wartości zwykłym tekstem', (
+      tester,
+    ) async {
+      await h.pump(
+        tester,
+        message(
+          attachments: [
+            const Attachment(
+              fields: [
+                {'title': 'Stan *ważny*', 'value': '*gotowe* i `kod`\n~stare~'},
+                {'title': 'Sam *tytuł*'},
+              ],
+            ),
+          ],
+        ),
+      );
+
+      final text = allText(tester);
+      expect(text, contains('Stan ważny'));
+      expect(text, isNot(contains('*gotowe*')));
+      expect(text, isNot(contains('`')));
+      expect(text, isNot(contains('~')));
+      // Każdy wiersz wartości osobno, jak w oryginale; kod w osobnym kafelku.
+      expect(text, contains('kod\nstare'));
+      expect(text, contains('Sam *tytuł*'));
+      bool bold(String word) =>
+          tester.widgetList<RichText>(find.byType(RichText)).any((w) {
+            var found = false;
+            w.text.visitChildren((span) {
+              if (span is TextSpan &&
+                  span.text == word &&
+                  (span.style?.fontWeight?.value ?? 0) >= 600) {
+                found = true;
+              }
+              return !found;
+            });
+            return found;
+          });
+      expect(bold('gotowe'), isTrue);
+    });
+
     testWidgets('collapsed: najpierw sam tytuł', (tester) async {
       await h.pump(
         tester,

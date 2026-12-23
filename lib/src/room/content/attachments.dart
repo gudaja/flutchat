@@ -616,13 +616,33 @@ class _Fields extends StatelessWidget {
     final c = RcColors.of(context);
     final m = RcMetrics.of(context);
     final t = RcTypography.of(context);
+    final options = env.account.markdown.options;
+    // Jak w oryginale: tytuł i wartość w markdownie, a pole bez wartości zwykłym tekstem.
+    // Treść ma własny styl bazowy, więc pogrubienie tytułu idzie przez drzewo.
     Widget field(_Field f) => Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (f.title.isNotEmpty)
-          Text(f.title, style: t.p2b.copyWith(color: c.fontTitlesLabels)),
-        ContentBody(blocks: textBlocks(f.value), env: env),
+          f.value.isEmpty
+              ? Text(f.title, style: t.p2b.copyWith(color: c.fontTitlesLabels))
+              : ContentBody(
+                  blocks: [
+                    for (final block in markdownBlocks(
+                      f.title,
+                      options: options,
+                    ))
+                      block is MdParagraph
+                          ? MdParagraph([MdBold(block.children)])
+                          : block,
+                  ],
+                  env: env,
+                ),
+        if (f.value.isNotEmpty)
+          ContentBody(
+            blocks: markdownBlocks(f.value, options: options),
+            env: env,
+          ),
       ],
     );
     final rows = <Widget>[];
