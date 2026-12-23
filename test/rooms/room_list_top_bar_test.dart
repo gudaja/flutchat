@@ -118,6 +118,15 @@ void main() {
 
     var calls = 0;
     await pumpBar(tester, onNewChat: () => calls++);
+    // „+” jak „Create new” w pasku oryginału (wzorzec navbar).
+    expect(
+      tester
+          .widget<RcIconButton>(
+            find.ancestor(of: newChat(), matching: find.byType(RcIconButton)),
+          )
+          .icon,
+      RcIcons.plus,
+    );
     await tester.tap(newChat());
     expect(calls, 1);
   });

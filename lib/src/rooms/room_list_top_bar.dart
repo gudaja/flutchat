@@ -43,7 +43,7 @@ class RoomListTopBar extends StatelessWidget {
       trailing: [
         if (newChat != null)
           RcIconButton(
-            icon: RcIcons.pencilBox,
+            icon: RcIcons.plus,
             semanticLabel: l10n.roomsNewChat,
             onPressed: newChat,
           ),
