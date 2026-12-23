@@ -486,11 +486,8 @@ void main() {
         }
         final all = [for (final u in users.values) ...u.adapter.requests];
         expect(all.length, greaterThan(50));
-        final passwordsOfAccounts = {for (final u in users.values) u.password};
         for (final request in all) {
           for (final secret in secrets) {
-            if (passwordsOfAccounts.contains(secret))
-              continue; // hasło konta idzie tylko w login
             expect(
               request.contains(secret),
               isFalse,
