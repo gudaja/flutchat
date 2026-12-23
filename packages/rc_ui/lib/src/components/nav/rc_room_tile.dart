@@ -10,6 +10,7 @@ import 'package:rc_ui/src/components/rc_browser_context_menu.dart';
 import 'package:rc_ui/src/components/rc_icon_button.dart';
 import 'package:rc_ui/src/components/rc_status_bullet.dart';
 import 'package:rc_ui/src/components/rc_tap_target.dart';
+import 'package:rc_ui/src/message/rc_bidi.dart';
 import 'package:rc_ui/src/theme/generated/rc_icons.g.dart';
 import 'package:rc_ui/src/theme/rc_metrics.dart';
 import 'package:rc_ui/src/theme/rc_nav_theme.dart';
@@ -271,6 +272,8 @@ class _RcRoomTileState extends State<RcRoomTile> {
         ? nav.surfaceHover
         : Colors.transparent;
 
+    // Nazwa pokoju jako wstawka (jak `<bdi>`), gdy pisana w innym kierunku.
+    final direction = Directionality.of(context);
     Widget text(String value, TextStyle style) => Text.rich(
       rcTextWithEmoji(value, style),
       maxLines: 1,
@@ -296,12 +299,22 @@ class _RcRoomTileState extends State<RcRoomTile> {
           SizedBox(width: m.spacing(4)),
         ],
         if (w.titleIcon case final after?) ...[
-          Flexible(child: text(w.title, titleStyle.copyWith(color: color))),
+          Flexible(
+            child: text(
+              rcBidiIsolate(w.title, direction),
+              titleStyle.copyWith(color: color),
+            ),
+          ),
           SizedBox(width: m.spacing(4)),
           Icon(after, size: m.iconSizeSmall, color: color),
           const Spacer(),
         ] else
-          Expanded(child: text(w.title, titleStyle.copyWith(color: color))),
+          Expanded(
+            child: text(
+              rcBidiIsolate(w.title, direction),
+              titleStyle.copyWith(color: color),
+            ),
+          ),
         if (extended && w.time != null) ...[
           SizedBox(width: m.spacing(4)),
           text(w.time!, infoStyle),

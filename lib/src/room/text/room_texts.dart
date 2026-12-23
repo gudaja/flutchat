@@ -1,14 +1,29 @@
+import 'dart:ui' show TextDirection;
+
 import 'package:flutchat/src/app/failures.dart';
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/e2ee/screens/e2ee_texts.dart';
 import 'package:flutchat/src/permissions/room_rules.dart';
 import 'package:flutchat/src/room/room_cubit.dart';
+import 'package:rc_ui/rc_ui.dart' show rcBidiIsolate;
 
 /// „X pisze…”, „X i Y piszą…”, „X, Y i Z piszą…”, a przy czterech i więcej osobach
 /// dwa imiona i liczba pozostałych. Null, gdy nikt nie pisze.
 ///
-/// [names] w kolejności z `RoomState.typing` (już bez siebie).
-String? typingText(AppLocalizations l10n, List<String> names) =>
+/// [names] w kolejności z `RoomState.typing` (już bez siebie). Z [direction] (kierunek
+/// interfejsu) nazwy pisane w przeciwnym kierunku są wstawkami ([rcBidiIsolate]).
+String? typingText(
+  AppLocalizations l10n,
+  List<String> names, {
+  TextDirection? direction,
+}) => _typingText(
+  l10n,
+  direction == null
+      ? names
+      : [for (final name in names) rcBidiIsolate(name, direction)],
+);
+
+String? _typingText(AppLocalizations l10n, List<String> names) =>
     switch (names) {
       [] => null,
       [final one] => l10n.typingOne(one),

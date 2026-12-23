@@ -279,6 +279,54 @@ void main() {
       expect(direction(null), _rtl);
     });
 
+    testWidgets('nazwy osób i pokoi są wstawkami w układzie od prawej '
+        '(„@anna”, nie „anna@”); od lewej bez zmian', (tester) async {
+      Future<List<String>> texts(TextDirection direction) async {
+        await tester.pumpWidget(
+          rcApp(
+            RcThemes.light(),
+            _dir(
+              direction,
+              SizedBox(
+                width: 400,
+                child: Column(
+                  children: [
+                    const RcMessageTile(
+                      name: 'Anna K.',
+                      username: '@anna',
+                      body: Text('treść'),
+                      semanticLabel: 'treść',
+                    ),
+                    RcRoomTile(title: 'zespół (2)', onTap: () {}),
+                    const RcRoomHeader(title: 'zespół (2)'),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        return [
+          for (final p in tester.renderObjectList<RenderParagraph>(
+            find.byType(RichText),
+          ))
+            p.text.toPlainText(),
+        ].where((t) => t.toLowerCase().contains('ann') || t.contains('zesp')).toList();
+      }
+
+      expect(await texts(_ltr), [
+        'Anna K.',
+        '@anna',
+        'zespół (2)',
+        'zespół (2)',
+      ]);
+      expect(await texts(_rtl), [
+        '\u2068Anna K.\u2069',
+        '\u2068@anna\u2069',
+        '\u2068zespół (2)\u2069',
+        '\u2068zespół (2)\u2069',
+      ]);
+    });
+
     testWidgets('nagłówek grupy: zwinięta strzałka wskazuje koniec wiersza', (
       tester,
     ) async {

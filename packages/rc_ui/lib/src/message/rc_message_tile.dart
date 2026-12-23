@@ -11,6 +11,7 @@ import 'package:rc_ui/src/components/rc_button.dart';
 import 'package:rc_ui/src/components/rc_tap_target.dart';
 import 'package:rc_ui/src/components/rc_tooltip.dart';
 import 'package:rc_ui/src/message/md_render_context.dart';
+import 'package:rc_ui/src/message/rc_bidi.dart';
 import 'package:rc_ui/src/message/rc_message_hover_toolbar.dart';
 import 'package:rc_ui/src/message/rc_role_tag.dart';
 import 'package:rc_ui/src/theme/generated/rc_colors.g.dart';
@@ -659,6 +660,10 @@ class _Header extends StatelessWidget {
     Widget text(String s, TextStyle style) =>
         Text(s, maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
     final timeText = time;
+    // Nazwa i login jako wstawki (jak `<bdi>`): „@anna” nie staje się „anna@”
+    // w układzie od prawej do lewej.
+    final direction = Directionality.of(context);
+    final shownName = rcBidiIsolate(name, direction);
     final tooltip = timeTooltip;
     return Container(
       constraints: BoxConstraints(minHeight: m.messageHeaderHeight),
@@ -684,7 +689,7 @@ class _Header extends StatelessWidget {
                       : null,
                 ),
                 child: text(
-                  name,
+                  shownName,
                   _nameStyle(t, m).copyWith(
                     color: c.fontTitlesLabels,
                     decoration: state.hovered ? TextDecoration.underline : null,
@@ -693,12 +698,15 @@ class _Header extends StatelessWidget {
               ),
             ),
             null => text(
-              name,
+              shownName,
               _nameStyle(t, m).copyWith(color: c.fontTitlesLabels),
             ),
           },
           if (username case final u?)
-            text(u, t.p2.copyWith(color: c.fontDefault)),
+            text(
+              rcBidiIsolate(u, direction),
+              t.p2.copyWith(color: c.fontDefault),
+            ),
           for (final r in roles) RcRoleTag(label: r),
           if (timeText != null)
             if (tooltip != null)

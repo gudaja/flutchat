@@ -916,8 +916,13 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
                 BlocSelector<ThreadCubit, ThreadState, List<String>>(
                   bloc: thread,
                   selector: (state) => state.typing,
-                  builder: (context, names) =>
-                      RcTypingIndicator(text: typingText(l10n, names)),
+                  builder: (context, names) => RcTypingIndicator(
+                    text: typingText(
+                      l10n,
+                      names,
+                      direction: Directionality.of(context),
+                    ),
+                  ),
                 )
               else
                 BlocSelector<RoomCubit, RoomState, List<String>>(
@@ -931,10 +936,20 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
                         builder: (context, running) => RcTypingIndicator(
                           text: running
                               ? l10n.commandRunning
-                              : typingText(l10n, names),
+                              : typingText(
+                                  l10n,
+                                  names,
+                                  direction: Directionality.of(context),
+                                ),
                         ),
                       ),
-                    null => RcTypingIndicator(text: typingText(l10n, names)),
+                    null => RcTypingIndicator(
+                      text: typingText(
+                        l10n,
+                        names,
+                        direction: Directionality.of(context),
+                      ),
+                    ),
                   },
                 ),
             ],

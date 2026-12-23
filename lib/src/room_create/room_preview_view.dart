@@ -335,7 +335,12 @@ class _PreviewMessage extends StatelessWidget {
     final m = RcMetrics.of(context);
     if (message.isSystem) {
       return RcSystemMessageTile(
-        text: systemMessageText(l10n, message, useRealName: scope.useRealName),
+        text: systemMessageText(
+          l10n,
+          message,
+          useRealName: scope.useRealName,
+          direction: Directionality.of(context),
+        ),
         time: messageTimeText(
           l10n,
           message.ts,

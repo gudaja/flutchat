@@ -1,5 +1,8 @@
+import 'dart:ui' show TextDirection;
+
 import 'package:flutchat/l10n/generated/app_localizations.g.dart';
 import 'package:rc_core/rc_core.dart';
+import 'package:rc_ui/rc_ui.dart' show rcBidiIsolate;
 
 /// Typy wiadomości systemowych (`t`), które mają własny tekst.
 ///
@@ -40,13 +43,19 @@ String roleName(AppLocalizations l10n, String role) => switch (role) {
 /// Autor zdarzenia jest w tekście: login, a przy [useRealName] (`UI_Use_Real_Name`)
 /// nazwisko. Osoba, której zdarzenie dotyczy (np. dodana), jest w `msg` tylko jako login
 /// i tak zostaje. Nieznany typ daje neutralny [AppLocalizations.sysUnknown], nigdy wyjątek ani kod typu.
+///
+/// Z [direction] (kierunek interfejsu) nazwy pisane w przeciwnym kierunku są wstawkami
+/// ([rcBidiIsolate], jak `<bdi>`), żeby ich znaki nie mieszały się ze zdaniem.
 String systemMessageText(
   AppLocalizations l10n,
   Message message, {
   bool useRealName = false,
+  TextDirection? direction,
 }) {
-  final user = authorName(message, useRealName: useRealName);
-  final msg = message.text.trim();
+  String isolate(String name) =>
+      direction == null ? name : rcBidiIsolate(name, direction);
+  final user = isolate(authorName(message, useRealName: useRealName));
+  final msg = isolate(message.text.trim());
   String orNone(String value) => value.isEmpty ? l10n.sysNone : value;
 
   String roleChange({required bool added, String? role}) {

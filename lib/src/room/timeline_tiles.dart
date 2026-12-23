@@ -527,7 +527,12 @@ class _SystemEntry extends StatelessWidget {
     final name = authorName(message, useRealName: scope.useRealName);
     return RcSystemMessageTile(
       focusNode: focusNode,
-      text: systemMessageText(l10n, message, useRealName: scope.useRealName),
+      text: systemMessageText(
+        l10n,
+        message,
+        useRealName: scope.useRealName,
+        direction: Directionality.of(context),
+      ),
       avatar: RcAvatar(
         name: message.author.username ?? name,
         size: m.systemMessageAvatar,

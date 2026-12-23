@@ -29,7 +29,7 @@ void main() {
     ) async {
       _goldenSetup();
       await pumpRtlApp(tester, theme: theme);
-      await tester.tap(find.text('general'));
+      await tester.tap(find.textContaining('general').first);
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(RcIcons.infoCircled));
       await tester.pumpAndSettle();

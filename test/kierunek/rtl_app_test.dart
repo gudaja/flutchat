@@ -43,7 +43,7 @@ void main() {
   testWidgets('szeroko od prawej do lewej: pasek serwerów i lista po prawej, '
       'panel pokoju po lewej od rozmowy', (tester) async {
     await pumpRtlApp(tester);
-    await tester.tap(find.text('general'));
+    await tester.tap(find.textContaining('general').first);
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(RcIcons.infoCircled));
     await tester.pumpAndSettle();
