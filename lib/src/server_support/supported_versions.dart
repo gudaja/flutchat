@@ -15,13 +15,14 @@ final class SupportMessage {
   });
 
   static SupportMessage? fromJson(Object? json) => switch (json) {
-    {'remainingDays': final num days, 'title': final String title} =>
+    {'remainingDays': final num days, 'title': final String title}
+        when days.isFinite =>
       SupportMessage(
         remainingDays: days.toInt(),
         title: title,
-        subtitle: json['subtitle'] as String? ?? '',
-        description: json['description'] as String? ?? '',
-        link: json['link'] as String? ?? '',
+        subtitle: _text(json['subtitle']),
+        description: _text(json['description']),
+        link: _text(json['link']),
       ),
     _ => null,
   };
@@ -76,7 +77,7 @@ final class SupportedVersions {
 
   /// Rozkłada ładunek JWT; null, gdy brakuje listy wersji albo znacznika czasu.
   static SupportedVersions? fromJson(Json json) {
-    final timestamp = DateTime.tryParse(json['timestamp'] as String? ?? '');
+    final timestamp = DateTime.tryParse(_text(json['timestamp']));
     final versions = json['versions'];
     if (timestamp == null || versions is! List<Object?>) return null;
     final exceptions = switch (json['exceptions']) {
@@ -90,7 +91,7 @@ final class SupportedVersions {
       messages: _messages(json['messages']),
       exceptionMessages: _messages(exceptions['messages']),
       enforcementStartDate: DateTime.tryParse(
-        json['enforcementStartDate'] as String? ?? '',
+        _text(json['enforcementStartDate']),
       ),
       i18n: {
         if (json['i18n'] case final Json languages)
@@ -171,12 +172,16 @@ SignedSupportedVersions? parseSupportedVersionsJwt(String jwt) {
       data: data,
       signingInput: ascii.encode('${parts[0]}.${parts[1]}'),
       signature: _base64Url(parts[2]),
-      algorithm: header['alg'] as String? ?? '',
+      algorithm: _text(header['alg']),
     );
   } on FormatException {
     return null;
   }
 }
+
+/// Napis z JSON albo pusty. Ładunek jest rozkładany przed sprawdzeniem podpisu, więc może
+/// pochodzić od dowolnego serwera: rzutowanie `as String?` rzuciłoby TypeError.
+String _text(Object? value) => value is String ? value : '';
 
 Uint8List _base64Url(String part) =>
     base64Url.decode(part.padRight((part.length + 3) ~/ 4 * 4, '='));
@@ -332,5 +337,9 @@ SupportMessage? _message(
 (int, int)? _majorMinor(String version) {
   final match = RegExp(r'^\s*v?(\d+)\.(\d+)').firstMatch(version);
   if (match == null) return null;
-  return (int.parse(match.group(1)!), int.parse(match.group(2)!));
+  // `version` z `/api/info` nie jest podpisane: zbyt długa liczba to null, nie wyjątek.
+  final major = int.tryParse(match.group(1)!);
+  final minor = int.tryParse(match.group(2)!);
+  if (major == null || minor == null) return null;
+  return (major, minor);
 }
