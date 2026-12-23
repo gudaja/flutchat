@@ -18,6 +18,7 @@ import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_e2ee/rc_e2ee.dart';
+import 'package:rc_e2ee/src/crypto.dart';
 import 'package:rc_rest/rc_rest.dart';
 import 'package:test/test.dart';
 
@@ -500,5 +501,159 @@ void main() {
       },
       timeout: const Timeout(Duration(minutes: 5)),
     );
+
+    test('przegląd: tekst od /, rotacja przed subskrypcją, wyłączenie przez innego, '
+        'podmieniony klucz publiczny, wylogowanie w trakcie startu', () async {
+      final dave = await createUser('dave');
+      final erin = await createUser('erin');
+      final frank = await createUser('frank');
+      for (final u in [dave, erin, frank]) {
+        await u.client.start();
+        u.e2ePassword = u.client.passwordToSave!;
+        secrets.add(u.e2ePassword);
+        await u.client.confirmPasswordSaved();
+      }
+      final created = await dave.api.createRoom(
+        CreateRoomRequest(
+          name: 'e2e-$run-przeglad',
+          private: true,
+          encrypted: true,
+          members: [erin.username, frank.username],
+        ),
+      );
+      final rid = created.id;
+      rooms.add(rid);
+      bool allReady(List<LiveUser> who) => who.every(
+        (u) =>
+            u.client.roomState(rid) == E2eRoomState.ready &&
+            u.client.roomKeyId(rid) == dave.client.roomKeyId(rid),
+      );
+      await settle(() => allReady([dave, erin, frank]));
+
+      // Tekst od / to wiadomość: idzie szyfrowana, edycja też.
+      secrets.addAll(['JAWNE-SLASH-1', 'JAWNE-SLASH-2']);
+      final slash = (await dave.client.sendText(
+        id: newRcId(),
+        rid: rid,
+        text: '/JAWNE-SLASH-1 nie komenda',
+      ))!;
+      expect(slash['t'], 'e2e');
+      final slashId = slash['_id']! as String;
+      expect(
+        await text(erin, await history(erin, rid, slashId)),
+        '/JAWNE-SLASH-1 nie komenda',
+      );
+      expect(
+        await dave.client.editText(
+          rid: rid,
+          id: slashId,
+          text: '/JAWNE-SLASH-2',
+        ),
+        isTrue,
+      );
+      expect(
+        await text(erin, await history(erin, rid, slashId)),
+        '/JAWNE-SLASH-2',
+      );
+
+      // Rotacja po wyjściu Franka; Erin dostaje najpierw pokój (nowe e2eKeyId), a w pamięci
+      // ma jeszcze starą subskrypcję z E2EKey.
+      await dave.api.kickFromRoom(rid, RoomType.privateGroup, frank.id);
+      await Future<void>.delayed(const Duration(seconds: 11));
+      await dave.client.resetRoomKey(rid);
+      erin.client.updateRoom(await erin.api.roomInfo(rid));
+      await erin.client.idle();
+      expect(erin.client.roomKeyId(rid), dave.client.roomKeyId(rid));
+      expect(erin.client.roomState(rid), isNot(E2eRoomState.ready));
+      expect(await erin.client.prepareText(rid, 'x'), isA<E2eSendBlocked>());
+      await settle(() => allReady([dave, erin]));
+      final afterKick = (await erin.client.sendText(
+        id: newRcId(),
+        rid: rid,
+        text: 'po rotacji bez Franka',
+      ))!;
+      expect(
+        await text(dave, await history(dave, rid, afterKick['_id']! as String)),
+        'po rotacji bez Franka',
+      );
+      // Frank ma w pamięci stary klucz (nie wywołał removeRoom): nie czyta.
+      expect(
+        await frank.client.decryptMessage(afterKick),
+        isA<E2eUndecryptable>(),
+      );
+
+      // Wyłączenie szyfrowania przez Dave'a: Erin nie przechodzi po cichu na jawne.
+      await dave.client.setRoomEncrypted(rid, encrypted: false);
+      expect(await dave.client.prepareText(rid, 'x'), isA<E2eSendPlain>());
+      erin.client.updateRoom(await erin.api.roomInfo(rid));
+      expect(
+        await erin.client.prepareText(rid, 'x'),
+        isA<E2eSendBlocked>().having(
+          (b) => b.reason,
+          'reason',
+          E2eBlockReason.encryptionDisabled,
+        ),
+      );
+      erin.client.allowPlaintext(rid);
+      expect(await erin.client.prepareText(rid, 'x'), isA<E2eSendPlain>());
+      await dave.client.setRoomEncrypted(rid, encrypted: true);
+      await settle(() => allReady([dave, erin]));
+
+      // Wylogowanie w trakcie startu nowego urządzenia: nic nie zostaje.
+      final interruptedStore = MemoryE2eKeyStore();
+      final interrupted = E2eClient(
+        api: erin.api,
+        store: interruptedStore,
+        settings: settings,
+        secureContext: true,
+        distributionInterval: Duration.zero,
+      );
+      final starting = interrupted.start();
+      await interrupted.stop();
+      await starting;
+      expect(interrupted.state, E2eState.disabled);
+      expect(await interruptedStore.read(), isNull);
+
+      // Serwer (tu: zapis z tokenem Erin) podaje obcy klucz publiczny przy prawdziwym
+      // zaszyfrowanym kluczu prywatnym: nowe urządzenie odmawia.
+      final local = (await erin.store.read())!;
+      secrets.add((jsonDecode(local.privateKey) as Json)['d']! as String);
+      final attacker = await UserKeyPair.generate();
+      final stored = (await erin.api.fetchMyKeys()).privateKey!;
+      await erin.api.setUserKeys(
+        publicKey: attacker.publicKey,
+        privateKey: stored,
+        force: true,
+      );
+      final device = E2eClient(
+        api: erin.api,
+        store: MemoryE2eKeyStore(),
+        settings: settings,
+        secureContext: true,
+        distributionInterval: Duration.zero,
+      );
+      await device.start();
+      expect(device.state, E2eState.enterPassword);
+      await expectLater(
+        device.enterPassword(erin.e2ePassword),
+        throwsA(isA<E2eFormatException>()),
+      );
+      expect(device.isReady, isFalse);
+      await device.dispose();
+
+      final all = [
+        for (final u in [dave, erin, frank]) ...u.adapter.requests,
+      ];
+      for (final request in all) {
+        for (final secret in secrets) {
+          expect(
+            request.contains(secret),
+            isFalse,
+            reason: 'sekret w ${request.split(' ').take(2).join(' ')}',
+          );
+        }
+      }
+      stdout.writeln('live-e2e przegląd: sprawdzono ${all.length} żądań');
+    }, timeout: const Timeout(Duration(minutes: 5)));
   });
 }
