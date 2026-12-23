@@ -543,6 +543,8 @@ class RoomCubit extends Cubit<RoomState> implements ComposerTarget {
     );
     await _opening;
     if (_closing) return;
+    final messages = _messages;
+    final items = state.items;
     try {
       final more = await _account.messages.loadOlder(rid);
       if (_closing) return;
@@ -551,6 +553,13 @@ class RoomCubit extends Cubit<RoomState> implements ComposerTarget {
           history: more ? HistoryStatus.idle : HistoryStatus.complete,
         ),
       );
+      // Strona bez widocznych wiadomości (np. same ukryte systemowe) nie zmienia osi, więc
+      // oś nie poprosi o następną, choć jej góra nadal jest widoczna.
+      if (more &&
+          !listEquals(_messages, messages) &&
+          listEquals(state.items, items)) {
+        await loadOlder();
+      }
     } on RcException catch (error) {
       if (_closing) return;
       emit(

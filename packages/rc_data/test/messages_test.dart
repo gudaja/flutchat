@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:rc_core/rc_core.dart';
+import 'package:rc_data/rc_data.dart' show SyncConfig;
 import 'package:test/test.dart';
 
 import 'support/harness.dart';
@@ -171,8 +172,120 @@ void main() {
       expect((await h.local(id))!.delivery, DeliveryStatus.sent);
     });
 
-    test('błąd sieci przed zapisem: nieudana, retry wysyła', () async {
+    test('bez sieci czeka w kolejce i idzie po połączeniu', () async {
+      h.realtime.disconnect();
       h.server.fail('sendMessage', const RcNetworkException('offline'));
+      final id = await h.messages.send('r1', 'bez sieci');
+      await h.idle();
+      expect((await h.local(id))!.delivery, DeliveryStatus.waiting);
+      expect(h.server.messages, isNot(contains(id)));
+
+      h.realtime.connect();
+      await h.idle();
+      expect((await h.local(id))!.delivery, DeliveryStatus.sent);
+      expect(h.server.messages[id]!.text, 'bez sieci');
+      expect(h.server.count('sendMessage'), 2);
+    });
+
+    test('kolejka idzie po kolei, nowa nie wyprzedza czekających', () async {
+      h.realtime.disconnect();
+      h.server
+        ..fail('sendMessage', const RcNetworkException('offline'))
+        ..fail('sendMessage', const RcNetworkException('offline'));
+      await h.messages.send('r1', 'pierwsza');
+      await h.messages.send('r1', 'druga');
+      await h.idle();
+      // Sieć wróciła, połączenie na żywo jeszcze nie: trzecia czeka za starszymi.
+      final third = await h.messages.send('r1', 'trzecia');
+      await h.idle();
+      expect((await h.local(third))!.delivery, DeliveryStatus.waiting);
+      expect(h.server.messages, isEmpty);
+
+      h.realtime.connect();
+      await h.idle();
+      expect(
+        [for (final m in h.server.messages.values) m.text],
+        ['pierwsza', 'druga', 'trzecia'],
+      );
+      expect(await h.timelineTexts('r1'), ['trzecia', 'druga', 'pierwsza']);
+      expect([
+        for (final m in await h.timeline('r1')) m.delivery,
+      ], everyElement(DeliveryStatus.sent));
+    });
+
+    test('odpowiedź zginęła w sieci, a serwer zapisał: bez dubla', () async {
+      h.realtime.disconnect();
+      h.server
+        ..fail(
+          'sendMessage',
+          const RcNetworkException('zerwane'),
+          afterApply: true,
+        )
+        ..fail('message', const RcNetworkException('offline'));
+      final id = await h.messages.send('r1', 'raz');
+      await h.idle();
+      expect((await h.local(id))!.delivery, DeliveryStatus.waiting);
+
+      h.realtime.connect();
+      await h.idle();
+      expect((await h.local(id))!.delivery, DeliveryStatus.sent);
+      expect(
+        h.server.messages.values.where((m) => m.text == 'raz'),
+        hasLength(1),
+      );
+    });
+
+    test('REST zawodzi przy działającym połączeniu: ponowienie', () async {
+      h.server.fail('sendMessage', const RcNetworkException('timeout'));
+      final id = await h.messages.send('r1', 'za chwilę');
+      await h.idle();
+      expect((await h.local(id))!.delivery, DeliveryStatus.sent);
+      expect(h.server.count('sendMessage'), 2);
+    });
+
+    test('błąd serwera 5xx: czeka; odmowa 4xx: nieudana od razu', () async {
+      h.realtime.disconnect();
+      h.server.fail(
+        'sendMessage',
+        const RcApiException('awaria', statusCode: 502),
+      );
+      final waiting = await h.messages.send('r1', 'po awarii');
+      await h.idle();
+      expect((await h.local(waiting))!.delivery, DeliveryStatus.waiting);
+      h.realtime.connect();
+      await h.idle();
+      expect((await h.local(waiting))!.delivery, DeliveryStatus.sent);
+
+      h.server.fail(
+        'sendMessage',
+        const RcApiException(
+          'nie wolno',
+          code: 'error-action-not-allowed',
+          statusCode: 400,
+        ),
+      );
+      final refused = await h.messages.send('r1', 'odmowa');
+      await h.idle();
+      expect((await h.local(refused))!.delivery, DeliveryStatus.failed);
+    });
+
+    test('czekająca można usunąć z urządzenia', () async {
+      h.realtime.disconnect();
+      h.server.fail('sendMessage', const RcNetworkException('offline'));
+      final id = await h.messages.send('r1', 'jednak nie');
+      await h.idle();
+      await h.messages.discard(id);
+      h.realtime.connect();
+      await h.idle();
+      expect(await h.timeline('r1'), isEmpty);
+      expect(h.server.messages, isEmpty);
+    });
+
+    test('nieudana: retry wysyła', () async {
+      h.server.fail(
+        'sendMessage',
+        const RcApiException('chwilowo nie', code: 'error-not-allowed'),
+      );
       final id = await h.messages.send('r1', 'nie doszła');
       await h.idle();
       expect((await h.local(id))!.delivery, DeliveryStatus.failed);
@@ -211,31 +324,95 @@ void main() {
     });
   });
 
-  test('po restarcie aplikacji wysyłana staje się nieudana', () async {
-    // Druga instancja `RcDatabase` jest tu zamierzona: osobny plik, osobny executor.
-    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
-    addTearDown(
-      () => driftRuntimeOptions.dontWarnAboutMultipleDatabases = false,
+  group('po restarcie aplikacji', () {
+    late File file;
+
+    setUp(() async {
+      // Druga instancja `RcDatabase` jest tu zamierzona: osobny plik, osobny executor.
+      driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+      addTearDown(
+        () => driftRuntimeOptions.dontWarnAboutMultipleDatabases = false,
+      );
+      final dir = await Directory.systemTemp.createTemp('rc_data_test');
+      addTearDown(() => dir.delete(recursive: true));
+      file = File('${dir.path}/konto.sqlite');
+    });
+
+    /// Wiadomość w locie i druga czekająca na sieć w zamkniętej aplikacji.
+    Future<(String, String)> leaveUnsent() async {
+      final first = Harness(executor: NativeDatabase(file));
+      first.server.addRoom('r1');
+      await first.connect();
+      first.realtime.disconnect();
+      first.server.fail('sendMessage', const RcNetworkException('offline'));
+      final waiting = await first.messages.send('r1', 'czeka');
+      await first.idle();
+      expect((await first.local(waiting))!.delivery, DeliveryStatus.waiting);
+      first.realtime.connect();
+      first.server.gates['sendMessage'] = Completer<void>().future;
+      final flying = await first.messages.send('r1', 'w locie');
+      await pumpEventQueue();
+      expect((await first.local(flying))!.delivery, DeliveryStatus.pending);
+      await first.account.stop();
+      await first.dispose();
+      return (waiting, flying);
+    }
+
+    test('niewysłane wracają do kolejki i idą po połączeniu', () async {
+      final (waiting, flying) = await leaveUnsent();
+      final second = Harness(executor: NativeDatabase(file));
+      second.server.addRoom('r1');
+      final restored = await second.messages.watchTimeline('r1').first;
+      expect(
+        {for (final m in restored) m.id: m.delivery},
+        {waiting: DeliveryStatus.waiting, flying: DeliveryStatus.waiting},
+      );
+      await second.connect();
+      expect(
+        [for (final m in second.server.messages.values) m.text],
+        ['czeka', 'w locie'],
+      );
+      expect(second.errors, isEmpty);
+      await second.dispose();
+    });
+
+    test('starsze niż limit kolejki stają się nieudane', () async {
+      await leaveUnsent();
+      final second = Harness(
+        executor: NativeDatabase(file),
+        config: const SyncConfig(sendQueueMaxAge: Duration.zero),
+      );
+      second.server.addRoom('r1');
+      final restored = await second.messages.watchTimeline('r1').first;
+      expect([
+        for (final m in restored) m.delivery,
+      ], everyElement(DeliveryStatus.failed));
+      await second.connect();
+      expect(second.server.count('sendMessage'), 0);
+      await second.dispose();
+    });
+  });
+
+  test('w kolejce dłużej niż limit: po połączeniu nieudana', () async {
+    final h = Harness(
+      config: const SyncConfig(
+        sendQueueMaxAge: Duration(milliseconds: 1),
+        retryDelay: Duration(milliseconds: 5),
+      ),
     );
-    final dir = await Directory.systemTemp.createTemp('rc_data_test');
-    addTearDown(() => dir.delete(recursive: true));
-    final file = File('${dir.path}/konto.sqlite');
-
-    final first = Harness(executor: NativeDatabase(file));
-    first.server.addRoom('r1');
-    await first.connect();
-    first.server.gates['sendMessage'] = Completer<void>().future;
-    final id = await first.messages.send('r1', 'w locie');
-    expect((await first.local(id))!.delivery, DeliveryStatus.pending);
-    await first.account.stop();
-    await first.dispose();
-
-    final second = Harness(executor: NativeDatabase(file));
-    final restored = await second.messages.watchTimeline('r1').first;
-    expect(restored.single.id, id);
-    expect(restored.single.delivery, DeliveryStatus.failed);
-    expect(second.errors, isEmpty);
-    await second.dispose();
+    addTearDown(h.dispose);
+    h.server.addRoom('r1');
+    await h.connect();
+    h.realtime.disconnect();
+    h.server.fail('sendMessage', const RcNetworkException('offline'));
+    final id = await h.messages.send('r1', 'za późno');
+    await h.idle();
+    expect((await h.local(id))!.delivery, DeliveryStatus.waiting);
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    h.realtime.connect();
+    await h.idle();
+    expect((await h.local(id))!.delivery, DeliveryStatus.failed);
+    expect(h.server.count('sendMessage'), 1);
   });
 
   group('edycja, usunięcie, reakcja', () {

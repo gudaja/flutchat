@@ -4,6 +4,7 @@ import 'package:rc_core/rc_core.dart';
 import 'package:rc_data/src/db/database.dart';
 import 'package:rc_data/src/local_store.dart';
 import 'package:rc_data/src/room_operations.dart';
+import 'package:rc_data/src/sync_config.dart';
 import 'package:rc_data/src/sync_engine.dart';
 
 /// Zamienia błędy spoza [RcException] (np. bazy) na [RcApiException]: metody repozytoriów
@@ -46,9 +47,17 @@ class SyncedRoomRepository implements RoomRepository {
   final RcRestApi _rest;
   final SubscriptionOverlay _overlay;
 
-  /// Ukryte pokoje też, bo nakładka może je właśnie otwierać; filtr po nałożeniu zmian.
+  /// Nic przed pierwszym pobraniem listy z serwera: pusta baza nowego konta to brak danych,
+  /// a nie brak pokoi.
   @override
-  Stream<List<RoomEntry>> watchRooms() =>
+  Stream<List<RoomEntry>> watchRooms() => _store
+      .watchRoomListSynced()
+      .firstWhere((synced) => synced)
+      .asStream()
+      .asyncExpand((_) => _rooms());
+
+  /// Ukryte pokoje też, bo nakładka może je właśnie otwierać; filtr po nałożeniu zmian.
+  Stream<List<RoomEntry>> _rooms() =>
       overlaidEntries(_store.watchRoomEntries(includeHidden: true), _overlay)
           .map(
             (entries) =>
@@ -136,7 +145,10 @@ class SyncedMessageRepository implements MessageRepository {
     required this._ready,
     required this._onError,
     required this._newId,
-  });
+    required this._config,
+  }) {
+    _engine.onConnected = () => unawaited(_sendWaiting());
+  }
 
   final LocalStore _store;
   final SyncEngine _engine;
@@ -145,7 +157,18 @@ class SyncedMessageRepository implements MessageRepository {
   final Future<void> _ready;
   final ErrorReporter _onError;
   final String Function() _newId;
+  final SyncConfig _config;
   final _sendQueues = <String, Future<void>>{};
+
+  /// Ponowienie kolejki, gdy REST zawiódł przy działającym połączeniu na żywo (wtedy nie
+  /// przyjdzie nowe wejście w `connected`).
+  Timer? _retryTimer;
+
+  /// Czy zaplanowano ponowienie kolejki.
+  bool get retryScheduled => _retryTimer?.isActive ?? false;
+
+  /// Zatrzymuje zaplanowane ponowienie kolejki (zatrzymanie konta).
+  void cancelRetry() => _retryTimer?.cancel();
 
   @override
   Stream<List<Message>> watchTimeline(String rid) =>
@@ -256,6 +279,10 @@ class SyncedMessageRepository implements MessageRepository {
     if (latest != null && ts.millisecondsSinceEpoch <= latest) {
       ts = DateTime.fromMillisecondsSinceEpoch(latest + 1, isUtc: true);
     }
+    // Starsze czekają na sieć: nowa staje za nimi, żeby nie wyprzedzić ich na serwerze.
+    final queued =
+        !_engine.isConnected &&
+        (await _store.waitingMessages(rid: rid)).isNotEmpty;
     final me = _session.me;
     await _store.insertLocal(
       Message(
@@ -266,12 +293,41 @@ class SyncedMessageRepository implements MessageRepository {
         author: UserRef(id: me.id, username: me.username, name: me.name),
         threadId: threadId,
         showInChannel: threadId != null && showInChannel,
-        delivery: DeliveryStatus.pending,
+        delivery: queued ? DeliveryStatus.waiting : DeliveryStatus.pending,
       ),
     );
-    _enqueueSend(rid, id);
+    if (!queued) {
+      await _sendWaiting(rid: rid);
+      _enqueueSend(rid, id);
+    }
     return id;
   });
+
+  /// Wysyła czekające na sieć (całe konto albo pokój [rid]) po kolei; za stare stają się
+  /// nieudane.
+  Future<void> _sendWaiting({String? rid}) async {
+    try {
+      await _ready;
+      final notBefore =
+          DateTime.now().millisecondsSinceEpoch -
+          _config.sendQueueMaxAge.inMilliseconds;
+      for (final waiting in await _store.waitingMessages(rid: rid)) {
+        final to = waiting.ts < notBefore
+            ? DeliveryStatus.failed
+            : DeliveryStatus.pending;
+        if (await _store.changeDelivery(
+              waiting.id,
+              from: DeliveryStatus.waiting,
+              to: to,
+            ) &&
+            to == DeliveryStatus.pending) {
+          _enqueueSend(waiting.rid, waiting.id);
+        }
+      }
+    } on Object catch (error, stackTrace) {
+      _onError(error, stackTrace);
+    }
+  }
 
   /// Wysyłki w jednym pokoju idą po kolei, żeby zachować kolejność wiadomości.
   void _enqueueSend(String rid, String id) {
@@ -290,11 +346,31 @@ class SyncedMessageRepository implements MessageRepository {
     );
   }
 
-  /// Nigdy nie rzuca: błąd wysyłki to stan [DeliveryStatus.failed].
+  /// Błąd, po którym warto spróbować później: sieć, limit żądań albo awaria serwera.
+  static bool _transient(RcException error) => switch (error) {
+    RcCancelledException() => false,
+    RcNetworkException() || RcRateLimitedException() => true,
+    RcApiException(:final statusCode?) => statusCode >= 500,
+    _ => false,
+  };
+
+  /// Nigdy nie rzuca: błąd sieci odkłada wiadomość do kolejki ([DeliveryStatus.waiting]),
+  /// odmowa serwera daje [DeliveryStatus.failed].
   Future<void> _deliver(String id) async {
     try {
       final local = await _store.message(id);
       if (local == null || local.delivery != DeliveryStatus.pending) {
+        return;
+      }
+      final waiting = await _store.waitingMessages(rid: local.rid);
+      if (waiting.any((w) => w.ts < local.ts.millisecondsSinceEpoch)) {
+        // Starsza czeka na sieć: ta nie może jej wyprzedzić.
+        await _store.changeDelivery(
+          id,
+          from: DeliveryStatus.pending,
+          to: DeliveryStatus.waiting,
+        );
+        _scheduleRetry();
         return;
       }
       try {
@@ -319,6 +395,14 @@ class SyncedMessageRepository implements MessageRepository {
         }
         if (existing != null && existing.author.id == _session.userId) {
           await _store.upsertMessages([existing]);
+        } else if (_transient(error)) {
+          // Ponowna wysyłka pójdzie pod tym samym id, więc serwer jej nie zdubluje.
+          await _store.changeDelivery(
+            id,
+            from: DeliveryStatus.pending,
+            to: DeliveryStatus.waiting,
+          );
+          _scheduleRetry();
         } else {
           await _store.changeDelivery(
             id,
@@ -339,6 +423,19 @@ class SyncedMessageRepository implements MessageRepository {
         _onError(error, stackTrace);
       }
     }
+  }
+
+  /// Przy działającym połączeniu na żywo kolejka idzie znów po [SyncConfig.retryDelay]; bez
+  /// niego pójdzie po wejściu w `connected`.
+  void _scheduleRetry() {
+    if (!_engine.isConnected || (_retryTimer?.isActive ?? false)) {
+      return;
+    }
+    _retryTimer = Timer(_config.retryDelay, () {
+      if (_engine.isConnected) {
+        unawaited(_sendWaiting());
+      }
+    });
   }
 
   @override
@@ -396,7 +493,8 @@ class SyncedMessageRepository implements MessageRepository {
   Future<void> delete(String messageId) => guard(() async {
     await _ready;
     final local = await _store.message(messageId);
-    if (local?.delivery == DeliveryStatus.failed) {
+    if (local?.delivery == DeliveryStatus.failed ||
+        local?.delivery == DeliveryStatus.waiting) {
       await _store.discardUnsent(messageId);
       return;
     }

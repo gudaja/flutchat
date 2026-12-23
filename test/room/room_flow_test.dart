@@ -183,7 +183,7 @@ void main() {
   });
 
   test(
-    'zerwanie połączenia: nieudana wysyłka, ponowienie i uzupełnienie luki',
+    'zerwanie połączenia: wiadomość czeka, idzie po powrocie, luka uzupełniona',
     () async {
       realtime.emit(const TypingChanged('r1', 'bob', typing: true));
       expect(room.state.typing, ['bob']);
@@ -197,12 +197,9 @@ void main() {
       composer.setText('bez sieci');
       await composer.submit();
       await idle();
-      final failed = shownById('local0');
-      expect(failed.delivery, DeliveryStatus.failed);
-      expect(room.actionsFor(failed), {
-        MessageAction.retry,
-        MessageAction.discard,
-      });
+      final waiting = shownById('local0');
+      expect(waiting.delivery, DeliveryStatus.waiting);
+      expect(room.actionsFor(waiting), isEmpty);
 
       // W czasie przerwy serwer dostał wiadomość i usunął inną; zdarzenia przepadły.
       server
@@ -213,9 +210,6 @@ void main() {
       await idle();
       expect(shown().map((m) => m.text), contains('w przerwie'));
       expect(shown().map((m) => m.id), isNot(contains('m69')));
-
-      expect(await room.retry('local0'), isTrue);
-      await idle();
       expect(shownById('local0').delivery, DeliveryStatus.sent);
       expect(server.messages['local0']?.text, 'bez sieci');
     },

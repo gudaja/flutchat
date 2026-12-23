@@ -299,7 +299,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get roomConnecting => 'Łączenie…';
 
   @override
-  String get roomOffline => 'Brak połączenia. Próbujemy połączyć ponownie…';
+  String get roomOffline => 'Brak połączenia. Wiadomości wyślemy, gdy wróci.';
 
   @override
   String get roomJumpToRecent => 'Przejdź do najnowszych';
@@ -769,6 +769,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get messageTileNotSent => 'Nie wysłano';
 
   @override
+  String get messageTileWaiting => 'Czeka na sieć';
+
+  @override
   String get messageTileRetry => 'Ponów';
 
   @override
@@ -1114,6 +1117,9 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get a11yNotSent => 'Nie wysłano';
+
+  @override
+  String get a11yWaiting => 'Czeka na sieć';
 
   @override
   String get a11yImage => 'Obraz';

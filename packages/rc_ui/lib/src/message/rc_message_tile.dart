@@ -84,6 +84,7 @@ class RcMessageTile extends StatefulWidget {
     this.highlighted = false,
     this.editing = false,
     this.pending = false,
+    this.waitingLabel,
     this.failure,
     this.attachments,
     this.linkPreview,
@@ -143,6 +144,10 @@ class RcMessageTile extends StatefulWidget {
 
   /// Czeka na wysłanie: treść półprzezroczysta.
   final bool pending;
+
+  /// Czeka w kolejce na sieć: ikona zegara z tym tekstem pod treścią (np. „Czeka na
+  /// sieć”). Zwykle razem z [pending].
+  final String? waitingLabel;
 
   /// Wysyłka się nie udała.
   final RcMessageFailure? failure;
@@ -378,6 +383,7 @@ class _RcMessageTileState extends State<RcMessageTile> {
         for (final slot in [
           w.attachments,
           w.linkPreview,
+          if (w.waitingLabel case final label?) _WaitingRow(label: label),
           if (w.failure case final f?) _FailureRow(failure: f),
           w.reactions,
           w.thread,
@@ -635,6 +641,30 @@ class _Header extends StatelessWidget {
           ...indicators,
         ],
       ),
+    );
+  }
+}
+
+/// Wiadomość czekająca w kolejce na sieć.
+class _WaitingRow extends StatelessWidget {
+  const _WaitingRow({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = RcColors.of(context);
+    final m = RcMetrics.of(context);
+    final t = RcTypography.of(context);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(RcIcons.clock, size: m.iconSizeSmall, color: c.fontSecondaryInfo),
+        SizedBox(width: m.spacing(4)),
+        Flexible(
+          child: Text(label, style: t.c1.copyWith(color: c.fontSecondaryInfo)),
+        ),
+      ],
     );
   }
 }

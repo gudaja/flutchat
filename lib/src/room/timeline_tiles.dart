@@ -197,7 +197,12 @@ class _MessageEntry extends StatelessWidget {
           ? l10n.messageTileStarred
           : null,
       editing: state.editing,
-      pending: message.delivery == DeliveryStatus.pending,
+      pending:
+          message.delivery == DeliveryStatus.pending ||
+          message.delivery == DeliveryStatus.waiting,
+      waitingLabel: message.delivery == DeliveryStatus.waiting
+          ? l10n.messageTileWaiting
+          : null,
       failure: failed
           ? RcMessageFailure(
               label: l10n.messageTileNotSent,

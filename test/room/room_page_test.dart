@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutchat/src/room/composer/emoji_picker.dart';
 import 'package:flutchat/src/room/composer_cubit.dart';
+import 'package:flutchat/src/room/content/image_attachment.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -203,7 +205,7 @@ void main() {
       deps.realtime.setStatus(RealtimeStatus.waiting);
       await tester.pumpAndSettle();
       expect(
-        find.text('Brak połączenia. Próbujemy połączyć ponownie…'),
+        find.text('Brak połączenia. Wiadomości wyślemy, gdy wróci.'),
         findsOneWidget,
       );
       deps.realtime.setStatus(RealtimeStatus.connected);
@@ -268,6 +270,41 @@ void main() {
       expect(find.byType(RcSystemMessageTile), findsOneWidget);
     });
 
+    testWidgets('utworzenie dyskusji: nazwa i kafelek z wejściem', (
+      tester,
+    ) async {
+      deps = RoomPageDeps(
+        messages: [
+          message(
+            'd',
+            text: 'plan wydania',
+            systemType: 'discussion-created',
+          ).copyWith(discussionId: 'dysk', discussionCount: 2),
+        ],
+      );
+      await pump(tester);
+      expect(find.byType(RcSystemMessageTile), findsNothing);
+      expect(tile('plan wydania'), findsOneWidget);
+      expect(find.text('Zobacz dyskusję'), findsOneWidget);
+      expect(find.textContaining('2 wiadomości'), findsOneWidget);
+    });
+
+    testWidgets('czekająca na sieć: zegar z opisem, bez ponowienia', (
+      tester,
+    ) async {
+      deps = RoomPageDeps(
+        messages: [message('w', author: me, delivery: DeliveryStatus.waiting)],
+      );
+      await pump(tester);
+      final waiting = tester.widget<RcMessageTile>(tile('treść w'));
+      expect(waiting.pending, isTrue);
+      expect(waiting.waitingLabel, 'Czeka na sieć');
+      expect(find.text('Czeka na sieć'), findsOneWidget);
+      expect(find.text('Nie wysłano'), findsNothing);
+      expect(find.widgetWithText(RcButton, 'Ponów'), findsNothing);
+      expect(waiting.semanticLabel, contains('Czeka na sieć'));
+    });
+
     testWidgets('nieudana wysyłka: ponów i usuń', (tester) async {
       deps = RoomPageDeps(
         messages: [
@@ -328,6 +365,67 @@ void main() {
       ]);
       await tester.pumpAndSettle();
       expect(tester.getTopLeft(tile('Wiadomość 1')), before);
+    });
+
+    testWidgets('strona historii bez widocznych wiadomości: doczytuje dalej', (
+      tester,
+    ) async {
+      deps = RoomPageDeps(
+        messages: conversation(60),
+        settings: const ServerSettings({
+          'Hide_System_Messages': ['uj'],
+        }),
+      );
+      await pump(tester);
+      int older() =>
+          deps.data.messages.calls.where((c) => c == 'older r1').length;
+      final page = deps.data.messages.older = Completer<bool>();
+      position(tester).jumpTo(position(tester).maxScrollExtent);
+      await tester.pump();
+      await tester.pump();
+      expect(older(), 1);
+
+      // Strona z samymi ukrytymi wiadomościami systemowymi: oś się nie zmienia.
+      deps.data.messages
+        ..older = null
+        ..hasOlder = false
+        ..setTimeline([
+          ...deps.data.messages.timeline,
+          message('ukryta', systemType: 'uj', after: const Duration(hours: -3)),
+        ]);
+      await tester.pump();
+      expect(find.textContaining('dołącza'), findsNothing);
+      page.complete(true);
+      await tester.pump();
+      await tester.pump();
+      expect(older(), 2);
+    });
+
+    testWidgets('strona z jedną krótką wiadomością: doczytuje dalej', (
+      tester,
+    ) async {
+      deps = RoomPageDeps(messages: conversation(30));
+      await pump(tester);
+      int older() =>
+          deps.data.messages.calls.where((c) => c == 'older r1').length;
+      final page = deps.data.messages.older = Completer<bool>();
+      position(tester).jumpTo(position(tester).maxScrollExtent);
+      await tester.pump();
+      await tester.pump();
+      expect(older(), 1);
+
+      deps.data.messages
+        ..older = null
+        ..hasOlder = false
+        ..setTimeline([
+          ...deps.data.messages.timeline,
+          message('stara', text: 'Stara', after: const Duration(hours: -3)),
+        ]);
+      await tester.pump();
+      page.complete(true);
+      await tester.pump();
+      await tester.pump();
+      expect(older(), 2);
     });
 
     testWidgets('na dole nowa wiadomość zostaje widoczna', (tester) async {
@@ -871,6 +969,45 @@ void main() {
       await pump(tester);
       final field = tester.widget<EditableText>(find.byType(EditableText));
       expect(field.focusNode.hasFocus, isTrue);
+    });
+
+    testWidgets('po zamknięciu podglądu obrazu fokus wraca na obraz', (
+      tester,
+    ) async {
+      deps = RoomPageDeps(
+        messages: [
+          message('img', text: 'zdjęcie').copyWith(
+            attachments: const [
+              Attachment(
+                type: 'file',
+                title: 'a.png',
+                titleLink: '/file-upload/F1/a.png',
+                imageUrl: '/file-upload/F1/a.png',
+                imageType: 'image/png',
+                imageDimensions: ImageDimensions(width: 64, height: 48),
+              ),
+            ],
+          ),
+        ],
+      );
+      await pump(tester);
+      final image = find.bySemanticsLabel('Obraz: a.png');
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: tester.getCenter(image));
+      await mouse.down(tester.getCenter(image));
+      await mouse.up();
+      await tester.pumpAndSettle();
+      expect(find.byType(ImageViewer), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      final target = tester.widget<RcTapTarget>(
+        find.descendant(
+          of: find.byType(AttachmentImageBox),
+          matching: find.byType(RcTapTarget),
+        ),
+      );
+      expect(target.focusNode!.hasPrimaryFocus, isTrue);
     });
 
     testWidgets('dotyk: bez klawiatury na start', (tester) async {

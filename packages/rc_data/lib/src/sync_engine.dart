@@ -77,6 +77,9 @@ class SyncEngine {
 
   bool get isConnected => _running && _status == RealtimeStatus.connected;
 
+  /// Wywoływane przy każdym wejściu w [RealtimeStatus.connected] (np. wysyłka kolejki).
+  void Function()? onConnected;
+
   /// Pokoje otwarte przez [openRoom] z liczbą wywołań.
   Map<String, int> get openRooms => Map.unmodifiable(_openCounts);
 
@@ -166,6 +169,7 @@ class SyncEngine {
         _resetLive();
         final epoch = _epoch;
         unawaited(track(() => _syncAll(epoch)));
+        onConnected?.call();
       }
     } else if (previous == RealtimeStatus.connected) {
       _resetLive();

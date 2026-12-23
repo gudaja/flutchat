@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -67,7 +68,9 @@ class AttachmentImageBox extends StatefulWidget {
 
   /// Opis dla czytnika ekranu.
   final String label;
-  final VoidCallback? onOpen;
+
+  /// Otwiera podgląd; po jego zamknięciu fokus wraca na obraz.
+  final Future<void> Function()? onOpen;
 
   @override
   State<AttachmentImageBox> createState() => _AttachmentImageBoxState();
@@ -76,6 +79,20 @@ class AttachmentImageBox extends StatefulWidget {
 class _AttachmentImageBoxState extends State<AttachmentImageBox> {
   int _attempt = 0;
   ImageProvider? _decoded;
+  final _focus = FocusNode();
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  // Kliknięcie myszą zdejmuje fokus z pola pisania, więc po zamknięciu podglądu nie byłoby
+  // dokąd wrócić (na webie fokus trafiał do wyszukiwarki). Wraca na obraz, jak po oknie.
+  Future<void> _open() async {
+    await widget.onOpen!();
+    if (mounted) _focus.requestFocus();
+  }
 
   void _retry() {
     widget.image.thumb?.evict();
@@ -138,7 +155,8 @@ class _AttachmentImageBoxState extends State<AttachmentImageBox> {
         return SizedBox.fromSize(
           size: size,
           child: RcTapTarget(
-            onTap: widget.onOpen,
+            onTap: widget.onOpen == null ? null : () => unawaited(_open()),
+            focusNode: _focus,
             semanticLabel: widget.label,
             button: widget.onOpen != null,
             expandHitArea: false,

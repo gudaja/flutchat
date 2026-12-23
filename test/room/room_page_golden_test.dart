@@ -53,7 +53,7 @@ RoomPageDeps _channel() {
   );
 }
 
-/// Rozmowa bezpośrednia bez połączenia, rozmówca zaraz wraca.
+/// Rozmowa bezpośrednia bez połączenia, rozmówca zaraz wraca; własna wiadomość czeka na sieć.
 RoomPageDeps _direct() {
   final entry = roomEntry(
     rid: 'd1',
@@ -64,7 +64,16 @@ RoomPageDeps _direct() {
     rooms: [
       entry.copyWith(subscription: entry.subscription.copyWith(name: 'bob')),
     ],
-    messages: conversation(3),
+    messages: [
+      message(
+        'czeka',
+        author: me,
+        after: _min(5),
+        text: 'Wyślę, gdy wróci sieć.',
+        delivery: DeliveryStatus.waiting,
+      ),
+      ...conversation(3),
+    ],
   )..presence = {bob.id: UserPresence.away};
 }
 

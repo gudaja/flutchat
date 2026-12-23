@@ -115,6 +115,17 @@ void main() {
     );
   });
 
+  test('utworzenie dyskusji to wiadomość z kafelkiem, osobno od grupy', () {
+    expect(
+      build([
+        message('a'),
+        message('d', after: minute, systemType: 'discussion-created'),
+        message('b', after: minute * 2),
+      ]),
+      ['b', 'd', 'a', 'D 2026-12-22'],
+    );
+  });
+
   test('odpowiedź w wątku pokazana na kanale nie łączy się w grupę', () {
     expect(
       build([
