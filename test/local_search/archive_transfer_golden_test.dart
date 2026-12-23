@@ -101,7 +101,9 @@ void main() {
         await tester.enterText(entryField('Hasło do pliku'), 'długie hasło');
         await tester.enterText(entryField('Powtórz hasło'), 'długie hasł');
         await tester.tap(
-          find.text('Dołącz kopie plików (bez plików z pokoi szyfrowanych)'),
+          find.text(
+            'Dołącz kopie plików (z pokoi szyfrowanych otworzą się tylko z kluczem pokoju)',
+          ),
         );
         await tester.tap(find.text('Zapisz'));
         await tester.pumpAndSettle();

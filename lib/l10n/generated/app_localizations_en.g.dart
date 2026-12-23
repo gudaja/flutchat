@@ -5083,7 +5083,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deviceHistoryTransferFiles =>
-      'Include file copies (without files from encrypted rooms)';
+      'Include file copies (files from encrypted rooms open only with the room key)';
 
   @override
   String get deviceHistoryTransferSave => 'Save';

@@ -90,8 +90,9 @@ void main() {
     isA<ArchiveTransferException>().having((e) => e.error, 'error', error),
   );
 
-  test('zapis i przywrócenie na czystym profilu: porcje, kopie plików bez '
-      'plików z pokoi szyfrowanych', () async {
+  test('zapis i przywrócenie na czystym profilu: porcje, kopie plików, także '
+      'z pokoi szyfrowanych (szyfrogram: klucz odtwarza baza z treści '
+      'wiadomości)', () async {
     final file = await export(files: true);
     expect(String.fromCharCodes(file.sublist(0, 8)), 'FLUTARCH');
     // Treść jest zaszyfrowana: ani wiadomości, ani adresów plików nie widać.
@@ -106,14 +107,15 @@ void main() {
       password,
       onProgress: (phase, _) => phases.add(phase),
     );
-    expect(result, (messages: 4, files: 1));
+    expect(result, (messages: 4, files: 2));
     expect(phases, {RestorePhase.checking, RestorePhase.restoring});
     expect(
       [for (final b in target.restored) b.toJson()],
       [for (final b in source.exported) b.toJson()],
     );
     expect(targetFiles.has('/file-upload/a/obraz.png'), isTrue);
-    expect(targetFiles.has('/file-upload/b/tajny.pdf'), isFalse);
+    final secret = targetFiles.open('/file-upload/b/tajny.pdf')!;
+    expect(await secret.body.expand((c) => c).toList(), [9, 9, 9]);
     final copy = targetFiles.open('/file-upload/a/obraz.png')!;
     expect(await copy.body.expand((c) => c).length, 70000);
 
@@ -140,8 +142,8 @@ void main() {
       target,
       files: targetFiles,
     ).restore(reader(await export(files: true)), password);
-    expect(result.files, 1);
-    expect([for (final f in targetFiles.entries) f.messageId], ['m1']);
+    expect(result.files, 2);
+    expect([for (final f in targetFiles.entries) f.messageId], ['m1', 'm3']);
   });
 
   test('przywrócone kopie mieszczą się w limitach tego urządzenia, najnowsze '
@@ -166,9 +168,10 @@ void main() {
       target,
       files: targetFiles,
     ).restore(reader(await export(files: true)), password);
-    // Za duży plik pominięty, starszy obraz (70 000 B) nie mieści się obok nowszego.
-    expect(result.files, 1);
-    expect([for (final f in targetFiles.entries) f.messageId], ['m2']);
+    // Za duży plik pominięty, starszy obraz (70 000 B) nie mieści się obok nowszego,
+    // a mały plik z pokoju szyfrowanego (3 B) tak.
+    expect(result.files, 2);
+    expect([for (final f in targetFiles.entries) f.messageId], ['m2', 'm3']);
   });
 
   test('kopia pliku idzie na dysk porcjami: odczyt pliku archiwum nie '

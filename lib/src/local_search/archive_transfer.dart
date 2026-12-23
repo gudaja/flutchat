@@ -60,8 +60,10 @@ const _maxRecord = 64 * 1024 * 1024;
 /// Plik jest zawsze szyfrowany hasłem ([sealStream]: PBKDF2-HMAC-SHA256 i AES-256-GCM
 /// porcjami z ochroną kolejności i końca), strumieniowo w obie strony. W środku: opis
 /// (serwer, użytkownik, czas), porcje pokoi i wiadomości z [MessageArchive.exportBatches],
-/// opcjonalnie kopie plików bez plików z pokoi szyfrowanych (ich klucze nie trafiają do
-/// pliku) i zakończenie z liczbami. Bez tokenów, haseł i kluczy E2EE.
+/// opcjonalnie kopie plików i zakończenie z liczbami. Bez tokenów, haseł i kluczy E2EE,
+/// także kluczy plików: kopie z pokoi szyfrowanych zostają szyfrogramem, a klucz pliku
+/// odtwarza po przywróceniu baza konta z zachowanej zaszyfrowanej treści wiadomości, gdy
+/// urządzenie ma klucz pokoju.
 ///
 /// Przywrócenie czyta plik dwa razy: najpierw sprawdza całość (hasło, konto, budowa,
 /// liczby) bez żadnej zmiany, dopiero potem zapisuje. Zapis nie nadpisuje danych tego
@@ -112,11 +114,7 @@ final class ArchiveTransfer {
     var messages = 0;
     var rooms = 0;
     var copies = 0;
-    final encrypted = <String>{};
     await for (final batch in archive.exportBatches()) {
-      for (final m in batch.messages) {
-        if (m['e2e'] != null) encrypted.add(m['id']! as String);
-      }
       messages += batch.messages.length;
       rooms += batch.rooms.length;
       yield _json(_Kind.batch, batch.toJson());
@@ -130,8 +128,7 @@ final class ArchiveTransfer {
         ..sort((a, b) => b.ts.compareTo(a.ts));
       for (final file in entries) {
         // Bez kopii wiadomości, których już nie ma (np. usuniętych ręcznie).
-        if (encrypted.contains(file.messageId) ||
-            (await archive.missingMessages({file.messageId})).isNotEmpty) {
+        if ((await archive.missingMessages({file.messageId})).isNotEmpty) {
           continue;
         }
         final response = kept.open(file.key);

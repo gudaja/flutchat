@@ -1695,7 +1695,7 @@
   "deviceHistoryTransferRepeat": "Repeat password",
   "deviceHistoryTransferTooShort": "The password must have at least 8 characters.",
   "deviceHistoryTransferMismatch": "The passwords do not match.",
-  "deviceHistoryTransferFiles": "Include file copies (without files from encrypted rooms)",
+  "deviceHistoryTransferFiles": "Include file copies (files from encrypted rooms open only with the room key)",
   "deviceHistoryTransferSave": "Save",
   "deviceHistoryTransferRestoreTitle": "Restore history",
   "deviceHistoryTransferRestoreBody": "File: {name}. Enter the password set when saving. The app checks the whole file first and only then adds the history.",

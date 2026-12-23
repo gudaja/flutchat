@@ -114,7 +114,9 @@ void main() {
       expect(find.text('Hasła się różnią.'), findsOneWidget);
       await tester.enterText(entryField('Powtórz hasło'), _password);
       await tester.tap(
-        find.text('Dołącz kopie plików (bez plików z pokoi szyfrowanych)'),
+        find.text(
+          'Dołącz kopie plików (z pokoi szyfrowanych otworzą się tylko z kluczem pokoju)',
+        ),
       );
       await tester.pumpAndSettle();
       await tester.tap(find.text('Zapisz'));
@@ -257,10 +259,12 @@ void main() {
       );
       expect(
         tester.getSemantics(
-          find.text('Dołącz kopie plików (bez plików z pokoi szyfrowanych)'),
+          find.text(
+            'Dołącz kopie plików (z pokoi szyfrowanych otworzą się tylko z kluczem pokoju)',
+          ),
         ),
         isSemantics(
-          label: 'Dołącz kopie plików (bez plików z pokoi szyfrowanych)',
+          label: 'Dołącz kopie plików (z pokoi szyfrowanych otworzą się tylko z kluczem pokoju)',
           hasCheckedState: true,
           isChecked: false,
         ),
