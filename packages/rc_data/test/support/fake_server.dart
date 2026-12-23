@@ -691,8 +691,10 @@ class FakeServer implements RcRestApi {
       });
 
   @override
-  Future<({List<UserRef> users, List<Room> rooms})> spotlight(String query) =>
-      throw UnimplementedError();
+  Future<({List<UserRef> users, List<Room> rooms})> spotlight(
+    String query, {
+    RcCancelToken? cancel,
+  }) => throw UnimplementedError();
 
   @override
   Future<Map<String, Set<String>>> permissions() => throw UnimplementedError();

@@ -38,13 +38,20 @@ final class RoomListState {
   String titleOf(RoomEntry entry) => entry.title(useRealName: useRealName);
 
   /// Pokoje pasujące do [query] (bez rozróżniania wielkości liter i znaków diakrytycznych).
+  /// Przedrostek `@` zawęża do rozmów bezpośrednich, `#` do pozostałych pokoi.
   List<RoomEntry> get visible {
-    final key = searchKey(query.trim());
-    if (key.isEmpty) return rooms;
+    final text = query.trim();
+    final mention = text.startsWith('@') || text.startsWith('#')
+        ? text[0]
+        : null;
+    final key = searchKey(mention == null ? text : text.substring(1).trim());
+    if (key.isEmpty && mention == null) return rooms;
     return [
       for (final entry in rooms)
-        if (searchKey(titleOf(entry)).contains(key) ||
-            searchKey(entry.subscription.name).contains(key))
+        if ((mention != '@' || entry.type == RoomType.direct) &&
+            (mention != '#' || entry.type != RoomType.direct) &&
+            (searchKey(titleOf(entry)).contains(key) ||
+                searchKey(entry.subscription.name).contains(key)))
           entry,
     ];
   }

@@ -593,6 +593,30 @@ abstract class AppLocalizations {
   /// **'Typy'**
   String get roomsGroupByType;
 
+  /// No description provided for @roomsSearchServer.
+  ///
+  /// In pl, this message translates to:
+  /// **'Na serwerze'**
+  String get roomsSearchServer;
+
+  /// No description provided for @roomsSearchServerFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się przeszukać serwera.'**
+  String get roomsSearchServerFailed;
+
+  /// No description provided for @roomsSearchLoading.
+  ///
+  /// In pl, this message translates to:
+  /// **'Szukanie na serwerze…'**
+  String get roomsSearchLoading;
+
+  /// No description provided for @roomsSearchCount.
+  ///
+  /// In pl, this message translates to:
+  /// **'{count, plural, =0{Brak wyników} one{{count} wynik} few{{count} wyniki} many{{count} wyników} other{{count} wyniku}}'**
+  String roomsSearchCount(int count);
+
   /// No description provided for @roomUnread.
   ///
   /// In pl, this message translates to:
@@ -724,6 +748,174 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'{name}: wiadomość zignorowana'**
   String roomMessageIgnoredLabel(String name);
+
+  /// No description provided for @roomMenuOptions.
+  ///
+  /// In pl, this message translates to:
+  /// **'Opcje pokoju {name}'**
+  String roomMenuOptions(String name);
+
+  /// No description provided for @roomMenuHide.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ukryj'**
+  String get roomMenuHide;
+
+  /// No description provided for @roomMenuMarkRead.
+  ///
+  /// In pl, this message translates to:
+  /// **'Oznacz jako przeczytany'**
+  String get roomMenuMarkRead;
+
+  /// No description provided for @roomMenuMarkUnread.
+  ///
+  /// In pl, this message translates to:
+  /// **'Oznacz jako nieprzeczytany'**
+  String get roomMenuMarkUnread;
+
+  /// No description provided for @roomMenuFavorite.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dodaj do ulubionych'**
+  String get roomMenuFavorite;
+
+  /// No description provided for @roomMenuUnfavorite.
+  ///
+  /// In pl, this message translates to:
+  /// **'Usuń z ulubionych'**
+  String get roomMenuUnfavorite;
+
+  /// No description provided for @roomMenuLeave.
+  ///
+  /// In pl, this message translates to:
+  /// **'Opuść pokój'**
+  String get roomMenuLeave;
+
+  /// No description provided for @roomMenuConfirmTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Na pewno?'**
+  String get roomMenuConfirmTitle;
+
+  /// No description provided for @roomMenuHideChannel.
+  ///
+  /// In pl, this message translates to:
+  /// **'Czy na pewno chcesz ukryć kanał „{name}”?'**
+  String roomMenuHideChannel(String name);
+
+  /// No description provided for @roomMenuHideGroup.
+  ///
+  /// In pl, this message translates to:
+  /// **'Czy na pewno chcesz ukryć grupę „{name}”?'**
+  String roomMenuHideGroup(String name);
+
+  /// No description provided for @roomMenuHideDirect.
+  ///
+  /// In pl, this message translates to:
+  /// **'Czy na pewno chcesz ukryć rozmowę z „{name}”?'**
+  String roomMenuHideDirect(String name);
+
+  /// No description provided for @roomMenuHideConfirm.
+  ///
+  /// In pl, this message translates to:
+  /// **'Tak, ukryj'**
+  String get roomMenuHideConfirm;
+
+  /// No description provided for @roomMenuDontAsk.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie pytaj ponownie'**
+  String get roomMenuDontAsk;
+
+  /// No description provided for @roomMenuLeaveChannel.
+  ///
+  /// In pl, this message translates to:
+  /// **'Czy na pewno chcesz opuścić kanał „{name}”?'**
+  String roomMenuLeaveChannel(String name);
+
+  /// No description provided for @roomMenuLeaveGroup.
+  ///
+  /// In pl, this message translates to:
+  /// **'Czy na pewno chcesz opuścić grupę „{name}”?'**
+  String roomMenuLeaveGroup(String name);
+
+  /// No description provided for @roomMenuReadAllTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wyczyścić wszystkie nieprzeczytane?'**
+  String get roomMenuReadAllTitle;
+
+  /// No description provided for @roomMenuReadAllBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Czy na pewno chcesz oznaczyć wszystkie wiadomości we wszystkich pokojach jako przeczytane?'**
+  String get roomMenuReadAllBody;
+
+  /// No description provided for @roomMenuReadAllConfirm.
+  ///
+  /// In pl, this message translates to:
+  /// **'Tak, wyczyść'**
+  String get roomMenuReadAllConfirm;
+
+  /// No description provided for @shortcutsTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Skróty klawiszowe'**
+  String get shortcutsTitle;
+
+  /// No description provided for @shortcutsShow.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pokaż skróty klawiszowe'**
+  String get shortcutsShow;
+
+  /// No description provided for @shortcutsSearch.
+  ///
+  /// In pl, this message translates to:
+  /// **'Szukaj pokoju lub osoby'**
+  String get shortcutsSearch;
+
+  /// No description provided for @shortcutsPreviousRoom.
+  ///
+  /// In pl, this message translates to:
+  /// **'Poprzedni pokój na liście'**
+  String get shortcutsPreviousRoom;
+
+  /// No description provided for @shortcutsNextRoom.
+  ///
+  /// In pl, this message translates to:
+  /// **'Następny pokój na liście'**
+  String get shortcutsNextRoom;
+
+  /// No description provided for @shortcutsRoomMenu.
+  ///
+  /// In pl, this message translates to:
+  /// **'Menu pokoju na liście (na wybranym pokoju)'**
+  String get shortcutsRoomMenu;
+
+  /// No description provided for @shortcutsReadAll.
+  ///
+  /// In pl, this message translates to:
+  /// **'Oznacz wszystkie wiadomości (we wszystkich pokojach) jako przeczytane'**
+  String get shortcutsReadAll;
+
+  /// No description provided for @shortcutsEditLast.
+  ///
+  /// In pl, this message translates to:
+  /// **'Edytuj ostatnią własną wiadomość (w pustym polu)'**
+  String get shortcutsEditLast;
+
+  /// No description provided for @shortcutsNewLine.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nowa linia w wiadomości'**
+  String get shortcutsNewLine;
+
+  /// No description provided for @shortcutsOr.
+  ///
+  /// In pl, this message translates to:
+  /// **'lub'**
+  String get shortcutsOr;
 
   /// No description provided for @roomPanelInfo.
   ///

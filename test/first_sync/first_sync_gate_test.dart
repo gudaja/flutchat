@@ -18,7 +18,8 @@ class _PendingRooms extends FakeRoomRepository {
   final synced = StreamController<List<RoomEntry>>.broadcast();
 
   @override
-  Stream<List<RoomEntry>> watchRooms() => synced.stream;
+  Stream<List<RoomEntry>> watchRooms({bool includeHidden = false}) =>
+      synced.stream;
 }
 
 void main() {

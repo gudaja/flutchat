@@ -123,7 +123,7 @@ class RecordingRoomRepository implements RoomRepository {
   }
 
   @override
-  Stream<List<RoomEntry>> watchRooms() async* {
+  Stream<List<RoomEntry>> watchRooms({bool includeHidden = false}) async* {
     yield entries.values.toList();
     yield* _changes.stream.map((_) => entries.values.toList());
   }
@@ -135,7 +135,8 @@ class RecordingRoomRepository implements RoomRepository {
   }
 
   @override
-  Future<void> markRead(String rid) => _call('markRead', rid);
+  Future<void> markRead(String rid, {bool includeThreads = false}) =>
+      _call('markRead', rid);
 
   @override
   Future<void> markUnread(String rid) => _call('markUnread', rid);

@@ -4,6 +4,7 @@ import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/permissions/room_admin_rules.dart';
 import 'package:flutchat/src/room/panels/room/add_members_panel.dart';
 import 'package:flutchat/src/room/panels/room_panels.dart';
+import 'package:flutchat/src/room/presence_registry.dart';
 import 'package:flutchat/src/room/room_cubit.dart';
 import 'package:flutchat/src/room/room_scope.dart';
 import 'package:flutchat/src/room_info/member_actions.dart';
@@ -15,6 +16,7 @@ import 'package:flutchat/src/rooms/room_list_pane.dart';
 import 'package:flutchat/src/rooms/room_list_top_bar.dart';
 import 'package:flutchat/src/session/account.dart';
 import 'package:flutchat/src/teams/team_actions.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/rc_core.dart';
@@ -50,16 +52,38 @@ class _MembersPanelState extends State<MembersPanel> {
   RoomMember? _selected;
   final _rowFocus = <String, FocusNode>{};
 
+  late final StreamSubscription<RoomMembersState> _members;
+  Set<String> _watched = const {};
+  void Function()? _releasePresence;
+
   @override
   void initState() {
     super.initState();
     // Jak w oryginale lista startuje od dostępnych.
     unawaited(_cubit.setStatusFilter(MemberStatusFilter.online));
     _scroll.addListener(_onScroll);
+    _members = _cubit.stream.listen(_watchPresence);
+  }
+
+  /// Obecność wszystkich wczytanych członków śledzi panel, nie tylko widoczne wiersze:
+  /// wiersz znika przy przewijaniu i pod kartą osoby, a po powrocie stan z chwili
+  /// wczytania listy byłby już nieaktualny.
+  void _watchPresence(RoomMembersState state) {
+    final ids = {for (final member in state.members) member.id};
+    if (setEquals(ids, _watched)) return;
+    final previous = _releasePresence;
+    _releasePresence = _account.presence.watch(
+      ids,
+      known: {for (final member in state.members) member.id: member.status},
+    );
+    previous?.call();
+    _watched = ids;
   }
 
   @override
   void dispose() {
+    unawaited(_members.cancel());
+    _releasePresence?.call();
     unawaited(_cubit.close());
     _search.dispose();
     _searchFocus.dispose();
@@ -483,15 +507,30 @@ class _MemberRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final c = RcColors.of(context);
-    final m = RcMetrics.of(context);
-    final t = RcTypography.of(context);
     final scope = RoomScope.of(context);
     final user = member.user;
     final name = user.displayName(useRealName: scope.useRealName);
     final username = user.username;
-    final presence = presenceLabel(l10n, member.status);
+    // Kropka zmienia się na żywo; lista od serwera daje tylko stan z chwili wczytania.
+    return LivePresence(
+      registry: account.presence,
+      userId: member.id,
+      initial: member.status,
+      builder: (context, live) => _row(context, name, username, live!),
+    );
+  }
+
+  Widget _row(
+    BuildContext context,
+    String name,
+    String? username,
+    UserPresence status,
+  ) {
+    final l10n = context.l10n;
+    final c = RcColors.of(context);
+    final m = RcMetrics.of(context);
+    final t = RcTypography.of(context);
+    final presence = presenceLabel(l10n, status);
     return Row(
       children: [
         Expanded(
@@ -519,7 +558,7 @@ class _MemberRow extends StatelessWidget {
                           ),
                   ),
                   SizedBox(width: m.spacing(8)),
-                  RcStatusBullet(status: rcPresence(member.status)),
+                  RcStatusBullet(status: rcPresence(status)),
                   SizedBox(width: m.spacing(8)),
                   Flexible(
                     child: Text(

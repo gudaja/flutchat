@@ -550,6 +550,9 @@ void main() {
       final rooms = await h.rooms.watchRooms().first;
       expect(rooms.map((r) => r.rid), ['a', 'b']);
       expect(await h.rooms.watchRoom('c').first, isNotNull);
+      // Szukanie pokoi znajduje też ukryte.
+      final all = await h.rooms.watchRooms(includeHidden: true).first;
+      expect(all.map((r) => r.rid), unorderedEquals(['a', 'b', 'c']));
     });
 
     test('pełna lista przy pierwszej synchronizacji, potem delta', () async {

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/permissions/room_rules.dart';
+import 'package:flutchat/src/room/presence_registry.dart';
 import 'package:flutchat/src/room/room_cubit.dart';
 import 'package:flutchat/src/room/room_scope.dart';
 import 'package:flutchat/src/room_info/member_actions.dart';
@@ -347,9 +348,14 @@ class _UserCardState extends State<UserCard> {
         ),
         Row(
           children: [
-            RcStatusBullet(
-              status: rcPresence(presence),
-              semanticLabel: presenceLabel(l10n, presence),
+            LivePresence(
+              registry: _account.presence,
+              userId: info.user.id,
+              initial: presence,
+              builder: (context, live) => RcStatusBullet(
+                status: rcPresence(live!),
+                semanticLabel: presenceLabel(l10n, live),
+              ),
             ),
             SizedBox(width: m.spacing(8)),
             Expanded(

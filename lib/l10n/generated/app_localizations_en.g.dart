@@ -289,6 +289,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get roomsGroupByType => 'Types';
 
   @override
+  String get roomsSearchServer => 'On the server';
+
+  @override
+  String get roomsSearchServerFailed => 'Could not search the server.';
+
+  @override
+  String get roomsSearchLoading => 'Searching the server…';
+
+  @override
+  String roomsSearchCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count results',
+      one: '$count result',
+      zero: 'No results',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String roomUnread(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -377,6 +398,104 @@ class AppLocalizationsEn extends AppLocalizations {
   String roomMessageIgnoredLabel(String name) {
     return '$name: message ignored';
   }
+
+  @override
+  String roomMenuOptions(String name) {
+    return 'Options for $name';
+  }
+
+  @override
+  String get roomMenuHide => 'Hide';
+
+  @override
+  String get roomMenuMarkRead => 'Mark read';
+
+  @override
+  String get roomMenuMarkUnread => 'Mark unread';
+
+  @override
+  String get roomMenuFavorite => 'Favorite';
+
+  @override
+  String get roomMenuUnfavorite => 'Unfavorite';
+
+  @override
+  String get roomMenuLeave => 'Leave';
+
+  @override
+  String get roomMenuConfirmTitle => 'Are you sure?';
+
+  @override
+  String roomMenuHideChannel(String name) {
+    return 'Are you sure you want to hide the channel \"$name\"?';
+  }
+
+  @override
+  String roomMenuHideGroup(String name) {
+    return 'Are you sure you want to hide the group \"$name\"?';
+  }
+
+  @override
+  String roomMenuHideDirect(String name) {
+    return 'Are you sure you want to hide the discussion with \"$name\"?';
+  }
+
+  @override
+  String get roomMenuHideConfirm => 'Yes, hide it!';
+
+  @override
+  String get roomMenuDontAsk => 'Don\'t ask me again!';
+
+  @override
+  String roomMenuLeaveChannel(String name) {
+    return 'Are you sure you want to leave the channel \"$name\"?';
+  }
+
+  @override
+  String roomMenuLeaveGroup(String name) {
+    return 'Are you sure you want to leave the group \"$name\"?';
+  }
+
+  @override
+  String get roomMenuReadAllTitle => 'Clear all unreads?';
+
+  @override
+  String get roomMenuReadAllBody =>
+      'Are you sure you want to mark all messages in all rooms as read?';
+
+  @override
+  String get roomMenuReadAllConfirm => 'Yes, clear all!';
+
+  @override
+  String get shortcutsTitle => 'Keyboard shortcuts';
+
+  @override
+  String get shortcutsShow => 'Show keyboard shortcuts';
+
+  @override
+  String get shortcutsSearch => 'Open channel / user search';
+
+  @override
+  String get shortcutsPreviousRoom => 'Previous room in the list';
+
+  @override
+  String get shortcutsNextRoom => 'Next room in the list';
+
+  @override
+  String get shortcutsRoomMenu =>
+      'Room menu in the list (on the selected room)';
+
+  @override
+  String get shortcutsReadAll => 'Mark all messages (in all rooms) as read';
+
+  @override
+  String get shortcutsEditLast => 'Edit your last message (in an empty field)';
+
+  @override
+  String get shortcutsNewLine => 'New line in message';
+
+  @override
+  String get shortcutsOr => 'or';
 
   @override
   String get roomPanelInfo => 'Room information';

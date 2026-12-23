@@ -105,7 +105,7 @@ class FakeRoomRepository implements RoomRepository {
   void fail(Object error) => _rooms.addError(error);
 
   @override
-  Stream<List<RoomEntry>> watchRooms() async* {
+  Stream<List<RoomEntry>> watchRooms({bool includeHidden = false}) async* {
     yield current;
     yield* _rooms.stream;
   }
@@ -118,17 +118,22 @@ class FakeRoomRepository implements RoomRepository {
     yield* _rooms.stream.map(find);
   }
 
-  @override
-  Future<void> markRead(String rid) async {}
+  /// Wywołane operacje, np. `markRead r1`.
+  final calls = <String>[];
 
   @override
-  Future<void> markUnread(String rid) async {}
+  Future<void> markRead(String rid, {bool includeThreads = false}) async =>
+      calls.add('markRead $rid${includeThreads ? ' +wątki' : ''}');
 
   @override
-  Future<void> setFavorite(String rid, {required bool favorite}) async {}
+  Future<void> markUnread(String rid) async => calls.add('markUnread $rid');
 
   @override
-  Future<void> hide(String rid) async {}
+  Future<void> setFavorite(String rid, {required bool favorite}) async =>
+      calls.add('setFavorite $rid $favorite');
+
+  @override
+  Future<void> hide(String rid) async => calls.add('hide $rid');
 
   @override
   Future<String> openDirectMessage(List<String> usernames) async => 'dm';
@@ -363,7 +368,7 @@ class FakeAccounts {
     when(api.logout).thenAnswer((_) async {});
     when(() => api.presence(any())).thenAnswer((_) async => presence);
     when(api.permissions).thenAnswer((_) async => {});
-    when(() => api.spotlight(any())).thenAnswer(
+    when(() => api.spotlight(any(), cancel: any(named: 'cancel'))).thenAnswer(
       (_) async => (users: const <UserRef>[], rooms: spotlightRooms),
     );
     stubApi?.call(api);

@@ -5,7 +5,9 @@ import 'package:flutchat/src/room/text/texts.dart';
 import 'package:flutchat/src/rooms/room_list_cubit.dart';
 import 'package:flutchat/src/rooms/room_list_peers.dart';
 import 'package:flutchat/src/rooms/room_list_top_bar.dart';
+import 'package:flutchat/src/rooms/room_search_cubit.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/rc_core.dart';
@@ -15,12 +17,17 @@ import 'package:rc_ui/rc_ui.dart';
 ///
 /// Lista jest leniwa, a wiersz przebudowuje się tylko po zmianie swojego pokoju: rodzic
 /// zna jedynie kolejność identyfikatorów, a wiersze same wybierają swoje dane z cubitów.
+///
+/// Z [onOpenFound] przy szukaniu pod pokojami z listy stoją wyniki serwera z
+/// [RoomSearchCubit] (bez powtórzeń), jak w `NavBarSearch` oryginału.
 class RoomListPane extends StatefulWidget {
   const RoomListPane({
     required this.selectedRid,
     required this.me,
     required this.media,
     required this.onOpen,
+    this.onMenu,
+    this.onOpenFound,
     super.key,
   });
 
@@ -28,6 +35,12 @@ class RoomListPane extends StatefulWidget {
   final Me me;
   final AccountMedia media;
   final ValueChanged<String> onOpen;
+
+  /// Menu pokoju z wiersza (prawy przycisk, przytrzymanie, ⋮); kończy się z menu.
+  final RoomMenuCallback? onMenu;
+
+  /// Wybór wyniku z serwera.
+  final ValueChanged<RoomSearchItem>? onOpenFound;
 
   @override
   State<RoomListPane> createState() => _RoomListPaneState();
@@ -55,6 +68,7 @@ class _RoomListPaneState extends State<RoomListPane> {
       myId: widget.me.id,
       media: widget.media,
       onOpen: widget.onOpen,
+      onMenu: widget.onMenu,
       child: _Selection(rid: widget.selectedRid, child: _body(context)),
     );
   }
@@ -82,14 +96,30 @@ class _RoomListPaneState extends State<RoomListPane> {
         break;
     }
     if (layout.empty) return _Message(text: l10n.roomsEmpty);
-    if (layout.groups.isEmpty) {
-      return _Message(text: l10n.roomsNoMatches(layout.query));
+    final onOpenFound = widget.onOpenFound;
+    final found = onOpenFound == null || layout.query.isEmpty
+        ? const RoomSearchState()
+        : context.select<RoomSearchCubit, RoomSearchState>(
+            (cubit) => cubit.state,
+          );
+    if (layout.groups.isEmpty && found.items.isEmpty && !found.loading) {
+      return _Message(
+        text: [
+          l10n.roomsNoMatches(layout.query),
+          if (found.failed) l10n.roomsSearchServerFailed,
+        ].join(' '),
+      );
     }
+    final local = layout.groups.fold(0, (sum, group) => sum + group.$2.length);
     final items = <Object>[
       for (final (group, rids) in layout.groups) ...[
         group,
         if (!_collapsed.contains(group)) ...rids,
       ],
+      if (found.items.isNotEmpty) const _FoundHeader(),
+      ...found.items,
+      if (layout.query.isNotEmpty && onOpenFound != null)
+        _SearchStatus(found, local + found.items.length),
     ];
     final indexes = {for (final (i, item) in items.indexed) item: i};
     return ListView.builder(
@@ -107,6 +137,12 @@ class _RoomListPaneState extends State<RoomListPane> {
           key: ValueKey(rid),
           rid: rid,
         ),
+        final RoomSearchItem item => _FoundRow(
+          key: ValueKey(item),
+          item: item,
+          onOpen: () => onOpenFound?.call(item),
+        ),
+        final Widget widget => widget,
         _ => throw StateError('$index'),
       },
     );
@@ -181,6 +217,7 @@ class _RowConfig extends InheritedWidget {
     required this.myId,
     required this.media,
     required this.onOpen,
+    required this.onMenu,
     required super.child,
   });
 
@@ -189,6 +226,7 @@ class _RowConfig extends InheritedWidget {
   final String myId;
   final AccountMedia media;
   final ValueChanged<String> onOpen;
+  final RoomMenuCallback? onMenu;
 
   static _RowConfig of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_RowConfig>()!;
@@ -199,8 +237,17 @@ class _RowConfig extends InheritedWidget {
       old.showAvatars != showAvatars ||
       old.myId != myId ||
       old.media != media ||
-      old.onOpen != onOpen;
+      old.onOpen != onOpen ||
+      old.onMenu != onMenu;
 }
+
+/// Otwiera menu pokoju [entry] o nazwie [title] przy [anchor].
+typedef RoomMenuCallback = Future<void> Function(
+  RoomEntry entry,
+  String title,
+  Rect anchor,
+  PointerDeviceKind? kind,
+);
 
 /// Zaznaczony pokój; zmiana powiadamia tylko poprzedni i nowy wiersz.
 class _Selection extends InheritedModel<String> {
@@ -316,6 +363,11 @@ class _RoomRow extends StatelessWidget {
       selected: selected,
       semanticLabel: semantics,
       onTap: () => config.onOpen(rid),
+      onMenu: switch (config.onMenu) {
+        final menu? => (anchor, kind) => menu(entry, title, anchor, kind),
+        null => null,
+      },
+      menuLabel: l10n.roomMenuOptions(title),
     );
   }
 
@@ -436,6 +488,139 @@ class _Message extends StatelessWidget {
             if (button != null) ...[SizedBox(height: m.spacing(8)), button],
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Nagłówek wyników z serwera pod pokojami z listy.
+class _FoundHeader extends StatelessWidget {
+  const _FoundHeader();
+
+  @override
+  Widget build(BuildContext context) =>
+      RcRoomGroupHeader(title: context.l10n.roomsSearchServer);
+}
+
+/// Wynik spoza listy: osoba, pokój, do którego nie należę, albo ukryty pokój.
+class _FoundRow extends StatelessWidget {
+  const _FoundRow({required this.item, required this.onOpen, super.key});
+
+  final RoomSearchItem item;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final config = _RowConfig.of(context);
+    final useRealName = context.select<RoomListCubit, bool>(
+      (cubit) => cubit.state.useRealName,
+    );
+    final size = RcRoomTile.avatarSizeOf(context, config.density);
+    final ratio = MediaQuery.devicePixelRatioOf(context);
+    final (title, icon, avatarName, avatar, kind) = switch (item) {
+      ServerUserResult(:final user) => (
+        user.displayName(useRealName: useRealName),
+        RcIcons.at,
+        user.username ?? user.id,
+        config.media.userAvatar(
+          user.username ?? user.id,
+          size: size,
+          devicePixelRatio: ratio,
+        ),
+        RcAvatarKind.user,
+      ),
+      ServerRoomResult(:final room) => (
+        (useRealName ? room.friendlyName : null) ?? room.name ?? room.id,
+        switch ((room.teamMain, room.type)) {
+          (true, RoomType.privateGroup) => RcIcons.teamLock,
+          (true, _) => RcIcons.team,
+          (_, RoomType.privateGroup) => RcIcons.hashLock,
+          _ => RcIcons.hash,
+        },
+        room.name ?? room.id,
+        switch (room.avatarETag) {
+          final etag? => config.media.roomAvatar(
+            room.id,
+            size: size,
+            devicePixelRatio: ratio,
+            etag: etag,
+          ),
+          null => null,
+        },
+        room.teamMain ? RcAvatarKind.group : RcAvatarKind.room,
+      ),
+      HiddenRoomResult(:final entry) => (
+        entry.title(useRealName: useRealName),
+        roomTypeIcon(entry),
+        entry.subscription.name,
+        entry.type == RoomType.direct
+            ? config.media.userAvatar(
+                entry.subscription.name,
+                size: size,
+                devicePixelRatio: ratio,
+              )
+            : switch (entry.room?.avatarETag) {
+                final etag? => config.media.roomAvatar(
+                  entry.rid,
+                  size: size,
+                  devicePixelRatio: ratio,
+                  etag: etag,
+                ),
+                null => null,
+              },
+        entry.type == RoomType.direct
+            ? RcAvatarKind.user
+            : (entry.room?.teamMain ?? false)
+            ? RcAvatarKind.group
+            : RcAvatarKind.room,
+      ),
+    };
+    return RcRoomTile(
+      title: title,
+      density: config.density,
+      icon: icon,
+      avatarName: config.showAvatars ? avatarName : null,
+      avatarImage: config.showAvatars ? avatar : null,
+      avatarKind: kind,
+      onTap: onOpen,
+    );
+  }
+}
+
+/// Stan szukania na serwerze pod wynikami; liczbę wyników ogłasza czytnik ekranu.
+class _SearchStatus extends StatelessWidget {
+  const _SearchStatus(this.found, this.count);
+
+  final RoomSearchState found;
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final text = found.loading
+        ? l10n.roomsSearchLoading
+        : found.failed
+        ? l10n.roomsSearchServerFailed
+        : null;
+    return Semantics(
+      liveRegion: true,
+      label: found.loading ? text : l10n.roomsSearchCount(count),
+      child: ExcludeSemantics(
+        child: text == null
+            ? const SizedBox.shrink()
+            : RcNavScope(
+                child: Builder(
+                  builder: (context) => Padding(
+                    padding: RcMetrics.of(context).groupHeaderPadding,
+                    child: Text(
+                      text,
+                      style: RcTypography.of(context).c1.copyWith(
+                        color: RcNavTheme.of(context).colors.fontHint,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
       ),
     );
   }

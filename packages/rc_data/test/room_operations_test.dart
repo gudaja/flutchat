@@ -140,6 +140,50 @@ void main() {
       expect((await entry('r1'))!.hasUnread, isTrue);
     });
 
+    test('bez połączenia: zmiana widoczna od razu, na serwer po powrocie '
+        'połączenia', () async {
+      h.realtime.disconnect();
+      await pumpEventQueue();
+      final favorite = h.rooms.setFavorite('r1', favorite: true);
+      final unread = h.rooms.markUnread('r2');
+      final hidden = h.rooms.hide('r2');
+      await pumpEventQueue();
+      expect((await entry('r1'))!.subscription.favorite, isTrue);
+      expect(await listed(), ['r1'], reason: 'ukryty od razu');
+      expect(
+        h.server.calls.where(
+          (c) => c.startsWith('setFavorite') || c.startsWith('markUnread'),
+        ),
+        isEmpty,
+        reason: 'czeka na połączenie',
+      );
+      h.realtime.connect();
+      await Future.wait([favorite, unread, hidden]);
+      await h.idle();
+      expect(h.server.subs['sub-r1']!.favorite, isTrue);
+      expect(h.server.subs['sub-r2']!.alert, isTrue);
+      expect(h.server.subs['sub-r2']!.open, isFalse);
+      expect((await stored('r1'))!.favorite, isTrue);
+    });
+
+    test('bez połączenia opuszczenie nie czeka: błąd od razu', () async {
+      h.realtime.disconnect();
+      h.server.fail('leaveRoom', const RcNetworkException('brak sieci'));
+      await expectLater(ops().leave('r1'), throwsA(isA<RcNetworkException>()));
+      expect(await listed(), containsAll(['r1', 'r2']));
+    });
+
+    test('zatrzymanie konta kończy czekającą zmianę błędem', () async {
+      h.realtime.disconnect();
+      await pumpEventQueue();
+      final favorite = h.rooms.setFavorite('r1', favorite: true);
+      await pumpEventQueue();
+      final failed = expectLater(favorite, throwsA(isA<RcNetworkException>()));
+      await h.account.stop();
+      await failed;
+      expect((await entry('r1'))!.subscription.favorite, isFalse);
+    });
+
     test('nieprzeczytany, potem przeczytany: spóźnione zdarzenie pierwszej '
         'operacji nie przywraca nieprzeczytanego', () async {
       final rooms = Recorder(h.rooms.watchRoom('r1'));

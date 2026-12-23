@@ -80,6 +80,17 @@ class SyncEngine {
   /// Wywoływane przy każdym wejściu w [RealtimeStatus.connected] (np. wysyłka kolejki).
   void Function()? onConnected;
 
+  final _connectWaiters = <Completer<void>>[];
+
+  /// Kończy się od razu przy połączeniu, a bez niego przy najbliższym wejściu w
+  /// [RealtimeStatus.connected]. Zatrzymanie silnika kończy czekanie błędem sieci.
+  Future<void> whenConnected() {
+    if (isConnected) return Future.value();
+    final waiter = Completer<void>();
+    _connectWaiters.add(waiter);
+    return waiter.future;
+  }
+
   /// Pokoje otwarte przez [openRoom] z liczbą wywołań.
   Map<String, int> get openRooms => Map.unmodifiable(_openCounts);
 
@@ -119,6 +130,12 @@ class SyncEngine {
     _running = false;
     _resetLive();
     _status = RealtimeStatus.stopped;
+    for (final waiter in _connectWaiters) {
+      waiter.completeError(
+        const RcNetworkException('Synchronizacja zatrzymana'),
+      );
+    }
+    _connectWaiters.clear();
     await _eventSubscription?.cancel();
     await _statusSubscription?.cancel();
     _eventSubscription = null;
@@ -170,6 +187,10 @@ class SyncEngine {
         final epoch = _epoch;
         unawaited(track(() => _syncAll(epoch)));
         onConnected?.call();
+        for (final waiter in _connectWaiters) {
+          waiter.complete();
+        }
+        _connectWaiters.clear();
       }
     } else if (previous == RealtimeStatus.connected) {
       _resetLive();

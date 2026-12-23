@@ -9,6 +9,7 @@ import 'package:flutchat/src/rooms/room_list_cubit.dart';
 import 'package:flutchat/src/rooms/room_list_pane.dart';
 import 'package:flutchat/src/rooms/room_list_peers.dart';
 import 'package:flutchat/src/storage/settings_store.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -49,6 +50,13 @@ void main() {
   late MockRealtime realtime;
   late StreamController<RealtimeEvent> events;
   late List<String> opened;
+  late List<String> menus;
+  Future<void> menu(
+    RoomEntry entry,
+    String title,
+    Rect anchor,
+    PointerDeviceKind? kind,
+  ) async => menus.add(entry.rid);
   ServerSettings? serverSettings;
 
   setUpAll(() => registerFallbackValue(<String>{}));
@@ -67,6 +75,7 @@ void main() {
     peersCubit = null;
     serverSettings = null;
     opened = [];
+    menus = [];
   });
 
   // Bez czekania: subskrypcje powstały w udawanym czasie testu widżetów, więc ich
@@ -86,9 +95,8 @@ void main() {
   );
 
   RoomListPeersCubit peers() => peersCubit ??= RoomListPeersCubit(
-    rest: rest,
     realtime: realtime,
-    registry: PresenceRegistry(realtime),
+    registry: PresenceRegistry(realtime, rest: rest),
     myId: myId,
   );
   final media = testMedia(testSession());
@@ -149,6 +157,7 @@ void main() {
                         me: me,
                         media: media,
                         onOpen: opened.add,
+                        onMenu: menu,
                       ),
                     ),
                   ),
@@ -176,6 +185,30 @@ void main() {
     expect(built.length, lessThan(60));
     expect(tile('r0'), findsOneWidget);
     expect(tile('r999'), findsNothing);
+  });
+
+  testWidgets('1000 pokoi: przewijanie do końca bez budowania całej listy', (
+    tester,
+  ) async {
+    rooms.current = [for (var i = 0; i < 1000; i++) room('r$i')];
+    await pumpList(tester);
+    for (var i = 0; i < 3; i++) {
+      await tester.fling(find.byType(ListView), const Offset(0, -40000), 8000);
+      await tester.pumpAndSettle();
+    }
+    expect(tile('r999'), findsOneWidget);
+    expect(
+      find.byType(RcRoomTile, skipOffstage: false).evaluate().length,
+      lessThan(60),
+    );
+
+    // Menu z wiersza na końcu listy dostaje swój pokój.
+    await tester.tap(
+      tile('r999'),
+      buttons: kSecondaryMouseButton,
+      kind: PointerDeviceKind.mouse,
+    );
+    expect(menus, ['r999']);
   });
 
   testWidgets('zmiana jednego pokoju nie przebudowuje pozostałych', (
@@ -514,13 +547,19 @@ void main() {
     await pumpList(tester, selectedRid: 'general');
 
     expect(
-      tester.getSemantics(tile('general')),
+      tester.getSemantics(
+        find.bySemanticsLabel(
+          'general, Wzmianka o Tobie, 3 nieprzeczytane wiadomości',
+        ),
+      ),
       matchesSemantics(
         label: 'general, Wzmianka o Tobie, 3 nieprzeczytane wiadomości',
         isButton: true,
         isSelected: true,
         hasSelectedState: true,
         hasTapAction: true,
+        // Przytrzymanie z czytnikiem ekranu otwiera menu pokoju.
+        hasLongPressAction: true,
         hasFocusAction: true,
         isFocusable: true,
         hasEnabledState: true,

@@ -20,6 +20,7 @@ class RcIconButton extends StatelessWidget {
     required this.onPressed,
     this.size = RcIconButtonSize.normal,
     this.active = false,
+    this.iconColor,
     this.badge,
     this.focusNode,
     this.autofocus = false,
@@ -37,6 +38,9 @@ class RcIconButton extends StatelessWidget {
 
   /// Przycisk przełącza coś, co jest teraz włączone (np. otwarty panel).
   final bool active;
+
+  /// Kolor ikony zamiast koloru przycisku, np. żółta gwiazdka ulubionego pokoju.
+  final Color? iconColor;
 
   /// Zwykle `RcBadge`; środek wypada w prawym górnym rogu ikony (w RTL
   /// w lewym).
@@ -101,7 +105,7 @@ class RcIconButton extends StatelessWidget {
         child: Icon(
           icon,
           size: iconSize,
-          color: state.enabled ? v.font : v.fontDisabled,
+          color: state.enabled ? iconColor ?? v.font : v.fontDisabled,
         ),
       ),
     );

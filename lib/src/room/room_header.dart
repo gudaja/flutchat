@@ -230,15 +230,20 @@ class _RoomHeaderBarState extends State<RoomHeaderBar> {
             )
           : parent,
       leading: [
-        RcIconButton(
-          icon: favorite ? RcIcons.starFilled : RcIcons.star,
-          semanticLabel: favorite
-              ? l10n.roomFavoriteRemove
-              : l10n.roomFavoriteAdd,
-          active: favorite,
-          onPressed: () =>
-              unawaited(_setFavorite(context, entry.rid, favorite: !favorite)),
-        ),
+        // Jak `Favorite` oryginału: żółta pełna gwiazdka, bez `Favorite_Rooms` nie ma jej.
+        if (settings.flag('Favorite_Rooms', orElse: true))
+          RcIconButton(
+            icon: favorite ? RcIcons.starFilled : RcIcons.star,
+            semanticLabel: favorite
+                ? l10n.roomFavoriteRemove
+                : l10n.roomFavoriteAdd,
+            iconColor: favorite
+                ? RcColors.of(context).statusFontOnWarning
+                : null,
+            onPressed: () => unawaited(
+              _setFavorite(context, entry.rid, favorite: !favorite),
+            ),
+          ),
       ],
       icon: roomTypeIcon(entry),
       presence: presence == null ? null : rcPresence(presence),

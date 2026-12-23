@@ -34,6 +34,7 @@ class RoomListTopBar extends StatelessWidget {
     this.directory = false,
     this.onPreferences,
     this.onProfile,
+    this.onShortcuts,
     this.onPreferenceChange,
     this.status,
     this.e2ee,
@@ -73,6 +74,9 @@ class RoomListTopBar extends StatelessWidget {
 
   /// Strona profilu; null chowa pozycję menu konta.
   final VoidCallback? onProfile;
+
+  /// Okno skrótów klawiszowych; null chowa pozycję menu konta.
+  final VoidCallback? onShortcuts;
 
   /// Zapis preferencji listy z menu „Wyświetlanie”; null chowa przycisk.
   final ValueChanged<Map<String, Object?>>? onPreferenceChange;
@@ -179,6 +183,7 @@ class RoomListTopBar extends StatelessWidget {
             status: status,
             onPreferences: onPreferences,
             onProfile: onProfile,
+            onShortcuts: onShortcuts,
             e2ee: e2ee,
             userApps: userApps,
             onUserApp: onUserApp,
@@ -471,6 +476,7 @@ class _AccountButton extends StatelessWidget {
     required this.status,
     required this.onPreferences,
     required this.onProfile,
+    required this.onShortcuts,
     required this.e2ee,
     required this.userApps,
     required this.onUserApp,
@@ -482,6 +488,7 @@ class _AccountButton extends StatelessWidget {
   final StatusCubit? status;
   final VoidCallback? onPreferences;
   final VoidCallback? onProfile;
+  final VoidCallback? onShortcuts;
   final E2eeCubit? e2ee;
   final List<RcMenuItem<Object>> Function()? userApps;
   final ValueChanged<Object>? onUserApp;
@@ -597,6 +604,12 @@ class _AccountButton extends StatelessWidget {
                 label: l10n.preferencesTitle,
                 icon: RcIcons.customize,
               ),
+            if (onShortcuts != null)
+              RcMenuItem(
+                value: _AccountAction.shortcuts,
+                label: l10n.shortcutsTitle,
+                icon: RcIcons.keyboard,
+              ),
             RcMenuItem(
               value: _AccountAction.logout,
               label: l10n.logout,
@@ -613,6 +626,8 @@ class _AccountButton extends StatelessWidget {
         onProfile?.call();
       case _AccountAction.preferences:
         onPreferences?.call();
+      case _AccountAction.shortcuts:
+        onShortcuts?.call();
       case _AccountAction.customStatus:
         if (status != null) {
           await showStatusDialog(dialogContext, status, presences: presets);
@@ -738,6 +753,7 @@ enum _AccountAction {
   currentStatus,
   customStatus,
   profile,
+  shortcuts,
   preferences,
   logout,
 }
