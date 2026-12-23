@@ -19,7 +19,7 @@ case "${1:-}" in
     [ -f "zlecenia/$N.md" ] || { echo "Brak zlecenia zlecenia/$N.md" >&2; exit 1; }
     git fetch -q origin "$B"
     SHA=$(git rev-parse FETCH_HEAD)
-    [ "$SHA" = "$(git rev-parse "$B")" ] || { echo "Gałąź $B różni się od origin/$B: najpierw push" >&2; exit 1; }
+    git merge-base --is-ancestor "$B" "$SHA" || { echo "Gałąź $B ma commity spoza origin/$B: najpierw push" >&2; exit 1; }
     S "mkdir -p $R/{bin,wt,logi,zlecenia}; [ -d $R/repo ] || GIT_TERMINAL_PROMPT=0 git clone -q $(git remote get-url origin) $R/repo"
     rsync -a przebieg.sh ustawienia.json "$H:$R/bin/"
     { cat zlecenia/wspolne.md; printf '\nWorktree: ~/%s/wt/%s, gałąź pc2/%s, nazwa zadania: %s.\n\n' "$R" "$N" "$N" "$N"; cat "zlecenia/$N.md"; } | S "cat > $R/zlecenia/$N.md"
