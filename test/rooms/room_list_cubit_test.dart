@@ -14,7 +14,6 @@ void main() {
   final lodz = testRoom('r2', 'lodz', friendlyName: 'Łódź – Zespół');
   final unread = testRoom('r3', 'nowosci', unread: 3);
   final alert = testRoom('r4', 'alert', alert: true);
-  final mention = testRoom('r5', 'wzmianki', userMentions: 1);
   final dm = testRoom(
     'r6',
     'anna',
@@ -94,25 +93,54 @@ void main() {
     );
   });
 
-  test('sekcja nieprzeczytanych: nowe wiadomości, alert i wzmianki', () {
+  test('grupy w kolejności oryginału, pokoje w kolejności z repozytorium', () {
+    RoomEntry withRoom(RoomEntry entry, Room room) =>
+        entry.copyWith(room: room);
+    final favorite = testRoom(
+      'r7',
+      'ulubiony',
+    ).copyWith.subscription(favorite: true);
+    final team = withRoom(
+      testRoom('r8', 'zespol'),
+      const Room(id: 'r8', type: RoomType.channel, teamMain: true),
+    );
+    final discussion = withRoom(
+      testRoom('r9', 'dyskusja', type: RoomType.privateGroup),
+      const Room(id: 'r9', type: RoomType.privateGroup, parentRoomId: 'r1'),
+    );
+    final livechat = testRoom('r10', 'gosc', type: RoomType.omnichannel);
     final state = RoomListState(
       status: RoomListStatus.ready,
-      rooms: [general, unread, lodz, alert, mention],
+      rooms: [dm, general, livechat, discussion, team, unread, favorite],
     );
 
-    expect(state.unread, [unread, alert, mention]);
-    expect(state.others, [general, lodz]);
+    expect(state.groups.map((group) => group.$1), RoomGroup.values);
+    expect(state.groups.map((group) => group.$2), [
+      [favorite],
+      [team],
+      [discussion],
+      [general, unread],
+      [dm],
+      [livechat],
+    ]);
   });
 
-  test('filtr działa też w sekcji nieprzeczytanych', () {
+  test('grupy tylko z pokoi pasujących do filtra', () {
     final state = RoomListState(
       status: RoomListStatus.ready,
-      rooms: [general, unread, alert],
+      rooms: [general, unread, alert, dm],
       query: 'alert',
     );
 
-    expect(state.unread, [alert]);
-    expect(state.others, isEmpty);
+    expect(state.groups.single.$1, RoomGroup.channels);
+    expect(state.groups.single.$2, [alert]);
+  });
+
+  test('pokój po identyfikatorze', () {
+    final state = RoomListState(rooms: [general, lodz]);
+
+    expect(state.entry('r2'), lodz);
+    expect(state.entry('brak'), isNull);
   });
 
   test('tytuły rozmów bezpośrednich według ustawienia serwera', () {

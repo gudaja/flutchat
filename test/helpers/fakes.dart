@@ -168,6 +168,9 @@ class FakeAccounts {
   FakeRoomRepository rooms = FakeRoomRepository();
   ServerSettings? settings;
 
+  /// Odpowiedź serwera na pytanie o obecność.
+  Map<String, UserPresence> presence = const {};
+
   Future<Account> call(
     Session session, {
     required void Function() onTokenRejected,
@@ -176,10 +179,15 @@ class FakeAccounts {
     final api = MockRestApi();
     when(() => api.session).thenReturn(session);
     when(api.logout).thenAnswer((_) async {});
+    when(() => api.presence(any())).thenAnswer((_) async => presence);
+    final realtime = MockRealtime();
+    when(() => realtime.statusChanges)
+        .thenAnswer((_) => Stream.value(RealtimeStatus.connected));
+    when(() => realtime.events).thenAnswer((_) => const Stream.empty());
     final data = FakeAccountRepository(rooms: rooms, settings: settings);
     final account = Account(
       api: api,
-      realtime: MockRealtime(),
+      realtime: realtime,
       data: data,
       onClose: () async {
         data.calls.add('close');
