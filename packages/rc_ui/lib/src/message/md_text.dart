@@ -265,10 +265,40 @@ final class _Spans {
   void _plain(String text, _InlineStyle s) {
     if (ctx.hidden) {
       _text(maskSpoiler(text), ctx.hiddenStyle(s.text));
-    } else {
-      _text(text, s.text, recognizer: s.recognizer);
+      return;
     }
+    final pattern = _highlight;
+    if (pattern == null) {
+      _text(text, s.text, recognizer: s.recognizer);
+      return;
+    }
+    // Tło ostrzeżenia jest jasne we wszystkich motywach, więc tekst zawsze ciemny.
+    final marked = s.text.copyWith(
+      backgroundColor: ctx.colors.statusBackgroundWarning,
+      color: ctx.colors.fontPureBlack,
+    );
+    var start = 0;
+    for (final match in pattern.allMatches(text)) {
+      if (match.end == match.start) continue;
+      _text(
+        text.substring(start, match.start),
+        s.text,
+        recognizer: s.recognizer,
+      );
+      _text(match[0]!, marked, recognizer: s.recognizer);
+      start = match.end;
+    }
+    _text(text.substring(start), s.text, recognizer: s.recognizer);
   }
+
+  late final RegExp? _highlight = switch (ctx.options.highlight?.trim()) {
+    final text? when text.isNotEmpty => RegExp(
+      RegExp.escape(text),
+      caseSensitive: false,
+      unicode: true,
+    ),
+    _ => null,
+  };
 
   void inline(MdInline node, _InlineStyle s) {
     final c = ctx.colors;

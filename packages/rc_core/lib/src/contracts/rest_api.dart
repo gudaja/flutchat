@@ -295,6 +295,14 @@ abstract interface class RcRestApi {
     List<String> users = const [],
   });
 
+  /// Dyskusje pokoju [rid] (`rooms.getDiscussions`), także te, do których nie należę.
+  /// Bez szukania: serwer 9.1 pomija parametr `text`.
+  Future<DiscussionPage> discussions(
+    String rid, {
+    int count = 25,
+    int offset = 0,
+  });
+
   // --- Pokoje, członkowie i preferencje (zadanie f4-pokoje) -------------------------------
   //
   // Operacje zależne od typu pokoju (`channels.*` / `groups.*` / `im.*`) dostają [RoomType];

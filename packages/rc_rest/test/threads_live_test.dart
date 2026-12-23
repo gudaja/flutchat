@@ -264,6 +264,12 @@ void main() {
       expect(tile.text, 'dyskusja z wiadomości');
       expect(tile.discussionCount, 1);
       expect(tile.discussionLastMessageAt, isNotNull);
+      final listed = await alice!.discussions(rid!);
+      expect(listed.discussions.map((d) => d.id), {
+        fromRoom.id,
+        fromMessage.id,
+      });
+      expect(listed.total, 2);
     });
   });
 }

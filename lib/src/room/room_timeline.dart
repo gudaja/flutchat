@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutchat/src/app/failures.dart';
 import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/message_lists/jump_cubit.dart';
 import 'package:flutchat/src/room/composer_cubit.dart';
 import 'package:flutchat/src/room/message_actions.dart';
 import 'package:flutchat/src/room/room_cubit.dart';
@@ -29,6 +31,10 @@ const _announceDelay = Duration(seconds: 1);
 /// Oś zgłasza cubitowi widoczność (trasa na wierzchu, aktywna aplikacja, dół osi), doczytuje
 /// starsze przy górze i ogłasza czytnikowi ekranu nowe cudze wiadomości, najwyżej raz na
 /// [_announceDelay].
+///
+/// Przejście do wiadomości ([JumpCubit]) stawia kotwicę na celu i przewija go na środek.
+/// Cel spoza pobranej historii pokazuje okno wokół niego zamiast osi: rośnie w obie strony,
+/// a „Przejdź do najnowszych” wraca do osi.
 class RoomTimeline extends StatefulWidget {
   const RoomTimeline({super.key});
 
@@ -40,6 +46,19 @@ class _RoomTimelineState extends State<RoomTimeline> {
   static const _centerKey = ValueKey('oś-kotwica');
 
   late final RoomCubit _room = context.read<RoomCubit>();
+  late final JumpCubit _jump = context.read<JumpCubit>();
+
+  /// Pokazujemy okno skoku zamiast osi pokoju.
+  bool _inWindow = false;
+
+  /// Ostatni obsłużony skok ([JumpState.serial]).
+  int _jumpSerial = 0;
+
+  /// Cel skoku, którego oś jeszcze nie ma (np. przed wczytaniem pokoju).
+  String? _pendingCenter;
+
+  /// Najnowsza wiadomość osi w chwili skoku: nowsze od celu nie są „nowymi wiadomościami”.
+  String? _newestAtJump;
   final _scroll = ScrollController();
   late final AppLifecycleListener _lifecycle;
 
@@ -81,6 +100,8 @@ class _RoomTimelineState extends State<RoomTimeline> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _reportVisibility();
+      // Skok mógł dojść, zanim oś powstała (pokój jeszcze się wczytywał).
+      _onJump(_jump.state);
       _checkPosition();
     });
   }
@@ -144,6 +165,19 @@ class _RoomTimelineState extends State<RoomTimeline> {
   String get _myId => _room.state.rules.me.id;
 
   void _onItems(List<TimelineItem> items) {
+    if (_inWindow) {
+      // Okno nie ma „dołu” z nowymi wiadomościami: kotwica zostaje, nic się nie ogłasza.
+      final previous = _items;
+      final oldAnchor = _anchor;
+      setState(() {
+        _setItems(items);
+        if (!_indexes.containsKey(oldAnchor)) {
+          _anchor = _nextKnown(previous, oldAnchor) ?? items.firstOrNull?.key;
+        }
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_) => _checkPosition());
+      return;
+    }
     final previous = _items;
     final newestBefore = previous.firstOrNull?.key;
     final fresh = <Message>[];
@@ -169,12 +203,17 @@ class _RoomTimelineState extends State<RoomTimeline> {
       _setItems(items);
       if (follow) {
         _anchor = items.firstOrNull?.key;
+        _newestAtJump = null;
       } else if (!_indexes.containsKey(oldAnchor)) {
         _anchor = _nextKnown(previous, oldAnchor) ?? items.firstOrNull?.key;
       }
     });
     if (follow) _jumpToEnd();
     _queueAnnouncement(fresh);
+    if (_pendingCenter case final key? when _indexes.containsKey(key)) {
+      _centerOn(key);
+      return;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkPosition());
   }
 
@@ -193,10 +232,73 @@ class _RoomTimelineState extends State<RoomTimeline> {
   }
 
   void _jumpToRecent() {
+    if (_jump.state.status != JumpStatus.idle) {
+      // Koniec skoku: listener wróci do osi od najnowszej.
+      unawaited(_jump.leave());
+      return;
+    }
     setState(() => _anchor = _items.firstOrNull?.key);
     _jumpToEnd();
     // Granice przewijania zmieniają się dopiero w układzie po skoku.
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkPosition());
+  }
+
+  void _onJump(JumpState jump) {
+    final window = jump.status == JumpStatus.inWindow;
+    final fresh = jump.serial != _jumpSerial;
+    final arrived =
+        jump.status == JumpStatus.inRoom ||
+        window ||
+        jump.status == JumpStatus.idle;
+    if (fresh && arrived) _jumpSerial = jump.serial;
+    if (window != _inWindow) {
+      _inWindow = window;
+      // Okno połączone z osią: nowe są dopiero wiadomości nowsze od dzisiejszej osi.
+      if (!window) _newestAtJump = _room.state.items.firstOrNull?.key;
+      _onItems(window ? jump.items : _room.state.items);
+    } else if (window && jump.items != _items) {
+      _onItems(jump.items);
+    }
+    if (!fresh || !arrived) return;
+    _pendingCenter = null;
+    if (jump.status == JumpStatus.idle) {
+      setState(() => _anchor = _items.firstOrNull?.key);
+      _jumpToEnd();
+      WidgetsBinding.instance.addPostFrameCallback((_) => _checkPosition());
+    } else if (jump.target case final target?) {
+      _centerOn(target);
+    }
+  }
+
+  /// Cel na środku widoku: kotwica na nim, potem przesunięcie o pół ekranu w stronę
+  /// nowszych (w granicach listy).
+  void _centerOn(String key) {
+    if (!_indexes.containsKey(key)) {
+      _pendingCenter = key;
+      return;
+    }
+    _pendingCenter = null;
+    setState(() {
+      _anchor = key;
+      _newestAtJump = _items.firstOrNull?.key;
+    });
+    void center({required bool again}) {
+      if (!mounted || !_scroll.hasClients) return;
+      final position = _scroll.position;
+      if (!position.hasContentDimensions) return;
+      _scroll.jumpTo(
+        (-position.viewportDimension / 2).clamp(
+          position.minScrollExtent,
+          position.maxScrollExtent,
+        ),
+      );
+      // Zasięg nowszych jest szacowany, dopóki ich kafelki nie są ułożone.
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => again ? center(again: false) : _checkPosition(),
+      );
+    }
+
+    WidgetsBinding.instance.addPostFrameCallback((_) => center(again: true));
   }
 
   bool _onScroll(ScrollNotification notification) {
@@ -210,14 +312,22 @@ class _RoomTimelineState extends State<RoomTimeline> {
     final position = _scroll.position;
     if (!position.hasContentDimensions) return;
     final slack = RcMetrics.of(context).messageSequentialMinHeight;
-    final atBottom = position.pixels <= position.minScrollExtent + slack;
+    final atBottom =
+        !_inWindow && position.pixels <= position.minScrollExtent + slack;
     if (atBottom != _atBottom) {
       setState(() => _atBottom = atBottom);
       _reportVisibility();
     }
-    if (position.maxScrollExtent - position.pixels <=
-            position.viewportDimension &&
-        _room.state.history == HistoryStatus.idle) {
+    final nearTop =
+        position.maxScrollExtent - position.pixels <=
+        position.viewportDimension;
+    if (_inWindow) {
+      if (nearTop) unawaited(_jump.loadOlder());
+      if (position.pixels - position.minScrollExtent <=
+          position.viewportDimension) {
+        unawaited(_jump.loadNewer());
+      }
+    } else if (nearTop && _room.state.history == HistoryStatus.idle) {
       unawaited(_room.loadOlder());
     }
   }
@@ -294,13 +404,19 @@ class _RoomTimelineState extends State<RoomTimeline> {
     final editingId = context.select<ComposerCubit, String?>(
       (c) => c.state.editing?.id,
     );
+    final (highlighted, loadingNewer) = context
+        .select<JumpCubit, (String?, bool)>(
+          (c) => (c.state.highlighted, _inWindow && c.state.hasNewer),
+        );
     final items = _items;
     final anchor = _indexes[_anchor] ?? 0;
-    final unseen = items
-        .take(anchor)
-        .whereType<MessageItem>()
-        .where((item) => item.message.author.id != _myId)
-        .length;
+    final unseen = _inWindow
+        ? 0
+        : items
+              .take(math.min(anchor, _indexes[_newestAtJump] ?? anchor))
+              .whereType<MessageItem>()
+              .where((item) => item.message.author.id != _myId)
+              .length;
     final list = NotificationListener<ScrollNotification>(
       onNotification: _onScroll,
       child: CustomScrollView(
@@ -308,6 +424,8 @@ class _RoomTimelineState extends State<RoomTimeline> {
         reverse: true,
         center: _centerKey,
         slivers: [
+          // Przed kotwicą listy są ułożone od niej w dół: pierwszy jest na samym dole.
+          if (loadingNewer) const SliverToBoxAdapter(child: _WindowEdge()),
           SliverList(
             delegate: SliverChildBuilderDelegate(
               (_, i) => _entry(items[anchor - 1 - i]),
@@ -329,36 +447,53 @@ class _RoomTimelineState extends State<RoomTimeline> {
               },
             ),
           ),
-          SliverToBoxAdapter(child: _HistoryHeader(empty: items.isEmpty)),
+          SliverToBoxAdapter(
+            child: _inWindow
+                ? const _WindowHeader()
+                : _HistoryHeader(empty: items.isEmpty),
+          ),
         ],
       ),
     );
-    return BlocListener<RoomCubit, RoomState>(
-      listenWhen: (previous, current) =>
-          previous.items != current.items ||
-          previous.history != current.history,
-      listener: (_, state) {
-        if (state.items != _items) {
-          if (state.history == HistoryStatus.loading) _grewWhileLoading = true;
-          _onItems(state.items);
-        }
-        // Strona mogła dodać mało widocznych wiadomości: góra osi nadal widoczna, a
-        // sprawdzenie po zmianie listy trafiło jeszcze na trwające doczytywanie.
-        if (state.history == HistoryStatus.idle && _grewWhileLoading) {
-          _grewWhileLoading = false;
-          WidgetsBinding.instance.addPostFrameCallback((_) => _checkPosition());
-        }
-      },
+    return MultiBlocListener(
+      listeners: [
+        BlocListener<JumpCubit, JumpState>(
+          listener: (_, jump) => _onJump(jump),
+        ),
+        BlocListener<RoomCubit, RoomState>(
+          listenWhen: (previous, current) =>
+              !_inWindow &&
+              (previous.items != current.items ||
+                  previous.history != current.history),
+          listener: (_, state) {
+            if (state.items != _items) {
+              if (state.history == HistoryStatus.loading) {
+                _grewWhileLoading = true;
+              }
+              _onItems(state.items);
+            }
+            // Strona mogła dodać mało widocznych wiadomości: góra osi nadal widoczna, a
+            // sprawdzenie po zmianie listy trafiło jeszcze na trwające doczytywanie.
+            if (state.history == HistoryStatus.idle && _grewWhileLoading) {
+              _grewWhileLoading = false;
+              WidgetsBinding.instance.addPostFrameCallback(
+                (_) => _checkPosition(),
+              );
+            }
+          },
+        ),
+      ],
       child: TileStates(
         busy: busy,
         editingId: editingId,
         menuId: _menuId,
+        highlightedId: highlighted,
         child: Stack(
           children: [
             // Pasek akcji kafelka (i podpowiedzi) w nakładce osi: przycięty do
             // niej jak w oryginale, nie wchodzi na nagłówek ani pole.
             Positioned.fill(child: Overlay.wrap(child: list)),
-            if (!_atBottom)
+            if (!_atBottom || _inWindow)
               Positioned(
                 left: 0,
                 right: 0,
@@ -444,6 +579,60 @@ class _HistoryHeader extends StatelessWidget {
         vertical: m.spacing(20),
       ),
       child: Center(child: child),
+    );
+  }
+}
+
+/// Góra okna skoku: doczytywanie albo początek rozmowy.
+class _WindowHeader extends StatelessWidget {
+  const _WindowHeader();
+
+  @override
+  Widget build(BuildContext context) {
+    final m = RcMetrics.of(context);
+    final (loading, more) = context.select<JumpCubit, (bool, bool)>(
+      (cubit) => (cubit.state.loadingOlder, cubit.state.hasOlder),
+    );
+    return Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: m.messagePadding.left,
+        vertical: m.spacing(20),
+      ),
+      child: Center(
+        child: loading || more
+            ? SizedBox.square(
+                dimension: m.iconSize,
+                child: loading ? const CircularProgressIndicator() : null,
+              )
+            : Text(
+                context.l10n.roomHistoryStart,
+                textAlign: TextAlign.center,
+                style: RcTypography.of(context).p2
+                    .copyWith(color: RcColors.of(context).fontSecondaryInfo),
+              ),
+      ),
+    );
+  }
+}
+
+/// Dół okna skoku, gdy są nowsze wiadomości: wskaźnik doczytywania.
+class _WindowEdge extends StatelessWidget {
+  const _WindowEdge();
+
+  @override
+  Widget build(BuildContext context) {
+    final m = RcMetrics.of(context);
+    final loading = context.select<JumpCubit, bool>(
+      (cubit) => cubit.state.loadingNewer,
+    );
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: m.spacing(20)),
+      child: Center(
+        child: SizedBox.square(
+          dimension: m.iconSize,
+          child: loading ? const CircularProgressIndicator() : null,
+        ),
+      ),
     );
   }
 }

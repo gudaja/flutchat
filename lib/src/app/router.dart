@@ -66,6 +66,7 @@ Page<void> _roomPage(BuildContext context, GoRouterState state) {
       rid: rid,
       panel: state.pathParameters['panel'],
       panelParam: state.pathParameters['param'],
+      jumpTo: state.uri.queryParameters[Routes.messageParam],
     ),
   );
 }

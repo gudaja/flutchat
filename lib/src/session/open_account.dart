@@ -178,6 +178,7 @@ Future<Account> openAccount(
     data: data,
     threads: data.threads,
     operations: data.operations,
+    roomOperations: data.roomOperations,
     emojiStore: data,
     // Ustawienia są już wczytane z bazy, więc adresy plików znają CDN serwera.
     openMedia: () => AccountMedia(

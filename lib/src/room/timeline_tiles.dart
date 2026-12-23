@@ -21,6 +21,7 @@ class TileStates extends InheritedModel<String> {
     required this.editingId,
     required this.menuId,
     required super.child,
+    this.highlightedId,
     super.key,
   });
 
@@ -28,7 +29,10 @@ class TileStates extends InheritedModel<String> {
   final String? editingId;
   final String? menuId;
 
-  static ({bool busy, bool editing, bool menuOpen}) of(
+  /// Wiadomość wyróżniona po przejściu do niej (z listy, linku albo adresu).
+  final String? highlightedId;
+
+  static ({bool busy, bool editing, bool menuOpen, bool highlighted}) of(
     BuildContext context,
     String id,
   ) {
@@ -37,6 +41,7 @@ class TileStates extends InheritedModel<String> {
       busy: states.busy.contains(id),
       editing: states.editingId == id,
       menuOpen: states.menuId == id,
+      highlighted: states.highlightedId == id,
     );
   }
 
@@ -44,7 +49,8 @@ class TileStates extends InheritedModel<String> {
   bool updateShouldNotify(TileStates old) =>
       !setEquals(old.busy, busy) ||
       old.editingId != editingId ||
-      old.menuId != menuId;
+      old.menuId != menuId ||
+      old.highlightedId != highlightedId;
 
   @override
   bool updateShouldNotifyDependent(TileStates old, Set<String> aspects) =>
@@ -52,7 +58,8 @@ class TileStates extends InheritedModel<String> {
         (id) =>
             old.busy.contains(id) != busy.contains(id) ||
             (old.editingId == id) != (editingId == id) ||
-            (old.menuId == id) != (menuId == id),
+            (old.menuId == id) != (menuId == id) ||
+            (old.highlightedId == id) != (highlightedId == id),
       );
 }
 
@@ -144,7 +151,7 @@ class _MessageEntry extends StatelessWidget {
     context.select<RoomCubit, Object>(
       (cubit) => _toolbarRules(cubit.state.rules),
     );
-    final room = scope.room;
+    final room = scope.target;
     final useRealName = scope.useRealName;
     final name = authorName(message, useRealName: useRealName);
     final username = message.author.username;
@@ -160,7 +167,7 @@ class _MessageEntry extends StatelessWidget {
       account: scope.account,
       useRealName: useRealName,
       actions: scope.partsActions,
-      canReact: room.state.rules.canReact(message),
+      canReact: room.rules.canReact(message),
     );
     final failed = message.delivery == DeliveryStatus.failed;
     final idle = !state.busy;
@@ -197,6 +204,7 @@ class _MessageEntry extends StatelessWidget {
           ? l10n.messageTileStarred
           : null,
       editing: state.editing,
+      highlighted: state.highlighted,
       pending:
           message.delivery == DeliveryStatus.pending ||
           message.delivery == DeliveryStatus.waiting,

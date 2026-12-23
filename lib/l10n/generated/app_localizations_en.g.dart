@@ -851,6 +851,177 @@ class AppLocalizationsEn extends AppLocalizations {
   String get messageMenuOpenFailed => 'Could not open the conversation.';
 
   @override
+  String get messageMenuForward => 'Forward';
+
+  @override
+  String get messageMenuStartDiscussion => 'Start a discussion';
+
+  @override
+  String get threadAlsoSendToChannel => 'Also send to channel';
+
+  @override
+  String get threadUnavailable =>
+      'The message that started this thread was deleted or you have no access to it.';
+
+  @override
+  String get threadLoadFailed => 'Could not load the thread.';
+
+  @override
+  String get threadFollowFailed => 'Could not change following of the thread.';
+
+  @override
+  String get messageListJumpTo => 'Jump to message';
+
+  @override
+  String get messageListNotFound => 'Message not found.';
+
+  @override
+  String get messageListJumpFailed => 'Could not jump to the message.';
+
+  @override
+  String get messageListLoadFailed => 'Could not load the list.';
+
+  @override
+  String get messageListSearch => 'Search';
+
+  @override
+  String get messageListSearchClear => 'Clear search';
+
+  @override
+  String get messageListSearchHint =>
+      'You can also search using a regular expression, e.g. /^text\$/i';
+
+  @override
+  String messageListFilter(String value) {
+    return 'Filter: $value';
+  }
+
+  @override
+  String get messageListEmptyPinned => 'No pinned messages.';
+
+  @override
+  String get messageListEmptyStarred => 'No starred messages.';
+
+  @override
+  String get messageListEmptyMentions => 'No mentions of you.';
+
+  @override
+  String get messageListEmptySearch => 'No results.';
+
+  @override
+  String get messageListEmptyThreads => 'No threads.';
+
+  @override
+  String get messageListEmptyDiscussions => 'No discussions.';
+
+  @override
+  String get messageListEmptyFiles => 'No files.';
+
+  @override
+  String get messageListThreadsAll => 'All';
+
+  @override
+  String get messageListThreadsFollowing => 'Following';
+
+  @override
+  String get messageListThreadsUnread => 'Unread';
+
+  @override
+  String get messageListThreadUnread => 'Unread replies';
+
+  @override
+  String get messageListThreadMention => 'Unread mention';
+
+  @override
+  String get messageListFilesAll => 'All';
+
+  @override
+  String get messageListFilesImages => 'Images';
+
+  @override
+  String get messageListFilesVideos => 'Videos';
+
+  @override
+  String get messageListFilesAudios => 'Audios';
+
+  @override
+  String get messageListFilesTexts => 'Texts';
+
+  @override
+  String get messageListFilesDocuments => 'Files';
+
+  @override
+  String get discussionNew => 'New discussion';
+
+  @override
+  String get discussionCreateTitle => 'Create discussion';
+
+  @override
+  String get discussionParent => 'Parent channel or group';
+
+  @override
+  String discussionParentLink(String name) {
+    return 'Parent room: $name';
+  }
+
+  @override
+  String get discussionName => 'Name';
+
+  @override
+  String get discussionMembers => 'Members';
+
+  @override
+  String get discussionMembersHint => 'Type a name';
+
+  @override
+  String get discussionMessage => 'Message';
+
+  @override
+  String get discussionMessageHint =>
+      'A discussion usually starts with a question, like “How do I upload a picture?”';
+
+  @override
+  String discussionFromMessage(String text) {
+    return 'From message: $text';
+  }
+
+  @override
+  String discussionRemoveMember(String name) {
+    return 'Remove: $name';
+  }
+
+  @override
+  String get discussionCreate => 'Create';
+
+  @override
+  String get discussionCreateFailed => 'Could not create the discussion.';
+
+  @override
+  String get forwardTitle => 'Forward message';
+
+  @override
+  String get forwardTo => 'Person or channel';
+
+  @override
+  String get forwardToHint => 'Type the name of a person or a room';
+
+  @override
+  String forwardRemove(String name) {
+    return 'Remove: $name';
+  }
+
+  @override
+  String get forwardSend => 'Forward';
+
+  @override
+  String get forwardSent => 'Message forwarded.';
+
+  @override
+  String forwardFailed(String names) {
+    return 'Could not forward the message to: $names.';
+  }
+
+  @override
   String get messageBodyCopyCode => 'Copy code';
 
   @override

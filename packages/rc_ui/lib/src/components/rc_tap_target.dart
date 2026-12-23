@@ -119,14 +119,15 @@ class _RcTapTargetState extends State<RcTapTarget> {
     }
   }
 
+  // Wskaźnik puszczony po usunięciu celu (np. wiersz przewiniętej listy) też tu trafia.
   void _setHovered(bool value) {
-    if (_hovered != value && (widget.enabled || !value)) {
+    if (mounted && _hovered != value && (widget.enabled || !value)) {
       setState(() => _hovered = value);
     }
   }
 
   void _setPressed(bool value) {
-    if (_pressed != value && (widget.enabled || !value)) {
+    if (mounted && _pressed != value && (widget.enabled || !value)) {
       setState(() => _pressed = value);
     }
   }

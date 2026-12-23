@@ -2,13 +2,16 @@ import 'dart:async';
 
 import 'package:flutchat/src/app/failures.dart';
 import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/permissions/room_rules.dart';
 import 'package:flutchat/src/room/panels/room_panels.dart';
 import 'package:flutchat/src/room/room_cubit.dart';
+import 'package:flutchat/src/rooms/room_list_cubit.dart';
 import 'package:flutchat/src/rooms/room_list_pane.dart';
 import 'package:flutchat/src/rooms/room_list_top_bar.dart';
 import 'package:flutchat/src/session/account.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_ui/rc_ui.dart';
@@ -104,8 +107,12 @@ class _RoomHeaderBarState extends State<RoomHeaderBar> {
         ? actions.take(_visibleActions).toList()
         : const <RoomPanel>[];
     final hidden = actions.skip(shown.length).toList();
+    final parentRid = entry.room?.parentRoomId;
     return RcRoomHeader(
       title: entry.title(useRealName: useRealName),
+      parent: parentRid == null
+          ? null
+          : _ParentLink(rid: parentRid, useRealName: useRealName),
       leading: [
         RcIconButton(
           icon: favorite ? RcIcons.starFilled : RcIcons.star,
@@ -162,5 +169,29 @@ class _RoomHeaderBarState extends State<RoomHeaderBar> {
       ScaffoldMessenger.maybeOf(context)
           ?.showSnackBar(SnackBar(content: Text(text)));
     }
+  }
+}
+
+/// Pokój nadrzędny dyskusji; nazwa z listy pokoi, a gdy go tam nie ma, sam opis.
+class _ParentLink extends StatelessWidget {
+  const _ParentLink({required this.rid, required this.useRealName});
+
+  final String rid;
+  final bool useRealName;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final name = context.select<RoomListCubit, String?>(
+      (cubit) => cubit.state.rooms
+          .where((room) => room.rid == rid)
+          .firstOrNull
+          ?.title(useRealName: useRealName),
+    );
+    return RcTag(
+      label: name ?? l10n.discussionParent,
+      semanticLabel: name == null ? null : l10n.discussionParentLink(name),
+      onPressed: () => context.go(Routes.room(rid)),
+    );
   }
 }

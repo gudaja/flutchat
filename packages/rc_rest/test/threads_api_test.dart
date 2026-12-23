@@ -369,5 +369,30 @@ void main() {
         't_name': 'dysk',
       });
     });
+
+    test('lista dyskusji pokoju stronami', () async {
+      serve(
+        (_) => FakeResponse.json({
+          'discussions': [
+            {'_id': 'D1', 't': 'p', 'prid': 'R1', 'fname': 'pierwsza'},
+          ],
+          'count': 1,
+          'offset': 5,
+          'total': 6,
+          'success': true,
+        }),
+      );
+      final page = await api.discussions('R1', count: 10, offset: 5);
+      final request = only('rooms.getDiscussions');
+      expect(request.method, 'GET');
+      expect(request.uri.queryParameters, {
+        'roomId': 'R1',
+        'count': '10',
+        'offset': '5',
+      });
+      expect(page.total, 6);
+      expect(page.discussions.single.friendlyName, 'pierwsza');
+      expect(page.discussions.single.parentRoomId, 'R1');
+    });
   });
 }

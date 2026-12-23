@@ -1,5 +1,6 @@
 import 'package:rc_core/src/contracts/repositories.dart';
 import 'package:rc_core/src/models/message.dart';
+import 'package:rc_core/src/models/room.dart';
 
 /// Które wątki pokoju pokazać (`chat.getThreadsList`).
 enum ThreadFilter {
@@ -19,6 +20,9 @@ enum ThreadFilter {
 /// możliwa, dopóki strona jest pełna. Strony z przesunięciem mogą powtórzyć albo pominąć
 /// pozycje, jeśli lista zmieniła się między żądaniami; listy z nich są tylko do przeglądania.
 typedef MessagePage = ({List<Message> messages, int? total});
+
+/// Strona dyskusji pokoju i liczba wszystkich pasujących.
+typedef DiscussionPage = ({List<Room> discussions, int total});
 
 /// Zmiany odpowiedzi w wątku od podanego czasu (`chat.syncThreadMessages`).
 ///

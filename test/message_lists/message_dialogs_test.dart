@@ -1,0 +1,224 @@
+import 'package:flutchat/src/message_lists/discussion_dialog.dart';
+import 'package:flutchat/src/message_lists/forward_dialog.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:rc_core/rc_core.dart';
+import 'package:rc_ui/rc_ui.dart';
+
+import '../room/fakes.dart';
+import '../room/room_page_harness.dart';
+
+const _wide = Size(1000, 700);
+const _permalink = 'https://chat.example.com/channel/r1?msg=m2';
+
+void main() {
+  late RoomPageDeps deps;
+  late GoRouter router;
+
+  setUp(() {
+    deps =
+        RoomPageDeps(
+            rooms: [
+              roomEntry(roles: ['owner']),
+              roomEntry(rid: 'zespol'),
+            ],
+            messages: conversation(4),
+          )
+          ..permissions = {
+            'start-discussion': {'owner'},
+          };
+    when(
+      () => deps.api.spotlight(any()),
+    ).thenAnswer((_) async => (users: const [bob, me], rooms: const <Room>[]));
+  });
+
+  Future<void> pump(
+    WidgetTester tester, {
+    Size size = _wide,
+    double textScale = 1,
+  }) async {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = size;
+    tester.platformDispatcher.textScaleFactorTestValue = textScale;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await deps.start();
+    await tester.pumpWidget(roomApp(deps, router: (value) => router = value));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> menu(WidgetTester tester, String text, String item) async {
+    final gesture = await tester.startGesture(
+      tester.getCenter(
+        find.ancestor(
+          of: find.text(text),
+          matching: find.byType(RcMessageTile),
+        ),
+      ),
+      kind: PointerDeviceKind.mouse,
+      buttons: kSecondaryMouseButton,
+    );
+    await gesture.up();
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text(item).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(item).last);
+    await tester.pumpAndSettle();
+  }
+
+  Finder field(String label) => find.descendant(
+    of: find.widgetWithText(RcTextField, label),
+    matching: find.byType(TextField),
+  );
+
+  Future<void> pickRecipient(
+    WidgetTester tester,
+    String fieldLabel,
+    String query,
+    String choice,
+  ) async {
+    await tester.enterText(field(fieldLabel), query);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel(choice).last);
+    await tester.pumpAndSettle();
+  }
+
+  String? snackbar(WidgetTester tester) => find
+      .descendant(of: find.byType(SnackBar), matching: find.byType(Text))
+      .evaluate()
+      .map((e) => (e.widget as Text).data)
+      .firstOrNull;
+
+  group('przekazanie', () {
+    testWidgets('do pokoju i osoby: cytat z linkiem w każdym', (tester) async {
+      await pump(tester);
+      await menu(tester, 'Wiadomość 2', 'Przekaż');
+      expect(find.byType(ForwardForm), findsOneWidget);
+      final send = find.widgetWithText(RcButton, 'Przekaż');
+      expect(tester.widget<RcButton>(send).onPressed, isNull);
+
+      await pickRecipient(tester, 'Osoba albo pokój', 'zes', 'zespol');
+      await pickRecipient(tester, 'Osoba albo pokój', 'bo', 'bob');
+      // Siebie nie ma w podpowiedziach.
+      await tester.enterText(field('Osoba albo pokój'), 'an');
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('anna'), findsNothing);
+
+      await tester.tap(send);
+      await tester.pumpAndSettle();
+      expect(find.byType(ForwardForm), findsNothing);
+      expect(deps.rooms.directs, [
+        ['bob'],
+      ]);
+      expect(deps.data.messages.calls.where((c) => c.startsWith('send')), [
+        'send zespol [ ]($_permalink)',
+        'send dm-bob [ ]($_permalink)',
+      ]);
+      expect(snackbar(tester), 'Wiadomość przekazana.');
+    });
+
+    testWidgets('błąd: okno zostaje z listą nieudanych', (tester) async {
+      await pump(tester);
+      await menu(tester, 'Wiadomość 2', 'Przekaż');
+      await pickRecipient(tester, 'Osoba albo pokój', 'zes', 'zespol');
+      deps.data.messages.error = const RcNetworkException('brak sieci');
+      await tester.tap(find.widgetWithText(RcButton, 'Przekaż'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ForwardForm), findsOneWidget);
+      expect(
+        find.text('Nie udało się przekazać wiadomości do: zespol.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('usunięcie adresata', (tester) async {
+      await pump(tester);
+      await menu(tester, 'Wiadomość 2', 'Przekaż');
+      await pickRecipient(tester, 'Osoba albo pokój', 'zes', 'zespol');
+      await tester.tap(find.bySemanticsLabel('Usuń: zespol'));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(RcTag, 'zespol'), findsNothing);
+    });
+  });
+
+  group('dyskusja z wiadomości', () {
+    testWidgets('nazwa, członkowie i wiadomość; potem otwiera dyskusję', (
+      tester,
+    ) async {
+      await pump(tester);
+      await menu(tester, 'Wiadomość 2', 'Rozpocznij dyskusję');
+      expect(find.byType(CreateDiscussionForm), findsOneWidget);
+      expect(find.text('Z wiadomości: Wiadomość 2'), findsOneWidget);
+      final create = find.widgetWithText(RcButton, 'Utwórz');
+      expect(tester.widget<RcButton>(create).onPressed, isNull);
+      // Nazwa ma fokus od razu.
+      tester.testTextInput.enterText('Plan');
+      await tester.pump();
+      await pickRecipient(tester, 'Członkowie', 'bo', 'bob');
+      await tester.enterText(field('Wiadomość'), 'Jak to zrobić?');
+      await tester.tap(create);
+      await tester.pumpAndSettle();
+      expect(
+        deps.operations.calls,
+        contains('discussion r1 Plan m2 Jak to zrobić? bob'),
+      );
+      expect(
+        router.routerDelegate.currentConfiguration.uri.path,
+        '/pokoj/dyskusja',
+      );
+    });
+
+    testWidgets('błąd zostawia okno z komunikatem', (tester) async {
+      deps.operations.error = const RcForbiddenException('nie wolno');
+      await pump(tester);
+      await menu(tester, 'Wiadomość 2', 'Rozpocznij dyskusję');
+      tester.testTextInput.enterText('Plan');
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.tap(find.widgetWithText(RcButton, 'Utwórz'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CreateDiscussionForm), findsOneWidget);
+      expect(
+        find.textContaining('Nie udało się utworzyć dyskusji.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('bez uprawnienia nie ma pozycji w menu', (tester) async {
+      deps.permissions = const {};
+      await pump(tester);
+      final gesture = await tester.startGesture(
+        tester.getCenter(
+          find.ancestor(
+            of: find.text('Wiadomość 2'),
+            matching: find.byType(RcMessageTile),
+          ),
+        ),
+        kind: PointerDeviceKind.mouse,
+        buttons: kSecondaryMouseButton,
+      );
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(find.text('Rozpocznij dyskusję'), findsNothing);
+      expect(find.text('Przekaż'), findsOneWidget);
+    });
+
+    for (final (width, scale) in [(320.0, 1.0), (320.0, 2.0), (1000.0, 1.5)]) {
+      testWidgets('szerokość $width, tekst ×$scale: okno bez przepełnień', (
+        tester,
+      ) async {
+        await pump(tester, size: Size(width, 700), textScale: scale);
+        await menu(tester, 'Wiadomość 2', 'Rozpocznij dyskusję');
+        expect(find.byType(CreateDiscussionForm), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
+}

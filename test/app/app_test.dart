@@ -320,7 +320,7 @@ void main() {
     await pumpApp(
       tester,
       size: wide,
-      initialLocation: Routes.roomPanel('r2', 'watek', 'm1'),
+      initialLocation: Routes.roomPanel('r2', 'nieznany'),
     );
     expect(
       find.text('Nie ma tu jeszcze wiadomości. Napisz pierwszą.'),

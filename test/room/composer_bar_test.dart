@@ -9,6 +9,7 @@ import 'package:flutchat/src/room/composer/uploads.dart';
 import 'package:flutchat/src/room/composer_bar.dart';
 import 'package:flutchat/src/room/composer_cubit.dart';
 import 'package:flutchat/src/room/room_cubit.dart';
+import 'package:flutchat/src/thread/thread_cubit.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,6 +19,7 @@ import 'package:rc_ui/rc_ui.dart';
 
 import '../helpers/fakes.dart';
 import '../helpers/media_fakes.dart';
+import '../helpers/thread_fakes.dart';
 import 'composer_harness.dart';
 import 'fakes.dart';
 
@@ -88,9 +90,37 @@ void main() {
     Set<String> permissions = const {},
     bool nested = false,
     (RoomCubit, ComposerCubit)? reuse,
+    String? threadId,
   }) async {
-    final (room, composer) = reuse ?? cubits(rid, permissions);
-    final bar = ComposerBar(account: deps.account, mediaPicker: deps.picker);
+    var (room, composer) = reuse ?? cubits(rid, permissions);
+    ThreadCubit? thread;
+    if (threadId != null) {
+      thread = ThreadCubit(
+        account: account,
+        threads: FakeThreadRepository(),
+        realtime: realtime,
+        session: testSession(),
+        rid: rid,
+        threadId: threadId,
+        clock: FakeClock(),
+      );
+      composer = ComposerCubit(
+        room: thread,
+        account: account,
+        realtime: realtime,
+        drafts: drafts,
+      );
+      final (threadCubit, threadComposer) = (thread, composer);
+      addTearDown(() {
+        unawaited(threadComposer.close());
+        unawaited(threadCubit.close());
+      });
+    }
+    final bar = ComposerBar(
+      account: deps.account,
+      mediaPicker: deps.picker,
+      thread: thread,
+    );
     await tester.pumpWidget(
       MaterialApp(
         theme: buildThemeData(
@@ -754,6 +784,22 @@ void main() {
         deps.api.calls.where((call) => call.startsWith('confirm')),
         hasLength(1),
       );
+    });
+
+    testWidgets('w wątku plik idzie do wątku, szkic osobno od pokoju', (
+      tester,
+    ) async {
+      drafts.write('r1', 'szkic pokoju');
+      deps.picker.picked = [
+        memoryFile('a.txt', const [1, 2]),
+      ];
+      await pump(tester, threadId: 'p1');
+      expect(controller(tester).text, isEmpty);
+      await attach(tester);
+      await tester.tap(inDialog(find.text('Wyślij')));
+      await tester.pumpAndSettle();
+      expect(deps.api.calls, ['upload r1 a.txt', 'confirm r1 F1']);
+      expect(deps.api.messages.single.threadId, 'p1');
     });
 
     testWidgets('zasady serwera: powód w oknie, bez wysyłki', (tester) async {

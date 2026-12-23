@@ -15,6 +15,7 @@ import 'package:rc_ui/rc_ui.dart';
 
 import '../../helpers/fakes.dart';
 import '../../helpers/media_fakes.dart';
+import '../../helpers/room_admin_fakes.dart';
 import '../../helpers/thread_fakes.dart';
 import 'harness.dart';
 
@@ -154,6 +155,7 @@ void main() {
         data: FakeAccountRepository(),
         threads: FakeThreadRepository(),
         operations: FakeMessageOperations(),
+        roomOperations: FakeRoomOperations(),
         emojiStore: FakeEmojiRepository(),
         openMedia: () => AccountMedia(
           session: api.session,

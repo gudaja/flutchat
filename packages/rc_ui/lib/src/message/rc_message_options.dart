@@ -69,6 +69,7 @@ final class RcMessageBodyOptions {
     this.formatTimestamp,
     this.codeHighlighter = rcPlainCodeHighlighter,
     this.onCodeCopied,
+    this.highlight,
   });
 
   final RcMessageBodyLabels labels;
@@ -95,4 +96,8 @@ final class RcMessageBodyOptions {
 
   /// Wywoływane po skopiowaniu bloku kodu do schowka (np. komunikat).
   final ValueChanged<String>? onCodeCopied;
+
+  /// Szukany tekst: jego wystąpienia w zwykłym tekście (bez względu na wielkość liter)
+  /// są wyróżnione jak trafienia wyszukiwania w oryginale.
+  final String? highlight;
 }

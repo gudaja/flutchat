@@ -32,6 +32,21 @@ final _panels = panelsWithContent(
   ),
 );
 
+/// Rejestr bez treści paneli: wtedy panele są niewidoczne.
+final _withoutContent = [
+  for (final panel in roomPanels)
+    RoomPanel(
+      id: panel.id,
+      icon: panel.icon,
+      label: panel.label,
+      order: panel.order,
+      section: panel.section,
+      visible: panel.visible,
+      badge: panel.badge,
+      builder: null,
+    ),
+];
+
 RoomEntry _direct({List<String> uids = const [meId, 'uBob456']}) =>
     roomEntry(rid: 'd1', type: RoomType.direct, uids: uids);
 
@@ -54,10 +69,9 @@ void main() {
   group('rejestr', () {
     test('panel bez treści jest niewidoczny', () {
       final rules = _rules(roomEntry());
-      expect(roomPanels.every((panel) => panel.builder == null), isTrue);
-      expect(_header(rules, roomPanels), isEmpty);
-      for (final panel in roomPanels) {
-        expect(availableRoomPanel(roomPanels, panel.id, rules), isNull);
+      expect(_header(rules, _withoutContent), isEmpty);
+      for (final panel in _withoutContent) {
+        expect(availableRoomPanel(_withoutContent, panel.id, rules), isNull);
       }
     });
 
@@ -299,7 +313,7 @@ void main() {
     });
 
     testWidgets('bez treści paneli nagłówek nie ma akcji', (tester) async {
-      await pump(tester, panels: roomPanels, location: '/pokoj/r1/watki');
+      await pump(tester, panels: _withoutContent, location: '/pokoj/r1/watki');
       expect(action('Opcje'), findsNothing);
       expect(action('Wątki'), findsNothing);
       expect(bar, findsNothing);

@@ -138,6 +138,20 @@ void main() {
   });
 
   group('stany', () {
+    testWidgets('puszczenie po usunięciu (przewinięta lista) bez błędu', (
+      tester,
+    ) async {
+      await tester.pumpWidget(rcApp(RcThemes.light(), target(onTap: () {})));
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byType(RcTapTarget)),
+      );
+      await tester.pump();
+      await tester.pumpWidget(rcApp(RcThemes.light(), const SizedBox()));
+      await gesture.up();
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('mysz: hover, potem wciśnięcie; puszczenie kasuje', (
       tester,
     ) async {

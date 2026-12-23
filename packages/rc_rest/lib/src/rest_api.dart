@@ -802,6 +802,25 @@ class DioRestApi implements RcRestApi, RcCommandsApi, RcUiKitApi, RcE2eApi {
     );
   }
 
+  @override
+  Future<DiscussionPage> discussions(
+    String rid, {
+    int count = 25,
+    int offset = 0,
+  }) async {
+    final json = await _get('rooms.getDiscussions', {
+      'roomId': rid,
+      ..._page(count, offset),
+    });
+    return _parse('rooms.getDiscussions', () {
+      final rooms = _list(json['discussions']).map(Room.fromJson).toList();
+      return (
+        discussions: rooms,
+        total: (json['total'] as num?)?.toInt() ?? offset + rooms.length,
+      );
+    });
+  }
+
   // --- Pokoje, członkowie i preferencje (zadanie f4-pokoje) -------------------------------
 
   /// Przedrostek endpointów zależnych od typu pokoju.

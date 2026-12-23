@@ -1451,6 +1451,318 @@ abstract class AppLocalizations {
   /// **'Nie udało się otworzyć rozmowy.'**
   String get messageMenuOpenFailed;
 
+  /// No description provided for @messageMenuForward.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przekaż'**
+  String get messageMenuForward;
+
+  /// No description provided for @messageMenuStartDiscussion.
+  ///
+  /// In pl, this message translates to:
+  /// **'Rozpocznij dyskusję'**
+  String get messageMenuStartDiscussion;
+
+  /// No description provided for @threadAlsoSendToChannel.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wyślij też na kanał'**
+  String get threadAlsoSendToChannel;
+
+  /// No description provided for @threadUnavailable.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wiadomość, od której zaczął się wątek, została usunięta albo nie masz do niej dostępu.'**
+  String get threadUnavailable;
+
+  /// No description provided for @threadLoadFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się wczytać wątku.'**
+  String get threadLoadFailed;
+
+  /// No description provided for @threadFollowFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się zmienić obserwowania wątku.'**
+  String get threadFollowFailed;
+
+  /// No description provided for @messageListJumpTo.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przejdź do wiadomości'**
+  String get messageListJumpTo;
+
+  /// No description provided for @messageListNotFound.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie znaleziono wiadomości.'**
+  String get messageListNotFound;
+
+  /// No description provided for @messageListJumpFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się przejść do wiadomości.'**
+  String get messageListJumpFailed;
+
+  /// No description provided for @messageListLoadFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się wczytać listy.'**
+  String get messageListLoadFailed;
+
+  /// No description provided for @messageListSearch.
+  ///
+  /// In pl, this message translates to:
+  /// **'Szukaj'**
+  String get messageListSearch;
+
+  /// No description provided for @messageListSearchClear.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wyczyść wyszukiwanie'**
+  String get messageListSearchClear;
+
+  /// No description provided for @messageListSearchHint.
+  ///
+  /// In pl, this message translates to:
+  /// **'Możesz też szukać wyrażeniem regularnym, np. /^tekst\$/i'**
+  String get messageListSearchHint;
+
+  /// No description provided for @messageListFilter.
+  ///
+  /// In pl, this message translates to:
+  /// **'Filtr: {value}'**
+  String messageListFilter(String value);
+
+  /// No description provided for @messageListEmptyPinned.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie ma przypiętych wiadomości.'**
+  String get messageListEmptyPinned;
+
+  /// No description provided for @messageListEmptyStarred.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie ma wiadomości z gwiazdką.'**
+  String get messageListEmptyStarred;
+
+  /// No description provided for @messageListEmptyMentions.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie ma wzmianek o tobie.'**
+  String get messageListEmptyMentions;
+
+  /// No description provided for @messageListEmptySearch.
+  ///
+  /// In pl, this message translates to:
+  /// **'Brak wyników.'**
+  String get messageListEmptySearch;
+
+  /// No description provided for @messageListEmptyThreads.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie ma wątków.'**
+  String get messageListEmptyThreads;
+
+  /// No description provided for @messageListEmptyDiscussions.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie ma dyskusji.'**
+  String get messageListEmptyDiscussions;
+
+  /// No description provided for @messageListEmptyFiles.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie ma plików.'**
+  String get messageListEmptyFiles;
+
+  /// No description provided for @messageListThreadsAll.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wszystkie'**
+  String get messageListThreadsAll;
+
+  /// No description provided for @messageListThreadsFollowing.
+  ///
+  /// In pl, this message translates to:
+  /// **'Obserwowane'**
+  String get messageListThreadsFollowing;
+
+  /// No description provided for @messageListThreadsUnread.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nieprzeczytane'**
+  String get messageListThreadsUnread;
+
+  /// No description provided for @messageListThreadUnread.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nieprzeczytane odpowiedzi'**
+  String get messageListThreadUnread;
+
+  /// No description provided for @messageListThreadMention.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nieprzeczytana wzmianka'**
+  String get messageListThreadMention;
+
+  /// No description provided for @messageListFilesAll.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wszystkie'**
+  String get messageListFilesAll;
+
+  /// No description provided for @messageListFilesImages.
+  ///
+  /// In pl, this message translates to:
+  /// **'Obrazy'**
+  String get messageListFilesImages;
+
+  /// No description provided for @messageListFilesVideos.
+  ///
+  /// In pl, this message translates to:
+  /// **'Filmy'**
+  String get messageListFilesVideos;
+
+  /// No description provided for @messageListFilesAudios.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nagrania'**
+  String get messageListFilesAudios;
+
+  /// No description provided for @messageListFilesTexts.
+  ///
+  /// In pl, this message translates to:
+  /// **'Teksty'**
+  String get messageListFilesTexts;
+
+  /// No description provided for @messageListFilesDocuments.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dokumenty'**
+  String get messageListFilesDocuments;
+
+  /// No description provided for @discussionNew.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nowa dyskusja'**
+  String get discussionNew;
+
+  /// No description provided for @discussionCreateTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Utwórz dyskusję'**
+  String get discussionCreateTitle;
+
+  /// No description provided for @discussionParent.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pokój nadrzędny'**
+  String get discussionParent;
+
+  /// No description provided for @discussionParentLink.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pokój nadrzędny: {name}'**
+  String discussionParentLink(String name);
+
+  /// No description provided for @discussionName.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nazwa'**
+  String get discussionName;
+
+  /// No description provided for @discussionMembers.
+  ///
+  /// In pl, this message translates to:
+  /// **'Członkowie'**
+  String get discussionMembers;
+
+  /// No description provided for @discussionMembersHint.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wpisz nazwę osoby'**
+  String get discussionMembersHint;
+
+  /// No description provided for @discussionMessage.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wiadomość'**
+  String get discussionMessage;
+
+  /// No description provided for @discussionMessageHint.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dyskusja zwykle zaczyna się od pytania, np. „Jak dodać zdjęcie?”'**
+  String get discussionMessageHint;
+
+  /// No description provided for @discussionFromMessage.
+  ///
+  /// In pl, this message translates to:
+  /// **'Z wiadomości: {text}'**
+  String discussionFromMessage(String text);
+
+  /// No description provided for @discussionRemoveMember.
+  ///
+  /// In pl, this message translates to:
+  /// **'Usuń: {name}'**
+  String discussionRemoveMember(String name);
+
+  /// No description provided for @discussionCreate.
+  ///
+  /// In pl, this message translates to:
+  /// **'Utwórz'**
+  String get discussionCreate;
+
+  /// No description provided for @discussionCreateFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się utworzyć dyskusji.'**
+  String get discussionCreateFailed;
+
+  /// No description provided for @forwardTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przekaż wiadomość'**
+  String get forwardTitle;
+
+  /// No description provided for @forwardTo.
+  ///
+  /// In pl, this message translates to:
+  /// **'Osoba albo pokój'**
+  String get forwardTo;
+
+  /// No description provided for @forwardToHint.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wpisz nazwę osoby albo pokoju'**
+  String get forwardToHint;
+
+  /// No description provided for @forwardRemove.
+  ///
+  /// In pl, this message translates to:
+  /// **'Usuń: {name}'**
+  String forwardRemove(String name);
+
+  /// No description provided for @forwardSend.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przekaż'**
+  String get forwardSend;
+
+  /// No description provided for @forwardSent.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wiadomość przekazana.'**
+  String get forwardSent;
+
+  /// No description provided for @forwardFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się przekazać wiadomości do: {names}.'**
+  String forwardFailed(String names);
+
   /// No description provided for @messageBodyCopyCode.
   ///
   /// In pl, this message translates to:
