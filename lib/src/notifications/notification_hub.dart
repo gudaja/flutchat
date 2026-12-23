@@ -22,12 +22,20 @@ class NotificationHub {
     NotificationTexts? texts,
     this.onActivate,
     void Function(String message)? log,
+    DateTime Function()? clock,
+    this._retryAfter = const Duration(seconds: 30),
   }) : _texts = texts ?? NotificationTexts.polish,
-       _log = log ?? debugPrint;
+       _log = log ?? debugPrint,
+       _clock = clock ?? DateTime.now;
 
   final NotificationPlatform _platform;
   final NotificationTexts _texts;
   final void Function(String message) _log;
+  final DateTime Function() _clock;
+
+  /// Po nieudanym pokazaniu tyle czekamy z następną próbą (do tego czasu banery).
+  final Duration _retryAfter;
+  DateTime? _retryAt;
 
   /// Kliknięto powiadomienie: aplikacja powinna pokazać okno (zasobnik, tło).
   final void Function()? onActivate;
@@ -48,7 +56,9 @@ class NotificationHub {
 
   /// Czy można teraz pokazać powiadomienie systemowe.
   bool get systemAvailable =>
-      _available && permission.value == NotificationPermission.granted;
+      _available &&
+      permission.value == NotificationPermission.granted &&
+      (_retryAt == null || !_clock().isBefore(_retryAt!));
 
   /// Uruchamia platformę, odczytuje zgodę i kliknięcie, które uruchomiło aplikację.
   /// Kolejne wywołania czekają na pierwsze. Nie rzuca.
@@ -135,12 +145,13 @@ class NotificationHub {
     if (!systemAvailable) return false;
     try {
       await _platform.show(notification);
+      _retryAt = null;
       return true;
     } on Object catch (error) {
-      // Np. demon powiadomień zniknął w trakcie pracy; dalej tylko banery.
+      // Np. demon powiadomień zniknął w trakcie pracy (restart, zmiana sesji): przez chwilę
+      // banery, potem kolejna próba, bo demon zwykle wraca.
       _log('Powiadomienia: nie udało się pokazać (${error.runtimeType})');
-      _available = false;
-      permission.value = NotificationPermission.unavailable;
+      _retryAt = _clock().add(_retryAfter);
       return false;
     }
   }

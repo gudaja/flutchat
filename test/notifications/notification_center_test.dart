@@ -59,10 +59,11 @@ final class _Harness {
     NotificationOptions options = const NotificationOptions(),
     this._messages = const {},
     String? ownUsername = 'ja',
+    DateTime Function()? clock,
   }) : platform = platform ?? FakeNotificationPlatform(),
        options = ValueNotifier(options),
        activityValue = ValueNotifier(activity) {
-    hub = NotificationHub(this.platform, log: logs.add);
+    hub = NotificationHub(this.platform, log: logs.add, clock: clock);
     center = NotificationCenter(
       hub: hub,
       accountKey: _account,
@@ -251,17 +252,33 @@ void main() {
       },
     );
 
-    test('usługa znika w trakcie pracy: baner i dalej bez prób', () async {
-      final platform = FakeNotificationPlatform()..failNextShow = true;
-      final h = _Harness(platform: platform);
-      await h.init();
-      await h.send(_event('r1'));
-      await h.send(_event('r1', id: 'm2'));
-      expect(h.banners, hasLength(2));
-      expect(platform.shown, isEmpty);
-      expect(h.hub.systemAvailable, isFalse);
-      await h.close();
-    });
+    test(
+      'usługa znika w trakcie pracy: banery, a po przerwie znowu systemowe',
+      () async {
+        var now = DateTime.utc(2026, 1, 1, 12);
+        final platform = FakeNotificationPlatform()..failNextShow = true;
+        final h = _Harness(platform: platform, clock: () => now);
+        await h.init();
+        await h.send(_event('r1'));
+        await h.send(_event('r1', id: 'm2'));
+        expect(h.banners, hasLength(2));
+        expect(platform.shown, isEmpty);
+        expect(
+          h.hub.systemAvailable,
+          isFalse,
+          reason: 'bez prób przy każdej wiadomości',
+        );
+
+        // Demon wrócił (np. restart sesji powiadomień).
+        now = now.add(const Duration(minutes: 1));
+        expect(h.hub.systemAvailable, isTrue);
+        await h.send(_event('r2', id: 'm3'));
+        expect(platform.shown, hasLength(1));
+        expect(h.banners, hasLength(2));
+        expect(h.hub.permission.value, NotificationPermission.granted);
+        await h.close();
+      },
+    );
 
     test('brak zgody: baner', () async {
       final h = _Harness(
