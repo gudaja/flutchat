@@ -263,8 +263,9 @@ final class RoomRules {
   /// Zgłoszenie: cudza wiadomość.
   bool canReport(Message message) => _isRegular(message) && !_isOwn(message);
 
-  /// Odpowiedź w wątku: `Threads_enabled`, można pisać, a wiadomość nie jest odpowiedzią
-  /// (serwer i tak przypina odpowiedź na odpowiedź do pierwotnego wątku).
+  /// Odpowiedź w wątku: `Threads_enabled` i można pisać. Dla odpowiedzi (np. pokazanej na
+  /// kanale) też: ekran otwiera wtedy wątek `message.threadId ?? message.id` (serwer i tak
+  /// przypina odpowiedź na odpowiedź do pierwotnego wątku).
   bool canReplyInThread(Message message) =>
       _isRegular(message) && canPost && settings.threadsEnabled;
 
