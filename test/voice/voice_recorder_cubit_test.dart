@@ -68,6 +68,32 @@ void main() {
     expect(c.state.step, VoiceStep.idle);
   });
 
+  test('jedno nagranie naraz: start w drugim polu kończy pierwsze', () async {
+    final room = cubit();
+    final threadEngine = FakeVoiceEngine();
+    final thread = VoiceRecorderCubit(
+      threadEngine,
+      clock: () => now,
+      ticks: (_) => ticks.stream,
+    );
+    addTearDown(thread.close);
+    await room.start();
+    await advance(const Duration(seconds: 2));
+    await thread.start();
+    expect(thread.state.step, VoiceStep.recording);
+    // Pierwsze nagranie skończone, wynik czeka w swoim polu.
+    expect(room.state.step, VoiceStep.recorded);
+    expect(engine.recording, isFalse);
+    expect(threadEngine.recording, isTrue);
+    await advance(const Duration(seconds: 2));
+    await thread.stop();
+    // Po zakończeniu można nagrywać znowu w pierwszym.
+    room.discard();
+    await room.start();
+    expect(room.state.step, VoiceStep.recording);
+    expect(thread.state.step, VoiceStep.recorded);
+  });
+
   test('odmowa zgody i odmowa trwała', () async {
     engine.permission = MicPermission.denied;
     final c = cubit();

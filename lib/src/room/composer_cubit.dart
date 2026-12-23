@@ -220,7 +220,11 @@ class ComposerCubit extends Cubit<ComposerState> {
 
   void _onBlock(WriteBlock? block) {
     if (block == state.block) return;
-    if (block != null) _setTyping(false);
+    if (block != null) {
+      _setTyping(false);
+      // Edycja nie czeka na powrót prawa pisania: po nim pole jest zwykłym polem.
+      if (state.isEditing && !state.saving) _finishEditing();
+    }
     emit(state.copyWith(block: () => block));
   }
 

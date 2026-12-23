@@ -189,12 +189,21 @@ class VoiceRecorderCubit extends Cubit<VoiceRecorderState> {
   /// Trwający start nagrywarki (z ewentualnym sprzątaniem po przerwaniu).
   Future<void>? _engineStarting;
 
-  /// Zgoda na mikrofon i początek nagrywania.
+  /// Nagrywarka, która nagrywa albo właśnie zaczyna; nagranie jest jedno naraz (pole pokoju
+  /// i pole wątku mają osobne).
+  static VoiceRecorderCubit? _active;
+
+  /// Zgoda na mikrofon i początek nagrywania. Nagrywanie w innym polu kończy się wtedy, a jego
+  /// wynik zostaje tam do wysłania.
   Future<void> start() async {
     if (state.step != VoiceStep.idle && state.step != VoiceStep.recorded) {
       return;
     }
     final take = ++_take;
+    final other = _active;
+    _active = this;
+    if (other != null && other != this && !other.isClosed) await other.stop();
+    if (!_current(take)) return;
     emit(const VoiceRecorderState(step: VoiceStep.requestingPermission));
     final MicPermission permission;
     try {
@@ -289,6 +298,7 @@ class VoiceRecorderCubit extends Cubit<VoiceRecorderState> {
   /// Przerwanie: nic nie zostaje, plik usunięty.
   Future<void> cancel() async {
     ++_take;
+    _release();
     final wasActive =
         state.step == VoiceStep.recording ||
         state.step == VoiceStep.requestingPermission ||
@@ -361,6 +371,7 @@ class VoiceRecorderCubit extends Cubit<VoiceRecorderState> {
 
   Future<void> _finish(VoiceProblem? reason) async {
     if (state.step != VoiceStep.recording) return;
+    _release();
     final take = _take;
     final duration = _elapsed;
     final format = _format;
@@ -420,8 +431,13 @@ class VoiceRecorderCubit extends Cubit<VoiceRecorderState> {
     _interruptSubscription = null;
   }
 
+  void _release() {
+    if (identical(_active, this)) _active = null;
+  }
+
   @override
   Future<void> close() async {
+    _release();
     if (state.step == VoiceStep.recording ||
         state.step == VoiceStep.requestingPermission ||
         state.step == VoiceStep.finishing) {

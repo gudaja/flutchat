@@ -331,6 +331,26 @@ void main() {
       expect(await composer.submit(), ComposerResult.blocked);
     });
 
+    test(
+      'wyciszenie kończy edycję; po powrocie prawa pole jest zwykłe',
+      () async {
+        final (_, composer) = await create();
+        composer.setText('nowa wiadomość');
+        expect(composer.startEditing(own), isTrue);
+        account.rooms.emit([
+          roomEntry(muted: ['anna']),
+        ]);
+        await settle();
+        expect(composer.state.block, isNotNull);
+        expect(composer.state.isEditing, isFalse);
+        account.rooms.emit([roomEntry()]);
+        await settle();
+        expect(composer.state.block, isNull);
+        expect(composer.state.isEditing, isFalse);
+        expect(composer.state.text, 'nowa wiadomość');
+      },
+    );
+
     test('zmiana w trakcie pisania kończy „pisze…”', () async {
       final (_, composer) = await create();
       composer.setText('pisze');
