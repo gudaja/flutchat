@@ -758,6 +758,189 @@ class DioRestApi implements RcRestApi {
       () => Room.fromJson(json['discussion']! as Json),
     );
   }
+
+  // --- Pokoje, członkowie i preferencje (zadanie f4-pokoje) -------------------------------
+
+  /// Przedrostek endpointów zależnych od typu pokoju.
+  static String _typePrefix(RoomType type, String operation) => switch (type) {
+    RoomType.channel => 'channels',
+    RoomType.privateGroup => 'groups',
+    RoomType.direct => 'im',
+    _ => throw ArgumentError.value(
+      type,
+      'type',
+      '$operation: nieobsługiwany typ',
+    ),
+  };
+
+  /// Tylko kanał albo grupa: rozmowa bezpośrednia nie ma ról ani zaproszeń.
+  static String _groupPrefix(RoomType type, String operation) =>
+      type == RoomType.direct
+      ? throw ArgumentError.value(
+          type,
+          'type',
+          '$operation: rozmowa bezpośrednia',
+        )
+      : _typePrefix(type, operation);
+
+  @override
+  Future<void> openRoom(String rid) => _post('rooms.open', {'roomId': rid});
+
+  @override
+  Future<void> leaveRoom(String rid) => _post('rooms.leave', {'roomId': rid});
+
+  @override
+  Future<void> joinRoom(String rid, {String? joinCode}) => _post('rooms.join', {
+    'roomId': rid,
+    if (joinCode != null && joinCode.isNotEmpty) 'joinCode': joinCode,
+  });
+
+  /// Temat, broadcast i szyfrowanie idą w `extraData` (serwer: `createRoom`).
+  @override
+  Future<Room> createRoom(CreateRoomRequest request) async {
+    final endpoint = request.private ? 'groups.create' : 'channels.create';
+    final topic = request.topic?.trim();
+    final json = await _post(endpoint, {
+      'name': request.name,
+      if (request.members.isNotEmpty) 'members': request.members,
+      'readOnly': request.readOnly || request.broadcast,
+      'extraData': {
+        if (request.broadcast) 'broadcast': true,
+        if (request.encrypted) 'encrypted': true,
+        if (topic != null && topic.isNotEmpty) 'topic': topic,
+      },
+    });
+    return _parse(
+      endpoint,
+      () => Room.fromJson(json[request.private ? 'group' : 'channel']! as Json),
+    );
+  }
+
+  @override
+  Future<bool> roomNameExists(String name) async {
+    final json = await _get('rooms.nameExists', {'roomName': name});
+    return _parse('rooms.nameExists', () => json['exists']! as bool);
+  }
+
+  @override
+  Future<Subscription?> subscription(String rid) async {
+    final json = await _get('subscriptions.getOne', {'roomId': rid});
+    return _parse(
+      'subscriptions.getOne',
+      () => switch (json['subscription']) {
+        final Json sub => Subscription.fromJson(sub),
+        _ => null,
+      },
+    );
+  }
+
+  @override
+  Future<void> saveRoomSettings(String rid, RoomSettingsChange change) async {
+    if (change.isEmpty) return;
+    await _post('rooms.saveRoomSettings', {'rid': rid, ...change.toJson()});
+  }
+
+  /// `count` przycięty do 1…100 jak na serwerze. `rooms.membersOrderedByRole` odrzuca
+  /// rozmowy bezpośrednie (`error-room-type-not-supported`), stąd `im.members`.
+  @override
+  Future<MemberPage> roomMembers(
+    String rid,
+    RoomType type, {
+    String filter = '',
+    List<String> statuses = const [],
+    int offset = 0,
+    int count = 50,
+  }) async {
+    final endpoint = type == RoomType.direct
+        ? 'im.members'
+        : 'rooms.membersOrderedByRole';
+    final query = [
+      'roomId=${Uri.encodeQueryComponent(rid)}',
+      for (final MapEntry(:key, :value) in _page(count, offset).entries)
+        '$key=$value',
+      if (filter.trim().isNotEmpty)
+        'filter=${Uri.encodeQueryComponent(filter.trim())}',
+      for (final status in statuses)
+        'status%5B%5D=${Uri.encodeQueryComponent(status)}',
+    ].join('&');
+    // `status[]` powtarza klucz, czego mapa parametrów nie wyrazi.
+    final uri = apiUri(session.baseUrl, endpoint).replace(query: query);
+    final json = await _call('GET', uri);
+    return _parse(endpoint, () {
+      final members = _list(json['members']).map(RoomMember.fromJson).toList();
+      return (
+        members: members,
+        total: (json['total'] as num?)?.toInt() ?? offset + members.length,
+      );
+    });
+  }
+
+  @override
+  Future<void> setRoomRole(
+    String rid,
+    RoomType type,
+    String userId,
+    RoomRole role, {
+    required bool granted,
+  }) {
+    final prefix = _groupPrefix(type, 'setRoomRole');
+    final name = switch (role) {
+      RoomRole.owner => 'Owner',
+      RoomRole.moderator => 'Moderator',
+      RoomRole.leader => 'Leader',
+    };
+    return _post('$prefix.${granted ? 'add' : 'remove'}$name', {
+      'roomId': rid,
+      'userId': userId,
+    });
+  }
+
+  @override
+  Future<void> inviteToRoom(String rid, RoomType type, String userId) => _post(
+    '${_groupPrefix(type, 'inviteToRoom')}.invite',
+    {'roomId': rid, 'userId': userId},
+  );
+
+  @override
+  Future<void> kickFromRoom(String rid, RoomType type, String userId) => _post(
+    '${_groupPrefix(type, 'kickFromRoom')}.kick',
+    {'roomId': rid, 'userId': userId},
+  );
+
+  @override
+  Future<FilePage> roomFiles(
+    String rid,
+    RoomType type, {
+    String? typeGroup,
+    String? name,
+    int offset = 0,
+    int count = 50,
+  }) async {
+    final endpoint = '${_typePrefix(type, 'roomFiles')}.files';
+    final json = await _get(endpoint, {
+      'roomId': rid,
+      ..._page(count, offset),
+      'sort': '{"uploadedAt":-1}',
+      'typeGroup': ?typeGroup,
+      if (name != null && name.trim().isNotEmpty) 'name': name.trim(),
+    });
+    return _parse(endpoint, () {
+      final files = _list(json['files']).map(RoomFile.fromJson).toList();
+      return (
+        files: files,
+        total: (json['total'] as num?)?.toInt() ?? offset + files.length,
+      );
+    });
+  }
+
+  @override
+  Future<void> saveRoomNotifications(
+    String rid,
+    RoomNotificationSettings settings,
+  ) => _post('rooms.saveNotification', {
+    'roomId': rid,
+    'notifications': settings.toJson(),
+  });
 }
 
 /// Lista obiektów JSON; brak pola to pusta lista.

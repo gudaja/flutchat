@@ -542,6 +542,105 @@ class CountingRest implements RcRestApi {
       users: users,
     ),
   );
+
+  // --- Pokoje, członkowie i preferencje (zadanie f4-pokoje) ---
+
+  @override
+  Future<void> openRoom(String rid) =>
+      _count('openRoom', () => _inner.openRoom(rid));
+
+  @override
+  Future<void> leaveRoom(String rid) =>
+      _count('leaveRoom', () => _inner.leaveRoom(rid));
+
+  @override
+  Future<void> joinRoom(String rid, {String? joinCode}) =>
+      _count('joinRoom', () => _inner.joinRoom(rid, joinCode: joinCode));
+
+  @override
+  Future<Room> createRoom(CreateRoomRequest request) =>
+      _count('createRoom', () => _inner.createRoom(request));
+
+  @override
+  Future<bool> roomNameExists(String name) =>
+      _count('roomNameExists', () => _inner.roomNameExists(name));
+
+  @override
+  Future<Subscription?> subscription(String rid) =>
+      _count('subscription', () => _inner.subscription(rid));
+
+  @override
+  Future<void> saveRoomSettings(String rid, RoomSettingsChange change) =>
+      _count('saveRoomSettings', () => _inner.saveRoomSettings(rid, change));
+
+  @override
+  Future<MemberPage> roomMembers(
+    String rid,
+    RoomType type, {
+    String filter = '',
+    List<String> statuses = const [],
+    int offset = 0,
+    int count = 50,
+  }) => _count(
+    'roomMembers',
+    () => _inner.roomMembers(
+      rid,
+      type,
+      filter: filter,
+      statuses: statuses,
+      offset: offset,
+      count: count,
+    ),
+  );
+
+  @override
+  Future<void> setRoomRole(
+    String rid,
+    RoomType type,
+    String userId,
+    RoomRole role, {
+    required bool granted,
+  }) => _count(
+    'setRoomRole',
+    () => _inner.setRoomRole(rid, type, userId, role, granted: granted),
+  );
+
+  @override
+  Future<void> inviteToRoom(String rid, RoomType type, String userId) =>
+      _count('inviteToRoom', () => _inner.inviteToRoom(rid, type, userId));
+
+  @override
+  Future<void> kickFromRoom(String rid, RoomType type, String userId) =>
+      _count('kickFromRoom', () => _inner.kickFromRoom(rid, type, userId));
+
+  @override
+  Future<FilePage> roomFiles(
+    String rid,
+    RoomType type, {
+    String? typeGroup,
+    String? name,
+    int offset = 0,
+    int count = 50,
+  }) => _count(
+    'roomFiles',
+    () => _inner.roomFiles(
+      rid,
+      type,
+      typeGroup: typeGroup,
+      name: name,
+      offset: offset,
+      count: count,
+    ),
+  );
+
+  @override
+  Future<void> saveRoomNotifications(
+    String rid,
+    RoomNotificationSettings settings,
+  ) => _count(
+    'saveRoomNotifications',
+    () => _inner.saveRoomNotifications(rid, settings),
+  );
 }
 
 // --- Porównanie z REST -----------------------------------------------------------

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_data/src/db/database.dart';
 import 'package:rc_data/src/local_store.dart';
+import 'package:rc_data/src/room_operations.dart';
 import 'package:rc_data/src/sync_engine.dart';
 
 /// Zamienia błędy spoza [RcException] (np. bazy) na [RcApiException]: metody repozytoriów
@@ -35,35 +36,42 @@ bool _listEquals<T>(List<T> a, List<T> b) {
   return true;
 }
 
+/// Lista pokoi z bazy. Ulubiony, ukrycie i przeczytanie widać od razu (nakładka
+/// [SubscriptionOverlay]); po błędzie serwera lista wraca do stanu z bazy.
 class SyncedRoomRepository implements RoomRepository {
-  SyncedRoomRepository(this._store, this._engine, this._rest);
+  SyncedRoomRepository(this._store, this._engine, this._rest, this._overlay);
 
   final LocalStore _store;
   final SyncEngine _engine;
   final RcRestApi _rest;
+  final SubscriptionOverlay _overlay;
+
+  /// Ukryte pokoje też, bo nakładka może je właśnie otwierać; filtr po nałożeniu zmian.
+  @override
+  Stream<List<RoomEntry>> watchRooms() =>
+      overlaidEntries(_store.watchRoomEntries(includeHidden: true), _overlay)
+          .map(
+            (entries) =>
+                entries.where((entry) => entry.subscription.open).toList()
+                  ..sort((a, b) {
+                    final byActivity = b.activityAt.compareTo(a.activityAt);
+                    return byActivity != 0
+                        ? byActivity
+                        : a.rid.compareTo(b.rid);
+                  }),
+          )
+          .distinct(_listEquals);
 
   @override
-  Stream<List<RoomEntry>> watchRooms() => _store
-      .watchRoomEntries()
-      .map(
-        (entries) => entries
-          ..sort((a, b) {
-            final byActivity = b.activityAt.compareTo(a.activityAt);
-            return byActivity != 0 ? byActivity : a.rid.compareTo(b.rid);
-          }),
-      )
-      .distinct(_listEquals);
+  Stream<RoomEntry?> watchRoom(String rid) => overlaidEntries(
+    _store.watchRoomEntries(rid: rid),
+    _overlay,
+  ).map((entries) => entries.firstOrNull).distinct();
 
+  /// Jak serwer (`subscriptions.read` bez wątków): bez alertu, licznika i wzmianek.
   @override
-  Stream<RoomEntry?> watchRoom(String rid) => _store
-      .watchRoomEntries(rid: rid)
-      .map((entries) => entries.firstOrNull)
-      .distinct();
-
-  @override
-  Future<void> markRead(String rid) => guard(() async {
-    await _rest.markRead(rid);
-    await _store.patchSubscription(
+  Future<void> markRead(String rid) => guard(
+    () => _overlay.run(
       rid,
       (s) => s.copyWith(
         alert: false,
@@ -71,30 +79,39 @@ class SyncedRoomRepository implements RoomRepository {
         userMentions: 0,
         groupMentions: 0,
       ),
-    );
-  });
+      () => _rest.markRead(rid),
+    ),
+  );
 
   @override
-  Future<void> markUnread(String rid) => guard(() async {
-    await _rest.markUnread(rid);
-    await _store.patchSubscription(rid, (s) => s.copyWith(alert: true));
-  });
+  Future<void> markUnread(String rid) => guard(
+    () => _overlay.run(
+      rid,
+      (s) => s.copyWith(alert: true),
+      () => _rest.markUnread(rid),
+    ),
+  );
 
   @override
-  Future<void> setFavorite(String rid, {required bool favorite}) =>
-      guard(() async {
-        await _rest.setFavorite(rid, favorite: favorite);
-        await _store.patchSubscription(
-          rid,
-          (s) => s.copyWith(favorite: favorite),
-        );
-      });
+  Future<void> setFavorite(String rid, {required bool favorite}) => guard(
+    () => _overlay.run(
+      rid,
+      (s) => s.copyWith(favorite: favorite),
+      () => _rest.setFavorite(rid, favorite: favorite),
+    ),
+  );
 
+  /// Pokój już ukryty na serwerze (np. z innego urządzenia) to nie błąd.
   @override
-  Future<void> hide(String rid) => guard(() async {
-    await _rest.hideRoom(rid);
-    await _store.patchSubscription(rid, (s) => s.copyWith(open: false));
-  });
+  Future<void> hide(String rid) => guard(
+    () => _overlay.run(rid, (s) => s.copyWith(open: false), () async {
+      try {
+        await _rest.hideRoom(rid);
+      } on RcApiException catch (error) {
+        if (error.code != RoomErrorCodes.alreadyHidden) rethrow;
+      }
+    }),
+  );
 
   @override
   Future<String> openDirectMessage(List<String> usernames) => guard(() async {

@@ -1,0 +1,302 @@
+import 'package:flutchat/src/permissions/permissions.dart';
+import 'package:flutter/foundation.dart';
+import 'package:rc_core/rc_core.dart';
+
+/// Uprawnienia serwera do zarządzania pokojami (domyślne role w komentarzach, research/01 §7.3).
+abstract final class RoomPermissionIds {
+  /// Nazwa, temat, opis, ogłoszenie, hasło (admin, owner, moderator).
+  static const editRoom = 'edit-room';
+
+  /// Tylko do odczytu (admin, owner).
+  static const setReadOnly = 'set-readonly';
+
+  /// Reakcje w pokoju tylko do odczytu (admin, owner).
+  static const setReactWhenReadOnly = 'set-react-when-readonly';
+  static const archiveRoom = 'archive-room';
+  static const unarchiveRoom = 'unarchive-room';
+  static const deleteChannel = 'delete-c';
+  static const deleteGroup = 'delete-p';
+
+  /// Role w pokoju (admin, owner).
+  static const setOwner = 'set-owner';
+  static const setModerator = 'set-moderator';
+  static const setLeader = 'set-leader';
+
+  /// Usunięcie członka (admin, owner, moderator).
+  static const removeUser = 'remove-user';
+
+  /// Dodanie członka do pokoju, do którego należę (admin, owner, moderator).
+  static const addUserToJoinedRoom = 'add-user-to-joined-room';
+
+  /// Dodanie członka do dowolnego kanału albo grupy (admin).
+  static const addUserToAnyChannel = 'add-user-to-any-c-room';
+  static const addUserToAnyGroup = 'add-user-to-any-p-room';
+
+  /// Lista członków pokoju broadcast (admin, owner, moderator).
+  static const viewBroadcastMemberList = 'view-broadcast-member-list';
+
+  /// Tworzenie kanału i grupy (admin, user, bot, app); także zmiana typu pokoju.
+  static const createChannel = 'create-c';
+  static const createGroup = 'create-p';
+
+  /// Opuszczenie kanału i grupy (admin, user, bot, anonymous, app).
+  static const leaveChannel = 'leave-c';
+  static const leaveGroup = 'leave-p';
+
+  /// Podgląd kanału bez członkostwa (admin, user).
+  static const previewChannel = 'preview-c-room';
+
+  /// Dołączenie bez hasła pokoju (admin, bot, app).
+  static const joinWithoutJoinCode = 'join-without-join-code';
+}
+
+/// Ustawienia serwera dotyczące pokoi.
+@immutable
+final class RoomAdminSettings {
+  const RoomAdminSettings({
+    this.favoritesEnabled = true,
+    this.e2eEnabled = false,
+    this.statusMessageChange = true,
+  });
+
+  factory RoomAdminSettings.from(ServerSettings settings) => RoomAdminSettings(
+    favoritesEnabled: settings.flag('Favorite_Rooms', orElse: true),
+    e2eEnabled: settings.flag('E2E_Enable'),
+    statusMessageChange: settings.flag(
+      'Accounts_AllowUserStatusMessageChange',
+      orElse: true,
+    ),
+  );
+
+  /// `Favorite_Rooms`.
+  final bool favoritesEnabled;
+
+  /// `E2E_Enable`: szyfrowanie przy tworzeniu grupy.
+  final bool e2eEnabled;
+
+  /// `Accounts_AllowUserStatusMessageChange`: własny opis statusu.
+  final bool statusMessageChange;
+
+  @override
+  bool operator ==(Object other) =>
+      other is RoomAdminSettings &&
+      other.favoritesEnabled == favoritesEnabled &&
+      other.e2eEnabled == e2eEnabled &&
+      other.statusMessageChange == statusMessageChange;
+
+  @override
+  int get hashCode =>
+      Object.hash(favoritesEnabled, e2eEnabled, statusMessageChange);
+}
+
+/// Co wolno zalogowanemu użytkownikowi w zarządzaniu jednym pokojem: pozycja listy,
+/// ustawienia, członkowie i role, podgląd i dołączenie.
+///
+/// Reguła uprawnień jak w [Permissions]: role użytkownika i role w pokoju (subskrypcja).
+/// Serwer i tak sprawdza każdą operację; reguły decydują tylko, co pokazać.
+@immutable
+final class RoomAdminRules {
+  const RoomAdminRules({
+    required this.me,
+    this.entry,
+    this.room,
+    this.permissions = Permissions.unknown,
+    this.settings = const RoomAdminSettings(),
+  });
+
+  final Me me;
+
+  /// Subskrypcja z pokojem; null, gdy nie należę do pokoju.
+  final RoomEntry? entry;
+
+  /// Świeży pokój (`rooms.info`), także bez członkostwa; bez niego pokój z [entry].
+  final Room? room;
+  final Permissions permissions;
+  final RoomAdminSettings settings;
+
+  Room? get _room => room ?? entry?.room;
+  Subscription? get _subscription => entry?.subscription;
+
+  RoomType? get _type => _room?.type ?? _subscription?.type;
+
+  bool get isMember => entry != null;
+
+  bool get _isGroupLike =>
+      _type == RoomType.channel || _type == RoomType.privateGroup;
+
+  bool has(String permission) => permissions.has(
+    permission,
+    userRoles: me.roles,
+    roomRoles: _subscription?.roles ?? const [],
+  );
+
+  /// Czy mam rolę w pokoju.
+  bool hasRoomRole(RoomRole role) =>
+      _subscription?.roles.contains(role.id) ?? false;
+
+  // --- Pozycja listy ---
+
+  bool get canFavorite => isMember && settings.favoritesEnabled;
+  bool get canHide => isMember;
+  bool get canMarkRead => isMember;
+
+  /// Opuszczenie kanału albo grupy (`leave-c` / `leave-p`). Rozmowę bezpośrednią można tylko
+  /// ukryć. Ostatniego właściciela zatrzyma serwer ([RoomErrorCodes.lastOwner]).
+  bool get canLeave =>
+      isMember &&
+      switch (_type) {
+        RoomType.channel => has(RoomPermissionIds.leaveChannel),
+        RoomType.privateGroup => has(RoomPermissionIds.leaveGroup),
+        _ => false,
+      };
+
+  /// Powiadomienia pokoju (`rooms.saveNotification`) zapisuje każdy członek.
+  bool get canEditNotifications => isMember;
+
+  // --- Ustawienia ---
+
+  /// Nazwa, temat, opis, ogłoszenie: `edit-room`, tylko kanał i grupa.
+  bool get canEdit => _isGroupLike && has(RoomPermissionIds.editRoom);
+
+  bool get canSetReadOnly =>
+      canEdit &&
+      !(_room?.broadcast ?? false) &&
+      has(RoomPermissionIds.setReadOnly);
+
+  /// Serwer odrzuca zmianę `readOnly` i `reactWhenReadOnly` w pokoju broadcast.
+  bool get canSetReactWhenReadOnly =>
+      canEdit &&
+      !(_room?.broadcast ?? false) &&
+      has(RoomPermissionIds.setReactWhenReadOnly);
+
+  /// Zmiana kanał ↔ grupa: `edit-room` i prawo tworzenia pokoju docelowego typu.
+  bool get canChangeType =>
+      canEdit &&
+      _room?.teamMain != true &&
+      has(
+        _type == RoomType.channel
+            ? RoomPermissionIds.createGroup
+            : RoomPermissionIds.createChannel,
+      );
+
+  /// Hasło dołączenia: tylko kanał (do grupy dołącza się z zaproszenia).
+  bool get canSetJoinCode => canEdit && _type == RoomType.channel;
+
+  bool get canArchive =>
+      _isGroupLike &&
+      has(
+        (_room?.archived ?? false)
+            ? RoomPermissionIds.unarchiveRoom
+            : RoomPermissionIds.archiveRoom,
+      );
+
+  bool get canDelete =>
+      _isGroupLike &&
+      has(
+        _type == RoomType.channel
+            ? RoomPermissionIds.deleteChannel
+            : RoomPermissionIds.deleteGroup,
+      );
+
+  // --- Członkowie ---
+
+  /// Lista członków: w pokoju broadcast tylko z `view-broadcast-member-list`.
+  bool get canViewMembers =>
+      (isMember || canPreview) &&
+      (!(_room?.broadcast ?? false) ||
+          has(RoomPermissionIds.viewBroadcastMemberList));
+
+  /// Dodanie członka: `add-user-to-joined-room` w moim pokoju albo `add-user-to-any-…`.
+  bool get canAddMembers {
+    if (!_isGroupLike) return false;
+    if (isMember && has(RoomPermissionIds.addUserToJoinedRoom)) return true;
+    return has(
+      _type == RoomType.channel
+          ? RoomPermissionIds.addUserToAnyChannel
+          : RoomPermissionIds.addUserToAnyGroup,
+    );
+  }
+
+  /// Usunięcie członka: `remove-user`, nie siebie (od tego jest [canLeave]).
+  bool canRemove(RoomMember member) =>
+      _isGroupLike && member.id != me.id && has(RoomPermissionIds.removeUser);
+
+  /// Nadanie albo zabranie [role] członkowi ([RoomPermissionIds.setOwner] itd.).
+  bool canSetRole(RoomMember member, RoomRole role) =>
+      _isGroupLike &&
+      has(switch (role) {
+        RoomRole.owner => RoomPermissionIds.setOwner,
+        RoomRole.moderator => RoomPermissionIds.setModerator,
+        RoomRole.leader => RoomPermissionIds.setLeader,
+      });
+
+  // --- Podgląd i dołączenie ---
+
+  /// Podgląd historii kanału bez członkostwa (`preview-c-room`).
+  bool get canPreview =>
+      !isMember &&
+      _type == RoomType.channel &&
+      has(RoomPermissionIds.previewChannel);
+
+  /// Dołączyć można do kanału, do którego nie należę.
+  bool get canJoin => !isMember && _type == RoomType.channel;
+
+  /// Przy dołączeniu trzeba podać hasło.
+  bool get needsJoinCode =>
+      canJoin &&
+      (_room?.joinCodeRequired ?? false) &&
+      !has(RoomPermissionIds.joinWithoutJoinCode);
+
+  @override
+  bool operator ==(Object other) =>
+      other is RoomAdminRules &&
+      other.me == me &&
+      other.entry == entry &&
+      other.room == room &&
+      other.permissions == permissions &&
+      other.settings == settings;
+
+  @override
+  int get hashCode => Object.hash(me, entry, room, permissions, settings);
+
+  @override
+  String toString() =>
+      'RoomAdminRules(${entry?.rid ?? room?.id}, członek: $isMember, $permissions)';
+}
+
+/// Tworzenie pokoi: `create-c` i `create-p` (role globalne).
+@immutable
+final class CreateRoomRules {
+  const CreateRoomRules({
+    required this.me,
+    this.permissions = Permissions.unknown,
+    this.settings = const RoomAdminSettings(),
+  });
+
+  final Me me;
+  final Permissions permissions;
+  final RoomAdminSettings settings;
+
+  bool _has(String permission) =>
+      permissions.has(permission, userRoles: me.roles);
+
+  bool get canCreateChannel => _has(RoomPermissionIds.createChannel);
+  bool get canCreateGroup => _has(RoomPermissionIds.createGroup);
+  bool get canCreateAny => canCreateChannel || canCreateGroup;
+
+  bool canCreate({required bool private}) =>
+      private ? canCreateGroup : canCreateChannel;
+
+  /// Szyfrowanie: tylko grupa prywatna na serwerze z `E2E_Enable`.
+  bool canEncrypt({required bool private}) => private && settings.e2eEnabled;
+
+  @override
+  bool operator ==(Object other) =>
+      other is CreateRoomRules &&
+      other.me == me &&
+      other.permissions == permissions &&
+      other.settings == settings;
+
+  @override
+  int get hashCode => Object.hash(me, permissions, settings);
+}
