@@ -100,13 +100,18 @@ abstract interface class RcRestApi {
   });
 
   /// Zmienione wiadomości, rosnąco po `_updatedAt`. [cursor] to milisekundy jako napis.
+  ///
+  /// [count] to zwykły rozmiar strony. Gdy kursor serwera nie umie przejść dalej bez gubienia
+  /// zmian (grupa o jednym czasie większa niż strona), strona zawiera wszystkie pozostałe zmiany,
+  /// a `next` jest null. `next` null zawsze znaczy koniec.
   Future<MessageChangesPage> updatedMessages(
     String rid, {
     required String cursor,
     int count = 100,
   });
 
-  /// Usunięte wiadomości, rosnąco po czasie usunięcia.
+  /// Usunięte wiadomości, rosnąco po czasie usunięcia. Strona może być większa niż [count]
+  /// (jak w [updatedMessages]); `next` null znaczy koniec.
   Future<MessageChangesPage> deletedMessages(
     String rid, {
     required String cursor,
