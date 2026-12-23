@@ -74,7 +74,7 @@ class _E2eeBannerState extends State<E2eeBanner> {
 
 /// Pasek banera: ikona klucza, tytuł, opis i przycisk albo zamknięcie. Z [onTap] cały pasek
 /// jest jednym przyciskiem (Tab, Enter, czytnik ekranu czyta tytuł i opis).
-class E2eeBannerBar extends StatelessWidget {
+class E2eeBannerBar extends StatefulWidget {
   const E2eeBannerBar({
     required this.kind,
     required this.title,
@@ -95,7 +95,15 @@ class E2eeBannerBar extends StatelessWidget {
   final VoidCallback? onClose;
 
   @override
+  State<E2eeBannerBar> createState() => _E2eeBannerBarState();
+}
+
+class _E2eeBannerBarState extends State<E2eeBannerBar> {
+  bool _collapsed = false;
+
+  @override
   Widget build(BuildContext context) {
+    final E2eeBannerBar(:kind, :title, :onTap, :action, :onClose) = widget;
     final c = RcColors.of(context);
     final m = RcMetrics.of(context);
     final t = RcTypography.of(context);
@@ -112,7 +120,13 @@ class E2eeBannerBar extends StatelessWidget {
         contrastRatio(font, background) < RcContrastKind.text.threshold
         ? c.fontPureBlack
         : font;
-    final text = body;
+    // Duży tekst w wąskim oknie (np. 200% przy 320 px): opis da się zwinąć, a pasek
+    // przewija się w trzeciej części okna, zamiast zasłaniać listę pokoi (NAP-41).
+    final media = MediaQuery.of(context);
+    final compact =
+        widget.body != null &&
+        (media.textScaler.scale(1) >= 1.5 || media.size.width < 360);
+    final text = compact && _collapsed ? null : widget.body;
     final content = Row(
       children: [
         Icon(RcIcons.key, size: m.iconSize, color: color),
@@ -122,7 +136,13 @@ class E2eeBannerBar extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(title, style: t.p2b.copyWith(color: color)),
+              // Zwinięty: tytuł w dwóch wierszach; całość czyta czytnik z etykiety.
+              Text(
+                title,
+                maxLines: compact && _collapsed ? 2 : null,
+                overflow: compact && _collapsed ? TextOverflow.ellipsis : null,
+                style: t.p2b.copyWith(color: color),
+              ),
               if (text != null) Text(text, style: t.c1.copyWith(color: color)),
             ],
           ),
@@ -165,13 +185,42 @@ class E2eeBannerBar extends StatelessWidget {
     if (tap == null) {
       return Semantics(container: true, liveRegion: true, child: box(false));
     }
+    final bar = RcTapTarget(
+      onTap: tap,
+      semanticLabel: [title, ?text].join('. '),
+      builder: (context, state) => ExcludeSemantics(child: box(state.focused)),
+    );
+    if (!compact) return Semantics(liveRegion: true, child: bar);
+    final l10n = context.l10n;
     return Semantics(
       liveRegion: true,
-      child: RcTapTarget(
-        onTap: tap,
-        semanticLabel: [title, ?text].join('. '),
-        builder: (context, state) =>
-            ExcludeSemantics(child: box(state.focused)),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: media.size.height / 3),
+        child: ColoredBox(
+          color: background,
+          child: SingleChildScrollView(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: bar),
+                Padding(
+                  padding: EdgeInsetsDirectional.only(
+                    top: m.spacing(8),
+                    end: m.spacing(8),
+                  ),
+                  child: RcIconButton(
+                    icon: _collapsed ? RcIcons.chevronDown : RcIcons.chevronUp,
+                    size: RcIconButtonSize.small,
+                    semanticLabel: _collapsed
+                        ? l10n.contentExpand
+                        : l10n.contentCollapse,
+                    onPressed: () => setState(() => _collapsed = !_collapsed),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
