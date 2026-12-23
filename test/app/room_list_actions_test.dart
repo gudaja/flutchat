@@ -360,6 +360,20 @@ void main() {
       expect(rooms.calls, ['markRead r3 +wątki']);
     }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
+    // Jak `useEscapeKeyStroke` oryginału: Shift albo Ctrl z Esc na każdym systemie
+    // (Ctrl+Esc w Windows otwiera menu Start).
+    testWidgets('Shift+Esc też pyta o przeczytanie wszystkiego', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await focusApp(tester);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pumpAndSettle();
+      expect(find.text('Wyczyścić wszystkie nieprzeczytane?'), findsOneWidget);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
     testWidgets('Shift+? pokazuje skróty, ale w polu tekstowym wpisuje znak', (
       tester,
     ) async {

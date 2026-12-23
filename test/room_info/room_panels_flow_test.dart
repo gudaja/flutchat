@@ -295,6 +295,42 @@ void main() {
       expect(bullet(), RcPresence.away);
     });
 
+    testWidgets('po powrocie z karty osoby lista nie wraca do obecności z '
+        'chwili wczytania', (tester) async {
+      setUpDeps();
+      deps.roomOperations.memberLists['r1'] = [
+        bobMember,
+        const RoomMember(user: ewa, status: UserPresence.online),
+      ];
+      await pump(tester, panel: RoomPanelIds.members);
+      RcPresence? ewaBullet() => tester
+          .widget<RcStatusBullet>(
+            find.descendant(
+              of: find
+                  .ancestor(of: find.text('ewa'), matching: find.byType(Row))
+                  .last,
+              matching: find.byType(RcStatusBullet),
+            ),
+          )
+          .status;
+      deps.realtime.emit(PresenceChanged(ewa.id, UserPresence.busy));
+      await tester.pump();
+      expect(ewaBullet(), RcPresence.busy);
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(RcContextualBar),
+          matching: find.text('bob'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(UserCard), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Wstecz'));
+      await tester.pumpAndSettle();
+
+      expect(ewaBullet(), RcPresence.busy);
+    });
+
     testWidgets('ban z karty kończy się po zamknięciu panelu bez błędu', (
       tester,
     ) async {

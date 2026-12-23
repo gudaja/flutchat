@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_ui/rc_ui.dart';
 
-/// Czy skróty mają postać z Maca (⌘ zamiast Ctrl, Shift+Esc zamiast Ctrl+Esc).
+/// Czy skróty mają postać z Maca (⌘ zamiast Ctrl; w oknie skrótów Shift+Esc zamiast Ctrl+Esc).
 bool get appleShortcuts => switch (defaultTargetPlatform) {
   TargetPlatform.macOS || TargetPlatform.iOS => true,
   _ => false,
@@ -96,7 +96,7 @@ class KeyboardShortcutsDialog extends StatelessWidget {
   }
 }
 
-/// Ctrl+Esc (Shift+Esc na Macu) jak `useEscapeKeyStroke` oryginału: po potwierdzeniu
+/// Ctrl+Esc albo Shift+Esc jak `useEscapeKeyStroke` oryginału: po potwierdzeniu
 /// oznacza jako przeczytane wszystkie pokoje z nieprzeczytanymi, razem z wątkami.
 Future<void> confirmReadAll(
   BuildContext context, {

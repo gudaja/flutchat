@@ -320,11 +320,11 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
           ])
             SingleActivator(key, control: !apple, meta: apple):
                 _searchFocus.requestFocus,
-          SingleActivator(
-            LogicalKeyboardKey.escape,
-            control: !apple,
-            shift: apple,
-          ): _readAll,
+          // Jak `useEscapeKeyStroke` oryginału: Shift albo Ctrl na każdym systemie.
+          const SingleActivator(LogicalKeyboardKey.escape, control: true):
+              _readAll,
+          const SingleActivator(LogicalKeyboardKey.escape, shift: true):
+              _readAll,
           const SingleActivator(LogicalKeyboardKey.arrowUp, alt: true): () =>
               _openNext(-1),
           const SingleActivator(LogicalKeyboardKey.arrowDown, alt: true): () =>
