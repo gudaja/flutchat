@@ -235,6 +235,51 @@ void main() {
     expect(await store.read(), isNull);
   });
 
+  test('serwer podmienia mój klucz publiczny: nie szyfruję nim własnych kluczy pokoi', () async {
+    final (_, password) = await readyClient(server, 'alice');
+    // Złośliwy serwer zostawia prawdziwy zaszyfrowany klucz prywatny, ale podaje klucz
+    // publiczny atakującego. Gdyby klient go przyjął, swój E2EKey nowego pokoju
+    // zaszyfrowałby kluczem znanym serwerowi.
+    final attacker = await UserKeyPair.generate();
+    server.keys['alice'] = E2eUserKeys(
+      publicKey: attacker.publicKey,
+      privateKey: server.keys['alice']!.privateKey,
+    );
+    final api = server.api('alice');
+    final store = MemoryE2eKeyStore();
+    final device = fakeClient(server, 'alice', api: api, store: store);
+    await device.start();
+    expect(device.state, E2eState.enterPassword);
+    await expectLater(
+      device.enterPassword(password),
+      throwsA(isA<E2eFormatException>()),
+    );
+    expect(device.isReady, isFalse);
+    expect(await store.read(), isNull);
+
+    server.createRoom('r1', ['alice']);
+    await syncClient(device, server, 'alice');
+    final mine = server.sub('r1', 'alice')!.e2eKey;
+    if (mine != null) {
+      await expectLater(attacker.unwrap(mine), throwsA(anything));
+    }
+    expect(api.count('e2e.updateGroupKey'), 0);
+  });
+
+  test('klucz publiczny niepasujący do prywatnego jest odrzucany', () async {
+    final a = await UserKeyPair.generate();
+    final b = await UserKeyPair.generate();
+    await expectLater(
+      UserKeyPair.load(publicKey: b.publicKey, privateKey: a.privateKeyJwk),
+      throwsA(isA<E2eFormatException>()),
+    );
+    final ok = await UserKeyPair.load(
+      publicKey: a.publicKey,
+      privateKey: a.privateKeyJwk,
+    );
+    expect(ok.publicKey, a.publicKey);
+  });
+
   test('wylogowanie w trakcie startu: klucze nie wracają na urządzenie ani na serwer', () async {
     final store = MemoryE2eKeyStore();
     final gate = Completer<void>();
