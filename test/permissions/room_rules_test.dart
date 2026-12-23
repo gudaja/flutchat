@@ -249,6 +249,17 @@ void main() {
       );
     });
 
+    test('lista unmuted pozwala pisać w pokoju tylko do odczytu', () {
+      expect(
+        rules(entry: roomEntry(readOnly: true, unmuted: ['anna'])).writeBlock,
+        isNull,
+      );
+      expect(
+        rules(entry: roomEntry(readOnly: true, unmuted: ['bob'])).writeBlock,
+        WriteBlock.readOnly,
+      );
+    });
+
     test('bez danych o pokoju można pisać', () {
       expect(const RoomRules(me: user).canPost, isTrue);
       expect(rules(entry: roomEntry(withRoom: false)).canPost, isTrue);

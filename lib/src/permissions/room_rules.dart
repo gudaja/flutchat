@@ -14,7 +14,8 @@ enum WriteBlock {
   /// Rozmówca zablokował mnie (`blocked`).
   blockedByOther,
 
-  /// Pokój tylko do odczytu (`ro`), a ja nie mam uprawnienia `post-readonly`.
+  /// Pokój tylko do odczytu (`ro`), a ja nie mam uprawnienia `post-readonly` ani nie
+  /// jestem na liście `unmuted`.
   readOnly,
 
   /// Jestem wyciszony w pokoju (`muted`).
@@ -183,7 +184,9 @@ final class RoomRules {
     if (subscription?.blocker ?? false) return WriteBlock.blockedByMe;
     if (subscription?.blocked ?? false) return WriteBlock.blockedByOther;
     if (room == null) return null;
-    if (room.readOnly && !has(PermissionIds.postReadonly)) {
+    if (room.readOnly &&
+        !room.unmuted.contains(me.username) &&
+        !has(PermissionIds.postReadonly)) {
       return WriteBlock.readOnly;
     }
     if (room.muted.contains(me.username)) return WriteBlock.muted;

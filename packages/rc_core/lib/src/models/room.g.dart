@@ -30,6 +30,9 @@ _Room _$RoomFromJson(Map<String, dynamic> json) => _Room(
   muted:
       (json['muted'] as List<dynamic>?)?.map((e) => e as String).toList() ??
       const <String>[],
+  unmuted:
+      (json['unmuted'] as List<dynamic>?)?.map((e) => e as String).toList() ??
+      const <String>[],
   joinCodeRequired: json['joinCodeRequired'] as bool? ?? false,
   parentRoomId: json['prid'] as String?,
   teamId: json['teamId'] as String?,
@@ -74,6 +77,7 @@ Map<String, dynamic> _$RoomToJson(_Room instance) => <String, dynamic>{
   'broadcast': instance.broadcast,
   'encrypted': instance.encrypted,
   'muted': instance.muted,
+  'unmuted': instance.unmuted,
   'joinCodeRequired': instance.joinCodeRequired,
   'prid': ?instance.parentRoomId,
   'teamId': ?instance.teamId,

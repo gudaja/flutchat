@@ -4,6 +4,7 @@ library;
 export 'package:rc_ui/src/components/composer/rc_composer.dart';
 export 'package:rc_ui/src/components/composer/rc_composer_format.dart';
 export 'package:rc_ui/src/components/composer/rc_typing_indicator.dart';
+export 'package:rc_ui/src/components/composer/rc_voice_recorder.dart';
 export 'package:rc_ui/src/components/nav/rc_app_top_bar.dart';
 export 'package:rc_ui/src/components/nav/rc_room_group_header.dart';
 export 'package:rc_ui/src/components/nav/rc_room_header.dart';

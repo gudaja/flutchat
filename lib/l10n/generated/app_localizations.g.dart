@@ -1823,6 +1823,12 @@ abstract class AppLocalizations {
   /// **'Odpowiedz w wątku'**
   String get messageTileReplyInThread;
 
+  /// No description provided for @messageTileReply.
+  ///
+  /// In pl, this message translates to:
+  /// **'Odpowiedz'**
+  String get messageTileReply;
+
   /// No description provided for @messageTileForward.
   ///
   /// In pl, this message translates to:
@@ -3040,6 +3046,132 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'Nie udało się odczytać plików.'**
   String get composerPickFailed;
+
+  /// No description provided for @composerLinkTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dodaj link'**
+  String get composerLinkTitle;
+
+  /// No description provided for @composerLinkText.
+  ///
+  /// In pl, this message translates to:
+  /// **'Tekst'**
+  String get composerLinkText;
+
+  /// No description provided for @composerLinkUrl.
+  ///
+  /// In pl, this message translates to:
+  /// **'Adres URL'**
+  String get composerLinkUrl;
+
+  /// No description provided for @composerLinkUrlRequired.
+  ///
+  /// In pl, this message translates to:
+  /// **'Podaj adres'**
+  String get composerLinkUrlRequired;
+
+  /// No description provided for @composerLinkUrlInvalid.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nieprawidłowy adres'**
+  String get composerLinkUrlInvalid;
+
+  /// No description provided for @composerLinkAdd.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dodaj'**
+  String get composerLinkAdd;
+
+  /// No description provided for @voiceRecord.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wiadomość głosowa'**
+  String get voiceRecord;
+
+  /// No description provided for @voiceRecorder.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nagrywanie wiadomości głosowej'**
+  String get voiceRecorder;
+
+  /// No description provided for @voiceCancel.
+  ///
+  /// In pl, this message translates to:
+  /// **'Anuluj nagrywanie'**
+  String get voiceCancel;
+
+  /// No description provided for @voiceFinish.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zakończ nagrywanie i wyślij'**
+  String get voiceFinish;
+
+  /// No description provided for @voiceRecordingDisabled.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nagrywanie wiadomości głosowych jest wyłączone'**
+  String get voiceRecordingDisabled;
+
+  /// No description provided for @voiceUploadDisabled.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wysyłanie plików jest wyłączone'**
+  String get voiceUploadDisabled;
+
+  /// No description provided for @voiceTypeNotAllowed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Serwer nie przyjmuje nagrań'**
+  String get voiceTypeNotAllowed;
+
+  /// No description provided for @voicePermissionDenied.
+  ///
+  /// In pl, this message translates to:
+  /// **'Potrzebny dostęp do mikrofonu'**
+  String get voicePermissionDenied;
+
+  /// No description provided for @voicePermissionPermanentlyDenied.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dostęp do mikrofonu jest wyłączony. Włącz go w ustawieniach systemu.'**
+  String get voicePermissionPermanentlyDenied;
+
+  /// No description provided for @voiceUnavailable.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nagrywanie niedostępne na tym urządzeniu'**
+  String get voiceUnavailable;
+
+  /// No description provided for @voiceUnavailableLinux.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nagrywanie niedostępne: potrzebne są programy parecord i pactl (pakiet pulseaudio-utils) oraz ffmpeg, a także działający serwer dźwięku.'**
+  String get voiceUnavailableLinux;
+
+  /// No description provided for @voiceTooShort.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nagranie jest za krótkie'**
+  String get voiceTooShort;
+
+  /// No description provided for @voiceTooLarge.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nagranie przekracza limit rozmiaru pliku'**
+  String get voiceTooLarge;
+
+  /// No description provided for @voiceLimitReached.
+  ///
+  /// In pl, this message translates to:
+  /// **'Osiągnięto limit nagrania. Wyślij je albo odrzuć.'**
+  String get voiceLimitReached;
+
+  /// No description provided for @voiceInterrupted.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nagrywanie przerwane. Wyślij nagranie albo je odrzuć.'**
+  String get voiceInterrupted;
 
   /// No description provided for @emojiPicker.
   ///

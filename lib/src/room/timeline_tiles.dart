@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/permissions/room_rules.dart';
 import 'package:flutchat/src/room/content/message_parts.dart';
@@ -271,7 +273,7 @@ class _MessageEntryState extends State<_MessageEntry> {
       attachments: hidden ? null : parts.attachments,
       linkPreview: hidden ? null : parts.linkPreview,
       reactions: hidden ? null : parts.reactions,
-      thread: hidden ? null : parts.thread,
+      thread: hidden ? null : _metrics(context, scope, message, parts.thread),
       actions: idle ? messageToolbarActions(context, scope, message) : const [],
       menuLabel: l10n.messageTileMore,
       onMenu: idle
@@ -289,6 +291,41 @@ class _MessageEntryState extends State<_MessageEntry> {
             ),
     );
   }
+}
+
+/// Pod cudzą wiadomością w pokoju rozgłoszeniowym „Odpowiedz” (prywatnie, z cytatem),
+/// jak `BroadcastMetrics` oryginału; w panelu wątku go nie ma.
+Widget? _metrics(
+  BuildContext context,
+  RoomScopeData scope,
+  Message message,
+  Widget? thread,
+) {
+  final room = context.select<RoomCubit, Room?>(
+    (cubit) => cubit.state.rules.entry?.room,
+  );
+  if (room == null ||
+      !room.broadcast ||
+      scope.host != null ||
+      message.author.id == scope.myId ||
+      message.author.username == null ||
+      message.delivery != DeliveryStatus.sent) {
+    return thread;
+  }
+  final reply = Align(
+    alignment: AlignmentDirectional.centerStart,
+    child: RcButton(
+      size: RcButtonSize.small,
+      onPressed: () => unawaited(replyPrivately(context, scope, room, message)),
+      child: Text(context.l10n.messageTileReply),
+    ),
+  );
+  if (thread == null) return reply;
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: RcMetrics.of(context).spacing(8),
+    children: [thread, reply],
+  );
 }
 
 /// Treść zastępcza wiadomości ignorowanej osoby; kliknięcie albo Enter ją pokazuje.

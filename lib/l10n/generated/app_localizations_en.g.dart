@@ -1058,6 +1058,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get messageTileReplyInThread => 'Reply in thread';
 
   @override
+  String get messageTileReply => 'Reply';
+
+  @override
   String get messageTileForward => 'Forward';
 
   @override
@@ -1786,6 +1789,73 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get composerPickFailed => 'Couldn\'t read the files.';
+
+  @override
+  String get composerLinkTitle => 'Add link';
+
+  @override
+  String get composerLinkText => 'Text';
+
+  @override
+  String get composerLinkUrl => 'URL';
+
+  @override
+  String get composerLinkUrlRequired => 'URL is required';
+
+  @override
+  String get composerLinkUrlInvalid => 'Invalid URL';
+
+  @override
+  String get composerLinkAdd => 'Add';
+
+  @override
+  String get voiceRecord => 'Audio message';
+
+  @override
+  String get voiceRecorder => 'Audio recorder';
+
+  @override
+  String get voiceCancel => 'Cancel recording';
+
+  @override
+  String get voiceFinish => 'Finish recording and send';
+
+  @override
+  String get voiceRecordingDisabled => 'Audio messages are disabled';
+
+  @override
+  String get voiceUploadDisabled => 'File upload is disabled';
+
+  @override
+  String get voiceTypeNotAllowed => 'The server does not accept recordings';
+
+  @override
+  String get voicePermissionDenied => 'Microphone access is needed';
+
+  @override
+  String get voicePermissionPermanentlyDenied =>
+      'Microphone access is off. Turn it on in system settings.';
+
+  @override
+  String get voiceUnavailable => 'Recording isn\'t available on this device';
+
+  @override
+  String get voiceUnavailableLinux =>
+      'Recording isn\'t available: it needs parecord and pactl (the pulseaudio-utils package), ffmpeg and a running sound server.';
+
+  @override
+  String get voiceTooShort => 'The recording is too short';
+
+  @override
+  String get voiceTooLarge => 'The recording exceeds the file size limit';
+
+  @override
+  String get voiceLimitReached =>
+      'Recording limit reached. Send or discard the recording.';
+
+  @override
+  String get voiceInterrupted =>
+      'Recording interrupted. Send or discard the recording.';
 
   @override
   String get emojiPicker => 'Emoji picker';

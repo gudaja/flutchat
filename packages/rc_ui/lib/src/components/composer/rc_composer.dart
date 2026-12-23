@@ -33,6 +33,7 @@ final class RcComposerLabels {
     required this.numberedList,
     required this.link,
     required this.counter,
+    this.katex = 'KaTeX',
   });
 
   final String send;
@@ -59,6 +60,9 @@ final class RcComposerLabels {
   final String numberedList;
   final String link;
 
+  /// Nazwa własna, w oryginale bez tłumaczenia.
+  final String katex;
+
   /// Licznik po przekroczeniu limitu, np. „5012 / 5000”.
   final String Function(int length, int max) counter;
 
@@ -71,6 +75,7 @@ final class RcComposerLabels {
     RcFormat.bulletedList => bulletedList,
     RcFormat.numberedList => numberedList,
     RcFormat.link => link,
+    RcFormat.katex => katex,
   };
 }
 
@@ -83,6 +88,7 @@ IconData _formatIcon(RcFormat format) => switch (format) {
   RcFormat.bulletedList => RcIcons.listBullets,
   RcFormat.numberedList => RcIcons.listNumbers,
   RcFormat.link => RcIcons.link,
+  RcFormat.katex => RcIcons.katex,
 };
 
 /// Pole wiadomości pokoju (`ui-composer/MessageComposer` w oryginale).
@@ -101,6 +107,11 @@ IconData _formatIcon(RcFormat format) => switch (format) {
 /// (IME) Enter należy do metody wprowadzania. Strzałka w górę w pustym polu
 /// woła [onEditLast], Esc w edycji [onCancelEditing], Ctrl+B, Ctrl+I
 /// i Ctrl+Shift+X (Cmd na macOS i iOS) formatują zaznaczenie.
+///
+/// Z [onLink] przycisk linku pyta o tekst i adres (okno rodzica), a bez
+/// niego wstawia `[zaznaczenie]()`. Z [onKatex] na końcu formatowania jest
+/// KaTeX (pomoc składni). [recorder] zastępuje pole w trakcie nagrywania;
+/// wtedy, jak przy [toolbarEnabled] = false, przyciski paska są nieaktywne.
 class RcComposer extends StatefulWidget {
   const RcComposer({
     required this.controller,
@@ -118,6 +129,10 @@ class RcComposer extends StatefulWidget {
     this.leadingActions = const [],
     this.trailingActions = const [],
     this.sendOnEnter,
+    this.onLink,
+    this.onKatex,
+    this.recorder,
+    this.toolbarEnabled = true,
     super.key,
   });
 
@@ -159,6 +174,19 @@ class RcComposer extends StatefulWidget {
 
   /// Czy Enter wysyła; domyślnie na desktopie tak, na dotyku nie.
   final bool? sendOnEnter;
+
+  /// Przycisk linku: rodzic pyta o tekst i adres i sam zmienia tekst.
+  final VoidCallback? onLink;
+
+  /// Przycisk KaTeX (pomoc składni); null go chowa.
+  final VoidCallback? onKatex;
+
+  /// Nagrywanie wiadomości głosowej w miejscu pola (np. czas, odrzuć, wyślij).
+  final Widget? recorder;
+
+  /// Czy działa formatowanie (fałsz np. w trakcie nagrywania); akcje rodzica
+  /// ([leadingActions], [trailingActions]) wyłącza sam rodzic.
+  final bool toolbarEnabled;
 
   @override
   State<RcComposer> createState() => _RcComposerState();
@@ -235,7 +263,7 @@ class _RcComposerState extends State<RcComposer> {
       return KeyEventResult.handled;
     }
 
-    if (_shortcutModifier && !keys.isAltPressed) {
+    if (_shortcutModifier && !keys.isAltPressed && widget.toolbarEnabled) {
       final format = switch (key) {
         LogicalKeyboardKey.keyB when !keys.isShiftPressed => RcFormat.bold,
         LogicalKeyboardKey.keyI when !keys.isShiftPressed => RcFormat.italic,
@@ -264,9 +292,21 @@ class _RcComposerState extends State<RcComposer> {
     return KeyEventResult.ignored;
   }
 
+  List<RcFormat> get _formats => [
+    for (final f in RcFormat.values)
+      if (f != RcFormat.katex || widget.onKatex != null) f,
+  ];
+
   void _format(RcFormat format) {
-    _edit(rcApplyFormat(widget.controller.value, format));
-    widget.focusNode.requestFocus();
+    switch (format) {
+      case RcFormat.link when widget.onLink != null:
+        widget.onLink!();
+      case RcFormat.katex:
+        widget.onKatex?.call();
+      default:
+        _edit(rcApplyFormat(widget.controller.value, format));
+        widget.focusNode.requestFocus();
+    }
   }
 
   /// Zmiana tekstu jak od użytkownika: pole przewija się do kursora, czego
@@ -281,14 +321,18 @@ class _RcComposerState extends State<RcComposer> {
     }
   }
 
-  Future<void> _moreFormatting(BuildContext buttonContext) async {
+  /// Menu ⋯ z formatowaniem [formats], które nie zmieściło się na pasku.
+  Future<void> _moreFormatting(
+    BuildContext buttonContext,
+    List<RcFormat> formats,
+  ) async {
     final format = await showRcMenu<RcFormat>(
       context: buttonContext,
       semanticLabel: widget.labels.moreFormatting,
       sections: [
         RcMenuSection(
           items: [
-            for (final f in RcFormat.values.skip(1))
+            for (final f in formats)
               RcMenuItem(
                 value: f,
                 label: widget.labels.format(f),
@@ -332,7 +376,11 @@ class _RcComposerState extends State<RcComposer> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [_field(context), ?widget.attachments, _toolbar(context)],
+            children: [
+              widget.recorder ?? _field(context),
+              ?widget.attachments,
+              _toolbar(context),
+            ],
           ),
         ),
       ),
@@ -488,34 +536,47 @@ class _RcComposerState extends State<RcComposer> {
         : m.minTapTarget;
     final divider = m.borderDefault + 2 * gap;
 
+    final enabled = widget.toolbarEnabled;
     Widget formatButton(RcFormat f) => RcIconButton(
       icon: _formatIcon(f),
       semanticLabel: widget.labels.format(f),
-      onPressed: () => _format(f),
+      onPressed: enabled ? () => _format(f) : null,
     );
 
+    final formats = _formats;
     final leading = widget.leadingActions;
     final trailing = widget.trailingActions;
-    final buttons = leading.length + RcFormat.values.length + trailing.length;
     final dividers = (leading.isEmpty ? 0 : 1) + (trailing.isEmpty ? 0 : 1);
-    final items = buttons + dividers;
-    final full = buttons * button + dividers * divider + (items - 1) * gap;
+    double needed(int formatButtons) {
+      final buttons = leading.length + formatButtons + trailing.length;
+      return buttons * button +
+          dividers * divider +
+          (buttons + dividers - 1) * gap;
+    }
+
+    // Najwęższe okno: całe formatowanie w ⋯, żeby akcje (mikrofon, pliki)
+    // zostały widoczne.
+    final shown = needed(formats.length) <= width
+        ? formats
+        : needed(2) <= width
+        ? const [RcFormat.bold]
+        : const <RcFormat>[];
+    final hidden = formats.skip(shown.length).toList();
 
     return [
       ...leading,
       if (leading.isNotEmpty) const _ToolbarDivider(),
-      if (full <= width)
-        for (final f in RcFormat.values) formatButton(f)
-      else ...[
-        formatButton(RcFormat.bold),
+      for (final f in shown) formatButton(f),
+      if (hidden.isNotEmpty)
         Builder(
           builder: (buttonContext) => RcIconButton(
             icon: RcIcons.meatballs,
             semanticLabel: widget.labels.moreFormatting,
-            onPressed: () => _moreFormatting(buttonContext),
+            onPressed: enabled
+                ? () => _moreFormatting(buttonContext, hidden)
+                : null,
           ),
         ),
-      ],
       if (trailing.isNotEmpty) const _ToolbarDivider(),
       ...trailing,
     ];

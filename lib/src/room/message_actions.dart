@@ -368,7 +368,7 @@ Future<void> _run(
       scope.onOpenThread?.call(message.id);
     case _Action.replyPrivately:
       if (room == null) return;
-      await _replyPrivately(context, scope, room, message);
+      await replyPrivately(context, scope, room, message);
     case _Action.pin:
       await attempt(
         l10n.messageMenuPinFailed,
@@ -405,8 +405,9 @@ Future<void> _run(
   }
 }
 
-/// Rozmowa z autorem z cytatem wiadomości w polu (szkic tej rozmowy).
-Future<void> _replyPrivately(
+/// Rozmowa z autorem z cytatem wiadomości w polu (szkic tej rozmowy): „Odpowiedz”
+/// w pokoju rozgłoszeniowym.
+Future<void> replyPrivately(
   BuildContext context,
   RoomScopeData scope,
   Room room,

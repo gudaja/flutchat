@@ -9,6 +9,7 @@ import 'package:flutchat/src/media/media_source.dart';
 import 'package:flutchat/src/media/uploads_cubit.dart';
 import 'package:flutchat/src/room/composer/commands.dart';
 import 'package:flutchat/src/room/composer/emoji_picker.dart';
+import 'package:flutchat/src/room/composer/link_dialog.dart';
 import 'package:flutchat/src/room/composer/media_picker.dart';
 import 'package:flutchat/src/room/composer/quotes.dart';
 import 'package:flutchat/src/room/composer/suggestions.dart';
@@ -20,17 +21,23 @@ import 'package:flutchat/src/room/timeline.dart';
 import 'package:flutchat/src/session/account.dart';
 import 'package:flutchat/src/session/session_cubit.dart';
 import 'package:flutchat/src/thread/thread_cubit.dart';
+import 'package:flutchat/src/voice/record_voice_engine.dart';
+import 'package:flutchat/src/voice/voice_recorder_cubit.dart';
+import 'package:flutchat/src/voice/voice_recorder_engine.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_ui/rc_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// Stopka pokoju: [RcComposer] spięty z [ComposerCubit], podpowiedzi `@`, `#` i `:`, wybór
 /// emoji, cytaty, pliki (wybór, wklejenie, upuszczenie) z paskiem wysyłek i wiersz „pisze…”.
 /// Z [commands] także komendy slash: lista nad polem, podgląd wyników i wykonanie przed
-/// wysłaniem (edycja wiadomości komend nie wykonuje).
+/// wysłaniem (edycja wiadomości komend nie wykonuje). Mikrofon nagrywa wiadomość głosową
+/// w miejscu pola (odrzuć, czas, zakończ i wyślij); plik idzie zwykłą kolejką wysyłek.
+/// Nagrywanie kończy się razem z polem (inny pokój, wątek, konto, zamknięty ekran).
 ///
 /// Wymaga [ComposerCubit] i [RoomCubit] tego pokoju w kontekście. Tekst trzyma kontroler
 /// pola; do cubitu idzie każda zmiana tekstu, a z cubitu do pola tylko tekst inny niż w polu
@@ -46,6 +53,7 @@ class ComposerBar extends StatelessWidget {
     this.thread,
     this.commands,
     this.onOpenRoom,
+    this.voiceRecorder = recordVoice,
     super.key,
   });
 
@@ -72,6 +80,10 @@ class ComposerBar extends StatelessWidget {
   /// `/open`: otwarcie pokoju po nazwie.
   final void Function(ClientCommandOpenRoom room)? onOpenRoom;
 
+  /// Nagrywanie wiadomości głosowych z limitami serwera (w testach atrapa); nowe dla
+  /// każdego pola.
+  final VoiceRecorderCubit Function(VoiceLimits limits) voiceRecorder;
+
   @override
   Widget build(BuildContext context) {
     final composer = context.select<ComposerCubit, ComposerCubit>((c) => c);
@@ -91,9 +103,14 @@ class ComposerBar extends StatelessWidget {
       acceptsDrops: acceptsDrops,
       commands: commands,
       onOpenRoom: onOpenRoom,
+      voiceRecorder: voiceRecorder,
     );
   }
 }
+
+/// Nagrywanie mikrofonem urządzenia.
+VoiceRecorderCubit recordVoice(VoiceLimits limits) =>
+    VoiceRecorderCubit(RecordVoiceEngine(), limits: limits);
 
 /// Pole wiadomości sterowane z ekranu pokoju: fokus i pliki upuszczone poza polem.
 class ComposerBarController {
@@ -124,6 +141,7 @@ class _ComposerBarBody extends StatefulWidget {
     required this.thread,
     required this.commands,
     required this.onOpenRoom,
+    required this.voiceRecorder,
     super.key,
   });
 
@@ -136,6 +154,7 @@ class _ComposerBarBody extends StatefulWidget {
   final bool acceptsDrops;
   final CommandsCubit? commands;
   final void Function(ClientCommandOpenRoom room)? onOpenRoom;
+  final VoiceRecorderCubit Function(VoiceLimits limits) voiceRecorder;
 
   @override
   State<_ComposerBarBody> createState() => _ComposerBarBodyState();
@@ -169,6 +188,16 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
   late final StreamSubscription<ServerSettings> _settingsSubscription;
   ServerSettings _settings = const ServerSettings({});
   bool _dragging = false;
+
+  /// Nagrywanie wiadomości głosowej; powstaje przy pierwszym użyciu mikrofonu.
+  VoiceRecorderCubit? _voice;
+  StreamSubscription<VoiceRecorderState>? _voiceChanges;
+  VoiceRecorderState _voiceState = const VoiceRecorderState();
+
+  /// Gotowe nagranie idzie od razu do wysyłki (po „zakończ”); nagranie zatrzymane samo
+  /// (limit, tło, przerwa) czeka na decyzję.
+  bool _sendVoice = false;
+  late final AppLifecycleListener _lifecycle;
 
   /// Zaznaczona podpowiedź komendy i pozycja podglądu; Esc chowa listę do zmiany tekstu.
   int _commandIndex = 0;
@@ -235,7 +264,18 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
     );
     _focusNode.addListener(_onFocus);
     widget.controller?._state = this;
+    _lifecycle = AppLifecycleListener(
+      onStateChange: (state) => _voice?.onAppLifecycle(state),
+    );
+    // Pokój, w którym nie można już pisać (archiwum, wyciszenie…), przerywa nagrywanie.
+    _blockChanges = _composer.stream
+        .where((state) => state.block != null)
+        .listen((_) {
+          if (_recording) _cancelVoice();
+        });
   }
+
+  late final StreamSubscription<ComposerState> _blockChanges;
 
   @override
   void didUpdateWidget(_ComposerBarBody oldWidget) {
@@ -252,6 +292,11 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
 
   @override
   void dispose() {
+    _lifecycle.dispose();
+    unawaited(_blockChanges.cancel());
+    unawaited(_voiceChanges?.cancel());
+    // Zamknięcie przerywa nagrywanie i usuwa plik tymczasowy.
+    unawaited(_voice?.close());
     _detach(widget.controller);
     unawaited(_settingsSubscription.cancel());
     unawaited(_suggestions.close());
@@ -566,6 +611,139 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
     _focusNode.requestFocus();
   }
 
+  /// Typ nagrania: tak nagrywa `RecordVoiceEngine` (przeglądarka webm, reszta m4a).
+  static final _voiceMimeType = kIsWeb
+      ? VoiceFormat.webm.mimeType
+      : VoiceFormat.m4a.mimeType;
+
+  /// Dlaczego serwer nie przyjmie nagrania (jak tytuł przycisku w oryginale); null, gdy
+  /// przyjmie.
+  String? _voiceBlocked(AppLocalizations l10n) {
+    final rules = FileUploadRules.fromSettings(_settings);
+    if (!rules.enabled || (_isDirect && !rules.enabledInDirect)) {
+      return l10n.voiceUploadDisabled;
+    }
+    if (!voiceRecordingAllowed(_settings, direct: _isDirect)) {
+      return l10n.voiceRecordingDisabled;
+    }
+    if (!rules.isTypeAllowed(_voiceMimeType)) return l10n.voiceTypeNotAllowed;
+    return null;
+  }
+
+  bool get _recording => _voiceState.step != VoiceStep.idle;
+
+  Future<void> _startVoice() async {
+    final voice = _voice ??= _newVoice();
+    _sendVoice = false;
+    await voice.start();
+  }
+
+  VoiceRecorderCubit _newVoice() {
+    final voice = widget.voiceRecorder(VoiceLimits.of(_settings));
+    _voiceChanges = voice.stream.listen(_onVoice);
+    return voice;
+  }
+
+  void _onVoice(VoiceRecorderState state) {
+    if (!mounted) return;
+    final previous = _voiceState;
+    setState(() => _voiceState = state);
+    final problem = state.problem;
+    if (problem != null && problem != previous.problem) {
+      _showError(_voiceProblemText(context.l10n, problem));
+    }
+    if (state.step == VoiceStep.recorded && _sendVoice) _sendRecording();
+  }
+
+  String _voiceProblemText(AppLocalizations l10n, VoiceProblem problem) =>
+      switch (problem) {
+        VoiceProblem.permissionDenied => l10n.voicePermissionDenied,
+        VoiceProblem.permissionPermanentlyDenied =>
+          l10n.voicePermissionPermanentlyDenied,
+        VoiceProblem.unavailable =>
+          !kIsWeb && defaultTargetPlatform == TargetPlatform.linux
+              ? l10n.voiceUnavailableLinux
+              : l10n.voiceUnavailable,
+        VoiceProblem.tooShort => l10n.voiceTooShort,
+        VoiceProblem.tooLarge => l10n.voiceTooLarge,
+        VoiceProblem.interrupted => l10n.voiceInterrupted,
+        VoiceProblem.limitReached => l10n.voiceLimitReached,
+      };
+
+  /// „Zakończ”: koniec nagrywania i wysyłka, a gotowe nagranie od razu do wysyłki.
+  Future<void> _finishVoice() async {
+    final voice = _voice;
+    if (voice == null) return;
+    if (voice.state.step == VoiceStep.recorded) {
+      _sendRecording();
+      return;
+    }
+    _sendVoice = true;
+    await voice.stop();
+  }
+
+  void _cancelVoice() {
+    final voice = _voice;
+    _sendVoice = false;
+    if (voice == null) return;
+    if (voice.state.step == VoiceStep.recorded) {
+      voice.discard();
+    } else {
+      unawaited(voice.cancel());
+    }
+    _focusNode.requestFocus();
+  }
+
+  /// Nagranie do kolejki wysyłek pola (w pokoju szyfrowanym szyfruje je kolejka).
+  void _sendRecording() {
+    _sendVoice = false;
+    final recording = _voice?.take();
+    if (recording == null) return;
+    final direct = _isDirect;
+    if (_uploads.direct != direct) {
+      unawaited(_uploads.close());
+      _uploads = _newUploads(direct);
+    }
+    setState(() => _uploads.add([recording.source]));
+    _focusNode.requestFocus();
+  }
+
+  static String _clock(Duration elapsed) {
+    String two(int value) => value.toString().padLeft(2, '0');
+    return '${two(elapsed.inMinutes)}:${two(elapsed.inSeconds % 60)}';
+  }
+
+  /// „Link”: okno z tekstem i adresem, wynik w miejscu zaznaczenia.
+  Future<void> _addLink() async {
+    final value = _controller.value;
+    final selection = value.selection.isValid
+        ? value.selection
+        : TextSelection.collapsed(offset: value.text.length);
+    final link = await showAddLinkDialog(
+      context,
+      selectedText: selection.textInside(value.text),
+    );
+    if (!mounted) return;
+    if (link == null) {
+      _focusNode.requestFocus();
+      return;
+    }
+    final text = _controller.text;
+    final start = selection.start.clamp(0, text.length);
+    final end = selection.end.clamp(start, text.length);
+    _setValue(
+      TextEditingValue(
+        text: text.replaceRange(start, end, link),
+        selection: TextSelection.collapsed(offset: start + link.length),
+      ),
+    );
+  }
+
+  /// Pomoc składni KaTeX, jak przycisk KaTeX oryginału.
+  static final _katexHelp = Uri.parse(
+    'https://khan.github.io/KaTeX/function-support.html',
+  );
+
   Future<void> _submit() async {
     final editing = _composer.state.isEditing;
     final commands = _commands;
@@ -700,45 +878,81 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
       // Stan bieżący, nie dostarczony: przy kilku zmianach naraz starszy stan cofnąłby
       // pole i cubit odbijałby je w nieskończoność.
       listener: (context, _) => _showText(_composer.state.text),
-      builder: (context, state) => RcComposer(
-        controller: _controller,
-        focusNode: _focusNode,
-        labels: _labels(l10n),
-        placeholder: _placeholder(context),
-        onSend: state.canSubmit ? _submit : null,
-        editing: state.isEditing,
-        onCancelEditing: _composer.cancelEditing,
-        onEditLast: _composer.editLast,
-        blockedReason: switch (state.block) {
-          final block? => writeBlockText(l10n, block),
-          null => null,
-        },
-        maxLength: state.maxLength,
-        quote: state.quotes.isEmpty
-            ? null
-            : ComposerQuotes(
-                quotes: state.quotes,
-                findMessage: _findMessage,
-                onRemove: _composer.removeQuote,
-                useRealName: _room.state.useRealName,
+      builder: (context, state) {
+        final recording = _recording;
+        final voiceBlocked = _voiceBlocked(l10n);
+        final voice = _voiceState;
+        return RcComposer(
+          controller: _controller,
+          focusNode: _focusNode,
+          labels: _labels(l10n),
+          placeholder: _placeholder(context),
+          onSend: state.canSubmit && !recording ? _submit : null,
+          editing: state.isEditing,
+          onCancelEditing: _composer.cancelEditing,
+          onEditLast: _composer.editLast,
+          blockedReason: switch (state.block) {
+            final block? => writeBlockText(l10n, block),
+            null => null,
+          },
+          maxLength: state.maxLength,
+          quote: state.quotes.isEmpty
+              ? null
+              : ComposerQuotes(
+                  quotes: state.quotes,
+                  findMessage: _findMessage,
+                  onRemove: _composer.removeQuote,
+                  useRealName: _room.state.useRealName,
+                ),
+          onLink: () => unawaited(_addLink()),
+          onKatex: _settings.flag('Katex_Enabled', orElse: true)
+              ? () => unawaited(
+                  launchUrl(_katexHelp, mode: LaunchMode.externalApplication),
+                )
+              : null,
+          toolbarEnabled: !recording,
+          recorder: recording
+              ? RcVoiceRecorder(
+                  time: _clock(voice.elapsed),
+                  label: l10n.voiceRecorder,
+                  cancelLabel: l10n.voiceCancel,
+                  finishLabel: l10n.voiceFinish,
+                  busy:
+                      voice.step == VoiceStep.requestingPermission ||
+                      voice.step == VoiceStep.finishing,
+                  onCancel: _cancelVoice,
+                  onFinish: () => unawaited(_finishVoice()),
+                )
+              : null,
+          leadingActions: [
+            Builder(
+              builder: (button) => RcIconButton(
+                icon: RcIcons.emoji,
+                semanticLabel: l10n.composerEmoji,
+                onPressed: recording ? null : () => _pickEmoji(button),
               ),
-        leadingActions: [
-          Builder(
-            builder: (button) => RcIconButton(
-              icon: RcIcons.emoji,
-              semanticLabel: l10n.composerEmoji,
-              onPressed: () => _pickEmoji(button),
             ),
-          ),
-        ],
-        trailingActions: [
-          RcIconButton(
-            icon: RcIcons.clip,
-            semanticLabel: l10n.composerAttach,
-            onPressed: _canAttach ? _pickFiles : null,
-          ),
-        ],
-      ),
+          ],
+          trailingActions: [
+            RcIconButton(
+              icon: RcIcons.mic,
+              semanticLabel: voiceBlocked ?? l10n.voiceRecord,
+              onPressed:
+                  voiceBlocked == null &&
+                      _canAttach &&
+                      !state.isEditing &&
+                      !recording
+                  ? () => unawaited(_startVoice())
+                  : null,
+            ),
+            RcIconButton(
+              icon: RcIcons.clip,
+              semanticLabel: l10n.composerAttach,
+              onPressed: _canAttach && !recording ? _pickFiles : null,
+            ),
+          ],
+        );
+      },
     );
   }
 

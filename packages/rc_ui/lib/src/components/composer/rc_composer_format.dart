@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
 
 /// Formatowanie z paska kompozytora w składni Rocket.Chat
-/// (`client/lib/messageBoxFormatting.ts` w 9.1.2).
+/// (`client/lib/messageBoxFormatting.ts` w 9.1.2), w kolejności paska.
 enum RcFormat {
   bold,
   italic,
@@ -11,6 +11,9 @@ enum RcFormat {
   bulletedList,
   numberedList,
   link,
+
+  /// Pomoc składni KaTeX (link); tekstu nie zmienia.
+  katex,
 }
 
 /// Nakłada albo zdejmuje [format] na zaznaczeniu [value].
@@ -29,6 +32,7 @@ TextEditingValue rcApplyFormat(TextEditingValue value, RcFormat format) =>
       RcFormat.bulletedList => _toggleLinePrefix(value, ordered: false),
       RcFormat.numberedList => _toggleLinePrefix(value, ordered: true),
       RcFormat.link => _toggleLink(value),
+      RcFormat.katex => value,
     };
 
 /// Zaznaczenie jako (początek, koniec); bez zaznaczenia koniec tekstu.

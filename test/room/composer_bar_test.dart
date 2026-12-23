@@ -4,12 +4,15 @@ import 'dart:io';
 import 'package:flutchat/l10n/generated/app_localizations.g.dart';
 import 'package:flutchat/src/permissions/permissions.dart';
 import 'package:flutchat/src/room/composer/emoji_picker.dart';
+import 'package:flutchat/src/room/composer/link_dialog.dart';
 import 'package:flutchat/src/room/composer/suggestions.dart';
 import 'package:flutchat/src/room/composer/uploads.dart';
 import 'package:flutchat/src/room/composer_bar.dart';
 import 'package:flutchat/src/room/composer_cubit.dart';
 import 'package:flutchat/src/room/room_cubit.dart';
 import 'package:flutchat/src/thread/thread_cubit.dart';
+import 'package:flutchat/src/voice/voice_recorder_cubit.dart';
+import 'package:flutchat/src/voice/voice_recorder_engine.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,6 +23,7 @@ import 'package:rc_ui/rc_ui.dart';
 import '../helpers/fakes.dart';
 import '../helpers/media_fakes.dart';
 import '../helpers/thread_fakes.dart';
+import '../helpers/voice_fakes.dart';
 import 'composer_harness.dart';
 import 'fakes.dart';
 
@@ -91,6 +95,7 @@ void main() {
     bool nested = false,
     (RoomCubit, ComposerCubit)? reuse,
     String? threadId,
+    VoiceRecorderCubit Function(VoiceLimits limits) voiceRecorder = recordVoice,
   }) async {
     var (room, composer) = reuse ?? cubits(rid, permissions);
     ThreadCubit? thread;
@@ -120,6 +125,7 @@ void main() {
       account: deps.account,
       mediaPicker: deps.picker,
       thread: thread,
+      voiceRecorder: voiceRecorder,
     );
     await tester.pumpWidget(
       MaterialApp(
@@ -348,6 +354,45 @@ void main() {
     await pump(tester, rid: 'ro');
     expect(find.byType(TextField), findsNothing);
     expect(find.text('Ten pokój jest tylko do odczytu.'), findsOneWidget);
+  });
+
+  testWidgets('stany pola zmieniają się na żywo, szkic i kursor zostają', (
+    tester,
+  ) async {
+    await pump(tester, permissions: {'post-readonly'});
+    await tester.enterText(field, 'szkic do później');
+    controller(tester).selection = const TextSelection.collapsed(offset: 5);
+    await tester.pump();
+    Future<void> room(RoomEntry entry) async {
+      account.rooms.emit([entry, ...account.rooms.current.skip(1)]);
+      await tester.pump();
+      await tester.pump();
+    }
+
+    for (final (entry, reason) in [
+      (roomEntry(archived: true), 'Ten pokój jest zarchiwizowany.'),
+      (roomEntry(readOnly: true), 'Ten pokój jest tylko do odczytu.'),
+      (roomEntry(muted: ['anna']), 'Wyciszono Cię w tym pokoju.'),
+      (
+        roomEntry(blocker: true),
+        'Ta osoba jest przez Ciebie zablokowana. Odblokuj ją, aby pisać.',
+      ),
+      (roomEntry(blocked: true), 'Nie możesz pisać do tej osoby.'),
+    ]) {
+      await room(entry);
+      expect(find.text(reason), findsOneWidget);
+      expect(field, findsNothing);
+      await room(roomEntry(roles: ['user']));
+      expect(controller(tester).text, 'szkic do później');
+      expect(controller(tester).selection.baseOffset, 5);
+    }
+
+    // Tylko do odczytu, ale z prawem pisania: rola z post-readonly albo lista unmuted.
+    await room(roomEntry(readOnly: true, roles: ['user']));
+    expect(field, findsOneWidget);
+    await room(roomEntry(readOnly: true, unmuted: ['anna']));
+    expect(field, findsOneWidget);
+    expect(sends(), isEmpty);
   });
 
   testWidgets('wiersz „pisze…” z RoomCubit', (tester) async {
@@ -977,6 +1022,377 @@ void main() {
         isSemantics(isLiveRegion: true),
       );
       semantics.dispose();
+    });
+  });
+
+  group('wiadomość głosowa', () {
+    late FakeVoiceEngine engine;
+    late DateTime now;
+    late StreamController<void> ticks;
+    VoiceLimits? limits;
+
+    setUp(() {
+      engine = FakeVoiceEngine();
+      now = t0;
+      ticks = StreamController<void>.broadcast();
+      limits = null;
+    });
+
+    VoiceRecorderCubit recorder(VoiceLimits serverLimits) {
+      limits = serverLimits;
+      return VoiceRecorderCubit(
+        engine,
+        limits: serverLimits,
+        clock: () => now,
+        ticks: (_) => ticks.stream,
+      );
+    }
+
+    Finder mic() => find.bySemanticsLabel('Wiadomość głosowa');
+
+    RcIconButton micButton(WidgetTester tester) => tester.widget<RcIconButton>(
+      find.byWidgetPredicate((w) => w is RcIconButton && w.icon == RcIcons.mic),
+    );
+
+    /// Cubit nagrywania czeka na `cancel()` subskrypcji, a gotowa przyszłość z tego
+    /// wywołania kończy się w prawdziwej pętli, nie w zegarze testu: przeplatanie obu.
+    Future<void> settle(WidgetTester tester) async {
+      for (var i = 0; i < 6; i++) {
+        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> record(WidgetTester tester, Duration length) async {
+      await tester.tap(mic());
+      await tester.pump();
+      await tester.pump();
+      now = now.add(length);
+      ticks.add(null);
+      await tester.pump();
+      await tester.pump();
+    }
+
+    Future<void> recordIn(
+      WidgetTester tester, {
+      String rid = 'r1',
+      String? threadId,
+    }) => pump(tester, rid: rid, threadId: threadId, voiceRecorder: recorder);
+
+    testWidgets('nagrywanie: czas zamiast pola, zakończ wysyła przez kolejkę', (
+      tester,
+    ) async {
+      drafts.write('r1', 'szkic');
+      await recordIn(tester);
+      await record(tester, const Duration(seconds: 3));
+      expect(engine.starts, 1);
+      expect(find.byType(RcVoiceRecorder), findsOneWidget);
+      expect(find.text('00:03'), findsOneWidget);
+      expect(field, findsNothing);
+      expect(micButton(tester).onPressed, isNull);
+      expect(
+        find.bySemanticsLabel('Nagrywanie wiadomości głosowej'),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.bySemanticsLabel('Zakończ nagrywanie i wyślij'));
+      await settle(tester);
+      expect(engine.stops, 1);
+      expect(deps.api.calls, hasLength(2));
+      expect(
+        deps.api.calls.first,
+        matches(RegExp(r'^upload r1 nagranie-.*\.m4a$')),
+      );
+      expect(deps.api.calls.last, 'confirm r1 F1');
+      expect(deps.api.uploadedBytes['F1'], engine.result);
+      // Pole wraca ze szkicem; nagranie nie jest tekstem wiadomości.
+      expect(find.byType(RcVoiceRecorder), findsNothing);
+      expect(controller(tester).text, 'szkic');
+      expect(sends(), isEmpty);
+    });
+
+    testWidgets('w wątku nagranie idzie do wątku', (tester) async {
+      await recordIn(tester, threadId: 'p1');
+      await record(tester, const Duration(seconds: 2));
+      await tester.tap(find.bySemanticsLabel('Zakończ nagrywanie i wyślij'));
+      await settle(tester);
+      expect(deps.api.messages.single.threadId, 'p1');
+    });
+
+    testWidgets('anuluj: silnik przerwany, nic nie idzie, fokus w polu', (
+      tester,
+    ) async {
+      await recordIn(tester);
+      await record(tester, const Duration(seconds: 2));
+      await tester.tap(find.bySemanticsLabel('Anuluj nagrywanie'));
+      await settle(tester);
+      expect(engine.cancels, 1);
+      expect(deps.api.calls, isEmpty);
+      expect(field, findsOneWidget);
+      expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
+    });
+
+    testWidgets('za krótkie, za duże i bez zgody: komunikat, bez wysyłki', (
+      tester,
+    ) async {
+      account.setSettings(
+        const ServerSettings({'FileUpload_MaxFileSize': 100}),
+      );
+      await recordIn(tester);
+
+      await record(tester, const Duration(milliseconds: 300));
+      expect(limits!.maxBytes, 100);
+      await tester.tap(find.bySemanticsLabel('Zakończ nagrywanie i wyślij'));
+      await settle(tester);
+      expect(find.text('Nagranie jest za krótkie'), findsOneWidget);
+      tester
+          .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger))
+          .clearSnackBars();
+      await settle(tester);
+
+      await record(tester, const Duration(seconds: 2));
+      await tester.tap(find.bySemanticsLabel('Zakończ nagrywanie i wyślij'));
+      await settle(tester);
+      expect(
+        find.text('Nagranie przekracza limit rozmiaru pliku'),
+        findsOneWidget,
+      );
+      tester
+          .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger))
+          .clearSnackBars();
+      await settle(tester);
+
+      engine.permission = MicPermission.permanentlyDenied;
+      await tester.tap(mic());
+      await settle(tester);
+      expect(
+        find.text(
+          'Dostęp do mikrofonu jest wyłączony. Włącz go w ustawieniach systemu.',
+        ),
+        findsOneWidget,
+      );
+      expect(field, findsOneWidget);
+      expect(deps.api.calls, isEmpty);
+    });
+
+    testWidgets('brak nagrywarki: komunikat o narzędziach', (tester) async {
+      engine.startError = Exception('brak parecord');
+      await recordIn(tester);
+      await tester.tap(mic());
+      await settle(tester);
+      expect(find.textContaining('Nagrywanie niedostępne'), findsOneWidget);
+      expect(field, findsOneWidget);
+    });
+
+    testWidgets('limit czasu: nagranie czeka, zakończ wysyła', (tester) async {
+      await recordIn(tester);
+      await record(tester, const Duration(minutes: 10));
+      await settle(tester);
+      expect(
+        find.text('Osiągnięto limit nagrania. Wyślij je albo odrzuć.'),
+        findsOneWidget,
+      );
+      expect(deps.api.calls, isEmpty);
+      expect(find.text('10:00'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Zakończ nagrywanie i wyślij'));
+      await settle(tester);
+      expect(deps.api.calls, hasLength(2));
+    });
+
+    testWidgets('serwer: wyłączone nagrania, pliki albo typ', (tester) async {
+      await recordIn(tester);
+      expect(micButton(tester).onPressed, isNotNull);
+      for (final (settings, reason) in [
+        (
+          {'Message_AudioRecorderEnabled': false},
+          'Nagrywanie wiadomości głosowych jest wyłączone',
+        ),
+        ({'FileUpload_Enabled': false}, 'Wysyłanie plików jest wyłączone'),
+        (
+          {'FileUpload_MediaTypeWhiteList': 'image/*'},
+          'Serwer nie przyjmuje nagrań',
+        ),
+        (
+          {'FileUpload_MediaTypeBlackList': 'audio/mp4'},
+          'Serwer nie przyjmuje nagrań',
+        ),
+      ]) {
+        account.setSettings(ServerSettings(settings));
+        await tester.pump();
+        expect(micButton(tester).onPressed, isNull, reason: reason);
+        expect(micButton(tester).semanticLabel, reason);
+      }
+    });
+
+    testWidgets('zmiana pokoju przerywa nagrywanie i zwalnia mikrofon', (
+      tester,
+    ) async {
+      await recordIn(tester);
+      await record(tester, const Duration(seconds: 2));
+      await recordIn(tester, rid: 'd1');
+      await settle(tester);
+      expect(engine.cancels, 1);
+      expect(engine.disposed, isTrue);
+      expect(find.byType(RcVoiceRecorder), findsNothing);
+      expect(deps.api.calls, isEmpty);
+    });
+
+    testWidgets('pokój zablokowany w trakcie: nagrywanie przerwane', (
+      tester,
+    ) async {
+      await recordIn(tester);
+      await record(tester, const Duration(seconds: 2));
+      account.rooms.emit([
+        roomEntry(archived: true),
+        ...account.rooms.current.skip(1),
+      ]);
+      await settle(tester);
+      expect(engine.cancels, 1);
+      expect(find.byType(RcVoiceRecorder), findsNothing);
+      expect(find.text('Ten pokój jest zarchiwizowany.'), findsOneWidget);
+      expect(deps.api.calls, isEmpty);
+    });
+
+    testWidgets('zamknięcie ekranu przerywa nagrywanie', (tester) async {
+      await recordIn(tester);
+      await record(tester, const Duration(seconds: 2));
+      await tester.pumpWidget(const SizedBox());
+      await settle(tester);
+      expect(engine.disposed, isTrue);
+      expect(engine.recording, isFalse);
+    });
+
+    testWidgets('aplikacja w tle: nagranie czeka na decyzję', (tester) async {
+      await recordIn(tester);
+      await record(tester, const Duration(seconds: 2));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      await settle(tester);
+      expect(engine.stops, 1);
+      expect(find.byType(RcVoiceRecorder), findsOneWidget);
+      expect(deps.api.calls, isEmpty);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.tap(find.bySemanticsLabel('Anuluj nagrywanie'));
+      await settle(tester);
+      expect(find.byType(RcVoiceRecorder), findsNothing);
+      expect(deps.api.calls, isEmpty);
+    });
+
+    testWidgets(
+      'małe okno, duże pismo: nagrywanie mieści się bez przepełnienia',
+      (tester) async {
+        for (final scale in [1.5, 2.0]) {
+          await pump(
+            tester,
+            width: 320,
+            textScale: scale,
+            profile: RcInputProfile.touch,
+            voiceRecorder: recorder,
+          );
+          await record(tester, const Duration(seconds: 2));
+          expect(tester.takeException(), isNull);
+          expect(find.text('00:02'), findsOneWidget);
+          await tester.tap(find.bySemanticsLabel('Anuluj nagrywanie'));
+          await settle(tester);
+        }
+      },
+    );
+  });
+
+  group('formatowanie', () {
+    testWidgets(
+      'Link: okno z zaznaczonym tekstem, wynik w miejscu zaznaczenia',
+      (tester) async {
+        await pump(tester);
+        await tester.enterText(field, 'zobacz strona teraz');
+        controller(tester).selection = const TextSelection(
+          baseOffset: 7,
+          extentOffset: 13,
+        );
+        await tester.pump();
+        await tester.tap(find.bySemanticsLabel('Link'));
+        await tester.pumpAndSettle();
+        expect(find.byType(AddLinkForm), findsOneWidget);
+        final fields = find.descendant(
+          of: find.byType(AddLinkForm),
+          matching: find.byType(TextField),
+        );
+        expect(
+          tester.widget<TextField>(fields.first).controller!.text,
+          'strona',
+        );
+        // Adres ma fokus, bo tekst już jest; bez adresu „Dodaj” nieaktywne.
+        expect(
+          tester.widget<TextField>(fields.last).focusNode!.hasFocus,
+          isTrue,
+        );
+        RcButton add() =>
+            tester.widget<RcButton>(find.widgetWithText(RcButton, 'Dodaj'));
+        expect(add().onPressed, isNull);
+
+        tester.testTextInput.enterText('zly adres');
+        await tester.pump();
+        expect(find.text('Nieprawidłowy adres'), findsOneWidget);
+        tester.testTextInput.enterText('');
+        await tester.pump();
+        expect(find.text('Podaj adres'), findsOneWidget);
+
+        tester.testTextInput.enterText('https://example.com/a');
+        await tester.pump();
+        expect(add().onPressed, isNotNull);
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+        expect(find.byType(AddLinkForm), findsNothing);
+        expect(
+          controller(tester).text,
+          'zobacz [strona](https://example.com/a) teraz',
+        );
+        expect(controller(tester).selection.baseOffset, 38);
+        expect(sends(), isEmpty);
+      },
+    );
+
+    testWidgets('Link: anulowanie nic nie zmienia, fokus wraca do pola', (
+      tester,
+    ) async {
+      await pump(tester);
+      await tester.enterText(field, 'tekst');
+      await tester.pump();
+      await tester.tap(find.bySemanticsLabel('Link'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(RcButton, 'Anuluj'));
+      await tester.pumpAndSettle();
+      expect(controller(tester).text, 'tekst');
+      expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
+    });
+
+    testWidgets('KaTeX: pomoc składni, a z Katex_Enabled=false bez przycisku', (
+      tester,
+    ) async {
+      final launched = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('plugins.flutter.io/url_launcher'),
+        (call) async {
+          launched.add((call.arguments as Map)['url'] as String);
+          return true;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          const MethodChannel('plugins.flutter.io/url_launcher'),
+          null,
+        ),
+      );
+      await pump(tester);
+      await tester.tap(find.bySemanticsLabel('KaTeX'));
+      await tester.pumpAndSettle();
+      expect(launched, ['https://khan.github.io/KaTeX/function-support.html']);
+
+      account.setSettings(const ServerSettings({'Katex_Enabled': false}));
+      await tester.pump();
+      expect(find.bySemanticsLabel('KaTeX'), findsNothing);
     });
   });
 
