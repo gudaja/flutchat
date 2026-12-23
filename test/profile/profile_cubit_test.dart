@@ -329,6 +329,36 @@ void main() {
       expect(cubit.state.saving, isFalse);
     });
 
+    test('częściowy zapis: po błędzie profil wczytany od nowa', () async {
+      // Serwer zapisuje pola po kolei: opis już jest, adres zajęty.
+      rest.onUpdate = (change, _) {
+        rest.current = applyChange(
+          rest.current,
+          ProfileChange(bio: change.bio),
+        );
+        throw const RcApiException(
+          'unavailable',
+          code: ProfileErrorCodes.emailUnavailable,
+        );
+      };
+      final cubit = await ready();
+      cubit
+        ..setBio('nowy opis')
+        ..setEmail('zajety@example.com');
+      expect(await cubit.save(), ProfileSaveResult.failed);
+      await pumpEventQueue();
+      expect(cubit.state.profile?.bio, 'nowy opis');
+      expect(cubit.state.change.bio, isNull, reason: 'opis już zapisany');
+      expect(cubit.state.change.email, 'zajety@example.com');
+      expect(
+        cubit.state.failure,
+        const Failure(
+          FailureKind.server,
+          code: ProfileErrorCodes.emailUnavailable,
+        ),
+      );
+    });
+
     test('drugi zapis w trakcie pierwszego jest pomijany', () async {
       final gate = Completer<void>();
       rest.onUpdate = (change, _) async {

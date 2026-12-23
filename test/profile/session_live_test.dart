@@ -209,6 +209,28 @@ void main() {
       await expectDdpAlive('po zmianie hasła');
       expect(statuses, isNot(contains(RealtimeStatus.connecting)));
 
+      // Częściowy zapis: serwer zapisuje opis, zanim odrzuci zajęty adres.
+      final adminEmail = env['RC_ADMIN_EMAIL'];
+      if (adminEmail != null && adminEmail.isNotEmpty) {
+        profile
+          ..setBio('częściowy')
+          ..setEmail(adminEmail);
+        expect(await profile.save(), ProfileSaveResult.secondFactorRequired);
+        expect(
+          await profile.confirmSecondFactor(password),
+          ProfileSaveResult.failed,
+        );
+        expect(profile.state.failure?.code, ProfileErrorCodes.emailUnavailable);
+        expect((await rest.profile()).bio, 'częściowy');
+        if (profile.state.profile?.bio != 'częściowy') {
+          await profile.stream
+              .firstWhere((s) => s.profile?.bio == 'częściowy')
+              .timeout(const Duration(seconds: 10));
+        }
+        expect(profile.state.change.bio, isNull);
+        profile.discard();
+      }
+
       // 2. Włączenie TOTP z TwoFactorCubit.
       final other2 = await raw.login(username, password);
       final twoFactor = TwoFactorCubit(
