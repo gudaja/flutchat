@@ -1575,6 +1575,22 @@ void main() {
       expect(controller(tester).text, 'inny');
     });
 
+    testWidgets(
+      'szkic zmieniony poza polem (inne urządzenie): kursor na końcu',
+      (tester) async {
+        await pump(tester);
+        await typeWithCursor(tester);
+        await pump(tester, rid: 'd1');
+        drafts.write('r1', 'z telefonu');
+        await pump(tester);
+        expect(controller(tester).text, 'z telefonu');
+        expect(
+          controller(tester).selection,
+          const TextSelection.collapsed(offset: 10),
+        );
+      },
+    );
+
     testWidgets('przy przebudowie po zmianie okna', (tester) async {
       final cubits = await pump(tester);
       await typeWithCursor(tester);

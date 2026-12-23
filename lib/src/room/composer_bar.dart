@@ -127,9 +127,11 @@ class ComposerBarController {
   Future<void> drop(DropDoneDetails details) async => _state?._drop(details);
 }
 
-/// Kursory pól wiadomości konta według [draftKey]; klucz to szkice konta, więc pamięć
-/// znika razem z kontem.
-final _cursors = Expando<Map<String, TextSelection>>('kursory pola wiadomości');
+/// Kursory pól wiadomości konta według [draftKey], razem z tekstem, w którym stały; klucz
+/// to szkice konta, więc pamięć znika razem z kontem.
+final _cursors = Expando<Map<String, TextEditingValue>>(
+  'kursory pola wiadomości',
+);
 
 class _ComposerBarBody extends StatefulWidget {
   const _ComposerBarBody({
@@ -236,7 +238,8 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
     }
   }
 
-  Map<String, TextSelection> get _cursorMap => _cursors[_account.drafts] ??= {};
+  Map<String, TextEditingValue> get _cursorMap =>
+      _cursors[_account.drafts] ??= {};
 
   String get _draftKey => draftKey(_room.rid, widget.thread?.threadId);
 
@@ -251,11 +254,12 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
 
   TextEditingValue _restoredValue() {
     final text = _composer.state.text;
-    final cursor = _cursorMap[_draftKey];
+    final saved = _cursorMap[_draftKey];
+    // Szkic zmieniony poza polem (np. na innym urządzeniu): kursor na końcu.
     return TextEditingValue(
       text: text,
-      selection: cursor != null && cursor.end <= text.length
-          ? cursor
+      selection: saved != null && saved.text == text
+          ? saved.selection
           : TextSelection.collapsed(offset: text.length),
     );
   }
@@ -316,7 +320,7 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
 
   void _onTextChanged() {
     final value = _controller.value;
-    if (value.selection.isValid) _cursorMap[_draftKey] = value.selection;
+    if (value.selection.isValid) _cursorMap[_draftKey] = value;
     if (value.text != _composer.state.text) {
       _composer.setText(value.text);
       _commandsDismissed = false;
