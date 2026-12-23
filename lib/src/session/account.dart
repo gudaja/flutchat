@@ -163,6 +163,7 @@ final class Account {
         },
         myId: session.me.id,
         events: realtime.events,
+        settings: data.watchSettings(),
       ),
     ),
     _ => null,

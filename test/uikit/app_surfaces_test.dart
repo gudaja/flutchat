@@ -288,6 +288,25 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Nowe zgłoszenie'), findsNothing);
     });
+
+    testWidgets('modal.open z id otwartego okna pokazuje nowe okno', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      h.reply('modal.open', view: _modalView());
+      await tester.pumpAndSettle();
+      // Aplikacja otwiera od nowa okno o tym samym id (np. drugi krok formularza).
+      h.reply(
+        'modal.open',
+        view: {
+          ..._modalView(),
+          'title': {'type': 'plain_text', 'text': 'Krok drugi'},
+        },
+      );
+      await tester.pumpAndSettle();
+      expect(h.account.uiKitViews!.state.modals, hasLength(1));
+      expect(find.text('Krok drugi'), findsOneWidget);
+    });
   });
 
   group('baner aplikacji', () {

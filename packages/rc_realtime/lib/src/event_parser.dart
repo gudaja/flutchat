@@ -55,8 +55,9 @@ StreamItem? parseChanged(Map<String, Object?> frame) {
     case 'stream-notify-all':
       return _notifyAll(eventName, args);
     case 'stream-apps':
+      // Serwer wysyła jeden argument: listę `[klucz, argumenty]`.
       return switch (args) {
-        [final String key, ...] => EventItem(AppsChanged(key)),
+        [[final String key, ...], ...] => EventItem(AppsChanged(key)),
         _ => null,
       };
     case 'stream-user-presence':

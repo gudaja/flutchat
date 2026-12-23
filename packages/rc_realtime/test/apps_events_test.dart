@@ -19,18 +19,25 @@ RealtimeEvent? _event(Frame frame) => switch (parseChanged(frame)) {
 /// Zdarzenia aplikacji i rozmów wideo w kształcie z serwera 9.1.2.
 void main() {
   test('stream-apps: klucz zmiany (actions/changed, app/added)', () {
+    // Serwer: `streamApps.emitWithoutBroadcast('apps', ['actions/changed', []])`, więc
+    // pierwszy argument zdarzenia to lista [klucz, argumenty].
     final changed = _event(
-      _frame('stream-apps', 'apps', ['actions/changed', <Object?>[]]),
+      _frame('stream-apps', 'apps', [
+        ['actions/changed', <Object?>[]],
+      ]),
     );
     expect((changed! as AppsChanged).key, 'actions/changed');
     final added = _event(
       _frame('stream-apps', 'apps', [
-        'app/added',
-        ['app-1'],
+        [
+          'app/added',
+          ['app-1'],
+        ],
       ]),
     );
     expect((added! as AppsChanged).key, 'app/added');
     expect(_event(_frame('stream-apps', 'apps', [])), isNull);
+    expect(_event(_frame('stream-apps', 'apps', ['actions/changed'])), isNull);
   });
 
   test('notify-room videoconf: id rozmowy w pokoju', () {

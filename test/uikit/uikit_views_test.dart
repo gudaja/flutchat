@@ -469,4 +469,22 @@ void main() {
       });
     });
   });
+
+  test('odpowiedź po zamknięciu konta nie rzuca', () async {
+    const button = AppActionButton(
+      appId: 'app-1',
+      actionId: 'tasks',
+      context: AppActionContext.roomAction,
+      labelI18n: 'tasks',
+    );
+    final pending = views.actionButton(button, rid: 'r1');
+    final trigger = api.interactions.single.$2['triggerId']! as String;
+    final closing = views.close();
+    api.interactionReplies.single.complete(
+      _interaction('contextual_bar.open', trigger, view: _view('p1')),
+    );
+    await pending;
+    await closing;
+    expect(views.isClosed, isTrue);
+  });
 }

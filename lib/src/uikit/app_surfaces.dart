@@ -40,8 +40,8 @@ class _AppSurfacesState extends State<AppSurfaces> {
   final _popups = OverlayPortalController();
   final _subscriptions = <StreamSubscription<Object?>>[];
 
-  /// Okna już położone na ekranie.
-  final _shown = <String>{};
+  /// Okna już położone na ekranie: id widoku i znacznik jego trasy.
+  final _shown = <String, Object>{};
 
   UiKitViewsCubit? get _views => widget.account.uiKitViews;
   VideoConfCubit? get _calls => widget.account.videoConf;
@@ -80,8 +80,12 @@ class _AppSurfacesState extends State<AppSurfaces> {
   void _showModals(UiKitViewsState state) {
     final views = _views;
     if (views == null || !mounted) return;
+    // Zamknięte okno zwalnia id od razu: `modal.open` może przysłać okno o tym samym id,
+    // zanim trasa poprzedniego się zakończy.
+    _shown.removeWhere((id, _) => state.view(id) == null);
     for (final modal in state.modals) {
-      if (!_shown.add(modal.id)) continue;
+      if (_shown.containsKey(modal.id)) continue;
+      final shown = _shown[modal.id] = Object();
       unawaited(
         showRcModal<void>(
           context: context,
@@ -90,7 +94,9 @@ class _AppSurfacesState extends State<AppSurfaces> {
             views: views,
             viewId: modal.id,
           ),
-        ).whenComplete(() => _shown.remove(modal.id)),
+        ).whenComplete(() {
+          if (identical(_shown[modal.id], shown)) _shown.remove(modal.id);
+        }),
       );
     }
   }

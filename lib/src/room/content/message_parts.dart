@@ -10,7 +10,6 @@ import 'package:flutchat/src/session/account.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/md.dart';
 import 'package:rc_core/rc_core.dart';
-import 'package:rc_ui/rc_ui.dart';
 
 /// Reakcje użytkownika na elementy treści wiadomości. Ekran tworzy jeden obiekt na pokój.
 @immutable
@@ -91,20 +90,12 @@ MessageParts buildMessageParts(
     highlight: highlight,
     message: message,
   );
-  final body = ContentBody(blocks: _bodyBlocks(message, env), env: env);
   return MessageParts(
-    // Bloki UiKit stoją pod treścią, przed załącznikami, jak w oryginale.
+    // Jak `RoomMessageContent` w oryginale: wiadomość z blokami UiKit pokazuje bloki
+    // zamiast tekstu (np. rozmowa wideo ma w tekście tylko nazwę dla wątku i powiadomień).
     body: hasUiKitBlocks(message)
-        ? Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: RcMetrics.of(context).spacing(4),
-            children: [
-              if (message.text.trim().isNotEmpty) body,
-              MessageUiKitBlocks(message: message, env: env),
-            ],
-          )
-        : body,
+        ? MessageUiKitBlocks(message: message, env: env)
+        : ContentBody(blocks: _bodyBlocks(message, env), env: env),
     attachments: messageAttachments(message, env),
     linkPreview: messageLinkPreviews(message, env),
     reactions: messageReactions(message, env, canAdd: canReact),

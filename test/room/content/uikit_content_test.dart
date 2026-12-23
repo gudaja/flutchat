@@ -88,11 +88,11 @@ void main() {
     await tester.pump(const Duration(seconds: 6));
   }
 
-  testWidgets('bloki pod treścią: sekcja, linia, kontekst i akcje', (
+  testWidgets('bloki zamiast treści: sekcja, linia, kontekst i akcje', (
     tester,
   ) async {
     await h.pump(tester, withBlocks());
-    expect(find.text('Bloki'), findsOneWidget);
+    expect(find.text('Bloki'), findsNothing, reason: 'tekst tylko bez bloków');
     expect(allText(tester), contains('Ankieta z blokami'));
     expect(find.byType(RcDivider), findsOneWidget);
     expect(find.text('kontekst bloku'), findsOneWidget);

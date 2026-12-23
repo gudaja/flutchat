@@ -236,7 +236,8 @@ class UiKitViewsCubit extends Cubit<UiKitViewsState> {
             ],
           ),
         );
-        _barOpened.add(view.id);
+        // Zamykany cubit mógł już zamknąć strumień, a odpowiedź REST przyszła później.
+        if (!_barOpened.isClosed) _barOpened.add(view.id);
       case UiKitInteractionType.unknown:
         break;
     }

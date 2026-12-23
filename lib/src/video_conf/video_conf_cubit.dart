@@ -80,6 +80,7 @@ final class VideoConfState {
     this.incoming = const [],
     this.mic = true,
     this.cam = false,
+    this.settings = const ServerSettings({}),
   });
 
   /// Możliwości dostawcy; null, gdy serwer nie ma dostawcy (rozmowy są wtedy ukryte).
@@ -98,6 +99,9 @@ final class VideoConfState {
   /// Wybór mikrofonu i kamery na wejście do rozmowy (domyślnie jak web).
   final bool mic;
   final bool cam;
+
+  /// Publiczne ustawienia serwera: rodzaje pokoi z rozmowami (`VideoConf_Enable_*`).
+  final ServerSettings settings;
 
   bool get available => capabilities != null;
 
@@ -121,6 +125,7 @@ final class VideoConfState {
     List<IncomingVideoCall>? incoming,
     bool? mic,
     bool? cam,
+    ServerSettings? settings,
   }) => VideoConfState(
     capabilities: capabilities == null ? this.capabilities : capabilities(),
     startRid: startRid == null ? this.startRid : startRid(),
@@ -129,6 +134,7 @@ final class VideoConfState {
     incoming: incoming ?? this.incoming,
     mic: mic ?? this.mic,
     cam: cam ?? this.cam,
+    settings: settings ?? this.settings,
   );
 
   @override
@@ -140,7 +146,8 @@ final class VideoConfState {
       other.calling == calling &&
       listEquals(other.incoming, incoming) &&
       other.mic == mic &&
-      other.cam == cam;
+      other.cam == cam &&
+      identical(other.settings, settings);
 
   @override
   int get hashCode => Object.hash(
@@ -167,6 +174,7 @@ class VideoConfCubit extends Cubit<VideoConfState> {
     required this._signals,
     required this._myId,
     required Stream<RealtimeEvent> events,
+    Stream<ServerSettings>? settings,
     this._clock = const SystemRoomClock(),
     this.callInterval = const Duration(seconds: 3),
     this.callAttempts = 10,
@@ -174,6 +182,9 @@ class VideoConfCubit extends Cubit<VideoConfState> {
     this.acceptTimeout = const Duration(seconds: 5),
   }) : super(const VideoConfState()) {
     _events = events.listen(_onEvent);
+    _settings = settings?.listen((settings) {
+      if (!isClosed) emit(state.copyWith(settings: settings));
+    });
     unawaited(loadCapabilities());
   }
 
@@ -187,6 +198,7 @@ class VideoConfCubit extends Cubit<VideoConfState> {
   final Duration acceptTimeout;
 
   late final StreamSubscription<RealtimeEvent> _events;
+  StreamSubscription<ServerSettings>? _settings;
   final _opens = StreamController<Uri>.broadcast();
   final _errors = StreamController<VideoConfError>.broadcast();
   final _expiry = <String, Timer>{};
@@ -499,6 +511,7 @@ class VideoConfCubit extends Cubit<VideoConfState> {
       timer.cancel();
     }
     await _events.cancel();
+    await _settings?.cancel();
     await _opens.close();
     await _errors.close();
     return super.close();
