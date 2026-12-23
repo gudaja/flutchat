@@ -172,6 +172,24 @@ void main() {
     expect((await store.read())!.publicKey, other.publicKey);
   });
 
+  test('reset na innym urządzeniu przy niezapisanym losowym haśle: nowe klucze, stare nie wracają na serwer', () async {
+    // Losowe hasło niezapisane, więc po odrzuceniu tokenu klucze zostają na urządzeniu.
+    final store = MemoryE2eKeyStore();
+    final first = fakeClient(server, 'alice', store: store);
+    await first.start();
+    expect(first.state, E2eState.savePassword);
+    final old = server.keys['alice']!.publicKey;
+    // Reset w innym kliencie: serwer nie ma już kluczy (i wylogował sesje).
+    server.keys.remove('alice');
+
+    final client = fakeClient(server, 'alice', store: store);
+    await client.start();
+    expect(client.state, E2eState.savePassword);
+    final now = server.keys['alice']!.publicKey;
+    expect(now, isNot(old));
+    expect((await store.read())!.publicKey, now);
+  });
+
   test(
     'wyścig zapisu kluczy z innym urządzeniem: bierze klucze z serwera',
     () async {
@@ -376,6 +394,47 @@ void main() {
       expect(client.state, E2eState.enterPassword);
       expect(api.count('e2e.setUserPublicAndPrivateKeys'), 0);
       expect(server.keys['alice'], same(onServer));
+    });
+
+    test('sieć nie odpowiada: klucze z urządzenia po krótkim czasie, nie po limicie żądania', () async {
+      final store = MemoryE2eKeyStore();
+      await readyClient(server, 'alice', store: store);
+      final api = server.api('alice')..stall = Completer();
+      final client = fakeClient(
+        server,
+        'alice',
+        store: store,
+        api: api,
+        serverWait: const Duration(milliseconds: 50),
+      );
+      await client.start().timeout(const Duration(seconds: 2));
+      expect(client.state, E2eState.ready);
+      expect(client.isReady, isTrue);
+    });
+
+    test('spóźniona odpowiedź serwera: sprawdzenie kluczy bez czekania na kolejne połączenie', () async {
+      final store = MemoryE2eKeyStore();
+      await readyClient(server, 'alice', store: store);
+      final stall = Completer<void>();
+      final api = server.api('alice')..stall = stall;
+      final client = fakeClient(
+        server,
+        'alice',
+        store: store,
+        api: api,
+        serverWait: const Duration(milliseconds: 50),
+      );
+      await client.start().timeout(const Duration(seconds: 2));
+      expect(client.state, E2eState.ready);
+      // W tym czasie reset kluczy na innym urządzeniu; serwer odpowiada już po nim.
+      final other = fakeClient(server, 'alice');
+      await other.resetKeys(twoFactor: TwoFactorCode.password('haslo konta'));
+      await other.start();
+      stall.complete();
+      await expectLater(client.states, emitsThrough(E2eState.enterPassword));
+      expect(await store.read(), isNull);
+      // Spóźniona odpowiedź i start od nowa; bez osobnego sprawdzenia.
+      expect(api.count('e2e.fetchMyKeys'), 2);
     });
 
     test('wylogowanie bez sieci kończy oczekujące sprawdzenie', () async {

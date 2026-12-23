@@ -701,6 +701,9 @@ class RcUiKitElement extends StatelessWidget {
     return switch (element) {
       UiKitButton(:final text, :final style) => RcButton(
         size: RcButtonSize.small,
+        // Web (ButtonElement z fuselage-ui-kit) rysuje przyciski bloków jako `compact`:
+        // szerokie na treść, bez najmniejszej szerokości rozmiaru.
+        compact: true,
         variant: switch (style) {
           UiKitButtonStyle.primary => RcButtonVariant.primary,
           UiKitButtonStyle.danger => RcButtonVariant.danger,

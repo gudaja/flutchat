@@ -12,6 +12,7 @@ E2eClient fakeClient(
   E2eKeyRequestSender? requestRoomKey,
   E2eSettings settings = const E2eSettings(enabled: true),
   FakeE2eApi? api,
+  Duration serverWait = const Duration(seconds: 3),
 }) => E2eClient(
   api: api ?? server.api(uid),
   store: store ?? MemoryE2eKeyStore(),
@@ -20,6 +21,7 @@ E2eClient fakeClient(
   requestRoomKey: requestRoomKey,
   secureContext: true,
   distributionInterval: Duration.zero,
+  serverWait: serverWait,
 );
 
 /// Klient z kluczami, po potwierdzeniu zapisania hasła. Zwraca też losowe hasło.

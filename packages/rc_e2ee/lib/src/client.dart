@@ -99,6 +99,7 @@ class E2eClient implements RoomHost {
     bool? secureContext,
     this.distributionInterval = const Duration(seconds: 10),
     this.usernamePattern = '[0-9a-zA-Z-_.]+',
+    this.serverWait = const Duration(seconds: 3),
   }) : _secureContext = secureContext ?? platform.isSecureContext;
 
   final RcE2eApi _api;
@@ -113,6 +114,11 @@ class E2eClient implements RoomHost {
 
   /// `UTF8_User_Names_Validation` do wzmianek.
   final String usernamePattern;
+
+  /// Jak długo start z kluczami na urządzeniu czeka na klucze z serwera. Sieć, która nie
+  /// odpowiada, nie może trzymać szyfrowania do limitu żądania (30 s): po tym czasie klucze z
+  /// urządzenia są gotowe, a zgodność sprawdza spóźniona odpowiedź (NAP-24).
+  final Duration serverWait;
 
   /// Ile razy w sesji można odrzucić zaproponowany klucz w jednym pokoju. Odrzucenie wraca
   /// użytkownika do kolejki, więc bez limitu zły klucz krążyłby w pętli.
@@ -239,14 +245,16 @@ class E2eClient implements RoomHost {
   bool _serverCheckPending = false;
   Future<void>? _serverCheck;
 
-  Future<void> _checkServerKeys() => _serverCheck ??= _runServerCheck()
-      .whenComplete(() => _serverCheck = null);
+  /// [pending]: żądanie kluczy, które już trwa (start nie doczekał odpowiedzi).
+  Future<void> _checkServerKeys([Future<E2eUserKeys>? pending]) =>
+      _serverCheck ??= _runServerCheck(pending)
+          .whenComplete(() => _serverCheck = null);
 
-  Future<void> _runServerCheck() async {
+  Future<void> _runServerCheck(Future<E2eUserKeys>? pending) async {
     final epoch = _epoch;
     final E2eUserKeys server;
     try {
-      server = await _inEpoch(epoch, _api.fetchMyKeys());
+      server = await _inEpoch(epoch, pending ?? _api.fetchMyKeys());
     } on _Stopped {
       return;
     } on RcException catch (error) {
@@ -304,11 +312,18 @@ class E2eClient implements RoomHost {
         }
       }
       final E2eUserKeys server;
+      final fetch = _api.fetchMyKeys();
       try {
-        server = await step(_api.fetchMyKeys());
-      } on RcException catch (error) {
-        if (localKeys == null || error is RcUnauthorizedException) rethrow;
-        // Bez serwera nic na nim nie zapisujemy; zgodność sprawdzi [start] po połączeniu.
+        server = await step(
+          localKeys == null ? fetch : fetch.timeout(serverWait),
+        );
+      } on Object catch (error) {
+        final offline = error is RcException || error is TimeoutException;
+        if (localKeys == null || !offline || error is RcUnauthorizedException) {
+          rethrow;
+        }
+        // Bez serwera nic na nim nie zapisujemy; zgodność sprawdzi [start] po połączeniu
+        // albo spóźniona odpowiedź na to żądanie.
         log('start: bez serwera, klucze z urządzenia');
         _keys = localKeys;
         _randomPassword = local!.randomPassword;
@@ -317,6 +332,7 @@ class E2eClient implements RoomHost {
           _randomPassword != null ? E2eState.savePassword : E2eState.ready,
         );
         _onReady();
+        if (error is TimeoutException) unawaited(_checkServerKeys(fetch));
         return;
       }
       _serverKeys = server;
@@ -325,6 +341,17 @@ class E2eClient implements RoomHost {
           !_samePublicKey(local.publicKey, server.publicKey!)) {
         // Klucze zmieniono na innym urządzeniu (reset): lokalne są nieaktualne.
         log('start: lokalne klucze nieaktualne');
+        await step(_store.delete());
+        local = null;
+        localKeys = null;
+      }
+      if (local != null &&
+          local.randomPassword != null &&
+          (server.publicKey == null || server.privateKey == null)) {
+        // Losowego hasła nikt nie zapisał, a serwer nie ma kluczy: reset na innym urządzeniu
+        // (albo nieudany pierwszy zapis). Stara para nie wraca na serwer, bo cofnęłaby reset;
+        // nowa, jak w kliencie web, który przy wylogowaniu przez reset usuwa klucze lokalne.
+        log('start: serwer bez kluczy, lokalne z niezapisanym hasłem');
         await step(_store.delete());
         local = null;
         localKeys = null;

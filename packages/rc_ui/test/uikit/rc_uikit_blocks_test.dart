@@ -572,6 +572,33 @@ void main() {
       expect(find.text('Pokaż więcej'), findsNothing);
     });
 
+    testWidgets(
+      'actions: krótkie przyciski szerokie na treść jak w web (compact), '
+      '„Pokaż więcej” w tym samym wierszu',
+      (tester) async {
+        await pump(
+          tester,
+          message: true,
+          actionsOf([
+            for (var i = 1; i <= 8; i++)
+              {'type': 'button', 'actionId': 'p$i', 'text': plain('P$i')},
+          ]),
+        );
+        final m = RcMetrics.of(tester.element(find.text('P1')));
+        final p1 = tester.getRect(
+          find.ancestor(of: find.text('P1'), matching: find.byType(RcButton)),
+        );
+        expect(p1.width, lessThan(m.buttonMinWidthSmall));
+        final more = tester.getRect(
+          find.ancestor(
+            of: find.text('Pokaż więcej'),
+            matching: find.byType(RcButton),
+          ),
+        );
+        expect(more.top, p1.top);
+      },
+    );
+
     testWidgets('obraz: najwyżej 360 wysokości, w wiadomości szerokość bloku', (
       tester,
     ) async {
