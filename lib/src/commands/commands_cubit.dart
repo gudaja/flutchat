@@ -265,6 +265,9 @@ class CommandsCubit extends Cubit<CommandsState> {
   String _text = '';
   bool _closing = false;
 
+  /// Komendy (nazwa i parametry) wysłane do serwera, na które czekamy.
+  final _inFlight = <String>{};
+
   /// Najwięcej podpowiedzi (jak lista web).
   static const maxSuggestions = 11;
 
@@ -411,6 +414,10 @@ class CommandsCubit extends Cubit<CommandsState> {
           ? const CommandHandled()
           : CommandClientAction(action);
     }
+    // Pole pisania czyści się dopiero po zakończeniu submit: ponowne wysłanie tej samej
+    // komendy w tym czasie (drugi Enter) nie może wykonać jej drugi raz.
+    final key = '${command.command} ${input.params}';
+    if (!_inFlight.add(key)) return const CommandHandled();
     final call = SlashCommandCall(
       command: command.command,
       params: input.params,
@@ -439,6 +446,7 @@ class CommandsCubit extends Cubit<CommandsState> {
         command.command,
       );
     } finally {
+      _inFlight.remove(key);
       if (app && !_closing) emit(state.copyWith(running: false));
     }
     return const CommandHandled();

@@ -280,6 +280,35 @@ void main() {
       },
     );
 
+    test(
+      'ta sama komenda wysłana ponownie w trakcie wykonania idzie raz',
+      () async {
+        // Pole pisania czyści się dopiero po zakończeniu submit, więc drugi Enter w trakcie
+        // wysłałby tę samą komendę jeszcze raz.
+        api.holdRuns = true;
+        final c = cubit();
+        await c.load();
+        final first = c.submit('/poll czy tak?');
+        final second = c.submit('/poll czy tak?');
+        await pumpEventQueue();
+        expect(api.runs, hasLength(1));
+        expect(await second, const CommandHandled());
+        api.runHolds.single.complete();
+        expect(await first, const CommandHandled());
+        final other = c.submit('/poll inna');
+        await pumpEventQueue();
+        expect(api.runs.map((r) => r.params), [' czy tak?', ' inna']);
+        api.runHolds.last.complete();
+        await other;
+        // Po zakończeniu tę samą komendę znów można wykonać.
+        final again = c.submit('/poll czy tak?');
+        await pumpEventQueue();
+        expect(api.runs, hasLength(3));
+        api.runHolds.last.complete();
+        await again;
+      },
+    );
+
     test('/join do pokoju, w którym jestem, otwiera go', () async {
       api.runError = const RcApiException(
         'już w pokoju',

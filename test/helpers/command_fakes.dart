@@ -14,6 +14,10 @@ class FakeCommandsApi implements RcCommandsApi {
   final appsLoaded = <bool>[];
   Exception? listError;
   Exception? runError;
+
+  /// Gdy prawda, każde `runCommand` czeka na swój Completer z [runHolds].
+  bool holdRuns = false;
+  final runHolds = <Completer<void>>[];
   final listCalls = <int>[];
   final runs = <SlashCommandCall>[];
   final previewCalls = <(String, String, String)>[];
@@ -34,6 +38,11 @@ class FakeCommandsApi implements RcCommandsApi {
   @override
   Future<void> runCommand(SlashCommandCall call) async {
     runs.add(call);
+    if (holdRuns) {
+      final hold = Completer<void>();
+      runHolds.add(hold);
+      await hold.future;
+    }
     if (runError case final error?) throw error;
   }
 
