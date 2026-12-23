@@ -392,13 +392,16 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 - [ ] **NAP-22** Panel członków nie odświeża się po dodaniu albo usunięciu osoby _(S; razem z NAP-19)_
 - [ ] **NAP-23** Podgląd pokoju bez akcji w nagłówku (informacje, członkowie) _(S)_
 - [ ] **NAP-24** Start bez sieci pokazuje błąd szyfrowania, choć klucze są lokalnie _(M)_
+      Kod gotowy; do sprawdzenia w działającej aplikacji.
 - [ ] **NAP-25** Rotacja klucza pokoju z aplikacji („Reset E2E key”) i jasny komunikat po resecie kluczy konta zamiast „Sesja wygasła” _(S)_
+      Kod gotowy; do sprawdzenia w działającej aplikacji.
 - [ ] **NAP-26** Nagrania głosowe: sprzątanie plików tymczasowych (`sweepVoiceTemp`) nie jest wywoływane _(S)_
-- [ ] **NAP-27** Zdjęcia z obrotem EXIF mają zamienione wymiary w zaszyfrowanym załączniku _(S)_
+- [x] **NAP-27** Zdjęcia z obrotem EXIF mają zamienione wymiary w zaszyfrowanym załączniku _(S)_
 - [ ] **NAP-28** Oznaczenie „pokazane też w kanale” przy odpowiedzi z wątku; ikona grupy prywatnej w części miejsc to `#`; licznik rośnie przy otwartym pokoju _(S)_
 - [ ] **NAP-29** Web: brak zapasowego kroju dla pisma chińskiego, japońskiego, koreańskiego i arabskiego _(S; decyzja o rozmiarze pobierania)_
-- [ ] **NAP-30** Zmiana uprawnień roli nie dociera na żywo (`permissions-changed`), dopiero po ponownym uruchomieniu _(S)_
+- [x] **NAP-30** Zmiana uprawnień roli nie dociera na żywo (`permissions-changed`), dopiero po ponownym uruchomieniu _(S)_
 - [ ] **NAP-31** Bloki aplikacji: `time_picker`, `linear_scale`, `callout`, `conditional`, data w formacie języka, rozmiar obrazka, „Pokaż więcej” przy wielu przyciskach _(M; do UIK-01)_
+      Kod gotowy; do sprawdzenia w działającej aplikacji.
 - [ ] **NAP-32** Przyciski aplikacji w menu pokoju na liście (`roomSideBarAction`) _(S)_
 - [ ] **NAP-33** Kolejka zmian pokoju (nieprzeczytany, ulubiony, ukryj) bez sieci ginie po zamknięciu aplikacji _(S)_
 - [ ] **NAP-34** Web: prawy przycisk pokazuje też menu przeglądarki _(S)_
