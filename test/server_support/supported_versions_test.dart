@@ -127,6 +127,47 @@ void main() {
       );
     });
 
+    test(
+      'komunikat dla ról z listy (admin): zwykły użytkownik go nie dostaje',
+      () {
+        VersionSupport as(List<String>? roles) => evaluateSupportedVersions(
+          signed.data,
+          serverVersion: '9.1',
+          now: DateTime.parse('2027-06-20T00:00:00Z'),
+          roles: roles,
+        );
+        final admin = as(const ['user', 'admin']);
+        expect(admin.message!.remainingDays, 15);
+        expect(admin.message!.roles, ['admin']);
+        expect(admin.message!.params, {'minimumSupportedVersion': '8.5.0'});
+        final user = as(const ['user']);
+        expect(
+          user.status,
+          VersionSupportStatus.ending,
+          reason: 'własny tekst',
+        );
+        expect(user.remainingDays, 10);
+        expect(user.message, isNull);
+      },
+    );
+
+    test('parametry komunikatu w tekście ({{minimumSupportedVersion}})', () {
+      const support = VersionSupport(
+        status: VersionSupportStatus.ending,
+        message: SupportMessage(
+          remainingDays: 15,
+          title: 't',
+          subtitle: '',
+          description: '',
+          params: {'minimumSupportedVersion': '8.5.0'},
+        ),
+        i18n: {
+          'en': {'t': 'Update to {{minimumSupportedVersion}} or newer'},
+        },
+      );
+      expect(support.text('t', language: 'pl'), 'Update to 8.5.0 or newer');
+    });
+
     test('ostatni dzień: komunikat z progiem 1', () {
       final result = at('2027-06-30T12:00:00Z');
       expect(result.status, VersionSupportStatus.ending);
@@ -395,6 +436,85 @@ void main() {
         expect(cubit.state, VersionSupport.unknown);
       },
     );
+  });
+
+  group('zamknięcie na dobę (SupportNoticeMemory)', () {
+    test(
+      'ten sam stan: ukryte przez 24 h, potem znowu; gorszy stan od razu',
+      () {
+        final memory = MemorySupportNoticeMemory();
+        final at = DateTime.utc(2027, 6, 20, 8);
+        const server = 'https://chat.firma.pl';
+        expect(
+          memory.hidden(server, VersionSupportStatus.ending, now: at),
+          isFalse,
+        );
+        memory.dismiss(server, VersionSupportStatus.ending, at);
+        expect(
+          memory.hidden(
+            server,
+            VersionSupportStatus.ending,
+            now: at.add(const Duration(hours: 23)),
+          ),
+          isTrue,
+        );
+        expect(
+          memory.hidden(
+            server,
+            VersionSupportStatus.ending,
+            now: at.add(const Duration(hours: 25)),
+          ),
+          isFalse,
+        );
+        expect(
+          memory.hidden(
+            server,
+            VersionSupportStatus.unsupported,
+            now: at.add(const Duration(hours: 1)),
+          ),
+          isFalse,
+          reason: 'wsparcie się skończyło: nowe ostrzeżenie',
+        );
+        expect(
+          memory.hidden(
+            'https://inny.pl',
+            VersionSupportStatus.ending,
+            now: at.add(const Duration(hours: 1)),
+          ),
+          isFalse,
+        );
+        // Zegar cofnięty przed chwilę zamknięcia: nie chowamy na zawsze.
+        expect(
+          memory.hidden(
+            server,
+            VersionSupportStatus.ending,
+            now: at.subtract(const Duration(days: 3)),
+          ),
+          isFalse,
+        );
+      },
+    );
+
+    test('zapis tekstowy: odczyt, uszkodzony wpis to brak', () {
+      final store = <String, String>{};
+      final memory = MemorySupportNoticeMemory(store);
+      final at = DateTime.utc(2027, 6, 20, 8);
+      memory.dismiss('s', VersionSupportStatus.unsupported, at);
+      expect(
+        MemorySupportNoticeMemory(store).hidden(
+          's',
+          VersionSupportStatus.unsupported,
+          now: at.add(const Duration(hours: 2)),
+        ),
+        isTrue,
+      );
+      store['s'] = 'śmieci';
+      expect(
+        MemorySupportNoticeMemory(store)
+            .hidden('s', VersionSupportStatus.unsupported, now: at),
+        isFalse,
+      );
+    });
   });
 }
 
