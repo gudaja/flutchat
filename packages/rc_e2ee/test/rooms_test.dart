@@ -217,6 +217,36 @@ void main() {
     expect(await decryptedText(device, m), 'dalej działa');
   });
 
+  test(
+    'oldRoomKeys z id bieżącego klucza nie przesłania bieżącego klucza',
+    () async {
+      final (alice, _) = await readyClient(server, 'alice');
+      final (bob, _) = await readyClient(server, 'bob');
+      server.createRoom('r1', ['alice', 'bob']);
+      await syncAll(server, {'alice': alice, 'bob': bob});
+      final keyId = server.rooms['r1']!.e2eKeyId!;
+      final m = await send(alice, 'r1', 'prawdziwa');
+
+      // Ktoś (członek przez suggestedOldRoomKeys albo serwer) dopisuje „stary” klucz pod id
+      // bieżącego klucza.
+      final forged = await RoomKey.generate();
+      server.sub('r1', 'bob')!.oldRoomKeys = [
+        E2eOldRoomKey(
+          e2eKeyId: keyId,
+          e2eKey: await wrapForUser(
+            keyId,
+            forged.jwkString,
+            server.keys['bob']!.publicKey!,
+          ),
+        ).toJson(),
+      ];
+      await syncClient(bob, server, 'bob');
+      expect(await decryptedText(bob, m), 'prawdziwa');
+      final later = await send(alice, 'r1', 'dalej');
+      expect(await decryptedText(bob, later), 'dalej');
+    },
+  );
+
   test('bez gotowych kluczy użytkownika sugestia nie jest odrzucana', () async {
     final (alice, password) = await readyClient(server, 'bob');
     server.createRoom('r1', ['bob', 'alice']);

@@ -326,7 +326,9 @@ final class E2eRoomSession {
     final sub = _host.subscriptionKeys(rid);
     if (keys == null || sub == null) return;
     for (final old in sub.oldRoomKeys) {
-      if (_oldKeys.containsKey(old.e2eKeyId)) continue;
+      // Stary klucz pod id bieżącego (np. podsunięty w suggestedOldRoomKeys) nie może go
+      // przesłonić.
+      if (_oldKeys.containsKey(old.e2eKeyId) || old.e2eKeyId == keyId) continue;
       try {
         final unwrapped = await keys.unwrap(old.e2eKey);
         _oldKeys[old.e2eKeyId] = await RoomKey.fromJwkString(
@@ -424,8 +426,13 @@ final class E2eRoomSession {
   }
 
   /// Odszyfrowuje treść kluczem o id `kid` (stary klucz albo bieżący, jak w kliencie web).
+  /// Id bieżącego klucza zawsze oznacza bieżący klucz.
   Future<Json> decrypt(DecodedContent content) async {
-    final key = _oldKeys[content.kid] ?? _key;
+    final current = content.kid == keyId ? _key : null;
+    if (content.kid == keyId && current == null) {
+      throw const _NoKey(E2eFailureReason.waitingForKey);
+    }
+    final key = current ?? _oldKeys[content.kid] ?? _key;
     if (key == null) throw const _NoKey(E2eFailureReason.waitingForKey);
     try {
       return await decryptJson(key, content);
