@@ -305,6 +305,61 @@ void main() {
       expect(_footerDivider(tester), isFalse);
     });
 
+    // Pasek i linia dotyczą przewijania samego okna, a nie list w jego treści.
+    testWidgets('przewinięcie listy w treści nie zmienia paska ani linii', (
+      tester,
+    ) async {
+      final inner = ScrollController();
+      addTearDown(inner.dispose);
+      await _pump(
+        tester,
+        _Screen(
+          results: _results(),
+          body: SingleChildScrollView(
+            controller: inner,
+            scrollDirection: Axis.horizontal,
+            child: const SizedBox(width: 3000, height: 40),
+          ),
+        ),
+      );
+      await _open(tester);
+      inner.jumpTo(100);
+      await tester.pumpAndSettle();
+      expect(_footerDivider(tester), isFalse);
+      final scrollbar = tester.widget<Scrollbar>(
+        find.descendant(of: _modal, matching: find.byType(Scrollbar)).first,
+      );
+      expect(scrollbar.thumbVisibility, isNot(isTrue));
+    });
+
+    testWidgets('lista w treści na końcu: linia zostaje, gdy okno ma więcej', (
+      tester,
+    ) async {
+      final inner = ScrollController();
+      addTearDown(inner.dispose);
+      await _pump(
+        tester,
+        _Screen(
+          results: _results(),
+          body: Column(
+            children: [
+              SingleChildScrollView(
+                controller: inner,
+                scrollDirection: Axis.horizontal,
+                child: const SizedBox(width: 3000, height: 40),
+              ),
+              for (var i = 0; i < 40; i++) Text('Wiersz $i'),
+            ],
+          ),
+        ),
+        size: const Size(800, 500),
+      );
+      await _open(tester);
+      inner.jumpTo(inner.position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      expect(_footerDivider(tester), isTrue);
+    });
+
     testWidgets('krótka treść: bez paska i bez linii', (tester) async {
       await _pump(tester, _Screen(results: _results()));
       await _open(tester);

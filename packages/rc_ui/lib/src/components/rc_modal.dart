@@ -185,10 +185,11 @@ class _ModalContentState extends State<_ModalContent> {
         // Środek przycisku zamykania na wysokości środka pierwszej linii tytułu; jego
         // obszar trafienia na dotyku (48) wchodzi w margines okna.
         final line = scaler.scale(titleStyle.fontSize!) * titleStyle.height!;
+        // Tylko przewijanie samego okna (`depth == 0`), nie list w treści.
         final scroll = NotificationListener<ScrollMetricsNotification>(
-          onNotification: (n) => _onMetrics(n.metrics),
+          onNotification: (n) => n.depth == 0 && _onMetrics(n.metrics),
           child: NotificationListener<ScrollNotification>(
-            onNotification: (n) => _onMetrics(n.metrics),
+            onNotification: (n) => n.depth == 0 && _onMetrics(n.metrics),
             child: Scrollbar(
               controller: _controller,
               thumbVisibility: _canScroll,
