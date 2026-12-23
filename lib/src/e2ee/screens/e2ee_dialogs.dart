@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutchat/src/account_access/password_rules.dart';
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/e2ee/e2ee_cubit.dart';
 import 'package:flutchat/src/e2ee/screens/e2ee_texts.dart';
@@ -63,7 +64,19 @@ Future<void> showEnterE2eePasswordDialog(
 
 enum _EnterResult { unlocked, reset }
 
-/// „Zmień hasło szyfrowania”: nowe hasło dwa razy (Latin-1, jak wymaga klient web).
+/// Zasady nowego hasła szyfrowania, na sztywno w kliencie web (`AccountSecurityPage`,
+/// niezależnie od zasad haseł kont serwera).
+const e2eePasswordPolicy = PasswordPolicy(
+  enabled: true,
+  minLength: 30,
+  lowercase: true,
+  uppercase: true,
+  number: true,
+  specialCharacter: true,
+);
+
+/// „Zmień hasło szyfrowania”: nowe hasło dwa razy, z zasadami [e2eePasswordPolicy] i w
+/// Latin-1, jak wymaga klient web.
 Future<void> showChangeE2eePasswordDialog(
   BuildContext context,
   E2eeCubit cubit,
@@ -409,7 +422,17 @@ class _ChangeE2eePasswordDialogState extends State<ChangeE2eePasswordDialog> {
   bool _tried = false;
 
   @override
+  void initState() {
+    super.initState();
+    // Lista zasad odhacza spełnione w trakcie pisania.
+    _password.addListener(_onPasswordChanged);
+  }
+
+  void _onPasswordChanged() => setState(() {});
+
+  @override
   void dispose() {
+    _password.removeListener(_onPasswordChanged);
     _password.dispose();
     _confirm.dispose();
     super.dispose();
@@ -422,6 +445,8 @@ class _ChangeE2eePasswordDialogState extends State<ChangeE2eePasswordDialog> {
     final password = _password.text;
     final error = password.isEmpty || !isLatin1(password)
         ? l10n.e2eeInvalidPassword
+        : e2eePasswordPolicy.unmet(password).isNotEmpty
+        ? l10n.e2eePasswordPolicy
         : password != _confirm.text
         ? l10n.e2eePasswordsDiffer
         : null;
@@ -478,6 +503,10 @@ class _ChangeE2eePasswordDialogState extends State<ChangeE2eePasswordDialog> {
                   enabled: !status.busy,
                   autofillHints: const [AutofillHints.newPassword],
                   textInputAction: TextInputAction.next,
+                ),
+                PasswordRulesList(
+                  rules: e2eePasswordPolicy.rules,
+                  unmet: e2eePasswordPolicy.unmet(_password.text),
                 ),
                 RcPasswordField(
                   controller: _confirm,

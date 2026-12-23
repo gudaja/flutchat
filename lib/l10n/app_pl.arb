@@ -1376,6 +1376,7 @@
   "e2eeNewPassword": "Nowe hasło szyfrowania",
   "e2eeConfirmPassword": "Powtórz nowe hasło szyfrowania",
   "e2eePasswordsDiffer": "Hasła się różnią",
+  "e2eePasswordPolicy": "Hasło szyfrowania nie spełnia wymagań.",
   "e2eeChangeSave": "Zapisz zmiany",
   "e2eeChangeDone": "Hasło szyfrowania zostało zmienione",
   "e2eeResetTitle": "Resetuj hasło szyfrowania",
