@@ -398,7 +398,19 @@ class _RcComposerState extends State<RcComposer> {
         // Akcja pola przyjdzie po tekście klawiszy wciśniętych przed Enter;
         // wtedy [_onInputAction] wyśle albo wstawi nową linię.
         _dropStaleEnters();
-        _enters.add((newLine: modified, at: DateTime.now(), composed: false));
+        // IBus i Fcitx bez przechwytywania klawiszy oddają nieobsłużony
+        // klawisz drugi raz, z tym samym czasem; akcja przyjdzie jedna.
+        final copy = _enters.any(
+          (e) => !e.composed && e.stamp == event.timeStamp,
+        );
+        if (!copy) {
+          _enters.add((
+            newLine: modified,
+            at: DateTime.now(),
+            stamp: event.timeStamp,
+            composed: false,
+          ));
+        }
         return KeyEventResult.ignored;
       }
       if (modified) {
@@ -456,12 +468,19 @@ class _RcComposerState extends State<RcComposer> {
   /// po [_enterAction] nie może przypisać swojego rodzaju kolejnemu.
   /// [composed]: w czasie czekania na akcję metoda wprowadzania zatwierdziła
   /// składanie znaków, może właśnie tym Enter.
-  final _enters = <({bool newLine, DateTime at, bool composed})>[];
+  /// [stamp]: czas zdarzenia klawisza.
+  final _enters =
+      <({bool newLine, DateTime at, Duration stamp, bool composed})>[];
 
   void _onComposed() {
     for (var i = 0; i < _enters.length; i++) {
       final e = _enters[i];
-      _enters[i] = (newLine: e.newLine, at: e.at, composed: true);
+      _enters[i] = (
+        newLine: e.newLine,
+        at: e.at,
+        stamp: e.stamp,
+        composed: true,
+      );
     }
   }
 
