@@ -250,6 +250,74 @@ void main() {
       expect(first.sender?.username, 'r-ddp-u2');
     });
 
+    test('notification: typ pokoju i treść, bez wątku', () {
+      final first = _event(
+        _frames(fixture, 'notification').first,
+      ) as NotificationReceived;
+      expect(first.roomType, RoomType.channel);
+      expect(first.threadId, isNull);
+      expect(first.messageText, 'hello from u2 1797972666929');
+      expect(first.messageType, isNull);
+    });
+
+    // Ramki z serwera 9.1.2 (odpowiedź w wątku; z `tshow` serwer wysyła to samo, bez pola
+    // `tshow`) i kształt dla wiadomości szyfrowanej oraz omnichannel z pustymi polami.
+    Frame notification(Map<String, Object?> payload, {String text = 't'}) => {
+      'msg': 'changed',
+      'collection': 'stream-notify-user',
+      'id': 'id',
+      'fields': {
+        'eventName': 'u1/notification',
+        'args': [
+          {'title': '#pokoj', 'text': text, 'payload': payload},
+        ],
+      },
+    };
+
+    test('notification: wątek, szyfrowana wiadomość i dźwięk pokoju', () {
+      final thread = _event(
+        notification({
+          '_id': '8pLHL65CxfeHJe2cd',
+          'rid': '6b2b25f4dc182f7c2617afbd',
+          'tmid': 'BbA5dEEe2AjwxcD3x',
+          'sender': {'_id': 'amL933zBScMBAuH2S', 'username': 'bob'},
+          'type': 'p',
+          'message': {'msg': 'in thread @alice'},
+          'name': 'f5p-probe',
+        }, text: 'bob: in thread @alice'),
+      ) as NotificationReceived;
+      expect(thread.threadId, 'BbA5dEEe2AjwxcD3x');
+      expect(thread.roomType, RoomType.privateGroup);
+      expect(thread.messageText, 'in thread @alice');
+
+      final e2e = _event(
+        notification({
+          '_id': 'm2',
+          'rid': 'r2',
+          'type': 'd',
+          'message': {'msg': 'U2FsdGVk', 't': 'e2e'},
+          'audioNotificationValue': 'beep',
+        }, text: 'Encrypted message'),
+      ) as NotificationReceived;
+      expect(e2e.roomType, RoomType.direct);
+      expect(e2e.messageType, 'e2e');
+      expect(e2e.audioNotificationValue, 'beep');
+      expect(e2e.text, 'Encrypted message');
+
+      final omni = _event(
+        notification({
+          '_id': '',
+          'rid': 'r3',
+          'tmid': '',
+          'type': 'l',
+          'message': {'msg': ''},
+        }),
+      ) as NotificationReceived;
+      expect(omni.messageId, isNull);
+      expect(omni.threadId, isNull);
+      expect(omni.roomType, RoomType.omnichannel);
+    });
+
     test('userData: diff z usuniętymi polami jako null', () {
       final events = _frames(
         fixture,

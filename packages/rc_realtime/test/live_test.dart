@@ -277,4 +277,58 @@ void main() {
     },
     skip: skip,
   );
+
+  test('powiadomienie: wątek, typ pokoju i treść z serwera', () async {
+    final base = Uri.parse(_url!.endsWith('/') ? _url! : '$_url/');
+    final aliceRest = _Rest(base);
+    final bobRest = _Rest(base);
+    addTearDown(aliceRest.close);
+    addTearDown(bobRest.close);
+    final aliceSession = await aliceRest.login('alice', _password!);
+    await bobRest.login('bob', _password!);
+
+    final stamp = DateTime.now().millisecondsSinceEpoch;
+    final created = await aliceRest.call('POST', 'groups.create', {
+      'name': 'f5p-live-$stamp',
+      'members': ['bob'],
+    });
+    final rid = (created['group']! as Map<String, Object?>)['_id']! as String;
+    addTearDown(() => aliceRest.call('POST', 'groups.delete', {'roomId': rid}));
+
+    final alice = _Client(aliceSession);
+    addTearDown(alice.realtime.stop);
+    alice.realtime.start();
+    await alice.status(RealtimeStatus.connected);
+
+    final root = await aliceRest.call('POST', 'chat.sendMessage', {
+      'message': {'rid': rid, 'msg': 'wątek $stamp'},
+    });
+    final tmid = (root['message']! as Map<String, Object?>)['_id']! as String;
+
+    final plain = await bobRest.call('POST', 'chat.sendMessage', {
+      'message': {'rid': rid, 'msg': '@alice zwykła $stamp'},
+    });
+    final plainId =
+        (plain['message']! as Map<String, Object?>)['_id']! as String;
+    final first = await alice.next<NotificationReceived>(
+      (e) => e.messageId == plainId,
+    );
+    expect(first.rid, rid);
+    expect(first.threadId, isNull);
+    expect(first.roomType, RoomType.privateGroup);
+    expect(first.messageText, '@alice zwykła $stamp');
+    expect(first.text, 'bob: @alice zwykła $stamp');
+    expect(first.sender?.username, 'bob');
+
+    final reply = await bobRest.call('POST', 'chat.sendMessage', {
+      'message': {'rid': rid, 'msg': 'w wątku $stamp', 'tmid': tmid},
+    });
+    final replyId =
+        (reply['message']! as Map<String, Object?>)['_id']! as String;
+    final inThread = await alice.next<NotificationReceived>(
+      (e) => e.messageId == replyId,
+    );
+    expect(inThread.threadId, tmid);
+    expect(inThread.messageType, isNull);
+  }, skip: skip);
 }
