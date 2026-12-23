@@ -30,6 +30,7 @@ class RcAvatar extends StatelessWidget {
     this.image,
     this.presence,
     this.semanticLabel,
+    this.letters,
     super.key,
   });
 
@@ -48,6 +49,10 @@ class RcAvatar extends StatelessWidget {
   /// Opis dla czytnika ekranu (np. nazwa i status). Bez niego awatar jest
   /// pomijany, bo zwykle obok stoi nazwa.
   final String? semanticLabel;
+
+  /// Znaki zamiast inicjału z [name] (np. cały port serwera pod adresem IP); dłuższe
+  /// mieszczą się w awatarze pomniejszone. Kolor nadal z [name].
+  final String? letters;
 
   /// Inicjał jak w SVG serwera (`renderSVGLetters`): pierwszy znak nazwy
   /// wielką literą, także cyfra, `_` czy `@`. Serwer bierze jedną jednostkę
@@ -80,7 +85,13 @@ class RcAvatar extends StatelessWidget {
         ? m.radiusMedium
         : m.radiusLarge;
 
-    final fallback = _Fallback(name: name, kind: kind, size: size, base: base);
+    final fallback = _Fallback(
+      name: name,
+      kind: kind,
+      size: size,
+      base: base,
+      letters: letters,
+    );
     final provider = image;
     final content = provider == null
         ? fallback
@@ -141,7 +152,10 @@ class _Fallback extends StatelessWidget {
     required this.kind,
     required this.size,
     required this.base,
+    this.letters,
   });
+
+  final String? letters;
 
   final String name;
   final RcAvatarKind kind;
@@ -155,7 +169,7 @@ class _Fallback extends StatelessWidget {
     final c = RcColors.of(context);
     final m = RcMetrics.of(context);
     final t = RcTypography.of(context);
-    final initial = RcAvatar.initialOf(name);
+    final initial = letters ?? RcAvatar.initialOf(name);
 
     final Color background;
     final Widget mark;

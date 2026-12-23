@@ -32,15 +32,17 @@ void main() {
       );
     });
 
-    test('adresy IP i localhost: port bez wspólnego początku', () {
-      expect(
-        serverMarks([
-          _account('Rocket.Chat', 'http://127.0.0.1:3000'),
-          _account('Rocket.Chat', 'http://localhost:3100'),
-          _account('Rocket.Chat', 'http://127.0.0.1:3200'),
-        ]),
-        ['000', '100', '200'],
-      );
+    test('adresy IP i localhost: cały port, kafel pokazuje go w całości', () {
+      // Wcześniej po zdjęciu wspólnego początku kafle pokazywały same „0”, „1” i „2”.
+      final marks = serverMarks([
+        _account('Rocket.Chat', 'http://127.0.0.1:3000'),
+        _account('Rocket.Chat', 'http://localhost:3100'),
+        _account('Rocket.Chat', 'http://127.0.0.1:3200'),
+      ]);
+      expect(marks, ['3000', '3100', '3200']);
+      expect(marks.every(isWholeServerMark), isTrue);
+      expect(isWholeServerMark('firma'), isFalse);
+      expect(isWholeServerMark(null), isFalse);
       expect(
         serverMarks([
           _account('Rocket.Chat', 'http://127.0.0.1:3000'),
@@ -53,13 +55,13 @@ void main() {
     test(
       'po zdjęciu wspólnego początku nadal ta sama litera: skraca dalej',
       () {
-        // Na żywo: 3207 (pośrednik), 3100 i 3200 dawały „207”, „100”, „200”, czyli dwa kafle „2”.
         final marks = serverMarks([
-          _account('Rocket.Chat', 'http://127.0.0.1:3207'),
-          _account('Rocket.Chat', 'http://127.0.0.1:3100'),
-          _account('Rocket.Chat', 'http://127.0.0.1:3200'),
+          _account('Rocket.Chat', 'https://chat.alfa.pl'),
+          _account('Rocket.Chat', 'https://chat.alba.pl'),
+          _account('Rocket.Chat', 'https://chat.beta.pl'),
         ]);
-        expect(marks, ['7', '100', '0']);
+        // „alfa” i „alba” → „fa” i „ba”, a wtedy „ba” i „beta” → „a” i „eta”.
+        expect(marks, ['fa', 'a', 'eta']);
         expect({for (final m in marks) m![0]}.length, 3);
       },
     );
