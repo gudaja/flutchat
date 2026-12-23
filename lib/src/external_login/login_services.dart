@@ -9,12 +9,16 @@ enum LoginServiceKind {
   /// SAML (Premium).
   saml,
 
-  /// CAS. Strona CAS serwera nie wraca do aplikacji linkiem, więc logowanie idzie przez
-  /// stronę logowania serwera ([LoginServiceKind.browser]); patrz raport.
+  /// CAS: tylko informacja na ekranie, bez przycisku. Rocket.Chat 9.1 po sprawdzeniu biletu
+  /// zapisuje sesję pod nowym losowym tokenem i oddaje go wyłącznie oknu, które otworzyło okno
+  /// CAS (`window.opener.postMessage`, `server/lib/cas/middleware.ts`). Okno logowania aplikacji
+  /// nie ma `opener` ani dostępu do treści strony, a token z adresu `/_cas/<token>` serwer pomija;
+  /// próba na żywo w WebKitGTK (także przez stronę logowania serwera): okno zostaje na pustej
+  /// stronie `/_cas/…`, do aplikacji nic nie wraca.
   cas,
 
   /// Strona logowania serwera w przeglądarce (`/home?loginClient=…`): dowolna metoda, jaką
-  /// serwer ma na swoim ekranie logowania (także hasło z 2FA, LDAP, CAS).
+  /// serwer ma na swoim ekranie logowania (także hasło z 2FA, LDAP), poza CAS (patrz [cas]).
   browser,
 }
 
@@ -75,6 +79,10 @@ const builtInOAuthProviders = {
   'nextcloud',
 };
 
+/// Czy logowanie [service] da się zacząć w oknie logowania aplikacji (CAS: nie, patrz
+/// [LoginServiceKind.cas]).
+bool startsInApp(LoginService service) => service.kind != LoginServiceKind.cas;
+
 /// Usługi, które Rocket.Chat 9.1 pokazuje w `GET me` z nazwy (`services.github`,
 /// `services.gitlab`, `getUserInfo.ts`). O pozostałych mówi tylko `isOAuthUser`.
 const servicesNamedInMe = {'github', 'gitlab'};
@@ -105,7 +113,8 @@ final _safeName = RegExp(r'^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$');
 ///
 /// Pole `hideButtonOnMobile` pomijamy: serwer ustawia je dla starych aplikacji mobilnych,
 /// które znały tylko dawny przepływ Meteor. LDAP to zwykły formularz hasła, więc go nie
-/// ma na liście. CAS pojawia się także wtedy, gdy włączono go samym ustawieniem `CAS_enabled`.
+/// ma na liście. CAS pojawia się także wtedy, gdy włączono go samym ustawieniem `CAS_enabled`
+/// (jako informacja: [startsInApp] daje dla niego false).
 List<LoginService> parseLoginServices(
   List<Json> records, {
   ServerSettings settings = const ServerSettings({}),

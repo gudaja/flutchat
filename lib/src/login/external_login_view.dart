@@ -84,7 +84,8 @@ bool externalLoginTakesOver(ExternalLoginStep step) => switch (step) {
 };
 
 /// Usługi logowania pod formularzem hasła: „lub”, przyciski usług serwera i „inna metoda
-/// w przeglądarce”. Na web (logowanie zewnętrzne niedostępne) nic nie pokazuje.
+/// w przeglądarce”. CAS ma tylko informację, bez przycisku ([startsInApp]). Na web (logowanie
+/// zewnętrzne niedostępne) nic nie pokazuje.
 class ExternalLoginButtons extends StatelessWidget {
   const ExternalLoginButtons({required this.enabled, super.key});
 
@@ -106,6 +107,7 @@ class ExternalLoginButtons extends StatelessWidget {
     final active = enabled && !state.busy;
     final problem = externalLoginProblemText(l10n, state);
     final gap = SizedBox(height: m.spacing(8));
+    final cas = state.services.any((s) => !startsInApp(s));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -121,7 +123,17 @@ class ExternalLoginButtons extends StatelessWidget {
           ),
           SizedBox(height: m.spacing(16)),
         ],
-        for (final service in [...state.services, LoginService.browser]) ...[
+        if (cas) ...[
+          EntryNotice(
+            l10n.externalLoginCasUnavailable,
+            kind: EntryNoticeKind.info,
+          ),
+          SizedBox(height: m.spacing(16)),
+        ],
+        for (final service in [
+          ...state.services.where(startsInApp),
+          LoginService.browser,
+        ]) ...[
           _ServiceButton(
             service: service,
             onPressed: active ? () => cubit.start(service) : null,

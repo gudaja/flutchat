@@ -125,6 +125,34 @@ void main() {
       expect(other, findsNothing);
     });
 
+    testWidgets('CAS: informacja zamiast przycisku, okno się nie otwiera', (
+      tester,
+    ) async {
+      deps.externalApi.services = [
+        github,
+        {'service': 'cas', 'buttonLabelText': 'CAS'},
+      ];
+      await pump(tester);
+      expect(button('CAS'), findsNothing);
+      expect(button('Kontynuuj przez CAS'), findsNothing);
+      expect(
+        find.text(
+          'Ten serwer ma też logowanie CAS, ale aplikacja nie może go '
+          'dokończyć: serwer przekazuje sesję CAS tylko swojej stronie w '
+          'przeglądarce. Zaloguj się hasłem albo inną metodą.',
+        ),
+        findsOneWidget,
+      );
+      expect(button('Kontynuuj przez GitHub'), findsOneWidget);
+      expect(other, findsOneWidget);
+    });
+
+    testWidgets('bez CAS bez informacji o CAS', (tester) async {
+      deps.externalApi.services = [github];
+      await pump(tester);
+      expect(find.textContaining('CAS'), findsNothing);
+    });
+
     testWidgets('bez ustawień serwera usług nie ma', (tester) async {
       setView(tester, const Size(800, 1000));
       await tester.pumpWidget(entryApp(deps, LoginView(server: testServer)));

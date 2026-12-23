@@ -252,9 +252,10 @@ class ExternalLoginCubit extends Cubit<ExternalLoginState> {
     }
   }
 
-  /// Otwiera okno logowania [service] i czeka na powrót.
+  /// Otwiera okno logowania [service] i czeka na powrót. Usługi, których nie da się dokończyć
+  /// w oknie aplikacji (CAS, [startsInApp]), nie otwierają niczego.
   Future<void> start(LoginService service) async {
-    if (!_canStart) return;
+    if (!_canStart || !startsInApp(service)) return;
     if (!_authenticator.isSupported) {
       emit(
         state.copyWith(
