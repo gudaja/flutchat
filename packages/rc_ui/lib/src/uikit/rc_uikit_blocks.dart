@@ -220,7 +220,11 @@ class RcUiKitContextRow extends StatelessWidget {
       children: [
         for (final element in elements)
           switch (element) {
-            UiKitTextElement(:final text) => scope.text(context, text, style),
+            // Tekst `mrkdwn` to treść wiadomości na całą szerokość; w wierszu kontekstu
+            // zajmuje tyle, ile potrzebuje (jak w web).
+            UiKitTextElement(:final text) => IntrinsicWidth(
+              child: scope.text(context, text, style),
+            ),
             UiKitImageElement(:final imageUrl, :final altText) => _Image(
               url: imageUrl,
               alt: altText,

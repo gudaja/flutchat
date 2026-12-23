@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_ui/rc_ui.dart';
 
+import '../message/golden_rows.dart' show previewImage;
 import 'uikit_rows.dart';
 
 void main() {
@@ -191,5 +192,59 @@ void main() {
     await build(busy: true);
     await tester.tap(find.text('Wyślij'));
     expect(pressed, ['Wyślij', 'Strona']);
+  });
+
+  // Tekst mrkdwn renderuje treść wiadomości, która zajmuje całą szerokość; w bloku
+  // `context` elementy i tak mają stać w jednym wierszu, jak w web (sprawdzone na żywo).
+  testWidgets('context: obrazek i teksty pełnej szerokości w jednym wierszu', (
+    tester,
+  ) async {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(600, 900);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildThemeData(RcThemes.light()),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => RcUiKitBlocks(
+              blocks: blocks([
+                {
+                  'type': 'context',
+                  'elements': [
+                    {
+                      'type': 'image',
+                      'imageUrl': 'https://example.com/a.png',
+                      'altText': 'ikonka',
+                    },
+                    {'type': 'mrkdwn', 'text': 'kontekst mrkdwn'},
+                    plain('kontekst plain'),
+                  ],
+                },
+              ]),
+              scope: RcUiKitScope(
+                labels: labels,
+                text: (context, t, style) => SizedBox(
+                  width: double.infinity,
+                  child: Text(t.text, style: style),
+                ),
+                plain: (t) => t.text,
+                image: (_) => previewImage(RcColors.of(context)),
+                onAction: (_, _) {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    final image = tester.getCenter(find.bySemanticsLabel('ikonka'));
+    final markdown = tester.getCenter(find.text('kontekst mrkdwn'));
+    final plainText = tester.getCenter(find.text('kontekst plain'));
+    expect(markdown.dy, moreOrLessEquals(image.dy, epsilon: 4));
+    expect(plainText.dy, moreOrLessEquals(image.dy, epsilon: 4));
+    expect(markdown.dx, greaterThan(image.dx));
+    expect(plainText.dx, greaterThan(markdown.dx));
   });
 }
