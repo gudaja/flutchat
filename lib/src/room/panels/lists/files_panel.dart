@@ -1,10 +1,11 @@
 import 'dart:async';
 
 import 'package:flutchat/src/app/l10n.dart';
-import 'package:flutchat/src/media/image_preview.dart';
+import 'package:flutchat/src/e2ee/screens/e2ee_media.dart';
 import 'package:flutchat/src/room/content/file_card.dart';
 import 'package:flutchat/src/room/content/file_download.dart';
 import 'package:flutchat/src/room/content/image_attachment.dart';
+import 'package:flutchat/src/room/content/room_gallery.dart';
 import 'package:flutchat/src/room/panels/lists/message_list_panel.dart';
 import 'package:flutchat/src/room/panels/room_panel.dart';
 import 'package:flutchat/src/room/room_scope.dart';
@@ -68,17 +69,7 @@ class _FilesPanelState extends State<FilesPanel> {
     unawaited(
       showImageViewer(
         context,
-        images: [
-          for (final f in images)
-            GalleryImage(
-              title: f.name,
-              image: AttachmentImage(link: f.url!),
-              thumb: media.attachmentImage(f.url!),
-              full: media.attachmentImage(f.url!),
-              link: f.url,
-              mimeType: f.type,
-            ),
-        ],
+        images: [for (final f in images) galleryImageOfFile(media, f)],
         index: images.indexOf(file),
         media: media,
       ),
@@ -199,10 +190,7 @@ class FileRow extends StatelessWidget {
       size: m.filePreviewIcon,
       color: c.fontSecondaryInfo,
     );
-    final thumb = switch (file.url) {
-      final url? when file.isImage => media.attachmentImage(url),
-      _ => null,
-    };
+    final thumb = file.isImage ? roomFileImage(media, file) : null;
     final preview = SizedBox.square(
       dimension: m.messageAvatar,
       child: thumb == null
@@ -250,6 +238,7 @@ class FileRow extends StatelessWidget {
                 url,
                 fileName: file.name,
                 mimeType: file.type,
+                secret: roomFileSecretLoader(file),
               ),
             ),
         ],

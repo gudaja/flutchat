@@ -1,4 +1,5 @@
 import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/e2ee/screens/e2ee_media.dart';
 import 'package:flutchat/src/media/image_preview.dart';
 import 'package:flutchat/src/room/content/collapsible.dart';
 import 'package:flutchat/src/room/content/content_body.dart';
@@ -70,15 +71,16 @@ class AttachmentList extends StatelessWidget {
     final image = AttachmentImage.of(a);
     if (image == null) return null;
     final media = env.media;
-    final thumb = media.attachmentImage(image.link);
+    final thumb = attachmentImageOf(media, a, image.link);
     final link = _nonEmpty(a.titleLink);
     return GalleryImage(
       title: _nonEmpty(a.title) ?? _nonEmpty(a.imageAlt) ?? image.link,
       image: image,
       thumb: thumb,
-      full: link == null ? thumb : media.attachmentImage(link),
+      full: link == null ? thumb : attachmentImageOf(media, a, link),
       link: link ?? image.link,
       mimeType: a.imageType,
+      secret: attachmentSecretLoader(a),
     );
   }
 
@@ -157,6 +159,7 @@ class _ImageAttachmentState extends State<_ImageAttachment> {
     widget.image.link!,
     fileName: widget.image.title,
     mimeType: widget.image.mimeType,
+    secret: widget.image.secret,
   );
 
   @override
@@ -247,6 +250,7 @@ class _MediaAttachmentState extends State<_MediaAttachment> {
     _nonEmpty(widget.attachment.titleLink) ?? _link,
     fileName: _title,
     mimeType: widget.attachment.audioType ?? widget.attachment.videoType,
+    secret: attachmentSecretLoader(widget.attachment),
   );
 
   @override
@@ -285,6 +289,8 @@ class _MediaAttachmentState extends State<_MediaAttachment> {
               link: _link,
               title: _title,
               video: _nonEmpty(a.audioUrl) == null,
+              secret: attachmentSecretLoader(a),
+              mimeType: a.audioType ?? a.videoType,
             ),
           ),
         ),
@@ -314,6 +320,7 @@ class _FileAttachment extends StatelessWidget {
       size: a.size,
       format: a.format,
       mimeType: a.audioType ?? a.videoType ?? a.imageType,
+      secret: attachmentSecretLoader(a),
     );
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -502,8 +509,8 @@ class _Generic extends StatelessWidget {
           image: GalleryImage(
             title: title ?? image.link,
             image: image,
-            thumb: env.media.attachmentImage(image.link),
-            full: env.media.attachmentImage(image.link),
+            thumb: attachmentImageOf(env.media, a, image.link),
+            full: attachmentImageOf(env.media, a, image.link),
           ),
           label: context.l10n.a11yAttachmentNamed(
             context.l10n.a11yImage,
