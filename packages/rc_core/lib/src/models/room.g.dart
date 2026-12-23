@@ -184,6 +184,10 @@ _Subscription _$SubscriptionFromJson(
   suggestedOldRoomKeys: json['suggestedOldRoomKeys'] == null
       ? const <Json>[]
       : jsonObjectList(json['suggestedOldRoomKeys']),
+  status: json['status'] as String?,
+  inviter: json['inviter'] == null
+      ? null
+      : UserRef.fromJson(json['inviter'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$SubscriptionToJson(_Subscription instance) =>
@@ -235,4 +239,6 @@ Map<String, dynamic> _$SubscriptionToJson(_Subscription instance) =>
       'E2ESuggestedKey': ?instance.e2eSuggestedKey,
       'oldRoomKeys': instance.oldRoomKeys,
       'suggestedOldRoomKeys': instance.suggestedOldRoomKeys,
+      'status': ?instance.status,
+      'inviter': ?instance.inviter?.toJson(),
     };

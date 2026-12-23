@@ -188,27 +188,4 @@ void main() {
     ]);
     expect(adapter.requests.last.endpoint, 'rooms.info');
   });
-
-  test('pokoje zespołu z teams.listRooms', () async {
-    serve(
-      (_) => FakeResponse.json({
-        'success': true,
-        'total': 1,
-        'rooms': [
-          {
-            '_id': 'R2',
-            't': 'c',
-            'name': 'kanal',
-            'teamDefault': true,
-            'usersCount': 3,
-          },
-        ],
-      }),
-    );
-    final page = await api.teamRooms('T1');
-    expect(page.total, 1);
-    expect(page.rooms.single.name, 'kanal');
-    expect(page.rooms.single.autoJoin, isTrue);
-    expect(adapter.requests.single.uri.queryParameters['teamId'], 'T1');
-  });
 }

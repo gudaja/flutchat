@@ -10,7 +10,6 @@ class FakeModerationApi implements RcRoomModerationApi {
   final gates = <String, Completer<void>>{};
   final roles = <String, List<RoomRoleHolder>>{};
   final users = <String, UserInfo>{};
-  final teamRoomLists = <String, List<TeamRoom>>{};
 
   Future<void> _call(String method, String args) async {
     calls.add('$method $args'.trim());
@@ -66,16 +65,4 @@ class FakeModerationApi implements RcRoomModerationApi {
   @override
   Future<void> deleteRoom(String rid, {String? teamId}) =>
       _call('deleteRoom', '$rid ${teamId ?? ''}');
-
-  @override
-  Future<({List<TeamRoom> rooms, int total})> teamRooms(
-    String teamId, {
-    String filter = '',
-    int offset = 0,
-    int count = 50,
-  }) async {
-    await _call('teamRooms', '$teamId $offset');
-    final all = teamRoomLists[teamId] ?? const [];
-    return (rooms: all.skip(offset).take(count).toList(), total: all.length);
-  }
 }

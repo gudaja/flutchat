@@ -183,6 +183,8 @@ Future<Account> openAccount(
       final RcRoomModerationApi moderation => moderation,
       _ => null,
     },
+    teams: api is RcTeamsApi ? api as RcTeamsApi : null,
+    invites: api is RcRoomInviteApi ? api as RcRoomInviteApi : null,
     emojiStore: data,
     // Ustawienia są już wczytane z bazy, więc adresy plików znają CDN serwera.
     openMedia: () => AccountMedia(

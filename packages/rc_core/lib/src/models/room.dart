@@ -150,9 +150,30 @@ abstract class Subscription with _$Subscription {
     @JsonKey(fromJson: jsonObjectList)
     @Default(<Json>[])
     List<Json> suggestedOldRoomKeys,
+
+    /// Status udziału (`status`): [SubscriptionStatus.invited] to zaproszenie czekające na
+    /// odpowiedź (RL-15), null to zwykły członek.
+    String? status,
+
+    /// Kto zaprosił (`inviter`), przy zaproszeniu.
+    UserRef? inviter,
   }) = _Subscription;
 
   factory Subscription.fromJson(Json json) => _$SubscriptionFromJson(json);
+}
+
+/// Wartości [Subscription.status] z serwera (`SubscriptionStatus` w `core-typings`).
+abstract final class SubscriptionStatus {
+  /// Zaproszenie czeka na przyjęcie. W Rocket.Chat 9.1 powstaje tylko przy federacji
+  /// (Matrix): pokój albo rozmowa utworzone przez kogoś z innego serwera.
+  static const invited = 'INVITED';
+  static const banned = 'BANNED';
+}
+
+/// Zaproszenie do pokoju, jak `isInviteSubscription` w oryginale: status `INVITED`
+/// i znany zapraszający.
+extension SubscriptionInvite on Subscription {
+  bool get isInvite => status == SubscriptionStatus.invited && inviter != null;
 }
 
 /// Pozycja listy pokoi: subskrypcja połączona z pokojem.

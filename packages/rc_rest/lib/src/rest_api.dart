@@ -17,7 +17,9 @@ class DioRestApi
         RcUiKitApi,
         RcE2eApi,
         RcRoomModerationApi,
-        RcStatusApi {
+        RcStatusApi,
+        RcTeamsApi,
+        RcRoomInviteApi {
   /// [dio] pozwala podać własnego klienta (np. z atrapą adaptera w testach). Bez niego powstaje nowy.
   ///
   /// `onUnauthorized` wywołuje się przy każdym odrzuceniu tokenu poza [logout]; wyjątek i tak leci dalej.
@@ -881,6 +883,7 @@ class DioRestApi
         if (request.broadcast) 'broadcast': true,
         if (request.private) 'encrypted': request.encrypted,
         if (topic != null && topic.isNotEmpty) 'topic': topic,
+        'teamId': ?request.teamId,
       },
     });
     return _parse(
@@ -1623,36 +1626,161 @@ class DioRestApi
       ? _post('rooms.delete', {'roomId': rid})
       : _post('teams.delete', {'teamId': teamId});
 
+  // --- Zespoły i zaproszenia do pokoi (RcTeamsApi, RcRoomInviteApi; f11-zespoly) -----------
+
+  TeamRoomPage _teamRoomPage(String endpoint, Json json, int offset) =>
+      _parse(endpoint, () {
+        final rooms = _list(json['rooms']).map(TeamRoom.fromJson).toList();
+        return (
+          rooms: rooms,
+          total: (json['total'] as num?)?.toInt() ?? offset + rooms.length,
+        );
+      });
+
   @override
-  Future<({List<TeamRoom> rooms, int total})> teamRooms(
+  Future<Team> teamInfo(String teamId) async {
+    final json = await _get('teams.info', {'teamId': teamId});
+    return _parse('teams.info', () => Team.fromJson(json['teamInfo']! as Json));
+  }
+
+  @override
+  Future<TeamRoomPage> teamRooms(
     String teamId, {
     String filter = '',
+    TeamRoomFilter type = TeamRoomFilter.all,
     int offset = 0,
-    int count = 50,
+    int count = 25,
   }) async {
     final json = await _get('teams.listRooms', {
       'teamId': teamId,
       if (filter.trim().isNotEmpty) 'filter': filter.trim(),
+      'type': type == TeamRoomFilter.autoJoin ? 'autoJoin' : 'all',
       ..._page(count, offset),
     });
-    return _parse('teams.listRooms', () {
-      final rooms = <TeamRoom>[
-        for (final room in _list(json['rooms']))
-          (
-            id: room['_id']! as String,
-            name: (room['fname'] ?? room['name'] ?? '') as String,
-            private: room['t'] == 'p',
-            autoJoin: room['teamDefault'] as bool? ?? false,
-            usersCount: (room['usersCount'] as num?)?.toInt() ?? 0,
-            topic: room['topic'] as String?,
-          ),
-      ];
-      return (
-        rooms: rooms,
-        total: (json['total'] as num?)?.toInt() ?? offset + rooms.length,
-      );
-    });
+    return _teamRoomPage('teams.listRooms', json, offset);
   }
+
+  @override
+  Future<TeamRoomPage> teamRoomsOfUser(
+    String teamId,
+    String userId, {
+    bool canUserDelete = false,
+    int offset = 0,
+    int count = 50,
+  }) async {
+    final json = await _get('teams.listRoomsOfUser', {
+      'teamId': teamId,
+      'userId': userId,
+      if (canUserDelete) 'canUserDelete': 'true',
+      ..._page(count, offset),
+    });
+    return _teamRoomPage('teams.listRoomsOfUser', json, offset);
+  }
+
+  @override
+  Future<List<TeamRoom>> addTeamRooms(
+    String teamId,
+    List<String> roomIds,
+  ) async {
+    final json = await _post('teams.addRooms', {
+      'teamId': teamId,
+      'rooms': roomIds,
+    });
+    return _parse(
+      'teams.addRooms',
+      () => _list(json['rooms']).map(TeamRoom.fromJson).toList(),
+    );
+  }
+
+  @override
+  Future<void> removeTeamRoom(String teamId, String roomId) =>
+      _post('teams.removeRoom', {'teamId': teamId, 'roomId': roomId});
+
+  @override
+  Future<TeamRoom> setTeamRoomAutoJoin(
+    String roomId, {
+    required bool autoJoin,
+  }) async {
+    final json = await _post('teams.updateRoom', {
+      'roomId': roomId,
+      'isDefault': autoJoin,
+    });
+    return _parse(
+      'teams.updateRoom',
+      () => TeamRoom.fromJson(json['room']! as Json),
+    );
+  }
+
+  @override
+  Future<List<RoomSuggestion>> roomsAvailableForTeams(String name) async {
+    final json = await _get('rooms.autocomplete.availableForTeams', {
+      'name': name.trim(),
+    });
+    return _parse(
+      'rooms.autocomplete.availableForTeams',
+      () => _list(json['items']).map(RoomSuggestion.fromJson).toList(),
+    );
+  }
+
+  @override
+  Future<List<RoomSuggestion>> teamsAutocomplete(String name) async {
+    final json = await _get('teams.autocomplete', {'name': name.trim()});
+    return _parse(
+      'teams.autocomplete',
+      () => [
+        for (final room in _list(json['teams']))
+          RoomSuggestion.fromJson({...room, 'teamMain': true}),
+      ],
+    );
+  }
+
+  @override
+  Future<void> convertToTeam(String roomId, RoomType type) =>
+      type == RoomType.privateGroup
+      ? _post('groups.convertToTeam', {'roomId': roomId})
+      : _post('channels.convertToTeam', {'channelId': roomId});
+
+  @override
+  Future<void> convertTeamToChannel(
+    String teamId, {
+    List<String> roomsToRemove = const [],
+  }) => _post('teams.convertToChannel', {
+    'teamId': teamId,
+    if (roomsToRemove.isNotEmpty) 'roomsToRemove': roomsToRemove,
+  });
+
+  @override
+  Future<void> leaveTeam(String teamId, {List<String> rooms = const []}) =>
+      _post('teams.leave', {
+        'teamId': teamId,
+        if (rooms.isNotEmpty) 'rooms': rooms,
+      });
+
+  @override
+  Future<void> deleteTeam(
+    String teamId, {
+    List<String> roomsToRemove = const [],
+  }) => _post('teams.delete', {
+    'teamId': teamId,
+    if (roomsToRemove.isNotEmpty) 'roomsToRemove': roomsToRemove,
+  });
+
+  @override
+  Future<void> removeTeamMember(
+    String teamId,
+    String userId, {
+    List<String> rooms = const [],
+  }) => _post('teams.removeMember', {
+    'teamId': teamId,
+    'userId': userId,
+    if (rooms.isNotEmpty) 'rooms': rooms,
+  });
+
+  @override
+  Future<void> replyToInvite(String roomId, {required bool accept}) => _post(
+    'rooms.invite',
+    {'roomId': roomId, 'action': accept ? 'accept' : 'reject'},
+  );
 
   // --- Status z wygaśnięciem i statusy administratora (f7-preferencje) ---
 
