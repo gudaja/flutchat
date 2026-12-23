@@ -154,10 +154,12 @@ RoomSectionKind sectionOf(RoomEntry room, RoomListOrder order) {
 ///
 /// Bez grupowania według typu wszystko poza nieprzeczytanymi i ulubionymi trafia do
 /// [RoomSectionKind.conversations]. Z grupowaniem pokoje, które nie pasują do żadnego typu
-/// (np. omnichannel), też tam trafiają.
+/// (np. omnichannel), też tam trafiają. Zarchiwizowanych nie ma na liście (jak w web: są
+/// w katalogu i wyszukiwaniu).
 List<RoomSection> groupRooms(Iterable<RoomEntry> rooms, RoomListOrder order) {
   final buckets = <RoomSectionKind, List<RoomEntry>>{};
   for (final room in rooms) {
+    if (room.subscription.archived) continue;
     (buckets[sectionOf(room, order)] ??= []).add(room);
   }
   return [

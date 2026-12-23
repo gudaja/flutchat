@@ -338,6 +338,15 @@ void main() {
       },
     );
 
+    test('zarchiwizowane poza listą (jak getRoomCategory web)', () {
+      final archived = RoomEntry(
+        subscription: _general.subscription.copyWith(archived: true),
+        room: _general.room,
+      );
+      final sections = groupRooms([archived, _bob], const RoomListOrder());
+      expect(sections.expand((s) => s.rooms).map((r) => r.rid), ['dm-bob']);
+    });
+
     test('pokój bez danych pokoju trafia według typu subskrypcji', () {
       final bare = roomEntry('x', type: RoomType.direct, withRoom: false);
       expect(
