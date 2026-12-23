@@ -1,4 +1,5 @@
 import 'package:flutchat/src/app/failures.dart';
+import 'package:flutchat/src/server/tls/certificate_trust.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:rc_core/rc_core.dart';
@@ -12,6 +13,7 @@ final class ServerState {
     this.address = '',
     this.server,
     this.failure,
+    this.certificate,
   });
 
   final ServerStatus status;
@@ -23,28 +25,40 @@ final class ServerState {
   final ServerInfo? server;
   final Failure? failure;
 
+  /// Certyfikat wpisanego hosta odrzucony przy ostatnim sprawdzeniu ([ServerStatus.failed]):
+  /// ekran pyta o zgodę.
+  final CertificateRejection? certificate;
+
   @override
   bool operator ==(Object other) =>
       other is ServerState &&
       other.status == status &&
       other.address == address &&
       other.server == server &&
-      other.failure == failure;
+      other.failure == failure &&
+      other.certificate == certificate;
 
   @override
-  int get hashCode => Object.hash(status, address, server, failure);
+  int get hashCode =>
+      Object.hash(status, address, server, failure, certificate);
 
   @override
-  String toString() => 'ServerState($status, $address, $server, $failure)';
+  String toString() =>
+      'ServerState($status, $address, $server, $failure, $certificate)';
 }
 
 /// Wybór serwera: sprawdzenie adresu przed logowaniem.
+///
+/// Z [trust] (KS-13) błąd sieci, przy którym wpisany host pokazał certyfikat niezaufany,
+/// trafia do [ServerState.certificate]. Certyfikat innego hosta (np. celu przekierowania)
+/// nie jest proponowany do zgody.
 class ServerCubit extends Cubit<ServerState> {
-  ServerCubit(this._api, {Uri? initialServer, this._onServerReady})
+  ServerCubit(this._api, {Uri? initialServer, this._onServerReady, this.trust})
     : super(ServerState(address: _displayAddress(initialServer)));
 
   final RcServerApi _api;
   final void Function(Uri baseUrl)? _onServerReady;
+  final CertificateTrust? trust;
 
   /// Sprawdza, czy pod adresem działa Rocket.Chat.
   Future<void> check(String address) async {
@@ -62,6 +76,7 @@ class ServerCubit extends Cubit<ServerState> {
       return;
     }
     emit(ServerState(status: ServerStatus.checking, address: trimmed));
+    final started = DateTime.now();
     try {
       final server = await _api.discover(trimmed);
       if (isClosed) return;
@@ -80,9 +95,30 @@ class ServerCubit extends Cubit<ServerState> {
           status: ServerStatus.failed,
           address: trimmed,
           failure: Failure.fromRc(error),
+          certificate: error is RcNetworkException
+              ? _rejection(trimmed, started)
+              : null,
         ),
       );
     }
+  }
+
+  /// Zapisuje zgodę na certyfikat z [ServerState.certificate] i sprawdza adres jeszcze raz.
+  Future<void> trustCertificate(CertificateRejection rejection) async {
+    final trust = this.trust;
+    if (trust == null || rejection != state.certificate) return;
+    await trust.trust(rejection.details);
+    if (isClosed) return;
+    await check(state.address);
+  }
+
+  CertificateRejection? _rejection(String address, DateTime since) {
+    final trust = this.trust;
+    if (trust == null) return null;
+    final withScheme = address.contains('://') ? address : 'https://$address';
+    final host = Uri.tryParse(withScheme)?.host;
+    if (host == null || host.isEmpty) return null;
+    return trust.lastRejection(host: host, since: since);
   }
 
   /// Powrót do wyboru serwera; adres zostaje do poprawienia.

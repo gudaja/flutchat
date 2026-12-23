@@ -13,6 +13,9 @@ import 'package:flutchat/src/notifications/app_badge.dart';
 import 'package:flutchat/src/notifications/app_notifications.dart';
 import 'package:flutchat/src/notifications/notification_platforms.dart';
 import 'package:flutchat/src/room/content/media_player.dart';
+import 'package:flutchat/src/server/tls/certificate_platform.dart';
+import 'package:flutchat/src/server/tls/certificate_trust.dart';
+import 'package:flutchat/src/server/tls/certificate_trust_storage.dart';
 import 'package:flutchat/src/session/open_account.dart';
 import 'package:flutchat/src/storage/secure_session_store.dart';
 import 'package:flutchat/src/storage/settings_store.dart';
@@ -39,6 +42,11 @@ Future<void> main() async {
   // Ustawienia przed pierwszą klatką, żeby nie mignął zły motyw ani język.
   final prefs = await SharedPreferences.getInstance();
   final settingsStore = SettingsStore(prefs);
+  // Zgody na certyfikaty serwerów przed pierwszym połączeniem (KS-13).
+  final certificateTrust = certificateTrustSupported
+      ? CertificateTrust(storage: DeviceCertificateTrustStorage(prefs))
+      : null;
+  if (certificateTrust != null) installCertificateTrust(certificateTrust);
   final serverApi = DioServerApi();
   final language = settingsStore.read().languageCode;
   final l10n = lookupAppLocalizations(
@@ -64,6 +72,7 @@ Future<void> main() async {
         sessionStore: SecureSessionStore(),
         settingsStore: settingsStore,
         notifications: notifications,
+        certificateTrust: certificateTrust,
         accountFactory: (session, {required onTokenRejected}) => openAccount(
           session,
           serverApi: serverApi,

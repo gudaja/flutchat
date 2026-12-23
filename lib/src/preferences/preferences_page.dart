@@ -8,6 +8,7 @@ import 'package:flutchat/src/preferences/preference_fields.dart';
 import 'package:flutchat/src/preferences/preferences_cubit.dart';
 import 'package:flutchat/src/preferences/theme_editor_controller.dart';
 import 'package:flutchat/src/preferences/theme_editor_page.dart';
+import 'package:flutchat/src/server/tls/certificates_section.dart';
 import 'package:flutchat/src/session/account.dart';
 import 'package:flutchat/src/session/session_cubit.dart';
 import 'package:flutchat/src/settings/settings_cubit.dart';
@@ -89,6 +90,7 @@ class _PreferencesView extends StatelessWidget {
                     SizedBox(height: m.spacing(16)),
                     if (failure)
                       Semantics(
+                        container: true,
                         liveRegion: true,
                         child: Text(
                           l10n.preferencesSaveFailed,
@@ -115,6 +117,7 @@ class _PreferencesView extends StatelessWidget {
                           _NotificationsSection(),
                           _SoundSection(),
                           _SidebarSection(),
+                          CertificatesSection(),
                         ],
                       ),
                     ),
@@ -359,6 +362,7 @@ class _ThemeChoiceState extends State<_ThemeChoice> {
         if (_status case final status?) ...[
           SizedBox(height: m.spacing(8)),
           Semantics(
+            container: true,
             liveRegion: true,
             child: Text(
               status,

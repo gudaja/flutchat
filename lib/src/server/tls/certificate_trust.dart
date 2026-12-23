@@ -351,6 +351,12 @@ class CertificateTrust extends ChangeNotifier {
   final _rejected = <String, CertificateRejection>{};
   final _rejections = StreamController<CertificateRejection>.broadcast();
   int _revision = 0;
+  bool _loaded = false;
+
+  /// Czeka na odczyt tylko wtedy, gdy jeszcze trwa.
+  Future<void> _whenReady() async {
+    if (!_loaded) await ready;
+  }
 
   Future<void> _load() async {
     try {
@@ -369,6 +375,7 @@ class CertificateTrust extends ChangeNotifier {
     } on Object catch (error) {
       debugPrint('Certyfikaty klienta: ${error.runtimeType}');
     }
+    _loaded = true;
     _revision++;
     notifyListeners();
   }
@@ -421,7 +428,7 @@ class CertificateTrust extends ChangeNotifier {
 
   /// Zapisuje zgodę na [details] (zastępuje poprzednią dla tej pary host:port).
   Future<void> trust(CertificateDetails details) async {
-    await ready;
+    await _whenReady();
     _pins[details.hostPort] = CertificatePin.of(details, _now());
     _rejected.remove(details.hostPort);
     notifyListeners();
@@ -430,7 +437,7 @@ class CertificateTrust extends ChangeNotifier {
 
   /// Usuwa zgodę pary [hostPort]; nowe połączenia znów pytają.
   Future<void> forget(String hostPort) async {
-    await ready;
+    await _whenReady();
     if (_pins.remove(hostPort) == null) return;
     notifyListeners();
     await _storage.writePins(pins);
@@ -440,7 +447,7 @@ class CertificateTrust extends ChangeNotifier {
     String hostPort,
     CertificateAuthorityFile file,
   ) async {
-    await ready;
+    await _whenReady();
     _authorities[hostPort] = file;
     _revision++;
     notifyListeners();
@@ -448,7 +455,7 @@ class CertificateTrust extends ChangeNotifier {
   }
 
   Future<void> removeAuthority(String hostPort) async {
-    await ready;
+    await _whenReady();
     if (_authorities.remove(hostPort) == null) return;
     _revision++;
     notifyListeners();
@@ -456,7 +463,7 @@ class CertificateTrust extends ChangeNotifier {
   }
 
   Future<void> setClient(String hostPort, ClientCertificate certificate) async {
-    await ready;
+    await _whenReady();
     _clients[hostPort] = certificate;
     _revision++;
     notifyListeners();
@@ -464,7 +471,7 @@ class CertificateTrust extends ChangeNotifier {
   }
 
   Future<void> removeClient(String hostPort) async {
-    await ready;
+    await _whenReady();
     if (_clients.remove(hostPort) == null) return;
     _revision++;
     notifyListeners();

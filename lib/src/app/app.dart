@@ -16,6 +16,8 @@ import 'package:flutchat/src/notifications/app_notifications.dart';
 import 'package:flutchat/src/notifications/popup_tracker.dart';
 import 'package:flutchat/src/notifications/unread_badge.dart';
 import 'package:flutchat/src/server/server_cubit.dart';
+import 'package:flutchat/src/server/tls/certificate_prompt.dart';
+import 'package:flutchat/src/server/tls/certificate_trust.dart';
 import 'package:flutchat/src/session/account.dart';
 import 'package:flutchat/src/session/session_cubit.dart';
 import 'package:flutchat/src/settings/media_auto_download_scope.dart';
@@ -37,6 +39,7 @@ final class AppDependencies {
     required this.accountFactory,
     this.notifications,
     this.autoAway = true,
+    this.certificateTrust,
   });
 
   final RcServerApi serverApi;
@@ -49,6 +52,9 @@ final class AppDependencies {
 
   /// Automatyczny status „zaraz wracam” po bezczynności.
   final bool autoAway;
+
+  /// Zaufanie do certyfikatów serwerów (KS-13); null: bez okien zgody (testy, przeglądarka).
+  final CertificateTrust? certificateTrust;
 }
 
 class FlutchatApp extends StatefulWidget {
@@ -97,6 +103,7 @@ class _FlutchatAppState extends State<FlutchatApp> {
       deps.serverApi,
       initialServer: _settings.state.lastServer,
       onServerReady: _settings.rememberServer,
+      trust: deps.certificateTrust,
     );
     _session = SessionCubit(
       store: deps.sessionStore,
@@ -219,6 +226,21 @@ class _FlutchatAppState extends State<FlutchatApp> {
       ..addAll(keys);
   }
 
+  /// Okno zgody, gdy serwer zalogowanego konta pokaże niezaufany certyfikat (KS-13).
+  Widget _certificates(Widget child) {
+    final trust = widget.dependencies.certificateTrust;
+    if (trust == null) return child;
+    return CertificatePrompt(
+      trust: trust,
+      knownHosts: () => {
+        for (final entry in _session.state.accounts)
+          entry.session.baseUrl.host.toLowerCase(),
+      },
+      dialogContext: () => _router.routerDelegate.navigatorKey.currentContext,
+      child: child,
+    );
+  }
+
   Widget _app(BuildContext context, AppSettings settings, Uri? server) {
     final themes = themesFor(
       settings.themeFor(server),
@@ -271,7 +293,7 @@ class _FlutchatAppState extends State<FlutchatApp> {
                     notificationLocation(target),
                   ),
                   child: MediaAutoDownloadScope(
-                    child: child ?? const SizedBox.shrink(),
+                    child: _certificates(child ?? const SizedBox.shrink()),
                   ),
                 ),
               ),
