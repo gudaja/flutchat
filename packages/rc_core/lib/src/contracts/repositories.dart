@@ -11,7 +11,8 @@ abstract interface class RoomRepository {
   /// Null, gdy użytkownik nie należy do pokoju.
   Stream<RoomEntry?> watchRoom(String rid);
 
-  Future<void> markRead(String rid);
+  /// Z [includeThreads] także wątki (jak „Oznacz jako przeczytany” w menu listy pokoi).
+  Future<void> markRead(String rid, {bool includeThreads = false});
   Future<void> markUnread(String rid);
   Future<void> setFavorite(String rid, {required bool favorite});
   Future<void> hide(String rid);

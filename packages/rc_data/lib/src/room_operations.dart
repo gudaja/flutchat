@@ -58,11 +58,15 @@ class SubscriptionOverlay {
   /// te zdarzenia, więc po niej już nic nie mignie, a nowsza zmiana z innego urządzenia i tak
   /// wygrywa. Gdy pobranie się nie uda, [change] trafia do bazy tylko wtedy, gdy od początku
   /// operacji nie przyszła nowsza wersja subskrypcji.
+  ///
+  /// Z [whenOffline] bez połączenia zmiana czeka widoczna na połączenie i dopiero wtedy idzie
+  /// na serwer (zostaje tylko w pamięci, do zamknięcia konta).
   Future<void> run(
     String rid,
     Subscription Function(Subscription) change,
     Future<void> Function() action, {
     Future<void> Function()? confirm,
+    bool whenOffline = false,
   }) {
     final patch = _Patch(change);
     (_patches[rid] ??= []).add(patch);
@@ -71,6 +75,7 @@ class SubscriptionOverlay {
     final result = _engine.track(() async {
       await previous.catchError((Object _) {});
       try {
+        if (whenOffline) await _engine.whenConnected();
         final before = await _store.subscriptionFor(rid);
         await action();
         if (confirm != null) {

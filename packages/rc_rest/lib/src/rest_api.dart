@@ -71,8 +71,11 @@ class DioRestApi
     'X-Auth-Token': session.authToken,
   };
 
-  Future<Json> _get(String endpoint, [Map<String, String>? query]) =>
-      _call('GET', apiUri(session.baseUrl, endpoint, query));
+  Future<Json> _get(
+    String endpoint, [
+    Map<String, String>? query,
+    RcCancelToken? cancel,
+  ]) => _call('GET', apiUri(session.baseUrl, endpoint, query), cancel: cancel);
 
   Future<Json> _post(String endpoint, Json body) =>
       _call('POST', apiUri(session.baseUrl, endpoint), body: body);
@@ -82,6 +85,7 @@ class DioRestApi
     Uri uri, {
     Json? body,
     TwoFactorCode? twoFactor,
+    RcCancelToken? cancel,
   }) async {
     try {
       return await _http.call(
@@ -90,6 +94,7 @@ class DioRestApi
         body: body,
         headers: {..._auth, ...?twoFactor?.headers},
         retry: true,
+        cancelToken: dioCancelToken(cancel),
       );
     } on RcUnauthorizedException {
       _onUnauthorized?.call();
@@ -452,9 +457,10 @@ class DioRestApi
 
   @override
   Future<({List<UserRef> users, List<Room> rooms})> spotlight(
-    String query,
-  ) async {
-    final json = await _get('spotlight', {'query': query});
+    String query, {
+    RcCancelToken? cancel,
+  }) async {
+    final json = await _get('spotlight', {'query': query}, cancel);
     return _parse(
       'spotlight',
       () => (

@@ -99,9 +99,8 @@ void main() {
             if (sessionCubit != null) BlocProvider.value(value: sessionCubit),
             BlocProvider.value(
               value: peers ??= RoomListPeersCubit(
-                rest: rest,
                 realtime: realtime,
-                registry: PresenceRegistry(realtime),
+                registry: PresenceRegistry(realtime, rest: rest),
                 myId: session.userId,
               ),
             ),

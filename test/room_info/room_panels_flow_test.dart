@@ -262,6 +262,39 @@ void main() {
       expect(find.bySemanticsLabel('Akcje: bob'), findsOneWidget);
     });
 
+    testWidgets('obecność członka odświeża się na żywo w panelu i w karcie '
+        'osoby (NAP-19)', (tester) async {
+      setUpDeps();
+      await pump(tester, panel: RoomPanelIds.members);
+      RcPresence? bullet() => tester
+          .widget<RcStatusBullet>(
+            find.descendant(
+              of: find.byType(RcContextualBar),
+              matching: find.byType(RcStatusBullet),
+            ),
+          )
+          .status;
+      expect(bullet(), RcPresence.online);
+      expect(deps.realtime.presenceSets.last, contains(bob.id));
+
+      deps.realtime.emit(PresenceChanged(bob.id, UserPresence.busy));
+      await tester.pump();
+      expect(bullet(), RcPresence.busy);
+      expect(find.bySemanticsLabel(RegExp('Nie przeszkadzać')), findsWidgets);
+
+      await tester.tap(
+        find.descendant(
+          of: find.byType(RcContextualBar),
+          matching: find.text('bob'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(UserCard), findsOneWidget);
+      deps.realtime.emit(PresenceChanged(bob.id, UserPresence.away));
+      await tester.pump();
+      expect(bullet(), RcPresence.away);
+    });
+
     testWidgets('ban z karty kończy się po zamknięciu panelu bez błędu', (
       tester,
     ) async {

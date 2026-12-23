@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutchat/src/app/failures.dart';
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/app/widgets.dart';
@@ -5,15 +8,18 @@ import 'package:flutchat/src/e2ee/screens/e2ee_banner.dart';
 import 'package:flutchat/src/first_sync/first_sync_gate.dart';
 import 'package:flutchat/src/preferences/status_cubit.dart';
 import 'package:flutchat/src/profile/account_nav.dart';
+import 'package:flutchat/src/rooms/keyboard_shortcuts.dart';
 import 'package:flutchat/src/rooms/room_list_cubit.dart';
 import 'package:flutchat/src/rooms/room_list_pane.dart';
 import 'package:flutchat/src/rooms/room_list_peers.dart';
 import 'package:flutchat/src/rooms/room_list_top_bar.dart';
+import 'package:flutchat/src/rooms/room_menu.dart';
+import 'package:flutchat/src/rooms/room_search_cubit.dart';
 import 'package:flutchat/src/server_support/server_support_banner.dart';
 import 'package:flutchat/src/session/account.dart';
 import 'package:flutchat/src/session/session_cubit.dart';
 import 'package:flutchat/src/uikit/app_surfaces.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -71,10 +77,16 @@ class RoomsShell extends StatelessWidget {
         ),
         BlocProvider(
           create: (_) => RoomListPeersCubit(
-            rest: account.api,
             realtime: account.realtime,
             registry: account.presence,
             myId: account.session.userId,
+          ),
+        ),
+        BlocProvider(
+          create: (_) => RoomSearchCubit(
+            account: account.data,
+            rest: account.api,
+            me: account.session.me,
           ),
         ),
         BlocProvider(
@@ -182,6 +194,7 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
   /// Na wąskim oknie wyniki szukania są w szufladzie, jak w oryginale.
   void _search(String text) {
     context.read<RoomListCubit>().search(text);
+    context.read<RoomSearchCubit>().search(text);
     if (RcRoomListPane.usesDrawer(context) && !_drawerOpen) {
       _setDrawer(open: true);
     }
@@ -192,8 +205,60 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
     final state = context.read<RoomListCubit>().state;
     if (state.query.trim().isEmpty) return;
     final first = state.groups.firstOrNull?.rooms.firstOrNull;
-    if (first != null) _open(first.rid);
+    if (first != null) return _open(first.rid);
+    final found = context.read<RoomSearchCubit>().state.items.firstOrNull;
+    if (found != null) unawaited(_openFound(found));
   }
+
+  /// Pokój z serwera otwiera się jak z katalogu, osoba otwiera rozmowę z nią.
+  Future<void> _openFound(RoomSearchItem item) async {
+    switch (item) {
+      case ServerRoomResult(:final room):
+        _open(room.id);
+      case ServerUserResult(:final user):
+        final messenger = ScaffoldMessenger.maybeOf(context);
+        final l10n = context.l10n;
+        try {
+          final rid = await widget.account.data.rooms.openDirectMessage([
+            user.username!,
+          ]);
+          if (mounted) _open(rid);
+        } on RcException catch (error) {
+          messenger?.showSnackBar(
+            SnackBar(
+              content: Text(failureMessage(l10n, Failure.fromRc(error))),
+            ),
+          );
+        }
+    }
+  }
+
+  Future<void> _menu(
+    RoomEntry entry,
+    String title,
+    Rect anchor,
+    PointerDeviceKind? kind,
+  ) => showRoomMenu(
+    context,
+    account: widget.account,
+    entry: entry,
+    title: title,
+    anchor: anchor,
+    kind: kind,
+    open: entry.rid == widget.selectedRid,
+    closeRoom: () => context.go(Routes.rooms),
+    settings: context.read<RoomListCubit>().state.settings,
+  );
+
+  void _readAll() => unawaited(
+    confirmReadAll(
+      context,
+      rooms: widget.account.data.rooms,
+      entries: context.read<RoomListCubit>().state.rooms,
+    ),
+  );
+
+  void _shortcuts() => unawaited(showKeyboardShortcuts(context));
 
   /// Alt+↑ i Alt+↓: poprzedni i następny pokój w kolejności listy.
   void _openNext(int step) {
@@ -211,10 +276,7 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
     final l10n = context.l10n;
     final drawer = RcRoomListPane.usesDrawer(context);
     final drawerOpen = drawer && _drawerOpen;
-    final apple = switch (defaultTargetPlatform) {
-      TargetPlatform.macOS || TargetPlatform.iOS => true,
-      _ => false,
-    };
+    final apple = appleShortcuts;
     final search = RcSearchField(
       controller: _query,
       focusNode: _searchFocus,
@@ -251,99 +313,119 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
           context.read<RoomListPeersCubit>().track(state.rooms),
       child: CallbackShortcuts(
         bindings: {
-          for (final key in [LogicalKeyboardKey.keyK, LogicalKeyboardKey.keyF])
+          for (final key in [
+            LogicalKeyboardKey.keyK,
+            LogicalKeyboardKey.keyP,
+            LogicalKeyboardKey.keyF,
+          ])
             SingleActivator(key, control: !apple, meta: apple):
                 _searchFocus.requestFocus,
+          SingleActivator(
+            LogicalKeyboardKey.escape,
+            control: !apple,
+            shift: apple,
+          ): _readAll,
           const SingleActivator(LogicalKeyboardKey.arrowUp, alt: true): () =>
               _openNext(-1),
           const SingleActivator(LogicalKeyboardKey.arrowDown, alt: true): () =>
               _openNext(1),
         },
-        // Przed trasami (także przed „wstecz” pokoju, które wraca do listy).
-        child: BackButtonListener(
-          onBackButtonPressed: () async {
-            // Okno albo menu nad ekranem zamyka się pierwsze.
-            if (!drawerOpen || !(ModalRoute.isCurrentOf(context) ?? true)) {
-              return false;
-            }
-            _setDrawer(open: false);
-            return true;
-          },
-          child: Scaffold(
-            // Esc w pustym polu szukania (poza szufladą) zamyka szufladę z wynikami.
-            // Pod Scaffold: jego nieaktywna akcja szuflady zatrzymałaby zamiar.
-            body: Actions(
-              actions: {
-                if (drawerOpen)
-                  DismissIntent: CallbackAction<DismissIntent>(
-                    onInvoke: (_) => _setDrawer(open: false),
-                  ),
+        // Shift+? poza polem tekstowym, gdzie znak zapytania ma się wpisać.
+        child: Shortcuts(
+          shortcuts: const {CharacterActivator('?'): _ShortcutsIntent()},
+          child: Actions(
+            actions: {_ShortcutsIntent: _OutsideTextAction(_shortcuts)},
+            // Przed trasami (także przed „wstecz” pokoju, które wraca do listy).
+            child: BackButtonListener(
+              onBackButtonPressed: () async {
+                // Okno albo menu nad ekranem zamyka się pierwsze.
+                if (!drawerOpen || !(ModalRoute.isCurrentOf(context) ?? true)) {
+                  return false;
+                }
+                _setDrawer(open: false);
+                return true;
               },
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  RoomListTopBar(
-                    me: me,
-                    media: widget.account.media,
-                    search: search,
-                    onToggleList: drawer
-                        ? () => _setDrawer(open: !_drawerOpen)
-                        : null,
-                    onHome: () => context.go(Routes.rooms),
-                    home: widget.home,
-                    onNewChat: widget.onNewChat,
-                    onCreate: widget.onCreate,
-                    onDirectory: () {
-                      _setDrawer(open: false);
-                      context.go(Routes.directory);
-                    },
-                    directory: widget.directory,
-                    onPreferences: () {
-                      _setDrawer(open: false);
-                      context.go(Routes.preferences);
-                    },
-                    onProfile: () {
-                      _setDrawer(open: false);
-                      context.go(Routes.profile);
-                    },
-                    status: context.read<StatusCubit>(),
-                    onPreferenceChange: _savePreferences,
-                    e2ee: widget.account.e2ee,
-                  ),
-                  const SessionNotices(),
-                  ServerSupportBanner(account: widget.account),
-                  E2eeBanner(cubit: widget.account.e2ee),
-                  AppSurfaces(
-                    account: widget.account,
-                    selectedRid: widget.selectedRid,
-                  ),
-                  Expanded(
-                    // Pasek stanu zajmuje już górny pasek.
-                    child: MediaQuery.removePadding(
-                      context: context,
-                      removeTop: true,
-                      child: FirstSyncGate(
+              child: Scaffold(
+                // Esc w pustym polu szukania (poza szufladą) zamyka szufladę z wynikami.
+                // Pod Scaffold: jego nieaktywna akcja szuflady zatrzymałaby zamiar.
+                body: Actions(
+                  actions: {
+                    if (drawerOpen)
+                      DismissIntent: CallbackAction<DismissIntent>(
+                        onInvoke: (_) => _setDrawer(open: false),
+                      ),
+                  },
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      RoomListTopBar(
+                        me: me,
+                        media: widget.account.media,
+                        search: search,
+                        onToggleList: drawer
+                            ? () => _setDrawer(open: !_drawerOpen)
+                            : null,
+                        onHome: () => context.go(Routes.rooms),
+                        home: widget.home,
+                        onNewChat: widget.onNewChat,
+                        onCreate: widget.onCreate,
+                        onDirectory: () {
+                          _setDrawer(open: false);
+                          context.go(Routes.directory);
+                        },
+                        directory: widget.directory,
+                        onPreferences: () {
+                          _setDrawer(open: false);
+                          context.go(Routes.preferences);
+                        },
+                        onProfile: () {
+                          _setDrawer(open: false);
+                          context.go(Routes.profile);
+                        },
+                        status: context.read<StatusCubit>(),
+                        onShortcuts: _shortcuts,
+                        onPreferenceChange: _savePreferences,
+                        e2ee: widget.account.e2ee,
+                      ),
+                      const SessionNotices(),
+                      ServerSupportBanner(account: widget.account),
+                      E2eeBanner(cubit: widget.account.e2ee),
+                      AppSurfaces(
                         account: widget.account,
-                        child: RcRoomListPane(
-                          drawerOpen: drawerOpen,
-                          // Pisanie w polu otwiera szufladę: fokus zostaje w polu.
-                          focusOnOpen: !_searchFocus.hasFocus,
-                          onDismiss: () => _setDrawer(open: false),
-                          dismissLabel: l10n.roomsHideList,
-                          list:
-                              accountNav ??
-                              RoomListPane(
-                                selectedRid: widget.selectedRid,
-                                me: me,
-                                media: widget.account.media,
-                                onOpen: _open,
-                              ),
-                          content: widget.child,
+                        selectedRid: widget.selectedRid,
+                      ),
+                      Expanded(
+                        // Pasek stanu zajmuje już górny pasek.
+                        child: MediaQuery.removePadding(
+                          context: context,
+                          removeTop: true,
+                          child: FirstSyncGate(
+                            account: widget.account,
+                            child: RcRoomListPane(
+                              drawerOpen: drawerOpen,
+                              // Pisanie w polu otwiera szufladę: fokus zostaje w polu.
+                              focusOnOpen: !_searchFocus.hasFocus,
+                              onDismiss: () => _setDrawer(open: false),
+                              dismissLabel: l10n.roomsHideList,
+                              list:
+                                  accountNav ??
+                                  RoomListPane(
+                                    selectedRid: widget.selectedRid,
+                                    me: me,
+                                    media: widget.account.media,
+                                    onOpen: _open,
+                                    onMenu: _menu,
+                                    onOpenFound: (item) =>
+                                        unawaited(_openFound(item)),
+                                  ),
+                              content: widget.child,
+                            ),
+                          ),
                         ),
                       ),
-                    ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),
@@ -351,6 +433,26 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
       ),
     );
   }
+}
+
+class _ShortcutsIntent extends Intent {
+  const _ShortcutsIntent();
+}
+
+/// Akcja wyłączona, gdy fokus jest w polu tekstowym: klawisz trafia wtedy do pola.
+class _OutsideTextAction extends Action<_ShortcutsIntent> {
+  _OutsideTextAction(this._onInvoke);
+
+  final VoidCallback _onInvoke;
+
+  @override
+  bool isEnabled(_ShortcutsIntent intent) =>
+      FocusManager.instance.primaryFocus?.context
+          ?.findAncestorWidgetOfExactType<EditableText>() ==
+      null;
+
+  @override
+  void invoke(_ShortcutsIntent intent) => _onInvoke();
 }
 
 /// `/pokoje`: zachęta do wyboru pokoju obok listy (na wąskim oknie pod szufladą).

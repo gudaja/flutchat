@@ -472,8 +472,10 @@ class CountingRest implements RcRestApi {
   );
 
   @override
-  Future<({List<UserRef> users, List<Room> rooms})> spotlight(String query) =>
-      _count('spotlight', () => _inner.spotlight(query));
+  Future<({List<UserRef> users, List<Room> rooms})> spotlight(
+    String query, {
+    RcCancelToken? cancel,
+  }) => _count('spotlight', () => _inner.spotlight(query, cancel: cancel));
 
   @override
   Future<Map<String, Set<String>>> permissions() =>

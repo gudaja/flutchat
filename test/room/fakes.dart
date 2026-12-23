@@ -232,7 +232,7 @@ class CountingRoomRepository extends FakeRoomRepository {
   Exception? markReadError;
 
   @override
-  Future<void> markRead(String rid) async {
+  Future<void> markRead(String rid, {bool includeThreads = false}) async {
     markReadCalls++;
     if (markReadError case final Exception error) throw error;
     emit([

@@ -157,7 +157,11 @@ abstract interface class RcRestApi {
   Future<Room> createDirectMessage(List<String> usernames);
 
   /// Szybkie wyszukiwanie użytkowników i pokoi.
-  Future<({List<UserRef> users, List<Room> rooms})> spotlight(String query);
+  /// [cancel] przerywa zapytanie (np. nieaktualne po kolejnej literze).
+  Future<({List<UserRef> users, List<Room> rooms})> spotlight(
+    String query, {
+    RcCancelToken? cancel,
+  });
 
   /// Role uprawnione do każdej operacji: `id uprawnienia -> role`.
   Future<Map<String, Set<String>>> permissions();

@@ -41,7 +41,9 @@ bool _listEquals<T>(List<T> a, List<T> b) {
 }
 
 /// Lista pokoi z bazy. Ulubiony, ukrycie i przeczytanie widać od razu (nakładka
-/// [SubscriptionOverlay]); po błędzie serwera lista wraca do stanu z bazy.
+/// [SubscriptionOverlay]); po błędzie serwera lista wraca do stanu z bazy. Bez połączenia
+/// nieprzeczytany, ulubiony i ukrycie czekają na nie i idą na serwer po jego powrocie;
+/// przeczytanie zawodzi od razu (otwarty pokój ponowi je sam).
 class SyncedRoomRepository implements RoomRepository {
   SyncedRoomRepository(this._store, this._engine, this._rest, this._overlay);
 
@@ -80,9 +82,10 @@ class SyncedRoomRepository implements RoomRepository {
     _overlay,
   ).map((entries) => entries.firstOrNull).distinct();
 
-  /// Jak serwer (`subscriptions.read` bez wątków): bez alertu, licznika i wzmianek.
+  /// Jak serwer (`subscriptions.read`): bez alertu, licznika i wzmianek, z
+  /// [includeThreads] także bez nieprzeczytanych wątków.
   @override
-  Future<void> markRead(String rid) => guard(
+  Future<void> markRead(String rid, {bool includeThreads = false}) => guard(
     () => _overlay.run(
       rid,
       (s) => s.copyWith(
@@ -90,8 +93,15 @@ class SyncedRoomRepository implements RoomRepository {
         unread: 0,
         userMentions: 0,
         groupMentions: 0,
+        unreadThreads: includeThreads ? const [] : s.unreadThreads,
+        unreadThreadMentions: includeThreads
+            ? const []
+            : s.unreadThreadMentions,
+        unreadThreadGroupMentions: includeThreads
+            ? const []
+            : s.unreadThreadGroupMentions,
       ),
-      () => _rest.markRead(rid),
+      () => _rest.markRead(rid, includeThreads: includeThreads),
     ),
   );
 
@@ -101,6 +111,7 @@ class SyncedRoomRepository implements RoomRepository {
       rid,
       (s) => s.copyWith(alert: true),
       () => _rest.markUnread(rid),
+      whenOffline: true,
     ),
   );
 
@@ -110,6 +121,7 @@ class SyncedRoomRepository implements RoomRepository {
       rid,
       (s) => s.copyWith(favorite: favorite),
       () => _rest.setFavorite(rid, favorite: favorite),
+      whenOffline: true,
     ),
   );
 
@@ -122,7 +134,7 @@ class SyncedRoomRepository implements RoomRepository {
       } on RcApiException catch (error) {
         if (error.code != RoomErrorCodes.alreadyHidden) rethrow;
       }
-    }),
+    }, whenOffline: true),
   );
 
   @override

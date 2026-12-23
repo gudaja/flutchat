@@ -122,7 +122,7 @@ final class Account {
       _e2ee ??= _openE2ee == null ? null : _create<E2eeCubit>(_openE2ee);
 
   /// Wspólny zbiór śledzonej obecności (lista pokoi i rozmowy).
-  late final PresenceRegistry presence = PresenceRegistry(realtime);
+  late final PresenceRegistry presence = PresenceRegistry(realtime, rest: api);
 
   /// Szkice wiadomości do końca pracy z kontem.
   final ComposerDrafts drafts = ComposerDrafts();

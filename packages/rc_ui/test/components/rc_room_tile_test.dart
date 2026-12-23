@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:ui' show Tristate;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -271,6 +273,131 @@ void main() {
       handle.dispose();
     });
 
+    group('menu', () {
+      late List<(Rect, PointerDeviceKind?)> opened;
+      late Completer<void> closing;
+
+      RcRoomTile menuTile({FocusNode? focusNode}) => RcRoomTile(
+        title: 'general',
+        onTap: () {},
+        icon: RcIcons.hash,
+        focusNode: focusNode,
+        menuLabel: 'Opcje pokoju general',
+        onMenu: (anchor, kind) {
+          opened.add((anchor, kind));
+          return (closing = Completer<void>()).future;
+        },
+      );
+
+      final kebab = find.byIcon(RcIcons.kebab);
+
+      setUp(() => opened = []);
+
+      testWidgets('⋮ pod myszą; zostaje, dopóki menu jest otwarte', (
+        tester,
+      ) async {
+        await tester.pumpWidget(_app(menuTile()));
+        expect(kebab, findsNothing);
+        final mouse = await addMouse(tester);
+        await mouse.moveTo(tester.getCenter(find.byType(RcRoomTile)));
+        await tester.pump();
+        expect(kebab, findsOneWidget);
+        // Tytuł nie wchodzi pod przycisk.
+        expect(
+          tester.getRect(find.text('general')).right,
+          lessThanOrEqualTo(tester.getRect(kebab).left),
+        );
+
+        await tester.tap(kebab, kind: PointerDeviceKind.mouse);
+        await tester.pump();
+        expect(opened.single.$1, tester.getRect(find.byType(RcIconButton)));
+        await mouse.moveTo(const Offset(600, 600));
+        await tester.pump();
+        expect(kebab, findsOneWidget);
+        closing.complete();
+        await tester.pump();
+        // Kliknięty ⋮ ma fokus (tam wraca on po menu), więc zostaje do jego utraty.
+        expect(kebab, findsOneWidget);
+        FocusManager.instance.primaryFocus?.unfocus();
+        await tester.pump();
+        expect(kebab, findsNothing);
+      });
+
+      testWidgets('prawy przycisk otwiera menu w miejscu kliknięcia', (
+        tester,
+      ) async {
+        await tester.pumpWidget(_app(menuTile()));
+        final at = tester.getCenter(find.byType(RcRoomTile));
+        await tester.tapAt(
+          at,
+          buttons: kSecondaryMouseButton,
+          kind: PointerDeviceKind.mouse,
+        );
+        await tester.pump();
+        expect(opened, [
+          (Rect.fromLTWH(at.dx, at.dy, 0, 0), PointerDeviceKind.mouse),
+        ]);
+      });
+
+      testWidgets('dotyk: bez ⋮, przytrzymanie otwiera arkusz', (tester) async {
+        await tester.pumpWidget(
+          _app(
+            menuTile(),
+            theme: RcThemes.light(
+              metrics: RcMetrics.forProfile(RcInputProfile.touch),
+            ),
+          ),
+        );
+        final mouse = await addMouse(tester);
+        await mouse.moveTo(tester.getCenter(find.byType(RcRoomTile)));
+        await tester.pump();
+        expect(kebab, findsNothing);
+        await tester.longPress(find.byType(RcRoomTile));
+        expect(opened.single.$2, PointerDeviceKind.touch);
+        expect(opened.single.$1, tester.getRect(find.byType(RcRoomTile)));
+      });
+
+      testWidgets('klawiatura: fokus pokazuje ⋮, klawisz menu i Shift+F10 '
+          'otwierają menu', (tester) async {
+        final node = testFocusNode();
+        await tester.pumpWidget(_app(menuTile(focusNode: node)));
+        await focus(tester, node);
+        expect(kebab, findsOneWidget);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.contextMenu);
+        await tester.pump();
+        expect(opened, hasLength(1));
+        closing.complete();
+        await tester.pump();
+
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.f10);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.pump();
+        expect(opened, hasLength(2));
+        expect(opened.last.$1, tester.getRect(find.byType(RcRoomTile)));
+
+        // Tab z wiersza przechodzi na ⋮.
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        expect(kebab, findsOneWidget);
+        expect(
+          FocusManager.instance.primaryFocus?.context
+              ?.findAncestorWidgetOfExactType<RcIconButton>(),
+          isNotNull,
+        );
+      });
+
+      testWidgets('semantyka: ⋮ to przycisk z etykietą', (tester) async {
+        final handle = tester.ensureSemantics();
+        final node = testFocusNode();
+        await tester.pumpWidget(_app(menuTile(focusNode: node)));
+        await focus(tester, node);
+        expect(find.bySemanticsLabel('Opcje pokoju general'), findsOneWidget);
+        handle.dispose();
+      });
+    });
+
     for (final scale in [1.5, 2.0]) {
       testWidgets('tekst ×$scale w oknie 320: bez przepełnień', (tester) async {
         tester.view
@@ -393,6 +520,24 @@ List<GoldenRow> rcRoomTileGoldenRows(RcRoomTileDensity density) => [
         badge: '1',
         badgeVariant: RcBadgeVariant.primary,
         focusNode: node,
+      ),
+    ),
+    (
+      // ⋮ widać pod myszą i przy fokusie.
+      'z menu',
+      (FocusNode node) => RcRoomTile(
+        title: 'flutchat-history-z-dluga-nazwa',
+        onTap: () {},
+        density: density,
+        icon: RcIcons.hash,
+        avatarName: 'flutchat-history',
+        preview: 'Ty: wiadomość testowa',
+        time: '12:30',
+        unread: true,
+        badge: '5',
+        focusNode: node,
+        menuLabel: 'Opcje pokoju',
+        onMenu: (_, _) async {},
       ),
     ),
   ])

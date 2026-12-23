@@ -4,6 +4,7 @@ import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/permissions/room_admin_rules.dart';
 import 'package:flutchat/src/room/panels/room/add_members_panel.dart';
 import 'package:flutchat/src/room/panels/room_panels.dart';
+import 'package:flutchat/src/room/presence_registry.dart';
 import 'package:flutchat/src/room/room_cubit.dart';
 import 'package:flutchat/src/room/room_scope.dart';
 import 'package:flutchat/src/room_info/member_actions.dart';
@@ -483,15 +484,30 @@ class _MemberRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final c = RcColors.of(context);
-    final m = RcMetrics.of(context);
-    final t = RcTypography.of(context);
     final scope = RoomScope.of(context);
     final user = member.user;
     final name = user.displayName(useRealName: scope.useRealName);
     final username = user.username;
-    final presence = presenceLabel(l10n, member.status);
+    // Kropka zmienia się na żywo; lista od serwera daje tylko stan z chwili wczytania.
+    return LivePresence(
+      registry: account.presence,
+      userId: member.id,
+      initial: member.status,
+      builder: (context, live) => _row(context, name, username, live!),
+    );
+  }
+
+  Widget _row(
+    BuildContext context,
+    String name,
+    String? username,
+    UserPresence status,
+  ) {
+    final l10n = context.l10n;
+    final c = RcColors.of(context);
+    final m = RcMetrics.of(context);
+    final t = RcTypography.of(context);
+    final presence = presenceLabel(l10n, status);
     return Row(
       children: [
         Expanded(
@@ -519,7 +535,7 @@ class _MemberRow extends StatelessWidget {
                           ),
                   ),
                   SizedBox(width: m.spacing(8)),
-                  RcStatusBullet(status: rcPresence(member.status)),
+                  RcStatusBullet(status: rcPresence(status)),
                   SizedBox(width: m.spacing(8)),
                   Flexible(
                     child: Text(

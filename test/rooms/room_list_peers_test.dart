@@ -33,9 +33,15 @@ void main() {
   setUp(() {
     rest = MockRestApi();
     realtime = MockRealtime();
-    status = StreamController.broadcast();
+    status = StreamController.broadcast(sync: true);
     events = StreamController.broadcast();
-    when(() => realtime.statusChanges).thenAnswer((_) => status.stream);
+    // Jak prawdziwe połączenie: nowy słuchacz dostaje najpierw stan bieżący.
+    RealtimeStatus? last;
+    status.stream.listen((value) => last = value);
+    when(() => realtime.statusChanges).thenAnswer((_) async* {
+      if (last case final current?) yield current;
+      yield* status.stream;
+    });
     when(() => realtime.events).thenAnswer((_) => events.stream);
     when(() => rest.presence(any())).thenAnswer(
       (invocation) async => {
@@ -43,9 +49,8 @@ void main() {
           id: UserPresence.away,
       },
     );
-    registry = PresenceRegistry(realtime);
+    registry = PresenceRegistry(realtime, rest: rest);
     cubit = RoomListPeersCubit(
-      rest: rest,
       realtime: realtime,
       registry: registry,
       myId: me,
