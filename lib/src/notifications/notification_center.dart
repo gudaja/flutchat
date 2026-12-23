@@ -146,6 +146,7 @@ class NotificationCenter {
           () => _handle(
             IncomingNotification.fromEvent(n, ownUsername: _ownUsername),
             reads,
+            encrypted: n.messageType == 'e2e',
           ),
         );
       default:
@@ -184,22 +185,42 @@ class NotificationCenter {
   /// Czy pokój przeczytano (tu albo na innym urządzeniu), odkąd było [reads] odczytów.
   bool _readSince(String rid, int reads) => (_reads[rid] ?? 0) != reads;
 
-  Future<void> _handle(IncomingNotification incoming, int reads) async {
+  Future<void> _handle(
+    IncomingNotification incoming,
+    int reads, {
+    bool encrypted = false,
+  }) async {
     if (_closed) return;
     final handled = !_remember(incoming.dedupKey);
     var n = incoming;
     var decision = decideNotification(_context(n, handled: handled));
+    Message? fetched;
     if (_needsLookup(n, decision)) {
       final (answered, message) = await _lookup(n.messageId!);
       if (_closed) return;
       // Wiadomość usunięta, zanim powiadomienie się pokazało: nie pokazujemy jej treści.
       if (answered && message == null) return;
       if (message != null) {
+        fetched = message;
         n = n.withMessage(message, ownUserId: _ownUserId);
         decision = decideNotification(_context(n));
       }
     }
     if (decision.skip != null) return;
+    // Wiadomość szyfrowana end-to-end: serwer zna tylko „Encrypted message”. Treść
+    // odszyfrowana (pobranie wiadomości przechodzi przez odszyfrowanie konta) tylko przy
+    // włączonym podglądzie treści; inaczej nie ma po co jej pobierać.
+    String? decrypted;
+    if (encrypted && !_options.value.hideContent && n.messageId != null) {
+      if (fetched == null && _lookupMessage != null) {
+        final (_, message) = await _lookup(n.messageId!);
+        if (_closed) return;
+        fetched = message;
+      }
+      if (fetched != null && fetched.e2e == E2eMessageState.encrypted) {
+        decrypted = _withSender(n, fetched.text);
+      }
+    }
     // Przeczytane w czasie pobierania wiadomości: nie ma już o czym powiadamiać.
     if (_readSince(n.rid, reads)) return;
 
@@ -211,7 +232,7 @@ class NotificationCenter {
     );
     final body = _options.value.hideContent
         ? _texts.hiddenContent
-        : notificationPlainText(n.text);
+        : notificationPlainText(decrypted ?? n.text);
     final title = notificationPlainText(n.title, limit: 100);
 
     var presentation = decision.presentation;
@@ -269,6 +290,13 @@ class NotificationCenter {
       );
     }
     if (decision.drawAttention) _drawAttention?.call();
+  }
+
+  /// Prefiks nadawcy jak w tekście serwera: w pokojach, ale nie w rozmowie bezpośredniej.
+  static String _withSender(IncomingNotification n, String text) {
+    final sender = n.senderUsername;
+    if (sender == null || n.roomType == RoomType.direct) return text;
+    return '$sender: $text';
   }
 
   /// Wiadomość pobieramy tylko wtedy, gdy brakujące dane mogą zmienić wynik: `tshow` odpowiedzi

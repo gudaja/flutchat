@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import 'package:rc_core/rc_core.dart';
-import 'package:rc_realtime/rc_realtime.dart';
 import 'package:test/test.dart';
 
 import 'support/fakes.dart';

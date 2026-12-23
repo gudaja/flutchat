@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutchat/src/media/media_cache.dart';
 import 'package:rc_core/rc_core.dart';
+import 'package:rc_e2ee/rc_e2ee.dart';
 import 'package:rc_rest/rc_rest.dart';
 
 /// Awatar bez zdjęcia: serwer podał zastępczy obraz z inicjałem (SVG). `RcAvatar` rysuje wtedy
@@ -122,6 +123,24 @@ class MediaLoader {
     _throwIfClosed(url);
     if (media.isNoPhoto) throw const AvatarPhotoMissing();
     return LoadedMedia(media.bytes, contentType: media.contentType);
+  }
+
+  /// Plik szyfrowany end-to-end (obraz z wiadomości w pokoju szyfrowanym): pamięć podręczna
+  /// i pobranie jak w [load], więc na dysku jest tylko szyfrogram. Treść wraca dopiero po
+  /// odszyfrowaniu całości i sprawdzeniu skrótu SHA-256 z metadanych; niezgodność albo
+  /// uszkodzenie to [E2eFileIntegrityException]. [contentType] z odszyfrowanych metadanych
+  /// (serwer zna tylko `application/octet-stream`).
+  Future<LoadedMedia> loadDecrypted(
+    Uri url,
+    E2eFileSecret secret, {
+    String? contentType,
+    void Function(int received, int? total)? onProgress,
+    RcCancelToken? cancel,
+  }) async {
+    final encrypted = await load(url, onProgress: onProgress, cancel: cancel);
+    final plain = await decryptFileBytes(encrypted.bytes, secret);
+    _throwIfClosed(url);
+    return LoadedMedia(plain, contentType: contentType);
   }
 
   Future<CachedMedia> _cachedOrFetched(

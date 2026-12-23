@@ -309,3 +309,13 @@ class E2eClientCipher implements MessageCipher {
     await _changes.close();
   }
 }
+
+/// Powód blokady wysyłki z klienta E2EE w postaci modelu (`Message.sendBlock`,
+/// `RcE2eBlockedException`).
+E2eSendBlockReason sendBlockReason(E2eBlockReason reason) => switch (reason) {
+  E2eBlockReason.unknownRoom => E2eSendBlockReason.unknownRoom,
+  E2eBlockReason.notReady => E2eSendBlockReason.notReady,
+  E2eBlockReason.waitingForKey => E2eSendBlockReason.waitingForKey,
+  E2eBlockReason.filesDisabled => E2eSendBlockReason.filesDisabled,
+  E2eBlockReason.encryptionDisabled => E2eSendBlockReason.encryptionDisabled,
+};

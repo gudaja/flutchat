@@ -1,12 +1,16 @@
 import 'dart:async';
 
 import 'package:drift/drift.dart' show QueryExecutor;
+import 'package:flutchat/src/e2ee/e2ee_cubit.dart';
+import 'package:flutchat/src/e2ee/e2ee_files.dart';
+import 'package:flutchat/src/e2ee/secure_e2e_key_store.dart';
 import 'package:flutchat/src/media/account_media.dart';
 import 'package:flutchat/src/session/account.dart';
 import 'package:flutchat/src/storage/account_database.dart';
 import 'package:flutter/foundation.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_data/rc_data.dart';
+import 'package:rc_e2ee/rc_e2ee.dart';
 import 'package:rc_realtime/rc_realtime.dart';
 import 'package:rc_rest/rc_rest.dart';
 
@@ -23,7 +27,14 @@ const cacheWaitLimit = Duration(seconds: 10);
 /// Błąd odczytu nie przerywa otwarcia: konto startuje wtedy bez nich, a ustawienia, które
 /// wczytają się później, przychodzą zwykłą zmianą w `watchSettings`.
 ///
-/// Parametry [rest], [realtime] i [executor] zastępują w testach sieć i plik bazy.
+/// Szyfrowanie end-to-end: klient E2EE z kluczami w systemowym magazynie haseł
+/// ([SecureE2eKeyStore], osobno dla każdego konta) startuje po odczycie zapamiętanych ustawień
+/// i po każdym ich pobraniu, tylko gdy serwer ma `E2E_Enable` (inaczej żadnych zapytań
+/// `e2e.*`); w przeglądarce bez secure context jest wyłączony. Odrzucony token (wylogowanie
+/// przez serwer) usuwa klucze z urządzenia, tak jak wylogowanie (`Account.wipe`).
+///
+/// Parametry [rest], [realtime], [executor] i [e2eKeys] zastępują w testach sieć, plik bazy
+/// i magazyn kluczy.
 Future<Account> openAccount(
   Session session, {
   required RcServerApi serverApi,
@@ -31,11 +42,26 @@ Future<Account> openAccount(
   RcRestApi? rest,
   RcRealtime? realtime,
   QueryExecutor? executor,
+  E2eKeyStore? e2eKeys,
   Duration cacheWait = cacheWaitLimit,
 }) async {
   late final SyncedAccount data;
+  var closed = false;
+  // Po odrzuceniu tokenu E2EE nie startuje ponownie (np. po spóźnionym pobraniu ustawień).
+  var e2eStopped = false;
+  E2eClient? e2e;
+  void tokenRejected() {
+    // Spóźnione 401 od zamkniętego konta nie może usunąć kluczy nowego logowania (ten sam
+    // magazyn konta).
+    if (!closed) {
+      e2eStopped = true;
+      unawaited(e2e?.stop());
+    }
+    onTokenRejected();
+  }
+
   final ownRest = rest == null
-      ? DioRestApi(session, onUnauthorized: onTokenRejected)
+      ? DioRestApi(session, onUnauthorized: tokenRejected)
       : null;
   final api = rest ?? ownRest!;
   final live =
@@ -45,6 +71,22 @@ Future<Account> openAccount(
         useRealName: () => data.settings.useRealName,
         log: kDebugMode ? debugPrint : null,
       );
+  // E2EE wymaga klienta REST z punktami `e2e.*` (w testach atrapa może ich nie mieć).
+  final e2eApi = api is RcE2eApi ? api as RcE2eApi : null;
+  if (e2eApi != null) {
+    e2e = E2eClient(
+      api: e2eApi,
+      store: e2eKeys ?? SecureE2eKeyStore(session.accountKey),
+      // Wyłączone, dopóki ustawienia serwera nie powiedzą inaczej.
+      settings: E2eSettings.fromValues(const {}),
+      requestRoomKey: switch (live) {
+        final RcE2eRealtime realtime => realtime.requestE2eKey,
+        _ => null,
+      },
+      logger: kDebugMode ? (message) => debugPrint('E2EE: $message') : null,
+    );
+  }
+  final client = e2e;
   data = SyncedAccount(
     session: session,
     rest: api,
@@ -54,13 +96,35 @@ Future<Account> openAccount(
     executor: executor ?? openAccountDatabase(session.accountKey),
     onError: (error, stackTrace) =>
         debugPrint('Synchronizacja: ${error.runtimeType}\n$stackTrace'),
+    e2ee: client == null
+        ? null
+        : E2eClientCipher(
+            client,
+            api: e2eApi!,
+            siteUrl: session.baseUrl,
+            useRealName: () => data.settings.useRealName,
+            quoteChainLimit: () =>
+                data.settings.integer('Message_QuoteChainLimit', orElse: 2),
+          ),
   );
+  // Listy spoza bazy (przypięte, gwiazdki, wzmianki, wyszukiwanie, wątki, pojedyncze
+  // wiadomości) są odszyfrowane tak samo jak synchronizacja.
+  if (api case final DioRestApi dio when client != null) {
+    dio.messageTransform = data.messageTransform;
+  }
 
-  var closed = false;
+  Future<void> startE2e() async {
+    if (closed || e2eStopped || client == null) return;
+    await client.start(settings: E2eSettings.fromValues(data.settings.values));
+  }
+
   Future<void> refreshSettings() async {
     try {
       final settings = await serverApi.publicSettings(session.baseUrl);
-      if (!closed) data.replaceSettings(settings);
+      if (!closed) {
+        data.replaceSettings(settings);
+        await startE2e();
+      }
     } on RcException catch (error) {
       // Zostają poprzednie; kolejna próba przy następnym połączeniu.
       debugPrint('Ustawienia serwera: ${error.runtimeType}');
@@ -71,7 +135,7 @@ Future<Account> openAccount(
   // pobieramy ustawienia od nowa.
   final status = live.statusChanges.listen((status) {
     if (status == RealtimeStatus.connected) unawaited(refreshSettings());
-    if (status == RealtimeStatus.unauthorized) onTokenRejected();
+    if (status == RealtimeStatus.unauthorized) tokenRejected();
   });
 
   try {
@@ -79,6 +143,8 @@ Future<Account> openAccount(
   } on TimeoutException {
     debugPrint('Ustawienia z pamięci: baza nie odpowiada, start bez nich');
   }
+  // Po restarcie: klucze z magazynu i ustawienia z bazy, bez czekania na sieć.
+  unawaited(startE2e());
 
   return Account(
     api: api,
@@ -88,13 +154,27 @@ Future<Account> openAccount(
     operations: data.operations,
     emojiStore: data,
     // Ustawienia są już wczytane z bazy, więc adresy plików znają CDN serwera.
-    openMedia: () =>
-        AccountMedia(session: session, api: api, settings: () => data.settings),
+    openMedia: () => AccountMedia(
+      session: session,
+      api: api,
+      settings: () => data.settings,
+      encryption: client == null
+          ? null
+          : E2eUploadEncryption(
+              client,
+              e2eApi!,
+              transform: data.messageTransform,
+            ),
+    ),
     permissionsCache: data,
+    openE2ee: client == null
+        ? null
+        : () => E2eeCubit(client, allowPlaintext: data.allowPlaintext),
     onClose: () async {
       closed = true;
       await status.cancel();
       await data.close();
+      await client?.dispose();
       ownRest?.close();
     },
   );

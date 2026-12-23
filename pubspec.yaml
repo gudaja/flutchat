@@ -31,6 +31,7 @@ dependencies:
   pasteboard: ^0.6.2
   rc_core: any
   rc_data: any
+  rc_e2ee: any
   rc_realtime: any
   rc_rest: any
   rc_ui: any

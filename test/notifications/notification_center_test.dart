@@ -182,6 +182,86 @@ void main() {
       await h.close();
     });
 
+    group('wiadomość szyfrowana end-to-end', () {
+      NotificationReceived encrypted({RoomType type = RoomType.channel}) =>
+          NotificationReceived(
+            rid: 'r1',
+            title: '#r1',
+            text: type == RoomType.direct
+                ? 'Encrypted message'
+                : 'alice: Encrypted message',
+            messageId: 'm1',
+            sender: const UserRef(id: 'alice', username: 'alice'),
+            roomType: type,
+            messageText: 'szyfrogram',
+            messageType: 'e2e',
+          );
+
+      Message message(E2eMessageState state, String text) => Message(
+        id: 'm1',
+        rid: 'r1',
+        ts: DateTime.utc(2026, 12, 23),
+        author: const UserRef(id: 'alice', username: 'alice'),
+        text: text,
+        systemType: 'e2e',
+        e2e: state,
+      );
+
+      test('z podglądem treści: odszyfrowana treść z nadawcą', () async {
+        final h = _Harness(
+          messages: {'m1': message(E2eMessageState.encrypted, 'tajne *jutro*')},
+        );
+        await h.init();
+        h.rooms.add([_room('r1')]);
+        await h.send(encrypted());
+        expect(h.platform.shown.single.body, 'alice: tajne jutro');
+        expect(h.lookups, ['m1']);
+        await h.close();
+      });
+
+      test('rozmowa bezpośrednia: bez prefiksu nadawcy', () async {
+        final h = _Harness(
+          messages: {'m1': message(E2eMessageState.encrypted, 'tajne')},
+        );
+        await h.init();
+        h.rooms.add([_room('r1', type: RoomType.direct)]);
+        await h.send(encrypted(type: RoomType.direct));
+        expect(h.platform.shown.single.body, 'tajne');
+        await h.close();
+      });
+
+      test(
+        'ukryta treść: odszyfrowana treść nie trafia do powiadomienia',
+        () async {
+          final h = _Harness(
+            options: const NotificationOptions(hideContent: true),
+            messages: {'m1': message(E2eMessageState.encrypted, 'tajne')},
+          );
+          await h.init();
+          h.rooms.add([_room('r1')]);
+          await h.send(encrypted());
+          // Wiadomość może być pobrana do decyzji (wzmianki nie widać w szyfrogramie), ale
+          // jej treść nie jest pokazana.
+          expect(
+            h.platform.shown.single.body,
+            NotificationTexts.polish.hiddenContent,
+          );
+          await h.close();
+        },
+      );
+
+      test('bez klucza: tekst serwera, bez szyfrogramu', () async {
+        final h = _Harness(
+          messages: {'m1': message(E2eMessageState.waitingForKey, '')},
+        );
+        await h.init();
+        h.rooms.add([_room('r1')]);
+        await h.send(encrypted());
+        expect(h.platform.shown.single.body, 'alice: Encrypted message');
+        await h.close();
+      });
+    });
+
     test(
       'kolejna wiadomość z pokoju zastępuje poprzednią (to samo id)',
       () async {

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutchat/src/media/file_media_source.dart';
 import 'package:rc_core/rc_core.dart';
+import 'package:rc_e2ee/rc_e2ee.dart';
 
 /// Postęp pobierania: bajty pobrane i łączny rozmiar (null, gdy serwer go nie podał).
 typedef DownloadProgress = ({int received, int? total});
@@ -72,4 +73,35 @@ Future<DownloadResult> downloadToFile(
     fileName: response.fileName,
     contentType: response.contentType,
   );
+}
+
+/// Pobiera plik szyfrowany end-to-end do [path] (poza web), odszyfrowując go strumieniowo:
+/// w pamięci jest tylko bieżący kawałek, a na dysku do końca tylko `<path>.part`. Gotowy plik
+/// pojawia się dopiero po sprawdzeniu skrótu SHA-256 z metadanych; niezgodność, uszkodzenie
+/// albo przerwanie nie zostawia żadnego pliku.
+///
+/// [path] buduje aplikacja z nazwy z odszyfrowanych metadanych przepuszczonej przez
+/// `safeFileName` z `rc_rest` (nazwa na serwerze to skrót). Rzuca [RcException],
+/// [E2eFileIntegrityException] albo `FileSystemException`.
+Future<DownloadResult> downloadDecryptedToFile(
+  RcMediaClient client,
+  Uri url,
+  String path,
+  E2eFileSecret secret, {
+  String? contentType,
+  void Function(DownloadProgress progress)? onProgress,
+  RcCancelToken? cancel,
+}) async {
+  final response = await client.open(url, cancel: cancel);
+  var received = 0;
+  final encrypted = response.body.map((chunk) {
+    if (cancel?.isCancelled ?? false) {
+      throw RcCancelledException('GET ${url.path}: przerwano');
+    }
+    received += chunk.length;
+    onProgress?.call((received: received, total: response.length));
+    return chunk;
+  });
+  await saveStreamToFile(decryptFileStream(encrypted, secret), path);
+  return (bytes: received, fileName: null, contentType: contentType);
 }

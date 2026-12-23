@@ -1,3 +1,4 @@
+import 'package:flutchat/src/e2ee/e2ee_files.dart';
 import 'package:flutchat/src/media/media_cache.dart';
 import 'package:flutchat/src/media/media_loader.dart';
 import 'package:flutchat/src/media/server_image.dart';
@@ -20,6 +21,7 @@ final class AccountMedia {
     MediaCache? cache,
     String? cacheRoot,
     void Function()? clearImages,
+    UploadEncryption? encryption,
   }) : _clearImages = clearImages ?? _clearFlutterImages,
        urls = ServerMediaUrls.fromSettings(session.baseUrl, settings()),
        cache = cache ?? openMediaCache(session.accountKey, root: cacheRoot) {
@@ -31,7 +33,11 @@ final class AccountMedia {
       client: media,
       cache: this.cache,
     );
-    uploads = UploadManager(api: api, settings: settings);
+    uploads = UploadManager(
+      api: api,
+      settings: settings,
+      encryption: encryption,
+    );
   }
 
   final Session session;
@@ -85,6 +91,16 @@ final class AccountMedia {
   ImageProvider? attachmentImage(String link) {
     final url = urls.file(link);
     return url == null ? null : ServerImage(loader, url);
+  }
+
+  /// Obrazek z wiadomości szyfrowanej end-to-end (odszyfrowany załącznik z `encryption`):
+  /// pokazany dopiero po sprawdzeniu skrótu, na dysku tylko szyfrogram. Null, gdy załącznik
+  /// nie ma adresu obrazu albo klucza pliku.
+  ImageProvider? encryptedAttachmentImage(Attachment attachment) {
+    final link = attachment.imageUrl;
+    final url = link == null ? null : urls.file(link);
+    if (url == null || attachment.encryption == null) return null;
+    return ServerImage(loader, url, encrypted: attachment);
   }
 
   /// Obrazek własnego emoji serwera.

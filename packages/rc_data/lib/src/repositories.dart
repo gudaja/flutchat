@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_data/src/db/database.dart';
+import 'package:rc_data/src/e2ee/cipher.dart' show sendBlockReason;
 import 'package:rc_data/src/e2ee/e2e_messages.dart';
 import 'package:rc_data/src/local_store.dart';
 import 'package:rc_data/src/room_operations.dart';
@@ -396,7 +397,7 @@ class SyncedMessageRepository implements MessageRepository {
       final E2eSendEncrypted? encrypted;
       switch (decision) {
         case E2eSendBlocked(:final reason):
-          await _block(local, blockReason(reason));
+          await _block(local, sendBlockReason(reason));
           return;
         case E2eSendPlain()
             when local.e2e == E2eMessageState.encrypted &&
@@ -594,7 +595,7 @@ class SyncedMessageRepository implements MessageRepository {
     );
     switch (decision) {
       case E2eSendBlocked(:final reason):
-        throw RcE2eBlockedException(blockReason(reason));
+        throw RcE2eBlockedException(sendBlockReason(reason));
       case E2eSendPlain()
           when local.e2e == E2eMessageState.encrypted &&
               !_plaintextAllowed.contains(local.rid):
@@ -688,12 +689,3 @@ String normalizeEmoji(String emoji) {
   final bare = trimmed.replaceAll(RegExp(r'^:+|:+$'), '');
   return ':$bare:';
 }
-
-/// Powód blokady z `rc_e2ee` jako model `rc_core`.
-E2eSendBlockReason blockReason(E2eBlockReason reason) => switch (reason) {
-  E2eBlockReason.unknownRoom => E2eSendBlockReason.unknownRoom,
-  E2eBlockReason.notReady => E2eSendBlockReason.notReady,
-  E2eBlockReason.waitingForKey => E2eSendBlockReason.waitingForKey,
-  E2eBlockReason.filesDisabled => E2eSendBlockReason.filesDisabled,
-  E2eBlockReason.encryptionDisabled => E2eSendBlockReason.encryptionDisabled,
-};
