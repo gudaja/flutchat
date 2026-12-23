@@ -23,11 +23,11 @@ abstract final class MarkKeys {
   static String threadCursor(String rid, String threadId) =>
       'tsync:$rid:$threadId';
 
-  /// Wzorce `LIKE` wszystkich znaczników wiadomości pokoju.
-  static List<String> roomPatterns(String rid) => [
-    '${roomLow(rid)}|%',
-    'thread:$rid:%',
-    'tsync:$rid:%',
+  /// Przedrostki kluczy wszystkich znaczników wiadomości pokoju.
+  static List<String> roomPrefixes(String rid) => [
+    '${roomLow(rid)}|',
+    'thread:$rid:',
+    'tsync:$rid:',
   ];
 }
 
@@ -346,17 +346,27 @@ class LocalStore {
     (touched) => _writeBound(MarkKeys.roomLow(rid), low, rid, touched),
   );
 
+  /// Klucze zaczynające się od [prefix] (kończy się znakiem ASCII): zakres klucza głównego.
+  /// `LIKE` przeglądałby całą tabelę przy każdym odczycie osi i wątku, a do tego nie
+  /// rozróżnia wielkości liter i traktuje `_` w id jako dowolny znak.
+  static Expression<bool> _keyPrefix($SyncMarksTable m, String prefix) {
+    final last = prefix.length - 1;
+    final after =
+        prefix.substring(0, last) +
+        String.fromCharCode(prefix.codeUnitAt(last) + 1);
+    return m.key.isBiggerOrEqualValue(prefix) & m.key.isSmallerThanValue(after);
+  }
+
   /// Granica zapisana pod kluczem `<prefix>|<_id>` z wartością `ts`.
   Future<Bound?> _readBound(String prefix) async {
-    final rows = await (db.select(
-      db.syncMarks,
-    )..where((m) => m.key.like('$prefix|%'))).get();
-    for (final row in rows) {
-      if (row.key.startsWith('$prefix|')) {
-        return (ts: row.value, id: row.key.substring(prefix.length + 1));
-      }
-    }
-    return null;
+    final row =
+        await (db.select(db.syncMarks)
+              ..where((m) => _keyPrefix(m, '$prefix|'))
+              ..limit(1))
+            .getSingleOrNull();
+    return row == null
+        ? null
+        : (ts: row.value, id: row.key.substring(prefix.length + 1));
   }
 
   Future<void> _writeBound(
@@ -368,7 +378,9 @@ class LocalStore {
     if (await _readBound(prefix) == bound) {
       return;
     }
-    await (db.delete(db.syncMarks)..where((m) => m.key.like('$prefix|%'))).go();
+    await (db.delete(
+      db.syncMarks,
+    )..where((m) => _keyPrefix(m, '$prefix|'))).go();
     if (bound != null) {
       await db
           .into(db.syncMarks)
@@ -405,8 +417,8 @@ class LocalStore {
   }
 
   Future<void> _deleteRoomMarks(String rid) async {
-    for (final pattern in MarkKeys.roomPatterns(rid)) {
-      await (db.delete(db.syncMarks)..where((m) => m.key.like(pattern))).go();
+    for (final prefix in MarkKeys.roomPrefixes(rid)) {
+      await (db.delete(db.syncMarks)..where((m) => _keyPrefix(m, prefix))).go();
     }
   }
 
@@ -435,12 +447,17 @@ class LocalStore {
     );
   });
 
-  /// Wiadomości z serwera na głównej osi pokoju: id i `ts`.
-  Future<Map<String, int>> sentTimelineTimes(String rid) => _sentTimes(
-    db.messages.rid.equals(rid) &
-        (db.messages.threadId.isNull() |
-            db.messages.showInChannel.equals(true)),
-  );
+  /// Wiadomości z serwera na głównej osi pokoju: id i `ts`. Z [notAfter] tylko nie późniejsze
+  /// (zakres indeksu zamiast całego pokoju, np. dla starszej strony pod granicą osi).
+  Future<Map<String, int>> sentTimelineTimes(String rid, {Bound? notAfter}) =>
+      _sentTimes(
+        db.messages.rid.equals(rid) &
+            (notAfter == null
+                ? const Constant(true)
+                : db.messages.ts.isSmallerOrEqualValue(notAfter.ts)) &
+            (db.messages.threadId.isNull() |
+                db.messages.showInChannel.equals(true)),
+      );
 
   /// Odpowiedzi z serwera w wątku (także pokazane na kanale): id i `ts`.
   Future<Map<String, int>> sentReplyTimes(String rid, String threadId) =>

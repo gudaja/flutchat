@@ -779,7 +779,8 @@ class SyncEngine {
           return;
         }
         final low = await store.mainLow(rid);
-        final known = await store.sentTimelineTimes(rid);
+        // Strona zastępuje tylko zakres pod granicą osi.
+        final known = await store.sentTimelineTimes(rid, notAfter: low);
         final page = await rest.history(
           rid,
           count: config.historyPageSize,
@@ -899,7 +900,10 @@ class SyncEngine {
         if (window.joined || !window.hasOlder || older == null) {
           return;
         }
-        final known = await store.sentTimelineTimes(window.rid);
+        final known = await store.sentTimelineTimes(
+          window.rid,
+          notAfter: window.low,
+        );
         final page = await rest.history(
           window.rid,
           count: config.historyPageSize,
