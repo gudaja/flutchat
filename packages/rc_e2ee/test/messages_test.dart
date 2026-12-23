@@ -205,6 +205,45 @@ void main() {
     ]);
   });
 
+  test(
+    'cytaty: wiele linków nie mnoży zapytań (limit i bez powtórzeń)',
+    () async {
+      final aliceApi = server.api('alice');
+      final reader = fakeClient(server, 'alice', api: aliceApi);
+      await reader.start();
+      await reader.enterPassword(alicePassword);
+      await syncClient(reader, server, 'alice');
+      const site = 'http://chat.example:3000';
+      // Każda cytowana wiadomość sama cytuje 30 innych: bez limitu 30 + 30 * 30 zapytań.
+      final leaves = [for (var i = 0; i < 30; i++) await send(bob, 'liść $i')];
+      final links = [
+        for (final m in leaves) '[ ]($site/group/r1?msg=${m['_id']})',
+      ].join(' ');
+      final middles = [
+        for (var i = 0; i < 30; i++) await send(bob, '$links $i'),
+      ];
+      final top = await send(
+        bob,
+        [
+          for (final m in middles) ...[
+            '[ ]($site/group/r1?msg=${m['_id']})',
+            '[ ]($site/group/r1?msg=${m['_id']})',
+          ],
+        ].join(' '),
+      );
+      final decrypted = (await reader.decryptMessage(top)).message;
+      final before = aliceApi.count('chat.getMessage');
+      final withQuotes = await attachQuotes(
+        reader,
+        decrypted,
+        siteUrl: Uri.parse(site),
+      );
+      final requests = aliceApi.count('chat.getMessage') - before;
+      expect(requests, lessThanOrEqualTo(10 + 10 * 10));
+      expect(withQuotes['attachments'], hasLength(10));
+    },
+  );
+
   test('cytat: odszyfrowana wiadomość cytowana jako załącznik', () async {
     final quoted = await send(alice, 'oryginał');
     final quoting = await send(
