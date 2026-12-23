@@ -1,10 +1,11 @@
 name: Bramka
 
+# Limit minut GitHuba: na co dzień ta sama bramka działa lokalnie (tool/check.sh i tool/build.sh
+# przed każdym wypchnięciem). Tu tylko na żądanie: ręcznie albo przez gałąź bramka/<cokolwiek>.
 on:
+  workflow_dispatch:
   push:
-    branches: [master, rozwoj]
-    paths-ignore: ['docs/**', '**/*.md', 'docker/**', 'tool/agents/**']
-  pull_request:
+    branches: ['bramka/**']
 
 permissions:
   contents: read
