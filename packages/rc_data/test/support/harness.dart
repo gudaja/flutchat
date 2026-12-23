@@ -28,6 +28,7 @@ class Harness {
     FakeRealtime? realtime,
     String Function()? newId,
     MessageCipher Function(FakeServer server)? e2ee,
+    bool sharedDatabase = false,
   }) {
     this.realtime = realtime ?? FakeRealtime();
     this.server = server ?? FakeServer();
@@ -43,6 +44,7 @@ class Harness {
       onError: (error, stackTrace) => errors.add(error),
       newId: newId ?? newRcId,
       e2ee: e2ee?.call(this.server),
+      sharedDatabase: sharedDatabase,
     );
   }
 
