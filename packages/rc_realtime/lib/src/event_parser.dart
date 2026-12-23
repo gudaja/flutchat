@@ -252,6 +252,38 @@ StreamItem? _notifyLogged(String eventName, List<Object?> args) {
           name: data['name'] as String?,
         ),
       );
+    // `[clientAction, {_id, roles, _updatedAt, …}]`: pełny dokument uprawnienia.
+    case 'permissions-changed':
+      if (args.length < 2) return null;
+      final permission = _map(args[1]);
+      final id = _text(permission['_id']);
+      final roles = permission['roles'];
+      if (id == null) return null;
+      if (args.first == 'removed') {
+        return EventItem(PermissionChanged(id, null));
+      }
+      if (roles is! List<Object?>) return null;
+      return EventItem(PermissionChanged(id, {...roles.whereType<String>()}));
+    // `{type: added|removed|changed, _id: rola, u: {_id, …}, scope?: rid}`; `changed`
+    // dotyczy samej roli (nazwa, opis), nie użytkownika.
+    case 'roles-change':
+      final data = _map(args.first);
+      final role = _text(data['_id']);
+      final userId = _text(_map(data['u'])['_id']);
+      final added = switch (data['type']) {
+        'added' => true,
+        'removed' => false,
+        _ => null,
+      };
+      if (role == null || userId == null || added == null) return null;
+      return EventItem(
+        UserRoleChanged(
+          userId: userId,
+          role: role,
+          added: added,
+          scope: _text(data['scope']),
+        ),
+      );
   }
   return null;
 }

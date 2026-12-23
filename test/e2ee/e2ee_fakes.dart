@@ -113,9 +113,13 @@ class FakeE2eeCubit extends Cubit<E2eeStatus> implements E2eeCubit {
           twoFactor: challenge,
         );
       }
+      keysWereReset = true;
       return _with(state: E2eState.notStarted);
     });
   }
+
+  @override
+  bool keysWereReset = false;
 
   @override
   Future<void> retry() => _run('retry', () => _with(state: E2eState.ready));
@@ -128,6 +132,19 @@ class FakeE2eeCubit extends Cubit<E2eeStatus> implements E2eeCubit {
     calls.add('setRoomEncrypted:$rid:$encrypted');
     if (setEncryptedError case final error?) throw error;
     encryptedChanges.add((rid, encrypted));
+  }
+
+  @override
+  E2eRoomState? roomState(String rid) => roomStateNow[rid];
+
+  /// Następny reset klucza pokoju kończy się tym błędem.
+  Exception? resetRoomKeyError;
+
+  @override
+  Future<void> resetRoomKey(String rid) async {
+    calls.add('resetRoomKey:$rid');
+    if (resetRoomKeyError case final error?) throw error;
+    setRoom(rid, E2eRoomState.ready);
   }
 
   @override

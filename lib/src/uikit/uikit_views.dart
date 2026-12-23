@@ -116,6 +116,8 @@ final class UiKitViewsState {
 Object? uiKitInitialValue(UiKitElement element) => switch (element) {
   UiKitTextInput(:final initialValue) => initialValue,
   UiKitDatePicker(:final initialDate) => initialDate,
+  UiKitTimePicker(:final initialTime) => initialTime,
+  UiKitLinearScale(:final initialValue) => initialValue,
   UiKitSelect(:final multiple, :final initialValues) =>
     multiple
         ? (initialValues.isEmpty ? null : initialValues)
@@ -304,6 +306,14 @@ class UiKitViewsCubit extends Cubit<UiKitViewsState> {
           ...open.values,
           actionId: (value: value, blockId: element.blockId ?? 'default'),
         },
+        // Poprawiane pole traci błąd od razu (web czeka z tym na odpowiedź aplikacji);
+        // aplikacja i tak sprawdzi wartość przy wysłaniu.
+        errors: open.errors.containsKey(actionId)
+            ? {
+                for (final e in open.errors.entries)
+                  if (e.key != actionId) e.key: e.value,
+              }
+            : null,
       ),
     );
   }

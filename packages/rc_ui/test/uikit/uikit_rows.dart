@@ -11,6 +11,8 @@ const labels = RcUiKitLabels(
   datePlaceholder: 'Wybierz datę',
   more: 'Więcej',
   videoConference: 'Rozmowa wideo',
+  timePlaceholder: 'Wybierz godzinę',
+  showMore: 'Pokaż więcej',
 );
 
 /// Zakres bloków z tekstem bez markdownu i obrazem z próbki.
@@ -19,6 +21,9 @@ RcUiKitScope testScope(
   bool busy = false,
   void Function(UiKitElement element, Object? value)? onAction,
   Future<String?> Function(BuildContext context, String? initial)? pickDate,
+  Future<String?> Function(BuildContext context, String? initial)? pickTime,
+  ImageProvider Function(Uri url)? image,
+  Map<String, String> errors = const {},
 }) {
   final colors = RcColors.of(context);
   String text(UiKitText t) => t.text;
@@ -26,10 +31,12 @@ RcUiKitScope testScope(
     labels: labels,
     text: (context, t, style) => Text(text(t), style: style),
     plain: text,
-    image: (_) => previewImage(colors),
+    image: image ?? (_) => previewImage(colors),
     onAction: onAction ?? (_, _) {},
     busy: busy,
     pickDate: pickDate,
+    pickTime: pickTime,
+    errors: errors,
   );
 }
 
@@ -98,6 +105,12 @@ final actionBlocks = blocks([
           {'text': plain('Usuń'), 'value': 'del'},
         ],
       },
+    ],
+  },
+  // Osobny blok: szósty element w jednym bloku schowałby się za „Pokaż więcej”.
+  {
+    'type': 'actions',
+    'elements': [
       {'type': 'datepicker', 'actionId': 'date', 'initialDate': '2026-12-24'},
     ],
   },
@@ -142,3 +155,63 @@ final otherBlocks = blocks([
   },
   {'type': 'video_conf', 'callId': 'c1', 'appId': 'videoconf-core'},
 ]);
+
+/// Bloki NAP-31: `callout`, `time_picker`, `linear_scale`, `conditional` i „Pokaż więcej”.
+final nap31Json = <Object?>[
+  {
+    'type': 'callout',
+    'variant': 'warning',
+    'title': plain('Uwaga: dane osobowe'),
+    'text': plain('Formularz wysyła imię i adres e-mail do aplikacji.'),
+    'accessory': {
+      'type': 'button',
+      'actionId': 'more',
+      'text': plain('Szczegóły'),
+    },
+  },
+  {
+    'type': 'callout',
+    'variant': 'info',
+    'text': plain('Ankieta potrwa minutę.'),
+  },
+  {
+    'type': 'conditional',
+    'when': {
+      'engine': ['rocket.chat'],
+    },
+    'render': [
+      {
+        'type': 'actions',
+        'elements': [
+          {
+            'type': 'linear_scale',
+            'actionId': 'nps',
+            'initialValue': 7,
+            'preLabel': plain('Wcale'),
+            'postLabel': plain('Bardzo chętnie'),
+          },
+        ],
+      },
+    ],
+  },
+  {
+    'type': 'actions',
+    'elements': [
+      {'type': 'datepicker', 'actionId': 'date', 'initialDate': '2026-12-24'},
+      {
+        'type': 'time_picker',
+        'actionId': 'time',
+        'initialTime': '14:30',
+        'timezone': 'Europe/Warsaw',
+      },
+      for (final (id, text) in [
+        ('a', 'Tak'),
+        ('b', 'Nie'),
+        ('c', 'Może'),
+        ('d', 'Później'),
+        ('e', 'Nigdy'),
+      ])
+        {'type': 'button', 'actionId': id, 'text': plain(text)},
+    ],
+  },
+];

@@ -200,6 +200,34 @@ void main() {
       expect(received.single.view!.id, 'v1');
     });
 
+    test(
+      'zmiana pokoju w trakcie czekania: odpowiedź bez błędu, okno jak w web '
+      '(UIK-02)',
+      () async {
+        final c = cubit();
+        await c.action(element(c, 0, 0));
+        final triggerId = api.actions.single.$2;
+        // Wiadomość znika z ekranu (inny pokój): ekran zamyka cubit.
+        await c.close();
+        api.replies.single.complete(_modal(triggerId));
+        await pumpEventQueue();
+        expect(c.isClosed, isTrue);
+        // Okno aplikacji należy do konta, więc i tak się otwiera.
+        expect(received.single.view!.id, 'v1');
+      },
+    );
+
+    test('zamknięcie konta w trakcie czekania: czas mija bez błędu', () async {
+      final c = cubit(timeout: const Duration(milliseconds: 10));
+      await c.action(element(c, 0, 0));
+      await c.close();
+      await triggers.close();
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      api.replies.single.complete(null);
+      await pumpEventQueue();
+      expect(c.isClosed, isTrue);
+    });
+
     test('wybór z listy wysyła wybraną wartość', () async {
       final c = cubit();
       await c.action(element(c, 0, 2), value: 'a');

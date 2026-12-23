@@ -104,7 +104,8 @@ class _RoomHeaderBarState extends State<RoomHeaderBar> {
     List<RoomPanel> panels,
     List<AppActionButton> apps,
     String rid, {
-    ({bool encrypted, String name, String rid})? e2ee,
+    ({bool encrypted, String name, String rid, bool toggle, bool resetKey})?
+    e2ee,
   }) async {
     final l10n = context.l10n;
     final sections = <RoomPanelSection, List<RoomPanel>>{};
@@ -151,6 +152,8 @@ class _RoomHeaderBarState extends State<RoomHeaderBar> {
             encrypted: final bool encrypted,
             name: final String name,
             rid: final String rid,
+            toggle: final bool toggle,
+            resetKey: final bool resetKey,
           )
           when widget.account.e2ee != null:
         await toggleRoomEncryption(
@@ -159,6 +162,8 @@ class _RoomHeaderBarState extends State<RoomHeaderBar> {
           rid: rid,
           roomName: name,
           encrypted: encrypted,
+          canDisable: toggle,
+          canResetKey: resetKey,
         );
     }
   }
@@ -209,6 +214,15 @@ class _RoomHeaderBarState extends State<RoomHeaderBar> {
           rules: rules,
           settings: settings,
           e2ee: e2eeState,
+        );
+    // Reset klucza pokoju (NAP-25) jest w oknie wyłączania, także przy wymuszonym szyfrowaniu.
+    final resetKey =
+        e2ee != null &&
+        canResetRoomKey(
+          rules: rules,
+          settings: settings,
+          e2ee: e2eeState,
+          roomState: e2ee.roomState(entry.rid),
         );
     final parent = parentRid != null
         ? _ParentLink(rid: parentRid, useRealName: useRealName)
@@ -268,7 +282,7 @@ class _RoomHeaderBarState extends State<RoomHeaderBar> {
             badge: panel.badge?.call(context, rules),
             onPressed: () => widget.onPanel(panel, _node(panel.id)),
           ),
-        if (hidden.isNotEmpty || apps.isNotEmpty || e2eeToggle)
+        if (hidden.isNotEmpty || apps.isNotEmpty || e2eeToggle || resetKey)
           Builder(
             builder: (button) => RcIconButton(
               icon: RcIcons.kebab,
@@ -285,11 +299,13 @@ class _RoomHeaderBarState extends State<RoomHeaderBar> {
                   hidden,
                   apps,
                   entry.rid,
-                  e2ee: e2eeToggle
+                  e2ee: e2eeToggle || resetKey
                       ? (
                           encrypted: entry.room?.encrypted ?? false,
                           name: entry.title(useRealName: useRealName),
                           rid: entry.rid,
+                          toggle: e2eeToggle,
+                          resetKey: resetKey,
                         )
                       : null,
                 ),

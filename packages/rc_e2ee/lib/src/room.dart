@@ -271,9 +271,16 @@ final class E2eRoomSession {
   }
 
   /// Nowy klucz pokoju (`resetRoomKey`). Stary zostaje lokalnie do starej historii.
+  ///
+  /// Działa też bez klucza pokoju ([E2eRoomState.waitingKeys], [E2eRoomState.error]): klient
+  /// web proponuje reset właśnie wtedy, gdy nikt nie ma ważnego klucza (NAP-25).
   Future<void> resetRoomKey() async {
     final keys = _host.userKeys;
-    if (keys == null || !isReady) {
+    final wasReady = isReady;
+    if (keys == null ||
+        !(wasReady ||
+            state == E2eRoomState.waitingKeys ||
+            state == E2eRoomState.error)) {
       throw const E2eNotReadyException('pokój nie ma klucza');
     }
     final key = await RoomKey.generate();
@@ -297,7 +304,8 @@ final class E2eRoomSession {
         oldRoomKeys: sub?.oldRoomKeys ?? const [],
       ),
     );
-    _setState(E2eRoomState.creatingKeys);
+    // Z czekania na klucz do gotowości prowadzi tylko „klucz otrzymany”, jak w web.
+    _setState(wasReady ? E2eRoomState.creatingKeys : E2eRoomState.keysReceived);
     _setState(E2eRoomState.ready);
   }
 

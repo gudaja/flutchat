@@ -67,18 +67,47 @@ bool canToggleRoomEncryption({
   return permitted && (encrypted ? !forced : ready);
 }
 
+/// Czy w pokoju można zresetować klucz szyfrowania (`canResetRoomKey` w `useE2EERoomAction`
+/// oryginału, NAP-25): pokój szyfrowany na serwerze z E2EE, moje klucze gotowe, rozmowa
+/// bezpośrednia albo `toggle-room-e2e-encryption`, a klucza pokoju nie mam (czekam na niego
+/// albo uzgadnianie się nie udało). Z kluczem reset nie jest potrzebny, jak w web.
+bool canResetRoomKey({
+  required RoomRules rules,
+  required ServerSettings settings,
+  required E2eState? e2ee,
+  required E2eRoomState? roomState,
+}) {
+  final entry = rules.entry;
+  if (entry == null || !isEncryptedRoom(entry, settings)) return false;
+  final ready = e2ee == E2eState.ready || e2ee == E2eState.savePassword;
+  final permitted =
+      entry.type == RoomType.direct || rules.has('toggle-room-e2e-encryption');
+  return ready &&
+      permitted &&
+      (roomState == E2eRoomState.waitingKeys ||
+          roomState == E2eRoomState.error);
+}
+
+/// Wybór w oknie wyłączania szyfrowania.
+enum _DisableChoice { disable, resetKey }
+
 /// Pytanie i zmiana szyfrowania pokoju z komunikatem o wyniku (`EnableE2EEModal`,
 /// `BaseDisableE2EEModal` i komunikaty oryginału).
+///
+/// Z [canResetKey] okno wyłączania ma też, jak w web, propozycję resetu klucza pokoju
+/// (`ResetKeysE2EEModal`); bez [canDisable] (wymuszone szyfrowanie) zostaje tylko ona.
 Future<void> toggleRoomEncryption(
   BuildContext context, {
   required E2eeCubit cubit,
   required String rid,
   required String roomName,
   required bool encrypted,
+  bool canResetKey = false,
+  bool canDisable = true,
 }) async {
   final l10n = context.l10n;
   final enable = !encrypted;
-  final confirmed = await showRcModal<bool>(
+  final choice = await showRcModal<_DisableChoice>(
     context: context,
     builder: (context) => RcModal(
       title: enable ? l10n.e2eeEnableTitle : l10n.e2eeDisableTitle,
@@ -87,22 +116,31 @@ Future<void> toggleRoomEncryption(
         RcButton(
           variant: RcButtonVariant.secondary,
           size: RcButtonSize.medium,
-          onPressed: () => Navigator.pop(context, false),
+          onPressed: () => Navigator.pop(context),
           child: Text(l10n.cancel),
         ),
-        RcButton(
-          variant: enable ? RcButtonVariant.primary : RcButtonVariant.danger,
-          size: RcButtonSize.medium,
-          onPressed: () => Navigator.pop(context, true),
-          child: Text(
-            enable ? l10n.e2eeEnableConfirm : l10n.e2eeDisableConfirm,
+        if (enable || canDisable)
+          RcButton(
+            variant: enable ? RcButtonVariant.primary : RcButtonVariant.danger,
+            size: RcButtonSize.medium,
+            onPressed: () => Navigator.pop(context, _DisableChoice.disable),
+            child: Text(
+              enable ? l10n.e2eeEnableConfirm : l10n.e2eeDisableConfirm,
+            ),
           ),
-        ),
       ],
-      child: Text(enable ? l10n.e2eeEnableBody : l10n.e2eeDisableBody),
+      child: enable || !canResetKey
+          ? Text(enable ? l10n.e2eeEnableBody : l10n.e2eeDisableBody)
+          : _ResetKeyOffer(
+              onReset: () => Navigator.pop(context, _DisableChoice.resetKey),
+            ),
     ),
   );
-  if (!(confirmed ?? false) || !context.mounted) return;
+  if (!context.mounted) return;
+  if (choice == _DisableChoice.resetKey) {
+    return resetRoomKey(context, cubit: cubit, rid: rid);
+  }
+  if (choice != _DisableChoice.disable) return;
   final messenger = ScaffoldMessenger.maybeOf(context);
   String text;
   try {
@@ -119,6 +157,107 @@ Future<void> toggleRoomEncryption(
         '${l10n.e2eeToggleFailed} ${failureMessage(l10n, Failure.fromRc(error))}';
   } on E2eException {
     text = l10n.e2eeToggleFailed;
+  }
+  messenger?.showSnackBar(SnackBar(content: Text(text)));
+}
+
+/// Treść okna wyłączania z propozycją resetu klucza (`BaseDisableE2EEModal` z
+/// `canResetRoomKey`).
+class _ResetKeyOffer extends StatelessWidget {
+  const _ResetKeyOffer({required this.onReset});
+
+  final VoidCallback onReset;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final m = RcMetrics.of(context);
+    final c = RcColors.of(context);
+    final type = RcTypography.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      spacing: m.spacing(16),
+      children: [
+        Text(l10n.e2eeDisableBody),
+        Text(l10n.e2eeResetRoomKeyHint),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border.all(color: c.strokeLight),
+            borderRadius: BorderRadius.circular(m.radiusMedium),
+          ),
+          child: Padding(
+            padding: EdgeInsets.all(m.spacing(16)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: m.spacing(8),
+              children: [
+                Text(l10n.e2eeResetRoomKeyTitle, style: type.h5),
+                Text(l10n.e2eeResetRoomKeyDescription, style: type.p2),
+                RcButton(
+                  variant: RcButtonVariant.secondaryDanger,
+                  size: RcButtonSize.small,
+                  onPressed: onReset,
+                  child: Text(l10n.e2eeResetRoomKeyButton),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Reset klucza pokoju po potwierdzeniu (`ResetKeysE2EEModal` oryginału): nowy klucz
+/// dostaje każdy członek, który miał poprzedni (rozdanie po kolejce serwera).
+Future<void> resetRoomKey(
+  BuildContext context, {
+  required E2eeCubit cubit,
+  required String rid,
+}) async {
+  final l10n = context.l10n;
+  final confirmed = await showRcModal<bool>(
+    context: context,
+    builder: (context) => RcModal(
+      title: l10n.e2eeResetRoomKeyTitle,
+      closeLabel: l10n.close,
+      actions: [
+        RcButton(
+          variant: RcButtonVariant.secondary,
+          size: RcButtonSize.medium,
+          onPressed: () => Navigator.pop(context, false),
+          child: Text(l10n.cancel),
+        ),
+        RcButton(
+          variant: RcButtonVariant.danger,
+          size: RcButtonSize.medium,
+          onPressed: () => Navigator.pop(context, true),
+          child: Text(l10n.e2eeResetRoomKeyTitle),
+        ),
+      ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        spacing: RcMetrics.of(context).spacing(16),
+        children: [
+          Text(l10n.e2eeResetRoomKeyModalBody),
+          E2eeWarning(l10n.e2eeResetRoomKeyIrreversible, danger: true),
+        ],
+      ),
+    ),
+  );
+  if (!(confirmed ?? false) || !context.mounted) return;
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  String text;
+  try {
+    await cubit.resetRoomKey(rid);
+    text = l10n.e2eeResetRoomKeyDone;
+  } on RcException catch (error) {
+    text =
+        '${l10n.e2eeResetRoomKeyFailed} ${failureMessage(l10n, Failure.fromRc(error))}';
+  } on E2eException {
+    text = l10n.e2eeResetRoomKeyFailed;
   }
   messenger?.showSnackBar(SnackBar(content: Text(text)));
 }

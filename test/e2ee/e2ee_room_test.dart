@@ -405,6 +405,165 @@ void main() {
     });
   });
 
+  group('reset klucza pokoju (NAP-25)', () {
+    Future<void> openDisable(WidgetTester tester) async {
+      await _openMore(tester);
+      final item = find.text('Wyłącz szyfrowanie E2E');
+      await tester.ensureVisible(item);
+      await tester.pumpAndSettle();
+      await tester.tap(item);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets(
+      'bez klucza pokoju: propozycja resetu, potwierdzenie, komunikat',
+      (tester) async {
+        final deps = _deps();
+        _cubit(deps).setRoom('r1', E2eRoomState.waitingKeys);
+        await _pump(tester, deps);
+        await openDisable(tester);
+        expect(find.text('Wyłączyć szyfrowanie?'), findsOneWidget);
+        expect(find.textContaining('możesz zamiast tego'), findsOneWidget);
+        await tester.tap(
+          find.widgetWithText(RcButton, 'Zresetuj klucze szyfrowania pokoju'),
+        );
+        await tester.pumpAndSettle();
+        expect(find.textContaining('nie można cofnąć'), findsOneWidget);
+        expect(_cubit(deps).calls, isEmpty);
+        await tester.tap(
+          find.widgetWithText(RcButton, 'Zresetuj klucze szyfrowania'),
+        );
+        await tester.pumpAndSettle();
+        expect(_cubit(deps).calls, ['resetRoomKey:r1']);
+        expect(find.text('Klucze szyfrowania zresetowane'), findsOneWidget);
+      },
+    );
+
+    testWidgets('320 px i tekst 200%: okna resetu bez przepełnienia', (
+      tester,
+    ) async {
+      final deps = _deps();
+      _cubit(deps).setRoom('r1', E2eRoomState.waitingKeys);
+      await _pump(tester, deps);
+      setView(tester, const Size(320, 640), textScale: 2);
+      await tester.pumpAndSettle();
+      await openDisable(tester);
+      final offer = find.widgetWithText(
+        RcButton,
+        'Zresetuj klucze szyfrowania pokoju',
+      );
+      await tester.ensureVisible(offer);
+      await tester.pumpAndSettle();
+      await tester.tap(offer);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('nie można cofnąć'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('anulowanie resetu niczego nie zmienia', (tester) async {
+      final deps = _deps();
+      _cubit(deps).setRoom('r1', E2eRoomState.waitingKeys);
+      await _pump(tester, deps);
+      await openDisable(tester);
+      await tester.tap(
+        find.widgetWithText(RcButton, 'Zresetuj klucze szyfrowania pokoju'),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(RcButton, 'Anuluj'));
+      await tester.pumpAndSettle();
+      expect(_cubit(deps).calls, isEmpty);
+    });
+
+    testWidgets('błąd serwera: komunikat z powodem', (tester) async {
+      final deps = _deps();
+      _cubit(deps)
+        ..setRoom('r1', E2eRoomState.waitingKeys)
+        ..resetRoomKeyError = const RcForbiddenException('brak');
+      await _pump(tester, deps);
+      await openDisable(tester);
+      await tester.tap(
+        find.widgetWithText(RcButton, 'Zresetuj klucze szyfrowania pokoju'),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.widgetWithText(RcButton, 'Zresetuj klucze szyfrowania'),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('Nie udało się zresetować kluczy szyfrowania.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('z kluczem pokoju: samo wyłączenie, jak w web', (tester) async {
+      final deps = _deps();
+      _cubit(deps).setRoom('r1', E2eRoomState.ready);
+      await _pump(tester, deps);
+      await openDisable(tester);
+      expect(find.textContaining('możesz zamiast tego'), findsNothing);
+    });
+
+    testWidgets('wymuszone szyfrowanie: tylko reset, bez wyłączania', (
+      tester,
+    ) async {
+      final deps = _deps(
+        settings: const ServerSettings({
+          'E2E_Enable': true,
+          'E2E_Force_Encryption_For_Private_Rooms': true,
+        }),
+      );
+      _cubit(deps).setRoom('r1', E2eRoomState.waitingKeys);
+      await _pump(tester, deps);
+      await openDisable(tester);
+      expect(find.widgetWithText(RcButton, 'Wyłącz szyfrowanie'), findsNothing);
+      expect(
+        find.widgetWithText(RcButton, 'Zresetuj klucze szyfrowania pokoju'),
+        findsOneWidget,
+      );
+    });
+
+    test('kiedy reset jest dostępny', () {
+      RoomRules rules(RoomType type, {List<String> roles = const ['owner']}) =>
+          RoomRules(
+            me: testSession().me,
+            entry: roomEntry(type: type, encrypted: true, roles: roles),
+            permissions: const Permissions({
+              'toggle-room-e2e-encryption': {'owner'},
+            }),
+          );
+      bool can(
+        RoomRules rules, {
+        E2eState e2ee = E2eState.ready,
+        E2eRoomState? room = E2eRoomState.waitingKeys,
+        ServerSettings settings = _e2eOn,
+      }) => canResetRoomKey(
+        rules: rules,
+        settings: settings,
+        e2ee: e2ee,
+        roomState: room,
+      );
+      expect(can(rules(RoomType.privateGroup)), isTrue);
+      expect(
+        can(rules(RoomType.privateGroup), room: E2eRoomState.error),
+        isTrue,
+      );
+      expect(
+        can(rules(RoomType.privateGroup), room: E2eRoomState.ready),
+        isFalse,
+      );
+      expect(can(rules(RoomType.privateGroup, roles: const [])), isFalse);
+      expect(can(rules(RoomType.direct, roles: const [])), isTrue);
+      expect(
+        can(rules(RoomType.privateGroup), e2ee: E2eState.enterPassword),
+        isFalse,
+      );
+      expect(
+        can(rules(RoomType.privateGroup), settings: const ServerSettings({})),
+        isFalse,
+      );
+    });
+  });
+
   group('kiedy akcja jest dostępna', () {
     RoomRules rules(
       RoomType type, {

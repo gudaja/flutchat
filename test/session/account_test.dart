@@ -20,6 +20,8 @@ void main() {
     when(() => api.session).thenReturn(testSession());
     realtime = MockRealtime();
     when(() => realtime.statusChanges).thenAnswer((_) => const Stream.empty());
+    // Uprawnienia słuchają też zdarzeń (`permissions-changed`, `roles-change`).
+    when(() => realtime.events).thenAnswer((_) => const Stream.empty());
     data = FakeAccountRepository(rooms: FakeRoomRepository());
     mediaCache = MemoryMediaCache();
     account = testAccount(

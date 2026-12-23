@@ -109,6 +109,7 @@ final class Account {
           rest: api,
           realtime: realtime,
           cache: permissionsCache,
+          me: me,
         ),
       );
 
@@ -124,6 +125,9 @@ final class Account {
   /// ekranów. Null, gdy konto nie ma klienta E2EE (np. w testach).
   E2eeCubit? get e2ee =>
       _e2ee ??= _openE2ee == null ? null : _create<E2eeCubit>(_openE2ee);
+
+  /// Klucze E2EE zresetowano w tej sesji: serwer wylogował wtedy wszystkie sesje konta.
+  bool get e2eKeysWereReset => _e2ee?.keysWereReset ?? false;
 
   OwnUser? _me;
 

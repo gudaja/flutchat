@@ -88,6 +88,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Your session has expired. Please sign in again.';
 
   @override
+  String get loginE2eKeysReset =>
+      'Your encryption keys were reset and the server signed out all sessions of this account. Log in again.';
+
+  @override
   String get twoFactorTitle => 'Two-factor authentication';
 
   @override
@@ -2040,6 +2044,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get uiKitDate => 'Select a date';
+
+  @override
+  String get uiKitTime => 'Select a time';
+
+  @override
+  String get uiKitShowMore => 'Show more';
 
   @override
   String get uiKitVideoConference => 'Video call';
@@ -4343,6 +4353,33 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get e2eeEnforced => 'The server enforces encryption of private rooms.';
+
+  @override
+  String get e2eeResetRoomKeyHint =>
+      'If no one is able to access the encrypted content you can reset encryption keys instead.';
+
+  @override
+  String get e2eeResetRoomKeyTitle => 'Reset encryption keys';
+
+  @override
+  String get e2eeResetRoomKeyDescription =>
+      'Resetting encryption keys will keep encryption enabled but access to previously encrypted content may be lost.';
+
+  @override
+  String get e2eeResetRoomKeyButton => 'Reset room encryption keys';
+
+  @override
+  String get e2eeResetRoomKeyModalBody =>
+      'Resetting encryption keys is only recommended if no room member has a valid key to regain access to the previously encrypted content. All members may lose access to previously encrypted content. Proceed with caution.';
+
+  @override
+  String get e2eeResetRoomKeyIrreversible => 'This action cannot be undone.';
+
+  @override
+  String get e2eeResetRoomKeyDone => 'Encryption keys reset';
+
+  @override
+  String get e2eeResetRoomKeyFailed => 'Encryption keys reset failed.';
 
   @override
   String get e2eMsgEncrypted => 'End-to-end encrypted';

@@ -224,8 +224,51 @@ class E2eClient implements RoomHost {
 
   /// Uruchamia E2EE (`startClient`). Nie rzuca: błąd sieci kończy się stanem
   /// [E2eState.error], po którym można wywołać [start] jeszcze raz.
+  ///
+  /// Bez sieci, z kluczami zapisanymi na urządzeniu, szyfrowanie jest gotowe od razu (jak w
+  /// kliencie web, NAP-24). Zgodność kluczy z serwerem sprawdza wtedy kolejne wywołanie [start]
+  /// (aplikacja woła je po każdym połączeniu): klucze zmienione albo usunięte na serwerze w
+  /// tym czasie uruchamiają start od nowa.
   Future<void> start({E2eSettings? settings}) async {
     if (settings != null) _settings = settings;
+    if (_serverCheckPending && isReady) return _checkServerKeys();
+    await _start(retryKeysRace: true);
+  }
+
+  /// Start z kluczami z urządzenia czeka na sprawdzenie zgodności z serwerem.
+  bool _serverCheckPending = false;
+  Future<void>? _serverCheck;
+
+  Future<void> _checkServerKeys() => _serverCheck ??= _runServerCheck()
+      .whenComplete(() => _serverCheck = null);
+
+  Future<void> _runServerCheck() async {
+    final epoch = _epoch;
+    final E2eUserKeys server;
+    try {
+      server = await _inEpoch(epoch, _api.fetchMyKeys());
+    } on _Stopped {
+      return;
+    } on RcException catch (error) {
+      // Nadal bez serwera: szyfrujemy dalej kluczami z urządzenia, sprawdzimy później.
+      log('sprawdzenie kluczy: ${_kind(error)}');
+      return;
+    }
+    _serverCheckPending = false;
+    final keys = _keys;
+    if (keys != null &&
+        server.publicKey != null &&
+        server.privateKey != null &&
+        _samePublicKey(keys.publicKey, server.publicKey!)) {
+      // Ten sam klucz (także po zmianie hasła na innym urządzeniu).
+      _serverKeys = server;
+      return;
+    }
+    // Reset na innym urządzeniu albo klucze usunięte z serwera: pełny start z danymi
+    // serwera rozstrzyga to tak samo jak przy połączeniu (prośba o hasło albo zapis).
+    log('sprawdzenie kluczy: na serwerze inne, start od nowa');
+    _clearKeys();
+    _setState(E2eState.notStarted);
     await _start(retryKeysRace: true);
   }
 
@@ -245,7 +288,37 @@ class E2eClient implements RoomHost {
     var wrote = false;
     try {
       var local = await step(_store.read());
-      final server = await step(_api.fetchMyKeys());
+      UserKeyPair? localKeys;
+      if (local != null) {
+        try {
+          localKeys = await step(
+            UserKeyPair.load(
+              publicKey: local.publicKey,
+              privateKey: local.privateKey,
+            ),
+          );
+        } on E2eFormatException {
+          // Uszkodzony wpis: jak jego brak (hasło E2E odtworzy klucze z serwera).
+          log('start: uszkodzone klucze lokalne');
+          local = null;
+        }
+      }
+      final E2eUserKeys server;
+      try {
+        server = await step(_api.fetchMyKeys());
+      } on RcException catch (error) {
+        if (localKeys == null || error is RcUnauthorizedException) rethrow;
+        // Bez serwera nic na nim nie zapisujemy; zgodność sprawdzi [start] po połączeniu.
+        log('start: bez serwera, klucze z urządzenia');
+        _keys = localKeys;
+        _randomPassword = local!.randomPassword;
+        _serverCheckPending = true;
+        _setState(
+          _randomPassword != null ? E2eState.savePassword : E2eState.ready,
+        );
+        _onReady();
+        return;
+      }
       _serverKeys = server;
       if (local != null &&
           server.publicKey != null &&
@@ -254,6 +327,7 @@ class E2eClient implements RoomHost {
         log('start: lokalne klucze nieaktualne');
         await step(_store.delete());
         local = null;
+        localKeys = null;
       }
       if (local == null && server.privateKey != null) {
         _setState(E2eState.enterPassword);
@@ -262,12 +336,7 @@ class E2eClient implements RoomHost {
       final UserKeyPair keys;
       String? randomPassword;
       if (local != null) {
-        keys = await step(
-          UserKeyPair.load(
-            publicKey: local.publicKey,
-            privateKey: local.privateKey,
-          ),
-        );
+        keys = localKeys!;
         randomPassword = local.randomPassword;
       } else {
         keys = await step(UserKeyPair.generate());
@@ -457,6 +526,7 @@ class E2eClient implements RoomHost {
 
   void _clearKeys() {
     _epoch++;
+    _serverCheckPending = false;
     _distribution?.cancel();
     _distribution = null;
     _keys = null;

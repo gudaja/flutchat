@@ -46,9 +46,18 @@ const commands = {
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', (e) => errors.push(String(e.message).slice(0, 200)));
+    // Odpowiedzi HTTP z błędem (ścieżka i kod błędu serwera), np. do rozpoznania
+    // odrzuconych obietnic klienta web, których komunikat to samo „Object”.
+    const httpErrors = [];
+    page.on('response', async (r) => {
+      if (r.status() < 400) return;
+      let errorType = '';
+      try { errorType = (await r.json()).errorType ?? ''; } catch (_) {}
+      httpErrors.push(`${r.status()} ${new URL(r.url()).pathname} ${errorType}`);
+    });
     await page.goto(`${base}/home`, { waitUntil: 'domcontentloaded' });
     await waitFor(page, () => window.__rocketChatE2E && window.__rocketChatE2E.getState() !== 'NOT_STARTED', null, 90000);
-    sessions.set(session, { context, page, errors, userId, token });
+    sessions.set(session, { context, page, errors, httpErrors, userId, token });
     return page.evaluate(() => window.__rocketChatE2E.getState());
   },
 
@@ -183,6 +192,10 @@ const commands = {
 
   async errors({ session }) {
     return sessions.get(session).errors;
+  },
+
+  async httpErrors({ session }) {
+    return sessions.get(session).httpErrors;
   },
 
   async close({ session }) {

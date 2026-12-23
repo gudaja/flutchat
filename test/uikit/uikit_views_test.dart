@@ -244,6 +244,26 @@ void main() {
       );
       expect(views.state.modals.single.errors, {'kind': 'Wybierz'});
     });
+
+    test('zmiana pola zdejmuje jego błąd, inne zostają (UIK-02)', () async {
+      await openModal('v1');
+      views.apply(
+        _interaction(
+          'errors',
+          't',
+          extra: {
+            'viewId': 'v1',
+            'errors': {'title': 'Za krótki', 'kind': 'Wybierz'},
+          },
+        ),
+      );
+      const title = UiKitTextInput(blockId: 'b-title', actionId: 'title');
+      views.setValue('v1', title, 'Dłuższy tytuł');
+      expect(views.state.modals.single.errors, {'kind': 'Wybierz'});
+      expect(views.state.modals.single.values['title']?.value, 'Dłuższy tytuł');
+      views.setValue('v1', title, 'Jeszcze dłuższy');
+      expect(views.state.modals.single.errors, {'kind': 'Wybierz'});
+    });
   });
 
   group('wysłanie i zamknięcie', () {

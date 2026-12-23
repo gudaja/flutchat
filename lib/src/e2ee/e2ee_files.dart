@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_data/rc_data.dart' show sendBlockReason;
 import 'package:rc_e2ee/rc_e2ee.dart';
@@ -68,11 +69,16 @@ typedef ImageSizeReader = Future<ImageSize?> Function(
 const maxImageSizeProbe = 32 * 1024 * 1024;
 
 /// Wymiary obrazu z nagłówka (`ImageDescriptor`, bez dekodowania pikseli), jak
-/// `getHeightAndWidthFromDataUrl` klienta web.
+/// `getHeightAndWidthFromDataUrl` klienta web: po obrocie z orientacji EXIF, bo tak obraz
+/// pokaże przeglądarka (dekoder silnika podaje je już po obrocie, NAP-27).
+///
+/// Na web `ImageDescriptor.encoded` nie zna wymiarów (`UnsupportedError`), więc tam, albo
+/// z [decode], obraz dekoduje przeglądarka (kodek), która też uwzględnia obrót.
 Future<ImageSize?> readImageSize(
   int length,
-  Stream<List<int>> Function() read,
-) async {
+  Stream<List<int>> Function() read, {
+  bool decode = kIsWeb,
+}) async {
   if (length > maxImageSizeProbe) return null;
   try {
     final bytes = BytesBuilder(copy: false);
@@ -80,17 +86,36 @@ Future<ImageSize?> readImageSize(
       bytes.add(chunk);
       if (bytes.length > maxImageSizeProbe) return null;
     }
-    final buffer = await ui.ImmutableBuffer.fromUint8List(bytes.takeBytes());
-    try {
-      final descriptor = await ui.ImageDescriptor.encoded(buffer);
-      final size = (width: descriptor.width, height: descriptor.height);
-      descriptor.dispose();
-      return size.width > 0 && size.height > 0 ? size : null;
-    } finally {
-      buffer.dispose();
-    }
+    final data = bytes.takeBytes();
+    final size = decode ? await _decodedSize(data) : await _headerSize(data);
+    return size.width > 0 && size.height > 0 ? size : null;
   } on Object {
     return null;
+  }
+}
+
+Future<ImageSize> _headerSize(Uint8List data) async {
+  final buffer = await ui.ImmutableBuffer.fromUint8List(data);
+  try {
+    final descriptor = await ui.ImageDescriptor.encoded(buffer);
+    final size = (width: descriptor.width, height: descriptor.height);
+    descriptor.dispose();
+    return size;
+  } finally {
+    buffer.dispose();
+  }
+}
+
+Future<ImageSize> _decodedSize(Uint8List data) async {
+  final codec = await ui.instantiateImageCodec(data);
+  try {
+    final frame = await codec.getNextFrame();
+    final image = frame.image;
+    final size = (width: image.width, height: image.height);
+    image.dispose();
+    return size;
+  } finally {
+    codec.dispose();
   }
 }
 
