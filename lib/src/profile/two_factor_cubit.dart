@@ -192,10 +192,24 @@ class TwoFactorCubit extends Cubit<TwoFactorState> {
     try {
       final profile = await _rest.profile();
       if (isClosed || generation != _generation) return;
+      // TOTP włączone gdzie indziej (inne urządzenie, sekret innego włączania): to włączanie
+      // już się nie uda, a sekret i hasło nie są potrzebne.
+      final stale =
+          profile.totpEnabled &&
+          state.setup != null &&
+          state.busy != TwoFactorAction.verifyTotp;
+      if (stale) {
+        _enrollment = null;
+        _enrollmentGeneration++;
+        if (_pending?.action == TwoFactorAction.verifyTotp) _pending = null;
+      }
       emit(
         state.copyWith(
           status: TwoFactorStatus.ready,
           profile: profile,
+          setup: stale ? () => null : null,
+          invalidCode: stale ? false : null,
+          secondFactor: stale && _pending == null ? () => null : null,
           remainingCodes: profile.totpEnabled ? null : () => null,
           failure: state.status == TwoFactorStatus.failed ? () => null : null,
         ),

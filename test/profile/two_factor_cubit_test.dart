@@ -258,6 +258,26 @@ void main() {
     },
   );
 
+  test('TOTP włączone na innym urządzeniu kończy włączanie tutaj', () async {
+    final cubit = await ready();
+    await cubit.startTotp();
+    expect(cubit.state.setup, isNotNull);
+    rest.current = const UserProfile(
+      id: 'u1',
+      username: 'anna',
+      totpEnabled: true,
+    );
+    events.add(const OwnUserChanged({'services.totp.enabled': true}));
+    await pumpEventQueue();
+    expect(cubit.state.totpEnabled, isTrue);
+    expect(cubit.state.setup, isNull);
+    await cubit.verifyTotp('123456');
+    expect(
+      rest.twoFactorCalls.where((c) => c.value.startsWith('verify')),
+      isEmpty,
+    );
+  });
+
   group('z włączonym TOTP', () {
     setUp(() {
       rest.current = const UserProfile(
