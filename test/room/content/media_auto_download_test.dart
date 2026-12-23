@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutchat/src/media/server_image.dart';
 import 'package:flutchat/src/room/content/image_attachment.dart';
 import 'package:flutchat/src/room/content/media_player.dart';
-import 'package:flutchat/src/room/content/playback.dart';
 import 'package:flutchat/src/settings/media_auto_download.dart';
 import 'package:flutchat/src/settings/media_auto_download_scope.dart';
 import 'package:flutter/foundation.dart';
