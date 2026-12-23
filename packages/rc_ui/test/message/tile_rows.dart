@@ -205,6 +205,7 @@ final systemTileGoldenRows = [
         width: tileGoldenWidth,
         child: Builder(
           builder: (context) => RcSystemMessageTile(
+            focusNode: node,
             text: text,
             time: '9:39 PM',
             highlighted: highlighted,

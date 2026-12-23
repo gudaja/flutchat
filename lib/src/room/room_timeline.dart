@@ -11,6 +11,7 @@ import 'package:flutchat/src/room/room_cubit.dart';
 import 'package:flutchat/src/room/room_scope.dart';
 import 'package:flutchat/src/room/text/message_texts.dart';
 import 'package:flutchat/src/room/timeline.dart';
+import 'package:flutchat/src/room/timeline_keyboard.dart';
 import 'package:flutchat/src/room/timeline_tiles.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/semantics.dart';
@@ -99,6 +100,23 @@ class _RoomTimelineState extends State<RoomTimeline> {
   final _toAnnounce = <Message>[];
   Timer? _announceTimer;
 
+  late final _keyboard = TimelineKeyboard(onMove: _move);
+
+  /// Przystanek Tab osi: przekazuje fokus na zapamiętaną albo najnowszą widoczną wiadomość.
+  final _entryNode = FocusNode(debugLabel: 'Oś rozmowy');
+
+  /// Przodek węzłów kafelków: czy fokus był na wiadomości.
+  final _area = FocusNode(
+    debugLabel: 'Wiadomości osi',
+    canRequestFocus: false,
+    skipTraversal: true,
+  );
+
+  /// Ostatni fokus poza przystankiem osi: Shift+Tab z wiadomości przechodzi przez przystanek
+  /// dalej wstecz, a nie z powrotem na wiadomość.
+  FocusNode? _lastFocus;
+  final _listKey = GlobalKey();
+
   @override
   void initState() {
     super.initState();
@@ -110,6 +128,7 @@ class _RoomTimelineState extends State<RoomTimeline> {
         _reportVisibility();
       },
     );
+    FocusManager.instance.addListener(_onPrimaryFocus);
     _roomItems = _room.state.items;
     _ephemeralCount = widget.commands?.state.ephemeral.length ?? 0;
     _setItems(_merged());
@@ -135,10 +154,93 @@ class _RoomTimelineState extends State<RoomTimeline> {
 
   @override
   void dispose() {
+    FocusManager.instance.removeListener(_onPrimaryFocus);
+    _entryNode.dispose();
+    _area.dispose();
     _announceTimer?.cancel();
     _lifecycle.dispose();
     _scroll.dispose();
     super.dispose();
+  }
+
+  void _onPrimaryFocus() {
+    final focus = FocusManager.instance.primaryFocus;
+    if (focus != _entryNode) _lastFocus = focus;
+  }
+
+  void _onEntryFocus(bool focused) {
+    if (!focused) return;
+    final last = _lastFocus;
+    if (last != null && last.ancestors.contains(_area)) {
+      _entryNode.previousFocus();
+      return;
+    }
+    final target = _entryTarget();
+    if (target != null) _focusItem(target);
+  }
+
+  /// Ostatnia wiadomość z fokusem, gdy jest na ekranie, inaczej najnowsza widoczna.
+  String? _entryTarget() {
+    final current = _keyboard.current;
+    if (current != null && _onScreen(current)) return current;
+    for (final item in _items) {
+      if (_isMessage(item) && _onScreen(item.key)) return item.key;
+    }
+    return _items.where(_isMessage).firstOrNull?.key;
+  }
+
+  static bool _isMessage(TimelineItem item) =>
+      item is MessageItem || item is SystemMessageItem || item is EphemeralItem;
+
+  bool _onScreen(String id) {
+    final box = _keyboard.nodeOf(id)?.context?.findRenderObject();
+    final view = _listKey.currentContext?.findRenderObject();
+    if (box is! RenderBox || view is! RenderBox || !box.attached) return false;
+    Rect global(RenderBox b) =>
+        MatrixUtils.transformRect(b.getTransformTo(null), Offset.zero & b.size);
+    return global(box).overlaps(global(view));
+  }
+
+  void _move(String from, TimelineMove move) {
+    final ids = [
+      for (final item in _items)
+        if (_isMessage(item)) item.key,
+    ];
+    final i = ids.indexOf(from);
+    if (i < 0) return;
+    final target = switch (move) {
+      TimelineMove.older => i + 1 < ids.length ? ids[i + 1] : null,
+      TimelineMove.newer => i > 0 ? ids[i - 1] : null,
+      TimelineMove.oldest => ids.last,
+      TimelineMove.newest => ids.first,
+    };
+    if (target != null && target != from) _focusItem(target);
+  }
+
+  /// Fokus na wiadomości [id], przewiniętej do widoku; kafelek spoza listy powstaje po
+  /// przestawieniu kotwicy i dostaje fokus, gdy się zbuduje.
+  void _focusItem(String id) {
+    _keyboard.current = id;
+    final context = _keyboard.nodeOf(id)?.context;
+    if (context != null) {
+      _keyboard.nodeOf(id)!.requestFocus();
+      // Cała wiadomość w widoku, a za wysoka od góry.
+      Scrollable.ensureVisible(
+        context,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+      );
+      Scrollable.ensureVisible(
+        context,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      );
+      return;
+    }
+    _keyboard.pending = id;
+    if (id == _items.firstOrNull?.key && !_inWindow) {
+      _jumpToRecent();
+    } else {
+      _centerOn(id);
+    }
   }
 
   List<TimelineItem> _merged() =>
@@ -478,6 +580,7 @@ class _RoomTimelineState extends State<RoomTimeline> {
     final list = NotificationListener<ScrollNotification>(
       onNotification: _onScroll,
       child: CustomScrollView(
+        key: _listKey,
         controller: _scroll,
         reverse: true,
         center: centerKey,
@@ -531,29 +634,50 @@ class _RoomTimelineState extends State<RoomTimeline> {
         editingId: editingId,
         menuId: _menuId,
         highlightedId: highlighted,
-        child: Stack(
-          children: [
-            // Pasek akcji kafelka (i podpowiedzi) w nakładce osi: przycięty do
-            // niej jak w oryginale, nie wchodzi na nagłówek ani pole.
-            Positioned.fill(child: Overlay.wrap(child: list)),
-            if (!_atBottom || _inWindow)
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: RcMetrics.of(context).spacing(8),
-                child: Center(
-                  child: RcButton(
-                    size: RcButtonSize.small,
-                    onPressed: _jumpToRecent,
-                    child: Text(
-                      unseen > 0
-                          ? context.l10n.roomNewMessagesCount(unseen)
-                          : context.l10n.roomJumpToRecent,
-                    ),
+        child: FocusTraversalGroup(
+          // Kolejność Tab: przystanek osi, wiadomość z fokusem (pozostałe są poza
+          // kolejnością) i „Przejdź do najnowszych”.
+          policy: WidgetOrderTraversalPolicy(),
+          child: Stack(
+            children: [
+              Focus(
+                focusNode: _entryNode,
+                skipTraversal: !items.any(_isMessage),
+                includeSemantics: false,
+                onFocusChange: _onEntryFocus,
+                child: const SizedBox.shrink(),
+              ),
+              // Pasek akcji kafelka (i podpowiedzi) w nakładce osi: przycięty do
+              // niej jak w oryginale, nie wchodzi na nagłówek ani pole.
+              Positioned.fill(
+                child: TimelineKeyboardScope(
+                  keyboard: _keyboard,
+                  child: Focus(
+                    focusNode: _area,
+                    includeSemantics: false,
+                    child: Overlay.wrap(child: list),
                   ),
                 ),
               ),
-          ],
+              if (!_atBottom || _inWindow)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: RcMetrics.of(context).spacing(8),
+                  child: Center(
+                    child: RcButton(
+                      size: RcButtonSize.small,
+                      onPressed: _jumpToRecent,
+                      child: Text(
+                        unseen > 0
+                            ? context.l10n.roomNewMessagesCount(unseen)
+                            : context.l10n.roomJumpToRecent,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

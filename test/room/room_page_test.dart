@@ -1202,6 +1202,158 @@ void main() {
     });
   });
 
+  group('klawiatura na osi (NAP-20)', () {
+    /// Wiadomość z fokusem (jej etykieta dla czytnika ekranu); null: fokus gdzie indziej.
+    String? focusedMessage(WidgetTester tester) {
+      for (final tile in tester.widgetList<RcMessageTile>(
+        find.byType(RcMessageTile, skipOffstage: false),
+      )) {
+        if (tile.focusNode?.hasPrimaryFocus ?? false) return tile.semanticLabel;
+      }
+      for (final tile in tester.widgetList<RcSystemMessageTile>(
+        find.byType(RcSystemMessageTile, skipOffstage: false),
+      )) {
+        if (tile.focusNode?.hasPrimaryFocus ?? false) return tile.text;
+      }
+      return null;
+    }
+
+    bool focusIn<T extends Widget>() =>
+        FocusManager.instance.primaryFocus?.context
+            ?.findAncestorWidgetOfExactType<T>() !=
+        null;
+
+    Future<void> press(
+      WidgetTester tester,
+      LogicalKeyboardKey key, {
+      bool shift = false,
+    }) async {
+      if (shift) await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(key);
+      if (shift) await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('jeden przystanek Tab, strzałki, Home i End', (tester) async {
+      deps.data.messages.hasOlder = false;
+      await pump(tester);
+      expect(focusIn<EditableText>(), isTrue);
+
+      // Z pola wstecz: najnowsza wiadomość, nie ostatni przycisk osi.
+      await press(tester, LogicalKeyboardKey.tab, shift: true);
+      expect(focusedMessage(tester), contains('Wiadomość 5'));
+      await press(tester, LogicalKeyboardKey.arrowUp);
+      await press(tester, LogicalKeyboardKey.arrowUp);
+      expect(focusedMessage(tester), contains('Wiadomość 3'));
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(focusedMessage(tester), contains('Wiadomość 4'));
+      await press(tester, LogicalKeyboardKey.home);
+      expect(focusedMessage(tester), contains('Wiadomość 0'));
+      await press(tester, LogicalKeyboardKey.end);
+      expect(focusedMessage(tester), contains('Wiadomość 5'));
+      await press(tester, LogicalKeyboardKey.arrowUp);
+
+      // Shift+Tab z wiadomości wychodzi z osi do nagłówka pokoju.
+      await press(tester, LogicalKeyboardKey.tab, shift: true);
+      expect(focusedMessage(tester), isNull);
+      expect(focusIn<RcRoomHeader>(), isTrue);
+      // Tab wraca na zapamiętaną wiadomość.
+      await press(tester, LogicalKeyboardKey.tab);
+      expect(focusedMessage(tester), contains('Wiadomość 4'));
+
+      // Tab idzie po elementach wiadomości, potem prosto do pola, bez innych wiadomości.
+      var steps = 0;
+      while (!focusIn<EditableText>() && steps < 12) {
+        await press(tester, LogicalKeyboardKey.tab);
+        steps++;
+        expect(focusedMessage(tester), isNull);
+        if (!focusIn<EditableText>()) {
+          expect(
+            FocusManager.instance.primaryFocus!.ancestors.contains(
+              tester.widget<RcMessageTile>(tile('Wiadomość 4')).focusNode,
+            ),
+            isTrue,
+          );
+        }
+      }
+      expect(focusIn<EditableText>(), isTrue);
+    });
+
+    testWidgets('Esc z elementu wiadomości wraca na wiadomość', (tester) async {
+      await pump(tester);
+      await press(tester, LogicalKeyboardKey.tab, shift: true);
+      await press(tester, LogicalKeyboardKey.tab);
+      expect(focusedMessage(tester), isNull);
+      expect(focusIn<RcMessageTile>(), isTrue);
+      await press(tester, LogicalKeyboardKey.escape);
+      expect(focusedMessage(tester), contains('Wiadomość 5'));
+    });
+
+    testWidgets('nowe wiadomości nie zabierają fokusu', (tester) async {
+      await pump(tester);
+      await press(tester, LogicalKeyboardKey.tab, shift: true);
+      await press(tester, LogicalKeyboardKey.arrowUp);
+      expect(focusedMessage(tester), contains('Wiadomość 4'));
+      deps.data.messages.setTimeline([
+        message('n1', text: 'Nowa', after: const Duration(hours: 1)),
+        ...deps.data.messages.timeline,
+      ]);
+      await tester.pumpAndSettle();
+      expect(find.text('Nowa'), findsOneWidget);
+      expect(focusedMessage(tester), contains('Wiadomość 4'));
+      await press(tester, LogicalKeyboardKey.end);
+      expect(focusedMessage(tester), contains('Nowa'));
+    });
+
+    testWidgets('wiadomość systemowa też jest na drodze strzałek', (
+      tester,
+    ) async {
+      deps = RoomPageDeps(
+        messages: [
+          message('b', text: 'Po', after: const Duration(minutes: 2)),
+          message('s', systemType: 'uj', after: const Duration(minutes: 1)),
+          message('a', text: 'Przed'),
+        ],
+      )..data.messages.hasOlder = false;
+      await pump(tester);
+      await press(tester, LogicalKeyboardKey.tab, shift: true);
+      expect(focusedMessage(tester), contains('Po'));
+      await press(tester, LogicalKeyboardKey.arrowUp);
+      expect(
+        focusedMessage(tester),
+        tester
+            .widget<RcSystemMessageTile>(find.byType(RcSystemMessageTile))
+            .text,
+      );
+      await press(tester, LogicalKeyboardKey.arrowUp);
+      expect(focusedMessage(tester), contains('Przed'));
+    });
+
+    testWidgets('strzałki przewijają do wiadomości poza ekranem', (
+      tester,
+    ) async {
+      deps = RoomPageDeps(messages: conversation(60))
+        ..data.messages.hasOlder = false;
+      await pump(tester);
+      await press(tester, LogicalKeyboardKey.tab, shift: true);
+      for (var i = 0; i < 20; i++) {
+        await press(tester, LogicalKeyboardKey.arrowUp);
+      }
+      expect(focusedMessage(tester), contains('Wiadomość 39'));
+      final focused = find.byWidgetPredicate(
+        (w) => w is RcMessageTile && (w.focusNode?.hasPrimaryFocus ?? false),
+      );
+      final list = tester.getRect(find.byType(CustomScrollView));
+      final rect = tester.getRect(focused);
+      expect(rect.top, greaterThanOrEqualTo(list.top));
+      expect(rect.bottom, lessThanOrEqualTo(list.bottom));
+      // Home do najstarszej, daleko poza ekranem.
+      await press(tester, LogicalKeyboardKey.home);
+      await tester.pumpAndSettle();
+      expect(focusedMessage(tester), contains('Wiadomość 0'));
+    });
+  });
+
   group('klawiatura', () {
     testWidgets('desktop: fokus w polu po wejściu', (tester) async {
       await pump(tester);

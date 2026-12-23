@@ -9,6 +9,7 @@ import 'package:flutchat/src/room/room_cubit.dart';
 import 'package:flutchat/src/room/room_scope.dart';
 import 'package:flutchat/src/room/text/texts.dart';
 import 'package:flutchat/src/room/timeline.dart';
+import 'package:flutchat/src/room/timeline_keyboard.dart';
 import 'package:flutchat/src/room_info/member_actions.dart';
 import 'package:flutchat/src/room_info/room_roles_cubit.dart';
 import 'package:flutchat/src/rooms/room_list_peers.dart';
@@ -94,17 +95,29 @@ class TimelineEntry extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => switch (item) {
-    MessageItem(:final message, :final continuation) => _MessageEntry(
-      message: message,
-      continuation: continuation,
-      onMenu: onMenu,
+    MessageItem(:final message, :final continuation) => TimelineKeyboardTile(
+      id: item.key,
+      builder: (context, node) => _MessageEntry(
+        message: message,
+        continuation: continuation,
+        onMenu: onMenu,
+        focusNode: node,
+      ),
     ),
-    SystemMessageItem(:final message) => _SystemEntry(message: message),
+    SystemMessageItem(:final message) => TimelineKeyboardTile(
+      id: item.key,
+      builder: (context, node) =>
+          _SystemEntry(message: message, focusNode: node),
+    ),
     DaySeparator(:final day) => DayEntry(day: day),
     UnreadSeparator() => RcUnreadDivider(label: context.l10n.messageTileUnread),
-    EphemeralItem(:final message) => _EphemeralEntry(
-      message: message,
-      onDismiss: onDismiss == null ? null : () => onDismiss!(message.id),
+    EphemeralItem(:final message) => TimelineKeyboardTile(
+      id: item.key,
+      builder: (context, node) => _EphemeralEntry(
+        message: message,
+        onDismiss: onDismiss == null ? null : () => onDismiss!(message.id),
+        focusNode: node,
+      ),
     ),
   };
 }
@@ -158,11 +171,13 @@ class _MessageEntry extends StatefulWidget {
     required this.message,
     required this.continuation,
     required this.onMenu,
+    this.focusNode,
   });
 
   final Message message;
   final bool continuation;
   final OpenMessageMenu onMenu;
+  final FocusNode? focusNode;
 
   @override
   State<_MessageEntry> createState() => _MessageEntryState();
@@ -225,6 +240,7 @@ class _MessageEntryState extends State<_MessageEntry> {
           );
     final onUser = scope.onUser;
     return RcMessageTile(
+      focusNode: widget.focusNode,
       sequential: continuation,
       avatar: continuation
           ? null
@@ -407,10 +423,15 @@ class _IgnoredBody extends StatelessWidget {
 /// Wiadomość widoczna tylko dla mnie: oznaczenie jak tag roli i zamknięcie (przycisk pod
 /// treścią i akcja paska).
 class _EphemeralEntry extends StatelessWidget {
-  const _EphemeralEntry({required this.message, required this.onDismiss});
+  const _EphemeralEntry({
+    required this.message,
+    required this.onDismiss,
+    this.focusNode,
+  });
 
   final Message message;
   final VoidCallback? onDismiss;
+  final FocusNode? focusNode;
 
   @override
   Widget build(BuildContext context) {
@@ -434,6 +455,7 @@ class _EphemeralEntry extends StatelessWidget {
     );
     final dismiss = onDismiss;
     return RcMessageTile(
+      focusNode: focusNode,
       avatar: RcAvatar(
         name: message.author.username ?? name,
         size: m.messageAvatar,
@@ -482,9 +504,10 @@ class _EphemeralEntry extends StatelessWidget {
 }
 
 class _SystemEntry extends StatelessWidget {
-  const _SystemEntry({required this.message});
+  const _SystemEntry({required this.message, this.focusNode});
 
   final Message message;
+  final FocusNode? focusNode;
 
   @override
   Widget build(BuildContext context) {
@@ -499,6 +522,7 @@ class _SystemEntry extends StatelessWidget {
     );
     final name = authorName(message, useRealName: scope.useRealName);
     return RcSystemMessageTile(
+      focusNode: focusNode,
       text: systemMessageText(l10n, message, useRealName: scope.useRealName),
       avatar: RcAvatar(
         name: message.author.username ?? name,

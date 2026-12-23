@@ -800,6 +800,7 @@ class RcSystemMessageTile extends StatelessWidget {
     this.time,
     this.timeTooltip,
     this.highlighted = false,
+    this.focusNode,
     super.key,
   });
 
@@ -816,8 +817,36 @@ class RcSystemMessageTile extends StatelessWidget {
   /// Wyróżnienie, np. po przejściu do wiadomości.
   final bool highlighted;
 
+  /// Węzeł fokusu (np. do przechodzenia strzałkami po liście); bez niego wiersz nie
+  /// przyjmuje fokusu.
+  final FocusNode? focusNode;
+
   @override
   Widget build(BuildContext context) {
+    final node = focusNode;
+    if (node == null) return _build(context, focused: false);
+    return Focus(
+      focusNode: node,
+      includeSemantics: false,
+      child: Builder(
+        builder: (context) => _build(
+          context,
+          // Pierścień tylko przy klawiaturze, jak w kafelku wiadomości.
+          focused:
+              Focus.of(context).hasPrimaryFocus &&
+              FocusManager.instance.highlightMode ==
+                  FocusHighlightMode.traditional,
+          node: node,
+        ),
+      ),
+    );
+  }
+
+  Widget _build(
+    BuildContext context, {
+    required bool focused,
+    FocusNode? node,
+  }) {
     final c = RcColors.of(context);
     final m = RcMetrics.of(context);
     final t = messageTypography(RcTypography.of(context), m);
@@ -834,49 +863,65 @@ class RcSystemMessageTile extends StatelessWidget {
         timeWidget = RcTooltip(message: tooltip, child: timeWidget);
       }
     }
+    final radius = BorderRadius.circular(m.radiusSmall);
     return Semantics(
       container: true,
       label: semanticLabel ?? [text, ?timeText].join(', '),
       excludeSemantics: true,
+      focusable: node != null,
+      focused: node?.hasPrimaryFocus,
+      onFocus: node?.requestFocus,
       child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: highlighted ? c.surfaceNeutral : null,
-          borderRadius: BorderRadius.circular(m.radiusSmall),
-        ),
-        child: Padding(
-          padding: EdgeInsets.symmetric(
-            vertical: m.spacing(8),
-            horizontal: m.messagePadding.left,
+        position: DecorationPosition.foreground,
+        decoration: focused
+            ? BoxDecoration(
+                borderRadius: radius,
+                border: Border.all(
+                  color: c.strokeHighlight,
+                  width: m.focusRingWidth,
+                ),
+              )
+            : const BoxDecoration(),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: highlighted ? c.surfaceNeutral : null,
+            borderRadius: radius,
           ),
-          child: DefaultTextStyle(
-            style: body,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Awatar na wysokości pierwszej linii, także przy długim
-                // tekście.
-                SizedBox(
-                  width: m.messageAvatar,
-                  height:
-                      MediaQuery.textScalerOf(context).scale(body.fontSize!) *
-                      body.height!,
-                  child: Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: avatar,
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              vertical: m.spacing(8),
+              horizontal: m.messagePadding.left,
+            ),
+            child: DefaultTextStyle(
+              style: body,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Awatar na wysokości pierwszej linii, także przy długim
+                  // tekście.
+                  SizedBox(
+                    width: m.messageAvatar,
+                    height:
+                        MediaQuery.textScalerOf(context).scale(body.fontSize!) *
+                        body.height!,
+                    child: Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: avatar,
+                    ),
                   ),
-                ),
-                SizedBox(width: m.messageAvatarGap),
-                Expanded(
-                  child: Wrap(
-                    spacing: m.spacing(4),
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text(text, style: body),
-                      ?timeWidget,
-                    ],
+                  SizedBox(width: m.messageAvatarGap),
+                  Expanded(
+                    child: Wrap(
+                      spacing: m.spacing(4),
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(text, style: body),
+                        ?timeWidget,
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
