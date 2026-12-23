@@ -224,6 +224,19 @@ void main() {
       expect(c.state.step, VoiceStep.idle);
       expect(c.state.problem, VoiceProblem.unavailable);
     });
+
+    test(
+      'za krótkie i puste (szybkie dotknięcie): tooShort, nie unavailable',
+      () async {
+        // Android i iOS dla nagrania krótszego niż ramka kodera dają pusty plik albo błąd stop.
+        engine.result = null;
+        final c = cubit();
+        await c.start();
+        await advance(const Duration(milliseconds: 200));
+        await c.stop();
+        expect(c.state.problem, VoiceProblem.tooShort);
+      },
+    );
   });
 
   test('odrzucenie gotowego nagrania', () async {

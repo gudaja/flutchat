@@ -331,6 +331,12 @@ class VoiceRecorderCubit extends Cubit<VoiceRecorderState> {
       audio = null;
     }
     if (!_current(take)) return;
+    // Najpierw długość: za krótkie nagranie bywa puste (koder nie zapisał ani ramki), a to nie
+    // znaczy, że urządzenie nie nagrywa.
+    if (duration < limits.minDuration) {
+      emit(const VoiceRecorderState(problem: VoiceProblem.tooShort));
+      return;
+    }
     if (audio == null || format == null) {
       emit(
         VoiceRecorderState(
@@ -339,10 +345,6 @@ class VoiceRecorderCubit extends Cubit<VoiceRecorderState> {
               : VoiceProblem.unavailable,
         ),
       );
-      return;
-    }
-    if (duration < limits.minDuration) {
-      emit(const VoiceRecorderState(problem: VoiceProblem.tooShort));
       return;
     }
     final maxBytes = limits.maxBytes;
