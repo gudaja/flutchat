@@ -255,7 +255,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 ### Powiadomienia
 
 - [ ] **NOT-04** Push na Android/iOS _(L; po: F-01)_
-- [ ] **NOT-05** Preferencje powiadomień per pokój _(M)_
+- [x] **NOT-05** Preferencje powiadomień per pokój _(M)_
 - [x] **NOT-06** Globalne preferencje powiadomień i dźwięków _(M; po: PRF-04)_
 
 ### Profil i ustawienia użytkownika
@@ -338,11 +338,11 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 
 ### E2EE
 
-- [ ] **E2E-01** Generacja i zapis klucza użytkownika, hasło (fraza) _(L)_
-- [ ] **E2E-02** Klucze pokoju, rozdawanie kluczy, reset _(L; po: E2E-01)_
-- [ ] **E2E-03** Szyfrowanie/deszyfrowanie wiadomości (`t:"e2e"`, `content:{algorithm:"rc.v2.aes-sha2",ciphertext,iv,kid}`; v1 bez iv/kid) _(L; po: E2E-02, MSG-05)_
-- [ ] **E2E-04** Szyfrowane pliki _(L; po: E2E-03)_
-- [ ] **E2E-05** Włącz/wyłącz E2EE w pokoju _(S; po: E2E-02)_
+- [x] **E2E-01** Generacja i zapis klucza użytkownika, hasło (fraza) _(L)_
+- [x] **E2E-02** Klucze pokoju, rozdawanie kluczy, reset _(L; po: E2E-01)_
+- [x] **E2E-03** Szyfrowanie/deszyfrowanie wiadomości (`t:"e2e"`, `content:{algorithm:"rc.v2.aes-sha2",ciphertext,iv,kid}`; v1 bez iv/kid) _(L; po: E2E-02, MSG-05)_
+- [x] **E2E-04** Szyfrowane pliki _(L; po: E2E-03)_
+- [x] **E2E-05** Włącz/wyłącz E2EE w pokoju _(S; po: E2E-02)_
 
 ### Rozmowy audio/wideo
 
@@ -360,6 +360,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 - [ ] **SYS-05** Udostępnianie z innych aplikacji (Android intent, iOS share extension) _(L; po: MED-01)_
 - [ ] **SYS-08** Sprawdzanie pisowni _(M)_
 - [ ] **SYS-10** Autostart, minimalizacja do zasobnika przy zamknięciu _(S; po: SYS-01)_
+      Zamykanie do zasobnika działa; autostart wymaga biblioteki (np. `launch_at_startup`).
 
 ## Do naprawy (znalezione w przeglądach)
 
@@ -367,7 +368,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 - [x] **NAP-02** E2EE: zamknięcie konta w trakcie nieudanego startu szyfrowania rzuca `Bad state` (`rc_e2ee`, `client.dart`) _(S)_
 - [x] **NAP-03** Okno logowania zewnętrznego: strona dostawcy może podsunąć token innego konta; sprawdzić, czy konto ma wybraną usługę _(S; po: KS-10)_
 - [ ] **NAP-04** Etykieta i tekst błędu pól własnych z serwera przy rejestracji i w profilu _(S)_
-      Rejestracja gotowa; został ekran profilu.
+      Gotowe; ekran profilu do sprawdzenia na serwerze z polami własnymi.
 - [x] **NAP-05** `RcModal` przy 320 px i tekście 200%: łamanie słów i hosta, ostrzeżenie pod zgięciem _(S)_
 - [x] **NAP-06** Połączenie na żywo przy opóźnieniu ok. 5 s nie zdąża się zestawić (`rc_realtime`, limit 10 s) _(S)_
 - [ ] **NAP-07** Enter zaraz po szybkim pisaniu wysyła tekst bez ostatnich liter i zostawia go w polu _(S; najważniejsze)_
@@ -379,14 +380,21 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 - [ ] **NAP-13** Oś rozmowy: przewijanie staje po skoku do wiadomości, czasy względne się nie odświeżają, brak separatorów dni w podglądzie pokoju _(M)_
 - [ ] **NAP-14** Wysyłanie pliku nie wznawia się samo po powrocie sieci _(S)_
 - [ ] **NAP-15** Zmiana własnej nazwy nie odświeża danych konta; usuwanie konta: ostrzeżenie zależne od `Message_ErasureType` i cichy powrót w trakcie wylogowania _(S; do KS-16)_
-- [ ] **NAP-16** Web: fonty i CanvasKit z sieci Google zamiast z aplikacji, IndexedDB zostaje po wylogowaniu, nieznany kanał w adresie bez komunikatu _(M)_
-- [ ] **NAP-17** Pulpit: `onQuit` i `minimumSize` niepodpięte w `main.dart`, tytuł ikony w zasobniku, status „niewidoczny” wbrew ustawieniu serwera, język powiadomień po zmianie języka _(S)_
+      Pasek konta i sesja odświeżają się na żywo; zostały miejsca czytające `session.me` (własna nazwa w powiadomieniach, reakcjach, treści i polu wiadomości).
+- [x] **NAP-16** Web: fonty i CanvasKit z sieci Google zamiast z aplikacji, IndexedDB zostaje po wylogowaniu, nieznany kanał w adresie bez komunikatu _(M)_
+- [x] **NAP-17** Pulpit: `onQuit` i `minimumSize` niepodpięte w `main.dart`, tytuł ikony w zasobniku, status „niewidoczny” wbrew ustawieniu serwera, język powiadomień po zmianie języka _(S)_
 - [ ] **NAP-18** Wątek i odpowiedzi: edycja wiadomości nieczytelnej w wątku, odpowiedź prywatna jako cytat w polu, panel edycji otwiera się ponownie po powrocie roli, jedno nagranie głosu naraz _(S)_
 - [ ] **NAP-19** Status obecności członków nie odświeża się w panelu _(S)_
 - [ ] **NAP-20** Klawiatura: strzałkami po wiadomościach (jeden przystanek Tab) _(M; do A11Y-03)_
 - [ ] **NAP-21** Zamiana zespołu w kanał: inni członkowie widzą stary stan do ponownego pobrania pokoju _(S)_
 - [ ] **NAP-22** Panel członków nie odświeża się po dodaniu albo usunięciu osoby _(S; razem z NAP-19)_
 - [ ] **NAP-23** Podgląd pokoju bez akcji w nagłówku (informacje, członkowie) _(S)_
+- [ ] **NAP-24** Start bez sieci pokazuje błąd szyfrowania, choć klucze są lokalnie _(M)_
+- [ ] **NAP-25** Rotacja klucza pokoju z aplikacji („Reset E2E key”) i jasny komunikat po resecie kluczy konta zamiast „Sesja wygasła” _(S)_
+- [ ] **NAP-26** Nagrania głosowe: sprzątanie plików tymczasowych (`sweepVoiceTemp`) nie jest wywoływane _(S)_
+- [ ] **NAP-27** Zdjęcia z obrotem EXIF mają zamienione wymiary w zaszyfrowanym załączniku _(S)_
+- [ ] **NAP-28** Oznaczenie „pokazane też w kanale” przy odpowiedzi z wątku; ikona grupy prywatnej w części miejsc to `#`; licznik rośnie przy otwartym pokoju _(S)_
+- [ ] **NAP-29** Web: brak zapasowego kroju dla pisma chińskiego, japońskiego, koreańskiego i arabskiego _(S; decyzja o rozmiarze pobierania)_
 
 ## Etap 5: publikacja jako open source
 
