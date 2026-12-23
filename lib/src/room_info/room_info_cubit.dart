@@ -299,14 +299,15 @@ class RoomInfoCubit extends Cubit<RoomInfoState> {
     }
   }
 
-  /// Zapisuje zmienione ustawienia, potem odświeża pokój.
+  /// Zapisuje zmienione ustawienia, potem odświeża pokój. Także po błędzie: serwer zapisuje
+  /// pola po kolei, więc błąd jednego (np. zajęta nazwa) zostawia zapisane wcześniejsze.
   Future<bool> save(RoomSettingsChange change) async {
     if (change.isEmpty) return true;
     final saved = await _run(
       RoomInfoAction.save,
       () => _operations.saveSettings(rid, change),
     );
-    if (saved && !isClosed) await refresh();
+    if (!isClosed) await refresh();
     return saved;
   }
 
