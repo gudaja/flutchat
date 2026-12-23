@@ -312,6 +312,7 @@ class ComposerCubit extends Cubit<ComposerState> {
       _finishEditing();
       return ComposerResult.edited;
     }
+    final submitted = state.text;
     emit(state.copyWith(saving: true));
     final saved = await _room.edit(editing.id, text);
     // Użytkownik mógł w tym czasie anulować edycję albo zacząć inną.
@@ -319,7 +320,12 @@ class ComposerCubit extends Cubit<ComposerState> {
       return saved ? ComposerResult.edited : ComposerResult.failed;
     }
     if (saved) {
+      // Litery wpisane zaraz po Enter należą już do nowej wiadomości.
+      final typed = state.text.startsWith(submitted)
+          ? state.text.substring(submitted.length)
+          : '';
       _finishEditing();
+      if (typed.isNotEmpty) setText(state.text + typed);
       return ComposerResult.edited;
     }
     emit(state.copyWith(saving: false));

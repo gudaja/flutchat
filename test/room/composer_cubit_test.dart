@@ -281,6 +281,23 @@ void main() {
       expect(await saving, ComposerResult.edited);
     });
 
+    test('litery wpisane w trakcie zapisu zostają w polu', () async {
+      final (_, composer) = await create();
+      composer.startEditing(own);
+      composer.setText('nowa');
+      account.messages.editing = Completer();
+      final saving = composer.submit();
+      await settle();
+      // Enter i od razu następna wiadomość, zanim serwer potwierdzi edycję.
+      composer.setText('nowanext');
+      account.messages.editing!.complete();
+      expect(await saving, ComposerResult.edited);
+      expect(account.messages.calls.last, 'edit own nowa');
+      expect(composer.state.isEditing, isFalse);
+      expect(composer.state.text, 'next');
+      expect(drafts.read('r1'), 'next');
+    });
+
     test('anulowanie w trakcie zapisu nie przywraca edycji', () async {
       final (_, composer) = await create();
       composer.setText('szkic');
