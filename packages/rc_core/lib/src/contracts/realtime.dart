@@ -241,3 +241,12 @@ final class UiKitInteractionReceived extends RealtimeEvent {
   const UiKitInteractionReceived(this.interaction);
   final UiKitServerInteraction interaction;
 }
+
+// --- Szyfrowanie end-to-end (f8-e2ee-synchronizacja) ---
+
+/// Inny członek prosi o klucz pokoju [rid] o id [keyId] (`<moje id>/e2ekeyRequest`).
+final class E2eKeyRequested extends RealtimeEvent {
+  const E2eKeyRequested(this.rid, this.keyId);
+  final String rid;
+  final String keyId;
+}

@@ -213,7 +213,7 @@ void main() {
     await h.account.start();
     final version = await h.db.customSelect('PRAGMA user_version').getSingle();
     expect(version.read<int>('user_version'), RcDatabase.currentSchemaVersion);
-    expect(h.db.schemaVersion, 2);
+    expect(h.db.schemaVersion, 3);
     final tables = await h.db
         .customSelect("SELECT name FROM sqlite_master WHERE type = 'table'")
         .map((row) => row.read<String>('name'))

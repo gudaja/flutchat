@@ -1,3 +1,5 @@
+import 'package:rc_core/src/models/message.dart';
+
 /// Błąd komunikacji z serwerem. Warstwy sieciowe rzucają wyłącznie te typy.
 sealed class RcException implements Exception {
   const RcException(this.message);
@@ -75,4 +77,13 @@ final class RcApiException extends RcException {
   /// Kod serwera, np. `error-message-size-exceeded`.
   final String? code;
   final int? statusCode;
+}
+
+/// Wiadomości w pokoju szyfrowanym end-to-end nie da się zaszyfrować, a jawnie jej nie
+/// wysyłamy (np. edycja przed otrzymaniem klucza pokoju). Serwer nic nie dostał.
+final class RcE2eBlockedException extends RcApiException {
+  const RcE2eBlockedException(this.reason)
+    : super('wysyłka zablokowana (E2EE)', code: 'e2e-send-blocked');
+
+  final E2eSendBlockReason reason;
 }

@@ -9,7 +9,67 @@ part 'message.g.dart';
 ///
 /// [waiting]: wysyłka nie doszła z powodu sieci; wiadomość czeka w kolejce i pójdzie po
 /// połączeniu. Kolejność wartości jest zapisana w bazie, nowe tylko na końcu.
+///
+/// Blokada E2EE ([Message.sendBlock] różne od null) to osobny stan na tych samych wartościach:
+/// [waiting] z blokadą przejściową (wiadomość pójdzie sama, zaszyfrowana, gdy przyjdzie klucz)
+/// albo [failed] z blokadą, która wymaga decyzji użytkownika. Jawnie nie pójdzie nigdy.
 enum DeliveryStatus { sent, pending, failed, waiting }
+
+/// Stan wiadomości szyfrowanej end-to-end na tym urządzeniu. Zna go tylko klient: nie jest
+/// czytany z JSON-a serwera, więc serwer nie może udawać wiadomości szyfrowanej. Kolejność
+/// wartości jest zapisana w bazie, nowe tylko na końcu.
+enum E2eMessageState {
+  /// Odszyfrowana (treść pochodzi z szyfrogramu) albo, dla wiadomości wysyłanej z urządzenia,
+  /// napisana w pokoju szyfrowanym: pójdzie wyłącznie zaszyfrowana.
+  encrypted,
+
+  /// Nieodszyfrowana: pokój nie ma jeszcze klucza. Odszyfruje się sama po jego otrzymaniu.
+  waitingForKey,
+
+  /// Nieodszyfrowana: klucze użytkownika nie są gotowe (np. czeka na hasło E2E).
+  notReady,
+
+  /// Nieodszyfrowana: nieznany (np. stary) klucz pokoju. Może przyjść później.
+  unknownKey,
+
+  /// Nieodszyfrowana: uszkodzone albo podrobione dane. Ponowienie nic nie da.
+  corrupted,
+
+  /// Nieodszyfrowana: nieznany algorytm.
+  unsupported;
+
+  /// Treści nie da się pokazać.
+  bool get undecryptable => this != encrypted;
+
+  /// Odszyfruje się sama, gdy przyjdą klucze.
+  bool get retryable =>
+      this == waitingForKey || this == notReady || this == unknownKey;
+}
+
+/// Dlaczego wiadomości w pokoju szyfrowanym nie da się wysłać ([Message.sendBlock]).
+/// Kolejność wartości jest zapisana w bazie, nowe tylko na końcu.
+enum E2eSendBlockReason {
+  /// Klient nie zna jeszcze pokoju (lista pokoi nie przyszła).
+  unknownRoom,
+
+  /// Klucze użytkownika nie są gotowe (np. czeka na hasło E2E albo na start).
+  notReady,
+
+  /// Pokój nie ma jeszcze klucza (czeka na niego od innych członków).
+  waitingForKey,
+
+  /// Serwer nie pozwala szyfrować plików, a jawnych w pokoju szyfrowanym nie wysyłamy.
+  filesDisabled,
+
+  /// Wiadomość napisano w pokoju szyfrowanym, a teraz pokój jest nieszyfrowany (albo E2EE
+  /// wyłączono). Jawnie dopiero po zgodzie użytkownika (`allowPlaintext`).
+  encryptionDisabled;
+
+  /// Blokada zniknie sama (przyjdzie pokój, klucze albo klucz pokoju): wiadomość ma
+  /// [DeliveryStatus.waiting]. Pozostałe dają [DeliveryStatus.failed].
+  bool get transient =>
+      this == unknownRoom || this == notReady || this == waitingForKey;
+}
 
 /// Wiadomość w pokoju lub wątku.
 @freezed
@@ -67,6 +127,18 @@ abstract class Message with _$Message {
     @JsonKey(includeFromJson: false, includeToJson: false)
     @Default(DeliveryStatus.sent)
     DeliveryStatus delivery,
+
+    /// Szyfrogram wiadomości E2EE (`content`: `algorithm`, `kid`, `iv`, `ciphertext`). Zostaje
+    /// także po odszyfrowaniu: ta sama treść z serwera nie musi być odszyfrowywana drugi raz.
+    @JsonKey(name: 'content', fromJson: jsonObjectOrNull) Json? e2eContent,
+
+    /// Stan szyfrowania na tym urządzeniu; null dla zwykłej wiadomości. Tylko od klienta.
+    @JsonKey(includeFromJson: false, includeToJson: false) E2eMessageState? e2e,
+
+    /// Powód blokady wysyłki w pokoju szyfrowanym (patrz [DeliveryStatus]); null bez blokady.
+    /// Tylko od klienta.
+    @JsonKey(includeFromJson: false, includeToJson: false)
+    E2eSendBlockReason? sendBlock,
   }) = _Message;
 
   const Message._();
@@ -74,6 +146,15 @@ abstract class Message with _$Message {
   factory Message.fromJson(Json json) => _$MessageFromJson(json);
 
   bool get isSystem => systemType != null && systemType != 'e2e';
+
+  /// Wiadomość szyfrowana prosto z serwera, jeszcze nieprzetworzona przez klienta E2EE
+  /// (`t: "e2e"` albo przypięcie wiadomości szyfrowanej).
+  bool get needsDecryption =>
+      e2e == null &&
+      (systemType == 'e2e' || systemType == 'message_pinned_e2e');
+
+  /// Treści wiadomości szyfrowanej nie da się pokazać ([E2eMessageState.undecryptable]).
+  bool get isUndecryptable => e2e?.undecryptable ?? false;
   bool get isEdited => editedAt != null;
   bool get isThreadReply => threadId != null;
 }
@@ -168,6 +249,15 @@ abstract class Attachment with _$Attachment {
     @Default(<Attachment>[]) List<Attachment> attachments,
     @Default(<Object?>[]) List<Object?> fields,
     @Default(<Object?>[]) List<Object?> actions,
+
+    /// Szyfrogram tekstu przypiętej wiadomości szyfrowanej (`message_pinned_e2e`).
+    @JsonKey(name: 'content', fromJson: jsonObjectOrNull) Json? e2eContent,
+
+    /// Klucz pliku szyfrowanego (`{key: JWK, iv}`) z odszyfrowanej treści wiadomości.
+    @JsonKey(fromJson: jsonObjectOrNull) Json? encryption,
+
+    /// Skróty jawnego pliku szyfrowanego (`{sha256}`).
+    @JsonKey(fromJson: jsonObjectOrNull) Json? hashes,
   }) = _Attachment;
 
   const Attachment._();

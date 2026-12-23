@@ -1,3 +1,4 @@
+import 'package:flutchat/src/e2ee/e2ee_cubit.dart';
 import 'package:flutchat/src/emoji/emoji_catalog_cubit.dart';
 import 'package:flutchat/src/media/account_media.dart';
 import 'package:flutchat/src/media/media_cache.dart' as cache;
@@ -20,6 +21,7 @@ final class Account {
     this.permissionsCache,
     this._wipeClosedMedia,
     this._onClose,
+    this._openE2ee,
   });
 
   final RcRestApi api;
@@ -41,8 +43,10 @@ final class Account {
   final AccountMedia Function() _openMedia;
   final Future<void> Function()? _wipeClosedMedia;
   final Future<void> Function()? _onClose;
+  final E2eeCubit Function()? _openE2ee;
 
   PermissionsCubit? _permissions;
+  E2eeCubit? _e2ee;
   EmojiCatalogCubit? _emoji;
   AccountMedia? _media;
   bool _closed = false;
@@ -69,6 +73,11 @@ final class Account {
   EmojiCatalogCubit get emoji => _emoji ??= _create<EmojiCatalogCubit>(
     () => EmojiCatalogCubit(_emojiStore, imageUrl: media.urls.customEmoji),
   );
+
+  /// Klucze E2EE konta (stan, hasło, reset, zgoda na jawną wysyłkę), jedne dla wszystkich
+  /// ekranów. Null, gdy konto nie ma klienta E2EE (np. w testach).
+  E2eeCubit? get e2ee =>
+      _e2ee ??= _openE2ee == null ? null : _create<E2eeCubit>(_openE2ee);
 
   /// Wspólny zbiór śledzonej obecności (lista pokoi i rozmowy).
   late final PresenceRegistry presence = PresenceRegistry(realtime);
@@ -98,6 +107,7 @@ final class Account {
   /// synchronizację, bazę i połączenia. Konto nie tworzy potem nowych obiektów.
   Future<void> close() async {
     _closed = true;
+    await _e2ee?.close();
     await _emoji?.close();
     await _permissions?.close();
     await _media?.close();

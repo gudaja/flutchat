@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart';
+import 'package:rc_core/rc_core.dart' show E2eMessageState;
 import 'package:rc_data/src/db/database.steps.dart';
 import 'package:rc_data/src/db/tables.dart';
 
@@ -14,6 +15,31 @@ final Map<int, Future<void> Function(Migrator m, RcDatabase db)>
 migrationSteps = {
   // Wersja 2: zapamiętane ustawienia serwera i uprawnienia (praca bez sieci).
   2: (m, db) => m.createTable(Schema2(database: db).serverCache),
+  // Wersja 3: szyfrowanie end-to-end. Stan E2EE wiadomości i ostatniej wiadomości pokoju,
+  // powód blokady wysyłki. Pokoje i subskrypcje zapisane wcześniej nie mają pól E2EE
+  // (`e2eKeyId`, `E2EKey`...), więc następna synchronizacja pobiera całe listy od nowa.
+  // Szyfrogramy zapisane przez starszą wersję (bez odszyfrowania) dostają stan „E2EE nie
+  // gotowe”, więc ponowienie po starcie konta je odszyfruje.
+  3: (m, db) async {
+    final schema = Schema3(database: db);
+    await m.addColumn(schema.messages, schema.messages.e2e);
+    await m.addColumn(schema.messages, schema.messages.sendBlock);
+    await m.addColumn(schema.rooms, schema.rooms.lastMessageE2e);
+    await m.createIndex(schema.messagesE2e);
+    await m.database.customStatement(
+      "DELETE FROM sync_marks WHERE key IN ('subscriptions', 'rooms')",
+    );
+    final notReady = E2eMessageState.notReady.index;
+    await m.database.customStatement(
+      'UPDATE messages SET e2e = $notReady '
+      "WHERE json_extract(json, '\$.t') IN ('e2e', 'message_pinned_e2e')",
+    );
+    await m.database.customStatement(
+      'UPDATE rooms SET last_message_e2e = $notReady '
+      "WHERE json_extract(json, '\$.lastMessage.t') "
+      "IN ('e2e', 'message_pinned_e2e')",
+    );
+  },
 };
 
 /// Lokalna baza jednego konta.
@@ -31,7 +57,7 @@ migrationSteps = {
 class RcDatabase extends _$RcDatabase {
   RcDatabase(super.executor);
 
-  static const currentSchemaVersion = 2;
+  static const currentSchemaVersion = 3;
 
   @override
   int get schemaVersion => currentSchemaVersion;

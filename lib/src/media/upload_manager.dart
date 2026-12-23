@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutchat/src/e2ee/e2ee_files.dart';
 import 'package:flutchat/src/media/media_source.dart';
 import 'package:flutter/foundation.dart';
 import 'package:rc_core/rc_core.dart';
@@ -131,16 +132,22 @@ final class UploadTask {
 /// `rooms.mediaConfirm`. Potwierdzenie nie jest powtarzane na ślepo: po błędzie sieci zadanie
 /// przechodzi w [UploadPhase.uncertain] i od razu sprawdza zmiany pokoju; ponowienie sprawdza je
 /// jeszcze raz i potwierdza drugi raz tylko, gdy wiadomości z tym plikiem nie ma.
+///
+/// Z [UploadEncryption] plik do pokoju szyfrowanego jest szyfrowany tuż przed przesłaniem
+/// (decyzja w chwili wysyłki, więc liczy się bieżący stan pokoju), a wiadomość ma treść tylko
+/// w szyfrogramie. Pokój bez klucza: [UploadPhase.failed] z [RcE2eBlockedException].
 class UploadManager {
   UploadManager({
     required this._api,
     required this._settings,
     this._newId = newRcId,
+    this._encryption,
   });
 
   final RcRestApi _api;
   final ServerSettings Function() _settings;
   final String Function() _newId;
+  final UploadEncryption? _encryption;
 
   /// Ile stron zmian pokoju przejrzeć, szukając wiadomości z plikiem.
   static const maxSearchPages = 20;
@@ -227,6 +234,7 @@ class UploadManager {
     if (!entry.unsure) {
       entry
         ..uploaded = null
+        ..encrypted = null
         ..searchFrom = null;
     }
     entry.retrying = true;
@@ -327,15 +335,32 @@ class UploadManager {
         entry.task._copy(phase: UploadPhase.uploading, sent: 0, total: 0),
       );
       try {
-        uploaded = await _api.uploadMedia(
-          entry.task.rid,
-          fileName: entry.task.fileName,
-          length: entry.task.size,
-          mimeType: entry.task.mimeType,
+        final task = entry.task;
+        final encrypted = await _encryption?.prepare(
+          task.rid,
+          name: task.fileName,
+          mimeType: task.mimeType,
+          length: task.size,
           read: entry.source!.openRead,
-          cancel: cancel,
-          onProgress: (sent, total) => _progress(entry, sent, total),
         );
+        entry.encrypted = encrypted;
+        if (entry.task.phase == UploadPhase.cancelled) return;
+        uploaded = encrypted == null
+            ? await _api.uploadMedia(
+                task.rid,
+                fileName: task.fileName,
+                length: task.size,
+                mimeType: task.mimeType,
+                read: entry.source!.openRead,
+                cancel: cancel,
+                onProgress: (sent, total) => _progress(entry, sent, total),
+              )
+            : await _encryption!.upload(
+                task.rid,
+                encrypted,
+                cancel: cancel,
+                onProgress: (sent, total) => _progress(entry, sent, total),
+              );
       } on RcException catch (error) {
         if (cancel.isCancelled || entry.task.phase == UploadPhase.cancelled) {
           _update(entry, entry.task._copy(phase: UploadPhase.cancelled));
@@ -377,16 +402,27 @@ class UploadManager {
   Future<void> _confirm(_Entry entry, UploadedFile uploaded) async {
     _update(entry, entry.task._copy(phase: UploadPhase.confirming));
     final task = entry.task;
+    final encrypted = entry.encrypted;
     try {
-      final message = await _api.confirmMedia(
-        task.rid,
-        uploaded.id,
-        text: task.text,
-        description: task.description,
-        threadId: task.threadId,
-      );
+      final message = encrypted == null
+          ? await _api.confirmMedia(
+              task.rid,
+              uploaded.id,
+              text: task.text,
+              description: task.description,
+              threadId: task.threadId,
+            )
+          : await _encryption!.confirm(
+              task.rid,
+              encrypted,
+              uploaded,
+              text: task.text,
+              description: task.description,
+              threadId: task.threadId,
+            );
       entry
         ..uploaded = null
+        ..encrypted = null
         ..unsure = false;
       _update(entry, task._copy(phase: UploadPhase.done, message: message));
     } on RcException catch (error) {
@@ -394,6 +430,7 @@ class UploadManager {
         // Wyraźna odmowa serwera: wiadomość nie powstała. Ponowienie wyśle plik od nowa.
         entry
           ..uploaded = null
+          ..encrypted = null
           ..unsure = false;
         _update(entry, task._copy(phase: UploadPhase.failed, error: error));
         return;
@@ -423,6 +460,8 @@ class UploadManager {
   /// powstać) to stan niepewny.
   static bool _isRefusal(RcException error) => switch (error) {
     RcNetworkException() => false,
+    // Blokada E2EE przed wysłaniem potwierdzenia: wiadomość nie powstała.
+    RcE2eBlockedException() => true,
     RcApiException(:final statusCode?) => statusCode >= 400 && statusCode < 500,
     RcApiException() => false,
     RcForbiddenException() ||
@@ -488,6 +527,9 @@ final class _Entry {
 
   /// Plik już na serwerze, jeszcze bez potwierdzonej wiadomości.
   UploadedFile? uploaded;
+
+  /// Szyfrogram i metadane pliku do pokoju szyfrowanego (do potwierdzenia [uploaded]).
+  EncryptedUpload? encrypted;
 
   /// Potwierdzenie [uploaded] mogło się udać (stan niepewny, także po przerwaniu jego ponowienia):
   /// ponowienie najpierw szuka wiadomości i nie wysyła pliku od nowa.

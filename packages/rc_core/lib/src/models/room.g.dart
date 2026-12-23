@@ -52,6 +52,10 @@ _Room _$RoomFromJson(Map<String, dynamic> json) => _Room(
     json['_updatedAt'],
     const RcDateConverter().fromJson,
   ),
+  e2eKeyId: json['e2eKeyId'] as String?,
+  usersWaitingForE2eKeys: json['usersWaitingForE2EKeys'] == null
+      ? const <Json>[]
+      : jsonObjectList(json['usersWaitingForE2EKeys']),
 );
 
 Map<String, dynamic> _$RoomToJson(_Room instance) => <String, dynamic>{
@@ -86,6 +90,8 @@ Map<String, dynamic> _$RoomToJson(_Room instance) => <String, dynamic>{
     instance.updatedAt,
     const RcDateConverter().toJson,
   ),
+  'e2eKeyId': ?instance.e2eKeyId,
+  'usersWaitingForE2EKeys': instance.usersWaitingForE2eKeys,
 };
 
 const _$RoomTypeEnumMap = {
@@ -168,6 +174,14 @@ _Subscription _$SubscriptionFromJson(Map<String, dynamic> json) =>
         json['_updatedAt'],
         const RcDateConverter().fromJson,
       ),
+      e2eKey: json['E2EKey'] as String?,
+      e2eSuggestedKey: json['E2ESuggestedKey'] as String?,
+      oldRoomKeys: json['oldRoomKeys'] == null
+          ? const <Json>[]
+          : jsonObjectList(json['oldRoomKeys']),
+      suggestedOldRoomKeys: json['suggestedOldRoomKeys'] == null
+          ? const <Json>[]
+          : jsonObjectList(json['suggestedOldRoomKeys']),
     );
 
 Map<String, dynamic> _$SubscriptionToJson(_Subscription instance) =>
@@ -214,4 +228,8 @@ Map<String, dynamic> _$SubscriptionToJson(_Subscription instance) =>
         instance.updatedAt,
         const RcDateConverter().toJson,
       ),
+      'E2EKey': ?instance.e2eKey,
+      'E2ESuggestedKey': ?instance.e2eSuggestedKey,
+      'oldRoomKeys': instance.oldRoomKeys,
+      'suggestedOldRoomKeys': instance.suggestedOldRoomKeys,
     };

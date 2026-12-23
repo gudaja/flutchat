@@ -224,6 +224,9 @@ final class RoomFile {
     this.uploadedAt,
     this.user,
     this.description,
+    this.e2eContent,
+    this.encryption,
+    this.hashes,
   });
 
   factory RoomFile.fromJson(Json json) {
@@ -242,6 +245,7 @@ final class RoomFile {
               _ => null,
             },
       description: json['description'] as String?,
+      e2eContent: jsonObjectOrNull(json['content']),
     );
   }
 
@@ -262,7 +266,39 @@ final class RoomFile {
   final UserRef? user;
   final String? description;
 
+  /// Szyfrogram metadanych pliku z pokoju szyfrowanego (`content`): prawdziwa nazwa, typ
+  /// i klucz. [name] jest wtedy skrótem nazwy, a [type] to `application/octet-stream`, dopóki
+  /// plik nie przejdzie przez [decrypted].
+  final Json? e2eContent;
+
+  /// Klucz pliku z odszyfrowanych metadanych (`{key, iv}`); null dla zwykłego pliku.
+  final Json? encryption;
+
+  /// Skróty jawnego pliku z odszyfrowanych metadanych (`{sha256}`).
+  final Json? hashes;
+
   bool get isImage => type?.startsWith('image/') ?? false;
+
+  /// Plik z pokoju szyfrowanego (treść na serwerze to szyfrogram).
+  bool get isEncrypted => e2eContent != null || encryption != null;
+
+  /// Ten plik z odszyfrowanymi metadanymi (`{name, type, encryption, hashes}`).
+  RoomFile decrypted(Json metadata) => RoomFile(
+    id: id,
+    name: switch (metadata['name']) {
+      final String n when n.isNotEmpty => n,
+      _ => name,
+    },
+    size: size,
+    type: metadata['type'] as String? ?? type,
+    url: url,
+    uploadedAt: uploadedAt,
+    user: user,
+    description: description,
+    e2eContent: e2eContent,
+    encryption: jsonObjectOrNull(metadata['encryption']),
+    hashes: jsonObjectOrNull(metadata['hashes']),
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -274,11 +310,22 @@ final class RoomFile {
       other.url == url &&
       other.uploadedAt == uploadedAt &&
       other.user == user &&
-      other.description == description;
+      other.description == description &&
+      other.isEncrypted == isEncrypted &&
+      (other.encryption == null) == (encryption == null);
 
   @override
-  int get hashCode =>
-      Object.hash(id, name, size, type, url, uploadedAt, user, description);
+  int get hashCode => Object.hash(
+    id,
+    name,
+    size,
+    type,
+    url,
+    uploadedAt,
+    user,
+    description,
+    isEncrypted,
+  );
 
   @override
   String toString() => 'RoomFile($id, $name, $type, $size B)';

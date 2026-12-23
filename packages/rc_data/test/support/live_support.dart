@@ -117,18 +117,23 @@ class LiveClient {
 
 /// Pośrednik TCP przed serwerem. [cut] zrywa połączenia i odrzuca nowe aż do [restore].
 /// [latency] opóźnia dane od klienta do serwera (z zachowaniem kolejności).
+///
+/// Z [traffic] zapisuje cały ruch w obie strony: żądania i odpowiedzi HTTP (bez kompresji:
+/// pośrednik usuwa z żądań `Accept-Encoding` i `Sec-WebSocket-Extensions`) oraz treść ramek
+/// WebSocket po zdjęciu maski klienta.
 class LiveProxy {
-  LiveProxy._(this._server, this._target);
+  LiveProxy._(this._server, this._target, this.traffic);
 
-  static Future<LiveProxy> start(Uri target) async {
+  static Future<LiveProxy> start(Uri target, {Traffic? traffic}) async {
     final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
-    final proxy = LiveProxy._(server, target);
+    final proxy = LiveProxy._(server, target, traffic);
     server.listen(proxy._accept);
     return proxy;
   }
 
   final ServerSocket _server;
   final Uri _target;
+  final Traffic? traffic;
   bool _down = false;
   final _sockets = <Socket>{};
   Duration latency = Duration.zero;
@@ -148,6 +153,7 @@ class LiveProxy {
       return;
     }
     _sockets.addAll([client, upstream]);
+    final recorder = traffic?._connection();
     void close() {
       client.destroy();
       upstream.destroy();
@@ -158,7 +164,8 @@ class LiveProxy {
 
     var sent = Future<void>.value();
     client.listen(
-      (data) {
+      (chunk) {
+        final data = recorder == null ? chunk : recorder.fromClient(chunk);
         if (latency == Duration.zero) {
           upstream.add(data);
           return;
@@ -172,7 +179,14 @@ class LiveProxy {
       onDone: close,
       onError: (Object _) => close(),
     );
-    upstream.listen(client.add, onDone: close, onError: (Object _) => close());
+    upstream.listen(
+      (data) {
+        recorder?.fromServer(data);
+        client.add(data);
+      },
+      onDone: close,
+      onError: (Object _) => close(),
+    );
   }
 
   void cut() {
@@ -188,6 +202,127 @@ class LiveProxy {
   Future<void> close() async {
     cut();
     await _server.close();
+  }
+}
+
+/// Zapisany ruch pośrednika [LiveProxy]: tekst HTTP i treść ramek WebSocket.
+class Traffic {
+  /// Żądania i odpowiedzi HTTP (bajty jako latin1) oraz ramki WebSocket (UTF-8).
+  final records = <String>[];
+
+  /// Ramki WebSocket od klienta (np. wywołania metod DDP).
+  final clientFrames = <String>[];
+
+  _TrafficConnection _connection() => _TrafficConnection(this);
+
+  /// Zapisy, w których występuje [text] (w JSON-ie także jako sekwencje `\uXXXX`).
+  List<String> containing(String text) {
+    final escaped = jsonEncode(text);
+    final inner = escaped.substring(1, escaped.length - 1);
+    final ascii = inner.replaceAllMapped(
+      RegExp(r'[^\x00-\x7f]'),
+      (m) => '\\u${m[0]!.codeUnitAt(0).toRadixString(16).padLeft(4, '0')}',
+    );
+    return [
+      for (final r in records)
+        if (r.contains(text) ||
+            r.contains(inner) ||
+            r.contains(ascii) ||
+            r.contains(latin1.decode(utf8.encode(text))))
+          r,
+    ];
+  }
+}
+
+final class _TrafficConnection {
+  _TrafficConnection(this._traffic);
+
+  final Traffic _traffic;
+  bool _upgraded = false;
+  final _client = _FrameReader();
+  final _server = _FrameReader();
+
+  static final _compression = RegExp(
+    '^(accept-encoding|sec-websocket-extensions):[^\\r\\n]*\\r\\n',
+    caseSensitive: false,
+    multiLine: true,
+  );
+
+  List<int> fromClient(List<int> data) {
+    if (_upgraded) {
+      for (final frame in _client.add(data)) {
+        _traffic.records.add(frame);
+        _traffic.clientFrames.add(frame);
+      }
+      return data;
+    }
+    final text = latin1.decode(data).replaceAll(_compression, '');
+    _traffic.records.add(text);
+    return latin1.encode(text);
+  }
+
+  void fromServer(List<int> data) {
+    var frames = data;
+    if (!_upgraded) {
+      final text = latin1.decode(data);
+      _traffic.records.add(text);
+      if (!text.startsWith('HTTP/1.1 101')) return;
+      _upgraded = true;
+      // Ramki mogą przyjść w tym samym kawałku co odpowiedź 101.
+      final end = text.indexOf('\r\n\r\n');
+      if (end < 0 || end + 4 == data.length) return;
+      frames = data.sublist(end + 4);
+    }
+    _traffic.records.addAll(_server.add(frames));
+  }
+}
+
+/// Składa ramki WebSocket (RFC 6455) i zdejmuje maskę; zwraca treść pełnych wiadomości.
+final class _FrameReader {
+  final _buffer = <int>[];
+  final _message = <int>[];
+
+  List<String> add(List<int> data) {
+    _buffer.addAll(data);
+    final out = <String>[];
+    while (true) {
+      if (_buffer.length < 2) break;
+      final fin = _buffer[0] & 0x80 != 0;
+      final opcode = _buffer[0] & 0x0f;
+      final masked = _buffer[1] & 0x80 != 0;
+      var length = _buffer[1] & 0x7f;
+      var offset = 2;
+      if (length == 126) {
+        if (_buffer.length < 4) break;
+        length = (_buffer[2] << 8) | _buffer[3];
+        offset = 4;
+      } else if (length == 127) {
+        if (_buffer.length < 10) break;
+        length = 0;
+        for (var i = 2; i < 10; i++) {
+          length = (length << 8) | _buffer[i];
+        }
+        offset = 10;
+      }
+      final maskAt = offset;
+      if (masked) offset += 4;
+      if (_buffer.length < offset + length) break;
+      final payload = _buffer.sublist(offset, offset + length);
+      if (masked) {
+        for (var i = 0; i < payload.length; i++) {
+          payload[i] ^= _buffer[maskAt + i % 4];
+        }
+      }
+      _buffer.removeRange(0, offset + length);
+      // Ramki sterujące (ping, pong, zamknięcie) bez treści wiadomości.
+      if (opcode >= 0x8) continue;
+      _message.addAll(payload);
+      if (fin) {
+        out.add(utf8.decode(_message, allowMalformed: true));
+        _message.clear();
+      }
+    }
+    return out;
   }
 }
 

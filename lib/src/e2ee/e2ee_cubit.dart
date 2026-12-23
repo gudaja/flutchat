@@ -1,0 +1,188 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:rc_core/rc_core.dart';
+import 'package:rc_e2ee/rc_e2ee.dart';
+
+/// Co się nie udało w ostatniej operacji na kluczach E2EE (do komunikatu na ekranie).
+enum E2eeFailure {
+  /// Złe hasło E2E (klucza prywatnego nie da się nim odszyfrować).
+  wrongPassword,
+
+  /// Hasło, którego nie przyjmie klient web: puste albo ze znakami spoza Latin-1 (np. „ą”).
+  invalidPassword,
+
+  /// Serwer chce kodu drugiego składnika (reset kluczy): zapytaj o kod i wywołaj jeszcze raz.
+  twoFactorRequired,
+
+  /// Brak sieci albo błąd serwera; można ponowić.
+  network,
+
+  /// Operacja niedozwolona w tym stanie (np. zmiana hasła bez gotowych kluczy).
+  notAllowed,
+}
+
+/// Stan E2EE konta dla ekranów.
+@immutable
+final class E2eeStatus {
+  const E2eeStatus({
+    this.state = E2eState.notStarted,
+    this.passwordToSave,
+    this.busy = false,
+    this.failure,
+    this.twoFactor,
+  });
+
+  /// Stan kluczy użytkownika ([E2eState]).
+  final E2eState state;
+
+  /// Losowe hasło E2E do pokazania użytkownikowi w stanie [E2eState.savePassword]. Nigdy
+  /// nie trafia do logów ani do bazy.
+  final String? passwordToSave;
+
+  /// Trwa operacja (hasło, zmiana, reset).
+  final bool busy;
+  final E2eeFailure? failure;
+
+  /// Wyzwanie drugiego składnika przy [E2eeFailure.twoFactorRequired].
+  final RcTwoFactorRequiredException? twoFactor;
+
+  /// Szyfrowanie działa (wiadomości i pliki w pokojach szyfrowanych).
+  bool get isReady => state == E2eState.ready || state == E2eState.savePassword;
+
+  /// Trzeba podać hasło E2E (nowe urządzenie albo klucze usunięte przy wylogowaniu).
+  bool get needsPassword => state == E2eState.enterPassword;
+
+  E2eeStatus _copy({
+    E2eState? state,
+    String? passwordToSave,
+    bool? busy,
+    E2eeFailure? failure,
+    RcTwoFactorRequiredException? twoFactor,
+  }) => E2eeStatus(
+    state: state ?? this.state,
+    passwordToSave: passwordToSave,
+    busy: busy ?? this.busy,
+    failure: failure,
+    twoFactor: twoFactor,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is E2eeStatus &&
+      other.state == state &&
+      other.passwordToSave == passwordToSave &&
+      other.busy == busy &&
+      other.failure == failure &&
+      identical(other.twoFactor, twoFactor);
+
+  @override
+  int get hashCode =>
+      Object.hash(state, passwordToSave, busy, failure, twoFactor);
+
+  @override
+  String toString() =>
+      'E2eeStatus(${state.name}, busy: $busy, failure: ${failure?.name})';
+}
+
+/// Klucze E2EE konta dla ekranów: stan, hasło do zapisania, podanie hasła na nowym urządzeniu,
+/// zmiana hasła, reset kluczy, stan klucza pokoju i zgoda na jawną wysyłkę.
+///
+/// Klient E2EE ([E2eClient]) należy do konta; cubit go nie zamyka.
+class E2eeCubit extends Cubit<E2eeStatus> {
+  E2eeCubit(this._client, {required this._allowPlaintext})
+    : super(E2eeStatus(state: _client.state)) {
+    _emitClient();
+    _subscription = _client.states.listen((_) => _emitClient());
+  }
+
+  final E2eClient _client;
+  final Future<void> Function(String rid) _allowPlaintext;
+  late final StreamSubscription<E2eState> _subscription;
+
+  void _emitClient() {
+    if (isClosed) return;
+    emit(
+      state._copy(
+        state: _client.state,
+        passwordToSave: _client.passwordToSave,
+        failure: state.failure,
+        twoFactor: state.twoFactor,
+      ),
+    );
+  }
+
+  /// Stan klucza pokoju [rid]: najpierw bieżący, potem każda zmiana (null: pokój nieznany
+  /// klientowi albo nieszyfrowany).
+  Stream<E2eRoomState?> watchRoom(String rid) async* {
+    yield _client.roomState(rid);
+    yield* _client.roomStates
+        .where((change) => change.rid == rid)
+        .map((change) => change.state);
+  }
+
+  /// Hasło E2E na nowym urządzeniu (stan [E2eState.enterPassword]).
+  Future<void> enterPassword(String password) =>
+      _run(() => _client.enterPassword(password));
+
+  /// Użytkownik zapisał hasło z [E2eeStatus.passwordToSave].
+  Future<void> confirmPasswordSaved() => _run(_client.confirmPasswordSaved);
+
+  /// Nowe hasło E2E (klucz prywatny na serwerze zaszyfrowany od nowa).
+  Future<void> changePassword(String password) =>
+      _run(() => _client.changePassword(password));
+
+  /// Usuwa klucze użytkownika na serwerze i tworzy nowe. Wiadomości zaszyfrowane starymi
+  /// kluczami zostają nieczytelne. [twoFactor]: kod po [E2eeFailure.twoFactorRequired].
+  Future<void> resetKeys({TwoFactorCode? twoFactor}) => _run(() async {
+    await _client.resetKeys(twoFactor: twoFactor);
+    await _client.start();
+  });
+
+  /// Ponowny start po błędzie ([E2eState.error]).
+  Future<void> retry() => _run(_client.start);
+
+  /// Zgoda na jawne wysłanie wiadomości czekających w pokoju, który przestał być szyfrowany
+  /// (`E2eSendBlockReason.encryptionDisabled`).
+  Future<void> allowPlaintext(String rid) => _allowPlaintext(rid);
+
+  Future<void> _run(Future<void> Function() action) async {
+    if (state.busy) return;
+    emit(state._copy(busy: true, passwordToSave: _client.passwordToSave));
+    E2eeFailure? failure;
+    RcTwoFactorRequiredException? twoFactor;
+    try {
+      await action();
+    } on E2eWrongPasswordException {
+      failure = E2eeFailure.wrongPassword;
+    } on E2eInvalidPasswordException {
+      failure = E2eeFailure.invalidPassword;
+    } on E2eNotReadyException {
+      failure = E2eeFailure.notAllowed;
+    } on RcTwoFactorRequiredException catch (error) {
+      failure = E2eeFailure.twoFactorRequired;
+      twoFactor = error;
+    } on RcException {
+      failure = E2eeFailure.network;
+    } on E2eException {
+      failure = E2eeFailure.notAllowed;
+    }
+    if (isClosed) return;
+    emit(
+      state._copy(
+        state: _client.state,
+        passwordToSave: _client.passwordToSave,
+        busy: false,
+        failure: failure,
+        twoFactor: twoFactor,
+      ),
+    );
+  }
+
+  @override
+  Future<void> close() async {
+    await _subscription.cancel();
+    return super.close();
+  }
+}

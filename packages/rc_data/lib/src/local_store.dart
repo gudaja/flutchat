@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_data/src/db/database.dart';
+import 'package:rc_data/src/e2ee/e2e_messages.dart';
 
 /// Klucze znaczników listy pokoi w tabeli `SyncMarks`.
 abstract final class MarkKeys {
@@ -81,13 +82,64 @@ String _encode(Object value) => jsonEncode(value);
 Json _decode(String json) => jsonDecode(json) as Json;
 
 Message decodeMessage(MessageRow row) =>
-    Message.fromJson(_decode(row.json))
-        .copyWith(delivery: DeliveryStatus.values[row.delivery]);
+    Message.fromJson(_decode(row.json)).copyWith(
+      delivery: DeliveryStatus.values[row.delivery],
+      e2e: _enumAt(E2eMessageState.values, row.e2e),
+      sendBlock: _enumAt(E2eSendBlockReason.values, row.sendBlock),
+    );
+
+/// Wartość wyliczenia zapisana indeksem; nieznany indeks (np. z nowszej wersji) to null.
+T? _enumAt<T>(List<T> values, int? index) =>
+    index == null || index < 0 || index >= values.length ? null : values[index];
 
 Subscription _decodeSubscription(String json) =>
     Subscription.fromJson(_decode(json));
 
-Room _decodeRoom(String json) => Room.fromJson(_decode(json));
+Room decodeRoom(RoomRow row) {
+  final room = Room.fromJson(_decode(row.json));
+  final last = room.lastMessage;
+  final e2e = _enumAt(E2eMessageState.values, row.lastMessageE2e);
+  return last == null || e2e == null
+      ? room
+      : room.copyWith(lastMessage: last.copyWith(e2e: e2e));
+}
+
+/// Indeksy stanów E2EE, które odszyfrują się po otrzymaniu kluczy.
+final _retryableStates = [
+  for (final state in E2eMessageState.values)
+    if (state.retryable) state.index,
+];
+
+/// Ta sama zaszyfrowana treść (szyfrogram wiadomości albo przypięcia).
+bool _sameCiphertext(Message a, Message b) {
+  Json? content(Message m) => m.systemType == 'message_pinned_e2e'
+      ? (m.attachments.isEmpty ? null : m.attachments.first.e2eContent)
+      : m.e2eContent;
+  final ca = content(a);
+  final cb = content(b);
+  return ca != null &&
+      cb != null &&
+      ca['ciphertext'] == cb['ciphertext'] &&
+      ca['iv'] == cb['iv'] &&
+      ca['kid'] == cb['kid'];
+}
+
+/// Nowa wersja z serwera, której chwilowo nie da się odszyfrować (np. reakcja przed startem
+/// E2EE), a treść ma tę samą co zapisana odszyfrowana: treść zostaje, zmienia się reszta.
+Message _keepDecrypted(Message incoming, Message? stored) {
+  if (!(incoming.e2e?.retryable ?? false) ||
+      stored == null ||
+      stored.e2e != E2eMessageState.encrypted ||
+      !_sameCiphertext(incoming, stored)) {
+    return incoming;
+  }
+  return incoming.copyWith(
+    text: stored.text,
+    attachments: stored.attachments,
+    files: stored.files,
+    e2e: E2eMessageState.encrypted,
+  );
+}
 
 /// Czy wersja [incoming] może zastąpić zapisaną: zapis tylko, gdy `_updatedAt` nie jest starszy.
 bool _notOlder(int? incoming, int? stored) =>
@@ -102,6 +154,10 @@ class LocalStore {
 
   final RcDatabase db;
   final _messageChanges = StreamController<Set<String>?>.broadcast();
+
+  /// Odszyfrowanie E2EE przed zapisem i przekazywanie pól E2EE pokoi i subskrypcji klientowi
+  /// E2EE. Null: wiadomości zapisywane tak, jak przyszły.
+  E2eMessages? e2e;
 
   /// Po [wipe] zapisy są ignorowane, żeby spóźnione odpowiedzi nie przywróciły danych.
   bool _wiped = false;
@@ -275,14 +331,29 @@ class LocalStore {
   /// starszy od zapisanego; wersja z serwera zawsze zastępuje lokalną wysyłaną lub nieudaną.
   /// Bez [fromHistory] nowa wiadomość starsza niż pobrany fragment (historii pokoju albo, dla
   /// odpowiedzi poza kanałem, okna wątku) jest pomijana; dociągnie ją pobieranie starszych.
+  ///
+  /// Wiadomości szyfrowane są najpierw odszyfrowywane ([e2e]), poza transakcją. Wersja,
+  /// której chwilowo nie da się odszyfrować, nie zastępuje treści zapisanej odszyfrowanej, jeśli
+  /// szyfrogram jest ten sam.
   Future<void> upsertMessages(
     Iterable<Message> messages, {
     bool fromHistory = false,
-  }) => _write((touched) async {
-    final list = messages.toList();
-    if (list.isEmpty) {
+  }) async {
+    var list = messages.toList();
+    if (list.isEmpty || _wiped) {
       return;
     }
+    final e2e = this.e2e;
+    if (e2e != null) {
+      list = await e2e.process(list);
+    }
+    await _upsertProcessed(list, fromHistory: fromHistory);
+  }
+
+  Future<void> _upsertProcessed(
+    List<Message> list, {
+    required bool fromHistory,
+  }) => _write((touched) async {
     // Odczyty i zapis całej paczki naraz: w przeglądarce każde zapytanie to osobna wymiana
     // komunikatów z procesem bazy, więc zapytania na wiadomość opóźniały stronę historii o sekundy.
     final ids = {for (final m in list) m.id};
@@ -329,11 +400,20 @@ class LocalStore {
           continue;
         }
       }
-      final json = _encode(message.copyWith(delivery: DeliveryStatus.sent));
+      final incoming =
+          current != null &&
+              current.delivery == DeliveryStatus.sent.index &&
+              current.e2e == E2eMessageState.encrypted.index
+          ? _keepDecrypted(message, decodeMessage(current))
+          : message;
+      final json = _encode(incoming.copyWith(delivery: DeliveryStatus.sent));
+      final e2e = incoming.e2e?.index;
       if (current != null &&
           current.json == json &&
           current.delivery == DeliveryStatus.sent.index &&
-          current.rid == message.rid) {
+          current.rid == message.rid &&
+          current.e2e == e2e &&
+          current.sendBlock == null) {
         continue;
       }
       if (current != null && current.rid != message.rid) {
@@ -348,6 +428,7 @@ class LocalStore {
         showInChannel: message.showInChannel,
         delivery: DeliveryStatus.sent.index,
         json: json,
+        e2e: e2e,
       );
       touched.add(message.rid);
     }
@@ -584,16 +665,22 @@ class LocalStore {
             showInChannel: message.showInChannel,
             delivery: message.delivery.index,
             json: _encode(message),
+            e2e: Value(message.e2e?.index),
+            sendBlock: Value(message.sendBlock?.index),
           ),
         );
     touched.add(message.rid);
   });
 
-  /// Zmienia stan wysyłki tylko wiadomości, która ma teraz stan [from].
+  /// Zmienia stan wysyłki tylko wiadomości, która ma teraz stan [from]. Ustawia też powód
+  /// blokady E2EE ([sendBlock]; null ją zdejmuje). [clearIntent] zdejmuje zamiar szyfrowania
+  /// (użytkownik zgodził się wysłać jawnie).
   Future<bool> changeDelivery(
     String id, {
     required DeliveryStatus from,
     required DeliveryStatus to,
+    E2eSendBlockReason? sendBlock,
+    bool clearIntent = false,
   }) async {
     var changed = false;
     await _write((touched) async {
@@ -602,7 +689,11 @@ class LocalStore {
         return;
       }
       await (db.update(db.messages)..where((m) => m.id.equals(id))).write(
-        MessagesCompanion(delivery: Value(to.index)),
+        MessagesCompanion(
+          delivery: Value(to.index),
+          sendBlock: Value(sendBlock?.index),
+          e2e: clearIntent ? const Value(null) : const Value.absent(),
+        ),
       );
       touched.add(row.rid);
       changed = true;
@@ -631,9 +722,8 @@ class LocalStore {
   });
 
   /// Wiadomości czekające na sieć (całe konto albo pokój [rid]) w kolejności wysłania.
-  Future<List<({String id, String rid, int ts})>> waitingMessages({
-    String? rid,
-  }) async => [
+  Future<List<({String id, String rid, int ts, E2eSendBlockReason? block})>>
+  waitingMessages({String? rid}) async => [
     for (final row
         in await (db.select(db.messages)
               ..where(
@@ -643,8 +733,107 @@ class LocalStore {
               )
               ..orderBy([(m) => OrderingTerm(expression: m.ts)]))
             .get())
-      (id: row.id, rid: row.rid, ts: row.ts),
+      (
+        id: row.id,
+        rid: row.rid,
+        ts: row.ts,
+        block: _enumAt(E2eSendBlockReason.values, row.sendBlock),
+      ),
   ];
+
+  /// Wiadomości niewysłane z blokadą E2EE (całe konto albo pokój [rid]).
+  Future<List<({String id, String rid, E2eSendBlockReason? reason})>>
+  blockedMessages({String? rid}) async => [
+    for (final row
+        in await (db.select(db.messages)
+              ..where(
+                (m) =>
+                    m.sendBlock.isNotNull() &
+                    m.delivery.isIn([
+                      DeliveryStatus.waiting.index,
+                      DeliveryStatus.failed.index,
+                    ]) &
+                    (rid == null ? const Constant(true) : m.rid.equals(rid)),
+              )
+              ..orderBy([(m) => OrderingTerm(expression: m.ts)]))
+            .get())
+      (
+        id: row.id,
+        rid: row.rid,
+        reason: _enumAt(E2eSendBlockReason.values, row.sendBlock),
+      ),
+  ];
+
+  // --- Ponowienie odszyfrowania ---
+
+  /// Wiadomości z serwera, które odszyfrują się po otrzymaniu kluczy (pokój [rid] albo
+  /// wszystkie).
+  Future<List<MessageRow>> retryableRows({String? rid}) =>
+      (db.select(db.messages)..where(
+            (m) =>
+                m.e2e.isIn(_retryableStates) &
+                m.delivery.equals(DeliveryStatus.sent.index) &
+                (rid == null ? const Constant(true) : m.rid.equals(rid)),
+          ))
+          .get();
+
+  /// Zastępuje wiadomości nową wersją tylko wtedy, gdy wiersz się w międzyczasie nie zmienił
+  /// (nowsza wersja z serwera ma pierwszeństwo). Czas i położenie na osi zostają.
+  Future<void> replaceProcessed(List<(MessageRow, Message)> pairs) =>
+      _write((touched) async {
+        for (final (row, message) in pairs) {
+          final count =
+              await (db.update(db.messages)..where(
+                    (m) =>
+                        m.id.equals(row.id) &
+                        m.json.equals(row.json) &
+                        m.delivery.equals(row.delivery),
+                  ))
+                  .write(
+                    MessagesCompanion(
+                      json: Value(_encode(message)),
+                      e2e: Value(message.e2e?.index),
+                    ),
+                  );
+          if (count > 0) {
+            touched.add(row.rid);
+          }
+        }
+      });
+
+  /// Pokoje, których ostatniej wiadomości nie dało się jeszcze odszyfrować.
+  Future<List<RoomRow>> retryableRoomRows({String? rid}) =>
+      (db.select(db.rooms)..where(
+            (r) =>
+                r.lastMessageE2e.isIn(_retryableStates) &
+                (rid == null ? const Constant(true) : r.id.equals(rid)),
+          ))
+          .get();
+
+  /// Ostatnia wiadomość pokoju po ponownym odszyfrowaniu, jak [replaceProcessed].
+  Future<void> replaceRoomPreviews(List<(RoomRow, Room)> pairs) =>
+      _write((_) async {
+        for (final (row, room) in pairs) {
+          await (db.update(
+            db.rooms,
+          )..where((r) => r.id.equals(row.id) & r.json.equals(row.json))).write(
+            RoomsCompanion(
+              json: Value(_encode(room)),
+              lastMessageE2e: Value(room.lastMessage?.e2e?.index),
+            ),
+          );
+        }
+      });
+
+  /// Wszystkie zapisane pokoje i subskrypcje (pola E2EE dla klienta E2EE po starcie).
+  Future<({List<Room> rooms, List<Subscription> subscriptions})>
+  e2eSnapshot() async => (
+    rooms: [for (final row in await db.select(db.rooms).get()) decodeRoom(row)],
+    subscriptions: [
+      for (final row in await db.select(db.subscriptions).get())
+        _decodeSubscription(row.json),
+    ],
+  );
 
   /// Zmienia zapisaną wiadomość bez zmiany `_updatedAt`, np. po potwierdzonej reakcji.
   Future<void> patchMessage(String id, Message Function(Message) patch) =>
@@ -821,8 +1010,10 @@ class LocalStore {
             json: _encode(sub),
           ),
         );
+    e2e?.subscriptionStored(sub);
   }
 
+  /// [room] już po [E2eMessages.processRoom].
   Future<void> _upsertRoom(Room room) async {
     final stored = await (db.select(
       db.rooms,
@@ -831,16 +1022,37 @@ class LocalStore {
     if (stored != null && !_notOlder(updatedAt, stored.updatedAt)) {
       return;
     }
+    var incoming = room;
+    final last = room.lastMessage;
+    if (last != null &&
+        (last.e2e?.retryable ?? false) &&
+        stored?.lastMessageE2e == E2eMessageState.encrypted.index) {
+      incoming = room.copyWith(
+        lastMessage: _keepDecrypted(last, decodeRoom(stored!).lastMessage),
+      );
+    }
     await db
         .into(db.rooms)
         .insertOnConflictUpdate(
           RoomsCompanion.insert(
-            id: room.id,
+            id: incoming.id,
             updatedAt: Value(updatedAt),
-            lastMessageAt: Value(_ms(room.lastMessageAt)),
-            json: _encode(room),
+            lastMessageAt: Value(_ms(incoming.lastMessageAt)),
+            json: _encode(incoming),
+            lastMessageE2e: Value(incoming.lastMessage?.e2e?.index),
           ),
         );
+    e2e?.roomStored(incoming);
+  }
+
+  /// Odszyfrowuje ostatnie wiadomości pokoi przed zapisem (poza transakcją).
+  Future<List<Room>> _processRooms(List<Room> rooms) async {
+    final e2e = this.e2e;
+    if (e2e == null ||
+        !rooms.any((r) => r.lastMessage?.needsDecryption ?? false)) {
+      return rooms;
+    }
+    return Future.wait(rooms.map(e2e.processRoom));
   }
 
   /// Usuwa pokój ze wszystkimi danymi: subskrypcją, wiadomościami i stanem synchronizacji.
@@ -853,6 +1065,7 @@ class LocalStore {
     await (db.delete(db.tombstones)..where((t) => t.rid.equals(rid))).go();
     await (db.delete(db.roomSyncStates)..where((s) => s.rid.equals(rid))).go();
     await _deleteRoomMarks(rid);
+    e2e?.roomRemoved(rid);
     if (removed > 0) {
       touched.add(rid);
     }
@@ -888,8 +1101,9 @@ class LocalStore {
     required bool fullRooms,
   }) async {
     final removed = <String>{};
+    final updatedRooms = await _processRooms(rooms.updated);
     await _write((touched) async {
-      for (final room in rooms.updated) {
+      for (final room in updatedRooms) {
         await _upsertRoom(room);
       }
       if (fullRooms) {
@@ -942,7 +1156,10 @@ class LocalStore {
   Future<void> upsertSubscription(Subscription sub) =>
       _write((_) => _upsertSubscription(sub));
 
-  Future<void> upsertRoom(Room room) => _write((_) => _upsertRoom(room));
+  Future<void> upsertRoom(Room room) async {
+    final processed = (await _processRooms([room])).single;
+    await _write((_) => _upsertRoom(processed));
+  }
 
   /// Zdarzenie usunięcia subskrypcji: [id] to id subskrypcji. Zwraca usunięty `rid`.
   Future<String?> removeSubscription(String id, {String? rid}) async {
@@ -1027,7 +1244,7 @@ class LocalStore {
     final row = await (db.select(
       db.rooms,
     )..where((r) => r.id.equals(rid))).getSingleOrNull();
-    return row == null ? null : _decodeRoom(row.json);
+    return row == null ? null : decodeRoom(row);
   }
 
   /// Pozycje listy: pokój [rid] (także ukryty) albo wszystkie otwarte, z [includeHidden]
@@ -1052,7 +1269,7 @@ class LocalStore {
               row.readTable(db.subscriptions).json,
             ),
             room: switch (row.readTableOrNull(db.rooms)) {
-              final RoomRow room => _decodeRoom(room.json),
+              final RoomRow room => decodeRoom(room),
               null => null,
             },
           ),

@@ -9,6 +9,8 @@ import 'package:rc_core/src/errors.dart';
 import 'package:rc_core/src/json.dart';
 import 'package:rc_core/src/models/e2e.dart';
 import 'package:rc_core/src/models/media.dart';
+import 'package:rc_core/src/models/message.dart';
+import 'package:rc_core/src/models/room_admin.dart';
 import 'package:rc_core/src/two_factor.dart';
 
 /// Operacje E2EE zalogowanego użytkownika. Rzuca wyłącznie [RcException].
@@ -130,3 +132,26 @@ abstract interface class RcE2eApi {
     String? threadId,
   });
 }
+
+// --- Podłączenie do synchronizacji (f8-e2ee-synchronizacja) ---
+
+/// Część połączenia na żywo potrzebna E2EE. Osobny kontrakt (a nie część `RcRealtime`), żeby
+/// atrapy połączenia w innych pakietach nie musiały go znać.
+abstract interface class RcE2eRealtime {
+  /// Prosi pozostałych członków pokoju o klucz [keyId] (metoda `stream-notify-room-users`,
+  /// zdarzenie `<rid>/e2ekeyRequest`). Bez połączenia nic nie robi.
+  Future<void> requestE2eKey(String rid, String keyId);
+}
+
+/// Przetwarza wiadomości przed oddaniem ich wywołującemu (np. odszyfrowuje E2EE). Musi zwrócić
+/// listę tej samej długości i w tej samej kolejności i nie może rzucać.
+typedef MessagesTransform = Future<List<Message>> Function(
+  List<Message> messages,
+);
+
+/// Przetwarza pliki pokoju [rid] przed oddaniem ich wywołującemu (np. odszyfrowuje metadane
+/// plików E2EE). Ta sama długość i kolejność; nie może rzucać.
+typedef RoomFilesTransform = Future<List<RoomFile>> Function(
+  String rid,
+  List<RoomFile> files,
+);

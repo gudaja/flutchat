@@ -83,6 +83,7 @@ _Message _$MessageFromJson(Map<String, dynamic> json) => _Message(
   alias: json['alias'] as String?,
   avatar: json['avatar'] as String?,
   emoji: json['emoji'] as String?,
+  e2eContent: jsonObjectOrNull(json['content']),
 );
 
 Map<String, dynamic> _$MessageToJson(_Message instance) => <String, dynamic>{
@@ -130,6 +131,7 @@ Map<String, dynamic> _$MessageToJson(_Message instance) => <String, dynamic>{
   'alias': ?instance.alias,
   'avatar': ?instance.avatar,
   'emoji': ?instance.emoji,
+  'content': ?instance.e2eContent,
 };
 
 Value? _$JsonConverterFromJson<Json, Value>(
@@ -238,6 +240,9 @@ _Attachment _$AttachmentFromJson(Map<String, dynamic> json) => _Attachment(
       const <Attachment>[],
   fields: json['fields'] as List<dynamic>? ?? const <Object?>[],
   actions: json['actions'] as List<dynamic>? ?? const <Object?>[],
+  e2eContent: jsonObjectOrNull(json['content']),
+  encryption: jsonObjectOrNull(json['encryption']),
+  hashes: jsonObjectOrNull(json['hashes']),
 );
 
 Map<String, dynamic> _$AttachmentToJson(_Attachment instance) =>
@@ -276,6 +281,9 @@ Map<String, dynamic> _$AttachmentToJson(_Attachment instance) =>
       'attachments': instance.attachments.map((e) => e.toJson()).toList(),
       'fields': instance.fields,
       'actions': instance.actions,
+      'content': ?instance.e2eContent,
+      'encryption': ?instance.encryption,
+      'hashes': ?instance.hashes,
     };
 
 _ImageDimensions _$ImageDimensionsFromJson(Map<String, dynamic> json) =>

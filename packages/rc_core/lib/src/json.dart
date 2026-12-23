@@ -30,3 +30,29 @@ class RcDateConverter implements JsonConverter<DateTime, Object> {
   @override
   Object toJson(DateTime object) => object.toUtc().toIso8601String();
 }
+
+/// Obiekt JSON albo null, gdy wartość nie jest obiektem. Daty (DDP daje [DateTime]) zamienia
+/// na napisy ISO-8601, żeby wartość dało się zapisać jako JSON.
+Json? jsonObjectOrNull(Object? value) => switch (value) {
+  final Map<String, Object?> map => {
+    for (final MapEntry(:key, value: item) in map.entries)
+      key: _plainJson(item),
+  },
+  _ => null,
+};
+
+/// Lista obiektów JSON (np. `oldRoomKeys`, `usersWaitingForE2EKeys`); inne elementy pomija.
+List<Json> jsonObjectList(Object? value) => switch (value) {
+  final List<Object?> list => [
+    for (final item in list) ?jsonObjectOrNull(item),
+  ],
+  _ => const [],
+};
+
+Object? _plainJson(Object? value) => switch (value) {
+  final DateTime date => date.toUtc().toIso8601String(),
+  final Map<String, Object?> map => jsonObjectOrNull(map),
+  final List<Object?> list => [for (final item in list) _plainJson(item)],
+  null || String() || num() || bool() => value,
+  _ => null,
+};
