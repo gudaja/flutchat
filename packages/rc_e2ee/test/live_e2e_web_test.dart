@@ -259,8 +259,9 @@ void main() {
                   m['file'] != null && (m['u']! as Json)['username'] == webName,
             )
             .firstOrNull;
-        if (fileMessage == null)
+        if (fileMessage == null) {
           await Future<void>.delayed(const Duration(milliseconds: 500));
+        }
       }
       final webAttachment =
           ((await dart.decryptMessage(fileMessage!)).message['attachments']!
