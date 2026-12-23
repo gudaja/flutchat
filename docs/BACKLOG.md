@@ -129,9 +129,9 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 ### Kompozytor
 
 - [x] **CMP-02** Autouzupełnianie `@user` _(M)_
-- [ ] **CMP-03** Picker emoji, `:shortcode:`, emoji własne serwera _(M)_
+- [x] **CMP-03** Picker emoji, `:shortcode:`, emoji własne serwera _(M)_
 - [x] **CMP-04** Autouzupełnianie `#kanał` _(S)_
-- [ ] **CMP-05** Szkice (draft) per pokój/wątek _(S; po: RL-02)_
+- [x] **CMP-05** Szkice (draft) per pokój/wątek _(S; po: RL-02)_
 - [x] **CMP-08** Wklejanie/przeciąganie plików i obrazów _(M; po: MED-01)_
 - [x] **CMP-09** Baner „odpowiadasz w wątku / cytujesz / edytujesz” _(S; po: THR-03)_
 
@@ -373,14 +373,14 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
       Gotowe; ekran profilu do sprawdzenia na serwerze z polami własnymi.
 - [x] **NAP-05** `RcModal` przy 320 px i tekście 200%: łamanie słów i hosta, ostrzeżenie pod zgięciem _(S)_
 - [x] **NAP-06** Połączenie na żywo przy opóźnieniu ok. 5 s nie zdąża się zestawić (`rc_realtime`, limit 10 s) _(S)_
-- [ ] **NAP-07** Enter zaraz po szybkim pisaniu wysyła tekst bez ostatnich liter i zostawia go w polu _(S; najważniejsze)_
-- [ ] **NAP-08** Szkice nie przeżywają zamknięcia aplikacji i nie idą na serwer (`rooms.saveDraft`) _(M; do CMP-05)_
-- [ ] **NAP-09** Kolorowe emoji na Linuksie; szybkie reakcje pokazują kod zamiast znaku _(S; do CMP-03)_
+- [x] **NAP-07** Enter zaraz po szybkim pisaniu wysyła tekst bez ostatnich liter i zostawia go w polu _(S; najważniejsze)_
+- [x] **NAP-08** Szkice nie przeżywają zamknięcia aplikacji i nie idą na serwer (`rooms.saveDraft`) _(M; do CMP-05)_
+- [x] **NAP-09** Kolorowe emoji na Linuksie; szybkie reakcje pokazują kod zamiast znaku _(S; do CMP-03)_
 - [x] **NAP-10** Menu pokoju na liście: przeczytane/nieprzeczytane, ulubione, ukryj, opuść _(M; do RL-07)_
 - [x] **NAP-11** Ctrl+K szuka tylko lokalnie, bez osób i pokoi z serwera _(S; do SRCH-02)_
 - [x] **NAP-12** Obrazy SVG, otwieranie pliku w systemie, wideo na pełnym ekranie i pierwsza klatka _(M; do MED-05, MED-06)_
 - [x] **NAP-13** Oś rozmowy: przewijanie staje po skoku do wiadomości, czasy względne się nie odświeżają, brak separatorów dni w podglądzie pokoju _(M)_
-- [ ] **NAP-14** Wysyłanie pliku nie wznawia się samo po powrocie sieci _(S)_
+- [x] **NAP-14** Wysyłanie pliku nie wznawia się samo po powrocie sieci _(S)_
 - [x] **NAP-15** Zmiana własnej nazwy nie odświeża danych konta; usuwanie konta: ostrzeżenie zależne od `Message_ErasureType` i cichy powrót w trakcie wylogowania _(S; do KS-16)_
       Pasek konta i sesja odświeżają się na żywo; zostały miejsca czytające `session.me` (własna nazwa w powiadomieniach, reakcjach, treści i polu wiadomości).
 - [x] **NAP-16** Web: fonty i CanvasKit z sieci Google zamiast z aplikacji, IndexedDB zostaje po wylogowaniu, nieznany kanał w adresie bez komunikatu _(M)_
@@ -406,6 +406,19 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 - [ ] **NAP-33** Kolejka zmian pokoju (nieprzeczytany, ulubiony, ukryj) bez sieci ginie po zamknięciu aplikacji _(S)_
 - [ ] **NAP-34** Web: prawy przycisk pokazuje też menu przeglądarki _(S)_
 - [ ] **NAP-35** „Przejdź do najnowszych” zostaje po dojechaniu kółkiem do końca okna skoku _(S)_
+- [ ] **NAP-36** Serwer czyszczący po terminie same pliki (`deleteMessageBulk` z `filesOnly`) usuwa u nas całe wiadomości zamiast podmienić załącznik na „plik usunięty” _(S)_
+- [ ] **NAP-37** Pole wiadomości: Enter zjedzony przez metodę wprowadzania GTK zmienia znaczenie następnego Shift+Enter; szybkie reakcje mają obok znaku zbędny kod; cytat i podglądy tekstowe pokazują surowe `:smile:` _(S)_
+
+### Lokalne archiwum i szukanie
+
+Serwer z polityką przechowywania (`RetentionPolicy_*`) kasuje starsze wiadomości i pliki. Klient ma własną
+bazę, więc może je zachować i przeszukiwać bez serwera.
+
+- [ ] **ARC-01** Zachowanie wiadomości, które serwer usunął po terminie; ręcznie usunięte znikają jak dotąd. Ustawienie na konto, domyślnie wyłączone _(M; po: F-06)_
+- [ ] **ARC-02** Pobranie w tle całej historii dostępnej na serwerze (także wątki), z postępem, wznawianiem i limitem tempa _(M; po: ARC-01)_
+- [ ] **ARC-03** Lokalne kopie załączników z limitem miejsca _(M; po: ARC-01, MED-06)_
+- [ ] **ARC-04** Eksport i przywrócenie archiwum (nowe urządzenie nie odtworzy go z serwera) _(M; po: ARC-01)_
+- [ ] **SRCH-06** Szukanie lokalne we wszystkich pokojach, także szyfrowanych i bez sieci: indeks pełnotekstowy, fragmenty słów, bez znaczenia ogonków i wielkości liter, filtry osoby, pokoju, daty i plików _(L; po: SRCH-01)_
 
 ## Etap 5: publikacja jako open source
 
@@ -435,7 +448,6 @@ Funkcje płatne (EE), wyłączone na serwerze albo spoza klienta zespołu. Możn
 - **MSG-23** Automatyczne tłumaczenie
 - **MSG-24** Udostępnianie lokalizacji
 - **MED-12** Podgląd PDF / dokumentów
-- **SRCH-06** Lokalny indeks wiadomości E2EE
 - **NOT-08** Web push przy zamkniętej karcie
 - **PRF-09** Pobranie danych użytkownika
 - **ADM-08** Usuń pokój, wyczyść historię, eksport

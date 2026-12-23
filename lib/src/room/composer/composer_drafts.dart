@@ -240,14 +240,16 @@ class ComposerDrafts {
   /// Zapisuje w bazie zmiany czekające na zapis; na serwer już nic nie idzie.
   Future<void> close() async {
     _closed = true;
-    await _rooms?.cancel();
+    unawaited(_rooms?.cancel());
     for (final timer in _serverTimers.values) {
       timer.cancel();
     }
     for (final key in [..._saveTimers.keys]) {
       _save(key, now: true);
     }
-    await _quotesAdded.close();
+    // Bez czekania: ekran znika dopiero po zamknięciu konta, a wstrzymany słuchacz nie może
+    // zatrzymać wylogowania.
+    unawaited(_quotesAdded.close());
     for (final mark in _marks.values) {
       mark.dispose();
     }
