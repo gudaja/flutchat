@@ -2,6 +2,7 @@ import 'package:flutchat/src/emoji/emoji_catalog_cubit.dart';
 import 'package:flutchat/src/media/account_media.dart';
 import 'package:flutchat/src/media/media_cache.dart' as cache;
 import 'package:flutchat/src/permissions/permissions_cubit.dart';
+import 'package:flutchat/src/preferences/memory_preferences.dart';
 import 'package:flutchat/src/room/composer_cubit.dart';
 import 'package:flutchat/src/room/presence_registry.dart';
 import 'package:rc_core/rc_core.dart';
@@ -18,6 +19,7 @@ final class Account {
     required this._emojiStore,
     required this._openMedia,
     this.permissionsCache,
+    this._preferences,
     this._wipeClosedMedia,
     this._onClose,
   });
@@ -33,6 +35,19 @@ final class Account {
 
   /// Przypinanie, gwiazdki, zgłoszenia, dyskusje i skok do wiadomości.
   final MessageOperations operations;
+
+  /// Preferencje i własny status. Konto bez nich (np. w testach) trzyma je w pamięci,
+  /// zaczynając od preferencji z logowania.
+  late final PreferencesRepository preferences =
+      _preferences ?? MemoryPreferences(session.me);
+  final PreferencesRepository? _preferences;
+
+  /// Własny status z czasem wygaśnięcia i statusy administratora; null, gdy klient REST
+  /// ich nie obsługuje.
+  RcStatusApi? get statusApi => switch (api) {
+    final RcStatusApi status => status,
+    _ => null,
+  };
 
   /// Role uprawnień zapamiętane w bazie konta, dla `PermissionsCubit`. Null, gdy konto ich
   /// nie przechowuje (np. w testach).

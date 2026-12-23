@@ -4,7 +4,9 @@ import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/app/start_page.dart';
 import 'package:flutchat/src/directory/new_chat_dialog.dart';
 import 'package:flutchat/src/login/login_page.dart';
+import 'package:flutchat/src/preferences/preferences_page.dart';
 import 'package:flutchat/src/room/room_page.dart';
+import 'package:flutchat/src/rooms/room_links.dart';
 import 'package:flutchat/src/rooms/rooms_shell.dart';
 import 'package:flutchat/src/server/server_cubit.dart';
 import 'package:flutchat/src/server/server_page.dart';
@@ -19,8 +21,10 @@ GoRouter createRouter({
   required SessionCubit session,
   required ServerCubit server,
   String initialLocation = Routes.rooms,
+  List<NavigatorObserver> observers = const [],
 }) => GoRouter(
   initialLocation: initialLocation,
+  observers: observers,
   refreshListenable: _CubitsListenable([session, server]),
   redirect: (context, state) => sessionRedirect(
     status: session.state.status,
@@ -32,9 +36,28 @@ GoRouter createRouter({
     GoRoute(path: Routes.start, builder: (_, _) => const StartPage()),
     GoRoute(path: Routes.server, builder: (_, _) => const ServerPage()),
     GoRoute(path: Routes.login, builder: (_, _) => const LoginPage()),
+    for (final (path, kind) in [
+      (Routes.channelLinkPattern, RoomLinkKind.channel),
+      (Routes.groupLinkPattern, RoomLinkKind.group),
+      (Routes.directLinkPattern, RoomLinkKind.direct),
+    ])
+      GoRoute(
+        path: path,
+        redirect: (_, state) {
+          final account = session.state.account;
+          if (account == null) return Routes.rooms;
+          return resolveRoomLink(
+            account,
+            kind,
+            state.pathParameters['name'] ?? '',
+            messageId: state.uri.queryParameters[Routes.messageParam],
+          );
+        },
+      ),
     ShellRoute(
       builder: (context, state, child) => RoomsShell(
         selectedRid: state.pathParameters['rid'],
+        home: state.uri.path == Routes.rooms,
         onNewChat: () => showNewChat(context),
         child: child,
       ),
@@ -43,6 +66,13 @@ GoRouter createRouter({
           path: Routes.rooms,
           pageBuilder: (_, state) =>
               NoTransitionPage(key: state.pageKey, child: const RoomsHome()),
+        ),
+        GoRoute(
+          path: Routes.preferences,
+          pageBuilder: (_, state) => NoTransitionPage(
+            key: state.pageKey,
+            child: const PreferencesPage(),
+          ),
         ),
         for (final path in [
           Routes.roomPattern,

@@ -1,24 +1,54 @@
+import 'dart:async';
+
+import 'package:flutchat/l10n/generated/app_localizations.g.dart';
 import 'package:flutchat/src/app/app.dart';
 import 'package:flutchat/src/app/licenses.dart';
+import 'package:flutchat/src/desktop/desktop_integration.dart';
+import 'package:flutchat/src/desktop/tray_icon_painter.dart';
+import 'package:flutchat/src/notifications/app_badge.dart';
+import 'package:flutchat/src/notifications/app_notifications.dart';
+import 'package:flutchat/src/notifications/notification_platforms.dart';
 import 'package:flutchat/src/session/open_account.dart';
 import 'package:flutchat/src/storage/secure_session_store.dart';
 import 'package:flutchat/src/storage/settings_store.dart';
+import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_rest/rc_rest.dart';
+import 'package:rc_ui/rc_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Future<void> main() async {
+  // Adresy bez `#`, jak w kliencie web: `/channel/<nazwa>` prowadzi do pokoju.
+  usePathUrlStrategy();
   WidgetsFlutterBinding.ensureInitialized();
   registerAssetLicenses();
   // Ustawienia przed pierwszą klatką, żeby nie mignął zły motyw ani język.
   final prefs = await SharedPreferences.getInstance();
+  final settingsStore = SettingsStore(prefs);
   final serverApi = DioServerApi();
+  final language = settingsStore.read().languageCode;
+  final l10n = lookupAppLocalizations(
+    language != null
+        ? Locale(language)
+        : basicLocaleListResolution(
+            WidgetsBinding.instance.platformDispatcher.locales,
+            AppLocalizations.supportedLocales,
+          ),
+  );
+  final notifications = AppNotifications(
+    platform: createNotificationPlatform(),
+    prefs: prefs,
+    texts: notificationTexts(l10n),
+  );
+  unawaited(notifications.hub.initialize());
+  bindBadge(notifications.badges, createBadgePresenter(title: l10n.appTitle));
   runApp(
     FlutchatApp(
       dependencies: AppDependencies(
         serverApi: serverApi,
         sessionStore: SecureSessionStore(),
-        settingsStore: SettingsStore(prefs),
+        settingsStore: settingsStore,
+        notifications: notifications,
         accountFactory: (session, {required onTokenRejected}) => openAccount(
           session,
           serverApi: serverApi,
@@ -27,4 +57,23 @@ Future<void> main() async {
       ),
     ),
   );
+  // Okno i zasobnik po pierwszej klatce: okno już istnieje, a ikona bierze kolory motywu.
+  WidgetsBinding.instance.addPostFrameCallback((_) async {
+    final colors = RcThemes.light().colors;
+    notifications.shell = await startDesktopShell(
+      prefs: prefs,
+      settings: notifications.settings,
+      unread: notifications.badges,
+      texts: notifications.texts.value,
+      presence: notifications.presence,
+      onStatusSelected: (presence) =>
+          notifications.onStatusSelected?.call(presence),
+      style: TrayIconStyle(
+        foreground: colors.strokeHighlight,
+        badgeBackground: colors.badgeLevel4,
+        badgeForeground: colors.fontWhite,
+        label: RcTypography.standard().c2,
+      ),
+    );
+  });
 }

@@ -26,10 +26,17 @@ RcInputProfile inputProfileFor(TargetPlatform platform) => switch (platform) {
 ///
 /// Wysoki kontrast istnieje tylko w wersji jasnej, tak jak w oryginale, dlatego wybrany ręcznie
 /// nie zależy od systemu, a przy ciemnym systemie z wysokim kontrastem zostaje motyw ciemny.
-AppThemes themesFor(AppThemeMode mode, {TargetPlatform? platform}) {
+///
+/// [fontScale] (preferencja rozmiaru czcionki) powiększa wszystkie wymiary; tekst rośnie
+/// przez [scaledTextScaler].
+AppThemes themesFor(
+  AppThemeMode mode, {
+  TargetPlatform? platform,
+  double fontScale = 1,
+}) {
   final metrics = RcMetrics.forProfile(
     inputProfileFor(platform ?? defaultTargetPlatform),
-  );
+  ).scaled(fontScale);
   ThemeData light() => buildThemeData(RcThemes.light(metrics: metrics));
   ThemeData dark() => buildThemeData(RcThemes.dark(metrics: metrics));
   ThemeData highContrast() =>
@@ -57,4 +64,32 @@ AppThemes themesFor(AppThemeMode mode, {TargetPlatform? platform}) {
       ThemeMode.dark,
     ),
   };
+}
+
+/// Skala tekstu systemu powiększona o preferencję rozmiaru czcionki.
+TextScaler scaledTextScaler(TextScaler system, double fontScale) =>
+    fontScale == 1 ? system : _ScaledTextScaler(system, fontScale);
+
+final class _ScaledTextScaler extends TextScaler {
+  const _ScaledTextScaler(this._system, this._factor);
+
+  final TextScaler _system;
+  final double _factor;
+
+  @override
+  double scale(double fontSize) => _system.scale(fontSize * _factor);
+
+  @override
+  // Przestarzałe, ale wymagane przez interfejs.
+  // ignore: deprecated_member_use
+  double get textScaleFactor => scale(1);
+
+  @override
+  bool operator ==(Object other) =>
+      other is _ScaledTextScaler &&
+      other._system == _system &&
+      other._factor == _factor;
+
+  @override
+  int get hashCode => Object.hash(_system, _factor);
 }

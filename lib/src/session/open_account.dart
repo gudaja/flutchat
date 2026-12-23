@@ -91,6 +91,7 @@ Future<Account> openAccount(
     openMedia: () =>
         AccountMedia(session: session, api: api, settings: () => data.settings),
     permissionsCache: data,
+    preferences: data.preferences,
     onClose: () async {
       closed = true;
       await status.cancel();

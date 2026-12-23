@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutchat/src/preferences/room_list_order.dart';
 import 'package:flutchat/src/rooms/search_key.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -7,17 +8,14 @@ import 'package:rc_core/rc_core.dart';
 
 enum RoomListStatus { loading, ready, failed }
 
-/// Grupy listy w kolejności oryginału przy domyślnych preferencjach (ulubione i podział
-/// według rodzaju, bez osobnej grupy nieprzeczytanych).
-enum RoomGroup { favorites, teams, discussions, channels, direct, other }
-
 @immutable
 final class RoomListState {
   const RoomListState({
     this.status = RoomListStatus.loading,
     this.rooms = const [],
     this.query = '',
-    this.useRealName = false,
+    this.preferences = UserPreferences.empty,
+    this.settings = const ServerSettings({}),
   });
 
   final RoomListStatus status;
@@ -26,8 +24,16 @@ final class RoomListState {
   final List<RoomEntry> rooms;
   final String query;
 
+  /// Preferencje konta: sortowanie, grupowanie, gęstość i awatary listy.
+  final UserPreferences preferences;
+
+  /// Ustawienia serwera (`UI_Use_Real_Name`, `Favorite_Rooms`, `Discussion_enabled`).
+  final ServerSettings settings;
+
   /// Ustawienie serwera `UI_Use_Real_Name`: wpływa na tytuły rozmów bezpośrednich.
-  final bool useRealName;
+  bool get useRealName => settings.useRealName;
+
+  RoomListOrder get order => RoomListOrder.from(preferences, settings);
 
   String titleOf(RoomEntry entry) => entry.title(useRealName: useRealName);
 
@@ -43,32 +49,8 @@ final class RoomListState {
     ];
   }
 
-  /// Niepuste grupy widocznych pokoi, każda w kolejności z repozytorium.
-  List<(RoomGroup, List<RoomEntry>)> get groups {
-    final byGroup = <RoomGroup, List<RoomEntry>>{};
-    for (final entry in visible) {
-      (byGroup[groupOf(entry)] ??= []).add(entry);
-    }
-    return [
-      for (final group in RoomGroup.values)
-        if (byGroup[group] case final rooms?) (group, rooms),
-    ];
-  }
-
-  /// Grupa pokoju (`useRoomList` w kliencie web).
-  static RoomGroup groupOf(RoomEntry entry) {
-    final room = entry.room;
-    if (entry.subscription.favorite) return RoomGroup.favorites;
-    if (room?.teamMain ?? false) return RoomGroup.teams;
-    if (room?.parentRoomId != null) return RoomGroup.discussions;
-    return switch (entry.type) {
-      RoomType.channel ||
-      RoomType.privateGroup ||
-      RoomType.unknown => RoomGroup.channels,
-      RoomType.direct => RoomGroup.direct,
-      RoomType.omnichannel => RoomGroup.other,
-    };
-  }
+  /// Niepuste sekcje widocznych pokoi według preferencji ([groupRooms]).
+  List<RoomSection> get groups => groupRooms(visible, order);
 
   static final _index = Expando<Map<String, RoomEntry>>('RoomListState');
 
@@ -80,12 +62,14 @@ final class RoomListState {
     RoomListStatus? status,
     List<RoomEntry>? rooms,
     String? query,
-    bool? useRealName,
+    UserPreferences? preferences,
+    ServerSettings? settings,
   }) => RoomListState(
     status: status ?? this.status,
     rooms: rooms ?? this.rooms,
     query: query ?? this.query,
-    useRealName: useRealName ?? this.useRealName,
+    preferences: preferences ?? this.preferences,
+    settings: settings ?? this.settings,
   );
 
   @override
@@ -94,11 +78,12 @@ final class RoomListState {
       other.status == status &&
       listEquals(other.rooms, rooms) &&
       other.query == query &&
-      other.useRealName == useRealName;
+      other.preferences == preferences &&
+      other.settings == settings;
 
   @override
   int get hashCode =>
-      Object.hash(status, Object.hashAll(rooms), query, useRealName);
+      Object.hash(status, Object.hashAll(rooms), query, preferences, settings);
 
   @override
   String toString() =>
@@ -106,13 +91,20 @@ final class RoomListState {
       'realName: $useRealName)';
 }
 
-/// Lista pokoi konta z filtrem po nazwie.
+/// Lista pokoi konta z filtrem po nazwie, ułożona według preferencji konta.
 class RoomListCubit extends Cubit<RoomListState> {
-  RoomListCubit(this._account) : super(const RoomListState()) {
+  RoomListCubit(this._account, {this._preferences})
+    : super(
+        RoomListState(
+          preferences: _preferences?.preferences ?? UserPreferences.empty,
+        ),
+      ) {
     _listen();
   }
 
   final AccountRepository _account;
+  final PreferencesRepository? _preferences;
+  StreamSubscription<UserPreferences>? _preferenceChanges;
   StreamSubscription<List<RoomEntry>>? _rooms;
   StreamSubscription<ServerSettings>? _settings;
 
@@ -145,8 +137,12 @@ class RoomListCubit extends Cubit<RoomListState> {
       },
     );
     _settings = _account.watchSettings().listen(
-      (settings) => emit(state.copyWith(useRealName: settings.useRealName)),
+      (settings) => emit(state.copyWith(settings: settings)),
       // Bez ustawień serwera zostają domyślne; lista działa dalej.
+      onError: (Object error) {},
+    );
+    _preferenceChanges = _preferences?.watchPreferences().listen(
+      (preferences) => emit(state.copyWith(preferences: preferences)),
       onError: (Object error) {},
     );
   }
@@ -154,6 +150,7 @@ class RoomListCubit extends Cubit<RoomListState> {
   Future<void> _cancel() async {
     await _rooms?.cancel();
     await _settings?.cancel();
+    await _preferenceChanges?.cancel();
   }
 
   @override
