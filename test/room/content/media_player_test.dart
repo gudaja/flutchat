@@ -145,6 +145,29 @@ void main() {
     expect(log, ['open /file-upload/Aa.ogg/a.ogg', 'pause', 'play']);
   });
 
+  testWidgets('KS-13: odtwarzacz dostaje adres pośrednika, bez ciasteczka', (
+    tester,
+  ) async {
+    final relayed = <(Uri, Map<String, String>)>[];
+    mediaSourceRelay = (url, headers) async {
+      relayed.add((url, headers));
+      return (
+        Uri.parse('http://127.0.0.1:9/token/a.ogg'),
+        const <String, String>{},
+      );
+    };
+    addTearDown(() => mediaSourceRelay = null);
+    serve('a.ogg');
+    await h.pump(tester, message(attachments: [_audio('a.ogg')]));
+    await tester.tap(play('a.ogg'));
+    await tester.pump();
+
+    expect(relayed.single.$1.path, '/file-upload/Aa.ogg/a.ogg');
+    expect(relayed.single.$2['Cookie'], contains('rc_uid=uAnna'));
+    expect(log, ['open /token/a.ogg']);
+    expect(players.single.headers, isEmpty);
+  });
+
   testWidgets('przekierowanie do obcego hosta: odtwarzacz bez ciasteczka', (
     tester,
   ) async {

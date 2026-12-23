@@ -9,16 +9,18 @@ import 'package:flutchat/src/server/tls/certificate_platform_io.dart';
 import 'package:flutchat/src/server/tls/certificate_trust.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../helpers/tls_certificates.dart';
+
 /// Zaufanie do certyfikatów (KS-13) na prawdziwych gniazdach TLS: serwer na 127.0.0.1
 /// z certyfikatami utworzonymi przez `openssl` w katalogu tymczasowym (nic w repozytorium).
 void main() {
   late Directory dir;
-  final skip = _hasOpenssl() ? null : 'brak openssl';
+  final skip = hasOpenssl() ? null : 'brak openssl';
 
   setUpAll(() async {
     if (skip != null) return;
     dir = await Directory.systemTemp.createTemp('flutchat-tls-test');
-    await _certificates(dir.path);
+    await createTestCertificates(dir.path);
   });
 
   tearDownAll(() async {
@@ -83,7 +85,7 @@ void main() {
         expect(rejection, isNotNull);
         final details = rejection!.details;
         expect(details.hostPort, '127.0.0.1:${server.port}');
-        expect(details.sha256, await _fingerprint(file('self.crt')));
+        expect(details.sha256, await certificateFingerprint(file('self.crt')));
         expect(details.subject, contains('flutchat-self'));
         expect(details.issuer, contains('flutchat-self'));
         expect(details.notAfter.isAfter(DateTime.now()), isTrue);
@@ -171,8 +173,14 @@ void main() {
       );
       final rejection = trust.lastRejection(host: '127.0.0.1')!;
       expect(rejection.changed, isTrue);
-      expect(rejection.previous!.sha256, await _fingerprint(file('self.crt')));
-      expect(rejection.details.sha256, await _fingerprint(file('other.crt')));
+      expect(
+        rejection.previous!.sha256,
+        await certificateFingerprint(file('self.crt')),
+      );
+      expect(
+        rejection.details.sha256,
+        await certificateFingerprint(file('other.crt')),
+      );
     }, skip: skip);
 
     test('WebSocket przez ten sam klient stosuje zgodę', () async {
@@ -283,68 +291,4 @@ void main() {
       );
     }, skip: skip);
   });
-}
-
-bool _hasOpenssl() {
-  try {
-    return Process.runSync('openssl', ['version']).exitCode == 0;
-  } on ProcessException {
-    return false;
-  }
-}
-
-Future<void> _run(String dir, List<String> args) async {
-  final result = await Process.run('openssl', args, workingDirectory: dir);
-  if (result.exitCode != 0) {
-    throw StateError('openssl ${args.first}: ${result.stderr}');
-  }
-}
-
-const _ec = ['-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1'];
-
-Future<void> _certificates(String dir) async {
-  Future<void> selfSigned(String name) => _run(dir, [
-    'req', '-x509', ..._ec, '-nodes', '-days', '2', //
-    '-keyout', '$name.key', '-out', '$name.crt',
-    '-subj', '/CN=flutchat-$name',
-    '-addext', 'subjectAltName=DNS:flutchat-$name.invalid',
-  ]);
-  await selfSigned('self');
-  await selfSigned('other');
-  await _run(dir, [
-    'req', '-x509', ..._ec, '-nodes', '-days', '2', //
-    '-keyout', 'ca.key', '-out', 'ca.crt', '-subj', '/CN=flutchat test CA',
-    '-addext', 'basicConstraints=critical,CA:TRUE',
-    '-addext', 'keyUsage=keyCertSign',
-  ]);
-  await File('$dir/leaf.ext').writeAsString('subjectAltName=IP:127.0.0.1\n');
-  Future<void> signed(String name, String subject, {String? ext}) async {
-    await _run(dir, [
-      'req', ..._ec, '-nodes', '-keyout', '$name.key', '-out', '$name.csr', //
-      '-subj', subject,
-    ]);
-    await _run(dir, [
-      'x509', '-req', '-in', '$name.csr', '-CA', 'ca.crt', '-CAkey', 'ca.key',
-      '-CAcreateserial', '-days', '2', '-out', '$name.crt', //
-      if (ext != null) ...['-extfile', ext],
-    ]);
-  }
-
-  await signed('leaf', '/CN=127.0.0.1', ext: 'leaf.ext');
-  await signed('client', '/CN=flutchat-klient');
-  await _run(dir, [
-    'pkcs12', '-export', '-inkey', 'client.key', '-in', 'client.crt', //
-    '-out', 'client.p12', '-passout', 'pass:tajne',
-  ]);
-}
-
-Future<String> _fingerprint(String path) async {
-  final result = await Process.run('openssl', [
-    'x509', '-in', path, '-noout', '-fingerprint', '-sha256', //
-  ]);
-  final text = '${result.stdout}'.trim();
-  return text
-      .substring(text.indexOf('=') + 1)
-      .replaceAll(':', '')
-      .toLowerCase();
 }
