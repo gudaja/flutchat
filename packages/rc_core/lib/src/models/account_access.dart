@@ -387,8 +387,9 @@ final class Invite {
   int get hashCode =>
       Object.hash(id, rid, url, days, maxUses, uses, expires, createdAt);
 
+  /// Bez tokenu ([id]) i adresu, który go zawiera.
   @override
-  String toString() => 'Invite($id, $rid, $days d, $uses/$maxUses)';
+  String toString() => 'Invite($rid, $days d, $uses/$maxUses)';
 }
 
 /// Pokój, do którego dołączyło zaproszenie (`useInviteToken`).
