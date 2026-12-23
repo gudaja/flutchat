@@ -5,10 +5,15 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Wiadomości głosowe (record); zgodę system pyta przy pierwszym nagraniu. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <!-- Bez kopii systemu (jak oryginalny klient mobilny): Android 11 i starsze przez
+         allowBackup, 12+ przez dataExtractionRules, bo tam allowBackup nie wyłącza
+         przenoszenia na nowe urządzenie. -->
     <application
         android:label="flutchat"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules">
         <activity
             android:name=".MainActivity"
             android:exported="true"

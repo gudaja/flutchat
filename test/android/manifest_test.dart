@@ -1,0 +1,57 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+
+/// Ustawienia manifestu Androida, których nie widać bez urządzenia (f28).
+void main() {
+  final manifest = File('android/app/src/main/AndroidManifest.xml')
+      .readAsStringSync();
+  final application = RegExp(r'<application\b[^>]*>').firstMatch(manifest)![0]!;
+
+  String? attribute(String name) =>
+      RegExp('android:$name="([^"]*)"').firstMatch(application)?.group(1);
+
+  String resource(String reference) {
+    final name = reference.replaceFirst('@xml/', '');
+    return File('android/app/src/main/res/xml/$name.xml').readAsStringSync();
+  }
+
+  test('kopia systemu nie wynosi sesji, kluczy E2EE ani bazy', () {
+    // Baza (`app_flutter/*.sqlite`), preferencje i zaszyfrowany magazyn sesji
+    // (`shared_prefs/FlutterSecure*`) trafiały do kopii w chmurze i na nowe urządzenie.
+    expect(attribute('allowBackup'), 'false');
+    final rules = attribute('dataExtractionRules');
+    expect(
+      rules,
+      isNotNull,
+      reason: 'Android 12+ przenosi dane mimo allowBackup',
+    );
+    final xml = resource(rules!);
+    const domains = [
+      'root',
+      'file',
+      'database',
+      'sharedpref',
+      'external',
+      'device_root',
+      'device_file',
+      'device_database',
+      'device_sharedpref',
+    ];
+    for (final section in ['cloud-backup', 'device-transfer']) {
+      final body = RegExp(
+        '<$section\\b[^>]*>(.*?)</$section>',
+        dotAll: true,
+      ).firstMatch(xml)?.group(1);
+      expect(body, isNotNull, reason: section);
+      expect(body, isNot(contains('<include')), reason: section);
+      for (final domain in domains) {
+        expect(
+          body,
+          contains('<exclude domain="$domain" path="."'),
+          reason: '$section: $domain',
+        );
+      }
+    }
+  });
+}
