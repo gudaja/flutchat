@@ -135,6 +135,31 @@ void main() {
       expect(local.prunedAttachments, [file]);
     });
 
+    test('pliki usunięte, gdy pokoju nikt nie obserwował: dawne załączniki '
+        'zostają po pobraniu nowej wersji', () async {
+      h = Harness(settings: retention);
+      final m = await withFile();
+      await h.account.archive.setEnabled(enabled: true);
+      await h.connect();
+      await h.messages.openRoom('r1');
+      await h.idle();
+      await h.messages.closeRoom('r1');
+      await h.idle();
+
+      // Serwer zastępuje plik bez zdarzenia dla tego klienta i bez zmiany `_updatedAt`.
+      h.server.messages[m.id] = h.server.messages[m.id]!.copyWith(
+        files: const [],
+        attachments: const [
+          Attachment(type: 'removed-file', text: 'Plik usunięty'),
+        ],
+      );
+      await h.messages.openRoom('r1');
+      await h.idle();
+      final local = (await h.local(m.id))!;
+      expect(local.attachments.single.type, 'removed-file');
+      expect(local.prunedAttachments, [file]);
+    });
+
     test(
       'bez archiwum dawnych załączników nie ma, a serwer ich nie poda',
       () async {

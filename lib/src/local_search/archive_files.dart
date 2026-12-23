@@ -1,6 +1,8 @@
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutchat/src/local_search/archive_write_stub.dart'
+    if (dart.library.io) 'package:flutchat/src/local_search/archive_write_io.dart';
 import 'package:flutter/foundation.dart';
 
 /// Plik archiwum wybrany przez użytkownika.
@@ -35,7 +37,22 @@ final class PlatformArchiveFiles implements ArchiveFiles {
       // Na web okno zapisu nie zwraca miejsca: plik idzie do pobranych przeglądarki.
       return saved != null || kIsWeb;
     }
-    // Bez zapisu strumieniem okno potrzebuje od razu całej treści.
+    // Na komputerze okno zwraca ścieżkę: pusty plik od okna, treść porcjami od aplikacji.
+    if (!kIsWeb &&
+        const {
+          TargetPlatform.linux,
+          TargetPlatform.macOS,
+          TargetPlatform.windows,
+        }.contains(defaultTargetPlatform)) {
+      final target = await FilePicker.saveFile(
+        fileName: fileName,
+        bytes: Uint8List(0),
+      );
+      if (target == null) return false;
+      await writeArchiveFile(target, data);
+      return true;
+    }
+    // Web i iOS: okno zapisu potrzebuje od razu całej treści.
     final bytes = BytesBuilder(copy: false);
     await data.forEach(bytes.add);
     final saved = await FilePicker.saveFile(
