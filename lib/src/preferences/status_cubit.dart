@@ -82,13 +82,16 @@ class StatusCubit extends Cubit<StatusState> {
       emit(state.copyWith(status: status));
       if (changed) unawaited(_loadExpiry());
     }, onError: (Object _) {});
+    // Menu konta powstaje z bieżącego stanu, więc dane muszą być gotowe przed pierwszym
+    // otwarciem; otwarcie menu je tylko odświeża.
+    unawaited(load());
   }
 
   final PreferencesRepository _preferences;
   final RcStatusApi? _api;
   late final StreamSubscription<OwnStatus> _subscription;
 
-  /// Wczytuje statusy administratora i czas wygaśnięcia (przy otwarciu menu).
+  /// Wczytuje statusy administratora i czas wygaśnięcia (na starcie i przy otwarciu menu).
   Future<void> load() async {
     final api = _api;
     if (api == null) return;

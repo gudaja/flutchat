@@ -18,6 +18,7 @@ import 'package:rc_core/rc_core.dart';
 import 'package:rc_ui/rc_ui.dart';
 
 import '../helpers/fakes.dart';
+import '../preferences/status_harness.dart';
 
 void main() {
   late FakeRoomRepository rooms;
@@ -293,6 +294,32 @@ void main() {
       await tester.pumpAndSettle();
       expect(opened, 1);
     });
+
+    testWidgets(
+      'pierwsze otwarcie menu: statusy administratora i czas wygaśnięcia',
+      (tester) async {
+        final until = DateTime.now().add(const Duration(hours: 1));
+        final api = FakeStatusApi(
+          custom: [
+            const CustomUserStatus(
+              id: 's1',
+              name: 'Na urlopie',
+              presence: UserPresence.away,
+            ),
+          ],
+          expiresAt: until,
+        );
+        await preferences.setStatus(UserPresence.busy, text: 'Spotkanie');
+        final withApi = StatusCubit(preferences: preferences, api: api);
+        addTearDown(() => unawaited(withApi.close()));
+        await pumpBar(tester, status: withApi, height: 900);
+        await tester.pumpAndSettle();
+        await openMenu(tester);
+
+        expect(find.text('Na urlopie'), findsOneWidget);
+        expect(find.textContaining('Spotkanie · do '), findsOneWidget);
+      },
+    );
 
     testWidgets('własny status z opisem; opis widać w menu', (tester) async {
       await pumpBar(tester, status: status, height: 900);
