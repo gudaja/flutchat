@@ -10,6 +10,8 @@ import 'package:flutchat/src/app/router.dart';
 import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/app/system_bars.dart';
 import 'package:flutchat/src/app/theme.dart';
+import 'package:flutchat/src/app_lock/app_lock_controller.dart';
+import 'package:flutchat/src/app_lock/app_lock_gate.dart';
 import 'package:flutchat/src/external_login/external_login_factory.dart';
 import 'package:flutchat/src/links/link_hub.dart';
 import 'package:flutchat/src/links/system_links.dart';
@@ -42,6 +44,7 @@ final class AppDependencies {
     this.notifications,
     this.autoAway = true,
     this.certificateTrust,
+    this.appLock,
   });
 
   final RcServerApi serverApi;
@@ -57,6 +60,9 @@ final class AppDependencies {
 
   /// Zaufanie do certyfikatów serwerów (KS-13); null: bez okien zgody (testy, przeglądarka).
   final CertificateTrust? certificateTrust;
+
+  /// Blokada aplikacji kodem PIN (PRF-08); null: bez blokady (testy).
+  final AppLockController? appLock;
 }
 
 class FlutchatApp extends StatefulWidget {
@@ -243,6 +249,17 @@ class _FlutchatAppState extends State<FlutchatApp> {
     );
   }
 
+  /// Blokada kodem PIN zakrywa wszystko pod sobą, także okna i banery (PRF-08).
+  Widget _locked(Widget child) {
+    final lock = widget.dependencies.appLock;
+    return lock == null ? child : AppLockGate(controller: lock, child: child);
+  }
+
+  void _whenUnlocked(VoidCallback action) {
+    final lock = widget.dependencies.appLock;
+    lock == null ? action() : lock.whenUnlocked(action);
+  }
+
   Widget _app(BuildContext context, AppSettings settings, Uri? server) {
     final themes = themesFor(
       settings.themeFor(server),
@@ -279,23 +296,28 @@ class _FlutchatAppState extends State<FlutchatApp> {
           ),
           // Linux nie ogłasza obszarów na żywo sam (A11Y-01).
           child: RcLiveRegionAnnouncer(
-            child: DebugDirection(
-              child: SystemLinks(
-                hub: _links,
-                router: _router,
-                sessionStore: deps.sessionStore,
-                child: AccountServices(
+            child: _locked(
+              DebugDirection(
+                child: SystemLinks(
+                  hub: _links,
                   router: _router,
-                  settingsStore: deps.settingsStore,
-                  notifications: notifications,
-                  autoAway: deps.autoAway,
-                  popups: _popups.open,
-                  onOpenTarget: (target) => _switcher.open(
-                    target.accountKey,
-                    notificationLocation(target),
-                  ),
-                  child: MediaAutoDownloadScope(
-                    child: _certificates(child ?? const SizedBox.shrink()),
+                  sessionStore: deps.sessionStore,
+                  child: AccountServices(
+                    router: _router,
+                    settingsStore: deps.settingsStore,
+                    notifications: notifications,
+                    autoAway: deps.autoAway,
+                    popups: _popups.open,
+                    // Kliknięte powiadomienie czeka na odblokowanie.
+                    onOpenTarget: (target) => _whenUnlocked(
+                      () => _switcher.open(
+                        target.accountKey,
+                        notificationLocation(target),
+                      ),
+                    ),
+                    child: MediaAutoDownloadScope(
+                      child: _certificates(child ?? const SizedBox.shrink()),
+                    ),
                   ),
                 ),
               ),

@@ -3602,6 +3602,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'The sign-in window returned an account that doesn\'t sign in with the selected service. Sign-in was stopped and that account\'s session was closed.';
 
   @override
+  String get externalLoginCasUnavailable =>
+      'This server also offers CAS sign-in, but the app can\'t complete it: the server hands the CAS session only to its own web page. Sign in with a password or another method.';
+
+  @override
   String signedInAs(String name, String username, String host) {
     return 'Signed in as $name (@$username) on $host';
   }
@@ -5532,4 +5536,258 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get themePreviewMention => 'mention';
+
+  @override
+  String get appLockTitle => 'App locked';
+
+  @override
+  String get appLockEnterPin => 'Enter your PIN to unlock.';
+
+  @override
+  String get appLockPin => 'PIN';
+
+  @override
+  String get appLockUnlock => 'Unlock';
+
+  @override
+  String appLockPinLength(int length) {
+    return 'The PIN has $length digits.';
+  }
+
+  @override
+  String get appLockPinMismatch => 'The PINs do not match.';
+
+  @override
+  String get appLockCurrentPin => 'Current PIN';
+
+  @override
+  String appLockNewPin(int length) {
+    return 'New PIN ($length digits)';
+  }
+
+  @override
+  String get appLockRepeatPin => 'Repeat the PIN';
+
+  @override
+  String appLockPinHint(int length) {
+    return 'The PIN has $length digits. Remember it: it cannot be recovered, and without it all accounts must be signed out.';
+  }
+
+  @override
+  String get appLockSetPin => 'Set PIN';
+
+  @override
+  String get appLockSaveFailed =>
+      'Could not save the PIN in the password store.';
+
+  @override
+  String get appLockBadPin => 'Wrong PIN.';
+
+  @override
+  String appLockWrongPin(int left) {
+    String _temp0 = intl.Intl.pluralLogic(
+      left,
+      locale: localeName,
+      other: 'Wrong PIN. $left more attempts before a pause.',
+      one: 'Wrong PIN. One more attempt before a pause.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String appLockWaitSeconds(int seconds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      seconds,
+      locale: localeName,
+      other: 'Too many wrong attempts. Try again in $seconds seconds.',
+      one: 'Too many wrong attempts. Try again in a second.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String appLockWaitMinutes(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: 'Too many wrong attempts. Try again in $minutes minutes.',
+      one: 'Too many wrong attempts. Try again in a minute.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get appLockCorrupted =>
+      'The lock record on this device is damaged, so the PIN cannot be checked.';
+
+  @override
+  String get appLockForgot => 'I forgot my PIN';
+
+  @override
+  String get appLockForgotTitle => 'Forgot your PIN?';
+
+  @override
+  String appLockForgotBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'The PIN cannot be recovered. You can sign out all $count accounts on this device and set a new PIN after signing in again.',
+      one: 'The PIN cannot be recovered. You can sign out the account on this device and set a new PIN after signing in again.',
+      zero: 'The PIN cannot be recovered. You can remove the PIN and the app data from this device.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get appLockForgotHistory =>
+      'The local message history will be removed from this device, including messages the server no longer has (the kept archive), and file copies. This cannot be undone.';
+
+  @override
+  String get appLockForgotE2ee =>
+      'The end-to-end encryption password of one of the accounts has not been saved. Without it you will not be able to read encrypted messages after signing in again.';
+
+  @override
+  String get appLockForgotServer => 'Messages on the server stay.';
+
+  @override
+  String appLockForgotConfirm(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Sign out all accounts',
+      one: 'Sign out the account',
+      zero: 'Remove PIN',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get appLockLoggingOut => 'Signing out…';
+
+  @override
+  String get appLockRequiredTitle => 'The server requires an app lock';
+
+  @override
+  String get appLockRequiredBody =>
+      'The server administrator requires the app to be protected with a PIN. Set a PIN to continue.';
+
+  @override
+  String get appLockSection => 'App lock';
+
+  @override
+  String get appLockToggle => 'Lock with a PIN';
+
+  @override
+  String get appLockProtects =>
+      'The PIN protects against someone who picks up this device while it is unlocked: it covers the app after start and after the chosen time, hides notification content and the app switcher preview. It does not encrypt data: message history and files are stored on the device unencrypted, so anyone with access to the files or a backup can read them without the PIN.';
+
+  @override
+  String get appLockUnavailable =>
+      'The lock needs the system password store, which is not available here.';
+
+  @override
+  String get appLockForcedNote =>
+      'Required by the server; it cannot be turned off.';
+
+  @override
+  String get appLockEnableTitle => 'Set a PIN';
+
+  @override
+  String get appLockChangePin => 'Change PIN';
+
+  @override
+  String get appLockLockNow => 'Lock now';
+
+  @override
+  String appLockShortcutHint(String shortcut) {
+    return 'Lock shortcut: $shortcut';
+  }
+
+  @override
+  String get appLockDisableTitle => 'Turn off the lock?';
+
+  @override
+  String get appLockDisable => 'Turn off';
+
+  @override
+  String get appLockTimeout => 'Lock';
+
+  @override
+  String get appLockTimeoutNow => 'Immediately after leaving the app';
+
+  @override
+  String appLockTimeoutMinutes(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: 'After $minutes minutes in the background or idle',
+      one: 'After a minute in the background or idle',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String appLockTimeoutHours(int hours) {
+    String _temp0 = intl.Intl.pluralLogic(
+      hours,
+      locale: localeName,
+      other: 'After $hours hours in the background or idle',
+      one: 'After an hour in the background or idle',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String appLockTimeoutSeconds(int seconds) {
+    return 'After $seconds s in the background or idle';
+  }
+
+  @override
+  String appLockTimeoutByServer(String label) {
+    return '$label (required by the server)';
+  }
+
+  @override
+  String get aboutTitle => 'About';
+
+  @override
+  String get aboutVersion => 'Version';
+
+  @override
+  String get aboutServer => 'Server';
+
+  @override
+  String get aboutServerNone => 'None';
+
+  @override
+  String aboutServerVersion(String url, String version) {
+    return '$url, Rocket.Chat $version';
+  }
+
+  @override
+  String get aboutUnofficial =>
+      'An unofficial Rocket.Chat client. This project is not affiliated with Rocket.Chat Technologies Corp.; the name Rocket.Chat only identifies the server the program works with.';
+
+  @override
+  String get aboutPackages => 'Package licenses';
+
+  @override
+  String get aboutResources => 'Resources bundled with the program';
+
+  @override
+  String get aboutResourcesHint =>
+      'Fonts, icons and data outside packages, with their licenses.';
+
+  @override
+  String get aboutShowLicense => 'License';
+
+  @override
+  String aboutShowLicenseOf(String name) {
+    return 'License: $name';
+  }
+
+  @override
+  String get aboutProjectLicense =>
+      'The project\'s own resources (project license not chosen yet)';
 }

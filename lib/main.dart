@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:flutchat/l10n/generated/app_localizations.g.dart';
 import 'package:flutchat/src/app/app.dart';
 import 'package:flutchat/src/app/licenses.dart';
+import 'package:flutchat/src/app_lock/app_lock_controller.dart';
+import 'package:flutchat/src/app_lock/app_lock_store.dart';
+import 'package:flutchat/src/app_lock/held_links.dart';
 import 'package:flutchat/src/desktop/desktop_integration.dart';
 import 'package:flutchat/src/desktop/tray_icon_painter.dart';
 import 'package:flutchat/src/desktop/window_placement.dart';
@@ -37,8 +40,14 @@ Future<void> main() async {
   unawaited(sweepDecryptedMedia());
   // Katalogi nagrań głosowych po awarii; trwające nagrania innej kopii są zablokowane.
   unawaited(sweepVoiceTemp());
-  // Linki systemowe jak najwcześniej, żeby nie zgubić linku z zimnego startu.
-  final links = LinkHub(source: kIsWeb ? null : AppLinksSource());
+  // Blokada kodem PIN (PRF-08): do wczytania zapisu treść jest zakryta.
+  final appLock = AppLockController(store: SecureAppLockStore());
+  unawaited(appLock.load());
+  // Linki systemowe jak najwcześniej, żeby nie zgubić linku z zimnego startu; czekają
+  // na odblokowanie.
+  final links = LinkHub(
+    source: kIsWeb ? null : HeldLinkSource(AppLinksSource(), appLock),
+  );
   // Ustawienia przed pierwszą klatką, żeby nie mignął zły motyw ani język.
   final prefs = await SharedPreferences.getInstance();
   final settingsStore = SettingsStore(prefs);
@@ -62,6 +71,7 @@ Future<void> main() async {
     prefs: prefs,
     texts: notificationTexts(l10n),
   );
+  notifications.contentHidden = () => appLock.hidesContent;
   unawaited(notifications.hub.initialize());
   bindBadge(notifications.badges, createBadgePresenter(title: l10n.appTitle));
   runApp(
@@ -73,6 +83,7 @@ Future<void> main() async {
         settingsStore: settingsStore,
         notifications: notifications,
         certificateTrust: certificateTrust,
+        appLock: appLock,
         accountFactory: (session, {required onTokenRejected}) => openAccount(
           session,
           serverApi: serverApi,

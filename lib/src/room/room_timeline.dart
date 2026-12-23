@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutchat/src/app/failures.dart';
 import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/app_lock/app_lock_gate.dart';
 import 'package:flutchat/src/commands/commands_cubit.dart';
 import 'package:flutchat/src/message_lists/jump_cubit.dart';
 import 'package:flutchat/src/room/composer_cubit.dart';
@@ -520,6 +521,11 @@ class _RoomTimelineState extends State<RoomTimeline> {
   void _announce() {
     _announceTimer = null;
     if (!mounted || _toAnnounce.isEmpty) return;
+    // Pod blokadą aplikacji (PRF-08) czytnik nie może przeczytać treści wiadomości.
+    if (AppLockScope.hidesContent(context)) {
+      _toAnnounce.clear();
+      return;
+    }
     final l10n = context.l10n;
     final scope = RoomScope.read(context);
     final text = _toAnnounce.length == 1

@@ -60,6 +60,16 @@ class AppNotifications {
   /// Zmiana statusu z menu zasobnika; ustawia ją bieżące konto.
   void Function(UserPresence presence)? onStatusSelected;
 
+  /// Czy blokada aplikacji (PRF-08) ukrywa teraz treść; ustawia ją `main`.
+  bool Function()? contentHidden;
+
+  /// Opcje dla powiadomień kont: [LocalNotificationSettings.options], ale z ukrytą treścią,
+  /// gdy aplikacja jest zablokowana albo zablokuje się po powrocie ([contentHidden]).
+  late final ValueListenable<NotificationOptions> options = _LockAwareOptions(
+    settings.options,
+    () => contentHidden?.call() ?? false,
+  );
+
   AppLocalizations? _l10n;
 
   /// Napisy w języku [l10n]. Woła ją każda budowa aplikacji, więc zmiana (i przerysowanie
@@ -102,3 +112,25 @@ NotificationTexts notificationTexts(AppLocalizations l10n) => NotificationTexts(
       ? l10n.notificationInviteHidden
       : l10n.notificationInvite(inviter),
 );
+
+/// [NotificationOptions] z wymuszonym `hideContent`, sprawdzanym przy każdym odczycie.
+class _LockAwareOptions implements ValueListenable<NotificationOptions> {
+  _LockAwareOptions(this._base, this._hidden);
+
+  final ValueListenable<NotificationOptions> _base;
+  final bool Function() _hidden;
+
+  @override
+  NotificationOptions get value {
+    final base = _base.value;
+    return !base.hideContent && _hidden()
+        ? base.copyWith(hideContent: true)
+        : base;
+  }
+
+  @override
+  void addListener(VoidCallback listener) => _base.addListener(listener);
+
+  @override
+  void removeListener(VoidCallback listener) => _base.removeListener(listener);
+}

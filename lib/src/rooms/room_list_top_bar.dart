@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/app/server_switcher.dart';
+import 'package:flutchat/src/app_lock/app_lock_gate.dart';
 import 'package:flutchat/src/e2ee/e2ee_cubit.dart';
 import 'package:flutchat/src/e2ee/screens/e2ee_dialogs.dart';
 import 'package:flutchat/src/e2ee/screens/logout_risks.dart';
@@ -551,6 +552,8 @@ class _AccountButton extends StatelessWidget {
     );
     final presets = presetPresences(settings);
     final apps = userApps?.call() ?? const <RcMenuItem<Object>>[];
+    // Ręczna blokada (PRF-08), gdy kod jest ustawiony.
+    final lock = AppLockScope.maybeOf(context);
     final choice = await showRcMenu<Object>(
       context: context,
       semanticLabel: l10n.roomsAccount(me.name ?? me.username),
@@ -638,6 +641,12 @@ class _AccountButton extends StatelessWidget {
                 label: l10n.accountsAdd,
                 icon: RcIcons.plus,
               ),
+            if (lock != null && lock.enabled)
+              RcMenuItem(
+                value: _AccountAction.lock,
+                label: l10n.appLockLockNow,
+                icon: RcIcons.lock,
+              ),
             RcMenuItem(
               value: _AccountAction.logout,
               label: l10n.logout,
@@ -660,6 +669,8 @@ class _AccountButton extends StatelessWidget {
         onShortcuts?.call();
       case _AccountAction.addAccount:
         onAddAccount?.call();
+      case _AccountAction.lock:
+        lock?.lockNow();
       case _AccountAction.customStatus:
         if (status != null) {
           await showStatusDialog(dialogContext, status, presences: presets);
@@ -796,6 +807,7 @@ enum _AccountAction {
   preferences,
   deviceHistory,
   addAccount,
+  lock,
   logout,
 }
 

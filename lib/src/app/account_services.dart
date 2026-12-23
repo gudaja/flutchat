@@ -540,7 +540,7 @@ class _AccountRuntime {
           await account.data.messages.send(rid, text, threadId: threadId);
         },
         lookupMessage: account.api.message,
-        options: n.settings.options,
+        options: n.options,
         activity: n.activity,
         sound: createSoundPlayer(account.session.baseUrl),
         drawAttention: n.drawAttention,
