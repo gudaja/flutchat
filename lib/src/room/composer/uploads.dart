@@ -4,6 +4,7 @@ import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/media/media_source.dart';
 import 'package:flutchat/src/media/upload_manager.dart';
 import 'package:flutchat/src/media/uploads_cubit.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -314,6 +315,38 @@ class _UploadDialogState extends State<UploadDialog> {
         (source: item.source, description: item.description.text.trim()),
   ]);
 
+  /// Enter w opisie wysyła jak w polu wiadomości, Shift+Enter (i Enter z innym
+  /// modyfikatorem) dodaje linię. Na dotyku Enter zostaje nową linią.
+  KeyEventResult _onDescriptionKey(
+    KeyEvent event,
+    TextEditingController description,
+    bool canSend,
+  ) {
+    final enter =
+        event.logicalKey == LogicalKeyboardKey.enter ||
+        event.logicalKey == LogicalKeyboardKey.numpadEnter;
+    final value = description.value;
+    if (event is KeyUpEvent ||
+        !enter ||
+        RcMetrics.of(context).isTouch ||
+        (value.composing.isValid && !value.composing.isCollapsed)) {
+      return KeyEventResult.ignored;
+    }
+    final keys = HardwareKeyboard.instance;
+    if (keys.isShiftPressed ||
+        keys.isControlPressed ||
+        keys.isAltPressed ||
+        keys.isMetaPressed) {
+      final selection = value.selection.isValid
+          ? value.selection
+          : TextSelection.collapsed(offset: value.text.length);
+      description.value = value.replaced(selection, '\n');
+    } else if (canSend) {
+      _send();
+    }
+    return KeyEventResult.handled;
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -406,13 +439,19 @@ class _UploadDialogState extends State<UploadDialog> {
                   ],
                 ),
                 if (item.rejection == null)
-                  RcTextField(
-                    controller: item.description,
-                    label: l10n.uploadDescription,
-                    placeholder: l10n.uploadDescriptionHint,
-                    maxLines: 3,
-                    minLines: 1,
-                    textCapitalization: TextCapitalization.sentences,
+                  Focus(
+                    canRequestFocus: false,
+                    skipTraversal: true,
+                    onKeyEvent: (_, event) =>
+                        _onDescriptionKey(event, item.description, canSend),
+                    child: RcTextField(
+                      controller: item.description,
+                      label: l10n.uploadDescription,
+                      placeholder: l10n.uploadDescriptionHint,
+                      maxLines: 3,
+                      minLines: 1,
+                      textCapitalization: TextCapitalization.sentences,
+                    ),
                   ),
               ],
             ),
