@@ -54,4 +54,19 @@ void main() {
       }
     }
   });
+
+  test('języki aplikacji w ustawieniach Androida 13+ to języki interfejsu', () {
+    final config = attribute('localeConfig');
+    expect(config, isNotNull);
+    final declared = RegExp(r'<locale android:name="([^"]+)"')
+        .allMatches(resource(config!))
+        .map((m) => m.group(1))
+        .toSet();
+    final translated = Directory('lib/l10n')
+        .listSync()
+        .map((f) => RegExp(r'app_(\w+)\.arb$').firstMatch(f.path)?.group(1))
+        .whereType<String>()
+        .toSet();
+    expect(declared, translated);
+  });
 }
