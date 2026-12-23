@@ -1,0 +1,160 @@
+#!/usr/bin/env python3
+"""Jednorazowe konta i pokoje na serwerach testowych do prób na żywo (f18).
+
+  rc_fixture.py setup  STAN URL=ENV [URL=ENV ...]   konta app1, app2, nadawca i pokój na każdym serwerze
+  rc_fixture.py burst  STAN [n] [odstęp_s] [0,1]    seria wzmianek do kont (wszystkich serwerów) naraz
+  rc_fixture.py creds  STAN INDEKS                  login i hasło konta aplikacji (dla potoku do aplikacji)
+  rc_fixture.py cleanup STAN                        usuwa utworzone konta i pokoje
+
+Plik ENV to `.env` serwera (czytany, nie wypisywany). STAN ma prawa 600 i zawiera hasła
+jednorazowych kont: trzymaj go poza repozytorium. Hasła administratora nie trafiają do STANU.
+"""
+import hashlib
+import json
+import os
+import secrets
+import sys
+import threading
+import time
+import urllib.request
+
+
+def read_env(path):
+    env = {}
+    with open(path) as f:
+        for line in f:
+            line = line.strip()
+            if not line or line.startswith('#') or '=' not in line:
+                continue
+            k, v = line.split('=', 1)
+            env[k.strip()] = v.strip().strip('"').strip("'")
+    return env
+
+
+def call(base, method, path, body=None, auth=None, admin_password=None):
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(base + '/api/v1/' + path, data=data, method=method)
+    req.add_header('Content-Type', 'application/json')
+    if auth:
+        req.add_header('X-User-Id', auth['userId'])
+        req.add_header('X-Auth-Token', auth['authToken'])
+    if admin_password:
+        req.add_header('x-2fa-code', hashlib.sha256(admin_password.encode()).hexdigest())
+        req.add_header('x-2fa-method', 'password')
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return json.loads(r.read() or b'{}')
+    except urllib.error.HTTPError as e:
+        raise SystemExit(f'{method} {path}: HTTP {e.code} {e.read()[:300]!r}')
+
+
+def login(base, user, password):
+    r = call(base, 'POST', 'login', {'user': user, 'password': password})
+    return {'userId': r['data']['userId'], 'authToken': r['data']['authToken']}
+
+
+def save(path, state):
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, 'w') as f:
+        json.dump(state, f)
+
+
+def load(path):
+    with open(path) as f:
+        return json.load(f)
+
+
+def setup(path, pairs):
+    state = {'servers': []}
+    tag = secrets.token_hex(3)
+    for pair in pairs:
+        url, env_path = pair.split('=', 1)
+        env = read_env(env_path)
+        apw = env['RC_ADMIN_PASSWORD']
+        admin = login(url, env['RC_ADMIN_USER'], apw)
+        server = {'url': url, 'env': env_path, 'users': [], 'rooms': []}
+        state['servers'].append(server)
+        save(path, state)
+        for role in ('app1', 'app2', 'nad'):
+            name = f'f18{role}{tag}'
+            pw = secrets.token_urlsafe(18)
+            r = call(url, 'POST', 'users.create', {
+                'username': name, 'name': f'F18 {role}', 'email': f'{name}@example.invalid',
+                'password': pw, 'verified': True, 'joinDefaultChannels': False,
+                'requirePasswordChange': False, 'sendWelcomeEmail': False,
+            }, auth=admin, admin_password=apw)
+            server['users'].append({'role': role, 'username': name, 'password': pw,
+                                    'id': r['user']['_id']})
+            save(path, state)
+        sender = next(u for u in server['users'] if u['role'] == 'nad')
+        auth = login(url, sender['username'], sender['password'])
+        members = [u['username'] for u in server['users'] if u['role'] != 'nad']
+        r = call(url, 'POST', 'groups.create', {'name': f'f18-{tag}', 'members': members}, auth=auth)
+        server['rooms'].append({'id': r['group']['_id'], 'name': r['group']['name']})
+        save(path, state)
+    print('ok', tag)
+
+
+def burst(path, n=10, gap=0.2, only=None):
+    state = load(path)
+    servers = state['servers']
+    if only:
+        servers = [servers[int(i)] for i in only.split(',')]
+
+    def one(server):
+        sender = next(u for u in server['users'] if u['role'] == 'nad')
+        auth = login(server['url'], sender['username'], sender['password'])
+        targets = ' '.join('@' + u['username'] for u in server['users'] if u['role'] != 'nad')
+        for i in range(n):
+            call(server['url'], 'POST', 'chat.postMessage',
+                 {'roomId': server['rooms'][0]['id'], 'text': f'{targets} wzmianka {i} {time.time():.3f}'},
+                 auth=auth)
+            time.sleep(gap)
+
+    threads = [threading.Thread(target=one, args=(s,)) for s in servers]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+
+
+def creds(path, index, role='app1'):
+    server = load(path)['servers'][int(index)]
+    user = next(u for u in server['users'] if u['role'] == role)
+    sys.stdout.write(f"{server['url']}\n{user['username']}\n{user['password']}\n")
+
+
+def cleanup(path):
+    state = load(path)
+    for server in state['servers']:
+        env = read_env(server['env'])
+        apw = env['RC_ADMIN_PASSWORD']
+        admin = login(server['url'], env['RC_ADMIN_USER'], apw)
+        for room in server['rooms']:
+            try:
+                call(server['url'], 'POST', 'rooms.delete', {'roomId': room['id']}, auth=admin,
+                     admin_password=apw)
+            except SystemExit as e:
+                print('pokój:', e)
+        for user in server['users']:
+            try:
+                call(server['url'], 'POST', 'users.delete', {'userId': user['id'], 'confirmRelinquish': True},
+                     auth=admin, admin_password=apw)
+            except SystemExit as e:
+                print('konto:', e)
+    print('usunięte')
+
+
+if __name__ == '__main__':
+    cmd, path, *rest = sys.argv[1:]
+    if cmd == 'setup':
+        setup(path, rest)
+    elif cmd == 'burst':
+        burst(path, int(rest[0]) if rest else 10, float(rest[1]) if len(rest) > 1 else 0.2,
+              rest[2] if len(rest) > 2 else None)
+    elif cmd == 'creds':
+        creds(path, *rest)
+    elif cmd == 'cleanup':
+        cleanup(path)
+    else:
+        raise SystemExit(__doc__)
