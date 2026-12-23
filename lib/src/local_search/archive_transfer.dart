@@ -112,11 +112,10 @@ final class ArchiveTransfer {
     var messages = 0;
     var rooms = 0;
     var copies = 0;
-    // Wiadomości z pliku spoza pokoi szyfrowanych: tylko ich kopie plików trafiają do pliku.
-    final plain = <String>{};
+    final encrypted = <String>{};
     await for (final batch in archive.exportBatches()) {
       for (final m in batch.messages) {
-        if (m['e2e'] == null) plain.add(m['id']! as String);
+        if (m['e2e'] != null) encrypted.add(m['id']! as String);
       }
       messages += batch.messages.length;
       rooms += batch.rooms.length;
@@ -130,7 +129,11 @@ final class ArchiveTransfer {
       final entries = kept.entries.toList()
         ..sort((a, b) => b.ts.compareTo(a.ts));
       for (final file in entries) {
-        if (!plain.contains(file.messageId)) continue;
+        // Bez kopii wiadomości, których już nie ma (np. usuniętych ręcznie).
+        if (encrypted.contains(file.messageId) ||
+            (await archive.missingMessages({file.messageId})).isNotEmpty) {
+          continue;
+        }
         final response = kept.open(file.key);
         if (response == null) continue;
         yield _json(_Kind.fileStart, file.toJson());

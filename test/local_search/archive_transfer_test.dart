@@ -133,6 +133,7 @@ void main() {
       // Kopia została po wiadomości, której już nie ma w bazie.
       ..put(kept('/file-upload/c/usunieta.png', 'm9'), [5, 5])
       ..put(kept('/file-upload/d/m2.png', 'm2'), [6, 6]);
+    source.missing = {'m9'};
     final target = FakeArchive()..missing = {'m2'};
     final targetFiles = MemoryKeptFiles();
     final result = await transfer(
