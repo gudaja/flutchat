@@ -152,6 +152,17 @@ void main() {
       await create.submit();
       expect(create.state.nameStatus, RoomNameStatus.invalid);
 
+      // Nazwa zajęta przez zarchiwizowany pokój (getValidRoomName serwera).
+      create.setName('archiwalny');
+      await settle();
+      ops.errors['create'] = const RcApiException(
+        'x',
+        code: 'error-archived-duplicate-name',
+      );
+      await create.submit();
+      expect(create.state.nameStatus, RoomNameStatus.taken);
+      expect(create.state.failure, isNull);
+
       create.setName('trzeci');
       await settle();
       ops.errors['create'] = const RcNetworkException('x');

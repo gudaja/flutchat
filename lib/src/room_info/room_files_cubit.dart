@@ -140,7 +140,11 @@ class RoomFilesCubit extends Cubit<RoomFilesState> {
   }
 
   Future<void> loadMore() async {
-    if (!state.hasMore || state.loadingMore) return;
+    // W trakcie opóźnienia filtra lista jest jeszcze dla starego filtra, a strona byłaby
+    // już dla nowego.
+    if (!state.hasMore || state.loadingMore || (_debounce?.isActive ?? false)) {
+      return;
+    }
     final generation = _generation;
     final offset = state.files.length;
     emit(state.copyWith(loadingMore: true, failure: () => null));

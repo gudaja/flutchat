@@ -90,7 +90,8 @@ abstract interface class ThreadRepository {
 
   /// Otwiera pokój i uzupełnia wątek: pierwsze otwarcie pobiera najnowsze odpowiedzi, kolejne
   /// tylko zmiany od ostatniego uzupełnienia. Każde wejście w `RealtimeStatus.connected`
-  /// uzupełnia otwarte wątki ponownie. Parą jest [closeThread].
+  /// uzupełnia otwarte wątki ponownie. Parą jest [closeThread], ale tylko dla udanego
+  /// otwarcia: błąd oznacza, że wątek nie został otwarty (otwarcia są liczone).
   Future<void> openThread(String rid, String threadId);
 
   Future<void> closeThread(String rid, String threadId);

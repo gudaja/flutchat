@@ -137,6 +137,70 @@ void main() {
     },
   );
 
+  test(
+    'odpowiedź na własną zmianę nie cofa nowszej zmiany z innego urządzenia',
+    () async {
+      await h.connect();
+      await pumpEventQueue();
+      final response = Completer<void>();
+      h.server.responseGates['setPreferences'] = response.future;
+      final saving = prefs().updatePreferences({
+        'sidebarSortby': 'alphabetical',
+      });
+      await pumpEventQueue();
+      await pumpEventQueue();
+      // Serwer już zapisał (zdarzenie przyszło), a inne urządzenie od razu zmieniło.
+      h.realtime.emit(
+        const OwnUserChanged({
+          'settings.preferences.sidebarSortby': 'activity',
+        }),
+      );
+      response.complete();
+      await saving;
+      expect(prefs().preferences.sortBy, RoomSortBy.activity);
+
+      final status = Completer<void>();
+      h.server.responseGates['setStatus'] = status.future;
+      final setting = prefs().setStatus(UserPresence.busy);
+      await pumpEventQueue();
+      await pumpEventQueue();
+      h.realtime.emit(const OwnUserChanged({'status': 'away'}));
+      status.complete();
+      await setting;
+      expect(prefs().status.presence, UserPresence.away);
+    },
+  );
+
+  test('spóźnione /me po połączeniu nie cofa zmian, które przyszły w trakcie', () async {
+    await h.connect();
+    await pumpEventQueue();
+    final gate = Completer<void>();
+    h.server.meGate = gate.future;
+    h.realtime
+      ..disconnect()
+      ..connect();
+    await pumpEventQueue();
+    expect(h.server.meCalls, 2);
+    // /me już odczytane na serwerze; potem zmiany z innego urządzenia i własna.
+    h.realtime
+      ..emit(
+        const OwnUserChanged({
+          'settings.preferences.sidebarSortby': 'alphabetical',
+        }),
+      )
+      ..emit(const OwnUserChanged({'status': 'busy', 'statusText': 'Tu'}));
+    await prefs().updatePreferences({'sendOnEnter': 'alternative'});
+    gate.complete();
+    await h.idle();
+    await pumpEventQueue();
+    expect(prefs().preferences.sortBy, RoomSortBy.alphabetical);
+    expect(prefs().preferences.sendOnEnter, SendOnEnter.alternative);
+    expect(
+      prefs().status,
+      const OwnStatus(presence: UserPresence.busy, text: 'Tu'),
+    );
+  });
+
   test('status: od razu, po błędzie wraca; opis zostaje bez text', () async {
     await h.connect();
     await pumpEventQueue();

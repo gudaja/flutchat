@@ -657,11 +657,23 @@ class LocalStore {
   /// Za duża luka: zapomina wiadomości z serwera i stan synchronizacji pokoju, także okna
   /// wątków. Wiadomości niewysłane zostają. Znaczniki usunięcia też, bo chronią przed
   /// spóźnionymi zdarzeniami.
-  Future<void> resetRoomMessages(String rid) => _write((touched) async {
-    await (db.delete(db.messages)..where(
-          (m) =>
-              m.rid.equals(rid) & m.delivery.equals(DeliveryStatus.sent.index),
-        ))
+  Future<void> resetRoomMessages(
+    String rid, {
+    List<({Bound low, Bound high})> keep = const [],
+  }) => _write((touched) async {
+    await (db.delete(db.messages)..where((m) {
+          var condition =
+              m.rid.equals(rid) & m.delivery.equals(DeliveryStatus.sent.index);
+          for (final range in keep) {
+            condition =
+                condition &
+                (_onTimeline(m) &
+                        _notBefore(m, range.low) &
+                        _notAfter(m, range.high))
+                    .not();
+          }
+          return condition;
+        }))
         .go();
     await (db.delete(db.roomSyncStates)..where((s) => s.rid.equals(rid))).go();
     await _deleteRoomMarks(rid);
@@ -910,6 +922,16 @@ class LocalStore {
       patched = true;
     });
     return patched;
+  }
+
+  /// Czeka, aż obserwowane zapytania (np. [watchRoomEntries]) odczytają i wyemitują
+  /// dotychczasowe zapisy: drift odświeża je asynchronicznie po zatwierdzeniu transakcji.
+  Future<void> settle() async {
+    // Powiadomienie o zmianie tabel dociera w mikrozadaniu i dopiero wtedy kolejkuje odczyt.
+    await Future<void>.delayed(Duration.zero);
+    // Zapytania idą po kolei, więc to kończy się po odczytach obserwowanych zapytań.
+    await db.customSelect('SELECT 1').get();
+    await Future<void>.delayed(Duration.zero);
   }
 
   /// Subskrypcja pokoju z czasem zapisanej wersji (ms) albo null, gdy jej nie ma.

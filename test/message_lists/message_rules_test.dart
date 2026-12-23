@@ -82,6 +82,39 @@ void main() {
         isFalse,
       );
     });
+
+    test('odpięcie także w archiwum i tylko do odczytu (serwer pozwala)', () {
+      final pinned = foreign.copyWith(pinned: true);
+      expect(
+        rules(entry: roomEntry(roles: ['owner'], archived: true))
+            .canPin(pinned),
+        isTrue,
+      );
+      expect(
+        rules(
+          entry: roomEntry(roles: ['owner'], readOnly: true),
+          permissions: const Permissions({
+            MessagePermissionIds.pinMessage: {'owner'},
+          }),
+        ).canPin(pinned),
+        isTrue,
+      );
+    });
+
+    test('omnichannel i pokój bez subskrypcji: nie', () {
+      expect(
+        rules(
+          entry: roomEntry(roles: ['owner'], type: RoomType.omnichannel),
+        ).canPin(foreign),
+        isFalse,
+      );
+      const admin = Me(id: meId, username: 'anna', roles: ['admin']);
+      expect(
+        const RoomRules(me: admin, permissions: defaults).canPin(foreign),
+        isFalse,
+      );
+      expect(rules(entry: roomEntry(roles: ['owner'])).canPin(foreign), isTrue);
+    });
   });
 
   test('gwiazdka: każdy członek, chyba że wyłączone', () {
@@ -99,6 +132,24 @@ void main() {
     expect(rules().canMarkUnread(own), isFalse);
     expect(rules().canReport(foreign), isTrue);
     expect(rules().canReport(own), isFalse);
+  });
+
+  test(
+    'nieprzeczytane i zgłoszenie: nie w omnichannel ani bez subskrypcji',
+    () {
+      final omni = rules(entry: roomEntry(type: RoomType.omnichannel));
+      expect(omni.canMarkUnread(foreign), isFalse);
+      expect(omni.canReport(foreign), isFalse);
+      const unknown = RoomRules(me: user, permissions: defaults);
+      expect(unknown.canMarkUnread(foreign), isFalse);
+      expect(unknown.canReport(foreign), isFalse);
+    },
+  );
+
+  test('nieprzeczytane od odpowiedzi w wątku: tylko pokazanej na kanale', () {
+    final reply = message('r', threadId: 'p');
+    expect(rules().canMarkUnread(reply), isFalse);
+    expect(rules().canMarkUnread(reply.copyWith(showInChannel: true)), isTrue);
   });
 
   test('odpowiedź w wątku: Threads_enabled i można pisać', () {
@@ -136,6 +187,19 @@ void main() {
         room: base.room!.copyWith(parentRoomId: 'rodzic'),
       );
       expect(rules(entry: discussion).canStartDiscussion, isFalse);
+      expect(
+        const RoomRules(me: user, permissions: defaults).canStartDiscussion,
+        isFalse,
+        reason: 'pokój niewczytany: nie wiadomo, czy to nie dyskusja',
+      );
+      expect(
+        rules(entry: roomEntry(withRoom: false)).canStartDiscussion,
+        isFalse,
+      );
+      expect(
+        rules(entry: roomEntry(type: RoomType.omnichannel)).canStartDiscussion,
+        isFalse,
+      );
       expect(
         rules().canStartDiscussionFrom(message('t', threadId: 'p')),
         isFalse,

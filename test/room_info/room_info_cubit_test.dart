@@ -186,6 +186,32 @@ void main() {
     expect(info.state.actionFailure?.code, RoomErrorCodes.actionNotAllowed);
   });
 
+  test('częściowy błąd zapisu (serwer zapisał temat, nazwa zajęta): pokój z serwera', () async {
+    rooms.put(roomEntry('r1', roles: ['owner']));
+    ops.rooms['r1'] = const Room(
+      id: 'r1',
+      type: RoomType.channel,
+      name: 'stara',
+      topic: 'A',
+    );
+    final info = cubit();
+    await pumpEventQueue();
+    expect(info.state.room?.topic, 'A');
+    // Serwer zapisuje pola po kolei: temat przeszedł, nazwa nie.
+    ops.errors['saveSettings'] = const RcApiException(
+      'zajęta',
+      code: RoomErrorCodes.duplicateName,
+    );
+    ops.rooms['r1'] = ops.rooms['r1']!.copyWith(topic: 'B');
+    expect(
+      await info.save(const RoomSettingsChange(topic: 'B', name: 'zajeta')),
+      isFalse,
+    );
+    expect(info.state.actionFailure?.code, RoomErrorCodes.duplicateName);
+    expect(info.state.room?.topic, 'B');
+    expect(info.state.room?.name, 'stara');
+  });
+
   test('powiadomienia z subskrypcji i zapis', () async {
     rooms.put(
       const RoomEntry(

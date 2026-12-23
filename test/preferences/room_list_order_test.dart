@@ -314,6 +314,39 @@ void main() {
       ]);
     });
 
+    test(
+      'nieprzeczytane wątki: sekcja „Nieprzeczytane” (jak isUnreadRoom web)',
+      () {
+        final threads = roomEntry('w');
+        final entry = RoomEntry(
+          subscription: threads.subscription.copyWith(unreadThreads: ['t1']),
+          room: threads.room,
+        );
+        expect(entry.hasUnread, isTrue);
+        expect(
+          sectionOf(entry, const RoomListOrder(showUnread: true)),
+          RoomSectionKind.unread,
+        );
+        final hidden = RoomEntry(
+          subscription: entry.subscription.copyWith(hideUnreadStatus: true),
+          room: entry.room,
+        );
+        expect(
+          sectionOf(hidden, const RoomListOrder(showUnread: true)),
+          isNot(RoomSectionKind.unread),
+        );
+      },
+    );
+
+    test('zarchiwizowane poza listą (jak getRoomCategory web)', () {
+      final archived = RoomEntry(
+        subscription: _general.subscription.copyWith(archived: true),
+        room: _general.room,
+      );
+      final sections = groupRooms([archived, _bob], const RoomListOrder());
+      expect(sections.expand((s) => s.rooms).map((r) => r.rid), ['dm-bob']);
+    });
+
     test('pokój bez danych pokoju trafia według typu subskrypcji', () {
       final bare = roomEntry('x', type: RoomType.direct, withRoom: false);
       expect(

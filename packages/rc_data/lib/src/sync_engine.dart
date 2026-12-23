@@ -46,6 +46,9 @@ class SyncEngine {
   final _liveRooms = <String>{};
   final _openCounts = <String, int>{};
 
+  /// Otwarte okna skoku ([openWindow] do [closeWindow]): pobranie pokoju od nowa je odświeża.
+  final _windows = <WindowState>{};
+
   /// Progi stronicowania zmian po pobraniu pokoju od nowa (patrz [_pages]). Tylko w pamięci:
   /// po restarcie najwyżej jedno dodatkowe pobranie pokoju.
   final _floors = <String, ({int? updated, int? deleted})>{};
@@ -125,6 +128,7 @@ class SyncEngine {
 
   /// Zapomina otwarte pokoje i wątki (po usunięciu danych konta).
   void forgetRooms() {
+    _windows.clear();
     _openCounts.clear();
     _openThreads.clear();
     _floors.clear();
@@ -394,6 +398,7 @@ class SyncEngine {
             return;
           }
           await _syncRoomMessages(rid);
+          await _refreshStaleWindows(rid);
           if (epoch == _epoch && isConnected && _openCounts.containsKey(rid)) {
             _liveRooms.add(rid);
           }
@@ -464,7 +469,18 @@ class SyncEngine {
       // zdarzenia mogłyby przywrócić usunięte wiadomości: odgradza je [_fences].
       _raiseFence(rid, max(updatedStuck ?? 0, deletedStuck ?? 0));
       _raiseSeen(rid, await store.latestSentTs(rid));
-      await store.resetRoomMessages(rid);
+      // Wiadomości otwartych okien zostają do ich odświeżenia, żeby okno nie opustoszało.
+      final windows = [
+        for (final window in _windows)
+          if (window.rid == rid && !window.joined) window..stale = true,
+      ];
+      await store.resetRoomMessages(
+        rid,
+        keep: [
+          for (final window in windows)
+            if (window.low case final low?) (low: low, high: window.high!),
+        ],
+      );
       final newest = await _loadLatest(rid);
       if (newest != null) {
         _raiseFence(rid, newest);
@@ -835,33 +851,67 @@ class SyncEngine {
         window.joined = true;
         return;
       }
-      final known = await store.sentTimelineTimes(rid);
-      final page = await rest.history(
-        rid,
-        count: config.historyPageSize,
-        aroundId: window.targetId,
-      );
-      if (page.messages.isEmpty) {
-        throw RcApiException(
-          'Wiadomości ${window.targetId} nie ma w pokoju',
-          code: 'error-message-not-found',
-        );
-      }
-      await store.upsertMessages(page.messages, fromHistory: true);
-      window
-        ..low = _oldest(page.messages)
-        ..high = _newest(page.messages)
-        ..older = page.older
-        ..newer = page.newer
-        ..hasOlder = page.older != null
-        ..hasNewer = page.newer != null;
-      await store.forgetSent(
-        rid,
-        _missing(known, page.messages, above: window.low, below: window.high),
-      );
-      await _joinWindow(window);
+      await _fillWindow(window);
+      _windows.add(window);
     }),
   );
+
+  /// Zamknięte okno nie jest już odświeżane.
+  void closeWindow(WindowState window) => _windows.remove(window);
+
+  /// Okna pokoju oznaczone po pobraniu pokoju od nowa: pobiera ich zakres jeszcze raz (zmiany
+  /// i usunięcia z luki). Wiadomość, wokół której otwarto okno, zniknęła: okno łączy się z
+  /// osią. Wołać pod blokadą pokoju.
+  Future<void> _refreshStaleWindows(String rid) async {
+    for (final window in _windows.toList()) {
+      if (window.rid != rid || !window.stale) continue;
+      if (window.joined) {
+        window.stale = false;
+        continue;
+      }
+      try {
+        await _fillWindow(window);
+      } on RcApiException catch (error) {
+        // `rooms.history` z `aroundId` usuniętej wiadomości: 404.
+        if (error.statusCode != 404 &&
+            error.code != 'error-message-not-found') {
+          rethrow;
+        }
+        window.joined = true;
+      }
+      window.stale = false;
+    }
+  }
+
+  /// Strona wokół wiadomości okna; zastępuje swój zakres. Wołać pod blokadą pokoju.
+  Future<void> _fillWindow(WindowState window) async {
+    final rid = window.rid;
+    final known = await store.sentTimelineTimes(rid);
+    final page = await rest.history(
+      rid,
+      count: config.historyPageSize,
+      aroundId: window.targetId,
+    );
+    if (page.messages.isEmpty) {
+      throw RcApiException(
+        'Wiadomości ${window.targetId} nie ma w pokoju',
+        code: 'error-message-not-found',
+      );
+    }
+    await store.upsertMessages(page.messages, fromHistory: true);
+    window
+      ..low = _oldest(page.messages)
+      ..high = _newest(page.messages)
+      ..older = page.older
+      ..newer = page.newer
+      ..hasOlder = page.older != null
+      ..hasNewer = page.newer != null;
+    await store.forgetSent(
+      rid,
+      _missing(known, page.messages, above: window.low, below: window.high),
+    );
+    await _joinWindow(window);
+  }
 
   /// Łączy okno z osią, gdy jego nowszy koniec do niej sięga: oś dostaje granicę i kursor
   /// starszego końca okna. Wołać pod blokadą pokoju.
@@ -1241,4 +1291,7 @@ class WindowState {
   bool hasOlder = false;
   bool hasNewer = false;
   bool joined = false;
+
+  /// Pokój pobrano od nowa: zakres okna trzeba pobrać jeszcze raz.
+  bool stale = false;
 }

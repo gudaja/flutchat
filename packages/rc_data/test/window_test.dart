@@ -15,12 +15,14 @@ void main() {
     await h.dispose();
   });
 
-  /// Pokój z [count] wiadomościami `w0`…, strona historii 5.
+  /// Pokój z [count] wiadomościami `w0`…, strona historii 5, strona zmian 3 z limitem 4.
   Future<List<Message>> room({int count = 30}) async {
     h = Harness(
       config: const SyncConfig(
         historyPageSize: 5,
         threadPageSize: 4,
+        syncPageSize: 3,
+        maxSyncPages: 4,
         retryDelay: Duration(milliseconds: 5),
         roomWatchWait: Duration(milliseconds: 5),
       ),
@@ -147,6 +149,73 @@ void main() {
       expect(await h.timelineTexts('r1'), [
         for (var i = 29; i >= 0; i--) 'w$i',
       ]);
+      await window.close();
+    });
+
+    test(
+      'pokój pobrany od nowa (zbyt duża luka): okno pobiera się od nowa',
+      () async {
+        final posted = await room();
+        final window = await h.operations.openWindow('r1', posted[8].id);
+        final recorder = Recorder(window.watch());
+        await h.idle();
+        expect(texts(recorder.values.last.messages), [
+          'w10',
+          'w9',
+          'w8',
+          'w7',
+          'w6',
+        ]);
+
+        h.realtime.disconnect();
+        h.server.edit(posted[9].id, 'w9 po edycji');
+        for (var i = 0; i < 20; i++) {
+          h.server.post('r1', 'nowa $i');
+        }
+        h.realtime.connect();
+        await h.idle();
+        expect(
+          h.server.count('history'),
+          greaterThan(2),
+          reason: 'pokój od nowa',
+        );
+        final snapshot = recorder.values.last;
+        expect(snapshot.joined, isFalse);
+        expect(texts(snapshot.messages), [
+          'w10',
+          'w9 po edycji',
+          'w8',
+          'w7',
+          'w6',
+        ]);
+        expect(snapshot.hasOlder, isTrue);
+        expect(snapshot.hasNewer, isTrue);
+        expect(
+          recorder.values.where((s) => s.messages.isEmpty),
+          isEmpty,
+          reason: 'okno nie opustoszało na czas pobierania',
+        );
+        expect(await window.loadOlder(), isTrue);
+        expect(texts((await window.watch().first).messages).last, 'w2');
+        await recorder.cancel();
+        await window.close();
+      },
+    );
+
+    test('pokój od nowa, a wiadomość okna usunięta w luce: okno łączy się z osią', () async {
+      final posted = await room();
+      final window = await h.operations.openWindow('r1', posted[8].id);
+      h.realtime.disconnect();
+      // Usunięcie bez śladu w koszu (jak `_hidden`), więc zmiany go nie pokażą.
+      h.server.messages.remove(posted[8].id);
+      for (var i = 0; i < 20; i++) {
+        h.server.post('r1', 'nowa $i');
+      }
+      h.realtime.connect();
+      await h.idle();
+      final snapshot = await window.watch().first;
+      expect(snapshot.joined, isTrue);
+      expect(snapshot.messages, isEmpty);
       await window.close();
     });
 

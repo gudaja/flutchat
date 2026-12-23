@@ -201,7 +201,9 @@ class ThreadCubit extends Cubit<ThreadState> implements ComposerTarget {
   final LocalTime _toLocal;
   final _subscriptions = <StreamSubscription<Object?>>[];
   final _failures = StreamController<RoomActionFailure>.broadcast();
-  late final Future<void> _opening;
+
+  /// Czy wątek otworzył się w repozytorium (wtedy [close] go zamyka).
+  late final Future<bool> _opening;
   bool _closing = false;
 
   ThreadSnapshot? _snapshot;
@@ -237,11 +239,13 @@ class ThreadCubit extends Cubit<ThreadState> implements ComposerTarget {
   Stream<WriteBlock?> get writeBlockChanges =>
       stream.map((state) => state.writeBlock);
 
-  Future<void> _open() async {
+  Future<bool> _open() async {
     try {
       await _threads.openThread(rid, threadId);
+      return true;
     } on RcException catch (error) {
       debugPrint('Otwarcie wątku: ${error.runtimeType}');
+      return false;
     }
   }
 
@@ -572,11 +576,14 @@ class ThreadCubit extends Cubit<ThreadState> implements ComposerTarget {
     for (final subscription in _subscriptions) {
       await subscription.cancel();
     }
-    await _opening;
-    try {
-      await _threads.closeThread(rid, threadId);
-    } on RcException catch (error) {
-      debugPrint('Zamknięcie wątku: ${error.runtimeType}');
+    // Bez pary dla nieudanego otwarcia: repozytorium liczy otwarcia, więc zamknięcie zdjęłoby
+    // otwarcie innego widoku tego wątku.
+    if (await _opening) {
+      try {
+        await _threads.closeThread(rid, threadId);
+      } on RcException catch (error) {
+        debugPrint('Zamknięcie wątku: ${error.runtimeType}');
+      }
     }
     await _failures.close();
     await _followFailures.close();

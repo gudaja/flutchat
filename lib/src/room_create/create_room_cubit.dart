@@ -331,7 +331,9 @@ class CreateRoomCubit extends Cubit<CreateRoomState> {
         _ => null,
       };
       emit(switch (code) {
-        RoomErrorCodes.duplicateName => state.copyWith(
+        RoomErrorCodes.duplicateName ||
+        RoomErrorCodes.archivedDuplicateName ||
+        RoomErrorCodes.duplicateHandle => state.copyWith(
           submitting: false,
           nameStatus: RoomNameStatus.taken,
         ),

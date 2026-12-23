@@ -21,6 +21,7 @@ RoomAdminRules _rules({
   bool archived = false,
   bool joinCode = false,
   bool teamMain = false,
+  String? teamId,
   Permissions permissions = defaultPermissions,
   RoomAdminSettings settings = const RoomAdminSettings(),
 }) {
@@ -31,6 +32,7 @@ RoomAdminRules _rules({
     archived: archived,
     joinCodeRequired: joinCode,
     teamMain: teamMain,
+    teamId: teamId ?? (teamMain ? 't1' : null),
   );
   return RoomAdminRules(
     me: adminMe.copyWith(roles: userRoles),
@@ -119,9 +121,31 @@ void main() {
         expected: [true, false, true, true, true, true, true, true, true],
       ),
       (
-        name: 'właściciel zespołu: bez zmiany typu',
+        // Serwer zmienia typ zespołu razem z pokojem; rooms.delete odmawia
+        // (error-cannot-delete-team-channel), usuwa się przez teams.delete.
+        name: 'właściciel głównego pokoju zespołu: zmiana typu, bez usunięcia',
         rules: _rules(roomRoles: ['owner'], teamMain: true),
-        expected: [true, true, false, true, true, true, true, true, true],
+        expected: [true, true, true, true, false, true, true, true, true],
+      ),
+      (
+        // create-team-group i delete-team-channel w zakresie głównego pokoju zespołu,
+        // którego ról klient tu nie zna: tylko role globalne.
+        name: 'właściciel kanału w zespole: bez zmiany typu i usunięcia',
+        rules: _rules(roomRoles: ['owner'], teamId: 't1'),
+        expected: [true, true, false, true, false, true, true, true, true],
+      ),
+      (
+        name: 'administrator w kanale zespołu',
+        rules: _rules(
+          userRoles: ['admin'],
+          teamId: 't1',
+          permissions: Permissions({
+            ...defaultPermissions.roles,
+            'create-team-group': const {'admin', 'owner'},
+            'delete-team-channel': const {'admin', 'owner'},
+          }),
+        ),
+        expected: [true, true, true, true, true, true, true, true, true],
       ),
       (
         name: 'przed pobraniem uprawnień: nic, także opuszczenia',
@@ -166,6 +190,14 @@ void main() {
       isFalse,
     );
   });
+
+  test(
+    'członkowie: nie w omnichannel (serwer: error-room-type-not-supported)',
+    () {
+      expect(_rules(type: RoomType.direct).canViewMembers, isTrue);
+      expect(_rules(type: RoomType.omnichannel).canViewMembers, isFalse);
+    },
+  );
 
   test('archiwum: odarchiwizowanie zależy od unarchive-room', () {
     final rules = _rules(

@@ -118,11 +118,14 @@ List<RoomEntry> sortRooms(
   return [for (final item in keyed) item.room];
 }
 
-/// Nieprzeczytany w sensie sekcji „Nieprzeczytane”: alert albo licznik, chyba że użytkownik
-/// ukrył stan nieprzeczytania w tym pokoju (jak `useRoomList` w kliencie web).
+/// Nieprzeczytany w sensie sekcji „Nieprzeczytane”: alert, licznik albo nieprzeczytane wątki,
+/// chyba że użytkownik ukrył stan nieprzeczytania w tym pokoju (jak `isUnreadRoom` w kliencie
+/// web).
 bool _unreadForSection(RoomEntry room) =>
     !room.subscription.hideUnreadStatus &&
-    (room.subscription.alert || room.subscription.unread > 0);
+    (room.subscription.alert ||
+        room.subscription.unread > 0 ||
+        room.subscription.unreadThreads.isNotEmpty);
 
 /// Sekcja, do której trafia pokój: pierwsza pasująca z kolejności oryginału (nieprzeczytane,
 /// ulubione, zespoły, dyskusje, kanały, rozmowy bezpośrednie, pozostałe).
@@ -151,10 +154,12 @@ RoomSectionKind sectionOf(RoomEntry room, RoomListOrder order) {
 ///
 /// Bez grupowania według typu wszystko poza nieprzeczytanymi i ulubionymi trafia do
 /// [RoomSectionKind.conversations]. Z grupowaniem pokoje, które nie pasują do żadnego typu
-/// (np. omnichannel), też tam trafiają.
+/// (np. omnichannel), też tam trafiają. Zarchiwizowanych nie ma na liście (jak w web: są
+/// w katalogu i wyszukiwaniu).
 List<RoomSection> groupRooms(Iterable<RoomEntry> rooms, RoomListOrder order) {
   final buckets = <RoomSectionKind, List<RoomEntry>>{};
   for (final room in rooms) {
+    if (room.subscription.archived) continue;
     (buckets[sectionOf(room, order)] ??= []).add(room);
   }
   return [

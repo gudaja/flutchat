@@ -83,7 +83,7 @@ class SyncedAccount
       store: _store,
       onError: onError,
     );
-    _overlay = SubscriptionOverlay(_store, _engine);
+    _overlay = SubscriptionOverlay(_store, _engine, rest);
     rooms = SyncedRoomRepository(_store, _engine, rest, _overlay);
     messages = SyncedMessageRepository(
       store: _store,
