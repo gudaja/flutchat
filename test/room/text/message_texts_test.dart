@@ -1,5 +1,6 @@
 import 'package:flutchat/src/room/text/message_texts.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rc_core/md.dart';
 import 'package:rc_core/rc_core.dart';
 
 import 'helpers.dart';
@@ -33,6 +34,7 @@ RoomEntry _entry(
 
 void main() {
   setUpAll(loadDateSymbols);
+  _relativeTimestamps();
 
   group('podgląd ostatniej wiadomości', () {
     String preview(
@@ -293,5 +295,26 @@ void main() {
       expect(label(message(type: 'uj')), 'jan dołącza do kanału, 15:05');
       expect(label(message(type: 'rm')), 'Wiadomość usunięta, 15:05');
     });
+  });
+}
+
+void _relativeTimestamps() {
+  final now = DateTime.utc(2026, 12, 23, 12);
+  String relative(Duration offset, {bool english = false}) => timestampText(
+    english ? en : pl,
+    MdTimestamp(now.add(offset), MdTimestampFormat.relative),
+    now: now,
+  );
+
+  test('znacznik czasu R: odległość w czasie w języku czytelnika', () {
+    expect(relative(const Duration(hours: -2)), '2 godziny temu');
+    expect(relative(const Duration(days: 3)), 'za 3 dni');
+    expect(relative(const Duration(minutes: -1)), '1 minutę temu');
+    expect(relative(const Duration(minutes: 5)), 'za 5 minut');
+    expect(relative(const Duration(seconds: -30)), '30 sekund temu');
+    expect(relative(const Duration(days: -400)), '1 rok temu');
+    expect(relative(const Duration(days: 65)), 'za 2 miesiące');
+    expect(relative(const Duration(hours: -2), english: true), '2 hours ago');
+    expect(relative(const Duration(days: 1), english: true), 'in 1 day');
   });
 }
