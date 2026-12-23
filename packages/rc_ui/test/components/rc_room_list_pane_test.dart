@@ -102,6 +102,59 @@ void main() {
     });
   });
 
+  testWidgets('Tab wychodzi z listy obok treści, a w szufladzie krąży', (
+    tester,
+  ) async {
+    useKeyboardFocusHighlight();
+    final last = testFocusNode();
+    Widget app({required bool drawer}) => MaterialApp(
+      theme: buildThemeData(RcThemes.light()),
+      home: Material(
+        child: Column(
+          children: [
+            TextButton(onPressed: () {}, child: const Text('menu')),
+            Expanded(
+              child: _pane(
+                open: drawer,
+                list: Column(
+                  children: [
+                    TextButton(onPressed: () {}, child: const Text('pokój 1')),
+                    TextButton(
+                      focusNode: last,
+                      onPressed: () {},
+                      child: const Text('pokój 2'),
+                    ),
+                  ],
+                ),
+                content: TextButton(
+                  onPressed: () {},
+                  child: const Text('treść'),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    bool focused(String text) =>
+        Focus.of(tester.element(find.text(text))).hasPrimaryFocus;
+
+    useFixedView(tester, size: const Size(1024, 600));
+    await tester.pumpWidget(app(drawer: false));
+    await focus(tester, last);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(focused('treść'), isTrue);
+
+    useFixedView(tester, size: const Size(400, 600));
+    await tester.pumpWidget(app(drawer: true));
+    await tester.pumpAndSettle();
+    await focus(tester, last);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(focused('pokój 1'), isTrue);
+  });
+
   group('szuflada (< 768)', () {
     testWidgets('zamknięta: lista poza drzewem, treść na całej szerokości', (
       tester,
