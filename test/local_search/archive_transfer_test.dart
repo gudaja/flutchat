@@ -1,6 +1,8 @@
 // ARC-04: plik archiwum konta (zapis, przywrócenie, odporność na złe pliki).
 
 import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutchat/src/local_search/archive_transfer.dart';
@@ -123,6 +125,78 @@ void main() {
       ).restore(reader(file), password),
       (messages: 0, files: 0),
     );
+  });
+
+  test('kopie tylko wiadomości z pliku, których to urządzenie nie zna jako '
+      'usuniętych', () async {
+    sourceFiles
+      // Kopia została po wiadomości, której już nie ma w bazie.
+      ..put(kept('/file-upload/c/usunieta.png', 'm9'), [5, 5])
+      ..put(kept('/file-upload/d/m2.png', 'm2'), [6, 6]);
+    final target = FakeArchive()..missing = {'m2'};
+    final targetFiles = MemoryKeptFiles();
+    final result = await transfer(
+      target,
+      files: targetFiles,
+    ).restore(reader(await export(files: true)), password);
+    expect(result.files, 1);
+    expect([for (final f in targetFiles.entries) f.messageId], ['m1']);
+  });
+
+  test('przywrócone kopie mieszczą się w limitach tego urządzenia, najnowsze '
+      'pierwsze', () async {
+    KeptFile at(String key, String id, int day) => KeptFile(
+      key: key,
+      messageId: id,
+      rid: 'r1',
+      ts: DateTime.utc(2026, 1, day),
+    );
+    sourceFiles
+      ..put(at('/file-upload/c/nowszy.png', 'm2', 2), List.filled(60000, 2))
+      ..put(at('/file-upload/d/duzy.png', 'm4', 3), List.filled(200000, 3));
+    final target = FakeArchive()
+      ..files = const KeptFilesSettings(
+        mode: KeptFilesMode.all,
+        maxBytes: 100000,
+        maxFileBytes: 150000,
+      );
+    final targetFiles = MemoryKeptFiles();
+    final result = await transfer(
+      target,
+      files: targetFiles,
+    ).restore(reader(await export(files: true)), password);
+    // Za duży plik pominięty, starszy obraz (70 000 B) nie mieści się obok nowszego.
+    expect(result.files, 1);
+    expect([for (final f in targetFiles.entries) f.messageId], ['m2']);
+  });
+
+  test('kopia pliku idzie na dysk porcjami: odczyt pliku archiwum nie '
+      'wyprzedza zapisu', () async {
+    sourceFiles.put(
+      kept('/file-upload/c/film.mp4', 'm2'),
+      List.filled(4 << 20, 4),
+    );
+    final file = await export(files: true);
+    var read = 0;
+    final slow = _SlowKeptFiles(() => read);
+    await transfer(FakeArchive(), files: slow).restore(
+      reader(file),
+      password,
+      onProgress: (phase, bytes) {
+        if (phase == RestorePhase.restoring) read = bytes;
+      },
+    );
+    expect(slow.has('/file-upload/c/film.mp4'), isTrue);
+    expect(slow.maxAhead, lessThan(512 * 1024));
+  });
+
+  test('błąd zapisu kopii przed odczytem treści kończy przywracanie błędem, '
+      'nie zawiesza go', () async {
+    final result = transfer(
+      FakeArchive(),
+      files: _BrokenKeptFiles(),
+    ).restore(reader(await export(files: true)), password);
+    await expectLater(result, throwsA(isA<FileSystemException>()));
   });
 
   test('bez kopii plików, gdy nie wybrano', () async {
@@ -300,4 +374,45 @@ class _FailingArchive extends FakeArchive {
     }
     return super.restoreBatch(batch);
   }
+}
+
+/// Wolny dysk: każda porcja kopii zapisuje się z opóźnieniem. [maxAhead]: o ile najwięcej
+/// odczyt pliku archiwum wyprzedził zapis kopii.
+class _SlowKeptFiles extends MemoryKeptFiles {
+  _SlowKeptFiles(this._read);
+
+  final int Function() _read;
+  int maxAhead = 0;
+
+  @override
+  Future<KeptFile> keep(
+    KeptFile file,
+    Stream<List<int>> body, {
+    int? maxBytes,
+    String? contentType,
+  }) {
+    var written = 0;
+    return super.keep(
+      file,
+      body.asyncMap((chunk) async {
+        await Future<void>.delayed(const Duration(milliseconds: 1));
+        written += chunk.length;
+        maxAhead = max(maxAhead, _read() - written);
+        return chunk;
+      }),
+      maxBytes: maxBytes,
+      contentType: contentType,
+    );
+  }
+}
+
+/// Dysk pełny: zapis kopii kończy się błędem, zanim przeczyta treść.
+class _BrokenKeptFiles extends MemoryKeptFiles {
+  @override
+  Future<KeptFile> keep(
+    KeptFile file,
+    Stream<List<int>> body, {
+    int? maxBytes,
+    String? contentType,
+  }) async => throw const FileSystemException('brak miejsca');
 }
