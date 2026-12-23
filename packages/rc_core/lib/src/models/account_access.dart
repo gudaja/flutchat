@@ -448,3 +448,9 @@ bool _listEquals<T>(List<T> a, List<T> b) {
   }
   return true;
 }
+
+/// Adres e-mail w kształcie, który przyjmie serwer (`validateEmail` w stylu `basic`: jedna
+/// małpa, coś przed nią i po niej), po przycięciu spacji. W odróżnieniu od serwera odrzuca
+/// białe znaki w środku: żaden prawdziwy adres ich nie ma, a to częsta literówka.
+bool isValidEmail(String email) =>
+    RegExp(r'^[^@\s]+@[^@\s]+$').hasMatch(email.trim());

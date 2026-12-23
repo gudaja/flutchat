@@ -140,4 +140,13 @@ void main() {
       ),
     );
   });
+
+  test('isValidEmail: jedna małpa, bez spacji w środku', () {
+    expect(isValidEmail('a@b'), isTrue);
+    expect(isValidEmail(' a.b@example.com '), isTrue);
+    expect(isValidEmail('a@@b'), isFalse);
+    expect(isValidEmail('ab'), isFalse);
+    expect(isValidEmail('@b'), isFalse);
+    expect(isValidEmail('a b@c'), isFalse);
+  });
 }
