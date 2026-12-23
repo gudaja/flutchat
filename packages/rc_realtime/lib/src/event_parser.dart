@@ -54,6 +54,11 @@ StreamItem? parseChanged(Map<String, Object?> frame) {
       return _notifyLogged(eventName, args);
     case 'stream-notify-all':
       return _notifyAll(eventName, args);
+    case 'stream-apps':
+      return switch (args) {
+        [final String key, ...] => EventItem(AppsChanged(key)),
+        _ => null,
+      };
     case 'stream-user-presence':
       final uid = fields['uid'] ?? frame['id'];
       return uid is String ? _presence(uid, args) : null;
@@ -88,6 +93,13 @@ StreamItem? _notifyRoom(String eventName, List<Object?> args) {
       );
     case 'deleteMessage':
       return EventItem(MessageDeleted(rid, _map(args.first)['_id']! as String));
+    case 'videoconf':
+      return switch (args) {
+        [final String callId, ...] => EventItem(
+          VideoConferenceChanged(rid, callId),
+        ),
+        _ => null,
+      };
     case 'deleteMessageBulk':
       final query = _map(args.first);
       final ids = query['ids'];
@@ -178,6 +190,30 @@ StreamItem? _notifyUser(String eventName, List<Object?> args) {
       return interaction == null
           ? null
           : EventItem(UiKitInteractionReceived(interaction));
+    case 'video-conference':
+      final data = args.isEmpty ? const <String, Object?>{} : _map(args.first);
+      final params = _map(data['params']);
+      final action = data['action'];
+      final callId = params['callId'];
+      final uid = params['uid'];
+      final rid = params['rid'];
+      if (action is! String ||
+          callId is! String ||
+          uid is! String ||
+          rid is! String ||
+          callId.isEmpty ||
+          uid.isEmpty ||
+          rid.isEmpty) {
+        return null;
+      }
+      return EventItem(
+        VideoConferenceSignal(
+          action: action,
+          callId: callId,
+          uid: uid,
+          rid: rid,
+        ),
+      );
   }
   return null;
 }

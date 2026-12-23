@@ -1497,6 +1497,104 @@ class AppLocalizationsEn extends AppLocalizations {
   String get uiKitUnsupported => 'This action isn\'t supported yet.';
 
   @override
+  String get uiKitFromApp => 'From an app';
+
+  @override
+  String get uiKitAppPanel => 'App';
+
+  @override
+  String get uiKitApps => 'Apps';
+
+  @override
+  String get uiKitCallStart => 'Start a call';
+
+  @override
+  String uiKitCallStartIn(String name) {
+    return 'Start a call: $name';
+  }
+
+  @override
+  String get uiKitCallStartButton => 'Start call';
+
+  @override
+  String get uiKitCalling => 'Calling';
+
+  @override
+  String uiKitCallingTo(String name) {
+    return 'Calling $name';
+  }
+
+  @override
+  String get uiKitCallIncoming => 'Incoming call from';
+
+  @override
+  String uiKitCallIncomingFrom(String name) {
+    return 'Incoming call from $name';
+  }
+
+  @override
+  String get uiKitCallAccept => 'Accept';
+
+  @override
+  String get uiKitCallDecline => 'Decline';
+
+  @override
+  String get uiKitCallMute => 'Mute and dismiss';
+
+  @override
+  String get uiKitCallMic => 'Microphone';
+
+  @override
+  String get uiKitCallCam => 'Camera';
+
+  @override
+  String get uiKitCallEnded => 'Call ended';
+
+  @override
+  String get uiKitCallAgain => 'Call again';
+
+  @override
+  String get uiKitCallBack => 'Call back';
+
+  @override
+  String get uiKitCallNotAnswered => 'Call was not answered';
+
+  @override
+  String get uiKitCallWaiting => 'Waiting for answer';
+
+  @override
+  String get uiKitCallOngoing => 'Call ongoing';
+
+  @override
+  String get uiKitCallJoin => 'Join';
+
+  @override
+  String get uiKitCallJoined => 'joined';
+
+  @override
+  String uiKitCallJoinedMore(int count) {
+    return '+$count joined';
+  }
+
+  @override
+  String uiKitCallJoinedNames(String names) {
+    return 'Joined: $names';
+  }
+
+  @override
+  String get uiKitCallNoProvider =>
+      'Video calls aren\'t configured on this server.';
+
+  @override
+  String get uiKitCallFailed => 'Couldn\'t connect to the call.';
+
+  @override
+  String get uiKitCallAcceptFailed => 'Couldn\'t accept the call.';
+
+  @override
+  String get uiKitCallCanceled => 'The caller ended the call.';
+
+  @override
   String mediaPlay(String name) {
     return 'Play $name';
   }

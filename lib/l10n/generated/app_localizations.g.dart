@@ -2591,6 +2591,180 @@ abstract class AppLocalizations {
   /// **'Ta akcja nie jest jeszcze obsługiwana.'**
   String get uiKitUnsupported;
 
+  /// No description provided for @uiKitFromApp.
+  ///
+  /// In pl, this message translates to:
+  /// **'Od aplikacji'**
+  String get uiKitFromApp;
+
+  /// No description provided for @uiKitAppPanel.
+  ///
+  /// In pl, this message translates to:
+  /// **'Aplikacja'**
+  String get uiKitAppPanel;
+
+  /// No description provided for @uiKitApps.
+  ///
+  /// In pl, this message translates to:
+  /// **'Aplikacje'**
+  String get uiKitApps;
+
+  /// No description provided for @uiKitCallStart.
+  ///
+  /// In pl, this message translates to:
+  /// **'Rozpocznij rozmowę'**
+  String get uiKitCallStart;
+
+  /// No description provided for @uiKitCallStartIn.
+  ///
+  /// In pl, this message translates to:
+  /// **'Rozpocznij rozmowę: {name}'**
+  String uiKitCallStartIn(String name);
+
+  /// No description provided for @uiKitCallStartButton.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zadzwoń'**
+  String get uiKitCallStartButton;
+
+  /// No description provided for @uiKitCalling.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dzwonię'**
+  String get uiKitCalling;
+
+  /// No description provided for @uiKitCallingTo.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dzwonię: {name}'**
+  String uiKitCallingTo(String name);
+
+  /// No description provided for @uiKitCallIncoming.
+  ///
+  /// In pl, this message translates to:
+  /// **'Połączenie przychodzące od'**
+  String get uiKitCallIncoming;
+
+  /// No description provided for @uiKitCallIncomingFrom.
+  ///
+  /// In pl, this message translates to:
+  /// **'Połączenie przychodzące od {name}'**
+  String uiKitCallIncomingFrom(String name);
+
+  /// No description provided for @uiKitCallAccept.
+  ///
+  /// In pl, this message translates to:
+  /// **'Odbierz'**
+  String get uiKitCallAccept;
+
+  /// No description provided for @uiKitCallDecline.
+  ///
+  /// In pl, this message translates to:
+  /// **'Odrzuć'**
+  String get uiKitCallDecline;
+
+  /// No description provided for @uiKitCallMute.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wycisz i schowaj'**
+  String get uiKitCallMute;
+
+  /// No description provided for @uiKitCallMic.
+  ///
+  /// In pl, this message translates to:
+  /// **'Mikrofon'**
+  String get uiKitCallMic;
+
+  /// No description provided for @uiKitCallCam.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kamera'**
+  String get uiKitCallCam;
+
+  /// No description provided for @uiKitCallEnded.
+  ///
+  /// In pl, this message translates to:
+  /// **'Rozmowa zakończona'**
+  String get uiKitCallEnded;
+
+  /// No description provided for @uiKitCallAgain.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zadzwoń ponownie'**
+  String get uiKitCallAgain;
+
+  /// No description provided for @uiKitCallBack.
+  ///
+  /// In pl, this message translates to:
+  /// **'Oddzwoń'**
+  String get uiKitCallBack;
+
+  /// No description provided for @uiKitCallNotAnswered.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nikt nie odebrał'**
+  String get uiKitCallNotAnswered;
+
+  /// No description provided for @uiKitCallWaiting.
+  ///
+  /// In pl, this message translates to:
+  /// **'Czekam na odebranie'**
+  String get uiKitCallWaiting;
+
+  /// No description provided for @uiKitCallOngoing.
+  ///
+  /// In pl, this message translates to:
+  /// **'Trwa rozmowa'**
+  String get uiKitCallOngoing;
+
+  /// No description provided for @uiKitCallJoin.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dołącz'**
+  String get uiKitCallJoin;
+
+  /// No description provided for @uiKitCallJoined.
+  ///
+  /// In pl, this message translates to:
+  /// **'dołączyli'**
+  String get uiKitCallJoined;
+
+  /// No description provided for @uiKitCallJoinedMore.
+  ///
+  /// In pl, this message translates to:
+  /// **'+{count} dołączyło'**
+  String uiKitCallJoinedMore(int count);
+
+  /// No description provided for @uiKitCallJoinedNames.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dołączyli: {names}'**
+  String uiKitCallJoinedNames(String names);
+
+  /// No description provided for @uiKitCallNoProvider.
+  ///
+  /// In pl, this message translates to:
+  /// **'Rozmowy wideo nie są skonfigurowane na tym serwerze.'**
+  String get uiKitCallNoProvider;
+
+  /// No description provided for @uiKitCallFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się połączyć z rozmową.'**
+  String get uiKitCallFailed;
+
+  /// No description provided for @uiKitCallAcceptFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się odebrać rozmowy.'**
+  String get uiKitCallAcceptFailed;
+
+  /// No description provided for @uiKitCallCanceled.
+  ///
+  /// In pl, this message translates to:
+  /// **'Rozmówca zakończył połączenie.'**
+  String get uiKitCallCanceled;
+
   /// No description provided for @mediaPlay.
   ///
   /// In pl, this message translates to:

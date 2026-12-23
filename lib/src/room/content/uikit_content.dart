@@ -5,6 +5,7 @@ import 'package:flutchat/src/commands/command_texts.dart';
 import 'package:flutchat/src/room/content/content_body.dart';
 import 'package:flutchat/src/room/content/content_env.dart';
 import 'package:flutchat/src/uikit/uikit_cubit.dart';
+import 'package:flutchat/src/video_conf/video_conf_block.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/md.dart';
@@ -75,13 +76,26 @@ class _MessageUiKitBlocksState extends State<MessageUiKitBlocks> {
     final cubit = _cubit;
     if (cubit == null) return;
     final confirm = element.confirm;
-    if (confirm != null && !await _confirmed(confirm)) return;
+    if (confirm != null && !await uiKitConfirmed(context, confirm)) return;
     final outcome = await cubit.action(element, value: value);
     if (!mounted) return;
     final env = widget.env;
     switch (outcome) {
       case UiKitOpenUrl(:final url):
         env.actions.onLink(url.toString(), null);
+      case UiKitCoreOutcome(
+        action: UiKitCoreAction.joinVideoConference,
+        :final id,
+      ):
+        // Jak web: dołączenie z wiadomości z mikrofonem, bez kamery.
+        final calls = env.account.videoConf;
+        if (calls == null) return _notify(context.l10n.uiKitUnsupported);
+        calls.setDevices(mic: true, cam: false);
+        unawaited(calls.join(id));
+      case UiKitCoreOutcome(action: UiKitCoreAction.callBack, :final id):
+        final calls = env.account.videoConf;
+        if (calls == null) return _notify(context.l10n.uiKitUnsupported);
+        unawaited(calls.requestStart(id));
       case UiKitCoreOutcome():
         _notify(context.l10n.uiKitUnsupported);
       case UiKitNothing() ||
@@ -95,32 +109,6 @@ class _MessageUiKitBlocksState extends State<MessageUiKitBlocks> {
       final url = options.where((o) => o.value == value).firstOrNull?.url;
       if (url != null) env.actions.onLink(url.toString(), null);
     }
-  }
-
-  Future<bool> _confirmed(UiKitConfirmation confirm) async {
-    final ok = await showRcModal<bool>(
-      context: context,
-      builder: (context) => RcModal(
-        title: uiKitPlainText(context, confirm.title),
-        actions: [
-          RcButton(
-            variant: RcButtonVariant.secondary,
-            autofocus: true,
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Text(uiKitPlainText(context, confirm.deny)),
-          ),
-          RcButton(
-            variant: confirm.danger
-                ? RcButtonVariant.danger
-                : RcButtonVariant.primary,
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(uiKitPlainText(context, confirm.confirm)),
-          ),
-        ],
-        child: Text(uiKitPlainText(context, confirm.text)),
-      ),
-    );
-    return ok ?? false;
   }
 
   void _notify(String text) =>
@@ -151,6 +139,12 @@ class _MessageUiKitBlocksState extends State<MessageUiKitBlocks> {
         widget.env,
         busy: busy || cubit == null,
         onAction: (element, value) => unawaited(_onAction(element, value)),
+        videoConference: (context, block) => VideoConfMessageBlock(
+          account: widget.env.account,
+          callId: block.callId,
+          rid: widget.message.rid,
+          useRealName: widget.env.useRealName,
+        ),
       ),
     );
     if (cubit == null) return view(true);
@@ -165,6 +159,36 @@ class _MessageUiKitBlocksState extends State<MessageUiKitBlocks> {
   }
 }
 
+/// Pytanie `confirm` elementu UiKit przed akcją; prawda, gdy użytkownik potwierdził.
+Future<bool> uiKitConfirmed(
+  BuildContext context,
+  UiKitConfirmation confirm,
+) async {
+  final ok = await showRcModal<bool>(
+    context: context,
+    builder: (context) => RcModal(
+      title: uiKitPlainText(context, confirm.title),
+      actions: [
+        RcButton(
+          variant: RcButtonVariant.secondary,
+          autofocus: true,
+          onPressed: () => Navigator.of(context).pop(false),
+          child: Text(uiKitPlainText(context, confirm.deny)),
+        ),
+        RcButton(
+          variant: confirm.danger
+              ? RcButtonVariant.danger
+              : RcButtonVariant.primary,
+          onPressed: () => Navigator.of(context).pop(true),
+          child: Text(uiKitPlainText(context, confirm.confirm)),
+        ),
+      ],
+      child: Text(uiKitPlainText(context, confirm.text)),
+    ),
+  );
+  return ok ?? false;
+}
+
 /// Tekst UiKit jednowierszowy: na razie bez słowników aplikacji, więc sam [UiKitText.text]
 /// z podstawionymi argumentami `{{x}}`.
 String uiKitPlainText(BuildContext context, UiKitText text) {
@@ -176,12 +200,19 @@ String uiKitPlainText(BuildContext context, UiKitText text) {
 }
 
 /// [RcUiKitScope] wiadomości z kontem [env]: `mrkdwn` przez parser z opcjami konta, obrazy
-/// przez pliki konta (dane logowania tylko dla serwera).
+/// przez pliki konta (dane logowania tylko dla serwera). Okno i panel aplikacji podają
+/// też formularz: [valueOf], [onChanged], [onSubmit] i [errors].
 RcUiKitScope uiKitScope(
   BuildContext context,
   ContentEnv env, {
   required bool busy,
   required void Function(UiKitElement element, Object? value) onAction,
+  Object? Function(UiKitElement element)? valueOf,
+  void Function(UiKitElement element, Object? value)? onChanged,
+  VoidCallback? onSubmit,
+  Map<String, String> errors = const {},
+  Widget Function(BuildContext context, UiKitVideoConference block)?
+  videoConference,
 }) {
   final l10n = context.l10n;
   return RcUiKitScope(
@@ -196,6 +227,11 @@ RcUiKitScope uiKitScope(
     // Adresy przeszły `uiKitSafeUrl` (tylko http i https), więc obraz zawsze jest.
     image: (url) => env.media.attachmentImage(url.toString())!,
     onAction: onAction,
+    valueOf: valueOf,
+    onChanged: onChanged,
+    onSubmit: onSubmit,
+    errors: errors,
+    videoConference: videoConference,
     text: (context, text, style) => switch (text) {
       UiKitMarkdown(:final verbatim) => DefaultTextStyle.merge(
         style: style,

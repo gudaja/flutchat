@@ -15,6 +15,8 @@ class DioRestApi
         RcRestApi,
         RcCommandsApi,
         RcUiKitApi,
+        RcAppsApi,
+        RcVideoConferenceApi,
         RcE2eApi,
         RcRoomModerationApi,
         RcStatusApi {
@@ -1210,6 +1212,114 @@ class DioRestApi
       body: action.toJson(triggerId),
     );
     return UiKitServerInteraction.fromJson(json);
+  }
+
+  // --- Okna, panele i banery aplikacji oraz rozmowy wideo -----------------------------------
+  //
+  // Kontrakty [RcUiKitApi.sendInteraction], [RcAppsApi] i [RcVideoConferenceApi]. Serwer
+  // odrzuca żądanie po 429 przed wykonaniem, więc ponowienie nie wysyła interakcji dwa razy.
+
+  @override
+  Future<UiKitServerInteraction?> sendInteraction(
+    String appId,
+    Json body,
+  ) async {
+    if (!isValidUiKitAppId(appId)) {
+      throw ArgumentError.value(appId, 'appId');
+    }
+    final json = await _call(
+      'POST',
+      serverUri(session.baseUrl, ['api', 'apps', 'ui.interaction', appId]),
+      body: body,
+    );
+    return UiKitServerInteraction.fromJson(json);
+  }
+
+  /// `GET /api/apps/<ścieżka>`; ciało bywa listą (`actionButtons`), więc bez [RcHttp.call].
+  Future<Object?> _appsGet(String path) async {
+    final uri = serverUri(session.baseUrl, ['api', 'apps', path]);
+    try {
+      final response = await _http.send(
+        'GET',
+        uri,
+        headers: _auth,
+        retry: true,
+      );
+      if (response.status < 200 || response.status >= 300) {
+        _http.checked('GET', uri, response);
+      }
+      return response.body;
+    } on RcUnauthorizedException {
+      _onUnauthorized?.call();
+      rethrow;
+    }
+  }
+
+  @override
+  Future<List<AppActionButton>> appActionButtons() async {
+    final body = await _appsGet('actionButtons');
+    return [
+      if (body is List<Object?>)
+        for (final item in body) ?AppActionButton.fromJson(item),
+    ];
+  }
+
+  @override
+  Future<AppTranslations> appTranslations() async =>
+      parseAppTranslations(await _appsGet('languages'));
+
+  @override
+  Future<Map<String, String>> roleIdsByName() async {
+    final json = await _get('roles.list');
+    return {
+      for (final role in _list(json['roles']))
+        if (role['name'] is String && role['_id'] is String)
+          role['name']! as String: role['_id']! as String,
+    };
+  }
+
+  @override
+  Future<VideoConferenceCapabilities> videoConferenceCapabilities() async {
+    final json = await _get('video-conference.capabilities');
+    return VideoConferenceCapabilities.fromJson(json['capabilities']);
+  }
+
+  @override
+  Future<VideoConferenceStart> startVideoConference(
+    String roomId, {
+    String? title,
+  }) async {
+    const endpoint = 'video-conference.start';
+    final json = await _post(endpoint, {
+      'roomId': roomId,
+      'title': ?title,
+      'allowRinging': true,
+    });
+    return _parse(
+      endpoint,
+      () => VideoConferenceStart.fromJson(json['data']! as Json),
+    );
+  }
+
+  @override
+  Future<Uri> joinVideoConference(String callId, {bool? mic, bool? cam}) async {
+    const endpoint = 'video-conference.join';
+    final json = await _post(endpoint, {
+      'callId': callId,
+      'state': {'mic': ?mic, 'cam': ?cam},
+    });
+    return _parse(endpoint, () => Uri.parse(json['url']! as String));
+  }
+
+  @override
+  Future<void> cancelVideoConference(String callId) =>
+      _post('video-conference.cancel', {'callId': callId});
+
+  @override
+  Future<VideoConference> videoConferenceInfo(String callId) async {
+    const endpoint = 'video-conference.info';
+    final json = await _get(endpoint, {'callId': callId});
+    return _parse(endpoint, () => VideoConference.fromJson(json));
   }
 
   // --- Szyfrowanie end-to-end (zadanie f6-e2ee) --------------------------------------------

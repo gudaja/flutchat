@@ -10,6 +10,8 @@ import 'package:flutchat/src/rooms/room_list_cubit.dart';
 import 'package:flutchat/src/rooms/room_list_pane.dart';
 import 'package:flutchat/src/rooms/room_list_top_bar.dart';
 import 'package:flutchat/src/session/account.dart';
+import 'package:flutchat/src/uikit/app_action_menus.dart';
+import 'package:flutchat/src/video_conf/video_conf_rules.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -53,8 +55,29 @@ class _RoomHeaderBarState extends State<RoomHeaderBar> {
   FocusNode _node(String id) =>
       _nodes[id] ??= FocusNode(debugLabel: 'Akcja pokoju $id');
 
+  /// Przyciski aplikacji i dostępność rozmów zmieniają się niezależnie od pokoju.
+  final _changes = <StreamSubscription<Object?>>[];
+
+  @override
+  void initState() {
+    super.initState();
+    void rebuild(Object? _) {
+      if (mounted) setState(() {});
+    }
+
+    if (widget.account.appActions case final apps?) {
+      _changes.add(apps.stream.listen(rebuild));
+    }
+    if (widget.account.videoConf case final calls?) {
+      _changes.add(calls.stream.listen(rebuild));
+    }
+  }
+
   @override
   void dispose() {
+    for (final change in _changes) {
+      unawaited(change.cancel());
+    }
     for (final node in _nodes.values) {
       node.dispose();
     }
@@ -62,13 +85,18 @@ class _RoomHeaderBarState extends State<RoomHeaderBar> {
     super.dispose();
   }
 
-  Future<void> _showMore(BuildContext button, List<RoomPanel> panels) async {
+  Future<void> _showMore(
+    BuildContext button,
+    List<RoomPanel> panels,
+    List<AppActionButton> apps,
+    String rid,
+  ) async {
     final l10n = context.l10n;
     final sections = <RoomPanelSection, List<RoomPanel>>{};
     for (final panel in panels) {
       (sections[panel.section] ??= []).add(panel);
     }
-    final choice = await showRcMenu<RoomPanel>(
+    final choice = await showRcMenu<Object>(
       context: button,
       semanticLabel: l10n.roomPanelMore,
       sections: [
@@ -83,9 +111,17 @@ class _RoomHeaderBarState extends State<RoomHeaderBar> {
                 ),
             ],
           ),
+        // Jak w oryginale przyciski aplikacji są w menu „więcej”, w osobnej grupie.
+        if (apps.isNotEmpty) appActionsSection(l10n, widget.account, apps),
       ],
     );
-    if (choice != null && mounted) widget.onPanel(choice, _moreNode);
+    if (!mounted) return;
+    switch (choice) {
+      case final RoomPanel panel:
+        widget.onPanel(panel, _moreNode);
+      case final AppActionButton app:
+        unawaited(widget.account.uiKitViews?.actionButton(app, rid: rid));
+    }
   }
 
   @override
@@ -112,6 +148,13 @@ class _RoomHeaderBarState extends State<RoomHeaderBar> {
         ? actions.take(_visibleActions).toList()
         : const <RoomPanel>[];
     final hidden = actions.skip(shown.length).toList();
+    final apps = roomAppActions(
+      widget.account,
+      rules,
+      AppActionContext.roomAction,
+    );
+    final calls = widget.account.videoConf;
+    final call = calls == null ? null : videoCallAction(calls.state, rules);
     final parentRid = entry.room?.parentRoomId;
     return RcRoomHeader(
       title: entry.title(useRealName: useRealName),
@@ -134,6 +177,15 @@ class _RoomHeaderBarState extends State<RoomHeaderBar> {
       presenceLabel: presence == null ? null : presenceLabel(l10n, presence),
       topic: entry.room?.topic,
       actions: [
+        // Jak `featured` w oryginale: rozmowa zawsze w nagłówku, przed panelami.
+        if (call != null && calls != null)
+          RcIconButton(
+            icon: RcIcons.video,
+            semanticLabel: l10n.uiKitVideoConference,
+            onPressed: call == VideoCallAction.allowed
+                ? () => unawaited(calls.requestStart(entry.rid))
+                : null,
+          ),
         for (final panel in shown)
           RcIconButton(
             icon: panel.icon,
@@ -143,7 +195,7 @@ class _RoomHeaderBarState extends State<RoomHeaderBar> {
             badge: panel.badge?.call(context, rules),
             onPressed: () => widget.onPanel(panel, _node(panel.id)),
           ),
-        if (hidden.isNotEmpty)
+        if (hidden.isNotEmpty || apps.isNotEmpty)
           Builder(
             builder: (button) => RcIconButton(
               icon: RcIcons.kebab,
@@ -154,7 +206,8 @@ class _RoomHeaderBarState extends State<RoomHeaderBar> {
                   .map((panel) => panel.badge?.call(context, rules))
                   .nonNulls
                   .firstOrNull,
-              onPressed: () => unawaited(_showMore(button, hidden)),
+              onPressed: () =>
+                  unawaited(_showMore(button, hidden, apps, entry.rid)),
             ),
           ),
       ],

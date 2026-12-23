@@ -1515,6 +1515,104 @@ class AppLocalizationsPl extends AppLocalizations {
   String get uiKitUnsupported => 'Ta akcja nie jest jeszcze obsługiwana.';
 
   @override
+  String get uiKitFromApp => 'Od aplikacji';
+
+  @override
+  String get uiKitAppPanel => 'Aplikacja';
+
+  @override
+  String get uiKitApps => 'Aplikacje';
+
+  @override
+  String get uiKitCallStart => 'Rozpocznij rozmowę';
+
+  @override
+  String uiKitCallStartIn(String name) {
+    return 'Rozpocznij rozmowę: $name';
+  }
+
+  @override
+  String get uiKitCallStartButton => 'Zadzwoń';
+
+  @override
+  String get uiKitCalling => 'Dzwonię';
+
+  @override
+  String uiKitCallingTo(String name) {
+    return 'Dzwonię: $name';
+  }
+
+  @override
+  String get uiKitCallIncoming => 'Połączenie przychodzące od';
+
+  @override
+  String uiKitCallIncomingFrom(String name) {
+    return 'Połączenie przychodzące od $name';
+  }
+
+  @override
+  String get uiKitCallAccept => 'Odbierz';
+
+  @override
+  String get uiKitCallDecline => 'Odrzuć';
+
+  @override
+  String get uiKitCallMute => 'Wycisz i schowaj';
+
+  @override
+  String get uiKitCallMic => 'Mikrofon';
+
+  @override
+  String get uiKitCallCam => 'Kamera';
+
+  @override
+  String get uiKitCallEnded => 'Rozmowa zakończona';
+
+  @override
+  String get uiKitCallAgain => 'Zadzwoń ponownie';
+
+  @override
+  String get uiKitCallBack => 'Oddzwoń';
+
+  @override
+  String get uiKitCallNotAnswered => 'Nikt nie odebrał';
+
+  @override
+  String get uiKitCallWaiting => 'Czekam na odebranie';
+
+  @override
+  String get uiKitCallOngoing => 'Trwa rozmowa';
+
+  @override
+  String get uiKitCallJoin => 'Dołącz';
+
+  @override
+  String get uiKitCallJoined => 'dołączyli';
+
+  @override
+  String uiKitCallJoinedMore(int count) {
+    return '+$count dołączyło';
+  }
+
+  @override
+  String uiKitCallJoinedNames(String names) {
+    return 'Dołączyli: $names';
+  }
+
+  @override
+  String get uiKitCallNoProvider =>
+      'Rozmowy wideo nie są skonfigurowane na tym serwerze.';
+
+  @override
+  String get uiKitCallFailed => 'Nie udało się połączyć z rozmową.';
+
+  @override
+  String get uiKitCallAcceptFailed => 'Nie udało się odebrać rozmowy.';
+
+  @override
+  String get uiKitCallCanceled => 'Rozmówca zakończył połączenie.';
+
+  @override
   String mediaPlay(String name) {
     return 'Odtwórz $name';
   }

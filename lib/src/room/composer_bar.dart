@@ -20,6 +20,7 @@ import 'package:flutchat/src/room/timeline.dart';
 import 'package:flutchat/src/session/account.dart';
 import 'package:flutchat/src/session/session_cubit.dart';
 import 'package:flutchat/src/thread/thread_cubit.dart';
+import 'package:flutchat/src/uikit/app_action_menus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -167,6 +168,9 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
   final _portal = OverlayPortalController();
   final _link = LayerLink();
   late final StreamSubscription<ServerSettings> _settingsSubscription;
+
+  /// Przyciski aplikacji w polu (UIK-04) zmieniają się z aplikacjami serwera.
+  StreamSubscription<Object?>? _appActions;
   ServerSettings _settings = const ServerSettings({});
   bool _dragging = false;
 
@@ -235,6 +239,7 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
     );
     _focusNode.addListener(_onFocus);
     widget.controller?._state = this;
+    _appActions = _account.appActions?.stream.listen((_) => setState(() {}));
   }
 
   @override
@@ -254,6 +259,7 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
   void dispose() {
     _detach(widget.controller);
     unawaited(_settingsSubscription.cancel());
+    unawaited(_appActions?.cancel());
     unawaited(_suggestions.close());
     unawaited(_uploads.close());
     _controller.dispose();
@@ -736,6 +742,14 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
             icon: RcIcons.clip,
             semanticLabel: l10n.composerAttach,
             onPressed: _canAttach ? _pickFiles : null,
+          ),
+          ...composerAppActions(
+            context,
+            _account,
+            _room.state.rules,
+            rid: _room.rid,
+            threadId: widget.thread?.threadId,
+            text: () => _controller.text,
           ),
         ],
       ),

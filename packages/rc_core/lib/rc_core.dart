@@ -2,6 +2,7 @@
 library;
 
 export 'src/cancellation.dart';
+export 'src/contracts/apps.dart';
 export 'src/contracts/commands.dart';
 // Szyfrowanie end-to-end (f6-e2ee): kontrakt RcE2eApi i modele pól E2EE.
 export 'src/contracts/e2e.dart';
@@ -18,10 +19,12 @@ export 'src/contracts/session_store.dart';
 export 'src/contracts/status_api.dart';
 export 'src/contracts/threads.dart';
 export 'src/contracts/uikit.dart';
+export 'src/contracts/video_conference.dart';
 export 'src/errors.dart';
 export 'src/ids.dart';
 export 'src/json.dart';
 export 'src/models/account_access.dart';
+export 'src/models/apps.dart';
 export 'src/models/commands.dart';
 export 'src/models/directory.dart';
 // f6-e2ee
@@ -37,4 +40,5 @@ export 'src/models/server.dart';
 export 'src/models/session.dart';
 export 'src/models/uikit.dart';
 export 'src/models/user.dart';
+export 'src/models/video_conference.dart';
 export 'src/two_factor.dart';

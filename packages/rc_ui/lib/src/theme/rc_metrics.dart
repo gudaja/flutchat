@@ -193,6 +193,14 @@ enum RcDim {
   emojiPickerHeight(480),
   emojiSize(20),
   emojiButtonTouch(44),
+  // Okienko rozmowy wideo (`VideoConfPopup`: 24 wewnątrz, do 276 szerokości, 40 od
+  // krawędzi okna, awatar pokoju 40) i wiadomość rozmowy (`VideoConfMessage`: do 345,
+  // ikona stanu w kwadracie 28).
+  videoConfPopupWidth(276),
+  videoConfPopupMargin(40),
+  videoConfPopupAvatar(40),
+  videoConfMessageWidth(345),
+  videoConfIcon(28),
 
   // Promienie (tokens.json -> border.radius)
   radiusNone(0, scales: false),
@@ -406,6 +414,11 @@ final class RcMetrics extends ThemeExtension<RcMetrics> {
   double get attachmentImageFallback => this[RcDim.attachmentImageFallback];
   double get imagePreviewBlur => this[RcDim.imagePreviewBlur];
   double get filePreviewIcon => this[RcDim.filePreviewIcon];
+  double get videoConfPopupWidth => this[RcDim.videoConfPopupWidth];
+  double get videoConfPopupMargin => this[RcDim.videoConfPopupMargin];
+  double get videoConfPopupAvatar => this[RcDim.videoConfPopupAvatar];
+  double get videoConfMessageWidth => this[RcDim.videoConfMessageWidth];
+  double get videoConfIcon => this[RcDim.videoConfIcon];
   double get commandPreviewItem => this[RcDim.commandPreviewItem];
 
   // Kompozytor

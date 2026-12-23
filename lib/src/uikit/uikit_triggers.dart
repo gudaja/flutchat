@@ -49,11 +49,16 @@ class UiKitTriggers {
   /// Odpowiedź aplikacji: przekazana do [interactions], gdy jej `triggerId` jest znany
   /// i należy do aplikacji. Prawda, gdy została przyjęta.
   bool handle(UiKitServerInteraction interaction) {
-    if (!_appIds.containsKey(interaction.triggerId)) return false;
-    final appId = _forget(interaction.triggerId);
-    if (appId == null) return false;
+    if (!consume(interaction)) return false;
     if (!_interactions.isClosed) _interactions.add(interaction);
     return true;
+  }
+
+  /// Jak [handle], ale bez przekazania do [interactions]: odpowiedź obsługuje od razu
+  /// wywołujący (okna aplikacji z treści odpowiedzi REST, przed sprzątaniem widoku).
+  bool consume(UiKitServerInteraction interaction) {
+    if (!_appIds.containsKey(interaction.triggerId)) return false;
+    return _forget(interaction.triggerId) != null;
   }
 
   String? _forget(String id) {

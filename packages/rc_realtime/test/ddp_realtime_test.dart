@@ -127,10 +127,12 @@ void main() {
           'stream-notify-user|$_uid/message',
           'stream-notify-user|$_uid/uiInteraction',
           'stream-notify-user|$_uid/e2ekeyRequest',
+          'stream-notify-user|$_uid/video-conference',
           'stream-notify-logged|updateAvatar',
           'stream-notify-logged|updateEmojiCustom',
           'stream-notify-logged|deleteEmojiCustom',
           'stream-notify-all|public-settings-changed',
+          'stream-apps|apps',
         });
         expect(subs.first['params'], [
           '$_uid/subscriptions-changed',
@@ -518,6 +520,7 @@ void main() {
           'stream-notify-room|$_rid/user-activity',
           'stream-notify-room|$_rid/deleteMessage',
           'stream-notify-room|$_rid/deleteMessageBulk',
+          'stream-notify-room|$_rid/videoconf',
         });
         expect(h.realtime.status, RealtimeStatus.connected);
         await h.readyAll();
@@ -561,7 +564,7 @@ void main() {
         h.realtime.watchRoom(_rid);
         await h.pump();
         final subs = roomSubs(h, _rid);
-        expect(subs, hasLength(4));
+        expect(subs, hasLength(5));
         h.push({
           'msg': 'ready',
           'subs': [for (final f in subs.skip(1)) f['id']],
@@ -695,8 +698,8 @@ void main() {
         // Porzucony w trakcie czekania na ponowienie po limicie.
         h.realtime.watchRoom(_rid);
         await h.pump();
-        final limited = roomSubs(h, _rid).skip(4).toList();
-        expect(limited, hasLength(4));
+        final limited = roomSubs(h, _rid).skip(5).toList();
+        expect(limited, hasLength(5));
         for (final f in limited) {
           h.push({
             'msg': 'nosub',
@@ -716,7 +719,7 @@ void main() {
         h.channel.serverClose(1006);
         await h.clock.elapse(const Duration(seconds: 1));
         await h.connect();
-        expect(roomSubs(h, _rid), hasLength(4));
+        expect(roomSubs(h, _rid), hasLength(5));
         expect(started(h), isEmpty);
       });
     });

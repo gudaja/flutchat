@@ -7,7 +7,10 @@ import 'package:flutchat/src/preferences/memory_preferences.dart';
 import 'package:flutchat/src/room/composer_cubit.dart';
 import 'package:flutchat/src/room/content/markdown_cache.dart';
 import 'package:flutchat/src/room/presence_registry.dart';
+import 'package:flutchat/src/uikit/app_actions.dart';
 import 'package:flutchat/src/uikit/uikit_triggers.dart';
+import 'package:flutchat/src/uikit/uikit_views.dart';
+import 'package:flutchat/src/video_conf/video_conf_cubit.dart';
 import 'package:rc_core/rc_core.dart';
 
 /// Zalogowane konto złożone przez aplikację: klient REST, połączenie na żywo, dane
@@ -125,6 +128,46 @@ final class Account {
     () => UiKitTriggers(events: realtime.events),
   );
 
+  UiKitViewsCubit? _views;
+  AppActionsCubit? _appActions;
+  VideoConfCubit? _videoConf;
+
+  /// Okna, panele i banery aplikacji; null bez klienta UiKit (np. w testach).
+  UiKitViewsCubit? get uiKitViews => _views ??= switch (uiKit) {
+    final RcUiKitApi api => _create<UiKitViewsCubit>(
+      () => UiKitViewsCubit(api: api, triggers: uiKitTriggers),
+    ),
+    null => null,
+  };
+
+  /// Przyciski akcji aplikacji; null, gdy klient REST ich nie obsługuje.
+  AppActionsCubit? get appActions => _appActions ??= switch (api) {
+    final RcAppsApi apps => _create<AppActionsCubit>(
+      () => AppActionsCubit(
+        api: apps,
+        events: realtime.events,
+        status: realtime.statusChanges,
+      ),
+    ),
+    _ => null,
+  };
+
+  /// Rozmowy wideo przez aplikację-dostawcę; null, gdy klient REST ich nie obsługuje.
+  VideoConfCubit? get videoConf => _videoConf ??= switch (api) {
+    final RcVideoConferenceApi calls => _create<VideoConfCubit>(
+      () => VideoConfCubit(
+        api: calls,
+        signals: switch (realtime) {
+          final RcVideoConferenceSignals signals => signals,
+          _ => null,
+        },
+        myId: session.me.id,
+        events: realtime.events,
+      ),
+    ),
+    _ => null,
+  };
+
   /// Opcje markdown z ustawień serwera i rozłożona treść wiadomości.
   AccountMarkdown get markdown => _markdown ??= _create<AccountMarkdown>(
     () => AccountMarkdown(data.watchSettings()),
@@ -153,6 +196,9 @@ final class Account {
   Future<void> close() async {
     _closed = true;
     await _e2ee?.close();
+    await _videoConf?.close();
+    await _appActions?.close();
+    await _views?.close();
     await _triggers?.close();
     await _markdown?.close();
     await _emoji?.close();

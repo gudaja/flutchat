@@ -49,6 +49,11 @@ final class RcUiKitScope {
     required this.onAction,
     this.busy = false,
     this.pickDate,
+    this.valueOf,
+    this.onChanged,
+    this.onSubmit,
+    this.errors = const {},
+    this.videoConference,
   });
 
   final RcUiKitLabels labels;
@@ -72,6 +77,25 @@ final class RcUiKitScope {
   /// Wybór daty (domyślnie okno Material); zwraca `rrrr-mm-dd` albo null.
   final Future<String?> Function(BuildContext context, String? initial)?
   pickDate;
+
+  /// Bieżąca wartość elementu w formularzu okna albo panelu; null: wartość początkowa
+  /// z bloku.
+  final Object? Function(UiKitElement element)? valueOf;
+
+  /// Zmiana wartości w formularzu (okno, panel). Bez niej każda zmiana jest akcją
+  /// [onAction], jak w wiadomości. Z nią elementy bloku `input` tylko zmieniają stan,
+  /// chyba że `dispatchActionConfig` każe wysłać akcję.
+  final void Function(UiKitElement element, Object? value)? onChanged;
+
+  /// Enter w jednowierszowym polu bloku `input`: wysłanie formularza.
+  final VoidCallback? onSubmit;
+
+  /// Błędy pól od aplikacji (`actionId` → tekst).
+  final Map<String, String> errors;
+
+  /// Blok `video_conf` (stan rozmowy, dołączenie); bez niego sama karta z nagłówkiem.
+  final Widget Function(BuildContext context, UiKitVideoConference block)?
+  videoConference;
 }
 
 /// Bloki UiKit wiadomości jak `fuselage-ui-kit` w powierzchni wiadomości: `section`,
@@ -114,7 +138,9 @@ class RcUiKitBlocks extends StatelessWidget {
     UiKitImageBlock() => _ImageBlock(block: block, scope: scope),
     UiKitPreview() => _Preview(block: block, scope: scope),
     UiKitInput() => _Input(block: block, scope: scope),
-    UiKitVideoConference() => _VideoConference(scope: scope),
+    UiKitVideoConference() =>
+      scope.videoConference?.call(context, block) ??
+          RcUiKitVideoConferenceCard(label: scope.labels.videoConference),
     UiKitUnknownBlock() => null,
   };
 }
@@ -392,7 +418,19 @@ class _Input extends StatelessWidget {
           t.p2m.copyWith(color: c.fontTitlesLabels),
         ),
         if (RcUiKitElement.supports(element))
-          RcUiKitElement(element: element, scope: scope, label: block.label),
+          RcUiKitElement(
+            element: element,
+            scope: scope,
+            label: block.label,
+            input: true,
+          ),
+        // Pole tekstowe pokazuje błąd samo (z ramką), reszta pod elementem.
+        if (scope.errors[element.actionId] case final error?
+            when element is! UiKitTextInput)
+          Semantics(
+            liveRegion: true,
+            child: Text(error, style: t.c1.copyWith(color: c.fontDanger)),
+          ),
         if (block.hint case final hint?)
           scope.text(context, hint, t.c1.copyWith(color: c.fontHint)),
       ],
@@ -400,10 +438,11 @@ class _Input extends StatelessWidget {
   }
 }
 
-class _VideoConference extends StatelessWidget {
-  const _VideoConference({required this.scope});
+/// Karta `video_conf` bez stanu rozmowy: sam nagłówek (także w trakcie wczytywania).
+class RcUiKitVideoConferenceCard extends StatelessWidget {
+  const RcUiKitVideoConferenceCard({required this.label, super.key});
 
-  final RcUiKitScope scope;
+  final String label;
 
   @override
   Widget build(BuildContext context) {
@@ -425,7 +464,7 @@ class _VideoConference extends StatelessWidget {
             Icon(RcIcons.video, size: m.iconSize, color: c.fontSecondaryInfo),
             Expanded(
               child: Text(
-                scope.labels.videoConference,
+                label,
                 style: t.p2b.copyWith(color: c.fontTitlesLabels),
               ),
             ),
@@ -444,11 +483,15 @@ class RcUiKitElement extends StatelessWidget {
     required this.scope,
     this.accessory = false,
     this.label,
+    this.input = false,
     super.key,
   });
 
   final UiKitElement element;
   final RcUiKitScope scope;
+
+  /// Element bloku `input`: w formularzu zmiana wartości nie jest akcją.
+  final bool input;
 
   /// Element z boku sekcji (obrazek ma wtedy stały rozmiar).
   final bool accessory;
@@ -472,7 +515,8 @@ class RcUiKitElement extends StatelessWidget {
   Widget build(BuildContext context) {
     final m = RcMetrics.of(context);
     final enabled = !scope.busy;
-    void act(Object? value) => scope.onAction(element, value);
+    final act = uiKitChangeHandler(element, scope, input: input);
+    final key = ValueKey((element.blockId, element.actionId));
     return switch (element) {
       UiKitButton(:final text, :final style) => RcButton(
         size: RcButtonSize.small,
@@ -486,9 +530,11 @@ class RcUiKitElement extends StatelessWidget {
         child: Text(scope.plain(text)),
       ),
       final UiKitSelect select => _Select(
+        key: key,
         select: select,
         scope: scope,
         label: label,
+        onChanged: act,
       ),
       UiKitOverflow(:final options) => Builder(
         builder: (button) => RcIconButton(
@@ -516,13 +562,25 @@ class RcUiKitElement extends StatelessWidget {
               : null,
         ),
       ),
-      final UiKitDatePicker picker => _DatePicker(picker: picker, scope: scope),
-      final UiKitTextInput input => _TextInput(
-        input: input,
+      final UiKitDatePicker picker => _DatePicker(
+        key: key,
+        picker: picker,
+        scope: scope,
+        onChanged: act,
+      ),
+      final UiKitTextInput field => _TextInput(
+        key: key,
+        input: field,
         scope: scope,
         label: label,
+        inInput: input,
       ),
-      final UiKitToggle toggle => _Toggles(toggle: toggle, scope: scope),
+      final UiKitToggle toggle => _Toggles(
+        key: key,
+        toggle: toggle,
+        scope: scope,
+        onChanged: act,
+      ),
       UiKitImageElement(:final imageUrl, :final altText) => _Image(
         url: imageUrl,
         alt: altText,
@@ -535,6 +593,31 @@ class RcUiKitElement extends StatelessWidget {
     };
   }
 }
+
+/// Co robi wybór wartości w elemencie: zmienia stan formularza
+/// ([RcUiKitScope.onChanged]) i wysyła akcję ([RcUiKitScope.onAction]) poza blokiem
+/// `input`, w wiadomości albo przy `on_item_selected` (jak `useUiKitState` w
+/// fuselage-ui-kit).
+ValueChanged<Object?> uiKitChangeHandler(
+  UiKitElement element,
+  RcUiKitScope scope, {
+  required bool input,
+}) => (value) {
+  final changed = scope.onChanged;
+  changed?.call(element, value);
+  if (changed == null ||
+      !input ||
+      element.dispatchActionConfig.contains('on_item_selected')) {
+    scope.onAction(element, value);
+  }
+};
+
+/// Wartości z formularza ([RcUiKitScope.valueOf]) jako lista napisów; bez nich [fallback].
+List<String> _valuesOf(Object? value, List<String> fallback) => switch (value) {
+  final String one => [one],
+  final List<Object?> many => List.unmodifiable(many.whereType<String>()),
+  _ => fallback,
+};
 
 /// Pole wyboru wyglądające jak `RcTextField` małe: wartość i strzałka; otwiera menu opcji.
 class _SelectField extends StatelessWidget {
@@ -611,10 +694,17 @@ class _SelectField extends StatelessWidget {
 /// `static_select` i `multi_static_select`: wybór w menu. Przy wielokrotnym każdy wybór
 /// dodaje albo zdejmuje opcję i wysyła całą listę.
 class _Select extends StatefulWidget {
-  const _Select({required this.select, required this.scope, this.label});
+  const _Select({
+    required this.select,
+    required this.scope,
+    required this.onChanged,
+    this.label,
+    super.key,
+  });
 
   final UiKitSelect select;
   final RcUiKitScope scope;
+  final ValueChanged<Object?> onChanged;
   final UiKitText? label;
 
   @override
@@ -622,7 +712,10 @@ class _Select extends StatefulWidget {
 }
 
 class _SelectState extends State<_Select> {
-  late List<String> _values = widget.select.initialValues;
+  late List<String> _values = _valuesOf(
+    widget.scope.valueOf?.call(widget.select),
+    widget.select.initialValues,
+  );
 
   List<UiKitOption> get _all => [
     ...widget.select.options,
@@ -662,7 +755,7 @@ class _SelectState extends State<_Select> {
       next = [value];
     }
     setState(() => _values = next);
-    scope.onAction(select, select.multiple ? next : value);
+    widget.onChanged(select.multiple ? next : value);
   }
 
   String get _title => switch (widget.label ?? widget.select.placeholder) {
@@ -697,24 +790,33 @@ class _SelectState extends State<_Select> {
 }
 
 class _DatePicker extends StatefulWidget {
-  const _DatePicker({required this.picker, required this.scope});
+  const _DatePicker({
+    required this.picker,
+    required this.scope,
+    required this.onChanged,
+    super.key,
+  });
 
   final UiKitDatePicker picker;
   final RcUiKitScope scope;
+  final ValueChanged<Object?> onChanged;
 
   @override
   State<_DatePicker> createState() => _DatePickerState();
 }
 
 class _DatePickerState extends State<_DatePicker> {
-  late String? _value = widget.picker.initialDate;
+  late String? _value = switch (widget.scope.valueOf?.call(widget.picker)) {
+    final String value => value,
+    _ => widget.picker.initialDate,
+  };
 
   Future<void> _pick() async {
     final pick = widget.scope.pickDate ?? _materialDate;
     final value = await pick(context, _value);
     if (value == null || !mounted) return;
     setState(() => _value = value);
-    widget.scope.onAction(widget.picker, value);
+    widget.onChanged(value);
   }
 
   @override
@@ -751,12 +853,21 @@ Future<String?> _materialDate(BuildContext context, String? initial) async {
   return date == null ? null : uiKitDate(date);
 }
 
-/// `plain_text_input`: wartość idzie do aplikacji po Enter.
+/// Pole tekstowe. W wiadomości wartość idzie do aplikacji po Enter. W formularzu (blok
+/// `input` okna albo panelu) każda zmiana trafia do stanu, Enter wysyła formularz, a akcję
+/// wysyłają tylko `on_character_entered` (przy każdej zmianie) i `on_enter_pressed`.
 class _TextInput extends StatefulWidget {
-  const _TextInput({required this.input, required this.scope, this.label});
+  const _TextInput({
+    required this.input,
+    required this.scope,
+    required this.inInput,
+    this.label,
+    super.key,
+  });
 
   final UiKitTextInput input;
   final RcUiKitScope scope;
+  final bool inInput;
   final UiKitText? label;
 
   @override
@@ -765,8 +876,31 @@ class _TextInput extends StatefulWidget {
 
 class _TextInputState extends State<_TextInput> {
   late final _controller = TextEditingController(
-    text: widget.input.initialValue,
+    text: switch (widget.scope.valueOf?.call(widget.input)) {
+      final String value => value,
+      _ => widget.input.initialValue,
+    },
   );
+
+  bool get _form => widget.inInput && widget.scope.onChanged != null;
+
+  bool _dispatches(String when) =>
+      widget.input.dispatchActionConfig.contains(when);
+
+  void _changed(String value) {
+    widget.scope.onChanged?.call(widget.input, value);
+    if (_form && _dispatches('on_character_entered')) {
+      widget.scope.onAction(widget.input, value);
+    }
+  }
+
+  void _submitted(String value) {
+    if (!_form || _dispatches('on_enter_pressed')) {
+      widget.scope.onAction(widget.input, value);
+    } else {
+      widget.scope.onSubmit?.call();
+    }
+  }
 
   @override
   void dispose() {
@@ -792,6 +926,7 @@ class _TextInputState extends State<_TextInput> {
           final text? => scope.plain(text),
           null => null,
         },
+        errorText: scope.errors[input.actionId],
         maxLines: input.multiline ? null : 1,
         keyboardType: switch (input.kind) {
           UiKitTextInputKind.number => TextInputType.numberWithOptions(
@@ -803,7 +938,8 @@ class _TextInputState extends State<_TextInput> {
           UiKitTextInputKind.plain =>
             input.multiline ? TextInputType.multiline : TextInputType.text,
         },
-        onSubmitted: (value) => scope.onAction(input, value),
+        onChanged: _changed,
+        onSubmitted: _submitted,
       ),
     );
   }
@@ -812,17 +948,26 @@ class _TextInputState extends State<_TextInput> {
 /// `toggle_switch`, `checkbox` i `radio_button`: każda zmiana wysyła wybrane wartości
 /// (przy `radio_button` jedną).
 class _Toggles extends StatefulWidget {
-  const _Toggles({required this.toggle, required this.scope});
+  const _Toggles({
+    required this.toggle,
+    required this.scope,
+    required this.onChanged,
+    super.key,
+  });
 
   final UiKitToggle toggle;
   final RcUiKitScope scope;
+  final ValueChanged<Object?> onChanged;
 
   @override
   State<_Toggles> createState() => _TogglesState();
 }
 
 class _TogglesState extends State<_Toggles> {
-  late List<String> _values = widget.toggle.initialValues;
+  late List<String> _values = _valuesOf(
+    widget.scope.valueOf?.call(widget.toggle),
+    widget.toggle.initialValues,
+  );
 
   void _set(String value, bool on) {
     final toggle = widget.toggle;
@@ -833,7 +978,7 @@ class _TogglesState extends State<_Toggles> {
         ? [..._values, value]
         : [..._values.where((v) => v != value)];
     setState(() => _values = next);
-    widget.scope.onAction(toggle, radio ? next.firstOrNull : next);
+    widget.onChanged(radio ? next.firstOrNull : next);
   }
 
   @override

@@ -16,7 +16,9 @@ import 'package:flutchat/src/room/panels/room/members_panel.dart';
 import 'package:flutchat/src/room/panels/room/notifications_panel.dart';
 import 'package:flutchat/src/room/panels/room/user_panel.dart';
 import 'package:flutchat/src/room/panels/room_panel.dart';
+import 'package:flutchat/src/room/room_scope.dart';
 import 'package:flutchat/src/rooms/room_list_peers.dart';
+import 'package:flutchat/src/uikit/uikit_view_widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_ui/rc_ui.dart';
@@ -39,6 +41,7 @@ abstract final class RoomPanelIds {
   static const addMembers = 'dodaj-czlonkow';
   static const user = 'uzytkownik';
   static const notifications = 'powiadomienia-pokoju';
+  static const app = 'aplikacja';
 }
 
 RoomType? _type(RoomRules rules) => rules.entry?.type;
@@ -204,6 +207,19 @@ final roomPanels = <RoomPanel>[
     label: (l10n) => l10n.roomPanelAddMembers,
     visible: (rules) => _admin(rules).canAddMembers,
     builder: addMembersPanel,
+  ),
+  // Panel otwierany przez aplikację (`contextual_bar.open`, `aplikacja/<viewId>`).
+  RoomPanel(
+    id: RoomPanelIds.app,
+    icon: RcIcons.cube,
+    label: (l10n) => l10n.uiKitAppPanel,
+    takesFocus: false,
+    builder: (context, args) => UiKitAppPanel(
+      account: RoomScope.of(context).account,
+      viewId: args.param,
+      rid: args.rid,
+      close: args.close,
+    ),
   ),
 ];
 
