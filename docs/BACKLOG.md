@@ -420,6 +420,7 @@ bazę, więc może je zachować i przeszukiwać bez serwera.
 - [ ] **ARC-04** Eksport i przywrócenie archiwum (nowe urządzenie nie odtworzy go z serwera) _(M; po: ARC-01)_
 - [ ] **ARC-05** Usunięta ręcznie wiadomość znika też z szukania, gdy jej pokój nie jest otwarty, a jej treść z pliku bazy (`secure_delete`, `secure-delete` w FTS5) _(M; najważniejsze; do ARC-01, SRCH-06)_
 - [ ] **ARC-06** Szukanie i archiwum sprawdzone na żywo w przeglądarce i w pokoju szyfrowanym; własny zakres dat; wejście do historii z menu konta; znak przy wiadomościach systemowych _(S; do SRCH-06)_
+- [ ] **ARC-07** Pełny automat: włączenie zachowywania historii samo pobiera wszystkie pokoje i obejmuje nowe (dołączone później, nowe rozmowy bezpośrednie), z możliwością wyłączenia pojedynczego pokoju _(S; do ARC-01, ARC-02)_
 - [x] **SRCH-06** Szukanie lokalne we wszystkich pokojach, także szyfrowanych i bez sieci: indeks pełnotekstowy, fragmenty słów, bez znaczenia ogonków i wielkości liter, filtry osoby, pokoju, daty i plików _(L; po: SRCH-01)_
 
 ## Etap 5: publikacja jako open source
