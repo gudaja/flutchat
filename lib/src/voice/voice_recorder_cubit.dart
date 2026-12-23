@@ -312,12 +312,13 @@ class VoiceRecorderCubit extends Cubit<VoiceRecorderState> {
   }
 
   /// Zmiana cyklu życia aplikacji (np. z `AppLifecycleListener` ekranu): przejście w tło
-  /// kończy nagrywanie.
+  /// kończy nagrywanie, a w trakcie startu go przerywa (mikrofon nie włącza się w tle).
   void onAppLifecycle(AppLifecycleState lifecycle) {
     if (lifecycle == AppLifecycleState.paused ||
         lifecycle == AppLifecycleState.hidden ||
         lifecycle == AppLifecycleState.detached) {
       if (state.step == VoiceStep.recording) unawaited(_finish(null));
+      if (state.step == VoiceStep.requestingPermission) unawaited(cancel());
     }
   }
 

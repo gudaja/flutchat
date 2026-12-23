@@ -183,6 +183,24 @@ void main() {
     expect(c.state.step, VoiceStep.recorded);
   });
 
+  test(
+    'tło w trakcie startu: nagrywanie nie rusza w tle (przegląd f7)',
+    () async {
+      engine.permissionGate = Completer();
+      final c = cubit();
+      final starting = c.start();
+      // Pytanie o zgodę daje tylko `inactive`; to nie przerywa startu.
+      c.onAppLifecycle(AppLifecycleState.inactive);
+      expect(c.state.step, VoiceStep.requestingPermission);
+      c.onAppLifecycle(AppLifecycleState.paused);
+      engine.permissionGate!.complete(MicPermission.granted);
+      await starting;
+      await pumpEventQueue();
+      expect(engine.recording, isFalse);
+      expect(c.state.step, VoiceStep.idle);
+    },
+  );
+
   test('zamknięcie pokoju (close) przerywa i usuwa', () async {
     final c = VoiceRecorderCubit(
       engine,
