@@ -317,6 +317,7 @@ class RoomCubit extends Cubit<RoomState> implements ComposerTarget {
     _messagesFailed = false;
     _rebuild();
     _maybeMarkRead();
+    _checkHiddenPage();
   }
 
   void _onMessagesError(Object error) {
@@ -545,6 +546,7 @@ class RoomCubit extends Cubit<RoomState> implements ComposerTarget {
     if (_closing) return;
     final messages = _messages;
     final items = state.items;
+    _pageBefore = null;
     try {
       final more = await _account.messages.loadOlder(rid);
       if (_closing) return;
@@ -553,12 +555,9 @@ class RoomCubit extends Cubit<RoomState> implements ComposerTarget {
           history: more ? HistoryStatus.idle : HistoryStatus.complete,
         ),
       );
-      // Strona bez widocznych wiadomości (np. same ukryte systemowe) nie zmienia osi, więc
-      // oś nie poprosi o następną, choć jej góra nadal jest widoczna.
-      if (more &&
-          !listEquals(_messages, messages) &&
-          listEquals(state.items, items)) {
-        await loadOlder();
+      if (more) {
+        _pageBefore = (messages, items);
+        _checkHiddenPage();
       }
     } on RcException catch (error) {
       if (_closing) return;
@@ -568,6 +567,21 @@ class RoomCubit extends Cubit<RoomState> implements ComposerTarget {
           historyFailure: () => Failure.fromRc(error),
         ),
       );
+    }
+  }
+
+  // Strona bez widocznych wiadomości (np. same ukryte systemowe) nie zmienia osi, więc oś
+  // nie poprosi o następną, choć jej góra nadal jest widoczna. Baza może oddać stronę dopiero
+  // po zakończeniu pobierania, stąd sprawdzenie także przy każdej nowej liście wiadomości.
+  (List<Message>, List<TimelineItem>)? _pageBefore;
+
+  void _checkHiddenPage() {
+    final before = _pageBefore;
+    if (before == null || listEquals(_messages, before.$1)) return;
+    _pageBefore = null;
+    if (state.history == HistoryStatus.idle &&
+        listEquals(state.items, before.$2)) {
+      unawaited(loadOlder());
     }
   }
 
