@@ -91,6 +91,30 @@ void main() {
       expect(find.bySemanticsLabel('Kontynuuj przez GitHub'), findsOneWidget);
     });
 
+    testWidgets('czytnik: przycisk usługi fokusowalny i z akcją (A11Y-01)', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      deps.externalApi.services = [github];
+      await pump(tester);
+      for (final label in [
+        'Kontynuuj przez GitHub',
+        'Zaloguj w przeglądarce',
+      ]) {
+        expect(
+          tester.getSemantics(find.bySemanticsLabel(label)),
+          containsSemantics(
+            label: label,
+            isButton: true,
+            isFocusable: true,
+            hasTapAction: true,
+          ),
+          reason: label,
+        );
+      }
+      semantics.dispose();
+    });
+
     testWidgets('web: bez przycisków i bez „lub”', (tester) async {
       await deps.close();
       deps = EntryDeps(webAuthSupported: false);

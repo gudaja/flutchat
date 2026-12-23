@@ -143,28 +143,24 @@ class _ServiceButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final m = RcMetrics.of(context);
     final text = loginServiceButton(context.l10n, service);
-    return Semantics(
-      label: text,
-      excludeSemantics: true,
-      button: true,
-      enabled: onPressed != null,
-      child: RcButton(
-        variant: RcButtonVariant.secondary,
-        onPressed: onPressed,
-        child: Builder(
-          // Kolor ikony jak tekst przycisku (zależy od stanu i wariantu).
-          builder: (context) => Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                loginServiceIcon(service),
-                size: m.iconSize,
-                color: DefaultTextStyle.of(context).style.color,
-              ),
-              SizedBox(width: m.spacing(8)),
-              Flexible(child: Text(text)),
-            ],
-          ),
+    // Bez własnego Semantics: etykietę daje tekst, a węzeł przycisku zostaje
+    // fokusowalny i z akcją naciśnięcia (A11Y-01, próba z AT-SPI).
+    return RcButton(
+      variant: RcButtonVariant.secondary,
+      onPressed: onPressed,
+      child: Builder(
+        // Kolor ikony jak tekst przycisku (zależy od stanu i wariantu).
+        builder: (context) => Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              loginServiceIcon(service),
+              size: m.iconSize,
+              color: DefaultTextStyle.of(context).style.color,
+            ),
+            SizedBox(width: m.spacing(8)),
+            Flexible(child: Text(text)),
+          ],
         ),
       ),
     );
