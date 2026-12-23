@@ -77,7 +77,13 @@ class KeyboardShortcutsDialog extends StatelessWidget {
                                 text: ' ${l10n.shortcutsOr} ',
                                 style: type.p2.copyWith(color: c.fontHint),
                               ),
-                            TextSpan(text: combo),
+                            // Klawisze zawsze od lewej („Shift + ?”).
+                            TextSpan(
+                              text: rcLtrIsolate(
+                                combo,
+                                Directionality.of(context),
+                              ),
+                            ),
                           ],
                         ],
                       ),
