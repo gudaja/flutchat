@@ -7,6 +7,7 @@ import 'package:flutchat/src/media/account_media.dart';
 import 'package:flutchat/src/room/content/player_options_stub.dart'
     if (dart.library.io) 'package:flutchat/src/room/content/player_options_io.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
@@ -72,8 +73,9 @@ final class PlaybackStatus {
 abstract interface class MediaPlayback {
   ValueListenable<PlaybackStatus> get status;
 
-  /// Otwiera [url] z nagłówkami [headers] i zaczyna odtwarzać.
-  Future<void> open(Uri url, {Map<String, String> headers});
+  /// Otwiera [url] z nagłówkami [headers]; z [play] zaczyna odtwarzać, bez niego
+  /// zatrzymuje się na pierwszej klatce.
+  Future<void> open(Uri url, {Map<String, String> headers, bool play});
   Future<void> play();
   Future<void> pause();
   Future<void> seek(Duration position);
@@ -146,9 +148,16 @@ final class _KitPlayback implements MediaPlayback {
   ValueListenable<PlaybackStatus> get status => _status;
 
   @override
-  Future<void> open(Uri url, {Map<String, String> headers = const {}}) {
+  Future<void> open(
+    Uri url, {
+    Map<String, String> headers = const {},
+    bool play = true,
+  }) {
     _set(_status.value.copyWith(loading: true, failed: false));
-    return _player.open(Media(url.toString(), httpHeaders: headers));
+    return _player.open(
+      Media(url.toString(), httpHeaders: headers),
+      play: play,
+    );
   }
 
   @override
@@ -204,8 +213,11 @@ String playbackTimeText(Duration time) {
 }
 
 /// Odtwarzacz dźwięku albo wideo z wiadomości (MED-04, MED-05): odtwórz i wstrzymaj, pasek
-/// przewijania, czas i prędkość. Plik zaczyna się pobierać dopiero po pierwszym
-/// „Odtwórz”; naraz gra tylko jeden odtwarzacz. Dane logowania idą w nagłówku (w
+/// przewijania, czas i prędkość, wideo także na pełnym ekranie. Klawisze, gdy fokus jest
+/// w odtwarzaczu: K odtwarza i wstrzymuje, strzałki w bok przewijają, F to pełny ekran.
+/// Dźwięk zaczyna się pobierać dopiero po pierwszym „Odtwórz”, a wideo (poza szyfrowanym)
+/// pokazuje pierwszą klatkę, gdy kafelek zatrzyma się na ekranie; naraz gra tylko jeden
+/// odtwarzacz. Dane logowania idą w nagłówku (w
 /// przeglądarce, która nagłówków nie przyjmie, w adresie) i tylko do serwera, także po
 /// przekierowaniu.
 class MessageMediaPlayer extends StatefulWidget {
@@ -246,11 +258,41 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
 
   MediaPlayback? _playback;
 
+  /// Trwające otwieranie pliku (np. pierwsza klatka), na które czeka „Odtwórz”.
+  Future<void>? _opening;
+
   /// Odszyfrowany plik w odtwarzaczu; usuwany razem z nim.
   DecryptedMedia? _decrypted;
 
+  Timer? _preload;
+
+  /// Krok przewijania strzałkami.
+  static const _seekStep = Duration(seconds: 5);
+
+  /// Tyle kafelek musi stać na ekranie, zanim wideo wczyta pierwszą klatkę: szybkie
+  /// przewijanie nie otwiera odtwarzacza dla każdego mijanego filmu.
+  static const _preloadDelay = Duration(milliseconds: 300);
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.video && widget.secret == null) {
+      _preload = Timer(_preloadDelay, _firstFrame);
+    }
+  }
+
+  void _firstFrame() {
+    if (!mounted || _playback != null) return;
+    if (Scrollable.recommendDeferredLoadingForContext(context)) {
+      _preload = Timer(_preloadDelay, _firstFrame);
+      return;
+    }
+    unawaited(_open(play: false));
+  }
+
   @override
   void dispose() {
+    _preload?.cancel();
     if (_current == this) _current = null;
     final playback = _playback;
     final decrypted = _decrypted;
@@ -262,6 +304,7 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
   }
 
   Future<void> _toggle() async {
+    _preload?.cancel();
     final existing = _playback;
     if (existing != null && existing.status.value.playing) {
       await existing.pause();
@@ -273,9 +316,17 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
     }
     _current = this;
     if (existing != null) {
+      await _opening;
       await existing.play();
       return;
     }
+    await _open(play: true);
+  }
+
+  Future<void> _open({required bool play}) =>
+      _opening = _openPlayback(play: play);
+
+  Future<void> _openPlayback({required bool play}) async {
     final create = widget.factory ?? mediaPlaybackFactory;
     final url = widget.media.urls.file(widget.link);
     if (create == null || url == null) return;
@@ -299,8 +350,57 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
       source = await _source(url);
     }
     if (!mounted) return;
-    await playback.open(source.$1, headers: source.$2);
+    await playback.open(source.$1, headers: source.$2, play: play);
   }
+
+  Future<void> _seekBy(Duration step) async {
+    final playback = _playback;
+    if (playback == null) return;
+    final status = playback.status.value;
+    if (status.duration <= Duration.zero) return;
+    final target = status.position + step;
+    await playback.seek(
+      target < Duration.zero
+          ? Duration.zero
+          : target > status.duration
+          ? status.duration
+          : target,
+    );
+  }
+
+  Future<void> _fullScreen() async {
+    final playback = _playback;
+    if (playback == null) return;
+    setWindowFullScreen(fullScreen: true);
+    try {
+      await Navigator.of(context, rootNavigator: true).push(
+        PageRouteBuilder<void>(
+          pageBuilder: (context, _, _) => _FullScreenVideo(
+            playback: playback,
+            title: widget.title,
+            onToggle: _toggle,
+            onSeekBy: _seekBy,
+          ),
+          transitionDuration: Duration.zero,
+          reverseTransitionDuration: Duration.zero,
+        ),
+      );
+    } finally {
+      setWindowFullScreen(fullScreen: false);
+    }
+  }
+
+  /// Klawisze odtwarzacza, gdy fokus jest w nim (strzałki suwaka obsługuje suwak).
+  Map<ShortcutActivator, VoidCallback> get _keys => {
+    const SingleActivator(LogicalKeyboardKey.keyK): () => unawaited(_toggle()),
+    const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
+        unawaited(_seekBy(-_seekStep)),
+    const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
+        unawaited(_seekBy(_seekStep)),
+    if (widget.video)
+      const SingleActivator(LogicalKeyboardKey.keyF): () =>
+          unawaited(_fullScreen()),
+  };
 
   /// Pobiera i odszyfrowuje plik; błąd pokazuje pod odtwarzaczem i zwraca null.
   Future<DecryptedMedia?> _decrypt(Uri url, E2eSecretLoader secret) async {
@@ -386,6 +486,7 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
               onToggle: _toggle,
               onSeek: playback.seek,
               onRate: () => playback.setRate(nextPlaybackRate(status.rate)),
+              onFullScreen: widget.video ? _fullScreen : null,
             ),
           );
     if (error != null) {
@@ -405,44 +506,128 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
         ],
       );
     }
-    if (!widget.video) return _Frame(child: controls);
+    if (!widget.video) {
+      return _Keys(
+        bindings: _keys,
+        child: _Frame(child: controls),
+      );
+    }
     final m = RcMetrics.of(context);
     final c = RcColors.of(context);
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = math.min(constraints.maxWidth, m.attachmentImageMaxWidth);
-        return SizedBox(
-          width: width,
-          child: _Frame(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: m.spacing(4),
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(m.radiusMedium),
-                  child: AspectRatio(
-                    aspectRatio: 16 / 9,
-                    child: playback == null
-                        ? ColoredBox(
-                            color: c.surfaceNeutral,
-                            child: Center(
-                              child: Icon(
-                                RcIcons.video,
-                                size: m.filePreviewIcon,
-                                color: c.fontSecondaryInfo,
+        return _Keys(
+          bindings: _keys,
+          child: SizedBox(
+            width: width,
+            child: _Frame(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: m.spacing(4),
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(m.radiusMedium),
+                    child: AspectRatio(
+                      aspectRatio: 16 / 9,
+                      child: playback == null
+                          ? ColoredBox(
+                              color: c.surfaceNeutral,
+                              child: Center(
+                                child: Icon(
+                                  RcIcons.video,
+                                  size: m.filePreviewIcon,
+                                  color: c.fontSecondaryInfo,
+                                ),
                               ),
-                            ),
-                          )
-                        : ExcludeSemantics(child: playback.video(context)),
+                            )
+                          : ExcludeSemantics(child: playback.video(context)),
+                    ),
                   ),
-                ),
-                controls,
-              ],
+                  controls,
+                ],
+              ),
             ),
           ),
         );
       },
+    );
+  }
+}
+
+/// Film na cały ekran (także okno aplikacji na komputerze): obraz i sterowanie pod nim.
+/// Spacja i K odtwarzają i wstrzymują, strzałki w bok przewijają, F i Esc wracają.
+class _FullScreenVideo extends StatelessWidget {
+  const _FullScreenVideo({
+    required this.playback,
+    required this.title,
+    required this.onToggle,
+    required this.onSeekBy,
+  });
+
+  final MediaPlayback playback;
+  final String title;
+  final Future<void> Function() onToggle;
+  final Future<void> Function(Duration step) onSeekBy;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = RcColors.of(context);
+    final m = RcMetrics.of(context);
+    void close() => Navigator.of(context).pop();
+    const step = _MessageMediaPlayerState._seekStep;
+    return _Keys(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.space): () =>
+            unawaited(onToggle()),
+        const SingleActivator(LogicalKeyboardKey.keyK): () =>
+            unawaited(onToggle()),
+        const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
+            unawaited(onSeekBy(-step)),
+        const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
+            unawaited(onSeekBy(step)),
+        const SingleActivator(LogicalKeyboardKey.keyF): close,
+        const SingleActivator(LogicalKeyboardKey.escape): close,
+      },
+      child: Focus(
+        autofocus: true,
+        // Suwak potrzebuje `Material` (trasa jest poza ekranem pokoju).
+        child: Material(
+          color: c.fontPureBlack,
+          child: SafeArea(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: Semantics(
+                    label: title,
+                    child: ExcludeSemantics(child: playback.video(context)),
+                  ),
+                ),
+                ColoredBox(
+                  color: c.surfaceLight,
+                  child: Padding(
+                    padding: EdgeInsets.all(m.spacing(4)),
+                    child: ValueListenableBuilder(
+                      valueListenable: playback.status,
+                      builder: (context, status, _) => _Controls(
+                        status: status,
+                        title: title,
+                        onToggle: onToggle,
+                        onSeek: playback.seek,
+                        onRate: () =>
+                            playback.setRate(nextPlaybackRate(status.rate)),
+                        onExitFullScreen: close,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -477,6 +662,8 @@ class _Controls extends StatelessWidget {
     required this.onToggle,
     this.onSeek,
     this.onRate,
+    this.onFullScreen,
+    this.onExitFullScreen,
   });
 
   final PlaybackStatus status;
@@ -484,6 +671,8 @@ class _Controls extends StatelessWidget {
   final Future<void> Function() onToggle;
   final Future<void> Function(Duration position)? onSeek;
   final Future<void> Function()? onRate;
+  final Future<void> Function()? onFullScreen;
+  final VoidCallback? onExitFullScreen;
 
   @override
   Widget build(BuildContext context) {
@@ -554,6 +743,21 @@ class _Controls extends StatelessWidget {
         child: Text('${rate}x'),
       ),
     );
+    final fullScreen = onFullScreen;
+    final exit = onExitFullScreen;
+    final screen = exit != null
+        ? RcIconButton(
+            icon: RcIcons.arrowCollapse,
+            semanticLabel: l10n.mediaExitFullScreen,
+            onPressed: exit,
+          )
+        : fullScreen != null
+        ? RcIconButton(
+            icon: RcIcons.arrowExpand,
+            semanticLabel: l10n.mediaFullScreen,
+            onPressed: () => unawaited(fullScreen()),
+          )
+        : null;
     final positionText = Text(playbackTimeText(status.position), style: time);
     final durationText = Text(playbackTimeText(status.duration), style: time);
     return LayoutBuilder(
@@ -567,7 +771,14 @@ class _Controls extends StatelessWidget {
         if (wide) {
           return Row(
             spacing: m.spacing(4),
-            children: [button, positionText, slider, durationText, speed],
+            children: [
+              button,
+              positionText,
+              slider,
+              durationText,
+              speed,
+              ?screen,
+            ],
           );
         }
         return Column(
@@ -582,6 +793,7 @@ class _Controls extends StatelessWidget {
                 durationText,
                 const Spacer(),
                 speed,
+                ?screen,
               ],
             ),
           ],
@@ -589,4 +801,30 @@ class _Controls extends StatelessWidget {
       },
     );
   }
+}
+
+/// Skróty klawiszowe dla fokusu w [child], bez własnego węzła czytnika ekranu
+/// (`CallbackShortcuts` dokłada węzeł, który scala sterowanie w jedną etykietę).
+class _Keys extends StatelessWidget {
+  const _Keys({required this.bindings, required this.child});
+
+  final Map<ShortcutActivator, VoidCallback> bindings;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Focus(
+    canRequestFocus: false,
+    skipTraversal: true,
+    includeSemantics: false,
+    onKeyEvent: (node, event) {
+      for (final MapEntry(key: activator, value: action) in bindings.entries) {
+        if (activator.accepts(event, HardwareKeyboard.instance)) {
+          action();
+          return KeyEventResult.handled;
+        }
+      }
+      return KeyEventResult.ignored;
+    },
+    child: child,
+  );
 }

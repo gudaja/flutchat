@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutchat/src/e2ee/e2ee_files.dart';
 import 'package:flutchat/src/media/media_loader.dart';
+import 'package:flutchat/src/media/svg_raster.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import 'package:rc_core/rc_core.dart';
@@ -15,7 +16,8 @@ import 'package:rc_rest/rc_rest.dart';
 /// miejscach jest dekodowany raz, a konta się nie mieszają. Błędy ([AvatarPhotoMissing],
 /// [UnsupportedImageFormat], `RcException`) trafiają do `errorBuilder` widżetu `Image`; `RcAvatar`
 /// rysuje wtedy inicjał. Obraz zakończony błędem jest usuwany z pamięci obrazów Fluttera (jak
-/// w `NetworkImage`), więc kolejne rozwiązanie po powrocie sieci pobiera go od nowa.
+/// w `NetworkImage`), więc kolejne rozwiązanie po powrocie sieci pobiera go od nowa. SVG jest
+/// rysowane do bitmapy tylko po sprawdzeniu ([rasterizeSvg]).
 ///
 /// Z [encrypted] (odszyfrowany załącznik z pokoju szyfrowanego) obraz jest odszyfrowywany
 /// dopiero po pobraniu całości i sprawdzeniu skrótu ([MediaLoader.loadDecrypted]); na dysku
@@ -71,8 +73,8 @@ class ServerImage extends ImageProvider<ServerImage> {
               secret,
               contentType: attachment?.imageType,
             );
-      if (media.isSvg) throw UnsupportedImageFormat(media.contentType);
-      return await decode(await ui.ImmutableBuffer.fromUint8List(media.bytes));
+      final bytes = media.isSvg ? await rasterizeSvg(media.bytes) : media.bytes;
+      return await decode(await ui.ImmutableBuffer.fromUint8List(bytes));
     } on Object {
       // `ImageCache` trzymałby błąd pod tym kluczem do końca działania aplikacji.
       scheduleMicrotask(() => PaintingBinding.instance.imageCache.evict(key));

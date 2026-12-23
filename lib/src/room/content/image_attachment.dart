@@ -6,6 +6,7 @@ import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/e2ee/screens/e2ee_media.dart';
 import 'package:flutchat/src/media/account_media.dart';
 import 'package:flutchat/src/media/image_preview.dart';
+import 'package:flutchat/src/media/media_loader.dart';
 import 'package:flutchat/src/room/content/file_download.dart';
 import 'package:flutchat/src/room/content/room_gallery.dart';
 import 'package:flutter/services.dart';
@@ -15,6 +16,7 @@ import 'package:rc_ui/rc_ui.dart';
 // Ikony w jednym miejscu: później może je zastąpić font ikon Rocket.Chat.
 abstract final class _Icons {
   static const failed = RcIcons.warning;
+  static const file = RcIcons.fileGeneric;
   static const close = RcIcons.cross;
   static const previous = RcIcons.chevronLeftBig;
   static const next = RcIcons.chevronRightBig;
@@ -208,7 +210,9 @@ class _AttachmentImageBoxState extends State<AttachmentImageBox> {
                             ? const SizedBox.shrink()
                             : ColoredBox(color: c.surfaceNeutral, child: child),
                         errorBuilder: (context, error, stack) =>
-                            _ImageError(error: error, onRetry: _retry),
+                            error is UnsupportedImageFormat
+                            ? _NoPreview(title: image.title)
+                            : _ImageError(error: error, onRetry: _retry),
                       ),
                   ],
                 ),
@@ -254,6 +258,42 @@ class _ImageError extends StatelessWidget {
                 variant: RcButtonVariant.secondary,
                 size: RcButtonSize.small,
                 child: Text(l10n.contentImageRetry),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Obraz, którego nie pokazujemy (np. SVG ze skryptem albo odwołaniem do sieci): ikona
+/// pliku i nazwa; plik da się pobrać z nagłówka załącznika.
+class _NoPreview extends StatelessWidget {
+  const _NoPreview({required this.title});
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = RcColors.of(context);
+    final m = RcMetrics.of(context);
+    final t = RcTypography.of(context);
+    return ColoredBox(
+      color: c.surfaceNeutral,
+      child: Padding(
+        padding: EdgeInsets.all(m.spacing(4)),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            spacing: m.spacing(4),
+            children: [
+              Icon(_Icons.file, size: m.iconSize, color: c.fontSecondaryInfo),
+              Text(title, style: t.p2m.copyWith(color: c.fontDefault)),
+              Text(
+                context.l10n.contentImageUnsupported,
+                style: t.c1.copyWith(color: c.fontSecondaryInfo),
               ),
             ],
           ),
@@ -530,8 +570,10 @@ class _ViewerImage extends StatelessWidget {
         errorBuilder: (context, error, stack) => thumb == null || thumb == full
             ? Center(
                 child: Text(
-                  e2eFileErrorText(context.l10n, error) ??
-                      context.l10n.contentImageFailed,
+                  error is UnsupportedImageFormat
+                      ? context.l10n.contentImageUnsupported
+                      : e2eFileErrorText(context.l10n, error) ??
+                            context.l10n.contentImageFailed,
                   style: RcTypography.of(context).p2
                       .copyWith(color: RcColors.of(context).fontDefault),
                 ),

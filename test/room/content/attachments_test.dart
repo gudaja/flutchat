@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutchat/src/media/server_image.dart';
 import 'package:flutchat/src/room/content/file_card.dart';
 import 'package:flutchat/src/room/content/image_attachment.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -165,6 +167,53 @@ void main() {
       expect(find.text('Nie udało się wczytać obrazu.'), findsNothing);
       expect(requests(), before + 1);
       expect(tester.getSize(box), const Size(64, 48));
+    });
+
+    testWidgets('SVG rysuje się, a niebezpieczne SVG to plik bez podglądu', (
+      tester,
+    ) async {
+      const svg =
+          '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="48"> '
+          '<rect width="64" height="48" fill="#f00"/>';
+      h.media
+        ..serve(
+          _server.resolve('/file-upload/F1/dobry.svg'),
+          FakeMedia(utf8.encode('$svg</svg>'), contentType: 'image/svg+xml'),
+        )
+        ..serve(
+          _server.resolve('/file-upload/F1/zly.svg'),
+          FakeMedia(
+            utf8.encode('$svg<image href="https://example.com/x.png"/></svg>'),
+            contentType: 'image/svg+xml',
+          ),
+        );
+      // Rysowanie SVG kończy się w prawdziwym czasie, także gdy zaczęło się przy budowie.
+      await tester.runAsync(() async {
+        await h.pump(
+          tester,
+          message(
+            attachments: [
+              imageAttachment(name: 'dobry.svg'),
+              imageAttachment(name: 'zly.svg'),
+            ],
+          ),
+        );
+        for (var i = 0; i < 50; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+          await tester.pump();
+        }
+      });
+      await tester.pumpAndSettle();
+
+      expect(find.text('Nie udało się wczytać obrazu.'), findsNothing);
+      expect(find.text('Wczytaj ponownie'), findsNothing);
+      // Nazwa w nagłówku załącznika i w miejscu obrazu.
+      expect(find.text('zly.svg'), findsNWidgets(2));
+      expect(find.text('Podgląd niedostępny'), findsOneWidget);
+      final painted = tester
+          .widgetList<RawImage>(find.byType(RawImage))
+          .where((image) => image.image != null);
+      expect(painted, hasLength(1));
     });
 
     testWidgets('czytnik ekranu czyta opis obrazu', (tester) async {
@@ -429,6 +478,92 @@ void main() {
       await tester.pumpAndSettle();
       expect(picker.saved['notatka.txt'], List.filled(14, 65));
       expect(find.text('Zapisano'), findsOneWidget);
+    });
+
+    group('po zapisie', () {
+      final launched = <String>[];
+      var opens = true;
+
+      setUp(() {
+        launched.clear();
+        opens = true;
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(
+              const MethodChannel('plugins.flutter.io/url_launcher'),
+              (call) async {
+                launched.add((call.arguments as Map)['url'] as String);
+                return opens;
+              },
+            );
+      });
+      tearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(
+              const MethodChannel('plugins.flutter.io/url_launcher'),
+              null,
+            ),
+      );
+
+      Future<void> download(WidgetTester tester, {String? name}) async {
+        final m = fixtureMessage('att-file');
+        final attachment = m.attachments.single;
+        h.media.serve(
+          _server.resolve(attachment.titleLink!),
+          FakeMedia(List.filled(14, 65)),
+        );
+        await h.pump(
+          tester,
+          m.copyWith(
+            attachments: [attachment.copyWith(title: name ?? attachment.title)],
+          ),
+        );
+        await tester.tap(find.bySemanticsLabel('Pobierz'));
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('na komputerze: otwórz plik i pokaż w folderze', (
+        tester,
+      ) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        await download(tester);
+        expect(find.text('Zapisano'), findsOneWidget);
+        expect(find.bySemanticsLabel('Pobierz'), findsNothing);
+
+        await tester.tap(find.bySemanticsLabel('Otwórz plik'));
+        await tester.pump();
+        await tester.tap(find.bySemanticsLabel('Pokaż w folderze'));
+        await tester.pump();
+        expect(launched, ['file:///pobrane/notatka.txt', 'file:///pobrane/']);
+        debugDefaultTargetPlatformOverride = null;
+      });
+
+      testWidgets('na telefonie tylko otwórz; błąd otwarcia widać', (
+        tester,
+      ) async {
+        opens = false;
+        await download(tester);
+        expect(find.bySemanticsLabel('Pokaż w folderze'), findsNothing);
+        await tester.tap(find.bySemanticsLabel('Otwórz plik'));
+        await tester.pumpAndSettle();
+        expect(launched, ['file:///pobrane/notatka.txt']);
+        expect(find.text('Nie udało się otworzyć pliku.'), findsOneWidget);
+      });
+
+      testWidgets('program: bez „Otwórz”, tylko folder i ostrzeżenie', (
+        tester,
+      ) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        await download(tester, name: 'instalator.EXE');
+        expect(find.bySemanticsLabel('Otwórz plik'), findsNothing);
+        expect(find.bySemanticsLabel('Pokaż w folderze'), findsOneWidget);
+        expect(
+          find.text('Zapisano. To program, uruchamiaj ostrożnie.'),
+          findsOneWidget,
+        );
+        debugDefaultTargetPlatformOverride = null;
+      });
     });
 
     testWidgets('przerwanie pobierania nie zapisuje pliku', (tester) async {

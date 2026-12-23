@@ -16,6 +16,25 @@ import 'package:url_launcher/url_launcher.dart';
 abstract final class _Icons {
   static const download = RcIcons.download;
   static const cancel = RcIcons.cross;
+  static const open = RcIcons.squareArrowUpRight;
+  static const folder = RcIcons.folder;
+}
+
+/// Rozszerzenia programów i skryptów: system by je uruchomił, więc po pobraniu nie ma
+/// „Otwórz”, tylko folder i ostrzeżenie.
+final _programExtensions = {
+  ...'apk app appimage bat bin cmd com command cpl deb desktop dll dmg exe hta jar js'
+      .split(' '),
+  ...'jse ksh lnk msi msp pkg pl ps1 psm1 py rb reg rpm run scr sh url vb vbe vbs ws wsf'
+      .split(' '),
+  'zsh',
+};
+
+/// Czy plik o nazwie [fileName] system by uruchomił zamiast otworzyć.
+bool isProgramFile(String fileName) {
+  final dot = fileName.lastIndexOf('.');
+  return dot >= 0 &&
+      _programExtensions.contains(fileName.substring(dot + 1).toLowerCase());
 }
 
 enum DownloadPhase { idle, downloading, done, failed }
@@ -79,6 +98,12 @@ final class FileDownload extends ChangeNotifier {
   bool corrupted = false;
 
   DownloadPhase phase = DownloadPhase.idle;
+
+  /// Gdzie zapisano plik; null przed zapisem i na web (plik u przeglądarki).
+  Uri? savedTo;
+
+  /// Ostatnie otwarcie pliku albo folderu się nie udało.
+  bool openFailed = false;
   int received = 0;
   int? total;
   RcCancelToken? _cancel;
@@ -90,6 +115,44 @@ final class FileDownload extends ChangeNotifier {
   }
 
   bool get available => media.urls.file(link) != null;
+
+  bool get isProgram => isProgramFile(fileName);
+
+  /// Zapisany plik można otworzyć w programie systemu (program tylko z folderu).
+  bool get canOpen =>
+      phase == DownloadPhase.done && savedTo != null && !isProgram;
+
+  /// Folder pliku w menedżerze plików: tylko na komputerze, gdzie zapis daje ścieżkę.
+  bool get canShowFolder =>
+      phase == DownloadPhase.done &&
+      savedTo?.scheme == 'file' &&
+      !kIsWeb &&
+      const {
+        TargetPlatform.linux,
+        TargetPlatform.macOS,
+        TargetPlatform.windows,
+      }.contains(defaultTargetPlatform);
+
+  Future<void> open() async {
+    if (canOpen) await _launch(savedTo!);
+  }
+
+  Future<void> showInFolder() async {
+    if (canShowFolder) await _launch(savedTo!.resolve('.'));
+  }
+
+  Future<void> _launch(Uri uri) async {
+    bool opened;
+    try {
+      opened = await launchUrl(uri);
+    } on Object {
+      opened = false;
+    }
+    if (openFailed != !opened) {
+      openFailed = !opened;
+      notifyListeners();
+    }
+  }
 
   void _set(DownloadPhase value) {
     phase = value;
@@ -106,13 +169,14 @@ final class FileDownload extends ChangeNotifier {
     }
     final cancel = _cancel = RcCancelToken();
     corrupted = false;
+    openFailed = false;
     try {
       final key = await secret?.call();
       // Skrót sprawdza strumień na końcu; błąd usuwa nowy plik (`saveFileFromStream`).
       final body = key == null
           ? _body(url, cancel)
           : decryptFileStream(_body(url, cancel), key);
-      final saved = await _save(body);
+      final saved = savedTo = await _save(body);
       // Na web okno zapisu nie zwraca miejsca: plik idzie do pobranych przeglądarki.
       _set(saved == null && !kIsWeb ? DownloadPhase.idle : DownloadPhase.done);
     } on RcCancelledException {
@@ -174,12 +238,16 @@ String? downloadStatusText(AppLocalizations l10n, FileDownload download) =>
         final p? => l10n.contentDownloadProgress((p * 100).floor()),
         null => l10n.contentDownloading,
       },
+      DownloadPhase.done when download.openFailed => l10n.contentFileOpenFailed,
+      DownloadPhase.done when download.isProgram =>
+        l10n.contentDownloadDoneProgram,
       DownloadPhase.done => l10n.contentDownloadDone,
       DownloadPhase.failed when download.corrupted => l10n.e2eFileCorrupted,
       DownloadPhase.failed => l10n.contentDownloadFailed,
     };
 
-/// Przycisk pobrania, w trakcie pobierania przerwania.
+/// Przycisk pobrania, w trakcie pobierania przerwania, po zapisie otwarcia pliku i jego
+/// folderu (o ile system na to pozwala).
 class DownloadButton extends StatelessWidget {
   const DownloadButton({
     required this.download,
@@ -195,19 +263,43 @@ class DownloadButton extends StatelessWidget {
     final l10n = context.l10n;
     return ListenableBuilder(
       listenable: download,
-      builder: (context, _) => download.phase == DownloadPhase.downloading
-          ? RcIconButton(
-              icon: _Icons.cancel,
-              semanticLabel: l10n.contentDownloadCancel,
-              size: size,
-              onPressed: download.cancel,
-            )
-          : RcIconButton(
-              icon: _Icons.download,
-              semanticLabel: l10n.contentDownload,
-              size: size,
-              onPressed: download.available ? download.start : null,
-            ),
+      builder: (context, _) {
+        if (download.phase == DownloadPhase.downloading) {
+          return RcIconButton(
+            icon: _Icons.cancel,
+            semanticLabel: l10n.contentDownloadCancel,
+            size: size,
+            onPressed: download.cancel,
+          );
+        }
+        if (download.canOpen || download.canShowFolder) {
+          return Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (download.canOpen)
+                RcIconButton(
+                  icon: _Icons.open,
+                  semanticLabel: l10n.contentFileOpen,
+                  size: size,
+                  onPressed: () => unawaited(download.open()),
+                ),
+              if (download.canShowFolder)
+                RcIconButton(
+                  icon: _Icons.folder,
+                  semanticLabel: l10n.contentFileShowInFolder,
+                  size: size,
+                  onPressed: () => unawaited(download.showInFolder()),
+                ),
+            ],
+          );
+        }
+        return RcIconButton(
+          icon: _Icons.download,
+          semanticLabel: l10n.contentDownload,
+          size: size,
+          onPressed: download.available ? download.start : null,
+        );
+      },
     );
   }
 }

@@ -623,21 +623,19 @@ class _Fields extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (f.title.isNotEmpty)
-          f.value.isEmpty
-              ? Text(f.title, style: t.p2b.copyWith(color: c.fontTitlesLabels))
-              : ContentBody(
-                  blocks: [
-                    for (final block in markdownBlocks(
-                      f.title,
-                      options: options,
-                    ))
-                      block is MdParagraph
-                          ? MdParagraph([MdBold(block.children)])
-                          : block,
-                  ],
-                  env: env,
-                ),
+        if (f.title.isNotEmpty && f.value.isEmpty)
+          Text(f.title, style: t.p2b.copyWith(color: c.fontTitlesLabels))
+        else if (f.title.isNotEmpty)
+          ContentBody(
+            blocks: [
+              for (final block in markdownBlocks(f.title, options: options))
+                if (block is MdParagraph)
+                  MdParagraph([MdBold(block.children)])
+                else
+                  block,
+            ],
+            env: env,
+          ),
         if (f.value.isNotEmpty)
           ContentBody(
             blocks: markdownBlocks(f.value, options: options),
