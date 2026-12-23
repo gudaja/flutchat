@@ -556,8 +556,9 @@ class _AccountButton extends StatelessWidget {
         ),
         RcMenuSection(
           items: [
-            if (onProfile != null &&
-                settings.flag('Accounts_AllowUserProfileChange', orElse: true))
+            // Także bez zmiany profilu, jak w oryginale: na stronie profilu jest wylogowanie
+            // z innych miejsc i usunięcie konta.
+            if (onProfile != null)
               RcMenuItem(
                 value: _AccountAction.profile,
                 label: l10n.accountProfile,
