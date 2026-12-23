@@ -28,6 +28,8 @@ final class EntryDeps {
     this.onSession,
   }) : api = MockServerApi(),
        authenticator = FakeWebAuthenticator(isSupported: webAuthSupported) {
+    // Testy ekranów wejścia nie muszą same rejestrować `Uri` dla `any()`.
+    registerFallbackValue(Uri());
     when(() => api.publicSettings(any()))
         .thenAnswer((_) async => settings ?? const ServerSettings({}));
     when(rest.logout).thenAnswer((_) async {});

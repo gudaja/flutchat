@@ -591,7 +591,7 @@ class _CustomField extends StatelessWidget {
               if (field.required)
                 TextSpan(
                   text: ' *',
-                  style: TextStyle(color: c.fontDanger),
+                  style: t.p2m.copyWith(color: c.fontDanger),
                 ),
             ],
           ),
