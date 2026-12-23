@@ -1,6 +1,7 @@
 @Tags(['golden'])
 library;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:rc_core/rc_core.dart';
@@ -104,6 +105,30 @@ void main() {
           },
         );
       });
+
+      testWidgets(
+        'menu wiadomości z szybkimi reakcjami: $id, ${profile.name}',
+        (tester) async {
+          final channel = _channel();
+          await channel.start();
+          await expectGoldenFrames(
+            tester,
+            theme: RcThemes.byId(id, metrics: RcMetrics.forProfile(profile))!,
+            screens: [channel.page()],
+            file: 'goldens/menu_wiadomosci/${id}_${profile.name}.png',
+            wholeView: true,
+            prepare: () async {
+              final gesture = await tester.startGesture(
+                tester.getCenter(find.text('Zaczynam przegląd.')),
+                kind: PointerDeviceKind.mouse,
+                buttons: kSecondaryMouseButton,
+              );
+              await gesture.up();
+              await tester.pumpAndSettle();
+            },
+          );
+        },
+      );
     }
   }
 }

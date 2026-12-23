@@ -20,13 +20,15 @@ const _framesKey = ValueKey('ekrany');
 
 /// Rysuje [screens] obok siebie, każdy w oknie [goldenFrame] z własnym nawigatorem
 /// (okna modalne otwierają się w jego obrębie), i porównuje z goldenem [file].
-/// [prepare] może jeszcze coś wpisać albo kliknąć przed porównaniem.
+/// [prepare] może jeszcze coś wpisać albo kliknąć przed porównaniem. [wholeView] porównuje
+/// całe okno testu, razem z menu otwartymi w głównym nawigatorze.
 Future<void> expectGoldenFrames(
   WidgetTester tester, {
   required RcThemeBundle theme,
   required List<Widget> screens,
   required String file,
   Future<void> Function()? prepare,
+  bool wholeView = false,
 }) async {
   final frame = goldenFrame(theme.metrics.profile);
   setView(tester, Size(frame.width * screens.length, frame.height));
@@ -64,5 +66,8 @@ Future<void> expectGoldenFrames(
   );
   await tester.pumpAndSettle();
   await prepare?.call();
-  await expectLater(find.byKey(_framesKey), matchesGoldenFile(file));
+  await expectLater(
+    wholeView ? find.byType(Overlay).first : find.byKey(_framesKey),
+    matchesGoldenFile(file),
+  );
 }
