@@ -273,7 +273,18 @@ class VoiceRecorderCubit extends Cubit<VoiceRecorderState> {
   }
 
   /// Koniec nagrywania: wynik w [VoiceRecorderState.recording].
-  Future<void> stop() => _finish(null);
+  ///
+  /// W trakcie pytania o zgodę (albo startu nagrywarki) przerywa start: nagrywanie nie rusza
+  /// po zgodzie, a wynik to [VoiceProblem.tooShort] (np. puszczony przycisk „przytrzymaj”).
+  Future<void> stop() async {
+    if (state.step == VoiceStep.requestingPermission) {
+      // Spóźniony start sam zatrzyma nagrywarkę (_startEngine).
+      ++_take;
+      emit(const VoiceRecorderState(problem: VoiceProblem.tooShort));
+      return;
+    }
+    await _finish(null);
+  }
 
   /// Przerwanie: nic nie zostaje, plik usunięty.
   Future<void> cancel() async {

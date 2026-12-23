@@ -109,6 +109,22 @@ void main() {
     expect(c.state.step, VoiceStep.idle);
   });
 
+  test('stop w trakcie pytania o zgodę: nagrywanie nie rusza po zgodzie '
+      '(przegląd f7)', () async {
+    // Przycisk „przytrzymaj, aby nagrać” puszczony, gdy system pyta o mikrofon: po zgodzie
+    // nagrywanie nie może ruszyć bez nikogo, kto je zatrzyma.
+    engine.permissionGate = Completer();
+    final c = cubit();
+    final starting = c.start();
+    await c.stop();
+    engine.permissionGate!.complete(MicPermission.granted);
+    await starting;
+    expect(engine.starts, 0);
+    expect(engine.recording, isFalse);
+    expect(c.state.step, VoiceStep.idle);
+    expect(c.state.problem, VoiceProblem.tooShort);
+  });
+
   test('limit czasu kończy nagrywanie, wynik zostaje', () async {
     final c = cubit(
       limits: const VoiceLimits(maxDuration: Duration(seconds: 5)),
