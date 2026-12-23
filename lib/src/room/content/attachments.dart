@@ -11,6 +11,8 @@ import 'package:flutchat/src/room/content/media_player.dart';
 import 'package:flutchat/src/room/content/uikit_content.dart';
 import 'package:flutchat/src/room/room_scope.dart';
 import 'package:flutchat/src/room/text/date_texts.dart';
+import 'package:flutchat/src/settings/media_auto_download.dart';
+import 'package:flutchat/src/settings/media_auto_download_scope.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/md.dart';
 import 'package:rc_core/rc_core.dart';
@@ -133,6 +135,19 @@ Widget? _description(Attachment a, ContentEnv env) =>
 bool _collapsedByDefault(ContentEnv env) =>
     env.session.me.preferences['collapseMediaByDefault'] == true;
 
+/// Czy pobrać plik [kind] o rozmiarze [size] bez dotknięcia (MED-11).
+bool _autoDownload(
+  BuildContext context,
+  ContentEnv env,
+  MediaKind kind,
+  int? size,
+) => MediaAutoDownloadScope.allows(
+  context,
+  kind: kind,
+  preferences: env.account.preferences.preferences,
+  size: size,
+);
+
 class _ImageAttachment extends StatefulWidget {
   const _ImageAttachment({
     required this.attachment,
@@ -181,8 +196,11 @@ class _ImageAttachmentState extends State<_ImageAttachment> {
     final index = widget.gallery.indexWhere(
       (g) => g.image.link == image.image.link,
     );
+    final size = a.imageSize ?? a.size;
     final box = AttachmentImageBox(
       image: image,
+      autoLoad: _autoDownload(context, widget.env, MediaKind.image, size),
+      size: size,
       label: l10n.a11yAttachmentNamed(
         l10n.a11yImage,
         _nonEmpty(a.imageAlt) ?? image.title,
@@ -517,6 +535,8 @@ class _Generic extends StatelessWidget {
             thumb: attachmentImageOf(env.media, a, image.link),
             full: attachmentImageOf(env.media, a, image.link),
           ),
+          autoLoad: _autoDownload(context, env, MediaKind.image, a.imageSize),
+          size: a.imageSize,
           label: context.l10n.a11yAttachmentNamed(
             context.l10n.a11yImage,
             _nonEmpty(a.imageAlt) ?? title ?? image.link,

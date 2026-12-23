@@ -7,8 +7,10 @@ import 'package:flutchat/src/e2ee/screens/e2ee_media.dart';
 import 'package:flutchat/src/media/account_media.dart';
 import 'package:flutchat/src/media/image_preview.dart';
 import 'package:flutchat/src/media/media_loader.dart';
+import 'package:flutchat/src/room/content/file_card.dart';
 import 'package:flutchat/src/room/content/file_download.dart';
 import 'package:flutchat/src/room/content/room_gallery.dart';
+import 'package:flutchat/src/settings/media_auto_download_scope.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_ui/rc_ui.dart';
@@ -16,6 +18,7 @@ import 'package:rc_ui/rc_ui.dart';
 // Ikony w jednym miejscu: później może je zastąpić font ikon Rocket.Chat.
 abstract final class _Icons {
   static const failed = RcIcons.warning;
+  static const load = RcIcons.download;
   static const file = RcIcons.fileGeneric;
   static const close = RcIcons.cross;
   static const previous = RcDirectionalIcons.chevronLeftBig;
@@ -64,11 +67,17 @@ final class GalleryImage {
 /// Obraz w wiadomości w polu o wymiarach z serwera (w granicach motywu), więc wczytanie
 /// nie zmienia wysokości wiadomości. Do tego czasu rozmyty podgląd `image_preview`,
 /// po błędzie przycisk ponowienia. Dotknięcie otwiera [onOpen].
+///
+/// Bez [autoLoad] (MED-11) obraz czeka na dotknięcie: rozmyty podgląd z przyciskiem
+/// pobrania i rozmiarem [size]. Obraz już w pamięci obrazów albo odblokowany wcześniej
+/// ([MediaAutoDownloadScope.approve]) pokazuje się od razu.
 class AttachmentImageBox extends StatefulWidget {
   const AttachmentImageBox({
     required this.image,
     required this.label,
     this.onOpen,
+    this.autoLoad = true,
+    this.size,
     super.key,
   });
 
@@ -80,6 +89,12 @@ class AttachmentImageBox extends StatefulWidget {
   /// Otwiera podgląd; po jego zamknięciu fokus wraca na obraz.
   final Future<void> Function()? onOpen;
 
+  /// Wynik [MediaAutoDownloadScope.allows]: czy wczytać obraz bez dotknięcia.
+  final bool autoLoad;
+
+  /// Rozmiar pliku w bajtach do przycisku pobrania; null, gdy nieznany.
+  final int? size;
+
   @override
   State<AttachmentImageBox> createState() => _AttachmentImageBoxState();
 }
@@ -88,6 +103,15 @@ class _AttachmentImageBoxState extends State<AttachmentImageBox> {
   int _attempt = 0;
   ImageProvider? _decoded;
   final _focus = FocusNode();
+
+  /// Obraz wczytany dotknięciem mimo ustawienia.
+  bool _approved = false;
+
+  @override
+  void didUpdateWidget(AttachmentImageBox oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.image.thumb != widget.image.thumb) _approved = false;
+  }
 
   @override
   void dispose() {
@@ -100,6 +124,34 @@ class _AttachmentImageBoxState extends State<AttachmentImageBox> {
   Future<void> _open() async {
     await widget.onOpen!();
     if (mounted) _focus.requestFocus();
+  }
+
+  void _load() {
+    final thumb = widget.image.thumb;
+    if (thumb != null) MediaAutoDownloadScope.approve(context, thumb);
+    setState(() => _approved = true);
+  }
+
+  /// Czy wczytać obraz: z ustawienia, po dotknięciu, odblokowany wcześniej albo już
+  /// w pamięci obrazów (pokazany w tym uruchomieniu, np. przed przewinięciem).
+  bool _shows(ImageProvider thumb, ImageProvider decoded) =>
+      widget.autoLoad ||
+      _approved ||
+      MediaAutoDownloadScope.approved(context, thumb) ||
+      _inMemory(decoded) ||
+      _inMemory(thumb);
+
+  static bool _inMemory(ImageProvider provider) {
+    Object? key;
+    // Klucze obrazów serwera powstają synchronicznie; inne po prostu nie są w pamięci.
+    unawaited(
+      provider
+          .obtainKey(ImageConfiguration.empty)
+          .then<void>((value) => key = value, onError: (Object _) {}),
+    );
+    final found = key;
+    return found != null &&
+        PaintingBinding.instance.imageCache.containsKey(found);
   }
 
   void _retry() {
@@ -139,7 +191,18 @@ class _AttachmentImageBoxState extends State<AttachmentImageBox> {
     final m = RcMetrics.of(context);
     final image = widget.image;
     final preview = image.image.previewImage;
-    final thumb = _thumb(context, m);
+    final decoded = _thumb(context, m);
+    final source = image.thumb;
+    final shows = source == null || decoded == null || _shows(source, decoded);
+    final thumb = shows ? decoded : null;
+    final label = shows
+        ? widget.label
+        : '${widget.label}. ${_loadText(context.l10n, widget.size)}';
+    final onTap = !shows
+        ? _load
+        : widget.onOpen == null
+        ? null
+        : () => unawaited(_open());
     return LayoutBuilder(
       builder: (context, constraints) {
         final maxWidth = math.min(
@@ -163,10 +226,10 @@ class _AttachmentImageBoxState extends State<AttachmentImageBox> {
         return SizedBox.fromSize(
           size: size,
           child: RcTapTarget(
-            onTap: widget.onOpen == null ? null : () => unawaited(_open()),
+            onTap: onTap,
             focusNode: _focus,
-            semanticLabel: widget.label,
-            button: widget.onOpen != null,
+            semanticLabel: label,
+            button: onTap != null,
             expandHitArea: false,
             excludeVisualSemantics: true,
             builder: (context, state) => DecoratedBox(
@@ -214,6 +277,7 @@ class _AttachmentImageBoxState extends State<AttachmentImageBox> {
                             ? _NoPreview(title: image.title)
                             : _ImageError(error: error, onRetry: _retry),
                       ),
+                    if (!shows) _LoadPrompt(size: widget.size),
                   ],
                 ),
               ),
@@ -221,6 +285,61 @@ class _AttachmentImageBoxState extends State<AttachmentImageBox> {
           ),
         );
       },
+    );
+  }
+}
+
+String _loadText(AppLocalizations l10n, int? size) => size == null || size < 0
+    ? l10n.contentImageLoad
+    : l10n.contentImageLoadSize(fileSizeText(l10n.localeName, size));
+
+/// Przycisk pobrania na rozmytym podglądzie obrazu, który czeka na dotknięcie (MED-11):
+/// ikona i rozmiar pliku; dotknięcie obsługuje całe pole obrazu.
+class _LoadPrompt extends StatelessWidget {
+  const _LoadPrompt({required this.size});
+
+  final int? size;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final c = RcColors.of(context);
+    final m = RcMetrics.of(context);
+    final t = RcTypography.of(context);
+    final size = this.size;
+    return Padding(
+      padding: EdgeInsets.all(m.spacing(4)),
+      child: Center(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: c.surfaceLight,
+              borderRadius: BorderRadius.circular(m.radiusFull),
+              border: Border.all(color: c.strokeLight, width: m.borderDefault),
+            ),
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: m.spacing(12),
+                vertical: m.spacing(4),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: m.spacing(4),
+                children: [
+                  Icon(_Icons.load, size: m.iconSize, color: c.fontDefault),
+                  Text(
+                    size == null || size < 0
+                        ? l10n.contentImageLoad
+                        : fileSizeText(l10n.localeName, size),
+                    style: t.c2.copyWith(color: c.fontDefault),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

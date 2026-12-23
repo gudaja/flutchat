@@ -55,6 +55,135 @@ class AppLocalizationsPl extends AppLocalizations {
   String get serverVersionUnknown => 'Nie udało się rozpoznać wersji serwera.';
 
   @override
+  String get certTitle => 'Niezaufany certyfikat serwera';
+
+  @override
+  String get certChangedTitle => 'Certyfikat serwera się zmienił';
+
+  @override
+  String certIntro(String host) {
+    return 'Nie udało się potwierdzić tożsamości serwera $host. Może to być serwer firmowy z własnym certyfikatem albo ktoś, kto się pod niego podszywa. Zaufaj certyfikatowi tylko wtedy, gdy odcisk zgadza się z tym od administratora.';
+  }
+
+  @override
+  String certChangedIntro(String host) {
+    return 'Serwer $host pokazał inny certyfikat niż ten, któremu zaufano wcześniej. Jeśli administrator nie zapowiadał wymiany certyfikatu, ktoś może przechwytywać połączenie.';
+  }
+
+  @override
+  String get certAddress => 'Adres';
+
+  @override
+  String get certSubject => 'Wystawiony dla';
+
+  @override
+  String get certIssuer => 'Wystawca';
+
+  @override
+  String get certValidity => 'Ważny';
+
+  @override
+  String certValidityRange(String from, String to) {
+    return 'od $from do $to';
+  }
+
+  @override
+  String get certNotValidNow =>
+      'Certyfikat wygasł albo nie jest jeszcze ważny.';
+
+  @override
+  String get certFingerprint => 'Odcisk SHA-256';
+
+  @override
+  String get certPreviousFingerprint => 'Poprzedni odcisk SHA-256';
+
+  @override
+  String get certTrust => 'Zaufaj temu certyfikatowi';
+
+  @override
+  String get certUntrustedNotice =>
+      'Serwer ma certyfikat, któremu aplikacja nie ufa.';
+
+  @override
+  String get certSettingsTitle => 'Certyfikaty serwerów';
+
+  @override
+  String get certSettingsEmpty =>
+      'Brak zapisanych zgód i plików certyfikatów. Okno zgody pojawia się samo, gdy serwer ma certyfikat własny.';
+
+  @override
+  String certSettingsPinned(String date) {
+    return 'Zaufany certyfikat do $date';
+  }
+
+  @override
+  String get certSettingsFiles => 'Własny urząd albo certyfikat klienta';
+
+  @override
+  String certRemovePin(String hostPort) {
+    return 'Usuń zgodę dla $hostPort';
+  }
+
+  @override
+  String certEdit(String hostPort) {
+    return 'Zmień certyfikaty dla $hostPort';
+  }
+
+  @override
+  String get certSettingsWeb =>
+      'W przeglądarce certyfikatami zarządza przeglądarka. Gdy serwer ma certyfikat własny albo z firmowego urzędu, otwórz jego adres w nowej karcie i zaakceptuj certyfikat albo dodaj urząd w ustawieniach przeglądarki lub systemu. Certyfikat klienta też wybiera przeglądarka.';
+
+  @override
+  String get certServerButton => 'Certyfikaty…';
+
+  @override
+  String certServerTitle(String hostPort) {
+    return 'Certyfikaty: $hostPort';
+  }
+
+  @override
+  String get certAuthority => 'Urząd certyfikacji (PEM)';
+
+  @override
+  String get certAuthorityHelp =>
+      'Plik urzędu, który wystawił certyfikat serwera. Obowiązuje tylko dla tego adresu.';
+
+  @override
+  String get certClient => 'Certyfikat klienta (PKCS#12)';
+
+  @override
+  String get certClientHelp =>
+      'Plik .p12 albo .pfx z kluczem, wysyłany tylko do tego serwera. Plik i hasło są w systemowym magazynie haseł.';
+
+  @override
+  String get certChooseFile => 'Wybierz plik…';
+
+  @override
+  String get certRemoveFile => 'Usuń';
+
+  @override
+  String get certNoFile => 'Nie wybrano';
+
+  @override
+  String get certClientPassword => 'Hasło do pliku';
+
+  @override
+  String get certClientSave => 'Zapisz certyfikat';
+
+  @override
+  String get certBadFile => 'To nie jest poprawny plik certyfikatu.';
+
+  @override
+  String get certBadPassword => 'Złe hasło do pliku certyfikatu.';
+
+  @override
+  String get certNotPersistent =>
+      'Systemowy magazyn haseł jest niedostępny: certyfikat klienta zniknie po zamknięciu aplikacji.';
+
+  @override
+  String get certAppliesToNew => 'Zmiany obowiązują od następnego połączenia.';
+
+  @override
   String serverLogoLabel(String name) {
     return 'Logo serwera $name';
   }
@@ -720,6 +849,31 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get preferencesCollapseMedia => 'Zwijaj multimedia';
+
+  @override
+  String get preferencesMediaDownload => 'Pobieranie multimediów';
+
+  @override
+  String get preferencesMediaAutoDownload => 'Pobieraj automatycznie';
+
+  @override
+  String get preferencesMediaAutoDownloadHint =>
+      'Obrazy i pierwsze klatki filmów w wiadomościach, na tym urządzeniu. Pozostałe wczytasz dotknięciem.';
+
+  @override
+  String get preferencesMediaAlways => 'Wi‑Fi i dane komórkowe';
+
+  @override
+  String get preferencesMediaUnmetered => 'Tylko Wi‑Fi i sieć przewodowa';
+
+  @override
+  String get preferencesMediaNever => 'Nigdy';
+
+  @override
+  String get preferencesMediaLimit => 'Największy plik';
+
+  @override
+  String get preferencesMediaLimitNone => 'Bez limitu';
 
   @override
   String get preferencesNotifications => 'Powiadomienia';
@@ -1963,6 +2117,14 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get contentImageUnsupported => 'Podgląd niedostępny';
+
+  @override
+  String get contentImageLoad => 'Wczytaj obraz';
+
+  @override
+  String contentImageLoadSize(String size) {
+    return 'Wczytaj obraz ($size)';
+  }
 
   @override
   String get contentCollapse => 'Zwiń';

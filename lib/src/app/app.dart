@@ -18,6 +18,7 @@ import 'package:flutchat/src/notifications/unread_badge.dart';
 import 'package:flutchat/src/server/server_cubit.dart';
 import 'package:flutchat/src/session/account.dart';
 import 'package:flutchat/src/session/session_cubit.dart';
+import 'package:flutchat/src/settings/media_auto_download_scope.dart';
 import 'package:flutchat/src/settings/settings_cubit.dart';
 import 'package:flutchat/src/storage/settings_store.dart';
 import 'package:flutchat/src/voice/voice_files.dart';
@@ -269,7 +270,9 @@ class _FlutchatAppState extends State<FlutchatApp> {
                     target.accountKey,
                     notificationLocation(target),
                   ),
-                  child: child ?? const SizedBox.shrink(),
+                  child: MediaAutoDownloadScope(
+                    child: child ?? const SizedBox.shrink(),
+                  ),
                 ),
               ),
             ),

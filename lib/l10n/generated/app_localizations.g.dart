@@ -179,6 +179,222 @@ abstract class AppLocalizations {
   /// **'Nie udało się rozpoznać wersji serwera.'**
   String get serverVersionUnknown;
 
+  /// No description provided for @certTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Niezaufany certyfikat serwera'**
+  String get certTitle;
+
+  /// No description provided for @certChangedTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Certyfikat serwera się zmienił'**
+  String get certChangedTitle;
+
+  /// No description provided for @certIntro.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się potwierdzić tożsamości serwera {host}. Może to być serwer firmowy z własnym certyfikatem albo ktoś, kto się pod niego podszywa. Zaufaj certyfikatowi tylko wtedy, gdy odcisk zgadza się z tym od administratora.'**
+  String certIntro(String host);
+
+  /// No description provided for @certChangedIntro.
+  ///
+  /// In pl, this message translates to:
+  /// **'Serwer {host} pokazał inny certyfikat niż ten, któremu zaufano wcześniej. Jeśli administrator nie zapowiadał wymiany certyfikatu, ktoś może przechwytywać połączenie.'**
+  String certChangedIntro(String host);
+
+  /// No description provided for @certAddress.
+  ///
+  /// In pl, this message translates to:
+  /// **'Adres'**
+  String get certAddress;
+
+  /// No description provided for @certSubject.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wystawiony dla'**
+  String get certSubject;
+
+  /// No description provided for @certIssuer.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wystawca'**
+  String get certIssuer;
+
+  /// No description provided for @certValidity.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ważny'**
+  String get certValidity;
+
+  /// No description provided for @certValidityRange.
+  ///
+  /// In pl, this message translates to:
+  /// **'od {from} do {to}'**
+  String certValidityRange(String from, String to);
+
+  /// No description provided for @certNotValidNow.
+  ///
+  /// In pl, this message translates to:
+  /// **'Certyfikat wygasł albo nie jest jeszcze ważny.'**
+  String get certNotValidNow;
+
+  /// No description provided for @certFingerprint.
+  ///
+  /// In pl, this message translates to:
+  /// **'Odcisk SHA-256'**
+  String get certFingerprint;
+
+  /// No description provided for @certPreviousFingerprint.
+  ///
+  /// In pl, this message translates to:
+  /// **'Poprzedni odcisk SHA-256'**
+  String get certPreviousFingerprint;
+
+  /// No description provided for @certTrust.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zaufaj temu certyfikatowi'**
+  String get certTrust;
+
+  /// No description provided for @certUntrustedNotice.
+  ///
+  /// In pl, this message translates to:
+  /// **'Serwer ma certyfikat, któremu aplikacja nie ufa.'**
+  String get certUntrustedNotice;
+
+  /// No description provided for @certSettingsTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Certyfikaty serwerów'**
+  String get certSettingsTitle;
+
+  /// No description provided for @certSettingsEmpty.
+  ///
+  /// In pl, this message translates to:
+  /// **'Brak zapisanych zgód i plików certyfikatów. Okno zgody pojawia się samo, gdy serwer ma certyfikat własny.'**
+  String get certSettingsEmpty;
+
+  /// No description provided for @certSettingsPinned.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zaufany certyfikat do {date}'**
+  String certSettingsPinned(String date);
+
+  /// No description provided for @certSettingsFiles.
+  ///
+  /// In pl, this message translates to:
+  /// **'Własny urząd albo certyfikat klienta'**
+  String get certSettingsFiles;
+
+  /// No description provided for @certRemovePin.
+  ///
+  /// In pl, this message translates to:
+  /// **'Usuń zgodę dla {hostPort}'**
+  String certRemovePin(String hostPort);
+
+  /// No description provided for @certEdit.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zmień certyfikaty dla {hostPort}'**
+  String certEdit(String hostPort);
+
+  /// No description provided for @certSettingsWeb.
+  ///
+  /// In pl, this message translates to:
+  /// **'W przeglądarce certyfikatami zarządza przeglądarka. Gdy serwer ma certyfikat własny albo z firmowego urzędu, otwórz jego adres w nowej karcie i zaakceptuj certyfikat albo dodaj urząd w ustawieniach przeglądarki lub systemu. Certyfikat klienta też wybiera przeglądarka.'**
+  String get certSettingsWeb;
+
+  /// No description provided for @certServerButton.
+  ///
+  /// In pl, this message translates to:
+  /// **'Certyfikaty…'**
+  String get certServerButton;
+
+  /// No description provided for @certServerTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Certyfikaty: {hostPort}'**
+  String certServerTitle(String hostPort);
+
+  /// No description provided for @certAuthority.
+  ///
+  /// In pl, this message translates to:
+  /// **'Urząd certyfikacji (PEM)'**
+  String get certAuthority;
+
+  /// No description provided for @certAuthorityHelp.
+  ///
+  /// In pl, this message translates to:
+  /// **'Plik urzędu, który wystawił certyfikat serwera. Obowiązuje tylko dla tego adresu.'**
+  String get certAuthorityHelp;
+
+  /// No description provided for @certClient.
+  ///
+  /// In pl, this message translates to:
+  /// **'Certyfikat klienta (PKCS#12)'**
+  String get certClient;
+
+  /// No description provided for @certClientHelp.
+  ///
+  /// In pl, this message translates to:
+  /// **'Plik .p12 albo .pfx z kluczem, wysyłany tylko do tego serwera. Plik i hasło są w systemowym magazynie haseł.'**
+  String get certClientHelp;
+
+  /// No description provided for @certChooseFile.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wybierz plik…'**
+  String get certChooseFile;
+
+  /// No description provided for @certRemoveFile.
+  ///
+  /// In pl, this message translates to:
+  /// **'Usuń'**
+  String get certRemoveFile;
+
+  /// No description provided for @certNoFile.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie wybrano'**
+  String get certNoFile;
+
+  /// No description provided for @certClientPassword.
+  ///
+  /// In pl, this message translates to:
+  /// **'Hasło do pliku'**
+  String get certClientPassword;
+
+  /// No description provided for @certClientSave.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zapisz certyfikat'**
+  String get certClientSave;
+
+  /// No description provided for @certBadFile.
+  ///
+  /// In pl, this message translates to:
+  /// **'To nie jest poprawny plik certyfikatu.'**
+  String get certBadFile;
+
+  /// No description provided for @certBadPassword.
+  ///
+  /// In pl, this message translates to:
+  /// **'Złe hasło do pliku certyfikatu.'**
+  String get certBadPassword;
+
+  /// No description provided for @certNotPersistent.
+  ///
+  /// In pl, this message translates to:
+  /// **'Systemowy magazyn haseł jest niedostępny: certyfikat klienta zniknie po zamknięciu aplikacji.'**
+  String get certNotPersistent;
+
+  /// No description provided for @certAppliesToNew.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zmiany obowiązują od następnego połączenia.'**
+  String get certAppliesToNew;
+
   /// No description provided for @serverLogoLabel.
   ///
   /// In pl, this message translates to:
@@ -1300,6 +1516,54 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'Zwijaj multimedia'**
   String get preferencesCollapseMedia;
+
+  /// No description provided for @preferencesMediaDownload.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pobieranie multimediów'**
+  String get preferencesMediaDownload;
+
+  /// No description provided for @preferencesMediaAutoDownload.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pobieraj automatycznie'**
+  String get preferencesMediaAutoDownload;
+
+  /// No description provided for @preferencesMediaAutoDownloadHint.
+  ///
+  /// In pl, this message translates to:
+  /// **'Obrazy i pierwsze klatki filmów w wiadomościach, na tym urządzeniu. Pozostałe wczytasz dotknięciem.'**
+  String get preferencesMediaAutoDownloadHint;
+
+  /// No description provided for @preferencesMediaAlways.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wi‑Fi i dane komórkowe'**
+  String get preferencesMediaAlways;
+
+  /// No description provided for @preferencesMediaUnmetered.
+  ///
+  /// In pl, this message translates to:
+  /// **'Tylko Wi‑Fi i sieć przewodowa'**
+  String get preferencesMediaUnmetered;
+
+  /// No description provided for @preferencesMediaNever.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nigdy'**
+  String get preferencesMediaNever;
+
+  /// No description provided for @preferencesMediaLimit.
+  ///
+  /// In pl, this message translates to:
+  /// **'Największy plik'**
+  String get preferencesMediaLimit;
+
+  /// No description provided for @preferencesMediaLimitNone.
+  ///
+  /// In pl, this message translates to:
+  /// **'Bez limitu'**
+  String get preferencesMediaLimitNone;
 
   /// No description provided for @preferencesNotifications.
   ///
@@ -3298,6 +3562,18 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'Podgląd niedostępny'**
   String get contentImageUnsupported;
+
+  /// No description provided for @contentImageLoad.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wczytaj obraz'**
+  String get contentImageLoad;
+
+  /// No description provided for @contentImageLoadSize.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wczytaj obraz ({size})'**
+  String contentImageLoadSize(String size);
 
   /// No description provided for @contentCollapse.
   ///
