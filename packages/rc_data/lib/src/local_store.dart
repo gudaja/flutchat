@@ -1169,6 +1169,114 @@ class LocalStore {
     ], next: rows.length < limit ? null : '${rows.last.read<int>('doc')}');
   }
 
+  // --- Przeniesienie archiwum (ARC-04) ---
+
+  /// Wiadomości z serwera po `_id` większym niż [after] (eksport porcjami).
+  Future<List<MessageRow>> exportMessages(String? after, int limit) =>
+      (db.select(db.messages)
+            ..where(
+              (m) =>
+                  m.delivery.equals(DeliveryStatus.sent.index) &
+                  (after == null
+                      ? const Constant(true)
+                      : m.id.isBiggerThanValue(after)),
+            )
+            ..orderBy([(m) => OrderingTerm.asc(m.id)])
+            ..limit(limit))
+          .get();
+
+  /// Pokoje, w których są wiadomości z serwera.
+  Future<List<RoomRow>> exportRooms() => db
+      .customSelect(
+        'SELECT * FROM rooms WHERE id IN '
+        '(SELECT DISTINCT rid FROM messages WHERE delivery = ?)',
+        variables: [Variable(DeliveryStatus.sent.index)],
+        readsFrom: {db.rooms, db.messages},
+      )
+      .map((row) => db.rooms.map(row.data))
+      .get();
+
+  /// Dopisuje pokoje i wiadomości z eksportu innego urządzenia; zwraca liczbę dodanych
+  /// wiadomości. Pokoju, który już jest, nie zmienia. Wiadomości, która już jest, też nie,
+  /// chyba że to urządzenie jej nie odszyfrowało, a eksport ma ją odszyfrowaną. Wiadomość ze
+  /// znacznikiem usunięcia wraca tylko jako zachowana przez archiwum, gdy serwer usunął ją po
+  /// terminie (była starsza niż limit pokoju w chwili usunięcia); bez czasu usunięcia albo
+  /// polityki pokoju nie wraca.
+  Future<int> restoreRows(
+    List<RoomRow> rooms,
+    List<MessageRow> messages,
+  ) async {
+    var added = 0;
+    await _write((touched) async {
+      for (final room in rooms) {
+        await db.into(db.rooms).insert(room, mode: InsertMode.insertOrIgnore);
+      }
+      final ids = {for (final m in messages) m.id};
+      final stored = <String, MessageRow>{};
+      final deletedAt = <String, int?>{};
+      for (final chunk in _chunks(ids)) {
+        for (final row in await (db.select(
+          db.messages,
+        )..where((m) => m.id.isIn(chunk))).get()) {
+          stored[row.id] = row;
+        }
+        for (final row in await (db.select(
+          db.tombstones,
+        )..where((t) => t.id.isIn(chunk))).get()) {
+          deletedAt[row.id] = row.deletedAt;
+        }
+      }
+      final policies = <String, RetentionPolicy?>{};
+      Future<RetentionPolicy?> policy(String rid) async {
+        if (policies.containsKey(rid)) return policies[rid];
+        final room = await this.room(rid);
+        final retention = this.retention;
+        return policies[rid] = room == null || retention == null
+            ? null
+            : retention(room);
+      }
+
+      final rows = <MessageRow>[];
+      final written = <(Message, String)>[];
+      for (final row in messages) {
+        final current = stored[row.id];
+        if (current != null) {
+          final undecrypted =
+              current.e2e != null &&
+              current.e2e != E2eMessageState.encrypted.index;
+          if (!undecrypted ||
+              row.e2e != E2eMessageState.encrypted.index ||
+              !_notOlder(row.updatedAt, current.updatedAt)) {
+            continue;
+          }
+        } else if (deletedAt.containsKey(row.id)) {
+          final at = deletedAt[row.id];
+          final limit = await policy(row.rid);
+          if (row.archivedAt == null ||
+              at == null ||
+              limit == null ||
+              row.ts > at - limit.maxAge.inMilliseconds) {
+            continue;
+          }
+        }
+        final restored = row.copyWith(
+          delivery: DeliveryStatus.sent.index,
+          sendBlock: const Value(null),
+        );
+        rows.add(restored);
+        written.add((decodeMessage(restored), restored.json));
+        touched.add(row.rid);
+      }
+      if (rows.isEmpty) return;
+      await db.batch((batch) {
+        batch.insertAllOnConflictUpdate(db.messages, rows);
+        _index(batch, written);
+      });
+      added = rows.length;
+    });
+    return added;
+  }
+
   /// Które z [ids] mają znacznik usunięcia i nie ma ich w bazie (archiwum ich nie zachowało).
   Future<Set<String>> deletedMessages(Set<String> ids) async => {
     for (final chunk in _chunks(ids))

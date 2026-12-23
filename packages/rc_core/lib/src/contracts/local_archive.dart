@@ -1,3 +1,4 @@
+import 'package:rc_core/src/json.dart';
 import 'package:rc_core/src/models/message.dart';
 import 'package:rc_core/src/models/user.dart';
 
@@ -48,6 +49,34 @@ abstract interface class MessageArchive {
   /// Które z [ids] urządzenie zna jako usunięte (znacznik usunięcia bez wiadomości w bazie):
   /// ich kopie plików trzeba usunąć.
   Future<Set<String>> deletedMessages(Set<String> ids);
+
+  /// Archiwum konta do przeniesienia na inne urządzenie (ARC-04), porcjami: najpierw pokoje
+  /// potrzebne do pokazania wiadomości (ze znacznikami uzgadniania), potem wiadomości
+  /// z serwera, także odszyfrowane i zachowane przez archiwum. Bez kluczy plików
+  /// szyfrowanych, tokenów i haseł.
+  Stream<ArchiveBatch> exportBatches({int size = 500});
+
+  /// Dopisuje porcję z [exportBatches] innego urządzenia tego samego konta. Nie nadpisuje
+  /// tego, co już jest w bazie (wyjątek: wiadomość, której to urządzenie nie odszyfrowało),
+  /// nie przywraca wiadomości, które to urządzenie zna jako usunięte ręcznie, i włącza
+  /// archiwum. Pokoje dostają uzgadnianie z serwerem od znaczników z eksportu. Ponowne
+  /// przywrócenie tej samej porcji niczego nie zmienia. Zwraca liczbę dodanych wiadomości.
+  Future<int> restoreBatch(ArchiveBatch batch);
+}
+
+/// Porcja archiwum do przeniesienia: wiersze bazy jako JSON (format [MessageArchive]).
+final class ArchiveBatch {
+  const ArchiveBatch({this.rooms = const [], this.messages = const []});
+
+  factory ArchiveBatch.fromJson(Json json) => ArchiveBatch(
+    rooms: [...?(json['rooms'] as List<Object?>?)?.cast<Json>()],
+    messages: [...?(json['messages'] as List<Object?>?)?.cast<Json>()],
+  );
+
+  final List<Json> rooms;
+  final List<Json> messages;
+
+  Json toJson() => {'rooms': rooms, 'messages': messages};
 }
 
 /// Strona wiadomości; [next] podany do kolejnego wywołania daje następną, null: koniec.

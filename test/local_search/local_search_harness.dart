@@ -56,6 +56,7 @@ class LocalSearchDeps {
   final accounts = FakeAccounts();
   final FakeLocalSearch search;
   final archive = FakeArchive();
+  final files = FakeArchiveFiles();
   late final SessionCubit session;
   late final RoomListCubit roomList;
   late final MessageSearchCubit cubit;
@@ -97,7 +98,9 @@ class LocalSearchDeps {
         ),
         GoRoute(
           path: Routes.deviceHistory,
-          builder: (_, _) => Scaffold(body: DeviceHistoryPage(web: web)),
+          builder: (_, _) => Scaffold(
+            body: DeviceHistoryPage(web: web, picker: files),
+          ),
         ),
         for (final path in [
           Routes.rooms,

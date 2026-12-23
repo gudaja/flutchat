@@ -195,6 +195,100 @@ class SyncedMessageArchive implements MessageArchive {
       guard(() => _store.deletedMessages(ids));
 
   @override
+  Stream<ArchiveBatch> exportBatches({int size = 500}) async* {
+    await _loaded;
+    final rooms = <Json>[];
+    for (final room in await guard(_store.exportRooms)) {
+      final job = _jobs[room.id];
+      final sync = await guard(() => _store.roomSync(room.id));
+      final updated = job?.updated ?? sync?.updatedCursor;
+      final deleted = job?.deleted ?? sync?.deletedCursor ?? updated;
+      rooms.add({
+        'room': _exportedRoom(room),
+        'updated': ?updated,
+        'deleted': ?deleted,
+      });
+      if (rooms.length == size) {
+        yield ArchiveBatch(rooms: [...rooms]);
+        rooms.clear();
+      }
+    }
+    if (rooms.isNotEmpty) yield ArchiveBatch(rooms: rooms);
+    String? after;
+    while (true) {
+      final rows = await guard(() => _store.exportMessages(after, size));
+      if (rows.isEmpty) return;
+      yield ArchiveBatch(messages: [for (final row in rows) _exported(row)]);
+      after = rows.last.id;
+    }
+  }
+
+  /// Wiersz do eksportu: bez kluczy plików szyfrowanych (`encryption` w załącznikach
+  /// odszyfrowanej wiadomości, także ostatniej wiadomości pokoju).
+  static Json _exported(MessageRow row) {
+    final json = row.toJson();
+    if (row.e2e == null) return json;
+    return json..['json'] = _withoutFileKeys(row.json);
+  }
+
+  static Json _exportedRoom(RoomRow row) {
+    final json = row.toJson();
+    if (row.lastMessageE2e == null) return json;
+    return json..['json'] = _withoutFileKeys(row.json);
+  }
+
+  static String _withoutFileKeys(String source) {
+    if (!source.contains('"encryption"')) return source;
+    Object? strip(Object? value) => switch (value) {
+      final Map<String, Object?> map => {
+        for (final MapEntry(:key, :value) in map.entries)
+          if (key != 'encryption') key: strip(value),
+      },
+      final List<Object?> list => [for (final item in list) strip(item)],
+      _ => value,
+    };
+    return jsonEncode(strip(jsonDecode(source)));
+  }
+
+  @override
+  Future<int> restoreBatch(ArchiveBatch batch) => guard(() async {
+    await _loaded;
+    final rooms = [
+      for (final entry in batch.rooms) RoomRow.fromJson(entry['room']! as Json),
+    ];
+    final added = await _store.restoreRows(rooms, [
+      for (final row in batch.messages) MessageRow.fromJson(row),
+    ]);
+    // Przywrócone wiadomości mają zostać, także gdy serwer usunie je po terminie.
+    if (batch.messages.isNotEmpty) await _put(ArchiveKeys.enabled, 'true');
+    // Przywrócone pokoje są uzgadniane z serwerem od znaczników z eksportu jak pobrane:
+    // zmiany i usunięcia z czasu między eksportem a przywróceniem.
+    var jobs = false;
+    for (final entry in batch.rooms) {
+      final rid = (entry['room']! as Json)['id']! as String;
+      final updated = (entry['updated'] as num?)?.toInt();
+      final deleted = (entry['deleted'] as num?)?.toInt();
+      if (_jobs.containsKey(rid) || updated == null || deleted == null) {
+        continue;
+      }
+      final job = _Job()
+        ..phase = ArchiveDownloadPhase.done
+        ..started = true
+        ..updated = updated
+        ..deleted = deleted;
+      _jobs[rid] = job;
+      await _put(ArchiveKeys.job(rid), job.encode());
+      jobs = true;
+    }
+    if (jobs) {
+      _reconcileDue = true;
+      _emitProgress();
+      _poke();
+    }
+    return added;
+  });
+
+  @override
   Stream<ArchiveDownloadProgress> watchDownload() async* {
     await _loaded;
     yield _progress;

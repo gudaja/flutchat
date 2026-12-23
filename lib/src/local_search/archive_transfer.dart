@@ -1,0 +1,354 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:flutchat/src/media/kept_files.dart';
+import 'package:rc_core/rc_core.dart';
+import 'package:rc_e2ee/rc_e2ee.dart';
+
+/// Dlaczego pliku archiwum nie da się przywrócić.
+enum ArchiveTransferError {
+  /// To nie jest plik archiwum.
+  notArchive,
+
+  /// Nowsza wersja formatu.
+  unsupported,
+
+  /// Złe hasło (albo uszkodzony początek pliku).
+  wrongPassword,
+
+  /// Plik uszkodzony albo ucięty.
+  corrupted,
+
+  /// Archiwum innego konta albo serwera.
+  otherAccount,
+}
+
+final class ArchiveTransferException implements Exception {
+  const ArchiveTransferException(this.error);
+
+  final ArchiveTransferError error;
+
+  @override
+  String toString() => 'ArchiveTransferException(${error.name})';
+}
+
+/// Wynik przywrócenia.
+typedef RestoreSummary = ({int messages, int files});
+
+/// Etap przywracania: sprawdzanie całego pliku (bez zmian w bazie), potem zapis.
+enum RestorePhase { checking, restoring }
+
+/// Rodzaje rekordów w jawnej treści pliku (wewnątrz szyfrowania): bajt rodzaju, długość
+/// (u32) i treść.
+abstract final class _Kind {
+  static const meta = 1;
+  static const batch = 2;
+  static const fileStart = 3;
+  static const fileData = 4;
+  static const fileEnd = 5;
+  static const end = 6;
+}
+
+const _format = 1;
+
+/// Największy rekord: uszkodzony albo obcy plik nie każe trzymać w pamięci dowolnie dużo.
+const _maxRecord = 64 * 1024 * 1024;
+
+/// Eksport archiwum konta do jednego pliku i przywrócenie go na innym urządzeniu (ARC-04).
+///
+/// Plik jest zawsze szyfrowany hasłem ([sealStream]: PBKDF2-HMAC-SHA256 i AES-256-GCM
+/// porcjami z ochroną kolejności i końca), strumieniowo w obie strony. W środku: opis
+/// (serwer, użytkownik, czas), porcje pokoi i wiadomości z [MessageArchive.exportBatches],
+/// opcjonalnie kopie plików bez plików z pokoi szyfrowanych (ich klucze nie trafiają do
+/// pliku) i zakończenie z liczbami. Bez tokenów, haseł i kluczy E2EE.
+///
+/// Przywrócenie czyta plik dwa razy: najpierw sprawdza całość (hasło, konto, budowa,
+/// liczby) bez żadnej zmiany, dopiero potem zapisuje. Zapis nie nadpisuje danych tego
+/// urządzenia i można go powtórzyć: przerwane przywracanie kończy ponowne przywrócenie
+/// tego samego pliku.
+final class ArchiveTransfer {
+  ArchiveTransfer({
+    required this.archive,
+    required this.server,
+    required this.userId,
+    this.kept,
+    this.iterations = sealedMinIterations,
+    DateTime Function()? now,
+  }) : _now = now ?? DateTime.now;
+
+  final MessageArchive archive;
+
+  /// Adres serwera i id użytkownika konta: przywrócić można tylko archiwum tego konta.
+  final Uri server;
+  final String userId;
+
+  /// Kopie plików (poza web).
+  final KeptFiles? kept;
+  final int iterations;
+  final DateTime Function() _now;
+
+  /// Zaszyfrowany plik archiwum; [files] dołącza kopie plików.
+  Stream<Uint8List> export(
+    String password, {
+    bool files = false,
+    void Function(int messages)? onProgress,
+  }) => sealStream(
+    _plain(files: files, onProgress: onProgress),
+    password,
+    iterations: iterations,
+  );
+
+  Stream<List<int>> _plain({
+    required bool files,
+    void Function(int messages)? onProgress,
+  }) async* {
+    yield _json(_Kind.meta, {
+      'format': _format,
+      'server': '$server',
+      'userId': userId,
+      'exportedAt': _now().toUtc().toIso8601String(),
+    });
+    var messages = 0;
+    var rooms = 0;
+    var copies = 0;
+    final encrypted = <String>{};
+    await for (final batch in archive.exportBatches()) {
+      for (final m in batch.messages) {
+        if (m['e2e'] != null) encrypted.add(m['id']! as String);
+      }
+      messages += batch.messages.length;
+      rooms += batch.rooms.length;
+      yield _json(_Kind.batch, batch.toJson());
+      onProgress?.call(messages);
+    }
+    final kept = this.kept;
+    if (files && kept != null) {
+      await kept.load();
+      for (final file in kept.entries.toList()) {
+        if (encrypted.contains(file.messageId)) continue;
+        final response = kept.open(file.key);
+        if (response == null) continue;
+        yield _json(_Kind.fileStart, file.toJson());
+        await for (final chunk in response.body) {
+          yield _record(_Kind.fileData, chunk);
+        }
+        yield _record(_Kind.fileEnd, const []);
+        copies++;
+      }
+    }
+    yield _json(_Kind.end, {
+      'rooms': rooms,
+      'messages': messages,
+      'files': copies,
+    });
+  }
+
+  static Uint8List _json(int kind, Object value) =>
+      _record(kind, utf8.encode(jsonEncode(value)));
+
+  static Uint8List _record(int kind, List<int> payload) {
+    final out = Uint8List(5 + payload.length);
+    out[0] = kind;
+    out.buffer.asByteData().setUint32(1, payload.length);
+    out.setRange(5, out.length, payload);
+    return out;
+  }
+
+  /// Przywraca plik z [open] (każde wywołanie czyta go od początku). Rzuca
+  /// [ArchiveTransferException] (przed jakąkolwiek zmianą) albo [RcException] (zapis).
+  /// [onProgress] dostaje etap i bajty pliku przeczytane w nim dotąd.
+  Future<RestoreSummary> restore(
+    Stream<List<int>> Function() open,
+    String password, {
+    void Function(RestorePhase phase, int bytes)? onProgress,
+  }) async {
+    await _read(open(), password, apply: false, onProgress: onProgress);
+    return _read(open(), password, apply: true, onProgress: onProgress);
+  }
+
+  Future<RestoreSummary> _read(
+    Stream<List<int>> source,
+    String password, {
+    required bool apply,
+    void Function(RestorePhase phase, int bytes)? onProgress,
+  }) async {
+    final phase = apply ? RestorePhase.restoring : RestorePhase.checking;
+    var read = 0;
+    final counted = source.map((chunk) {
+      read += chunk.length;
+      onProgress?.call(phase, read);
+      return chunk;
+    });
+    var meta = false;
+    var ended = false;
+    var rooms = 0;
+    var messages = 0;
+    var files = 0;
+    var added = 0;
+    var keptFiles = 0;
+    KeptFile? file;
+    var fileBytes = 0;
+    StreamController<List<int>>? body;
+    Future<void>? writing;
+    try {
+      await for (final (kind, payload) in _records(
+        openSealedStream(counted, password),
+      )) {
+        if (ended || (!meta && kind != _Kind.meta)) throw _corrupted;
+        if (file != null && kind != _Kind.fileData && kind != _Kind.fileEnd) {
+          throw _corrupted;
+        }
+        switch (kind) {
+          case _Kind.meta:
+            if (meta) throw _corrupted;
+            meta = true;
+            _checkMeta(_decode(payload));
+          case _Kind.batch:
+            final batch = _batch(_decode(payload));
+            rooms += batch.rooms.length;
+            messages += batch.messages.length;
+            if (apply) added += await archive.restoreBatch(batch);
+          case _Kind.fileStart:
+            file = KeptFile.fromJson(_decode(payload));
+            if (file == null) throw _corrupted;
+            fileBytes = 0;
+            final kept = this.kept;
+            if (apply && kept != null && !kept.has(file.key)) {
+              final controller = body = StreamController<List<int>>();
+              // Błąd zapisu wychodzi przy końcu pliku, nie jako nieobsłużony.
+              writing = kept.keep(
+                file,
+                controller.stream,
+                contentType: file.contentType,
+              )..ignore();
+            }
+          case _Kind.fileData:
+            if (file == null) throw _corrupted;
+            fileBytes += payload.length;
+            body?.add(payload);
+          case _Kind.fileEnd:
+            if (file == null || fileBytes != file.size) throw _corrupted;
+            if (body != null) {
+              await body.close();
+              await writing;
+              keptFiles++;
+            }
+            body = null;
+            writing = null;
+            file = null;
+            files++;
+          case _Kind.end:
+            final end = _decode(payload);
+            if (end['rooms'] != rooms ||
+                end['messages'] != messages ||
+                end['files'] != files) {
+              throw _corrupted;
+            }
+            ended = true;
+          default:
+            throw const ArchiveTransferException(
+              ArchiveTransferError.unsupported,
+            );
+        }
+      }
+    } on SealedFileException catch (error) {
+      throw ArchiveTransferException(switch (error.error) {
+        SealedFileError.notSealed => ArchiveTransferError.notArchive,
+        SealedFileError.unsupported => ArchiveTransferError.unsupported,
+        SealedFileError.wrongPassword => ArchiveTransferError.wrongPassword,
+        SealedFileError.corrupted => ArchiveTransferError.corrupted,
+      });
+    } finally {
+      if (body != null) {
+        body.addError(_corrupted);
+        await body.close();
+        await writing?.then<void>((_) {}, onError: (Object _) {});
+      }
+    }
+    if (!ended) throw _corrupted;
+    return (messages: added, files: keptFiles);
+  }
+
+  static const _corrupted = ArchiveTransferException(
+    ArchiveTransferError.corrupted,
+  );
+
+  void _checkMeta(Json meta) {
+    final format = meta['format'];
+    if (format is! int) throw _corrupted;
+    if (format != _format) {
+      throw const ArchiveTransferException(ArchiveTransferError.unsupported);
+    }
+    if (meta['server'] != '$server' || meta['userId'] != userId) {
+      throw const ArchiveTransferException(ArchiveTransferError.otherAccount);
+    }
+  }
+
+  static Json _decode(Uint8List payload) {
+    try {
+      final value = jsonDecode(utf8.decode(payload));
+      if (value is Json) return value;
+    } on FormatException {
+      // Niżej.
+    }
+    throw _corrupted;
+  }
+
+  /// Porcja ze sprawdzeniem budowy wierszy: zły wiersz wykrywa już sprawdzanie pliku.
+  static ArchiveBatch _batch(Json json) {
+    try {
+      final batch = ArchiveBatch.fromJson(json);
+      for (final entry in batch.rooms) {
+        final room = entry['room']! as Json;
+        room['id']! as String;
+        Room.fromJson(jsonDecode(room['json']! as String) as Json);
+      }
+      for (final row in batch.messages) {
+        row['id']! as String;
+        row['rid']! as String;
+        row['ts']! as int;
+        final message = Message.fromJson(
+          jsonDecode(row['json']! as String) as Json,
+        );
+        if (message.id != row['id'] || message.rid != row['rid']) {
+          throw _corrupted;
+        }
+      }
+      return batch;
+    } on ArchiveTransferException {
+      rethrow;
+    } on Object {
+      throw _corrupted;
+    }
+  }
+
+  /// Rekordy z jawnej treści.
+  static Stream<(int, Uint8List)> _records(Stream<Uint8List> plain) async* {
+    final buffer = BytesBuilder(copy: false);
+    var pending = Uint8List(0);
+    await for (final chunk in plain) {
+      buffer
+        ..add(pending)
+        ..add(chunk);
+      pending = buffer.takeBytes();
+      var offset = 0;
+      while (pending.length - offset >= 5) {
+        final length = ByteData.sublistView(
+          pending,
+          offset + 1,
+          offset + 5,
+        ).getUint32(0);
+        if (length > _maxRecord) throw _corrupted;
+        if (pending.length - offset - 5 < length) break;
+        yield (
+          pending[offset],
+          Uint8List.sublistView(pending, offset + 5, offset + 5 + length),
+        );
+        offset += 5 + length;
+      }
+      pending = Uint8List.sublistView(pending, offset);
+    }
+    if (pending.isNotEmpty) throw _corrupted;
+  }
+}

@@ -4964,6 +4964,110 @@ class AppLocalizationsPl extends AppLocalizations {
       'W przeglądarce aplikacja nie trzyma kopii plików: nie ma trwałego miejsca na pliki. Obrazy, które już się wyświetliły, mogą jeszcze zostać w pamięci przeglądarki, dopóki jej nie wyczyści.';
 
   @override
+  String get deviceHistoryTransfer => 'Przeniesienie na inne urządzenie';
+
+  @override
+  String get deviceHistoryTransferBody =>
+      'Zapisz historię z tego urządzenia w jednym pliku i przywróć ją na innym urządzeniu po zalogowaniu na to samo konto na tym samym serwerze. Plik jest zawsze zaszyfrowany hasłem, które ustawisz. Nie zawiera haseł konta, tokenów ani kluczy szyfrowania. Przywrócenie nie zmienia nowszych danych i nie przywraca wiadomości usuniętych ręcznie.';
+
+  @override
+  String get deviceHistoryTransferExport => 'Zapisz do pliku';
+
+  @override
+  String get deviceHistoryTransferRestore => 'Przywróć z pliku';
+
+  @override
+  String get deviceHistoryTransferExportTitle => 'Zapis historii do pliku';
+
+  @override
+  String get deviceHistoryTransferExportBody =>
+      'Hasło chroni plik. Bez niego nie da się go odczytać, a aplikacja go nie zapamięta.';
+
+  @override
+  String get deviceHistoryTransferPassword => 'Hasło do pliku';
+
+  @override
+  String get deviceHistoryTransferRepeat => 'Powtórz hasło';
+
+  @override
+  String get deviceHistoryTransferTooShort =>
+      'Hasło musi mieć co najmniej 8 znaków.';
+
+  @override
+  String get deviceHistoryTransferMismatch => 'Hasła się różnią.';
+
+  @override
+  String get deviceHistoryTransferFiles =>
+      'Dołącz kopie plików (bez plików z pokoi szyfrowanych)';
+
+  @override
+  String get deviceHistoryTransferSave => 'Zapisz';
+
+  @override
+  String get deviceHistoryTransferRestoreTitle => 'Przywracanie historii';
+
+  @override
+  String deviceHistoryTransferRestoreBody(String name) {
+    return 'Plik: $name. Wpisz hasło ustawione przy zapisie. Aplikacja najpierw sprawdzi cały plik, a dopiero potem dopisze historię.';
+  }
+
+  @override
+  String get deviceHistoryTransferRestoreConfirm => 'Przywróć';
+
+  @override
+  String deviceHistoryTransferExporting(String count) {
+    return 'Zapisywanie: wiadomości $count…';
+  }
+
+  @override
+  String deviceHistoryTransferChecking(int percent) {
+    return 'Sprawdzanie pliku: $percent%.';
+  }
+
+  @override
+  String deviceHistoryTransferRestoring(int percent) {
+    return 'Przywracanie: $percent%.';
+  }
+
+  @override
+  String deviceHistoryTransferExported(String count) {
+    return 'Zapisano plik. Wiadomości w pliku: $count.';
+  }
+
+  @override
+  String deviceHistoryTransferRestored(String messages, String files) {
+    return 'Przywrócono. Nowe wiadomości: $messages, kopie plików: $files.';
+  }
+
+  @override
+  String get deviceHistoryTransferNotArchive =>
+      'To nie jest plik z historią. Nic nie zmieniono.';
+
+  @override
+  String get deviceHistoryTransferUnsupported =>
+      'Plik pochodzi z nowszej wersji aplikacji. Zaktualizuj aplikację. Nic nie zmieniono.';
+
+  @override
+  String get deviceHistoryTransferWrongPassword =>
+      'Złe hasło. Nic nie zmieniono.';
+
+  @override
+  String get deviceHistoryTransferCorrupted =>
+      'Plik jest uszkodzony albo niepełny. Nic nie zmieniono.';
+
+  @override
+  String get deviceHistoryTransferOtherAccount =>
+      'To historia innego konta albo serwera. Nic nie zmieniono.';
+
+  @override
+  String get deviceHistoryTransferExportFailed =>
+      'Nie udało się zapisać pliku.';
+
+  @override
+  String get deviceHistoryTransferRestoreFailed =>
+      'Przywracanie przerwane. Przywróć ten sam plik jeszcze raz: to, co już jest na urządzeniu, zostanie pominięte.';
+
+  @override
   String get deviceHistoryWeb =>
       'Przeglądarka może sama usunąć te dane, np. przy czyszczeniu danych witryn albo braku miejsca. Trwałą kopię lepiej trzymać w aplikacji na komputer albo telefon.';
 
