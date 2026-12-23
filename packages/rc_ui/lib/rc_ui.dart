@@ -32,6 +32,7 @@ export 'package:rc_ui/src/components/rc_tap_target.dart';
 export 'package:rc_ui/src/components/rc_text_field.dart' hide RcFieldButton;
 export 'package:rc_ui/src/components/rc_toggle.dart';
 export 'package:rc_ui/src/components/rc_tooltip.dart';
+export 'package:rc_ui/src/message/rc_bidi.dart';
 export 'package:rc_ui/src/message/rc_code_block.dart';
 export 'package:rc_ui/src/message/rc_emoji.dart';
 export 'package:rc_ui/src/message/rc_inline_code.dart';

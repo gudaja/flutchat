@@ -6,6 +6,7 @@ import 'package:rc_core/md.dart';
 import 'package:rc_ui/src/components/rc_checkbox.dart';
 import 'package:rc_ui/src/message/md_render_context.dart';
 import 'package:rc_ui/src/message/md_text.dart';
+import 'package:rc_ui/src/message/rc_bidi.dart';
 import 'package:rc_ui/src/message/rc_code_block.dart';
 import 'package:rc_ui/src/message/rc_message_options.dart';
 import 'package:rc_ui/src/message/rc_pressable.dart';
@@ -329,13 +330,17 @@ final class _BlockBuilder {
     final nestInside = depth + 1 < _maxIndentDepth;
     return [
       for (final (marker, inlines, nested) in items) ...[
-        _ListRow(
-          marker: marker,
-          child: _lines([
-            _text(inlines, base, ctx),
-            if (nestInside)
-              for (final n in nested) ..._listItems(n, ctx, depth + 1),
-          ]),
+        // Znacznik po stronie początku tekstu punktu (jak `dir="auto"`).
+        RcAutoDirection(
+          text: plainText([MdParagraph(inlines)]),
+          child: _ListRow(
+            marker: marker,
+            child: _lines([
+              _text(inlines, base, ctx),
+              if (nestInside)
+                for (final n in nested) ..._listItems(n, ctx, depth + 1),
+            ]),
+          ),
         ),
         if (!nestInside)
           for (final n in nested) ..._listItems(n, ctx, depth + 1),
