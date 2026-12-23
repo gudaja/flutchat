@@ -6,10 +6,12 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutchat/src/local_search/archive_transfer.dart';
+import 'package:flutchat/src/media/file_keeper.dart';
 import 'package:flutchat/src/media/kept_files.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_e2ee/rc_e2ee.dart';
+import 'package:rc_rest/rc_rest.dart';
 
 import '../helpers/local_search_fakes.dart';
 import '../helpers/media_fakes.dart';
@@ -40,6 +42,15 @@ Json row(String id, {String rid = 'r1', bool e2e = false}) => {
   'e2e': e2e ? 0 : null,
 };
 
+/// Jak baza konta: przywrócenie wiadomości włącza archiwum (a z nim kopie plików w tle).
+class _EnablingArchive extends FakeArchive {
+  @override
+  Future<int> restoreBatch(ArchiveBatch batch) async {
+    if (batch.messages.isNotEmpty && !enabled) await setEnabled(enabled: true);
+    return super.restoreBatch(batch);
+  }
+}
+
 KeptFile kept(String key, String messageId) =>
     KeptFile(key: key, messageId: messageId, rid: 'r1', ts: DateTime.utc(2026));
 
@@ -62,6 +73,7 @@ void main() {
   ArchiveTransfer transfer(
     FakeArchive archive, {
     KeptFiles? files,
+    FileKeeper? keeper,
     Uri? at,
     String user = 'me',
   }) => ArchiveTransfer(
@@ -69,6 +81,7 @@ void main() {
     server: at ?? server,
     userId: user,
     kept: files,
+    keeper: keeper,
   );
 
   Future<Uint8List> export({bool files = false}) async {
@@ -362,6 +375,61 @@ void main() {
     final result = await transfer(target).restore(reader(file), password);
     expect(result.messages, 1);
     expect(target.restoredIds, {'m1', 'm2', 'm3', 'm4'});
+  });
+
+  test('kopie w tle czekają do końca przywracania: plik z archiwum nie jest '
+      'pobierany drugi raz z serwera', () async {
+    final urls = ServerMediaUrls(server);
+    const link = '/file-upload/a/obraz.png';
+    final key = ServerMediaUrls.cacheKey(urls.file(link)!);
+    sourceFiles = MemoryKeptFiles()
+      ..put(kept(key, 'm1'), List.filled(70000, 1));
+    final file = await export(files: true);
+
+    final target = _EnablingArchive()
+      ..files = const KeptFilesSettings(
+        mode: KeptFilesMode.all,
+        maxBytes: null,
+        maxFileBytes: null,
+      )
+      ..withFiles = [
+        Message(
+          id: 'm1',
+          rid: 'r1',
+          ts: DateTime.utc(2026),
+          author: const UserRef(id: 'u1'),
+          attachments: const [Attachment(type: 'file', titleLink: link)],
+        ),
+      ];
+    final targetFiles = MemoryKeptFiles();
+    final network = FakeMediaClient()
+      ..serve(urls.file(link)!, FakeMedia(List.filled(70000, 2)));
+    final keeper = FileKeeper(
+      archive: target,
+      kept: targetFiles,
+      network: network,
+      urls: urls,
+      delay: Duration.zero,
+    )..start();
+    addTearDown(keeper.stop);
+
+    // Wolny odczyt pliku (jak z dużego pliku na telefonie): kopie w tle mają czas ruszyć.
+    Stream<List<int>> slow() => reader(file)().asyncMap((chunk) async {
+      await Future<void>.delayed(const Duration(milliseconds: 1));
+      return chunk;
+    });
+    final result = await transfer(
+      target,
+      files: targetFiles,
+      keeper: keeper,
+    ).restore(slow, password);
+    expect(result.files, 1);
+    for (var i = 0; i < 200; i++) {
+      await Future<void>.delayed(Duration.zero);
+    }
+    expect(network.requests, isEmpty);
+    final copy = targetFiles.open(key)!;
+    expect(await copy.body.expand((c) => c).toSet(), {1});
   });
 }
 

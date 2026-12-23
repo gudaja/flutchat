@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutchat/src/media/file_keeper.dart';
 import 'package:flutchat/src/media/kept_files.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_e2ee/rc_e2ee.dart';
@@ -75,6 +76,7 @@ final class ArchiveTransfer {
     required this.server,
     required this.userId,
     this.kept,
+    this.keeper,
     this.iterations = sealedMinIterations,
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now;
@@ -87,6 +89,9 @@ final class ArchiveTransfer {
 
   /// Kopie plików (poza web).
   final KeptFiles? kept;
+
+  /// Kopie plików w tle: czekają, aż przywracanie skończy zapisywać kopie z pliku.
+  final FileKeeper? keeper;
   final int iterations;
   final DateTime Function() _now;
 
@@ -168,7 +173,9 @@ final class ArchiveTransfer {
     void Function(RestorePhase phase, int bytes)? onProgress,
   }) async {
     await _read(open(), password, apply: false, onProgress: onProgress);
-    return _read(open(), password, apply: true, onProgress: onProgress);
+    Future<RestoreSummary> apply() =>
+        _read(open(), password, apply: true, onProgress: onProgress);
+    return keeper?.paused(apply) ?? apply();
   }
 
   Future<RestoreSummary> _read(
