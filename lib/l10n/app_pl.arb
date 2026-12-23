@@ -80,10 +80,38 @@
   "errorSessionOpen": "Nie udało się otworzyć konta na tym urządzeniu.",
   "errorStorage": "Nie udało się odczytać zapisanej sesji. Zaloguj się ponownie.",
   "sessionNotPersistent": "Systemowy magazyn haseł jest niedostępny. Sesja zostanie zapomniana po zamknięciu programu.",
-  "roomsTitle": "Pokoje",
   "roomsSearch": "Szukaj pokoju",
-  "roomsSectionUnread": "Nieprzeczytane",
-  "roomsSectionOther": "Pozostałe",
+  "roomsSearchShortcut": "Szukaj pokoju ({shortcut})",
+  "@roomsSearchShortcut": {
+    "placeholders": {
+      "shortcut": {
+        "type": "String"
+      }
+    }
+  },
+  "roomsSearchClear": "Wyczyść wyszukiwanie",
+  "roomsGroupFavorites": "Ulubione",
+  "roomsGroupTeams": "Zespoły",
+  "roomsGroupDiscussions": "Dyskusje",
+  "roomsGroupChannels": "Kanały",
+  "roomsGroupDirect": "Rozmowy bezpośrednie",
+  "roomsGroupOther": "Pozostałe",
+  "roomsShowList": "Pokaż listę pokoi",
+  "roomsHideList": "Zamknij listę pokoi",
+  "roomsNewChat": "Nowa rozmowa",
+  "roomsAccount": "Konto: {name}",
+  "@roomsAccount": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "roomsGroupMention": "Wzmianka o grupie",
+  "roomsPresenceOnline": "Online",
+  "roomsPresenceAway": "Zaraz wracam",
+  "roomsPresenceBusy": "Nie przeszkadzać",
+  "roomsPresenceOffline": "Offline",
   "roomsEmpty": "Nie należysz jeszcze do żadnego pokoju.",
   "roomsNoMatches": "Brak pokoi pasujących do „{query}”.",
   "@roomsNoMatches": {

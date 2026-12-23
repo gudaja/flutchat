@@ -16,6 +16,8 @@ enum RcDim {
   topBarHeight(45),
   topBarPaddingV(8),
   topBarPaddingH(16),
+  // Pole „Search rooms” w navbarze przy 1400 (ekrany.md §4).
+  topBarSearchMaxWidth(622),
   sidebarWidth(280),
   sidebarWidthXxl(320),
   sidebarWidthXxxl(336),
@@ -263,6 +265,7 @@ final class RcMetrics extends ThemeExtension<RcMetrics> {
   double get topBarHeight => this[RcDim.topBarHeight];
   EdgeInsets get topBarPadding =>
       _sym(RcDim.topBarPaddingV, RcDim.topBarPaddingH);
+  double get topBarSearchMaxWidth => this[RcDim.topBarSearchMaxWidth];
   double get sidebarWidth => this[RcDim.sidebarWidth];
   double get sidebarWidthXxl => this[RcDim.sidebarWidthXxl];
   double get sidebarWidthXxxl => this[RcDim.sidebarWidthXxxl];

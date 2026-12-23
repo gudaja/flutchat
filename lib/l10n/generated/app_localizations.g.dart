@@ -389,29 +389,113 @@ abstract class AppLocalizations {
   /// **'Systemowy magazyn haseł jest niedostępny. Sesja zostanie zapomniana po zamknięciu programu.'**
   String get sessionNotPersistent;
 
-  /// No description provided for @roomsTitle.
-  ///
-  /// In pl, this message translates to:
-  /// **'Pokoje'**
-  String get roomsTitle;
-
   /// No description provided for @roomsSearch.
   ///
   /// In pl, this message translates to:
   /// **'Szukaj pokoju'**
   String get roomsSearch;
 
-  /// No description provided for @roomsSectionUnread.
+  /// No description provided for @roomsSearchShortcut.
   ///
   /// In pl, this message translates to:
-  /// **'Nieprzeczytane'**
-  String get roomsSectionUnread;
+  /// **'Szukaj pokoju ({shortcut})'**
+  String roomsSearchShortcut(String shortcut);
 
-  /// No description provided for @roomsSectionOther.
+  /// No description provided for @roomsSearchClear.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wyczyść wyszukiwanie'**
+  String get roomsSearchClear;
+
+  /// No description provided for @roomsGroupFavorites.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ulubione'**
+  String get roomsGroupFavorites;
+
+  /// No description provided for @roomsGroupTeams.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zespoły'**
+  String get roomsGroupTeams;
+
+  /// No description provided for @roomsGroupDiscussions.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dyskusje'**
+  String get roomsGroupDiscussions;
+
+  /// No description provided for @roomsGroupChannels.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kanały'**
+  String get roomsGroupChannels;
+
+  /// No description provided for @roomsGroupDirect.
+  ///
+  /// In pl, this message translates to:
+  /// **'Rozmowy bezpośrednie'**
+  String get roomsGroupDirect;
+
+  /// No description provided for @roomsGroupOther.
   ///
   /// In pl, this message translates to:
   /// **'Pozostałe'**
-  String get roomsSectionOther;
+  String get roomsGroupOther;
+
+  /// No description provided for @roomsShowList.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pokaż listę pokoi'**
+  String get roomsShowList;
+
+  /// No description provided for @roomsHideList.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zamknij listę pokoi'**
+  String get roomsHideList;
+
+  /// No description provided for @roomsNewChat.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nowa rozmowa'**
+  String get roomsNewChat;
+
+  /// No description provided for @roomsAccount.
+  ///
+  /// In pl, this message translates to:
+  /// **'Konto: {name}'**
+  String roomsAccount(String name);
+
+  /// No description provided for @roomsGroupMention.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wzmianka o grupie'**
+  String get roomsGroupMention;
+
+  /// No description provided for @roomsPresenceOnline.
+  ///
+  /// In pl, this message translates to:
+  /// **'Online'**
+  String get roomsPresenceOnline;
+
+  /// No description provided for @roomsPresenceAway.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zaraz wracam'**
+  String get roomsPresenceAway;
+
+  /// No description provided for @roomsPresenceBusy.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie przeszkadzać'**
+  String get roomsPresenceBusy;
+
+  /// No description provided for @roomsPresenceOffline.
+  ///
+  /// In pl, this message translates to:
+  /// **'Offline'**
+  String get roomsPresenceOffline;
 
   /// No description provided for @roomsEmpty.
   ///

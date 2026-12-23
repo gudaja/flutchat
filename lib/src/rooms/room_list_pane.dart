@@ -1,257 +1,415 @@
 import 'package:flutchat/src/app/l10n.dart';
-import 'package:flutchat/src/app/routes.dart';
-import 'package:flutchat/src/app/widgets.dart';
+import 'package:flutchat/src/room/text/texts.dart';
+import 'package:flutchat/src/rooms/room_list_avatars.dart';
 import 'package:flutchat/src/rooms/room_list_cubit.dart';
-import 'package:flutchat/src/session/session_cubit.dart';
-import 'package:flutchat/src/settings/settings_dialog.dart';
-import 'package:flutter/services.dart';
+import 'package:flutchat/src/rooms/room_list_peers.dart';
+import 'package:flutchat/src/rooms/room_list_top_bar.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_ui/rc_ui.dart';
 
-/// Lista pokoi z wyszukiwaniem, sekcją nieprzeczytanych i menu konta.
+/// Zawartość listy pokoi: pole wyszukiwania (w szufladzie), stan wczytywania i grupy.
+///
+/// Lista jest leniwa, a wiersz przebudowuje się tylko po zmianie swojego pokoju: rodzic
+/// zna jedynie kolejność identyfikatorów, a wiersze same wybierają swoje dane z cubitów.
 class RoomListPane extends StatefulWidget {
-  const RoomListPane({required this.selectedRid, super.key});
+  const RoomListPane({
+    required this.selectedRid,
+    required this.me,
+    required this.avatars,
+    required this.onOpen,
+    this.search,
+    super.key,
+  });
 
   final String? selectedRid;
+  final Me me;
+  final RoomListAvatars avatars;
+  final ValueChanged<String> onOpen;
+
+  /// Pole wyszukiwania nad listą (na wąskim oknie, gdy nie ma go w górnym pasku).
+  final Widget? search;
 
   @override
   State<RoomListPane> createState() => _RoomListPaneState();
 }
 
 class _RoomListPaneState extends State<RoomListPane> {
-  late final _query = TextEditingController(
-    text: context.read<RoomListCubit>().state.query,
-  );
-  final _searchFocus = FocusNode();
+  final _collapsed = <RoomGroup>{};
 
-  @override
-  void dispose() {
-    _query.dispose();
-    _searchFocus.dispose();
-    super.dispose();
-  }
+  // Te same obiekty wierszy przy każdej budowie listy: element z identycznym widżetem
+  // się nie przebudowuje, więc zmiana jednego pokoju nie rusza pozostałych.
+  final _rows = <String, _RoomRow>{};
 
-  Future<void> _confirmLogout() async {
-    final l10n = context.l10n;
-    final session = context.read<SessionCubit>();
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(l10n.logoutConfirmTitle),
-        content: Text(l10n.logoutConfirmBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(l10n.logout),
-          ),
-        ],
-      ),
-    );
-    if (confirmed ?? false) await session.logOut();
-  }
+  void _toggle(RoomGroup group) => setState(() {
+    if (!_collapsed.remove(group)) _collapsed.add(group);
+  });
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    final metrics = RcMetrics.of(context);
-    return CallbackShortcuts(
-      bindings: {
-        const SingleActivator(LogicalKeyboardKey.keyF, control: true):
-            _searchFocus.requestFocus,
-        const SingleActivator(LogicalKeyboardKey.keyF, meta: true):
-            _searchFocus.requestFocus,
+    final m = RcMetrics.of(context);
+    final search = widget.search;
+    final preferences = widget.me.preferences;
+    return _RowConfig(
+      density: switch (preferences['sidebarViewMode']) {
+        'extended' => RcRoomTileDensity.extended,
+        'condensed' => RcRoomTileDensity.condensed,
+        _ => RcRoomTileDensity.medium,
       },
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(l10n.roomsTitle),
-          actions: [
-            IconButton(
-              tooltip: l10n.settingsTitle,
-              icon: const Icon(RcIcons.cog),
-              onPressed: () => showSettingsDialog(context),
-            ),
-            IconButton(
-              tooltip: l10n.logout,
-              icon: const Icon(RcIcons.exit),
-              onPressed: _confirmLogout,
-            ),
-          ],
-        ),
-        body: Column(
+      showAvatars: preferences['sidebarDisplayAvatar'] != false,
+      myId: widget.me.id,
+      avatars: widget.avatars,
+      onOpen: widget.onOpen,
+      child: _Selection(
+        rid: widget.selectedRid,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const SessionNotices(),
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                metrics.spacing(12),
-                metrics.spacing(8),
-                metrics.spacing(12),
-                metrics.spacing(4),
-              ),
-              child: TextField(
-                controller: _query,
-                focusNode: _searchFocus,
-                textInputAction: TextInputAction.search,
-                decoration: InputDecoration(
-                  hintText: l10n.roomsSearch,
-                  prefixIcon: const Icon(RcIcons.magnifier),
-                  border: const OutlineInputBorder(),
-                  isDense: true,
+            if (search != null)
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  m.spacing(16),
+                  m.spacing(8),
+                  m.spacing(16),
+                  m.spacing(8),
                 ),
-                onChanged: context.read<RoomListCubit>().search,
+                child: search,
               ),
-            ),
-            Expanded(child: _RoomList(selectedRid: widget.selectedRid)),
+            Expanded(child: _body(context)),
           ],
         ),
       ),
     );
   }
-}
 
-class _RoomList extends StatelessWidget {
-  const _RoomList({required this.selectedRid});
-
-  final String? selectedRid;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _body(BuildContext context) {
     final l10n = context.l10n;
-    final state = context.watch<RoomListCubit>().state;
-    switch (state.status) {
+    final layout = context.select<RoomListCubit, _Layout>(
+      (cubit) => _Layout.of(cubit.state),
+    );
+    switch (layout.status) {
       case RoomListStatus.loading:
         return const Center(child: CircularProgressIndicator());
       case RoomListStatus.failed:
-        return Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ErrorText(l10n.roomsLoadFailed),
-              TextButton(
-                onPressed: context.read<RoomListCubit>().retry,
-                child: Text(l10n.retry),
-              ),
-            ],
+        return _Message(
+          text: l10n.roomsLoadFailed,
+          error: true,
+          action: RcButton(
+            variant: RcButtonVariant.secondary,
+            size: RcButtonSize.small,
+            onPressed: context.read<RoomListCubit>().retry,
+            child: Text(l10n.retry),
           ),
         );
       case RoomListStatus.ready:
         break;
     }
-    if (state.rooms.isEmpty) return Center(child: Text(l10n.roomsEmpty));
-    final unread = state.unread;
-    final others = state.others;
-    if (unread.isEmpty && others.isEmpty) {
-      return Center(child: Text(l10n.roomsNoMatches(state.query.trim())));
+    if (layout.empty) return _Message(text: l10n.roomsEmpty);
+    if (layout.groups.isEmpty) {
+      return _Message(text: l10n.roomsNoMatches(layout.query));
     }
-    final rows = <Widget>[
-      if (unread.isNotEmpty) ...[
-        _SectionHeader(l10n.roomsSectionUnread),
-        for (final entry in unread) _tile(state, entry),
-        if (others.isNotEmpty) _SectionHeader(l10n.roomsSectionOther),
+    final items = <Object>[
+      for (final (group, rids) in layout.groups) ...[
+        group,
+        if (!_collapsed.contains(group)) ...rids,
       ],
-      for (final entry in others) _tile(state, entry),
     ];
-    return ListView(children: rows);
-  }
-
-  Widget _tile(RoomListState state, RoomEntry entry) => _RoomTile(
-    key: ValueKey(entry.rid),
-    entry: entry,
-    title: state.titleOf(entry),
-    selected: entry.rid == selectedRid,
-  );
-}
-
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final metrics = RcMetrics.of(context);
-    return Semantics(
-      header: true,
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          metrics.spacing(16),
-          metrics.spacing(12),
-          metrics.spacing(16),
-          metrics.spacing(4),
+    final indexes = {for (final (i, item) in items.indexed) item: i};
+    return ListView.builder(
+      itemCount: items.length,
+      findChildIndexCallback: (key) =>
+          key is ValueKey<Object> ? indexes[key.value] : null,
+      itemBuilder: (context, index) => switch (items[index]) {
+        final RoomGroup group => RcRoomGroupHeader(
+          key: ValueKey(group),
+          title: _groupTitle(l10n, group),
+          expanded: !_collapsed.contains(group),
+          onToggle: () => _toggle(group),
         ),
-        child: Text(
-          text,
-          style: theme.textTheme.labelLarge?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
+        final String rid => _rows[rid] ??= _RoomRow(
+          key: ValueKey(rid),
+          rid: rid,
         ),
-      ),
+        _ => throw StateError('$index'),
+      },
     );
   }
+
+  static String _groupTitle(AppLocalizations l10n, RoomGroup group) =>
+      switch (group) {
+        RoomGroup.favorites => l10n.roomsGroupFavorites,
+        RoomGroup.teams => l10n.roomsGroupTeams,
+        RoomGroup.discussions => l10n.roomsGroupDiscussions,
+        RoomGroup.channels => l10n.roomsGroupChannels,
+        RoomGroup.direct => l10n.roomsGroupDirect,
+        RoomGroup.other => l10n.roomsGroupOther,
+      };
 }
 
-class _RoomTile extends StatelessWidget {
-  const _RoomTile({
-    required this.entry,
-    required this.title,
-    required this.selected,
-    super.key,
+/// Kolejność listy: grupy z identyfikatorami pokoi. Porównywana po wartości, więc lista
+/// przebudowuje się tylko po zmianie kolejności, grup albo stanu wczytywania.
+@immutable
+final class _Layout {
+  const _Layout({
+    required this.status,
+    required this.empty,
+    required this.query,
+    required this.groups,
   });
 
-  final RoomEntry entry;
-  final String title;
-  final bool selected;
+  factory _Layout.of(RoomListState state) => _Layout(
+    status: state.status,
+    empty: state.rooms.isEmpty,
+    query: state.query.trim(),
+    groups: [
+      for (final (group, rooms) in state.groups)
+        (group, [for (final entry in rooms) entry.rid]),
+    ],
+  );
+
+  final RoomListStatus status;
+  final bool empty;
+  final String query;
+  final List<(RoomGroup, List<String>)> groups;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _Layout &&
+      other.status == status &&
+      other.empty == empty &&
+      other.query == query &&
+      _sameGroups(other.groups, groups);
+
+  static bool _sameGroups(
+    List<(RoomGroup, List<String>)> a,
+    List<(RoomGroup, List<String>)> b,
+  ) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].$1 != b[i].$1 || !listEquals(a[i].$2, b[i].$2)) return false;
+    }
+    return true;
+  }
+
+  @override
+  int get hashCode => Object.hash(status, empty, query, groups.length);
+}
+
+/// Ustawienia wspólne dla wierszy.
+class _RowConfig extends InheritedWidget {
+  const _RowConfig({
+    required this.density,
+    required this.showAvatars,
+    required this.myId,
+    required this.avatars,
+    required this.onOpen,
+    required super.child,
+  });
+
+  final RcRoomTileDensity density;
+  final bool showAvatars;
+  final String myId;
+  final RoomListAvatars avatars;
+  final ValueChanged<String> onOpen;
+
+  static _RowConfig of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_RowConfig>()!;
+
+  @override
+  bool updateShouldNotify(_RowConfig old) =>
+      old.density != density ||
+      old.showAvatars != showAvatars ||
+      old.myId != myId ||
+      old.avatars != avatars ||
+      old.onOpen != onOpen;
+}
+
+/// Zaznaczony pokój; zmiana powiadamia tylko poprzedni i nowy wiersz.
+class _Selection extends InheritedModel<String> {
+  const _Selection({required this.rid, required super.child});
+
+  final String? rid;
+
+  static bool isSelected(BuildContext context, String rid) =>
+      InheritedModel.inheritFrom<_Selection>(context, aspect: rid)?.rid == rid;
+
+  @override
+  bool updateShouldNotify(_Selection old) => old.rid != rid;
+
+  @override
+  bool updateShouldNotifyDependent(_Selection old, Set<String> aspects) =>
+      aspects.contains(old.rid) || aspects.contains(rid);
+}
+
+class _RoomRow extends StatelessWidget {
+  const _RoomRow({required this.rid, super.key});
+
+  final String rid;
 
   @override
   Widget build(BuildContext context) {
+    final config = _RowConfig.of(context);
+    final (entry, useRealName) = context
+        .select<RoomListCubit, (RoomEntry?, bool)>(
+          (cubit) => (cubit.state.entry(rid), cubit.state.useRealName),
+        );
+    final selected = _Selection.isSelected(context, rid);
+    if (entry == null) return const SizedBox.shrink();
     final l10n = context.l10n;
-    final scheme = Theme.of(context).colorScheme;
+    final peer = directPeerId(entry, config.myId);
+    final avatarKey = peer != null ? entry.subscription.name : rid;
+    final (presence, peerEtag) = context
+        .select<RoomListPeersCubit, (UserPresence?, String?)>(
+          (cubit) => (
+            peer == null ? null : cubit.state.presence[peer],
+            cubit.state.avatarEtags[avatarKey],
+          ),
+        );
+    final title = entry.title(useRealName: useRealName);
+    final extended = config.density == RcRoomTileDensity.extended;
     final subscription = entry.subscription;
-    final unread = entry.hasUnread;
-    final mention = entry.hasMention;
-    final count = subscription.unread;
-    final status = [
-      if (mention) l10n.roomMention,
-      if (unread && count > 0) l10n.roomUnread(count),
-      if (unread && count == 0) l10n.roomNewMessages,
+    final count = unreadCount(entry);
+    final status = presence == null ? null : rcPresence(presence);
+    final semantics = [
+      title,
+      if (presence != null) _presenceLabel(l10n, presence),
+      if (!subscription.hideMentionStatus && subscription.userMentions > 0)
+        l10n.roomMention
+      else if (!subscription.hideMentionStatus &&
+          subscription.groupMentions > 0)
+        l10n.roomsGroupMention,
+      if (count != null) l10n.roomUnread(count),
+      if (count == null && entry.hasUnread) l10n.roomNewMessages,
     ].join(', ');
-    return ListTile(
-      selected: selected,
-      leading: Icon(_icon(entry.type)),
-      title: Text(
-        title,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: unread || mention
-            ? const TextStyle(fontWeight: FontWeight.bold)
-            : null,
-      ),
-      subtitle: status.isEmpty ? null : Text(status, maxLines: 1),
-      trailing: mention || count > 0
-          ? ExcludeSemantics(
-              child: Badge(
-                label: Text(mention ? '@' : '$count'),
-                backgroundColor: mention ? scheme.error : scheme.primary,
-                textColor: mention ? scheme.onError : scheme.onPrimary,
-              ),
+    return RcRoomTile(
+      title: title,
+      density: config.density,
+      icon: _icon(entry),
+      presence: status,
+      avatarName: config.showAvatars ? title : null,
+      avatarImage: config.showAvatars
+          ? _avatar(context, config, entry, peer, peerEtag)
+          : null,
+      avatarKind: peer != null
+          ? RcAvatarKind.user
+          : (entry.room?.teamMain ?? false)
+          ? RcAvatarKind.group
+          : RcAvatarKind.room,
+      preview: extended
+          ? lastMessagePreview(
+              l10n,
+              entry,
+              myUserId: config.myId,
+              useRealName: useRealName,
             )
           : null,
-      onTap: () => context.go(Routes.room(entry.rid)),
+      time: extended
+          ? roomListTimeText(l10n, entry.activityAt, now: DateTime.now())
+          : null,
+      unread: entry.hasUnread || entry.hasMention,
+      badge: count == null ? null : '$count',
+      badgeVariant: _badgeVariant(subscription),
+      selected: selected,
+      semanticLabel: semantics,
+      onTap: () => config.onOpen(rid),
     );
   }
 
-  static IconData _icon(RoomType type) => switch (type) {
-    RoomType.channel => RcIcons.hash,
-    RoomType.privateGroup => RcIcons.hashLock,
-    RoomType.direct => RcIcons.at,
-    RoomType.omnichannel => RcIcons.headset,
-    RoomType.unknown => RcIcons.balloons,
-  };
+  static ImageProvider? _avatar(
+    BuildContext context,
+    _RowConfig config,
+    RoomEntry entry,
+    String? peer,
+    String? changedEtag,
+  ) {
+    final size =
+        (RcRoomTile.avatarSizeOf(context, config.density) *
+                MediaQuery.devicePixelRatioOf(context))
+            .round();
+    if (peer != null) {
+      return config.avatars.user(
+        entry.subscription.name,
+        size: size,
+        etag: changedEtag,
+      );
+    }
+    // Bez etagu pokój nie ma własnego obrazu (serwer odda SVG z inicjałami).
+    final etag = changedEtag ?? entry.room?.avatarETag;
+    return etag == null
+        ? null
+        : config.avatars.room(entry.rid, size: size, etag: etag);
+  }
+
+  /// Kolor plakietki jak w oryginale: wzmianka o mnie, wątki, wzmianka o grupie.
+  static RcBadgeVariant _badgeVariant(Subscription s) {
+    final mentions = !s.hideMentionStatus;
+    if (mentions && s.userMentions > 0) return RcBadgeVariant.danger;
+    if (s.unreadThreads.isNotEmpty) return RcBadgeVariant.primary;
+    if (mentions && s.groupMentions > 0) return RcBadgeVariant.warning;
+    return RcBadgeVariant.secondary;
+  }
+
+  static IconData _icon(RoomEntry entry) {
+    final room = entry.room;
+    final private = entry.type == RoomType.privateGroup;
+    if (room?.teamMain ?? false) {
+      return private ? RcIcons.teamLock : RcIcons.team;
+    }
+    if (room?.parentRoomId != null) return RcIcons.discussion;
+    return switch (entry.type) {
+      RoomType.channel => RcIcons.hash,
+      RoomType.privateGroup => RcIcons.hashLock,
+      RoomType.direct =>
+        (room?.uids.length ?? 0) > 2 ? RcIcons.team : RcIcons.at,
+      RoomType.omnichannel => RcIcons.omnichannel,
+      RoomType.unknown => RcIcons.balloon,
+    };
+  }
+
+  static String _presenceLabel(AppLocalizations l10n, UserPresence presence) =>
+      switch (presence) {
+        UserPresence.online => l10n.roomsPresenceOnline,
+        UserPresence.away => l10n.roomsPresenceAway,
+        UserPresence.busy => l10n.roomsPresenceBusy,
+        UserPresence.offline => l10n.roomsPresenceOffline,
+      };
+}
+
+/// Komunikat zamiast listy (pusta, brak wyników, błąd).
+class _Message extends StatelessWidget {
+  const _Message({required this.text, this.error = false, this.action});
+
+  final String text;
+  final bool error;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final m = RcMetrics.of(context);
+    final c = RcColors.of(context);
+    final button = action;
+    return Center(
+      child: SingleChildScrollView(
+        padding: EdgeInsets.all(m.spacing(16)),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Semantics(
+              liveRegion: error,
+              child: Text(
+                text,
+                textAlign: TextAlign.center,
+                style: RcTypography.of(context).p2.copyWith(
+                  color: error ? c.fontDanger : c.fontSecondaryInfo,
+                ),
+              ),
+            ),
+            if (button != null) ...[SizedBox(height: m.spacing(8)), button],
+          ],
+        ),
+      ),
+    );
+  }
 }

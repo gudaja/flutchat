@@ -7,6 +7,10 @@ import 'package:rc_core/rc_core.dart';
 
 enum RoomListStatus { loading, ready, failed }
 
+/// Grupy listy w kolejności oryginału przy domyślnych preferencjach (ulubione i podział
+/// według rodzaju, bez osobnej grupy nieprzeczytanych).
+enum RoomGroup { favorites, teams, discussions, channels, direct, other }
+
 @immutable
 final class RoomListState {
   const RoomListState({
@@ -39,19 +43,38 @@ final class RoomListState {
     ];
   }
 
-  /// Sekcja nieprzeczytanych: nowe wiadomości albo wzmianki.
-  List<RoomEntry> get unread => [
-    for (final entry in visible)
-      if (_isUnread(entry)) entry,
-  ];
+  /// Niepuste grupy widocznych pokoi, każda w kolejności z repozytorium.
+  List<(RoomGroup, List<RoomEntry>)> get groups {
+    final byGroup = <RoomGroup, List<RoomEntry>>{};
+    for (final entry in visible) {
+      (byGroup[groupOf(entry)] ??= []).add(entry);
+    }
+    return [
+      for (final group in RoomGroup.values)
+        if (byGroup[group] case final rooms?) (group, rooms),
+    ];
+  }
 
-  /// Pozostałe pokoje.
-  List<RoomEntry> get others => [
-    for (final entry in visible)
-      if (!_isUnread(entry)) entry,
-  ];
+  /// Grupa pokoju (`useRoomList` w kliencie web).
+  static RoomGroup groupOf(RoomEntry entry) {
+    final room = entry.room;
+    if (entry.subscription.favorite) return RoomGroup.favorites;
+    if (room?.teamMain ?? false) return RoomGroup.teams;
+    if (room?.parentRoomId != null) return RoomGroup.discussions;
+    return switch (entry.type) {
+      RoomType.channel ||
+      RoomType.privateGroup ||
+      RoomType.unknown => RoomGroup.channels,
+      RoomType.direct => RoomGroup.direct,
+      RoomType.omnichannel => RoomGroup.other,
+    };
+  }
 
-  static bool _isUnread(RoomEntry entry) => entry.hasUnread || entry.hasMention;
+  static final _index = Expando<Map<String, RoomEntry>>('RoomListState');
+
+  /// Pokój o identyfikatorze [rid] (słownik budowany raz na listę).
+  RoomEntry? entry(String rid) =>
+      (_index[rooms] ??= {for (final e in rooms) e.rid: e})[rid];
 
   RoomListState copyWith({
     RoomListStatus? status,

@@ -180,16 +180,62 @@ class AppLocalizationsPl extends AppLocalizations {
       'Systemowy magazyn haseł jest niedostępny. Sesja zostanie zapomniana po zamknięciu programu.';
 
   @override
-  String get roomsTitle => 'Pokoje';
-
-  @override
   String get roomsSearch => 'Szukaj pokoju';
 
   @override
-  String get roomsSectionUnread => 'Nieprzeczytane';
+  String roomsSearchShortcut(String shortcut) {
+    return 'Szukaj pokoju ($shortcut)';
+  }
 
   @override
-  String get roomsSectionOther => 'Pozostałe';
+  String get roomsSearchClear => 'Wyczyść wyszukiwanie';
+
+  @override
+  String get roomsGroupFavorites => 'Ulubione';
+
+  @override
+  String get roomsGroupTeams => 'Zespoły';
+
+  @override
+  String get roomsGroupDiscussions => 'Dyskusje';
+
+  @override
+  String get roomsGroupChannels => 'Kanały';
+
+  @override
+  String get roomsGroupDirect => 'Rozmowy bezpośrednie';
+
+  @override
+  String get roomsGroupOther => 'Pozostałe';
+
+  @override
+  String get roomsShowList => 'Pokaż listę pokoi';
+
+  @override
+  String get roomsHideList => 'Zamknij listę pokoi';
+
+  @override
+  String get roomsNewChat => 'Nowa rozmowa';
+
+  @override
+  String roomsAccount(String name) {
+    return 'Konto: $name';
+  }
+
+  @override
+  String get roomsGroupMention => 'Wzmianka o grupie';
+
+  @override
+  String get roomsPresenceOnline => 'Online';
+
+  @override
+  String get roomsPresenceAway => 'Zaraz wracam';
+
+  @override
+  String get roomsPresenceBusy => 'Nie przeszkadzać';
+
+  @override
+  String get roomsPresenceOffline => 'Offline';
 
   @override
   String get roomsEmpty => 'Nie należysz jeszcze do żadnego pokoju.';

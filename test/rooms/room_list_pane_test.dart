@@ -1,0 +1,472 @@
+import 'dart:async';
+
+import 'package:flutchat/l10n/generated/app_localizations.g.dart';
+import 'package:flutchat/src/app/theme.dart';
+import 'package:flutchat/src/room/presence_registry.dart';
+import 'package:flutchat/src/rooms/room_list_avatars.dart';
+import 'package:flutchat/src/rooms/room_list_cubit.dart';
+import 'package:flutchat/src/rooms/room_list_pane.dart';
+import 'package:flutchat/src/rooms/room_list_peers.dart';
+import 'package:flutchat/src/storage/settings_store.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:rc_core/rc_core.dart';
+import 'package:rc_ui/rc_ui.dart';
+
+import '../helpers/fakes.dart';
+
+const myId = 'uAbC123';
+
+RoomEntry room(
+  String rid, {
+  RoomType type = RoomType.channel,
+  Subscription Function(Subscription)? sub,
+  Room? details,
+}) {
+  final base = Subscription(id: 's-$rid', rid: rid, type: type, name: rid);
+  return RoomEntry(subscription: sub?.call(base) ?? base, room: details);
+}
+
+RoomEntry dm(String username, String peerId) => RoomEntry(
+  subscription: Subscription(
+    id: 's-$peerId',
+    rid: '$peerId$myId',
+    type: RoomType.direct,
+    name: username,
+  ),
+  room: Room(id: '$peerId$myId', type: RoomType.direct, uids: [myId, peerId]),
+);
+
+void main() {
+  late FakeRoomRepository rooms;
+  RoomListCubit? cubit;
+  RoomListPeersCubit? peersCubit;
+  late MockRestApi rest;
+  late MockRealtime realtime;
+  late StreamController<RealtimeEvent> events;
+  late List<String> opened;
+
+  setUpAll(() => registerFallbackValue(<String>{}));
+
+  setUp(() {
+    rooms = FakeRoomRepository();
+    cubit = null;
+    rest = MockRestApi();
+    realtime = MockRealtime();
+    events = StreamController.broadcast();
+    when(() => realtime.statusChanges).thenAnswer((_) => const Stream.empty());
+    when(() => realtime.events).thenAnswer((_) => events.stream);
+    when(() => rest.presence(any()))
+        .thenAnswer((_) async => {'p1': UserPresence.away});
+    peersCubit = null;
+    opened = [];
+  });
+
+  // Bez czekania: subskrypcje powstały w udawanym czasie testu widżetów, więc ich
+  // zamknięcie nie skończyłoby się poza nim.
+  tearDown(() {
+    unawaited(cubit?.close());
+    unawaited(peersCubit?.close());
+    unawaited(events.close());
+  });
+
+  // Cubit powstaje przy pierwszym pokazaniu, gdy test ustawił już pokoje.
+  RoomListCubit list() =>
+      cubit ??= RoomListCubit(FakeAccountRepository(rooms: rooms));
+
+  RoomListPeersCubit peers() => peersCubit ??= RoomListPeersCubit(
+    rest: rest,
+    realtime: realtime,
+    registry: PresenceRegistry(realtime),
+    myId: myId,
+  );
+  final avatars = RoomListAvatars(testSession());
+  final theme = themesFor(
+    AppThemeMode.light,
+    platform: TargetPlatform.linux,
+  ).theme;
+
+  Future<void> pumpList(
+    WidgetTester tester, {
+    String? selectedRid,
+    Map<String, Object?> preferences = const {},
+    double width = 280,
+    double textScale = 1,
+    Size view = const Size(800, 600),
+  }) async {
+    tester.view
+      ..physicalSize = view
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final me = Me(
+      id: myId,
+      username: 'anna',
+      settings: {'preferences': preferences},
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: theme,
+        locale: const Locale('pl'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
+        home: MultiBlocProvider(
+          providers: [
+            BlocProvider.value(value: list()),
+            BlocProvider.value(value: peers()),
+          ],
+          child: BlocListener<RoomListCubit, RoomListState>(
+            listener: (context, state) => peers().track(state.rooms),
+            child: MediaQuery.withClampedTextScaling(
+              minScaleFactor: textScale,
+              maxScaleFactor: textScale,
+              child: Scaffold(
+                body: Align(
+                  alignment: AlignmentDirectional.topStart,
+                  child: SizedBox(
+                    width: width,
+                    child: RcNavScope(
+                      child: RoomListPane(
+                        selectedRid: selectedRid,
+                        me: me,
+                        avatars: avatars,
+                        onOpen: opened.add,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    // Pierwszy stan listy mógł przyjść przed słuchaczem.
+    peers().track(list().state.rooms);
+    await tester.pumpAndSettle();
+  }
+
+  Finder tile(String title) => find.widgetWithText(RcRoomTile, title);
+  RcRoomTile tileOf(WidgetTester tester, String title) =>
+      tester.widget<RcRoomTile>(tile(title));
+
+  testWidgets('1000 pokoi: buduje tylko widoczne wiersze', (tester) async {
+    rooms.current = [for (var i = 0; i < 1000; i++) room('r$i')];
+    await pumpList(tester);
+
+    final built = find.byType(RcRoomTile, skipOffstage: false).evaluate();
+    expect(built.length, lessThan(60));
+    expect(tile('r0'), findsOneWidget);
+    expect(tile('r999'), findsNothing);
+  });
+
+  testWidgets('zmiana jednego pokoju nie przebudowuje pozostałych', (
+    tester,
+  ) async {
+    rooms.current = [for (var i = 0; i < 1000; i++) room('r$i')];
+    await pumpList(tester);
+    final before = {
+      for (final title in ['r0', 'r1', 'r2']) title: tileOf(tester, title),
+    };
+
+    rooms.emit([
+      room('r0'),
+      room('r1', sub: (s) => s.copyWith(unread: 4)),
+      for (var i = 2; i < 1000; i++) room('r$i'),
+    ]);
+    await tester.pumpAndSettle();
+
+    expect(tileOf(tester, 'r0'), same(before['r0']));
+    expect(tileOf(tester, 'r2'), same(before['r2']));
+    expect(tileOf(tester, 'r1'), isNot(same(before['r1'])));
+    expect(tileOf(tester, 'r1').badge, '4');
+  });
+
+  testWidgets('zmiana zaznaczenia przebudowuje tylko dwa wiersze', (
+    tester,
+  ) async {
+    rooms.current = [room('a'), room('b'), room('c')];
+    await pumpList(tester, selectedRid: 'a');
+    final c = tileOf(tester, 'c');
+    expect(tileOf(tester, 'a').selected, isTrue);
+
+    await pumpList(tester, selectedRid: 'b');
+
+    expect(tileOf(tester, 'a').selected, isFalse);
+    expect(tileOf(tester, 'b').selected, isTrue);
+    expect(tileOf(tester, 'c'), same(c));
+  });
+
+  testWidgets('grupy jak w oryginale; nagłówek zwija i rozwija grupę', (
+    tester,
+  ) async {
+    rooms.current = [
+      room('general'),
+      dm('jan', 'p1'),
+      room('ulubiony', sub: (s) => s.copyWith(favorite: true)),
+    ];
+    await pumpList(tester);
+
+    final headers = tester
+        .widgetList<RcRoomGroupHeader>(find.byType(RcRoomGroupHeader))
+        .map((header) => header.title);
+    expect(headers, ['Ulubione', 'Kanały', 'Rozmowy bezpośrednie']);
+
+    await tester.tap(find.text('Kanały'));
+    await tester.pumpAndSettle();
+    expect(tile('general'), findsNothing);
+    expect(
+      tester.getSemantics(find.byType(RcRoomGroupHeader).at(1)),
+      matchesSemantics(
+        label: 'Kanały',
+        isHeader: true,
+        isButton: true,
+        hasExpandedState: true,
+        hasTapAction: true,
+        hasFocusAction: true,
+        isFocusable: true,
+        hasEnabledState: true,
+        isEnabled: true,
+      ),
+    );
+
+    await tester.tap(find.text('Kanały'));
+    await tester.pumpAndSettle();
+    expect(tile('general'), findsOneWidget);
+  });
+
+  testWidgets('plakietki: liczba z wątkami, kolor według wzmianek', (
+    tester,
+  ) async {
+    rooms.current = [
+      room('zwykly', sub: (s) => s.copyWith(unread: 2)),
+      room('ja', sub: (s) => s.copyWith(unread: 1, userMentions: 1)),
+      room('grupa', sub: (s) => s.copyWith(unread: 3, groupMentions: 1)),
+      room('watki', sub: (s) => s.copyWith(unreadThreads: ['t1', 't2'])),
+      room('ukryty', sub: (s) => s.copyWith(unread: 5, hideUnreadStatus: true)),
+      room('alert', sub: (s) => s.copyWith(alert: true)),
+    ];
+    await pumpList(tester);
+
+    (String?, RcBadgeVariant, bool) badge(String title) {
+      final t = tileOf(tester, title);
+      return (t.badge, t.badgeVariant, t.unread);
+    }
+
+    expect(badge('zwykly'), ('2', RcBadgeVariant.secondary, true));
+    expect(badge('ja'), ('1', RcBadgeVariant.danger, true));
+    expect(badge('grupa'), ('3', RcBadgeVariant.warning, true));
+    expect(badge('watki'), ('2', RcBadgeVariant.primary, true));
+    expect(badge('ukryty').$1, isNull);
+    expect(badge('ukryty').$3, isFalse);
+    expect(badge('alert'), (null, RcBadgeVariant.secondary, true));
+  });
+
+  testWidgets('ikony rodzajów pokoi', (tester) async {
+    rooms.current = [
+      room('kanal'),
+      room('prywatny', type: RoomType.privateGroup),
+      room(
+        'zespol',
+        details: const Room(
+          id: 'zespol',
+          type: RoomType.channel,
+          teamMain: true,
+        ),
+      ),
+      room(
+        'dyskusja',
+        details: const Room(
+          id: 'dyskusja',
+          type: RoomType.channel,
+          parentRoomId: 'kanal',
+        ),
+      ),
+      room('gosc', type: RoomType.omnichannel),
+      room('d', type: RoomType.direct),
+    ];
+    await pumpList(tester, view: const Size(800, 900));
+
+    expect(tileOf(tester, 'kanal').icon, RcIcons.hash);
+    expect(tileOf(tester, 'prywatny').icon, RcIcons.hashLock);
+    expect(tileOf(tester, 'zespol').icon, RcIcons.team);
+    expect(tileOf(tester, 'zespol').avatarKind, RcAvatarKind.group);
+    expect(tileOf(tester, 'dyskusja').icon, RcIcons.discussion);
+    expect(tileOf(tester, 'gosc').icon, RcIcons.omnichannel);
+    expect(tileOf(tester, 'd').icon, RcIcons.at);
+  });
+
+  testWidgets('rozmowa: obecność rozmówcy z serwera i ze zdarzeń', (
+    tester,
+  ) async {
+    rooms.current = [dm('jan', 'p1')];
+    await pumpList(tester);
+
+    final t = tileOf(tester, 'jan');
+    expect(t.presence, RcPresence.away);
+    expect(t.avatarKind, RcAvatarKind.user);
+    expect(t.semanticLabel, 'jan, Zaraz wracam');
+
+    events.add(const PresenceChanged('p1', UserPresence.online));
+    await tester.pumpAndSettle();
+    expect(tileOf(tester, 'jan').presence, RcPresence.online);
+  });
+
+  testWidgets('awatary: rozmówcy zawsze, pokoju tylko z własnym obrazem', (
+    tester,
+  ) async {
+    rooms.current = [
+      dm('jan', 'p1'),
+      room('bez'),
+      room(
+        'z',
+        details: const Room(id: 'z', type: RoomType.channel, avatarETag: 'e1'),
+      ),
+    ];
+    await pumpList(tester);
+
+    String? url(String title) => switch (tileOf(tester, title).avatarImage) {
+      final CachedNetworkImageProvider image => Uri.parse(image.url).path,
+      _ => null,
+    };
+    expect(url('jan'), '/avatar/jan');
+    expect(url('bez'), isNull);
+    expect(url('z'), '/avatar/room/z');
+    expect(tileOf(tester, 'bez').avatarName, 'bez');
+  });
+
+  testWidgets('preferencje: rozszerzony widok z podglądem, bez awatarów', (
+    tester,
+  ) async {
+    final at = DateTime.now();
+    rooms.current = [
+      room(
+        'general',
+        details: Room(
+          id: 'general',
+          type: RoomType.channel,
+          lastMessageAt: at,
+          lastMessage: Message(
+            id: 'm1',
+            rid: 'general',
+            text: 'Cześć',
+            author: const UserRef(id: 'p1', username: 'jan'),
+            ts: at,
+          ),
+        ),
+      ),
+    ];
+    await pumpList(
+      tester,
+      preferences: {
+        'sidebarViewMode': 'extended',
+        'sidebarDisplayAvatar': false,
+      },
+    );
+
+    final t = tileOf(tester, 'general');
+    expect(t.density, RcRoomTileDensity.extended);
+    expect(t.preview, 'jan: Cześć');
+    expect(t.time, isNotEmpty);
+    expect(t.avatarName, isNull);
+
+    await pumpList(tester, preferences: {'sidebarViewMode': 'condensed'});
+    expect(tileOf(tester, 'general').density, RcRoomTileDensity.condensed);
+    expect(tileOf(tester, 'general').preview, isNull);
+  });
+
+  testWidgets('opis dla czytnika: tytuł, wzmianka i liczba wiadomości', (
+    tester,
+  ) async {
+    rooms.current = [
+      room('general', sub: (s) => s.copyWith(unread: 3, userMentions: 1)),
+      room('alert', sub: (s) => s.copyWith(alert: true)),
+    ];
+    await pumpList(tester, selectedRid: 'general');
+
+    expect(
+      tester.getSemantics(tile('general')),
+      matchesSemantics(
+        label: 'general, Wzmianka o Tobie, 3 nieprzeczytane wiadomości',
+        isButton: true,
+        isSelected: true,
+        hasSelectedState: true,
+        hasTapAction: true,
+        hasFocusAction: true,
+        isFocusable: true,
+        hasEnabledState: true,
+        isEnabled: true,
+      ),
+    );
+    expect(tileOf(tester, 'alert').semanticLabel, 'alert, Nowe wiadomości');
+  });
+
+  testWidgets('klawiatura: strzałki między wierszami, Enter otwiera', (
+    tester,
+  ) async {
+    rooms.current = [room('a'), room('b')];
+    await pumpList(tester);
+
+    // Tab: nagłówek grupy, potem pierwszy wiersz.
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+
+    expect(opened, ['b']);
+
+    await tester.tap(tile('a'));
+    expect(opened, ['b', 'a']);
+  });
+
+  testWidgets('wczytywanie, błąd z ponowieniem, pusto, brak wyników', (
+    tester,
+  ) async {
+    rooms.current = [];
+    await pumpList(tester);
+    expect(
+      find.text('Nie należysz jeszcze do żadnego pokoju.'),
+      findsOneWidget,
+    );
+
+    rooms.emit([room('general')]);
+    list().search('xyz');
+    await tester.pumpAndSettle();
+    expect(find.text('Brak pokoi pasujących do „xyz”.'), findsOneWidget);
+
+    rooms.fail(Exception('baza'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nie udało się wczytać pokoi.'), findsOneWidget);
+    await tester.tap(find.widgetWithText(RcButton, 'Spróbuj ponownie'));
+    await tester.pump();
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+  });
+
+  for (final scale in [1.5, 2.0]) {
+    testWidgets('tekst ×$scale na 320 px bez przepełnienia', (tester) async {
+      rooms.current = [
+        room(
+          'bardzo-dluga-nazwa-kanalu-ktora-sie-nie-miesci',
+          sub: (s) => s.copyWith(unread: 120, userMentions: 1),
+        ),
+        dm('jan', 'p1'),
+      ];
+      for (final mode in ['condensed', 'medium', 'extended']) {
+        await pumpList(
+          tester,
+          width: 320,
+          textScale: scale,
+          view: const Size(320, 640),
+          preferences: {'sidebarViewMode': mode},
+        );
+        expect(tester.takeException(), isNull, reason: mode);
+      }
+    });
+  }
+}

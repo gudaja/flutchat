@@ -88,6 +88,17 @@ void main() {
       });
 
   Finder field(String label) => find.widgetWithText(TextField, label);
+  final search = find.descendant(
+    of: find.byType(RcSearchField),
+    matching: find.byType(TextField),
+  );
+  Finder tile(String title) => find.widgetWithText(RcRoomTile, title);
+  final roomList = find.byType(RcRoomTile);
+
+  Future<void> openAccountMenu(WidgetTester tester) async {
+    await tester.tap(find.byType(RcAccountButton));
+    await tester.pumpAndSettle();
+  }
 
   /// Pole ekranów wejścia: etykieta [RcTextField] leży nad polem, nie w nim.
   Finder entry(String label) => find.descendant(
@@ -140,34 +151,33 @@ void main() {
       await tester.tap(find.text('Zweryfikuj'));
       await tester.pumpAndSettle();
 
-      // Lista pokoi z sekcją nieprzeczytanych.
-      expect(find.text('Pokoje'), findsOneWidget);
-      expect(find.text('Nieprzeczytane'), findsOneWidget);
-      expect(find.text('Pozostałe'), findsOneWidget);
-      expect(find.text('nowosci'), findsOneWidget);
+      // Lista pokoi w szufladzie otwartej od razu, w grupie kanałów.
+      expect(find.text('Kanały'), findsOneWidget);
+      expect(tile('nowosci'), findsOneWidget);
       expect(store.sessions.values, [testSession()]);
 
       // Filtr po nazwie.
-      await tester.enterText(field('Szukaj pokoju'), 'LODZ');
+      await tester.enterText(search, 'LODZ');
       await tester.pumpAndSettle();
-      expect(find.text('Łódź'), findsOneWidget);
-      expect(find.text('general'), findsNothing);
+      expect(tile('Łódź'), findsOneWidget);
+      expect(tile('general'), findsNothing);
 
-      // Pokój na wąskim oknie zastępuje listę; powrót przyciskiem.
-      await tester.tap(find.text('Łódź'));
+      // Pokój na wąskim oknie zamyka szufladę; powrót przyciskiem ją otwiera.
+      await tester.tap(tile('Łódź'));
       await tester.pumpAndSettle();
       expect(find.text('Widok rozmowy jest w przygotowaniu.'), findsOneWidget);
-      expect(find.text('Pokoje'), findsNothing);
+      expect(roomList, findsNothing);
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
-      expect(find.text('Pokoje'), findsOneWidget);
-      expect(find.text('general'), findsNothing, reason: 'filtr przetrwał');
+      expect(tile('Łódź'), findsOneWidget);
+      expect(tile('general'), findsNothing, reason: 'filtr przetrwał');
 
-      // Wylogowanie z potwierdzeniem.
-      await tester.tap(find.byTooltip('Wyloguj'));
+      // Wylogowanie z menu konta, z potwierdzeniem.
+      await openAccountMenu(tester);
+      await tester.tap(find.text('Wyloguj'));
       await tester.pumpAndSettle();
       expect(find.text('Wylogować się?'), findsOneWidget);
-      await tester.tap(find.widgetWithText(FilledButton, 'Wyloguj'));
+      await tester.tap(find.widgetWithText(RcButton, 'Wyloguj'));
       await tester.pumpAndSettle();
 
       final account = accounts.created.single;
@@ -202,8 +212,7 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
 
-    expect(find.text('Pokoje'), findsOneWidget);
-    expect(find.text('nowosci'), findsOneWidget);
+    expect(tile('nowosci'), findsOneWidget);
   });
 
   testWidgets('Tab przechodzi po polach logowania i przycisku', (tester) async {
@@ -238,8 +247,7 @@ void main() {
     store = MemorySessionStore([testSession()]);
     await pumpApp(tester);
 
-    expect(find.text('Pokoje'), findsOneWidget);
-    expect(find.text('general'), findsOneWidget);
+    expect(tile('general'), findsOneWidget);
     verifyNever(() => api.discover(any()));
   });
 
@@ -265,27 +273,27 @@ void main() {
     store = MemorySessionStore([testSession()]);
     await pumpApp(tester, size: wide);
 
-    expect(find.text('Pokoje'), findsOneWidget);
+    expect(roomList, findsNWidgets(3));
     expect(find.text('Wybierz pokój z listy.'), findsOneWidget);
 
-    await tester.tap(find.text('Łódź'));
+    await tester.tap(tile('Łódź'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Pokoje'), findsOneWidget);
+    expect(roomList, findsNWidgets(3));
     expect(find.text('Widok rozmowy jest w przygotowaniu.'), findsOneWidget);
     expect(find.byType(BackButton), findsNothing);
-    final tile = tester.widget<ListTile>(find.widgetWithText(ListTile, 'Łódź'));
-    expect(tile.selected, isTrue);
+    expect(tester.widget<RcRoomTile>(tile('Łódź')).selected, isTrue);
+    expect(tester.widget<RcRoomTile>(tile('general')).selected, isFalse);
   });
 
   testWidgets('zmiana szerokości okna przełącza układ', (tester) async {
     store = MemorySessionStore([testSession()]);
     await pumpApp(tester, size: wide, initialLocation: Routes.room('r2'));
-    expect(find.text('Pokoje'), findsOneWidget);
+    expect(roomList, findsNWidgets(3));
 
     tester.view.physicalSize = narrow;
     await tester.pumpAndSettle();
-    expect(find.text('Pokoje'), findsNothing);
+    expect(roomList, findsNothing);
     expect(find.byType(BackButton), findsOneWidget);
   });
 
@@ -296,7 +304,116 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
 
-    expect(find.text('Pokoje'), findsOneWidget);
+    expect(roomList, findsNWidgets(3));
+  });
+
+  testWidgets('Esc zamyka szufladę, a Tab dalej przenosi fokus', (
+    tester,
+  ) async {
+    store = MemorySessionStore([testSession()]);
+    await pumpApp(tester, initialLocation: Routes.room('r2'));
+    // Esc w pokoju wraca do listy w szufladzie, drugi Esc ją zamyka.
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(roomList, findsNothing);
+
+    final before = FocusManager.instance.primaryFocus;
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    final after = FocusManager.instance.primaryFocus;
+    expect(after, isNot(same(before)), reason: 'Tab nie może utknąć');
+    expect(after, isNot(isA<FocusScopeNode>()));
+
+    // Fokus jest w oknie, więc Ctrl+K działa.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    expect(roomList, findsNWidgets(3));
+  });
+
+  testWidgets('pokój wybrany klawiaturą z szuflady: Esc wraca do listy', (
+    tester,
+  ) async {
+    store = MemorySessionStore([testSession()]);
+    await pumpApp(tester);
+    // Pole szukania, nagłówek grupy, pierwszy pokój.
+    for (var i = 0; i < 3; i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+    }
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(roomList, findsNothing);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(roomList, findsNWidgets(3));
+  });
+
+  testWidgets('wąskie okno: szuflada z listy w pokoju, zasłona ją zamyka', (
+    tester,
+  ) async {
+    store = MemorySessionStore([testSession()]);
+    await pumpApp(tester, initialLocation: Routes.room('r2'));
+    expect(roomList, findsNothing);
+
+    await tester.tap(find.bySemanticsLabel('Pokaż listę pokoi'));
+    await tester.pumpAndSettle();
+    expect(roomList, findsNWidgets(3));
+
+    // Zasłona widać obok szuflady, przy prawej krawędzi okna.
+    await tester.tapAt(Offset(narrow.width - 10, narrow.height / 2));
+    await tester.pumpAndSettle();
+    expect(roomList, findsNothing);
+    expect(find.text('Widok rozmowy jest w przygotowaniu.'), findsOneWidget);
+  });
+
+  testWidgets('Ctrl+K otwiera szufladę i przenosi do wyszukiwania', (
+    tester,
+  ) async {
+    store = MemorySessionStore([testSession()]);
+    await pumpApp(tester, initialLocation: Routes.room('r2'));
+    // Skrót działa, gdy fokus jest w oknie aplikacji (tu na przycisku listy).
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pump();
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+
+    expect(roomList, findsNWidgets(3));
+    final editable = tester.widget<EditableText>(
+      find.descendant(of: search, matching: find.byType(EditableText)),
+    );
+    expect(editable.focusNode.hasFocus, isTrue);
+  });
+
+  testWidgets('anulowane wylogowanie zostawia konto', (tester) async {
+    store = MemorySessionStore([testSession()]);
+    await pumpApp(tester, size: wide);
+
+    await openAccountMenu(tester);
+    await tester.tap(find.text('Wyloguj'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(RcButton, 'Anuluj'));
+    await tester.pumpAndSettle();
+
+    verifyNever(accounts.created.single.api.logout);
+    expect(roomList, findsNWidgets(3));
+  });
+
+  testWidgets('bez nowej rozmowy w routerze przycisk jest ukryty', (
+    tester,
+  ) async {
+    store = MemorySessionStore([testSession()]);
+    await pumpApp(tester, size: wide);
+
+    expect(find.bySemanticsLabel('Nowa rozmowa'), findsNothing);
+    expect(find.bySemanticsLabel('Pokaż listę pokoi'), findsNothing);
   });
 
   testWidgets('odrzucony token: logowanie na tym samym serwerze', (
@@ -349,7 +466,8 @@ void main() {
     store = MemorySessionStore([testSession()]);
     await pumpApp(tester);
 
-    await tester.tap(find.byTooltip('Ustawienia'));
+    await openAccountMenu(tester);
+    await tester.tap(find.text('Ustawienia'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Ciemny'));
     await tester.pumpAndSettle();

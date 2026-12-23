@@ -179,16 +179,62 @@ class AppLocalizationsEn extends AppLocalizations {
       'The system password store is unavailable. The session will be forgotten when the app closes.';
 
   @override
-  String get roomsTitle => 'Rooms';
-
-  @override
   String get roomsSearch => 'Search rooms';
 
   @override
-  String get roomsSectionUnread => 'Unread';
+  String roomsSearchShortcut(String shortcut) {
+    return 'Search rooms ($shortcut)';
+  }
 
   @override
-  String get roomsSectionOther => 'Other';
+  String get roomsSearchClear => 'Clear search';
+
+  @override
+  String get roomsGroupFavorites => 'Favorites';
+
+  @override
+  String get roomsGroupTeams => 'Teams';
+
+  @override
+  String get roomsGroupDiscussions => 'Discussions';
+
+  @override
+  String get roomsGroupChannels => 'Channels';
+
+  @override
+  String get roomsGroupDirect => 'Direct messages';
+
+  @override
+  String get roomsGroupOther => 'Other';
+
+  @override
+  String get roomsShowList => 'Show room list';
+
+  @override
+  String get roomsHideList => 'Close room list';
+
+  @override
+  String get roomsNewChat => 'New chat';
+
+  @override
+  String roomsAccount(String name) {
+    return 'Account: $name';
+  }
+
+  @override
+  String get roomsGroupMention => 'Group mentioned';
+
+  @override
+  String get roomsPresenceOnline => 'Online';
+
+  @override
+  String get roomsPresenceAway => 'Away';
+
+  @override
+  String get roomsPresenceBusy => 'Busy';
+
+  @override
+  String get roomsPresenceOffline => 'Offline';
 
   @override
   String get roomsEmpty => 'You are not a member of any room yet.';

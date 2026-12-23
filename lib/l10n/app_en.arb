@@ -80,10 +80,38 @@
   "errorSessionOpen": "Could not open the account on this device.",
   "errorStorage": "Could not read the saved session. Please sign in again.",
   "sessionNotPersistent": "The system password store is unavailable. The session will be forgotten when the app closes.",
-  "roomsTitle": "Rooms",
   "roomsSearch": "Search rooms",
-  "roomsSectionUnread": "Unread",
-  "roomsSectionOther": "Other",
+  "roomsSearchShortcut": "Search rooms ({shortcut})",
+  "@roomsSearchShortcut": {
+    "placeholders": {
+      "shortcut": {
+        "type": "String"
+      }
+    }
+  },
+  "roomsSearchClear": "Clear search",
+  "roomsGroupFavorites": "Favorites",
+  "roomsGroupTeams": "Teams",
+  "roomsGroupDiscussions": "Discussions",
+  "roomsGroupChannels": "Channels",
+  "roomsGroupDirect": "Direct messages",
+  "roomsGroupOther": "Other",
+  "roomsShowList": "Show room list",
+  "roomsHideList": "Close room list",
+  "roomsNewChat": "New chat",
+  "roomsAccount": "Account: {name}",
+  "@roomsAccount": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "roomsGroupMention": "Group mentioned",
+  "roomsPresenceOnline": "Online",
+  "roomsPresenceAway": "Away",
+  "roomsPresenceBusy": "Busy",
+  "roomsPresenceOffline": "Offline",
   "roomsEmpty": "You are not a member of any room yet.",
   "roomsNoMatches": "No rooms match “{query}”.",
   "@roomsNoMatches": {
