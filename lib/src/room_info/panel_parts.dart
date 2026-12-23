@@ -98,7 +98,8 @@ class ToggleRow extends StatelessWidget {
             ),
           ),
           SizedBox(width: m.spacing(16)),
-          RcToggle(value: value, onChanged: onChanged, semanticLabel: label),
+          // Nazwę daje tekst obok: MergeSemantics z etykietą przełącznika czytałby ją dwa razy.
+          RcToggle(value: value, onChanged: onChanged),
         ],
       ),
     );
