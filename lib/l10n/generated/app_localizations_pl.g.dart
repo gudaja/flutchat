@@ -586,6 +586,39 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
+  String get messageTileAddReaction => 'Dodaj reakcję';
+
+  @override
+  String get messageTileQuote => 'Cytuj';
+
+  @override
+  String get messageTileReplyInThread => 'Odpowiedz w wątku';
+
+  @override
+  String get messageTileForward => 'Przekaż';
+
+  @override
+  String get messageTileMore => 'Więcej';
+
+  @override
+  String get messageTileNotSent => 'Nie wysłano';
+
+  @override
+  String get messageTileRetry => 'Ponów';
+
+  @override
+  String get messageTileDelete => 'Usuń';
+
+  @override
+  String get messageTilePinned => 'Przypięta';
+
+  @override
+  String get messageTileStarred => 'Oznaczona gwiazdką';
+
+  @override
+  String get messageTileUnread => 'Nieprzeczytane wiadomości';
+
+  @override
   String typingOne(String name) {
     return '$name pisze…';
   }

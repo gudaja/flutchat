@@ -81,6 +81,9 @@ final class RcTypography extends ThemeExtension<RcTypography> {
     required this.micro,
     required this.mono,
     required this.monoBlock,
+    required this.messageBodyTouch,
+    required this.messageNameTouch,
+    required this.messageTimeTouch,
   });
 
   /// Wartości z `tokens.json` -> `typography.fontScale`.
@@ -103,6 +106,10 @@ final class RcTypography extends ThemeExtension<RcTypography> {
     // Kod inline (13/20, 600) i blok kodu (13/20, 400) z pomiaru DOM.
     mono: _mono(13, 20, FontWeight.w600),
     monoBlock: _mono(13, 20, FontWeight.w400),
+    // Wiadomość na dotyku jak w kliencie RN (`containers/message/styles.ts`).
+    messageBodyTouch: _sans(16, 22, FontWeight.w400),
+    messageNameTouch: _sans(16, 22, FontWeight.w600),
+    messageTimeTouch: _sans(13, 18, FontWeight.w400),
   );
 
   /// Typografia z najbliższego [Theme].
@@ -132,6 +139,15 @@ final class RcTypography extends ThemeExtension<RcTypography> {
   /// Blok kodu.
   final TextStyle monoBlock;
 
+  /// Treść wiadomości w profilu dotykowym (na desktopie [p2]).
+  final TextStyle messageBodyTouch;
+
+  /// Autor wiadomości w profilu dotykowym (na desktopie [p2b]).
+  final TextStyle messageNameTouch;
+
+  /// Godzina wiadomości w profilu dotykowym (na desktopie [c1]).
+  final TextStyle messageTimeTouch;
+
   /// Wszystkie style z nazwami, w kolejności skali.
   Map<String, TextStyle> get styles => {
     'hero': hero,
@@ -151,6 +167,9 @@ final class RcTypography extends ThemeExtension<RcTypography> {
     'micro': micro,
     'mono': mono,
     'monoBlock': monoBlock,
+    'messageBodyTouch': messageBodyTouch,
+    'messageNameTouch': messageNameTouch,
+    'messageTimeTouch': messageTimeTouch,
   };
 
   /// Ta sama zmiana zastosowana do każdego stylu.
@@ -172,6 +191,9 @@ final class RcTypography extends ThemeExtension<RcTypography> {
     micro: f(micro),
     mono: f(mono),
     monoBlock: f(monoBlock),
+    messageBodyTouch: f(messageBodyTouch),
+    messageNameTouch: f(messageNameTouch),
+    messageTimeTouch: f(messageTimeTouch),
   );
 
   @override
@@ -193,6 +215,9 @@ final class RcTypography extends ThemeExtension<RcTypography> {
     TextStyle? micro,
     TextStyle? mono,
     TextStyle? monoBlock,
+    TextStyle? messageBodyTouch,
+    TextStyle? messageNameTouch,
+    TextStyle? messageTimeTouch,
   }) => RcTypography(
     hero: hero ?? this.hero,
     h1: h1 ?? this.h1,
@@ -211,6 +236,9 @@ final class RcTypography extends ThemeExtension<RcTypography> {
     micro: micro ?? this.micro,
     mono: mono ?? this.mono,
     monoBlock: monoBlock ?? this.monoBlock,
+    messageBodyTouch: messageBodyTouch ?? this.messageBodyTouch,
+    messageNameTouch: messageNameTouch ?? this.messageNameTouch,
+    messageTimeTouch: messageTimeTouch ?? this.messageTimeTouch,
   );
 
   @override
@@ -235,6 +263,9 @@ final class RcTypography extends ThemeExtension<RcTypography> {
       micro: l(micro, other.micro),
       mono: l(mono, other.mono),
       monoBlock: l(monoBlock, other.monoBlock),
+      messageBodyTouch: l(messageBodyTouch, other.messageBodyTouch),
+      messageNameTouch: l(messageNameTouch, other.messageNameTouch),
+      messageTimeTouch: l(messageTimeTouch, other.messageTimeTouch),
     );
   }
 
@@ -258,7 +289,10 @@ final class RcTypography extends ThemeExtension<RcTypography> {
           other.c2 == c2 &&
           other.micro == micro &&
           other.mono == mono &&
-          other.monoBlock == monoBlock;
+          other.monoBlock == monoBlock &&
+          other.messageBodyTouch == messageBodyTouch &&
+          other.messageNameTouch == messageNameTouch &&
+          other.messageTimeTouch == messageTimeTouch;
 
   @override
   int get hashCode => Object.hashAll(styles.values);

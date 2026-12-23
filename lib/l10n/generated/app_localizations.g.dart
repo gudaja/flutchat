@@ -959,6 +959,72 @@ abstract class AppLocalizations {
   /// **'{edited} przez {user}'**
   String messageEditedBy(String edited, String user);
 
+  /// No description provided for @messageTileAddReaction.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dodaj reakcję'**
+  String get messageTileAddReaction;
+
+  /// No description provided for @messageTileQuote.
+  ///
+  /// In pl, this message translates to:
+  /// **'Cytuj'**
+  String get messageTileQuote;
+
+  /// No description provided for @messageTileReplyInThread.
+  ///
+  /// In pl, this message translates to:
+  /// **'Odpowiedz w wątku'**
+  String get messageTileReplyInThread;
+
+  /// No description provided for @messageTileForward.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przekaż'**
+  String get messageTileForward;
+
+  /// No description provided for @messageTileMore.
+  ///
+  /// In pl, this message translates to:
+  /// **'Więcej'**
+  String get messageTileMore;
+
+  /// No description provided for @messageTileNotSent.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie wysłano'**
+  String get messageTileNotSent;
+
+  /// No description provided for @messageTileRetry.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ponów'**
+  String get messageTileRetry;
+
+  /// No description provided for @messageTileDelete.
+  ///
+  /// In pl, this message translates to:
+  /// **'Usuń'**
+  String get messageTileDelete;
+
+  /// No description provided for @messageTilePinned.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przypięta'**
+  String get messageTilePinned;
+
+  /// No description provided for @messageTileStarred.
+  ///
+  /// In pl, this message translates to:
+  /// **'Oznaczona gwiazdką'**
+  String get messageTileStarred;
+
+  /// No description provided for @messageTileUnread.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nieprzeczytane wiadomości'**
+  String get messageTileUnread;
+
   /// No description provided for @typingOne.
   ///
   /// In pl, this message translates to:

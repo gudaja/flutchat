@@ -102,7 +102,13 @@ class _MdTextState extends State<MdParagraphText> {
       style: widget.style,
       textAlign: widget.textAlign,
     );
-    if (spans.targets.isEmpty) return result;
+    if (spans.targets.isEmpty) {
+      // W kafelku tekst czyta etykieta wiadomości; czytnik dostaje tylko
+      // elementy klikalne.
+      return MessageTileScope.contains(context)
+          ? ExcludeSemantics(child: result)
+          : result;
+    }
 
     final focused = _focused;
     result = CustomPaint(
