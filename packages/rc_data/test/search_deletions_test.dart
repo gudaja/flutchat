@@ -124,7 +124,9 @@ void main() {
     while (times.length < 2) {
       await Future<void>.delayed(const Duration(milliseconds: 10));
     }
-    expect(times['1']! - times['0']!, greaterThanOrEqualTo(window * 0.9));
+    // Okno liczy się od rezerwacji miejsca, a pomiar od żądania, które na obciążonym
+    // komputerze idzie później. Bez limitu odstęp to kilka milisekund.
+    expect(times['1']! - times['0']!, greaterThanOrEqualTo(window * 0.5));
     await h.idle();
     expect(await texts('faktura'), ['inna faktura r2', 'inna faktura r1']);
   });

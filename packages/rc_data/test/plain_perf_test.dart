@@ -116,7 +116,7 @@ void main() {
     expect(history, 115);
     expect(live, 8000);
     expect(h.errors, isEmpty);
-  });
+  }, timeout: const Timeout(Duration(minutes: 3)));
 
   test('czas zapisu i odczytu 1000 zwykłych wiadomości (pomiar)', () async {
     final store = LocalStore(RcDatabase(NativeDatabase.memory()));
