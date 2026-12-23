@@ -53,6 +53,142 @@ void main() {
       expect(cubit.state.hasMore, isFalse);
     });
 
+    test(
+      'operatory w tekście (SRCH-05): osoba, pokój, plik, link, przypięte, '
+      'daty i wykluczenia trafiają do zapytania; filtry pokazują ten sam stan',
+      () async {
+        search.authorList = [ewa, bob];
+        cubit.rooms = () => [
+          (rid: 'r1', name: 'general'),
+          (rid: 'r2', name: 'Zespół projektowy'),
+        ];
+        cubit.setText(
+          'raport od:ewa w:"zespol projektowy" ma:plik has:link is:pinned '
+          'po:2026-12-01 before:5.12.2026 -szkic -"stara wersja"',
+        );
+        await settle();
+        final query = search.queries.last;
+        expect(query.text, 'raport');
+        expect(query.exclude, ['szkic', 'stara wersja']);
+        expect(query.authorId, ewa.id);
+        expect(query.rids, {'r2'});
+        expect(query.hasFile, isTrue);
+        expect(query.hasLink, isTrue);
+        expect(query.pinnedOnly, isTrue);
+        // `po:` od następnego dnia, `przed:` do początku dnia (kalendarz urządzenia).
+        expect(query.from, DateTime(2026, 12, 2));
+        expect(query.to, DateTime(2026, 12, 5));
+        expect(cubit.state.author, ewa);
+        expect(cubit.state.room, (rid: 'r2', name: 'Zespół projektowy'));
+        expect(cubit.state.files, isTrue);
+        expect(cubit.state.operators.hasDates, isTrue);
+
+        // Angielskie nazwy i osoba po imieniu i nazwisku.
+        cubit.setText('from:"bob kowal" in:#general has:file');
+        await settle();
+        expect(search.queries.last.authorId, bob.id);
+        expect(search.queries.last.rids, {'r1'});
+        expect(search.queries.last.text, isEmpty);
+      },
+    );
+
+    test(
+      'operator zastępuje filtr; wybór w filtrze usuwa operator z tekstu',
+      () async {
+        search.authorList = [ewa, bob];
+        cubit.rooms = () => [(rid: 'r1', name: 'general')];
+        await cubit.setAuthor(bob);
+        cubit.setText('raport od:ewa w:general ma:plik po:dziś');
+        await settle();
+        expect(search.queries.last.authorId, ewa.id);
+        expect(cubit.state.author, ewa);
+
+        await cubit.setAuthor(null);
+        expect(cubit.state.text, 'raport w:general ma:plik po:dziś');
+        expect(search.queries.last.authorId, isNull);
+        expect(cubit.state.author, isNull);
+
+        await cubit.setRoom((rid: 'r2', name: 'drugi'));
+        expect(cubit.state.text, 'raport ma:plik po:dziś');
+        expect(search.queries.last.rids, {'r2'});
+
+        await cubit.setFiles(files: false);
+        expect(cubit.state.text, 'raport po:dziś');
+        expect(search.queries.last.hasFile, isFalse);
+        expect(cubit.state.files, isFalse);
+
+        await cubit.setDate(SearchDateRange.older);
+        expect(cubit.state.text, 'raport');
+        expect(
+          search.queries.last.to,
+          t0.add(const Duration(days: 3)).subtract(const Duration(days: 365)),
+        );
+      },
+    );
+
+    test('niepełny i nieznany operator: bez błędu; nazwa spoza urządzenia: '
+        'puste wyniki z powodem, bez zapytania', () async {
+      search.authorList = [ewa, bob];
+      cubit.rooms = () => [(rid: 'r1', name: 'general')];
+      cubit.setText('od:');
+      await settle();
+      expect(cubit.state.status, MessageSearchStatus.idle);
+      expect(search.queries, isEmpty);
+
+      cubit.setText('raport przed:2026-1');
+      await settle();
+      expect(cubit.state.status, MessageSearchStatus.ready);
+      expect(search.queries.last.text, 'raport');
+      expect(search.queries.last.to, isNull);
+
+      cubit.setText('foo:bar');
+      await settle();
+      expect(search.queries.last.text, 'foo:bar');
+
+      final count = search.queries.length;
+      cubit.setText('raport od:zenon');
+      await settle();
+      expect(search.queries, hasLength(count));
+      expect(cubit.state.status, MessageSearchStatus.ready);
+      expect(cubit.state.hits, isEmpty);
+      expect(cubit.state.operators.missingAuthor, 'zenon');
+
+      cubit.setText('raport w:nieznany');
+      await settle();
+      expect(search.queries, hasLength(count));
+      expect(cubit.state.operators.missingRoom, 'nieznany');
+
+      // Dwa pasujące fragmentem: niejednoznaczne, więc też brak.
+      cubit.rooms = () => [
+        (rid: 'r1', name: 'general'),
+        (rid: 'r2', name: 'generalny'),
+      ];
+      cubit.setText('w:gen');
+      await settle();
+      expect(cubit.state.operators.missingRoom, 'gen');
+      cubit.setText('w:general');
+      await settle();
+      expect(search.queries.last.rids, {'r1'});
+    });
+
+    test('same wykluczenia szukają; kolejne strony i odświeżenie mają te same '
+        'operatory', () async {
+      cubit.setText('-innego ma:plik');
+      await settle();
+      expect(search.queries.last.exclude, ['innego']);
+      expect(search.queries.last.hasFile, isTrue);
+      cubit.setText('raport -drugim');
+      await settle();
+      expect(cubit.state.hits.map((h) => h.message.id), ['a']);
+      expect(cubit.state.hasMore, isFalse);
+      cubit.setText('-innego');
+      await settle();
+      expect(cubit.state.hits.map((h) => h.message.id), ['a']);
+      await cubit.loadMore();
+      expect(search.queries.last.exclude, ['innego']);
+      expect(cubit.state.hits.map((h) => h.message.id), ['a', 'b']);
+    });
+
     test('filtry osoby, pokoju, daty i plików trafiają do zapytania', () async {
       await cubit.setFilters(
         const MessageSearchFilters(

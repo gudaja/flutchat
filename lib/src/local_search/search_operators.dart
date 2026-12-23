@@ -79,7 +79,7 @@ final class ParsedSearch {
     return found.isEmpty ? null : value(found.last);
   }
 
-  /// Słowa i frazy do szukania (bez operatorów i wykluczeń), w składni [searchTerms]:
+  /// Słowa i frazy do szukania (bez operatorów i wykluczeń), w składni `searchTerms`:
   /// frazy zostają w swoim cudzysłowie.
   String get text => [
     for (final t in tokens)
