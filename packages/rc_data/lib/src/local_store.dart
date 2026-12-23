@@ -1214,6 +1214,15 @@ class LocalStore {
       )..where((s) => s.rid.equals(rid))).getSingleOrNull() !=
       null;
 
+  /// Subskrypcja pokoju [rid] to zaproszenie czekające na odpowiedź
+  /// ([SubscriptionInvite.isInvite]).
+  Future<bool> isInvited(String rid) async {
+    final row = await (db.select(
+      db.subscriptions,
+    )..where((s) => s.rid.equals(rid))).getSingleOrNull();
+    return row != null && _decodeSubscription(row.json).isInvite;
+  }
+
   Future<void> removeRoom(String rid) =>
       _write((touched) => _deleteRoomData(rid, touched));
 

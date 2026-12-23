@@ -102,6 +102,42 @@ void main() {
     });
   });
 
+  test('zaproszenie: bez historii przed przyjęciem, po przyjęciu tak', () async {
+    h = Harness();
+    h.server.addRoom('r1');
+    h.server.post('r1', 'przed przyjęciem');
+    h.server.updateSubscription(
+      'r1',
+      (sub) => sub.copyWith(
+        status: SubscriptionStatus.invited,
+        inviter: other,
+        unread: 1,
+        userMentions: 1,
+      ),
+    );
+    await h.account.start();
+    h.realtime.connect();
+    await h.idle();
+    await h.messages.openRoom('r1');
+    await h.idle();
+    expect(h.server.calls.where((c) => c.contains(' r1')), isEmpty);
+    expect(await h.db.select(h.db.messages).get(), isEmpty);
+    final entry = await h.rooms.watchRoom('r1').first;
+    expect(entry!.subscription.isInvite, isTrue);
+    expect(entry.subscription.inviter, other);
+
+    // Po przyjęciu serwer zdejmuje status; pokój otwiera się od nowa.
+    h.server.updateSubscription(
+      'r1',
+      (sub) => sub.copyWith(status: null, inviter: null),
+    );
+    await h.idle();
+    await h.messages.closeRoom('r1');
+    await h.messages.openRoom('r1');
+    await h.idle();
+    expect(await h.timelineTexts('r1'), ['przed przyjęciem']);
+  });
+
   test('najnowsza strona zastępuje wiadomości pokoju bez stanu', () async {
     h = Harness();
     h.server

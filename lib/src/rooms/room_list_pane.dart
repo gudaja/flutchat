@@ -261,6 +261,7 @@ class _RoomRow extends StatelessWidget {
     final status = presence == null ? null : rcPresence(presence);
     final semantics = [
       title,
+      if (subscription.isInvite) l10n.roomInvited,
       if (presence != null) presenceLabel(l10n, presence),
       if (!subscription.hideMentionStatus && subscription.userMentions > 0)
         l10n.roomMention
@@ -273,7 +274,8 @@ class _RoomRow extends StatelessWidget {
     return RcRoomTile(
       title: title,
       density: config.density,
-      icon: roomTypeIcon(entry),
+      // Zaproszenie (RL-15): koperta zamiast ikony typu, jak `InvitationBadge`.
+      icon: subscription.isInvite ? RcIcons.mail : roomTypeIcon(entry),
       presence: status,
       avatarName: config.showAvatars ? _avatarName(entry, parent) : null,
       avatarImage: config.showAvatars

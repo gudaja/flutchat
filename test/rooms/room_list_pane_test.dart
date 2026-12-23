@@ -312,6 +312,31 @@ void main() {
     expect(tileOf(tester, 'd').icon, RcIcons.at);
   });
 
+  testWidgets('zaproszenie: koperta, etykieta i licznik wzmianki (RL-15)', (
+    tester,
+  ) async {
+    rooms.current = [
+      room(
+        'zaproszony',
+        sub: (s) => s.copyWith(
+          status: SubscriptionStatus.invited,
+          inviter: const UserRef(id: 'u2', username: 'ewa'),
+          unread: 1,
+          userMentions: 1,
+        ),
+      ),
+      // Sam status bez zapraszającego to nie zaproszenie (np. stary zapis).
+      room('bez-zapraszajacego', sub: (s) => s.copyWith(status: 'INVITED')),
+    ];
+    await pumpList(tester, view: const Size(800, 900));
+
+    final tile = tileOf(tester, 'zaproszony');
+    expect(tile.icon, RcIcons.mail);
+    expect(tile.badge, '1');
+    expect(tile.semanticLabel, startsWith('zaproszony, zaproszenie, '));
+    expect(tileOf(tester, 'bez-zapraszajacego').icon, RcIcons.hash);
+  });
+
   testWidgets('rozmowa: obecność rozmówcy z serwera i ze zdarzeń', (
     tester,
   ) async {
