@@ -141,6 +141,11 @@ class MessageListCubit extends Cubit<MessageListState> {
   int _generation = 0;
   Timer? _debounce;
 
+  /// Przesunięcie kolejnej strony na serwerze: suma długości pobranych stron minus usunięte
+  /// z listy. Nie długość listy, bo powtórki (lista przesunęła się między żądaniami) są
+  /// pomijane, a strona samych powtórek zatrzymałaby stronicowanie.
+  int _offset = 0;
+
   Future<MessagePage> _fetch(int offset) => switch (kind) {
     MessageListKind.pinned => _rest.pinnedMessages(
       rid,
@@ -192,6 +197,7 @@ class MessageListCubit extends Cubit<MessageListState> {
     try {
       final page = await _fetch(0);
       if (isClosed || generation != _generation) return;
+      _offset = page.messages.length;
       emit(
         state.copyWith(
           status: MessageListStatus.ready,
@@ -225,11 +231,12 @@ class MessageListCubit extends Cubit<MessageListState> {
       return;
     }
     final generation = _generation;
-    final offset = state.messages.length;
+    final offset = _offset;
     emit(state.copyWith(loadingMore: true, failure: () => null));
     try {
       final page = await _fetch(offset);
       if (isClosed || generation != _generation) return;
+      _offset = offset + page.messages.length;
       final known = {for (final m in state.messages) m.id};
       emit(
         state.copyWith(
@@ -278,6 +285,7 @@ class MessageListCubit extends Cubit<MessageListState> {
     final messages = [...state.messages];
     if (remove) {
       messages.removeAt(index);
+      if (_offset > 0) _offset--;
     } else {
       messages[index] = message;
     }

@@ -51,6 +51,36 @@ void main() {
     verify(() => rest.pinnedMessages('r1', count: 2, offset: 2)).called(1);
   });
 
+  test('strona samych powtórek nie zatrzymuje stronicowania', () async {
+    when(() => rest.pinnedMessages('r1', count: 2))
+        .thenAnswer((_) async => (messages: page(0, 2), total: 5));
+    // Dwie nowe przypięte na początku listy: druga strona powtarza pierwszą.
+    when(() => rest.pinnedMessages('r1', count: 2, offset: 2))
+        .thenAnswer((_) async => (messages: page(0, 2), total: 7));
+    when(() => rest.pinnedMessages('r1', count: 2, offset: 4))
+        .thenAnswer((_) async => (messages: page(2, 2), total: 7));
+    final list = cubit(MessageListKind.pinned);
+    await list.refresh();
+    await list.loadMore();
+    await list.loadMore();
+    expect(list.state.messages.map((m) => m.id), ['m0', 'm1', 'm2', 'm3']);
+    verify(() => rest.pinnedMessages('r1', count: 2, offset: 2)).called(1);
+  });
+
+  test('usunięta z listy przesuwa kolejną stronę o jedną', () async {
+    when(() => rest.pinnedMessages('r1', count: 2))
+        .thenAnswer((_) async => (messages: page(0, 2), total: 4));
+    // Po odpięciu m1 serwer ma m0, m2, m3: druga strona od przesunięcia 1.
+    when(() => rest.pinnedMessages('r1', count: 2, offset: 1))
+        .thenAnswer((_) async => (messages: page(2, 2), total: 3));
+    final list = cubit(MessageListKind.pinned);
+    await list.refresh();
+    list.replace(message('m1'), remove: true);
+    await list.loadMore();
+    expect(list.state.messages.map((m) => m.id), ['m0', 'm2', 'm3']);
+    expect(list.state.hasMore, isFalse);
+  });
+
   test('gwiazdki i wzmianki z odpowiednich metod', () async {
     when(() => rest.starredMessages('r1', count: 2))
         .thenAnswer((_) async => (messages: page(0, 1), total: 1));
