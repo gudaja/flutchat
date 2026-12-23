@@ -3017,17 +3017,22 @@ class AppLocalizationsPl extends AppLocalizations {
   String get linkConfirmServerTitle => 'Otworzyć link z innego serwera?';
 
   @override
-  String linkConfirmServerBody(String host) {
-    return 'Link prowadzi do serwera $host, którego nie ma w aplikacji. Otwórz go tylko, jeśli ufasz temu serwerowi.';
-  }
+  String get linkConfirmServerLead =>
+      'Link prowadzi do serwera, którego nie ma w aplikacji:';
+
+  @override
+  String get linkConfirmServerHint =>
+      'Otwórz go tylko, jeśli ufasz temu serwerowi.';
 
   @override
   String get linkConfirmLoginTitle => 'Zalogować się z linku?';
 
   @override
-  String linkConfirmLoginBody(String host) {
-    return 'Link zaloguje cię na serwerze $host. Kontynuuj tylko wtedy, gdy wiesz, skąd pochodzi.';
-  }
+  String get linkConfirmLoginLead => 'Link zaloguje cię na serwerze:';
+
+  @override
+  String get linkConfirmLoginHint =>
+      'Kontynuuj tylko wtedy, gdy wiesz, skąd pochodzi.';
 
   @override
   String get linkServerKnown => 'Ten serwer jest już w aplikacji.';

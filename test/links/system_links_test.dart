@@ -293,7 +293,8 @@ void main() {
         'rocketchat://room?host=obcy.example.org:8443&path=channel/general',
       );
       expect(find.text('Otworzyć link z innego serwera?'), findsOneWidget);
-      expect(find.textContaining('obcy.example.org:8443'), findsOneWidget);
+      // Adres w osobnym wierszu (z miejscami łamania), czytany bez nich.
+      expect(find.bySemanticsLabel('obcy.example.org:8443'), findsOneWidget);
       await tester.tap(button('Otwórz'));
       await tester.pumpAndSettle();
       expect(
@@ -371,7 +372,7 @@ void main() {
         tester,
         'rocketchat://room?host=xn--pple-43d.com&path=channel/a',
       );
-      expect(find.textContaining('xn-⁠-⁠pple'), findsOneWidget);
+      expect(find.bySemanticsLabel('xn--pple-43d.com'), findsOneWidget);
     });
   });
 
@@ -394,6 +395,30 @@ void main() {
         Uri.parse('https://chat.example.com'),
       );
       expect(hub.pendingLogin.value, isA<AuthDeepLink>());
+    });
+
+    testWidgets('320 px, tekst 200%: ostrzeżenie widoczne bez przewijania', (
+      tester,
+    ) async {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(320, 640);
+      addTearDown(tester.view.reset);
+      await pump(tester);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await open(
+        tester,
+        'rocketchat://auth?host=xn--czat-dugi-adres-firmowy-9kc.example.org:8443'
+        '/rocket/chat&token=tokentoken&userId=u1',
+      );
+      expect(tester.takeException(), isNull);
+      final warning = tester.getRect(
+        find.text('Tego serwera nie ma w aplikacji.'),
+      );
+      final buttons = tester.getRect(button('Zaloguj'));
+      expect(warning.top, greaterThanOrEqualTo(0));
+      expect(warning.bottom, lessThan(buttons.top));
     });
 
     testWidgets('serwer z linku nie odpowiada: token zapomniany, komunikat', (

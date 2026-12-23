@@ -5039,11 +5039,17 @@ abstract class AppLocalizations {
   /// **'Otworzyć link z innego serwera?'**
   String get linkConfirmServerTitle;
 
-  /// No description provided for @linkConfirmServerBody.
+  /// No description provided for @linkConfirmServerLead.
   ///
   /// In pl, this message translates to:
-  /// **'Link prowadzi do serwera {host}, którego nie ma w aplikacji. Otwórz go tylko, jeśli ufasz temu serwerowi.'**
-  String linkConfirmServerBody(String host);
+  /// **'Link prowadzi do serwera, którego nie ma w aplikacji:'**
+  String get linkConfirmServerLead;
+
+  /// No description provided for @linkConfirmServerHint.
+  ///
+  /// In pl, this message translates to:
+  /// **'Otwórz go tylko, jeśli ufasz temu serwerowi.'**
+  String get linkConfirmServerHint;
 
   /// No description provided for @linkConfirmLoginTitle.
   ///
@@ -5051,11 +5057,17 @@ abstract class AppLocalizations {
   /// **'Zalogować się z linku?'**
   String get linkConfirmLoginTitle;
 
-  /// No description provided for @linkConfirmLoginBody.
+  /// No description provided for @linkConfirmLoginLead.
   ///
   /// In pl, this message translates to:
-  /// **'Link zaloguje cię na serwerze {host}. Kontynuuj tylko wtedy, gdy wiesz, skąd pochodzi.'**
-  String linkConfirmLoginBody(String host);
+  /// **'Link zaloguje cię na serwerze:'**
+  String get linkConfirmLoginLead;
+
+  /// No description provided for @linkConfirmLoginHint.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kontynuuj tylko wtedy, gdy wiesz, skąd pochodzi.'**
+  String get linkConfirmLoginHint;
 
   /// No description provided for @linkServerKnown.
   ///

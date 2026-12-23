@@ -66,6 +66,33 @@ String serverLabel(Uri uri) {
 String serverLabelInline(Uri uri) =>
     serverLabel(uri).replaceAllMapped(RegExp('[-/]'), (m) => '${m[0]}\u2060');
 
+/// [serverLabel] do pokazania w osobnym wierszu (okno zgody linku). Przy wąskim oknie i dużym
+/// tekście adres łamie się w czytelnych miejscach: po `.`, `/` i myślniku (ale nie w środku
+/// `--`, np. `xn--`) oraz przed `:` portu (znak U+200B). Adres IPv6 w nawiasach i `http://` zostają
+/// w całości. Czytnik ekranu powinien dostać [serverLabel] bez tych znaków.
+String serverLabelBreakable(Uri uri) {
+  const zwsp = '\u200B';
+  final label = serverLabel(uri);
+  const http = 'http://';
+  final prefix = label.startsWith(http) ? http : '';
+  final rest = label.substring(prefix.length);
+  final out = StringBuffer(prefix);
+  var bracket = false;
+  for (var i = 0; i < rest.length; i++) {
+    final char = rest[i];
+    final next = i + 1 < rest.length ? rest[i + 1] : '';
+    if (char == '[') bracket = true;
+    if (char == ':' && !bracket && i > 0) out.write(zwsp);
+    out.write(char);
+    if (char == ']') bracket = false;
+    if (bracket || next.isEmpty) continue;
+    if (char == '.' || char == '/' || (char == '-' && next != '-')) {
+      out.write(zwsp);
+    }
+  }
+  return out.toString();
+}
+
 /// Ten sam serwer według [serverKey].
 bool sameServer(Uri a, Uri b) => serverKey(a) == serverKey(b);
 

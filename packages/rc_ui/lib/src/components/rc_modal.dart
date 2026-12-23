@@ -48,87 +48,42 @@ class RcModal extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = RcColors.of(context);
     final m = RcMetrics.of(context);
-    final t = RcTypography.of(context);
     final shadows = RcShadows.of(context);
     final fullScreen = MediaQuery.sizeOf(context).width < RcBreakpoints.sm;
     final pad = m.modalPadding;
 
-    // Przycisk zamykania leży nad nagłówkiem: jego obszar trafienia na dotyku
-    // (48) wchodzi w margines okna i nie powiększa nagłówka. Środek przycisku
-    // jest na wysokości środka pierwszej linii tytułu.
-    final line =
-        MediaQuery.textScalerOf(context).scale(t.h2.fontSize!) * t.h2.height!;
-    final target = math.max(m.minTapTarget, m.iconButtonSize);
-    final header = Stack(
-      children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(pad.left, pad.top, pad.right, 0),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Semantics(
-                  header: true,
-                  child: Text(
-                    title,
-                    style: t.h2.copyWith(color: c.fontDefault),
-                  ),
-                ),
-              ),
-              if (showCloseButton)
-                SizedBox(width: m.spacing(8) + m.iconButtonSize),
-            ],
-          ),
-        ),
-        if (showCloseButton)
-          PositionedDirectional(
-            top: math.max(0, pad.top + (line - target) / 2),
-            end: math.max(0, pad.right - (target - m.iconButtonSize) / 2),
-            child: _CloseButton(
-              label:
-                  closeLabel ??
-                  MaterialLocalizations.of(context).closeButtonTooltip,
-              onPressed: onClose ?? () => Navigator.maybePop(context),
+    final footer = actions.isEmpty
+        ? null
+        : Padding(
+            padding: EdgeInsets.fromLTRB(
+              pad.left,
+              m.modalHeaderGap,
+              pad.right,
+              0,
             ),
-          ),
-      ],
-    );
-
-    final body = SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(pad.left, m.modalHeaderGap, pad.right, 0),
-      child: DefaultTextStyle(
-        style: t.p2.copyWith(color: c.fontDefault),
-        child: child,
-      ),
-    );
-
-    final footer = Padding(
-      padding: EdgeInsets.fromLTRB(
-        pad.left,
-        actions.isEmpty ? 0 : m.modalHeaderGap,
-        pad.right,
-        pad.bottom,
-      ),
-      // Wrap zamiast Row: długie etykiety na wąskim ekranie przechodzą
-      // do następnej linii zamiast wychodzić poza okno.
-      child: actions.isEmpty
-          ? null
-          : Wrap(
+            // Wrap zamiast Row: długie etykiety na wąskim ekranie przechodzą
+            // do następnej linii zamiast wychodzić poza okno.
+            child: Wrap(
               alignment: WrapAlignment.end,
               spacing: m.modalButtonGap,
               runSpacing: m.modalButtonGap,
               children: actions,
             ),
-    );
+          );
 
-    final content = Column(
-      mainAxisSize: fullScreen ? MainAxisSize.max : MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        header,
-        if (fullScreen) Expanded(child: body) else Flexible(child: body),
-        footer,
-      ],
+    final content = _ModalContent(
+      title: title,
+      fullScreen: fullScreen,
+      footer: footer,
+      close: showCloseButton
+          ? _CloseButton(
+              label:
+                  closeLabel ??
+                  MaterialLocalizations.of(context).closeButtonTooltip,
+              onPressed: onClose ?? () => Navigator.maybePop(context),
+            )
+          : null,
+      child: child,
     );
 
     final radius = fullScreen ? 0.0 : m.radiusLarge;
@@ -152,12 +107,188 @@ class RcModal extends StatelessWidget {
           padding: border?.dimensions ?? EdgeInsets.zero,
           // Trasa okna nie ma Material: bez tego tekst dostałby styl awaryjny.
           child: DefaultTextStyle(
-            style: t.p2.copyWith(color: c.fontDefault),
+            style: RcTypography.of(context).p2.copyWith(color: c.fontDefault),
             child: fullScreen ? SafeArea(child: content) : content,
           ),
         ),
       ),
     );
+  }
+}
+
+/// Tytuł i treść w jednym przewijanym obszarze (długi tytuł przy dużym tekście też się
+/// mieści), przycisk zamykania przypięty nad nim, przyciski stopki zawsze widoczne.
+///
+/// Gdy treść ciągnie się niżej, widać pasek przewijania i linię nad stopką: na wąskim
+/// ekranie z dużym tekstem ważne zdania (np. ostrzeżenie) mogą być pod zgięciem.
+class _ModalContent extends StatefulWidget {
+  const _ModalContent({
+    required this.title,
+    required this.fullScreen,
+    required this.footer,
+    required this.close,
+    required this.child,
+  });
+
+  final String title;
+  final bool fullScreen;
+  final Widget? footer;
+  final Widget? close;
+  final Widget child;
+
+  @override
+  State<_ModalContent> createState() => _ModalContentState();
+}
+
+class _ModalContentState extends State<_ModalContent> {
+  final _controller = ScrollController();
+  bool _canScroll = false;
+  bool _moreBelow = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  bool _onMetrics(ScrollMetrics metrics) {
+    final canScroll = metrics.maxScrollExtent > 0;
+    final moreBelow = metrics.extentAfter > 0;
+    if (canScroll != _canScroll || moreBelow != _moreBelow) {
+      setState(() {
+        _canScroll = canScroll;
+        _moreBelow = moreBelow;
+      });
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = RcColors.of(context);
+    final m = RcMetrics.of(context);
+    final t = RcTypography.of(context);
+    final pad = m.modalPadding;
+    final scaler = MediaQuery.textScalerOf(context);
+    final target = math.max(m.minTapTarget, m.iconButtonSize);
+    final closeSpace = widget.close == null
+        ? 0.0
+        : m.spacing(8) + m.iconButtonSize;
+
+    final scrollArea = LayoutBuilder(
+      builder: (context, constraints) {
+        final titleStyle = _fittedTitle(
+          context,
+          t.h2.copyWith(color: c.fontDefault),
+          maxWidth: constraints.maxWidth - pad.left - pad.right - closeSpace,
+        );
+        // Środek przycisku zamykania na wysokości środka pierwszej linii tytułu; jego
+        // obszar trafienia na dotyku (48) wchodzi w margines okna.
+        final line = scaler.scale(titleStyle.fontSize!) * titleStyle.height!;
+        final scroll = NotificationListener<ScrollMetricsNotification>(
+          onNotification: (n) => _onMetrics(n.metrics),
+          child: NotificationListener<ScrollNotification>(
+            onNotification: (n) => _onMetrics(n.metrics),
+            child: Scrollbar(
+              controller: _controller,
+              thumbVisibility: _canScroll,
+              child: ScrollConfiguration(
+                // Własny pasek zamiast domyślnego na desktopie (byłyby dwa).
+                behavior: ScrollConfiguration.of(context)
+                    .copyWith(scrollbars: false),
+                child: SingleChildScrollView(
+                  controller: _controller,
+                  padding: EdgeInsets.fromLTRB(pad.left, pad.top, pad.right, 0),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Padding(
+                        padding: EdgeInsetsDirectional.only(end: closeSpace),
+                        child: Semantics(
+                          header: true,
+                          child: Text(widget.title, style: titleStyle),
+                        ),
+                      ),
+                      SizedBox(height: m.modalHeaderGap),
+                      DefaultTextStyle(
+                        style: t.p2.copyWith(color: c.fontDefault),
+                        child: widget.child,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        final close = widget.close;
+        if (close == null) return scroll;
+        return Stack(
+          children: [
+            // Przewijany obszar wyznacza rozmiar (okno może mieć nieograniczoną wysokość).
+            scroll,
+            PositionedDirectional(
+              top: math.max(0, pad.top + (line - target) / 2),
+              end: math.max(0, pad.right - (target - m.iconButtonSize) / 2),
+              child: close,
+            ),
+          ],
+        );
+      },
+    );
+
+    final footer = DecoratedBox(
+      decoration: BoxDecoration(
+        border: _moreBelow
+            ? Border(
+                top: BorderSide(color: c.strokeLight, width: m.borderDefault),
+              )
+            : null,
+      ),
+      child: Padding(
+        padding: EdgeInsets.only(bottom: pad.bottom),
+        child: widget.footer,
+      ),
+    );
+
+    return Column(
+      mainAxisSize: widget.fullScreen ? MainAxisSize.max : MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (widget.fullScreen)
+          Expanded(child: scrollArea)
+        else
+          Flexible(child: scrollArea),
+        footer,
+      ],
+    );
+  }
+
+  /// Styl tytułu, w którym najdłuższe słowo mieści się w [maxWidth]: przy dużym tekście
+  /// na wąskim ekranie tytuł zmniejsza się zamiast łamać słowo w środku. Bez potrzeby
+  /// zostaje bez zmian.
+  TextStyle _fittedTitle(
+    BuildContext context,
+    TextStyle style, {
+    required double maxWidth,
+  }) {
+    if (maxWidth <= 0) return style;
+    var widest = 0.0;
+    for (final word in widget.title.split(RegExp(r'\s+'))) {
+      if (word.isEmpty) continue;
+      final painter = TextPainter(
+        text: TextSpan(text: word, style: style),
+        textScaler: MediaQuery.textScalerOf(context),
+        textDirection: Directionality.of(context),
+        maxLines: 1,
+      )..layout();
+      widest = math.max(widest, painter.width);
+      painter.dispose();
+    }
+    if (widest <= maxWidth) return style;
+    // Szerokość tekstu rośnie z rozmiarem czcionki prawie liniowo; zapas na zaokrąglenia.
+    return style.copyWith(fontSize: style.fontSize! * maxWidth / widest * 0.98);
   }
 }
 

@@ -2973,17 +2973,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get linkConfirmServerTitle => 'Open a link from another server?';
 
   @override
-  String linkConfirmServerBody(String host) {
-    return 'This link points to $host, which isn\'t in the app. Open it only if you trust this server.';
-  }
+  String get linkConfirmServerLead =>
+      'This link points to a server that isn\'t in the app:';
+
+  @override
+  String get linkConfirmServerHint => 'Open it only if you trust this server.';
 
   @override
   String get linkConfirmLoginTitle => 'Sign in from a link?';
 
   @override
-  String linkConfirmLoginBody(String host) {
-    return 'This link will sign you in to $host. Continue only if you opened it yourself.';
-  }
+  String get linkConfirmLoginLead => 'This link will sign you in to:';
+
+  @override
+  String get linkConfirmLoginHint => 'Continue only if you opened it yourself.';
 
   @override
   String get linkServerKnown => 'This server is already in the app.';
