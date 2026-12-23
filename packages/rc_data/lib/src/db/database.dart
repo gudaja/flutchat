@@ -20,12 +20,34 @@ migrationSteps = {
   // (`e2eKeyId`, `E2EKey`...), więc następna synchronizacja pobiera całe listy od nowa.
   // Szyfrogramy zapisane przez starszą wersję (bez odszyfrowania) dostają stan „E2EE nie
   // gotowe”, więc ponowienie po starcie konta je odszyfruje.
+  //
+  // Krok jest powtarzalny: starsza wersja aplikacji otwierająca tę bazę tylko obniża numer
+  // wersji (drift), a kolumny i indeks zostają, więc ponowna aktualizacja ich nie dodaje.
   3: (m, db) async {
     final schema = Schema3(database: db);
-    await m.addColumn(schema.messages, schema.messages.e2e);
-    await m.addColumn(schema.messages, schema.messages.sendBlock);
-    await m.addColumn(schema.rooms, schema.rooms.lastMessageE2e);
-    await m.createIndex(schema.messagesE2e);
+    Future<bool> exists(String sql, List<Variable<Object>> args) async =>
+        (await m.database.customSelect(sql, variables: args).get()).isNotEmpty;
+    Future<void> addColumn(
+      TableInfo<Table, Object?> table,
+      GeneratedColumn<Object> column,
+    ) async {
+      if (!await exists('SELECT 1 FROM pragma_table_info(?) WHERE name = ?', [
+        Variable(table.actualTableName),
+        Variable(column.name),
+      ])) {
+        await m.addColumn(table, column);
+      }
+    }
+
+    await addColumn(schema.messages, schema.messages.e2e);
+    await addColumn(schema.messages, schema.messages.sendBlock);
+    await addColumn(schema.rooms, schema.rooms.lastMessageE2e);
+    if (!await exists(
+      "SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = ?",
+      [const Variable('messages_e2e')],
+    )) {
+      await m.createIndex(schema.messagesE2e);
+    }
     await m.database.customStatement(
       "DELETE FROM sync_marks WHERE key IN ('subscriptions', 'rooms')",
     );

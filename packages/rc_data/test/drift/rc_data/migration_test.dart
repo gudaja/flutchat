@@ -31,6 +31,29 @@ void main() {
     }
   });
 
+  test(
+    'powrót do starszej wersji i ponowna aktualizacja: baza się otwiera, '
+    'szyfrogramy zapisane przez starszą wersję czekają na ponowienie',
+    () async {
+      // Starsza wersja otwiera bazę 3: drift tylko obniża `user_version`, nowe kolumny
+      // i indeks zostają, a jej zapisy nie zmieniają kolumny `e2e`.
+      final schema = await verifier.schemaAt(3);
+      schema.rawDatabase
+        ..execute(
+          'INSERT INTO messages (id, rid, ts, show_in_channel, delivery, json, e2e) '
+          "VALUES ('M1', 'R1', 1, 0, 0, "
+          """'{"_id":"M1","rid":"R1","msg":"","t":"e2e"}', """
+          '${E2eMessageState.encrypted.index})',
+        )
+        ..execute('PRAGMA user_version = 2');
+      final db = RcDatabase(schema.newConnection());
+      await verifier.migrateAndValidate(db, 3);
+      final row = await db.select(db.messages).getSingle();
+      expect(row.e2e, E2eMessageState.notReady.index);
+      await db.close();
+    },
+  );
+
   test('z 1 do 2: dane konta zostają, pamięć serwera jest pusta', () async {
     const roomJson = '{"_id":"R1","t":"c","name":"ogolny"}';
     const subJson = '{"_id":"S1","rid":"R1","t":"c","name":"ogolny"}';
