@@ -215,6 +215,10 @@ class E2eClient implements RoomHost {
   /// [E2eState.error], po którym można wywołać [start] jeszcze raz.
   Future<void> start({E2eSettings? settings}) async {
     if (settings != null) _settings = settings;
+    await _start(retryKeysRace: true);
+  }
+
+  Future<void> _start({required bool retryKeysRace}) async {
     if (_state != E2eState.notStarted &&
         _state != E2eState.error &&
         _state != E2eState.disabled) {
@@ -274,14 +278,18 @@ class E2eClient implements RoomHost {
         try {
           await step(_persist(password));
         } on RcApiException catch (error) {
-          if (error.code != E2eErrorCodes.keysAlreadySet) rethrow;
+          // Jedno ponowienie: serwer, który ciągle odpowiada „klucze już są”, a ich nie
+          // oddaje, nie może zapętlić startu (każda próba to nowa para RSA).
+          if (error.code != E2eErrorCodes.keysAlreadySet || !retryKeysRace) {
+            rethrow;
+          }
           // Inne urządzenie zapisało klucze w tym samym czasie: bierzemy tamte.
           log('start: klucze zapisane gdzie indziej');
           await step(_store.delete());
           _keys = null;
           _randomPassword = null;
           _setState(E2eState.notStarted);
-          return await start();
+          return await _start(retryKeysRace: false);
         }
       }
       _setState(

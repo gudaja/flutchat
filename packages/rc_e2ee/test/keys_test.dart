@@ -198,6 +198,14 @@ void main() {
     },
   );
 
+  test('serwer zawsze odpowiada error-keys-already-set bez kluczy: start się kończy', () async {
+    final api = _AlwaysKeysSetApi(server.api('alice'));
+    final client = fakeClient(server, 'alice', api: api);
+    await client.start().timeout(const Duration(seconds: 20));
+    expect(client.state, E2eState.error);
+    expect(api.count('e2e.setUserPublicAndPrivateKeys'), lessThanOrEqualTo(2));
+  });
+
   test('błąd sieci przy starcie: stan error, ponowny start działa', () async {
     final api = server.api('alice')..offline = true;
     final client = fakeClient(server, 'alice', api: api);
@@ -364,6 +372,26 @@ void main() {
       expect(text, isNot(contains(d)));
     }
   });
+}
+
+/// Złośliwy serwer: nie ma kluczy, ale ich zapis zawsze kończy się `error-keys-already-set`.
+final class _AlwaysKeysSetApi extends FakeE2eApi {
+  _AlwaysKeysSetApi(FakeE2eApi inner) : super(inner.server, inner.userId);
+
+  @override
+  Future<void> setUserKeys({
+    required String publicKey,
+    required String privateKey,
+    bool force = false,
+  }) async {
+    calls['e2e.setUserPublicAndPrivateKeys'] =
+        count('e2e.setUserPublicAndPrivateKeys') + 1;
+    throw const RcApiException(
+      'keys',
+      code: E2eErrorCodes.keysAlreadySet,
+      statusCode: 400,
+    );
+  }
 }
 
 /// `e2e.fetchMyKeys` czeka na [gate] (operacja w toku podczas wylogowania).
