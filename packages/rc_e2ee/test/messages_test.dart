@@ -71,10 +71,32 @@ void main() {
     },
   );
 
-  test('komenda / idzie jawnie, jak w kliencie web', () async {
-    expect(await alice.prepareText('r1', '/leave'), isA<E2eSendPlain>());
-    expect(await alice.sendText(id: 'x', rid: 'r1', text: '/topic a'), isNull);
-  });
+  test(
+    'tekst zaczynający się od / w pokoju szyfrowanym nie idzie jawnie',
+    () async {
+      // Komendy idą przez `commands.run` (CommandsCubit), nie przez wysyłkę wiadomości. Tekst,
+      // który trafia tutaj, to wiadomość: np. nieznana komenda przy
+      // `Message_AllowUnrecognizedSlashCommand` albo ścieżka pliku.
+      expect(
+        await alice.prepareText('r1', '/home/ala/tajne.txt'),
+        isA<E2eSendEncrypted>(),
+      );
+      final sent = await alice.sendText(
+        id: newRcId(),
+        rid: 'r1',
+        text: '/nieznana tajne dane',
+      );
+      expect(sent, isNotNull);
+      expect(await decryptedText(bob, sent!), '/nieznana tajne dane');
+      final edited = await alice.editText(
+        rid: 'r1',
+        id: sent['_id']! as String,
+        text: '/inna tajna treść',
+      );
+      expect(edited, isTrue);
+      expect(server.traffic.where((r) => r.body.contains('tajn')), isEmpty);
+    },
+  );
 
   test('pokój nieznany albo bez klucza: blokada, nigdy jawnie', () async {
     expect(

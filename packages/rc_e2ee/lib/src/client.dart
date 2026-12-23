@@ -64,7 +64,7 @@ sealed class E2eOutgoing {
   const E2eOutgoing();
 }
 
-/// Wyślij zwykłą wiadomością: pokój nie jest szyfrowany, E2EE wyłączone albo komenda `/`.
+/// Wyślij zwykłą wiadomością: pokój nie jest szyfrowany albo E2EE jest wyłączone.
 final class E2eSendPlain extends E2eOutgoing {
   const E2eSendPlain();
 }
@@ -815,6 +815,11 @@ class E2eClient implements RoomHost {
   ///
   /// Wyłączone E2EE na serwerze: zwykła wysyłka. Pokój nieznany klientowi: blokada (aplikacja
   /// musi przekazać [updateRoom], zanim pozwoli pisać).
+  ///
+  /// Różnica wobec klienta web: tekst zaczynający się od `/` też jest szyfrowany. Komendy idą
+  /// przez `commands.run`, a tu trafia tylko wiadomość (np. nieznana komenda przy
+  /// `Message_AllowUnrecognizedSlashCommand`, ścieżka pliku, edycja), której nie wolno
+  /// wysłać jawnie; serwer przy `chat.update` nawet jej nie odrzuca.
   E2eOutgoing? _plainOrBlocked(String rid, String text) {
     if (_state == E2eState.disabled || !_settings.enabled) {
       return const E2eSendPlain();
@@ -824,7 +829,6 @@ class E2eClient implements RoomHost {
     if (!room.encrypted || !room.supportsEncryption) {
       return const E2eSendPlain();
     }
-    if (text.startsWith('/')) return const E2eSendPlain();
     if (!isReady) return const E2eSendBlocked(E2eBlockReason.notReady);
     final session = _sessions[rid];
     if (session == null || !session.isReady) {
