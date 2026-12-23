@@ -12,10 +12,16 @@
 // docs/raporty/f24-dostepnosc-i-rtl.md.
 import 'dart:math' as math;
 
+import 'package:flutchat/src/account_access/invite_flow.dart';
+import 'package:flutchat/src/account_access/invite_link.dart';
 import 'package:flutchat/src/app/routes.dart';
+import 'package:flutchat/src/room/content/image_attachment.dart';
+import 'package:flutchat/src/room/panels/room_panels.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:rc_core/rc_core.dart';
@@ -23,16 +29,97 @@ import 'package:rc_ui/rc_ui.dart';
 
 import '../helpers/fakes.dart';
 import '../helpers/profile_fakes.dart';
+import '../helpers/room_admin_fakes.dart';
+import '../helpers/team_fakes.dart';
+import '../helpers/thread_fakes.dart';
 import '../kierunek/rtl_app_harness.dart';
+import '../room/fakes.dart' show message;
 
-/// Ekrany z kontem: adres i opcjonalne działanie po otwarciu (okna, menu).
+/// Ekrany z kontem: adres, opcjonalne działanie po otwarciu (okna, menu) i dane atrap.
 typedef _Screen = ({
   String location,
   Future<void> Function(WidgetTester tester)? open,
+  void Function(FakeAccounts accounts)? configure,
+  void Function(MockServerApi api)? stubServer,
+  Finder? shows,
+  List<Session>? sessions,
 });
 
 _Screen _at(String location, [Future<void> Function(WidgetTester)? open]) =>
-    (location: location, open: open);
+    _screen(location, open: open);
+
+_Screen _screen(
+  String location, {
+  Future<void> Function(WidgetTester)? open,
+  void Function(FakeAccounts accounts)? configure,
+  void Function(MockServerApi api)? stubServer,
+  Finder? shows,
+  List<Session>? sessions,
+}) => (
+  location: location,
+  open: open,
+  configure: configure,
+  stubServer: stubServer,
+  shows: shows,
+  sessions: sessions,
+);
+
+/// Zwykły użytkownik serwera (rola `user`) z domyślnymi uprawnieniami i dyskusjami:
+/// menu „Utwórz nowe” ma kanał i dyskusję.
+final _creator = [
+  Session(
+    baseUrl: testServerUrl,
+    userId: 'uAbC123',
+    authToken: 'tajny-token',
+    me: const Me(
+      id: 'uAbC123',
+      username: 'anna',
+      name: 'Anna Nowak',
+      roles: ['user'],
+    ),
+  ),
+];
+
+void _canCreate(FakeAccounts accounts) {
+  final stub = accounts.stubApi;
+  accounts.stubApi = (api) {
+    stub?.call(api);
+    when(api.permissions).thenAnswer(
+      (_) async => {
+        ...defaultPermissions.roles,
+        'start-discussion': {'admin', 'user'},
+      },
+    );
+  };
+}
+
+/// Wątek z początkiem i odpowiedzią.
+void _thread(FakeAccounts accounts) =>
+    accounts.threads = FakeThreadRepository()
+      ..snapshot = ThreadSnapshot(
+        parent: message(
+          'p1',
+          text: 'Początek wątku',
+        ).copyWith(threadCount: 1, threadParticipants: ['uBob456']),
+        replies: [message('t1', threadId: 'p1', text: 'Odpowiedź w wątku')],
+        hasOlder: false,
+        loaded: true,
+      );
+
+/// Zaproszenie na serwer konta, sprawdzone; ekran jak po otwarciu linku.
+Future<void> _openInvite(WidgetTester tester) async {
+  final context = tester.element(find.byType(Navigator).first);
+  context.read<InviteFlow>().start(
+    InviteLink(
+      server: testServerUrl,
+      token: 'tok123',
+      knownServer: testServerUrl,
+    ),
+    serverConfirmed: true,
+  );
+  GoRouter.of(context).go(Routes.invite);
+  await tester.pumpAndSettle();
+}
 
 Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.tap(finder.first);
@@ -75,6 +162,75 @@ final _screens = <String, _Screen>{
     await _openCreateMenu(tester);
     await _tap(tester, find.text('Wiadomość bezpośrednia'));
   }),
+  'wątek': _screen(
+    Routes.roomPanel('r1', RoomPanelIds.thread, 'p1'),
+    configure: _thread,
+    shows: find.text('Odpowiedź w wątku'),
+  ),
+  'tworzenie kanału': _screen(
+    Routes.rooms,
+    open: (tester) async {
+      await _openCreateMenu(tester);
+      await _tap(tester, find.text('Kanał'));
+    },
+    sessions: _creator,
+    configure: _canCreate,
+    shows: find.text('Utwórz kanał'),
+  ),
+  'tworzenie dyskusji': _screen(
+    Routes.rooms,
+    open: (tester) async {
+      await _openCreateMenu(tester);
+      await _tap(tester, find.text('Dyskusja'));
+    },
+    sessions: _creator,
+    configure: _canCreate,
+    shows: find.text('Utwórz dyskusję'),
+  ),
+  'galeria': _screen(
+    Routes.roomPanel('r1', RoomPanelIds.files),
+    configure: (accounts) => accounts.roomOperations = FakeRoomOperations()
+      ..fileLists['r1'] = [
+        RoomFile(
+          id: 'f1',
+          name: 'zdjecie.png',
+          size: 10,
+          type: 'image/png',
+          url: '/file-upload/f1/zdjecie.png',
+          uploadedAt: DateTime.utc(2026, 12, 22, 10),
+        ),
+      ],
+    open: (tester) => _tap(tester, find.text('zdjecie.png')),
+    shows: find.byType(ImageViewer),
+  ),
+  'zaproszenie': _screen(
+    Routes.rooms,
+    stubServer: (api) =>
+        when(() => api.validateInviteToken(any(), any()))
+            .thenAnswer((_) async => true),
+    open: _openInvite,
+    shows: find.textContaining('Zaproszenie do pokoju na serwerze'),
+  ),
+  'moje zespoły': _screen(
+    Routes.directory,
+    configure: (accounts) => accounts.teams = FakeTeamsApi()
+      ..mine = const [
+        TeamSummary(
+          id: 't1',
+          name: 'projekt',
+          roomId: 'tr1',
+          channels: 2,
+          members: 3,
+        ),
+      ],
+    open: (tester) => _tap(tester, find.text('Moje zespoły')),
+    shows: find.text('projekt'),
+  ),
+  'edytor motywu': _screen(
+    Routes.preferences,
+    open: (tester) => _tap(tester, find.text('Nowy motyw')),
+    shows: find.text('Edytor motywu'),
+  ),
 };
 
 /// Puste odpowiedzi serwera dla list w panelach, katalogu i profilu.
@@ -302,8 +458,14 @@ void main() {
             direction: TextDirection.ltr,
             initialLocation: screen.location,
             stubApi: _stubLists,
+            stubServer: screen.stubServer,
+            configure: screen.configure,
+            sessions: screen.sessions,
           );
           await screen.open?.call(tester);
+          if (screen.shows case final shows?) {
+            expect(shows, findsAtLeastNWidgets(1));
+          }
         });
       });
     }

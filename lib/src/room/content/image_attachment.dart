@@ -558,7 +558,9 @@ class _ViewerImage extends StatelessWidget {
         : Image(image: thumb, fit: BoxFit.contain, excludeFromSemantics: true);
     final full = image.full ?? thumb;
     if (full == null) return fallback(context);
+    // Własny węzeł: bez niego nazwa obrazu zlewa się z tytułem w nagłówku (A11Y-01).
     return Semantics(
+      container: true,
       label: image.title,
       image: true,
       child: Image(

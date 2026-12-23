@@ -269,6 +269,7 @@ class _CreateRoomDialogState extends State<CreateRoomDialog> {
               RcTapTarget(
                 onTap: () => setState(() => _advanced = !_advanced),
                 semanticLabel: l10n.createAdvanced,
+                excludeVisualSemantics: true,
                 selected: _advanced,
                 builder: (context, interaction) => Padding(
                   padding: EdgeInsets.symmetric(vertical: m.spacing(12)),
