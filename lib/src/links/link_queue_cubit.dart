@@ -107,12 +107,9 @@ final class LinkQueueState {
 /// Kolejka ma limit [maxRequests]; powtórzony identyczny link nie jest dodawany drugi raz.
 /// Tokeny nie trafiają do logów: [toString] linków i stanu ich nie zawiera.
 class LinkQueueCubit extends Cubit<LinkQueueState> {
-  LinkQueueCubit({
-    required Iterable<KnownServer> Function() knownServers,
-    Uri? loggedInServer,
-  }) : _knownServers = knownServers,
-       _loggedIn = loggedInServer,
-       super(const LinkQueueState());
+  LinkQueueCubit({required this._knownServers, Uri? loggedInServer})
+    : _loggedIn = loggedInServer,
+      super(const LinkQueueState());
 
   /// Najwięcej linków naraz; nadmiar (np. zalew linków z cudzej strony) jest odrzucany.
   static const maxRequests = 10;
@@ -219,7 +216,7 @@ class LinkQueueCubit extends Cubit<LinkQueueState> {
     if (isClosed) return;
     _emitRequests([
       for (final request in state.requests)
-        request.id == id ? change(request) : request,
+        if (request.id == id) change(request) else request,
     ]);
   }
 

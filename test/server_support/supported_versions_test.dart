@@ -52,7 +52,9 @@ void main() {
         utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
       ) as Json;
       final forged = base64Url
-          .encode(utf8.encode(jsonEncode({...payload, 'versions': []})))
+          .encode(
+            utf8.encode(jsonEncode({...payload, 'versions': <Object?>[]})),
+          )
           .replaceAll('=', '');
       final tampered = parseSupportedVersionsJwt(
         '${parts[0]}.$forged.${parts[2]}',
