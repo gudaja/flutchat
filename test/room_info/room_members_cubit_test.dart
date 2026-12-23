@@ -120,6 +120,24 @@ void main() {
     },
   );
 
+  test('kolejna strona w trakcie opóźnienia filtra nic nie dopisuje', () async {
+    final members = cubit();
+    await members.load();
+    expect(ids(members), ['alice', 'bob']);
+    members.setFilter('o');
+    await members.loadMore();
+    expect(ids(members), [
+      'alice',
+      'bob',
+    ], reason: 'strona nowego filtra nie trafia do listy starego');
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    expect(ids(members), ['bob', 'bolek']);
+    expect(ops.calls.where((c) => c.startsWith('members')).toList(), [
+      'members r1 "" all 0',
+      'members r1 "o" all 0',
+    ]);
+  });
+
   test(
     'błąd pierwszej strony i ponowienie; błąd kolejnej zostawia listę',
     () async {

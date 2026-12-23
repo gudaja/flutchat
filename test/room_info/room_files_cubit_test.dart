@@ -65,6 +65,17 @@ void main() {
     expect(files.state.type, RoomFileType.text);
   });
 
+  test('kolejna strona w trakcie opóźnienia nazwy nic nie dopisuje', () async {
+    final files = cubit();
+    await files.load();
+    files.setName('png');
+    await files.loadMore();
+    expect(ids(files), ['f1', 'f2']);
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    expect(ids(files), ['f1', 'f3']);
+    expect(ops.calls.where((c) => c.startsWith('files')), hasLength(2));
+  });
+
   test('błąd: failed i ponowienie', () async {
     ops.errors['files'] = const RcForbiddenException('nie');
     final files = cubit();
