@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -142,6 +145,44 @@ void main() {
     await click(tester, tester.getCenter(find.byType(TextField)));
     expect(calls, isEmpty);
   });
+
+  // Tylko w przeglądarce (`flutter test --platform chrome`): pola tekstowe czytają
+  // [BrowserContextMenu.enabled] tylko przy `kIsWeb`.
+  testWidgets(
+    'web: pole tekstowe po menu wiadomości ma tylko menu przeglądarki, '
+    'bez własnego paska',
+    (tester) async {
+      await tester.pumpWidget(
+        app(
+          Column(
+            children: [
+              testTile(onMenu: (_, _) {}),
+              const TextField(),
+            ],
+          ),
+        ),
+      );
+      await click(tester, tester.getCenter(find.text('Cześć Bob!')));
+      await tester.pumpAndSettle();
+      expect(calls, ['disableContextMenu']);
+
+      // Silnik web odpowiada na `enableContextMenu` dopiero po puszczeniu przycisku.
+      final reply = Completer<void>();
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.contextMenu, (call) async {
+            calls.add(call.method);
+            await reply.future;
+            return null;
+          });
+      await click(tester, tester.getCenter(find.byType(TextField)));
+      reply.complete();
+      await tester.pumpAndSettle();
+      expect(calls.last, 'enableContextMenu');
+      expect(BrowserContextMenu.enabled, isTrue);
+      expect(find.byType(AdaptiveTextSelectionToolbar), findsNothing);
+    },
+    skip: !kIsWeb,
+  );
 
   testWidgets('pokój na liście: menu aplikacji, bez menu przeglądarki', (
     tester,

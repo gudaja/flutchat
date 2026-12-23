@@ -69,18 +69,13 @@ abstract final class RcBrowserContextMenu {
     _invoke('enableContextMenu');
   }
 
-  static void _invoke(String method) {
-    if (kIsWeb) {
-      // Przez [BrowserContextMenu], żeby pola tekstowe znały stan menu.
-      unawaited(
-        method == 'disableContextMenu'
-            ? BrowserContextMenu.disableContextMenu()
-            : BrowserContextMenu.enableContextMenu(),
-      );
-    } else {
+  // Wprost do silnika, nie przez [BrowserContextMenu]: ten zmienia `enabled` dopiero po
+  // odpowiedzi silnika, a ta przychodzi po puszczeniu przycisku. Pole tekstowe kliknięte
+  // zaraz po menu wiadomości widziało jeszcze wyłączone menu przeglądarki i pokazywało
+  // własny pasek obok niego. Pola tekstowe nie leżą w wierszach z własnym menu, więc dla
+  // nich menu przeglądarki jest zawsze włączone.
+  static void _invoke(String method) =>
       unawaited(SystemChannels.contextMenu.invokeMethod<void>(method));
-    }
-  }
 
   /// Koniec śledzenia naciśnięć między testami.
   @visibleForTesting
