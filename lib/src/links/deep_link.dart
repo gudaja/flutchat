@@ -234,12 +234,16 @@ DeepLink? parseDeepLink(
 }) {
   final text = input.trim();
   if (text.isEmpty || text.length > maxDeepLinkLength) return null;
-  final Uri uri;
+  // `Uri.parse` przepuszcza `%ff`, a rzuca dopiero odkodowanie parametrów i segmentów
+  // (`queryParameters`, `pathSegments`), więc łapiemy błąd z całego rozpoznawania.
   try {
-    uri = Uri.parse(text);
+    return _parse(Uri.parse(text), text, knownServers);
   } on FormatException {
     return null;
   }
+}
+
+DeepLink? _parse(Uri uri, String text, Iterable<KnownServer> knownServers) {
   final scheme = uri.scheme.toLowerCase();
   if (scheme == deepLinkScheme) {
     return _action(uri.host.toLowerCase(), uri, text, knownServers);
