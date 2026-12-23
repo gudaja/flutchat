@@ -274,6 +274,21 @@ void main() {
       expect(h.calls, ['reakcja m1 :tada:', 'dodaj reakcję m1']);
     });
 
+    testWidgets('kod reakcji czytany bez podkreśleń, jak w opisie wiadomości', (
+      tester,
+    ) async {
+      await h.pump(
+        tester,
+        reacted({
+          ':white_check_mark:': ['bob'],
+        }),
+      );
+      expect(
+        find.bySemanticsLabel('Reakcja white check mark: bob'),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('nowa własna nazwa zmienia „Ty” i wzmianki bez ponownego '
         'otwarcia (NAP-15)', (tester) async {
       await h.pump(

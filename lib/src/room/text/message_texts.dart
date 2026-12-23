@@ -170,7 +170,7 @@ String messageSemanticsLabel(
         [
           for (final MapEntry(:key, :value) in message.reactions.entries)
             if (value.usernames.isNotEmpty)
-              l10n.a11yReaction(_emojiName(key), value.usernames.length),
+              l10n.a11yReaction(emojiCodeName(key), value.usernames.length),
         ].join(', '),
       ),
     if (message.isEdited) l10n.a11yEdited,
@@ -245,8 +245,9 @@ List<String> _attachmentLabel(AppLocalizations l10n, Attachment attachment) {
   ];
 }
 
-/// `:thumbsup:` → `thumbsup`, `:white_check_mark:` → `white check mark`.
-String _emojiName(String code) {
+/// Kod emoji dla czytnika: `:thumbsup:` → `thumbsup`, `:white_check_mark:` →
+/// `white check mark`. Tabela emoji ma tylko kody, bez nazw.
+String emojiCodeName(String code) {
   final name = code.replaceAll(':', '').replaceAll('_', ' ').trim();
   return name.isEmpty ? code : name;
 }
