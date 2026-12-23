@@ -70,6 +70,10 @@ final class E2eUploadEncryption implements UploadEncryption {
   }) async {
     // Ta sama decyzja co dla tekstu (pokój, klucz, porzucone szyfrowanie).
     switch (await _client.prepareText(rid, '')) {
+      case E2eSendPlain() when _clientNotRunning(rid):
+        // Tekst chroni zamiar szyfrowania zapisany w kolejce, plik nie ma takiej kopii:
+        // pokój zapisany jako szyfrowany czeka, aż klient E2EE ruszy.
+        throw const RcE2eBlockedException(E2eSendBlockReason.notReady);
       case E2eSendPlain():
         return null;
       case E2eSendBlocked(:final reason):
@@ -92,6 +96,15 @@ final class E2eUploadEncryption implements UploadEncryption {
       throw const RcE2eBlockedException(E2eSendBlockReason.waitingForKey);
     }
   }
+
+  /// Pokój [rid] jest szyfrowany, a klient E2EE nie działa z powodu po stronie aplikacji:
+  /// ustawienia serwera nieznane (`notStarted`) albo klient zatrzymany (odrzucony token) przy
+  /// serwerze z E2EE. Serwer z wyłączonym E2EE (`disabled` bez `E2E_Enable`) przyjmuje pliki
+  /// jawnie, jak w kliencie web.
+  bool _clientNotRunning(String rid) =>
+      (_client.roomInfo(rid)?.encrypted ?? false) &&
+      (_client.state == E2eState.notStarted ||
+          (_client.state == E2eState.disabled && _client.settings.enabled));
 
   @override
   Future<UploadedFile> upload(

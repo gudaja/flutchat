@@ -103,10 +103,20 @@ class E2eSync {
     );
   }
 
+  /// Wierszy na porcję ponowienia. Między porcjami pętla zdarzeń dostaje czas (ekran nie
+  /// zamiera przy tysiącach nieodszyfrowanych wiadomości), a pamięć trzyma tylko jedną porcję.
+  static const retryChunk = 250;
+
   Future<void> _retry(String? rid) async {
-    if (store.isWiped) return;
-    final rows = await store.retryableRows(rid: rid);
-    if (rows.isNotEmpty) {
+    String? after;
+    while (!store.isWiped && !_closed) {
+      final rows = await store.retryableRows(
+        rid: rid,
+        after: after,
+        limit: retryChunk,
+      );
+      if (rows.isEmpty) break;
+      after = rows.last.id;
       final pairs = <(MessageRow, Message)>[];
       final results = await Future.wait([
         for (final row in rows) messages.reprocess(decodeMessage(row)),
@@ -115,10 +125,11 @@ class E2eSync {
         final result = results[i];
         if (result.e2e?.index != row.e2e) pairs.add((row, result));
       }
-      if (pairs.isNotEmpty) {
-        await store.replaceProcessed(pairs);
-      }
+      await store.replaceProcessed(pairs);
+      if (rows.length < retryChunk) break;
+      await Future<void>.delayed(Duration.zero);
     }
+    if (store.isWiped || _closed) return;
     final roomRows = await store.retryableRoomRows(rid: rid);
     if (roomRows.isNotEmpty) {
       final rooms = await Future.wait([

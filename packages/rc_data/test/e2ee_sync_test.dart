@@ -514,6 +514,27 @@ void main() {
       },
     );
 
+    test('dyskusja z pierwszą wiadomością w pokoju szyfrowanym: treść nie wychodzi', () async {
+      await expectLater(
+        h.operations.createDiscussion(
+          parentRid: 'r1',
+          name: 'nazwa jest jawna',
+          reply: 'tajne w dyskusji',
+        ),
+        throwsA(
+          isA<RcApiException>().having(
+            (e) => e.code,
+            'code',
+            'error-invalid-arguments',
+          ),
+        ),
+      );
+      expect(h.server.count('createDiscussion'), 0);
+      // Bez pierwszej wiadomości dyskusja powstaje jak w kliencie web.
+      await h.operations.createDiscussion(parentRid: 'r1', name: 'bez treści');
+      expect(h.server.count('createDiscussion'), 1);
+    });
+
     test('wylogowanie usuwa klucze E2EE', () async {
       await h.account.wipe();
       expect(cipher.forgotten, 1);

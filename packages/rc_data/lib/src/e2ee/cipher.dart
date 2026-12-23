@@ -200,7 +200,7 @@ class E2eClientCipher implements MessageCipher {
   late final List<StreamSubscription<Object?>> _subscriptions;
 
   /// Pokoje zapisane jako szyfrowane: zanim klient E2EE wystartuje (stan `notStarted`, np.
-  /// po restarcie bez sieci), w takim pokoju nic nie idzie jawnie.
+  /// po restarcie bez sieci) i po jego zatrzymaniu, w takim pokoju nic nie idzie jawnie.
   final _encrypted = <String>{};
 
   void _emit(String? rid) {
@@ -256,7 +256,13 @@ class E2eClientCipher implements MessageCipher {
     String text, {
     List<Json>? attachments,
   }) async {
-    if (client.state == E2eState.notStarted && _encrypted.contains(rid)) {
+    // Klient nie działa z powodu po stronie aplikacji: jeszcze nie wystartował albo został
+    // zatrzymany (odrzucony token) przy serwerze z E2EE. Serwer bez E2EE (`disabled` bez
+    // `E2E_Enable`) dostaje decyzję klienta.
+    final stopped =
+        client.state == E2eState.notStarted ||
+        (client.state == E2eState.disabled && client.settings.enabled);
+    if (stopped && _encrypted.contains(rid)) {
       return const E2eSendBlocked(E2eBlockReason.notReady);
     }
     return client.prepareText(rid, text, attachments: attachments);

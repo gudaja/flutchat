@@ -31,7 +31,8 @@ const cacheWaitLimit = Duration(seconds: 10);
 /// ([SecureE2eKeyStore], osobno dla każdego konta) startuje po odczycie zapamiętanych ustawień
 /// i po każdym ich pobraniu, tylko gdy serwer ma `E2E_Enable` (inaczej żadnych zapytań
 /// `e2e.*`); w przeglądarce bez secure context jest wyłączony. Odrzucony token (wylogowanie
-/// przez serwer) usuwa klucze z urządzenia, tak jak wylogowanie (`Account.wipe`).
+/// przez serwer) usuwa klucze z urządzenia, tak jak wylogowanie (`Account.wipe`), chyba że
+/// trzymają losowe hasło, którego użytkownik jeszcze nie zapisał.
 ///
 /// Parametry [rest], [realtime], [executor] i [e2eKeys] zastępują w testach sieć, plik bazy
 /// i magazyn kluczy.
@@ -50,12 +51,30 @@ Future<Account> openAccount(
   // Po odrzuceniu tokenu E2EE nie startuje ponownie (np. po spóźnionym pobraniu ustawień).
   var e2eStopped = false;
   E2eClient? e2e;
+  final keyStore = e2eKeys ?? SecureE2eKeyStore(session.accountKey);
+
+  // Klucze z niezapisanym losowym hasłem zostają do ponownego logowania: serwer ma klucz
+  // prywatny zaszyfrowany tym hasłem, a użytkownik go nie zna, więc usunięcie po jednym 401
+  // (pośrednik, restart serwera) kasowałoby jedyną kopię. Pozostałe klucze odtworzy hasło E2E.
+  Future<void> stopAfterRejection(E2eClient client) async {
+    await client.stop(forgetLocalKeys: false);
+    final E2eLocalKeys? local;
+    try {
+      local = await keyStore.read();
+    } on Object {
+      return;
+    }
+    if (!closed && local != null && local.randomPassword == null) {
+      await keyStore.delete();
+    }
+  }
+
   void tokenRejected() {
     // Spóźnione 401 od zamkniętego konta nie może usunąć kluczy nowego logowania (ten sam
     // magazyn konta).
     if (!closed) {
       e2eStopped = true;
-      unawaited(e2e?.stop());
+      if (e2e case final client?) unawaited(stopAfterRejection(client));
     }
     onTokenRejected();
   }
@@ -76,7 +95,7 @@ Future<Account> openAccount(
   if (e2eApi != null) {
     e2e = E2eClient(
       api: e2eApi,
-      store: e2eKeys ?? SecureE2eKeyStore(session.accountKey),
+      store: keyStore,
       // Wyłączone, dopóki ustawienia serwera nie powiedzą inaczej.
       settings: E2eSettings.fromValues(const {}),
       requestRoomKey: switch (live) {
@@ -117,6 +136,11 @@ Future<Account> openAccount(
 
   Future<void> startE2e() async {
     if (closed || e2eStopped || client == null) return;
+    // `E2E_Enable` jest zawsze w ustawieniach publicznych. Bez niego ustawień jeszcze nie ma
+    // (pierwsze logowanie, baza nie odpowiedziała): klient zostaje w `notStarted`, więc
+    // wiadomość z pokoju szyfrowanego czeka, zamiast dostać trwałą blokadę „pokój nie jest
+    // już szyfrowany” z propozycją wysłania jawnie.
+    if (!data.settings.values.containsKey('E2E_Enable')) return;
     await client.start(settings: E2eSettings.fromValues(data.settings.values));
   }
 

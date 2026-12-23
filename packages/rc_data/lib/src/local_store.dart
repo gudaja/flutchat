@@ -626,7 +626,15 @@ class LocalStore {
   /// Zapomina odpowiedzi z serwera w wątkach bez okna (poza pokazanymi na kanale): nie są
   /// nigdzie widoczne, a otwarcie wątku pobiera je od nowa. Bez okna nic ich nie uzgadnia
   /// z serwerem, np. gdy rodzica usunięto zbiorczo, a pokój nie ma znacznika zmian.
-  Future<void> forgetWindowlessReplies(String rid) => _write((touched) async {
+  ///
+  /// Wołane po pobraniu najnowszej strony pokoju, gdy znaczniki zmian pokoju zaczynają się od
+  /// nowa: zmiany sprzed nich nie dotrą. Okna wątków spoza [openThreads] też są więc
+  /// zapominane razem z odpowiedziami (zamknięty wątek nic nie uzgadnia, a jego rodzica
+  /// mogło już nie być, więc nikt by go nie otworzył).
+  Future<void> forgetWindowlessReplies(
+    String rid, {
+    Set<String> openThreads = const {},
+  }) => _write((touched) async {
     Expression<bool> replies($MessagesTable m) =>
         m.rid.equals(rid) &
         m.delivery.equals(DeliveryStatus.sent.index) &
@@ -635,12 +643,26 @@ class LocalStore {
     final query = db.selectOnly(db.messages, distinct: true)
       ..addColumns([db.messages.threadId])
       ..where(replies(db.messages));
-    final windowless = [
-      for (final row in await query.get())
-        if (row.read(db.messages.threadId) case final String threadId
-            when await _readBound(MarkKeys.threadLow(rid, threadId)) == null)
-          threadId,
-    ];
+    final windowless = <String>[];
+    for (final row in await query.get()) {
+      final threadId = row.read(db.messages.threadId);
+      if (threadId == null || openThreads.contains(threadId)) {
+        continue;
+      }
+      windowless.add(threadId);
+      if (await _readBound(MarkKeys.threadLow(rid, threadId)) != null) {
+        await _writeBound(
+          MarkKeys.threadLow(rid, threadId),
+          null,
+          rid,
+          touched,
+        );
+        await (db.delete(
+              db.syncMarks,
+            )..where((m) => m.key.equals(MarkKeys.threadCursor(rid, threadId))))
+            .go();
+      }
+    }
     if (windowless.isEmpty) {
       return;
     }
@@ -767,38 +789,48 @@ class LocalStore {
   // --- Ponowienie odszyfrowania ---
 
   /// Wiadomości z serwera, które odszyfrują się po otrzymaniu kluczy (pokój [rid] albo
-  /// wszystkie).
-  Future<List<MessageRow>> retryableRows({String? rid}) =>
-      (db.select(db.messages)..where(
-            (m) =>
-                m.e2e.isIn(_retryableStates) &
-                m.delivery.equals(DeliveryStatus.sent.index) &
-                (rid == null ? const Constant(true) : m.rid.equals(rid)),
-          ))
+  /// wszystkie), porcjami: po `_id` większym niż [after], najwyżej [limit].
+  Future<List<MessageRow>> retryableRows({
+    String? rid,
+    String? after,
+    int? limit,
+  }) =>
+      (db.select(db.messages)
+            ..where(
+              (m) =>
+                  m.e2e.isIn(_retryableStates) &
+                  m.delivery.equals(DeliveryStatus.sent.index) &
+                  (rid == null ? const Constant(true) : m.rid.equals(rid)) &
+                  (after == null
+                      ? const Constant(true)
+                      : m.id.isBiggerThanValue(after)),
+            )
+            ..orderBy([(m) => OrderingTerm(expression: m.id)])
+            ..limit(limit ?? -1))
           .get();
 
   /// Zastępuje wiadomości nową wersją tylko wtedy, gdy wiersz się w międzyczasie nie zmienił
-  /// (nowsza wersja z serwera ma pierwszeństwo). Czas i położenie na osi zostają.
+  /// (nowsza wersja z serwera ma pierwszeństwo). Czas i położenie na osi zostają. Jedna
+  /// paczka poleceń: w przeglądarce każde polecenie to osobna wymiana z procesem bazy.
   Future<void> replaceProcessed(List<(MessageRow, Message)> pairs) =>
       _write((touched) async {
-        for (final (row, message) in pairs) {
-          final count =
-              await (db.update(db.messages)..where(
-                    (m) =>
-                        m.id.equals(row.id) &
-                        m.json.equals(row.json) &
-                        m.delivery.equals(row.delivery),
-                  ))
-                  .write(
-                    MessagesCompanion(
-                      json: Value(_encode(message)),
-                      e2e: Value(message.e2e?.index),
-                    ),
-                  );
-          if (count > 0) {
-            touched.add(row.rid);
+        if (pairs.isEmpty) return;
+        await db.batch((batch) {
+          for (final (row, message) in pairs) {
+            batch.update(
+              db.messages,
+              MessagesCompanion(
+                json: Value(_encode(message)),
+                e2e: Value(message.e2e?.index),
+              ),
+              where: (m) =>
+                  m.id.equals(row.id) &
+                  m.json.equals(row.json) &
+                  m.delivery.equals(row.delivery),
+            );
           }
-        }
+        });
+        touched.addAll(pairs.map((pair) => pair.$1.rid));
       });
 
   /// Pokoje, których ostatniej wiadomości nie dało się jeszcze odszyfrować.
