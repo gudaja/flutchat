@@ -1,0 +1,401 @@
+import 'dart:async';
+
+import 'package:flutchat/src/app/failures.dart';
+import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/room/composer_cubit.dart';
+import 'package:flutchat/src/room/message_actions.dart';
+import 'package:flutchat/src/room/room_cubit.dart';
+import 'package:flutchat/src/room/room_scope.dart';
+import 'package:flutchat/src/room/text/message_texts.dart';
+import 'package:flutchat/src/room/timeline.dart';
+import 'package:flutchat/src/room/timeline_tiles.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
+import 'package:flutter/semantics.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:rc_core/rc_core.dart';
+import 'package:rc_ui/rc_ui.dart';
+
+/// Odstęp, w którym nowe wiadomości zbierają się w jedno ogłoszenie czytnika ekranu.
+const _announceDelay = Duration(seconds: 1);
+
+/// Oś rozmowy: [RoomState.items] od najnowszej, przewijana od dołu.
+///
+/// Lista ma dwie części wokół kotwicy: starsze (z kotwicą) rosną w górę od środka widoku,
+/// a nowe, które przyszły, gdy użytkownik czytał wyżej, rosną w dół pod nią. Dzięki temu
+/// ani doczytanie historii, ani nowa wiadomość nie przesuwają tego, co widać. Na dole osi
+/// kotwica idzie za najnowszą wiadomością, więc dół zostaje na miejscu.
+///
+/// Oś zgłasza cubitowi widoczność (trasa na wierzchu, aktywna aplikacja, dół osi), doczytuje
+/// starsze przy górze i ogłasza czytnikowi ekranu nowe cudze wiadomości, najwyżej raz na
+/// [_announceDelay].
+class RoomTimeline extends StatefulWidget {
+  const RoomTimeline({super.key});
+
+  @override
+  State<RoomTimeline> createState() => _RoomTimelineState();
+}
+
+class _RoomTimelineState extends State<RoomTimeline> {
+  static const _centerKey = ValueKey('oś-kotwica');
+
+  late final RoomCubit _room = context.read<RoomCubit>();
+  final _scroll = ScrollController();
+  late final AppLifecycleListener _lifecycle;
+
+  List<TimelineItem> _items = const [];
+  Map<String, int> _indexes = const {};
+
+  /// Najnowszy element starszej części listy.
+  String? _anchor;
+
+  // Te same obiekty widżetów dla niezmienionych elementów: kafelek przebudowuje się tylko
+  // po zmianie swojej wiadomości.
+  final _entries = <String, (TimelineItem, Widget)>{};
+
+  bool _atBottom = true;
+  bool _onTop = true;
+  bool _appActive = true;
+  String? _menuId;
+
+  final _toAnnounce = <Message>[];
+  Timer? _announceTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    _appActive = lifecycle == null || lifecycle == AppLifecycleState.resumed;
+    _lifecycle = AppLifecycleListener(
+      onStateChange: (state) {
+        _appActive = state == AppLifecycleState.resumed;
+        _reportVisibility();
+      },
+    );
+    _setItems(_room.state.items);
+    _anchor = _items.firstOrNull?.key;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _reportVisibility();
+      _checkPosition();
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final onTop = ModalRoute.of(context)?.isCurrent ?? true;
+    if (onTop != _onTop) {
+      _onTop = onTop;
+      _reportVisibility();
+    }
+  }
+
+  @override
+  void dispose() {
+    _announceTimer?.cancel();
+    _lifecycle.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _reportVisibility() => _room.setVisibility(
+    onTop: _onTop,
+    appActive: _appActive,
+    atBottom: _atBottom,
+  );
+
+  void _setItems(List<TimelineItem> items) {
+    _items = items;
+    _indexes = {for (final (i, item) in items.indexed) item.key: i};
+    _entries.removeWhere((key, _) => !_indexes.containsKey(key));
+  }
+
+  String get _myId => _room.state.rules.me.id;
+
+  void _onItems(List<TimelineItem> items) {
+    final previous = _items;
+    final newestBefore = previous.firstOrNull?.key;
+    final fresh = <Message>[];
+    var known = false;
+    for (final item in items) {
+      if (item.key == newestBefore) {
+        known = true;
+        break;
+      }
+      if (item case MessageItem(:final message)) fresh.add(message);
+    }
+    // Bez znanego punktu odniesienia (pierwsze dane, usunięta najnowsza) nic nie jest nowe.
+    if (!known) fresh.clear();
+    final ownSent = fresh.any(
+      (m) => m.author.id == _myId && m.delivery == DeliveryStatus.pending,
+    );
+    final follow = _atBottom || ownSent || _anchor == null;
+    final oldAnchor = _anchor;
+    setState(() {
+      _setItems(items);
+      if (follow) {
+        _anchor = items.firstOrNull?.key;
+      } else if (!_indexes.containsKey(oldAnchor)) {
+        _anchor = _nextKnown(previous, oldAnchor) ?? items.firstOrNull?.key;
+      }
+    });
+    if (follow) _jumpToEnd();
+    _queueAnnouncement(fresh);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkPosition());
+  }
+
+  /// Pierwszy starszy od [key] element poprzedniej listy, który nadal jest na osi.
+  String? _nextKnown(List<TimelineItem> previous, String? key) {
+    final start = previous.indexWhere((item) => item.key == key);
+    if (start < 0) return null;
+    for (final item in previous.skip(start + 1)) {
+      if (_indexes.containsKey(item.key)) return item.key;
+    }
+    return null;
+  }
+
+  void _jumpToEnd() {
+    if (_scroll.hasClients && _scroll.position.pixels != 0) _scroll.jumpTo(0);
+  }
+
+  void _jumpToRecent() {
+    setState(() => _anchor = _items.firstOrNull?.key);
+    _jumpToEnd();
+    // Granice przewijania zmieniają się dopiero w układzie po skoku.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkPosition());
+  }
+
+  bool _onScroll(ScrollNotification notification) {
+    if (notification.depth == 0) _checkPosition();
+    return false;
+  }
+
+  /// Dół osi i doczytanie starszych, gdy do góry zostało mniej niż jeden ekran.
+  void _checkPosition() {
+    if (!mounted || !_scroll.hasClients) return;
+    final position = _scroll.position;
+    if (!position.hasContentDimensions) return;
+    final slack = RcMetrics.of(context).messageSequentialMinHeight;
+    final atBottom = position.pixels <= position.minScrollExtent + slack;
+    if (atBottom != _atBottom) {
+      setState(() => _atBottom = atBottom);
+      _reportVisibility();
+    }
+    if (position.maxScrollExtent - position.pixels <=
+            position.viewportDimension &&
+        _room.state.history == HistoryStatus.idle) {
+      unawaited(_room.loadOlder());
+    }
+  }
+
+  void _queueAnnouncement(List<Message> fresh) {
+    final others = fresh.where((m) => m.author.id != _myId && !m.isSystem);
+    if (others.isEmpty) return;
+    _toAnnounce.addAll(others);
+    _announceTimer ??= Timer(_announceDelay, _announce);
+  }
+
+  void _announce() {
+    _announceTimer = null;
+    if (!mounted || _toAnnounce.isEmpty) return;
+    final l10n = context.l10n;
+    final scope = context.getInheritedWidgetOfExactType<RoomScope>()!.data;
+    final text = _toAnnounce.length == 1
+        ? messageSemanticsLabel(
+            l10n,
+            _toAnnounce.single,
+            useRealName: scope.useRealName,
+            toLocal: scope.toLocal,
+            formats: scope.formats,
+          )
+        : l10n.roomNewMessagesCount(_toAnnounce.length);
+    _toAnnounce.clear();
+    unawaited(
+      SemanticsService.sendAnnouncement(
+        View.of(context),
+        text,
+        Directionality.of(context),
+      ),
+    );
+  }
+
+  Future<void> _openMenu(
+    BuildContext tileContext,
+    Message message,
+    Rect anchor,
+    PointerDeviceKind? pointerKind,
+  ) async {
+    setState(() => _menuId = message.id);
+    try {
+      await showMessageMenu(
+        tileContext,
+        RoomScope.of(tileContext),
+        message,
+        anchor: anchor,
+        pointerKind: pointerKind,
+      );
+    } finally {
+      if (mounted) setState(() => _menuId = null);
+    }
+  }
+
+  Widget _entry(TimelineItem item) {
+    final cached = _entries[item.key];
+    if (cached != null && cached.$1 == item) return cached.$2;
+    final entry = TimelineEntry(
+      key: ValueKey(item.key),
+      item: item,
+      onMenu: _openMenu,
+    );
+    _entries[item.key] = (item, entry);
+    return entry;
+  }
+
+  int? _indexOf(Key key) =>
+      key is ValueKey<String> ? _indexes[key.value] : null;
+
+  @override
+  Widget build(BuildContext context) {
+    final busy = context.select<RoomCubit, Set<String>>((c) => c.state.busy);
+    final editingId = context.select<ComposerCubit, String?>(
+      (c) => c.state.editing?.id,
+    );
+    final items = _items;
+    final anchor = _indexes[_anchor] ?? 0;
+    final unseen = items
+        .take(anchor)
+        .whereType<MessageItem>()
+        .where((item) => item.message.author.id != _myId)
+        .length;
+    final list = NotificationListener<ScrollNotification>(
+      onNotification: _onScroll,
+      child: CustomScrollView(
+        controller: _scroll,
+        reverse: true,
+        center: _centerKey,
+        slivers: [
+          SliverList(
+            delegate: SliverChildBuilderDelegate(
+              (_, i) => _entry(items[anchor - 1 - i]),
+              childCount: anchor,
+              findChildIndexCallback: (key) => switch (_indexOf(key)) {
+                final i? when i < anchor => anchor - 1 - i,
+                _ => null,
+              },
+            ),
+          ),
+          SliverList(
+            key: _centerKey,
+            delegate: SliverChildBuilderDelegate(
+              (_, i) => _entry(items[anchor + i]),
+              childCount: items.length - anchor,
+              findChildIndexCallback: (key) => switch (_indexOf(key)) {
+                final i? when i >= anchor => i - anchor,
+                _ => null,
+              },
+            ),
+          ),
+          SliverToBoxAdapter(child: _HistoryHeader(empty: items.isEmpty)),
+        ],
+      ),
+    );
+    return BlocListener<RoomCubit, RoomState>(
+      listenWhen: (previous, current) => previous.items != current.items,
+      listener: (_, state) => _onItems(state.items),
+      child: TileStates(
+        busy: busy,
+        editingId: editingId,
+        menuId: _menuId,
+        child: Stack(
+          children: [
+            Positioned.fill(child: list),
+            if (!_atBottom)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: RcMetrics.of(context).spacing(8),
+                child: Center(
+                  child: RcButton(
+                    size: RcButtonSize.small,
+                    onPressed: _jumpToRecent,
+                    child: Text(
+                      unseen > 0
+                          ? context.l10n.roomNewMessagesCount(unseen)
+                          : context.l10n.roomJumpToRecent,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Góra osi: doczytywanie, błąd z ponowieniem albo początek rozmowy.
+class _HistoryHeader extends StatelessWidget {
+  const _HistoryHeader({required this.empty});
+
+  /// Na osi nie ma żadnej wiadomości.
+  final bool empty;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final c = RcColors.of(context);
+    final m = RcMetrics.of(context);
+    final t = RcTypography.of(context);
+    final (history, failure) = context
+        .select<RoomCubit, (HistoryStatus, Failure?)>(
+          (cubit) => (cubit.state.history, cubit.state.historyFailure),
+        );
+    final note = t.p2.copyWith(color: c.fontSecondaryInfo);
+    final Widget child = switch (history) {
+      // Wskaźnik tylko w trakcie: kręcący się poza ekranem zajmowałby klatki.
+      HistoryStatus.idle => SizedBox.square(dimension: m.iconSize),
+      HistoryStatus.loading => SizedBox.square(
+        dimension: m.iconSize,
+        child: const CircularProgressIndicator(),
+      ),
+      HistoryStatus.failed => Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: m.spacing(8),
+        runSpacing: m.spacing(4),
+        children: [
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              [
+                l10n.roomHistoryFailed,
+                if (failure != null) failureMessage(l10n, failure),
+              ].join(' '),
+              textAlign: TextAlign.center,
+              style: t.p2.copyWith(color: c.fontDanger),
+            ),
+          ),
+          RcButton(
+            variant: RcButtonVariant.secondary,
+            size: RcButtonSize.small,
+            onPressed: context.read<RoomCubit>().loadOlder,
+            child: Text(l10n.retry),
+          ),
+        ],
+      ),
+      HistoryStatus.complete => Text(
+        empty ? l10n.roomEmpty : l10n.roomHistoryStart,
+        textAlign: TextAlign.center,
+        style: note,
+      ),
+    };
+    return Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: m.messagePadding.left,
+        vertical: m.spacing(20),
+      ),
+      child: Center(child: child),
+    );
+  }
+}

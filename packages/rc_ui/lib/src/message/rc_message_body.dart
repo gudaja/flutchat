@@ -134,11 +134,13 @@ class _RcMessageBodyState extends State<RcMessageBody> {
     );
     if (selectable) {
       // W kafelku prawy przycisk otwiera menu wiadomości zamiast menu
-      // zaznaczania; kopiowanie zostaje pod Ctrl+C.
+      // zaznaczania; kopiowanie zostaje pod Ctrl+C. Pusty budowniczy, nie
+      // null: SelectableRegion po prawym przycisku i tak pokazuje menu
+      // i z null rzuca, gdy zaznaczenie ma już nakładkę.
       body = inTile
           ? SelectionArea(
               focusNode: _selectionFocus,
-              contextMenuBuilder: null,
+              contextMenuBuilder: (_, _) => const SizedBox.shrink(),
               child: body,
             )
           : SelectionArea(focusNode: _selectionFocus, child: body);

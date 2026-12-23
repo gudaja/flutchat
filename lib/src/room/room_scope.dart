@@ -1,0 +1,61 @@
+import 'package:flutchat/src/message_lists/message_links.dart';
+import 'package:flutchat/src/room/clock.dart';
+import 'package:flutchat/src/room/composer_cubit.dart';
+import 'package:flutchat/src/room/content/message_parts.dart';
+import 'package:flutchat/src/room/room_cubit.dart';
+import 'package:flutchat/src/room/text/date_texts.dart';
+import 'package:flutchat/src/session/account.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Wszystko, czego oś, kafelki i menu wiadomości potrzebują z ekranu pokoju.
+///
+/// Ekran tworzy nowy obiekt tylko przy zmianie ustawień serwera albo cubitów, więc
+/// nowa wiadomość nie przebudowuje przez niego widocznych kafelków.
+@immutable
+final class RoomScopeData {
+  const RoomScopeData({
+    required this.account,
+    required this.room,
+    required this.composer,
+    required this.links,
+    required this.formats,
+    required this.useRealName,
+    required this.clock,
+    required this.toLocal,
+    required this.partsActions,
+    required this.focusComposer,
+    this.onOpenThread,
+  });
+
+  final Account account;
+  final RoomCubit room;
+  final ComposerCubit composer;
+  final MessageLinks links;
+  final MessageDateFormats formats;
+
+  /// Ustawienie serwera `UI_Use_Real_Name`.
+  final bool useRealName;
+  final RoomClock clock;
+  final LocalTime toLocal;
+  final MessagePartsActions partsActions;
+
+  /// Przenosi fokus do pola wiadomości (np. po „Edytuj” albo „Cytuj”).
+  final VoidCallback focusComposer;
+
+  /// Wątek wiadomości o danym id (odpowiedź w wątku); null chowa akcje wątku.
+  final void Function(String messageId)? onOpenThread;
+
+  String get myId => account.session.userId;
+}
+
+class RoomScope extends InheritedWidget {
+  const RoomScope({required this.data, required super.child, super.key});
+
+  final RoomScopeData data;
+
+  static RoomScopeData of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<RoomScope>()!.data;
+
+  @override
+  bool updateShouldNotify(RoomScope old) => !identical(old.data, data);
+}

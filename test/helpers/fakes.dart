@@ -133,17 +133,20 @@ class FakeRoomRepository implements RoomRepository {
 
 /// Konto z danymi w pamięci, które zapisuje wywołania cyklu życia.
 class FakeAccountRepository implements AccountRepository {
-  FakeAccountRepository({FakeRoomRepository? rooms, this.settings})
-    : rooms = rooms ?? FakeRoomRepository();
+  FakeAccountRepository({
+    FakeRoomRepository? rooms,
+    this.settings,
+    MessageRepository? messages,
+  }) : rooms = rooms ?? FakeRoomRepository(),
+       messages = messages ?? EmptyMessageRepository();
 
   @override
   final FakeRoomRepository rooms;
+  @override
+  final MessageRepository messages;
   final ServerSettings? settings;
   final calls = <String>[];
   Exception? startError;
-
-  @override
-  MessageRepository get messages => throw UnimplementedError();
 
   @override
   Stream<ServerSettings> watchSettings() =>
@@ -160,6 +163,48 @@ class FakeAccountRepository implements AccountRepository {
 
   @override
   Future<void> wipe() async => calls.add('wipe');
+}
+
+/// Pokoje bez wiadomości i bez starszej historii; wysyłka i operacje nic nie robią.
+class EmptyMessageRepository implements MessageRepository {
+  @override
+  Stream<List<Message>> watchTimeline(String rid) => Stream.value(const []);
+
+  @override
+  Stream<List<Message>> watchThread(String rid, String threadId) =>
+      Stream.value(const []);
+
+  @override
+  Future<void> openRoom(String rid) async {}
+
+  @override
+  Future<void> closeRoom(String rid) async {}
+
+  @override
+  Future<bool> loadOlder(String rid) async => false;
+
+  @override
+  Future<String> send(
+    String rid,
+    String text, {
+    String? threadId,
+    bool showInChannel = false,
+  }) async => 'nowa';
+
+  @override
+  Future<void> retry(String messageId) async {}
+
+  @override
+  Future<void> discard(String messageId) async {}
+
+  @override
+  Future<void> edit(String messageId, String text) async {}
+
+  @override
+  Future<void> delete(String messageId) async {}
+
+  @override
+  Future<void> toggleReaction(String messageId, String emoji) async {}
 }
 
 /// Operacje na wiadomościach, które tylko zapisują wywołania.
@@ -270,6 +315,7 @@ class FakeAccounts {
     when(() => api.session).thenReturn(session);
     when(api.logout).thenAnswer((_) async {});
     when(() => api.presence(any())).thenAnswer((_) async => presence);
+    when(api.permissions).thenAnswer((_) async => {});
     final realtime = MockRealtime();
     when(() => realtime.statusChanges)
         .thenAnswer((_) => Stream.value(RealtimeStatus.connected));

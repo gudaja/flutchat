@@ -1,0 +1,453 @@
+import 'package:flutchat/src/app/failures.dart';
+import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/app/routes.dart';
+import 'package:flutchat/src/emoji/emoji_catalog.dart';
+import 'package:flutchat/src/message_lists/message_links.dart';
+import 'package:flutchat/src/room/composer_cubit.dart';
+import 'package:flutchat/src/room/room_cubit.dart';
+import 'package:flutchat/src/room/room_scope.dart';
+import 'package:flutchat/src/room/text/room_texts.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
+import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:rc_core/rc_core.dart';
+import 'package:rc_ui/rc_ui.dart';
+
+/// Szybkie reakcje, gdy ostatnio używanych jest mniej (jak w aplikacji mobilnej oryginału).
+const _defaultReactions = [
+  'thumbsup',
+  'heart',
+  'joy',
+  'open_mouth',
+  'pray',
+  'tada',
+];
+const _quickReactions = 6;
+
+/// Pozycje menu wiadomości.
+enum _Action {
+  edit,
+  quote,
+  copyLink,
+  copyText,
+  replyInThread,
+  replyPrivately,
+  pin,
+  star,
+  markUnread,
+  retry,
+  discard,
+  delete,
+  report,
+}
+
+/// Wybrana szybka reakcja (kod bez dwukropków).
+final class _React {
+  const _React(this.code);
+
+  final String code;
+}
+
+void _notify(BuildContext context, String text) =>
+    ScaffoldMessenger.maybeOf(context)
+        ?.showSnackBar(SnackBar(content: Text(text)));
+
+bool _starredByMe(RoomScopeData scope, Message message) =>
+    message.starred.any((user) => user.id == scope.myId);
+
+/// Szybkie reakcje: ostatnio używane, uzupełnione domyślnymi.
+List<EmojiGlyph> quickReactions(EmojiCatalog catalog) {
+  final glyphs = [...catalog.recent];
+  for (final code in _defaultReactions) {
+    if (glyphs.length >= _quickReactions) break;
+    final glyph = catalog.resolve(code);
+    if (glyph != null && !glyphs.any((g) => g.code == glyph.code)) {
+      glyphs.add(glyph);
+    }
+  }
+  return glyphs.take(_quickReactions).toList();
+}
+
+RcMenuSection<Object> _reactionSection(
+  AppLocalizations l10n,
+  EmojiCatalog catalog,
+) => RcMenuSection(
+  title: l10n.messageMenuQuickReactions,
+  items: [
+    for (final glyph in quickReactions(catalog))
+      RcMenuItem(
+        value: _React(glyph.code),
+        label: switch (glyph) {
+          UnicodeEmojiGlyph(:final char) => '$char  ${glyph.shortcode}',
+          CustomEmojiGlyph() => glyph.shortcode,
+        },
+      ),
+  ],
+);
+
+/// Dodaje albo zdejmuje reakcję i zapamiętuje emoji jako ostatnio używane.
+Future<void> toggleReaction(
+  RoomScopeData scope,
+  String messageId,
+  String code,
+) async {
+  final shortcode = code.startsWith(':') ? code : ':$code:';
+  scope.account.emoji.markUsed(shortcode);
+  await scope.room.toggleReaction(messageId, shortcode);
+}
+
+/// Lista szybkich reakcji (przycisk „Dodaj reakcję” i dymek „+” przy reakcjach).
+Future<void> showReactionMenu(
+  BuildContext context,
+  RoomScopeData scope,
+  Message message, {
+  Rect? anchor,
+}) async {
+  final l10n = context.l10n;
+  final choice = await showRcMenu<Object>(
+    context: context,
+    anchorRect: anchor,
+    semanticLabel: l10n.messageMenuQuickReactions,
+    sections: [_reactionSection(l10n, scope.account.emoji.state)],
+  );
+  if (choice is _React) await toggleReaction(scope, message.id, choice.code);
+}
+
+/// Przyciski paska nad wiadomością i akcje czytnika ekranu.
+List<RcMessageAction> messageToolbarActions(
+  BuildContext context,
+  RoomScopeData scope,
+  Message message,
+) {
+  final l10n = context.l10n;
+  final rules = scope.room.state.rules;
+  final actions = scope.room.actionsFor(message);
+  final thread = scope.onOpenThread;
+  return [
+    if (actions.contains(MessageAction.react))
+      RcMessageAction(
+        icon: RcIcons.emojiPlus,
+        label: l10n.messageTileAddReaction,
+        onPressed: () => showReactionMenu(context, scope, message),
+      ),
+    if (rules.canQuote(message) && rules.canPost)
+      RcMessageAction(
+        icon: RcIcons.quote,
+        label: l10n.messageTileQuote,
+        onPressed: () => _quote(scope, message),
+      ),
+    if (thread != null && rules.canReplyInThread(message))
+      RcMessageAction(
+        icon: RcIcons.thread,
+        label: l10n.messageTileReplyInThread,
+        onPressed: () => thread(message.id),
+      ),
+  ];
+}
+
+void _quote(RoomScopeData scope, Message message) {
+  final room = scope.room.state.entry?.room;
+  if (room == null) return;
+  scope.composer.addQuote(scope.links.permalink(room, message));
+  scope.focusComposer();
+}
+
+/// Menu wiadomości: pozycje według reguł pokoju i [RoomCubit.actionsFor], liczone w chwili
+/// otwarcia. Na dotyku i wąskim oknie arkusz od dołu, poza tym okienko przy [anchor].
+Future<void> showMessageMenu(
+  BuildContext context,
+  RoomScopeData scope,
+  Message message, {
+  Rect? anchor,
+  PointerDeviceKind? pointerKind,
+}) async {
+  final l10n = context.l10n;
+  final rules = scope.room.state.rules;
+  final actions = scope.room.actionsFor(message);
+  final room = rules.entry?.room;
+  final regular = !message.isSystem && message.delivery == DeliveryStatus.sent;
+  final starred = _starredByMe(scope, message);
+  final author = message.author.username;
+  RcMenuItem<Object> item(_Action action, String label, IconData icon) =>
+      RcMenuItem(
+        value: action,
+        label: label,
+        icon: icon,
+        danger: action == _Action.delete || action == _Action.report,
+      );
+  final sections = <RcMenuSection<Object>>[
+    if (actions.contains(MessageAction.react))
+      _reactionSection(l10n, scope.account.emoji.state),
+    RcMenuSection(
+      items: [
+        if (actions.contains(MessageAction.retry))
+          item(_Action.retry, l10n.messageTileRetry, RcIcons.refresh),
+        if (actions.contains(MessageAction.edit))
+          item(_Action.edit, l10n.messageMenuEdit, RcIcons.edit),
+        if (room != null && rules.canQuote(message) && rules.canPost)
+          item(_Action.quote, l10n.messageTileQuote, RcIcons.quote),
+        if (scope.onOpenThread != null && rules.canReplyInThread(message))
+          item(
+            _Action.replyInThread,
+            l10n.messageTileReplyInThread,
+            RcIcons.thread,
+          ),
+        // Pokój rozgłoszeniowy: odpowiedź tylko prywatna, z cytatem (MSG-22).
+        if (room != null &&
+            room.broadcast &&
+            regular &&
+            author != null &&
+            message.author.id != scope.myId)
+          item(
+            _Action.replyPrivately,
+            l10n.messageMenuReplyPrivately,
+            RcIcons.replyDirectly,
+          ),
+      ],
+    ),
+    RcMenuSection(
+      items: [
+        if (room != null && rules.canQuote(message))
+          item(_Action.copyLink, l10n.messageMenuCopyLink, RcIcons.link),
+        if (message.text.isNotEmpty)
+          item(_Action.copyText, l10n.messageMenuCopyText, RcIcons.copy),
+        if (rules.canPin(message))
+          item(
+            _Action.pin,
+            message.pinned ? l10n.messageMenuUnpin : l10n.messageMenuPin,
+            RcIcons.pin,
+          ),
+        if (rules.canStar(message))
+          item(
+            _Action.star,
+            starred ? l10n.messageMenuUnstar : l10n.messageMenuStar,
+            starred ? RcIcons.starFilled : RcIcons.star,
+          ),
+        if (rules.canMarkUnread(message))
+          item(_Action.markUnread, l10n.messageMenuMarkUnread, RcIcons.flag),
+      ],
+    ),
+    RcMenuSection(
+      items: [
+        if (actions.contains(MessageAction.discard))
+          item(_Action.discard, l10n.messageTileDelete, RcIcons.trash)
+        else if (actions.contains(MessageAction.delete))
+          item(_Action.delete, l10n.messageTileDelete, RcIcons.trash),
+        if (rules.canReport(message))
+          item(_Action.report, l10n.messageMenuReport, RcIcons.warning),
+      ],
+    ),
+  ].where((section) => section.items.isNotEmpty).toList();
+  if (sections.isEmpty) return;
+  final choice = await showRcMenu<Object>(
+    context: context,
+    anchorRect: anchor,
+    pointerKind: pointerKind,
+    semanticLabel: l10n.messageMenuLabel,
+    sections: sections,
+  );
+  if (!context.mounted || choice == null) return;
+  switch (choice) {
+    case _React(:final code):
+      await toggleReaction(scope, message.id, code);
+    case final _Action action:
+      await _run(context, scope, message, action);
+  }
+}
+
+Future<void> _run(
+  BuildContext context,
+  RoomScopeData scope,
+  Message message,
+  _Action action,
+) async {
+  final l10n = context.l10n;
+  final operations = scope.account.operations;
+  final id = message.id;
+  final room = scope.room.state.entry?.room;
+
+  /// Operacja serwera z komunikatem błędu: co się nie udało i dlaczego.
+  Future<bool> attempt(String failed, Future<void> Function() run) async {
+    try {
+      await run();
+      return true;
+    } on RcException catch (error) {
+      if (context.mounted) {
+        _notify(
+          context,
+          '$failed ${messageFailureReason(l10n, Failure.fromRc(error))}',
+        );
+      }
+      return false;
+    }
+  }
+
+  switch (action) {
+    case _Action.edit:
+      if (scope.composer.startEditing(message)) scope.focusComposer();
+    case _Action.quote:
+      _quote(scope, message);
+    case _Action.copyLink:
+      if (room == null) return;
+      await Clipboard.setData(
+        ClipboardData(text: scope.links.permalink(room, message)),
+      );
+      if (context.mounted) _notify(context, l10n.messageMenuCopied);
+    case _Action.copyText:
+      await Clipboard.setData(ClipboardData(text: message.text));
+      if (context.mounted) _notify(context, l10n.messageMenuCopied);
+    case _Action.replyInThread:
+      scope.onOpenThread?.call(message.id);
+    case _Action.replyPrivately:
+      if (room == null) return;
+      await _replyPrivately(context, scope, room, message);
+    case _Action.pin:
+      await attempt(
+        l10n.messageMenuPinFailed,
+        () => operations.setPinned(id, pinned: !message.pinned),
+      );
+    case _Action.star:
+      await attempt(
+        l10n.messageMenuStarFailed,
+        () => operations.setStarred(id, starred: !_starredByMe(scope, message)),
+      );
+    case _Action.markUnread:
+      // Jak w oryginale pokój się zamyka: inaczej od razu znów byłby przeczytany.
+      final done = await attempt(
+        l10n.messageMenuUnreadFailed,
+        () => operations.markUnreadFrom(id),
+      );
+      if (done && context.mounted) context.go(Routes.rooms);
+    case _Action.retry:
+      await scope.room.retry(id);
+    case _Action.discard:
+      await scope.room.discard(id);
+    case _Action.delete:
+      if (await _confirmDelete(context) && context.mounted) {
+        await scope.room.delete(id);
+      }
+    case _Action.report:
+      final reason = await _askReportReason(context);
+      if (reason == null || !context.mounted) return;
+      final sent = await attempt(
+        l10n.messageMenuReportFailed,
+        () => operations.report(id, reason),
+      );
+      if (sent && context.mounted) _notify(context, l10n.messageMenuReported);
+  }
+}
+
+/// Rozmowa z autorem z cytatem wiadomości w polu (szkic tej rozmowy).
+Future<void> _replyPrivately(
+  BuildContext context,
+  RoomScopeData scope,
+  Room room,
+  Message message,
+) async {
+  final String rid;
+  try {
+    rid = await scope.account.data.rooms.openDirectMessage([
+      message.author.username!,
+    ]);
+  } on RcException catch (error) {
+    if (context.mounted) {
+      final l10n = context.l10n;
+      _notify(
+        context,
+        '${l10n.messageMenuOpenFailed} '
+        '${failureMessage(l10n, Failure.fromRc(error))}',
+      );
+    }
+    return;
+  }
+  final draft = quoteText([scope.links.permalink(room, message)], '');
+  scope.account.drafts.write(draftKey(rid, null), '$draft\n');
+  if (context.mounted) context.go(Routes.room(rid));
+}
+
+Future<bool> _confirmDelete(BuildContext context) async {
+  final l10n = context.l10n;
+  final confirmed = await showRcModal<bool>(
+    context: context,
+    builder: (context) => RcModal(
+      title: l10n.messageMenuDeleteTitle,
+      actions: [
+        RcButton(
+          variant: RcButtonVariant.secondary,
+          onPressed: () => Navigator.of(context).pop(false),
+          child: Text(l10n.cancel),
+        ),
+        RcButton(
+          variant: RcButtonVariant.danger,
+          autofocus: true,
+          onPressed: () => Navigator.of(context).pop(true),
+          child: Text(l10n.messageTileDelete),
+        ),
+      ],
+      child: Text(l10n.messageMenuDeleteBody),
+    ),
+  );
+  return confirmed ?? false;
+}
+
+Future<String?> _askReportReason(BuildContext context) =>
+    showRcModal<String>(context: context, builder: (_) => const _ReportForm());
+
+class _ReportForm extends StatefulWidget {
+  const _ReportForm();
+
+  @override
+  State<_ReportForm> createState() => _ReportFormState();
+}
+
+class _ReportFormState extends State<_ReportForm> {
+  final _reason = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _reason.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  void _send() {
+    final reason = _reason.text.trim();
+    if (reason.isNotEmpty) Navigator.of(context).pop(reason);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final ready = _reason.text.trim().isNotEmpty;
+    return RcModal(
+      title: l10n.messageMenuReportTitle,
+      actions: [
+        RcButton(
+          variant: RcButtonVariant.secondary,
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.cancel),
+        ),
+        RcButton(
+          variant: RcButtonVariant.danger,
+          onPressed: ready ? _send : null,
+          child: Text(l10n.messageMenuReport),
+        ),
+      ],
+      child: RcTextField(
+        controller: _reason,
+        label: l10n.messageMenuReportReason,
+        autofocus: true,
+        isRequired: true,
+        maxLines: 4,
+        minLines: 2,
+        onSubmitted: (_) => _send(),
+      ),
+    );
+  }
+}

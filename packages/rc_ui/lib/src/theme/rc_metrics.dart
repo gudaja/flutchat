@@ -37,6 +37,10 @@ enum RcDim {
   roomRowGapExtended(8),
   roomRowMenu(20),
   roomHeaderHeight(44),
+  // Nagłówek pokoju: wcięcie jak wiersz wiadomości, awatar 28 jak
+  // `HeaderAvatar` (`size='x28'`) w oryginale.
+  roomHeaderPaddingH(24, touch: 12),
+  roomHeaderAvatar(28),
 
   // Przyciski i ikony
   iconButtonSize(28),
@@ -286,6 +290,8 @@ final class RcMetrics extends ThemeExtension<RcMetrics> {
   double get roomRowGapExtended => this[RcDim.roomRowGapExtended];
   double get roomRowMenu => this[RcDim.roomRowMenu];
   double get roomHeaderHeight => this[RcDim.roomHeaderHeight];
+  double get roomHeaderPaddingH => this[RcDim.roomHeaderPaddingH];
+  double get roomHeaderAvatar => this[RcDim.roomHeaderAvatar];
 
   // Przyciski i ikony
   double get iconButtonSize => this[RcDim.iconButtonSize];
