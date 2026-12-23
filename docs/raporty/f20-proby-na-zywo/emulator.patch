@@ -1,0 +1,92 @@
+--- a/docs/raporty/f14-aplikacje/emu/emulator.py
++++ b/docs/raporty/f14-aplikacje/emu/emulator.py
+@@ -149,6 +149,35 @@
+     return b
+ 
+ 
++def nap31_blocks():
++    """Bloki NAP-31 w jednej wiadomości (porównanie z web)."""
++    return [
++        {'type': 'section', 'blockId': 'n-date', 'appId': APP_ID, 'text': md('Data (akcesorium)'),
++         'accessory': el('datepicker', 'pick', 'n-date', initialDate='2026-12-24', placeholder=pt('Data'))},
++        {'type': 'actions', 'blockId': 'n-act', 'appId': APP_ID, 'elements': [
++            el('time_picker', 'pick', 'n-act', initialTime='14:05', placeholder=pt('Godzina')),
++            el('datepicker', 'pick', 'n-act', placeholder=pt('Bez daty')),
++        ]},
++        {'type': 'actions', 'blockId': 'n-scale', 'appId': APP_ID, 'elements': [
++            el('linear_scale', 'pick', 'n-scale', minValue=1, maxValue=5, initialValue=3,
++               preLabel=pt('mało'), postLabel=pt('dużo')),
++        ]},
++        {'type': 'callout', 'blockId': 'n-call-w', 'appId': APP_ID, 'title': pt('Ostrzeżenie'),
++         'text': pt('Callout warning z przyciskiem'), 'variant': 'warning',
++         'accessory': button('Przycisk calloutu', 'pick', 'n-call-w', value='callout-btn')},
++        {'type': 'callout', 'blockId': 'n-call-s', 'appId': APP_ID, 'title': pt('Sukces'),
++         'text': pt('Callout success'), 'variant': 'success'},
++        {'type': 'conditional', 'blockId': 'n-cond-rc', 'appId': APP_ID, 'when': {'engine': ['rocket.chat']},
++         'render': [{'type': 'section', 'text': pt('Warunkowy: rocket.chat (widoczny)')}]},
++        {'type': 'conditional', 'blockId': 'n-cond-lc', 'appId': APP_ID, 'when': {'engine': ['livechat']},
++         'render': [{'type': 'section', 'text': pt('Warunkowy: livechat (ukryty)')}]},
++        {'type': 'image', 'blockId': 'n-img', 'appId': APP_ID, 'imageUrl': IMG, 'altText': 'logo',
++         'title': pt('Obraz')},
++        {'type': 'actions', 'blockId': 'n-more', 'appId': APP_ID, 'elements': [
++            button(f'P{i}', 'pick', 'n-more', value=f'p{i}') for i in range(1, 9)]},
++    ]
++
++
+ # Web 9.1.2 wysypuje się („Application Error”) na checkbox/toggle_switch bez initialOptions
+ # (`value.includes` na undefined). Domyślnie wysyłamy pustą listę; `noinit` w /f14-control to wyłącza.
+ NOINIT = {'initialOptions': []}
+@@ -170,6 +199,10 @@
+          'element': el('multi_static_select', 'tags', 'tags', options=opts('Praca', 'Dom', 'Pilne'))},
+         {'type': 'input', 'blockId': 'date', 'appId': APP_ID, 'label': pt('Data'), 'optional': True,
+          'element': el('datepicker', 'date', 'date')},
++        {'type': 'input', 'blockId': 'time', 'appId': APP_ID, 'label': pt('Godzina'), 'optional': True,
++         'element': el('time_picker', 'time', 'time', placeholder=pt('Wybierz godzinę'))},
++        {'type': 'callout', 'blockId': 'mcall', 'appId': APP_ID, 'title': pt('Callout w oknie'),
++         'text': pt('Informacja w oknie aplikacji'), 'variant': 'info'},
+         {'type': 'input', 'blockId': 'num', 'appId': APP_ID, 'label': pt('Liczba'), 'optional': True,
+          'element': el('number_input', 'num', 'num')},
+         {'type': 'input', 'blockId': 'mail', 'appId': APP_ID, 'label': pt('E-mail'), 'optional': True,
+@@ -220,6 +253,15 @@
+                         'text': md(f'Panel boczny aplikacji, wersja *{n}*.')},
+                        {'type': 'input', 'blockId': 'barin', 'appId': APP_ID, 'label': pt('Notatka'),
+                         'element': el('plain_text_input', 'barin', 'barin')},
++                       {'type': 'input', 'blockId': 'bdate', 'appId': APP_ID, 'label': pt('Data w panelu'),
++                        'optional': True, 'element': el('datepicker', 'bdate', 'bdate', initialDate='2026-12-24')},
++                       {'type': 'input', 'blockId': 'btime', 'appId': APP_ID, 'label': pt('Godzina w panelu'),
++                        'optional': True, 'element': el('time_picker', 'btime', 'btime', initialTime='09:30')},
++                       {'type': 'input', 'blockId': 'bscale', 'appId': APP_ID, 'label': pt('Skala w panelu'),
++                        'optional': True, 'element': el('linear_scale', 'bscale', 'bscale', minValue=0, maxValue=10,
++                        preLabel=pt('źle'), postLabel=pt('dobrze'))},
++                       {'type': 'callout', 'blockId': 'bcall', 'appId': APP_ID, 'title': pt('Callout w panelu'),
++                        'text': pt('Uwaga w panelu'), 'variant': 'danger'},
+                        {'type': 'actions', 'blockId': 'bact', 'appId': APP_ID, 'elements': [
+                            button('Aktualizuj panel', 'bar_update', 'bact'),
+                            button('Zamknij panel', 'bar_close', 'bact'),
+@@ -387,6 +429,8 @@
+     cat = {'_id': 'rocket.cat', 'username': 'rocket.cat', 'name': 'Rocket.Cat'}
+     if arg == 'bloki':
+         post_as(user, room, 'f14 bloki', blocks=message_blocks())
++    elif arg == 'nap31':
++        post_as(user, room, 'f14 nap31', blocks=nap31_blocks())
+     elif arg == 'okno':
+         inject(user, 'uiInteraction', interaction('modal.open', trig, view=form_view('Z komendy /f14')))
+     elif arg == 'panel':
+@@ -403,7 +447,7 @@
+     else:
+         inject(user, 'message', {'_id': rid(), 'rid': room, 'private': True, 'u': cat,
+                                  'ts': {'$date': int(time.time() * 1000)},
+-                                 'msg': 'Użycie: /f14 bloki|okno|panel|baner|efem'})
++                                 'msg': 'Użycie: /f14 bloki|nap31|okno|panel|baner|efem'})
+     return {'success': True}
+ 
+ 
+@@ -437,7 +481,7 @@
+            'f14_cmd': 'Aplikacja testowa flutchat'}}}],
+     'success': True}
+ 
+-COMMAND = {'command': 'f14', 'params': 'bloki|okno|panel|baner|efem', 'description': 'f14_cmd',
++COMMAND = {'command': 'f14', 'params': 'bloki|nap31|okno|panel|baner|efem', 'description': 'f14_cmd',
+            'clientOnly': False, 'providesPreview': False, 'appId': APP_ID}
+ 
+ 
