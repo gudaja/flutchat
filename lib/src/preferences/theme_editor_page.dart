@@ -387,7 +387,7 @@ class _Toolbar extends StatelessWidget {
             ),
           ),
           RcIconButton(
-            icon: RcIcons.undo,
+            icon: RcDirectionalIcons.undo,
             semanticLabel: l10n.themeEditorUndo,
             onPressed: controller.canUndo ? controller.undo : null,
           ),
@@ -590,7 +590,7 @@ class _TokenRow extends StatelessWidget {
           dimension: m.iconButtonSize,
           child: changed
               ? RcIconButton(
-                  icon: RcIcons.undo,
+                  icon: RcDirectionalIcons.undo,
                   semanticLabel: l10n.themeEditorReset(token.name),
                   onPressed: () => controller.reset(token),
                 )
@@ -616,8 +616,12 @@ class ColorPickerDialog extends StatefulWidget {
   State<ColorPickerDialog> createState() => _ColorPickerDialogState();
 }
 
+/// Kolor wybrany przez użytkownika w składowych suwaków.
+HSVColor _toHsv(Color c) =>
+    HSVColor.fromColor(c); // rc-token-ok: kolor użytkownika
+
 class _ColorPickerDialogState extends State<ColorPickerDialog> {
-  late HSVColor _hsv = HSVColor.fromColor(widget.initial);
+  late HSVColor _hsv = _toHsv(widget.initial);
   late final _hex = TextEditingController(text: rcColorHex(widget.initial));
   String? _hexError;
 
@@ -733,7 +737,7 @@ class _ColorPickerDialogState extends State<ColorPickerDialog> {
               final color = rcParseColorHex(text);
               setState(() {
                 _hexError = color == null ? l10n.themeEditorHexInvalid : null;
-                if (color != null) _hsv = HSVColor.fromColor(color);
+                if (color != null) _hsv = _toHsv(color);
               });
             },
           ),
@@ -855,16 +859,22 @@ class _Preview extends StatelessWidget {
                                     children: [
                                       TextSpan(
                                         text: 'final ',
-                                        style: TextStyle(color: code.keyword),
+                                        style: t.p2.copyWith(
+                                          color: code.keyword,
+                                        ),
                                       ),
                                       const TextSpan(text: 'x = '),
                                       TextSpan(
                                         text: "'flutchat'",
-                                        style: TextStyle(color: code.string),
+                                        style: t.p2.copyWith(
+                                          color: code.string,
+                                        ),
                                       ),
                                       TextSpan(
                                         text: '; // 42',
-                                        style: TextStyle(color: code.comment),
+                                        style: t.p2.copyWith(
+                                          color: code.comment,
+                                        ),
                                       ),
                                     ],
                                   ),
