@@ -69,7 +69,7 @@ class _ContentBodyState extends State<ContentBody> {
       myUserId: session.userId,
       myUsername: session.me.username,
       useRealName: env.useRealName,
-      onLinkTap: env.openLink,
+      onLinkTap: (url, label) => env.openLink(url, label: label),
       onUserMentionTap: (mention) => actions.onUserMention(mention.username),
       onChannelMentionTap: (mention) =>
           actions.onRoomMention(mention.channel?.id ?? mention.name),

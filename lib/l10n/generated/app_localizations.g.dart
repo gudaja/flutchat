@@ -1619,6 +1619,24 @@ abstract class AppLocalizations {
   /// **'{text}, {time}'**
   String contentWithTime(String text, String time);
 
+  /// No description provided for @contentLinkCheckTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Otworzyć link?'**
+  String get contentLinkCheckTitle;
+
+  /// No description provided for @contentLinkCheckBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Tekst linku wygląda jak inny adres. Link prowadzi do: {host}'**
+  String contentLinkCheckBody(String host);
+
+  /// No description provided for @contentLinkCheckOpen.
+  ///
+  /// In pl, this message translates to:
+  /// **'Otwórz'**
+  String get contentLinkCheckOpen;
+
   /// No description provided for @typingOne.
   ///
   /// In pl, this message translates to:

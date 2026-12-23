@@ -296,7 +296,7 @@ void main() {
     testWidgets('bez akcji dodawania nie ma przycisku', (tester) async {
       h.actions = MessagePartsActions(
         onReaction: (id, code) => h.calls.add('reakcja $id $code'),
-        onLink: (_) {},
+        onLink: (_, _) {},
         onUserMention: (_) {},
         onRoomMention: (_) {},
       );
@@ -386,7 +386,7 @@ void main() {
     ) async {
       h.actions = MessagePartsActions(
         onReaction: (_, _) {},
-        onLink: (_) {},
+        onLink: (_, _) {},
         onUserMention: (_) {},
         onRoomMention: (_) {},
       );

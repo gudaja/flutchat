@@ -30,7 +30,7 @@ RcMessageBodyOptions testOptions({
   ValueChanged<String>? onCodeCopied,
 }) => RcMessageBodyOptions(
   labels: testLabels,
-  onLinkTap: onLinkTap,
+  onLinkTap: onLinkTap == null ? null : (url, _) => onLinkTap(url),
   onUserMentionTap: onUserMentionTap,
   onChannelMentionTap: onChannelMentionTap,
   emojiResolver: emojiResolver,

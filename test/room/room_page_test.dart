@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutchat/src/room/composer/emoji_picker.dart';
 import 'package:flutchat/src/room/composer_cubit.dart';
 import 'package:flutchat/src/room/content/image_attachment.dart';
+import 'package:flutchat/src/room/room_scope.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -943,6 +944,82 @@ void main() {
         deps.account.drafts.read(draftKey('dm-bob', null)),
         '[ ](https://chat.example.com/channel/r1?msg=m0)\n',
       );
+    });
+  });
+
+  group('linki', () {
+    final launched = <String>[];
+
+    setUp(() {
+      launched.clear();
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+            const MethodChannel('plugins.flutter.io/url_launcher'),
+            (call) async {
+              if (call.method == 'launch') {
+                launched.add((call.arguments as Map)['url'] as String);
+              }
+              return true;
+            },
+          );
+    });
+
+    Message linked(String id, String label, String url) =>
+        message(id, text: '[$label]($url)').copyWith(
+          md: [
+            {
+              'type': 'PARAGRAPH',
+              'value': [
+                {
+                  'type': 'LINK',
+                  'value': {
+                    'src': {'type': 'PLAIN_TEXT', 'value': url},
+                    'label': [
+                      {'type': 'PLAIN_TEXT', 'value': label},
+                    ],
+                  },
+                },
+              ],
+            },
+          ],
+        );
+
+    testWidgets('tekst udający inny adres: pytanie z prawdziwym hostem', (
+      tester,
+    ) async {
+      deps = RoomPageDeps(
+        messages: [
+          linked('a', 'https://bank.example', 'https://zly.example/login'),
+          linked('b', 'dokumentacja', 'https://docs.example'),
+        ],
+      );
+      await pump(tester);
+      await tester.tapOnText(find.textRange.ofSubstring('dokumentacja'));
+      await tester.pumpAndSettle();
+      expect(find.text('Otworzyć link?'), findsNothing);
+      expect(launched, ['https://docs.example']);
+
+      await tester.tapOnText(find.textRange.ofSubstring('bank.example'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('zly.example'), findsOneWidget);
+      await tester.tap(find.text('Anuluj'));
+      await tester.pumpAndSettle();
+      expect(launched, ['https://docs.example']);
+
+      await tester.tapOnText(find.textRange.ofSubstring('bank.example'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Otwórz'));
+      await tester.pumpAndSettle();
+      expect(launched, ['https://docs.example', 'https://zly.example/login']);
+    });
+
+    testWidgets('niedozwolony schemat się nie otwiera', (tester) async {
+      await pump(tester);
+      RoomScope.of(tester.element(find.byType(RcMessageTile).first))
+          .partsActions
+          .onLink('javascript:alert(1)', null);
+      await tester.pumpAndSettle();
+      expect(launched, isEmpty);
     });
   });
 

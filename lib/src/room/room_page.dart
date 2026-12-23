@@ -10,6 +10,7 @@ import 'package:flutchat/src/message_lists/message_links.dart';
 import 'package:flutchat/src/room/clock.dart';
 import 'package:flutchat/src/room/composer_bar.dart';
 import 'package:flutchat/src/room/composer_cubit.dart';
+import 'package:flutchat/src/room/content/content_env.dart';
 import 'package:flutchat/src/room/content/message_parts.dart';
 import 'package:flutchat/src/room/message_actions.dart';
 import 'package:flutchat/src/room/panels/room_panels.dart';
@@ -27,6 +28,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:rc_core/md.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_ui/rc_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -134,7 +136,7 @@ class _RoomScreenState extends State<_RoomScreen> {
 
   late final _partsActions = MessagePartsActions(
     onReaction: (id, code) => unawaited(toggleReaction(_scopeData(), id, code)),
-    onLink: (url) => unawaited(_openLink(url)),
+    onLink: (url, label) => unawaited(_openLink(url, label)),
     onUserMention: (username) => unawaited(_openDirect(username)),
     onRoomMention: _openRoom,
     onOpenThread: _onOpenThread,
@@ -335,9 +337,34 @@ class _RoomScreenState extends State<_RoomScreen> {
     await _composerControl.drop(details);
   }
 
-  Future<void> _openLink(String url) async {
+  /// Otwiera tylko adresy z dozwolonym schematem; gdy tekst linku udaje inny adres, najpierw
+  /// pyta i pokazuje prawdziwy host.
+  Future<void> _openLink(String url, String? label) async {
     final uri = Uri.tryParse(url);
-    if (uri == null) return;
+    if (uri == null || !isClickableUrl(url)) return;
+    if (misleadingLinkHost(url, label) case final host?) {
+      final l10n = context.l10n;
+      final open = await showRcModal<bool>(
+        context: context,
+        builder: (context) => RcModal(
+          title: l10n.contentLinkCheckTitle,
+          actions: [
+            RcButton(
+              variant: RcButtonVariant.secondary,
+              autofocus: true,
+              onPressed: () => Navigator.of(context).pop(false),
+              child: Text(l10n.cancel),
+            ),
+            RcButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: Text(l10n.contentLinkCheckOpen),
+            ),
+          ],
+          child: Text(l10n.contentLinkCheckBody(host)),
+        ),
+      );
+      if (open != true || !mounted) return;
+    }
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 

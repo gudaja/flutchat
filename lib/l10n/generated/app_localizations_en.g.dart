@@ -970,6 +970,17 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get contentLinkCheckTitle => 'Open link?';
+
+  @override
+  String contentLinkCheckBody(String host) {
+    return 'The link text looks like a different address. The link goes to: $host';
+  }
+
+  @override
+  String get contentLinkCheckOpen => 'Open';
+
+  @override
   String typingOne(String name) {
     return '$name is typing…';
   }

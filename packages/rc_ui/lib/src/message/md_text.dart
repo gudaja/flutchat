@@ -337,8 +337,14 @@ final class _Spans {
             ]),
             decorationColor: c.fontInfo,
           );
+          final onTap = options.onLinkTap;
           _interactive(
-            options.onLinkTap == null ? null : () => options.onLinkTap!(url),
+            onTap == null
+                ? null
+                : () => onTap(
+                    url,
+                    plainText([MdParagraph(content)], showSpoilers: true),
+                  ),
             s.withText(linkStyle),
             mention: false,
             body: (s) => inlines(content, s),

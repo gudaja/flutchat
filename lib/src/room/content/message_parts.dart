@@ -27,8 +27,9 @@ final class MessagePartsActions {
   /// Otwarcie wątku wiadomości; null, gdy wątki są niedostępne.
   final void Function(String messageId)? onOpenThread;
 
-  /// Link z treści, załącznika albo podglądu (tylko adresy z dozwolonym schematem).
-  final void Function(String url) onLink;
+  /// Link z treści, załącznika albo podglądu (tylko adresy z dozwolonym schematem) z tekstem,
+  /// który widzi użytkownik (null, gdy tekstem nie jest adres ani etykieta linku).
+  final void Function(String url, String? label) onLink;
   final void Function(String username) onUserMention;
 
   /// Wzmianka o pokoju: jego id, gdy serwer je podał, inaczej nazwa.

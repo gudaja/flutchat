@@ -286,7 +286,9 @@ class _Quote extends StatelessWidget {
                   ),
                 ],
                 RcTapTarget(
-                  onTap: link == null ? null : () => env.actions.onLink(link),
+                  onTap: link == null
+                      ? null
+                      : () => env.actions.onLink(link, null),
                   semanticLabel: l10n.contentGoToMessage,
                   button: false,
                   excludeVisualSemantics: true,
@@ -378,7 +380,7 @@ class _Generic extends StatelessWidget {
     final authorLink = _nonEmpty(a.authorLink);
 
     Widget link(String text, String? url, TextStyle style) => RcTapTarget(
-      onTap: url == null ? null : () => env.openLink(url),
+      onTap: url == null ? null : () => env.openLink(url, label: text),
       button: false,
       builder: (context, state) => Text(
         text,

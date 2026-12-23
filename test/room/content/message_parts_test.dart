@@ -82,7 +82,7 @@ void main() {
 
   late final actions = MessagePartsActions(
     onReaction: (id, code) => calls.add('reakcja $id $code'),
-    onLink: (url) => calls.add('link $url'),
+    onLink: (url, _) => calls.add('link $url'),
     onUserMention: (username) => calls.add('osoba $username'),
     onRoomMention: (room) => calls.add('pokój $room'),
   );

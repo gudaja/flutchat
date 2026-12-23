@@ -52,6 +52,9 @@ final class RcMessageBodyLabels {
 ///
 /// Ekran tworzy jeden obiekt i przekazuje go każdej wiadomości. rc_ui nigdy
 /// sam nie otwiera adresów: robią to wywołania zwrotne.
+/// Link z adresem [url] i widocznym tekstem [label] (bez składni).
+typedef RcLinkTap = void Function(String url, String label);
+
 @immutable
 final class RcMessageBodyOptions {
   const RcMessageBodyOptions({
@@ -77,8 +80,9 @@ final class RcMessageBodyOptions {
   /// Ustawienie serwera `UI_Use_Real_Name`: wzmianka pokazuje imię i nazwisko.
   final bool useRealName;
 
-  /// Kliknięty link albo obraz w treści (tylko adresy z dozwolonym schematem).
-  final ValueChanged<String>? onLinkTap;
+  /// Kliknięty link albo obraz w treści (tylko adresy z dozwolonym schematem) z tekstem,
+  /// który widzi użytkownik: aplikacja może ostrzec, gdy wygląda jak inny adres.
+  final RcLinkTap? onLinkTap;
   final ValueChanged<MdUserMention>? onUserMentionTap;
   final ValueChanged<MdChannelMention>? onChannelMentionTap;
 

@@ -338,6 +338,10 @@
   "@contentDiscussionMessages": {"placeholders": {"count": {"type": "int"}}},
   "contentWithTime": "{text}, {time}",
   "@contentWithTime": {"placeholders": {"text": {"type": "String"}, "time": {"type": "String"}}},
+  "contentLinkCheckTitle": "Open link?",
+  "contentLinkCheckBody": "The link text looks like a different address. The link goes to: {host}",
+  "@contentLinkCheckBody": {"placeholders": {"host": {"type": "String"}}},
+  "contentLinkCheckOpen": "Open",
 
   "typingOne": "{name} is typing…",
   "@typingOne": {"placeholders": {"name": {"type": "String"}}},
