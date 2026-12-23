@@ -84,6 +84,12 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// Szybka reakcja z menu: sam znak, kod w podpowiedzi.
+  Future<void> chooseReaction(WidgetTester tester, String code) async {
+    await tester.tap(find.byTooltip(code).last);
+    await tester.pumpAndSettle();
+  }
+
   String? snackbar(WidgetTester tester) => find
       .descendant(of: find.byType(SnackBar), matching: find.byType(Text))
       .evaluate()
@@ -684,11 +690,11 @@ void main() {
         FakeMedia(tinyPng),
       );
       await openMenu(tester, 'Wiadomość 2');
+      // Kod tylko w podpowiedzi (NAP-37): na pozycji sam znak.
+      expect(find.text(':thumbsup:'), findsNothing);
+      expect(find.text(':parrot:'), findsNothing);
       Finder glyphOf(String label) => find.descendant(
-        of: find.ancestor(
-          of: find.text(label),
-          matching: find.byType(RcMenuItemTile),
-        ),
+        of: find.byTooltip(label),
         matching: find.byType(RcEmojiGlyph),
       );
       expect(
@@ -708,7 +714,7 @@ void main() {
       await pump(tester);
       await openMenu(tester, 'Wiadomość 2');
       expect(find.text('Szybkie reakcje'), findsOneWidget);
-      await choose(tester, ':thumbsup:');
+      await chooseReaction(tester, ':thumbsup:');
       expect(deps.data.messages.calls, contains('react m2 :thumbsup:'));
     });
 
@@ -844,7 +850,7 @@ void main() {
         (menu().bottom - key.top).abs(),
       ].reduce((a, b) => a < b ? a : b);
       expect(gap, lessThan(24));
-      await choose(tester, ':thumbsup:');
+      await chooseReaction(tester, ':thumbsup:');
       expect(deps.data.messages.calls, contains('react m3 :thumbsup:'));
     });
 
@@ -1031,7 +1037,7 @@ void main() {
       await pump(tester);
       deps.data.messages.error = const RcNetworkException('offline');
       await openMenu(tester, 'Wiadomość 2');
-      await choose(tester, ':thumbsup:');
+      await chooseReaction(tester, ':thumbsup:');
       expect(snackbar(tester), startsWith('Nie udało się zmienić reakcji.'));
     });
 

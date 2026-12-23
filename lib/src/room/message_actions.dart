@@ -82,40 +82,49 @@ List<EmojiGlyph> quickReactions(EmojiCatalog catalog) {
   return glyphs.take(_quickReactions).toList();
 }
 
-RcMenuSection<Object> _reactionSection(
+/// Szybkie reakcje w rzędzie samych znaków (kod w podpowiedzi i dla czytnika ekranu),
+/// pod nimi „Inna reakcja…”.
+List<RcMenuSection<Object>> _reactionSections(
   AppLocalizations l10n,
   EmojiCatalog catalog,
   AccountMedia media,
-) => RcMenuSection(
-  title: l10n.messageMenuQuickReactions,
-  items: [
-    for (final glyph in quickReactions(catalog))
-      RcMenuItem(
-        value: _React(glyph.code),
-        label: glyph.shortcode,
-        // Znak albo obraz własnego emoji: bez kolorowego kroju sam kod nic nie mówi.
-        leading: Builder(
-          builder: (context) => RcEmojiGlyph(
-            shortCode: glyph.code,
-            size: RcMetrics.of(context).iconSize,
-            resolver: RcEmojiResolver(
-              (_) => switch (glyph) {
-                UnicodeEmojiGlyph(:final char) => RcUnicodeEmoji(char),
-                CustomEmojiGlyph(:final emoji) => RcImageEmoji(
-                  media.customEmoji(emoji),
-                ),
-              },
+) => [
+  RcMenuSection(
+    title: l10n.messageMenuQuickReactions,
+    compact: true,
+    items: [
+      for (final glyph in quickReactions(catalog))
+        RcMenuItem(
+          value: _React(glyph.code),
+          label: glyph.shortcode,
+          // Znak albo obraz własnego emoji: bez kolorowego kroju sam kod nic nie mówi.
+          leading: Builder(
+            builder: (context) => RcEmojiGlyph(
+              shortCode: glyph.code,
+              size: RcMetrics.of(context).iconSize,
+              resolver: RcEmojiResolver(
+                (_) => switch (glyph) {
+                  UnicodeEmojiGlyph(:final char) => RcUnicodeEmoji(char),
+                  CustomEmojiGlyph(:final emoji) => RcImageEmoji(
+                    media.customEmoji(emoji),
+                  ),
+                },
+              ),
             ),
           ),
         ),
+    ],
+  ),
+  RcMenuSection(
+    items: [
+      RcMenuItem(
+        value: const _OtherReaction(),
+        label: l10n.messageMenuOtherReaction,
+        icon: RcIcons.emojiPlus,
       ),
-    RcMenuItem(
-      value: const _OtherReaction(),
-      label: l10n.messageMenuOtherReaction,
-      icon: RcIcons.emojiPlus,
-    ),
-  ],
-);
+    ],
+  ),
+];
 
 /// Dodaje albo zdejmuje reakcję i zapamiętuje emoji jako ostatnio używane.
 Future<void> toggleReaction(
@@ -141,9 +150,11 @@ Future<void> showReactionMenu(
     context: context,
     anchorRect: anchor,
     semanticLabel: l10n.messageMenuQuickReactions,
-    sections: [
-      _reactionSection(l10n, scope.account.emoji.state, scope.account.media),
-    ],
+    sections: _reactionSections(
+      l10n,
+      scope.account.emoji.state,
+      scope.account.media,
+    ),
   );
   if (!context.mounted) return;
   switch (choice) {
@@ -251,7 +262,11 @@ Future<void> showMessageMenu(
     final starred = _starredByMe(scope, message);
     return <RcMenuSection<Object>>[
       if (actions.contains(MessageAction.react))
-        _reactionSection(l10n, scope.account.emoji.state, scope.account.media),
+        ..._reactionSections(
+          l10n,
+          scope.account.emoji.state,
+          scope.account.media,
+        ),
       RcMenuSection(
         items: [
           if (actions.contains(MessageAction.retry))

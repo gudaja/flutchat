@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_ui/src/components/rc_action_sheet.dart';
+import 'package:rc_ui/src/components/rc_tooltip.dart';
 import 'package:rc_ui/src/theme/generated/rc_colors.g.dart';
 import 'package:rc_ui/src/theme/generated/rc_icons.g.dart';
 import 'package:rc_ui/src/theme/rc_metrics.dart';
@@ -47,11 +48,16 @@ final class RcMenuItem<T> {
 /// Grupa pozycji z opcjonalnym nagłówkiem; grupy rozdziela linia.
 @immutable
 final class RcMenuSection<T> {
-  const RcMenuSection({required this.items, this.title});
+  const RcMenuSection({required this.items, this.title, this.compact = false});
 
   /// Nagłówek sekcji (c2, `fontHint`), np. „Utwórz”.
   final String? title;
   final List<RcMenuItem<T>> items;
+
+  /// Pozycje w rzędzie jako same znaki ([RcMenuItem.leading] albo ikona), np. szybkie
+  /// reakcje; [RcMenuItem.label] w podpowiedzi i dla czytnika ekranu. Strzałki w lewo
+  /// i w prawo przechodzą między nimi jak w górę i w dół.
+  final bool compact;
 }
 
 /// Sposób pokazania menu.
@@ -450,22 +456,37 @@ class _RcMenuListState<T> extends State<RcMenuList<T>> {
           ),
         );
       }
-      for (final item in section.items) {
-        final i = index++;
+      final tiles = <Widget>[
+        for (final item in section.items)
+          () {
+            final i = index++;
+            return RcMenuItemTile(
+              item: item,
+              focusNode: _nodes[i],
+              autofocus:
+                  widget.autofocus &&
+                  widget.focusFirstItem &&
+                  i == firstEnabled,
+              role: SemanticsRole.menuItem,
+              compact: section.compact,
+              onPressed: item.enabled
+                  ? () => widget.onSelected(item.value)
+                  : null,
+            );
+          }(),
+      ];
+      if (section.compact) {
         children.add(
-          RcMenuItemTile(
-            item: item,
-            focusNode: _nodes[i],
-            autofocus:
-                widget.autofocus && widget.focusFirstItem && i == firstEnabled,
-            role: SemanticsRole.menuItem,
-            onPressed: item.enabled
-                ? () => widget.onSelected(item.value)
-                : null,
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: m.menuItemPaddingH / 2),
+            child: Wrap(children: tiles),
           ),
         );
+      } else {
+        children.addAll(tiles);
       }
     }
+    final rtl = Directionality.of(context) == TextDirection.rtl;
 
     return Semantics(
       role: SemanticsRole.menu,
@@ -473,17 +494,25 @@ class _RcMenuListState<T> extends State<RcMenuList<T>> {
       explicitChildNodes: true,
       label: widget.semanticLabel,
       child: Shortcuts(
-        shortcuts: const {
-          SingleActivator(LogicalKeyboardKey.arrowDown): _MoveIntent(
-            _MenuMove.next,
-          ),
-          SingleActivator(LogicalKeyboardKey.arrowUp): _MoveIntent(
+        shortcuts: {
+          const SingleActivator(LogicalKeyboardKey.arrowDown):
+              const _MoveIntent(_MenuMove.next),
+          const SingleActivator(LogicalKeyboardKey.arrowUp): const _MoveIntent(
             _MenuMove.previous,
           ),
-          SingleActivator(LogicalKeyboardKey.home): _MoveIntent(
+          const SingleActivator(LogicalKeyboardKey.home): const _MoveIntent(
             _MenuMove.first,
           ),
-          SingleActivator(LogicalKeyboardKey.end): _MoveIntent(_MenuMove.last),
+          const SingleActivator(LogicalKeyboardKey.end): const _MoveIntent(
+            _MenuMove.last,
+          ),
+          // Rząd znaków (sekcja `compact`): w lewo i w prawo jak w górę i w dół.
+          const SingleActivator(LogicalKeyboardKey.arrowRight): _MoveIntent(
+            rtl ? _MenuMove.previous : _MenuMove.next,
+          ),
+          const SingleActivator(LogicalKeyboardKey.arrowLeft): _MoveIntent(
+            rtl ? _MenuMove.next : _MenuMove.previous,
+          ),
         },
         child: Actions(
           actions: {
@@ -531,10 +560,15 @@ class RcMenuItemTile extends StatefulWidget {
     this.focusNode,
     this.autofocus = false,
     this.role,
+    this.compact = false,
     super.key,
   });
 
   final RcMenuItem<Object?> item;
+
+  /// Sam znak w kwadracie wysokości pozycji, etykieta w podpowiedzi i semantyce
+  /// (zob. [RcMenuSection.compact]).
+  final bool compact;
 
   /// Rola dla czytnika ekranu; [RcMenuList] ustawia
   /// [SemanticsRole.menuItem]. Poza menu zostaw `null` (pozycja menu musi
@@ -588,53 +622,81 @@ class _RcMenuItemTileState extends State<RcMenuItemTile> {
         ? c.surfaceHover
         : Colors.transparent;
 
-    final tile = Container(
-      constraints: BoxConstraints(minHeight: m.menuItemHeight),
-      padding: EdgeInsets.symmetric(
-        horizontal: m.menuItemPaddingH,
-        vertical: paddingV,
-      ),
-      color: background,
-      foregroundDecoration: enabled && _focused
-          ? BoxDecoration(
-              border: Border.all(
-                color: c.strokeHighlight,
-                width: m.borderDefault,
-              ),
-            )
-          : null,
-      child: Row(
-        children: [
-          if (item.leading case final leading?) ...[
-            SizedBox.square(
-              dimension: m.iconSize,
-              child: Center(child: leading),
+    final glyph = item.leading != null
+        ? SizedBox.square(
+            dimension: m.iconSize,
+            child: Center(child: item.leading),
+          )
+        : item.icon != null
+        ? Icon(item.icon, size: m.iconSize, color: color)
+        : null;
+    final tile = widget.compact
+        ? Container(
+            constraints: BoxConstraints.tightFor(
+              width: m.menuItemHeight,
+              height: m.menuItemHeight,
             ),
-            SizedBox(width: m.menuItemGap),
-          ] else if (item.icon != null) ...[
-            Icon(item.icon, size: m.iconSize, color: color),
-            SizedBox(width: m.menuItemGap),
-          ],
-          if (item.selected == null)
-            Flexible(child: Text(item.label, style: style))
-          else ...[
-            Expanded(child: Text(item.label, style: style)),
-            SizedBox(width: m.menuItemGap),
-            if (item.selected!)
-              Icon(RcIcons.check, size: m.iconSize, color: c.fontInfo)
-            else
-              SizedBox(width: m.iconSize),
-          ],
-        ],
-      ),
-    );
+            alignment: Alignment.center,
+            color: background,
+            foregroundDecoration: enabled && _focused
+                ? BoxDecoration(
+                    border: Border.all(
+                      color: c.strokeHighlight,
+                      width: m.borderDefault,
+                    ),
+                  )
+                : null,
+            // Znak bez semantyki: czytnik słyszy samą etykietę.
+            child: glyph == null ? null : ExcludeSemantics(child: glyph),
+          )
+        : Container(
+            constraints: BoxConstraints(minHeight: m.menuItemHeight),
+            padding: EdgeInsets.symmetric(
+              horizontal: m.menuItemPaddingH,
+              vertical: paddingV,
+            ),
+            color: background,
+            foregroundDecoration: enabled && _focused
+                ? BoxDecoration(
+                    border: Border.all(
+                      color: c.strokeHighlight,
+                      width: m.borderDefault,
+                    ),
+                  )
+                : null,
+            child: Row(
+              children: [
+                if (item.leading case final leading?) ...[
+                  SizedBox.square(
+                    dimension: m.iconSize,
+                    child: Center(child: leading),
+                  ),
+                  SizedBox(width: m.menuItemGap),
+                ] else if (item.icon != null) ...[
+                  Icon(item.icon, size: m.iconSize, color: color),
+                  SizedBox(width: m.menuItemGap),
+                ],
+                if (item.selected == null)
+                  Flexible(child: Text(item.label, style: style))
+                else ...[
+                  Expanded(child: Text(item.label, style: style)),
+                  SizedBox(width: m.menuItemGap),
+                  if (item.selected!)
+                    Icon(RcIcons.check, size: m.iconSize, color: c.fontInfo)
+                  else
+                    SizedBox(width: m.iconSize),
+                ],
+              ],
+            ),
+          );
 
-    return Semantics(
+    final semantics = Semantics(
       role: widget.role,
       container: true,
       button: true,
       enabled: enabled,
       checked: item.selected,
+      label: widget.compact ? item.label : null,
       child: FocusableActionDetector(
         enabled: enabled,
         focusNode: widget.focusNode,
@@ -660,6 +722,9 @@ class _RcMenuItemTileState extends State<RcMenuItemTile> {
         ),
       ),
     );
+    if (!widget.compact) return semantics;
+    // Znak w semantyce zastępuje etykieta (podpowiedź nie dubluje jej czytnikowi).
+    return RcTooltip(message: item.label, child: semantics);
   }
 }
 
