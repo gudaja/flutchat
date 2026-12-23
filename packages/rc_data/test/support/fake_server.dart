@@ -317,11 +317,16 @@ class FakeServer implements RcRestApi {
     meCalls++;
     await Future<void>.delayed(Duration.zero);
     if (meError case final RcException error) throw error;
-    return meValue;
+    final value = meValue;
+    if (meGate case final Future<void> gate) await gate;
+    return value;
   }
 
   int meCalls = 0;
   RcException? meError;
+
+  /// Wstrzymuje odpowiedź `/me`; odpowiedź ma stan z chwili odczytu, czyli sprzed bramki.
+  Future<void>? meGate;
 
   @override
   Future<void> logout() async {}

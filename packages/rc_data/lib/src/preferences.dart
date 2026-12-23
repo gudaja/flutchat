@@ -58,6 +58,10 @@ extension PreferencesStore on LocalStore {
 ///   przerwy nie przychodzą zdarzeniami.
 /// - Zmiany własne widać od razu; zdarzenia z serwera zmieniają stan bazowy, a zmiany w
 ///   toku leżą na nim, dopóki serwer ich nie potwierdzi albo nie odrzuci.
+/// - Potwierdzenie zmiany nie nadpisuje klucza, który w trakcie zmieniło zdarzenie (nowsza
+///   zmiana, np. z innego urządzenia, albo zdarzenie tej zmiany).
+/// - Pełny stan (`/me`, pamięć w bazie) mógł zostać odczytany przed zdarzeniami, które
+///   przyszły w trakcie odczytu, więc po nim te zdarzenia są nakładane jeszcze raz.
 class SyncedPreferences implements PreferencesRepository {
   SyncedPreferences({
     required this._rest,
@@ -96,13 +100,52 @@ class SyncedPreferences implements PreferencesRepository {
   StreamSubscription<RealtimeEvent>? _events;
   Future<void> _writes = Future.value();
 
+  /// Zmiany stanu serwera od początku każdego trwającego odczytu pełnego stanu.
+  final _reads = <List<_ServerChange>>[];
+
+  /// Licznik zdarzeń i numer ostatniego, które zmieniło dany klucz, wszystkie preferencje
+  /// albo status.
+  int _eventCount = 0;
+  final _touchedKeys = <String, int>{};
+  int _replacedAt = 0;
+  int _statusAt = 0;
+
+  void _applyServer(_ServerChange change) {
+    _server = change.preferences?.call(_server) ?? _server;
+    _serverStatus = change.status?.call(_serverStatus) ?? _serverStatus;
+    for (final log in _reads) {
+      log.add(change);
+    }
+  }
+
+  /// Odczytuje pełny stan przez [read], a po nim nakłada zmiany z czasu odczytu.
+  Future<void> _rebase<T>(
+    Future<T> Function() read,
+    void Function(T value) replace,
+  ) async {
+    final log = <_ServerChange>[];
+    _reads.add(log);
+    final T value;
+    try {
+      value = await read();
+    } finally {
+      _reads.remove(log);
+    }
+    replace(value);
+    for (final change in log) {
+      _server = change.preferences?.call(_server) ?? _server;
+      _serverStatus = change.status?.call(_serverStatus) ?? _serverStatus;
+    }
+  }
+
   Future<void> _restore() async {
     try {
-      final stored = await _store.readPreferences();
-      if (stored != null && !_fresh && !_forgotten) {
-        _server = UserPreferences(stored);
-        _emit();
-      }
+      await _rebase(_store.readPreferences, (stored) {
+        if (stored != null && !_fresh && !_forgotten) {
+          _server = UserPreferences(stored);
+        }
+      });
+      _emit();
     } on Object catch (error, stackTrace) {
       _onError(error, stackTrace);
     }
@@ -169,22 +212,37 @@ class SyncedPreferences implements PreferencesRepository {
 
   void _onEvent(RealtimeEvent event) {
     if (event is! OwnUserChanged || _forgotten) return;
+    final number = ++_eventCount;
     final changes = preferenceChanges(event.diff);
     if (changes != null) {
-      _server = (changes.replace ? UserPreferences.empty : _server).merge(
-        changes.values,
+      if (changes.replace) _replacedAt = number;
+      for (final key in changes.values.keys) {
+        _touchedKeys[key] = number;
+      }
+      _applyServer(
+        _ServerChange(
+          preferences: (current) =>
+              (changes.replace ? UserPreferences.empty : current).merge(
+                changes.values,
+              ),
+        ),
       );
       _persist();
     }
     final diff = event.diff;
     if (diff.containsKey('status') || diff.containsKey('statusText')) {
-      _serverStatus = OwnStatus(
-        presence: diff.containsKey('status')
-            ? presenceFromName(diff['status'])
-            : _serverStatus.presence,
-        text: diff.containsKey('statusText')
-            ? diff['statusText'] as String? ?? ''
-            : _serverStatus.text,
+      _statusAt = number;
+      _applyServer(
+        _ServerChange(
+          status: (current) => OwnStatus(
+            presence: diff.containsKey('status')
+                ? presenceFromName(diff['status'])
+                : current.presence,
+            text: diff.containsKey('statusText')
+                ? diff['statusText'] as String? ?? ''
+                : current.text,
+          ),
+        ),
       );
     }
     _emit();
@@ -200,11 +258,14 @@ class SyncedPreferences implements PreferencesRepository {
 
   @override
   Future<void> refresh() => guard(() async {
-    final me = await _rest.me();
-    if (_forgotten) return;
-    _fresh = true;
-    _server = UserPreferences(me.preferences);
-    _serverStatus = OwnStatus(presence: me.status, text: me.statusText ?? '');
+    var replaced = false;
+    await _rebase(_rest.me, (me) {
+      if (_forgotten) return;
+      replaced = _fresh = true;
+      _server = UserPreferences(me.preferences);
+      _serverStatus = OwnStatus(presence: me.status, text: me.statusText ?? '');
+    });
+    if (!replaced) return;
     _persist();
     _emit();
   });
@@ -221,12 +282,22 @@ class SyncedPreferences implements PreferencesRepository {
       guard(() async {
         if (changes.isEmpty) return;
         final pending = _PendingPreferences(Map.of(changes));
+        final start = _eventCount;
         _pending.add(pending);
         _emit();
         try {
           await _rest.setPreferences(pending.changes);
-          if (!_forgotten) {
-            _server = _server.merge(pending.changes);
+          // Klucz zmieniony w trakcie zdarzeniem ma już wartość nowszą albo tę samą.
+          final confirmed = _replacedAt > start
+              ? const <String, Object?>{}
+              : {
+                  for (final MapEntry(:key, :value) in pending.changes.entries)
+                    if ((_touchedKeys[key] ?? 0) <= start) key: value,
+                };
+          if (!_forgotten && confirmed.isNotEmpty) {
+            _applyServer(
+              _ServerChange(preferences: (current) => current.merge(confirmed)),
+            );
             _persist();
           }
         } finally {
@@ -240,11 +311,15 @@ class SyncedPreferences implements PreferencesRepository {
       guard(() async {
         final version = ++_statusVersion;
         final next = status.copyWith(presence: presence, text: text);
+        final start = _eventCount;
         _pendingStatus = next;
         _emit();
         try {
           await _rest.setStatus(presence, text: text);
-          if (!_forgotten) _serverStatus = next;
+          // Zdarzenie statusu z czasu zmiany ma wartość nowszą albo tę samą.
+          if (!_forgotten && _statusAt <= start) {
+            _applyServer(_ServerChange(status: (_) => next));
+          }
         } finally {
           // Tylko najnowsza zmiana zdejmuje swój stan w toku.
           if (version == _statusVersion) _pendingStatus = null;
@@ -268,6 +343,14 @@ class SyncedPreferences implements PreferencesRepository {
     await _preferencesChanges.close();
     await _statusChanges.close();
   }
+}
+
+/// Zmiana stanu serwera: preferencji, statusu albo obu.
+final class _ServerChange {
+  _ServerChange({this.preferences, this.status});
+
+  final UserPreferences Function(UserPreferences)? preferences;
+  final OwnStatus Function(OwnStatus)? status;
 }
 
 final class _PendingPreferences {
