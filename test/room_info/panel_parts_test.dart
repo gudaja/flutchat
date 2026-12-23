@@ -49,4 +49,24 @@ void main() {
     );
     handle.dispose();
   });
+
+  testWidgets('pole wyboru: nazwa i wartość czytane raz', (tester) async {
+    final handle = tester.ensureSemantics();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildThemeData(RcThemes.light()),
+        home: Scaffold(
+          body: SelectField<String>(
+            label: 'Dźwięk',
+            value: 'd',
+            options: const [('d', 'Domyślnie'), ('n', 'Brak')],
+            onChanged: (_) {},
+          ),
+        ),
+      ),
+    );
+    final button = find.byWidgetPredicate((w) => w is RcTapTarget);
+    expect(tester.getSemantics(button).label, 'Dźwięk: Domyślnie');
+    handle.dispose();
+  });
 }

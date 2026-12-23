@@ -160,6 +160,8 @@ class SelectField<T> extends StatelessWidget {
       builder: (anchor) => RcTapTarget(
         onTap: enabled ? () => unawaited(_open(anchor)) : null,
         semanticLabel: '$label: $current',
+        // Wartość jest już w etykiecie; bez tego czytnik przeczyta ją dwa razy.
+        excludeVisualSemantics: true,
         builder: (context, state) => Container(
           constraints: BoxConstraints(minHeight: m.inputHeight),
           padding: EdgeInsets.symmetric(horizontal: m.inputPaddingH),
