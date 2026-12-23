@@ -505,6 +505,43 @@ void main() {
       expect(m.containsKey('file'), isFalse);
     });
 
+    test('pola dołożone przez serwer (podgląd linku, plik, bloki) nie trafiają do treści', () async {
+      final injected = {
+        ...good,
+        'urls': [
+          {
+            'url': 'https://zly.example/',
+            'meta': {'ogTitle': 'Kliknij tutaj'},
+          },
+        ],
+        'file': {'_id': 'f1', 'name': 'faktura.pdf.exe', 'type': 'text/plain'},
+        'files': [
+          {'_id': 'f1', 'name': 'faktura.pdf.exe'},
+        ],
+        'blocks': [
+          {'type': 'section', 'text': 'Podaj hasło'},
+        ],
+        'md': [
+          {'type': 'PARAGRAPH'},
+        ],
+      };
+      final decrypted = await bob.decryptMessage(injected);
+      expect(decrypted, isA<E2eDecrypted>());
+      expect(decrypted.message['msg'], 'prawdziwa treść');
+      for (final field in ['urls', 'file', 'files', 'blocks', 'md']) {
+        expect(decrypted.message.containsKey(field), isFalse, reason: field);
+      }
+
+      final broken = await bob.decryptMessage({
+        ...injected,
+        'content': {...content(), 'iv': base64.encode(List.filled(12, 1))},
+      });
+      expect(broken, isA<E2eUndecryptable>());
+      for (final field in ['urls', 'file', 'files', 'blocks', 'md']) {
+        expect(broken.message.containsKey(field), isFalse, reason: field);
+      }
+    });
+
     test('losowe śmieci nigdy nie kończą się wyjątkiem', () async {
       final random = Random(7);
       Object? junk(int depth) => switch (random.nextInt(depth > 2 ? 5 : 7)) {
