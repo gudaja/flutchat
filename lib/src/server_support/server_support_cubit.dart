@@ -54,7 +54,7 @@ class ServerSupportChecker {
       signed.data,
       serverVersion: version,
       now: _clock(),
-    );
+    ).withServerVersion(version);
   }
 }
 

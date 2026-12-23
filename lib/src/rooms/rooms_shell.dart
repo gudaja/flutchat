@@ -5,6 +5,7 @@ import 'package:flutchat/src/rooms/room_list_cubit.dart';
 import 'package:flutchat/src/rooms/room_list_pane.dart';
 import 'package:flutchat/src/rooms/room_list_peers.dart';
 import 'package:flutchat/src/rooms/room_list_top_bar.dart';
+import 'package:flutchat/src/server_support/server_support_banner.dart';
 import 'package:flutchat/src/session/account.dart';
 import 'package:flutchat/src/session/session_cubit.dart';
 import 'package:flutter/foundation.dart';
@@ -215,6 +216,7 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
                     onNewChat: widget.onNewChat,
                   ),
                   const SessionNotices(),
+                  ServerSupportBanner(account: widget.account),
                   Expanded(
                     // Pasek stanu zajmuje już górny pasek.
                     child: MediaQuery.removePadding(

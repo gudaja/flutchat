@@ -20,6 +20,10 @@ final class ExternalLoginFactory {
   WebAuthenticator get _authenticator =>
       authenticator ?? const FlutterWebAuthenticator();
 
+  /// Klient publicznych zapytań serwera (lista usług, `/api/info`); także do sprawdzenia
+  /// wersji serwera.
+  RcExternalAuthApi publicApi() => api ?? DioExternalAuthApi();
+
   /// Czy logowanie zewnętrzne działa na tej platformie (na web nie).
   bool get isSupported => _authenticator.isSupported;
 
@@ -28,7 +32,7 @@ final class ExternalLoginFactory {
     required Future<bool> Function(Session session) onSession,
     ServerSettings settings = const ServerSettings({}),
   }) => ExternalLoginCubit(
-    api: api ?? DioExternalAuthApi(),
+    api: publicApi(),
     authenticator: _authenticator,
     baseUrl: baseUrl,
     onSession: onSession,

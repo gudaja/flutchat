@@ -209,9 +209,27 @@ final class VersionSupport {
     this.remainingDays,
     this.message,
     this.i18n = const {},
+    this.serverVersion = '',
   });
 
   static const unknown = VersionSupport(status: VersionSupportStatus.unknown);
+
+  /// Pełna wersja serwera z `/api/info` (np. `7.4.1`), do `{{instance_version}}` w [text];
+  /// pusta, gdy nieznana.
+  final String serverVersion;
+
+  /// Ta sama ocena z wersją serwera.
+  VersionSupport withServerVersion(String version) =>
+      status == VersionSupportStatus.unknown
+      ? this
+      : VersionSupport(
+          status: status,
+          expiration: expiration,
+          remainingDays: remainingDays,
+          message: message,
+          i18n: i18n,
+          serverVersion: version,
+        );
 
   final VersionSupportStatus status;
 
@@ -248,10 +266,12 @@ final class VersionSupport {
       other.status == status &&
       other.expiration == expiration &&
       other.remainingDays == remainingDays &&
-      other.message == message;
+      other.message == message &&
+      other.serverVersion == serverVersion;
 
   @override
-  int get hashCode => Object.hash(status, expiration, remainingDays, message);
+  int get hashCode =>
+      Object.hash(status, expiration, remainingDays, message, serverVersion);
 
   @override
   String toString() =>
