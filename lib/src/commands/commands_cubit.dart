@@ -430,7 +430,14 @@ class CommandsCubit extends Cubit<CommandsState> {
         if (app) emit(state.copyWith(running: false));
         return CommandClientAction(clientCommandAction('open', input.params)!);
       }
-      _notice(CommandTextKeys.commandFailed, command.command);
+      // Przy błędzie sieci serwer mógł komendę wykonać (odpowiedź nie dotarła), a komendy nie
+      // są idempotentne: użytkownik musi wiedzieć, że wynik jest niepewny.
+      _notice(
+        error is RcNetworkException
+            ? CommandTextKeys.commandUncertain
+            : CommandTextKeys.commandFailed,
+        command.command,
+      );
     } finally {
       if (app && !_closing) emit(state.copyWith(running: false));
     }

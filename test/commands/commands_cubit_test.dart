@@ -257,6 +257,29 @@ void main() {
       expect(c.state.ephemeral.single.text, contains('topic'));
     });
 
+    test(
+      'błąd sieci: komunikat, że wynik jest niepewny, a nie że się nie udało',
+      () async {
+        // Serwer mógł wykonać komendę przed zerwaniem połączenia; ponowienie wykonałoby ją
+        // drugi raz (komendy nie są idempotentne).
+        api.runError = const RcNetworkException('zerwane połączenie');
+        final c = cubit();
+        expect(await c.submit('/topic x'), const CommandHandled());
+        expect(
+          c.state.ephemeral.single.text,
+          const CommandTexts(
+            'en',
+          ).translate(CommandTextKeys.commandUncertain, {'command': 'topic'}),
+        );
+        expect(
+          const CommandTexts(
+            'pl',
+          ).translate(CommandTextKeys.commandUncertain, {'command': 'topic'}),
+          allOf(contains('/topic'), contains('Nie wiadomo')),
+        );
+      },
+    );
+
     test('/join do pokoju, w którym jestem, otwiera go', () async {
       api.runError = const RcApiException(
         'już w pokoju',

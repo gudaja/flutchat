@@ -34,6 +34,10 @@ abstract final class CommandTextKeys {
   static const noPermission =
       'You_do_not_have_permission_to_execute_this_command';
   static const commandFailed = 'Something_went_wrong_while_executing_command';
+
+  /// Klucz klienta (nie ma go w Rocket.Chat): połączenie zerwało się w trakcie komendy, więc
+  /// nie wiadomo, czy serwer ją wykonał.
+  static const commandUncertain = 'flutchat_Command_result_unknown';
   static const uiKitTimeout = 'UIKit_Interaction_Timeout';
   static const somethingWentWrong = 'Something_went_wrong';
   static const commandsTitle = 'Commands';
@@ -78,6 +82,9 @@ const _en = <String, String>{
       'You do not have enough permissions to execute command: `/{{command}}`',
   CommandTextKeys.commandFailed:
       'Something went wrong while executing command: `/{{command}}`',
+  CommandTextKeys.commandUncertain:
+      "Couldn't confirm whether `/{{command}}` ran: the connection was "
+      'interrupted. Check the result before trying again.',
   CommandTextKeys.uiKitTimeout:
       'App has failed to respond. Please try again or contact your admin',
   CommandTextKeys.somethingWentWrong: 'Something went wrong',
@@ -132,6 +139,9 @@ const _pl = <String, String>{
   // Brak w pl.i18n.json 9.1.2.
   CommandTextKeys.commandFailed:
       'Coś poszło nie tak podczas wykonywania komendy `/{{command}}`',
+  CommandTextKeys.commandUncertain:
+      'Nie wiadomo, czy komenda `/{{command}}` została wykonana: połączenie '
+      'zostało przerwane. Sprawdź wynik, zanim spróbujesz ponownie.',
   CommandTextKeys.uiKitTimeout:
       'Aplikacja nie odpowiada. Proszę spróbować ponownie lub skontaktować '
       'się z administratorem.',
