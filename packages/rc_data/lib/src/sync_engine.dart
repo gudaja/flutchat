@@ -77,6 +77,9 @@ class SyncEngine {
 
   bool get isConnected => _running && _status == RealtimeStatus.connected;
 
+  /// Wywoływane przy każdym wejściu w [RealtimeStatus.connected] (np. wysyłka kolejki).
+  void Function()? onConnected;
+
   /// Pokoje otwarte przez [openRoom] z liczbą wywołań.
   Map<String, int> get openRooms => Map.unmodifiable(_openCounts);
 
@@ -166,6 +169,7 @@ class SyncEngine {
         _resetLive();
         final epoch = _epoch;
         unawaited(track(() => _syncAll(epoch)));
+        onConnected?.call();
       }
     } else if (previous == RealtimeStatus.connected) {
       _resetLive();
@@ -236,6 +240,9 @@ class SyncEngine {
               await store.upsertMessages([current]);
             }
         }
+        if (message.systemType == 'message_pinned') {
+          _resyncOpenRoom(message.rid);
+        }
       case MessageDeleted(:final rid, :final id):
         await store.tombstone(rid, [id]);
       case MessagesDeleted(:final rid, :final ids) when ids.isNotEmpty:
@@ -277,6 +284,24 @@ class SyncEngine {
       default:
         break;
     }
+  }
+
+  /// Przypięcie z innej sesji: serwer zmienia przypiętą wiadomość bez zdarzenia, a wiadomość
+  /// systemowa jej nie wskazuje, więc otwarty pokój pobiera zmiany od znacznika.
+  void _resyncOpenRoom(String rid) {
+    if (!_openCounts.containsKey(rid) || !isConnected) {
+      return;
+    }
+    final epoch = _epoch;
+    unawaited(
+      track(() async {
+        try {
+          await _syncRoom(rid, epoch, force: true);
+        } on Object catch (error, stackTrace) {
+          _failed(epoch, error, stackTrace);
+        }
+      }),
+    );
   }
 
   // --- Uzupełnianie przez REST ---

@@ -38,7 +38,95 @@ class _Recorder extends QueryInterceptor {
   }
 }
 
+/// Liczy wszystkie polecenia wysłane do bazy.
+class _Counter extends QueryInterceptor {
+  int count = 0;
+
+  @override
+  Future<List<Map<String, Object?>>> runSelect(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) {
+    count++;
+    return executor.runSelect(statement, args);
+  }
+
+  @override
+  Future<int> runInsert(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) {
+    count++;
+    return executor.runInsert(statement, args);
+  }
+
+  @override
+  Future<int> runUpdate(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) {
+    count++;
+    return executor.runUpdate(statement, args);
+  }
+
+  @override
+  Future<int> runDelete(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) {
+    count++;
+    return executor.runDelete(statement, args);
+  }
+
+  @override
+  Future<void> runBatched(
+    QueryExecutor executor,
+    BatchedStatements statements,
+  ) {
+    count++;
+    return executor.runBatched(statements);
+  }
+
+  @override
+  Future<void> runCustom(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) {
+    count++;
+    return executor.runCustom(statement, args);
+  }
+}
+
 void main() {
+  // W przeglądarce każde polecenie to wymiana komunikatów z procesem bazy (milisekundy),
+  // więc pierwsza strona pokoju nie może kosztować kilku poleceń na wiadomość.
+  test('pierwsza strona pokoju to stała liczba poleceń bazy', () async {
+    final counter = _Counter();
+    final h = Harness(
+      // Strona historii jak w aplikacji (50).
+      config: const SyncConfig(),
+      executor: NativeDatabase.memory().interceptWith(counter),
+    );
+    addTearDown(h.dispose);
+    h.server.addRoom('r1');
+    for (var i = 0; i < 120; i++) {
+      h.server.post('r1', 'w$i');
+    }
+    await h.connect();
+    await h.idle();
+    counter.count = 0;
+    await h.messages.openRoom('r1');
+    await h.idle();
+    expect(await h.timeline('r1'), hasLength(50));
+    expect(counter.count, lessThan(40));
+    expect(h.errors, isEmpty);
+  });
+
   late Harness h;
   late _Recorder recorder;
 

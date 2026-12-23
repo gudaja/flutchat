@@ -107,7 +107,7 @@ class _MessageDemoState extends State<MessageDemo> {
       spoiler: 'Spoiler, naciśnij, żeby odsłonić',
     ),
     myUsername: 'alice',
-    onLinkTap: (url) => _log('link: $url'),
+    onLinkTap: (url, _) => _log('link: $url'),
     onUserMentionTap: (m) => _log('wzmianka: @${m.username}'),
     onChannelMentionTap: (m) => _log('kanał: #${m.name}'),
     onCodeCopied: (_) => _log('skopiowano kod'),

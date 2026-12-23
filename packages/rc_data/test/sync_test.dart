@@ -385,7 +385,7 @@ void main() {
   });
 
   test(
-    'zbyt duża luka: nieudana, która jednak doszła, staje się wysłana',
+    'zbyt duża luka: czekająca, która jednak doszła, staje się wysłana',
     () async {
       h = Harness(
         config: const SyncConfig(
@@ -415,7 +415,7 @@ void main() {
         ..fail('message', const RcNetworkException('zerwane'));
       final id = await h.messages.send('r1', 'doszła');
       await h.idle();
-      expect((await h.local(id))!.delivery, DeliveryStatus.failed);
+      expect((await h.local(id))!.delivery, DeliveryStatus.waiting);
       for (var i = 0; i < 15; i++) {
         h.server.post('r1', 'po $i');
       }
@@ -426,10 +426,14 @@ void main() {
       expect(h.server.count('updatedMessages'), 20);
       expect(h.server.count('history'), 1);
 
-      // Jest na serwerze, więc nie jest nieudana; starsza niż pobrana strona, więc poza osią.
+      // Jest na serwerze, więc nie czeka (bez dubla); starsza niż pobrana strona, więc poza osią.
+      expect(
+        h.server.messages.values.where((m) => m.text == 'doszła'),
+        hasLength(1),
+      );
+      // Wysłana mogła już zniknąć z bazy razem z resztą pokoju pobieranego od nowa.
       final local = await h.local(id);
-      expect(local!.delivery, DeliveryStatus.sent);
-      expect(local, h.server.messages[id]);
+      if (local != null) expect(local, h.server.messages[id]);
       expect(await h.timelineTexts('r1'), isNot(contains('doszła')));
     },
   );
@@ -536,13 +540,13 @@ void main() {
       h.realtime.connect();
       await pumpEventQueue(times: 50);
       expect(h.server.count('subscriptions'), 1);
-      expect(await h.rooms.watchRooms().first, isEmpty);
+      expect(await h.rooms.watchRoom('r1').first, isNull);
 
       // Bez czekania na ponowienie zdarzenia są już nakładane na żywo.
       final sub = h.server.subs['sub-r1']!;
       h.realtime.emit(SubscriptionChanged(sub));
       await pumpEventQueue();
-      expect(await h.rooms.watchRooms().first, hasLength(1));
+      expect(await h.rooms.watchRoom('r1').first, isNotNull);
 
       await h.idle();
       expect(h.server.count('subscriptions'), 2);
@@ -1044,6 +1048,39 @@ void main() {
       expect(await h.timelineTexts('r1'), ['b']);
       expect(h.server.count('history'), 2);
     });
+  });
+
+  group('przypięcie z innej sesji', () {
+    test(
+      'wiadomość systemowa message_pinned uzupełnia otwarty pokój',
+      () async {
+        h = Harness();
+        h.server.addRoom('r1');
+        final a = h.server.post('r1', 'a');
+        await h.connect();
+        await h.messages.openRoom('r1');
+        // Jak serwer 9.1.2: przypięta wiadomość zmienia się bez zdarzenia, przychodzi tylko
+        // wiadomość systemowa, która nie wskazuje przypiętej.
+        h.server.messages[a.id] = a.copyWith(
+          pinned: true,
+          updatedAt: h.server.tickAfter(a.updatedAt),
+        );
+        final now = h.server.tick();
+        final pinnedNotice = Message(
+          id: 'sys-pin',
+          rid: 'r1',
+          ts: now,
+          updatedAt: now,
+          author: other,
+          systemType: 'message_pinned',
+        );
+        h.server.messages[pinnedNotice.id] = pinnedNotice;
+        h.realtime.emit(MessageChanged(pinnedNotice));
+        await h.idle();
+        final timeline = await h.messages.watchTimeline('r1').first;
+        expect(timeline.singleWhere((m) => m.id == a.id).pinned, isTrue);
+      },
+    );
   });
 
   group('historia', () {

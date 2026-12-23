@@ -16,8 +16,9 @@ import 'package:rc_data/src/threads.dart';
 /// Zalogowane konto z lokalną bazą i synchronizacją.
 ///
 /// Jedna baza na konto: aplikacja otwiera [QueryExecutor] (także na web) i przekazuje go tutaj.
-/// Po utworzeniu wiadomości, które zostały w stanie [DeliveryStatus.pending] z poprzedniego
-/// uruchomienia, przechodzą w [DeliveryStatus.failed].
+/// Po utworzeniu wiadomości niewysłane z poprzedniego uruchomienia wracają do kolejki
+/// ([DeliveryStatus.waiting]) i idą po połączeniu; starsze niż [SyncConfig.sendQueueMaxAge]
+/// stają się nieudane.
 ///
 /// Ostatnie ustawienia publiczne i role uprawnień są zapamiętywane w bazie konta. Po utworzeniu
 /// konto wczytuje je w tle ([cacheRestored]); dopóki nie przyjdą świeże z serwera, obowiązują
@@ -66,7 +67,12 @@ class SyncedAccount
   }) : _onError = onError {
     cacheRestored = _restoreCache();
     _ready = Future.wait([
-      _store.failPending().catchError(onError),
+      _store
+          .requeueUnsent(
+            DateTime.now().millisecondsSinceEpoch -
+                config.sendQueueMaxAge.inMilliseconds,
+          )
+          .catchError(onError),
       cacheRestored,
     ]);
     _engine = SyncEngine(
@@ -85,7 +91,7 @@ class SyncedAccount
     );
     _overlay = SubscriptionOverlay(_store, _engine, rest);
     rooms = SyncedRoomRepository(_store, _engine, rest, _overlay);
-    messages = SyncedMessageRepository(
+    messages = _messages = SyncedMessageRepository(
       store: _store,
       engine: _engine,
       rest: rest,
@@ -93,6 +99,7 @@ class SyncedAccount
       ready: _ready,
       onError: onError,
       newId: newId,
+      config: config,
     );
     threads = SyncedThreadRepository(
       store: _store,
@@ -130,6 +137,7 @@ class SyncedAccount
   late final CustomEmojiSync _emoji;
   late final SubscriptionOverlay _overlay;
   late final SyncedPreferences _preferences;
+  late final SyncedMessageRepository _messages;
   late final Future<void> _ready;
   ServerSettings _settings;
   Map<String, Set<String>>? _permissions;
@@ -171,14 +179,14 @@ class SyncedAccount
   ServerSettings get settings => _settings;
 
   /// Czy nic nie trwa: synchronizacja, nakładanie zdarzeń, wysyłki ani zaplanowane ponowienia.
-  bool get isIdle => _engine.isIdle;
+  bool get isIdle => _engine.isIdle && !_messages.retryScheduled;
 
   /// Czeka, aż [isIdle]. Do testów i diagnostyki.
   Future<void> whenIdle() async {
     await _ready;
     var calm = 0;
     while (calm < 3) {
-      final idle = _engine.isIdle;
+      final idle = isIdle;
       calm = idle ? calm + 1 : 0;
       // Bez czekania na zegar: przebieg w testach zależy tylko od kolejności zdarzeń.
       await Future<void>.delayed(Duration.zero);
@@ -258,6 +266,7 @@ class SyncedAccount
 
   @override
   Future<void> stop() => guard(() async {
+    _messages.cancelRetry();
     await _emoji.stop();
     await _preferences.stop();
     await _engine.stop();
@@ -266,6 +275,7 @@ class SyncedAccount
   /// Usuwa też zapamiętane ustawienia i uprawnienia.
   @override
   Future<void> wipe() => guard(() async {
+    _messages.cancelRetry();
     await _emoji.stop();
     await _preferences.stop();
     await _engine.stop();
@@ -304,6 +314,7 @@ class SyncedAccount
 
   /// Zamyka bazę. Po [wipe] aplikacja może potem usunąć jej plik.
   Future<void> close() async {
+    _messages.cancelRetry();
     await _emoji.close();
     await _preferences.close();
     await _engine.stop();

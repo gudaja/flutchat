@@ -53,6 +53,9 @@ class _RoomTimelineState extends State<RoomTimeline> {
   // po zmianie swojej wiadomości.
   final _entries = <String, (TimelineItem, Widget)>{};
 
+  /// Lista zmieniła się w trakcie doczytywania starszych.
+  bool _grewWhileLoading = false;
+
   bool _atBottom = true;
   bool _onTop = true;
   bool _appActive = true;
@@ -60,6 +63,7 @@ class _RoomTimelineState extends State<RoomTimeline> {
 
   final _toAnnounce = <Message>[];
   Timer? _announceTimer;
+  Timer? _midnight;
 
   @override
   void initState() {
@@ -89,10 +93,36 @@ class _RoomTimelineState extends State<RoomTimeline> {
       _onTop = onTop;
       _reportVisibility();
     }
+    if (_midnight == null) _scheduleMidnight();
+  }
+
+  /// O północy „Dzisiaj” w separatorach dnia staje się „Wczoraj”: kafelki separatorów
+  /// budują się wtedy od nowa.
+  void _scheduleMidnight() {
+    final scope = context.getInheritedWidgetOfExactType<RoomScope>()!.data;
+    final wall = scope.toLocal(scope.clock.now());
+    // Czas ścienny jako UTC: odstęp do północy w strefie liczenia dni.
+    final now = DateTime.utc(
+      wall.year,
+      wall.month,
+      wall.day,
+      wall.hour,
+      wall.minute,
+      wall.second,
+      wall.millisecond,
+      wall.microsecond,
+    );
+    final midnight = DateTime.utc(wall.year, wall.month, wall.day + 1);
+    _midnight = scope.clock.timer(midnight.difference(now), () {
+      if (!mounted) return;
+      setState(() => _entries.removeWhere((_, e) => e.$1 is DaySeparator));
+      _scheduleMidnight();
+    });
   }
 
   @override
   void dispose() {
+    _midnight?.cancel();
     _announceTimer?.cancel();
     _lifecycle.dispose();
     _scroll.dispose();
@@ -128,7 +158,10 @@ class _RoomTimelineState extends State<RoomTimeline> {
     // Bez znanego punktu odniesienia (pierwsze dane, usunięta najnowsza) nic nie jest nowe.
     if (!known) fresh.clear();
     final ownSent = fresh.any(
-      (m) => m.author.id == _myId && m.delivery == DeliveryStatus.pending,
+      (m) =>
+          m.author.id == _myId &&
+          (m.delivery == DeliveryStatus.pending ||
+              m.delivery == DeliveryStatus.waiting),
     );
     final follow = _atBottom || ownSent || _anchor == null;
     final oldAnchor = _anchor;
@@ -301,8 +334,21 @@ class _RoomTimelineState extends State<RoomTimeline> {
       ),
     );
     return BlocListener<RoomCubit, RoomState>(
-      listenWhen: (previous, current) => previous.items != current.items,
-      listener: (_, state) => _onItems(state.items),
+      listenWhen: (previous, current) =>
+          previous.items != current.items ||
+          previous.history != current.history,
+      listener: (_, state) {
+        if (state.items != _items) {
+          if (state.history == HistoryStatus.loading) _grewWhileLoading = true;
+          _onItems(state.items);
+        }
+        // Strona mogła dodać mało widocznych wiadomości: góra osi nadal widoczna, a
+        // sprawdzenie po zmianie listy trafiło jeszcze na trwające doczytywanie.
+        if (state.history == HistoryStatus.idle && _grewWhileLoading) {
+          _grewWhileLoading = false;
+          WidgetsBinding.instance.addPostFrameCallback((_) => _checkPosition());
+        }
+      },
       child: TileStates(
         busy: busy,
         editingId: editingId,

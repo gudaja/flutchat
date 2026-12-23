@@ -218,6 +218,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get roomsNewChat => 'Nowa rozmowa';
 
   @override
+  String get roomsHome => 'Strona główna';
+
+  @override
   String roomsAccount(String name) {
     return 'Konto: $name';
   }
@@ -275,9 +278,6 @@ class AppLocalizationsPl extends AppLocalizations {
       'Nie znaleziono pokoju albo nie należysz do niego.';
 
   @override
-  String get roomBack => 'Wróć do listy pokoi';
-
-  @override
   String get roomFavoriteAdd => 'Dodaj do ulubionych';
 
   @override
@@ -299,7 +299,7 @@ class AppLocalizationsPl extends AppLocalizations {
   String get roomConnecting => 'Łączenie…';
 
   @override
-  String get roomOffline => 'Brak połączenia. Próbujemy połączyć ponownie…';
+  String get roomOffline => 'Brak połączenia. Wiadomości wyślemy, gdy wróci.';
 
   @override
   String get roomJumpToRecent => 'Przejdź do najnowszych';
@@ -316,6 +316,67 @@ class AppLocalizationsPl extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get roomPanelInfo => 'Informacje o pokoju';
+
+  @override
+  String get roomPanelUser => 'Informacje o użytkowniku';
+
+  @override
+  String get roomPanelThreads => 'Wątki';
+
+  @override
+  String roomPanelThreadsUnread(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count nieprzeczytanego wątku',
+      many: '$count nieprzeczytanych wątków',
+      few: '$count nieprzeczytane wątki',
+      one: '$count nieprzeczytany wątek',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get roomPanelThread => 'Wątek';
+
+  @override
+  String get roomPanelDiscussions => 'Dyskusje';
+
+  @override
+  String get roomPanelSearch => 'Szukaj wiadomości';
+
+  @override
+  String get roomPanelMentions => 'Wzmianki';
+
+  @override
+  String get roomPanelMembers => 'Członkowie';
+
+  @override
+  String get roomPanelAddMembers => 'Dodaj członków';
+
+  @override
+  String get roomPanelFiles => 'Pliki';
+
+  @override
+  String get roomPanelPinned => 'Przypięte wiadomości';
+
+  @override
+  String get roomPanelStarred => 'Wiadomości z gwiazdką';
+
+  @override
+  String get roomPanelNotifications => 'Ustawienia powiadomień';
+
+  @override
+  String get roomPanelEdit => 'Edytuj pokój';
+
+  @override
+  String get roomPanelMore => 'Opcje';
+
+  @override
+  String get roomPanelBack => 'Wstecz';
 
   @override
   String get settingsTitle => 'Ustawienia';
@@ -708,6 +769,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get messageTileNotSent => 'Nie wysłano';
 
   @override
+  String get messageTileWaiting => 'Czeka na sieć';
+
+  @override
   String get messageTileRetry => 'Ponów';
 
   @override
@@ -727,6 +791,9 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get messageMenuQuickReactions => 'Szybkie reakcje';
+
+  @override
+  String get messageMenuOtherReaction => 'Inna reakcja…';
 
   @override
   String get messageMenuEdit => 'Edytuj';
@@ -919,6 +986,17 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
+  String get contentLinkCheckTitle => 'Otworzyć link?';
+
+  @override
+  String contentLinkCheckBody(String host) {
+    return 'Tekst linku wygląda jak inny adres. Link prowadzi do: $host';
+  }
+
+  @override
+  String get contentLinkCheckOpen => 'Otwórz';
+
+  @override
   String typingOne(String name) {
     return '$name pisze…';
   }
@@ -1050,6 +1128,9 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get a11yNotSent => 'Nie wysłano';
+
+  @override
+  String get a11yWaiting => 'Czeka na sieć';
 
   @override
   String get a11yImage => 'Obraz';

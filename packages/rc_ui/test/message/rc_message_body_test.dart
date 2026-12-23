@@ -236,6 +236,30 @@ void main() {
   });
 
   group('linki', () {
+    testWidgets('onLinkTap dostaje też widoczny tekst linku', (tester) async {
+      final opened = <(String, String)>[];
+      await _pump(
+        tester,
+        para(const [
+          MdLink('https://zly.example', [
+            MdBold([MdText('https://bank.example')]),
+          ]),
+          MdText(' '),
+          MdLink('https://dart.dev', []),
+        ]),
+        options: RcMessageBodyOptions(
+          labels: testLabels,
+          onLinkTap: (url, label) => opened.add((url, label)),
+        ),
+      );
+      await tester.tapOnText(find.textRange.ofSubstring('bank.example'));
+      await tester.tapOnText(find.textRange.ofSubstring('https://dart.dev'));
+      expect(opened, [
+        ('https://zly.example', 'https://bank.example'),
+        ('https://dart.dev', 'https://dart.dev'),
+      ]);
+    });
+
     testWidgets('dotknięcie wywołuje onLinkTap z adresem, rc_ui nic nie '
         'otwiera', (tester) async {
       final opened = <String>[];

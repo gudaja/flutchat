@@ -38,9 +38,10 @@ final class ContentEnv {
 
   static const _schemes = {'http', 'https', 'mailto', 'tel'};
 
-  /// Przekazuje [link] do [MessagePartsActions.onLink], jeśli wolno go otworzyć.
-  void openLink(String link) {
-    if (safeLink(link) case final url?) actions.onLink(url);
+  /// Przekazuje [link] z widocznym tekstem [label] do [MessagePartsActions.onLink], jeśli
+  /// wolno go otworzyć.
+  void openLink(String link, {String? label}) {
+    if (safeLink(link) case final url?) actions.onLink(url, label);
   }
 
   @override
@@ -52,6 +53,34 @@ final class ContentEnv {
 
   @override
   int get hashCode => Object.hash(account, useRealName, actions);
+}
+
+// Także litery spoza ASCII: tekst z łudząco podobnym znakiem ma być ostrzeżeniem.
+final _addressLike = RegExp(
+  r'^([a-z][a-z0-9+.\-]*://|www\.)|^[\p{L}\p{N}\-]+(\.[\p{L}\p{N}\-]+)*\.\p{L}{2,}(/|$)',
+  caseSensitive: false,
+  unicode: true,
+);
+
+/// Prawdziwy host linku http(s) [url], gdy jego widoczny tekst [label] wygląda jak adres
+/// innego hosta (np. tekst `https://bank.example` przy celu `https://zly.example`);
+/// inaczej null.
+String? misleadingLinkHost(String url, String? label) {
+  final target = Uri.tryParse(url);
+  final text = label?.trim() ?? '';
+  if (target == null ||
+      !{'http', 'https'}.contains(target.scheme.toLowerCase()) ||
+      target.host.isEmpty ||
+      text.contains(RegExp(r'\s')) ||
+      !_addressLike.hasMatch(text)) {
+    return null;
+  }
+  final shown = Uri.tryParse(text.contains('://') ? text : 'http://$text');
+  String bare(String host) =>
+      host.toLowerCase().replaceFirst(RegExp('^www\\.'), '');
+  final real = target.host.toLowerCase();
+  if (shown == null || bare(shown.host) == bare(real)) return null;
+  return real;
 }
 
 /// Emoji z katalogu konta: Unicode jako znak, własne serwera jako obraz.

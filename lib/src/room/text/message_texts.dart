@@ -143,6 +143,7 @@ String messageSemanticsLabel(
       DeliveryStatus.sent => '',
       DeliveryStatus.pending => l10n.a11ySending,
       DeliveryStatus.failed => l10n.a11yNotSent,
+      DeliveryStatus.waiting => l10n.a11yWaiting,
     },
   ];
   return _sentences(parts);

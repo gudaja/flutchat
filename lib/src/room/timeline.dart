@@ -203,7 +203,9 @@ List<TimelineItem> buildTimeline(
     final unread = message.id == unreadId;
     if (newDay) items.add(DaySeparator(day));
     if (unread) items.add(const UnreadSeparator());
-    if (message.isSystem) {
+    // Utworzenie dyskusji serwer rejestruje jako zwykłą wiadomość (`system: false`): ma
+    // nagłówek autora i kafelek z wejściem do dyskusji.
+    if (message.isSystem && message.systemType != 'discussion-created') {
       items.add(SystemMessageItem(message));
     } else {
       final before = previous;

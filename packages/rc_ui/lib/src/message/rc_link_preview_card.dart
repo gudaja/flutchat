@@ -26,7 +26,9 @@ class RcLinkPreviewCard extends StatelessWidget {
   final String? title;
   final String? description;
 
-  /// Obraz podglądu; nieudane ładowanie chowa jego miejsce.
+  /// Obraz podglądu w polu stałej wysokości; nieudane ładowanie zostawia
+  /// puste pole, więc lista wiadomości nie podskakuje (jak tło CSS
+  /// `MessageGenericPreviewCoverImage` w oryginale).
   final ImageProvider? image;
   final VoidCallback? onTap;
   final FocusNode? focusNode;
@@ -81,7 +83,7 @@ class RcLinkPreviewCard extends StatelessWidget {
                           child: child,
                         ),
                         errorBuilder: (context, error, stack) =>
-                            const SizedBox.shrink(),
+                            SizedBox(height: m.linkPreviewImageHeight),
                       ),
                     ColoredBox(
                       color: c.surfaceTint,

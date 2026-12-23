@@ -695,6 +695,29 @@ void main() {
       },
     );
 
+    testWidgets('opis: Enter wysyła, Shift+Enter dodaje linię', (tester) async {
+      deps.picker.picked = [
+        memoryFile('a.txt', const [1, 2]),
+      ];
+      await pump(tester);
+      await attach(tester);
+      final description = inDialog(find.byType(TextField));
+      await tester.tap(description);
+      await tester.enterText(description, 'pierwsza');
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.pump();
+      final text = tester.widget<TextField>(description).controller!;
+      expect(text.text, 'pierwsza\n');
+      expect(find.byType(UploadDialog), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.byType(UploadDialog), findsNothing);
+      expect(deps.api.calls, ['upload r1 a.txt', 'confirm r1 F1']);
+    });
+
     testWidgets('przerwij i ponów; stan niepewny z ponowieniem', (
       tester,
     ) async {

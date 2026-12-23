@@ -20,6 +20,11 @@ void main() {
     expect(Routes.room('a/b c'), '/pokoj/a%2Fb%20c');
   });
 
+  test('adres panelu pokoju z parametrem i bez', () {
+    expect(Routes.roomPanel('abc', 'watki'), '/pokoj/abc/watki');
+    expect(Routes.roomPanel('a b', 'watek', 'm/1'), '/pokoj/a%20b/watek/m%2F1');
+  });
+
   group('odczyt sesji', () {
     test('czeka na ekranie startowym i pamięta cel', () {
       final target = redirect(SessionStatus.restoring, '/pokoj/abc');

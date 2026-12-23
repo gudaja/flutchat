@@ -11,6 +11,7 @@ class SyncConfig {
     this.roomWatchWait = const Duration(seconds: 1),
     this.threadPageSize = 50,
     this.threadPageOverlap = 3,
+    this.sendQueueMaxAge = const Duration(hours: 24),
   });
 
   /// Zakładka: synchronizacja zaczyna się tyle przed znacznikiem, bo kursory serwera są ostre.
@@ -39,4 +40,8 @@ class SyncConfig {
   /// O ile odpowiedzi strona starszych odpowiedzi zachodzi na pobrane okno wątku: tyle
   /// usunięć na serwerze od pobrania okna nie wymaga cofania się o stronę.
   final int threadPageOverlap;
+
+  /// Jak długo wiadomość wysłana bez sieci czeka w kolejce (od chwili wysłania). Starsza staje
+  /// się nieudana zamiast iść z dużym opóźnieniem, którego rozmówca by się nie spodziewał.
+  final Duration sendQueueMaxAge;
 }

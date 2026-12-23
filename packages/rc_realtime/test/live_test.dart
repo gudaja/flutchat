@@ -332,41 +332,41 @@ void main() {
     expect(inThread.messageType, isNull);
   }, skip: skip);
 
-  test(
-    'komenda slash: wiadomość efemeryczna strumieniem <uid>/message',
-    () async {
-      final base = Uri.parse(_url!.endsWith('/') ? _url! : '$_url/');
-      final aliceRest = _Rest(base);
-      addTearDown(aliceRest.close);
-      final aliceSession = await aliceRest.login('alice', _password!);
+  test('komenda slash: wiadomość efemeryczna strumieniem <uid>/message', () async {
+    final base = Uri.parse(_url!.endsWith('/') ? _url! : '$_url/');
+    final aliceRest = _Rest(base);
+    addTearDown(aliceRest.close);
+    final aliceSession = await aliceRest.login('alice', _password!);
 
-      final stamp = DateTime.now().millisecondsSinceEpoch;
-      final created = await aliceRest.call('POST', 'groups.create', {
-        'name': 'f6-komendy-rt-$stamp',
-      });
-      final rid = (created['group']! as Map<String, Object?>)['_id']! as String;
-      addTearDown(
-        () => aliceRest.call('POST', 'groups.delete', {'roomId': rid}),
-      );
+    final stamp = DateTime.now().millisecondsSinceEpoch;
+    final created = await aliceRest.call('POST', 'groups.create', {
+      'name': 'f6-komendy-rt-$stamp',
+    });
+    final rid = (created['group']! as Map<String, Object?>)['_id']! as String;
+    addTearDown(() => aliceRest.call('POST', 'groups.delete', {'roomId': rid}));
 
-      final alice = _Client(aliceSession);
-      addTearDown(alice.realtime.stop);
-      alice.realtime.start();
-      await alice.status(RealtimeStatus.connected);
+    final alice = _Client(aliceSession);
+    addTearDown(alice.realtime.stop);
+    alice.realtime.start();
+    await alice.status(RealtimeStatus.connected);
 
-      // Zaproszenie nieistniejącej osoby: serwer odpowiada tylko komunikatem dla mnie.
+    // Zaproszenie nieistniejącej osoby: serwer odpowiada tylko komunikatem dla mnie.
+    // Komunikat przychodzi raz, a przy wielu testach naraz serwer odkłada subskrypcje
+    // (limit na użytkownika), więc komendę powtarzamy, aż subskrypcja zadziała.
+    bool mine(EphemeralMessageReceived e) => e.message.rid == rid;
+    final limit = Stopwatch()..start();
+    while (!alice.events.whereType<EphemeralMessageReceived>().any(mine) &&
+        limit.elapsed < const Duration(seconds: 75)) {
       await aliceRest.call('POST', 'commands.run', {
         'command': 'invite',
         'params': '@nie-ma-$stamp',
         'roomId': rid,
       });
-      final ephemeral = await alice.next<EphemeralMessageReceived>(
-        (e) => e.message.rid == rid,
-      );
-      expect(ephemeral.message.author.username, 'rocket.cat');
-      expect(ephemeral.message.text, contains('nie-ma-$stamp'));
-      expect(ephemeral.message.ts.isUtc, isTrue);
-    },
-    skip: skip,
-  );
+      await Future<void>.delayed(const Duration(seconds: 2));
+    }
+    final ephemeral = await alice.next<EphemeralMessageReceived>(mine);
+    expect(ephemeral.message.author.username, 'rocket.cat');
+    expect(ephemeral.message.text, contains('nie-ma-$stamp'));
+    expect(ephemeral.message.ts.isUtc, isTrue);
+  }, skip: skip);
 }

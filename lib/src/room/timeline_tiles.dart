@@ -160,6 +160,7 @@ class _MessageEntry extends StatelessWidget {
       account: scope.account,
       useRealName: useRealName,
       actions: scope.partsActions,
+      canReact: room.state.rules.canReact(message),
     );
     final failed = message.delivery == DeliveryStatus.failed;
     final idle = !state.busy;
@@ -196,7 +197,12 @@ class _MessageEntry extends StatelessWidget {
           ? l10n.messageTileStarred
           : null,
       editing: state.editing,
-      pending: message.delivery == DeliveryStatus.pending,
+      pending:
+          message.delivery == DeliveryStatus.pending ||
+          message.delivery == DeliveryStatus.waiting,
+      waitingLabel: message.delivery == DeliveryStatus.waiting
+          ? l10n.messageTileWaiting
+          : null,
       failure: failed
           ? RcMessageFailure(
               label: l10n.messageTileNotSent,

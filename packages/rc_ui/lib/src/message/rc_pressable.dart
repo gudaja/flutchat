@@ -63,8 +63,12 @@ class _RcPressableState extends State<RcPressable> {
 
   bool get _enabled => widget.onPressed != null;
 
+  // Enter na web daje ButtonActivateIntent zamiast ActivateIntent.
   late final Map<Type, Action<Intent>> _actions = {
     ActivateIntent: CallbackAction<ActivateIntent>(
+      onInvoke: (_) => widget.onPressed?.call(),
+    ),
+    ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
       onInvoke: (_) => widget.onPressed?.call(),
     ),
   };

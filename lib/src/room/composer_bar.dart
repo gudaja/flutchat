@@ -34,6 +34,8 @@ class ComposerBar extends StatelessWidget {
   const ComposerBar({
     this.account,
     this.mediaPicker = const PlatformMediaPicker(),
+    this.controller,
+    this.acceptsDrops = true,
     super.key,
   });
 
@@ -42,6 +44,13 @@ class ComposerBar extends StatelessWidget {
 
   /// Wybór plików i schowek (w testach atrapa).
   final MediaPicker mediaPicker;
+
+  /// Fokus i upuszczanie plików z zewnątrz (np. na cały ekran pokoju).
+  final ComposerBarController? controller;
+
+  /// Czy pole samo przyjmuje upuszczone pliki. Fałsz, gdy przyjmuje je większy obszar
+  /// przez [controller]: dwa cele naraz otworzyłyby dwa okna wysyłki.
+  final bool acceptsDrops;
 
   @override
   Widget build(BuildContext context) {
@@ -57,8 +66,24 @@ class ComposerBar extends StatelessWidget {
       room: room,
       account: account,
       mediaPicker: mediaPicker,
+      controller: controller,
+      acceptsDrops: acceptsDrops,
     );
   }
+}
+
+/// Pole wiadomości sterowane z ekranu pokoju: fokus i pliki upuszczone poza polem.
+class ComposerBarController {
+  _ComposerBarBodyState? _state;
+
+  /// Fokus w polu wiadomości (np. po „Edytuj” albo „Cytuj”).
+  void focus() => _state?._focusNode.requestFocus();
+
+  /// Czy można teraz dołączyć pliki: pole jest na ekranie i w pokoju wolno pisać.
+  bool get canAttach => _state?._canAttach ?? false;
+
+  /// Upuszczone pliki idą do okna wysyłki jak przy upuszczeniu na pole.
+  Future<void> drop(DropDoneDetails details) async => _state?._drop(details);
 }
 
 /// Kursory pól wiadomości konta według [draftKey]; klucz to szkice konta, więc pamięć
@@ -71,6 +96,8 @@ class _ComposerBarBody extends StatefulWidget {
     required this.room,
     required this.account,
     required this.mediaPicker,
+    required this.controller,
+    required this.acceptsDrops,
     super.key,
   });
 
@@ -78,6 +105,8 @@ class _ComposerBarBody extends StatefulWidget {
   final RoomCubit room;
   final Account account;
   final MediaPicker mediaPicker;
+  final ComposerBarController? controller;
+  final bool acceptsDrops;
 
   @override
   State<_ComposerBarBody> createState() => _ComposerBarBodyState();
@@ -144,10 +173,25 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
       onError: (Object _) {},
     );
     _focusNode.addListener(_onFocus);
+    widget.controller?._state = this;
+  }
+
+  @override
+  void didUpdateWidget(_ComposerBarBody oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      _detach(oldWidget.controller);
+      widget.controller?._state = this;
+    }
+  }
+
+  void _detach(ComposerBarController? controller) {
+    if (controller?._state == this) controller!._state = null;
   }
 
   @override
   void dispose() {
+    _detach(widget.controller);
     unawaited(_settingsSubscription.cancel());
     unawaited(_suggestions.close());
     unawaited(_uploads.close());
@@ -371,6 +415,7 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
     final m = RcMetrics.of(context);
     final paddingH = m.composerPaddingH;
     return DropTarget(
+      enable: widget.acceptsDrops,
       onDragEntered: (_) {
         if (_canAttach) setState(() => _dragging = true);
       },
@@ -404,7 +449,7 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
                       children: [
                         _composerField(context),
                         if (_dragging)
-                          const Positioned.fill(child: _DropHint()),
+                          const Positioned.fill(child: ComposerDropHint()),
                       ],
                     ),
                   ),
@@ -538,9 +583,9 @@ class _PasteFilesAction extends Action<PasteTextIntent> {
   }
 }
 
-/// Zachęta nad polem, gdy nad oknem są przeciągane pliki.
-class _DropHint extends StatelessWidget {
-  const _DropHint();
+/// Zachęta nad polem albo ekranem pokoju, gdy nad oknem są przeciągane pliki.
+class ComposerDropHint extends StatelessWidget {
+  const ComposerDropHint({super.key});
 
   @override
   Widget build(BuildContext context) {

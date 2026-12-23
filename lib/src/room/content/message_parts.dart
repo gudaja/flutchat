@@ -27,8 +27,9 @@ final class MessagePartsActions {
   /// Otwarcie wątku wiadomości; null, gdy wątki są niedostępne.
   final void Function(String messageId)? onOpenThread;
 
-  /// Link z treści, załącznika albo podglądu (tylko adresy z dozwolonym schematem).
-  final void Function(String url) onLink;
+  /// Link z treści, załącznika albo podglądu (tylko adresy z dozwolonym schematem) z tekstem,
+  /// który widzi użytkownik (null, gdy tekstem nie jest adres ani etykieta linku).
+  final void Function(String url, String? label) onLink;
   final void Function(String username) onUserMention;
 
   /// Wzmianka o pokoju: jego id, gdy serwer je podał, inaczej nazwa.
@@ -57,13 +58,14 @@ final class MessageParts {
 }
 
 /// Części wiadomości [message] do kafelka. Treść, cytaty i reakcje korzystają z emoji konta
-/// i zmieniają się razem z ich listą.
+/// i zmieniają się razem z ich listą. Bez [canReact] przy reakcjach nie ma „+”.
 MessageParts buildMessageParts(
   BuildContext context,
   Message message, {
   required Account account,
   required bool useRealName,
   required MessagePartsActions actions,
+  bool canReact = true,
 }) {
   final env = ContentEnv(
     account: account,
@@ -74,7 +76,7 @@ MessageParts buildMessageParts(
     body: ContentBody(blocks: _bodyBlocks(message, env), env: env),
     attachments: messageAttachments(message, env),
     linkPreview: messageLinkPreviews(message, env),
-    reactions: messageReactions(message, env),
+    reactions: messageReactions(message, env, canAdd: canReact),
     thread: messageThread(message, env) ?? messageDiscussion(message, env),
   );
 }
@@ -82,14 +84,16 @@ MessageParts buildMessageParts(
 /// Bloki treści bez znaczników cytatów `[ ](link)`: cytat pokazuje załącznik, a pusty link
 /// byłby tylko podkreśloną spacją.
 List<MdBlock> _bodyBlocks(Message message, ContentEnv env) {
-  final blocks = messageBlocks(message);
   final quoted = {for (final a in message.attachments) ?a.messageLink};
   final links = MessageLinks(siteUrl: '', serverUrl: env.session.baseUrl);
+  bool isQuoteLink(String url) =>
+      quoted.contains(url) || links.parse(url) != null;
+  final blocks = messageBlocks(message);
   bool isMarker(MdInline node) =>
       node is MdLink &&
       node.label.isNotEmpty &&
       node.label.every((l) => l is MdText && l.text.trim().isEmpty) &&
-      (quoted.contains(node.url) || links.parse(node.url) != null);
+      isQuoteLink(node.url);
   if (!blocks.any((b) => b is MdParagraph && b.children.any(isMarker))) {
     return blocks;
   }

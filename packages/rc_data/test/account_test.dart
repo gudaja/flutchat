@@ -5,7 +5,8 @@ import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_data/rc_data.dart';
-import 'package:rc_data/src/db/database.dart' show migrationSteps;
+import 'package:rc_data/src/db/database.dart'
+    show SyncMarksCompanion, migrationSteps;
 import 'package:test/test.dart';
 
 import 'support/harness.dart';
@@ -88,6 +89,40 @@ void main() {
     expect(await h.rooms.watchRooms().first, hasLength(1));
   });
 
+  test('przed pierwszą synchronizacją lista nieznana, nie pusta', () async {
+    h = Harness();
+    h.server.addRoom('r1');
+    final gate = Completer<void>();
+    h.server.gates['subscriptions'] = gate.future;
+    final rooms = Recorder(h.rooms.watchRooms());
+    await h.account.start();
+    h.realtime.connect();
+    await pumpEventQueue(times: 50);
+    expect(rooms.values, isEmpty);
+
+    gate.complete();
+    await h.idle();
+    expect(rooms.values.single.single.rid, 'r1');
+    await rooms.cancel();
+  });
+
+  test(
+    'baza z poprzedniej wersji: zapamiętana lista od razu, bez sieci',
+    () async {
+      h = Harness();
+      await h.db
+          .into(h.db.syncMarks)
+          .insert(SyncMarksCompanion.insert(key: 'subscriptions', value: 1));
+      expect(await h.rooms.watchRooms().first, isEmpty);
+    },
+  );
+
+  test('konto bez pokoi: po synchronizacji lista pusta', () async {
+    h = Harness();
+    await h.connect();
+    expect(await h.rooms.watchRooms().first, isEmpty);
+  });
+
   test('wipe usuwa wszystkie dane konta', () async {
     h = Harness();
     h.server.addRoom('r1');
@@ -110,7 +145,7 @@ void main() {
       expect(rows, isEmpty, reason: table.actualTableName);
     }
     expect(timeline.values.last, isEmpty);
-    expect(await h.rooms.watchRooms().first, isEmpty);
+    expect(await h.rooms.watchRoom('r1').first, isNull);
     expect(h.realtime.hasListeners, isFalse);
     await timeline.cancel();
   });

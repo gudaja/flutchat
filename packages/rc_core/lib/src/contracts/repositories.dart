@@ -43,7 +43,11 @@ abstract interface class MessageRepository {
   Future<bool> loadOlder(String rid);
 
   /// Od razu dodaje wiadomość ze stanem [DeliveryStatus.pending] i wysyła ją w tle.
-  /// Zwraca jej id. Błąd wysyłki widać jako [DeliveryStatus.failed], metoda go nie rzuca.
+  /// Zwraca jej id. Metoda nie rzuca błędu wysyłki.
+  ///
+  /// Bez sieci wiadomość czeka w kolejce ([DeliveryStatus.waiting], także po restarcie) i idzie
+  /// po połączeniu, po kolei i pod tym samym id. Odmowa serwera albo kolejka starsza niż limit
+  /// daje [DeliveryStatus.failed].
   Future<String> send(
     String rid,
     String text, {
@@ -53,7 +57,7 @@ abstract interface class MessageRepository {
 
   Future<void> retry(String messageId);
 
-  /// Usuwa z urządzenia wiadomość, której nie udało się wysłać.
+  /// Usuwa z urządzenia wiadomość, której nie udało się wysłać albo czekającą w kolejce.
   Future<void> discard(String messageId);
 
   Future<void> edit(String messageId, String text);

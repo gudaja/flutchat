@@ -517,7 +517,7 @@ void main() {
     await h.account.wipe();
     gate.complete();
     await pending;
-    expect(await h.rooms.watchRooms().first, isEmpty);
+    expect(await h.rooms.watchRoom('r1').first, isNull);
   });
 }
 

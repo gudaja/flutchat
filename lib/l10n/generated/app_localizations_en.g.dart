@@ -217,6 +217,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get roomsNewChat => 'New chat';
 
   @override
+  String get roomsHome => 'Home';
+
+  @override
   String roomsAccount(String name) {
     return 'Account: $name';
   }
@@ -271,9 +274,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get roomNotFound => 'Room not found, or you are not a member.';
 
   @override
-  String get roomBack => 'Back to rooms';
-
-  @override
   String get roomFavoriteAdd => 'Add to favorites';
 
   @override
@@ -295,7 +295,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get roomConnecting => 'Connecting…';
 
   @override
-  String get roomOffline => 'No connection. Reconnecting…';
+  String get roomOffline =>
+      'No connection. Messages will be sent when it is back.';
 
   @override
   String get roomJumpToRecent => 'Jump to recent messages';
@@ -310,6 +311,65 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get roomPanelInfo => 'Room information';
+
+  @override
+  String get roomPanelUser => 'User info';
+
+  @override
+  String get roomPanelThreads => 'Threads';
+
+  @override
+  String roomPanelThreadsUnread(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count unread threads',
+      one: '$count unread thread',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get roomPanelThread => 'Thread';
+
+  @override
+  String get roomPanelDiscussions => 'Discussions';
+
+  @override
+  String get roomPanelSearch => 'Search messages';
+
+  @override
+  String get roomPanelMentions => 'Mentions';
+
+  @override
+  String get roomPanelMembers => 'Members';
+
+  @override
+  String get roomPanelAddMembers => 'Add members';
+
+  @override
+  String get roomPanelFiles => 'Files';
+
+  @override
+  String get roomPanelPinned => 'Pinned messages';
+
+  @override
+  String get roomPanelStarred => 'Starred messages';
+
+  @override
+  String get roomPanelNotifications => 'Notification preferences';
+
+  @override
+  String get roomPanelEdit => 'Edit room';
+
+  @override
+  String get roomPanelMore => 'Options';
+
+  @override
+  String get roomPanelBack => 'Back';
 
   @override
   String get settingsTitle => 'Settings';
@@ -700,6 +760,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get messageTileNotSent => 'Not sent';
 
   @override
+  String get messageTileWaiting => 'Waiting for network';
+
+  @override
   String get messageTileRetry => 'Retry';
 
   @override
@@ -719,6 +782,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get messageMenuQuickReactions => 'Quick reactions';
+
+  @override
+  String get messageMenuOtherReaction => 'Other reaction…';
 
   @override
   String get messageMenuEdit => 'Edit';
@@ -904,6 +970,17 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get contentLinkCheckTitle => 'Open link?';
+
+  @override
+  String contentLinkCheckBody(String host) {
+    return 'The link text looks like a different address. The link goes to: $host';
+  }
+
+  @override
+  String get contentLinkCheckOpen => 'Open';
+
+  @override
   String typingOne(String name) {
     return '$name is typing…';
   }
@@ -1029,6 +1106,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get a11yNotSent => 'Not sent';
+
+  @override
+  String get a11yWaiting => 'Waiting for network';
 
   @override
   String get a11yImage => 'Image';

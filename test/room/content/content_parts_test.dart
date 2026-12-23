@@ -223,6 +223,34 @@ void main() {
       },
     );
 
+    testWidgets('użycie emoji nie buduje treści i reakcji od nowa', (
+      tester,
+    ) async {
+      await h.pump(
+        tester,
+        reacted({
+          ':tada:': ['bob'],
+        }),
+      );
+      RcMessageBody body() => tester.widget(find.byType(RcMessageBody));
+      RcReactionBar bar() => tester.widget(find.byType(RcReactionBar));
+      final (firstBody, firstBar) = (body(), bar());
+
+      h.account.emoji.markUsed('tada');
+      await tester.pumpAndSettle();
+      expect(h.account.emoji.state.recentCodes.first, 'tada');
+      expect(identical(body(), firstBody), isTrue);
+      expect(identical(bar(), firstBar), isTrue);
+
+      // Nowe własne emoji zmieniają, co da się narysować.
+      h.emoji.setCustom(const [
+        CustomEmoji(id: 'e1', name: 'kot', extension: 'png'),
+      ]);
+      await tester.pumpAndSettle();
+      expect(identical(body(), firstBody), isFalse);
+      expect(identical(bar(), firstBar), isFalse);
+    });
+
     testWidgets('liczba, moja reakcja i kto zareagował', (tester) async {
       await h.pump(
         tester,
@@ -268,7 +296,7 @@ void main() {
     testWidgets('bez akcji dodawania nie ma przycisku', (tester) async {
       h.actions = MessagePartsActions(
         onReaction: (id, code) => h.calls.add('reakcja $id $code'),
-        onLink: (_) {},
+        onLink: (_, _) {},
         onUserMention: (_) {},
         onRoomMention: (_) {},
       );
@@ -358,7 +386,7 @@ void main() {
     ) async {
       h.actions = MessagePartsActions(
         onReaction: (_, _) {},
-        onLink: (_) {},
+        onLink: (_, _) {},
         onUserMention: (_) {},
         onRoomMention: (_) {},
       );

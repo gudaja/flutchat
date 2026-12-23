@@ -132,6 +132,10 @@ class _MdTextState extends State<MdParagraphText> {
             ActivateIntent: CallbackAction<ActivateIntent>(
               onInvoke: (_) => _activate(i, target),
             ),
+            // Enter na web.
+            ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
+              onInvoke: (_) => _activate(i, target),
+            ),
           },
           child: Focus(
             focusNode: _nodes[i],
@@ -333,8 +337,14 @@ final class _Spans {
             ]),
             decorationColor: c.fontInfo,
           );
+          final onTap = options.onLinkTap;
           _interactive(
-            options.onLinkTap == null ? null : () => options.onLinkTap!(url),
+            onTap == null
+                ? null
+                : () => onTap(
+                    url,
+                    plainText([MdParagraph(content)], showSpoilers: true),
+                  ),
             s.withText(linkStyle),
             mention: false,
             body: (s) => inlines(content, s),

@@ -249,8 +249,12 @@ class _CloseButtonState extends State<_CloseButton> {
   bool _focused = false;
   bool _pressed = false;
 
+  // Enter na web daje ButtonActivateIntent zamiast ActivateIntent.
   late final Map<Type, Action<Intent>> _actions = {
     ActivateIntent: CallbackAction<ActivateIntent>(
+      onInvoke: (_) => widget.onPressed(),
+    ),
+    ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
       onInvoke: (_) => widget.onPressed(),
     ),
   };

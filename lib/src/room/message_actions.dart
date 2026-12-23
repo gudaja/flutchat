@@ -3,6 +3,7 @@ import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/emoji/emoji_catalog.dart';
 import 'package:flutchat/src/message_lists/message_links.dart';
+import 'package:flutchat/src/room/composer/emoji_picker.dart';
 import 'package:flutchat/src/room/composer_cubit.dart';
 import 'package:flutchat/src/room/room_cubit.dart';
 import 'package:flutchat/src/room/room_scope.dart';
@@ -49,6 +50,11 @@ final class _React {
   final String code;
 }
 
+/// „Inna reakcja”: pełny wybór emoji.
+final class _OtherReaction {
+  const _OtherReaction();
+}
+
 void _notify(BuildContext context, String text) =>
     ScaffoldMessenger.maybeOf(context)
         ?.showSnackBar(SnackBar(content: Text(text)));
@@ -83,6 +89,11 @@ RcMenuSection<Object> _reactionSection(
           CustomEmojiGlyph() => glyph.shortcode,
         },
       ),
+    RcMenuItem(
+      value: const _OtherReaction(),
+      label: l10n.messageMenuOtherReaction,
+      icon: RcIcons.emojiPlus,
+    ),
   ],
 );
 
@@ -97,7 +108,8 @@ Future<void> toggleReaction(
   await scope.room.toggleReaction(messageId, shortcode);
 }
 
-/// Lista szybkich reakcji (przycisk „Dodaj reakcję” i dymek „+” przy reakcjach).
+/// Lista szybkich reakcji (przycisk „Dodaj reakcję” na pasku akcji) z „Inną reakcją”,
+/// która otwiera pełny wybór emoji.
 Future<void> showReactionMenu(
   BuildContext context,
   RoomScopeData scope,
@@ -111,7 +123,33 @@ Future<void> showReactionMenu(
     semanticLabel: l10n.messageMenuQuickReactions,
     sections: [_reactionSection(l10n, scope.account.emoji.state)],
   );
-  if (choice is _React) await toggleReaction(scope, message.id, choice.code);
+  if (!context.mounted) return;
+  switch (choice) {
+    case _React(:final code):
+      await toggleReaction(scope, message.id, code);
+    case _OtherReaction():
+      await showReactionPicker(context, scope, message, anchor: anchor);
+  }
+}
+
+/// Pełny wybór emoji jako reakcja (dymek „+” przy reakcjach i „Inna reakcja”), przy
+/// [anchor] (w układzie globalnym), a bez niego przy [context].
+Future<void> showReactionPicker(
+  BuildContext context,
+  RoomScopeData scope,
+  Message message, {
+  Rect? anchor,
+}) async {
+  final box = context.findRenderObject() as RenderBox?;
+  final rect =
+      anchor ??
+      (box == null ? Rect.zero : box.localToGlobal(Offset.zero) & box.size);
+  final code = await showEmojiPicker(
+    context,
+    anchor: rect,
+    account: scope.account,
+  );
+  if (code != null) await toggleReaction(scope, message.id, code);
 }
 
 /// Przyciski paska nad wiadomością i akcje czytnika ekranu.
@@ -130,7 +168,7 @@ List<RcMessageAction> messageToolbarActions(
         icon: RcIcons.emojiPlus,
         label: l10n.messageTileAddReaction,
         // Ekran stawia listę przy kursorze albo przycisku z fokusem.
-        onPressed: () => scope.partsActions.onAddReaction?.call(message.id),
+        onPressed: () => scope.quickReactions(message.id),
       ),
     if (rules.canQuote(message) && rules.canPost)
       RcMessageAction(
@@ -252,6 +290,8 @@ Future<void> showMessageMenu(
   switch (choice) {
     case _React(:final code):
       await toggleReaction(scope, message.id, code);
+    case _OtherReaction():
+      await showReactionPicker(context, scope, message, anchor: anchor);
     case final _Action action:
       await _run(context, scope, message, action);
   }

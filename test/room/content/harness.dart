@@ -57,7 +57,7 @@ final class ContentHarness {
 
   late MessagePartsActions actions = MessagePartsActions(
     onReaction: (id, code) => calls.add('reakcja $id $code'),
-    onLink: (url) => calls.add('link $url'),
+    onLink: (url, _) => calls.add('link $url'),
     onUserMention: (username) => calls.add('osoba $username'),
     onRoomMention: (room) => calls.add('pokój $room'),
     onOpenThread: (id) => calls.add('wątek $id'),

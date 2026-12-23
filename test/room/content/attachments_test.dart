@@ -88,11 +88,15 @@ void main() {
 
         expect(tester.getSize(box), const Size(64, 48));
         expect(tester.getRect(find.byType(Scaffold)), before);
-        final server = tester
+        final resized = tester
             .widgetList<Image>(find.byType(Image))
             .map((i) => i.image)
-            .whereType<ServerImage>()
+            .whereType<ResizeImage>()
             .single;
+        // Dekodowany do pola miniatury w gęstości co najmniej 2, nie w pełnym rozmiarze.
+        expect((resized.width, resized.height), (128, 96));
+        expect(resized.policy, ResizeImagePolicy.fit);
+        final server = resized.imageProvider as ServerImage;
         expect(server.url.path, '/file-upload/F1/zdjecie.png');
       },
     );
@@ -518,6 +522,27 @@ void main() {
       expect(h.calls, [
         'link http://rc.test:3000/channel/r-features-md?msg=rfeat-md-mixed',
       ]);
+    });
+
+    testWidgets('wysyłana (bez md z serwera): znacznik [ ](link) też znika', (
+      tester,
+    ) async {
+      await h.pump(
+        tester,
+        message(
+          text:
+              '[ ](https://chat.example.com/channel/general?msg=q1)\n'
+              'cytuję to [ ](https://example.com/x)',
+        ),
+      );
+      final body = tester
+          .widgetList<RcMessageBody>(find.byType(RcMessageBody))
+          .first;
+      expect(allText(tester), isNot(contains('[ ]')));
+      // Obcy adres to nie cytat: zostaje jako link.
+      final links = (body.blocks.single as MdParagraph).children
+          .whereType<MdLink>();
+      expect(links.map((l) => l.url), ['https://example.com/x']);
     });
 
     testWidgets('awatar autora z author_icon, nie z wyświetlanej nazwy', (

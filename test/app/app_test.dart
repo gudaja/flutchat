@@ -2,6 +2,7 @@ import 'package:flutchat/src/app/app.dart';
 import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/directory/new_chat_dialog.dart';
 import 'package:flutchat/src/storage/settings_store.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -176,7 +177,7 @@ void main() {
         findsOneWidget,
       );
       expect(roomList, findsNothing);
-      await tester.tap(find.bySemanticsLabel('Wróć do listy pokoi'));
+      await tester.tap(find.bySemanticsLabel('Pokaż listę pokoi'));
       await tester.pumpAndSettle();
       expect(tile('Łódź'), findsOneWidget);
       expect(tile('general'), findsNothing, reason: 'filtr przetrwał');
@@ -296,7 +297,7 @@ void main() {
       find.text('Nie ma tu jeszcze wiadomości. Napisz pierwszą.'),
       findsOneWidget,
     );
-    expect(find.bySemanticsLabel('Wróć do listy pokoi'), findsNothing);
+    expect(find.bySemanticsLabel('Pokaż listę pokoi'), findsNothing);
     expect(tester.widget<RcRoomTile>(tile('Łódź')).selected, isTrue);
     expect(tester.widget<RcRoomTile>(tile('general')).selected, isFalse);
   });
@@ -309,7 +310,23 @@ void main() {
     tester.view.physicalSize = narrow;
     await tester.pumpAndSettle();
     expect(roomList, findsNothing);
-    expect(find.bySemanticsLabel('Wróć do listy pokoi'), findsOneWidget);
+    expect(find.bySemanticsLabel('Pokaż listę pokoi'), findsOneWidget);
+  });
+
+  testWidgets('adres panelu otwiera pokój (panel bez treści ukryty)', (
+    tester,
+  ) async {
+    store = MemorySessionStore([testSession()]);
+    await pumpApp(
+      tester,
+      size: wide,
+      initialLocation: Routes.roomPanel('r2', 'watek', 'm1'),
+    );
+    expect(
+      find.text('Nie ma tu jeszcze wiadomości. Napisz pierwszą.'),
+      findsOneWidget,
+    );
+    expect(find.byType(RcContextualBar), findsNothing);
   });
 
   testWidgets('Esc w pokoju na wąskim oknie wraca do listy', (tester) async {
@@ -424,6 +441,42 @@ void main() {
     expect(roomList, findsNothing);
   });
 
+  testWidgets('Alt+↑ i Alt+↓ przełączają pokoje, także z pola wiadomości', (
+    tester,
+  ) async {
+    store = MemorySessionStore([testSession()]);
+    await pumpApp(tester, size: wide, initialLocation: Routes.room('r2'));
+    bool selected(String title) =>
+        tester.widget<RcRoomTile>(tile(title)).selected;
+
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(selected('nowosci'), isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(selected('nowosci'), isTrue, reason: 'ostatni pokój');
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pumpAndSettle();
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+    expect(selected('general'), isTrue);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
+  testWidgets('Enter w polu szukania otwiera pierwszy wynik', (tester) async {
+    store = MemorySessionStore([testSession()]);
+    await pumpApp(tester, initialLocation: Routes.room('r2'));
+    await tester.enterText(search, 'gen');
+    await tester.pumpAndSettle();
+    expect(tile('general'), findsOneWidget);
+
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(roomList, findsNothing);
+    expect(find.text('Wiadomość do #general'), findsOneWidget);
+  });
+
   testWidgets('wąskie okno: Esc w polu szukania czyści je, potem zamyka '
       'szufladę z wynikami', (tester) async {
     store = MemorySessionStore([testSession()]);
@@ -502,6 +555,34 @@ void main() {
 
     expect(find.byType(NewChatDialog), findsOneWidget);
   });
+
+  testWidgets(
+    'po zamknięciu „Nowej rozmowy” otwartej myszą fokus wraca do pola',
+    (tester) async {
+      store = MemorySessionStore([testSession()]);
+      await pumpApp(tester, size: wide, initialLocation: Routes.room('r2'));
+      final composer = find.descendant(
+        of: find.byType(RcComposer),
+        matching: find.byType(EditableText),
+      );
+      bool composerFocused() =>
+          tester.widget<EditableText>(composer).focusNode.hasFocus;
+      expect(composerFocused(), isTrue);
+
+      await tester.tap(
+        find.bySemanticsLabel('Nowa rozmowa'),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(NewChatDialog), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(NewChatDialog), findsNothing);
+      expect(composerFocused(), isTrue);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.linux),
+  );
 
   testWidgets('odrzucony token: logowanie na tym samym serwerze', (
     tester,

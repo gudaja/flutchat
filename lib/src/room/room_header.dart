@@ -2,9 +2,10 @@ import 'dart:async';
 
 import 'package:flutchat/src/app/failures.dart';
 import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/permissions/room_rules.dart';
+import 'package:flutchat/src/room/panels/room_panels.dart';
 import 'package:flutchat/src/room/room_cubit.dart';
 import 'package:flutchat/src/rooms/room_list_pane.dart';
-import 'package:flutchat/src/rooms/room_list_peers.dart';
 import 'package:flutchat/src/rooms/room_list_top_bar.dart';
 import 'package:flutchat/src/session/account.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -12,46 +13,100 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_ui/rc_ui.dart';
 
-/// Nagłówek pokoju z [RoomCubit]: awatar, nazwa, ikona typu albo obecność rozmówcy, temat
-/// i gwiazdka ulubionych. [onBack] (wąskie okno) dodaje przycisk powrotu do listy.
-class RoomHeaderBar extends StatelessWidget {
-  const RoomHeaderBar({required this.account, this.onBack, super.key});
+/// Ile akcji paneli mieści się w nagłówku szerokiego okna; reszta w menu „więcej”
+/// (`useRoomToolboxActions` w oryginale).
+const _visibleActions = 6;
+
+/// Nagłówek pokoju z [RoomCubit] jak w oryginale: gwiazdka ulubionych, ikona typu albo
+/// obecność rozmówcy, nazwa, temat i akcje paneli bocznych.
+///
+/// Od `RcBreakpoints.lg` pierwsze akcje stoją w nagłówku, a reszta jest w menu „więcej”;
+/// na węższym oknie wszystkie są w menu. [onPanel] dostaje też węzeł fokusu przycisku,
+/// który otworzył panel (po zamknięciu panelu fokus tam wraca).
+class RoomHeaderBar extends StatefulWidget {
+  const RoomHeaderBar({
+    required this.account,
+    required this.panels,
+    required this.onPanel,
+    this.activePanel,
+    super.key,
+  });
 
   final Account account;
-  final VoidCallback? onBack;
+  final List<RoomPanel> panels;
+  final void Function(RoomPanel panel, FocusNode opener) onPanel;
+
+  /// Id otwartego panelu: jego przycisk jest wciśnięty.
+  final String? activePanel;
+
+  @override
+  State<RoomHeaderBar> createState() => _RoomHeaderBarState();
+}
+
+class _RoomHeaderBarState extends State<RoomHeaderBar> {
+  final _nodes = <String, FocusNode>{};
+  final _moreNode = FocusNode(debugLabel: 'Więcej akcji pokoju');
+
+  FocusNode _node(String id) =>
+      _nodes[id] ??= FocusNode(debugLabel: 'Akcja pokoju $id');
+
+  @override
+  void dispose() {
+    for (final node in _nodes.values) {
+      node.dispose();
+    }
+    _moreNode.dispose();
+    super.dispose();
+  }
+
+  Future<void> _showMore(BuildContext button, List<RoomPanel> panels) async {
+    final l10n = context.l10n;
+    final sections = <RoomPanelSection, List<RoomPanel>>{};
+    for (final panel in panels) {
+      (sections[panel.section] ??= []).add(panel);
+    }
+    final choice = await showRcMenu<RoomPanel>(
+      context: button,
+      semanticLabel: l10n.roomPanelMore,
+      sections: [
+        for (final group in sections.values)
+          RcMenuSection(
+            items: [
+              for (final panel in group)
+                RcMenuItem(
+                  value: panel,
+                  label: panel.label(l10n),
+                  icon: panel.icon,
+                ),
+            ],
+          ),
+      ],
+    );
+    if (choice != null && mounted) widget.onPanel(choice, _moreNode);
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final m = RcMetrics.of(context);
-    final (entry, presence, useRealName) = context
-        .select<RoomCubit, (RoomEntry?, UserPresence?, bool)>(
+    final (rules, presence, useRealName) = context
+        .select<RoomCubit, (RoomRules, UserPresence?, bool)>(
           (cubit) => (
-            cubit.state.entry,
+            cubit.state.rules,
             cubit.state.peerPresence,
             cubit.state.useRealName,
           ),
         );
-    final back = onBack;
-    final backButton = back == null
-        ? null
-        : RcIconButton(
-            icon: RcIcons.arrowBack,
-            semanticLabel: l10n.roomBack,
-            onPressed: back,
-          );
-    if (entry == null) {
-      return RcRoomHeader(title: '', leading: [?backButton]);
-    }
+    final entry = rules.entry;
+    if (entry == null) return const RcRoomHeader(title: '');
     final favorite = entry.subscription.favorite;
-    final peer = directPeerId(entry, account.session.userId);
-    final size = m.roomHeaderAvatar;
-    final ratio = MediaQuery.devicePixelRatioOf(context);
-    final etag = entry.room?.avatarETag;
+    final actions = headerRoomPanels(widget.panels, rules);
+    final shown = RcContextualBarLayout.besideContent(context)
+        ? actions.take(_visibleActions).toList()
+        : const <RoomPanel>[];
+    final hidden = actions.skip(shown.length).toList();
     return RcRoomHeader(
       title: entry.title(useRealName: useRealName),
       leading: [
-        ?backButton,
         RcIconButton(
           icon: favorite ? RcIcons.starFilled : RcIcons.star,
           semanticLabel: favorite
@@ -62,33 +117,35 @@ class RoomHeaderBar extends StatelessWidget {
               unawaited(_setFavorite(context, entry.rid, favorite: !favorite)),
         ),
       ],
-      avatar: RcAvatar(
-        name: entry.subscription.name,
-        size: size,
-        kind: peer != null
-            ? RcAvatarKind.user
-            : (entry.room?.teamMain ?? false)
-            ? RcAvatarKind.group
-            : RcAvatarKind.room,
-        image: peer != null
-            ? account.media.userAvatar(
-                entry.subscription.name,
-                size: size,
-                devicePixelRatio: ratio,
-              )
-            : etag == null
-            ? null
-            : account.media.roomAvatar(
-                entry.rid,
-                size: size,
-                devicePixelRatio: ratio,
-                etag: etag,
-              ),
-      ),
       icon: roomTypeIcon(entry),
       presence: presence == null ? null : rcPresence(presence),
       presenceLabel: presence == null ? null : presenceLabel(l10n, presence),
       topic: entry.room?.topic,
+      actions: [
+        for (final panel in shown)
+          RcIconButton(
+            icon: panel.icon,
+            semanticLabel: panel.label(l10n),
+            active: panel.id == widget.activePanel,
+            focusNode: _node(panel.id),
+            badge: panel.badge?.call(context, rules),
+            onPressed: () => widget.onPanel(panel, _node(panel.id)),
+          ),
+        if (hidden.isNotEmpty)
+          Builder(
+            builder: (button) => RcIconButton(
+              icon: RcIcons.kebab,
+              semanticLabel: l10n.roomPanelMore,
+              focusNode: _moreNode,
+              // Plakietka schowanej akcji (np. nieprzeczytane wątki) przechodzi na menu.
+              badge: hidden
+                  .map((panel) => panel.badge?.call(context, rules))
+                  .nonNulls
+                  .firstOrNull,
+              onPressed: () => unawaited(_showMore(button, hidden)),
+            ),
+          ),
+      ],
     );
   }
 
@@ -98,7 +155,7 @@ class RoomHeaderBar extends StatelessWidget {
     required bool favorite,
   }) async {
     try {
-      await account.data.rooms.setFavorite(rid, favorite: favorite);
+      await widget.account.data.rooms.setFavorite(rid, favorite: favorite);
     } on RcException catch (error) {
       if (!context.mounted) return;
       final text = failureMessage(context.l10n, Failure.fromRc(error));

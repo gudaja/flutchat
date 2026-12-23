@@ -10,6 +10,10 @@ abstract final class MarkKeys {
   static const subscriptions = 'subscriptions';
   static const rooms = 'rooms';
 
+  /// Lista pokoi pobrana z serwera co najmniej raz. Wcześniej pusta baza nie znaczy, że
+  /// konto nie ma pokoi.
+  static const roomListSynced = 'roomListSynced';
+
   /// Dolna granica głównej osi pokoju: najstarsza wiadomość pobranej historii. Klucz ma
   /// postać `low:<rid>|<_id>`, a wartość to jej `ts` (patrz [LocalStore.mainLow]).
   static String roomLow(String rid) => 'low:$rid';
@@ -63,6 +67,14 @@ typedef RoomSyncState = ({
 });
 
 int? _ms(DateTime? date) => date?.millisecondsSinceEpoch;
+
+/// Paczki id do `IN (…)`, w granicy liczby parametrów zapytania SQLite.
+Iterable<List<String>> _chunks(Iterable<String> ids, [int size = 500]) sync* {
+  final list = ids.toList();
+  for (var i = 0; i < list.length; i += size) {
+    yield list.sublist(i, i + size > list.length ? list.length : i + size);
+  }
+}
 
 String _encode(Object value) => jsonEncode(value);
 
@@ -267,22 +279,43 @@ class LocalStore {
     Iterable<Message> messages, {
     bool fromHistory = false,
   }) => _write((touched) async {
+    final list = messages.toList();
+    if (list.isEmpty) {
+      return;
+    }
+    // Odczyty i zapis całej paczki naraz: w przeglądarce każde zapytanie to osobna wymiana
+    // komunikatów z procesem bazy, więc zapytania na wiadomość opóźniały stronę historii o sekundy.
+    final ids = {for (final m in list) m.id};
+    final tombstoned = <String>{};
+    final stored = <String, MessageRow>{};
+    for (final chunk in _chunks(ids)) {
+      tombstoned.addAll(
+        await (db.selectOnly(db.tombstones)
+              ..addColumns([db.tombstones.id])
+              ..where(db.tombstones.id.isIn(chunk)))
+            .map((row) => row.read(db.tombstones.id)!)
+            .get(),
+      );
+      for (final row in await (db.select(
+        db.messages,
+      )..where((m) => m.id.isIn(chunk))).get()) {
+        stored[row.id] = row;
+      }
+    }
     final boundaries = <String, Bound?>{};
-    for (final message in messages) {
-      final tombstone = await (db.select(
-        db.tombstones,
-      )..where((t) => t.id.equals(message.id))).getSingleOrNull();
-      if (tombstone != null) {
+    final rows = <String, MessageRow>{};
+    for (final message in list) {
+      if (tombstoned.contains(message.id)) {
         continue;
       }
-      final stored = await messageRow(message.id);
+      final current = rows[message.id] ?? stored[message.id];
       final updatedAt = _ms(message.updatedAt);
-      if (stored != null &&
-          stored.delivery == DeliveryStatus.sent.index &&
-          !_notOlder(updatedAt, stored.updatedAt)) {
+      if (current != null &&
+          current.delivery == DeliveryStatus.sent.index &&
+          !_notOlder(updatedAt, current.updatedAt)) {
         continue;
       }
-      if (stored == null && !fromHistory) {
+      if (current == null && !fromHistory) {
         final threadId = message.threadId;
         final key = threadId == null || message.showInChannel
             ? message.rid
@@ -297,30 +330,31 @@ class LocalStore {
         }
       }
       final json = _encode(message.copyWith(delivery: DeliveryStatus.sent));
-      if (stored != null &&
-          stored.json == json &&
-          stored.delivery == DeliveryStatus.sent.index &&
-          stored.rid == message.rid) {
+      if (current != null &&
+          current.json == json &&
+          current.delivery == DeliveryStatus.sent.index &&
+          current.rid == message.rid) {
         continue;
       }
-      if (stored != null && stored.rid != message.rid) {
-        touched.add(stored.rid);
+      if (current != null && current.rid != message.rid) {
+        touched.add(current.rid);
       }
-      await db
-          .into(db.messages)
-          .insertOnConflictUpdate(
-            MessagesCompanion.insert(
-              id: message.id,
-              rid: message.rid,
-              ts: message.ts.millisecondsSinceEpoch,
-              updatedAt: Value(updatedAt),
-              threadId: Value(message.threadId),
-              showInChannel: message.showInChannel,
-              delivery: DeliveryStatus.sent.index,
-              json: json,
-            ),
-          );
+      rows[message.id] = MessageRow(
+        id: message.id,
+        rid: message.rid,
+        ts: message.ts.millisecondsSinceEpoch,
+        updatedAt: updatedAt,
+        threadId: message.threadId,
+        showInChannel: message.showInChannel,
+        delivery: DeliveryStatus.sent.index,
+        json: json,
+      );
       touched.add(message.rid);
+    }
+    if (rows.isNotEmpty) {
+      await db.batch(
+        (batch) => batch.insertAllOnConflictUpdate(db.messages, rows.values),
+      );
     }
   });
 
@@ -576,19 +610,41 @@ class LocalStore {
     return changed;
   }
 
-  /// Po starcie aplikacji żadna wysyłka już nie trwa.
-  Future<void> failPending() => _write((touched) async {
-    final rows = await (db.select(
-      db.messages,
-    )..where((m) => m.delivery.equals(DeliveryStatus.pending.index))).get();
+  /// Po starcie aplikacji żadna wysyłka już nie trwa: wiadomości wysyłane i czekające wracają
+  /// do kolejki ([DeliveryStatus.waiting]), a te sprzed [notBefore] (ms) stają się nieudane.
+  Future<void> requeueUnsent(int notBefore) => _write((touched) async {
+    final unsent = db.messages.delivery.isIn([
+      DeliveryStatus.pending.index,
+      DeliveryStatus.waiting.index,
+    ]);
+    final rows = await (db.select(db.messages)..where((_) => unsent)).get();
     if (rows.isEmpty) {
       return;
     }
     await (db.update(db.messages)
-          ..where((m) => m.delivery.equals(DeliveryStatus.pending.index)))
+          ..where((m) => unsent & m.ts.isSmallerThanValue(notBefore)))
         .write(MessagesCompanion(delivery: Value(DeliveryStatus.failed.index)));
+    await (db.update(db.messages)..where((_) => unsent)).write(
+      MessagesCompanion(delivery: Value(DeliveryStatus.waiting.index)),
+    );
     touched.addAll(rows.map((row) => row.rid));
   });
+
+  /// Wiadomości czekające na sieć (całe konto albo pokój [rid]) w kolejności wysłania.
+  Future<List<({String id, String rid, int ts})>> waitingMessages({
+    String? rid,
+  }) async => [
+    for (final row
+        in await (db.select(db.messages)
+              ..where(
+                (m) =>
+                    m.delivery.equals(DeliveryStatus.waiting.index) &
+                    (rid == null ? const Constant(true) : m.rid.equals(rid)),
+              )
+              ..orderBy([(m) => OrderingTerm(expression: m.ts)]))
+            .get())
+      (id: row.id, rid: row.rid, ts: row.ts),
+  ];
 
   /// Zmienia zapisaną wiadomość bez zmiany `_updatedAt`, np. po potwierdzonej reakcji.
   Future<void> patchMessage(String id, Message Function(Message) patch) =>
@@ -639,12 +695,14 @@ class LocalStore {
     }
   });
 
-  /// Usuwa z urządzenia wiadomość, która nie dotarła na serwer.
+  /// Usuwa z urządzenia wiadomość, która nie dotarła na serwer (nieudaną albo czekającą).
   Future<bool> discardUnsent(String id) async {
     var removed = false;
     await _write((touched) async {
       final row = await messageRow(id);
-      if (row == null || row.delivery != DeliveryStatus.failed.index) {
+      if (row == null ||
+          (row.delivery != DeliveryStatus.failed.index &&
+              row.delivery != DeliveryStatus.waiting.index)) {
         return;
       }
       await (db.delete(db.messages)..where((m) => m.id.equals(id))).go();
@@ -862,9 +920,24 @@ class LocalStore {
         subscriptions.updated.map((s) => s.updatedAt),
       );
       await _advanceMark(MarkKeys.rooms, rooms.updated.map((r) => r.updatedAt));
+      await db
+          .into(db.syncMarks)
+          .insertOnConflictUpdate(
+            SyncMarksCompanion.insert(key: MarkKeys.roomListSynced, value: 1),
+          );
     });
     return removed;
   }
+
+  /// Czy lista pokoi przyszła już z serwera. Znacznik subskrypcji też to znaczy: baza
+  /// sprzed [MarkKeys.roomListSynced] pokazuje zapamiętane pokoje także bez sieci.
+  Stream<bool> watchRoomListSynced() =>
+      (db.select(db.syncMarks)..where(
+            (m) =>
+                m.key.isIn([MarkKeys.roomListSynced, MarkKeys.subscriptions]),
+          ))
+          .watch()
+          .map((rows) => rows.isNotEmpty);
 
   Future<void> upsertSubscription(Subscription sub) =>
       _write((_) => _upsertSubscription(sub));
