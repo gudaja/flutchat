@@ -1,8 +1,10 @@
 import 'dart:async';
 
+import 'package:flutchat/src/app/account_switcher.dart';
 import 'package:flutchat/src/app/failures.dart';
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/app/routes.dart';
+import 'package:flutchat/src/app/server_switcher.dart';
 import 'package:flutchat/src/app/widgets.dart';
 import 'package:flutchat/src/e2ee/screens/e2ee_banner.dart';
 import 'package:flutchat/src/first_sync/first_sync_gate.dart';
@@ -41,10 +43,14 @@ class RoomsShell extends StatelessWidget {
     this.directory = false,
     this.home = false,
     this.accountPage,
+    this.accountParam,
     super.key,
   });
 
   final String? selectedRid;
+
+  /// Konto z adresu ([Routes.accountParam]); null przy jednym koncie albo bez parametru.
+  final String? accountParam;
 
   /// Otwarta strona główna (`/pokoje`).
   final bool home;
@@ -67,8 +73,40 @@ class RoomsShell extends StatelessWidget {
     final account = context.select<SessionCubit, Account?>(
       (cubit) => cubit.state.account,
     );
+    final multiple = context.select<SessionCubit, bool>(
+      (cubit) => cubit.state.multiple,
+    );
     // Bez konta przekierowanie zaraz zabierze z tego ekranu.
     if (account == null) return const Scaffold();
+    // Adres innego konta, zanim przekierowanie przełączy konto: pusta klatka zamiast danych
+    // nie tego konta (KS-06).
+    final param = accountParam;
+    final mismatch =
+        multiple && param != null && param != accountRouteId(account.session);
+    final switcher = context.read<AccountSwitcher?>();
+    final bar =
+        multiple && switcher != null && !RcRoomListPane.usesDrawer(context);
+    final content = mismatch
+        ? const Scaffold()
+        : _accountShell(account, header: multiple && switcher != null && !bar);
+    final shortcuts = switcher == null
+        ? const <ShortcutActivator, VoidCallback>{}
+        : accountShortcuts(context.read<SessionCubit>().state, switcher);
+    final body = bar
+        ? Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const ServerSwitcherBar(),
+              Expanded(child: content),
+            ],
+          )
+        : content;
+    return shortcuts.isEmpty
+        ? body
+        : CallbackShortcuts(bindings: shortcuts, child: body);
+  }
+
+  Widget _accountShell(Account account, {required bool header}) {
     return MultiBlocProvider(
       key: ValueKey(account),
       providers: [
@@ -105,6 +143,7 @@ class RoomsShell extends StatelessWidget {
         onCreate: onCreate,
         directory: directory,
         accountPage: accountPage,
+        accountHeader: header,
         child: child,
       ),
     );
@@ -120,10 +159,14 @@ class _RoomsLayout extends StatefulWidget {
     required this.onCreate,
     required this.directory,
     required this.accountPage,
+    required this.accountHeader,
     required this.child,
   });
 
   final Account account;
+
+  /// Nazwa serwera z listą kont nad górnym paskiem (wąskie okno, kilka kont).
+  final bool accountHeader;
   final String? selectedRid;
   final bool home;
   final VoidCallback? onNewChat;
@@ -291,7 +334,7 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
       onChanged: _search,
       onSubmitted: (_) => _openFirstResult(),
     );
-    final me = widget.account.session.me;
+    final me = widget.account.me.value;
     final page = widget.accountPage;
     // Wyniki szukania mają pierwszeństwo przed nawigacją konta.
     final searching = context.select<RoomListCubit, bool>(
@@ -362,6 +405,7 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      if (widget.accountHeader) const ServerSwitcherHeader(),
                       // Imię i awatar mogą się zmienić w trakcie pracy (NAP-15).
                       ValueListenableBuilder<Me>(
                         valueListenable: widget.account.me,
@@ -392,6 +436,10 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
                           onProfile: () {
                             _setDrawer(open: false);
                             context.go(Routes.profile);
+                          },
+                          onAddAccount: () {
+                            _setDrawer(open: false);
+                            context.read<AccountSwitcher>().startAdding();
                           },
                           status: context.read<StatusCubit>(),
                           onShortcuts: _shortcuts,

@@ -87,8 +87,20 @@ class _Reactions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final me = env.session.me.username;
     final add = canAdd ? env.actions.onAddReaction : null;
+    // Własna nazwa na bieżąco (NAP-15): po zmianie nazwy „Ty” w reakcjach bez ponownego startu.
+    return ValueListenableBuilder<Me>(
+      valueListenable: env.account.me,
+      builder: (context, own, _) => _bar(context, l10n, own.username, add),
+    );
+  }
+
+  Widget _bar(
+    BuildContext context,
+    AppLocalizations l10n,
+    String me,
+    void Function(String code)? add,
+  ) {
     return BlocBuilder<EmojiCatalogCubit, EmojiCatalog>(
       bloc: env.account.emoji,
       buildWhen: customEmojiChanged,

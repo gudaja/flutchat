@@ -470,6 +470,307 @@ void main() {
 
     expect(dataOf(accounts.created.single).calls, ['start', 'close']);
   });
+  group('wiele kont (KS-06)', () {
+    final anna = testSession();
+    final bartek = testSession(userId: 'u2', username: 'bartek');
+    // Drugie konto na innym serwerze i drugie na tym samym serwerze co Anna.
+    final celina = testSession(
+      userId: 'u3',
+      username: 'celina',
+      baseUrl: Uri.parse('https://drugi.example.com'),
+    );
+    late List<List<String>> orders;
+
+    SessionCubit buildMany({String? preferred, List<String> order = const []}) {
+      orders = [];
+      return SessionCubit(
+        store: store,
+        accountFactory: accounts.call,
+        preferredAccount: preferred,
+        onAccountChanged: remembered.add,
+        order: order,
+        onOrderChanged: orders.add,
+      );
+    }
+
+    test('start: ostatnio używane od razu, reszta w tle, w zapamiętanej '
+        'kolejności', () async {
+      store = MemorySessionStore([anna, bartek, celina]);
+      final cubit = buildMany(
+        preferred: bartek.accountKey,
+        order: [celina.accountKey, anna.accountKey, bartek.accountKey],
+      );
+      final states = <SessionState>[];
+      final subscription = cubit.stream.listen(states.add);
+
+      await cubit.restore();
+      await subscription.cancel();
+
+      final first = states.first;
+      expect(first.status, SessionStatus.loggedIn);
+      expect(first.account!.session, bartek);
+      expect(accounts.created.first.session, bartek);
+      expect(first.accounts.map((e) => (e.key, e.status)), [
+        (celina.accountKey, AccountEntryStatus.opening),
+        (anna.accountKey, AccountEntryStatus.opening),
+        (bartek.accountKey, AccountEntryStatus.open),
+      ]);
+      final last = cubit.state;
+      expect(
+        last.accounts.map((e) => e.status),
+        everyElement(AccountEntryStatus.open),
+      );
+      expect(last.account!.session, bartek, reason: 'aktywne bez zmian');
+      expect(last.multiple, isTrue);
+      expect(accounts.created, hasLength(3));
+      for (final account in accounts.created) {
+        expect(dataOf(account).calls, ['start']);
+      }
+      await cubit.close();
+    });
+
+    test('dwa konta na tym samym serwerze to dwa osobne konta', () async {
+      store = MemorySessionStore([anna, bartek]);
+      final cubit = buildMany(preferred: anna.accountKey);
+      await cubit.restore();
+
+      final [a, b] = cubit.state.openAccounts.toList();
+      expect(a.session.baseUrl, b.session.baseUrl);
+      expect(a.session.accountKey, isNot(b.session.accountKey));
+      expect(identical(a.data, b.data), isFalse);
+      await cubit.close();
+    });
+
+    test('przełączenie zmienia aktywne konto i zapamiętuje je', () async {
+      store = MemorySessionStore([anna, celina]);
+      final cubit = buildMany(preferred: anna.accountKey);
+      await cubit.restore();
+
+      cubit.activate(celina.accountKey);
+
+      expect(cubit.state.account!.session, celina);
+      expect(cubit.state.status, SessionStatus.loggedIn);
+      expect(remembered.last, celina.accountKey);
+      expect(cubit.state.openAccounts, hasLength(2), reason: 'oba działają');
+      await cubit.close();
+    });
+
+    test('konta otwieranego w tle nie da się jeszcze wybrać', () async {
+      store = MemorySessionStore([anna, celina]);
+      final cubit = buildMany(preferred: anna.accountKey);
+      final opened = cubit.stream.first;
+      final restore = cubit.restore();
+      await opened;
+      expect(
+        cubit.state.entry(celina.accountKey)!.status,
+        AccountEntryStatus.opening,
+      );
+
+      cubit.activate(celina.accountKey);
+
+      expect(cubit.state.account!.session, anna);
+      await restore;
+      await cubit.close();
+    });
+
+    test(
+      'wylogowanie konta w tle: aktywne i pozostałe działają dalej',
+      () async {
+        store = MemorySessionStore([anna, bartek, celina]);
+        final cubit = buildMany(preferred: anna.accountKey);
+        await cubit.restore();
+        final celinaAccount = cubit.state.entry(celina.accountKey)!.account!;
+
+        await cubit.logOutAccount(celina.accountKey);
+
+        expect(cubit.state.account!.session, anna);
+        expect(cubit.state.status, SessionStatus.loggedIn);
+        expect(cubit.state.accounts.map((e) => e.key), [
+          anna.accountKey,
+          bartek.accountKey,
+        ]);
+        expect(dataOf(celinaAccount).calls, contains('delete database'));
+        expect(store.sessions.keys, isNot(contains(celina.accountKey)));
+        for (final key in [anna.accountKey, bartek.accountKey]) {
+          expect(dataOf(cubit.state.entry(key)!.account!).calls, [
+            'start',
+          ], reason: 'inne konta nietknięte');
+        }
+        expect(orders.last, [anna.accountKey, bartek.accountKey]);
+        await cubit.close();
+      },
+    );
+
+    test('wylogowanie aktywnego przechodzi na pierwsze otwarte', () async {
+      store = MemorySessionStore([anna, celina]);
+      final cubit = buildMany(preferred: anna.accountKey);
+      await cubit.restore();
+
+      await cubit.logOut();
+
+      expect(cubit.state.status, SessionStatus.loggedIn);
+      expect(cubit.state.account!.session, celina);
+      expect(remembered.last, celina.accountKey);
+      await cubit.close();
+    });
+
+    test('odrzucony token konta w tle nie rusza aktywnego', () async {
+      store = MemorySessionStore([anna, celina]);
+      final cubit = buildMany(preferred: anna.accountKey);
+      await cubit.restore();
+      final celinaAccount = cubit.state.entry(celina.accountKey)!.account!;
+
+      accounts.tokenRejected[celina.accountKey]!();
+      await pumpEventQueue();
+
+      expect(cubit.state.status, SessionStatus.loggedIn);
+      expect(cubit.state.account!.session, anna);
+      expect(
+        cubit.state.entry(celina.accountKey)!.status,
+        AccountEntryStatus.rejected,
+      );
+      expect(dataOf(celinaAccount).calls, ['start', 'close']);
+      expect(store.sessions.keys, [anna.accountKey]);
+
+      // Wybranie wygasłego konta prowadzi do ponownego logowania.
+      cubit.activate(celina.accountKey);
+      expect(cubit.state.status, SessionStatus.tokenRejected);
+      expect(cubit.state.rejected, celina);
+      await cubit.signIn(celina.copyWith(authToken: 'nowy'));
+      expect(cubit.state.status, SessionStatus.loggedIn);
+      expect(cubit.state.account!.session.authToken, 'nowy');
+      expect(cubit.state.accounts, hasLength(2));
+      await cubit.close();
+    });
+
+    test('dodanie konta: nowe na końcu listy i aktywne', () async {
+      store = MemorySessionStore([anna]);
+      final cubit = buildMany(preferred: anna.accountKey);
+      await cubit.restore();
+
+      cubit.startAdding();
+      expect(cubit.state.adding, isTrue);
+      expect(cubit.state.status, SessionStatus.loggedIn);
+      expect(await cubit.signIn(celina), isTrue);
+
+      expect(cubit.state.adding, isFalse);
+      expect(cubit.state.account!.session, celina);
+      expect(cubit.state.accounts.map((e) => e.key), [
+        anna.accountKey,
+        celina.accountKey,
+      ]);
+      expect(orders.last, [anna.accountKey, celina.accountKey]);
+      expect(dataOf(cubit.state.entry(anna.accountKey)!.account!).calls, [
+        'start',
+      ]);
+      await cubit.close();
+    });
+
+    test('rezygnacja z dodawania wraca do aktywnego konta', () async {
+      store = MemorySessionStore([anna]);
+      final cubit = buildMany(preferred: anna.accountKey);
+      await cubit.restore();
+      cubit.startAdding();
+
+      cubit.cancelAdding();
+
+      expect(cubit.state.adding, isFalse);
+      expect(cubit.state.account!.session, anna);
+      await cubit.close();
+    });
+
+    test('ponowne dodanie otwartego konta tylko na nie przełącza', () async {
+      store = MemorySessionStore([anna, celina]);
+      final cubit = buildMany(preferred: anna.accountKey);
+      await cubit.restore();
+      cubit.startAdding();
+
+      expect(await cubit.signIn(celina.copyWith(authToken: 'inny')), isTrue);
+
+      expect(cubit.state.account!.session, celina);
+      expect(accounts.created, hasLength(2));
+      expect(store.sessions[celina.accountKey]!.authToken, celina.authToken);
+      await cubit.close();
+    });
+
+    test('nieudane dodanie konta zostawia obecne', () async {
+      store = MemorySessionStore([anna]);
+      final cubit = buildMany(preferred: anna.accountKey);
+      await cubit.restore();
+      cubit.startAdding();
+      accounts.error = Exception('baza');
+
+      expect(await cubit.signIn(celina), isFalse);
+
+      expect(cubit.state.status, SessionStatus.loggedIn);
+      expect(cubit.state.account!.session, anna);
+      expect(cubit.state.adding, isTrue, reason: 'ekran logowania zostaje');
+      expect(cubit.state.failure, SessionFailure.accountOpen);
+      await cubit.close();
+    });
+
+    test('konto, które nie otworzyło się w tle, znika z listy', () async {
+      store = MemorySessionStore([anna, celina]);
+      final failing = _FailingFor(celina.accountKey);
+      accounts = failing;
+      final cubit = buildMany(preferred: anna.accountKey);
+
+      await cubit.restore();
+
+      expect(cubit.state.accounts.map((e) => e.key), [anna.accountKey]);
+      expect(cubit.state.failure, SessionFailure.accountOpen);
+      expect(store.sessions.keys, contains(celina.accountKey));
+      await cubit.close();
+    });
+
+    test('kolejność: przeciągnięcie zmienia listę i zapisuje ją', () async {
+      store = MemorySessionStore([anna, bartek, celina]);
+      final cubit = buildMany(preferred: anna.accountKey);
+      await cubit.restore();
+
+      cubit.reorder([celina.accountKey, anna.accountKey, bartek.accountKey]);
+
+      expect(cubit.state.accounts.map((e) => e.key), [
+        celina.accountKey,
+        anna.accountKey,
+        bartek.accountKey,
+      ]);
+      expect(orders.last, [
+        celina.accountKey,
+        anna.accountKey,
+        bartek.accountKey,
+      ]);
+      expect(cubit.state.account!.session, anna);
+      await cubit.close();
+    });
+
+    test('zamknięcie zamyka wszystkie konta', () async {
+      store = MemorySessionStore([anna, bartek, celina]);
+      final cubit = buildMany(preferred: anna.accountKey);
+      await cubit.restore();
+
+      await cubit.close();
+
+      for (final account in accounts.created) {
+        expect(dataOf(account).calls, ['start', 'close']);
+      }
+    });
+  });
+}
+
+class _FailingFor extends FakeAccounts {
+  _FailingFor(this.key);
+
+  final String key;
+
+  @override
+  Future<Account> call(
+    Session session, {
+    required void Function() onTokenRejected,
+  }) {
+    if (session.accountKey == key) throw Exception('baza');
+    return super.call(session, onTokenRejected: onTokenRejected);
+  }
 }
 
 class _RejectingAccounts extends FakeAccounts {

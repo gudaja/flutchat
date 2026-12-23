@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutchat/src/account_access/invite_flow.dart';
 import 'package:flutchat/src/account_access/invite_link.dart';
+import 'package:flutchat/src/app/account_switcher.dart';
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/links/deep_link.dart';
@@ -61,11 +62,15 @@ class _SystemLinksState extends State<SystemLinks> {
   late final SessionCubit _session;
   late final ServerCubit _server;
   final _subscriptions = <StreamSubscription<Object?>>[];
-  StreamSubscription<ServerSettings>? _settings;
 
-  /// Konto, którego ustawień słuchamy, i jego `Site_Url`.
-  Account? _account;
-  String _siteUrl = '';
+  /// Otwarte konta (KS-06), ich ustawienia i `Site_Url`.
+  final _accounts = <Account, StreamSubscription<ServerSettings>>{};
+  final _siteUrls = <Account, String>{};
+
+  /// Aktywne konto (ekrany).
+  Account? get _account => _session.state.status == SessionStatus.loggedIn
+      ? _session.state.account
+      : null;
   List<Session> _stored = const [];
   bool _storedLoaded = false;
 
@@ -100,7 +105,9 @@ class _SystemLinksState extends State<SystemLinks> {
     for (final subscription in _subscriptions) {
       unawaited(subscription.cancel());
     }
-    unawaited(_settings?.cancel());
+    for (final subscription in _accounts.values) {
+      unawaited(subscription.cancel());
+    }
     super.dispose();
   }
 
@@ -117,26 +124,47 @@ class _SystemLinksState extends State<SystemLinks> {
 
   void _onSession(SessionState state) {
     if (!mounted || state.status == SessionStatus.restoring) return;
-    final account = state.status == SessionStatus.loggedIn
-        ? state.account
-        : null;
-    if (!identical(account, _account)) {
-      _account = account;
-      _siteUrl = '';
-      unawaited(_settings?.cancel());
-      _settings = account?.data.watchSettings().listen((settings) {
+    final open = state.openAccounts.toList();
+    var changed = false;
+    for (final account in _accounts.keys.toList()) {
+      if (open.contains(account)) continue;
+      unawaited(_accounts.remove(account)!.cancel());
+      _siteUrls.remove(account);
+      changed = true;
+    }
+    for (final account in open) {
+      if (_accounts.containsKey(account)) continue;
+      changed = true;
+      _accounts[account] = account.data.watchSettings().listen((settings) {
         final site = settings.text('Site_Url');
-        if (site == _siteUrl) return;
-        _siteUrl = site;
+        if (site == _siteUrls[account]) return;
+        _siteUrls[account] = site;
         _refreshKnown();
       }, onError: (Object _) {});
-      // Nowe logowanie dopisało sesję do magazynu.
-      if (_storedLoaded) unawaited(_reloadStored());
     }
+    // Nowe logowanie dopisało sesję do magazynu.
+    if (changed && _storedLoaded) unawaited(_reloadStored());
     _refreshKnown();
-    _queue.sessionChanged(account?.session.baseUrl);
+    _queue.sessionsChanged([for (final a in open) a.session.baseUrl]);
     _update();
   }
+
+  /// Otwarte konto na serwerze [target] (także pod adresem `Site_Url`); przy kilku kontach na
+  /// tym serwerze aktywne ma pierwszeństwo.
+  Account? _accountFor(Uri target) {
+    final known = findKnownServer(target, _known());
+    bool matches(Account account) =>
+        sameServer(account.session.baseUrl, target) ||
+        (known != null && sameServer(account.session.baseUrl, known.baseUrl));
+    final active = _account;
+    if (active != null && matches(active)) return active;
+    return _session.state.openAccounts.where(matches).firstOrNull;
+  }
+
+  Iterable<KnownServer> _known() => [
+    for (final account in _accounts.keys)
+      KnownServer(account.session.baseUrl, siteUrl: _siteUrls[account] ?? ''),
+  ];
 
   Future<void> _reloadStored() async {
     try {
@@ -158,8 +186,9 @@ class _SystemLinksState extends State<SystemLinks> {
       }
     }
 
-    final account = _account;
-    if (account != null) add(account.session.baseUrl, _siteUrl);
+    for (final account in _accounts.keys) {
+      add(account.session.baseUrl, _siteUrls[account] ?? '');
+    }
     for (final session in _stored) {
       add(session.baseUrl);
     }
@@ -271,14 +300,13 @@ class _SystemLinksState extends State<SystemLinks> {
   Future<void> _waiting(LinkRequest request) async {
     final l10n = context.l10n;
     final host = serverLabel(request.link.target);
-    final account = _account;
-    if (account != null) {
-      // Jedno konto naraz: link do innego serwera nie zostaje cicho w kolejce.
-      _tell(l10n.linkOtherServer(host, serverLabel(account.session.baseUrl)));
-      _queue.reject(request.id);
-      return;
+    if (_session.state.openAccounts.isNotEmpty) {
+      // Serwer bez konta: dodanie konta obok obecnych, a nie zastąpienie (KS-06).
+      _tell(l10n.linkAddAccount(host));
+      _session.startAdding();
+    } else {
+      _tell(l10n.linkWaitingForLogin(host));
     }
-    _tell(l10n.linkWaitingForLogin(host));
     await _signInOn(request.link.target);
   }
 
@@ -292,7 +320,10 @@ class _SystemLinksState extends State<SystemLinks> {
         sameServer(current.baseUrl, server);
     if (!ready) await _server.check(server.toString());
     if (!mounted || _server.state.status != ServerStatus.ready) return false;
-    if (_session.state.status == SessionStatus.loggedIn) return false;
+    if (_session.state.status == SessionStatus.loggedIn &&
+        !_session.state.adding) {
+      return false;
+    }
     widget.router.go(Routes.login);
     return true;
   }
@@ -314,10 +345,8 @@ class _SystemLinksState extends State<SystemLinks> {
         );
         widget.router.go(Routes.invite);
       case final AuthDeepLink link:
-        if (_account != null) {
-          _tell(l10n.linkLoginWhileSignedIn(serverLabel(link.target)));
-          return;
-        }
+        // Przy otwartych kontach link logowania dodaje konto obok nich (KS-06).
+        if (_session.state.openAccounts.isNotEmpty) _session.startAdding();
         widget.hub.pendingLogin.value = link;
         if (!await _signInOn(link.target)) {
           // Token nie czeka w pamięci na późniejszy, ręczny wybór tego serwera.
@@ -340,7 +369,7 @@ class _SystemLinksState extends State<SystemLinks> {
   }
 
   Future<void> _openRoom(RoomDeepLink link) async {
-    final account = _account;
+    final account = _accountFor(link.target) ?? _account;
     if (account == null) return;
     final name = link.name;
     final rid =
@@ -353,9 +382,20 @@ class _SystemLinksState extends State<SystemLinks> {
     }
     // Odpowiedź w wątku, wiadomość usuniętą albo niedostępną rozpoznaje ekran pokoju po
     // `?msg=` (tak samo jak adres web), więc tu nie pytamy o nią serwera.
-    widget.router.go(
-      roomLinkLocation(rid, messageId: link.messageId, threadId: link.threadId),
+    final location = roomLinkLocation(
+      rid,
+      messageId: link.messageId,
+      threadId: link.threadId,
     );
+    final switcher = context.read<AccountSwitcher?>();
+    if (switcher == null || identical(account, _account)) {
+      widget.router.go(
+        switcher?.locationFor(account.session.accountKey, location) ?? location,
+      );
+    } else {
+      // Konto z serwera linku, choć aktywne było inne.
+      switcher.open(account.session.accountKey, location);
+    }
   }
 
   @override

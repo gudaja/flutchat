@@ -1,6 +1,7 @@
 import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/session/session_cubit.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:rc_core/rc_core.dart';
 
 void main() {
   String? redirect(
@@ -178,6 +179,130 @@ void main() {
         Routes.rooms,
       );
       expect(redirect(SessionStatus.loggedIn, Routes.invite), isNull);
+    });
+  });
+
+  group('dodawanie konta (KS-06)', () {
+    String? adding(String location, {bool serverReady = false}) =>
+        sessionRedirect(
+          status: SessionStatus.loggedIn,
+          serverReady: serverReady,
+          location: Uri.parse(location),
+          adding: true,
+        );
+
+    test('ekran serwera i logowania mimo zalogowania', () {
+      expect(adding(Routes.server), isNull);
+      expect(adding(Routes.login), Routes.server);
+      expect(adding(Routes.login, serverReady: true), isNull);
+      expect(adding(Routes.server, serverReady: true), Routes.login);
+      expect(adding(Routes.register, serverReady: true), isNull);
+    });
+
+    test('ekran startowy i ekrany konta bez zmian', () {
+      expect(adding(Routes.start), Routes.rooms);
+      expect(adding('/pokoj/abc'), isNull);
+    });
+  });
+
+  group('konto w adresie (KS-06)', () {
+    Session session(String userId, String url) => Session(
+      baseUrl: Uri.parse(url),
+      userId: userId,
+      authToken: 't',
+      me: Me(id: userId, username: userId),
+    );
+    final anna = session('u1', 'https://a.pl');
+    final bartek = session('u2', 'https://a.pl');
+    final celina = session('u3', 'http://127.0.0.1:3100/rc/');
+
+    SessionState state(List<Session> sessions, Session active) => SessionState(
+      status: SessionStatus.loggedIn,
+      accounts: [
+        for (final s in sessions) AccountEntry(s, AccountEntryStatus.open),
+      ],
+      activeKey: active.accountKey,
+    );
+
+    AccountRoute route(
+      SessionState state,
+      String location, {
+      Map<String, String> last = const {},
+    }) => accountRoute(
+      state: state,
+      location: Uri.parse(location),
+      lastLocation: (key) => last[key],
+    );
+
+    test('identyfikator konta: użytkownik i serwer bez schematu', () {
+      expect(accountRouteId(anna), 'u1@a.pl');
+      expect(accountRouteId(celina), 'u3@127.0.0.1:3100/rc');
+      expect(accountRouteId(anna), isNot(accountRouteId(bartek)));
+    });
+
+    test('przy jednym koncie adresy bez zmian', () {
+      final one = state([anna], anna);
+      expect(route(one, '/pokoj/abc'), (redirect: null, activate: null));
+      expect(route(one, '/pokoje?konto=u1%40a.pl').redirect, '/pokoje');
+    });
+
+    test('jedno konto i adres wylogowanego: własny ostatni adres', () {
+      final one = state([anna], anna);
+      expect(
+        route(
+          one,
+          '/pokoj/obcy?konto=u3%40127.0.0.1%3A3100%2Frc',
+          last: {anna.accountKey: '/pokoj/moj'},
+        ).redirect,
+        '/pokoj/moj',
+      );
+    });
+
+    test('przy kilku kontach adres bez konta dostaje aktywne', () {
+      final many = state([anna, bartek], bartek);
+      final target = route(many, '/pokoj/abc?msg=m1').redirect!;
+      final uri = Uri.parse(target);
+      expect(uri.path, '/pokoj/abc');
+      expect(uri.queryParameters, {'msg': 'm1', 'konto': 'u2@a.pl'});
+      expect(route(many, target), (redirect: null, activate: null));
+    });
+
+    test('adres innego konta przełącza na nie bez zmiany adresu', () {
+      final many = state([anna, bartek, celina], anna);
+      expect(route(many, withAccount('/pokoj/r9', accountRouteId(celina))), (
+        redirect: null,
+        activate: celina.accountKey,
+      ));
+    });
+
+    test(
+      'adres wylogowanego konta prowadzi do ostatniego adresu aktywnego',
+      () {
+        final many = state([anna, bartek], anna);
+        expect(
+          route(
+            many,
+            '/pokoj/r9?konto=u9%40a.pl',
+            last: {anna.accountKey: '/pokoj/moj'},
+          ).redirect,
+          withAccount('/pokoj/moj', 'u1@a.pl'),
+        );
+        expect(
+          route(many, '/pokoj/r9?konto=u9%40a.pl').redirect,
+          withAccount(Routes.rooms, 'u1@a.pl'),
+        );
+      },
+    );
+
+    test('ekrany wejścia i linki web bez parametru', () {
+      final many = state([anna, bartek], anna);
+      for (final path in [Routes.login, Routes.server, '/channel/ogolny']) {
+        expect(route(many, path), (redirect: null, activate: null));
+      }
+      expect(
+        route(many, '/channel/ogolny?konto=u2%40a.pl').activate,
+        bartek.accountKey,
+      );
     });
   });
 }

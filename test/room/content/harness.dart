@@ -41,6 +41,7 @@ final class ContentHarness {
     when(() => api.session).thenReturn(testSession(userId: 'uAnna'));
     final realtime = MockRealtime();
     when(() => realtime.events).thenAnswer((_) => const Stream.empty());
+    when(() => realtime.statusChanges).thenAnswer((_) => const Stream.empty());
     account = testAccount(
       api: api,
       realtime: realtime,

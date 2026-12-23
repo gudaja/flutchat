@@ -10,6 +10,7 @@ export 'package:rc_ui/src/components/nav/rc_room_group_header.dart';
 export 'package:rc_ui/src/components/nav/rc_room_header.dart';
 export 'package:rc_ui/src/components/nav/rc_room_list_pane.dart';
 export 'package:rc_ui/src/components/nav/rc_room_tile.dart';
+export 'package:rc_ui/src/components/nav/rc_server_bar.dart';
 export 'package:rc_ui/src/components/rc_action_sheet.dart';
 export 'package:rc_ui/src/components/rc_avatar.dart';
 export 'package:rc_ui/src/components/rc_badge.dart';

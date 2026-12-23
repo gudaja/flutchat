@@ -61,4 +61,64 @@ void main() {
       expect(store.read().themeMode, mode);
     }
   });
+
+  group('wiele kont (KS-06, THM-04)', () {
+    test('kolejność, wyciszenie i motywy serwerów przetrwają zapis', () async {
+      final store = await storeWith({});
+      const settings = AppSettings(
+        accountOrder: ['b@https://b.pl', 'a@https://a.pl'],
+        mutedAccounts: {'a@https://a.pl'},
+        serverThemes: {
+          'https://a.pl': AppThemeMode.dark,
+          'http://127.0.0.1:3000/rc z odstępem': AppThemeMode.highContrast,
+        },
+      );
+
+      await store.write(settings);
+
+      expect(
+        SettingsStore(await SharedPreferences.getInstance()).read(),
+        settings,
+      );
+    });
+
+    test('uszkodzone wpisy motywów serwerów są pomijane', () async {
+      final store = await storeWith({
+        'motywy_serwerow': [
+          'fioletowy https://a.pl',
+          'dark',
+          'light https://b.pl',
+        ],
+        'kolejnosc_kont': 'nie lista',
+      });
+
+      expect(store.read().serverThemes, {'https://b.pl': AppThemeMode.light});
+      expect(store.read().accountOrder, isEmpty);
+    });
+
+    test('motyw serwera ma pierwszeństwo przed globalnym', () {
+      const settings = AppSettings(
+        themeMode: AppThemeMode.light,
+        serverThemes: {'https://a.pl/rc': AppThemeMode.black},
+      );
+
+      expect(
+        settings.themeFor(Uri.parse('https://a.pl/rc/')),
+        AppThemeMode.black,
+      );
+      expect(settings.themeFor(Uri.parse('https://b.pl')), AppThemeMode.light);
+      expect(settings.themeFor(null), AppThemeMode.light);
+    });
+
+    test('ostatni adres konta', () async {
+      final store = await storeWith({});
+
+      await store.setLastLocation('a@https://a.pl', '/pokoj/r1');
+      expect(store.lastLocation('a@https://a.pl'), '/pokoj/r1');
+      expect(store.lastLocation('b@https://a.pl'), isNull);
+
+      await store.setLastLocation('a@https://a.pl', null);
+      expect(store.lastLocation('a@https://a.pl'), isNull);
+    });
+  });
 }

@@ -62,13 +62,16 @@ void main() {
   Future<AppearanceSync> start(
     _Server server, {
     Stream<void>? reconnects,
+    String accountKey = 'konto',
+    bool Function()? pushLocalChanges,
   }) async {
     final sync = AppearanceSync(
       preferences: server,
       settings: settings,
       store: store,
-      accountKey: 'konto',
+      accountKey: accountKey,
       reconnects: reconnects,
+      pushLocalChanges: pushLocalChanges,
     );
     addTearDown(sync.close);
     for (var i = 0; i < 5; i++) {
@@ -133,6 +136,44 @@ void main() {
       {PreferenceKeys.themeAppearence: 'light'},
     ]);
     expect(settings.state.themeMode, AppThemeMode.light);
+  });
+
+  test('kilka kont: motyw jednego konta nie trafia na serwer drugiego '
+      '(KS-06)', () async {
+    final first = _Server({PreferenceKeys.themeAppearence: 'dark'});
+    final second = _Server({PreferenceKeys.themeAppearence: 'light'});
+    final a = await start(
+      first,
+      accountKey: 'a',
+      pushLocalChanges: () => false,
+    );
+    expect(settings.state.themeMode, AppThemeMode.dark);
+    await a.close();
+
+    // Przełączenie na drugie konto: jego serwer wygrywa z urządzeniem.
+    final b = await start(
+      second,
+      accountKey: 'b',
+      pushLocalChanges: () => false,
+    );
+    expect(settings.state.themeMode, AppThemeMode.light);
+    await b.close();
+
+    // I z powrotem: pierwsze konto ma znowu swój motyw, a nikt nic nie zapisał.
+    await start(first, accountKey: 'a', pushLocalChanges: () => false);
+    expect(settings.state.themeMode, AppThemeMode.dark);
+    expect(first.writes, isEmpty);
+    expect(second.writes, isEmpty);
+  });
+
+  test('kilka kont: wybór użytkownika i tak idzie na serwer', () async {
+    final server = _Server({PreferenceKeys.themeAppearence: 'dark'});
+    final sync = await start(server, pushLocalChanges: () => false);
+
+    await sync.setThemeMode(AppThemeMode.light);
+    await settle();
+
+    expect(server.preferences.themeAppearance, 'light');
   });
 
   test('wybór na urządzeniu idzie na serwer; czarny jako ciemny', () async {

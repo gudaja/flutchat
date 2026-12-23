@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/app/room_not_found.dart';
 import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/app/start_page.dart';
@@ -17,17 +18,24 @@ import 'package:flutchat/src/rooms/rooms_shell.dart';
 import 'package:flutchat/src/server/server_cubit.dart';
 import 'package:flutchat/src/server/server_page.dart';
 import 'package:flutchat/src/session/session_cubit.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:rc_ui/rc_ui.dart';
 
 /// Nawigacja aplikacji; przekierowania liczy [sessionRedirect] przy każdej zmianie sesji
 /// albo serwera.
+///
+/// [lastLocation] podaje ostatni adres konta (powrót po wylogowaniu innego konta), a
+/// [onCancelEntry] wraca z dodawania konta albo ponownego logowania do otwartego konta.
 GoRouter createRouter({
   required SessionCubit session,
   required ServerCubit server,
   String initialLocation = Routes.rooms,
   List<NavigatorObserver> observers = const [],
+  String? Function(String accountKey)? lastLocation,
+  VoidCallback? onCancelEntry,
 }) {
   // Strona konta z niezapisanymi zmianami pyta przed wyjściem; po wylogowaniu nie ma o co.
   final accountGuard = AccountLeaveGuard();
@@ -40,8 +48,54 @@ GoRouter createRouter({
     observers: observers,
     accountGuard: accountGuard,
     leaveAccountPage: leaveAccountPage,
+    lastLocation: lastLocation,
+    onCancelEntry: onCancelEntry ?? session.cancelAdding,
   );
 }
+
+/// Przekierowanie sesji, a przy zalogowaniu także konta z adresu (KS-06). Adres innego
+/// otwartego konta przełącza na nie tutaj, w tym samym przejściu co zmiana ekranu.
+String? _redirect(
+  SessionCubit session,
+  ServerCubit server,
+  Uri location,
+  String? Function(String accountKey)? lastLocation,
+) {
+  String? bySession() => sessionRedirect(
+    status: session.state.status,
+    serverReady: server.state.status == ServerStatus.ready,
+    location: location,
+    adding: session.state.adding,
+  );
+  final first = bySession();
+  if (first != null || session.state.status != SessionStatus.loggedIn) {
+    return first;
+  }
+  final route = accountRoute(
+    state: session.state,
+    location: location,
+    lastLocation: lastLocation,
+  );
+  final activate = route.activate;
+  if (activate == null) return route.redirect;
+  session.activate(activate);
+  // Konto z odrzuconym tokenem prowadzi do logowania.
+  return bySession() ?? route.redirect;
+}
+
+/// Ekran wejścia z przyciskiem powrotu do kont, gdy jakieś konto jest otwarte (dodawanie
+/// konta albo ponowne logowanie jednego z kilku).
+Widget _entry(
+  SessionCubit session,
+  VoidCallback onCancel,
+  Widget Function(BuildContext, GoRouterState) builder,
+  BuildContext context,
+  GoRouterState state,
+) => _EntryWithCancel(
+  session: session,
+  onCancel: onCancel,
+  child: builder(context, state),
+);
 
 GoRouter _router({
   required SessionCubit session,
@@ -50,6 +104,8 @@ GoRouter _router({
   required List<NavigatorObserver> observers,
   required AccountLeaveGuard accountGuard,
   required ExitCallback leaveAccountPage,
+  required String? Function(String accountKey)? lastLocation,
+  required VoidCallback onCancelEntry,
 }) => GoRouter(
   initialLocation: initialLocation,
   observers: observers,
@@ -57,18 +113,22 @@ GoRouter _router({
   // Nieznany adres (na web wpisany albo z cudzego linku): lista pokoi zamiast surowego ekranu
   // błędu go_router; przekierowanie sesji prowadzi dalej, gdy nie ma konta.
   onException: (_, _, router) => router.go(Routes.rooms),
-  redirect: (context, state) => sessionRedirect(
-    status: session.state.status,
-    serverReady: server.state.status == ServerStatus.ready,
-    location: state.uri,
-  ),
+  redirect: (context, state) =>
+      _redirect(session, server, state.uri, lastLocation),
   routes: [
     GoRoute(path: '/', redirect: (_, _) => Routes.rooms),
     GoRoute(path: Routes.start, builder: (_, _) => const StartPage()),
-    GoRoute(path: Routes.server, builder: (_, _) => const ServerPage()),
-    GoRoute(path: Routes.login, builder: entry_routes.login),
-    GoRoute(path: Routes.register, builder: entry_routes.register),
-    GoRoute(path: Routes.passwordReset, builder: entry_routes.passwordReset),
+    for (final (path, builder) in [
+      (Routes.server, (_, _) => const ServerPage()),
+      (Routes.login, entry_routes.login),
+      (Routes.register, entry_routes.register),
+      (Routes.passwordReset, entry_routes.passwordReset),
+    ])
+      GoRoute(
+        path: path,
+        builder: (context, state) =>
+            _entry(session, onCancelEntry, builder, context, state),
+      ),
     GoRoute(path: Routes.invite, builder: entry_routes.invite),
     for (final (path, kind) in [
       (Routes.channelLinkPattern, RoomLinkKind.channel),
@@ -96,6 +156,7 @@ GoRouter _router({
         onCreate: showCreateMenu,
         directory: state.uri.path == Routes.directory,
         accountPage: AccountPage.of(state.uri.path),
+        accountParam: state.uri.queryParameters[Routes.accountParam],
         child: child,
       ),
       routes: [
@@ -164,6 +225,52 @@ Page<void> _roomPage(BuildContext context, GoRouterState state) {
       jumpTo: state.uri.queryParameters[Routes.messageParam],
     ),
   );
+}
+
+class _EntryWithCancel extends StatelessWidget {
+  const _EntryWithCancel({
+    required this.session,
+    required this.onCancel,
+    required this.child,
+  });
+
+  final SessionCubit session;
+  final VoidCallback onCancel;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final cancellable = context.select<SessionCubit, bool>((cubit) {
+      final state = cubit.state;
+      return state.adding ||
+          (state.status == SessionStatus.tokenRejected &&
+              state.openAccounts.isNotEmpty);
+    });
+    if (!cancellable) return child;
+    final m = RcMetrics.of(context);
+    final label = context.l10n.accountsBackToAccounts;
+    return CallbackShortcuts(
+      bindings: {const SingleActivator(LogicalKeyboardKey.escape): onCancel},
+      child: Stack(
+        children: [
+          child,
+          SafeArea(
+            child: Padding(
+              padding: EdgeInsets.all(m.spacing(8)),
+              child: RcTooltip(
+                message: label,
+                child: RcIconButton(
+                  icon: RcIcons.arrowBack,
+                  semanticLabel: label,
+                  onPressed: onCancel,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// Powiadamia router o każdej zmianie stanu podanych cubitów.

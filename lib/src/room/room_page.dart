@@ -576,7 +576,7 @@ class _RoomScreenState extends State<_RoomScreen> {
   }
 
   Future<void> _openDirect(String username) async {
-    if (username == _account.session.me.username) return;
+    if (username == _account.me.value.username) return;
     try {
       final rid = await _account.data.rooms.openDirectMessage([username]);
       if (mounted) context.go(Routes.room(rid));

@@ -28,6 +28,42 @@ class SettingsCubit extends Cubit<AppSettings> {
   Future<void> rememberAccount(String? accountKey) =>
       _update(state.copyWith(lastAccount: () => accountKey));
 
+  /// Kolejność kont na pasku serwerów.
+  Future<void> rememberAccountOrder(List<String> order) =>
+      _update(state.copyWith(accountOrder: List.unmodifiable(order)));
+
+  /// Wyciszenie powiadomień konta (wszystkich jego pokoi).
+  Future<void> setAccountMuted(String accountKey, {required bool muted}) =>
+      _update(
+        state.copyWith(
+          mutedAccounts: Set.unmodifiable(
+            muted
+                ? {...state.mutedAccounts, accountKey}
+                : state.mutedAccounts.difference({accountKey}),
+          ),
+        ),
+      );
+
+  /// Motyw dla serwera [baseUrl] (THM-04); null: jak globalnie.
+  Future<void> setServerTheme(Uri baseUrl, AppThemeMode? mode) {
+    final key = serverThemeKey(baseUrl);
+    final next = {...state.serverThemes}..remove(key);
+    if (mode != null) next[key] = mode;
+    return _update(state.copyWith(serverThemes: Map.unmodifiable(next)));
+  }
+
+  /// Zapomina konto: kolejność i wyciszenie (po wylogowaniu).
+  Future<void> forgetAccount(String accountKey) => _update(
+    state.copyWith(
+      accountOrder: List.unmodifiable(
+        state.accountOrder.where((key) => key != accountKey),
+      ),
+      mutedAccounts: Set.unmodifiable(
+        state.mutedAccounts.difference({accountKey}),
+      ),
+    ),
+  );
+
   Future<void> _update(AppSettings next) async {
     if (next == state || isClosed) return;
     emit(next);

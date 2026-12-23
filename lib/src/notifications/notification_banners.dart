@@ -30,8 +30,8 @@ class NotificationBanners extends StatefulWidget {
   final ValueChanged<InAppBanner> onOpen;
   final String closeLabel;
 
-  /// Awatar nadawcy z loginu.
-  final ImageProvider? Function(String username, double size)? avatar;
+  /// Awatar nadawcy banera (z konta banera, `NotificationTarget.accountKey`).
+  final ImageProvider? Function(InAppBanner banner, double size)? avatar;
   final Widget child;
 
   @override
@@ -155,7 +155,7 @@ class _BannerCard extends StatelessWidget {
 
   final InAppBanner banner;
   final String closeLabel;
-  final ImageProvider? Function(String username, double size)? avatar;
+  final ImageProvider? Function(InAppBanner banner, double size)? avatar;
   final VoidCallback onOpen;
   final VoidCallback onClose;
 
@@ -210,7 +210,7 @@ class _BannerCard extends StatelessWidget {
                           RcAvatar(
                             name: sender,
                             size: size,
-                            image: avatar?.call(sender, size),
+                            image: avatar?.call(banner, size),
                           ),
                           SizedBox(width: m.spacing(8)),
                         ],

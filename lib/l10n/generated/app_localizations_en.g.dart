@@ -3731,16 +3731,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String linkOtherServer(String host, String current) {
-    return 'This link points to $host, but you\'re signed in to $current. The app supports one account at a time: sign out and sign in to $host to open it.';
-  }
-
-  @override
-  String linkLoginWhileSignedIn(String host) {
-    return 'Sign-in link for $host ignored: you\'re already signed in. Sign out first.';
-  }
-
-  @override
   String get linkRoomNotFound =>
       'You\'re not a member of this room or it doesn\'t exist.';
 
@@ -4502,4 +4492,77 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get logoutAnyway => 'Log out anyway';
+
+  @override
+  String get accountsBackToAccounts => 'Back to accounts';
+
+  @override
+  String get accountsAdd => 'Add account';
+
+  @override
+  String accountsMentions(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count mentions',
+      one: '1 mention',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get accountsUnread => 'unread';
+
+  @override
+  String get accountsMuted => 'notifications muted';
+
+  @override
+  String get accountsOffline => 'offline';
+
+  @override
+  String get accountsExpired => 'session expired';
+
+  @override
+  String get accountsOpening => 'opening';
+
+  @override
+  String accountsSwitch(String server) {
+    return 'Switch account, now $server';
+  }
+
+  @override
+  String accountsMenuTitle(String server) {
+    return 'Account $server';
+  }
+
+  @override
+  String get accountsMute => 'Mute notifications';
+
+  @override
+  String get accountsUnmute => 'Unmute notifications';
+
+  @override
+  String get accountsTheme => 'Theme for this server';
+
+  @override
+  String get accountsThemeGlobal => 'Same as global';
+
+  @override
+  String get accountsMoveUp => 'Move up';
+
+  @override
+  String get accountsMoveDown => 'Move down';
+
+  @override
+  String get accountsLogout => 'Log out of this server';
+
+  @override
+  String accountsExpiredNotice(String server) {
+    return 'Your session on $server has expired. Choose this account in the list to sign in again.';
+  }
+
+  @override
+  String linkAddAccount(String host) {
+    return 'Sign in to $host to open the link. The account will be added next to the current ones.';
+  }
 }
