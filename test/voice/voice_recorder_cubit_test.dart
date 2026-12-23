@@ -237,6 +237,32 @@ void main() {
         expect(c.state.problem, VoiceProblem.tooShort);
       },
     );
+
+    test('ponowny start zaraz po przerwaniu startu: spóźnione sprzątanie nie zatrzymuje nowego nagrania', () async {
+      final firstStart = Completer<void>();
+      engine.startGate = firstStart;
+      final c = cubit();
+      final first = c.start();
+      await pumpEventQueue();
+      expect(engine.starts, 1);
+      await c.cancel();
+      final second = c.start();
+      await pumpEventQueue();
+      // Pierwszy start nagrywarki kończy się dopiero teraz.
+      firstStart.complete();
+      await first;
+      await second;
+      await pumpEventQueue();
+      expect(c.state.step, VoiceStep.recording);
+      expect(
+        engine.recording,
+        isTrue,
+        reason: 'nagrywarka zatrzymana pod nagrywającym cubitem',
+      );
+      await advance(const Duration(seconds: 2));
+      await c.stop();
+      expect(c.state.step, VoiceStep.recorded);
+    });
   });
 
   test('odrzucenie gotowego nagrania', () async {

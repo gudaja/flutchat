@@ -185,6 +185,9 @@ class VoiceRecorderCubit extends Cubit<VoiceRecorderState> {
   /// Numer nagrania: przerwanie w trakcie startu unieważnia spóźniony start.
   int _take = 0;
 
+  /// Trwający start nagrywarki (z ewentualnym sprzątaniem po przerwaniu).
+  Future<void>? _engineStarting;
+
   /// Zgoda na mikrofon i początek nagrywania.
   Future<void> start() async {
     if (state.step != VoiceStep.idle && state.step != VoiceStep.recorded) {
@@ -214,20 +217,8 @@ class VoiceRecorderCubit extends Cubit<VoiceRecorderState> {
       );
       return;
     }
-    final VoiceFormat format;
-    try {
-      format = await _engine.start();
-    } on Object {
-      if (_current(take)) {
-        emit(const VoiceRecorderState(problem: VoiceProblem.unavailable));
-      }
-      return;
-    }
-    if (!_current(take)) {
-      // Przerwano w trakcie startu (cancel, zamknięcie): nagrywarka już działa, więc stop.
-      await _engine.cancel();
-      return;
-    }
+    final format = await _startEngine(take);
+    if (format == null) return;
     _format = format;
     _startedAt = _clock();
     emit(const VoiceRecorderState(step: VoiceStep.recording));
@@ -240,6 +231,44 @@ class VoiceRecorderCubit extends Cubit<VoiceRecorderState> {
     _interruptSubscription = _engine.interruptions.listen(
       (_) => unawaited(_finish(VoiceProblem.interrupted)),
     );
+  }
+
+  /// Start nagrywarki dla nagrania [take]; null, gdy się nie udał albo go przerwano.
+  ///
+  /// Silnik ma jedno bieżące nagranie, więc nowy start czeka, aż poprzedni, przerwany start
+  /// skończy się razem ze sprzątaniem: inaczej jego spóźnione `cancel()` zatrzymałoby nowe
+  /// nagranie, a plik poprzedniego zostałby na dysku.
+  Future<VoiceFormat?> _startEngine(int take) async {
+    for (
+      var previous = _engineStarting;
+      previous != null;
+      previous = _engineStarting
+    ) {
+      await previous;
+    }
+    if (!_current(take)) return null;
+    final done = Completer<void>();
+    _engineStarting = done.future;
+    try {
+      final VoiceFormat format;
+      try {
+        format = await _engine.start();
+      } on Object {
+        if (_current(take)) {
+          emit(const VoiceRecorderState(problem: VoiceProblem.unavailable));
+        }
+        return null;
+      }
+      if (!_current(take)) {
+        // Przerwano w trakcie startu (cancel, zamknięcie): nagrywarka już działa, więc stop.
+        await _engine.cancel();
+        return null;
+      }
+      return format;
+    } finally {
+      _engineStarting = null;
+      done.complete();
+    }
   }
 
   /// Koniec nagrywania: wynik w [VoiceRecorderState.recording].
