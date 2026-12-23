@@ -7996,6 +7996,126 @@ abstract class AppLocalizations {
   /// **'Szukaj we wszystkich pokojach'**
   String get localSearchAllRooms;
 
+  /// No description provided for @localSearchOpsTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Operatory (działają też angielskie)'**
+  String get localSearchOpsTitle;
+
+  /// No description provided for @localSearchOpAuthorExample.
+  ///
+  /// In pl, this message translates to:
+  /// **'od:anna'**
+  String get localSearchOpAuthorExample;
+
+  /// No description provided for @localSearchOpAuthor.
+  ///
+  /// In pl, this message translates to:
+  /// **'wiadomości osoby (także from:)'**
+  String get localSearchOpAuthor;
+
+  /// No description provided for @localSearchOpRoomExample.
+  ///
+  /// In pl, this message translates to:
+  /// **'w:general'**
+  String get localSearchOpRoomExample;
+
+  /// No description provided for @localSearchOpRoom.
+  ///
+  /// In pl, this message translates to:
+  /// **'w pokoju (in:)'**
+  String get localSearchOpRoom;
+
+  /// No description provided for @localSearchOpHasExample.
+  ///
+  /// In pl, this message translates to:
+  /// **'ma:plik  ma:link'**
+  String get localSearchOpHasExample;
+
+  /// No description provided for @localSearchOpHas.
+  ///
+  /// In pl, this message translates to:
+  /// **'z plikiem albo odnośnikiem (has:file, has:link)'**
+  String get localSearchOpHas;
+
+  /// No description provided for @localSearchOpDateExample.
+  ///
+  /// In pl, this message translates to:
+  /// **'po:1.12.2026  przed:dziś'**
+  String get localSearchOpDateExample;
+
+  /// No description provided for @localSearchOpDate.
+  ///
+  /// In pl, this message translates to:
+  /// **'po dniu albo przed dniem (after:, before:)'**
+  String get localSearchOpDate;
+
+  /// No description provided for @localSearchOpPinnedExample.
+  ///
+  /// In pl, this message translates to:
+  /// **'przypięte:'**
+  String get localSearchOpPinnedExample;
+
+  /// No description provided for @localSearchOpPinned.
+  ///
+  /// In pl, this message translates to:
+  /// **'tylko przypięte (is:pinned)'**
+  String get localSearchOpPinned;
+
+  /// No description provided for @localSearchOpExcludeExample.
+  ///
+  /// In pl, this message translates to:
+  /// **'-słowo'**
+  String get localSearchOpExcludeExample;
+
+  /// No description provided for @localSearchOpExclude.
+  ///
+  /// In pl, this message translates to:
+  /// **'bez tego słowa albo frazy'**
+  String get localSearchOpExclude;
+
+  /// No description provided for @localSearchOpQuotedExample.
+  ///
+  /// In pl, this message translates to:
+  /// **'od:\"Anna Nowak\"'**
+  String get localSearchOpQuotedExample;
+
+  /// No description provided for @localSearchOpQuoted.
+  ///
+  /// In pl, this message translates to:
+  /// **'nazwy ze spacją w cudzysłowie'**
+  String get localSearchOpQuoted;
+
+  /// No description provided for @localSearchMissingPerson.
+  ///
+  /// In pl, this message translates to:
+  /// **'Na tym urządzeniu nie ma wiadomości osoby „{name}”. Wybierz osobę z podpowiedzi albo w filtrze.'**
+  String localSearchMissingPerson(String name);
+
+  /// No description provided for @localSearchMissingRoom.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie ma pokoju „{name}”. Wybierz pokój z podpowiedzi albo w filtrze.'**
+  String localSearchMissingRoom(String name);
+
+  /// No description provided for @localSearchSuggestions.
+  ///
+  /// In pl, this message translates to:
+  /// **'Podpowiedzi'**
+  String get localSearchSuggestions;
+
+  /// No description provided for @localSearchDateFrom.
+  ///
+  /// In pl, this message translates to:
+  /// **'od {date}'**
+  String localSearchDateFrom(String date);
+
+  /// No description provided for @localSearchDateUntil.
+  ///
+  /// In pl, this message translates to:
+  /// **'do {date}'**
+  String localSearchDateUntil(String date);
+
   /// No description provided for @deviceHistoryTitle.
   ///
   /// In pl, this message translates to:

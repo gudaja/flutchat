@@ -4775,6 +4775,74 @@ class AppLocalizationsEn extends AppLocalizations {
   String get localSearchAllRooms => 'Search all rooms';
 
   @override
+  String get localSearchOpsTitle => 'Operators (Polish ones work too)';
+
+  @override
+  String get localSearchOpAuthorExample => 'from:anna';
+
+  @override
+  String get localSearchOpAuthor => 'messages by a person (also od:)';
+
+  @override
+  String get localSearchOpRoomExample => 'in:general';
+
+  @override
+  String get localSearchOpRoom => 'in a room (w:)';
+
+  @override
+  String get localSearchOpHasExample => 'has:file  has:link';
+
+  @override
+  String get localSearchOpHas => 'with a file or a link (ma:plik, ma:link)';
+
+  @override
+  String get localSearchOpDateExample => 'after:2026-12-01  before:today';
+
+  @override
+  String get localSearchOpDate => 'after or before a day (po:, przed:)';
+
+  @override
+  String get localSearchOpPinnedExample => 'is:pinned';
+
+  @override
+  String get localSearchOpPinned => 'pinned only (przypięte:)';
+
+  @override
+  String get localSearchOpExcludeExample => '-word';
+
+  @override
+  String get localSearchOpExclude => 'without this word or phrase';
+
+  @override
+  String get localSearchOpQuotedExample => 'from:\"Anna Nowak\"';
+
+  @override
+  String get localSearchOpQuoted => 'names with spaces in quotes';
+
+  @override
+  String localSearchMissingPerson(String name) {
+    return 'There are no messages from “$name” on this device. Pick a person from the suggestions or the filter.';
+  }
+
+  @override
+  String localSearchMissingRoom(String name) {
+    return 'There’s no room “$name”. Pick a room from the suggestions or the filter.';
+  }
+
+  @override
+  String get localSearchSuggestions => 'Suggestions';
+
+  @override
+  String localSearchDateFrom(String date) {
+    return 'from $date';
+  }
+
+  @override
+  String localSearchDateUntil(String date) {
+    return 'until $date';
+  }
+
+  @override
   String get deviceHistoryTitle => 'History on this device';
 
   @override

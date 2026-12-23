@@ -4843,6 +4843,75 @@ class AppLocalizationsPl extends AppLocalizations {
   String get localSearchAllRooms => 'Szukaj we wszystkich pokojach';
 
   @override
+  String get localSearchOpsTitle => 'Operatory (działają też angielskie)';
+
+  @override
+  String get localSearchOpAuthorExample => 'od:anna';
+
+  @override
+  String get localSearchOpAuthor => 'wiadomości osoby (także from:)';
+
+  @override
+  String get localSearchOpRoomExample => 'w:general';
+
+  @override
+  String get localSearchOpRoom => 'w pokoju (in:)';
+
+  @override
+  String get localSearchOpHasExample => 'ma:plik  ma:link';
+
+  @override
+  String get localSearchOpHas =>
+      'z plikiem albo odnośnikiem (has:file, has:link)';
+
+  @override
+  String get localSearchOpDateExample => 'po:1.12.2026  przed:dziś';
+
+  @override
+  String get localSearchOpDate => 'po dniu albo przed dniem (after:, before:)';
+
+  @override
+  String get localSearchOpPinnedExample => 'przypięte:';
+
+  @override
+  String get localSearchOpPinned => 'tylko przypięte (is:pinned)';
+
+  @override
+  String get localSearchOpExcludeExample => '-słowo';
+
+  @override
+  String get localSearchOpExclude => 'bez tego słowa albo frazy';
+
+  @override
+  String get localSearchOpQuotedExample => 'od:\"Anna Nowak\"';
+
+  @override
+  String get localSearchOpQuoted => 'nazwy ze spacją w cudzysłowie';
+
+  @override
+  String localSearchMissingPerson(String name) {
+    return 'Na tym urządzeniu nie ma wiadomości osoby „$name”. Wybierz osobę z podpowiedzi albo w filtrze.';
+  }
+
+  @override
+  String localSearchMissingRoom(String name) {
+    return 'Nie ma pokoju „$name”. Wybierz pokój z podpowiedzi albo w filtrze.';
+  }
+
+  @override
+  String get localSearchSuggestions => 'Podpowiedzi';
+
+  @override
+  String localSearchDateFrom(String date) {
+    return 'od $date';
+  }
+
+  @override
+  String localSearchDateUntil(String date) {
+    return 'do $date';
+  }
+
+  @override
   String get deviceHistoryTitle => 'Historia na tym urządzeniu';
 
   @override

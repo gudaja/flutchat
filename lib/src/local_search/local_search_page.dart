@@ -5,6 +5,7 @@ import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/local_search/message_search_cubit.dart';
 import 'package:flutchat/src/local_search/search_hit_tile.dart';
+import 'package:flutchat/src/local_search/search_operators.dart';
 import 'package:flutchat/src/room/clock.dart';
 import 'package:flutchat/src/room/panels/lists/message_list_panel.dart';
 import 'package:flutchat/src/room/panels/room_panels.dart';
@@ -93,9 +94,30 @@ class _SearchViewState extends State<_SearchView> {
     if (_cubit.takeFocusRequest()) _focus.requestFocus();
   }
 
+  /// Pokoje konta do operatora `w:`: nazwa i imię i nazwisko (rozmowy bezpośrednie).
+  List<SearchRoom> _rooms() {
+    final rooms = context.read<RoomListCubit>().state.rooms;
+    return [
+      for (final entry in rooms) ...{
+        for (final real in [true, false])
+          (rid: entry.rid, name: entry.title(useRealName: real)),
+      },
+    ];
+  }
+
+  /// Tekst zmieniony przez cubit (wybór w filtrze usunął operator): pole za nim.
+  void _syncText(String text) {
+    if (_text.text == text) return;
+    _text.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
+    _cubit.rooms = _rooms;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _takeFocus();
     });
@@ -121,6 +143,7 @@ class _SearchViewState extends State<_SearchView> {
 
   @override
   void dispose() {
+    if (_cubit.rooms == _rooms) _cubit.rooms = null;
     _text.dispose();
     _focus.dispose();
     super.dispose();
@@ -139,9 +162,17 @@ class _SearchViewState extends State<_SearchView> {
     );
     final formats = MessageDateFormats.fromSettings(settings);
     final note = t.c1.copyWith(color: c.fontSecondaryInfo);
-    return BlocListener<MessageSearchCubit, MessageSearchState>(
-      listenWhen: (a, b) => a.focusRequests != b.focusRequests,
-      listener: (_, _) => _takeFocus(),
+    return MultiBlocListener(
+      listeners: [
+        BlocListener<MessageSearchCubit, MessageSearchState>(
+          listenWhen: (a, b) => a.focusRequests != b.focusRequests,
+          listener: (_, _) => _takeFocus(),
+        ),
+        BlocListener<MessageSearchCubit, MessageSearchState>(
+          listenWhen: (a, b) => a.text != b.text,
+          listener: (_, state) => _syncText(state.text),
+        ),
+      ],
       child: RcContextualBar(
         title: l10n.localSearchTitle,
         icon: RcIcons.magnifier,
@@ -151,14 +182,29 @@ class _SearchViewState extends State<_SearchView> {
             ? PanelNotice(text: l10n.localSearchUnavailable)
             : SearchPanelBody(
                 header: [
-                  RcSearchField(
-                    controller: _text,
-                    focusNode: _focus,
-                    label: l10n.localSearchTitle,
-                    placeholder: l10n.localSearchPlaceholder,
-                    clearLabel: l10n.localSearchClear,
-                    autofocus: !m.isTouch,
-                    onChanged: _cubit.setText,
+                  // Podpowiedzi pod polem w tym samym miejscu nagłówka: bez nich układ
+                  // się nie zmienia.
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      RcSearchField(
+                        controller: _text,
+                        focusNode: _focus,
+                        label: l10n.localSearchTitle,
+                        placeholder: l10n.localSearchPlaceholder,
+                        clearLabel: l10n.localSearchClear,
+                        autofocus: !m.isTouch,
+                        onChanged: _cubit.setText,
+                      ),
+                      _Suggestions(
+                        controller: _text,
+                        account: widget.account,
+                        onPicked: (text) {
+                          _cubit.setText(text);
+                          _focus.requestFocus();
+                        },
+                      ),
+                    ],
                   ),
                   Text(l10n.localSearchHint, style: note),
                   _Filters(account: widget.account),
@@ -306,7 +352,28 @@ Future<SearchDays?> _pickDays(BuildContext context, SearchDays? current) async {
   );
 }
 
-/// Filtry: osoba, pokój, data i pliki.
+/// Dzień operatora w kalendarzu urządzenia przesunięty o [days].
+DateTime _day(SearchDay day, [int days = 0]) =>
+    DateTime(day.year, day.month, day.day + days);
+
+/// Etykieta daty z operatorów `po:` i `przed:` (dni graniczne nie należą do zakresu).
+String _operatorDateLabel(BuildContext context, SearchOperatorFilters ops) {
+  final l10n = context.l10n;
+  final format = MaterialLocalizations.of(context).formatCompactDate;
+  final after = ops.after;
+  final before = ops.before;
+  final first = after == null ? null : format(_day(after, 1));
+  final last = before == null ? null : format(_day(before, -1));
+  return switch ((first, last)) {
+    (final first?, final last?) => l10n.localSearchDateBetween(first, last),
+    (final first?, null) => l10n.localSearchDateFrom(first),
+    (null, final last?) => l10n.localSearchDateUntil(last),
+    _ => l10n.localSearchDateAny,
+  };
+}
+
+/// Filtry: osoba, pokój, data i pliki. Pokazują wynik połączenia wyboru z operatorami
+/// w tekście (operator ma pierwszeństwo), a wybór zastępuje operator.
 class _Filters extends StatelessWidget {
   const _Filters({required this.account});
 
@@ -317,13 +384,17 @@ class _Filters extends StatelessWidget {
     final l10n = context.l10n;
     final m = RcMetrics.of(context);
     final cubit = context.read<MessageSearchCubit>();
-    final filters = context.select<MessageSearchCubit, MessageSearchFilters>(
-      (cubit) => cubit.state.filters,
+    final state = context.select<MessageSearchCubit, MessageSearchState>(
+      (cubit) => cubit.state,
     );
+    final filters = state.filters;
+    final ops = state.operators;
     final useRealName = context.select<RoomListCubit, bool>(
       (cubit) => cubit.state.useRealName,
     );
-    void set(MessageSearchFilters next) => unawaited(cubit.setFilters(next));
+    final author = state.author;
+    final room = state.room;
+    final dates = ops.hasDates;
     return Wrap(
       spacing: m.spacing(8),
       runSpacing: m.spacing(8),
@@ -331,34 +402,36 @@ class _Filters extends StatelessWidget {
       children: [
         _FilterButton(
           label: l10n.localSearchFilterPerson(
-            filters.author?.displayName(useRealName: useRealName) ??
+            author?.displayName(useRealName: useRealName) ??
+                ops.missingAuthor ??
                 l10n.localSearchFilterPersonAny,
           ),
-          active: filters.author != null,
+          active: author != null || ops.missingAuthor != null,
           onPressed: () async {
             final picked = await _pickPerson(context, account, useRealName);
-            if (picked != null) {
-              set(filters.copyWith(author: () => picked.value));
-            }
+            if (picked != null) unawaited(cubit.setAuthor(picked.value));
           },
         ),
         _FilterButton(
           label: l10n.localSearchFilterRoom(
-            filters.room?.name ?? l10n.localSearchFilterRoomAny,
+            room?.name ?? ops.missingRoom ?? l10n.localSearchFilterRoomAny,
           ),
-          active: filters.room != null,
+          active: room != null || ops.missingRoom != null,
           onPressed: () async {
             final picked = await _pickRoom(context, useRealName);
-            if (picked != null) set(filters.copyWith(room: () => picked.value));
+            if (picked != null) unawaited(cubit.setRoom(picked.value));
           },
         ),
         Builder(
           builder: (button) => _FilterButton(
             label: l10n.localSearchFilterDate(
-              _filterDateLabel(button, filters),
+              dates
+                  ? _operatorDateLabel(button, ops)
+                  : _filterDateLabel(button, filters),
             ),
-            active: filters.date != SearchDateRange.any,
+            active: dates || filters.date != SearchDateRange.any,
             onPressed: () async {
+              final current = dates ? SearchDateRange.custom : filters.date;
               final date = await showRcMenu<SearchDateRange>(
                 context: button,
                 sections: [
@@ -370,7 +443,7 @@ class _Filters extends StatelessWidget {
                           label: l10n.localSearchFilterDate(
                             _dateLabel(l10n, range),
                           ),
-                          icon: range == filters.date ? RcIcons.check : null,
+                          icon: range == current ? RcIcons.check : null,
                         ),
                     ],
                   ),
@@ -380,17 +453,18 @@ class _Filters extends StatelessWidget {
                 if (!button.mounted) return;
                 final days = await _pickDays(button, filters.days);
                 if (days != null) {
-                  set(filters.copyWith(date: date, days: () => days));
+                  unawaited(cubit.setDate(SearchDateRange.custom, days: days));
                 }
               } else if (date != null) {
-                set(filters.copyWith(date: date, days: () => null));
+                unawaited(cubit.setDate(date));
               }
             },
           ),
         ),
         RcCheckbox(
-          value: filters.files,
-          onChanged: (value) => set(filters.copyWith(files: value ?? false)),
+          value: state.files,
+          onChanged: (value) =>
+              unawaited(cubit.setFiles(files: value ?? false)),
           label: Text(l10n.localSearchFilterFiles),
         ),
       ],
@@ -588,6 +662,230 @@ class _PickerDialogState<T> extends State<_PickerDialog<T>> {
   }
 }
 
+/// Podpowiedzi osób i pokoi przy pisaniu operatora `od:`/`from:` albo `w:`/`in:` pod
+/// kursorem: wybór wstawia pełną nazwę (ze spacją w cudzysłowie) i spację. Te same osoby
+/// i pokoje co w oknach filtrów, osiągalne Tabem.
+class _Suggestions extends StatefulWidget {
+  const _Suggestions({
+    required this.controller,
+    required this.account,
+    required this.onPicked,
+  });
+
+  final TextEditingController controller;
+  final Account account;
+
+  /// Nowy tekst pola po wyborze.
+  final ValueChanged<String> onPicked;
+
+  @override
+  State<_Suggestions> createState() => _SuggestionsState();
+}
+
+typedef _Suggestion = ({String label, String value, IconData icon});
+
+class _SuggestionsState extends State<_Suggestions> {
+  SearchToken? _token;
+  List<_Suggestion> _items = const [];
+  int _generation = 0;
+  String? _key;
+
+  static const _limit = 6;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_update);
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_update);
+    super.dispose();
+  }
+
+  /// Operator osoby albo pokoju pod kursorem (zwinięte zaznaczenie).
+  SearchToken? _tokenAtCaret() {
+    final value = widget.controller.value;
+    final caret = value.selection;
+    if (!caret.isValid || !caret.isCollapsed) return null;
+    final now = DateTime.now();
+    final token = parseSearch(
+      value.text,
+      today: (year: now.year, month: now.month, day: now.day),
+    ).tokenAt(caret.baseOffset);
+    return switch (token?.operator) {
+      SearchOperator.author || SearchOperator.room => token,
+      _ => null,
+    };
+  }
+
+  void _update() {
+    final token = _tokenAtCaret();
+    final key = token == null
+        ? null
+        : '${token.operator!.name}:${token.value}:${token.start}';
+    if (key == _key) return;
+    _key = key;
+    final generation = ++_generation;
+    if (token == null) {
+      if (_items.isNotEmpty || _token != null) {
+        setState(() {
+          _token = null;
+          _items = const [];
+        });
+      }
+      return;
+    }
+    unawaited(_load(token, generation));
+  }
+
+  Future<void> _load(SearchToken token, int generation) async {
+    final useRealName = context.read<RoomListCubit>().state.useRealName;
+    final List<_Suggestion> items;
+    if (token.operator == SearchOperator.author) {
+      final search = widget.account.localSearch;
+      List<UserRef> users;
+      try {
+        users = search == null
+            ? const []
+            : await search.authors(text: token.value, limit: _limit);
+      } on RcException {
+        users = const [];
+      }
+      items = [
+        for (final user in users)
+          if (user.username ?? user.name case final value?)
+            (
+              label: user.displayName(useRealName: useRealName),
+              value: value,
+              icon: RcIcons.user,
+            ),
+      ];
+    } else {
+      final key = searchKey(token.value);
+      final rooms = context.read<RoomListCubit>().state.rooms;
+      items = [
+        for (final entry in rooms)
+          if (entry.title(useRealName: useRealName) case final name
+              when searchKey(name).contains(key))
+            (label: name, value: name, icon: roomTypeIcon(entry)),
+      ].take(_limit).toList();
+    }
+    if (!mounted || generation != _generation) return;
+    // Wpisana już pełna nazwa: nie ma czego podpowiadać.
+    final done =
+        token.complete &&
+        items.length == 1 &&
+        searchKey(items.single.value) == searchKey(token.value);
+    setState(() {
+      _token = token;
+      _items = done ? const [] : items;
+    });
+  }
+
+  void _pick(_Suggestion item) {
+    final token = _token;
+    if (token == null) return;
+    final text = widget.controller.text;
+    // Nazwa operatora jak wpisana (np. `from`), wartość z cudzysłowem w razie potrzeby.
+    final name = token.source.substring(0, token.source.indexOf(':'));
+    final inserted = '${searchOperatorText(name, item.value)} ';
+    final rest = text.substring(token.end).trimLeft();
+    final next = '${text.substring(0, token.start)}$inserted$rest';
+    // Kursor za wstawioną nazwą: podpowiedzi znikają ([_update] widzi brak operatora).
+    widget.controller.value = TextEditingValue(
+      text: next,
+      selection: TextSelection.collapsed(offset: token.start + inserted.length),
+    );
+    widget.onPicked(next);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_items.isEmpty) return const SizedBox.shrink();
+    final l10n = context.l10n;
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      label: l10n.localSearchSuggestions,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final item in _items)
+            RcMenuItemTile(
+              item: RcMenuItem<Object?>(
+                value: item.value,
+                label: item.label,
+                icon: item.icon,
+              ),
+              onPressed: () => _pick(item),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Ściąga operatorów w pustym stanie szukania.
+class _Cheatsheet extends StatelessWidget {
+  const _Cheatsheet();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final c = RcColors.of(context);
+    final m = RcMetrics.of(context);
+    final t = RcTypography.of(context);
+    final rows = [
+      (l10n.localSearchOpAuthorExample, l10n.localSearchOpAuthor),
+      (l10n.localSearchOpRoomExample, l10n.localSearchOpRoom),
+      (l10n.localSearchOpHasExample, l10n.localSearchOpHas),
+      (l10n.localSearchOpDateExample, l10n.localSearchOpDate),
+      (l10n.localSearchOpPinnedExample, l10n.localSearchOpPinned),
+      (l10n.localSearchOpExcludeExample, l10n.localSearchOpExclude),
+      (l10n.localSearchOpQuotedExample, l10n.localSearchOpQuoted),
+    ];
+    final note = t.p2.copyWith(color: c.fontSecondaryInfo);
+    return SingleChildScrollView(
+      padding: EdgeInsets.all(m.spacing(24)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: m.spacing(8),
+        children: [
+          Text(l10n.localSearchStart, style: note),
+          SizedBox(height: m.spacing(4)),
+          Semantics(
+            header: true,
+            child: Text(
+              l10n.localSearchOpsTitle,
+              style: t.p2b.copyWith(color: c.fontTitlesLabels),
+            ),
+          ),
+          for (final (example, meaning) in rows)
+            MergeSemantics(
+              child: Wrap(
+                spacing: m.spacing(8),
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Directionality(
+                    // rc-kierunek-ok: przykład składni zawsze od lewej, jak kod
+                    textDirection: TextDirection.ltr,
+                    child: Text(
+                      example,
+                      style: t.p2m.copyWith(color: c.fontDefault),
+                    ),
+                  ),
+                  Text(meaning, style: note),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Lista wyników z kolejnymi stronami; liczbę wyników ogłasza czytnik ekranu.
 class _Results extends StatelessWidget {
   const _Results({
@@ -610,7 +908,7 @@ class _Results extends StatelessWidget {
     final list = context.watch<RoomListCubit>().state;
     final rooms = {for (final entry in list.rooms) entry.rid: entry};
     final Widget body = switch (state.status) {
-      MessageSearchStatus.idle => PanelNotice(text: l10n.localSearchStart),
+      MessageSearchStatus.idle => const _Cheatsheet(),
       MessageSearchStatus.loading => const Center(
         child: CircularProgressIndicator(),
       ),
@@ -618,6 +916,14 @@ class _Results extends StatelessWidget {
         text: l10n.localSearchFailed,
         onRetry: cubit.refresh,
       ),
+      MessageSearchStatus.ready when state.operators.missingAuthor != null =>
+        PanelNotice(
+          text: l10n.localSearchMissingPerson(state.operators.missingAuthor!),
+        ),
+      MessageSearchStatus.ready when state.operators.missingRoom != null =>
+        PanelNotice(
+          text: l10n.localSearchMissingRoom(state.operators.missingRoom!),
+        ),
       MessageSearchStatus.ready when state.hits.isEmpty => PanelNotice(
         text: l10n.localSearchEmpty,
       ),
