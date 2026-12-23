@@ -135,7 +135,7 @@ class SessionCubit extends Cubit<SessionState> {
       await _ignoreRc(account.data.stop);
       // Bez sieci token zostaje ważny na serwerze, ale lokalnie i tak wylogowujemy.
       await _ignoreRc(account.api.logout);
-      await _ignoreRc(account.data.wipe);
+      await _ignoreRc(account.wipe);
       await _deleteStored(key);
       _onAccountChanged?.call(null);
       _emitIfOpen(

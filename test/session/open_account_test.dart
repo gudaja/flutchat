@@ -16,6 +16,7 @@ import 'package:flutchat/src/session/open_account.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:rc_core/rc_core.dart';
+import 'package:rc_data/rc_data.dart';
 
 import '../helpers/fakes.dart';
 
@@ -106,6 +107,16 @@ void main() {
       await account.close();
     },
   );
+
+  test('wątki, operacje i emoji pochodzą z danych konta', () async {
+    final account = await open();
+    final data = account.data as SyncedAccount;
+
+    expect(account.threads, same(data.threads));
+    expect(account.operations, same(data.operations));
+    expect(account.emoji.state.custom, isEmpty);
+    await account.close();
+  });
 
   test('zamknięcie zwalnia nasłuch i połączenie', () async {
     final account = await open();

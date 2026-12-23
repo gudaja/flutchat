@@ -281,10 +281,10 @@ class RcNavScope extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    // Zagnieżdżony zakres niczego już nie zmienia.
-    if (theme.extension<RcColors>() == _ext<RcNavTheme>(theme).colors) {
-      return child;
-    }
-    return Theme(data: navThemeOf(theme), child: child);
+    // Zagnieżdżony zakres niczego już nie zmienia, ale [Theme] zostaje: inna
+    // budowa drzewa po zmianie motywu zgubiłaby stan poddrzewa.
+    final nested =
+        theme.extension<RcColors>() == _ext<RcNavTheme>(theme).colors;
+    return Theme(data: nested ? theme : navThemeOf(theme), child: child);
   }
 }

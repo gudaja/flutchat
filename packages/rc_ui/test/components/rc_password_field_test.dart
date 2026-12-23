@@ -35,9 +35,12 @@ void main() {
       ),
     );
     expect(_field(tester).obscureText, isTrue);
+    // Ikona pokazuje stan jak w oryginale: ukryte hasło to przekreślone oko.
+    expect(find.byIcon(RcIcons.eyeOff), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('Pokaż hasło'));
     await tester.pump();
     expect(_field(tester).obscureText, isFalse);
+    expect(find.byIcon(RcIcons.eye), findsOneWidget);
     final button = tester.getSemantics(find.bySemanticsLabel('Ukryj hasło'));
     expect(button.getSemanticsData().flagsCollection.isButton, isTrue);
 
@@ -107,7 +110,7 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.byIcon(RcIcons.eye), warnIfMissed: false);
+    await tester.tap(find.byIcon(RcIcons.eyeOff), warnIfMissed: false);
     await tester.pump();
     expect(_field(tester).obscureText, isTrue);
   });

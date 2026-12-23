@@ -245,6 +245,9 @@
   "messageTileStarred": "Oznaczona gwiazdką",
   "messageTileUnread": "Nieprzeczytane wiadomości",
 
+  "messageBodyCopyCode": "Kopiuj kod",
+  "messageBodySpoiler": "Spoiler, naciśnij, aby odsłonić",
+
   "typingOne": "{name} pisze…",
   "@typingOne": {"placeholders": {"name": {"type": "String"}}},
   "typingTwo": "{first} i {second} piszą…",

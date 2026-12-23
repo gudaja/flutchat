@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:drift/drift.dart' show QueryExecutor;
+import 'package:flutchat/src/media/account_media.dart';
 import 'package:flutchat/src/session/account.dart';
 import 'package:flutchat/src/storage/account_database.dart';
 import 'package:flutter/foundation.dart';
@@ -83,6 +84,12 @@ Future<Account> openAccount(
     api: api,
     realtime: live,
     data: data,
+    threads: data.threads,
+    operations: data.operations,
+    emojiStore: data,
+    // Ustawienia są już wczytane z bazy, więc adresy plików znają CDN serwera.
+    openMedia: () =>
+        AccountMedia(session: session, api: api, settings: () => data.settings),
     permissionsCache: data,
     onClose: () async {
       closed = true;

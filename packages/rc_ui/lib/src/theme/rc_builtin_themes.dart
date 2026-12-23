@@ -175,13 +175,18 @@ abstract final class RcThemes {
       deletion: c(),
       border: colors.strokeExtraLight,
     );
+    final components = RcComponentColors.fromPalette(colors)
+        .copyWith(avatarBackgrounds: [for (var i = 0; i < 6; i++) c()]);
     return RcThemeBundle(
       id: 'canary',
       brightness: Brightness.light,
       colors: colors,
-      components: RcComponentColors.fromPalette(colors),
+      components: components,
       // Nawigacja ma tę samą paletę: liczy się tylko, że kolor pochodzi z motywu.
-      nav: RcNavTheme.fromPalette(colors, brightness: Brightness.light),
+      nav: RcNavTheme.fromPalette(
+        colors,
+        brightness: Brightness.light,
+      ).copyWith(components: components),
       code: code,
       type: RcTypography.standard().map(
         (s) => s.copyWith(fontSize: canaryFontSize),

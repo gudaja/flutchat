@@ -1,9 +1,14 @@
 import 'dart:async';
 
+import 'package:flutchat/src/media/account_media.dart';
+import 'package:flutchat/src/media/media_cache.dart';
 import 'package:flutchat/src/session/account.dart';
 import 'package:flutchat/src/storage/secure_session_store.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:rc_core/rc_core.dart';
+
+import 'media_fakes.dart';
+import 'thread_fakes.dart';
 
 class MockServerApi extends Mock implements RcServerApi {}
 
@@ -157,6 +162,88 @@ class FakeAccountRepository implements AccountRepository {
   Future<void> wipe() async => calls.add('wipe');
 }
 
+/// Operacje na wiadomościach, które tylko zapisują wywołania.
+class FakeMessageOperations implements MessageOperations {
+  final calls = <String>[];
+
+  @override
+  Future<void> setPinned(String messageId, {required bool pinned}) async =>
+      calls.add('pin $messageId $pinned');
+
+  @override
+  Future<void> setStarred(String messageId, {required bool starred}) async =>
+      calls.add('star $messageId $starred');
+
+  @override
+  Future<void> markUnreadFrom(String messageId) async =>
+      calls.add('unread $messageId');
+
+  @override
+  Future<void> report(String messageId, String description) async =>
+      calls.add('report $messageId');
+
+  @override
+  Future<String> createDiscussion({
+    required String parentRid,
+    required String name,
+    String? parentMessageId,
+    String? reply,
+    List<String> users = const [],
+  }) async {
+    calls.add('discussion $parentRid $name');
+    return 'dyskusja';
+  }
+
+  @override
+  Future<Message?> findMessage(String messageId) async => null;
+
+  @override
+  Future<MessageWindow> openWindow(String rid, String messageId) =>
+      throw UnimplementedError();
+}
+
+/// Pliki i awatary konta bez sieci i dysku.
+AccountMedia testMedia(
+  Session session, {
+  RcRestApi? api,
+  RcMediaClient? client,
+  MediaCache? cache,
+}) => AccountMedia(
+  session: session,
+  api: api ?? MockRestApi(),
+  settings: () => const ServerSettings({}),
+  client: client ?? FakeMediaClient(),
+  cache: cache ?? MemoryMediaCache(),
+  clearImages: () {},
+);
+
+/// Konto złożone z atrap: pliki w pamięci (bez sieci i dysku), emoji, wątki i operacje.
+/// `api.session` musi być ustawione. [log] dostaje `wipe media`, gdy wylogowanie czyści
+/// pamięć plików, której konto nie otworzyło.
+Account testAccount({
+  required RcRestApi api,
+  required RcRealtime realtime,
+  required AccountRepository data,
+  EmojiRepository? emoji,
+  ThreadRepository? threads,
+  MessageOperations? operations,
+  RcMediaClient? mediaClient,
+  MediaCache? mediaCache,
+  List<String>? log,
+  Future<void> Function()? onClose,
+}) => Account(
+  api: api,
+  realtime: realtime,
+  data: data,
+  threads: threads ?? FakeThreadRepository(),
+  operations: operations ?? FakeMessageOperations(),
+  emojiStore: emoji ?? FakeEmojiRepository(),
+  openMedia: () =>
+      testMedia(api.session, api: api, client: mediaClient, cache: mediaCache),
+  wipeClosedMedia: () async => log?.add('wipe media'),
+  onClose: onClose,
+);
+
 /// Fabryka kont z atrapami; zapamiętuje utworzone konta i wywołania zwrotne.
 class FakeAccounts {
   final created = <Account>[];
@@ -170,6 +257,9 @@ class FakeAccounts {
 
   /// Odpowiedź serwera na pytanie o obecność.
   Map<String, UserPresence> presence = const {};
+
+  /// Pliki i awatary serwera (wspólne dla kont).
+  final media = FakeMediaClient();
 
   Future<Account> call(
     Session session, {
@@ -185,10 +275,12 @@ class FakeAccounts {
         .thenAnswer((_) => Stream.value(RealtimeStatus.connected));
     when(() => realtime.events).thenAnswer((_) => const Stream.empty());
     final data = FakeAccountRepository(rooms: rooms, settings: settings);
-    final account = Account(
+    final account = testAccount(
       api: api,
       realtime: realtime,
       data: data,
+      mediaClient: media,
+      log: data.calls,
       onClose: () async {
         data.calls.add('close');
         await closing?.future;

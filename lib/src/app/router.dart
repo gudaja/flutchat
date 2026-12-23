@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/app/start_page.dart';
+import 'package:flutchat/src/directory/new_chat_dialog.dart';
 import 'package:flutchat/src/login/login_page.dart';
 import 'package:flutchat/src/rooms/room_page.dart';
 import 'package:flutchat/src/rooms/rooms_shell.dart';
@@ -32,8 +33,11 @@ GoRouter createRouter({
     GoRoute(path: Routes.server, builder: (_, _) => const ServerPage()),
     GoRoute(path: Routes.login, builder: (_, _) => const LoginPage()),
     ShellRoute(
-      builder: (context, state, child) =>
-          RoomsShell(selectedRid: state.pathParameters['rid'], child: child),
+      builder: (context, state, child) => RoomsShell(
+        selectedRid: state.pathParameters['rid'],
+        onNewChat: () => showNewChat(context),
+        child: child,
+      ),
       routes: [
         GoRoute(
           path: Routes.rooms,

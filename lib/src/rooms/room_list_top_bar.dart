@@ -1,5 +1,5 @@
 import 'package:flutchat/src/app/l10n.dart';
-import 'package:flutchat/src/rooms/room_list_avatars.dart';
+import 'package:flutchat/src/media/account_media.dart';
 import 'package:flutchat/src/rooms/room_list_cubit.dart';
 import 'package:flutchat/src/rooms/room_list_peers.dart';
 import 'package:flutchat/src/session/session_cubit.dart';
@@ -13,7 +13,7 @@ import 'package:rc_ui/rc_ui.dart';
 class RoomListTopBar extends StatelessWidget {
   const RoomListTopBar({
     required this.me,
-    required this.avatars,
+    required this.media,
     required this.search,
     required this.onToggleList,
     required this.onNewChat,
@@ -21,10 +21,8 @@ class RoomListTopBar extends StatelessWidget {
   });
 
   final Me me;
-  final RoomListAvatars avatars;
-
-  /// Pole wyszukiwania; null, gdy stoi w szufladzie.
-  final Widget? search;
+  final AccountMedia media;
+  final Widget search;
 
   /// Przełącza szufladę z listą; null na szerokim oknie (bez przycisku).
   final VoidCallback? onToggleList;
@@ -47,10 +45,9 @@ class RoomListTopBar extends StatelessWidget {
             semanticLabel: l10n.roomsNewChat,
             onPressed: newChat,
           ),
-        // Okna ustawień i wylogowania z kontekstu paska: RcNavScope przy zmianie motywu
-        // potrafi przebudować poddrzewo, a okno ustawień czyta z kontekstu przy każdej
-        // budowie.
-        _AccountButton(me: me, avatars: avatars, dialogContext: context),
+        // Okna ustawień i wylogowania z kontekstu paska, spoza RcNavScope: inaczej
+        // przejęłyby paletę nawigacji.
+        _AccountButton(me: me, media: media, dialogContext: context),
       ],
     );
   }
@@ -100,12 +97,12 @@ int? unreadCount(RoomEntry entry) {
 class _AccountButton extends StatelessWidget {
   const _AccountButton({
     required this.me,
-    required this.avatars,
+    required this.media,
     required this.dialogContext,
   });
 
   final Me me;
-  final RoomListAvatars avatars;
+  final AccountMedia media;
   final BuildContext dialogContext;
 
   @override
@@ -118,13 +115,17 @@ class _AccountButton extends StatelessWidget {
     final etag = context.select<RoomListPeersCubit, String?>(
       (cubit) => cubit.state.avatarEtags[me.username] ?? me.avatarETag,
     );
-    final size = (m.iconButtonSize * MediaQuery.devicePixelRatioOf(context))
-        .round();
     final name = me.name ?? me.username;
     return RcAccountButton(
-      name: name,
+      // Inicjał i kolor jak w awatarze serwera, który rysuje go z loginu.
+      name: me.username,
       semanticLabel: l10n.roomsAccount(name),
-      image: avatars.user(me.username, size: size, etag: etag),
+      image: media.userAvatar(
+        me.username,
+        size: m.iconButtonSize,
+        devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+        etag: etag,
+      ),
       presence: rcPresence(presence),
       onPressed: _openMenu,
     );

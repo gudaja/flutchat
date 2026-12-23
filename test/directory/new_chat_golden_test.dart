@@ -21,7 +21,7 @@ Account _account(Future<Spotlight> Function(String query) spotlight) {
     (invocation) => spotlight(invocation.positionalArguments.single as String),
   );
   final rooms = FakeRoomRepository()..current = [general, devTeam, dmEwa];
-  return Account(
+  return testAccount(
     api: api,
     realtime: MockRealtime(),
     data: FakeAccountRepository(rooms: rooms),

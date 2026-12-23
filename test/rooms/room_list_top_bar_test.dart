@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutchat/l10n/generated/app_localizations.g.dart';
 import 'package:flutchat/src/app/theme.dart';
+import 'package:flutchat/src/media/server_image.dart';
 import 'package:flutchat/src/room/presence_registry.dart';
-import 'package:flutchat/src/rooms/room_list_avatars.dart';
 import 'package:flutchat/src/rooms/room_list_cubit.dart';
 import 'package:flutchat/src/rooms/room_list_peers.dart';
 import 'package:flutchat/src/rooms/room_list_top_bar.dart';
@@ -48,7 +48,8 @@ void main() {
     addTearDown(tester.view.reset);
     final rest = MockRestApi();
     final realtime = MockRealtime();
-    when(() => realtime.statusChanges).thenAnswer((_) => const Stream.empty());
+    when(() => realtime.statusChanges)
+        .thenAnswer((_) => Stream.value(RealtimeStatus.connected));
     when(() => realtime.events).thenAnswer((_) => const Stream.empty());
     when(() => rest.presence(any()))
         .thenAnswer((_) async => {'uAbC123': UserPresence.busy});
@@ -89,7 +90,7 @@ void main() {
                 children: [
                   RoomListTopBar(
                     me: session.me,
-                    avatars: RoomListAvatars(session),
+                    media: testMedia(session),
                     search: const RcSearchField(
                       clearLabel: 'Wyczyść',
                       placeholder: 'Szukaj pokoju (Ctrl+K)',
@@ -166,8 +167,12 @@ void main() {
       );
       expect(button.presence, RcPresence.busy);
       expect(button.semanticLabel, 'Konto: Anna Nowak');
-      final image = button.image! as CachedNetworkImageProvider;
-      expect(Uri.parse(image.url).path, '/avatar/anna');
+      final image = button.image! as ServerImage;
+      expect(image.url.path, '/avatar/anna');
+      // Token nie trafia do adresu (poza web dane logowania idą w cookie).
+      expect(image.url.query, isNot(contains('rc_token')));
+      // Inicjał i kolor z loginu, jak w awatarze serwera.
+      expect(button.name, 'anna');
 
       await tester.tap(find.byType(RcAccountButton));
       await tester.pumpAndSettle();

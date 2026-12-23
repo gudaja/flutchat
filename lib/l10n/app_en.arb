@@ -245,6 +245,9 @@
   "messageTileStarred": "Starred",
   "messageTileUnread": "Unread messages",
 
+  "messageBodyCopyCode": "Copy code",
+  "messageBodySpoiler": "Spoiler, press to reveal",
+
   "typingOne": "{name} is typing…",
   "@typingOne": {"placeholders": {"name": {"type": "String"}}},
   "typingTwo": "{first} and {second} are typing…",

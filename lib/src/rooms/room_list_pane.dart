@@ -1,6 +1,6 @@
 import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/media/account_media.dart';
 import 'package:flutchat/src/room/text/texts.dart';
-import 'package:flutchat/src/rooms/room_list_avatars.dart';
 import 'package:flutchat/src/rooms/room_list_cubit.dart';
 import 'package:flutchat/src/rooms/room_list_peers.dart';
 import 'package:flutchat/src/rooms/room_list_top_bar.dart';
@@ -10,7 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_ui/rc_ui.dart';
 
-/// Zawartość listy pokoi: pole wyszukiwania (w szufladzie), stan wczytywania i grupy.
+/// Zawartość listy pokoi: stan wczytywania i grupy.
 ///
 /// Lista jest leniwa, a wiersz przebudowuje się tylko po zmianie swojego pokoju: rodzic
 /// zna jedynie kolejność identyfikatorów, a wiersze same wybierają swoje dane z cubitów.
@@ -18,19 +18,15 @@ class RoomListPane extends StatefulWidget {
   const RoomListPane({
     required this.selectedRid,
     required this.me,
-    required this.avatars,
+    required this.media,
     required this.onOpen,
-    this.search,
     super.key,
   });
 
   final String? selectedRid;
   final Me me;
-  final RoomListAvatars avatars;
+  final AccountMedia media;
   final ValueChanged<String> onOpen;
-
-  /// Pole wyszukiwania nad listą (na wąskim oknie, gdy nie ma go w górnym pasku).
-  final Widget? search;
 
   @override
   State<RoomListPane> createState() => _RoomListPaneState();
@@ -49,8 +45,6 @@ class _RoomListPaneState extends State<RoomListPane> {
 
   @override
   Widget build(BuildContext context) {
-    final m = RcMetrics.of(context);
-    final search = widget.search;
     final preferences = widget.me.preferences;
     return _RowConfig(
       density: switch (preferences['sidebarViewMode']) {
@@ -60,27 +54,9 @@ class _RoomListPaneState extends State<RoomListPane> {
       },
       showAvatars: preferences['sidebarDisplayAvatar'] != false,
       myId: widget.me.id,
-      avatars: widget.avatars,
+      media: widget.media,
       onOpen: widget.onOpen,
-      child: _Selection(
-        rid: widget.selectedRid,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (search != null)
-              Padding(
-                padding: EdgeInsets.fromLTRB(
-                  m.spacing(16),
-                  m.spacing(8),
-                  m.spacing(16),
-                  m.spacing(8),
-                ),
-                child: search,
-              ),
-            Expanded(child: _body(context)),
-          ],
-        ),
-      ),
+      child: _Selection(rid: widget.selectedRid, child: _body(context)),
     );
   }
 
@@ -203,7 +179,7 @@ class _RowConfig extends InheritedWidget {
     required this.density,
     required this.showAvatars,
     required this.myId,
-    required this.avatars,
+    required this.media,
     required this.onOpen,
     required super.child,
   });
@@ -211,7 +187,7 @@ class _RowConfig extends InheritedWidget {
   final RcRoomTileDensity density;
   final bool showAvatars;
   final String myId;
-  final RoomListAvatars avatars;
+  final AccountMedia media;
   final ValueChanged<String> onOpen;
 
   static _RowConfig of(BuildContext context) =>
@@ -222,7 +198,7 @@ class _RowConfig extends InheritedWidget {
       old.density != density ||
       old.showAvatars != showAvatars ||
       old.myId != myId ||
-      old.avatars != avatars ||
+      old.media != media ||
       old.onOpen != onOpen;
 }
 
@@ -288,7 +264,7 @@ class _RoomRow extends StatelessWidget {
       density: config.density,
       icon: _icon(entry),
       presence: status,
-      avatarName: config.showAvatars ? title : null,
+      avatarName: config.showAvatars ? _avatarName(entry) : null,
       avatarImage: config.showAvatars
           ? _avatar(context, config, entry, peer, peerEtag)
           : null,
@@ -324,22 +300,34 @@ class _RoomRow extends StatelessWidget {
     String? peer,
     String? changedEtag,
   ) {
-    final size =
-        (RcRoomTile.avatarSizeOf(context, config.density) *
-                MediaQuery.devicePixelRatioOf(context))
-            .round();
+    final size = RcRoomTile.avatarSizeOf(context, config.density);
+    final ratio = MediaQuery.devicePixelRatioOf(context);
     if (peer != null) {
-      return config.avatars.user(
+      return config.media.userAvatar(
         entry.subscription.name,
         size: size,
+        devicePixelRatio: ratio,
         etag: changedEtag,
       );
     }
-    // Bez etagu pokój nie ma własnego obrazu (serwer odda SVG z inicjałami).
+    // Bez etagu pokój nie ma własnego obrazu (serwer odda SVG z inicjałem).
     final etag = changedEtag ?? entry.room?.avatarETag;
     return etag == null
         ? null
-        : config.avatars.room(entry.rid, size: size, etag: etag);
+        : config.media.roomAvatar(
+            entry.rid,
+            size: size,
+            devicePixelRatio: ratio,
+            etag: etag,
+          );
+  }
+
+  /// Nazwa, z której serwer rysuje awatar bez zdjęcia (`roomCoordinator.roomName`): login
+  /// rozmówcy albo nazwa pokoju, a dla dyskusji jej nazwa wyświetlana.
+  static String _avatarName(RoomEntry entry) {
+    final s = entry.subscription;
+    final discussion = entry.room?.parentRoomId != null;
+    return discussion ? s.friendlyName ?? s.name : s.name;
   }
 
   /// Kolor plakietki jak w oryginale: wzmianka o mnie, wątki, wzmianka o grupie.

@@ -1,9 +1,22 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_ui/src/theme/contrast.dart';
 import 'package:rc_ui/src/theme/generated/rc_colors.g.dart';
 
+/// Tła awatarów bez zdjęcia, jak rysuje je serwer Rocket.Chat 9.1
+/// (`server/lib/utils/lib/getAvatarColor.ts`), w tej samej kolejności.
+const rcServerAvatarColors = [
+  Color(0xFF158D65),
+  Color(0xFF7F1B9F),
+  Color(0xFFB68D00),
+  Color(0xFFE26D0E),
+  Color(0xFF10529E),
+  Color(0xFF6C727A),
+];
+
 /// Kolory ról, w których świadomie odchodzimy od oryginału, żeby spełnić
-/// kontrast WCAG (§4.3). Komponent pyta o rolę, a motyw decyduje o tokenie.
+/// kontrast WCAG (§4.3), i kolory spoza palety (awatary z serwera). Komponent
+/// pyta o rolę, a motyw decyduje o tokenie.
 @immutable
 final class RcComponentColors extends ThemeExtension<RcComponentColors> {
   const RcComponentColors({
@@ -13,6 +26,8 @@ final class RcComponentColors extends ThemeExtension<RcComponentColors> {
     required this.reactionCount,
     required this.messageTimeHover,
     required this.statusBulletBorder,
+    required this.avatarBackgrounds,
+    required this.avatarInitial,
   });
 
   /// Role wyliczone z palety [c].
@@ -36,6 +51,9 @@ final class RcComponentColors extends ThemeExtension<RcComponentColors> {
     messageTimeHover: c.fontDefault,
     // Kropka busy ma w nawigacji 2,97; w wysokim kontraście dostaje obwódkę.
     statusBulletBorder: highContrast ? c.fontTitlesLabels : Colors.transparent,
+    // Jak w oryginale: obraz z serwera wygląda tak samo w każdym motywie.
+    avatarBackgrounds: rcServerAvatarColors,
+    avatarInitial: c.fontPureWhite,
   );
 
   /// Role z najbliższego [Theme].
@@ -63,6 +81,12 @@ final class RcComponentColors extends ThemeExtension<RcComponentColors> {
   /// Obwódka kropki statusu (przezroczysta poza wysokim kontrastem).
   final Color statusBulletBorder;
 
+  /// Tła awatarów bez zdjęcia; nazwa wybiera kolor długością (`RcAvatar`).
+  final List<Color> avatarBackgrounds;
+
+  /// Inicjał na awatarze bez zdjęcia.
+  final Color avatarInitial;
+
   Map<String, Color> get fields => {
     'badgeFont': badgeFont,
     'badgeWarningFont': badgeWarningFont,
@@ -70,6 +94,9 @@ final class RcComponentColors extends ThemeExtension<RcComponentColors> {
     'reactionCount': reactionCount,
     'messageTimeHover': messageTimeHover,
     'statusBulletBorder': statusBulletBorder,
+    for (final (i, color) in avatarBackgrounds.indexed)
+      'avatarBackground$i': color,
+    'avatarInitial': avatarInitial,
   };
 
   @override
@@ -80,6 +107,8 @@ final class RcComponentColors extends ThemeExtension<RcComponentColors> {
     Color? reactionCount,
     Color? messageTimeHover,
     Color? statusBulletBorder,
+    List<Color>? avatarBackgrounds,
+    Color? avatarInitial,
   }) => RcComponentColors(
     badgeFont: badgeFont ?? this.badgeFont,
     badgeWarningFont: badgeWarningFont ?? this.badgeWarningFont,
@@ -87,6 +116,8 @@ final class RcComponentColors extends ThemeExtension<RcComponentColors> {
     reactionCount: reactionCount ?? this.reactionCount,
     messageTimeHover: messageTimeHover ?? this.messageTimeHover,
     statusBulletBorder: statusBulletBorder ?? this.statusBulletBorder,
+    avatarBackgrounds: avatarBackgrounds ?? this.avatarBackgrounds,
+    avatarInitial: avatarInitial ?? this.avatarInitial,
   );
 
   @override
@@ -100,6 +131,14 @@ final class RcComponentColors extends ThemeExtension<RcComponentColors> {
       reactionCount: l(reactionCount, other.reactionCount),
       messageTimeHover: l(messageTimeHover, other.messageTimeHover),
       statusBulletBorder: l(statusBulletBorder, other.statusBulletBorder),
+      avatarBackgrounds:
+          avatarBackgrounds.length == other.avatarBackgrounds.length
+          ? [
+              for (final (i, color) in avatarBackgrounds.indexed)
+                l(color, other.avatarBackgrounds[i]),
+            ]
+          : (t < .5 ? avatarBackgrounds : other.avatarBackgrounds),
+      avatarInitial: l(avatarInitial, other.avatarInitial),
     );
   }
 
@@ -112,7 +151,9 @@ final class RcComponentColors extends ThemeExtension<RcComponentColors> {
           other.inputBorder == inputBorder &&
           other.reactionCount == reactionCount &&
           other.messageTimeHover == messageTimeHover &&
-          other.statusBulletBorder == statusBulletBorder;
+          other.statusBulletBorder == statusBulletBorder &&
+          listEquals(other.avatarBackgrounds, avatarBackgrounds) &&
+          other.avatarInitial == avatarInitial;
 
   @override
   int get hashCode => Object.hashAll(fields.values);

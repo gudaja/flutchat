@@ -1,7 +1,6 @@
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/app/widgets.dart';
-import 'package:flutchat/src/rooms/room_list_avatars.dart';
 import 'package:flutchat/src/rooms/room_list_cubit.dart';
 import 'package:flutchat/src/rooms/room_list_pane.dart';
 import 'package:flutchat/src/rooms/room_list_peers.dart';
@@ -17,7 +16,8 @@ import 'package:rc_ui/rc_ui.dart';
 
 /// Wspólna część `/pokoje` i `/pokoj/:rid`: górny pasek i lista pokoi żyją tu, więc filtr
 /// nie ginie przy przejściu do pokoju. Na szerokim oknie lista stoi obok [child], na
-/// wąskim jest szufladą.
+/// wąskim jest szufladą: otwiera ją przycisk listy albo pisanie w polu szukania, a
+/// systemowe „wstecz” najpierw ją zamyka.
 class RoomsShell extends StatelessWidget {
   const RoomsShell({
     required this.selectedRid,
@@ -84,7 +84,6 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
     text: context.read<RoomListCubit>().state.query,
   );
   final _searchFocus = FocusNode(debugLabel: 'Szukaj pokoju');
-  late final _avatars = RoomListAvatars(widget.account.session);
 
   // Na wąskim oknie bez wybranego pokoju lista jest od razu otwarta.
   late bool _drawerOpen = widget.selectedRid == null;
@@ -120,22 +119,19 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
 
   void _setDrawer({required bool open}) => setState(() => _drawerOpen = open);
 
-  void _focusSearch() {
+  /// Na wąskim oknie wyniki szukania są w szufladzie, jak w oryginale.
+  void _search(String text) {
+    context.read<RoomListCubit>().search(text);
     if (RcRoomListPane.usesDrawer(context) && !_drawerOpen) {
       _setDrawer(open: true);
-      // Pole w zamkniętej szufladzie jest wyłączone z fokusu do następnej klatki.
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _searchFocus.requestFocus();
-      });
-      return;
     }
-    _searchFocus.requestFocus();
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final drawer = RcRoomListPane.usesDrawer(context);
+    final drawerOpen = drawer && _drawerOpen;
     final apple = switch (defaultTargetPlatform) {
       TargetPlatform.macOS || TargetPlatform.iOS => true,
       _ => false,
@@ -147,7 +143,7 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
       label: l10n.roomsSearch,
       placeholder: l10n.roomsSearchShortcut(apple ? '⌘K' : 'Ctrl+K'),
       clearLabel: l10n.roomsSearchClear,
-      onChanged: context.read<RoomListCubit>().search,
+      onChanged: _search,
     );
     final me = widget.account.session.me;
     return BlocListener<RoomListCubit, RoomListState>(
@@ -157,43 +153,53 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
       child: CallbackShortcuts(
         bindings: {
           for (final key in [LogicalKeyboardKey.keyK, LogicalKeyboardKey.keyF])
-            SingleActivator(key, control: !apple, meta: apple): _focusSearch,
+            SingleActivator(key, control: !apple, meta: apple):
+                _searchFocus.requestFocus,
         },
-        child: Scaffold(
-          body: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              RoomListTopBar(
-                me: me,
-                avatars: _avatars,
-                search: drawer ? null : search,
-                onToggleList: drawer
-                    ? () => _setDrawer(open: !_drawerOpen)
-                    : null,
-                onNewChat: widget.onNewChat,
-              ),
-              const SessionNotices(),
-              Expanded(
-                // Pasek stanu zajmuje już górny pasek.
-                child: MediaQuery.removePadding(
-                  context: context,
-                  removeTop: true,
-                  child: RcRoomListPane(
-                    drawerOpen: drawer && _drawerOpen,
-                    onDismiss: () => _setDrawer(open: false),
-                    dismissLabel: l10n.roomsHideList,
-                    list: RoomListPane(
-                      selectedRid: widget.selectedRid,
-                      me: me,
-                      avatars: _avatars,
-                      onOpen: _open,
-                      search: drawer ? search : null,
+        // Przed trasami (także przed „wstecz” pokoju, które wraca do listy).
+        child: BackButtonListener(
+          onBackButtonPressed: () async {
+            if (!drawerOpen) return false;
+            _setDrawer(open: false);
+            return true;
+          },
+          child: Scaffold(
+            body: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                RoomListTopBar(
+                  me: me,
+                  media: widget.account.media,
+                  search: search,
+                  onToggleList: drawer
+                      ? () => _setDrawer(open: !_drawerOpen)
+                      : null,
+                  onNewChat: widget.onNewChat,
+                ),
+                const SessionNotices(),
+                Expanded(
+                  // Pasek stanu zajmuje już górny pasek.
+                  child: MediaQuery.removePadding(
+                    context: context,
+                    removeTop: true,
+                    child: RcRoomListPane(
+                      drawerOpen: drawerOpen,
+                      // Pisanie w polu otwiera szufladę: fokus zostaje w polu.
+                      focusOnOpen: !_searchFocus.hasFocus,
+                      onDismiss: () => _setDrawer(open: false),
+                      dismissLabel: l10n.roomsHideList,
+                      list: RoomListPane(
+                        selectedRid: widget.selectedRid,
+                        me: me,
+                        media: widget.account.media,
+                        onOpen: _open,
+                      ),
+                      content: widget.child,
                     ),
-                    content: widget.child,
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

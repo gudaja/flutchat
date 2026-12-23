@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:bloc_test/bloc_test.dart';
+import 'package:flutchat/src/media/media_cache.dart';
 import 'package:flutchat/src/session/account.dart';
 import 'package:flutchat/src/session/session_cubit.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -137,11 +139,34 @@ void main() {
     verify: (cubit) {
       final account = accounts.created.single;
       verify(account.api.logout).called(1);
-      expect(dataOf(account).calls, ['start', 'stop', 'wipe', 'close']);
+      expect(dataOf(account).calls, [
+        'start',
+        'stop',
+        'wipe',
+        'wipe media',
+        'close',
+      ]);
       expect(store.sessions, isEmpty);
       expect(remembered.last, isNull);
     },
   );
+
+  test('wylogowanie czyści pamięć plików otwartego konta', () async {
+    store = MemorySessionStore([testSession()]);
+    final cubit = build();
+    await cubit.restore();
+    final media = cubit.state.account!.media;
+    await media.cache.write('k', CachedMedia(Uint8List.fromList([1])));
+
+    await cubit.logOut();
+
+    expect(await media.cache.read('k'), isNull);
+    expect(
+      dataOf(accounts.created.single).calls,
+      isNot(contains('wipe media')),
+    );
+    await cubit.close();
+  });
 
   blocTest<SessionCubit, SessionState>(
     'wylogowanie bez sieci i tak usuwa dane lokalne',
@@ -268,7 +293,13 @@ void main() {
 
     final account = accounts.created.single;
     verify(account.api.logout).called(1);
-    expect(dataOf(account).calls, ['start', 'stop', 'wipe', 'close']);
+    expect(dataOf(account).calls, [
+      'start',
+      'stop',
+      'wipe',
+      'wipe media',
+      'close',
+    ]);
     expect(cubit.state.status, SessionStatus.loggedOut);
   });
 

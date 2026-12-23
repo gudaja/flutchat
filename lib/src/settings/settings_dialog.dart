@@ -4,13 +4,16 @@ import 'package:flutchat/src/storage/settings_store.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
-Future<void> showSettingsDialog(BuildContext context) => showDialog<void>(
-  context: context,
-  builder: (_) => BlocProvider.value(
-    value: context.read<SettingsCubit>(),
-    child: const SettingsDialog(),
-  ),
-);
+/// Otwiera okno ustawień. Cubit jest odczytywany od razu: budowa okna trwa dłużej niż
+/// [context], który mógł już zniknąć (np. przy zmianie motywu).
+Future<void> showSettingsDialog(BuildContext context) {
+  final settings = context.read<SettingsCubit>();
+  return showDialog<void>(
+    context: context,
+    builder: (_) =>
+        BlocProvider.value(value: settings, child: const SettingsDialog()),
+  );
+}
 
 /// Motyw i język. Zmiana działa od razu i jest zapamiętywana.
 class SettingsDialog extends StatelessWidget {
