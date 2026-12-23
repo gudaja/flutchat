@@ -78,7 +78,7 @@ void main() {
       // który trafia tutaj, to wiadomość: np. nieznana komenda przy
       // `Message_AllowUnrecognizedSlashCommand` albo ścieżka pliku.
       expect(
-        await alice.prepareText('r1', '/home/ala/tajne.txt'),
+        await alice.prepareText('r1', '/tmp/tajne.txt'),
         isA<E2eSendEncrypted>(),
       );
       final sent = await alice.sendText(
