@@ -378,6 +378,29 @@ void main() {
       expect(deps.threads, ['w1']);
     });
 
+    testWidgets('NAP-40: start bez sieci: plakietka roli wraca z połączeniem', (
+      tester,
+    ) async {
+      deps.realtime.status = RealtimeStatus.waiting;
+      deps.moderation
+        ..roles['r1'] = const [
+          RoomRoleHolder(user: bob, roles: ['owner']),
+        ]
+        ..errors['roomRoles'] = const RcNetworkException('brak sieci');
+      await pump(tester);
+      expect(find.text('Właściciel'), findsNothing);
+
+      deps.realtime.setStatus(RealtimeStatus.connecting);
+      deps.realtime.setStatus(RealtimeStatus.connected);
+      await tester.pumpAndSettle();
+      expect(find.text('Właściciel'), findsWidgets);
+      // Już połączone: kolejne „connected” nie pobiera ról od nowa.
+      final fetched = deps.moderation.calls.length;
+      deps.realtime.setStatus(RealtimeStatus.connected);
+      await tester.pumpAndSettle();
+      expect(deps.moderation.calls.length, fetched);
+    });
+
     testWidgets('utworzenie dyskusji: nazwa i kafelek z wejściem', (
       tester,
     ) async {
