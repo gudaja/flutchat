@@ -157,14 +157,15 @@ void main() {
         rooms.add(rid);
         return [
           for (final f in files)
-            f.e2eContent == null
-                ? f
-                : f.decrypted({
-                    'name': 'tajne.pdf',
-                    'type': 'application/pdf',
-                    'encryption': {'iv': 'aXY='},
-                    'hashes': {'sha256': 'ab'},
-                  }),
+            if (f.e2eContent == null)
+              f
+            else
+              f.decrypted({
+                'name': 'tajne.pdf',
+                'type': 'application/pdf',
+                'encryption': {'iv': 'aXY='},
+                'hashes': {'sha256': 'ab'},
+              }),
         ];
       };
       final page = await api.roomFiles('R1', RoomType.privateGroup);
