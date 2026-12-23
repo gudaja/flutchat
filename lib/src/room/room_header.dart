@@ -137,6 +137,11 @@ class _RoomHeaderBarState extends State<RoomHeaderBar> {
               icon: RcIcons.kebab,
               semanticLabel: l10n.roomPanelMore,
               focusNode: _moreNode,
+              // Plakietka schowanej akcji (np. nieprzeczytane wątki) przechodzi na menu.
+              badge: hidden
+                  .map((panel) => panel.badge?.call(context, rules))
+                  .nonNulls
+                  .firstOrNull,
               onPressed: () => unawaited(_showMore(button, hidden)),
             ),
           ),

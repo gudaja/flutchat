@@ -542,6 +542,29 @@ void main() {
       );
     });
 
+    testWidgets('wątki w menu: plakietka na przycisku „Opcje”', (tester) async {
+      final entry = roomEntry();
+      deps = RoomPageDeps(
+        rooms: [
+          entry.copyWith(
+            subscription: entry.subscription.copyWith(
+              unreadThreads: const ['t1', 't2', 't3'],
+            ),
+          ),
+        ],
+      );
+      await pump(tester, size: _medium);
+      expect(action('Wątki'), findsNothing);
+      final options = find.ancestor(
+        of: find.byType(RcBadge),
+        matching: find.byWidgetPredicate(
+          (w) => w is RcIconButton && w.semanticLabel == 'Opcje',
+        ),
+      );
+      expect(options, findsOneWidget);
+      expect(tester.widget<RcBadge>(find.byType(RcBadge)).label, '3');
+    });
+
     for (final textScale in [1.5, 2.0]) {
       for (final size in [const Size(320, 700), _wide]) {
         testWidgets(
