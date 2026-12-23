@@ -297,6 +297,29 @@ void main() {
       expect(find.text('Użytkownik został usunięty z zespołu'), findsOneWidget);
     });
 
+    // Serwer daje kanały innej osoby (`teams.listRoomsOfUser`) tylko z
+    // `view-all-team-channels` (właściciel), a `teams.removeMember` wymaga
+    // `edit-team-member` (też moderator). Web przy odmowie pomija wybór kanałów.
+    testWidgets('moderator bez wglądu w kanały osoby: od razu potwierdzenie', (
+      tester,
+    ) async {
+      deps = teamDeps(roles: const ['moderator']);
+      deps.teams.errors['teamRoomsOfUser'] = const RcForbiddenException(
+        'User does not have the permissions required for this action',
+      );
+      await pump(tester, panel: RoomPanelIds.members);
+
+      await tester.tap(find.bySemanticsLabel('Akcje: bob'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Usuń z zespołu'));
+      await tester.pumpAndSettle();
+      expect(find.text('Usuwasz bob z tego zespołu.'), findsOneWidget);
+      await modalButton(tester, 'Usuń');
+
+      expect(deps.teams.calls, contains('removeTeamMember t1 ${bob.id}'));
+      expect(find.text('Użytkownik został usunięty z zespołu'), findsOneWidget);
+    });
+
     testWidgets('moderator bez edit-team-member nie usuwa z zespołu', (
       tester,
     ) async {

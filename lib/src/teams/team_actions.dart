@@ -148,11 +148,20 @@ Future<bool> removeTeamMember(
     title: l10n.teamRemoveMemberTitle,
     confirmTitle: l10n.teamConfirmTitle,
     chooseBody: l10n.teamRemoveMemberChooseBody,
-    load: () async => (await api.teamRoomsOfUser(
-      teamId,
-      user.id,
-      count: teamWizardRooms,
-    )).rooms,
+    // Kanały innej osoby serwer pokazuje tylko z `view-all-team-channels`, a usunąć
+    // z zespołu może też moderator (`edit-team-member`). Przy odmowie, jak web,
+    // od razu potwierdzenie bez wyboru kanałów.
+    load: () async {
+      try {
+        return (await api.teamRoomsOfUser(
+          teamId,
+          user.id,
+          count: teamWizardRooms,
+        )).rooms;
+      } on RcForbiddenException {
+        return const [];
+      }
+    },
     lastOwnerWarning: l10n.teamMemberLastOwner,
     confirmBody: (_, _, _) => Text(l10n.teamRemoveMemberConfirmBody(name)),
     confirmLabel: l10n.teamRemove,
