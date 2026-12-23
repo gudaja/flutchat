@@ -42,10 +42,14 @@ enum AccountPage {
 }
 
 /// Panel „Konto” w miejscu listy pokoi (`AccountSidebar`): nagłówek z zamknięciem i strony.
+///
+/// W oryginale ten panel ma paletę treści (w jasnym motywie jest jasny), a nie ciemną paletę
+/// listy pokoi, więc [theme] to motyw treści spoza panelu nawigacji.
 class AccountNav extends StatelessWidget {
   const AccountNav({
     required this.current,
     required this.settings,
+    required this.theme,
     required this.onOpen,
     required this.onClose,
     super.key,
@@ -53,64 +57,88 @@ class AccountNav extends StatelessWidget {
 
   final AccountPage? current;
   final ServerSettings settings;
+  final ThemeData theme;
   final ValueChanged<AccountPage> onOpen;
   final VoidCallback onClose;
 
+  static final _themes = Expando<ThemeData>('AccountNav');
+
+  /// [content] z kolorami nawigacji z palety treści: z nich korzystają wiersze [RcRoomTile].
+  static ThemeData _themeOf(ThemeData content) => _themes[content] ??= () {
+    final colors = content.extension<RcColors>()!;
+    return content.copyWith(
+      extensions: [
+        ...content.extensions.values.where((e) => e is! RcNavTheme),
+        RcNavTheme.fromPalette(
+          colors,
+          brightness: content.brightness,
+        ).copyWith(components: content.extension<RcComponentColors>()),
+      ],
+    );
+  }();
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Theme(
+    data: _themeOf(theme),
+    child: Builder(builder: _panel),
+  );
+
+  Widget _panel(BuildContext context) {
     final l10n = context.l10n;
     final nav = RcNavTheme.of(context);
     final m = RcMetrics.of(context);
     final t = RcTypography.of(context);
-    return SafeArea(
-      right: false,
-      child: FocusTraversalGroup(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: EdgeInsetsDirectional.fromSTEB(
-                m.spacing(24),
-                m.spacing(16),
-                m.spacing(16),
-                m.spacing(16),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Semantics(
-                      header: true,
-                      child: Text(
-                        l10n.accountTitle,
-                        style: t.h4.copyWith(color: nav.fontActive),
+    return ColoredBox(
+      color: nav.surfaceDefault,
+      child: SafeArea(
+        right: false,
+        child: FocusTraversalGroup(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: EdgeInsetsDirectional.fromSTEB(
+                  m.spacing(24),
+                  m.spacing(16),
+                  m.spacing(16),
+                  m.spacing(16),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Semantics(
+                        header: true,
+                        child: Text(
+                          l10n.accountTitle,
+                          style: t.h4.copyWith(color: nav.fontActive),
+                        ),
                       ),
                     ),
-                  ),
-                  RcIconButton(
-                    icon: RcIcons.cross,
-                    semanticLabel: l10n.close,
-                    onPressed: onClose,
-                  ),
-                ],
+                    RcIconButton(
+                      icon: RcIcons.cross,
+                      semanticLabel: l10n.close,
+                      onPressed: onClose,
+                    ),
+                  ],
+                ),
               ),
-            ),
-            Expanded(
-              child: ListView(
-                padding: EdgeInsets.zero,
-                children: [
-                  for (final page in AccountPage.values)
-                    if (page.visible(settings) || page == current)
-                      RcRoomTile(
-                        title: page.label(l10n),
-                        icon: page.icon,
-                        density: RcRoomTileDensity.condensed,
-                        selected: page == current,
-                        onTap: () => onOpen(page),
-                      ),
-                ],
+              Expanded(
+                child: ListView(
+                  padding: EdgeInsets.zero,
+                  children: [
+                    for (final page in AccountPage.values)
+                      if (page.visible(settings) || page == current)
+                        RcRoomTile(
+                          title: page.label(l10n),
+                          icon: page.icon,
+                          selected: page == current,
+                          onTap: () => onOpen(page),
+                        ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

@@ -2,8 +2,10 @@
 library;
 
 import 'package:flutchat/src/profile/account_dialogs.dart';
+import 'package:flutchat/src/profile/account_nav.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:rc_core/rc_core.dart';
 import 'package:rc_ui/rc_ui.dart';
 
 import '../login/golden_frames.dart';
@@ -55,6 +57,44 @@ void main() {
             await security.twoFactor.startTotp();
             await tester.pumpAndSettle();
           },
+        );
+      });
+
+      testWidgets('panel konta: $id, ${profile.name}', (tester) async {
+        await expectGoldenFrames(
+          tester,
+          theme: theme,
+          screens: [
+            // Panel w miejscu listy pokoi (w palecie nawigacji), obok treść strony.
+            Builder(
+              builder: (context) => Material(
+                type: MaterialType.transparency,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(
+                      width: RcMetrics.of(context).sidebarWidth,
+                      child: RcNavScope(
+                        child: AccountNav(
+                          current: AccountPage.security,
+                          settings: const ServerSettings({}),
+                          theme: Theme.of(context),
+                          onOpen: (_) {},
+                          onClose: () {},
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: ColoredBox(
+                        color: RcColors.of(context).surfaceRoom,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+          file: 'goldens/konto/panel_${id}_${profile.name}.png',
         );
       });
 

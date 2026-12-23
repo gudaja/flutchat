@@ -231,6 +231,7 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
         ? null
         : AccountNav(
             current: page,
+            theme: Theme.of(context),
             settings: context.select<RoomListCubit, ServerSettings>(
               (cubit) => cubit.state.settings,
             ),
