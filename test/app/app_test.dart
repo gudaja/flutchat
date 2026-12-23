@@ -424,6 +424,19 @@ void main() {
     expect(roomList, findsNothing);
   });
 
+  testWidgets('Enter w polu szukania otwiera pierwszy wynik', (tester) async {
+    store = MemorySessionStore([testSession()]);
+    await pumpApp(tester, initialLocation: Routes.room('r2'));
+    await tester.enterText(search, 'gen');
+    await tester.pumpAndSettle();
+    expect(tile('general'), findsOneWidget);
+
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(roomList, findsNothing);
+    expect(find.text('Wiadomość do #general'), findsOneWidget);
+  });
+
   testWidgets('wąskie okno: Esc w polu szukania czyści je, potem zamyka '
       'szufladę z wynikami', (tester) async {
     store = MemorySessionStore([testSession()]);

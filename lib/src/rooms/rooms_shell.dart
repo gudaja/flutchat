@@ -127,6 +127,14 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
     }
   }
 
+  /// Enter w polu szukania otwiera pierwszy wynik, jak w oryginale.
+  void _openFirstResult() {
+    final state = context.read<RoomListCubit>().state;
+    if (state.query.trim().isEmpty) return;
+    final first = state.groups.firstOrNull?.$2.firstOrNull;
+    if (first != null) _open(first.rid);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -144,6 +152,7 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
       placeholder: l10n.roomsSearchShortcut(apple ? '⌘K' : 'Ctrl+K'),
       clearLabel: l10n.roomsSearchClear,
       onChanged: _search,
+      onSubmitted: (_) => _openFirstResult(),
     );
     final me = widget.account.session.me;
     return BlocListener<RoomListCubit, RoomListState>(
