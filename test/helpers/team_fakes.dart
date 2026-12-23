@@ -15,6 +15,9 @@ class FakeTeamsApi implements RcTeamsApi, RcRoomInviteApi {
   /// Kanały użytkownika (klucz: `zespół/użytkownik`) dla `teamRoomsOfUser`.
   final roomsOfUser = <String, List<TeamRoom>>{};
 
+  /// Moje zespoły (`teams.list`).
+  List<TeamSummary> mine = const [];
+
   /// Wyniki podpowiedzi pokoi do dodania i zespołów do przeniesienia.
   List<RoomSuggestion> available = const [];
   List<RoomSuggestion> teamSuggestions = const [];
@@ -33,6 +36,12 @@ class FakeTeamsApi implements RcTeamsApi, RcRoomInviteApi {
           'Nie ma zespołu',
           code: TeamErrorCodes.teamNotFound,
         ));
+  }
+
+  @override
+  Future<TeamSummaryPage> myTeams({int offset = 0, int count = 50}) async {
+    await _call('myTeams', '$offset');
+    return (teams: mine.skip(offset).take(count).toList(), total: mine.length);
   }
 
   @override

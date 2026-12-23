@@ -3313,6 +3313,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get catalogSearchClear => 'Clear search';
 
   @override
+  String get catalogMyTeams => 'My teams';
+
+  @override
+  String get catalogMyTeamsEmpty => 'You are not a member of any team.';
+
+  @override
   String get catalogEmpty => 'No results';
 
   @override

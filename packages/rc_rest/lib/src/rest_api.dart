@@ -1828,6 +1828,19 @@ class DioRestApi
   }
 
   @override
+  Future<TeamSummaryPage> myTeams({int offset = 0, int count = 50}) async {
+    const endpoint = 'teams.list';
+    final json = await _get(endpoint, _page(count, offset));
+    return _parse(endpoint, () {
+      final teams = _list(json['teams']).map(TeamSummary.fromJson).toList();
+      return (
+        teams: teams,
+        total: (json['total'] as num?)?.toInt() ?? offset + teams.length,
+      );
+    });
+  }
+
+  @override
   Future<TeamRoomPage> teamRooms(
     String teamId, {
     String filter = '',

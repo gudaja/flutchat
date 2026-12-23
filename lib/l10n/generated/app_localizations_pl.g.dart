@@ -3358,6 +3358,12 @@ class AppLocalizationsPl extends AppLocalizations {
   String get catalogSearchClear => 'Wyczyść wyszukiwanie';
 
   @override
+  String get catalogMyTeams => 'Moje zespoły';
+
+  @override
+  String get catalogMyTeamsEmpty => 'Nie należysz do żadnego zespołu.';
+
+  @override
   String get catalogEmpty => 'Brak wyników';
 
   @override

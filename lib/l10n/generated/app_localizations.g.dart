@@ -5603,6 +5603,18 @@ abstract class AppLocalizations {
   /// **'Wyczyść wyszukiwanie'**
   String get catalogSearchClear;
 
+  /// No description provided for @catalogMyTeams.
+  ///
+  /// In pl, this message translates to:
+  /// **'Moje zespoły'**
+  String get catalogMyTeams;
+
+  /// No description provided for @catalogMyTeamsEmpty.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie należysz do żadnego zespołu.'**
+  String get catalogMyTeamsEmpty;
+
   /// No description provided for @catalogEmpty.
   ///
   /// In pl, this message translates to:

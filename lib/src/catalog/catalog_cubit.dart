@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutchat/src/app/failures.dart';
 import 'package:flutchat/src/permissions/permissions.dart';
 import 'package:flutchat/src/room/clock.dart';
+import 'package:flutchat/src/rooms/search_key.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:rc_core/rc_core.dart';
@@ -22,10 +23,15 @@ final class CatalogState {
     this.loading = true,
     this.loadingMore = false,
     this.canSeeEmails = false,
+    this.myTeams = false,
     this.failure,
   });
 
   final DirectoryType type;
+
+  /// Zakładka „Moje zespoły” (TEAM-06): zespoły użytkownika z `teams.list` zamiast katalogu
+  /// serwera; [type] to wtedy [DirectoryType.teams].
+  final bool myTeams;
 
   /// Tekst w polu wyszukiwania (zapytanie idzie po opóźnieniu).
   final String text;
@@ -66,6 +72,7 @@ final class CatalogState {
     bool? loading,
     bool? loadingMore,
     bool? canSeeEmails,
+    bool? myTeams,
     Failure? Function()? failure,
   }) => CatalogState(
     type: type ?? this.type,
@@ -77,6 +84,7 @@ final class CatalogState {
     loading: loading ?? this.loading,
     loadingMore: loadingMore ?? this.loadingMore,
     canSeeEmails: canSeeEmails ?? this.canSeeEmails,
+    myTeams: myTeams ?? this.myTeams,
     failure: failure == null ? this.failure : failure(),
   );
 
@@ -92,6 +100,7 @@ final class CatalogState {
       other.loading == loading &&
       other.loadingMore == loadingMore &&
       other.canSeeEmails == canSeeEmails &&
+      other.myTeams == myTeams &&
       other.failure == failure;
 
   @override
@@ -105,13 +114,15 @@ final class CatalogState {
     loading,
     loadingMore,
     canSeeEmails,
+    myTeams,
     failure,
   );
 
   @override
   String toString() =>
       'CatalogState($type, "$text", ${sort.query}, ${entries.length}/$total, '
-      'loading: $loading, more: $loadingMore, emails: $canSeeEmails, $failure)';
+      'loading: $loading, more: $loadingMore, emails: $canSeeEmails, '
+      'mine: $myTeams, $failure)';
 }
 
 /// Katalog (SRCH-03): kanały, użytkownicy i zespoły z `directory`, ze stronicowaniem,
@@ -126,6 +137,7 @@ class CatalogCubit extends Cubit<CatalogState> {
     required this._rest,
     required this._permissions,
     required this._userRoles,
+    this._teams,
     ServerSettings? settings,
     DirectoryType? type,
     this._clock = const SystemRoomClock(),
@@ -148,6 +160,9 @@ class CatalogCubit extends Cubit<CatalogState> {
   final RcRestApi _rest;
   final StateStreamable<Permissions> _permissions;
   final Iterable<String> _userRoles;
+
+  /// `teams.list` dla zakładki „Moje zespoły”; null: bez tej zakładki.
+  final RcTeamsApi? _teams;
   final RoomClock _clock;
   final Duration debounce;
   final int pageSize;
@@ -169,15 +184,56 @@ class CatalogCubit extends Cubit<CatalogState> {
   }
 
   void setType(DirectoryType type) {
-    if (type == state.type) return;
+    if (type == state.type && !state.myTeams) return;
     final sort = type.sortFields.contains(state.sort.field)
         ? state.sort
         : DirectorySort.byName;
-    _query(state.copyWith(type: type, sort: sort, entries: const [], total: 0));
+    _query(
+      state.copyWith(
+        type: type,
+        sort: sort,
+        entries: const [],
+        total: 0,
+        myTeams: false,
+      ),
+    );
   }
+
+  /// Zakładka „Moje zespoły” jest dostępna (konto ma klienta zespołów).
+  bool get canListMyTeams => _teams != null;
+
+  /// Moje zespoły (TEAM-06): wszystkie strony `teams.list` naraz, potem szukanie
+  /// i sortowanie na miejscu (serwer nie szuka po nazwie w tej liście). Użytkownik należy
+  /// zwykle do kilku zespołów, a górna granica chroni przed bardzo długą listą.
+  void showMyTeams() {
+    if (_teams == null || state.myTeams) return;
+    _mine = null;
+    final sort = DirectoryType.teams.sortFields.contains(state.sort.field)
+        ? state.sort
+        : DirectorySort.byName;
+    _query(
+      state.copyWith(
+        type: DirectoryType.teams,
+        sort: sort,
+        entries: const [],
+        total: 0,
+        myTeams: true,
+      ),
+    );
+  }
+
+  /// Najwięcej zespołów w zakładce „Moje zespoły”.
+  static const myTeamsLimit = 1000;
+
+  /// Wczytane „moje zespoły” (przed szukaniem i sortowaniem).
+  List<DirectoryRoom>? _mine;
 
   void setText(String text) {
     if (text == state.text) return;
+    if (state.myTeams) {
+      emit(_withMine(state.copyWith(text: text)));
+      return;
+    }
     final changed = text.trim() != state.text.trim();
     emit(state.copyWith(text: text));
     if (!changed) return;
@@ -191,6 +247,10 @@ class CatalogCubit extends Cubit<CatalogState> {
 
   void setSort(DirectorySort sort) {
     if (sort == state.sort || !state.sortFields.contains(sort.field)) return;
+    if (state.myTeams) {
+      emit(_withMine(state.copyWith(sort: sort)));
+      return;
+    }
     _query(state.copyWith(sort: sort));
   }
 
@@ -221,6 +281,7 @@ class CatalogCubit extends Cubit<CatalogState> {
   }
 
   Future<void> _load({required bool reset}) async {
+    if (state.myTeams) return _loadMine();
     final generation = reset ? ++_generation : _generation;
     final offset = reset ? 0 : state.fetched;
     emit(
@@ -270,6 +331,87 @@ class CatalogCubit extends Cubit<CatalogState> {
       );
     }
   }
+
+  Future<void> _loadMine() async {
+    final teams = _teams!;
+    final generation = ++_generation;
+    emit(
+      state.copyWith(
+        loading: true,
+        loadingMore: false,
+        entries: const [],
+        total: 0,
+        fetched: 0,
+        failure: () => null,
+      ),
+    );
+    try {
+      final all = <TeamSummary>[];
+      while (all.length < myTeamsLimit) {
+        final page = await teams.myTeams(offset: all.length);
+        if (isClosed || generation != _generation) return;
+        all.addAll(page.teams);
+        if (page.teams.isEmpty || all.length >= page.total) break;
+      }
+      final seen = <String>{};
+      _mine = [
+        for (final team in all)
+          if (seen.add(team.roomId))
+            DirectoryRoom(
+              id: team.roomId,
+              type: team.private ? RoomType.privateGroup : RoomType.channel,
+              name: team.name,
+              usersCount: team.members,
+              roomsCount: team.channels,
+              createdAt: team.createdAt,
+              teamId: team.id,
+              teamMain: true,
+            ),
+      ];
+      emit(_withMine(state.copyWith(loading: false)));
+    } on RcException catch (error) {
+      if (isClosed || generation != _generation) return;
+      emit(
+        state.copyWith(loading: false, failure: () => Failure.fromRc(error)),
+      );
+    }
+  }
+
+  /// [next] z wierszami „moich zespołów” przefiltrowanymi po tekście i posortowanymi.
+  CatalogState _withMine(CatalogState next) {
+    final mine = _mine;
+    if (mine == null) return next;
+    final key = searchKey(next.text.trim());
+    final rows = [
+      for (final room in mine)
+        if (key.isEmpty || searchKey(room.title).contains(key)) room,
+    ];
+    final sort = next.sort;
+    int compare(DirectoryRoom a, DirectoryRoom b) {
+      final primary = switch (sort.field) {
+        DirectorySortField.usersCount => a.usersCount.compareTo(b.usersCount),
+        DirectorySortField.createdAt => _compareDates(a.createdAt, b.createdAt),
+        _ => 0,
+      };
+      return primary != 0
+          ? primary
+          : searchKey(a.title).compareTo(searchKey(b.title));
+    }
+
+    rows.sort((a, b) => sort.ascending ? compare(a, b) : compare(b, a));
+    return next.copyWith(
+      entries: rows,
+      total: rows.length,
+      fetched: rows.length,
+    );
+  }
+
+  /// Bez daty przed datami.
+  static int _compareDates(DateTime? a, DateTime? b) => a == null
+      ? (b == null ? 0 : -1)
+      : b == null
+      ? 1
+      : a.compareTo(b);
 
   @override
   Future<void> close() async {
