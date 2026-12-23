@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutchat/src/account_access/invite_flow.dart';
 import 'package:flutchat/src/account_access/invite_link.dart';
+import 'package:flutchat/src/account_access/registration_page.dart';
 import 'package:flutchat/src/app/app.dart';
 import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/catalog/catalog_page.dart';
@@ -357,6 +358,44 @@ void main() {
         find.text('Nie ma tu jeszcze wiadomości. Napisz pierwszą.'),
         findsOneWidget,
       );
+    },
+  );
+
+  testWidgets(
+    'zaproszenie: rejestracja dostaje token, ale nie ma go w adresie',
+    (tester) async {
+      // Token zaproszenia działa jak sekret rejestracji (tryb Secret URL): na web adres
+      // trafiłby do historii przeglądarki i logów serwera aplikacji.
+      stubServer();
+      when(() => api.validateInviteToken(any(), any()))
+          .thenAnswer((_) async => true);
+      when(() => api.publicSettings(any())).thenAnswer(
+        (_) async =>
+            const ServerSettings({'Accounts_RegistrationForm': 'Secret URL'}),
+      );
+      await pumpApp(tester);
+      await tester.enterText(entry('Adres serwera'), 'chat.example.com');
+      await tester.testTextInput.receiveAction(TextInputAction.go);
+      await tester.pumpAndSettle();
+
+      final context = tester.element(find.byType(Scaffold).first);
+      context.read<InviteFlow>().start(
+        InviteLink(server: testServerUrl, token: 'tok123'),
+        serverConfirmed: true,
+      );
+      final router = GoRouter.of(context);
+      router.go(Routes.invite);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(RcButton, 'Załóż konto i dołącz'));
+      await tester.pumpAndSettle();
+
+      final page = tester.widget<RegistrationPage>(
+        find.byType(RegistrationPage),
+      );
+      expect(page.secret, 'tok123');
+      final uri = router.routerDelegate.currentConfiguration.uri;
+      expect(uri.path, Routes.register);
+      expect(uri.toString(), isNot(contains('tok123')));
     },
   );
 

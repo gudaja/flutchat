@@ -16,8 +16,6 @@ abstract final class Routes {
   /// Login do wpisania na ekranie logowania (np. po założeniu konta).
   static const userParam = 'login';
 
-  /// Sekret rejestracji (`/register/<sekret>` albo token zaproszenia).
-  static const secretParam = 'sekret';
   static const rooms = '/pokoje';
 
   /// Katalog kanałów, użytkowników i zespołów.
