@@ -104,7 +104,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 
 ### Konto i serwery
 
-- [ ] **KS-06** Wiele serwerów naraz (przełącznik, osobne sockety i tokeny, wspólny badge) _(M; po: F-02)_
+- [ ] **KS-06** Wiele serwerów naraz (przełącznik, osobne sockety i tokeny, wspólny badge) _(M; po: F-02)_ Zrobione; zostały próby na żywo (web, utrata sieci, wysyłka i nagrywanie przy przełączaniu) i niewyjaśnione zamrożenie na Linuksie (f18).
 - [x] **KS-08** Reset hasła _(S; po: KS-01)_
 
 ### Lista pokoi
@@ -290,7 +290,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 ### Motywy
 
 - [ ] **THM-03** Własne motywy: edytor, import i eksport JSON _(M)_
-- [ ] **THM-04** Osobny motyw dla każdego serwera _(S; po: KS-06)_
+- [ ] **THM-04** Osobny motyw dla każdego serwera _(S; po: KS-06)_ Zrobione; odhaczyć razem z KS-06.
 
 ## Etap 4: funkcje eksperckie
 
@@ -299,7 +299,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 - [ ] **KS-10** OAuth / SAML / CAS (webview + `credentialToken`) _(L; po: KS-02)_
 - [x] **KS-11** Ustawienie username po OAuth _(S; po: KS-10)_
 - [ ] **KS-13** Certyfikaty: self-signed / klienta (mTLS) _(M; po: F-01)_
-- [ ] **KS-16** Usunięcie własnego konta _(S)_
+- [x] **KS-16** Usunięcie własnego konta _(S)_
 
 ### Lista pokoi
 
@@ -369,7 +369,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 - [x] **NAP-01** Pobieranie zmian: strona, na której wszystkie wiadomości mają ten sam `_updatedAt`, nie przesuwa kursora (`rc_rest`, `updatedMessages`) _(M)_
 - [x] **NAP-02** E2EE: zamknięcie konta w trakcie nieudanego startu szyfrowania rzuca `Bad state` (`rc_e2ee`, `client.dart`) _(S)_
 - [x] **NAP-03** Okno logowania zewnętrznego: strona dostawcy może podsunąć token innego konta; sprawdzić, czy konto ma wybraną usługę _(S; po: KS-10)_
-- [ ] **NAP-04** Etykieta i tekst błędu pól własnych z serwera przy rejestracji i w profilu _(S)_
+- [x] **NAP-04** Etykieta i tekst błędu pól własnych z serwera przy rejestracji i w profilu _(S)_
       Gotowe; ekran profilu do sprawdzenia na serwerze z polami własnymi.
 - [x] **NAP-05** `RcModal` przy 320 px i tekście 200%: łamanie słów i hosta, ostrzeżenie pod zgięciem _(S)_
 - [x] **NAP-06** Połączenie na żywo przy opóźnieniu ok. 5 s nie zdąża się zestawić (`rc_realtime`, limit 10 s) _(S)_
@@ -381,7 +381,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 - [x] **NAP-12** Obrazy SVG, otwieranie pliku w systemie, wideo na pełnym ekranie i pierwsza klatka _(M; do MED-05, MED-06)_
 - [x] **NAP-13** Oś rozmowy: przewijanie staje po skoku do wiadomości, czasy względne się nie odświeżają, brak separatorów dni w podglądzie pokoju _(M)_
 - [ ] **NAP-14** Wysyłanie pliku nie wznawia się samo po powrocie sieci _(S)_
-- [ ] **NAP-15** Zmiana własnej nazwy nie odświeża danych konta; usuwanie konta: ostrzeżenie zależne od `Message_ErasureType` i cichy powrót w trakcie wylogowania _(S; do KS-16)_
+- [x] **NAP-15** Zmiana własnej nazwy nie odświeża danych konta; usuwanie konta: ostrzeżenie zależne od `Message_ErasureType` i cichy powrót w trakcie wylogowania _(S; do KS-16)_
       Pasek konta i sesja odświeżają się na żywo; zostały miejsca czytające `session.me` (własna nazwa w powiadomieniach, reakcjach, treści i polu wiadomości).
 - [x] **NAP-16** Web: fonty i CanvasKit z sieci Google zamiast z aplikacji, IndexedDB zostaje po wylogowaniu, nieznany kanał w adresie bez komunikatu _(M)_
 - [x] **NAP-17** Pulpit: `onQuit` i `minimumSize` niepodpięte w `main.dart`, tytuł ikony w zasobniku, status „niewidoczny” wbrew ustawieniu serwera, język powiadomień po zmianie języka _(S)_
