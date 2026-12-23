@@ -378,9 +378,10 @@ class _LinkPrompt extends StatelessWidget {
           onPressed: () => Navigator.pop(context, _Answer.reject),
           child: Text(l10n.cancel),
         ),
+        // Bez autofocus: okno wyskakuje samo (link z cudzej strony), a Enter albo spacja
+        // wciśnięte w tej chwili w innym polu nie mogą go potwierdzić.
         RcButton(
           size: RcButtonSize.medium,
-          autofocus: true,
           onPressed: () => Navigator.pop(context, _Answer.confirm),
           child: Text(login ? l10n.linkSignIn : l10n.linkOpen),
         ),

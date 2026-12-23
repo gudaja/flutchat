@@ -6,6 +6,7 @@ import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/links/deep_link.dart';
 import 'package:flutchat/src/links/link_hub.dart';
+import 'package:flutchat/src/links/link_queue_cubit.dart';
 import 'package:flutchat/src/links/link_source.dart';
 import 'package:flutchat/src/links/system_links.dart';
 import 'package:flutchat/src/server/server_cubit.dart';
@@ -394,6 +395,23 @@ void main() {
       );
       expect(hub.pendingLogin.value, isA<AuthDeepLink>());
     });
+
+    testWidgets(
+      'Enter i spacja nie potwierdzają okna, które właśnie wyskoczyło',
+      (tester) async {
+        // Użytkownik pisał (np. wysyłał wiadomość Enterem), gdy cudza strona otworzyła link.
+        await pump(tester);
+        await open(tester, link);
+        expect(find.text('Zalogować się z linku?'), findsOneWidget);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.sendKeyEvent(LogicalKeyboardKey.space);
+        await tester.sendKeyEvent(LogicalKeyboardKey.numpadEnter);
+        await tester.pumpAndSettle();
+        expect(find.text('Zalogować się z linku?'), findsOneWidget);
+        expect(hub.queue.state.prompt?.step, LinkStep.confirmLogin);
+        expect(hub.pendingLogin.value, isNull);
+      },
+    );
 
     testWidgets('z otwartym kontem: pominięty z komunikatem', (tester) async {
       await pump(tester, store: signedIn());
