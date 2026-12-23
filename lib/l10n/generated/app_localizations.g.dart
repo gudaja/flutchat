@@ -7666,6 +7666,24 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'Zaloguj się na {host}, aby otworzyć link. Konto dojdzie do listy kont, a obecne zostaną.'**
   String linkAddAccount(String host);
+
+  /// No description provided for @roomDraft.
+  ///
+  /// In pl, this message translates to:
+  /// **'Szkic'**
+  String get roomDraft;
+
+  /// No description provided for @roomDraftThread.
+  ///
+  /// In pl, this message translates to:
+  /// **'Szkic w wątku'**
+  String get roomDraftThread;
+
+  /// No description provided for @roomDraftPreview.
+  ///
+  /// In pl, this message translates to:
+  /// **'Szkic: {text}'**
+  String roomDraftPreview(String text);
 }
 
 class _AppLocalizationsDelegate

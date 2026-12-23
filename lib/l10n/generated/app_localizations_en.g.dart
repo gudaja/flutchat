@@ -4565,4 +4565,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String linkAddAccount(String host) {
     return 'Sign in to $host to open the link. The account will be added next to the current ones.';
   }
+
+  @override
+  String get roomDraft => 'Draft';
+
+  @override
+  String get roomDraftThread => 'Thread draft';
+
+  @override
+  String roomDraftPreview(String text) {
+    return 'Draft: $text';
+  }
 }

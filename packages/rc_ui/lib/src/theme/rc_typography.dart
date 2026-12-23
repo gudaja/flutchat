@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 /// Rodzina Inter z pakietu rc_ui.
@@ -24,6 +25,48 @@ const rcSansFallback = [
   'sans-serif',
 ];
 
+/// [rcSansFallback] dla bieżącej platformy. Linux nie ma żadnego kolorowego kroju emoji
+/// z listy oryginału, a system podsuwa wtedy czarno-białe znaki: Noto Color Emoji idzie
+/// przed resztą listy. Jest za Inter, więc cyfry, `#`, `*` i tekst zostają w Inter.
+List<String> get rcSansFallbackOfPlatform =>
+    !kIsWeb && defaultTargetPlatform == TargetPlatform.linux
+    ? const [_linuxEmojiFamily, ...rcSansFallback]
+    : rcSansFallback;
+
+/// Styl samego znaku emoji. Na Linuksie wprost z Noto Color Emoji: znak, który ma też Inter
+/// (np. ❤️ ze znakiem wyboru wariantu), inaczej wyszedłby czarno-biały.
+TextStyle rcEmojiStyle(TextStyle style) =>
+    !kIsWeb && defaultTargetPlatform == TargetPlatform.linux
+    ? style.copyWith(fontFamily: _linuxEmojiFamily)
+    : style;
+
+const _linuxEmojiFamily = 'Noto Color Emoji';
+
+/// Zwykły tekst (podgląd, cytat), w którym znaki ze znakiem wyboru wariantu emoji (❤️, ☺️,
+/// 1️⃣, razem z sekwencjami ZWJ) dostają [rcEmojiStyle]; resztę emoji fonty zapasowe
+/// i tak rysują w kolorze.
+TextSpan rcTextWithEmoji(String text, TextStyle style) {
+  final emoji = rcEmojiStyle(style);
+  if (identical(emoji, style)) return TextSpan(text: text, style: style);
+  final spans = <TextSpan>[];
+  var start = 0;
+  for (final match in _variantEmoji.allMatches(text)) {
+    if (match.start > start) {
+      spans.add(TextSpan(text: text.substring(start, match.start)));
+    }
+    spans.add(TextSpan(text: match[0], style: emoji));
+    start = match.end;
+  }
+  if (spans.isEmpty) return TextSpan(text: text, style: style);
+  if (start < text.length) spans.add(TextSpan(text: text.substring(start)));
+  return TextSpan(style: style, children: spans);
+}
+
+final _variantEmoji = RegExp(
+  r'.\uFE0F\u20E3?(?:\u200D.\uFE0F?)*',
+  unicode: true,
+);
+
 /// Krój kodu z `tokens.json` -> `typography.fontFamily.mono`.
 const rcMonoFamily = 'Menlo';
 
@@ -38,7 +81,7 @@ const rcMonoFallback = [
 
 TextStyle _sans(double size, double lineHeight, FontWeight weight) => TextStyle(
   fontFamily: rcInterFamily,
-  fontFamilyFallback: rcSansFallback,
+  fontFamilyFallback: rcSansFallbackOfPlatform,
   fontSize: size,
   height: lineHeight / size,
   fontWeight: weight,

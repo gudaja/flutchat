@@ -268,8 +268,8 @@ class _RcRoomTileState extends State<RcRoomTile> {
         ? nav.surfaceHover
         : Colors.transparent;
 
-    Widget text(String value, TextStyle style) => Text(
-      value,
+    Widget text(String value, TextStyle style) => Text.rich(
+      rcTextWithEmoji(value, style),
       maxLines: 1,
       softWrap: false,
       overflow: TextOverflow.ellipsis,

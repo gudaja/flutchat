@@ -4628,4 +4628,15 @@ class AppLocalizationsPl extends AppLocalizations {
   String linkAddAccount(String host) {
     return 'Zaloguj się na $host, aby otworzyć link. Konto dojdzie do listy kont, a obecne zostaną.';
   }
+
+  @override
+  String get roomDraft => 'Szkic';
+
+  @override
+  String get roomDraftThread => 'Szkic w wątku';
+
+  @override
+  String roomDraftPreview(String text) {
+    return 'Szkic: $text';
+  }
 }

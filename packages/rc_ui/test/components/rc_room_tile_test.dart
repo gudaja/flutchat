@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui' show Tristate;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -148,6 +149,21 @@ void main() {
       expect(find.text('Ty: cześć'), findsNothing);
       expect(find.text('12:30'), findsNothing);
       expect(find.byType(RcBadge), findsOneWidget);
+    });
+
+    testWidgets('Linux: ❤️ w podglądzie z kroju emoji', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      await tester.pumpWidget(
+        _app(
+          _tile(density: RcRoomTileDensity.extended, preview: 'Ty: ❤️ dzięki'),
+        ),
+      );
+      final span = tester.widget<Text>(find.text('Ty: ❤️ dzięki')).textSpan!;
+      debugDefaultTargetPlatformOverride = null;
+      final heart = (span as TextSpan).children!.cast<TextSpan>().firstWhere(
+        (s) => s.text == '❤️',
+      );
+      expect(heart.style!.fontFamily, 'Noto Color Emoji');
     });
 
     testWidgets('bez awatara i z kropką statusu zamiast ikony', (tester) async {

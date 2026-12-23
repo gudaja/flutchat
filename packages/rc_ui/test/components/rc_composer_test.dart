@@ -740,6 +740,239 @@ void main() {
       });
     }
 
+    group('Linux: Enter przez metodę wprowadzania', () {
+      // GTK wysyła klawisz do aplikacji, zanim przyśle jego tekst: Enter dociera, gdy w polu
+      // nie ma jeszcze ostatnich liter. Akcja pola przychodzi po nich.
+      Future<_Harness> pumpLinux(
+        WidgetTester tester, {
+        String text = '',
+      }) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        final controller = TextEditingController(text: text);
+        addTearDown(controller.dispose);
+        final h = _Harness(controller, testFocusNode());
+        await tester.pumpWidget(
+          rcApp(
+            goldenTheme('light', RcInputProfile.desktop),
+            SizedBox(
+              width: 600,
+              child: RcComposer(
+                controller: controller,
+                focusNode: h.focusNode,
+                labels: composerLabels,
+                placeholder: 'Message #general',
+                onSend: () => h.sent.add(controller.text),
+                canSend: text.isNotEmpty,
+              ),
+            ),
+          ),
+        );
+        h.focusNode.requestFocus();
+        await tester.pump();
+        return h;
+      }
+
+      testWidgets(
+        'akcja pola nie restartuje połączenia z metodą wprowadzania',
+        (tester) async {
+          final h = await pumpLinux(tester, text: 'raz');
+          expect(
+            tester.testTextInput.setClientArgs!['inputAction'],
+            'TextInputAction.unspecified',
+          );
+          await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+          tester.testTextInput.log.clear();
+          await tester.testTextInput.receiveAction(TextInputAction.unspecified);
+          await tester.pump();
+          expect(h.sent, ['raz']);
+          // Nowy klient gubi litery, które metoda wprowadzania już przyjęła.
+          expect(
+            tester.testTextInput.log.map((c) => c.method),
+            isNot(contains('TextInput.setClient')),
+          );
+          debugDefaultTargetPlatformOverride = null;
+        },
+      );
+
+      testWidgets('Enter przed tekstem ostatnich liter wysyła całość', (
+        tester,
+      ) async {
+        final h = await pumpLinux(tester);
+        tester.testTextInput.updateEditingValue(
+          const TextEditingValue(
+            text: 'ra',
+            selection: TextSelection.collapsed(offset: 2),
+          ),
+        );
+        // Klawisz idzie dalej, do metody wprowadzania.
+        expect(await tester.sendKeyEvent(LogicalKeyboardKey.enter), isFalse);
+        expect(h.sent, isEmpty);
+        // Bez nowej klatki: przycisk jest jeszcze nieaktywny, a wysłać trzeba.
+        tester.testTextInput.updateEditingValue(
+          const TextEditingValue(
+            text: 'raz',
+            selection: TextSelection.collapsed(offset: 3),
+          ),
+        );
+        await tester.testTextInput.receiveAction(TextInputAction.unspecified);
+        expect(h.sent, ['raz']);
+        debugDefaultTargetPlatformOverride = null;
+      });
+
+      testWidgets('Shift+Enter wstawia nową linię za ostatnią literą', (
+        tester,
+      ) async {
+        final h = await pumpLinux(tester, text: 'r');
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+        expect(await tester.sendKeyEvent(LogicalKeyboardKey.enter), isFalse);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+        tester.testTextInput.updateEditingValue(
+          const TextEditingValue(
+            text: 'raz',
+            selection: TextSelection.collapsed(offset: 3),
+          ),
+        );
+        await tester.testTextInput.receiveAction(TextInputAction.unspecified);
+        expect(h.controller.text, 'raz\n');
+        expect(h.sent, isEmpty);
+        // Następny Enter bez modyfikatora znów wysyła.
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.testTextInput.receiveAction(TextInputAction.unspecified);
+        expect(h.sent, ['raz\n']);
+        debugDefaultTargetPlatformOverride = null;
+      });
+
+      testWidgets('litery wpisane zaraz po nowej linii zostają za nią', (
+        tester,
+      ) async {
+        final h = await pumpLinux(tester);
+        void update(String text) => tester.testTextInput.updateEditingValue(
+          TextEditingValue(
+            text: text,
+            selection: TextSelection.collapsed(offset: text.length),
+          ),
+        );
+        update('raz');
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.testTextInput.receiveAction(TextInputAction.unspecified);
+        expect(h.controller.text, 'raz\n');
+        // Metoda wprowadzania nie zna jeszcze nowej linii.
+        update('razd');
+        update('razdw');
+        expect(h.controller.text, 'raz\ndw');
+        // Już ją zna.
+        update('raz\ndwa');
+        expect(h.controller.text, 'raz\ndwa');
+        update('raz\ndwa!');
+        expect(h.controller.text, 'raz\ndwa!');
+        debugDefaultTargetPlatformOverride = null;
+      });
+
+      testWidgets(
+        'litera dopisana do tekstu przeniesionego przez pole zostaje',
+        (tester) async {
+          final h = await pumpLinux(tester);
+          void update(String text) => tester.testTextInput.updateEditingValue(
+            TextEditingValue(
+              text: text,
+              selection: TextSelection.collapsed(offset: text.length),
+            ),
+          );
+          update('raz');
+          await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+          await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+          await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+          await tester.testTextInput.receiveAction(TextInputAction.unspecified);
+          update('razk');
+          update('razko');
+          expect(h.controller.text, 'raz\nko');
+          // Metoda wprowadzania przyjęła „raz⏎k” od pola, ale nie „raz⏎ko”.
+          update('raz\nkn');
+          expect(h.controller.text, 'raz\nkon');
+          // Pole wyczyszczone z pominięciem formatera też jest punktem wyjścia.
+          h.controller.clear();
+          await tester.pump();
+          update('raz\nkonx');
+          expect(h.controller.text, 'x');
+          update('y');
+          expect(h.controller.text, 'xy');
+          debugDefaultTargetPlatformOverride = null;
+        },
+      );
+
+      testWidgets('Enter w trakcie składania znaków zostaje metodzie', (
+        tester,
+      ) async {
+        final h = await pumpLinux(tester);
+        h.controller.value = const TextEditingValue(
+          text: 'にほ',
+          selection: TextSelection.collapsed(offset: 2),
+          composing: TextRange(start: 0, end: 2),
+        );
+        await tester.pump();
+        expect(await tester.sendKeyEvent(LogicalKeyboardKey.enter), isFalse);
+        expect(h.sent, isEmpty);
+        expect(h.controller.text, 'にほ');
+        debugDefaultTargetPlatformOverride = null;
+      });
+
+      testWidgets('dotyk: Enter to nowa linia metody wprowadzania', (
+        tester,
+      ) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+        final h = await _pump(
+          tester,
+          text: 'raz',
+          profile: RcInputProfile.touch,
+        );
+        h.focusNode.requestFocus();
+        await tester.pump();
+        expect(
+          tester.testTextInput.setClientArgs!['inputAction'],
+          'TextInputAction.newline',
+        );
+        await _key(tester, LogicalKeyboardKey.enter);
+        expect(h.sent, isEmpty);
+        debugDefaultTargetPlatformOverride = null;
+      });
+    });
+
+    testWidgets('Enter woła onSend także przy nieaktywnym przycisku', (
+      tester,
+    ) async {
+      final controller = TextEditingController();
+      addTearDown(controller.dispose);
+      final node = testFocusNode();
+      var sent = 0;
+      await tester.pumpWidget(
+        rcApp(
+          goldenTheme('light', RcInputProfile.desktop),
+          SizedBox(
+            width: 600,
+            child: RcComposer(
+              controller: controller,
+              focusNode: node,
+              labels: composerLabels,
+              placeholder: 'Message #general',
+              onSend: () => sent++,
+              canSend: false,
+            ),
+          ),
+        ),
+      );
+      expect(
+        tester.getSemantics(_button('Send')),
+        isSemantics(isButton: true, isEnabled: false),
+      );
+      node.requestFocus();
+      await tester.pump();
+      await _key(tester, LogicalKeyboardKey.enter);
+      expect(sent, 1);
+    });
+
     testWidgets('Tab przechodzi z pola do przycisków paska', (tester) async {
       final h = await _pump(tester, text: 'x');
       h.focusNode.requestFocus();

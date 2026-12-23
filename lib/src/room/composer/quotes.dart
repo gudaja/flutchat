@@ -113,11 +113,13 @@ class _Quote extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: t.p2b.copyWith(color: c.fontTitlesLabels),
                         ),
-                      Text(
-                        text,
+                      Text.rich(
+                        rcTextWithEmoji(
+                          text,
+                          t.p2.copyWith(color: c.fontDefault),
+                        ),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: t.p2.copyWith(color: c.fontDefault),
                       ),
                     ],
                   ),

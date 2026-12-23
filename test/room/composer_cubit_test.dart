@@ -77,6 +77,49 @@ void main() {
       await composer.submit();
       expect(drafts.read('r1'), '');
     });
+
+    test('szkic z bazy przychodzi po otwarciu nietkniętego pola', () async {
+      final store = _SlowStore();
+      drafts = ComposerDrafts(store: store);
+      final (_, untouched) = await create();
+      final (_, typed) = await create(rid: 'r2');
+      expect(untouched.state.text, '');
+      typed.setText('już piszę');
+      store.loaded.complete({
+        'r1': (text: 'z bazy', base: null),
+        'r2': (text: 'stary', base: null),
+      });
+      await settle();
+      expect(untouched.state.text, 'z bazy');
+      expect(typed.state.text, 'już piszę');
+    });
+
+    test('zamknięcie pola zapisuje szkic na serwerze', () async {
+      final api = _DraftsApi();
+      drafts = ComposerDrafts(
+        api: api,
+        rooms: Stream.value([roomEntry()]),
+        serverDelay: const Duration(hours: 1),
+      );
+      final (_, composer) = await create();
+      composer.setText('na później');
+      expect(api.calls, isEmpty);
+      await composer.close();
+      expect(api.calls, ['r1=na później']);
+      await drafts.close();
+    });
+
+    test('cytat z odpowiedzi prywatnej trafia nad pole rozmowy', () async {
+      drafts.addQuote('r1', 'https://chat.example.com/channel/r2?msg=m1');
+      final (_, composer) = await create();
+      expect(composer.state.quotes, [
+        'https://chat.example.com/channel/r2?msg=m1',
+      ]);
+      expect(composer.state.text, '');
+      // Pole już otwarte dostaje następny.
+      drafts.addQuote('r1', 'https://chat.example.com/channel/r2?msg=m2');
+      expect(composer.state.quotes, hasLength(2));
+    });
   });
 
   group('wysyłanie', () {
@@ -238,6 +281,23 @@ void main() {
       expect(await saving, ComposerResult.edited);
     });
 
+    test('litery wpisane w trakcie zapisu zostają w polu', () async {
+      final (_, composer) = await create();
+      composer.startEditing(own);
+      composer.setText('nowa');
+      account.messages.editing = Completer();
+      final saving = composer.submit();
+      await settle();
+      // Enter i od razu następna wiadomość, zanim serwer potwierdzi edycję.
+      composer.setText('nowanext');
+      account.messages.editing!.complete();
+      expect(await saving, ComposerResult.edited);
+      expect(account.messages.calls.last, 'edit own nowa');
+      expect(composer.state.isEditing, isFalse);
+      expect(composer.state.text, 'next');
+      expect(drafts.read('r1'), 'next');
+    });
+
     test('anulowanie w trakcie zapisu nie przywraca edycji', () async {
       final (_, composer) = await create();
       composer.setText('szkic');
@@ -288,6 +348,26 @@ void main() {
       expect(await composer.submit(), ComposerResult.blocked);
     });
 
+    test(
+      'wyciszenie kończy edycję; po powrocie prawa pole jest zwykłe',
+      () async {
+        final (_, composer) = await create();
+        composer.setText('nowa wiadomość');
+        expect(composer.startEditing(own), isTrue);
+        account.rooms.emit([
+          roomEntry(muted: ['anna']),
+        ]);
+        await settle();
+        expect(composer.state.block, isNotNull);
+        expect(composer.state.isEditing, isFalse);
+        account.rooms.emit([roomEntry()]);
+        await settle();
+        expect(composer.state.block, isNull);
+        expect(composer.state.isEditing, isFalse);
+        expect(composer.state.text, 'nowa wiadomość');
+      },
+    );
+
     test('zmiana w trakcie pisania kończy „pisze…”', () async {
       final (_, composer) = await create();
       composer.setText('pisze');
@@ -298,4 +378,22 @@ void main() {
       expect(composer.state.canSubmit, isFalse);
     });
   });
+}
+
+class _SlowStore implements DraftRepository {
+  final loaded = Completer<Map<String, StoredDraft>>();
+
+  @override
+  Future<Map<String, StoredDraft>> readDrafts() => loaded.future;
+
+  @override
+  void saveDraft(String key, StoredDraft? draft) {}
+}
+
+class _DraftsApi implements RcDraftsApi {
+  final calls = <String>[];
+
+  @override
+  Future<void> saveDraft(String rid, String draft, {String? threadId}) async =>
+      calls.add('$rid=$draft');
 }

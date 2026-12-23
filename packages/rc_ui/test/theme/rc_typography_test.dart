@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_ui/rc_ui.dart';
@@ -41,6 +42,61 @@ void main() {
       expect(s.leadingDistribution, TextLeadingDistribution.even);
     }
   });
+
+  test('Linux: kolorowe emoji z Noto Color Emoji za Inter, inne bez zmian', () {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    final linux = RcTypography.standard();
+    final linuxTheme = buildThemeData(RcThemes.light());
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    final windows = RcTypography.standard();
+    debugDefaultTargetPlatformOverride = null;
+    for (final MapEntry(key: name, value: s) in linux.styles.entries) {
+      if (name.startsWith('mono')) continue;
+      // Cyfry, # i * ma Inter, więc nie biorą wersji emoji.
+      expect(s.fontFamily, 'packages/rc_ui/Inter', reason: name);
+      expect(s.fontFamilyFallback, ['Noto Color Emoji', ...rcSansFallback]);
+      expect(windows.styles[name]!.fontFamilyFallback, rcSansFallback);
+    }
+    expect(
+      linuxTheme.textTheme.bodyMedium!.fontFamilyFallback!.first,
+      'Noto Color Emoji',
+    );
+  });
+
+  test('Linux: znak emoji wprost z Noto Color Emoji', () {
+    final style = RcTypography.standard().p2;
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    final linux = rcEmojiStyle(style);
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    final mac = rcEmojiStyle(style);
+    debugDefaultTargetPlatformOverride = null;
+    expect(linux.fontFamily, 'Noto Color Emoji');
+    expect(linux.fontSize, style.fontSize);
+    expect(mac, style);
+  });
+
+  test(
+    'Linux: zwykły tekst dostaje krój emoji tylko na znakach z wariantem',
+    () {
+      final style = RcTypography.standard().p2;
+      const text = 'Emoji 😀 ❤️ 1️⃣ ❤️‍🔥 #1 ❤ koniec';
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+      final linux = rcTextWithEmoji(text, style);
+      final plain = rcTextWithEmoji('bez emoji', style);
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      final mac = rcTextWithEmoji(text, style);
+      debugDefaultTargetPlatformOverride = null;
+      expect(linux.toPlainText(), text);
+      final emoji = [
+        for (final span in linux.children!.cast<TextSpan>())
+          if (span.style?.fontFamily == 'Noto Color Emoji') span.text,
+      ];
+      expect(emoji, ['❤️', '1️⃣', '❤️‍🔥']);
+      expect(plain.children, isNull);
+      expect(mac.children, isNull);
+      expect(mac.style, style);
+    },
+  );
 
   test('style kodu 13/20', () {
     expect(type.mono.fontSize, 13);

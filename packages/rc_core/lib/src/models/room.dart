@@ -160,6 +160,12 @@ abstract class Subscription with _$Subscription {
 
     /// Kto zaprosił (`inviter`), przy zaproszeniu.
     UserRef? inviter,
+
+    /// Szkic wiadomości zapisany na serwerze (`rooms.saveDraft`), np. z innego urządzenia.
+    String? draft,
+
+    /// Szkice w wątkach pokoju: id wątku → tekst (`threadDrafts`).
+    @Default(<String, String>{}) Map<String, String> threadDrafts,
   }) = _Subscription;
 
   factory Subscription.fromJson(Json json) => _$SubscriptionFromJson(json);

@@ -2,10 +2,14 @@ import 'dart:async';
 
 import 'package:flutchat/src/message_lists/message_links.dart';
 import 'package:flutchat/src/permissions/room_rules.dart';
+import 'package:flutchat/src/room/composer/composer_drafts.dart';
 import 'package:flutchat/src/room/room_cubit.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:rc_core/rc_core.dart';
+
+export 'package:flutchat/src/room/composer/composer_drafts.dart'
+    show ComposerDrafts, draftKey;
 
 /// Miejsce, do którego pisze [ComposerCubit]: pokój ([RoomCubit]) albo wątek
 /// (`ThreadCubit`). Daje to, co pole potrzebuje: blokadę pisania, operacje dozwolone na
@@ -26,27 +30,6 @@ abstract interface class ComposerTarget {
   Message? lastEditableOwnMessage();
 
   Future<bool> edit(String messageId, String text);
-}
-
-/// Klucz szkicu: pokój albo wątek w pokoju.
-String draftKey(String rid, String? threadId) =>
-    threadId == null ? rid : '$rid/$threadId';
-
-/// Szkice pól wiadomości, osobno dla każdego pokoju i wątku ([draftKey]), w pamięci do końca
-/// działania aplikacji. Aplikacja tworzy jeden obiekt na konto i podaje go każdemu
-/// [ComposerCubit].
-class ComposerDrafts {
-  final _drafts = <String, String>{};
-
-  String read(String rid) => _drafts[rid] ?? '';
-
-  void write(String rid, String text) {
-    if (text.isEmpty) {
-      _drafts.remove(rid);
-    } else {
-      _drafts[rid] = text;
-    }
-  }
 }
 
 /// Wynik [ComposerCubit.submit].
@@ -185,10 +168,26 @@ class ComposerCubit extends Cubit<ComposerState> {
        super(
          ComposerState(
            text: drafts.read(draftKey(room.rid, room.threadId)),
+           quotes: drafts.takeQuotes(draftKey(room.rid, room.threadId)),
            block: room.writeBlock,
          ),
        ) {
+    // Szkic z bazy albo serwera, jeśli przyszedł po otwarciu pola, a pole jest nietknięte.
+    unawaited(
+      drafts.ready.then((_) {
+        if (isClosed || _touched || state.isEditing || state.text.isNotEmpty) {
+          return;
+        }
+        final text = drafts.read(_draft);
+        if (text.isNotEmpty) emit(state.copyWith(text: text));
+      }),
+    );
     _subscriptions.addAll([
+      drafts.quotesAdded.where((key) => key == _draft).listen((_) {
+        for (final quote in drafts.takeQuotes(_draft)) {
+          addQuote(quote);
+        }
+      }),
       room.writeBlockChanges.listen(_onBlock),
       account.watchSettings().listen(
         (settings) =>
@@ -207,6 +206,9 @@ class ComposerCubit extends Cubit<ComposerState> {
   /// Tekst nowej wiadomości odłożony na czas edycji.
   String _stashed = '';
 
+  /// Użytkownik zmienił już tekst pola.
+  bool _touched = false;
+
   /// Czy wysłaliśmy „pisze…” bez końca.
   bool _typing = false;
 
@@ -218,7 +220,11 @@ class ComposerCubit extends Cubit<ComposerState> {
 
   void _onBlock(WriteBlock? block) {
     if (block == state.block) return;
-    if (block != null) _setTyping(false);
+    if (block != null) {
+      _setTyping(false);
+      // Edycja nie czeka na powrót prawa pisania: po nim pole jest zwykłym polem.
+      if (state.isEditing && !state.saving) _finishEditing();
+    }
     emit(state.copyWith(block: () => block));
   }
 
@@ -232,6 +238,7 @@ class ComposerCubit extends Cubit<ComposerState> {
   /// Zmiana tekstu przez użytkownika.
   void setText(String text) {
     if (text == state.text) return;
+    _touched = true;
     emit(state.copyWith(text: text));
     if (state.isEditing) return;
     _drafts.write(_draft, text);
@@ -305,6 +312,7 @@ class ComposerCubit extends Cubit<ComposerState> {
       _finishEditing();
       return ComposerResult.edited;
     }
+    final submitted = state.text;
     emit(state.copyWith(saving: true));
     final saved = await _room.edit(editing.id, text);
     // Użytkownik mógł w tym czasie anulować edycję albo zacząć inną.
@@ -312,7 +320,12 @@ class ComposerCubit extends Cubit<ComposerState> {
       return saved ? ComposerResult.edited : ComposerResult.failed;
     }
     if (saved) {
+      // Litery wpisane zaraz po Enter należą już do nowej wiadomości.
+      final typed = state.text.startsWith(submitted)
+          ? state.text.substring(submitted.length)
+          : '';
       _finishEditing();
+      if (typed.isNotEmpty) setText(state.text + typed);
       return ComposerResult.edited;
     }
     emit(state.copyWith(saving: false));
@@ -360,6 +373,7 @@ class ComposerCubit extends Cubit<ComposerState> {
   @override
   Future<void> close() async {
     _setTyping(false);
+    _drafts.flush(_draft);
     for (final subscription in _subscriptions) {
       await subscription.cancel();
     }

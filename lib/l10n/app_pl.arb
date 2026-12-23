@@ -1533,5 +1533,10 @@
   "accountsExpiredNotice": "Sesja na {server} wygasła. Wybierz to konto na liście, aby zalogować się ponownie.",
   "@accountsExpiredNotice": {"placeholders": {"server": {"type": "String"}}},
   "linkAddAccount": "Zaloguj się na {host}, aby otworzyć link. Konto dojdzie do listy kont, a obecne zostaną.",
-  "@linkAddAccount": {"placeholders": {"host": {"type": "String"}}}
+  "@linkAddAccount": {"placeholders": {"host": {"type": "String"}}},
+
+  "roomDraft": "Szkic",
+  "roomDraftThread": "Szkic w wątku",
+  "roomDraftPreview": "Szkic: {text}",
+  "@roomDraftPreview": {"placeholders": {"text": {"type": "String"}}}
 }

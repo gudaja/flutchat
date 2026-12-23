@@ -5,6 +5,7 @@ import 'package:rc_core/md.dart';
 import 'package:rc_ui/src/message/md_render_context.dart';
 import 'package:rc_ui/src/message/rc_emoji.dart';
 import 'package:rc_ui/src/message/rc_inline_code.dart';
+import 'package:rc_ui/src/theme/rc_typography.dart';
 
 /// Akapit treści: węzły w linii jako jeden [Text.rich].
 ///
@@ -479,13 +480,13 @@ final class _Spans {
       return;
     }
     if (node.unicode case final unicode?) {
-      _text(unicode, s.text, recognizer: s.recognizer);
+      _text(unicode, rcEmojiStyle(s.text), recognizer: s.recognizer);
       return;
     }
     final code = node.shortCode;
     switch (code == null ? null : ctx.options.emojiResolver?.resolve(code)) {
       case RcUnicodeEmoji(:final char):
-        _text(char, s.text, recognizer: s.recognizer);
+        _text(char, rcEmojiStyle(s.text), recognizer: s.recognizer);
       case RcImageEmoji(:final image):
         final style = s.text;
         _widget(

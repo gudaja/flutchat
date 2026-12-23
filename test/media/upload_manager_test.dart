@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutchat/src/media/file_media_source.dart';
 import 'package:flutchat/src/media/media_source.dart';
 import 'package:flutchat/src/media/upload_manager.dart';
 import 'package:flutchat/src/media/uploads_cubit.dart';
@@ -448,6 +450,161 @@ void main() {
     expect(task(added.id).phase, UploadPhase.done);
   });
 
+  group('powrót sieci i restart', () {
+    late StreamController<RealtimeStatus> connection;
+    late _PendingStore pending;
+    late Directory dir;
+
+    setUp(() async {
+      connection = StreamController.broadcast(sync: true);
+      pending = _PendingStore();
+      dir = await Directory.systemTemp.createTemp('flutchat_upload');
+    });
+
+    tearDown(() async {
+      await connection.close();
+      await dir.delete(recursive: true);
+    });
+
+    UploadManager open() {
+      final opened = UploadManager(
+        api: api,
+        settings: () => settings,
+        newId: () => 'u${++ids}',
+        connection: connection.stream,
+        pending: pending,
+      );
+      addTearDown(opened.close);
+      return opened;
+    }
+
+    Future<MediaSource> disk(String name, {int size = 10}) async {
+      final file = File('${dir.path}/$name')
+        ..writeAsBytesSync(List.filled(size, 7));
+      return fileMediaSource(file.path);
+    }
+
+    // Plik z dysku czyta się prawdziwym wejściem-wyjściem: kilka obrotów pętli zdarzeń
+    // nie zawsze wystarcza (pod obciążeniem test przechodził albo nie).
+    Future<void> until(bool Function() done) async {
+      for (var i = 0; i < 500 && !done(); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+    }
+
+    test(
+      'wysyłka przerwana przez sieć rusza sama po powrocie połączenia',
+      () async {
+        final uploads = open();
+        connection.add(RealtimeStatus.connected);
+        api.uploadError = const RcNetworkException('brak sieci');
+        final added = uploads.add('r', await disk('a.txt'));
+        await until(() => uploads.tasks.single.phase == UploadPhase.failed);
+        expect(uploads.tasks.single.phase, UploadPhase.failed);
+        connection
+          ..add(RealtimeStatus.connecting)
+          ..add(RealtimeStatus.connected);
+        await until(() => uploads.tasks.single.phase == UploadPhase.done);
+        expect(uploads.tasks.single.phase, UploadPhase.done);
+        expect(api.messages, hasLength(1));
+        expect(pending.saved.containsKey(added.id), isFalse);
+      },
+    );
+
+    test(
+      'niepewne potwierdzenie po powrocie sieci nie tworzy drugiej wiadomości',
+      () async {
+        final uploads = open();
+        connection.add(RealtimeStatus.connected);
+        api
+          ..confirmError = const RcNetworkException('zerwane po wykonaniu')
+          ..searchError = const RcNetworkException('nadal bez sieci');
+        uploads.add('r', _file('a.txt'));
+        await settle();
+        expect(uploads.tasks.single.phase, UploadPhase.uncertain);
+        connection
+          ..add(RealtimeStatus.connecting)
+          ..add(RealtimeStatus.connected);
+        await settle();
+        expect(uploads.tasks.single.phase, UploadPhase.done);
+        expect(api.messages, hasLength(1));
+        expect(api.calls.where((c) => c.startsWith('confirm')), hasLength(1));
+      },
+    );
+
+    test('odmowa serwera nie jest ponawiana sama', () async {
+      final uploads = open();
+      connection.add(RealtimeStatus.connected);
+      api.uploadError = const RcApiException('za duży', statusCode: 413);
+      uploads.add('r', _file('a.txt'));
+      await settle();
+      connection
+        ..add(RealtimeStatus.connecting)
+        ..add(RealtimeStatus.connected);
+      await settle();
+      expect(uploads.tasks.single.phase, UploadPhase.failed);
+      expect(api.calls, ['upload r a.txt']);
+    });
+
+    test(
+      'po restarcie wysyłka pliku z dysku wraca, gdy plik jeszcze jest',
+      () async {
+        final first = open();
+        api.uploadError = const RcNetworkException('brak sieci');
+        final a = await disk('a.txt');
+        final b = await disk('b.txt');
+        final kept = first.add('r', a, text: 'opis', threadId: 't');
+        final gone = first.add('r', b);
+        // Bajty w pamięci (web, schowek) nie przeżyją restartu.
+        first.add('r', _file('c.txt'));
+        expect(pending.saved.keys, {kept.id, gone.id});
+        // Zamknięcie aplikacji w trakcie wysyłki.
+        await first.close();
+        await settle();
+        expect(pending.saved.keys, {kept.id, gone.id});
+        File('${dir.path}/b.txt').deleteSync();
+
+        api
+          ..uploadError = null
+          ..calls.clear();
+        final second = open();
+        await until(() => second.tasks.any((t) => t.phase == UploadPhase.done));
+        expect(second.tasks.map((t) => t.fileName), ['a.txt']);
+        final restored = second.tasks.single;
+        expect(restored.phase, UploadPhase.done);
+        expect(api.calls, [
+          'upload r a.txt',
+          matches(RegExp(r'^confirm r F\d$')),
+        ]);
+        expect(api.messages.single.text, 'opis');
+        expect(api.messages.single.threadId, 't');
+        expect(pending.saved, isEmpty);
+      },
+    );
+
+    test(
+      'po restarcie przesłany, a niepotwierdzony plik najpierw jest szukany',
+      () async {
+        final first = open();
+        api
+          ..confirmError = const RcNetworkException('zerwane po wykonaniu')
+          ..searchError = const RcNetworkException('bez sieci');
+        first.add('r', await disk('a.txt'));
+        await until(() => first.tasks.single.phase == UploadPhase.uncertain);
+        expect(first.tasks.single.phase, UploadPhase.uncertain);
+        expect(pending.saved.values.single['fileId'], 'F1');
+        await first.close();
+
+        api.calls.clear();
+        final second = open();
+        await until(() => second.tasks.any((t) => t.phase == UploadPhase.done));
+        expect(second.tasks.single.phase, UploadPhase.done);
+        expect(api.messages, hasLength(1));
+        expect(api.calls, everyElement(startsWith('updated')));
+      },
+    );
+  });
+
   group('UploadsCubit', () {
     test(
       'wyjście z pokoju nie przerywa wysyłki, nowy cubit ją widzi',
@@ -558,5 +715,21 @@ class _RestartingUploadApi extends FakeUploadApi {
       await Future<void>.delayed(Duration.zero);
     }
     return const UploadedFile(id: 'F1', url: '/file-upload/F1/a');
+  }
+}
+
+class _PendingStore implements PendingUploadRepository {
+  final saved = <String, Json>{};
+
+  @override
+  Future<Map<String, Json>> readPendingUploads() async => Map.of(saved);
+
+  @override
+  void savePendingUpload(String id, Json? upload) {
+    if (upload == null) {
+      saved.remove(id);
+    } else {
+      saved[id] = upload;
+    }
   }
 }

@@ -22,6 +22,8 @@ final class AccountMedia {
     String? cacheRoot,
     void Function()? clearImages,
     UploadEncryption? encryption,
+    Stream<RealtimeStatus>? connection,
+    PendingUploadRepository? pendingUploads,
   }) : _clearImages = clearImages ?? _clearFlutterImages,
        urls = ServerMediaUrls.fromSettings(session.baseUrl, settings()),
        cache = cache ?? openMediaCache(session.accountKey, root: cacheRoot) {
@@ -37,6 +39,8 @@ final class AccountMedia {
       api: api,
       settings: settings,
       encryption: encryption,
+      connection: connection,
+      pending: pendingUploads,
     );
   }
 

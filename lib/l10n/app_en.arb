@@ -1528,5 +1528,10 @@
   "accountsMoveDown": "Move down",
   "accountsLogout": "Log out of this server",
   "accountsExpiredNotice": "Your session on {server} has expired. Choose this account in the list to sign in again.",
-  "linkAddAccount": "Sign in to {host} to open the link. The account will be added next to the current ones."
+  "linkAddAccount": "Sign in to {host} to open the link. The account will be added next to the current ones.",
+
+  "roomDraft": "Draft",
+  "roomDraftThread": "Thread draft",
+  "roomDraftPreview": "Draft: {text}",
+  "@roomDraftPreview": {"placeholders": {"text": {"type": "String"}}}
 }

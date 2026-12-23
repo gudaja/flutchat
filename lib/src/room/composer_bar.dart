@@ -127,9 +127,11 @@ class ComposerBarController {
   Future<void> drop(DropDoneDetails details) async => _state?._drop(details);
 }
 
-/// Kursory pól wiadomości konta według [draftKey]; klucz to szkice konta, więc pamięć
-/// znika razem z kontem.
-final _cursors = Expando<Map<String, TextSelection>>('kursory pola wiadomości');
+/// Kursory pól wiadomości konta według [draftKey], razem z tekstem, w którym stały; klucz
+/// to szkice konta, więc pamięć znika razem z kontem.
+final _cursors = Expando<Map<String, TextEditingValue>>(
+  'kursory pola wiadomości',
+);
 
 class _ComposerBarBody extends StatefulWidget {
   const _ComposerBarBody({
@@ -237,7 +239,8 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
     }
   }
 
-  Map<String, TextSelection> get _cursorMap => _cursors[_account.drafts] ??= {};
+  Map<String, TextEditingValue> get _cursorMap =>
+      _cursors[_account.drafts] ??= {};
 
   String get _draftKey => draftKey(_room.rid, widget.thread?.threadId);
 
@@ -252,11 +255,12 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
 
   TextEditingValue _restoredValue() {
     final text = _composer.state.text;
-    final cursor = _cursorMap[_draftKey];
+    final saved = _cursorMap[_draftKey];
+    // Szkic zmieniony poza polem (np. na innym urządzeniu): kursor na końcu.
     return TextEditingValue(
       text: text,
-      selection: cursor != null && cursor.end <= text.length
-          ? cursor
+      selection: saved != null && saved.text == text
+          ? saved.selection
           : TextSelection.collapsed(offset: text.length),
     );
   }
@@ -317,7 +321,7 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
 
   void _onTextChanged() {
     final value = _controller.value;
-    if (value.selection.isValid) _cursorMap[_draftKey] = value.selection;
+    if (value.selection.isValid) _cursorMap[_draftKey] = value;
     if (value.text != _composer.state.text) {
       _composer.setText(value.text);
       _commandsDismissed = false;
@@ -472,7 +476,7 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
         event is KeyDownEvent &&
         key == LogicalKeyboardKey.keyV &&
         (keys.isControlPressed || keys.isMetaPressed)) {
-      unawaited(_paste(null));
+      unawaited(_paste(text: false));
     }
     return KeyEventResult.ignored;
   }
@@ -514,13 +518,7 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
   }
 
   void _setValue(TextEditingValue value) {
-    final field = _focusNode.context
-        ?.findAncestorStateOfType<EditableTextState>();
-    if (field == null) {
-      _controller.value = value;
-    } else {
-      field.userUpdateTextEditingValue(value, SelectionChangedCause.keyboard);
-    }
+    if (!RcComposer.edit(_focusNode, value)) _controller.value = value;
     _focusNode.requestFocus();
   }
 
@@ -560,20 +558,45 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
     await _offerFiles(files);
   }
 
+  /// Ostatnie wklejenie: schowek czyta się asynchronicznie, a Enter tuż po Ctrl+V ma wysłać
+  /// tekst razem z wklejonym.
+  Future<void>? _pasting;
+
   /// Wklejenie: pliki albo obraz ze schowka idą do okna wysyłki, a bez nich wkleja się tekst
-  /// ([pasteText]).
-  Future<void> _paste(VoidCallback? pasteText) async {
+  /// (gdy [text]; w przeglądarce tekst wkleja ona sama).
+  Future<void> _paste({required bool text}) async {
+    final read = _readPaste(text: text);
+    _pasting = read;
+    final files = await read;
+    if (files.isNotEmpty) await _offerFiles(files);
+  }
+
+  Future<List<MediaSource>> _readPaste({required bool text}) async {
     List<MediaSource> files;
     try {
       files = await widget.mediaPicker.paste();
     } on Exception {
       files = const [];
     }
-    if (files.isEmpty) {
-      pasteText?.call();
-    } else {
-      await _offerFiles(files);
+    if (files.isEmpty && text) {
+      // Jak wklejenie pola, ale z odczytem, na który czeka wysłanie.
+      final data = await Clipboard.getData(Clipboard.kTextPlain);
+      final pasted = data?.text;
+      if (pasted != null && mounted) {
+        final value = _controller.value;
+        final selection = value.selection.isValid
+            ? value.selection
+            : TextSelection.collapsed(offset: value.text.length);
+        _setValue(
+          value
+              .copyWith(
+                selection: TextSelection.collapsed(offset: selection.end),
+              )
+              .replaced(selection, pasted),
+        );
+      }
     }
+    return files;
   }
 
   /// Pliki da się dołączyć tylko tam, gdzie da się pisać.
@@ -767,6 +790,10 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
   );
 
   Future<void> _submit() async {
+    final pasting = _pasting;
+    if (pasting != null) await pasting;
+    // Enter przychodzi też wtedy, gdy przycisk był nieaktywny (tekst mógł dojść po budowie).
+    if (!mounted || !_composer.state.canSubmit) return;
     final editing = _composer.state.isEditing;
     final commands = _commands;
     if (!editing && commands != null && _composer.state.block == null) {
@@ -909,7 +936,8 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
           focusNode: _focusNode,
           labels: _labels(l10n),
           placeholder: _placeholder(context),
-          onSend: state.canSubmit && !recording ? _submit : null,
+          onSend: recording ? null : _submit,
+          canSend: state.canSubmit,
           editing: state.isEditing,
           onCancelEditing: _composer.cancelEditing,
           onEditLast: _composer.editLast,
@@ -1068,8 +1096,8 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
   }
 }
 
-/// Ctrl+V (Cmd+V): najpierw pliki i obrazy ze schowka, bez nich zwykłe wklejenie tekstu
-/// (akcja pola, którą ta zastępuje).
+/// Ctrl+V (Cmd+V): najpierw pliki i obrazy ze schowka, bez nich tekst (zamiast akcji pola,
+/// na którą wysłanie nie mogłoby poczekać).
 class _PasteFilesAction extends Action<PasteTextIntent> {
   _PasteFilesAction(this._state);
 
@@ -1081,8 +1109,7 @@ class _PasteFilesAction extends Action<PasteTextIntent> {
 
   @override
   Object? invoke(PasteTextIntent intent) {
-    final pasteText = callingAction;
-    unawaited(_state._paste(() => pasteText?.invoke(intent)));
+    unawaited(_state._paste(text: true));
     return null;
   }
 }

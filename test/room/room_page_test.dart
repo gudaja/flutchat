@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutchat/src/room/composer/emoji_picker.dart';
+import 'package:flutchat/src/room/composer/quotes.dart';
 import 'package:flutchat/src/room/composer_cubit.dart';
 import 'package:flutchat/src/room/content/image_attachment.dart';
 import 'package:flutchat/src/room/room_scope.dart';
@@ -13,6 +14,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_ui/rc_ui.dart';
 
+import '../helpers/media_fakes.dart';
 import 'fakes.dart';
 import 'room_page_harness.dart';
 
@@ -669,11 +671,44 @@ void main() {
       expect(find.text('Usuń'), findsNothing);
     });
 
+    testWidgets('szybkie reakcje pokazują znak i obraz własnego emoji', (
+      tester,
+    ) async {
+      const parrot = CustomEmoji(id: 'e1', name: 'parrot', extension: 'gif');
+      deps.emoji
+        ..custom = const [parrot]
+        ..recent = ['parrot'];
+      await pump(tester);
+      deps.media.serve(
+        deps.account.media.urls.customEmoji(parrot),
+        FakeMedia(tinyPng),
+      );
+      await openMenu(tester, 'Wiadomość 2');
+      Finder glyphOf(String label) => find.descendant(
+        of: find.ancestor(
+          of: find.text(label),
+          matching: find.byType(RcMenuItemTile),
+        ),
+        matching: find.byType(RcEmojiGlyph),
+      );
+      expect(
+        find.descendant(
+          of: glyphOf(':thumbsup:'),
+          matching: find.text('👍', findRichText: true),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: glyphOf(':parrot:'), matching: find.byType(Image)),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('szybka reakcja', (tester) async {
       await pump(tester);
       await openMenu(tester, 'Wiadomość 2');
       expect(find.text('Szybkie reakcje'), findsOneWidget);
-      await choose(tester, '👍  :thumbsup:');
+      await choose(tester, ':thumbsup:');
       expect(deps.data.messages.calls, contains('react m2 :thumbsup:'));
     });
 
@@ -809,7 +844,7 @@ void main() {
         (menu().bottom - key.top).abs(),
       ].reduce((a, b) => a < b ? a : b);
       expect(gap, lessThan(24));
-      await choose(tester, '👍  :thumbsup:');
+      await choose(tester, ':thumbsup:');
       expect(deps.data.messages.calls, contains('react m3 :thumbsup:'));
     });
 
@@ -973,7 +1008,7 @@ void main() {
       await pump(tester);
       deps.data.messages.error = const RcNetworkException('offline');
       await openMenu(tester, 'Wiadomość 2');
-      await choose(tester, '👍  :thumbsup:');
+      await choose(tester, ':thumbsup:');
       expect(snackbar(tester), startsWith('Nie udało się zmienić reakcji.'));
     });
 
@@ -988,6 +1023,10 @@ void main() {
     testWidgets('zwykły kanał: odpowiedź prywatna na cudzą wiadomość', (
       tester,
     ) async {
+      deps.data.rooms.current = [
+        ...deps.data.rooms.current,
+        roomEntry(rid: 'dm-bob', type: RoomType.direct),
+      ];
       await pump(tester);
       await openMenu(tester, 'Wiadomość 3');
       expect(find.text('Odpowiedz prywatnie'), findsNothing);
@@ -998,10 +1037,12 @@ void main() {
       expect(deps.rooms.directs, [
         ['bob'],
       ]);
-      expect(
-        deps.account.drafts.read(draftKey('dm-bob', null)),
-        '[ ](https://chat.example.com/channel/r1?msg=m2)\n',
-      );
+      // Cytat nad polem rozmowy, nie tekst w polu.
+      expect(composer(tester).state.quotes, [
+        'https://chat.example.com/channel/r1?msg=m2',
+      ]);
+      expect(composer(tester).state.text, isEmpty);
+      expect(find.byType(ComposerQuotes), findsOneWidget);
     });
 
     testWidgets('rozmowa bezpośrednia: bez odpowiedzi prywatnej', (
@@ -1028,6 +1069,7 @@ void main() {
               broadcast: true,
             ),
           ),
+          roomEntry(rid: 'dm-bob', type: RoomType.direct),
         ],
         messages: conversation(2),
       );
@@ -1037,17 +1079,22 @@ void main() {
       expect(deps.rooms.directs, [
         ['bob'],
       ]);
-      expect(
-        deps.account.drafts.read(draftKey('dm-bob', null)),
-        '[ ](https://chat.example.com/channel/r1?msg=m0)\n',
-      );
+      // Cytat nad polem rozmowy, nie tekst w polu.
+      expect(composer(tester).state.quotes, [
+        'https://chat.example.com/channel/r1?msg=m0',
+      ]);
+      expect(composer(tester).state.text, isEmpty);
+      expect(find.byType(ComposerQuotes), findsOneWidget);
     });
 
     testWidgets(
       'rozgłoszenie: „Odpowiedz” pod cudzymi wiadomościami, bez pola pisania',
       (tester) async {
         deps = RoomPageDeps(
-          rooms: [roomEntry(readOnly: true, broadcast: true)],
+          rooms: [
+            roomEntry(readOnly: true, broadcast: true),
+            roomEntry(rid: 'dm-bob', type: RoomType.direct),
+          ],
           messages: conversation(2),
         );
         await pump(tester);
@@ -1065,10 +1112,9 @@ void main() {
         expect(deps.rooms.directs, [
           ['bob'],
         ]);
-        expect(
-          deps.account.drafts.read(draftKey('dm-bob', null)),
-          '[ ](https://chat.example.com/channel/r1?msg=m0)\n',
-        );
+        expect(composer(tester).state.quotes, [
+          'https://chat.example.com/channel/r1?msg=m0',
+        ]);
       },
     );
 

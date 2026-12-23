@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:rc_ui/src/theme/rc_typography.dart';
 
 /// Emoji odnalezione przez [RcEmojiResolver].
 @immutable
@@ -89,7 +90,7 @@ InlineSpan rcEmojiSpan({
           fit: BoxFit.scaleDown,
           child: Text(
             char,
-            style: style.copyWith(fontSize: size, height: 1),
+            style: rcEmojiStyle(style).copyWith(fontSize: size, height: 1),
             textScaler: textScaler,
           ),
         ),
