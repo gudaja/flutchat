@@ -127,6 +127,17 @@ void main() {
     );
   });
 
+  test('rozmowa wideo to wiadomość z blokiem jak w web, osobno od grupy', () {
+    expect(
+      build([
+        message('a'),
+        message('v', after: minute, systemType: 'videoconf'),
+        message('b', after: minute * 2),
+      ]),
+      ['b', 'v', 'a', 'D 2026-12-22'],
+    );
+  });
+
   test('odpowiedź w wątku pokazana na kanale nie łączy się w grupę', () {
     expect(
       build([
