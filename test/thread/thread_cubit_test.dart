@@ -210,6 +210,20 @@ void main() {
     expect(failures, hasLength(1));
   });
 
+  test('odpowiedź z archiwum urządzenia: bez operacji i bez edycji '
+      'strzałką', () async {
+    final archived = message(
+      'r4',
+      author: me,
+      threadId: 'p',
+      after: minute * 4,
+    ).copyWith(archivedAt: t0);
+    threads.snapshot = snapshot(replies: [r1, r2, mine, archived]);
+    final cubit = await create();
+    expect(cubit.actionsFor(archived), isEmpty);
+    expect(cubit.lastEditableOwnMessage(), mine);
+  });
+
   test('operacje na odpowiedziach według reguł pokoju', () async {
     final cubit = await create();
     expect(cubit.actionsFor(mine), contains(MessageAction.edit));

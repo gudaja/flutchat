@@ -33,6 +33,8 @@ final class Account {
     this.permissionsCache,
     this.commands,
     this.uiKit,
+    this.archive,
+    this.localSearch,
     this._preferences,
     this._wipeClosedMedia,
     this._onClose,
@@ -84,6 +86,11 @@ final class Account {
   /// Komendy slash i akcje UiKit; null, gdy klient REST ich nie obsługuje (np. w testach).
   final RcCommandsApi? commands;
   final RcUiKitApi? uiKit;
+
+  /// Lokalne archiwum i pobieranie historii (ARC-01, ARC-02) oraz szukanie w bazie urządzenia
+  /// (SRCH-06); null, gdy konto ich nie ma (np. w testach).
+  final MessageArchive? archive;
+  final LocalMessageSearch? localSearch;
   final EmojiRepository _emojiStore;
   final AccountMedia Function() _openMedia;
   final Future<void> Function()? _wipeClosedMedia;

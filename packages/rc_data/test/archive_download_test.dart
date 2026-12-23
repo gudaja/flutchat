@@ -205,6 +205,94 @@ void main() {
     expect(server.count('history') - firstRun, lessThan(7));
   });
 
+  test(
+    'wstrzymanie zatrzymuje żądania, wznowienie kończy od miejsca przerwania, '
+    'także po restarcie',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('rc_data_pause');
+      addTearDown(() => dir.delete(recursive: true));
+      driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+      addTearDown(
+        () => driftRuntimeOptions.dontWarnAboutMultipleDatabases = false,
+      );
+      final file = File('${dir.path}/konto.sqlite');
+      h = Harness(config: config, executor: NativeDatabase(file));
+      fill(h.server);
+      await h.connect();
+      final halfway = Completer<void>();
+      final subscription = h.account.archive.watchDownload().listen((p) {
+        if ((p.rooms['r1']?.messages ?? 0) >= 8 && !halfway.isCompleted) {
+          halfway.complete();
+        }
+      });
+      await h.account.archive.download(rids: {'r1'});
+      await halfway.future;
+      await subscription.cancel();
+      await h.account.archive.setDownloadPaused(paused: true);
+      await h.idle();
+      final paused = await progress();
+      expect(paused.paused, isTrue);
+      expect(paused.done, isFalse);
+      final requests = h.server.count('history');
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(h.server.count('history'), requests);
+
+      // Wstrzymanie przeżywa restart.
+      await h.account.stop();
+      final server = h.server;
+      expect(h.errors, isEmpty);
+      await h.dispose();
+      h = Harness(
+        config: config,
+        executor: NativeDatabase(file),
+        server: server,
+      );
+      await h.connect();
+      await h.idle();
+      expect((await progress()).paused, isTrue);
+      expect((await progress()).done, isFalse);
+
+      await h.account.archive.setDownloadPaused(paused: false);
+      await h.idle();
+      final resumed = await progress();
+      expect(resumed.paused, isFalse);
+      expect(resumed.done, isTrue);
+      expect(await h.stored('r1'), hasLength(server.roomMessages('r1').length));
+      // Bez pobierania od nowa: 26 wiadomości w kanale to 7 stron po 4 (plus strona osi
+      // przy każdym połączeniu).
+      expect(server.count('history') - requests, lessThan(7));
+    },
+  );
+
+  test('anulowanie wszystkiego zdejmuje wstrzymanie', () async {
+    h = Harness(config: config);
+    fill(h.server);
+    await h.connect();
+    await h.account.archive.setDownloadPaused(paused: true);
+    await h.account.archive.cancelDownload();
+    expect((await progress()).paused, isFalse);
+    await h.account.archive.download(rids: {'r1'});
+    await h.idle();
+    expect((await progress()).done, isTrue);
+  });
+
+  test('zajęte miejsce: wiadomości, zachowane i rozmiar bazy', () async {
+    h = Harness(config: config);
+    fill(h.server);
+    await h.connect();
+    await h.messages.openRoom('r1');
+    await h.idle();
+    final before = await h.account.archive.usage();
+    expect(before.messages, (await h.stored('r1')).length);
+    expect(before.archived, 0);
+    expect(before.bytes, greaterThan(0));
+    await h.account.archive.download(rids: {'r1'});
+    await h.idle();
+    final after = await h.account.archive.usage();
+    expect(after.messages, h.server.roomMessages('r1').length);
+    expect(after.bytes, greaterThanOrEqualTo(before.bytes));
+  });
+
   test('uzgadnia zmiany i usunięcia pobranych, a pobranie pokoju od nowa ich nie usuwa', () async {
     h = Harness(config: config);
     fill(h.server);

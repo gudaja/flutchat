@@ -517,6 +517,20 @@ void main() {
       expect(cubit.lastEditableOwnMessage(), own);
     });
 
+    test('wiadomość z archiwum urządzenia: bez operacji i bez edycji '
+        'strzałką', () async {
+      final archived = message(
+        'archived',
+        author: me,
+        after: minute * 3,
+      ).copyWith(archivedAt: t0);
+      account.messages.timeline = [archived, own, foreign];
+      final cubit = create();
+      await settle();
+      expect(cubit.actionsFor(archived), isEmpty);
+      expect(cubit.lastEditableOwnMessage(), own);
+    });
+
     test('limit edycji liczony zegarem cubitu', () async {
       account.setSettings(
         const ServerSettings({'Message_AllowEditing_BlockEditInMinutes': 10}),

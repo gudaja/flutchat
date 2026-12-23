@@ -122,6 +122,67 @@ class SyncedLocalSearch implements LocalMessageSearch {
     ], next: rows.length > size ? '${page.last.read<int>('docid')}' : null);
   });
 
+  @override
+  Future<DateTime?> oldest({Set<String>? rids}) => guard(() async {
+    await _ready;
+    if (rids != null && rids.isEmpty) return null;
+    final row = await _db
+        .customSelect(
+          'SELECT MIN(docid) AS docid FROM search_docs'
+          '${rids == null ? '' : ' WHERE rid IN (${List.filled(rids.length, '?').join(', ')})'}',
+          variables: [
+            for (final rid in rids ?? const <String>{}) Variable(rid),
+          ],
+          readsFrom: {_db.searchDocs},
+        )
+        .getSingle();
+    final docid = row.read<int?>('docid');
+    return docid == null
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(
+            docid ~/ LocalStore.docidsPerMs,
+            isUtc: true,
+          );
+  });
+
+  @override
+  Future<List<UserRef>> authors({String text = '', int limit = 20}) =>
+      guard(() async {
+        await _ready;
+        // Ostatnia wiadomość każdego autora z indeksu (author_id, docid) podaje jego nazwę.
+        final rows = await _db
+            .customSelect(
+              'SELECT a.author_id AS id, '
+              "json_extract(m.json, '\$.u.username') AS username, "
+              "json_extract(m.json, '\$.u.name') AS name "
+              'FROM (SELECT author_id, MAX(docid) AS last FROM search_docs '
+              'GROUP BY author_id) a '
+              'JOIN search_docs d ON d.docid = a.last '
+              'JOIN messages m ON m.id = d.message_id '
+              'ORDER BY a.last DESC',
+              readsFrom: {_db.searchDocs, _db.messages},
+            )
+            .get();
+        final key = foldForSearch(text.trim());
+        return [
+          for (final row in rows)
+            if (UserRef(
+                  id: row.read<String>('id'),
+                  username: row.read<String?>('username'),
+                  name: row.read<String?>('name'),
+                )
+                case final user
+                when key.isEmpty ||
+                    foldForSearch(user.username ?? '').contains(key) ||
+                    foldForSearch(user.name ?? '').contains(key))
+              user,
+        ].take(limit).toList();
+      });
+
+  @override
+  List<SearchHighlight> highlight(Message message, String text) =>
+      searchHighlights(message, searchTerms(text));
+
   static int? _docid(DateTime? time) => time == null
       ? null
       : time.millisecondsSinceEpoch * LocalStore.docidsPerMs;

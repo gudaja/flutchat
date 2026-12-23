@@ -881,6 +881,12 @@ abstract class AppLocalizations {
   /// **'Szukaj pokoju lub osoby'**
   String get shortcutsSearch;
 
+  /// No description provided for @shortcutsSearchMessages.
+  ///
+  /// In pl, this message translates to:
+  /// **'Szukaj w wiadomościach we wszystkich pokojach'**
+  String get shortcutsSearchMessages;
+
   /// No description provided for @shortcutsPreviousRoom.
   ///
   /// In pl, this message translates to:
@@ -2752,6 +2758,12 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'Oznaczona gwiazdką'**
   String get messageTileStarred;
+
+  /// No description provided for @messageTileArchived.
+  ///
+  /// In pl, this message translates to:
+  /// **'Tylko na tym urządzeniu: serwer usunął ją po terminie przechowywania'**
+  String get messageTileArchived;
 
   /// No description provided for @messageTileUnread.
   ///
@@ -7684,6 +7696,365 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'Szkic: {text}'**
   String roomDraftPreview(String text);
+
+  /// No description provided for @localSearchTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Szukaj w wiadomościach'**
+  String get localSearchTitle;
+
+  /// No description provided for @localSearchRoomListEntry.
+  ///
+  /// In pl, this message translates to:
+  /// **'Szukaj w wiadomościach: „{text}”'**
+  String localSearchRoomListEntry(String text);
+
+  /// No description provided for @localSearchPlaceholder.
+  ///
+  /// In pl, this message translates to:
+  /// **'Szukaj we wszystkich pokojach'**
+  String get localSearchPlaceholder;
+
+  /// No description provided for @localSearchClear.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wyczyść wyszukiwanie'**
+  String get localSearchClear;
+
+  /// No description provided for @localSearchHint.
+  ///
+  /// In pl, this message translates to:
+  /// **'Słowa w dowolnej kolejności, także ich fragmenty, a frazy w cudzysłowie. Wielkość liter i ogonki nie mają znaczenia.'**
+  String get localSearchHint;
+
+  /// No description provided for @localSearchRange.
+  ///
+  /// In pl, this message translates to:
+  /// **'Na tym urządzeniu są wiadomości od {date}. Starszych może brakować.'**
+  String localSearchRange(String date);
+
+  /// No description provided for @localSearchRangeEmpty.
+  ///
+  /// In pl, this message translates to:
+  /// **'Na tym urządzeniu nie ma jeszcze wiadomości do przeszukania.'**
+  String get localSearchRangeEmpty;
+
+  /// No description provided for @localSearchIndexing.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przygotowanie wyszukiwania: {count} wiadomości. Wyniki mogą być niepełne.'**
+  String localSearchIndexing(int count);
+
+  /// No description provided for @localSearchDownload.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pobierz całą historię'**
+  String get localSearchDownload;
+
+  /// No description provided for @localSearchStart.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wpisz tekst albo wybierz filtr.'**
+  String get localSearchStart;
+
+  /// No description provided for @localSearchEmpty.
+  ///
+  /// In pl, this message translates to:
+  /// **'Brak wyników na tym urządzeniu.'**
+  String get localSearchEmpty;
+
+  /// No description provided for @localSearchFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się przeszukać wiadomości.'**
+  String get localSearchFailed;
+
+  /// No description provided for @localSearchUnavailable.
+  ///
+  /// In pl, this message translates to:
+  /// **'Szukanie na tym urządzeniu jest niedostępne.'**
+  String get localSearchUnavailable;
+
+  /// No description provided for @localSearchCount.
+  ///
+  /// In pl, this message translates to:
+  /// **'{count, plural, =0{Brak wyników} one{{count} wynik} few{{count} wyniki} many{{count} wyników} other{{count} wyniku}}'**
+  String localSearchCount(int count);
+
+  /// No description provided for @localSearchFilterPerson.
+  ///
+  /// In pl, this message translates to:
+  /// **'Osoba: {name}'**
+  String localSearchFilterPerson(String name);
+
+  /// No description provided for @localSearchFilterPersonAny.
+  ///
+  /// In pl, this message translates to:
+  /// **'wszyscy'**
+  String get localSearchFilterPersonAny;
+
+  /// No description provided for @localSearchFilterRoom.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pokój: {name}'**
+  String localSearchFilterRoom(String name);
+
+  /// No description provided for @localSearchFilterRoomAny.
+  ///
+  /// In pl, this message translates to:
+  /// **'wszystkie'**
+  String get localSearchFilterRoomAny;
+
+  /// No description provided for @localSearchFilterDate.
+  ///
+  /// In pl, this message translates to:
+  /// **'Data: {range}'**
+  String localSearchFilterDate(String range);
+
+  /// No description provided for @localSearchDateAny.
+  ///
+  /// In pl, this message translates to:
+  /// **'dowolna'**
+  String get localSearchDateAny;
+
+  /// No description provided for @localSearchDateWeek.
+  ///
+  /// In pl, this message translates to:
+  /// **'ostatni tydzień'**
+  String get localSearchDateWeek;
+
+  /// No description provided for @localSearchDateMonth.
+  ///
+  /// In pl, this message translates to:
+  /// **'ostatni miesiąc'**
+  String get localSearchDateMonth;
+
+  /// No description provided for @localSearchDateYear.
+  ///
+  /// In pl, this message translates to:
+  /// **'ostatni rok'**
+  String get localSearchDateYear;
+
+  /// No description provided for @localSearchDateOlder.
+  ///
+  /// In pl, this message translates to:
+  /// **'starsze niż rok'**
+  String get localSearchDateOlder;
+
+  /// No description provided for @localSearchFilterFiles.
+  ///
+  /// In pl, this message translates to:
+  /// **'Tylko z plikami'**
+  String get localSearchFilterFiles;
+
+  /// No description provided for @localSearchPickPerson.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wybierz osobę'**
+  String get localSearchPickPerson;
+
+  /// No description provided for @localSearchPickRoom.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wybierz pokój'**
+  String get localSearchPickRoom;
+
+  /// No description provided for @localSearchPickSearch.
+  ///
+  /// In pl, this message translates to:
+  /// **'Szukaj'**
+  String get localSearchPickSearch;
+
+  /// No description provided for @localSearchPickEmpty.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nic nie znaleziono.'**
+  String get localSearchPickEmpty;
+
+  /// No description provided for @localSearchHitLabel.
+  ///
+  /// In pl, this message translates to:
+  /// **'{author} w {room}, {date}: {text}'**
+  String localSearchHitLabel(
+    String author,
+    String room,
+    String date,
+    String text,
+  );
+
+  /// No description provided for @localSearchFromServer.
+  ///
+  /// In pl, this message translates to:
+  /// **'Z serwera'**
+  String get localSearchFromServer;
+
+  /// No description provided for @localSearchRoomRange.
+  ///
+  /// In pl, this message translates to:
+  /// **'Najpierw wyniki z tego urządzenia (od {date}), potem z serwera.'**
+  String localSearchRoomRange(String date);
+
+  /// No description provided for @localSearchRoomEncrypted.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pokój jest szyfrowany, więc szukanie obejmuje tylko wiadomości na tym urządzeniu.'**
+  String get localSearchRoomEncrypted;
+
+  /// No description provided for @localSearchOffline.
+  ///
+  /// In pl, this message translates to:
+  /// **'Bez połączenia: wyniki tylko z tego urządzenia.'**
+  String get localSearchOffline;
+
+  /// No description provided for @localSearchServerFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się przeszukać serwera.'**
+  String get localSearchServerFailed;
+
+  /// No description provided for @localSearchAllRooms.
+  ///
+  /// In pl, this message translates to:
+  /// **'Szukaj we wszystkich pokojach'**
+  String get localSearchAllRooms;
+
+  /// No description provided for @deviceHistoryTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Historia na tym urządzeniu'**
+  String get deviceHistoryTitle;
+
+  /// No description provided for @deviceHistoryKeep.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zachowuj wiadomości usuwane przez serwer po terminie'**
+  String get deviceHistoryKeep;
+
+  /// No description provided for @deviceHistoryKeepBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Organizacja może ustawić termin przechowywania: serwer usuwa wtedy starsze wiadomości. Po włączeniu takie wiadomości zostaną na tym urządzeniu. Kopia jest tylko tutaj, nie ma jej na serwerze ani na innych urządzeniach. Wiadomości usunięte ręcznie znikają jak dotąd.'**
+  String get deviceHistoryKeepBody;
+
+  /// No description provided for @deviceHistoryPolicy.
+  ///
+  /// In pl, this message translates to:
+  /// **'{days, plural, one{Serwer usuwa wiadomości starsze niż {days} dzień.} few{Serwer usuwa wiadomości starsze niż {days} dni.} many{Serwer usuwa wiadomości starsze niż {days} dni.} other{Serwer usuwa wiadomości starsze niż {days} dnia.}}'**
+  String deviceHistoryPolicy(int days);
+
+  /// No description provided for @deviceHistoryNoPolicy.
+  ///
+  /// In pl, this message translates to:
+  /// **'Serwer nie ma teraz włączonego terminu przechowywania.'**
+  String get deviceHistoryNoPolicy;
+
+  /// No description provided for @deviceHistoryDownload.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pobierz całą historię'**
+  String get deviceHistoryDownload;
+
+  /// No description provided for @deviceHistoryDownloadBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pobiera w tle wszystkie wiadomości dostępne na serwerze, także odpowiedzi w wątkach, a potem uzgadnia je z serwerem. Dzięki temu da się je przeszukiwać bez sieci. Niczego nie oznacza jako przeczytane.'**
+  String get deviceHistoryDownloadBody;
+
+  /// No description provided for @deviceHistoryStart.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pobierz'**
+  String get deviceHistoryStart;
+
+  /// No description provided for @deviceHistoryPause.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wstrzymaj'**
+  String get deviceHistoryPause;
+
+  /// No description provided for @deviceHistoryResume.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wznów'**
+  String get deviceHistoryResume;
+
+  /// No description provided for @deviceHistoryCancel.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przestań pobierać'**
+  String get deviceHistoryCancel;
+
+  /// No description provided for @deviceHistoryProgress.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pokoje: {done} z {total}, pobrane wiadomości: {messages}.'**
+  String deviceHistoryProgress(int done, int total, String messages);
+
+  /// No description provided for @deviceHistoryPaused.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pobieranie wstrzymane.'**
+  String get deviceHistoryPaused;
+
+  /// No description provided for @deviceHistoryWaiting.
+  ///
+  /// In pl, this message translates to:
+  /// **'Czeka na połączenie z serwerem.'**
+  String get deviceHistoryWaiting;
+
+  /// No description provided for @deviceHistoryDone.
+  ///
+  /// In pl, this message translates to:
+  /// **'Historia pobrana. Pobrane pokoje są uzgadniane z serwerem.'**
+  String get deviceHistoryDone;
+
+  /// No description provided for @deviceHistoryStorage.
+  ///
+  /// In pl, this message translates to:
+  /// **'Miejsce na urządzeniu'**
+  String get deviceHistoryStorage;
+
+  /// No description provided for @deviceHistoryUsage.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wiadomości: {messages}, w tym zachowanych po terminie: {archived}. Dane konta zajmują {size}.'**
+  String deviceHistoryUsage(String messages, String archived, String size);
+
+  /// No description provided for @deviceHistoryClear.
+  ///
+  /// In pl, this message translates to:
+  /// **'Usuń zachowane wiadomości'**
+  String get deviceHistoryClear;
+
+  /// No description provided for @deviceHistoryClearTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Usunąć zachowane wiadomości?'**
+  String get deviceHistoryClearTitle;
+
+  /// No description provided for @deviceHistoryClearBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wiadomości, których serwer już nie ma, znikną z tego urządzenia na zawsze. Nie da się ich odzyskać.'**
+  String get deviceHistoryClearBody;
+
+  /// No description provided for @deviceHistoryClearConfirm.
+  ///
+  /// In pl, this message translates to:
+  /// **'Usuń'**
+  String get deviceHistoryClearConfirm;
+
+  /// No description provided for @deviceHistoryWeb.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przeglądarka może sama usunąć te dane, np. przy czyszczeniu danych witryn albo braku miejsca. Trwałą kopię lepiej trzymać w aplikacji na komputer albo telefon.'**
+  String get deviceHistoryWeb;
+
+  /// No description provided for @deviceHistoryFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się wykonać zmiany.'**
+  String get deviceHistoryFailed;
 }
 
 class _AppLocalizationsDelegate

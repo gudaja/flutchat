@@ -1,4 +1,5 @@
 import 'package:rc_core/src/models/message.dart';
+import 'package:rc_core/src/models/user.dart';
 
 /// Lokalne archiwum konta: wiadomości usunięte przez serwer po terminie przechowywania
 /// zostają na urządzeniu, a historię pokoi można pobrać w tle. Metody rzucają wyłącznie
@@ -24,8 +25,43 @@ abstract interface class MessageArchive {
   /// zostają jak zwykła pamięć podręczna.
   Future<void> cancelDownload({Set<String>? rids});
 
+  /// Wstrzymuje albo wznawia pobieranie i uzgadnianie wszystkich pokoi. Zlecenia i pobrane
+  /// wiadomości zostają, a wznowienie rusza od miejsca przerwania (także po restarcie).
+  Future<void> setDownloadPaused({required bool paused});
+
   /// Postęp pobierania: najpierw stan bieżący, potem zmiany.
   Stream<ArchiveDownloadProgress> watchDownload();
+
+  /// Wiadomości konta na urządzeniu i miejsce zajęte przez jego bazę.
+  Future<LocalStorageUsage> usage();
+}
+
+/// Dane konta na urządzeniu.
+final class LocalStorageUsage {
+  const LocalStorageUsage({
+    required this.messages,
+    required this.archived,
+    required this.bytes,
+  });
+
+  /// Wszystkie wiadomości w bazie, także zachowane przez archiwum.
+  final int messages;
+
+  /// Wiadomości, których serwer już nie ma (zachowane przez archiwum).
+  final int archived;
+
+  /// Rozmiar bazy konta.
+  final int bytes;
+
+  @override
+  bool operator ==(Object other) =>
+      other is LocalStorageUsage &&
+      other.messages == messages &&
+      other.archived == archived &&
+      other.bytes == bytes;
+
+  @override
+  int get hashCode => Object.hash(messages, archived, bytes);
 }
 
 /// Etap pobierania historii pokoju.
@@ -70,6 +106,7 @@ final class ArchiveDownloadProgress {
   const ArchiveDownloadProgress({
     this.rooms = const {},
     this.waitingForNetwork = false,
+    this.paused = false,
   });
 
   /// Pokoje objęte pobieraniem (także już pobrane).
@@ -77,6 +114,9 @@ final class ArchiveDownloadProgress {
 
   /// Pobieranie czeka na połączenie z serwerem.
   final bool waitingForNetwork;
+
+  /// Pobieranie wstrzymane ([MessageArchive.setDownloadPaused]).
+  final bool paused;
 
   int get roomsDone =>
       rooms.values.where((r) => r.phase == ArchiveDownloadPhase.done).length;
@@ -90,17 +130,21 @@ final class ArchiveDownloadProgress {
   bool operator ==(Object other) =>
       other is ArchiveDownloadProgress &&
       other.waitingForNetwork == waitingForNetwork &&
+      other.paused == paused &&
       other.rooms.length == rooms.length &&
       rooms.entries.every((e) => other.rooms[e.key] == e.value);
 
   @override
-  int get hashCode =>
-      Object.hash(waitingForNetwork, Object.hashAllUnordered(rooms.values));
+  int get hashCode => Object.hash(
+    waitingForNetwork,
+    paused,
+    Object.hashAllUnordered(rooms.values),
+  );
 
   @override
   String toString() =>
       'ArchiveDownloadProgress($roomsDone/${rooms.length}, $messages, '
-      'czeka na sieć: $waitingForNetwork)';
+      'czeka na sieć: $waitingForNetwork, wstrzymane: $paused)';
 }
 
 /// Zapytanie szukania lokalnego. [text] to słowa w dowolnej kolejności (każde musi wystąpić,
@@ -226,4 +270,16 @@ abstract interface class LocalMessageSearch {
 
   /// Stan indeksu: najpierw bieżący, potem zmiany.
   Stream<SearchIndexState> watchIndex();
+
+  /// Czas najstarszej wiadomości, którą da się znaleźć w pokojach [rids] (null: we wszystkich);
+  /// null, gdy żadnej nie ma.
+  Future<DateTime?> oldest({Set<String>? rids});
+
+  /// Autorzy wiadomości z bazy, których nazwa użytkownika albo imię zawiera [text] (bez
+  /// znaczenia wielkości liter i ogonków), od ostatnio piszących.
+  Future<List<UserRef>> authors({String text = '', int limit = 20});
+
+  /// Trafienia tekstu [text] w [message] (np. w wynikach szukania na serwerze), liczone
+  /// tak jak w [search].
+  List<SearchHighlight> highlight(Message message, String text);
 }

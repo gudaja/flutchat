@@ -4,6 +4,7 @@ import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/emoji/emoji_catalog.dart';
 import 'package:flutchat/src/media/account_media.dart';
 import 'package:flutchat/src/message_lists/forward_dialog.dart';
+import 'package:flutchat/src/permissions/room_rules.dart';
 import 'package:flutchat/src/room/composer/emoji_picker.dart';
 import 'package:flutchat/src/room/room_cubit.dart';
 import 'package:flutchat/src/room/room_scope.dart';
@@ -182,6 +183,17 @@ List<RcMessageAction> messageToolbarActions(
   final rules = scope.target.rules;
   final actions = scope.target.actionsFor(message);
   final thread = scope.onOpenThread;
+  // Wiadomość z lokalnego archiwum: serwer jej nie ma, więc tylko cytat jako tekst.
+  if (message.archivedAt != null) {
+    return [
+      if (_canQuoteText(rules, message))
+        RcMessageAction(
+          icon: RcIcons.quote,
+          label: l10n.messageTileQuote,
+          onPressed: () => _quoteText(scope, message),
+        ),
+    ];
+  }
   return [
     if (actions.contains(MessageAction.react))
       RcMessageAction(
@@ -208,6 +220,22 @@ List<RcMessageAction> messageToolbarActions(
 /// Wiadomość szyfrowana bez odszyfrowanej treści nie da się cytować ani przekazać.
 bool _readable(Message message) =>
     !message.isUndecryptable && !message.needsDecryption;
+
+bool _canQuoteText(RoomRules rules, Message message) =>
+    rules.canPost && message.text.trim().isNotEmpty;
+
+/// Cytat wiadomości z archiwum jako tekst (`> …`): odnośnik do niej nic by nie pokazał,
+/// bo serwer już jej nie ma.
+void _quoteText(RoomScopeData scope, Message message) {
+  final quote = [
+    for (final line in message.text.trimRight().split('\n')) '> $line',
+  ].join('\n');
+  final current = scope.composer.state.text.trimRight();
+  scope.composer.setText(
+    current.isEmpty ? '$quote\n\n' : '$current\n\n$quote\n\n',
+  );
+  scope.focusComposer();
+}
 
 void _quote(RoomScopeData scope, Message message) {
   final room = scope.target.rules.entry?.room;
@@ -239,97 +267,110 @@ Future<void> showMessageMenu(
         icon: icon,
         danger: action == _Action.delete || action == _Action.report,
       );
+  final archived = message.archivedAt != null;
   final sections = <RcMenuSection<Object>>[
-    if (actions.contains(MessageAction.react))
-      _reactionSection(l10n, scope.account.emoji.state, scope.account.media),
-    RcMenuSection(
-      items: [
-        if (actions.contains(MessageAction.retry))
-          item(_Action.retry, l10n.messageTileRetry, RcIcons.refresh),
-        if (actions.contains(MessageAction.edit))
-          item(_Action.edit, l10n.messageMenuEdit, RcIcons.edit),
-        if (room != null &&
-            rules.canQuote(message) &&
-            rules.canPost &&
-            _readable(message))
-          item(_Action.quote, l10n.messageTileQuote, RcIcons.quote),
-        if (scope.onOpenThread != null && rules.canReplyInThread(message))
-          item(
-            _Action.replyInThread,
-            l10n.messageTileReplyInThread,
-            RcIcons.thread,
-          ),
-        if (rules.canStartDiscussionFrom(message))
-          item(
-            _Action.discussion,
-            l10n.messageMenuStartDiscussion,
-            RcIcons.discussion,
-          ),
-        // Jak w oryginale poza rozmowami bezpośrednimi i omnichannel; w pokoju
-        // rozgłoszeniowym to jedyna odpowiedź (MSG-22).
-        if (room != null &&
-            room.type != RoomType.direct &&
-            room.type != RoomType.omnichannel &&
-            regular &&
-            author != null &&
-            message.author.id != scope.myId)
-          item(
-            _Action.replyPrivately,
-            l10n.messageMenuReplyPrivately,
-            RcIcons.replyDirectly,
-          ),
-      ],
-    ),
-    RcMenuSection(
-      items: [
-        if (room != null && rules.canQuote(message) && _readable(message))
-          item(_Action.forward, l10n.messageMenuForward, RcIcons.share),
-        if (room != null && rules.canQuote(message))
-          item(_Action.copyLink, l10n.messageMenuCopyLink, RcIcons.link),
-        if (message.text.isNotEmpty)
-          item(_Action.copyText, l10n.messageMenuCopyText, RcIcons.copy),
-        if (rules.canPin(message))
-          item(
-            _Action.pin,
-            message.pinned ? l10n.messageMenuUnpin : l10n.messageMenuPin,
-            RcIcons.pin,
-          ),
-        if (rules.canStar(message))
-          item(
-            _Action.star,
-            starred ? l10n.messageMenuUnstar : l10n.messageMenuStar,
-            starred ? RcIcons.starFilled : RcIcons.star,
-          ),
-        if (rules.canMarkUnread(message))
-          item(_Action.markUnread, l10n.messageMenuMarkUnread, RcIcons.flag),
-      ],
-    ),
-    // Przyciski aplikacji (UIK-04) w osobnej grupie, jak `type: 'apps'` w oryginale.
-    if (regular)
-      appActionsSection(
-        l10n,
-        scope.account,
-        roomAppActions(
-          scope.account,
-          rules,
-          AppActionContext.messageAction,
-          messageContext: scope.host != null
-              ? AppMessageContext.threads
-              : RcMetrics.of(context).isTouch
-              ? AppMessageContext.messageMobile
-              : AppMessageContext.message,
-        ),
+    // Serwer nie ma wiadomości z archiwum: zostaje cytat jako tekst i kopiowanie.
+    if (archived)
+      RcMenuSection(
+        items: [
+          if (_canQuoteText(rules, message))
+            item(_Action.quote, l10n.messageTileQuote, RcIcons.quote),
+          if (message.text.isNotEmpty)
+            item(_Action.copyText, l10n.messageMenuCopyText, RcIcons.copy),
+        ],
+      )
+    else ...[
+      if (actions.contains(MessageAction.react))
+        _reactionSection(l10n, scope.account.emoji.state, scope.account.media),
+      RcMenuSection(
+        items: [
+          if (actions.contains(MessageAction.retry))
+            item(_Action.retry, l10n.messageTileRetry, RcIcons.refresh),
+          if (actions.contains(MessageAction.edit))
+            item(_Action.edit, l10n.messageMenuEdit, RcIcons.edit),
+          if (room != null &&
+              rules.canQuote(message) &&
+              rules.canPost &&
+              _readable(message))
+            item(_Action.quote, l10n.messageTileQuote, RcIcons.quote),
+          if (scope.onOpenThread != null && rules.canReplyInThread(message))
+            item(
+              _Action.replyInThread,
+              l10n.messageTileReplyInThread,
+              RcIcons.thread,
+            ),
+          if (rules.canStartDiscussionFrom(message))
+            item(
+              _Action.discussion,
+              l10n.messageMenuStartDiscussion,
+              RcIcons.discussion,
+            ),
+          // Jak w oryginale poza rozmowami bezpośrednimi i omnichannel; w pokoju
+          // rozgłoszeniowym to jedyna odpowiedź (MSG-22).
+          if (room != null &&
+              room.type != RoomType.direct &&
+              room.type != RoomType.omnichannel &&
+              regular &&
+              author != null &&
+              message.author.id != scope.myId)
+            item(
+              _Action.replyPrivately,
+              l10n.messageMenuReplyPrivately,
+              RcIcons.replyDirectly,
+            ),
+        ],
       ),
-    RcMenuSection(
-      items: [
-        if (actions.contains(MessageAction.discard))
-          item(_Action.discard, l10n.messageTileDelete, RcIcons.trash)
-        else if (actions.contains(MessageAction.delete))
-          item(_Action.delete, l10n.messageTileDelete, RcIcons.trash),
-        if (rules.canReport(message))
-          item(_Action.report, l10n.messageMenuReport, RcIcons.warning),
-      ],
-    ),
+      RcMenuSection(
+        items: [
+          if (room != null && rules.canQuote(message) && _readable(message))
+            item(_Action.forward, l10n.messageMenuForward, RcIcons.share),
+          if (room != null && rules.canQuote(message))
+            item(_Action.copyLink, l10n.messageMenuCopyLink, RcIcons.link),
+          if (message.text.isNotEmpty)
+            item(_Action.copyText, l10n.messageMenuCopyText, RcIcons.copy),
+          if (rules.canPin(message))
+            item(
+              _Action.pin,
+              message.pinned ? l10n.messageMenuUnpin : l10n.messageMenuPin,
+              RcIcons.pin,
+            ),
+          if (rules.canStar(message))
+            item(
+              _Action.star,
+              starred ? l10n.messageMenuUnstar : l10n.messageMenuStar,
+              starred ? RcIcons.starFilled : RcIcons.star,
+            ),
+          if (rules.canMarkUnread(message))
+            item(_Action.markUnread, l10n.messageMenuMarkUnread, RcIcons.flag),
+        ],
+      ),
+      // Przyciski aplikacji (UIK-04) w osobnej grupie, jak `type: 'apps'` w oryginale.
+      if (regular)
+        appActionsSection(
+          l10n,
+          scope.account,
+          roomAppActions(
+            scope.account,
+            rules,
+            AppActionContext.messageAction,
+            messageContext: scope.host != null
+                ? AppMessageContext.threads
+                : RcMetrics.of(context).isTouch
+                ? AppMessageContext.messageMobile
+                : AppMessageContext.message,
+          ),
+        ),
+      RcMenuSection(
+        items: [
+          if (actions.contains(MessageAction.discard))
+            item(_Action.discard, l10n.messageTileDelete, RcIcons.trash)
+          else if (actions.contains(MessageAction.delete))
+            item(_Action.delete, l10n.messageTileDelete, RcIcons.trash),
+          if (rules.canReport(message))
+            item(_Action.report, l10n.messageMenuReport, RcIcons.warning),
+        ],
+      ),
+    ],
   ].where((section) => section.items.isNotEmpty).toList();
   if (sections.isEmpty) return;
   final choice = await showRcMenu<Object>(
@@ -387,6 +428,8 @@ Future<void> _run(
   switch (action) {
     case _Action.edit:
       if (scope.composer.startEditing(message)) scope.focusComposer();
+    case _Action.quote when message.archivedAt != null:
+      _quoteText(scope, message);
     case _Action.quote:
       _quote(scope, message);
     case _Action.forward:

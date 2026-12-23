@@ -268,6 +268,63 @@ void main() {
       );
     });
 
+    test(
+      'najstarsza wiadomość na urządzeniu, w pokoju i we wszystkich',
+      () async {
+        h = Harness();
+        h.server.addRoom('r1');
+        h.server.addRoom('r2');
+        final first = h.server.post('r1', 'najstarsza');
+        h.server.clock += 60000;
+        final second = h.server.post('r2', 'w drugim');
+        await h.connect();
+        expect(await h.account.search.oldest(), isNull);
+        for (final rid in ['r1', 'r2']) {
+          await h.messages.openRoom(rid);
+        }
+        await h.idle();
+        expect(await h.account.search.oldest(), first.ts);
+        expect(await h.account.search.oldest(rids: {'r2'}), second.ts);
+        expect(await h.account.search.oldest(rids: {'r3'}), isNull);
+        expect(await h.account.search.oldest(rids: {}), isNull);
+      },
+    );
+
+    test(
+      'autorzy z bazy: od ostatnio piszących, bez ogonków i wielkości liter',
+      () async {
+        h = Harness();
+        const ola = UserRef(id: 'ola', username: 'ola', name: 'Aleksandra Żak');
+        await room(['od Jana', 'od Oli', 'od innej'], author: jan);
+        h.server.post('r1', 'od Oli', author: ola);
+        await h.idle();
+        final all = await h.account.search.authors();
+        expect(all.map((u) => u.id), ['ola', 'jan']);
+        expect(all.first, ola);
+        expect((await h.account.search.authors(text: 'ŁĄK')).single, jan);
+        expect((await h.account.search.authors(text: 'zak')).single, ola);
+        expect((await h.account.search.authors(text: 'kowal')).single, jan);
+        expect(await h.account.search.authors(limit: 1), [ola]);
+        expect(await h.account.search.authors(text: 'nikt'), isEmpty);
+      },
+    );
+
+    test('trafienia w wiadomości spoza bazy (wyniki serwera)', () {
+      h = Harness();
+      final message = Message(
+        id: 'x',
+        rid: 'r1',
+        text: 'Zażółć gęślą jaźń',
+        ts: DateTime.utc(2026),
+        author: jan,
+      );
+      expect(h.account.search.highlight(message, 'zolc "gesla"'), [
+        const SearchHighlight(SearchField.text, 2, 6),
+        const SearchHighlight(SearchField.text, 7, 12),
+      ]);
+      expect(h.account.search.highlight(message, ''), isEmpty);
+    });
+
     test('strony od najnowszej, bez powtórzeń i luk', () async {
       h = Harness();
       h.server.addRoom('r1');

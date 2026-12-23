@@ -216,6 +216,8 @@ Future<Account> openAccount(
           ),
     commands: api is RcCommandsApi ? api as RcCommandsApi : null,
     uiKit: api is RcUiKitApi ? api as RcUiKitApi : null,
+    archive: data.archive,
+    localSearch: data.search,
     preferences: data.preferences,
     onClose: () async {
       closed = true;

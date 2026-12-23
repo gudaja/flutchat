@@ -6,6 +6,8 @@ import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/app/start_page.dart';
 import 'package:flutchat/src/catalog/catalog_page.dart';
 import 'package:flutchat/src/directory/new_chat_dialog.dart';
+import 'package:flutchat/src/local_search/device_history_page.dart';
+import 'package:flutchat/src/local_search/local_search_page.dart';
 import 'package:flutchat/src/login/entry_routes.dart' as entry_routes;
 import 'package:flutchat/src/preferences/preferences_page.dart';
 import 'package:flutchat/src/profile/account_nav.dart';
@@ -155,6 +157,7 @@ GoRouter _router({
         onNewChat: () => showNewChat(context),
         onCreate: showCreateMenu,
         directory: state.uri.path == Routes.directory,
+        messageSearch: state.uri.path == Routes.messageSearch,
         accountPage: AccountPage.of(state.uri.path),
         accountParam: state.uri.queryParameters[Routes.accountParam],
         child: child,
@@ -176,6 +179,22 @@ GoRouter _router({
           path: Routes.directory,
           pageBuilder: (_, state) =>
               NoTransitionPage(key: state.pageKey, child: const CatalogPage()),
+        ),
+        GoRoute(
+          path: Routes.messageSearch,
+          pageBuilder: (_, state) => NoTransitionPage(
+            key: state.pageKey,
+            child: LocalSearchPage(
+              initialText: state.uri.queryParameters[Routes.searchParam],
+            ),
+          ),
+        ),
+        GoRoute(
+          path: Routes.deviceHistory,
+          pageBuilder: (_, state) => NoTransitionPage(
+            key: state.pageKey,
+            child: const DeviceHistoryPage(),
+          ),
         ),
         GoRoute(
           path: Routes.profile,

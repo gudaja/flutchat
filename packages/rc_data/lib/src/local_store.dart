@@ -13,6 +13,9 @@ import 'package:rc_data/src/search/search_text.dart';
 abstract final class ArchiveKeys {
   static const kind = 'archive';
   static const enabled = 'enabled';
+
+  /// Pobieranie wstrzymane (jest, gdy wstrzymane).
+  static const paused = 'paused';
   static String job(String rid) => 'job:$rid';
 }
 

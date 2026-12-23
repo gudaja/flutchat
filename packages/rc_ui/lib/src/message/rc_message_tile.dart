@@ -83,6 +83,7 @@ class RcMessageTile extends StatefulWidget {
     this.pinnedLabel,
     this.encryptedLabel,
     this.starredLabel,
+    this.archivedLabel,
     this.highlighted = false,
     this.editing = false,
     this.pending = false,
@@ -143,6 +144,10 @@ class RcMessageTile extends StatefulWidget {
 
   /// Wiadomość oznaczona gwiazdką: ikona z podpowiedzią.
   final String? starredLabel;
+
+  /// Wiadomość jest tylko na urządzeniu (serwer już jej nie ma): ikona archiwum
+  /// z podpowiedzią.
+  final String? archivedLabel;
 
   /// Wiadomość zaszyfrowana end-to-end: klucz z podpowiedzią (pierwszy ze znaczników,
   /// jak w oryginale).
@@ -596,6 +601,7 @@ class _RcMessageTileState extends State<RcMessageTile> {
       (widget.editedLabel, RcIcons.edit),
       (widget.pinnedLabel, RcIcons.pin),
       (widget.starredLabel, RcIcons.starFilled),
+      (widget.archivedLabel, RcIcons.archive),
     ])
       if (label != null)
         RcTooltip(

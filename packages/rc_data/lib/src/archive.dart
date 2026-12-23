@@ -44,6 +44,7 @@ class SyncedMessageArchive implements MessageArchive {
   final _progressChanges =
       StreamController<ArchiveDownloadProgress>.broadcast();
   var _waitingForNetwork = false;
+  var _paused = false;
 
   bool _running = false;
   Future<void>? _loop;
@@ -64,6 +65,7 @@ class SyncedMessageArchive implements MessageArchive {
   Future<void> _load() async {
     _store.retention = (room) => RetentionPolicy.of(room, _settings());
     for (final row in await _rows().get()) {
+      if (row.id == ArchiveKeys.paused) _paused = true;
       final rid = _jobRid(row.id);
       final job = _Job.decode(row.value);
       if (rid != null && job != null) _jobs[rid] = job;
@@ -126,7 +128,42 @@ class SyncedMessageArchive implements MessageArchive {
       _jobs.remove(rid);
       await _put(ArchiveKeys.job(rid), null);
     }
+    // Bez zleceń nie ma czego wstrzymywać: następne pobieranie rusza od razu.
+    if (rids == null) await _setPaused(paused: false);
     _emitProgress();
+  });
+
+  @override
+  Future<void> setDownloadPaused({required bool paused}) => guard(() async {
+    await _loaded;
+    await _setPaused(paused: paused);
+    _emitProgress();
+    _poke();
+  });
+
+  Future<void> _setPaused({required bool paused}) async {
+    _paused = paused;
+    await _put(ArchiveKeys.paused, paused ? 'true' : null);
+  }
+
+  @override
+  Future<LocalStorageUsage> usage() => guard(() async {
+    final db = _store.db;
+    final counts = await db
+        .customSelect(
+          'SELECT COUNT(*) AS messages, COUNT(archived_at) AS archived '
+          'FROM messages',
+          readsFrom: {db.messages},
+        )
+        .getSingle();
+    Future<int> pragma(String name) async =>
+        (await db.customSelect('PRAGMA $name').getSingle()).data.values.first
+            as int;
+    return LocalStorageUsage(
+      messages: counts.read<int>('messages'),
+      archived: counts.read<int>('archived'),
+      bytes: await pragma('page_count') * await pragma('page_size'),
+    );
   });
 
   @override
@@ -147,6 +184,7 @@ class SyncedMessageArchive implements MessageArchive {
         ),
     },
     waitingForNetwork: _waitingForNetwork,
+    paused: _paused,
   );
 
   void _emitProgress() {
@@ -156,6 +194,7 @@ class SyncedMessageArchive implements MessageArchive {
   /// Czy pobieranie i uzgadnianie nic nie robią. Do testów.
   bool get isIdle =>
       !_running ||
+      (!_busy && _paused) ||
       (!_busy &&
           !(_reconcileDue && _jobs.isNotEmpty) &&
           _toReconcile.isEmpty &&
@@ -193,7 +232,10 @@ class SyncedMessageArchive implements MessageArchive {
   Future<void> get stopped => _loop ?? Future.value();
 
   /// Zapomina zlecenia (po usunięciu danych konta).
-  void forget() => _jobs.clear();
+  void forget() {
+    _jobs.clear();
+    _paused = false;
+  }
 
   Future<void> close() async {
     await stop();
@@ -215,10 +257,11 @@ class SyncedMessageArchive implements MessageArchive {
       }
       _toReconcile.removeWhere((rid) => !_jobs.containsKey(rid));
       final pending = [
-        for (final MapEntry(key: rid, value: job) in _jobs.entries)
-          if (job.phase != ArchiveDownloadPhase.done) (rid, job),
+        if (!_paused)
+          for (final MapEntry(key: rid, value: job) in _jobs.entries)
+            if (job.phase != ArchiveDownloadPhase.done) (rid, job),
       ];
-      if (pending.isEmpty && _toReconcile.isEmpty) {
+      if (pending.isEmpty && (_paused || _toReconcile.isEmpty)) {
         _wake = Completer<void>();
         await _wake.future;
         continue;

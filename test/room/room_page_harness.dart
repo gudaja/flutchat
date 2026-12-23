@@ -174,6 +174,10 @@ final class RoomPageDeps {
   /// Klucze E2EE konta; null: konto bez E2EE.
   E2eeCubit? e2ee;
 
+  /// Szukanie lokalne i archiwum konta; null: konto bez nich (szukanie tylko na serwerze).
+  LocalMessageSearch? localSearch;
+  MessageArchive? archive;
+
   /// Obrazy pokoju na serwerze (galeria podglądu); domyślnie brak.
   Future<FilePage> Function(Invocation invocation) roomImages = (_) async =>
       (files: const <RoomFile>[], total: 0);
@@ -233,6 +237,8 @@ final class RoomPageDeps {
               final e2ee? => () => e2ee,
               null => null,
             },
+            localSearch: localSearch,
+            archive: archive,
           ),
     );
     await session.restore();
