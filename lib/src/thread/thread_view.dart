@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/commands/command_texts.dart';
 import 'package:flutchat/src/commands/commands_cubit.dart';
+import 'package:flutchat/src/e2ee/screens/e2ee_room.dart';
 import 'package:flutchat/src/message_lists/jump_cubit.dart';
 import 'package:flutchat/src/room/composer/commands.dart';
 import 'package:flutchat/src/room/composer_bar.dart';
@@ -225,6 +226,10 @@ class _ThreadViewState extends State<ThreadView> {
               child: _ThreadTimeline(thread: _thread, commands: _commands),
             ),
             const _ShowInChannel(),
+            E2eeUnencryptedHint(
+              cubit: RoomScope.of(context).account.e2ee,
+              rid: widget.args.rid,
+            ),
             SafeArea(
               top: false,
               child: ComposerBar(

@@ -5,6 +5,7 @@ import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/e2ee/e2ee_cubit.dart';
 import 'package:flutchat/src/e2ee/screens/e2ee_dialogs.dart';
 import 'package:flutchat/src/permissions/room_rules.dart';
+import 'package:flutchat/src/room/composer_cubit.dart';
 import 'package:flutchat/src/room/room_cubit.dart';
 import 'package:flutchat/src/rooms/room_list_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -332,6 +333,125 @@ class E2eeRoomBlockedView extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Podpowiedź nad polem wiadomości (`E2EE_Composer_Unencrypted_Message` oryginału): serwer
+/// pozwala na wiadomości bez szyfrowania, a pokój szyfrowany nie ma jeszcze gotowego klucza.
+/// Oryginał w tej chwili wysłałby wiadomość jawnie; nasz klient nigdy tego nie robi, więc
+/// podpowiedź mówi, że wiadomość poczeka i wyjdzie zaszyfrowana. Nie przy edycji ani bez
+/// prawa pisania, jak w oryginale.
+bool showE2eeUnencryptedHint({
+  required bool encrypted,
+  required ServerSettings settings,
+  required E2eRoomState? roomState,
+  required bool editing,
+  required bool canPost,
+}) =>
+    encrypted &&
+    e2eeEnabledOn(settings) &&
+    settings.flag('E2E_Allow_Unencrypted_Messages') &&
+    roomState != null &&
+    roomState != E2eRoomState.ready &&
+    roomState != E2eRoomState.disabled &&
+    !editing &&
+    canPost;
+
+/// [showE2eeUnencryptedHint] nad polem wiadomości pokoju albo wątku. Pokój, ustawienia
+/// i edycję bierze z `RoomCubit`, `RoomListCubit` i `ComposerCubit` nad sobą.
+class E2eeUnencryptedHint extends StatefulWidget {
+  const E2eeUnencryptedHint({
+    required this.cubit,
+    required this.rid,
+    super.key,
+  });
+
+  /// Null: konto bez E2EE (nic nie pokazuje).
+  final E2eeCubit? cubit;
+  final String rid;
+
+  @override
+  State<E2eeUnencryptedHint> createState() => _E2eeUnencryptedHintState();
+}
+
+class _E2eeUnencryptedHintState extends State<E2eeUnencryptedHint> {
+  Stream<E2eRoomState?>? _room;
+
+  @override
+  void initState() {
+    super.initState();
+    _room = widget.cubit?.watchRoom(widget.rid);
+  }
+
+  @override
+  void didUpdateWidget(E2eeUnencryptedHint oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.cubit != widget.cubit || oldWidget.rid != widget.rid) {
+      _room = widget.cubit?.watchRoom(widget.rid);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final (encrypted, canPost) = context.select<RoomCubit, (bool, bool)>(
+      (room) => (
+        room.state.rules.entry?.room?.encrypted ?? false,
+        room.state.rules.canPost,
+      ),
+    );
+    final settings = context.select<RoomListCubit, ServerSettings>(
+      (list) => list.state.settings,
+    );
+    final editing = context.select<ComposerCubit, bool>(
+      (composer) => composer.state.isEditing,
+    );
+    if (widget.cubit == null || !encrypted || !e2eeEnabledOn(settings)) {
+      return const SizedBox.shrink();
+    }
+    return StreamBuilder<E2eRoomState?>(
+      stream: _room,
+      builder: (context, room) {
+        final visible = showE2eeUnencryptedHint(
+          encrypted: encrypted,
+          settings: settings,
+          roomState: room.data,
+          editing: editing,
+          canPost: canPost,
+        );
+        if (!visible) return const SizedBox.shrink();
+        final c = RcColors.of(context);
+        final m = RcMetrics.of(context);
+        final t = RcTypography.of(context);
+        return Padding(
+          padding: EdgeInsets.fromLTRB(
+            m.spacing(24),
+            m.spacing(4),
+            m.spacing(24),
+            0,
+          ),
+          child: Semantics(
+            liveRegion: true,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  RcIcons.key,
+                  size: m.iconSizeSmall,
+                  color: c.fontSecondaryInfo,
+                ),
+                SizedBox(width: m.spacing(4)),
+                Expanded(
+                  child: Text(
+                    context.l10n.e2eeComposerNotReady,
+                    style: t.c1.copyWith(color: c.fontSecondaryInfo),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
