@@ -11,6 +11,7 @@ import 'package:flutchat/src/commands/slash_commands.dart';
 import 'package:flutchat/src/message_lists/jump_cubit.dart';
 import 'package:flutchat/src/message_lists/message_links.dart';
 import 'package:flutchat/src/room/clock.dart';
+import 'package:flutchat/src/room/composer/commands.dart';
 import 'package:flutchat/src/room/composer_bar.dart';
 import 'package:flutchat/src/room/composer_cubit.dart';
 import 'package:flutchat/src/room/content/content_env.dart';
@@ -303,19 +304,7 @@ class _RoomScreenState extends State<_RoomScreen> {
       onWindow: _room.showWindow,
     );
     _jumps = _jump.stream.listen(_onJump);
-    final commandsApi = account.commands;
-    _commands = commandsApi == null
-        ? null
-        : (CommandsCubit(
-            api: commandsApi,
-            roomId: widget.rid,
-            texts: const CommandTexts('en'),
-            hasPermission: (permissions) =>
-                permissions.any(_room.state.rules.has),
-            events: account.realtime.events,
-            triggers: account.uiKitTriggers,
-            clock: widget.clock,
-          )..load());
+    _commands = composerCommands(account, _room, clock: widget.clock);
     _roles = RoomRolesCubit(
       rid: widget.rid,
       api: account.moderation,
@@ -332,26 +321,7 @@ class _RoomScreenState extends State<_RoomScreen> {
     _syncCommands();
   }
 
-  /// Komendy w pokoju E2E tylko, gdy serwer pozwala na wiadomości nieszyfrowane (jak web).
-  /// Bez wczytanych ustawień zaszyfrowany pokój nie wykonuje komend; pokój jeszcze nieznany
-  /// też nie (mógłby być szyfrowany, a komenda idzie do serwera jawnym tekstem).
-  void _syncCommands() {
-    final commands = _commands;
-    if (commands == null || commands.isClosed) return;
-    final settings = _settings;
-    final entry = _room.state.entry;
-    final encrypted = entry?.room?.encrypted ?? false;
-    commands
-      ..allowUnrecognized = settings.flag(
-        'Message_AllowUnrecognizedSlashCommand',
-      )
-      ..setEnabled(
-        enabled:
-            entry != null && !encrypted ||
-            !settings.flag('E2E_Enable', orElse: true) ||
-            settings.flag('E2E_Allow_Unencrypted_Messages'),
-      );
-  }
+  void _syncCommands() => syncCommands(_commands, _settings, _room.state.entry);
 
   /// Najpierw pole (kończy „pisze…”), potem pokój, który zamyka pokój w repozytorium.
   /// Czy cubity pokoju są otwarte; zamknięcie w trakcie `_reopen` nie może się
@@ -402,6 +372,7 @@ class _RoomScreenState extends State<_RoomScreen> {
       quickReactions: _quickReactions,
       onOpenThread: _onOpenThread,
       onUser: _onUser,
+      onOpenNamedRoom: (room) => unawaited(_openNamedRoom(room)),
     );
   }
 
