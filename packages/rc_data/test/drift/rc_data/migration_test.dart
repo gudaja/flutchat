@@ -1,11 +1,13 @@
 import 'package:drift/drift.dart';
 import 'package:drift_dev/api/migrations_native.dart';
+import 'package:rc_core/rc_core.dart' show E2eMessageState;
 import 'package:rc_data/src/db/database.dart';
 import 'package:test/test.dart';
 
 import 'generated/schema.dart';
 import 'generated/schema_v1.dart' as v1;
 import 'generated/schema_v2.dart' as v2;
+import 'generated/schema_v3.dart' as v3;
 
 /// Migracje bazy konta na zrzutach schematu z `drift_schemas/rc_data/`
 /// (`dart run drift_dev make-migrations` odtwarza katalog `generated/`).
@@ -151,6 +153,155 @@ void main() {
               ),
             );
         expect(await db.select(db.serverCache).get(), hasLength(1));
+      },
+    );
+  });
+  test('z 2 do 3: dane zostają, stare szyfrogramy do ponowienia, pokoje i '
+      'subskrypcje do pobrania od nowa', () async {
+    // Pola E2EE pokoi i subskrypcji (klucz pokoju, `E2EKey`) nie były dotąd zapisywane:
+    // pełne pobranie po migracji je uzupełnia.
+    const roomJson =
+        '{"_id":"R1","t":"p","name":"tajny","encrypted":true,'
+        '"lastMessage":{"_id":"M1","rid":"R1","msg":"","t":"e2e"}}';
+    const plainRoomJson = '{"_id":"R2","t":"c","name":"jawny"}';
+    const plainMessageJson = '{"_id":"M2","rid":"R2","msg":"jawna"}';
+    const subJson = '{"_id":"S1","rid":"R1","t":"p","name":"tajny"}';
+    const messageJson =
+        '{"_id":"M1","rid":"R1","msg":"","t":"e2e","content":'
+        '{"algorithm":"rc.v2.aes-sha2","kid":"k1","iv":"aXY=","ciphertext":"eA=="}}';
+
+    await verifier.testWithDataIntegrity(
+      oldVersion: 2,
+      newVersion: 3,
+      createOld: v2.DatabaseAtV2.new,
+      createNew: v3.DatabaseAtV3.new,
+      openTestedDatabase: RcDatabase.new,
+      createItems: (batch, old) {
+        batch
+          ..insert(
+            old.rooms,
+            const v2.RoomsData(
+              id: 'R1',
+              updatedAt: 10,
+              lastMessageAt: 20,
+              json: roomJson,
+            ),
+          )
+          ..insert(
+            old.subscriptions,
+            const v2.SubscriptionsData(
+              id: 'S1',
+              rid: 'R1',
+              open: 1,
+              favorite: 0,
+              updatedAt: 11,
+              json: subJson,
+            ),
+          )
+          ..insert(
+            old.messages,
+            const v2.MessagesData(
+              id: 'M1',
+              rid: 'R1',
+              ts: 20,
+              updatedAt: 21,
+              showInChannel: 0,
+              delivery: 3,
+              json: messageJson,
+            ),
+          )
+          ..insert(
+            old.rooms,
+            const v2.RoomsData(id: 'R2', updatedAt: 5, json: plainRoomJson),
+          )
+          ..insert(
+            old.messages,
+            const v2.MessagesData(
+              id: 'M2',
+              rid: 'R2',
+              ts: 5,
+              showInChannel: 0,
+              delivery: 0,
+              json: plainMessageJson,
+            ),
+          )
+          ..insert(
+            old.syncMarks,
+            const v2.SyncMarksData(key: 'subscriptions', value: 11),
+          )
+          ..insert(
+            old.syncMarks,
+            const v2.SyncMarksData(key: 'rooms', value: 10),
+          )
+          ..insert(
+            old.syncMarks,
+            const v2.SyncMarksData(key: 'room:R1', value: 21),
+          )
+          ..insert(
+            old.serverCache,
+            const v2.ServerCacheData(
+              kind: 'setting',
+              id: 'E2E_Enable',
+              value: 'true',
+            ),
+          );
+      },
+      validateItems: (db) async {
+        // Szyfrogram zapisany bez odszyfrowania czeka na ponowienie po starcie konta.
+        final notReady = E2eMessageState.notReady.index;
+        expect(await db.select(db.rooms).get(), [
+          v3.RoomsData(
+            id: 'R1',
+            updatedAt: 10,
+            lastMessageAt: 20,
+            json: roomJson,
+            lastMessageE2e: notReady,
+          ),
+          const v3.RoomsData(id: 'R2', updatedAt: 5, json: plainRoomJson),
+        ]);
+        expect(await db.select(db.subscriptions).get(), const [
+          v3.SubscriptionsData(
+            id: 'S1',
+            rid: 'R1',
+            open: 1,
+            favorite: 0,
+            updatedAt: 11,
+            json: subJson,
+          ),
+        ]);
+        expect(await db.select(db.messages).get(), [
+          v3.MessagesData(
+            id: 'M1',
+            rid: 'R1',
+            ts: 20,
+            updatedAt: 21,
+            showInChannel: 0,
+            delivery: 3,
+            json: messageJson,
+            e2e: notReady,
+          ),
+          const v3.MessagesData(
+            id: 'M2',
+            rid: 'R2',
+            ts: 5,
+            showInChannel: 0,
+            delivery: 0,
+            json: plainMessageJson,
+          ),
+        ]);
+        expect(await db.select(db.syncMarks).get(), const [
+          v3.SyncMarksData(key: 'room:R1', value: 21),
+        ]);
+        expect(await db.select(db.serverCache).get(), hasLength(1));
+
+        // Nowe kolumny działają.
+        await (db.update(db.messages)..where((m) => m.id.equals('M1'))).write(
+          const v3.MessagesCompanion(e2e: Value(1), sendBlock: Value(2)),
+        );
+        final row = await (db.select(
+          db.messages,
+        )..where((m) => m.id.equals('M1'))).getSingle();
+        expect((row.e2e, row.sendBlock), (1, 2));
       },
     );
   });

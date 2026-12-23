@@ -8,10 +8,12 @@ part 'message.g.dart';
 /// Stan wysyłki. Zna go tylko klient, serwer go nie podaje.
 ///
 /// [waiting]: wysyłka nie doszła z powodu sieci; wiadomość czeka w kolejce i pójdzie po
-/// połączeniu. [blocked]: pokój jest szyfrowany end-to-end, a zaszyfrować się nie da (powód w
-/// [Message.sendBlock]); jawnie nie pójdzie nigdy. Kolejność wartości jest zapisana w bazie,
-/// nowe tylko na końcu.
-enum DeliveryStatus { sent, pending, failed, waiting, blocked }
+/// połączeniu. Kolejność wartości jest zapisana w bazie, nowe tylko na końcu.
+///
+/// Blokada E2EE ([Message.sendBlock] różne od null) to osobny stan na tych samych wartościach:
+/// [waiting] z blokadą przejściową (wiadomość pójdzie sama, zaszyfrowana, gdy przyjdzie klucz)
+/// albo [failed] z blokadą, która wymaga decyzji użytkownika. Jawnie nie pójdzie nigdy.
+enum DeliveryStatus { sent, pending, failed, waiting }
 
 /// Stan wiadomości szyfrowanej end-to-end na tym urządzeniu. Zna go tylko klient: nie jest
 /// czytany z JSON-a serwera, więc serwer nie może udawać wiadomości szyfrowanej. Kolejność
@@ -44,7 +46,7 @@ enum E2eMessageState {
       this == waitingForKey || this == notReady || this == unknownKey;
 }
 
-/// Dlaczego wiadomości w pokoju szyfrowanym nie da się wysłać ([DeliveryStatus.blocked]).
+/// Dlaczego wiadomości w pokoju szyfrowanym nie da się wysłać ([Message.sendBlock]).
 /// Kolejność wartości jest zapisana w bazie, nowe tylko na końcu.
 enum E2eSendBlockReason {
   /// Klient nie zna jeszcze pokoju (lista pokoi nie przyszła).
@@ -63,7 +65,8 @@ enum E2eSendBlockReason {
   /// wyłączono). Jawnie dopiero po zgodzie użytkownika (`allowPlaintext`).
   encryptionDisabled;
 
-  /// Blokada zniknie sama (przyjdzie pokój, klucze albo klucz pokoju).
+  /// Blokada zniknie sama (przyjdzie pokój, klucze albo klucz pokoju): wiadomość ma
+  /// [DeliveryStatus.waiting]. Pozostałe dają [DeliveryStatus.failed].
   bool get transient =>
       this == unknownRoom || this == notReady || this == waitingForKey;
 }
@@ -132,7 +135,8 @@ abstract class Message with _$Message {
     /// Stan szyfrowania na tym urządzeniu; null dla zwykłej wiadomości. Tylko od klienta.
     @JsonKey(includeFromJson: false, includeToJson: false) E2eMessageState? e2e,
 
-    /// Powód blokady przy [DeliveryStatus.blocked]. Tylko od klienta.
+    /// Powód blokady wysyłki w pokoju szyfrowanym (patrz [DeliveryStatus]); null bez blokady.
+    /// Tylko od klienta.
     @JsonKey(includeFromJson: false, includeToJson: false)
     E2eSendBlockReason? sendBlock,
   }) = _Message;

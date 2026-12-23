@@ -393,8 +393,212 @@ i1.GeneratedColumn<String> _column_19(String aliasedName) =>
       type: i1.DriftSqlType.string,
       $customConstraints: 'NOT NULL',
     );
+
+final class Schema3 extends i0.VersionedSchema {
+  Schema3({required super.database}) : super(version: 3);
+  @override
+  late final List<i1.DatabaseSchemaEntity> entities = [
+    rooms,
+    subscriptions,
+    messages,
+    tombstones,
+    roomSyncStates,
+    syncMarks,
+    serverCache,
+    subscriptionsRid,
+    messagesTimeline,
+    messagesThread,
+    messagesDelivery,
+    messagesE2e,
+    tombstonesRid,
+  ];
+  late final Shape7 rooms = Shape7(
+    source: i0.VersionedTable(
+      entityName: 'rooms',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (id)'],
+      columns: [_column_0, _column_1, _column_2, _column_3, _column_20],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape1 subscriptions = Shape1(
+    source: i0.VersionedTable(
+      entityName: 'subscriptions',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (id)'],
+      columns: [
+        _column_0,
+        _column_4,
+        _column_5,
+        _column_6,
+        _column_1,
+        _column_3,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape8 messages = Shape8(
+    source: i0.VersionedTable(
+      entityName: 'messages',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (id)'],
+      columns: [
+        _column_0,
+        _column_4,
+        _column_7,
+        _column_1,
+        _column_8,
+        _column_9,
+        _column_10,
+        _column_3,
+        _column_21,
+        _column_22,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape3 tombstones = Shape3(
+    source: i0.VersionedTable(
+      entityName: 'tombstones',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (id)'],
+      columns: [_column_0, _column_4, _column_11],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape4 roomSyncStates = Shape4(
+    source: i0.VersionedTable(
+      entityName: 'room_sync_states',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (rid)'],
+      columns: [_column_4, _column_12, _column_13, _column_14, _column_15],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape5 syncMarks = Shape5(
+    source: i0.VersionedTable(
+      entityName: 'sync_marks',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY ("key")'],
+      columns: [_column_16, _column_17],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape6 serverCache = Shape6(
+    source: i0.VersionedTable(
+      entityName: 'server_cache',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (kind, id)'],
+      columns: [_column_18, _column_0, _column_19],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Index subscriptionsRid = i1.Index(
+    'subscriptions_rid',
+    'CREATE UNIQUE INDEX subscriptions_rid ON subscriptions (rid)',
+  );
+  final i1.Index messagesTimeline = i1.Index(
+    'messages_timeline',
+    'CREATE INDEX messages_timeline ON messages (rid, ts, id)',
+  );
+  final i1.Index messagesThread = i1.Index(
+    'messages_thread',
+    'CREATE INDEX messages_thread ON messages (thread_id, ts)',
+  );
+  final i1.Index messagesDelivery = i1.Index(
+    'messages_delivery',
+    'CREATE INDEX messages_delivery ON messages (delivery)',
+  );
+  final i1.Index messagesE2e = i1.Index(
+    'messages_e2e',
+    'CREATE INDEX messages_e2e ON messages (e2e, rid) WHERE e2e IS NOT NULL',
+  );
+  final i1.Index tombstonesRid = i1.Index(
+    'tombstones_rid',
+    'CREATE INDEX tombstones_rid ON tombstones (rid)',
+  );
+}
+
+class Shape7 extends i0.VersionedTable {
+  Shape7({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<String> get id =>
+      columnsByName['id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get updatedAt =>
+      columnsByName['updated_at']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get lastMessageAt =>
+      columnsByName['last_message_at']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get json =>
+      columnsByName['json']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get lastMessageE2e =>
+      columnsByName['last_message_e2e']! as i1.GeneratedColumn<int>;
+}
+
+i1.GeneratedColumn<int> _column_20(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'last_message_e2e',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NULL',
+    );
+
+class Shape8 extends i0.VersionedTable {
+  Shape8({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<String> get id =>
+      columnsByName['id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get rid =>
+      columnsByName['rid']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get ts =>
+      columnsByName['ts']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get updatedAt =>
+      columnsByName['updated_at']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get threadId =>
+      columnsByName['thread_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get showInChannel =>
+      columnsByName['show_in_channel']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get delivery =>
+      columnsByName['delivery']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get json =>
+      columnsByName['json']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get e2e =>
+      columnsByName['e2e']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get sendBlock =>
+      columnsByName['send_block']! as i1.GeneratedColumn<int>;
+}
+
+i1.GeneratedColumn<int> _column_21(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'e2e',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NULL',
+    );
+i1.GeneratedColumn<int> _column_22(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'send_block',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NULL',
+    );
 i0.MigrationStepWithVersion migrationSteps({
   required Future<void> Function(i1.Migrator m, Schema2 schema) from1To2,
+  required Future<void> Function(i1.Migrator m, Schema3 schema) from2To3,
 }) {
   return (currentVersion, database) async {
     switch (currentVersion) {
@@ -403,6 +607,11 @@ i0.MigrationStepWithVersion migrationSteps({
         final migrator = i1.Migrator(database, schema);
         await from1To2(migrator, schema);
         return 2;
+      case 2:
+        final schema = Schema3(database: database);
+        final migrator = i1.Migrator(database, schema);
+        await from2To3(migrator, schema);
+        return 3;
       default:
         throw ArgumentError.value('Unknown migration from $currentVersion');
     }
@@ -411,6 +620,7 @@ i0.MigrationStepWithVersion migrationSteps({
 
 i1.OnUpgrade stepByStep({
   required Future<void> Function(i1.Migrator m, Schema2 schema) from1To2,
+  required Future<void> Function(i1.Migrator m, Schema3 schema) from2To3,
 }) => i0.VersionedSchema.stepByStepHelper(
-  step: migrationSteps(from1To2: from1To2),
+  step: migrationSteps(from1To2: from1To2, from2To3: from2To3),
 );

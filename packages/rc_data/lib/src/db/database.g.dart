@@ -48,8 +48,25 @@ class $RoomsTable extends Rooms with TableInfo<$RoomsTable, RoomRow> {
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _lastMessageE2eMeta = const VerificationMeta(
+    'lastMessageE2e',
+  );
   @override
-  List<GeneratedColumn> get $columns => [id, updatedAt, lastMessageAt, json];
+  late final GeneratedColumn<int> lastMessageE2e = GeneratedColumn<int>(
+    'last_message_e2e',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    updatedAt,
+    lastMessageAt,
+    json,
+    lastMessageE2e,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -90,6 +107,15 @@ class $RoomsTable extends Rooms with TableInfo<$RoomsTable, RoomRow> {
     } else if (isInserting) {
       context.missing(_jsonMeta);
     }
+    if (data.containsKey('last_message_e2e')) {
+      context.handle(
+        _lastMessageE2eMeta,
+        lastMessageE2e.isAcceptableOrUnknown(
+          data['last_message_e2e']!,
+          _lastMessageE2eMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -115,6 +141,10 @@ class $RoomsTable extends Rooms with TableInfo<$RoomsTable, RoomRow> {
         DriftSqlType.string,
         data['${effectivePrefix}json'],
       )!,
+      lastMessageE2e: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last_message_e2e'],
+      ),
     );
   }
 
@@ -131,11 +161,16 @@ class RoomRow extends DataClass implements Insertable<RoomRow> {
 
   /// Cały `Room` jako JSON.
   final String json;
+
+  /// Indeks `E2eMessageState` ostatniej wiadomości pokoju (`lastMessage`); null, gdy nie jest
+  /// szyfrowana. Stan zna tylko klient, więc nie ma go w JSON-ie.
+  final int? lastMessageE2e;
   const RoomRow({
     required this.id,
     this.updatedAt,
     this.lastMessageAt,
     required this.json,
+    this.lastMessageE2e,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -148,6 +183,9 @@ class RoomRow extends DataClass implements Insertable<RoomRow> {
       map['last_message_at'] = Variable<int>(lastMessageAt);
     }
     map['json'] = Variable<String>(json);
+    if (!nullToAbsent || lastMessageE2e != null) {
+      map['last_message_e2e'] = Variable<int>(lastMessageE2e);
+    }
     return map;
   }
 
@@ -161,6 +199,9 @@ class RoomRow extends DataClass implements Insertable<RoomRow> {
           ? const Value.absent()
           : Value(lastMessageAt),
       json: Value(json),
+      lastMessageE2e: lastMessageE2e == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastMessageE2e),
     );
   }
 
@@ -174,6 +215,7 @@ class RoomRow extends DataClass implements Insertable<RoomRow> {
       updatedAt: serializer.fromJson<int?>(json['updatedAt']),
       lastMessageAt: serializer.fromJson<int?>(json['lastMessageAt']),
       json: serializer.fromJson<String>(json['json']),
+      lastMessageE2e: serializer.fromJson<int?>(json['lastMessageE2e']),
     );
   }
   @override
@@ -184,6 +226,7 @@ class RoomRow extends DataClass implements Insertable<RoomRow> {
       'updatedAt': serializer.toJson<int?>(updatedAt),
       'lastMessageAt': serializer.toJson<int?>(lastMessageAt),
       'json': serializer.toJson<String>(json),
+      'lastMessageE2e': serializer.toJson<int?>(lastMessageE2e),
     };
   }
 
@@ -192,6 +235,7 @@ class RoomRow extends DataClass implements Insertable<RoomRow> {
     Value<int?> updatedAt = const Value.absent(),
     Value<int?> lastMessageAt = const Value.absent(),
     String? json,
+    Value<int?> lastMessageE2e = const Value.absent(),
   }) => RoomRow(
     id: id ?? this.id,
     updatedAt: updatedAt.present ? updatedAt.value : this.updatedAt,
@@ -199,6 +243,9 @@ class RoomRow extends DataClass implements Insertable<RoomRow> {
         ? lastMessageAt.value
         : this.lastMessageAt,
     json: json ?? this.json,
+    lastMessageE2e: lastMessageE2e.present
+        ? lastMessageE2e.value
+        : this.lastMessageE2e,
   );
   RoomRow copyWithCompanion(RoomsCompanion data) {
     return RoomRow(
@@ -208,6 +255,9 @@ class RoomRow extends DataClass implements Insertable<RoomRow> {
           ? data.lastMessageAt.value
           : this.lastMessageAt,
       json: data.json.present ? data.json.value : this.json,
+      lastMessageE2e: data.lastMessageE2e.present
+          ? data.lastMessageE2e.value
+          : this.lastMessageE2e,
     );
   }
 
@@ -217,13 +267,15 @@ class RoomRow extends DataClass implements Insertable<RoomRow> {
           ..write('id: $id, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('lastMessageAt: $lastMessageAt, ')
-          ..write('json: $json')
+          ..write('json: $json, ')
+          ..write('lastMessageE2e: $lastMessageE2e')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, updatedAt, lastMessageAt, json);
+  int get hashCode =>
+      Object.hash(id, updatedAt, lastMessageAt, json, lastMessageE2e);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -231,7 +283,8 @@ class RoomRow extends DataClass implements Insertable<RoomRow> {
           other.id == this.id &&
           other.updatedAt == this.updatedAt &&
           other.lastMessageAt == this.lastMessageAt &&
-          other.json == this.json);
+          other.json == this.json &&
+          other.lastMessageE2e == this.lastMessageE2e);
 }
 
 class RoomsCompanion extends UpdateCompanion<RoomRow> {
@@ -239,12 +292,14 @@ class RoomsCompanion extends UpdateCompanion<RoomRow> {
   final Value<int?> updatedAt;
   final Value<int?> lastMessageAt;
   final Value<String> json;
+  final Value<int?> lastMessageE2e;
   final Value<int> rowid;
   const RoomsCompanion({
     this.id = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.lastMessageAt = const Value.absent(),
     this.json = const Value.absent(),
+    this.lastMessageE2e = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   RoomsCompanion.insert({
@@ -252,6 +307,7 @@ class RoomsCompanion extends UpdateCompanion<RoomRow> {
     this.updatedAt = const Value.absent(),
     this.lastMessageAt = const Value.absent(),
     required String json,
+    this.lastMessageE2e = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        json = Value(json);
@@ -260,6 +316,7 @@ class RoomsCompanion extends UpdateCompanion<RoomRow> {
     Expression<int>? updatedAt,
     Expression<int>? lastMessageAt,
     Expression<String>? json,
+    Expression<int>? lastMessageE2e,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -267,6 +324,7 @@ class RoomsCompanion extends UpdateCompanion<RoomRow> {
       if (updatedAt != null) 'updated_at': updatedAt,
       if (lastMessageAt != null) 'last_message_at': lastMessageAt,
       if (json != null) 'json': json,
+      if (lastMessageE2e != null) 'last_message_e2e': lastMessageE2e,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -276,6 +334,7 @@ class RoomsCompanion extends UpdateCompanion<RoomRow> {
     Value<int?>? updatedAt,
     Value<int?>? lastMessageAt,
     Value<String>? json,
+    Value<int?>? lastMessageE2e,
     Value<int>? rowid,
   }) {
     return RoomsCompanion(
@@ -283,6 +342,7 @@ class RoomsCompanion extends UpdateCompanion<RoomRow> {
       updatedAt: updatedAt ?? this.updatedAt,
       lastMessageAt: lastMessageAt ?? this.lastMessageAt,
       json: json ?? this.json,
+      lastMessageE2e: lastMessageE2e ?? this.lastMessageE2e,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -302,6 +362,9 @@ class RoomsCompanion extends UpdateCompanion<RoomRow> {
     if (json.present) {
       map['json'] = Variable<String>(json.value);
     }
+    if (lastMessageE2e.present) {
+      map['last_message_e2e'] = Variable<int>(lastMessageE2e.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -315,6 +378,7 @@ class RoomsCompanion extends UpdateCompanion<RoomRow> {
           ..write('updatedAt: $updatedAt, ')
           ..write('lastMessageAt: $lastMessageAt, ')
           ..write('json: $json, ')
+          ..write('lastMessageE2e: $lastMessageE2e, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -822,6 +886,26 @@ class $MessagesTable extends Messages
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _e2eMeta = const VerificationMeta('e2e');
+  @override
+  late final GeneratedColumn<int> e2e = GeneratedColumn<int>(
+    'e2e',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _sendBlockMeta = const VerificationMeta(
+    'sendBlock',
+  );
+  @override
+  late final GeneratedColumn<int> sendBlock = GeneratedColumn<int>(
+    'send_block',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -832,6 +916,8 @@ class $MessagesTable extends Messages
     showInChannel,
     delivery,
     json,
+    e2e,
+    sendBlock,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -902,6 +988,18 @@ class $MessagesTable extends Messages
     } else if (isInserting) {
       context.missing(_jsonMeta);
     }
+    if (data.containsKey('e2e')) {
+      context.handle(
+        _e2eMeta,
+        e2e.isAcceptableOrUnknown(data['e2e']!, _e2eMeta),
+      );
+    }
+    if (data.containsKey('send_block')) {
+      context.handle(
+        _sendBlockMeta,
+        sendBlock.isAcceptableOrUnknown(data['send_block']!, _sendBlockMeta),
+      );
+    }
     return context;
   }
 
@@ -943,6 +1041,14 @@ class $MessagesTable extends Messages
         DriftSqlType.string,
         data['${effectivePrefix}json'],
       )!,
+      e2e: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}e2e'],
+      ),
+      sendBlock: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}send_block'],
+      ),
     );
   }
 
@@ -960,11 +1066,19 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
   final String? threadId;
   final bool showInChannel;
 
-  /// Indeks `DeliveryStatus`: 0 wysłana, 1 wysyłana, 2 nieudana.
+  /// Indeks `DeliveryStatus`: 0 wysłana, 1 wysyłana, 2 nieudana, 3 czeka na sieć.
   final int delivery;
 
-  /// Cała `Message` jako JSON (bez `delivery`, które jest kolumną).
+  /// Cała `Message` jako JSON (bez `delivery`, `e2e` i `sendBlock`, które są kolumnami). Treść
+  /// odszyfrowanej wiadomości E2EE jest tu jawna, jak każdej zwykłej wiadomości.
   final String json;
+
+  /// Indeks `E2eMessageState`; null dla zwykłej wiadomości. Nieodszyfrowana zostaje tu z
+  /// szyfrogramem (`content` w JSON-ie) do ponowienia po otrzymaniu klucza.
+  final int? e2e;
+
+  /// Indeks `E2eSendBlockReason` wiadomości, której nie da się wysłać zaszyfrowanej.
+  final int? sendBlock;
   const MessageRow({
     required this.id,
     required this.rid,
@@ -974,6 +1088,8 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
     required this.showInChannel,
     required this.delivery,
     required this.json,
+    this.e2e,
+    this.sendBlock,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -990,6 +1106,12 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
     map['show_in_channel'] = Variable<bool>(showInChannel);
     map['delivery'] = Variable<int>(delivery);
     map['json'] = Variable<String>(json);
+    if (!nullToAbsent || e2e != null) {
+      map['e2e'] = Variable<int>(e2e);
+    }
+    if (!nullToAbsent || sendBlock != null) {
+      map['send_block'] = Variable<int>(sendBlock);
+    }
     return map;
   }
 
@@ -1007,6 +1129,10 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
       showInChannel: Value(showInChannel),
       delivery: Value(delivery),
       json: Value(json),
+      e2e: e2e == null && nullToAbsent ? const Value.absent() : Value(e2e),
+      sendBlock: sendBlock == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sendBlock),
     );
   }
 
@@ -1024,6 +1150,8 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
       showInChannel: serializer.fromJson<bool>(json['showInChannel']),
       delivery: serializer.fromJson<int>(json['delivery']),
       json: serializer.fromJson<String>(json['json']),
+      e2e: serializer.fromJson<int?>(json['e2e']),
+      sendBlock: serializer.fromJson<int?>(json['sendBlock']),
     );
   }
   @override
@@ -1038,6 +1166,8 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
       'showInChannel': serializer.toJson<bool>(showInChannel),
       'delivery': serializer.toJson<int>(delivery),
       'json': serializer.toJson<String>(json),
+      'e2e': serializer.toJson<int?>(e2e),
+      'sendBlock': serializer.toJson<int?>(sendBlock),
     };
   }
 
@@ -1050,6 +1180,8 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
     bool? showInChannel,
     int? delivery,
     String? json,
+    Value<int?> e2e = const Value.absent(),
+    Value<int?> sendBlock = const Value.absent(),
   }) => MessageRow(
     id: id ?? this.id,
     rid: rid ?? this.rid,
@@ -1059,6 +1191,8 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
     showInChannel: showInChannel ?? this.showInChannel,
     delivery: delivery ?? this.delivery,
     json: json ?? this.json,
+    e2e: e2e.present ? e2e.value : this.e2e,
+    sendBlock: sendBlock.present ? sendBlock.value : this.sendBlock,
   );
   MessageRow copyWithCompanion(MessagesCompanion data) {
     return MessageRow(
@@ -1072,6 +1206,8 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
           : this.showInChannel,
       delivery: data.delivery.present ? data.delivery.value : this.delivery,
       json: data.json.present ? data.json.value : this.json,
+      e2e: data.e2e.present ? data.e2e.value : this.e2e,
+      sendBlock: data.sendBlock.present ? data.sendBlock.value : this.sendBlock,
     );
   }
 
@@ -1085,7 +1221,9 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
           ..write('threadId: $threadId, ')
           ..write('showInChannel: $showInChannel, ')
           ..write('delivery: $delivery, ')
-          ..write('json: $json')
+          ..write('json: $json, ')
+          ..write('e2e: $e2e, ')
+          ..write('sendBlock: $sendBlock')
           ..write(')'))
         .toString();
   }
@@ -1100,6 +1238,8 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
     showInChannel,
     delivery,
     json,
+    e2e,
+    sendBlock,
   );
   @override
   bool operator ==(Object other) =>
@@ -1112,7 +1252,9 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
           other.threadId == this.threadId &&
           other.showInChannel == this.showInChannel &&
           other.delivery == this.delivery &&
-          other.json == this.json);
+          other.json == this.json &&
+          other.e2e == this.e2e &&
+          other.sendBlock == this.sendBlock);
 }
 
 class MessagesCompanion extends UpdateCompanion<MessageRow> {
@@ -1124,6 +1266,8 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
   final Value<bool> showInChannel;
   final Value<int> delivery;
   final Value<String> json;
+  final Value<int?> e2e;
+  final Value<int?> sendBlock;
   final Value<int> rowid;
   const MessagesCompanion({
     this.id = const Value.absent(),
@@ -1134,6 +1278,8 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
     this.showInChannel = const Value.absent(),
     this.delivery = const Value.absent(),
     this.json = const Value.absent(),
+    this.e2e = const Value.absent(),
+    this.sendBlock = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   MessagesCompanion.insert({
@@ -1145,6 +1291,8 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
     required bool showInChannel,
     required int delivery,
     required String json,
+    this.e2e = const Value.absent(),
+    this.sendBlock = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        rid = Value(rid),
@@ -1161,6 +1309,8 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
     Expression<bool>? showInChannel,
     Expression<int>? delivery,
     Expression<String>? json,
+    Expression<int>? e2e,
+    Expression<int>? sendBlock,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1172,6 +1322,8 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
       if (showInChannel != null) 'show_in_channel': showInChannel,
       if (delivery != null) 'delivery': delivery,
       if (json != null) 'json': json,
+      if (e2e != null) 'e2e': e2e,
+      if (sendBlock != null) 'send_block': sendBlock,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1185,6 +1337,8 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
     Value<bool>? showInChannel,
     Value<int>? delivery,
     Value<String>? json,
+    Value<int?>? e2e,
+    Value<int?>? sendBlock,
     Value<int>? rowid,
   }) {
     return MessagesCompanion(
@@ -1196,6 +1350,8 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
       showInChannel: showInChannel ?? this.showInChannel,
       delivery: delivery ?? this.delivery,
       json: json ?? this.json,
+      e2e: e2e ?? this.e2e,
+      sendBlock: sendBlock ?? this.sendBlock,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1227,6 +1383,12 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
     if (json.present) {
       map['json'] = Variable<String>(json.value);
     }
+    if (e2e.present) {
+      map['e2e'] = Variable<int>(e2e.value);
+    }
+    if (sendBlock.present) {
+      map['send_block'] = Variable<int>(sendBlock.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1244,6 +1406,8 @@ class MessagesCompanion extends UpdateCompanion<MessageRow> {
           ..write('showInChannel: $showInChannel, ')
           ..write('delivery: $delivery, ')
           ..write('json: $json, ')
+          ..write('e2e: $e2e, ')
+          ..write('sendBlock: $sendBlock, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -2402,6 +2566,10 @@ abstract class _$RcDatabase extends GeneratedDatabase {
     'messages_delivery',
     'CREATE INDEX messages_delivery ON messages (delivery)',
   );
+  late final Index messagesE2e = Index(
+    'messages_e2e',
+    'CREATE INDEX messages_e2e ON messages (e2e, rid) WHERE e2e IS NOT NULL',
+  );
   late final Index tombstonesRid = Index(
     'tombstones_rid',
     'CREATE INDEX tombstones_rid ON tombstones (rid)',
@@ -2422,6 +2590,7 @@ abstract class _$RcDatabase extends GeneratedDatabase {
     messagesTimeline,
     messagesThread,
     messagesDelivery,
+    messagesE2e,
     tombstonesRid,
   ];
 }

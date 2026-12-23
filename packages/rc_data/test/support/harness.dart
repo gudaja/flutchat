@@ -10,6 +10,7 @@ import 'package:rc_data/src/local_store.dart';
 import 'fake_realtime.dart';
 import 'fake_server.dart';
 
+export 'fake_cipher.dart';
 export 'fake_realtime.dart';
 export 'fake_server.dart';
 
@@ -26,6 +27,7 @@ class Harness {
     FakeServer? server,
     FakeRealtime? realtime,
     String Function()? newId,
+    MessageCipher Function(FakeServer server)? e2ee,
   }) {
     this.realtime = realtime ?? FakeRealtime();
     this.server = server ?? FakeServer();
@@ -40,6 +42,7 @@ class Harness {
       config: config,
       onError: (error, stackTrace) => errors.add(error),
       newId: newId ?? newRcId,
+      e2ee: e2ee?.call(this.server),
     );
   }
 

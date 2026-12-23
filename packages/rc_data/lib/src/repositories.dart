@@ -2,10 +2,12 @@ import 'dart:async';
 
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_data/src/db/database.dart';
+import 'package:rc_data/src/e2ee/e2e_messages.dart';
 import 'package:rc_data/src/local_store.dart';
 import 'package:rc_data/src/room_operations.dart';
 import 'package:rc_data/src/sync_config.dart';
 import 'package:rc_data/src/sync_engine.dart';
+import 'package:rc_e2ee/rc_e2ee.dart';
 
 /// Zamienia błędy spoza [RcException] (np. bazy) na [RcApiException]: metody repozytoriów
 /// rzucają wyłącznie [RcException].
@@ -146,9 +148,15 @@ class SyncedMessageRepository implements MessageRepository {
     required this._onError,
     required this._newId,
     required this._config,
+    required this._e2e,
   }) {
     _engine.onConnected = () => unawaited(_sendWaiting());
   }
+
+  final E2eMessages _e2e;
+
+  /// Pokoje, w których użytkownik zgodził się pisać jawnie po wyłączeniu szyfrowania.
+  final _plaintextAllowed = <String>{};
 
   final LocalStore _store;
   final SyncEngine _engine;
@@ -284,6 +292,9 @@ class SyncedMessageRepository implements MessageRepository {
         !_engine.isConnected &&
         (await _store.waitingMessages(rid: rid)).isNotEmpty;
     final me = _session.me;
+    // Napisana w pokoju szyfrowanym pójdzie tylko zaszyfrowana, także po restarcie i gdy
+    // pokój w międzyczasie straci szyfrowanie (wtedy czeka na zgodę użytkownika).
+    final encrypted = (await _store.room(rid))?.encrypted ?? false;
     await _store.insertLocal(
       Message(
         id: id,
@@ -294,6 +305,7 @@ class SyncedMessageRepository implements MessageRepository {
         threadId: threadId,
         showInChannel: threadId != null && showInChannel,
         delivery: queued ? DeliveryStatus.waiting : DeliveryStatus.pending,
+        e2e: encrypted ? E2eMessageState.encrypted : null,
       ),
     );
     if (!queued) {
@@ -363,24 +375,63 @@ class SyncedMessageRepository implements MessageRepository {
         return;
       }
       final waiting = await _store.waitingMessages(rid: local.rid);
-      if (waiting.any((w) => w.ts < local.ts.millisecondsSinceEpoch)) {
-        // Starsza czeka na sieć: ta nie może jej wyprzedzić.
+      final older = [
+        for (final w in waiting)
+          if (w.ts < local.ts.millisecondsSinceEpoch) w,
+      ];
+      if (older.isNotEmpty) {
+        // Starsza czeka na sieć albo na klucz pokoju: ta nie może jej wyprzedzić.
+        final blocks = older.map((w) => w.block).toSet();
         await _store.changeDelivery(
           id,
           from: DeliveryStatus.pending,
           to: DeliveryStatus.waiting,
+          sendBlock: blocks.length == 1 ? blocks.single : null,
         );
-        _scheduleRetry();
+        // Blokada E2EE nie mija z czasem: wysyłkę wznowi zmiana kluczy ([keysChanged]).
+        if (blocks.contains(null)) _scheduleRetry();
         return;
       }
+      final decision = await _e2e.cipher.prepareText(local.rid, local.text);
+      final E2eSendEncrypted? encrypted;
+      switch (decision) {
+        case E2eSendBlocked(:final reason):
+          await _block(local, blockReason(reason));
+          return;
+        case E2eSendPlain()
+            when local.e2e == E2eMessageState.encrypted &&
+                !_plaintextAllowed.contains(local.rid):
+          // Napisana w pokoju szyfrowanym, a pokój (albo serwer) nie szyfruje: jawnie dopiero
+          // po zgodzie użytkownika.
+          await _block(local, E2eSendBlockReason.encryptionDisabled);
+          return;
+        case E2eSendPlain():
+          encrypted = null;
+        case final E2eSendEncrypted send:
+          encrypted = send;
+      }
       try {
-        final sent = await _rest.sendMessage(
-          id: id,
-          rid: local.rid,
-          text: local.text,
-          threadId: local.threadId,
-          showInChannel: local.showInChannel,
-        );
+        final Message sent;
+        if (encrypted == null) {
+          sent = await _rest.sendMessage(
+            id: id,
+            rid: local.rid,
+            text: local.text,
+            threadId: local.threadId,
+            showInChannel: local.showInChannel,
+          );
+        } else {
+          sent = Message.fromJson(
+            await _e2e.cipher.sendEncrypted(
+              id: id,
+              rid: local.rid,
+              content: encrypted.content,
+              mentions: encrypted.mentions,
+              threadId: local.threadId,
+              showInChannel: local.showInChannel,
+            ),
+          );
+        }
         await _store.upsertMessages([sent]);
       } on RcException catch (error) {
         // Nie wiadomo, czy serwer zapisał wiadomość (zerwane połączenie albo powtórzone id):
@@ -421,6 +472,45 @@ class SyncedMessageRepository implements MessageRepository {
         );
       } on Object catch (error, stackTrace) {
         _onError(error, stackTrace);
+      }
+    }
+  }
+
+  /// Wiadomości nie da się zaszyfrować: przejściowa blokada czeka ([DeliveryStatus.waiting]) na
+  /// klucze, pozostałe są nieudane z powodem. Serwer nic nie dostał.
+  Future<void> _block(Message local, E2eSendBlockReason reason) async {
+    await _store.changeDelivery(
+      local.id,
+      from: DeliveryStatus.pending,
+      to: reason.transient ? DeliveryStatus.waiting : DeliveryStatus.failed,
+      sendBlock: reason,
+    );
+    if (!reason.transient) return;
+    // Klucz mógł przyjść między decyzją a zapisem blokady (zmiana kluczy już minęła).
+    final again = await _e2e.cipher.prepareText(local.rid, local.text);
+    if (again is! E2eSendBlocked && _engine.isConnected) {
+      unawaited(_sendWaiting(rid: local.rid));
+    }
+  }
+
+  /// Klucze pokoju [rid] (null: wszystkich) się zmieniły: wiadomości czekające na nie idą.
+  void keysChanged(String? rid) {
+    if (_engine.isConnected) unawaited(_sendWaiting(rid: rid));
+  }
+
+  /// Zgoda użytkownika na jawne wiadomości w pokoju, który przestał być szyfrowany.
+  Future<void> allowPlaintext(String rid) async {
+    await _ready;
+    _plaintextAllowed.add(rid);
+    _e2e.cipher.allowPlaintext(rid);
+    for (final blocked in await _store.blockedMessages(rid: rid)) {
+      if (blocked.reason == E2eSendBlockReason.encryptionDisabled &&
+          await _store.changeDelivery(
+            blocked.id,
+            from: DeliveryStatus.failed,
+            to: DeliveryStatus.pending,
+          )) {
+        _enqueueSend(rid, blocked.id);
       }
     }
   }
@@ -477,16 +567,64 @@ class SyncedMessageRepository implements MessageRepository {
     return local;
   }
 
+  /// W pokoju szyfrowanym edycja idzie zaszyfrowana, razem z plikami z oryginału. Gdy się nie
+  /// da: [RcE2eBlockedException] (serwer nic nie dostaje).
   @override
   Future<void> edit(String messageId, String text) => guard(() async {
     await _ready;
     final local = await _sentMessage(messageId);
-    final updated = await _rest.updateMessage(
-      rid: local.rid,
-      id: messageId,
-      text: text,
+    if (local.isUndecryptable) {
+      // Bez treści oryginału nowa treść zgubiłaby jego pliki.
+      throw RcE2eBlockedException(
+        local.e2e == E2eMessageState.notReady
+            ? E2eSendBlockReason.notReady
+            : E2eSendBlockReason.waitingForKey,
+      );
+    }
+    final decision = await _e2e.cipher.prepareText(
+      local.rid,
+      text,
+      attachments: local.e2e == E2eMessageState.encrypted
+          ? [
+              for (final attachment in local.attachments)
+                // Cytaty dokleja czytający, nie należą do treści.
+                if (!attachment.isQuote) attachment.toJson(),
+            ]
+          : null,
     );
-    await _store.upsertMessages([updated]);
+    switch (decision) {
+      case E2eSendBlocked(:final reason):
+        throw RcE2eBlockedException(blockReason(reason));
+      case E2eSendPlain()
+          when local.e2e == E2eMessageState.encrypted &&
+              !_plaintextAllowed.contains(local.rid):
+        throw const RcE2eBlockedException(
+          E2eSendBlockReason.encryptionDisabled,
+        );
+      case E2eSendPlain():
+        final updated = await _rest.updateMessage(
+          rid: local.rid,
+          id: messageId,
+          text: text,
+        );
+        await _store.upsertMessages([updated]);
+      case E2eSendEncrypted(:final content, :final mentions):
+        await _e2e.cipher.updateEncrypted(
+          rid: local.rid,
+          id: messageId,
+          content: content,
+          mentions: mentions,
+        );
+        // Nowa wersja przyjdzie też zdarzeniem; to tylko szybsze odświeżenie.
+        try {
+          final fresh = await _rest.message(messageId);
+          if (fresh != null && fresh.rid == local.rid) {
+            await _store.upsertMessages([fresh]);
+          }
+        } on RcException {
+          // Zdarzenie albo synchronizacja.
+        }
+    }
   });
 
   @override
@@ -550,3 +688,12 @@ String normalizeEmoji(String emoji) {
   final bare = trimmed.replaceAll(RegExp(r'^:+|:+$'), '');
   return ':$bare:';
 }
+
+/// Powód blokady z `rc_e2ee` jako model `rc_core`.
+E2eSendBlockReason blockReason(E2eBlockReason reason) => switch (reason) {
+  E2eBlockReason.unknownRoom => E2eSendBlockReason.unknownRoom,
+  E2eBlockReason.notReady => E2eSendBlockReason.notReady,
+  E2eBlockReason.waitingForKey => E2eSendBlockReason.waitingForKey,
+  E2eBlockReason.filesDisabled => E2eSendBlockReason.filesDisabled,
+  E2eBlockReason.encryptionDisabled => E2eSendBlockReason.encryptionDisabled,
+};

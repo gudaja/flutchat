@@ -5,6 +5,9 @@ import 'package:rc_core/rc_core.dart';
 import 'package:rc_data/src/custom_emoji_store.dart';
 import 'package:rc_data/src/custom_emoji_sync.dart';
 import 'package:rc_data/src/db/database.dart';
+import 'package:rc_data/src/e2ee/cipher.dart';
+import 'package:rc_data/src/e2ee/e2e_messages.dart';
+import 'package:rc_data/src/e2ee/e2e_sync.dart';
 import 'package:rc_data/src/local_store.dart';
 import 'package:rc_data/src/preferences.dart';
 import 'package:rc_data/src/repositories.dart';
@@ -29,6 +32,11 @@ import 'package:rc_data/src/threads.dart';
 ///
 /// `newId` tworzy id wysyłanych wiadomości (domyślnie [newRcId]); testy podają generator
 /// deterministyczny. `onError` dostaje błędy z pracy w tle, których nie da się zwrócić wywołującemu.
+///
+/// Szyfrowanie end-to-end: `e2ee` (zwykle [E2eClientCipher]) odszyfrowuje wiadomości przed
+/// zapisem, dostaje pola E2EE pokoi i subskrypcji i szyfruje wysyłane. Bez niego wiadomości
+/// szyfrowane są nieodszyfrowane, a w pokoju szyfrowanym nic nie idzie jawnie. Aplikacja
+/// podaje [messageTransform] klientowi REST, żeby listy spoza bazy były odszyfrowane tak samo.
 class SyncedAccount
     implements AccountRepository, PermissionsCache, EmojiRepository {
   factory SyncedAccount({
@@ -40,9 +48,12 @@ class SyncedAccount
     SyncConfig config = const SyncConfig(),
     ErrorReporter? onError,
     String Function() newId = newRcId,
+    MessageCipher? e2ee,
   }) {
     final report = onError ?? (_, _) {};
     final store = LocalStore(RcDatabase(executor));
+    final cipher = e2ee ?? NoMessageCipher();
+    store.e2e = E2eMessages(cipher, onError: report);
     return SyncedAccount._(
       session: session,
       rest: rest,
@@ -52,6 +63,7 @@ class SyncedAccount
       config: config,
       onError: report,
       newId: newId,
+      cipher: cipher,
     );
   }
 
@@ -64,7 +76,9 @@ class SyncedAccount
     required SyncConfig config,
     required ErrorReporter onError,
     required String Function() newId,
-  }) : _onError = onError {
+    required this._cipher,
+  }) : _onError = onError,
+       _realtime = realtime {
     cacheRestored = _restoreCache();
     _ready = Future.wait([
       _store
@@ -74,6 +88,7 @@ class SyncedAccount
           )
           .catchError(onError),
       cacheRestored,
+      _e2eStarted.future,
     ]);
     _engine = SyncEngine(
       rest: rest,
@@ -100,7 +115,16 @@ class SyncedAccount
       onError: onError,
       newId: newId,
       config: config,
+      e2e: _store.e2e!,
     );
+    _e2e = E2eSync(
+      store: _store,
+      messages: _store.e2e!,
+      track: _engine.track,
+      onError: onError,
+      onKeysChanged: _messages.keysChanged,
+    );
+    _e2eStarted.complete(_e2e.start().catchError(onError));
     threads = SyncedThreadRepository(
       store: _store,
       engine: _engine,
@@ -133,6 +157,10 @@ class SyncedAccount
 
   final LocalStore _store;
   final ErrorReporter _onError;
+  final MessageCipher _cipher;
+  final RcRealtime _realtime;
+  late final E2eSync _e2e;
+  final _e2eStarted = Completer<void>();
   late final SyncEngine _engine;
   late final CustomEmojiSync _emoji;
   late final SubscriptionOverlay _overlay;
@@ -176,10 +204,23 @@ class SyncedAccount
   /// Baza konta, do testów i diagnostyki.
   RcDatabase get database => _store.db;
 
+  /// Odszyfrowanie E2EE dla klienta REST (`DioRestApi.messageTransform`): listy przypiętych,
+  /// gwiazdek, wzmianek, wątków i wyszukiwania oraz pojedyncze wiadomości spoza bazy.
+  MessagesTransform get messageTransform => _store.e2e!.process;
+
+  /// Użytkownik zgodził się pisać jawnie w pokoju [rid], który przestał być szyfrowany
+  /// (blokada [E2eSendBlockReason.encryptionDisabled]): wiadomości z tą blokadą idą jawnie,
+  /// a edycja wiadomości szyfrowanej w tym pokoju jest jawna do końca pracy z kontem.
+  Future<void> allowPlaintext(String rid) =>
+      guard(() => _messages.allowPlaintext(rid));
+
   ServerSettings get settings => _settings;
 
   /// Czy nic nie trwa: synchronizacja, nakładanie zdarzeń, wysyłki ani zaplanowane ponowienia.
   bool get isIdle => _engine.isIdle && !_messages.retryScheduled;
+
+  /// Czeka na zaplanowane ponowienia odszyfrowania. Do testów.
+  Future<void> whenDecrypted() => _e2e.idle();
 
   /// Czeka, aż [isIdle]. Do testów i diagnostyki.
   Future<void> whenIdle() async {
@@ -261,6 +302,7 @@ class SyncedAccount
     await _ready;
     _emoji.start();
     _preferences.start();
+    _e2e.listen(_realtime);
     _engine.start();
   });
 
@@ -269,16 +311,24 @@ class SyncedAccount
     _messages.cancelRetry();
     await _emoji.stop();
     await _preferences.stop();
+    await _e2e.unlisten();
     await _engine.stop();
   });
 
-  /// Usuwa też zapamiętane ustawienia i uprawnienia.
+  /// Usuwa też zapamiętane ustawienia i uprawnienia oraz klucze E2EE z urządzenia.
   @override
   Future<void> wipe() => guard(() async {
     _messages.cancelRetry();
     await _emoji.stop();
     await _preferences.stop();
+    await _e2e.unlisten();
     await _engine.stop();
+    try {
+      await _cipher.forgetKeys();
+    } on Object catch (error, stackTrace) {
+      _onError(error, stackTrace);
+    }
+    _store.e2e!.forget();
     _engine.forgetRooms();
     _emoji.forget();
     _preferences.forget();
@@ -318,6 +368,8 @@ class SyncedAccount
     await _emoji.close();
     await _preferences.close();
     await _engine.stop();
+    await _e2e.close();
+    await _cipher.close();
     await _overlay.close();
     await _settingsChanges.close();
     await _persistence;

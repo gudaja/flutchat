@@ -119,9 +119,21 @@ class FakeServer implements RcRestApi {
 
   void _emit(RealtimeEvent event) => realtime?.serverEvent(event);
 
-  Room addRoom(String rid, {RoomType type = RoomType.channel, String? name}) {
+  Room addRoom(
+    String rid, {
+    RoomType type = RoomType.channel,
+    String? name,
+    bool encrypted = false,
+  }) {
     final now = tick();
-    final room = Room(id: rid, type: type, name: name ?? rid, updatedAt: now);
+    final room = Room(
+      id: rid,
+      type: type,
+      name: name ?? rid,
+      updatedAt: now,
+      encrypted: encrypted,
+      e2eKeyId: encrypted ? 'k1' : null,
+    );
     roomStore[rid] = room;
     removedRooms.remove(rid);
     _emit(RoomChanged(room));
@@ -208,12 +220,68 @@ class FakeServer implements RcRestApi {
   void _touchRoom(String rid, DateTime now) {
     final room = roomStore[rid];
     if (room != null) {
+      final last = messages.values
+          .where((m) => m.rid == rid && m.ts == now)
+          .lastOrNull;
       roomStore[rid] = room.copyWith(
         lastMessageAt: now,
         updatedAt: tickAfter(room.updatedAt),
+        lastMessage: last ?? room.lastMessage,
       );
       _emit(RoomChanged(roomStore[rid]!));
     }
+  }
+
+  /// Zmienia pola pokoju (np. szyfrowanie) jak `rooms.saveRoomSettings`.
+  Room changeRoom(String rid, Room Function(Room) change) {
+    final room = roomStore[rid]!;
+    final updated = change(room).copyWith(updatedAt: tickAfter(room.updatedAt));
+    roomStore[rid] = updated;
+    _emit(RoomChanged(updated));
+    return updated;
+  }
+
+  /// Wiadomość szyfrowana E2EE: `t: e2e`, pusty `msg`, szyfrogram w `content`.
+  Message postEncrypted(
+    String rid,
+    Json content, {
+    UserRef? author,
+    String? id,
+    String? threadId,
+    bool showInChannel = false,
+  }) {
+    final now = tick();
+    final message = Message(
+      id: id ?? 'm${(++_seq).toString().padLeft(5, '0')}',
+      rid: rid,
+      ts: now,
+      updatedAt: now,
+      author: author ?? other,
+      systemType: 'e2e',
+      e2eContent: content,
+      threadId: threadId,
+      showInChannel: showInChannel,
+    );
+    messages[message.id] = message;
+    _touchRoom(rid, now);
+    if (threadId != null) {
+      _touchParent(threadId, now, message.author.id);
+    }
+    _emit(MessageChanged(message));
+    return message;
+  }
+
+  /// Edycja wiadomości szyfrowanej: nowy szyfrogram.
+  Message editEncrypted(String id, Json content) {
+    final now = tickAfter(messages[id]!.updatedAt);
+    final message = messages[id]!.copyWith(
+      e2eContent: content,
+      updatedAt: now,
+      editedAt: now,
+    );
+    messages[id] = message;
+    _emit(MessageChanged(message));
+    return message;
   }
 
   Message edit(String id, String text) {

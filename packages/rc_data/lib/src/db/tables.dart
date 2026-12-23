@@ -13,6 +13,10 @@ class Rooms extends Table {
   /// Cały `Room` jako JSON.
   TextColumn get json => text()();
 
+  /// Indeks `E2eMessageState` ostatniej wiadomości pokoju (`lastMessage`); null, gdy nie jest
+  /// szyfrowana. Stan zna tylko klient, więc nie ma go w JSON-ie.
+  IntColumn get lastMessageE2e => integer().nullable()();
+
   @override
   Set<Column<Object>> get primaryKey => {id};
 }
@@ -39,6 +43,10 @@ class Subscriptions extends Table {
 @TableIndex(name: 'messages_timeline', columns: {#rid, #ts, #id})
 @TableIndex(name: 'messages_thread', columns: {#threadId, #ts})
 @TableIndex(name: 'messages_delivery', columns: {#delivery})
+// Tylko wiadomości szyfrowane (częściowy indeks): zwykłe nie kosztują nic przy zapisie.
+@TableIndex.sql(
+  'CREATE INDEX messages_e2e ON messages (e2e, rid) WHERE e2e IS NOT NULL',
+)
 class Messages extends Table {
   TextColumn get id => text()();
   TextColumn get rid => text()();
@@ -47,11 +55,19 @@ class Messages extends Table {
   TextColumn get threadId => text().nullable()();
   BoolColumn get showInChannel => boolean()();
 
-  /// Indeks `DeliveryStatus`: 0 wysłana, 1 wysyłana, 2 nieudana.
+  /// Indeks `DeliveryStatus`: 0 wysłana, 1 wysyłana, 2 nieudana, 3 czeka na sieć.
   IntColumn get delivery => integer()();
 
-  /// Cała `Message` jako JSON (bez `delivery`, które jest kolumną).
+  /// Cała `Message` jako JSON (bez `delivery`, `e2e` i `sendBlock`, które są kolumnami). Treść
+  /// odszyfrowanej wiadomości E2EE jest tu jawna, jak każdej zwykłej wiadomości.
   TextColumn get json => text()();
+
+  /// Indeks `E2eMessageState`; null dla zwykłej wiadomości. Nieodszyfrowana zostaje tu z
+  /// szyfrogramem (`content` w JSON-ie) do ponowienia po otrzymaniu klucza.
+  IntColumn get e2e => integer().nullable()();
+
+  /// Indeks `E2eSendBlockReason` wiadomości, której nie da się wysłać zaszyfrowanej.
+  IntColumn get sendBlock => integer().nullable()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};

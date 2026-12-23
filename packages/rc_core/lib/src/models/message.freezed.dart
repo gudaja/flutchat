@@ -26,7 +26,8 @@ mixin _$Message {
 @JsonKey(name: 'drid') String? get discussionId;@JsonKey(name: 'dcount') int get discussionCount;@JsonKey(name: 'dlm') DateTime? get discussionLastMessageAt; bool get pinned; List<UserRef> get starred; DateTime? get editedAt; UserRef? get editedBy; bool get groupable; String? get alias; String? get avatar; String? get emoji;@JsonKey(includeFromJson: false, includeToJson: false) DeliveryStatus get delivery;/// Szyfrogram wiadomości E2EE (`content`: `algorithm`, `kid`, `iv`, `ciphertext`). Zostaje
 /// także po odszyfrowaniu: ta sama treść z serwera nie musi być odszyfrowywana drugi raz.
 @JsonKey(name: 'content', fromJson: jsonObjectOrNull) Json? get e2eContent;/// Stan szyfrowania na tym urządzeniu; null dla zwykłej wiadomości. Tylko od klienta.
-@JsonKey(includeFromJson: false, includeToJson: false) E2eMessageState? get e2e;/// Powód blokady przy [DeliveryStatus.blocked]. Tylko od klienta.
+@JsonKey(includeFromJson: false, includeToJson: false) E2eMessageState? get e2e;/// Powód blokady wysyłki w pokoju szyfrowanym (patrz [DeliveryStatus]); null bez blokady.
+/// Tylko od klienta.
 @JsonKey(includeFromJson: false, includeToJson: false) E2eSendBlockReason? get sendBlock;
 /// Create a copy of Message
 /// with the given fields replaced by the non-null parameter values.
@@ -407,7 +408,8 @@ class _Message extends Message {
 
 /// Stan szyfrowania na tym urządzeniu; null dla zwykłej wiadomości. Tylko od klienta.
 @override@JsonKey(includeFromJson: false, includeToJson: false) final  E2eMessageState? e2e;
-/// Powód blokady przy [DeliveryStatus.blocked]. Tylko od klienta.
+/// Powód blokady wysyłki w pokoju szyfrowanym (patrz [DeliveryStatus]); null bez blokady.
+/// Tylko od klienta.
 @override@JsonKey(includeFromJson: false, includeToJson: false) final  E2eSendBlockReason? sendBlock;
 
 /// Create a copy of Message
