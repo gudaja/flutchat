@@ -124,9 +124,14 @@ class RcContextualBar extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               header,
-              Expanded(child: child),
+              // Kolejność Tab według położenia weszłaby do stopki z pola uciętego
+              // przez dół treści; osobne grupy: najpierw cała treść, potem stopka.
+              Expanded(child: FocusTraversalGroup(child: child)),
               if (footer case final footer?)
-                Padding(padding: EdgeInsets.all(m.spacing(16)), child: footer),
+                Padding(
+                  padding: EdgeInsets.all(m.spacing(16)),
+                  child: FocusTraversalGroup(child: footer),
+                ),
             ],
           ),
         ),
