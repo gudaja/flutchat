@@ -166,6 +166,9 @@ class AppLockController extends ChangeNotifier {
   /// Użycie aplikacji (dotyk, mysz, klawiatura): odlicza czas bez użycia od nowa.
   void reportActivity() {
     if (_status != AppLockStatus.unlocked) return;
+    // Po uśpieniu komputera licznik czasu jeszcze nie zadziałał (stoi razem z zegarem
+    // monotonicznym), więc pierwszy ruch nie może liczyć od nowa.
+    if (enabled && _expired()) return _lock();
     _touch();
   }
 

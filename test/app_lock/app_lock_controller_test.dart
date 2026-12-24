@@ -237,6 +237,19 @@ void main() {
       expect(lock.status, AppLockStatus.locked);
     });
 
+    test(
+      'pierwszy ruch po uśpieniu komputera blokuje, a nie liczy od nowa',
+      () async {
+        final lock = await _controller(MemoryAppLockStore(), clock);
+        await lock.setPin('246810', timeoutSeconds: 300);
+        // Uśpienie: zegar ścienny idzie, a zegar monotoniczny i liczniki czasu stoją;
+        // na pulpicie po wybudzeniu nie musi przyjść zmiana stanu aplikacji.
+        clock.advance(const Duration(hours: 8));
+        lock.reportActivity();
+        expect(lock.status, AppLockStatus.locked);
+      },
+    );
+
     test('ręczna blokada tylko z kodem', () async {
       final lock = await _controller(MemoryAppLockStore(), clock);
       lock.lockNow();
