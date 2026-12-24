@@ -7137,4 +7137,247 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get documentImageMissing => 'The image is missing from the file';
+
+  @override
+  String get presentationPreparing => 'Preparing the presentation…';
+
+  @override
+  String get presentationLayoutNote =>
+      'The preview shows the slide content in order, without the layout, animations or transitions. For the exact look, use “Open in another app”.';
+
+  @override
+  String get presentationLayoutNoteWeb =>
+      'The preview shows the slide content in order, without the layout, animations or transitions. For the exact look, save the file and open it in another app.';
+
+  @override
+  String get presentationCorrupted =>
+      'This presentation cannot be read: the file may be damaged or in a different format. Save it or open it in another app.';
+
+  @override
+  String get presentationEncrypted =>
+      'The presentation is password protected, so the preview cannot show it. Save it or open it in another app.';
+
+  @override
+  String get presentationLegacyFormat =>
+      'This is the old PowerPoint format (ppt), which the preview does not show. Save the file or open it in another app.';
+
+  @override
+  String get presentationTooLarge =>
+      'The presentation is too large for the preview once unpacked. Save it or open it in another app.';
+
+  @override
+  String get presentationEmpty => 'The presentation has no slides.';
+
+  @override
+  String get presentationNoticeTruncated =>
+      'The presentation is too large: only its beginning is shown.';
+
+  @override
+  String get presentationNoticeMacros =>
+      'The presentation contains macros. The preview does not run them.';
+
+  @override
+  String get presentationContent => 'Presentation content';
+
+  @override
+  String get presentationOutline => 'Slides';
+
+  @override
+  String presentationOutlineEntry(int number, String title) {
+    return '$number. $title';
+  }
+
+  @override
+  String presentationOutlineUntitled(int number) {
+    return 'Slide $number';
+  }
+
+  @override
+  String get presentationPreviousSlide => 'Previous slide';
+
+  @override
+  String get presentationNextSlide => 'Next slide';
+
+  @override
+  String presentationPosition(int number, int total) {
+    return '$number / $total';
+  }
+
+  @override
+  String presentationSlideOf(int number, int total) {
+    return 'Slide $number of $total';
+  }
+
+  @override
+  String get presentationSlideHidden => 'Hidden';
+
+  @override
+  String presentationSlideHiddenLabel(String label) {
+    return '$label, hidden slide';
+  }
+
+  @override
+  String get presentationSpeakerNotes => 'Speaker notes';
+
+  @override
+  String get presentationChart => 'Chart';
+
+  @override
+  String presentationChartTitled(String title) {
+    return 'Chart: $title';
+  }
+
+  @override
+  String presentationChartNoData(String title) {
+    return 'Chart “$title”: the chart data is not in the file, so the preview cannot show it.';
+  }
+
+  @override
+  String get presentationChartNoDataUntitled =>
+      'Chart: the chart data is not in the file, so the preview cannot show it.';
+
+  @override
+  String presentationEmbedded(String title) {
+    return 'Embedded object “$title”, which the preview does not show.';
+  }
+
+  @override
+  String get presentationEmbeddedUntitled =>
+      'Embedded object, which the preview does not show.';
+
+  @override
+  String presentationMedia(String title) {
+    return 'Video or audio “$title”: the preview does not play it.';
+  }
+
+  @override
+  String get presentationMediaUntitled =>
+      'Video or audio: the preview does not play it.';
+
+  @override
+  String get archivePreparing => 'Reading the archive contents…';
+
+  @override
+  String get archiveListOnly =>
+      'The preview only lists the contents and extracts nothing. To open a file from inside, use “Open in another app”.';
+
+  @override
+  String get archiveListOnlyWeb =>
+      'The preview only lists the contents and extracts nothing. To open a file from inside, save the archive and open it in another app.';
+
+  @override
+  String get archiveCorrupted =>
+      'This archive cannot be read: the file may be damaged or in a different format. Save it or open it in another app.';
+
+  @override
+  String get archiveMultipart =>
+      'This is one part of an archive split into several files. Its contents can only be listed by opening the whole archive in another app.';
+
+  @override
+  String get archiveEmpty => 'The archive is empty.';
+
+  @override
+  String get archiveContent => 'Archive contents';
+
+  @override
+  String get archiveExpandAll => 'Expand all folders';
+
+  @override
+  String get archiveCollapseAll => 'Collapse all folders';
+
+  @override
+  String archiveFiles(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString files',
+      one: '1 file',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String archiveFolders(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString folders',
+      one: '1 folder',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String archiveSummary(String files, String folders, String size) {
+    return '$files, $folders, $size in total';
+  }
+
+  @override
+  String archiveNoticeTooMany(int limit) {
+    final intl.NumberFormat limitNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String limitString = limitNumberFormat.format(limit);
+
+    return 'The archive has more entries than the preview shows: only the first $limitString are listed.';
+  }
+
+  @override
+  String archiveNoticeTooManyOf(int total, int limit) {
+    final intl.NumberFormat totalNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String totalString = totalNumberFormat.format(total);
+    final intl.NumberFormat limitNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String limitString = limitNumberFormat.format(limit);
+
+    return 'The archive has $totalString entries: only the first $limitString are listed.';
+  }
+
+  @override
+  String get archiveNoticeTruncated =>
+      'The archive is cut short or damaged: the list ends where the damage begins.';
+
+  @override
+  String get archiveNoticeUnpackLimit =>
+      'The archive is too large for the preview once unpacked: only the beginning is listed.';
+
+  @override
+  String get archiveNoticeEncrypted =>
+      'Some files are password protected (marked with a lock).';
+
+  @override
+  String get archiveNoticeUnsafe =>
+      'Some names are suspicious (such as “..”, a path from the drive root, or control or text direction characters). They are shown literally and marked.';
+
+  @override
+  String get archiveNoticeGzSize =>
+      'The size stored in the gz file may be too small: unpacked, the file is probably over 4 GB.';
+
+  @override
+  String get archiveFolderLabel => 'folder';
+
+  @override
+  String get archiveEncrypted => 'encrypted';
+
+  @override
+  String get archiveUnsafeName => 'suspicious name';
+
+  @override
+  String get archiveLink => 'link';
+
+  @override
+  String get archiveSpecial => 'special file';
+
+  @override
+  String archiveLevel(int level) {
+    return 'level $level';
+  }
 }

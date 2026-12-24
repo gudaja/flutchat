@@ -7243,4 +7243,251 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get documentImageMissing => 'Brak obrazu w pliku';
+
+  @override
+  String get presentationPreparing => 'Przygotowywanie prezentacji…';
+
+  @override
+  String get presentationLayoutNote =>
+      'Podgląd pokazuje treść slajdów po kolei, bez układu, animacji i przejść. Wierny wygląd zobaczysz po „Otwórz w innej aplikacji”.';
+
+  @override
+  String get presentationLayoutNoteWeb =>
+      'Podgląd pokazuje treść slajdów po kolei, bez układu, animacji i przejść. Wierny wygląd zobaczysz po zapisaniu pliku i otwarciu go w innej aplikacji.';
+
+  @override
+  String get presentationCorrupted =>
+      'Tej prezentacji nie da się odczytać: plik może być uszkodzony albo mieć inny format. Zapisz go albo otwórz w innej aplikacji.';
+
+  @override
+  String get presentationEncrypted =>
+      'Prezentacja jest zabezpieczona hasłem, więc podgląd jej nie pokaże. Zapisz ją albo otwórz w innej aplikacji.';
+
+  @override
+  String get presentationLegacyFormat =>
+      'To stary format PowerPointa (ppt), którego podgląd nie pokazuje. Zapisz plik albo otwórz go w innej aplikacji.';
+
+  @override
+  String get presentationTooLarge =>
+      'Prezentacja po rozpakowaniu jest za duża na podgląd. Zapisz ją albo otwórz w innej aplikacji.';
+
+  @override
+  String get presentationEmpty => 'Prezentacja nie ma slajdów.';
+
+  @override
+  String get presentationNoticeTruncated =>
+      'Prezentacja jest za duża: widać tylko jej początek.';
+
+  @override
+  String get presentationNoticeMacros =>
+      'Prezentacja zawiera makra. Podgląd ich nie uruchamia.';
+
+  @override
+  String get presentationContent => 'Treść prezentacji';
+
+  @override
+  String get presentationOutline => 'Spis slajdów';
+
+  @override
+  String presentationOutlineEntry(int number, String title) {
+    return '$number. $title';
+  }
+
+  @override
+  String presentationOutlineUntitled(int number) {
+    return 'Slajd $number';
+  }
+
+  @override
+  String get presentationPreviousSlide => 'Poprzedni slajd';
+
+  @override
+  String get presentationNextSlide => 'Następny slajd';
+
+  @override
+  String presentationPosition(int number, int total) {
+    return '$number / $total';
+  }
+
+  @override
+  String presentationSlideOf(int number, int total) {
+    return 'Slajd $number z $total';
+  }
+
+  @override
+  String get presentationSlideHidden => 'Ukryty';
+
+  @override
+  String presentationSlideHiddenLabel(String label) {
+    return '$label, slajd ukryty';
+  }
+
+  @override
+  String get presentationSpeakerNotes => 'Notatki prelegenta';
+
+  @override
+  String get presentationChart => 'Wykres';
+
+  @override
+  String presentationChartTitled(String title) {
+    return 'Wykres: $title';
+  }
+
+  @override
+  String presentationChartNoData(String title) {
+    return 'Wykres „$title”: danych wykresu nie ma w pliku, więc podgląd go nie pokazuje.';
+  }
+
+  @override
+  String get presentationChartNoDataUntitled =>
+      'Wykres: danych wykresu nie ma w pliku, więc podgląd go nie pokazuje.';
+
+  @override
+  String presentationEmbedded(String title) {
+    return 'Obiekt osadzony „$title”, którego podgląd nie pokazuje.';
+  }
+
+  @override
+  String get presentationEmbeddedUntitled =>
+      'Obiekt osadzony, którego podgląd nie pokazuje.';
+
+  @override
+  String presentationMedia(String title) {
+    return 'Film albo dźwięk „$title”: podgląd go nie odtwarza.';
+  }
+
+  @override
+  String get presentationMediaUntitled =>
+      'Film albo dźwięk: podgląd go nie odtwarza.';
+
+  @override
+  String get archivePreparing => 'Czytanie spisu archiwum…';
+
+  @override
+  String get archiveListOnly =>
+      'Podgląd pokazuje tylko spis zawartości i niczego nie wypakowuje. Plik ze środka otworzysz po „Otwórz w innej aplikacji”.';
+
+  @override
+  String get archiveListOnlyWeb =>
+      'Podgląd pokazuje tylko spis zawartości i niczego nie wypakowuje. Plik ze środka otworzysz po zapisaniu archiwum i otwarciu go w innej aplikacji.';
+
+  @override
+  String get archiveCorrupted =>
+      'Tego archiwum nie da się odczytać: plik może być uszkodzony albo mieć inny format. Zapisz go albo otwórz w innej aplikacji.';
+
+  @override
+  String get archiveMultipart =>
+      'To część archiwum podzielonego na kilka plików. Spis pokaże dopiero całe archiwum otwarte w innej aplikacji.';
+
+  @override
+  String get archiveEmpty => 'Archiwum jest puste.';
+
+  @override
+  String get archiveContent => 'Spis zawartości archiwum';
+
+  @override
+  String get archiveExpandAll => 'Rozwiń wszystkie foldery';
+
+  @override
+  String get archiveCollapseAll => 'Zwiń wszystkie foldery';
+
+  @override
+  String archiveFiles(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString pliku',
+      many: '$countString plików',
+      few: '$countString pliki',
+      one: '1 plik',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String archiveFolders(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString folderu',
+      many: '$countString folderów',
+      few: '$countString foldery',
+      one: '1 folder',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String archiveSummary(String files, String folders, String size) {
+    return '$files, $folders, razem $size';
+  }
+
+  @override
+  String archiveNoticeTooMany(int limit) {
+    final intl.NumberFormat limitNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String limitString = limitNumberFormat.format(limit);
+
+    return 'Archiwum ma więcej wpisów, niż podgląd pokazuje: widać pierwsze $limitString.';
+  }
+
+  @override
+  String archiveNoticeTooManyOf(int total, int limit) {
+    final intl.NumberFormat totalNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String totalString = totalNumberFormat.format(total);
+    final intl.NumberFormat limitNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String limitString = limitNumberFormat.format(limit);
+
+    return 'Archiwum ma $totalString wpisów: widać pierwsze $limitString.';
+  }
+
+  @override
+  String get archiveNoticeTruncated =>
+      'Archiwum jest ucięte albo uszkodzone: spis kończy się w miejscu uszkodzenia.';
+
+  @override
+  String get archiveNoticeUnpackLimit =>
+      'Archiwum po rozpakowaniu jest za duże na podgląd: spis pokazuje tylko jego początek.';
+
+  @override
+  String get archiveNoticeEncrypted =>
+      'Niektóre pliki są zaszyfrowane hasłem (oznaczone kłódką).';
+
+  @override
+  String get archiveNoticeUnsafe =>
+      'Niektóre nazwy są podejrzane (np. „..”, ścieżka od korzenia dysku, znaki sterujące albo zmieniające kierunek tekstu). Są pokazane dosłownie i oznaczone.';
+
+  @override
+  String get archiveNoticeGzSize =>
+      'Rozmiar zapisany w pliku gz może być za mały: po rozpakowaniu plik ma pewnie ponad 4 GB.';
+
+  @override
+  String get archiveFolderLabel => 'folder';
+
+  @override
+  String get archiveEncrypted => 'zaszyfrowany';
+
+  @override
+  String get archiveUnsafeName => 'podejrzana nazwa';
+
+  @override
+  String get archiveLink => 'dowiązanie';
+
+  @override
+  String get archiveSpecial => 'plik specjalny';
+
+  @override
+  String archiveLevel(int level) {
+    return 'poziom $level';
+  }
 }

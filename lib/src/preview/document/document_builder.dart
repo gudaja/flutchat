@@ -330,6 +330,18 @@ final class DocBuilder {
     if (para != null) _para = para.continuation();
   }
 
+  /// Blok na najwyższym poziomie treści (początek slajdu, ramka wykresu): zamyka to, co
+  /// otwarte w akapicie i tabeli.
+  void topBlock(DocBlock block) {
+    if (_note != null) endNote();
+    endParagraph();
+    _flattenedTables = 0;
+    while (_tables.isNotEmpty) {
+      endTable();
+    }
+    _addTop(block);
+  }
+
   // Tabele.
 
   void startTable({bool rtl = false}) {
@@ -472,9 +484,22 @@ final class DocBuilder {
     _note = _Note(label, anchor);
   }
 
+  /// Początek notatek prelegenta: akapity do [endNote] trafiają do jednego bloku
+  /// [DocSpeakerNotes] w bieżącym miejscu treści (nie na końcu, jak przypisy).
+  void startSpeakerNotes() {
+    if (_note != null) endNote();
+    endParagraph();
+    _note = _Note('', '', speaker: true);
+  }
+
   void endNote() {
     endParagraph();
     final note = _note;
+    if (note != null && note.speaker) {
+      _note = null;
+      if (note.blocks.isNotEmpty) _addTop(DocSpeakerNotes(note.blocks));
+      return;
+    }
     _note = null;
     _para = _savedPara;
     _runs
@@ -572,10 +597,13 @@ final class _Para {
 }
 
 final class _Note {
-  _Note(this.label, this.anchor);
+  _Note(this.label, this.anchor, {this.speaker = false});
 
   final String label;
   final String anchor;
+
+  /// Notatki prelegenta: blok w treści, a nie przypis na końcu.
+  final bool speaker;
   final List<DocParagraph> blocks = [];
 }
 

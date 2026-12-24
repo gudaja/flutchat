@@ -6,6 +6,7 @@ import 'package:flutchat/src/preview/document/document_blocks.dart';
 import 'package:flutchat/src/preview/document/document_model.dart';
 import 'package:flutchat/src/preview/document/document_search.dart';
 import 'package:flutchat/src/preview/document/document_work.dart';
+import 'package:flutchat/src/preview/presentation/slide_blocks.dart';
 import 'package:flutchat/src/preview/preview_formats.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
@@ -24,6 +25,8 @@ abstract final class _Icons {
   static const next = RcIcons.chevronDown;
   static const close = RcIcons.cross;
   static const info = RcIcons.info;
+  static const previousSlide = RcDirectionalIcons.chevronLeft;
+  static const nextSlide = RcDirectionalIcons.chevronRight;
 }
 
 /// Największy plik dokumentu (spakowany; po rozpakowaniu limit ma `maxDocUnzippedBytes`).
@@ -81,7 +84,24 @@ class _DocumentPreviewState extends State<DocumentPreview> {
         fileExtension(widget.content.fileName),
         widget.content.mimeType,
       ) ??
+      presentationFileKind(
+        fileExtension(widget.content.fileName),
+        widget.content.mimeType,
+      ) ??
       DocFileKind.docx;
+
+  /// Prezentacja (MED-18): slajdy po kolei, pasek z przejściem między nimi.
+  bool get _presentation => _kind.isPresentation;
+
+  /// Numery bloków początków slajdów i bieżący slajd (ten u góry widoku).
+  List<int> _slides = const [];
+  int _slide = 0;
+  final Map<int, BuildContext> _probes = {};
+  bool _slideCheckPending = false;
+
+  /// Slajd wybrany przyciskiem albo spisem: zostaje bieżący, dopóki jego początek
+  /// jest na ekranie (krótki ostatni slajd nie trafia na górę widoku).
+  int? _pinnedSlide;
 
   DocDocument? _document;
   final _images = DocImageCache();
@@ -119,6 +139,7 @@ class _DocumentPreviewState extends State<DocumentPreview> {
   @override
   void initState() {
     super.initState();
+    _scroll.addListener(_scheduleSlideCheck);
     unawaited(_open());
   }
 
@@ -127,7 +148,9 @@ class _DocumentPreviewState extends State<DocumentPreview> {
     _searchDelay?.cancel();
     _searchGeneration++;
     _images.dispose();
-    _scroll.dispose();
+    _scroll
+      ..removeListener(_scheduleSlideCheck)
+      ..dispose();
     _bodyFocus.dispose();
     _outlineFocus.dispose();
     _query.dispose();
@@ -138,7 +161,13 @@ class _DocumentPreviewState extends State<DocumentPreview> {
   Future<void> _open() async {
     final document = await DocumentWork.open(widget.content.bytes, _kind);
     if (!mounted) return;
-    setState(() => _document = document);
+    setState(() {
+      _document = document;
+      _slides = [
+        for (var i = 0; i < document.blocks.length; i++)
+          if (document.blocks[i] is DocSlide) i,
+      ];
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final current = FocusManager.instance.primaryFocus;
       if (mounted &&
@@ -155,22 +184,104 @@ class _DocumentPreviewState extends State<DocumentPreview> {
     final document = _document;
     if (document == null) return;
     final item = (block + 1).clamp(0, document.blocks.length);
-    setState(() => _anchor = item);
+    setState(() {
+      _anchor = item;
+      if (_slides.isNotEmpty) _slide = _pinnedSlide = _slideOf(block);
+    });
     if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 
+  // Slajdy.
+
+  /// Numer slajdu (od 0), do którego należy blok [block].
+  int _slideOf(int block) {
+    var lo = 0;
+    var hi = _slides.length;
+    while (lo < hi) {
+      final mid = (lo + hi) >> 1;
+      if (_slides[mid] <= block) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
+    }
+    return math.max(0, lo - 1);
+  }
+
+  void _goSlide(int delta) {
+    if (_slides.isEmpty) return;
+    final target = (_slide + delta).clamp(0, _slides.length - 1);
+    _jumpToBlock(_slides[target]);
+  }
+
+  void _scheduleSlideCheck() {
+    if (_slides.isEmpty || _slideCheckPending) return;
+    _slideCheckPending = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _slideCheckPending = false;
+      _checkSlide();
+    });
+  }
+
+  /// Bieżący slajd z bloku na górze widoku (po przewinięciu).
+  void _checkSlide() {
+    if (!mounted || !_scroll.hasClients || _slides.isEmpty) return;
+    final position = _scroll.position;
+    final pixels = position.pixels;
+    final pinned = _pinnedSlide;
+    if (pinned != null) {
+      final start = _probeStart(_slides[pinned] + 1);
+      if (start != null &&
+          start >= pixels - 1 &&
+          start < pixels + position.viewportDimension) {
+        if (pinned != _slide) setState(() => _slide = pinned);
+        return;
+      }
+      _pinnedSlide = null;
+    }
+    int? top;
+    var best = double.negativeInfinity;
+    for (final index in _probes.keys) {
+      final start = _probeStart(index);
+      if (start != null && start <= pixels + 1 && start > best) {
+        best = start;
+        top = index;
+      }
+    }
+    if (top == null) return;
+    final slide = _slideOf(math.max(0, top - 1));
+    if (slide != _slide) setState(() => _slide = slide);
+  }
+
+  /// Przesunięcie przewijania, przy którym element [index] listy jest na górze
+  /// widoku (null: element nie jest zbudowany).
+  double? _probeStart(int index) {
+    final box = _probes[index]?.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+    final viewport = RenderAbstractViewport.maybeOf(box);
+    if (viewport == null) return null;
+    return viewport.getOffsetToReveal(box, 0).offset;
+  }
+
   void _toStart() {
-    setState(() => _anchor = 0);
+    _pinnedSlide = null;
+    setState(() {
+      _anchor = 0;
+      _slide = 0;
+    });
     if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 
   void _toEnd() {
     final document = _document;
     if (document == null) return;
+    _pinnedSlide = null;
     setState(() => _anchor = document.blocks.length);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_scroll.hasClients) return;
       final position = _scroll.position;
+      // Przesunięcie bywa to samo co przed zmianą kotwicy: licznik slajdów od nowa.
+      _scheduleSlideCheck();
       if (position.maxScrollExtent > 0) {
         _scroll.jumpTo(position.maxScrollExtent);
         return;
@@ -190,6 +301,7 @@ class _DocumentPreviewState extends State<DocumentPreview> {
 
   void _scrollBy(double fraction) {
     if (!_scroll.hasClients) return;
+    _pinnedSlide = null;
     final position = _scroll.position;
     final target = (position.pixels + position.viewportDimension * fraction)
         .clamp(position.minScrollExtent, position.maxScrollExtent);
@@ -390,19 +502,32 @@ class _DocumentPreviewState extends State<DocumentPreview> {
     final document = _document;
     final Widget body;
     if (document == null) {
-      body = Center(child: RcLoadingIndicator(label: l10n.documentPreparing));
+      body = Center(
+        child: RcLoadingIndicator(
+          label: _presentation
+              ? l10n.presentationPreparing
+              : l10n.documentPreparing,
+        ),
+      );
     } else if (document.problem != null) {
+      final p = _presentation;
       body = _Notice(
         text: switch (document.problem!) {
-          DocProblem.encrypted => l10n.documentEncrypted,
-          DocProblem.legacyFormat => l10n.documentLegacyFormat,
+          DocProblem.encrypted =>
+            p ? l10n.presentationEncrypted : l10n.documentEncrypted,
+          DocProblem.legacyFormat =>
+            p ? l10n.presentationLegacyFormat : l10n.documentLegacyFormat,
           DocProblem.drm => l10n.documentDrm,
-          DocProblem.tooLarge => l10n.documentTooLarge,
-          DocProblem.corrupted => l10n.documentCorrupted,
+          DocProblem.tooLarge =>
+            p ? l10n.presentationTooLarge : l10n.documentTooLarge,
+          DocProblem.corrupted =>
+            p ? l10n.presentationCorrupted : l10n.documentCorrupted,
         },
       );
     } else if (document.blocks.isEmpty) {
-      body = _Notice(text: l10n.documentEmpty);
+      body = _Notice(
+        text: _presentation ? l10n.presentationEmpty : l10n.documentEmpty,
+      );
     } else {
       body = _content(context, document);
     }
@@ -469,10 +594,13 @@ class _DocumentPreviewState extends State<DocumentPreview> {
           if (ready && document.outline.isNotEmpty)
             RcIconButton(
               icon: _Icons.outline,
-              semanticLabel: l10n.documentOutline,
+              semanticLabel: _presentation
+                  ? l10n.presentationOutline
+                  : l10n.documentOutline,
               active: _outlineOpen,
               onPressed: _toggleOutline,
             ),
+          if (ready && _slides.isNotEmpty) ..._slideButtons(context),
           RcIconButton(
             icon: _Icons.zoomOut,
             semanticLabel: l10n.documentZoomOut,
@@ -514,6 +642,59 @@ class _DocumentPreviewState extends State<DocumentPreview> {
         ],
       ),
     );
+  }
+
+  /// Poprzedni i następny slajd oraz numer bieżącego z liczbą wszystkich.
+  List<Widget> _slideButtons(BuildContext context) {
+    final l10n = context.l10n;
+    final c = RcColors.of(context);
+    final m = RcMetrics.of(context);
+    final t = RcTypography.of(context);
+    final total = _slides.length;
+    final number = _slide + 1;
+    final counter = t.c1.copyWith(
+      color: c.fontDefault,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    return [
+      RcIconButton(
+        icon: _Icons.previousSlide,
+        semanticLabel: l10n.presentationPreviousSlide,
+        onPressed: _slide > 0 ? () => _goSlide(-1) : null,
+      ),
+      Semantics(
+        container: true,
+        label: l10n.presentationSlideOf(number, total),
+        excludeSemantics: true,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minWidth: m.spacing(56)),
+          // Miejsce na najdłuższy licznik i cyfry równej szerokości: przyciski za
+          // licznikiem nie przesuwają się przy przewijaniu.
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Visibility.maintain(
+                visible: false,
+                child: Text(
+                  l10n.presentationPosition(total, total),
+                  style: counter,
+                ),
+              ),
+              Text(
+                l10n.presentationPosition(number, total),
+                textAlign: TextAlign.center,
+                style: counter,
+              ),
+            ],
+          ),
+        ),
+      ),
+      RcIconButton(
+        icon: _Icons.nextSlide,
+        semanticLabel: l10n.presentationNextSlide,
+        onPressed: _slide < total - 1 ? () => _goSlide(1) : null,
+      ),
+    ];
   }
 
   Widget _searchBar(BuildContext context) {
@@ -616,7 +797,12 @@ class _DocumentPreviewState extends State<DocumentPreview> {
         final reader = _reader(context, document);
         if (!_outlineOpen || document.outline.isEmpty) return reader;
         final panel = _OutlinePanel(
-          entries: document.outline,
+          title: _presentation
+              ? context.l10n.presentationOutline
+              : context.l10n.documentOutline,
+          entries: _presentation
+              ? _slideOutline(context, document)
+              : document.outline,
           focusNode: _outlineFocus,
           onOpen: (entry) => _openOutline(entry, closePanel: !side),
           onClose: _toggleOutline,
@@ -644,6 +830,27 @@ class _DocumentPreviewState extends State<DocumentPreview> {
         );
       },
     );
+  }
+
+  /// Spis slajdów: „3. Tytuł” albo „Slajd 3”, gdy slajd nie ma tytułu.
+  List<DocOutlineEntry> _slideOutline(
+    BuildContext context,
+    DocDocument document,
+  ) {
+    final l10n = context.l10n;
+    return [
+      for (final entry in document.outline)
+        if (document.blocks.elementAtOrNull(entry.block) case final DocSlide s)
+          DocOutlineEntry(
+            entry.title.isEmpty
+                ? l10n.presentationOutlineUntitled(s.number)
+                : l10n.presentationOutlineEntry(s.number, entry.title),
+            entry.level,
+            entry.block,
+          )
+        else
+          entry,
+    ];
   }
 
   Widget _reader(BuildContext context, DocDocument document) {
@@ -703,7 +910,9 @@ class _DocumentPreviewState extends State<DocumentPreview> {
           focusNode: _bodyFocus,
           child: Semantics(
             container: true,
-            label: l10n.documentContent,
+            label: _presentation
+                ? l10n.presentationContent
+                : l10n.documentContent,
             child: SelectionArea(
               child: Scrollbar(controller: _scroll, child: list),
             ),
@@ -731,6 +940,9 @@ class _DocumentPreviewState extends State<DocumentPreview> {
                 index: index,
                 child: _block(context, document, index - 1, inner),
               );
+        final probed = _presentation
+            ? _ItemProbe(index: index, probes: _probes, child: child)
+            : child;
         return Center(
           child: SizedBox(
             width: width,
@@ -741,7 +953,7 @@ class _DocumentPreviewState extends State<DocumentPreview> {
                 m.spacing(16),
                 index == document.blocks.length ? m.spacing(48) : m.spacing(4),
               ),
-              child: child,
+              child: probed,
             ),
           ),
         );
@@ -755,17 +967,29 @@ class _DocumentPreviewState extends State<DocumentPreview> {
     final c = RcColors.of(context);
     final m = RcMetrics.of(context);
     final t = RcTypography.of(context);
+    final p = _presentation;
     final notes = [
-      if (kIsWeb) l10n.documentLayoutNoteWeb else l10n.documentLayoutNote,
+      if (p && kIsWeb)
+        l10n.presentationLayoutNoteWeb
+      else if (p)
+        l10n.presentationLayoutNote
+      else if (kIsWeb)
+        l10n.documentLayoutNoteWeb
+      else
+        l10n.documentLayoutNote,
       for (final notice in DocNotice.values)
         if (document.notices.contains(notice))
           switch (notice) {
             DocNotice.trackedDeletions => l10n.documentNoticeTrackedDeletions,
             DocNotice.unsupportedImages => l10n.documentNoticeUnsupportedImages,
             DocNotice.externalImages => l10n.documentNoticeExternalImages,
-            DocNotice.truncated => l10n.documentNoticeTruncated,
+            DocNotice.truncated =>
+              p
+                  ? l10n.presentationNoticeTruncated
+                  : l10n.documentNoticeTruncated,
             DocNotice.equations => l10n.documentNoticeEquations,
-            DocNotice.macros => l10n.documentNoticeMacros,
+            DocNotice.macros =>
+              p ? l10n.presentationNoticeMacros : l10n.documentNoticeMacros,
             DocNotice.imagesOmitted => l10n.documentNoticeImagesOmitted,
           },
     ];
@@ -869,6 +1093,16 @@ class _DocumentPreviewState extends State<DocumentPreview> {
           padding: EdgeInsets.symmetric(vertical: m.spacing(16)),
           child: const ExcludeSemantics(child: RcDivider()),
         );
+      case DocSlide():
+        return SlideHeaderView(slide: block, total: _slides.length);
+      case DocSpeakerNotes():
+        return SpeakerNotesView(
+          notes: block,
+          context: _blockContext,
+          marks: marks,
+        );
+      case DocFrame():
+        return DocFrameView(frame: block);
       case DocNote():
         final first = index == 0 || document.blocks[index - 1] is! DocNote;
         final small = t.p2.copyWith(color: c.fontDefault);
@@ -949,12 +1183,14 @@ final class _ZoomScaler extends TextScaler {
 /// dotknięcie przewija do miejsca, Esc zamyka panel.
 class _OutlinePanel extends StatelessWidget {
   const _OutlinePanel({
+    required this.title,
     required this.entries,
     required this.focusNode,
     required this.onOpen,
     required this.onClose,
   });
 
+  final String title;
   final List<DocOutlineEntry> entries;
   final FocusNode focusNode;
   final void Function(DocOutlineEntry entry) onOpen;
@@ -987,7 +1223,7 @@ class _OutlinePanel extends StatelessWidget {
                     child: Semantics(
                       header: true,
                       child: Text(
-                        l10n.documentOutline,
+                        title,
                         style: t.p2b.copyWith(color: c.fontTitlesLabels),
                       ),
                     ),
@@ -1045,6 +1281,53 @@ class _OutlinePanel extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Zapisuje element bloku listy, żeby po przewinięciu znaleźć blok u góry widoku
+/// (bieżący slajd).
+class _ItemProbe extends StatefulWidget {
+  const _ItemProbe({
+    required this.index,
+    required this.probes,
+    required this.child,
+  });
+
+  final int index;
+  final Map<int, BuildContext> probes;
+  final Widget child;
+
+  @override
+  State<_ItemProbe> createState() => _ItemProbeState();
+}
+
+class _ItemProbeState extends State<_ItemProbe> {
+  @override
+  void initState() {
+    super.initState();
+    widget.probes[widget.index] = context;
+  }
+
+  @override
+  void didUpdateWidget(_ItemProbe old) {
+    super.didUpdateWidget(old);
+    if (old.index != widget.index) {
+      if (identical(old.probes[old.index], context)) {
+        old.probes.remove(old.index);
+      }
+      widget.probes[widget.index] = context;
+    }
+  }
+
+  @override
+  void dispose() {
+    if (identical(widget.probes[widget.index], context)) {
+      widget.probes.remove(widget.index);
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }
 
 /// Informacja pod treścią (region na żywo).

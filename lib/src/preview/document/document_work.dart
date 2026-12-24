@@ -5,10 +5,21 @@ import 'package:flutchat/src/preview/document/docx_reader.dart';
 import 'package:flutchat/src/preview/document/epub_reader.dart';
 import 'package:flutchat/src/preview/document/odt_reader.dart';
 import 'package:flutchat/src/preview/document/rtf_reader.dart';
+import 'package:flutchat/src/preview/presentation/odp_reader.dart';
+import 'package:flutchat/src/preview/presentation/pptx_reader.dart';
 import 'package:flutter/foundation.dart';
 
-/// Rodzaj dokumentu.
-enum DocFileKind { docx, odt, rtf, epub }
+/// Rodzaj dokumentu (pptx i odp to prezentacje, MED-18).
+enum DocFileKind {
+  docx,
+  odt,
+  rtf,
+  epub,
+  pptx,
+  odp;
+
+  bool get isPresentation => this == pptx || this == odp;
+}
 
 /// Rodzaj dokumentu po rozszerzeniu albo (bez rozszerzenia) typie z serwera.
 DocFileKind? docFileKind(String extension, String? mimeType) {
@@ -33,6 +44,25 @@ DocFileKind? docFileKind(String extension, String? mimeType) {
   };
 }
 
+/// Rodzaj prezentacji po rozszerzeniu albo (bez rozszerzenia) typie z serwera.
+DocFileKind? presentationFileKind(String extension, String? mimeType) {
+  switch (extension) {
+    case 'pptx' || 'ppsx' || 'pptm' || 'ppsm' || 'potx' || 'potm':
+      return DocFileKind.pptx;
+    case 'odp' || 'otp':
+      return DocFileKind.odp;
+  }
+  if (extension.isNotEmpty) return null;
+  return switch (mimeType) {
+    'application/vnd.openxmlformats-officedocument.presentationml.presentation' ||
+    'application/vnd.openxmlformats-officedocument.presentationml.slideshow' ||
+    'application/vnd.ms-powerpoint.presentation.macroenabled.12' =>
+      DocFileKind.pptx,
+    'application/vnd.oasis.opendocument.presentation' => DocFileKind.odp,
+    _ => null,
+  };
+}
+
 /// Kroki odczytu: czytnik zwraca null, gdy chce oddać wątek, a na końcu dokument.
 typedef DocSteps = Iterable<DocDocument?>;
 
@@ -42,6 +72,8 @@ DocSteps documentSteps(Uint8List bytes, DocFileKind kind) => switch (kind) {
   DocFileKind.odt => odtSteps(bytes),
   DocFileKind.rtf => rtfSteps(bytes),
   DocFileKind.epub => epubSteps(bytes),
+  DocFileKind.pptx => pptxSteps(bytes),
+  DocFileKind.odp => odpSteps(bytes),
 };
 
 /// Odczyt od początku do końca w bieżącym wątku; błąd czytnika to uszkodzony plik.

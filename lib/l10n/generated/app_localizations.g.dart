@@ -11620,6 +11620,330 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'Brak obrazu w pliku'**
   String get documentImageMissing;
+
+  /// No description provided for @presentationPreparing.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przygotowywanie prezentacji…'**
+  String get presentationPreparing;
+
+  /// No description provided for @presentationLayoutNote.
+  ///
+  /// In pl, this message translates to:
+  /// **'Podgląd pokazuje treść slajdów po kolei, bez układu, animacji i przejść. Wierny wygląd zobaczysz po „Otwórz w innej aplikacji”.'**
+  String get presentationLayoutNote;
+
+  /// No description provided for @presentationLayoutNoteWeb.
+  ///
+  /// In pl, this message translates to:
+  /// **'Podgląd pokazuje treść slajdów po kolei, bez układu, animacji i przejść. Wierny wygląd zobaczysz po zapisaniu pliku i otwarciu go w innej aplikacji.'**
+  String get presentationLayoutNoteWeb;
+
+  /// No description provided for @presentationCorrupted.
+  ///
+  /// In pl, this message translates to:
+  /// **'Tej prezentacji nie da się odczytać: plik może być uszkodzony albo mieć inny format. Zapisz go albo otwórz w innej aplikacji.'**
+  String get presentationCorrupted;
+
+  /// No description provided for @presentationEncrypted.
+  ///
+  /// In pl, this message translates to:
+  /// **'Prezentacja jest zabezpieczona hasłem, więc podgląd jej nie pokaże. Zapisz ją albo otwórz w innej aplikacji.'**
+  String get presentationEncrypted;
+
+  /// No description provided for @presentationLegacyFormat.
+  ///
+  /// In pl, this message translates to:
+  /// **'To stary format PowerPointa (ppt), którego podgląd nie pokazuje. Zapisz plik albo otwórz go w innej aplikacji.'**
+  String get presentationLegacyFormat;
+
+  /// No description provided for @presentationTooLarge.
+  ///
+  /// In pl, this message translates to:
+  /// **'Prezentacja po rozpakowaniu jest za duża na podgląd. Zapisz ją albo otwórz w innej aplikacji.'**
+  String get presentationTooLarge;
+
+  /// No description provided for @presentationEmpty.
+  ///
+  /// In pl, this message translates to:
+  /// **'Prezentacja nie ma slajdów.'**
+  String get presentationEmpty;
+
+  /// No description provided for @presentationNoticeTruncated.
+  ///
+  /// In pl, this message translates to:
+  /// **'Prezentacja jest za duża: widać tylko jej początek.'**
+  String get presentationNoticeTruncated;
+
+  /// No description provided for @presentationNoticeMacros.
+  ///
+  /// In pl, this message translates to:
+  /// **'Prezentacja zawiera makra. Podgląd ich nie uruchamia.'**
+  String get presentationNoticeMacros;
+
+  /// No description provided for @presentationContent.
+  ///
+  /// In pl, this message translates to:
+  /// **'Treść prezentacji'**
+  String get presentationContent;
+
+  /// No description provided for @presentationOutline.
+  ///
+  /// In pl, this message translates to:
+  /// **'Spis slajdów'**
+  String get presentationOutline;
+
+  /// No description provided for @presentationOutlineEntry.
+  ///
+  /// In pl, this message translates to:
+  /// **'{number}. {title}'**
+  String presentationOutlineEntry(int number, String title);
+
+  /// No description provided for @presentationOutlineUntitled.
+  ///
+  /// In pl, this message translates to:
+  /// **'Slajd {number}'**
+  String presentationOutlineUntitled(int number);
+
+  /// No description provided for @presentationPreviousSlide.
+  ///
+  /// In pl, this message translates to:
+  /// **'Poprzedni slajd'**
+  String get presentationPreviousSlide;
+
+  /// No description provided for @presentationNextSlide.
+  ///
+  /// In pl, this message translates to:
+  /// **'Następny slajd'**
+  String get presentationNextSlide;
+
+  /// No description provided for @presentationPosition.
+  ///
+  /// In pl, this message translates to:
+  /// **'{number} / {total}'**
+  String presentationPosition(int number, int total);
+
+  /// No description provided for @presentationSlideOf.
+  ///
+  /// In pl, this message translates to:
+  /// **'Slajd {number} z {total}'**
+  String presentationSlideOf(int number, int total);
+
+  /// No description provided for @presentationSlideHidden.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ukryty'**
+  String get presentationSlideHidden;
+
+  /// No description provided for @presentationSlideHiddenLabel.
+  ///
+  /// In pl, this message translates to:
+  /// **'{label}, slajd ukryty'**
+  String presentationSlideHiddenLabel(String label);
+
+  /// No description provided for @presentationSpeakerNotes.
+  ///
+  /// In pl, this message translates to:
+  /// **'Notatki prelegenta'**
+  String get presentationSpeakerNotes;
+
+  /// No description provided for @presentationChart.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wykres'**
+  String get presentationChart;
+
+  /// No description provided for @presentationChartTitled.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wykres: {title}'**
+  String presentationChartTitled(String title);
+
+  /// No description provided for @presentationChartNoData.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wykres „{title}”: danych wykresu nie ma w pliku, więc podgląd go nie pokazuje.'**
+  String presentationChartNoData(String title);
+
+  /// No description provided for @presentationChartNoDataUntitled.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wykres: danych wykresu nie ma w pliku, więc podgląd go nie pokazuje.'**
+  String get presentationChartNoDataUntitled;
+
+  /// No description provided for @presentationEmbedded.
+  ///
+  /// In pl, this message translates to:
+  /// **'Obiekt osadzony „{title}”, którego podgląd nie pokazuje.'**
+  String presentationEmbedded(String title);
+
+  /// No description provided for @presentationEmbeddedUntitled.
+  ///
+  /// In pl, this message translates to:
+  /// **'Obiekt osadzony, którego podgląd nie pokazuje.'**
+  String get presentationEmbeddedUntitled;
+
+  /// No description provided for @presentationMedia.
+  ///
+  /// In pl, this message translates to:
+  /// **'Film albo dźwięk „{title}”: podgląd go nie odtwarza.'**
+  String presentationMedia(String title);
+
+  /// No description provided for @presentationMediaUntitled.
+  ///
+  /// In pl, this message translates to:
+  /// **'Film albo dźwięk: podgląd go nie odtwarza.'**
+  String get presentationMediaUntitled;
+
+  /// No description provided for @archivePreparing.
+  ///
+  /// In pl, this message translates to:
+  /// **'Czytanie spisu archiwum…'**
+  String get archivePreparing;
+
+  /// No description provided for @archiveListOnly.
+  ///
+  /// In pl, this message translates to:
+  /// **'Podgląd pokazuje tylko spis zawartości i niczego nie wypakowuje. Plik ze środka otworzysz po „Otwórz w innej aplikacji”.'**
+  String get archiveListOnly;
+
+  /// No description provided for @archiveListOnlyWeb.
+  ///
+  /// In pl, this message translates to:
+  /// **'Podgląd pokazuje tylko spis zawartości i niczego nie wypakowuje. Plik ze środka otworzysz po zapisaniu archiwum i otwarciu go w innej aplikacji.'**
+  String get archiveListOnlyWeb;
+
+  /// No description provided for @archiveCorrupted.
+  ///
+  /// In pl, this message translates to:
+  /// **'Tego archiwum nie da się odczytać: plik może być uszkodzony albo mieć inny format. Zapisz go albo otwórz w innej aplikacji.'**
+  String get archiveCorrupted;
+
+  /// No description provided for @archiveMultipart.
+  ///
+  /// In pl, this message translates to:
+  /// **'To część archiwum podzielonego na kilka plików. Spis pokaże dopiero całe archiwum otwarte w innej aplikacji.'**
+  String get archiveMultipart;
+
+  /// No description provided for @archiveEmpty.
+  ///
+  /// In pl, this message translates to:
+  /// **'Archiwum jest puste.'**
+  String get archiveEmpty;
+
+  /// No description provided for @archiveContent.
+  ///
+  /// In pl, this message translates to:
+  /// **'Spis zawartości archiwum'**
+  String get archiveContent;
+
+  /// No description provided for @archiveExpandAll.
+  ///
+  /// In pl, this message translates to:
+  /// **'Rozwiń wszystkie foldery'**
+  String get archiveExpandAll;
+
+  /// No description provided for @archiveCollapseAll.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zwiń wszystkie foldery'**
+  String get archiveCollapseAll;
+
+  /// No description provided for @archiveFiles.
+  ///
+  /// In pl, this message translates to:
+  /// **'{count, plural, one{1 plik} few{{count} pliki} many{{count} plików} other{{count} pliku}}'**
+  String archiveFiles(int count);
+
+  /// No description provided for @archiveFolders.
+  ///
+  /// In pl, this message translates to:
+  /// **'{count, plural, one{1 folder} few{{count} foldery} many{{count} folderów} other{{count} folderu}}'**
+  String archiveFolders(int count);
+
+  /// No description provided for @archiveSummary.
+  ///
+  /// In pl, this message translates to:
+  /// **'{files}, {folders}, razem {size}'**
+  String archiveSummary(String files, String folders, String size);
+
+  /// No description provided for @archiveNoticeTooMany.
+  ///
+  /// In pl, this message translates to:
+  /// **'Archiwum ma więcej wpisów, niż podgląd pokazuje: widać pierwsze {limit}.'**
+  String archiveNoticeTooMany(int limit);
+
+  /// No description provided for @archiveNoticeTooManyOf.
+  ///
+  /// In pl, this message translates to:
+  /// **'Archiwum ma {total} wpisów: widać pierwsze {limit}.'**
+  String archiveNoticeTooManyOf(int total, int limit);
+
+  /// No description provided for @archiveNoticeTruncated.
+  ///
+  /// In pl, this message translates to:
+  /// **'Archiwum jest ucięte albo uszkodzone: spis kończy się w miejscu uszkodzenia.'**
+  String get archiveNoticeTruncated;
+
+  /// No description provided for @archiveNoticeUnpackLimit.
+  ///
+  /// In pl, this message translates to:
+  /// **'Archiwum po rozpakowaniu jest za duże na podgląd: spis pokazuje tylko jego początek.'**
+  String get archiveNoticeUnpackLimit;
+
+  /// No description provided for @archiveNoticeEncrypted.
+  ///
+  /// In pl, this message translates to:
+  /// **'Niektóre pliki są zaszyfrowane hasłem (oznaczone kłódką).'**
+  String get archiveNoticeEncrypted;
+
+  /// No description provided for @archiveNoticeUnsafe.
+  ///
+  /// In pl, this message translates to:
+  /// **'Niektóre nazwy są podejrzane (np. „..”, ścieżka od korzenia dysku, znaki sterujące albo zmieniające kierunek tekstu). Są pokazane dosłownie i oznaczone.'**
+  String get archiveNoticeUnsafe;
+
+  /// No description provided for @archiveNoticeGzSize.
+  ///
+  /// In pl, this message translates to:
+  /// **'Rozmiar zapisany w pliku gz może być za mały: po rozpakowaniu plik ma pewnie ponad 4 GB.'**
+  String get archiveNoticeGzSize;
+
+  /// No description provided for @archiveFolderLabel.
+  ///
+  /// In pl, this message translates to:
+  /// **'folder'**
+  String get archiveFolderLabel;
+
+  /// No description provided for @archiveEncrypted.
+  ///
+  /// In pl, this message translates to:
+  /// **'zaszyfrowany'**
+  String get archiveEncrypted;
+
+  /// No description provided for @archiveUnsafeName.
+  ///
+  /// In pl, this message translates to:
+  /// **'podejrzana nazwa'**
+  String get archiveUnsafeName;
+
+  /// No description provided for @archiveLink.
+  ///
+  /// In pl, this message translates to:
+  /// **'dowiązanie'**
+  String get archiveLink;
+
+  /// No description provided for @archiveSpecial.
+  ///
+  /// In pl, this message translates to:
+  /// **'plik specjalny'**
+  String get archiveSpecial;
+
+  /// No description provided for @archiveLevel.
+  ///
+  /// In pl, this message translates to:
+  /// **'poziom {level}'**
+  String archiveLevel(int level);
 }
 
 class _AppLocalizationsDelegate
