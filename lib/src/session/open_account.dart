@@ -8,7 +8,10 @@ import 'package:flutchat/src/media/account_media.dart';
 import 'package:flutchat/src/media/metered_network.dart';
 import 'package:flutchat/src/session/account.dart';
 import 'package:flutchat/src/session/account_database_files.dart';
+import 'package:flutchat/src/session/database_encryption.dart';
 import 'package:flutchat/src/storage/account_database.dart';
+import 'package:flutchat/src/storage/database_cipher.dart';
+import 'package:flutchat/src/storage/switchable_executor.dart';
 import 'package:flutter/foundation.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_data/rc_data.dart';
@@ -36,18 +39,33 @@ const cacheWaitLimit = Duration(seconds: 10);
 /// przez serwer) usuwa klucze z urządzenia, tak jak wylogowanie (`Account.wipe`), chyba że
 /// trzymają losowe hasło, którego użytkownik jeszcze nie zapisał.
 ///
+/// Szyfrowanie bazy (F-09, [encryption]): przed otwarciem bazy klucz z magazynu haseł; bez
+/// klucza do zaszyfrowanej bazy otwarcie rzuca [DatabaseKeyException], zanim powstanie
+/// cokolwiek innego. Otwarta baza jest przełączana razem z wyborem użytkownika, a wylogowanie
+/// usuwa razem z bazą jej klucz.
+///
 /// Parametry [rest], [realtime], [executor] i [e2eKeys] zastępują w testach sieć, plik bazy
-/// i magazyn kluczy.
+/// i magazyn kluczy; [databaseDirectory] zastępuje katalog plików baz.
 Future<Account> openAccount(
   Session session, {
   required RcServerApi serverApi,
   required void Function() onTokenRejected,
+  DatabaseEncryption? encryption,
   RcRestApi? rest,
   RcRealtime? realtime,
   QueryExecutor? executor,
   E2eKeyStore? e2eKeys,
   Duration cacheWait = cacheWaitLimit,
+  @visibleForTesting String? databaseDirectory,
 }) async {
+  final databaseName = accountDatabaseName(session.accountKey);
+  DatabaseKeyHolder? databaseKey;
+  if (executor == null) {
+    // Ponowne logowanie, zanim zniknęła baza z wylogowania: baza zostaje w użyciu.
+    cancelAccountDeletion(databaseName, directory: databaseDirectory);
+    // Przed wszystkim innym: konto bez klucza do bazy nie otwiera połączeń.
+    databaseKey = DatabaseKeyHolder(await encryption?.prepare(session));
+  }
   late final SyncedAccount data;
   var closed = false;
   // Po odrzuceniu tokenu E2EE nie startuje ponownie (np. po spóźnionym pobraniu ustawień).
@@ -108,17 +126,24 @@ Future<Account> openAccount(
     );
   }
   final client = e2e;
-  // Ponowne logowanie, zanim zniknęła baza z wylogowania: baza zostaje w użyciu.
-  if (executor == null) {
-    cancelAccountDeletion(accountDatabaseName(session.accountKey));
-  }
+  final connection = executor == null
+      ? openAccountDatabase(
+          session.accountKey,
+          key: databaseKey,
+          directory: databaseDirectory,
+        )
+      : null;
+  final switchable = switch (connection?.executor) {
+    final SwitchableExecutor switchable => switchable,
+    _ => null,
+  };
   data = SyncedAccount(
     session: session,
     rest: api,
     realtime: live,
     // Bez zapamiętanych: domyślne, dopóki ustawienia nie przyjdą po połączeniu.
     settings: const ServerSettings({}),
-    executor: executor ?? openAccountDatabase(session.accountKey),
+    executor: executor ?? connection!,
     sharedDatabase: kIsWeb,
     onError: (error, stackTrace) =>
         debugPrint('Synchronizacja: ${error.runtimeType}\n$stackTrace'),
@@ -178,6 +203,10 @@ Future<Account> openAccount(
   }
   // Po restarcie: klucze z magazynu i ustawienia z bazy, bez czekania na sieć.
   unawaited(startE2e());
+  // Baza w innym stanie niż wybór użytkownika przełącza się w tle.
+  if (switchable != null && databaseKey != null) {
+    encryption?.attach(session, switchable, databaseKey);
+  }
 
   return Account(
     api: api,
@@ -229,6 +258,9 @@ Future<Account> openAccount(
     preferences: data.preferences,
     onClose: () async {
       closed = true;
+      if (switchable != null) {
+        encryption?.detach(session.accountKey, switchable);
+      }
       await status.cancel();
       await data.close();
       await client?.dispose();
@@ -237,6 +269,17 @@ Future<Account> openAccount(
     // Baza z testów ([executor]) nie leży w pliku ani w przeglądarce.
     deleteDatabase: executor != null
         ? null
-        : () => deleteAccountDatabase(accountDatabaseName(session.accountKey)),
+        : () async {
+            try {
+              await deleteAccountDatabase(
+                databaseName,
+                directory: databaseDirectory,
+              );
+            } finally {
+              // Klucz znika także wtedy, gdy plik zostaje do usunięcia przy starcie
+              // (Windows): zostanie nieczytelny.
+              await encryption?.forget(session.accountKey);
+            }
+          },
   );
 }

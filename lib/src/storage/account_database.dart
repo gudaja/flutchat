@@ -2,9 +2,11 @@ import 'dart:convert';
 
 import 'package:drift/drift.dart' show DatabaseConnection;
 import 'package:drift_flutter/drift_flutter.dart';
+import 'package:flutchat/src/storage/database_cipher.dart';
 import 'package:flutchat/src/storage/database_directory_stub.dart'
     if (dart.library.io) 'package:flutchat/src/storage/database_directory_io.dart';
 import 'package:flutchat/src/storage/reopening_executor.dart';
+import 'package:flutchat/src/storage/switchable_executor.dart';
 import 'package:flutter/foundation.dart';
 
 const _prefix = 'konto_';
@@ -25,9 +27,29 @@ String accountDatabaseName(String accountKey) {
 
 /// Otwiera (i w razie potrzeby tworzy) bazę drift konta: plik w katalogu danych aplikacji,
 /// a na web OPFS albo IndexedDB przez `sqlite3.wasm` i `drift_worker.js` z katalogu `web/`.
-DatabaseConnection openAccountDatabase(String accountKey) {
+///
+/// Poza przeglądarką wykonawcą jest [SwitchableExecutor], więc szyfrowanie da się przełączyć
+/// bez zamykania konta. [key] to bieżący klucz bazy (F-09), czytany przy każdym otwarciu;
+/// bez niego albo z pustym baza otwiera się tak jak dotąd.
+///
+/// [directory] zastępuje katalog baz w testach.
+DatabaseConnection openAccountDatabase(
+  String accountKey, {
+  DatabaseKeyHolder? key,
+  String? directory,
+}) {
   final name = accountDatabaseName(accountKey);
-  if (!kIsWeb) return _open(name);
+  if (!kIsWeb) {
+    final first = _open(name, key: key?.key, directory: directory);
+    return DatabaseConnection(
+      SwitchableExecutor(
+        first.executor,
+        open: () => _open(name, key: key?.key, directory: directory).executor,
+      ),
+      streamQueries: first.streamQueries,
+      connectionData: first.connectionData,
+    );
+  }
 
   // W tym trybie każda karta ma własny proces bazy, a powiadomienia o zmianach idą osobnym
   // kanałem, więc połączenie można wymienić bez utraty obserwowanych zapytań.
@@ -47,10 +69,18 @@ DatabaseConnection openAccountDatabase(String accountKey) {
 
 DatabaseConnection _open(
   String name, {
+  String? key,
+  String? directory,
   void Function(String storage)? onStorage,
 }) => driftDatabase(
   name: name,
-  native: DriftNativeOptions(databaseDirectory: databaseDirectory()),
+  native: DriftNativeOptions(
+    databaseDirectory: directory == null
+        ? databaseDirectory()
+        : () async => directory,
+    // Klucz przed pierwszym odczytem; bez klucza nic się nie zmienia.
+    setup: key == null ? null : (db) => applyDatabaseKey(db.execute, key),
+  ),
   web: DriftWebOptions(
     sqlite3Wasm: Uri.parse('sqlite3.wasm'),
     driftWorker: Uri.parse('drift_worker.js'),

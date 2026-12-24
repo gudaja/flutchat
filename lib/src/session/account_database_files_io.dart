@@ -38,11 +38,17 @@ Future<void> deleteAccountDatabase(String name, {String? directory}) async {
   if (_deleteFiles(dir, name)) _delete(marker);
 }
 
-/// Konto [name] loguje się ponownie, zanim jego stara baza zniknęła: baza zostaje (dane
-/// usunęło już wylogowanie), a start jej nie usunie.
+/// Konto [name] loguje się ponownie, zanim jego stara baza zniknęła. Dane usunęło już
+/// wylogowanie, więc najpierw jeszcze jedna próba usunięcia plików: zaszyfrowana baza bez
+/// klucza (klucz znika przy wylogowaniu) byłaby nieczytelna. Gdy pliki są zajęte (Windows),
+/// baza zostaje w użyciu, a start jej nie usunie.
 void cancelAccountDeletion(String name, {String? directory}) {
   final dir = directory ?? accountDatabaseDirectory();
-  if (dir != null) _delete(File(_path(dir, '$name$_pending')));
+  if (dir == null) return;
+  final marker = File(_path(dir, '$name$_pending'));
+  if (!marker.existsSync()) return;
+  _deleteFiles(dir, name);
+  _delete(marker);
 }
 
 /// Przy starcie, po odczycie zapamiętanych sesji, przed otwarciem kont: kończy usuwanie baz

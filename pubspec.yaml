@@ -76,3 +76,10 @@ flutter:
     - assets/badge/
     # Nazwy emoji z emojibase-data (MIT), tool/gen_emoji_names.py (lib/src/emoji/emoji_names.dart).
     - assets/emoji/
+
+# Szyfrowanie bazy na urządzeniu (F-09): SQLite3MultipleCiphers zamiast zwykłego SQLite.
+# Bez klucza otwiera zwykłe bazy tak jak SQLite (lib/src/storage/database_cipher.dart).
+hooks:
+  user_defines:
+    sqlite3:
+      source: sqlite3mc

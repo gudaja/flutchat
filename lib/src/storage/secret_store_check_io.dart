@@ -78,3 +78,10 @@ final _boolean = RegExp(r'\bboolean\s+(true|false)\b');
 bool _isTrue(String? reply) => _boolean.firstMatch(reply ?? '')?[1] == 'true';
 
 bool _isFalse(String? reply) => _boolean.firstMatch(reply ?? '')?[1] == 'false';
+
+/// Sprawdza magazyn od nowa, bez wyniku zapamiętanego przy starcie ([systemSecretStoreUsable]).
+/// Tylko dla kluczy baz przed „Spróbuj ponownie”: sesje i blokada zostają przy wyniku
+/// z początku uruchomienia.
+Future<bool> recheckSystemSecretStore() => Platform.isLinux
+    ? linuxSecretServiceUsable(secretStoreCommands)
+    : Future.value(true);
