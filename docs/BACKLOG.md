@@ -441,7 +441,7 @@ Przywrócone do zakresu 2026-12-24. Podgląd działa w aplikacji, bez wysyłania
 - [ ] **MED-14** PDF: strony, powiększanie, szukanie, zaznaczanie tekstu, hasło, miniatura w wiadomości (wymaga zgody na `pdfrx`) _(M; po: MED-12)_
 - [ ] **MED-15** Tabele: csv, tsv, xlsx, ods (wartości i arkusze, bez liczenia formuł i wykresów) _(M; po: MED-12; wymaga zgody na `archive` i `xml`)_
 - [ ] **MED-16** Dokumenty: docx, odt, rtf, epub jako tekst z nagłówkami, listami, tabelami i obrazami (bez wiernego układu stron) _(L; po: MED-15)_
-- [ ] **MED-17** Modele 3D: stl, obj, ply, 3mf z obracaniem, powiększaniem i wymiarami, własny rysownik bez biblioteki _(M; po: MED-12)_
+- [x] **MED-17** Modele 3D: stl, obj, ply, 3mf z obracaniem, powiększaniem i wymiarami, własny rysownik bez biblioteki _(M; po: MED-12)_
 - [ ] **MED-18** Prezentacje pptx, odp (tekst i obrazy slajdów) oraz spis zawartości archiwów zip, tar, gz _(M; po: MED-16)_
 - [ ] **MED-19** Rysunki DXF: linie, łuki, polilinie, splajny, teksty, wymiary, kreskowanie, bloki i warstwy, przesuwanie i powiększanie, własny kod bez biblioteki _(M; po: MED-12)_
 - [ ] **MED-20** DWG: miniatura zapisana w pliku i „Otwórz w innej aplikacji”; pełny odczyt nie, bo LibreDWG jest na GPL, a projekt na MIT _(S; po: MED-12)_
