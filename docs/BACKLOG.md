@@ -426,7 +426,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 - [x] **NAP-50** Seria zdarzeń na żywo (np. po powrocie połączenia) nakładana w czasie proporcjonalnym do długości, nie do jej kwadratu _(S; do F-02)_
 - [x] **NAP-51** Usuwanie położenia (GPS) i innych metadanych ze zdjęć przed wysłaniem, z przełącznikiem (raport `docs/raporty/f44-polozenie-w-zdjeciach.md`) _(S; do MED-10)_
 - [ ] **NAP-52** Do sprawdzenia na prawdziwym telefonie: film z aparatu (aparat emulatora pada), obraz w trakcie odtwarzania filmu, odcisk palca i otwieranie plików na iOS _(S; do MED-08, NAP-47, PRF-08)_
-- [ ] **NAP-53** Filmy na Linuksie: ok. 1,8 MB pamięci zostaje po każdym odtworzeniu, przyczyna nieznana _(S; do NAP-47)_
+- [x] **NAP-53** Filmy na Linuksie: pamięć po odtworzeniach trzymał alokator systemu (areny glibc), nie wyciek; dwie areny zatrzymują wzrost (raport `docs/raporty/f39-filmy-pamiec.md`, sekcja 9) _(S; do NAP-47)_
 - [x] **NAP-45** Blokada i certyfikaty, reszta z przeglądu: „Spróbuj ponownie” przy chwilowym błędzie magazynu haseł (dziś tylko wylogowanie kont); licznik złych prób wspólny dla kilku kart i kopii; nieudane skasowanie sesji zgłaszane przy „Nie pamiętam kodu”; odmowa certyfikatu dla całego serwera do końca uruchomienia; ponowne pytanie po wygaśnięciu certyfikatu ze zgodą; komunikat, gdy pośrednik odtwarzacza nie wstanie; odtwarzacz przy `http_proxy` w środowisku; cofnięcie zgody zrywa otwarte połączenia _(M; do PRF-08, KS-13)_
 - [x] **NAP-43** Dostępność: polskie nazwy emoji w reakcjach dla czytnika (drzewo dostępności Chrome i ogłaszane miejsca gotowe, raport f29) _(S; do A11Y-01)_
 - [ ] **NAP-42** Rozmowa wideo w trakcie przełączania kont, sprawdzona na serwerze z dostawcą _(S; do CALL-01)_
