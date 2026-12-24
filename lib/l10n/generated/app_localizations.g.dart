@@ -431,6 +431,18 @@ abstract class AppLocalizations {
   /// **'Zmiany obowiązują od razu: każda zmiana pliku zrywa otwarte połączenia z tym serwerem.'**
   String get certAppliesToNew;
 
+  /// No description provided for @certProxyUnsupported.
+  ///
+  /// In pl, this message translates to:
+  /// **'Połączenia z tym serwerem idą przez pośrednika sieciowego (zmienna HTTPS_PROXY). Przez pośrednika aplikacja nie używa własnego urzędu ani certyfikatu klienta: serwer z certyfikatem z własnego urzędu pokaże okno zgody na odcisk, a serwer, który wymaga certyfikatu klienta, odrzuci połączenie. Dodaj ten serwer do NO_PROXY albo uruchom aplikację bez pośrednika.'**
+  String get certProxyUnsupported;
+
+  /// No description provided for @certProxyShort.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przez pośrednika sieciowego (HTTPS_PROXY) te pliki nie są używane.'**
+  String get certProxyShort;
+
   /// No description provided for @serverLogoLabel.
   ///
   /// In pl, this message translates to:

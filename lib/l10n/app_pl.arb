@@ -66,6 +66,8 @@
   "certBadPassword": "Złe hasło do pliku certyfikatu.",
   "certNotPersistent": "Systemowy magazyn haseł jest niedostępny: certyfikat klienta zniknie po zamknięciu aplikacji.",
   "certAppliesToNew": "Zmiany obowiązują od razu: każda zmiana pliku zrywa otwarte połączenia z tym serwerem.",
+  "certProxyUnsupported": "Połączenia z tym serwerem idą przez pośrednika sieciowego (zmienna HTTPS_PROXY). Przez pośrednika aplikacja nie używa własnego urzędu ani certyfikatu klienta: serwer z certyfikatem z własnego urzędu pokaże okno zgody na odcisk, a serwer, który wymaga certyfikatu klienta, odrzuci połączenie. Dodaj ten serwer do NO_PROXY albo uruchom aplikację bez pośrednika.",
+  "certProxyShort": "Przez pośrednika sieciowego (HTTPS_PROXY) te pliki nie są używane.",
   "serverLogoLabel": "Logo serwera {name}",
   "@serverLogoLabel": {"placeholders": {"name": {"type": "String"}}},
 

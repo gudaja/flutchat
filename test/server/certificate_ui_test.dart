@@ -267,6 +267,7 @@ void main() {
       WidgetTester tester,
       CertificateTrust trust, {
       bool supported = true,
+      bool proxied = false,
     }) async {
       setView(tester, const Size(800, 900));
       await tester.pumpWidget(
@@ -274,7 +275,10 @@ void main() {
           CertificateTrustScope(
             notifier: trust,
             child: SingleChildScrollView(
-              child: CertificatesSection(supported: supported),
+              child: CertificatesSection(
+                supported: supported,
+                usesProxy: (_) => proxied,
+              ),
             ),
           ),
         ),
@@ -300,6 +304,27 @@ void main() {
 
       expect(trust.pins, isEmpty);
       expect(find.textContaining('Brak zapisanych zgód'), findsOneWidget);
+    });
+
+    testWidgets('pośrednik sieciowy: urząd i certyfikat klienta nie działają, '
+        'ekran mówi to wprost', (tester) async {
+      final trust = CertificateTrust();
+      await trust.setAuthority(
+        'chat.example.com:443',
+        const CertificateAuthorityFile(pem: 'x', name: 'firma-ca.pem'),
+      );
+      await pump(tester, trust, proxied: true);
+      expect(find.textContaining('te pliki nie są używane'), findsOneWidget);
+
+      await tester.tap(
+        find.bySemanticsLabel('Zmień certyfikaty dla chat.example.com:443'),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('idą przez pośrednika sieciowego'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('NO_PROXY'), findsOneWidget);
     });
 
     testWidgets('odrzucony serwer: w ustawieniach można zmienić zdanie', (

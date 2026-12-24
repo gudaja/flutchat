@@ -250,6 +250,23 @@ void main() {
     );
   });
 
+  test('połączenie przez pośrednika według HTTPS_PROXY i NO_PROXY', () {
+    const proxy = {'https_proxy': 'http://proxy.firma.pl:3128'};
+    expect(
+      connectionUsesProxy('chat.firma.pl:443', environment: proxy),
+      isTrue,
+    );
+    expect(connectionUsesProxy('chat.firma.pl:443', environment: {}), isFalse);
+    expect(
+      connectionUsesProxy(
+        'chat.firma.pl:443',
+        environment: {...proxy, 'no_proxy': 'firma.pl'},
+      ),
+      isFalse,
+    );
+    expect(connectionUsesProxy('[::1]:8443', environment: {}), isFalse);
+  });
+
   group('przez pośrednika HTTP (HTTPS_PROXY)', () {
     /// Pośrednik CONNECT; [targets] zapisuje, dokąd prowadził tunele.
     Future<ServerSocket> proxy(List<String> targets) async {

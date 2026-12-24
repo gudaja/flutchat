@@ -14,11 +14,15 @@ import 'package:rc_ui/rc_ui.dart';
 class CertificatesSection extends StatelessWidget {
   const CertificatesSection({
     this.supported = certificateTrustSupported,
+    this.usesProxy = connectionUsesProxy,
     super.key,
   });
 
   /// Czy aplikacja sama sprawdza certyfikaty (poza przeglądarką).
   final bool supported;
+
+  /// Czy połączenia z parą host:port idą przez pośrednika sieciowego.
+  final bool Function(String hostPort) usesProxy;
 
   @override
   Widget build(BuildContext context) {
@@ -129,6 +133,11 @@ class CertificatesSection extends StatelessWidget {
                 l10n.certSettingsFiles,
                 style: t.c1.copyWith(color: c.fontHint),
               ),
+              if (usesProxy(hostPort))
+                Text(
+                  l10n.certProxyShort,
+                  style: t.c1.copyWith(color: c.fontDanger),
+                ),
             ],
             action: RcIconButton(
               icon: RcIcons.edit,
@@ -137,6 +146,7 @@ class CertificatesSection extends StatelessWidget {
                 context,
                 trust: trust,
                 hostPort: hostPort,
+                usesProxy: usesProxy,
               ),
             ),
           ),

@@ -11,3 +11,6 @@ void checkAuthorityFile(String pem) => throw const CertificateFileException();
 
 void checkClientCertificate(Uint8List pkcs12, String password) =>
     throw const CertificateFileException();
+
+/// W przeglądarce pośrednikiem zarządza przeglądarka.
+bool connectionUsesProxy(String hostPort) => false;

@@ -206,6 +206,14 @@ class AppLocalizationsPl extends AppLocalizations {
       'Zmiany obowiązują od razu: każda zmiana pliku zrywa otwarte połączenia z tym serwerem.';
 
   @override
+  String get certProxyUnsupported =>
+      'Połączenia z tym serwerem idą przez pośrednika sieciowego (zmienna HTTPS_PROXY). Przez pośrednika aplikacja nie używa własnego urzędu ani certyfikatu klienta: serwer z certyfikatem z własnego urzędu pokaże okno zgody na odcisk, a serwer, który wymaga certyfikatu klienta, odrzuci połączenie. Dodaj ten serwer do NO_PROXY albo uruchom aplikację bez pośrednika.';
+
+  @override
+  String get certProxyShort =>
+      'Przez pośrednika sieciowego (HTTPS_PROXY) te pliki nie są używane.';
+
+  @override
   String serverLogoLabel(String name) {
     return 'Logo serwera $name';
   }

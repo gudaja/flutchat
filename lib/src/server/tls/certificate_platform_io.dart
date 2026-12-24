@@ -30,6 +30,22 @@ CertificateDetails describeCertificate(
   digest: sha256Bytes(certificate.der),
 );
 
+/// Czy połączenie HTTPS z parą [hostPort] pójdzie przez pośrednika sieciowego ze zmiennych
+/// środowiska (`HTTPS_PROXY`, `NO_PROXY`), tak jak w każdym `HttpClient` aplikacji.
+///
+/// Przez pośrednika tunel i TLS tworzy sam `HttpClient`, ze zwykłym kontekstem: zgoda na
+/// odcisk działa, ale własny urząd i certyfikat klienta nie. Własny tunel CONNECT
+/// (uwierzytelnianie u pośrednika, przejęcie gniazda po odpowiedzi) nie jest prosty, więc
+/// zamiast niego ekran certyfikatów mówi o tym wprost.
+bool connectionUsesProxy(String hostPort, {Map<String, String>? environment}) {
+  final colon = hostPort.lastIndexOf(':');
+  final port = colon < 0 ? null : int.tryParse(hostPort.substring(colon + 1));
+  if (port == null) return false;
+  final uri = Uri(scheme: 'https', host: hostOfKey(hostPort), port: port);
+  return HttpClient.findProxyFromEnvironment(uri, environment: environment) !=
+      'DIRECT';
+}
+
 /// Rzuca [CertificateFileException], gdy [pem] nie zawiera certyfikatu.
 void checkAuthorityFile(String pem) {
   if (!pem.contains('-----BEGIN CERTIFICATE-----')) {

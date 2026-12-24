@@ -207,6 +207,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Changes apply at once: any change of a file closes open connections to this server.';
 
   @override
+  String get certProxyUnsupported =>
+      'Connections to this server go through a network proxy (HTTPS_PROXY variable). Through a proxy the app does not use its own certificate authority or client certificate: a server with a certificate from your own authority will show the fingerprint approval window, and a server that requires a client certificate will refuse the connection. Add this server to NO_PROXY or start the app without a proxy.';
+
+  @override
+  String get certProxyShort =>
+      'Through a network proxy (HTTPS_PROXY) these files are not used.';
+
+  @override
   String serverLogoLabel(String name) {
     return '$name server logo';
   }
