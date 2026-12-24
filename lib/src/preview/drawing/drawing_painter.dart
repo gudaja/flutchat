@@ -811,7 +811,7 @@ final class DrawingRenderer {
         ..color = palette.colorOf(st.color)
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round
-        ..strokeWidth = _weightPx(st.weight) / scale;
+        ..strokeWidth = math.max(_weightPx(st.weight), _hairlinePx) / scale;
     }
 
     // Wypełnienia pod liniami.
@@ -901,6 +901,11 @@ final class DrawingRenderer {
     if (!(period * scale >= 4)) return _SolidSink(out);
     return _DashSink(out, pattern, patternScale, tolerance);
   }
+
+  /// Najcieńsza linia: piksel urządzenia, a na gęstym ekranie pół piksela logicznego, żeby
+  /// była widoczna. Szerokość 0 („włoskowa”) odpada: Impeller w `drawRawPoints` bierze ją
+  /// za jednostkę rysunku, więc małe rysunki znikały, a duże miały linie na wiele pikseli.
+  double get _hairlinePx => math.max(1 / _ratio, 0.5);
 
   static double _weightPx(int weight) =>
       weight <= 0 ? 0 : math.min(weight * 0.0378, 8);

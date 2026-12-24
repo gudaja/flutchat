@@ -37,6 +37,8 @@ DrawingPainter _painter(WidgetTester tester) =>
 
 DrawingView _view(WidgetTester tester) => _painter(tester).view;
 
+const _screen = ValueKey('podgląd');
+
 Future<void> _pumpPreview(
   WidgetTester tester,
   Uint8List bytes, {
@@ -55,8 +57,11 @@ Future<void> _pumpPreview(
       MediaQuery.withClampedTextScaling(
         minScaleFactor: textScale,
         maxScaleFactor: textScale,
-        child: Scaffold(
-          body: DrawingPreview(bytes: bytes, fileName: name),
+        child: RepaintBoundary(
+          key: _screen,
+          child: Scaffold(
+            body: DrawingPreview(bytes: bytes, fileName: name),
+          ),
         ),
       ),
       theme: theme,
@@ -473,6 +478,48 @@ void main() {
       }
       expect(partial, lessThanOrEqualTo(2));
     });
+
+    // Na telefonach i macOS rysuje Impeller, który szerokość 0 rozumie inaczej niż Skia:
+    // ten test ma sens z `flutter test --enable-impeller` (osobny krok tool/check.sh).
+    for (final size in [0.01, 1.0, 100000.0]) {
+      testWidgets('linie widoczne i cienkie w rysunku o boku $size', (
+        tester,
+      ) async {
+        final w = DxfWriter();
+        for (var i = 0; i <= 4; i++) {
+          final at = size * i / 4;
+          w
+            ..entity(dxfLine(0, at, size, at))
+            ..entity(dxfLine(at, 0, at, size));
+        }
+        await _pumpPreview(tester, w.text(), name: 'siatka.dxf');
+        await tester.pump(const Duration(milliseconds: 200));
+        await tester.pumpAndSettle();
+        final screen = find.byKey(_screen);
+        final image = (await tester.runAsync(
+          tester.renderObject<RenderRepaintBoundary>(screen).toImage,
+        ))!;
+        addTearDown(image.dispose);
+        final data = (await tester.runAsync(image.toByteData))!;
+        final box = tester.getRect(_canvas).shift(-tester.getTopLeft(screen));
+        int pixel(int x, int y) => data.getUint32((y * image.width + x) * 4);
+        final background = pixel(box.left.toInt() + 4, box.top.toInt() + 4);
+        // Wiersz między liniami poziomymi przecina pięć pionowych.
+        final y = box.center.dy.toInt() + 20;
+        var lines = 0, marked = 0;
+        var previous = background;
+        for (var x = box.left.toInt() + 4; x < box.right.toInt() - 4; x++) {
+          final p = pixel(x, y);
+          if (p != background) {
+            marked++;
+            if (previous == background) lines++;
+          }
+          previous = p;
+        }
+        expect(lines, 5);
+        expect(marked, lessThanOrEqualTo(15));
+      });
+    }
 
     testWidgets('głęboko powiększony widok na granicy kafelków: klatki ustają, '
         'tekstury w dokładnej skali', (tester) async {
