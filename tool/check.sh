@@ -160,6 +160,9 @@ do_test() {
   if ((${#exclude_tags[@]})); then
     args+=(--exclude-tags "$(IFS=,; echo "${exclude_tags[*]}")")
   fi
+  # Testy na żywo pakietów Darta używają tych samych kont, a serwer liczy limity żądań
+  # i subskrypcji na użytkownika i adres: równoległe pliki zabierają je sobie nawzajem.
+  if ((live)) && ! is_flutter_pkg .; then args+=(--concurrency 1); fi
   local rc
   if is_flutter_pkg .; then
     "$FLUTTER" test --no-pub "${args[@]}"

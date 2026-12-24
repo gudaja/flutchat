@@ -122,6 +122,7 @@ final class _Device {
     Uri baseUrl,
     ServerSettings settings, {
     required bool keep,
+    required String only,
   }) async {
     final session = await server.login(
       baseUrl,
@@ -137,6 +138,14 @@ final class _Device {
       settings: settings,
       executor: NativeDatabase.memory(),
     );
+    // Tylko pokój testu: `whenIdle` czekałoby na historię wszystkich pokoi konta, a praca
+    // w tle ma mały limit żądań, więc na używanym koncie to wiele minut. Także bez [keep]:
+    // przywrócenie pliku włącza zachowywanie.
+    for (final room in (await rest.rooms()).updated) {
+      if (room.id != only) {
+        await account.archive.setRoomExcluded(room.id, excluded: true);
+      }
+    }
     if (keep) await account.archive.setEnabled(enabled: true);
     final connected = realtime.statusChanges.firstWhere(
       (s) => s == RealtimeStatus.connected,
@@ -191,7 +200,13 @@ void main() {
     final plain = <String>[];
 
     Future<_Device> device({required bool keep}) async {
-      final d = await _Device.open(serverApi, baseUrl, settings, keep: keep);
+      final d = await _Device.open(
+        serverApi,
+        baseUrl,
+        settings,
+        keep: keep,
+        only: roomId!,
+      );
       devices.add(d);
       return d;
     }
