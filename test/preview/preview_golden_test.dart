@@ -114,13 +114,13 @@ void main() {
             page(
               '/file-upload/C/nwd.dart',
               'nwd.dart',
-              TextPreviewFormat(),
+              const TextPreviewFormat(),
               utf8.encode(_code).length,
             ),
             page(
               '/file-upload/M/plan.md',
               'plan.md',
-              MarkdownPreviewFormat(),
+              const MarkdownPreviewFormat(),
               utf8.encode(_markdown).length,
             ),
           ],
