@@ -116,7 +116,9 @@ void main() {
     expect(history, 115);
     expect(live, 8000);
     expect(h.errors, isEmpty);
-  }, timeout: const Timeout(Duration(minutes: 3)));
+    // Seria 1000 zdarzeń zajmuje kilka sekund. Przy koszcie rosnącym z kwadratem długości
+    // kolejki (łańcuch Future zamiast kolejki w SyncEngine) trwała ponad dwie minuty.
+  }, timeout: const Timeout(Duration(minutes: 1)));
 
   test('czas zapisu i odczytu 1000 zwykłych wiadomości (pomiar)', () async {
     final store = LocalStore(RcDatabase(NativeDatabase.memory()));

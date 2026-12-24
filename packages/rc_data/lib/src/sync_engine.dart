@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:math';
 
 import 'package:rc_core/rc_core.dart';
@@ -40,7 +41,15 @@ class SyncEngine {
   int _epoch = 0;
   bool _buffering = true;
   final _buffer = <RealtimeEvent>[];
-  Future<void> _applyChain = Future.value();
+
+  /// Zdarzenia czekające na nałożenie. Kolejka, a nie łańcuch `then`: długi łańcuch
+  /// czekających Future spowalnia każde polecenie bazy proporcjonalnie do swojej długości
+  /// (maszyna Darta przechodzi go, zbierając ślad stosu), więc seria zdarzeń kosztowałaby
+  /// kwadrat swojej długości.
+  final _toApply = Queue<RealtimeEvent>();
+
+  /// Trwające opróżnianie [_toApply] albo null.
+  Future<void>? _applying;
 
   /// Lista pokoi uzupełniona w bieżącej epoce połączenia.
   bool _listLive = false;
@@ -238,10 +247,28 @@ class SyncEngine {
 
   void _enqueue(RealtimeEvent event) {
     _busy++;
-    _applyChain = _applyChain
-        .then((_) => _apply(event))
-        .catchError(onError)
-        .whenComplete(() => _busy--);
+    _toApply.add(event);
+    _applying ??= _applyAll();
+  }
+
+  /// Nakłada zdarzenia po kolei; błąd jednego nie zatrzymuje następnych.
+  Future<void> _applyAll() async {
+    // Pierwsze zdarzenie też po zakończeniu bieżącego kodu, nie w środku jego wywołania.
+    await null;
+    try {
+      while (_toApply.isNotEmpty) {
+        final event = _toApply.removeFirst();
+        try {
+          await _apply(event);
+        } on Object catch (error, stackTrace) {
+          onError(error, stackTrace);
+        } finally {
+          _busy--;
+        }
+      }
+    } finally {
+      _applying = null;
+    }
   }
 
   Future<void> _apply(RealtimeEvent event) async {
@@ -426,7 +453,7 @@ class SyncEngine {
       final events = List.of(_buffer);
       _buffer.clear();
       events.forEach(_enqueue);
-      await _applyChain;
+      await _applying;
     }
     if (failure case final Object error) {
       _failed(epoch, error, failureTrace ?? StackTrace.current);
