@@ -1088,7 +1088,7 @@ abstract class AppLocalizations {
   /// No description provided for @roomMenuHideGroup.
   ///
   /// In pl, this message translates to:
-  /// **'Czy na pewno chcesz ukryć grupę „{name}”?'**
+  /// **'Czy na pewno chcesz ukryć kanał prywatny „{name}”?'**
   String roomMenuHideGroup(String name);
 
   /// No description provided for @roomMenuHideDirect.
@@ -1118,7 +1118,7 @@ abstract class AppLocalizations {
   /// No description provided for @roomMenuLeaveGroup.
   ///
   /// In pl, this message translates to:
-  /// **'Czy na pewno chcesz opuścić grupę „{name}”?'**
+  /// **'Czy na pewno chcesz opuścić kanał prywatny „{name}”?'**
   String roomMenuLeaveGroup(String name);
 
   /// No description provided for @roomMenuReadAllTitle.
@@ -5876,7 +5876,7 @@ abstract class AppLocalizations {
   /// No description provided for @createDiscussionParent.
   ///
   /// In pl, this message translates to:
-  /// **'Kanał lub grupa nadrzędna'**
+  /// **'Pokój nadrzędny'**
   String get createDiscussionParent;
 
   /// No description provided for @createDiscussionParentHint.

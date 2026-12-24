@@ -609,7 +609,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String roomMenuHideGroup(String name) {
-    return 'Czy na pewno chcesz ukryć grupę „$name”?';
+    return 'Czy na pewno chcesz ukryć kanał prywatny „$name”?';
   }
 
   @override
@@ -630,7 +630,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String roomMenuLeaveGroup(String name) {
-    return 'Czy na pewno chcesz opuścić grupę „$name”?';
+    return 'Czy na pewno chcesz opuścić kanał prywatny „$name”?';
   }
 
   @override
@@ -3526,7 +3526,7 @@ class AppLocalizationsPl extends AppLocalizations {
       'Dyskusja to osobny pokój powiązany z kanałem, w którym rozmowa nie miesza się z resztą.';
 
   @override
-  String get createDiscussionParent => 'Kanał lub grupa nadrzędna';
+  String get createDiscussionParent => 'Pokój nadrzędny';
 
   @override
   String get createDiscussionParentHint => 'Szukaj pokoju';
