@@ -116,6 +116,7 @@ Future<void> toggleRoomEncryption(
         RcButton(
           variant: RcButtonVariant.secondary,
           size: RcButtonSize.medium,
+          autofocus: !enable,
           onPressed: () => Navigator.pop(context),
           child: Text(l10n.cancel),
         ),
@@ -226,6 +227,7 @@ Future<void> resetRoomKey(
         RcButton(
           variant: RcButtonVariant.secondary,
           size: RcButtonSize.medium,
+          autofocus: true,
           onPressed: () => Navigator.pop(context, false),
           child: Text(l10n.cancel),
         ),

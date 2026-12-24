@@ -11,6 +11,7 @@ import 'package:rc_ui/rc_ui.dart';
 
 import '../helpers/profile_fakes.dart';
 import 'account_harness.dart';
+import '../helpers/focus_helpers.dart';
 
 Finder _field(String label) =>
     find.byWidgetPredicate((w) => w is RcTextField && w.label == label);
@@ -321,6 +322,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Jesteś jedynym właścicielem pokoi'), findsOneWidget);
+      expect(focusedButtonText(), 'Anuluj');
       expect(find.textContaining('zespol'), findsOneWidget);
       expect(find.textContaining('pusty'), findsOneWidget);
       expect(deps.deletions, isEmpty);
@@ -476,6 +478,7 @@ void main() {
     final leave = deps.guard.confirmLeave(context);
     await tester.pumpAndSettle();
     expect(find.text('Niezapisane zmiany'), findsOneWidget);
+    expect(focusedButtonText(), 'Wróć do edycji');
     await tester.tap(find.text('Wróć do edycji'));
     await tester.pumpAndSettle();
     expect(await leave, isFalse);

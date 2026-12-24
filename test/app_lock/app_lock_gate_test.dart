@@ -15,6 +15,7 @@ import 'package:rc_ui/rc_ui.dart';
 
 import '../helpers/fakes.dart';
 import '../kierunek/rtl_app_harness.dart';
+import '../helpers/focus_helpers.dart';
 
 const pin = '246810';
 
@@ -269,6 +270,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.textContaining('wszystkie 2 konta'), findsOneWidget);
+      expect(focusedButtonText(), 'Anuluj');
       // Bez zgody nic się nie dzieje.
       await tester.tap(find.text('Anuluj'));
       await tester.pumpAndSettle();

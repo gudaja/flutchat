@@ -16,6 +16,7 @@ import 'package:rc_ui/rc_ui.dart';
 import '../room/fakes.dart';
 import '../room/room_page_harness.dart';
 import 'e2ee_fakes.dart';
+import '../helpers/focus_helpers.dart';
 
 const _e2eOn = ServerSettings({'E2E_Enable': true});
 
@@ -225,6 +226,7 @@ void main() {
       await tester.tap(find.text('Wyślij bez szyfrowania'));
       await tester.pumpAndSettle();
       expect(find.text('Wysłać bez szyfrowania?'), findsOneWidget);
+      expect(focusedButtonText(), 'Anuluj');
       await tester.tap(find.widgetWithText(RcButton, 'Anuluj'));
       await tester.pumpAndSettle();
       final cubit = deps.e2ee! as FakeE2eeCubit;

@@ -9,6 +9,7 @@ import 'package:rc_ui/rc_ui.dart';
 
 import '../login/entry_harness.dart';
 import 'preferences_harness.dart';
+import '../helpers/focus_helpers.dart';
 
 /// Pliki motywów w pamięci.
 class FakeThemeFiles implements ThemeFiles {
@@ -249,6 +250,7 @@ void main() {
       // Usunięcie: najpierw pytanie, anulowanie niczego nie zmienia.
       await tap(tester, find.text('Usuń motyw'));
       expect(find.text('Usunąć motyw „Mój motyw”?'), findsOneWidget);
+      expect(focusedButtonText(), 'Anuluj');
       await tap(tester, find.text('Anuluj'));
       expect(deps.settings.state.customThemes, hasLength(1));
       await tap(tester, find.text('Usuń motyw'));

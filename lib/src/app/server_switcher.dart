@@ -683,6 +683,7 @@ Future<void> confirmAccountLogout(
       actions: [
         RcButton(
           variant: RcButtonVariant.secondary,
+          autofocus: true,
           size: RcButtonSize.medium,
           onPressed: () => Navigator.pop(dialog, false),
           child: Text(l10n.cancel),

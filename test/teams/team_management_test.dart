@@ -10,6 +10,7 @@ import '../room/fakes.dart';
 import '../room/room_page_harness.dart';
 import '../room_info/room_info_harness.dart';
 import 'team_harness.dart';
+import '../helpers/focus_helpers.dart';
 
 /// Kanały zespołu z perspektywy jednego użytkownika: w `c1` jest ostatnim właścicielem.
 const _roomsOfUser = [
@@ -195,6 +196,8 @@ void main() {
       await check(tester, 'luzne-rozmowy');
       await modalButton(tester, 'Dalej');
       expect(find.text('Opuszczasz ten zespół.'), findsOneWidget);
+      // Działanie niszczące: fokus na „Wstecz”, nie na „Opuść”.
+      expect(focusedButtonText(), 'Wstecz');
       await modalButton(tester, 'Wstecz');
       expect(find.text('Opuść zespół'), findsOneWidget);
       await modalButton(tester, 'Dalej');
@@ -215,6 +218,7 @@ void main() {
       );
       await pump(tester);
       await action(tester, 'Opuść');
+      expect(focusedButtonText(), 'Anuluj');
       await modalButton(tester, 'Opuść');
       expect(
         find.textContaining('ostatnim właścicielem zespołu'),

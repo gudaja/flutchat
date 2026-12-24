@@ -24,6 +24,7 @@ import 'package:rc_ui/rc_ui.dart';
 import '../e2ee/e2ee_fakes.dart';
 import '../helpers/fakes.dart';
 import '../preferences/status_harness.dart';
+import '../helpers/focus_helpers.dart';
 
 void main() {
   late FakeRoomRepository rooms;
@@ -820,6 +821,7 @@ void main() {
       await openLogout(tester, e2ee);
       expect(find.textContaining('nie jest zapisane'), findsNothing);
       expect(find.widgetWithText(RcButton, 'Wyloguj'), findsOneWidget);
+      expect(focusedButtonText(), 'Anuluj');
       expect(find.text('Wyloguj mimo to'), findsNothing);
     });
   });
