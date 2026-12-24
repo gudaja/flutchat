@@ -1,0 +1,26 @@
+name: Feature request
+description: Suggest something flutchat should do.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please check docs/BACKLOG.md first: many Rocket.Chat features are already planned or
+        deliberately left out (for example features that need an Enterprise license).
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you want to do
+      description: The problem or situation, not only the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How it could work
+      description: How the official Rocket.Chat clients do it, if they do, and which platforms matter to you.
+  - type: input
+    id: backlog
+    attributes:
+      label: Backlog item
+      description: The ID from docs/BACKLOG.md, if there is one (e.g. NOT-04).
