@@ -342,6 +342,21 @@ void main() {
       expect(tester.binding.hasScheduledFrame, isTrue);
       await tester.pumpAndSettle();
       expect(tester.binding.hasScheduledFrame, isFalse);
+      // Po zmianie skali: tekstury z bliskiej skali, po 150 ms spokoju jedna klatka
+      // dopracowuje je w dokładnej skali, potem znów cisza.
+      final renderer = _painter(tester).renderer;
+      final cached = renderer.cached;
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(renderer.lastBuilt, greaterThan(0));
+      expect(renderer.cached, greaterThan(cached));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      // Przesuwanie w tej samej skali niczego nie buduje.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pump();
+      expect(renderer.lastBuilt, 0);
+      expect(renderer.lastDrawn, greaterThan(0));
     });
 
     testWidgets('kafelki powstają w budżecie klatki, reszta w kolejnych', (

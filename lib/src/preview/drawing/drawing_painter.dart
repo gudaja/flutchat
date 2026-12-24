@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:collection';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -170,13 +171,38 @@ class DrawingView extends ChangeNotifier {
 
 /// Obraz kafelka dla poziomu powiększenia.
 final class _Picture {
-  _Picture(this.picture, this.bucket, this.version, this.region);
-  final ui.Picture picture;
+  _Picture(
+    this.bucket,
+    this.version,
+    this.region,
+    this.pixelScale, {
+    this.picture,
+    this.image,
+    this.originX = 0,
+    this.originY = 0,
+  });
+
+  /// Obraz wektorowy (rasteryzowany w każdej klatce) albo tekstura (tylko kopiowana).
+  final ui.Picture? picture;
+  final ui.Image? image;
   final int bucket;
   final int version;
 
+  /// Piksele na jednostkę rysunku, przy których powstał.
+  final double pixelScale;
+
+  /// Lewy górny róg tekstury we współrzędnych kafelka.
+  final double originX, originY;
+
   /// Fragment (x0, y0, x1, y1 względem kafelka), dla którego obraz jest pełny; null: cały.
   final (double, double, double, double)? region;
+
+  int get bytes => image == null ? 0 : image!.width * image!.height * 4;
+
+  void dispose() {
+    picture?.dispose();
+    image?.dispose();
+  }
 }
 
 final class _TextLayout {
@@ -201,8 +227,27 @@ const _layoutFont = 64.0;
 /// Tolerancja przybliżania krzywych w pikselach.
 const _tolerancePx = 0.3;
 
-/// Kafelek większy od tylu pikseli dostaje obraz tylko okolic widoku.
-const _regionPx = 4096.0;
+/// Kafelek do tylu pikseli dostaje teksturę w całości; większy tylko okolic widoku
+/// (do [_maxImagePx]), a jeszcze większy obraz wektorowy okolic widoku.
+const _tileImagePx = 2048.0, _maxImagePx = 4096.0;
+
+/// Margines tekstury w pikselach (połowa najgrubszej linii i wygładzanie krawędzi).
+const _imagePad = 6.0;
+
+/// Pamięć tekstur kafelków (LRU).
+const _maxImageBytes = kIsWeb ? 96 << 20 : 128 << 20;
+
+/// Wierzchołki nowych tekstur w jednej klatce (rasteryzacja idzie w wątku rastra, poza
+/// pomiarem czasu budowania).
+const _rasterBudget = 15000;
+
+/// Piksele nowych tekstur w jednej klatce (rasteryzacja bez GPU kosztuje od powierzchni).
+const _rasterPixels = 3e6;
+
+/// Po zmianie skali: po tylu milisekundach spokoju tekstury powstają w dokładnej skali.
+const _refineDelay = Duration(milliseconds: 150);
+
+final _imagePaint = Paint()..filterQuality = FilterQuality.low;
 
 /// Rysuje kafelki z obrazów zapamiętanych dla poziomu powiększenia (co pół oktawy) i wersji
 /// kolorów; przesuwanie tylko przestawia obrazy. Brakujące obrazy powstają w budżecie
@@ -219,6 +264,13 @@ final class DrawingRenderer {
   final Drawing drawing;
   final _pictures = <DrawingTile, List<_Picture>>{};
   final _order = <DrawingTile, bool>{};
+  int _imageBytes = 0;
+  int _work = 0;
+  double _workPixels = 0;
+  double _lastScale = double.nan;
+  bool _refining = false;
+  bool _staleScale = false;
+  Timer? _refine;
   final _paths = Expando<ui.Path>();
   final _texts = LinkedHashMap<DrawingText, _TextLayout>.identity();
   bool _disposed = false;
@@ -239,16 +291,21 @@ final class DrawingRenderer {
   int get cached =>
       _pictures.values.fold(0, (a, l) => a + l.length) + _texts.length;
 
+  /// Pamięć tekstur kafelków w bajtach.
+  int get imageBytes => _imageBytes;
+
   void dispose() {
     if (_disposed) return;
     _disposed = true;
     live--;
+    _refine?.cancel();
     for (final list in _pictures.values) {
       for (final p in list) {
-        p.picture.dispose();
+        p.dispose();
       }
     }
     _pictures.clear();
+    _imageBytes = 0;
     _order.clear();
     for (final t in _texts.values) {
       t.paragraph.dispose();
@@ -266,8 +323,15 @@ final class DrawingRenderer {
     if (_disposed) return;
     final watch = Stopwatch()..start();
     lastBuilt = lastDrawn = lastPending = 0;
+    _work = 0;
+    _workPixels = 0;
     final space = view.current;
     final s = view.scale;
+    // Skala stoi (przesuwanie, dokończenie kafelków): tekstury w dokładnej skali. W trakcie
+    // powiększania wystarczą tekstury z tego samego przedziału skali, a po chwili spokoju
+    // jedna klatka je dopracowuje.
+    _refining = s == _lastScale;
+    _lastScale = s;
     // Świat (względem początku przestrzeni) → ekran: x' = (x - cx)s + w/2, y' = h/2 - (y - cy)s.
     final affine = (
       s,
@@ -313,6 +377,14 @@ final class DrawingRenderer {
       }
     }
     _trim();
+    final stale = _staleScale;
+    _staleScale = false;
+    _refine?.cancel();
+    if (stale && lastPending == 0) {
+      _refine = Timer(_refineDelay, () {
+        if (!_disposed) view.requestFrame();
+      });
+    }
     if (lastPending > 0 && !_disposed) {
       SchedulerBinding.instance.addPostFrameCallback((_) {
         if (!_disposed) view.requestFrame();
@@ -331,7 +403,8 @@ final class DrawingRenderer {
     Stopwatch watch,
   ) {
     final bucket = (math.log(scale) / math.ln2 * 2).floor();
-    // Skala górnej granicy przedziału: błąd przybliżenia nie przekracza tolerancji.
+    // Wektorowo: skala górnej granicy przedziału (błąd przybliżenia nie przekracza
+    // tolerancji). Tekstura: dokładna skala tej klatki.
     final bucketScale = math.pow(2, (bucket + 1) / 2).toDouble();
     final version = view.styleVersion;
     for (final tile in space.tiles) {
@@ -342,39 +415,62 @@ final class DrawingRenderer {
           b[1] > visible.bottom) {
         continue;
       }
-      // Widok we współrzędnych kafelka.
+      // Widok i kafelek we współrzędnych kafelka.
       final local = (
         visible.left - tile.ox,
         visible.top - tile.oy,
         visible.right - tile.ox,
         visible.bottom - tile.oy,
       );
-      var picture = _find(tile, bucket, version, local);
-      final big =
-          (b[2] - b[0]) * bucketScale > _regionPx ||
-          (b[3] - b[1]) * bucketScale > _regionPx;
+      final whole = (
+        b[0] - tile.ox,
+        b[1] - tile.oy,
+        b[2] - tile.ox,
+        b[3] - tile.oy,
+      );
+      final pixels = _pixels(whole, local, scale);
+      var picture = _find(tile, bucket, version, local, scale);
+      // W trakcie zmiany skali wystarczy tekstura z bliskiej skali (do ×4), która pokrywa
+      // widok: nowe powstają dopiero po chwili spokoju.
+      if (picture == null && !_refining) {
+        picture = _near(tile, version, local, scale);
+      }
+      if (picture != null &&
+          _refining &&
+          picture.image != null &&
+          picture.pixelScale != scale) {
+        // Skala stoi, a tekstura jest z innej: dokładna, gdy starczy budżetu.
+        if (!_canBuild(tile, watch, pixels)) {
+          lastPending++;
+        } else {
+          picture = null;
+        }
+      }
       if (picture == null) {
-        if (lastBuilt == 0 || watch.elapsed < frameBudget) {
-          final w = local.$3 - local.$1, h = local.$4 - local.$2;
-          final region = big
-              ? (local.$1 - w, local.$2 - h, local.$3 + w, local.$4 + h)
-              : null;
-          picture = _record(
+        if (_canBuild(tile, watch, pixels)) {
+          picture = _build(
             tile,
             bucket,
             bucketScale,
+            scale,
             version,
-            region,
+            local,
+            whole,
             view,
             palette,
           );
           _store(tile, picture);
           lastBuilt++;
+          _work += tile.vertices;
+          _workPixels += pixels;
         } else {
           lastPending++;
           picture = _stale(tile, version);
           if (picture == null) continue;
         }
+      }
+      if (picture.image != null && picture.pixelScale != scale) {
+        _staleScale = true;
       }
       final (sx, sy) = _apply(affine, tile.ox, tile.oy).toPair();
       final m = Float64List(16)
@@ -388,11 +484,152 @@ final class DrawingRenderer {
         ..[15] = 1;
       canvas
         ..save()
-        ..transform(m)
-        ..drawPicture(picture.picture)
-        ..restore();
+        ..transform(m);
+      final image = picture.image;
+      if (image != null) {
+        // Piksel tekstury (px, py) to punkt kafelka (x0 + px/k, y1 - py/k).
+        canvas
+          ..translate(picture.originX, picture.originY)
+          ..scale(1 / picture.pixelScale, -1 / picture.pixelScale)
+          ..drawImage(image, Offset.zero, _imagePaint);
+      } else {
+        canvas.drawPicture(picture.picture!);
+      }
+      canvas.restore();
       lastDrawn++;
     }
+  }
+
+  bool _canBuild(DrawingTile tile, Stopwatch watch, double pixels) =>
+      lastBuilt == 0 ||
+      (watch.elapsed < frameBudget &&
+          _work + tile.vertices <= _rasterBudget &&
+          _workPixels + pixels <= _rasterPixels);
+
+  /// Przybliżona powierzchnia tekstury kafelka (cały albo okolice widoku).
+  double _pixels(
+    (double, double, double, double) whole,
+    (double, double, double, double) local,
+    double scale,
+  ) {
+    final w = math.min(whole.$3 - whole.$1, 2 * (local.$3 - local.$1));
+    final h = math.min(whole.$4 - whole.$2, 2 * (local.$4 - local.$2));
+    return math.max(0, w) * math.max(0, h) * scale * scale;
+  }
+
+  /// Tekstura z bliskiej skali pokrywająca widok (w trakcie powiększania).
+  _Picture? _near(
+    DrawingTile tile,
+    int version,
+    (double, double, double, double) view,
+    double scale,
+  ) {
+    final list = _pictures[tile];
+    if (list == null) return null;
+    _Picture? best;
+    for (final p in list) {
+      if (p.version != version || p.image == null) continue;
+      final ratio = p.pixelScale / scale;
+      if (ratio < 0.25 || ratio > 4) continue;
+      final r = p.region;
+      if (r != null &&
+          !(view.$1 >= r.$1 &&
+              view.$2 >= r.$2 &&
+              view.$3 <= r.$3 &&
+              view.$4 <= r.$4)) {
+        continue;
+      }
+      if (best == null ||
+          math.log(ratio).abs() < math.log(best.pixelScale / scale).abs()) {
+        best = p;
+      }
+    }
+    if (best != null) {
+      _order.remove(tile);
+      _order[tile] = true;
+    }
+    return best;
+  }
+
+  /// Tekstura kafelka (całego albo okolic widoku) w skali [scale]; obraz wektorowy, gdy
+  /// nawet okolice widoku są za duże na teksturę.
+  _Picture _build(
+    DrawingTile tile,
+    int bucket,
+    double bucketScale,
+    double scale,
+    int version,
+    (double, double, double, double) local,
+    (double, double, double, double) whole,
+    DrawingView view,
+    DrawingPalette palette,
+  ) {
+    final (wx0, wy0, wx1, wy1) = whole;
+    (double, double, double, double)? region;
+    var rect = whole;
+    if ((wx1 - wx0) * scale > _tileImagePx ||
+        (wy1 - wy0) * scale > _tileImagePx) {
+      // Okolice widoku: widok i pół jego rozmiaru z każdej strony, przycięte do kafelka.
+      final w = (local.$3 - local.$1) / 2, h = (local.$4 - local.$2) / 2;
+      region = (
+        math.max(wx0, local.$1 - w),
+        math.max(wy0, local.$2 - h),
+        math.min(wx1, local.$3 + w),
+        math.min(wy1, local.$4 + h),
+      );
+      rect = region;
+    }
+    final (x0, y0, x1, y1) = rect;
+    final pad = _imagePad / scale;
+    final width = ((x1 - x0) * scale + 2 * _imagePad).ceil();
+    final height = ((y1 - y0) * scale + 2 * _imagePad).ceil();
+    if (width > _maxImagePx ||
+        height > _maxImagePx ||
+        width < 1 ||
+        height < 1) {
+      final vector = (
+        local.$1 - (local.$3 - local.$1),
+        local.$2 - (local.$4 - local.$2),
+        local.$3 + (local.$3 - local.$1),
+        local.$4 + (local.$4 - local.$2),
+      );
+      final big = region != null;
+      return _Picture(
+        bucket,
+        version,
+        big ? vector : null,
+        bucketScale,
+        picture: _record(
+          tile,
+          bucketScale,
+          version,
+          big ? vector : null,
+          view,
+          palette,
+        ),
+      );
+    }
+    final originX = x0 - pad, originY = y1 + pad;
+    final picture = _record(
+      tile,
+      scale,
+      version,
+      region,
+      view,
+      palette,
+      transform: (originX, originY),
+    );
+    final image = picture.toImageSync(width, height);
+    picture.dispose();
+    return _Picture(
+      bucket,
+      version,
+      region,
+      scale,
+      image: image,
+      originX: originX,
+      originY: originY,
+    );
   }
 
   _Picture? _find(
@@ -400,9 +637,11 @@ final class DrawingRenderer {
     int bucket,
     int version,
     (double, double, double, double) view,
+    double scale,
   ) {
     final list = _pictures[tile];
     if (list == null) return null;
+    _Picture? found;
     for (final p in list) {
       if (p.bucket != bucket || p.version != version) continue;
       final r = p.region;
@@ -411,12 +650,15 @@ final class DrawingRenderer {
               view.$2 >= r.$2 &&
               view.$3 <= r.$3 &&
               view.$4 <= r.$4)) {
-        _order.remove(tile);
-        _order[tile] = true;
-        return p;
+        // Najlepiej w dokładnej skali.
+        if (found == null || p.pixelScale == scale) found = p;
       }
     }
-    return null;
+    if (found != null) {
+      _order.remove(tile);
+      _order[tile] = true;
+    }
+    return found;
   }
 
   /// Obraz z innego poziomu powiększenia (do czasu zbudowania właściwego).
@@ -426,15 +668,21 @@ final class DrawingRenderer {
     for (final p in list.reversed) {
       if (p.version == version && p.region == null) return p;
     }
+    for (final p in list.reversed) {
+      if (p.version == version) return p;
+    }
     return null;
   }
 
   void _store(DrawingTile tile, _Picture picture) {
     final list = _pictures.putIfAbsent(tile, () => []);
     list.add(picture);
-    // Najwyżej trzy poziomy na kafelek (np. model w kilku rzutniach).
-    while (list.length > 3) {
-      list.removeAt(0).picture.dispose();
+    _imageBytes += picture.bytes;
+    // Najwyżej cztery obrazy na kafelek (np. model w kilku rzutniach).
+    while (list.length > 4) {
+      final old = list.removeAt(0);
+      _imageBytes -= old.bytes;
+      old.dispose();
     }
     _order.remove(tile);
     _order[tile] = true;
@@ -442,13 +690,15 @@ final class DrawingRenderer {
 
   void _trim() {
     var count = _pictures.values.fold(0, (a, l) => a + l.length);
-    while (count > _maxPictures && _order.isNotEmpty) {
+    while ((count > _maxPictures || _imageBytes > _maxImageBytes) &&
+        _order.length > 1) {
       final tile = _order.keys.first;
       _order.remove(tile);
       final list = _pictures.remove(tile);
       if (list == null) continue;
       for (final p in list) {
-        p.picture.dispose();
+        _imageBytes -= p.bytes;
+        p.dispose();
       }
       count -= list.length;
     }
@@ -472,17 +722,24 @@ final class DrawingRenderer {
     return true;
   }
 
-  _Picture _record(
+  /// Elementy kafelka w skali [scale] (tylko te w [region], gdy jest). [transform]: lewy
+  /// górny róg tekstury; wtedy zapis idzie w pikselach tekstury (oś y w dół).
+  ui.Picture _record(
     DrawingTile tile,
-    int bucket,
     double scale,
     int version,
     (double, double, double, double)? region,
     DrawingView view,
-    DrawingPalette palette,
-  ) {
+    DrawingPalette palette, {
+    (double, double)? transform,
+  }) {
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
+    if (transform != null) {
+      canvas
+        ..scale(scale, -scale)
+        ..translate(-transform.$1, -transform.$2);
+    }
     final tolerance = _tolerancePx / scale;
     final visible = <int, bool>{};
     bool shown(int style) => visible[style] ??= _visible(style, view);
@@ -572,7 +829,7 @@ final class DrawingRenderer {
       if (text.height * scale < 1.5) continue;
       _drawText(canvas, text, version, palette);
     }
-    return _Picture(recorder.endRecording(), bucket, version, region);
+    return recorder.endRecording();
   }
 
   PolylineSink _sinkFor(

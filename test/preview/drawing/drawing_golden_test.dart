@@ -105,6 +105,9 @@ void main() {
             // Trzeci ekran: układ (arkusz z rzutnią na model).
             await tester.tap(find.text('Arkusz 1').at(2));
             await tester.pumpAndSettle();
+            // Po zmianie skali tekstury w dokładnej skali powstają po chwili spokoju.
+            await tester.pump(const Duration(milliseconds: 200));
+            await tester.pumpAndSettle();
           },
           file: goldenPath('drawing', id, profile),
         );
