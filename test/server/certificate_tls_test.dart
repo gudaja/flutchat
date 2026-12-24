@@ -303,6 +303,32 @@ void main() {
       );
     }, skip: skip);
 
+    test('łańcuch urząd → pośredni → serwer: z urzędem działa, bez niego okno '
+        'dostaje certyfikat serwera, nie pośredni', () async {
+      final server = await serve('deep-chain.crt', 'deep.key');
+      addTearDown(() => server.close(force: true));
+      final trust = CertificateTrust();
+      final client = TrustHttpOverrides(trust).createHttpClient(null);
+      addTearDown(client.close);
+      final url = 'https://127.0.0.1:${server.port}/';
+
+      await expectLater(get(client, url), throwsA(isA<HandshakeException>()));
+      final details = trust.lastRejection(host: '127.0.0.1')!.details;
+      expect(details.sha256, await certificateFingerprint(file('deep.crt')));
+      expect(details.subject, contains('127.0.0.1'));
+
+      await trust.setAuthority(
+        hostPortKey('127.0.0.1', server.port),
+        CertificateAuthorityFile(
+          pem: await File(file('ca.crt')).readAsString(),
+          name: 'ca.crt',
+        ),
+      );
+      final fresh = TrustHttpOverrides(trust).createHttpClient(null);
+      addTearDown(fresh.close);
+      expect(await get(fresh, url), 200);
+    }, skip: skip);
+
     test(
       'certyfikat klienta PKCS#12 z hasłem idzie tylko do swojego serwera',
       () async {
