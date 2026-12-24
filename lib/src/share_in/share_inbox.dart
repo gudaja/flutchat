@@ -185,18 +185,37 @@ class ShareInbox extends ChangeNotifier {
     }
   }
 
+  /// Paczki, do których odwoływała się zapamiętana wysyłka przy poprzednim sprzątaniu
+  /// (wysyłka sprzed restartu, wznowiona z kopii).
+  final _referenced = <String>{};
+
+  /// Czy po sprzątaniu zostały paczki zapamiętanych wysyłek; warto sprzątnąć znowu, gdy
+  /// te wysyłki się skończą.
+  bool get hasReferenced => _referenced.isNotEmpty;
+
   /// Usuwa paczki starsze niż [keepFor], które nie są w użyciu i do których nie odwołuje się
-  /// żadna z [keepPaths] (zapamiętane wysyłki kont). Katalogi o obcej nazwie też.
+  /// żadna z [keepPaths] (zapamiętane wysyłki kont). Katalogi o obcej nazwie też. Paczka,
+  /// do której wysyłka odwoływała się przy poprzednim sprzątaniu, a już nie (wysłana albo
+  /// porzucona), znika od razu, bez czekania [keepFor].
   Future<void> sweep({Set<String> keepPaths = const {}}) async {
     final root = await _root.future;
     if (root == null || _disposed) return;
     final now = _clock();
-    for (final name in await _files.list(root)) {
+    final names = await _files.list(root);
+    _referenced.retainAll({for (final name in names) '$root/$name'});
+    for (final name in names) {
       final dir = '$root/$name';
       if (_inUse.contains(dir) || _ready.any((b) => b.dir == dir)) continue;
-      if (keepPaths.any((path) => path.startsWith('$dir/'))) continue;
+      if (keepPaths.any((path) => path.startsWith('$dir/'))) {
+        _referenced.add(dir);
+        continue;
+      }
       final created = batchCreatedAt(name);
-      if (created != null && now.difference(created) < keepFor) continue;
+      if (!_referenced.remove(dir) &&
+          created != null &&
+          now.difference(created) < keepFor) {
+        continue;
+      }
       await _files.delete(dir);
     }
   }

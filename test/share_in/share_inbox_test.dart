@@ -231,6 +231,25 @@ void main() {
       },
     );
 
+    test(
+      'kopia wysyłki sprzed restartu znika, gdy wysyłka się skończy',
+      () async {
+        final restored = files.batch(now.subtract(const Duration(hours: 1)), [
+          'a',
+        ]);
+        final box = inbox();
+        await settle();
+        final path = '${restored.dir}/0/data';
+        await box.sweep(keepPaths: {path});
+        expect(files.dirs, contains(restored.dir));
+        expect(box.hasReferenced, isTrue);
+        // Wysyłka skończona: zapamiętanej już nie ma, a paczka jest młodsza niż keepFor.
+        await box.sweep();
+        expect(files.dirs, isNot(contains(restored.dir)));
+        expect(box.hasReferenced, isFalse);
+      },
+    );
+
     test('bez kanału (inne platformy) nic nie robi', () async {
       final box = ShareInbox(files: files);
       addTearDown(box.dispose);

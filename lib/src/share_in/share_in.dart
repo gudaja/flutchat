@@ -32,6 +32,9 @@ class ShareIn extends StatefulWidget {
     super.key,
   });
 
+  /// Co ile sprzątać kopie wysyłek wznowionych po restarcie, dopóki jakieś trwają.
+  static const resweepAfter = Duration(minutes: 2);
+
   final ShareInbox inbox;
   final GoRouter router;
 
@@ -50,6 +53,7 @@ class _ShareInState extends State<ShareIn> {
   StreamSubscription<SessionState>? _changes;
   bool _showing = false;
   bool _swept = false;
+  Timer? _resweep;
 
   /// Paczka, przy której już powiedziano, że trzeba się zalogować.
   String? _noticed;
@@ -66,6 +70,7 @@ class _ShareInState extends State<ShareIn> {
   @override
   void dispose() {
     unawaited(_changes?.cancel());
+    _resweep?.cancel();
     widget.inbox.removeListener(_schedule);
     super.dispose();
   }
@@ -169,6 +174,10 @@ class _ShareInState extends State<ShareIn> {
       }
     }
     await widget.inbox.sweep(keepPaths: keep);
+    // Wysyłki sprzed restartu jeszcze trwają: ich kopie znikną przy kolejnym sprzątaniu.
+    if (mounted && widget.inbox.hasReferenced) {
+      _resweep = Timer(ShareIn.resweepAfter, () => unawaited(_sweep()));
+    }
   }
 
   void _tell(String text) =>
