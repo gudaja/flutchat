@@ -9,16 +9,25 @@ class _Api implements RcAppsApi {
   List<AppActionButton> buttons = const [];
   AppTranslations translations = const {};
   int buttonCalls = 0;
+  int translationCalls = 0;
   int roleCalls = 0;
+
+  /// Błąd każdego zapytania o aplikacje (np. CORS w przeglądarce).
+  RcException? error;
 
   @override
   Future<List<AppActionButton>> appActionButtons() async {
     buttonCalls++;
+    if (error case final e?) throw e;
     return buttons;
   }
 
   @override
-  Future<AppTranslations> appTranslations() async => translations;
+  Future<AppTranslations> appTranslations() async {
+    translationCalls++;
+    if (error case final e?) throw e;
+    return translations;
+  }
 
   @override
   Future<Map<String, String>> roleIdsByName() async {
@@ -294,6 +303,66 @@ void main() {
       await pumpEventQueue();
       expect(cubit.state.buttons.single.actionId, 'b');
       expect(cubit.state.roleIds, {'support': 'x8Kq2', 'owner': 'owner'});
+    });
+
+    for (final web in [true, false]) {
+      test(
+        web
+            ? 'web: po błędzie sieci (CORS) bez kolejnych zapytań'
+            : 'poza web błąd sieci nie wyłącza zapytań',
+        () async {
+          final api = _Api()
+            ..error = const RcNetworkException('XMLHttpRequest');
+          final events = StreamController<RealtimeEvent>.broadcast();
+          final status = StreamController<RealtimeStatus>.broadcast();
+          final cubit = AppActionsCubit(
+            api: api,
+            events: events.stream,
+            status: status.stream,
+            web: web,
+          );
+          addTearDown(() async {
+            await cubit.close();
+            await events.close();
+            await status.close();
+          });
+          status.add(RealtimeStatus.connected);
+          await pumpEventQueue();
+          expect((api.buttonCalls, api.translationCalls), (1, 1));
+          // Ponowne połączenie i zdarzenia aplikacji.
+          status
+            ..add(RealtimeStatus.waiting)
+            ..add(RealtimeStatus.connected);
+          events
+            ..add(const AppsChanged('actions/changed'))
+            ..add(const AppsChanged('app/added'));
+          await pumpEventQueue();
+          expect((
+            api.buttonCalls,
+            api.translationCalls,
+          ), web ? (1, 1) : (3, 3));
+        },
+      );
+    }
+
+    test('web: błąd serwera (nie sieci) nie wyłącza zapytań', () async {
+      final api = _Api()..error = const RcApiException('brak', statusCode: 404);
+      final status = StreamController<RealtimeStatus>.broadcast();
+      final cubit = AppActionsCubit(
+        api: api,
+        events: const Stream.empty(),
+        status: status.stream,
+        web: true,
+      );
+      addTearDown(() async {
+        await cubit.close();
+        await status.close();
+      });
+      status
+        ..add(RealtimeStatus.connected)
+        ..add(RealtimeStatus.connected);
+      await pumpEventQueue();
+      expect(api.buttonCalls, 2);
     });
 
     test('etykieta: język, potem angielski, potem klucz', () {

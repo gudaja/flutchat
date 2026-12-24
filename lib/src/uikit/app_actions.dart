@@ -54,12 +54,19 @@ final class AppActionsState {
 /// Przyciski akcji aplikacji konta (UIK-04): w nagłówku pokoju, menu wiadomości i polu
 /// pisania. Pobierane po połączeniu i od nowa, gdy serwer zgłosi zmianę przycisków
 /// (`actions/changed`) albo nową aplikację (`app/added`, słowniki).
+///
+/// W przeglądarce ([web]) błąd sieci przy połączonym koncie to prawie zawsze CORS: serwer
+/// nie dodaje nagłówków CORS do `/api/apps/*` (trasy aplikacji odpowiadają przed warstwą
+/// CORS), więc przy kliencie z innego źródła każde kolejne zapytanie też zawiedzie. Po
+/// takim błędzie konto nie pyta już o aplikacje do końca sesji (oryginał też nie ponawia).
 class AppActionsCubit extends Cubit<AppActionsState> {
   AppActionsCubit({
     required this._api,
     required Stream<RealtimeEvent> events,
     required Stream<RealtimeStatus> status,
-  }) : super(const AppActionsState()) {
+    bool web = kIsWeb,
+  }) : _web = web,
+       super(const AppActionsState()) {
     _events = events.listen((event) {
       if (event case AppsChanged(:final key)) {
         if (key == 'actions/changed') unawaited(_loadButtons());
@@ -73,13 +80,25 @@ class AppActionsCubit extends Cubit<AppActionsState> {
   }
 
   final RcAppsApi _api;
+  final bool _web;
   late final StreamSubscription<RealtimeEvent> _events;
   late final StreamSubscription<RealtimeStatus> _status;
 
+  /// `/api/apps/*` niedostępne z tej przeglądarki (CORS): bez kolejnych zapytań.
+  bool _unreachable = false;
+
   Future<void> load() => Future.wait([_loadButtons(), _loadTranslations()]);
+
+  /// Błąd sieci w przeglądarce wyłącza kolejne zapytania (patrz opis klasy).
+  void _failed(RcException error) {
+    if (_web && error is RcNetworkException && error is! RcCancelledException) {
+      _unreachable = true;
+    }
+  }
 
   // Błąd pobrania (np. serwer bez aplikacji) zostawia to, co było: przycisków po prostu brak.
   Future<void> _loadButtons() async {
+    if (_unreachable) return;
     try {
       final buttons = await _api.appActionButtons();
       if (isClosed) return;
@@ -91,17 +110,18 @@ class AppActionsCubit extends Cubit<AppActionsState> {
         final ids = await _api.roleIdsByName();
         if (!isClosed) emit(state.copyWith(roleIds: ids));
       }
-    } on RcException {
-      return;
+    } on RcException catch (error) {
+      _failed(error);
     }
   }
 
   Future<void> _loadTranslations() async {
+    if (_unreachable) return;
     try {
       final translations = await _api.appTranslations();
       if (!isClosed) emit(state.copyWith(translations: translations));
-    } on RcException {
-      return;
+    } on RcException catch (error) {
+      _failed(error);
     }
   }
 

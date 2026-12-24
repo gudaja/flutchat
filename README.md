@@ -139,9 +139,19 @@ flutter build web --release
 flutter build web --release --wasm --output build/web-wasm
 ```
 
-When the web app is served from a different address than the server, the server's CORS settings
-must allow it. Encryption, microphone and notifications need
-a secure context (`https://` or `localhost`).
+When the web app is served from a different address (origin) than the server, the server's CORS
+settings must allow it:
+
+- In Rocket.Chat administration (Settings → General → REST API) turn on `API_Enable_CORS` and set
+  `API_CORS_Origin` to the app's address or `*`. Without it the browser's preflight for signed-in
+  requests (headers `X-User-Id` and `X-Auth-Token`) fails.
+- Rocket.Chat 9.1 sends no CORS headers with `/api/apps/*` responses (buttons of server apps and
+  their labels), whatever these settings say. From another origin these requests always fail, so
+  app buttons are missing; the app asks once per account session and does not retry. To get them,
+  serve the app from the server's origin, or let a reverse proxy add `Access-Control-Allow-Origin`
+  to `/api/apps/` responses.
+
+Encryption, microphone and notifications need a secure context (`https://` or `localhost`).
 
 ### Windows, macOS, iOS
 
