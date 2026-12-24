@@ -687,9 +687,7 @@ final class _OdpReader {
         if (style == null) {
           label = styles.isEmpty ? '•' : null;
         } else if (style.bullet != null) {
-          label = style.bullet!.isEmpty
-              ? null
-              : bulletLabel(style.bullet!, symbolFont: false);
+          label = style.bullet!.isEmpty ? null : bulletLabel(style.bullet!);
         } else {
           final format = _format(style.format);
           label = format == null

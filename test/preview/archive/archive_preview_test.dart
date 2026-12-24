@@ -187,6 +187,24 @@ void main() {
     expect(rows.evaluate().length, lessThan(40));
   });
 
+  testWidgets('End zaraz po rozwinięciu wszystkich: ostatni wiersz widoczny', (
+    tester,
+  ) async {
+    final entries = [
+      for (var i = 0; i < 5000; i++)
+        TestZipEntry(
+          'dane/${(i ~/ 100).toString().padLeft(2, '0')}/plik${i.toString().padLeft(4, '0')}.txt',
+        ),
+    ];
+    await openPreview(tester, zipListingOf(entries), 'foldery.zip');
+    // Klawisz przed następną klatką: lista jeszcze nie zna nowej długości.
+    await tester.tap(find.bySemanticsLabel('Rozwiń wszystkie foldery'));
+    await tester.sendKeyEvent(LogicalKeyboardKey.end);
+    await tester.pumpAndSettle();
+    expect(_selected(tester), 'plik4999.txt');
+    expect(find.text('plik4999.txt'), findsOne);
+  });
+
   testWidgets('podejrzane nazwy pokazane dosłownie i oznaczone', (
     tester,
   ) async {

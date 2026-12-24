@@ -620,6 +620,26 @@ void main() {
       expect(l.totalSize, 71001);
       expect(l.names, contains('zażółć gęślą.txt'));
       expect(l.names, contains('długa nazwa ${'x' * 120}.txt'));
+
+      // Hasło (ZipCrypto) i dowiązanie zapisane jako dowiązanie (-y).
+      Link('${dir.path}/src/skrót').createSync('zażółć gęślą.txt');
+      final e = Process.runSync('zip', [
+        '-qry',
+        '-P',
+        'próba',
+        'e.zip',
+        'src/sub',
+        'src/skrót',
+      ], workingDirectory: dir.path);
+      expect(e.exitCode, 0, reason: '${e.stderr}');
+      final locked = readArchive(
+        File('${dir.path}/e.zip').readAsBytesSync(),
+        ArchiveKind.zip,
+      );
+      int node(String name) => locked.names.indexOf(name);
+      expect(locked.notices, contains(ArchiveNotice.encrypted));
+      expect(locked.flags[node('b.bin')] & ArchiveFlag.encrypted, isNonZero);
+      expect(locked.flags[node('skrót')] & ArchiveFlag.link, isNonZero);
     });
 
     test('tar (GNU, pax) i tar.gz', () {

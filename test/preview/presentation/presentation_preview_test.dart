@@ -24,6 +24,7 @@ Future<R> _now<M, R>(
 
 const _title = 'type="title"';
 const _body = 'idx="1"';
+const _searchLabel = 'Szukaj w pliku';
 
 /// Slajd z tytułem [title] i akapitami [lines] treści.
 TestSlide _slide(
@@ -55,6 +56,8 @@ String _position(WidgetTester tester) {
           (w) => w is Text && RegExp(r'^\d+ / \d+$').hasMatch(w.data ?? ''),
         ),
       )
+      // Bez niewidocznego wzorca szerokości licznika.
+      .hitTestable()
       .evaluate();
   return (texts.single.widget as Text).data!;
 }
@@ -255,6 +258,22 @@ void main() {
     await tester.tap(find.text('4. Tytuł slajdu 4'));
     await tester.pumpAndSettle();
     expect(_position(tester), '4 / 5');
+  });
+
+  testWidgets('przyciski za licznikiem slajdów stoją w miejscu', (
+    tester,
+  ) async {
+    await openPreview(tester, _deck(12, lines: 2), 'dwanaście.pptx');
+    final search = find.bySemanticsLabel(_searchLabel);
+    final next = find.bySemanticsLabel('Następny slajd');
+    final before = (tester.getRect(search), tester.getRect(next));
+    expect(_position(tester), '1 / 12');
+    await tester.tap(find.bySemanticsLabel('Spis slajdów'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('12. Tytuł slajdu 12'));
+    await tester.pumpAndSettle();
+    expect(_position(tester), '12 / 12');
+    expect((tester.getRect(search), tester.getRect(next)), before);
   });
 
   testWidgets('spis: slajd bez tytułu jako „Slajd N”', (tester) async {

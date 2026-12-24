@@ -63,7 +63,7 @@ final class _Lvl {
   String? char;
   String? scheme;
   int startAt = 1;
-  bool? symbolFont;
+  BulletFont? font;
   bool? rtl;
   bool? bold;
   bool? italic;
@@ -341,9 +341,9 @@ final class _PptxReader {
             ..scheme = c.attr('type') ?? 'arabicPeriod'
             ..startAt = math.max(1, c.intAttr('startAt') ?? 1);
         case 'buFont':
-          l.symbolFont = isSymbolFont(c.attr('typeface'));
+          l.font = bulletFontOf(c.attr('typeface'));
         case 'buFontTx':
-          l.symbolFont = false;
+          l.font = BulletFont.text;
         case 'defRPr':
           l
             ..bold = _flag(c.attr('b'))
@@ -742,7 +742,7 @@ final class _PptxReader {
       final label = switch (bullet) {
         1 => bulletLabel(
           bulletLevel!.char ?? '•',
-          symbolFont: pick((l) => l.symbolFont) ?? false,
+          font: pick((l) => l.font) ?? BulletFont.text,
         ),
         2 => autoNumberLabel(bulletLevel!.scheme!, n!),
         _ => null,

@@ -230,6 +230,11 @@ class _ArchivePreviewState extends State<ArchivePreview> {
     final target = row.clamp(0, _rows.length - 1);
     setState(() => _selected = target);
     _reveal(target);
+    // Lista mogła się właśnie wydłużyć (rozwinięcie folderów) i zasięg przewijania
+    // jest jeszcze stary: drugie przewinięcie po układzie nowej klatki.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _selected == target) _reveal(target);
+    });
   }
 
   /// Przewija tak, żeby wiersz [row] był widoczny.

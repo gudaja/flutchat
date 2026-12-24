@@ -652,6 +652,10 @@ class _DocumentPreviewState extends State<DocumentPreview> {
     final t = RcTypography.of(context);
     final total = _slides.length;
     final number = _slide + 1;
+    final counter = t.c1.copyWith(
+      color: c.fontDefault,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
     return [
       RcIconButton(
         icon: _Icons.previousSlide,
@@ -664,10 +668,24 @@ class _DocumentPreviewState extends State<DocumentPreview> {
         excludeSemantics: true,
         child: ConstrainedBox(
           constraints: BoxConstraints(minWidth: m.spacing(56)),
-          child: Text(
-            l10n.presentationPosition(number, total),
-            textAlign: TextAlign.center,
-            style: t.c1.copyWith(color: c.fontDefault),
+          // Miejsce na najdłuższy licznik i cyfry równej szerokości: przyciski za
+          // licznikiem nie przesuwają się przy przewijaniu.
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Visibility.maintain(
+                visible: false,
+                child: Text(
+                  l10n.presentationPosition(total, total),
+                  style: counter,
+                ),
+              ),
+              Text(
+                l10n.presentationPosition(number, total),
+                textAlign: TextAlign.center,
+                style: counter,
+              ),
+            ],
           ),
         ),
       ),

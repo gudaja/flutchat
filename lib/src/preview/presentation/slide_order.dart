@@ -107,23 +107,51 @@ String autoNumberLabel(String scheme, int n) {
   return '$number.';
 }
 
-/// Czcionki symboli, w których znak wypunktowania nie znaczy tego, co w Unicode
-/// (np. „§” w Wingdings to kwadracik).
-bool isSymbolFont(String? typeface) {
-  if (typeface == null) return false;
-  final f = typeface.toLowerCase();
-  return f.startsWith('wingdings') ||
-      f == 'symbol' ||
-      f == 'webdings' ||
-      f == 'marlett' ||
-      f.startsWith('monotype sorts');
+/// Czcionka znaku wypunktowania. W czcionkach symboli znak nie znaczy tego, co
+/// w Unicode (np. „§” w Wingdings to kwadracik).
+enum BulletFont { text, symbol, wingdings, otherSymbols }
+
+/// Rodzaj czcionki [typeface] znaku wypunktowania.
+BulletFont bulletFontOf(String? typeface) {
+  final f = typeface?.toLowerCase() ?? '';
+  if (f == 'symbol') return BulletFont.symbol;
+  if (f.startsWith('wingdings')) return BulletFont.wingdings;
+  if (f == 'webdings' || f == 'marlett' || f.startsWith('monotype sorts')) {
+    return BulletFont.otherSymbols;
+  }
+  return BulletFont.text;
 }
 
-/// Znak wypunktowania do pokazania: z czcionki symboli albo znak sterujący to „•”.
-String bulletLabel(String char, {required bool symbolFont}) {
+// Najczęstsze znaki wypunktowania z czcionek symboli (kod znaku w czcionce, także
+// zapisany w obszarze prywatnym U+F0xx) i ich odpowiedniki w Unicode.
+const _symbolBullets = {0x2D: '−', 0xA8: '♦', 0xAE: '→', 0xB7: '•', 0xDE: '⇒'};
+const _wingdingsBullets = {
+  0x6C: '●',
+  0x6E: '■',
+  0x71: '❑',
+  0x75: '◆',
+  0x76: '❖',
+  0xA7: '▪',
+  0xD8: '➢',
+  0xFC: '✓',
+};
+
+/// Znak wypunktowania do pokazania. Znak z czcionki symboli zamieniony na
+/// odpowiednik w Unicode, gdy jest znany, inaczej „•”; znak sterujący i znak
+/// z obszaru prywatnego też „•”.
+String bulletLabel(String char, {BulletFont font = BulletFont.text}) {
   if (char.isEmpty) return '•';
   final c = char.runes.first;
-  if (symbolFont || c < 0x20 || (c >= 0xE000 && c <= 0xF8FF)) return '•';
+  if (font != BulletFont.text) {
+    final code = c >= 0xF000 && c <= 0xF0FF ? c - 0xF000 : c;
+    final known = switch (font) {
+      BulletFont.symbol => _symbolBullets[code],
+      BulletFont.wingdings => _wingdingsBullets[code],
+      _ => null,
+    };
+    return known ?? '•';
+  }
+  if (c < 0x20 || (c >= 0xE000 && c <= 0xF8FF)) return '•';
   return String.fromCharCode(c);
 }
 

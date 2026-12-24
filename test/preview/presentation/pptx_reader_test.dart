@@ -226,7 +226,13 @@ void main() {
               '${para('Od siedmiu', pPr: '<a:buAutoNum type="romanUcPeriod" startAt="7"/>')}'
               '${para('Bez znacznika', pPr: '<a:buNone/>')}'
               '${para('Cztery?', pPr: numbered)}'
-              '${para('Wingdings', pPr: '<a:buFont typeface="Wingdings"/><a:buChar char="§"/>')}',
+              '${para('Wingdings', pPr: '<a:buFont typeface="Wingdings"/><a:buChar char="§"/>')}'
+              // Jak w pliku z LibreOffice: kod znaku w obszarze prywatnym.
+              '${para('Koło', pPr: '<a:buFont typeface="Wingdings" charset="2"/><a:buChar char="\u{F06C}"/>')}'
+              '${para('Minus', pPr: '<a:buFont typeface="Symbol" charset="2"/><a:buChar char="\u{F02D}"/>')}'
+              '${para('Nieznany', pPr: '<a:buFont typeface="Wingdings"/><a:buChar char="z"/>')}'
+              // Następny akapit bez czcionki symboli: zwykły znak.
+              '${para('Gwiazdka', pPr: '<a:buFontTx/><a:buChar char="*"/>')}',
               ph: _body,
             ),
           ),
@@ -243,7 +249,11 @@ void main() {
         'VII. Od siedmiu',
         'Bez znacznika',
         '1. Cztery?',
-        '• Wingdings',
+        '▪ Wingdings',
+        '● Koło',
+        '− Minus',
+        '• Nieznany',
+        '* Gwiazdka',
       ]);
     });
 
