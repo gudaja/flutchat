@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:ui' show Tristate;
 
 import 'package:flutchat/src/preview/drawing/drawing_model.dart';
@@ -471,6 +472,50 @@ void main() {
         if (r != fill && r != background) partial++;
       }
       expect(partial, lessThanOrEqualTo(2));
+    });
+
+    testWidgets('głęboko powiększony widok na granicy kafelków: klatki ustają, '
+        'tekstury w dokładnej skali', (tester) async {
+      // Działki o bokach kilkudziesięciu metrów w układzie geodezyjnym i znaki graniczne:
+      // dwa kafelki, a widok po powiększeniu wychodzi poza oba.
+      final w = DxfWriter(units: 6);
+      final rnd = math.Random(2000);
+      double jitter() => rnd.nextDouble() * 0.6 - 0.3;
+      for (var i = 0; i < 30; i++) {
+        for (var j = 0; j < 30; j++) {
+          final x = 7512000.0 + i * 20, y = 5543000.0 + j * 25;
+          final ax = x + jitter(), ay = y + jitter();
+          w
+            ..entity(
+              dxfLwPolyline([
+                (ax, ay, 0),
+                (x + 20 + jitter(), y + jitter(), 0),
+                (x + 20 + jitter(), y + 25 + jitter(), 0),
+                (x + jitter(), y + 25 + jitter(), 0),
+              ], closed: true),
+            )
+            ..entity(dxfCircle(ax, ay, 0.05));
+        }
+      }
+      await _pumpPreview(
+        tester,
+        w.text(),
+        name: 'dzialki.dxf',
+        width: 1280,
+        height: 720,
+      );
+      final view = _view(tester);
+      final renderer = _painter(tester).renderer;
+      for (var i = 0; i < 25; i++) {
+        view.zoomAt(const Offset(640, 300), 1.2);
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(renderer.lastDrawn, greaterThan(1));
+      expect(renderer.lastPending, 0);
+      expect(tester.binding.hasScheduledFrame, isFalse);
     });
 
     testWidgets('zamknięcie zwalnia obrazy kafelków', (tester) async {

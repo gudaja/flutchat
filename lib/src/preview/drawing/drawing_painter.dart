@@ -422,20 +422,22 @@ final class DrawingRenderer {
           b[1] > visible.bottom) {
         continue;
       }
-      // Widok i kafelek we współrzędnych kafelka.
-      final local = (
-        visible.left - tile.ox,
-        visible.top - tile.oy,
-        visible.right - tile.ox,
-        visible.bottom - tile.oy,
-      );
+      // Kafelek i jego widoczna część we współrzędnych kafelka (obraz okolic widoku jest
+      // przycięty do kafelka, więc i widok, z którym się go porównuje).
       final whole = (
         b[0] - tile.ox,
         b[1] - tile.oy,
         b[2] - tile.ox,
         b[3] - tile.oy,
       );
-      final pixels = _pixels(whole, local, k);
+      final local = (
+        math.max(visible.left - tile.ox, whole.$1),
+        math.max(visible.top - tile.oy, whole.$2),
+        math.min(visible.right - tile.ox, whole.$3),
+        math.min(visible.bottom - tile.oy, whole.$4),
+      );
+      final margin = (visible.width / 2, visible.height / 2);
+      final pixels = _pixels(whole, local, margin, k);
       var picture = _find(tile, bucket, version, local, k);
       // W trakcie zmiany skali wystarczy tekstura z bliskiej skali (do ×4), która pokrywa
       // widok: nowe powstają dopiero po chwili spokoju.
@@ -464,6 +466,7 @@ final class DrawingRenderer {
             version,
             local,
             whole,
+            margin,
             view,
             palette,
           );
@@ -544,10 +547,17 @@ final class DrawingRenderer {
   double _pixels(
     (double, double, double, double) whole,
     (double, double, double, double) local,
+    (double, double) margin,
     double scale,
   ) {
-    final w = math.min(whole.$3 - whole.$1, 2 * (local.$3 - local.$1));
-    final h = math.min(whole.$4 - whole.$2, 2 * (local.$4 - local.$2));
+    final w = math.min(
+      whole.$3 - whole.$1,
+      local.$3 - local.$1 + 2 * margin.$1,
+    );
+    final h = math.min(
+      whole.$4 - whole.$2,
+      local.$4 - local.$2 + 2 * margin.$2,
+    );
     return math.max(0, w) * math.max(0, h) * scale * scale;
   }
 
@@ -596,15 +606,16 @@ final class DrawingRenderer {
     int version,
     (double, double, double, double) local,
     (double, double, double, double) whole,
+    (double, double) margin,
     DrawingView view,
     DrawingPalette palette,
   ) {
     final (wx0, wy0, wx1, wy1) = whole;
+    final (w, h) = margin;
     (double, double, double, double)? region;
     var rect = whole;
     if ((wx1 - wx0) * k > _tileImagePx || (wy1 - wy0) * k > _tileImagePx) {
       // Okolice widoku: widok i pół jego rozmiaru z każdej strony, przycięte do kafelka.
-      final w = (local.$3 - local.$1) / 2, h = (local.$4 - local.$2) / 2;
       region = (
         math.max(wx0, local.$1 - w),
         math.max(wy0, local.$2 - h),
@@ -622,10 +633,10 @@ final class DrawingRenderer {
         width < 1 ||
         height < 1) {
       final vector = (
-        local.$1 - (local.$3 - local.$1),
-        local.$2 - (local.$4 - local.$2),
-        local.$3 + (local.$3 - local.$1),
-        local.$4 + (local.$4 - local.$2),
+        local.$1 - 2 * w,
+        local.$2 - 2 * h,
+        local.$3 + 2 * w,
+        local.$4 + 2 * h,
       );
       final big = region != null;
       return _Picture(
