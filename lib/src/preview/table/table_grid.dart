@@ -12,6 +12,10 @@ import 'package:rc_ui/rc_ui.dart';
 /// Najdłuższy tekst komórki rysowany w siatce; całość pokazuje pasek treści.
 const _maxPaintedChars = 300;
 
+/// Kolumny idą od A po lewej także w interfejsie od prawej do lewej, jak adresy komórek.
+const _gridDirection =
+    TextDirection.ltr; // rc-kierunek-ok: układ arkusza, nie tekstu interfejsu
+
 /// Zaznaczenie: komórka początkowa (kotwica) i bieżąca; zakres między nimi.
 @immutable
 final class TableSelection {
@@ -182,20 +186,27 @@ class _TableGridState extends State<TableGrid> {
     }
   }
 
-  /// Szerokości kolumn z treści pierwszych wierszy (w znakach).
+  /// Szerokości kolumn (w znakach) z treści pierwszych 100 wierszy i 100 rozłożonych
+  /// równo do końca arkusza: numery i kwoty bywają dłuższe dopiero dalej.
   void _measureColumns() {
     final sheet = widget.sheet;
     final columns = sheet.columnCount;
     final widths = Float64List(columns)..fillRange(0, columns, _defaultChars);
-    final sampleRows = math.min(sheet.rowCount, 100);
+    final rowCount = sheet.rowCount;
+    final head = math.min(rowCount, 100);
+    final rest = math.min(rowCount - head, 100);
+    final sampleRows = [
+      for (var r = 0; r < head; r++) r,
+      for (var i = 1; i <= rest; i++) head - 1 + (rowCount - head) * i ~/ rest,
+    ];
     final sampleColumns = math.min(columns, 200);
     final seen = List<bool>.filled(sampleColumns, false);
     // Treść scalonej komórki zajmuje kilka kolumn: nie poszerza pierwszej.
     final wide = {
       for (final m in sheet.merges)
-        if (m.right > m.left && m.top < sampleRows) linkKey(m.top, m.left),
+        if (m.right > m.left) linkKey(m.top, m.left),
     };
-    for (var r = 0; r < sampleRows; r++) {
+    for (final r in sampleRows) {
       for (var c = 0; c < sampleColumns; c++) {
         if (wide.isNotEmpty && wide.contains(linkKey(r, c))) continue;
         final view = sheet.cell(r, c, widget.format);
@@ -363,7 +374,7 @@ class _TableGridState extends State<TableGrid> {
     final headerStyle = t.c1.copyWith(color: c.fontSecondaryInfo);
     final painter = TextPainter(
       text: TextSpan(text: '0000000000', style: style),
-      textDirection: TextDirection.ltr,
+      textDirection: _gridDirection,
       textScaler: scaler,
       maxLines: 1,
     )..layout();
@@ -376,7 +387,7 @@ class _TableGridState extends State<TableGrid> {
     final digits = math.max(2, widget.sheet.rowCount.toString().length);
     final headerPainter = TextPainter(
       text: TextSpan(text: '0' * digits, style: headerStyle),
-      textDirection: TextDirection.ltr,
+      textDirection: _gridDirection,
       textScaler: scaler,
       maxLines: 1,
     )..layout();
@@ -555,7 +566,7 @@ class _TableGridState extends State<TableGrid> {
       ],
     );
     return Directionality(
-      textDirection: TextDirection.ltr,
+      textDirection: _gridDirection,
       child: Focus(
         focusNode: widget.focusNode,
         onKeyEvent: _onKey,
@@ -904,10 +915,11 @@ class _RenderGrid extends RenderBox {
         text: text,
         style: _data.style.copyWith(color: color),
       ),
-      textDirection: TextDirection.ltr,
+      textDirection: _gridDirection,
       textScaler: _data.scaler,
       maxLines: 1,
-    )..layout();
+      ellipsis: '…',
+    );
     _cache[key] = (painter, _frame);
     return painter;
   }
@@ -1038,6 +1050,9 @@ class _RenderGrid extends RenderBox {
       final painter = _textOf(row, column, view, color);
       if (painter == null) return;
       final inner = rect.deflate(data.padding);
+      // Tekst szerszy niż komórka kończy się wielokropkiem: ucięta liczba wyglądałaby jak
+      // inna liczba. Przy tej samej szerokości układ się nie powtarza.
+      painter.layout(maxWidth: math.max(0, inner.width));
       final dx = switch (view.align) {
         CellAlign.start => inner.left,
         CellAlign.end => inner.right - painter.width,
@@ -1049,9 +1064,7 @@ class _RenderGrid extends RenderBox {
         ..clipRect(
           Rect.fromLTRB(rect.left + 1, rect.top, rect.right - 1, rect.bottom),
         );
-      // Tekst szerszy niż komórka: widać jego początek.
-      final x = painter.width > inner.width ? inner.left : dx;
-      painter.paint(canvas, Offset(x, dy));
+      painter.paint(canvas, Offset(dx, dy));
       canvas.restore();
     }
 
@@ -1190,7 +1203,7 @@ class _ColumnHeaderPainter extends CustomPainter {
           text: columnName(c),
           style: style.copyWith(color: colors.headerText),
         ),
-        textDirection: TextDirection.ltr,
+        textDirection: _gridDirection,
         textScaler: scaler,
         maxLines: 1,
       )..layout();
@@ -1273,7 +1286,7 @@ class _RowHeaderPainter extends CustomPainter {
             text: '${r + 1}',
             style: style.copyWith(color: colors.headerText),
           ),
-          textDirection: TextDirection.ltr,
+          textDirection: _gridDirection,
           textScaler: scaler,
           maxLines: 1,
         )..layout();

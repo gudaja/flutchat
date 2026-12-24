@@ -475,6 +475,17 @@ void main() {
       expect(_cell('A2: Łódź'), findsOneWidget);
     });
 
+    testWidgets('szerokość kolumny uwzględnia dalsze wiersze', (tester) async {
+      final rows = [for (var i = 1; i <= 400; i++) '$i;x', '123456789;x'];
+      await open(tester, 'd.csv', utf8.encode('Lp;N\n${rows.join('\n')}\n'));
+      // Dziewięć cyfr z ostatniego wiersza mieści się w pierwszej kolumnie: punkt 110 px
+      // od lewej, za numerami wierszy, należy jeszcze do niej.
+      final grid = tester.getRect(find.byType(TableGrid));
+      await tester.tapAt(Offset(grid.left + 110, grid.top + 70));
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel(RegExp('^A2: ')), findsOneWidget);
+    });
+
     testWidgets('obraz pod nazwą csv nie trafia do tabeli', (tester) async {
       await open(tester, 'obraz.csv', tinyPng);
       expect(

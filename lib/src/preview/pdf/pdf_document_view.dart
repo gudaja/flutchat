@@ -426,6 +426,7 @@ class _PdfDocumentViewState extends State<PdfDocumentView> {
           },
           onPageChanged: _onPage,
           onViewSizeChanged: _onViewSize,
+          sizeDelegateProvider: const _KeepZoomProvider(),
           keyHandlerParams: PdfViewerKeyHandlerParams(focusNode: _focus),
           loadingBannerBuilder: (context, _, _) =>
               Center(child: RcLoadingIndicator(label: l10n.previewPdfOpening)),
@@ -770,4 +771,57 @@ class _OutlinePanel extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Domyślne zasady powiększania pdfrx, ale zmiana rozmiaru widoku zostawia powiększenie.
+/// Domyślnie widok „na najmniejszym” idzie za nowym najmniejszym (cała strona), więc
+/// klawiatura ekranowa i obrót telefonu zmniejszały dopasowaną stronę do nieczytelnej.
+class _KeepZoomProvider extends PdfViewerSizeDelegateProvider {
+  const _KeepZoomProvider();
+
+  @override
+  PdfViewerSizeDelegate create() => _KeepZoomDelegate();
+
+  @override
+  bool operator ==(Object other) => other is _KeepZoomProvider;
+
+  @override
+  int get hashCode => (_KeepZoomProvider).hashCode;
+}
+
+class _KeepZoomDelegate extends PdfViewerSizeDelegateLegacy {
+  _KeepZoomDelegate()
+    : super(
+        maxScale: 8,
+        minScale: 0.1,
+        useAlternativeFitScaleAsMinScale: true,
+        onePassRenderingScaleThreshold: 200 / 72,
+        calculateInitialZoom: null,
+      );
+
+  @override
+  void onLayoutUpdate({
+    required PdfViewerLayoutSnapshot oldState,
+    required PdfViewerLayoutSnapshot newState,
+    required double currentZoom,
+    required Rect oldVisibleRect,
+    required int? anchorPageNumber,
+    required bool isLayoutChanged,
+    required bool isViewSizeChanged,
+  }) => super.onLayoutUpdate(
+    oldState: PdfViewerLayoutSnapshot(
+      viewSize: oldState.viewSize,
+      layout: oldState.layout,
+      // Żadne powiększenie nie jest „najmniejszym”, za którym widok miałby iść.
+      minScale: 0,
+      coverScale: oldState.coverScale,
+      alternativeFitScale: oldState.alternativeFitScale,
+    ),
+    newState: newState,
+    currentZoom: currentZoom,
+    oldVisibleRect: oldVisibleRect,
+    anchorPageNumber: anchorPageNumber,
+    isLayoutChanged: isLayoutChanged,
+    isViewSizeChanged: isViewSizeChanged,
+  );
 }

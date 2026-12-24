@@ -344,6 +344,38 @@ void main() {
       expect(_zoomPercent(tester), manual);
     });
 
+    testWidgets('klawiatura ekranowa i obrót nie zmniejszają strony', (
+      tester,
+    ) async {
+      await openPdf(
+        tester,
+        'raport.pdf',
+        richSamplePdf(),
+        width: 400,
+        height: 800,
+      );
+      await pumpUntil(tester, find.bySemanticsLabel('Strona 1 z 6'));
+      await settle(tester);
+      final portrait = _zoomPercent(tester);
+      final view = tester.view;
+      view.viewInsets = FakeViewPadding(bottom: 300 * view.devicePixelRatio);
+      addTearDown(view.resetViewInsets);
+      await settle(tester);
+      expect(_zoomPercent(tester), portrait);
+      view.viewInsets = FakeViewPadding.zero;
+      await settle(tester);
+      expect(_zoomPercent(tester), portrait);
+
+      // Obrót: strona dopasowana do szerokości dalej jest do niej dopasowana.
+      final size = view.physicalSize;
+      view.physicalSize = Size(size.height, size.width);
+      await settle(tester);
+      expect(_zoomPercent(tester), closeTo(portrait * 2, 4));
+      view.physicalSize = size;
+      await settle(tester);
+      expect(_zoomPercent(tester), closeTo(portrait, 2));
+    });
+
     testWidgets('skok do strony z pola numeru', (tester) async {
       await openPdf(tester, 'dlugi.pdf', manyPagesPdf(40));
       await pumpUntil(tester, find.text('z 40'));
