@@ -2587,6 +2587,201 @@ class AppLocalizationsEn extends AppLocalizations {
   String get model3dEdges => 'Edges';
 
   @override
+  String get drawingPreparing => 'Preparing the drawing…';
+
+  @override
+  String get drawingFailed =>
+      'Could not read the drawing. Save it or open it in another app.';
+
+  @override
+  String get drawingFit => 'Fit to window';
+
+  @override
+  String get drawingZoomIn => 'Zoom in';
+
+  @override
+  String get drawingZoomOut => 'Zoom out';
+
+  @override
+  String get drawingLayers => 'Layers';
+
+  @override
+  String get drawingDarkBackground => 'Dark background';
+
+  @override
+  String get drawingModel => 'Model';
+
+  @override
+  String get drawingPaper => 'Paper';
+
+  @override
+  String drawingFormat(String version) {
+    return 'DXF, $version';
+  }
+
+  @override
+  String drawingFormatBinary(String version) {
+    return 'binary DXF, $version';
+  }
+
+  @override
+  String drawingSizeUnit(String width, String height, String unit) {
+    return '$width × $height $unit';
+  }
+
+  @override
+  String drawingSizeNoUnit(String width, String height) {
+    return '$width × $height, unit not set in the file';
+  }
+
+  @override
+  String get drawingEmpty => 'the drawing is empty';
+
+  @override
+  String drawingEntityCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count entities',
+      one: '$count entity',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String drawingLayerCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count layers',
+      one: '$count layer',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String drawingDescription(
+    String name,
+    String size,
+    String entities,
+    String layers,
+  ) {
+    return 'Drawing $name: $size, $entities, $layers';
+  }
+
+  @override
+  String drawingSkipped(int count, String list) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Skipped $count entities: $list.',
+      one: 'Skipped $count entity: $list.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get drawingSkipInvalid => 'damaged data';
+
+  @override
+  String get drawingSkipSelfInsert => 'block inserting itself';
+
+  @override
+  String get drawingSkipDepth => 'blocks nested too deep';
+
+  @override
+  String get drawingSkipLimit => 'over the preview limit';
+
+  @override
+  String get drawingSkipMissingBlock => 'missing block definition';
+
+  @override
+  String get drawingSkipXref => 'reference to another file';
+
+  @override
+  String get drawingSkipSplineTooLarge => 'spline too large';
+
+  @override
+  String get drawingSkipViewport => 'viewport contents not seen from above';
+
+  @override
+  String drawingApproxGradient(int count) {
+    return 'Gradients shown as solid fills: $count.';
+  }
+
+  @override
+  String drawingApproxPattern(int count) {
+    return 'Hatches shown as outlines (pattern too dense or not described): $count.';
+  }
+
+  @override
+  String get drawingTruncated =>
+      'The file is cut short or damaged: only the part that could be read is shown.';
+
+  @override
+  String get drawingLimited =>
+      'The drawing is over the preview limit: only a part is shown. Open it in another app to see all of it.';
+
+  @override
+  String get drawingEncodingProblem =>
+      'Some letters could not be read (unsupported text encoding).';
+
+  @override
+  String drawingLayersTitle(int count) {
+    return 'Layers ($count)';
+  }
+
+  @override
+  String get drawingLayersShowAll => 'Show all';
+
+  @override
+  String get drawingLayersHideAll => 'Hide all';
+
+  @override
+  String get drawingLayersClose => 'Close the layer list';
+
+  @override
+  String get drawingLayerOff => 'off in the file';
+
+  @override
+  String get drawingLayerFrozen => 'frozen in the file';
+
+  @override
+  String dwgVersion(String name, String code) {
+    return 'DWG drawing from $name ($code)';
+  }
+
+  @override
+  String dwgVersionUnknown(String code) {
+    return 'DWG drawing, version $code';
+  }
+
+  @override
+  String get dwgThumbnailOnly =>
+      'This is only the thumbnail stored in the file. The preview does not read DWG drawings: to see all of it, use “Save” or “Open in another app” and a CAD program.';
+
+  @override
+  String get dwgNoThumbnail =>
+      'This DWG file has no stored thumbnail. To see the drawing, use “Save” or “Open in another app” and a CAD program.';
+
+  @override
+  String get dwgWmfOnly =>
+      'This DWG file only has a WMF thumbnail, which the preview does not show. To see the drawing, use “Save” or “Open in another app” and a CAD program.';
+
+  @override
+  String get dwgDamaged =>
+      'The thumbnail in this file cannot be read. To see the drawing, use “Save” or “Open in another app” and a CAD program.';
+
+  @override
+  String get dwgOldVersion =>
+      'DWG files older than AutoCAD R13 have no thumbnail. To see the drawing, use “Save” or “Open in another app” and a CAD program.';
+
+  @override
+  String dwgThumbnailLabel(String name) {
+    return 'Thumbnail of drawing $name';
+  }
+
+  @override
   String get downloadsTitle => 'Downloads';
 
   @override
