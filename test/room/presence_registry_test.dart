@@ -90,6 +90,52 @@ void main() {
       expect(listenable.value, UserPresence.away);
     });
 
+    test('f39: powiadamiacz trzymany między removeListener a addListener dalej dostaje zmiany', () async {
+      final listenable = registry.listenable('a');
+      void listener() {}
+      listenable
+        ..addListener(listener)
+        // Rejestr go zapomina (nikt nie słucha, „a” nie jest śledzony)…
+        ..removeListener(listener)
+        // …a trzymający słucha dalej tego samego obiektu.
+        ..addListener(listener);
+
+      final release = registry.watch({'a'}, known: {'a': UserPresence.away});
+      expect(listenable.value, UserPresence.away);
+      expect(registry.listenable('a'), same(listenable));
+
+      release();
+      listenable.removeListener(listener);
+      expect(registry.notifierCount, 0);
+    });
+
+    test('f39: dwa widżety w jednej klatce: stary i nowy powiadamiacz dostają zmiany', () async {
+      void first() {}
+      void second() {}
+      final old = registry.listenable('a');
+      old
+        ..addListener(first)
+        ..removeListener(first);
+      // Drugi widżet wziął powiadamiacz po zapomnieniu, a pierwszy znowu słucha starego.
+      final fresh = registry.listenable('a');
+      expect(fresh, isNot(same(old)));
+      fresh.addListener(second);
+      old.addListener(first);
+
+      final release = registry.watch({'a'}, known: {'a': UserPresence.busy});
+      expect(fresh.value, UserPresence.busy);
+      expect(old.value, UserPresence.busy);
+      events.add(const PresenceChanged('a', UserPresence.online));
+      await pumpEventQueue();
+      expect(old.value, UserPresence.online);
+
+      release();
+      old.removeListener(first);
+      fresh.removeListener(second);
+      await pumpEventQueue();
+      expect(registry.notifierCount, 0);
+    });
+
     test('zamknięcie kończy słuchanie połączenia, a późne zwolnienie nic nie psuje', () async {
       final release = registry.watch({'a', 'b'});
       await pumpEventQueue();
