@@ -512,6 +512,38 @@ void main() {
       },
     );
 
+    test('nieudany zapis licznika: próba się liczy, kolejna czeka', () async {
+      final store = _FlakyStore();
+      await (await _controller(store, clock)).setPin('246810');
+      final lock = await _controller(store, clock);
+      store.writeFails = true;
+
+      final wrong = await lock.unlock('000000') as WrongPin;
+      expect(wrong.failures, 1);
+      expect(lock.counterUnsaved, isTrue);
+      expect(lock.retryAt, clock.now.add(AppLockController.unsavedPause));
+      // Zapis dalej nie działa: kolejne sprawdzenie dopiero po przerwie.
+      expect(await lock.unlock('246810'), isA<MustWait>());
+      clock.advance(AppLockController.unsavedPause);
+      expect(await lock.unlock('246810'), isA<Unlocked>());
+    });
+
+    test('po udanym zapisie licznika kolejna próba bez czekania', () async {
+      final store = _FlakyStore();
+      await (await _controller(store, clock)).setPin('246810');
+      final lock = await _controller(store, clock);
+      store.writeFails = true;
+      await lock.unlock('000000');
+      expect(lock.retryAt, isNotNull);
+
+      store.writeFails = false;
+      final second = await lock.unlock('111111') as WrongPin;
+      expect(second.failures, 2);
+      expect(second.retryAt, isNull);
+      expect(store.record!.failures, 2);
+      expect(lock.counterUnsaved, isFalse);
+    });
+
     test('uszkodzony zapis nie otwiera aplikacji', () async {
       final storage = _Storage()
         ..values[SecureAppLockStore.key] = '{"zepsuty":';

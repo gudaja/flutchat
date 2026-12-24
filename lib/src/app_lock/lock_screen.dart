@@ -308,7 +308,11 @@ class _LockPageState extends State<_LockPage> {
     final c = RcColors.of(context);
     final t = RcTypography.of(context);
     final wait = _waitText(l10n);
-    final message = wait ?? _error;
+    final message = wait == null
+        ? _error
+        : _lock.counterUnsaved
+        ? '${l10n.appLockCounterUnsaved} $wait'
+        : wait;
     final corrupted = _lock.corrupted;
     final unreadable = _lock.unreadable;
     return _LockLayout(
