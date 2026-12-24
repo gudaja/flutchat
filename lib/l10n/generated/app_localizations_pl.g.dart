@@ -2451,6 +2451,172 @@ class AppLocalizationsPl extends AppLocalizations {
   String get previewImageShow => 'Pokaż obraz';
 
   @override
+  String get model3dPreparing => 'Przygotowywanie modelu…';
+
+  @override
+  String get model3dCorrupted =>
+      'Nie udało się odczytać modelu: plik jest uszkodzony albo ma inny format. Zapisz go albo otwórz w innej aplikacji.';
+
+  @override
+  String get model3dEmpty =>
+      'Ten plik nie zawiera żadnych trójkątów do pokazania.';
+
+  @override
+  String model3dTooMany(String limit) {
+    return 'Model ma ponad $limit trójkątów, a podgląd pokazuje najwyżej tyle. Zapisz go albo otwórz w programie do modeli 3D.';
+  }
+
+  @override
+  String model3dTooLargeUnpacked(String size, String limit) {
+    return 'Plik 3MF po rozpakowaniu miałby ponad $size, a podgląd rozpakowuje najwyżej $limit. Zapisz go albo otwórz w innej aplikacji.';
+  }
+
+  @override
+  String get model3dCycle =>
+      'Plik 3MF jest uszkodzony: części modelu odwołują się same do siebie. Zapisz go albo otwórz w innej aplikacji.';
+
+  @override
+  String model3dDimensions(String x, String y, String z) {
+    return '$x × $y × $z';
+  }
+
+  @override
+  String model3dDimensionsUnit(String x, String y, String z, String unit) {
+    return '$x × $y × $z $unit';
+  }
+
+  @override
+  String model3dUnit(String unit) {
+    String _temp0 = intl.Intl.selectLogic(unit, {
+      'micron': 'µm',
+      'millimeter': 'mm',
+      'centimeter': 'cm',
+      'meter': 'm',
+      'inch': 'in',
+      'foot': 'ft',
+      'other': '',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String model3dNoUnit(String format) {
+    return 'plik $format nie zapisuje jednostki';
+  }
+
+  @override
+  String model3dTriangles(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString trójkąta',
+      many: '$countString trójkątów',
+      few: '$countString trójkąty',
+      one: '$countString trójkąt',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String model3dSkipped(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Pominięto $countString uszkodzonego trójkąta',
+      many: 'Pominięto $countString uszkodzonych trójkątów',
+      few: 'Pominięto $countString uszkodzone trójkąty',
+      one: 'Pominięto $countString uszkodzony trójkąt',
+    );
+    return '$_temp0 (błędne współrzędne albo zerowe pole).';
+  }
+
+  @override
+  String get model3dTruncated =>
+      'Plik jest obcięty: widać tylko to, co dało się odczytać.';
+
+  @override
+  String get model3dSimplified => 'Podczas obracania model jest uproszczony.';
+
+  @override
+  String model3dDescription(String name, String dimensions, String triangles) {
+    return 'Model 3D $name: $dimensions, $triangles';
+  }
+
+  @override
+  String get model3dHint =>
+      'Przeciągnij, żeby obrócić; dwoma palcami, prawym przyciskiem albo z Shift przesuń; kółkiem albo szczypaniem powiększ. Strzałki obracają, Shift ze strzałkami przesuwa, plus i minus powiększają, 0 dopasowuje, 1 do 4 zmieniają widok, E przełącza krawędzie.';
+
+  @override
+  String get model3dView => 'Widok';
+
+  @override
+  String get model3dViewFront => 'z przodu';
+
+  @override
+  String get model3dViewTop => 'z góry';
+
+  @override
+  String get model3dViewSide => 'z boku';
+
+  @override
+  String get model3dViewIso => 'ukośny';
+
+  @override
+  String get model3dViewCustom => 'własny';
+
+  @override
+  String model3dViewValue(String view, int percent) {
+    return 'Widok $view, powiększenie $percent%';
+  }
+
+  @override
+  String get model3dFit => 'Dopasuj do okna';
+
+  @override
+  String get model3dZoomIn => 'Powiększ';
+
+  @override
+  String get model3dZoomOut => 'Pomniejsz';
+
+  @override
+  String get model3dRotateLeft => 'Obróć w lewo';
+
+  @override
+  String get model3dRotateRight => 'Obróć w prawo';
+
+  @override
+  String get model3dRotateUp => 'Obróć w górę';
+
+  @override
+  String get model3dRotateDown => 'Obróć w dół';
+
+  @override
+  String get model3dPanLeft => 'Przesuń w lewo';
+
+  @override
+  String get model3dPanRight => 'Przesuń w prawo';
+
+  @override
+  String get model3dPanUp => 'Przesuń w górę';
+
+  @override
+  String get model3dPanDown => 'Przesuń w dół';
+
+  @override
+  String get model3dPanMode => 'Przesuwanie zamiast obracania';
+
+  @override
+  String get model3dEdges => 'Krawędzie';
+
+  @override
   String get downloadsTitle => 'Pobrane pliki';
 
   @override
