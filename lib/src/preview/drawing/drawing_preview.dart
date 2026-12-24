@@ -397,7 +397,12 @@ class _DrawingPreviewState extends State<DrawingPreview> {
             cursor: SystemMouseCursors.grab,
             child: CustomPaint(
               size: Size.infinite,
-              painter: DrawingPainter(view, _renderer!, palette),
+              painter: DrawingPainter(
+                view,
+                _renderer!,
+                palette,
+                pixelRatio: MediaQuery.devicePixelRatioOf(context),
+              ),
             ),
           ),
         ),
@@ -408,11 +413,15 @@ class _DrawingPreviewState extends State<DrawingPreview> {
 
 /// Płótno rysunku: przerysowuje się na każdą zmianę widoku (bez klatek, gdy stoi).
 class DrawingPainter extends CustomPainter {
-  DrawingPainter(this.view, this.renderer, this.palette) : super(repaint: view);
+  DrawingPainter(this.view, this.renderer, this.palette, {this.pixelRatio = 1})
+    : super(repaint: view);
 
   final DrawingView view;
   final DrawingRenderer renderer;
   final DrawingPalette palette;
+
+  /// Piksele urządzenia na piksel logiczny (ostrość tekstur kafelków).
+  final double pixelRatio;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -420,7 +429,7 @@ class DrawingPainter extends CustomPainter {
     canvas
       ..save()
       ..clipRect(Offset.zero & size);
-    renderer.paint(canvas, size, view, palette);
+    renderer.paint(canvas, size, view, palette, pixelRatio: pixelRatio);
     canvas.restore();
   }
 
@@ -428,6 +437,7 @@ class DrawingPainter extends CustomPainter {
   bool shouldRepaint(DrawingPainter old) =>
       old.view != view ||
       old.renderer != renderer ||
+      old.pixelRatio != pixelRatio ||
       old.palette.background != palette.background ||
       old.palette.drafting != palette.drafting;
 }

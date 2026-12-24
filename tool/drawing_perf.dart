@@ -133,13 +133,16 @@ Future<void> main() async {
     });
 
     // Spoczynek: żadnych klatek.
+    // Najpierw dokończenie tekstur w dokładnej skali, potem dwa okna po 3 s.
     var idleFrames = 0;
     void count(List<FrameTiming> list) => idleFrames += list.length;
-    await Future<void>.delayed(const Duration(milliseconds: 500));
     SchedulerBinding.instance.addTimingsCallback(count);
-    await Future<void>.delayed(const Duration(seconds: 3));
+    for (final window in ['0–3 s', '3–6 s']) {
+      idleFrames = 0;
+      await Future<void>.delayed(const Duration(seconds: 3));
+      _log('spoczynek $window: $idleFrames klatek');
+    }
     SchedulerBinding.instance.removeTimingsCallback(count);
-    _log('spoczynek 3 s: $idleFrames klatek');
 
     _log('RSS z rysunkiem ${_rssKb()} kB');
     show.value = false;

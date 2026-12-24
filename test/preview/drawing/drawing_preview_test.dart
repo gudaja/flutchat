@@ -8,6 +8,7 @@ import 'package:flutchat/src/preview/drawing/dwg_preview.dart';
 import 'package:flutchat/src/preview/preview_formats.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -390,6 +391,86 @@ void main() {
       expect(renderer.lastPending, 0);
       expect(renderer.lastDrawn, greaterThan(6));
       expect(tester.binding.hasScheduledFrame, isFalse);
+    });
+
+    testWidgets('ekran o gęstości ×2: tekstury w pikselach urządzenia, ostre krawędzie '
+        'po przesunięciu o ułamek piksela', (tester) async {
+      // Prostokąt wypełniony (SOLID: narożniki 1, 2, 4, 3) i ramka dla zasięgu rysunku.
+      final w = DxfWriter(units: 4)
+        ..entity([
+          (0, 'SOLID'),
+          (8, '0'),
+          (62, 5),
+          (10, 0.0),
+          (20, 0.0),
+          (30, 0.0),
+          (11, 101.3),
+          (21, 0.0),
+          (31, 0.0),
+          (12, 0.0),
+          (22, 100.0),
+          (32, 0.0),
+          (13, 101.3),
+          (23, 100.0),
+          (33, 0.0),
+        ])
+        ..entity(dxfLine(-50, -50, -49, -50))
+        ..entity(dxfLine(250, 150, 251, 150));
+      Future<(DrawingRenderer, DrawingView)> show(double ratio) async {
+        tester.view
+          ..physicalSize = Size(900 * ratio, 700 * ratio)
+          ..devicePixelRatio = ratio;
+        await tester.pumpWidget(
+          app(
+            RepaintBoundary(
+              key: const ValueKey('ekran'),
+              child: Scaffold(
+                body: DrawingPreview(
+                  key: ValueKey(ratio),
+                  bytes: w.text(),
+                  fileName: 'pole.dxf',
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        return (_painter(tester).renderer, _view(tester));
+      }
+
+      addTearDown(tester.view.reset);
+      final (one, _) = await show(1);
+      final bytes1 = one.imageBytes;
+      final (two, view) = await show(2);
+      expect(bytes1, greaterThan(0));
+      expect(two.imageBytes, greaterThan(bytes1 * 3));
+      // Przesunięcie o ułamek piksela: tekstury zostają, krawędź ma być ostra.
+      view.pan(const Offset(0.3, 0.2));
+      await tester.pump();
+      expect(two.lastBuilt, 0);
+      final screen = find.byKey(const ValueKey('ekran'));
+      final boundary = tester.renderObject<RenderRepaintBoundary>(screen);
+      final image = (await tester.runAsync(
+        () => boundary.toImage(pixelRatio: 2),
+      ))!;
+      addTearDown(image.dispose);
+      final data = (await tester.runAsync(image.toByteData))!;
+      final box = tester.getRect(_canvas).shift(-tester.getTopLeft(screen));
+      expect(image.width, (tester.getSize(screen).width * 2).round());
+      final y = (box.center.dy * 2).round();
+      final x0 = (box.left * 2).round(), x1 = (box.right * 2).round();
+      int red(int x) => data.getUint8((y * image.width + x) * 4);
+      // Wiersz przez prostokąt: tło, pole i znów tło. Pikseli pośrednich (ani tło, ani
+      // pole) najwyżej po jednym na krawędź.
+      final background = red(x0 + 2);
+      final fill = red(x0 + (x1 - x0) * 3 ~/ 10);
+      expect(fill, lessThan(background));
+      var partial = 0;
+      for (var x = x0 + 4; x < x1 - 4; x++) {
+        final r = red(x);
+        if (r != fill && r != background) partial++;
+      }
+      expect(partial, lessThanOrEqualTo(2));
     });
 
     testWidgets('zamknięcie zwalnia obrazy kafelków', (tester) async {

@@ -275,6 +275,9 @@ final class DrawingRenderer {
   final _texts = LinkedHashMap<DrawingText, _TextLayout>.identity();
   bool _disposed = false;
 
+  /// Piksele urządzenia na piksel logiczny (tekstury powstają w pikselach urządzenia).
+  double _ratio = 1;
+
   /// Budżet tworzenia obrazów w jednej klatce.
   @visibleForTesting
   static Duration frameBudget = const Duration(milliseconds: 10);
@@ -317,10 +320,12 @@ final class DrawingRenderer {
     Canvas canvas,
     Size size,
     DrawingView view,
-    DrawingPalette palette,
-  ) {
+    DrawingPalette palette, {
+    double pixelRatio = 1,
+  }) {
     canvas.drawRect(Offset.zero & size, Paint()..color = palette.background);
     if (_disposed) return;
+    _ratio = pixelRatio > 0 && pixelRatio.isFinite ? pixelRatio : 1;
     final watch = Stopwatch()..start();
     lastBuilt = lastDrawn = lastPending = 0;
     _work = 0;
@@ -407,6 +412,8 @@ final class DrawingRenderer {
     // tolerancji). Tekstura: dokładna skala tej klatki.
     final bucketScale = math.pow(2, (bucket + 1) / 2).toDouble();
     final version = view.styleVersion;
+    // Piksele tekstury na jednostkę rysunku.
+    final k = scale * _ratio;
     for (final tile in space.tiles) {
       final b = tile.bounds;
       if (b[2] < visible.left ||
@@ -428,17 +435,17 @@ final class DrawingRenderer {
         b[2] - tile.ox,
         b[3] - tile.oy,
       );
-      final pixels = _pixels(whole, local, scale);
-      var picture = _find(tile, bucket, version, local, scale);
+      final pixels = _pixels(whole, local, k);
+      var picture = _find(tile, bucket, version, local, k);
       // W trakcie zmiany skali wystarczy tekstura z bliskiej skali (do ×4), która pokrywa
       // widok: nowe powstają dopiero po chwili spokoju.
       if (picture == null && !_refining) {
-        picture = _near(tile, version, local, scale);
+        picture = _near(tile, version, local, k);
       }
       if (picture != null &&
           _refining &&
           picture.image != null &&
-          picture.pixelScale != scale) {
+          picture.pixelScale != k) {
         // Skala stoi, a tekstura jest z innej: dokładna, gdy starczy budżetu.
         if (!_canBuild(tile, watch, pixels)) {
           lastPending++;
@@ -453,6 +460,7 @@ final class DrawingRenderer {
             bucket,
             bucketScale,
             scale,
+            k,
             version,
             local,
             whole,
@@ -469,8 +477,35 @@ final class DrawingRenderer {
           if (picture == null) continue;
         }
       }
-      if (picture.image != null && picture.pixelScale != scale) {
+      if (picture.image != null && picture.pixelScale != k) {
         _staleScale = true;
+      }
+      final image = picture.image;
+      if (image != null &&
+          picture.pixelScale == k &&
+          affine.$2 == 0 &&
+          affine.$3 == 0 &&
+          affine.$1 == scale &&
+          affine.$4 == -scale) {
+        // Skala tekstury zgadza się z ekranem: piksel w piksel, wyrównane do siatki pikseli
+        // urządzenia (bez rozmycia przez filtrowanie).
+        final (px, py) = _apply(
+          affine,
+          tile.ox + picture.originX,
+          tile.oy + picture.originY,
+        ).toPair();
+        final t = canvas.getTransform();
+        final dx = t[12] * _ratio, dy = t[13] * _ratio;
+        final x = ((px * _ratio + dx).roundToDouble() - dx) / _ratio;
+        final y = ((py * _ratio + dy).roundToDouble() - dy) / _ratio;
+        canvas
+          ..save()
+          ..translate(x, y)
+          ..scale(1 / _ratio)
+          ..drawImage(image, Offset.zero, _imagePaint)
+          ..restore();
+        lastDrawn++;
+        continue;
       }
       final (sx, sy) = _apply(affine, tile.ox, tile.oy).toPair();
       final m = Float64List(16)
@@ -485,7 +520,6 @@ final class DrawingRenderer {
       canvas
         ..save()
         ..transform(m);
-      final image = picture.image;
       if (image != null) {
         // Piksel tekstury (px, py) to punkt kafelka (x0 + px/k, y1 - py/k).
         canvas
@@ -558,6 +592,7 @@ final class DrawingRenderer {
     int bucket,
     double bucketScale,
     double scale,
+    double k,
     int version,
     (double, double, double, double) local,
     (double, double, double, double) whole,
@@ -567,8 +602,7 @@ final class DrawingRenderer {
     final (wx0, wy0, wx1, wy1) = whole;
     (double, double, double, double)? region;
     var rect = whole;
-    if ((wx1 - wx0) * scale > _tileImagePx ||
-        (wy1 - wy0) * scale > _tileImagePx) {
+    if ((wx1 - wx0) * k > _tileImagePx || (wy1 - wy0) * k > _tileImagePx) {
       // Okolice widoku: widok i pół jego rozmiaru z każdej strony, przycięte do kafelka.
       final w = (local.$3 - local.$1) / 2, h = (local.$4 - local.$2) / 2;
       region = (
@@ -580,9 +614,9 @@ final class DrawingRenderer {
       rect = region;
     }
     final (x0, y0, x1, y1) = rect;
-    final pad = _imagePad / scale;
-    final width = ((x1 - x0) * scale + 2 * _imagePad).ceil();
-    final height = ((y1 - y0) * scale + 2 * _imagePad).ceil();
+    final pad = _imagePad / k;
+    final width = ((x1 - x0) * k + 2 * _imagePad).ceil();
+    final height = ((y1 - y0) * k + 2 * _imagePad).ceil();
     if (width > _maxImagePx ||
         height > _maxImagePx ||
         width < 1 ||
@@ -618,6 +652,7 @@ final class DrawingRenderer {
       view,
       palette,
       transform: (originX, originY),
+      pixelScale: k,
     );
     final image = picture.toImageSync(width, height);
     picture.dispose();
@@ -625,7 +660,7 @@ final class DrawingRenderer {
       bucket,
       version,
       region,
-      scale,
+      k,
       image: image,
       originX: originX,
       originY: originY,
@@ -723,7 +758,8 @@ final class DrawingRenderer {
   }
 
   /// Elementy kafelka w skali [scale] (tylko te w [region], gdy jest). [transform]: lewy
-  /// górny róg tekstury; wtedy zapis idzie w pikselach tekstury (oś y w dół).
+  /// górny róg tekstury; wtedy zapis idzie w pikselach tekstury (oś y w dół), po
+  /// [pixelScale] na jednostkę rysunku.
   ui.Picture _record(
     DrawingTile tile,
     double scale,
@@ -732,15 +768,17 @@ final class DrawingRenderer {
     DrawingView view,
     DrawingPalette palette, {
     (double, double)? transform,
+    double? pixelScale,
   }) {
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
+    final k = pixelScale ?? scale;
     if (transform != null) {
       canvas
-        ..scale(scale, -scale)
+        ..scale(k, -k)
         ..translate(-transform.$1, -transform.$2);
     }
-    final tolerance = _tolerancePx / scale;
+    final tolerance = _tolerancePx / k;
     final visible = <int, bool>{};
     bool shown(int style) => visible[style] ??= _visible(style, view);
     bool inRegion(Float64List b) =>
