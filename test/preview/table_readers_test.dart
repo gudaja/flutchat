@@ -676,6 +676,194 @@ void main() {
     });
   });
 
+  group('przegląd f54: wartości jak w LibreOffice', () {
+    test('ods: minuty narastające, zapis inżynierski, ujemny czas', () {
+      const styles =
+          '<number:time-style style:name="M" number:truncate-on-overflow="false"><number:minutes number:style="long"/><number:text>:</number:text><number:seconds number:style="long"/></number:time-style>'
+          '<number:time-style style:name="H" number:truncate-on-overflow="false"><number:hours/><number:text>:</number:text><number:minutes number:style="long"/><number:text>:</number:text><number:seconds number:style="long"/></number:time-style>'
+          '<number:number-style style:name="E"><number:scientific-number number:decimal-places="1" number:min-decimal-places="1" number:min-integer-digits="1" number:min-exponent-digits="1" number:exponent-interval="3" number:forced-exponent-sign="true"/></number:number-style>'
+          '<number:number-style style:name="P"><number:fraction number:min-integer-digits="0" number:min-numerator-digits="1" number:min-denominator-digits="3" number:denominator-value="100"/></number:number-style>'
+          '<style:style style:name="cm" style:family="table-cell" style:data-style-name="M"/>'
+          '<style:style style:name="ch" style:family="table-cell" style:data-style-name="H"/>'
+          '<style:style style:name="ce" style:family="table-cell" style:data-style-name="E"/>'
+          '<style:style style:name="cp" style:family="table-cell" style:data-style-name="P"/>';
+      String cell(String style, String value) =>
+          '<table:table-cell table:style-name="$style" office:value-type="float" office:value="$value"><text:p>x</text:p></table:table-cell>';
+      final book = readOds(
+        odsOf(
+          styles: styles,
+          body:
+              '<table:table table:name="A"><table:table-row>'
+              '${cell('cm', '0.5')}${cell('ch', '-0.01')}${cell('ce', '12.345')}'
+              '${cell('ce', '1E+15')}${cell('cp', '4.35')}'
+              '</table:table-row></table:table>',
+        ),
+      );
+      final format = CellFormatter(_format.locale, dates: book.dates);
+      final sheet = book.sheets.single;
+      expect(_text(sheet, 'A1', format), '720:00');
+      expect(_text(sheet, 'B1', format), '-0:14:24');
+      expect(_text(sheet, 'C1', format), '12,3E+0');
+      expect(_text(sheet, 'D1', format), '1,0E+15');
+      expect(_text(sheet, 'E1', format), '4 35/100');
+    });
+  });
+
+  group('przegląd f54: wrogie pliki', () {
+    const big = 1 << 16;
+
+    test('ods: miliony spacji text:s w komórce nie zajmują gigabajtów', () {
+      final spaces = List.filled(20000, '<text:s text:c="1000"/>').join();
+      final sheet = readOds(
+        odsOf(
+          body:
+              '<table:table table:name="A"><table:table-row>'
+              '<table:table-cell office:value-type="string"><text:p>a$spaces</text:p></table:table-cell>'
+              '</table:table-row></table:table>',
+        ),
+      ).sheets.single;
+      final text = _text(sheet, 'A1')!;
+      expect(text.length, maxCellChars + 1);
+      expect(text, startsWith('a   '));
+      expect(text, endsWith('…'));
+    });
+
+    test('ods: nieskończony dzielnik tysięcy i ogromne liczby cyfr', () {
+      const styles =
+          '<number:number-style style:name="K"><number:number number:decimal-places="0" number:min-integer-digits="1" number:grouping="true" number:display-factor="Infinity"/></number:number-style>'
+          '<number:number-style style:name="Z"><number:number number:decimal-places="2000000000" number:min-integer-digits="2000000000"/></number:number-style>'
+          '<style:style style:name="ck" style:family="table-cell" style:data-style-name="K"/>'
+          '<style:style style:name="cz" style:family="table-cell" style:data-style-name="Z"/>';
+      final sw = Stopwatch()..start();
+      final sheet = readOds(
+        odsOf(
+          styles: styles,
+          body:
+              '<table:table table:name="A"><table:table-row>'
+              '<table:table-cell table:style-name="ck" office:value-type="float" office:value="5"/>'
+              '<table:table-cell table:style-name="cz" office:value-type="float" office:value="5"/>'
+              '</table:table-row></table:table>',
+        ),
+      ).sheets.single;
+      expect(sw.elapsed, lessThan(const Duration(seconds: 5)));
+      expect(_text(sheet, 'A1'), isNotNull);
+      expect(_text(sheet, 'B1')!.length, lessThan(100));
+    });
+
+    test('ods: wiele kolumn ze stylem bez kwadratowego szukania', () {
+      final columns = List.filled(
+        16384,
+        '<table:table-column table:default-cell-style-name="ce1"/>',
+      ).join();
+      final row =
+          '<table:table-row><table:table-cell table:number-columns-repeated="16000"/>'
+          '${List.filled(300, '<table:table-cell office:value-type="float" office:value="1"/>').join()}'
+          '</table:table-row>';
+      final bytes = odsOf(
+        body:
+            '<table:table table:name="A">$columns'
+            '${List.filled(300, row).join()}</table:table>',
+      );
+      final sw = Stopwatch()..start();
+      final sheet = readOds(bytes).sheets.single as GridSheet;
+      expect(sw.elapsed, lessThan(const Duration(seconds: 3)));
+      expect(sheet.cellCount, 300 * 300);
+    });
+
+    test('ods: wiersze ponad limit komórek nie zbierają napisów', () {
+      final rows = List.filled(
+        2000,
+        '<table:table-row><table:table-cell office:value-type="string"><text:p>tekst komórki</text:p></table:table-cell></table:table-row>',
+      ).join();
+      final limit = TableStringsBuilder.charLimit;
+      TableStringsBuilder.charLimit = 1000;
+      addTearDown(() => TableStringsBuilder.charLimit = limit);
+      final sheet = readOds(
+        odsOf(body: '<table:table table:name="A">$rows</table:table>'),
+        cellBudget: 10,
+      ).sheets.single;
+      expect(sheet.truncated, isTrue);
+      expect(sheet.rowCount, 10);
+    });
+
+    test(
+      'xlsx: jeden ogromny element XML to „za duży”, nie gigabajt bufora',
+      () {
+        final shared = xlsxOf(
+          sheets: [
+            const XSheet('A', '<row r="1"><c r="A1" t="s"><v>0</v></c></row>'),
+          ],
+          sharedXml: '<sst><si><t>${'a' * (4 * big)}</t></si></sst>',
+        );
+        expect(
+          () => readXlsx(shared, tokenLimit: big),
+          throwsA(
+            isA<TableProblemException>().having(
+              (e) => e.problem,
+              'problem',
+              TableProblem.tooLarge,
+            ),
+          ),
+        );
+        // Wartość komórki przypięta w buforze i za nią setki tysięcy elementów.
+        final pinned = xlsxOf(
+          sheets: [
+            XSheet(
+              'A',
+              '<row r="1"><c r="A1"><v>1</v>${'<x/>' * (big ~/ 2)}</c></row>',
+            ),
+          ],
+        );
+        expect(
+          () => readXlsx(pinned, tokenLimit: big),
+          throwsA(isA<TableProblemException>()),
+        );
+        // Ten sam plik w zwykłym limicie: wartość komórki zostaje.
+        expect(_text(readXlsx(pinned).sheets.single, 'A1'), '1');
+      },
+    );
+
+    test('xlsx: długi wspólny napis ucięty, miliony pustych napisów „za duże”', () {
+      final long = xlsxOf(
+        sheets: [
+          const XSheet('A', '<row r="1"><c r="A1" t="s"><v>0</v></c></row>'),
+        ],
+        sharedXml:
+            '<sst><si>${'<r><t>abcdefghij</t></r>' * (maxCellChars ~/ 5)}</si></sst>',
+      );
+      final text = _text(readXlsx(long).sheets.single, 'A1')!;
+      expect(text.length, maxCellChars + 1);
+      expect(text, endsWith('…'));
+      final limit = TableStringsBuilder.stringLimit;
+      TableStringsBuilder.stringLimit = 1000;
+      addTearDown(() => TableStringsBuilder.stringLimit = limit);
+      final empty = xlsxOf(
+        sheets: [
+          const XSheet('A', '<row r="1"><c r="A1" t="s"><v>0</v></c></row>'),
+        ],
+        sharedXml: '<sst>${'<si/>' * 5000}</sst>',
+      );
+      expect(
+        openTable(empty, TableFileKind.xlsx, name: 'a.xlsx').problem,
+        TableProblem.tooLarge,
+      );
+    });
+
+    test('xlsx: wartość z tysięcy kawałków składana liniowo', () {
+      // Komentarze dzielą tekst <v> na osobne kawałki; sklejanie napisów było kwadratowe.
+      final pieces = 'abcdefgh<!---->' * 200000;
+      final bytes = xlsxOf(
+        sheets: [
+          XSheet('A', '<row r="1"><c r="A1" t="str"><v>$pieces</v></c></row>'),
+        ],
+      );
+      final sw = Stopwatch()..start();
+      final text = _text(readXlsx(bytes).sheets.single, 'A1')!;
+      expect(sw.elapsed, lessThan(const Duration(seconds: 3)));
+      expect(text.length, maxCellChars + 1);
+    });
+  });
+
   group('szukanie i kopiowanie', () {
     test('trafienia w pokazywanym tekście, kopiowanie z tabulatorami', () {
       final sheet = readXlsx(

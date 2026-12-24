@@ -19,6 +19,47 @@ const maxTableMerges = 20000;
 /// Najwięcej linków w arkuszu; dalsze są pomijane.
 const maxTableLinks = 20000;
 
+/// Najdłuższy tekst jednej komórki (Excel mieści 32 767 znaków); dłuższy jest ucinany
+/// z wielokropkiem. Bez limitu jedna komórka ods z milionami `<text:s text:c="1000"/>`
+/// (pół megabajta pliku) zajmowała kilkanaście gigabajtów pamięci.
+const maxCellChars = 1 << 15;
+
+/// Najwięcej znaków wszystkich napisów pliku (wspólnych i z komórek).
+const maxTableChars = kIsWeb ? 32 << 20 : 128 << 20;
+
+/// Najwięcej napisów w pliku (np. pustych `<si/>` we wspólnych napisach xlsx).
+const maxTableStrings = kIsWeb ? 2 << 20 : 16 << 20;
+
+/// Tekst jednej komórki składany z kawałków, najwyżej [maxCellChars] znaków.
+final class CellTextBuffer {
+  final _buffer = StringBuffer();
+  bool _cut = false;
+
+  bool get isEmpty => _buffer.isEmpty;
+
+  void write(String text) {
+    if (_cut || text.isEmpty) return;
+    final room = maxCellChars - _buffer.length;
+    if (text.length <= room) {
+      _buffer.write(text);
+      return;
+    }
+    var end = room;
+    // Bez połowy pary zastępczej na końcu.
+    if (end > 0 && (text.codeUnitAt(end - 1) & 0xFC00) == 0xD800) end--;
+    _buffer.write(text.substring(0, end));
+    _cut = true;
+  }
+
+  void clear() {
+    _buffer.clear();
+    _cut = false;
+  }
+
+  @override
+  String toString() => _cut ? '$_buffer…' : _buffer.toString();
+}
+
 /// Rodzaj komórki.
 abstract final class CellKind {
   static const empty = 0;
@@ -186,6 +227,12 @@ final class TableStrings {
 
 /// Budowa [TableStrings].
 final class TableStringsBuilder {
+  /// Limity napisów; testy podają mniejsze.
+  @visibleForTesting
+  static int charLimit = maxTableChars;
+  @visibleForTesting
+  static int stringLimit = maxTableStrings;
+
   final _buffer = StringBuffer();
   var _offsets = Uint32List(1024);
   var _count = 0;
@@ -193,8 +240,12 @@ final class TableStringsBuilder {
 
   int get length => _count;
 
-  /// Dodaje napis i zwraca jego numer.
+  /// Dodaje napis i zwraca jego numer. Rzuca [TableProblemException] (za duży plik),
+  /// gdy napisów albo znaków jest więcej niż [maxTableStrings] i [maxTableChars].
   int add(String text) {
+    if (_count >= stringLimit || _chars + text.length > charLimit) {
+      throw const TableProblemException(TableProblem.tooLarge);
+    }
     if (_count + 1 >= _offsets.length) {
       _offsets = _grow32(_offsets, _offsets.length * 2);
     }
