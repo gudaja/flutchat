@@ -37,7 +37,7 @@ const _startSentinel = [
   0x9D, 0x57, 0xCA, 0x3F, 0x9D, 0x44, 0x10, 0x2B,
 ];
 
-/// Największa miniatura, którą przyjmiemy (wymiary BMP).
+/// Największa miniatura, którą przyjmiemy (wymiary BMP i PNG).
 const _maxSide = 4096;
 
 /// Wersja DWG z sześciu pierwszych bajtów; null, gdy to nie jest DWG.
@@ -130,16 +130,23 @@ DwgThumbnail readDwgThumbnail(Uint8List bytes) {
   return DwgThumbnail(version, DwgThumbnailKind.none);
 }
 
-bool _isPng(Uint8List b) =>
-    b.length > 8 &&
-    b[0] == 0x89 &&
-    b[1] == 0x50 &&
-    b[2] == 0x4E &&
-    b[3] == 0x47 &&
-    b[4] == 0x0D &&
-    b[5] == 0x0A &&
-    b[6] == 0x1A &&
-    b[7] == 0x0A;
+/// Podpis PNG i nagłówek IHDR z wymiarami w granicach [_maxSide]: obraz 16000 × 16000
+/// mieści się w ćwierć megabajta pliku, a po zdekodowaniu zajmuje gigabajt.
+bool _isPng(Uint8List b) {
+  const signature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+  // Podpis, długość i nazwa IHDR, szerokość, wysokość.
+  if (b.length < 24) return false;
+  for (var i = 0; i < 8; i++) {
+    if (b[i] != signature[i]) return false;
+  }
+  if (b[12] != 0x49 || b[13] != 0x48 || b[14] != 0x44 || b[15] != 0x52) {
+    return false;
+  }
+  final d = ByteData.sublistView(b);
+  final width = d.getUint32(16);
+  final height = d.getUint32(20);
+  return width > 0 && width <= _maxSide && height > 0 && height <= _maxSide;
+}
 
 /// BMP z samym nagłówkiem obrazu (BITMAPINFOHEADER i dalej) jako pełny plik BMP: dopisany
 /// 14-bajtowy nagłówek pliku z położeniem pikseli. null, gdy nagłówek obrazu jest błędny.
