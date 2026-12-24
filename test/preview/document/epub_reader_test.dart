@@ -780,6 +780,23 @@ void main() {
       expect(_texts(doc), containsAllInOrder(['Tekst książki', 'Dalej']));
     });
 
+    test('arkusz z tysiącami niezamkniętych komentarzy: bez zawieszenia', () {
+      final css = '.g { font-weight: bold } /* zamknięty */ ${'/*a' * 200000}';
+      final watch = Stopwatch()..start();
+      final doc = _read(
+        single(
+          '<p><span class="g">gruby</span></p>',
+          files: {'s.css': css},
+          more: [('s', 's.css', 'text/css', null)],
+        ),
+      );
+      watch.stop();
+      expect(_paragraphs(doc).single.runs.single.style, DocStyle.bold);
+      // Przed poprawką wyrażenie regularne szukało zamknięcia od każdego `/*` aż do
+      // końca arkusza (kilkadziesiąt sekund na megabajt).
+      expect(watch.elapsed, lessThan(const Duration(seconds: 3)));
+    });
+
     test('ścieżki poza korzeniem, pętle zamienników, rootfile absolutny', () {
       const opf =
           '<package xmlns="http://www.idpf.org/2007/opf"><metadata/>'

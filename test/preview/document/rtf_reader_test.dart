@@ -495,6 +495,33 @@ void main() {
       );
       expect(doc.blocks.whereType<DocImage>().single.formatName, 'PNG');
     });
+
+    test('obraz kształtu jak z LibreOffice (pib i fillBlip) pokazany raz', () {
+      final png = _hex(_png);
+      final doc = _body(
+        '\\pard Obraz: {\\field{\\*\\fldinst SHAPE }{\\fldrslt{\\shp{\\*\\shpinst'
+        '\\shpleft0\\shptop-567{\\sp{\\sn shapeType}{\\sv 75}}'
+        '{\\sp{\\sn pib}{\\sv {\\pict\\pngblip\\picw1\\pich1 $png}}}'
+        '{\\sp{\\sn fillType}{\\sv 3}}{\\sp{\\sn fillBlip}{\\sv {\\pict\\pngblip $png}}}'
+        '{\\sp{\\sn wzName}{\\sv Obraz1}}}}}}{\n za obrazem.}\\par',
+      );
+      expect(doc.blocks.whereType<DocImage>(), hasLength(1));
+      expect(_paras(doc).map((p) => p.text), ['Obraz:', 'za obrazem.']);
+    });
+
+    test('pole tekstowe w kształcie: dalszy tekst bez odstępu, wcięcie '
+        'zwykłego akapitu zostaje', () {
+      final doc = _body(
+        r'\pard Przed {\shp{\*\shpinst{\sp{\sn shapeType}{\sv 202}}'
+        r'{\shptxt \pard W polu\par}}}{ po polu.}\par'
+        r'\pard {    wcięty kod}\par',
+      );
+      expect(_paras(doc).map((p) => p.text), [
+        'Przed W polu',
+        'po polu.',
+        '    wcięty kod',
+      ]);
+    });
   });
 
   group('pola, zakładki, przypisy', () {

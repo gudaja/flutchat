@@ -224,6 +224,71 @@ void main() {
     expect(d.anchors['znak'], 2);
   });
 
+  test('przypis i pole tekstowe w pogrubionym fragmencie i w linku nie '
+      'dziedziczą jego wyróżnienia ani linku (jak z LibreOffice)', () {
+    final d = _read(
+      odtOf(
+        styles: _named,
+        autoStyles: '<style:style style:name="T9" style:family="text"><style:text-properties fo:font-weight="bold"/></style:style>',
+        '<text:p>Zwykłe <text:span text:style-name="T9">mocne'
+        '<text:note text:id="ftn1" text:note-class="footnote"><text:note-citation>1</text:note-citation>'
+        '<text:note-body><text:p>Przypis zwykły <text:span text:style-name="Wazne">pochyły</text:span></text:p>'
+        '</text:note-body></text:note> dalej mocne'
+        '<draw:frame draw:name="Pole"><draw:text-box><text:p>W polu</text:p></draw:text-box></draw:frame>'
+        '</text:span> i zwykłe.</text:p>'
+        '<text:p><text:a xlink:href="https://example.org/">link'
+        '<text:note text:id="ftn2" text:note-class="footnote"><text:note-citation>2</text:note-citation>'
+        '<text:note-body><text:p>Przypis bez linku</text:p></text:note-body></text:note></text:a> po linku</text:p>',
+      ),
+    );
+    final first = d.blocks[0] as DocParagraph;
+    expect(first.runs.map((r) => (r.text, r.style & ~DocStyle.superscript)), [
+      ('Zwykłe ', 0),
+      ('mocne', DocStyle.bold),
+      ('1', DocStyle.noteRef),
+      (' dalej mocne', DocStyle.bold),
+    ]);
+    final box = d.blocks[1] as DocParagraph;
+    expect(box.runs.map((r) => (r.text, r.style)), [('W polu', 0)]);
+    final after = d.blocks[2] as DocParagraph;
+    expect(after.runs.map((r) => (r.text, r.style)), [('i zwykłe.', 0)]);
+    final notes = d.blocks.whereType<DocNote>().toList();
+    expect(notes[0].blocks.single.runs.map((r) => (r.text, r.style)), [
+      ('Przypis zwykły ', 0),
+      ('pochyły', DocStyle.italic),
+    ]);
+    expect(notes[1].blocks.single.runs.map((r) => (r.text, r.link)), [
+      ('Przypis bez linku', null),
+    ]);
+    final link = d.blocks[3] as DocParagraph;
+    expect(link.runs.first.link, 'https://example.org/');
+    expect(link.runs.last.text, ' po linku');
+    expect(link.runs.last.link, isNull);
+  });
+
+  test('wcięcie spacjami na początku akapitu (wiersze kodu) zostaje', () {
+    final d = _read(
+      odtOf(
+        '<text:p>def f(x):</text:p><text:p><text:s text:c="4"/>return x</text:p>'
+        '<text:p> \n  zwykły</text:p>',
+      ),
+    );
+    expect(paragraphTexts(d), ['def f(x):', '    return x', 'zwykły']);
+  });
+
+  test('200 tys. zagnieżdżonych linków: bez zawieszenia', () {
+    final open = '<text:a xlink:href="ftp://x">a' * 200000;
+    final close = '</text:a>' * 200000;
+    final watch = Stopwatch()..start();
+    final d = _read(odtOf('<text:p>$open$close</text:p><text:p>po</text:p>'));
+    watch.stop();
+    final texts = paragraphTexts(d);
+    expect(texts.last, 'po');
+    expect(texts.take(texts.length - 1).join(), 'a' * 200000);
+    // Przed poprawką bieżący link szukany przez wszystkie poziomy przy każdym tekście.
+    expect(watch.elapsed, lessThan(const Duration(seconds: 3)));
+  });
+
   test('plik z hasłem, nie zip, tytuł', () {
     expect(
       _read(odtOf('<text:p>x</text:p>', encrypted: true)).problem,
@@ -276,4 +341,23 @@ void main() {
     expect(last.align, DocAlign.center);
     expect(last.runs.single.style, DocStyle.bold | DocStyle.italic);
   });
+
+  test(
+    'content.xml ponad limit odczytu w całości (4 MB): czytany kawałkami',
+    () {
+      final body = StringBuffer();
+      for (var i = 0; i < 100000; i++) {
+        body.write('<text:p text:style-name="P1">Akapit numer $i</text:p>');
+      }
+      expect(body.length, greaterThan(5 << 20));
+      final d = _read(
+        odtOf(body.toString(), styles: _named, autoStyles: _auto),
+      );
+      expect(d.problem, isNull);
+      expect(d.blocks.length, 100000);
+      final last = d.blocks.last as DocParagraph;
+      expect(last.runs.single.text, 'Akapit numer 99999');
+      expect(last.runs.single.style, DocStyle.bold | DocStyle.italic);
+    },
+  );
 }

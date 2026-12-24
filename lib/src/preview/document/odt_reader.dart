@@ -429,6 +429,12 @@ final class _OPara {
   int indent = 0;
   int style = 0;
 
+  /// Ile odcinków (`text:span`) i linków było otwartych przed tym akapitem: te należą
+  /// do akapitu zewnętrznego (przypis albo pole tekstowe w pogrubionym fragmencie nie
+  /// jest przez to pogrubione).
+  int spanBase = 0;
+  int linkBase = 0;
+
   /// Ostatni znak był odstępem (zwijanie odstępów jak w ODF).
   bool space = true;
 }
@@ -563,8 +569,11 @@ final class _OdtReader {
     var tokens = 0;
     var inText = false;
 
-    int currentStyle() =>
-        spans.isNotEmpty ? spans.last : (paras.isEmpty ? 0 : paras.last.style);
+    int currentStyle() {
+      if (paras.isEmpty) return spans.isEmpty ? 0 : spans.last;
+      final p = paras.last;
+      return spans.length > p.spanBase ? spans.last : p.style;
+    }
 
     /// Czy akapit zewnętrzny trzeba podzielić (akapit w polu tekstowym tak, w przypisie
     /// nie: przypis idzie na koniec dokumentu, a akapit ciągnie się dalej).
@@ -574,7 +583,8 @@ final class _OdtReader {
         (noteBases.isEmpty || paras.length > noteBases.last);
 
     String? currentLink() {
-      for (var k = links.length - 1; k >= 0; k--) {
+      final base = paras.isEmpty ? 0 : paras.last.linkBase;
+      for (var k = links.length - 1; k >= base; k--) {
         if (links[k] != null) return links[k];
       }
       return null;
@@ -592,6 +602,7 @@ final class _OdtReader {
         rtl: p.rtl,
         align: p.align,
         indent: p.indent,
+        continuation: p.continuation,
       );
       if (!p.continuation && p.heading > 0 && (p.label ?? '').isNotEmpty) {
         p.builder.text('${p.label} ');
@@ -716,7 +727,9 @@ final class _OdtReader {
           ..opened = false
           ..continuation = true;
       }
-      final p = _OPara(b);
+      final p = _OPara(b)
+        ..spanBase = spans.length
+        ..linkBase = links.length;
       final styleName = s.attribute(_styleName);
       final style = styles.resolveParagraph(styleName);
       if (heading) {
@@ -876,7 +889,9 @@ final class _OdtReader {
           spanDepths.add(depth);
         }
       } else if (s.isNamed(_a) && !s.hasPrefix(_draw)) {
-        if (!s.selfClosing) {
+        // Głębiej zagnieżdżone linki (tylko we wrogim pliku) są pomijane: szukanie
+        // bieżącego linku nie przechodzi wtedy przez tysiące poziomów przy każdym tekście.
+        if (!s.selfClosing && links.length < _maxNesting) {
           final href = s.attribute(_href);
           links.add(_link(href));
           linkDepths.add(depth);
@@ -1117,6 +1132,9 @@ final class _OdtReader {
     return fallback;
   }
 }
+
+/// Najgłębsze zagnieżdżenie linków śledzone przez czytnik.
+const _maxNesting = 64;
 
 /// [base] ze zmianami ze stylu znakowego [t].
 int _applyBits(int base, _OStyle t) {

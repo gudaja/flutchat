@@ -16,6 +16,11 @@ const maxDocUnzippedBytes = kIsWeb ? 128 << 20 : 512 << 20;
 /// Najwięcej bajtów małej części czytanej w całości (style, numeracja, spis epub).
 const maxDocPartBytes = 16 << 20;
 
+/// Najwięcej bajtów jednego elementu XML (znacznika albo tekstu) w części czytanej
+/// kawałkami. Bufor czytnika rośnie do rozmiaru elementu, więc kilkaset megabajtów
+/// jednego tekstu (spakowanych do kilkuset kilobajtów) zajęłoby ponad gigabajt pamięci.
+const maxDocXmlTokenBytes = 64 << 20;
+
 /// Archiwum dokumentu (docx, odt, epub) ze wspólnym limitem rozpakowania. Czyta tylko
 /// wskazane części; rozmiar po rozpakowaniu liczy w trakcie, bez ufania nagłówkom.
 final class DocZip {
@@ -27,6 +32,10 @@ final class DocZip {
   /// Limit rozpakowania; testy podają mniejszy.
   @visibleForTesting
   static int unzippedLimit = maxDocUnzippedBytes;
+
+  /// Limit jednego elementu XML czytanego kawałkami; testy podają mniejszy.
+  @visibleForTesting
+  static int tokenLimit = maxDocXmlTokenBytes;
 
   /// Archiwum z [bytes]; null, gdy to nie zip albo spis treści jest uszkodzony.
   static DocZip? open(Uint8List bytes) {
@@ -67,10 +76,14 @@ final class DocZip {
     }
   }
 
-  /// Duża część czytana kawałkami (treść dokumentu); null, gdy jej nie ma.
+  /// Duża część czytana kawałkami (treść dokumentu); null, gdy jej nie ma. Element
+  /// dłuższy niż [tokenLimit] przerywa odczyt jak przekroczony budżet
+  /// ([ZipLimitExceeded]).
   XmlScanner? scan(String path) {
     final source = _zip.stream(path, budget);
-    return source == null ? null : XmlScanner.stream(source);
+    return source == null
+        ? null
+        : XmlScanner.stream(_TokenLimit(source, tokenLimit));
   }
 
   /// Obraz z części [path]: za duży albo uszkodzony dostaje powód zamiast bajtów, a bomba
@@ -106,5 +119,20 @@ final class DocZip {
       budget.remaining -= start;
       return DocImage(alt: alt, issue: DocImageIssue.tooLarge);
     }
+  }
+}
+
+/// Źródło danych dla czytnika XML, które nie pozwala jego buforowi rosnąć ponad limit
+/// (bufor rośnie tylko wtedy, gdy jeden element się w nim nie mieści).
+final class _TokenLimit implements ByteSource {
+  _TokenLimit(this._source, this._limit);
+
+  final ByteSource _source;
+  final int _limit;
+
+  @override
+  int readInto(Uint8List into, int at, int count) {
+    if (into.length > _limit) throw const ZipLimitExceeded();
+    return _source.readInto(into, at, count);
   }
 }

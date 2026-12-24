@@ -28,7 +28,10 @@ const _styles =
     '<w:style w:type="paragraph" w:styleId="Lista"><w:name w:val="List Paragraph"/><w:pPr><w:numPr><w:numId w:val="2"/></w:numPr></w:pPr></w:style>';
 
 void main() {
-  tearDown(() => DocZip.unzippedLimit = maxDocUnzippedBytes);
+  tearDown(() {
+    DocZip.unzippedLimit = maxDocUnzippedBytes;
+    DocZip.tokenLimit = maxDocXmlTokenBytes;
+  });
 
   test('nagłówki z outlineLvl i stylu bazowego, nie z nazwy', () {
     final d = _read(
@@ -167,6 +170,36 @@ void main() {
       ('od nowa', '1.', 0),
       ('bez numeru', null, -1),
       ('poziom 1000', '', 8),
+    ]);
+  });
+
+  test('lista zaczynająca się od zera: 0, 1, 2', () {
+    const numbering =
+        '<w:abstractNum w:abstractNumId="0">'
+        '<w:lvl w:ilvl="0"><w:start w:val="0"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/></w:lvl>'
+        '<w:lvl w:ilvl="1"><w:start w:val="0"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1.%2"/></w:lvl>'
+        '</w:abstractNum>'
+        '<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>';
+    String item(int level, String text) => wp(
+      text,
+      pPr: '<w:numPr><w:ilvl w:val="$level"/><w:numId w:val="1"/></w:numPr>',
+    );
+    final d = _read(
+      docxOf(
+        numbering: numbering,
+        item(0, 'zero') +
+            item(0, 'jeden') +
+            item(1, 'jeden zero') +
+            item(1, 'jeden jeden') +
+            item(0, 'dwa'),
+      ),
+    );
+    expect(allParagraphs(d).map((p) => p.listLabel), [
+      '0.',
+      '1.',
+      '1.0',
+      '1.1',
+      '2.',
     ]);
   });
 
@@ -334,6 +367,31 @@ void main() {
     );
   });
 
+  test('spacje na początku akapitu zostają (wcięcie kodu); za polem tekstowym i '
+      'w przypisie nie', () {
+    final d = _read(
+      docxOf(
+        footnotes:
+            '<w:footnote w:id="1"><w:p><w:r><w:footnoteRef/></w:r>'
+            '<w:r><w:t xml:space="preserve"> Treść.</w:t></w:r></w:p></w:footnote>',
+        '${wp('def f():')}${wp('    return 0')}'
+        '<w:p><w:r><w:t>Przed</w:t></w:r><w:r><w:drawing><wp:anchor><wp:docPr id="3" name="Pole"/>'
+        '<a:graphic><a:graphicData><wps:wsp><wps:txbx><w:txbxContent>${wp('W polu')}'
+        '</w:txbxContent></wps:txbx></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>'
+        '<w:r><w:t xml:space="preserve"> po polu</w:t></w:r>'
+        '<w:r><w:footnoteReference w:id="1"/></w:r></w:p>',
+      ),
+    );
+    expect(allParagraphs(d).map((p) => p.text), [
+      'def f():',
+      '    return 0',
+      'Przed',
+      'W polu',
+      'po polu1',
+      'Treść.',
+    ]);
+  });
+
   test('tabulator, łamanie, podział strony, bidi, tytuł, makra', () {
     final d = _read(
       docxOf(
@@ -434,6 +492,134 @@ void main() {
       // ignore: avoid_print
       print('docx 409 600 komórek: ${watch.elapsedMilliseconds} ms');
     });
+
+    test('tysiące odwołań do jednego przypisu: treść czytana raz', () {
+      final footnote =
+          '<w:footnote w:id="1"><w:p>${'<w:r/>' * 20000}'
+          '<w:r><w:t>Przypis</w:t></w:r></w:p></w:footnote>';
+      final refs = '<w:r><w:footnoteReference w:id="1"/></w:r>' * 2000;
+      final d = _read(
+        docxOf(
+          footnotes: footnote,
+          '<w:p><w:r><w:t>Tekst</w:t></w:r>$refs</w:p>',
+        ),
+      );
+      final notes = d.blocks.whereType<DocNote>().toList();
+      expect(notes, hasLength(1));
+      expect(notes.single.blocks.single.text, 'Przypis');
+      final refRuns = (d.blocks.first as DocParagraph).runs
+          .where((r) => r.has(DocStyle.noteRef))
+          .toList();
+      expect(refRuns.map((r) => r.text).join(), '1' * 2000);
+      expect(refRuns.every((r) => r.link == '#docx-footnote-1'), isTrue);
+    });
+
+    test('30 tys. definicji numeracji, zagnieżdżone pola i linki: bez '
+        'zawieszenia', () {
+      final nums = StringBuffer(
+        '<w:abstractNum w:abstractNumId="1"><w:lvl w:ilvl="0">'
+        '<w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/></w:lvl></w:abstractNum>',
+      );
+      for (var i = 1; i <= 30000; i++) {
+        nums.write('<w:num w:numId="$i"><w:abstractNumId w:val="1"/></w:num>');
+      }
+      final fields =
+          '<w:p>${'<w:r><w:fldChar w:fldCharType="begin"/></w:r>'
+                  '<w:r><w:fldChar w:fldCharType="separate"/></w:r>' * 30000}'
+          '${'<w:r><w:t>a</w:t></w:r>' * 30000}</w:p>';
+      final links =
+          '<w:p>${'<w:hyperlink><w:r><w:t>b</w:t></w:r>' * 30000}'
+          '${'</w:hyperlink>' * 30000}</w:p>';
+      final watch = Stopwatch()..start();
+      final d = _read(
+        docxOf(
+          numbering: nums.toString(),
+          wp(
+                'lista',
+                pPr: '<w:numPr><w:ilvl w:val="0"/><w:numId w:val="7"/></w:numPr>',
+              ) +
+              links +
+              fields,
+        ),
+      );
+      watch.stop();
+      expect(d.problem, isNull);
+      expect(allParagraphs(d).first.listLabel, '1.');
+      // Pola nigdy się nie kończą: ich wynik (i reszta dokumentu) jest ukryty. Długi
+      // akapit z linków jest podzielony na bloki.
+      final texts = paragraphTexts(d);
+      expect(texts.first, 'lista');
+      expect(texts.skip(1).join(), 'b' * 30000);
+      // Przed poprawką kilkadziesiąt sekund (pętle po wszystkich definicjach,
+      // polach i linkach przy każdym elemencie).
+      expect(watch.elapsed, lessThan(const Duration(seconds: 5)));
+    });
+
+    test('tekst w przypisie za 200 tys. odcinków samych spacji', () {
+      final spaces = StringBuffer();
+      for (var i = 0; i < 100000; i++) {
+        spaces.write(
+          '<w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve"> </w:t></w:r>'
+          '<w:r><w:t xml:space="preserve"> </w:t></w:r>',
+        );
+      }
+      final watch = Stopwatch()..start();
+      final d = _read(
+        docxOf(
+          footnotes:
+              '<w:footnote w:id="1"><w:p>$spaces<w:r><w:t>x</w:t></w:r></w:p></w:footnote>',
+          '<w:p><w:r><w:t>Tekst</w:t></w:r><w:r><w:footnoteReference w:id="1"/></w:r></w:p>',
+        ),
+      );
+      watch.stop();
+      expect(d.blocks.whereType<DocNote>().single.blocks.single.text, 'x');
+      // Przed poprawką spacje usuwane po jednej z początku listy (kwadratowo).
+      expect(watch.elapsed, lessThan(const Duration(seconds: 5)));
+    });
+
+    test(
+      'akapit z 20 tys. wierszy (łamanie wiersza): kilka bloków, tekst cały',
+      () {
+        final lines = [for (var i = 0; i < 20000; i++) 'wiersz $i'];
+        final body = lines
+            .map((l) => '<w:r><w:rPr><w:b/></w:rPr><w:t>$l</w:t></w:r>')
+            .join('<w:r><w:br/></w:r>');
+        final d = _read(docxOf('<w:p>$body</w:p>'));
+        final paras = d.blocks.cast<DocParagraph>();
+        // Widok układa akapit w całości w wątku interfejsu: jeden blok z całym tekstem
+        // zamroziłby go na sekundy.
+        expect(paras.length, greaterThan(20));
+        expect(
+          paras.every((p) => p.text.length <= docParagraphHardChars),
+          isTrue,
+        );
+        expect(paras.map((p) => p.text).join('\n'), lines.join('\n'));
+        expect(
+          paras.expand((p) => p.runs).where((r) => r.text != '\n'),
+          everyElement(
+            isA<DocRun>().having((r) => r.style, 'style', DocStyle.bold),
+          ),
+        );
+      },
+    );
+
+    test(
+      'jeden ogromny tekst w treści: komunikat zamiast gigabajta pamięci',
+      () {
+        DocZip.tokenLimit = 2 << 20;
+        final huge = 'a' * (5 << 20);
+        expect(
+          _read(docxOf('<w:p><w:r><w:t>$huge</w:t></w:r></w:p>')).problem,
+          DocProblem.tooLarge,
+        );
+        final d = _read(
+          docxOf('${wp('Początek')}<w:p><w:r><w:t>$huge</w:t></w:r></w:p>'),
+        );
+        expect(d.problem, isNull);
+        expect(paragraphTexts(d), ['Początek']);
+        expect(d.notices, contains(DocNotice.truncated));
+      },
+    );
 
     test('2000 stron tekstu', () {
       final body = StringBuffer();

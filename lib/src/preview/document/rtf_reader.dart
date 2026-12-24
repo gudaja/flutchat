@@ -94,6 +94,7 @@ const _oPict = 5;
 const _oBookmark = 6;
 const _oNote = 7;
 const _oTitle = 8;
+const _oShape = 9;
 
 // Bity stylu tylko dla czytnika (ponad bitami [DocStyle]).
 const _hidden = 1 << 16;
@@ -314,6 +315,10 @@ final class _RtfReader {
   /// Kształt (`\shp`) dał już obraz albo tekst: jego `\shprslt` to powtórzenie.
   bool _shapeUsed = false;
 
+  /// Za kształtem: jego pole tekstowe skończyło akapit, więc odstęp na początku
+  /// następnego to odstęp po kształcie, a nie wcięcie.
+  bool _afterShape = false;
+
   // Tabela.
   final List<_CellDef> _defs = [];
   int _pendH = 0;
@@ -510,6 +515,8 @@ final class _RtfReader {
         _endNote();
       case _oTitle:
         _titleDone = true;
+      case _oShape:
+        _afterShape = true;
     }
   }
 
@@ -688,7 +695,10 @@ final class _RtfReader {
         }
         if (field.link != null) f.link = field.link;
       case _wPict:
-        if (f.dest != _dBody && f.dest != _dShape) {
+        // Kształt pokazuje jeden obraz: LibreOffice zapisuje ten sam obraz jeszcze raz
+        // jako wypełnienie (`fillBlip`), więc drugi obraz kształtu jest pomijany.
+        if ((f.dest != _dBody && f.dest != _dShape) ||
+            (f.dest == _dShape && _shapeUsed)) {
           _skipGroup();
           return;
         }
@@ -722,6 +732,7 @@ final class _RtfReader {
         _startNote(f);
       case _wShp:
         _shapeUsed = false;
+        f.owner = _oShape;
       case _wShpinst:
         f.dest = _dShape;
       case _wShptxt:
@@ -1238,7 +1249,9 @@ final class _RtfReader {
       rtl: p.rtl,
       align: p.align,
       indent: p.indent,
+      continuation: _afterShape,
     );
+    _afterShape = false;
     for (final item in items) {
       switch (item) {
         case final DocRun r:
