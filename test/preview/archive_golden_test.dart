@@ -22,11 +22,11 @@ final _server = Uri.parse('https://chat.example.com');
 /// Archiwum zip do goldenów: folder projektu z podfolderem, plik zaszyfrowany
 /// i nazwa podejrzana. Daty DOS nie zależą od strefy czasowej.
 Uint8List goldenZip() => zipListingOf(const [
-  TestZipEntry('projekt/', size: 0),
+  TestZipEntry('projekt/'),
   TestZipEntry('projekt/README.md', size: 1200),
-  TestZipEntry('projekt/src/', size: 0),
+  TestZipEntry('projekt/src/'),
   TestZipEntry('projekt/src/main.dart', size: 4096),
-  TestZipEntry('projekt/src/widgets/', size: 0),
+  TestZipEntry('projekt/src/widgets/'),
   TestZipEntry('projekt/src/widgets/lista.dart', size: 18400),
   TestZipEntry('projekt/assets/logo.png', size: 254000),
   TestZipEntry('projekt/hasła.txt', size: 120, flags: 0x801),

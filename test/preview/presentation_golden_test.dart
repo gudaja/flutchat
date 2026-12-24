@@ -5,8 +5,8 @@ library;
 
 import 'package:flutchat/src/preview/document/document_work.dart';
 import 'package:flutchat/src/preview/file_preview_page.dart';
-import 'package:flutchat/src/preview/preview_load.dart';
 import 'package:flutchat/src/preview/presentation/presentation_preview.dart';
+import 'package:flutchat/src/preview/preview_load.dart';
 import 'package:flutchat/src/room/content/file_download.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -69,14 +69,20 @@ Uint8List goldenPptx() => pptxOf([
 ]);
 
 /// Prezentacja OpenDocument: trzy strony z tytułami (spis slajdów otwarty).
-Uint8List goldenOdp() => odpOf([
-  '${odpFrame('<text:p>Raport roczny</text:p>', cls: 'title', x: 1, y: 1)}'
-      '${odpFrame('<text:p>Dział sprzedaży</text:p>', cls: 'subtitle', x: 1, y: 5)}',
-  '${odpFrame('<text:p>Wyniki</text:p>', cls: 'title', x: 1, y: 1)}'
+Uint8List goldenOdp() {
+  final first =
+      '${odpFrame('<text:p>Raport roczny</text:p>', cls: 'title', x: 1, y: 1)}'
+      '${odpFrame('<text:p>Dział sprzedaży</text:p>', cls: 'subtitle', x: 1, y: 5)}';
+  final second =
+      '${odpFrame('<text:p>Wyniki</text:p>', cls: 'title', x: 1, y: 1)}'
       '${odpFrame('<text:list><text:list-item><text:p>Przychód wyższy o 9%</text:p></text:list-item>'
-      '<text:list-item><text:p>Trzech nowych klientów</text:p></text:list-item></text:list>', cls: 'outline', x: 1, y: 5)}',
-  odpFrame('<text:p>Plany</text:p>', cls: 'title', x: 1, y: 1),
-]);
+      '<text:list-item><text:p>Trzech nowych klientów</text:p></text:list-item></text:list>', cls: 'outline', x: 1, y: 5)}';
+  return odpOf([
+    first,
+    second,
+    odpFrame('<text:p>Plany</text:p>', cls: 'title', x: 1, y: 1),
+  ]);
+}
 
 Future<R> _now<M, R>(
   ComputeCallback<M, R> callback,

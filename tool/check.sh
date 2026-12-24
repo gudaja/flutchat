@@ -163,7 +163,7 @@ do_test() {
   # Testy na żywo pakietów Darta używają tych samych kont, a serwer liczy limity żądań
   # i subskrypcji na użytkownika i adres: równoległe pliki zabierają je sobie nawzajem.
   if ((live)) && ! is_flutter_pkg .; then args+=(--concurrency 1); fi
-  local rc flutter_done=0
+  local rc
   if is_flutter_pkg .; then
     "$FLUTTER" test --no-pub "${args[@]}"
     rc=$?
@@ -173,16 +173,16 @@ do_test() {
       "$FLUTTER" test --no-pub --enable-impeller --exclude-tags golden,live,live-e2e test/preview
       rc=$?
     fi
-    flutter_done=1
   elif command -v flock >/dev/null; then
     # Testy dartowe pakietów workspace dzielą plik .dart_tool/native_assets.yaml (mapowanie
     # bibliotek z hooków, np. sqlite3 w rc_data i boring w rc_e2ee). Równoległe `dart test`
     # nadpisują go sobie nawzajem, więc idą po kolei (czas kroku obejmuje czekanie).
     flock "$logdir/dart-test.lock" "$DART" test "${args[@]}"
+    rc=$?
   else
     "$DART" test "${args[@]}"
+    rc=$?
   fi
-  ((flutter_done)) || rc=$?
   # 79: żaden test nie pasuje do filtrów (np. wszystkie mają tag live).
   if ((rc == 79)); then
     echo "brak testów po filtrach tagów" >"$logdir/$id.note"
