@@ -94,6 +94,7 @@ final class _XlsxReader {
   /// Numer formatu (w [formatCodes]) każdego stylu komórki `cellXfs`.
   List<int> xfFormats = const [];
   int sharedCount = 0;
+  TableDates dates = TableDates.excel1900;
 
   TableBook read() {
     final rootRels = _rels('_rels/.rels');
@@ -108,10 +109,12 @@ final class _XlsxReader {
       throw const TableProblemException(TableProblem.corrupted);
     }
     final rels = _rels(_relsPathOf(workbookPath));
-    final date1904 = workbook
+    if (workbook
         .findAllElements('workbookPr', namespaceUri: '*')
         .map((e) => _attr(e, 'date1904'))
-        .any((v) => v == '1' || v == 'true');
+        .any((v) => v == '1' || v == 'true')) {
+      dates = TableDates.excel1904;
+    }
     final activeTab =
         int.tryParse(
           workbook
@@ -149,9 +152,13 @@ final class _XlsxReader {
       if (index - 1 == activeTab) active = builders.length;
       final path = resolveZipPath(workbookPath, rel.target);
       final builder = GridSheetBuilder(cellBudget: cellBudget);
-      final data = zip.read(path, budget);
-      if (data != null) {
-        _readSheet(data, builder, _rels(_relsPathOf(path)));
+      final source = zip.stream(path, budget);
+      if (source != null) {
+        _readSheet(
+          XmlScanner.stream(source),
+          builder,
+          _rels(_relsPathOf(path)),
+        );
       }
       cellBudget = builder.cellBudget;
       builders.add((
@@ -178,7 +185,7 @@ final class _XlsxReader {
       final visible = sheets.indexWhere((s) => !s.hidden);
       if (visible >= 0) active = visible;
     }
-    return TableBook(sheets: sheets, active: active, date1904: date1904);
+    return TableBook(sheets: sheets, active: active, dates: dates);
   }
 
   String _relsPathOf(String part) {
@@ -265,9 +272,9 @@ final class _XlsxReader {
   /// Wspólne napisy: tekst `<t>` z `<si>` (z przebiegami `<r>` formatowania częściowego),
   /// bez wymowy `<rPh>`.
   void _readSharedStrings(String path) {
-    final data = zip.read(path, budget);
-    if (data == null) return;
-    final sc = XmlScanner(data);
+    final source = zip.stream(path, budget);
+    if (source == null) return;
+    final sc = XmlScanner.stream(source);
     final text = StringBuffer();
     var inSi = false;
     var inT = false;
@@ -300,12 +307,7 @@ final class _XlsxReader {
     sharedCount = pool.length;
   }
 
-  void _readSheet(
-    Uint8List data,
-    GridSheetBuilder out,
-    Map<String, _Rel> rels,
-  ) {
-    final sc = XmlScanner(data);
+  void _readSheet(XmlScanner sc, GridSheetBuilder out, Map<String, _Rel> rels) {
     var row = -1;
     var nextColumn = 0;
     while (!out.full) {
@@ -380,8 +382,8 @@ final class _XlsxReader {
     var inT = false;
     var inIs = false;
     var phonetic = 0;
-    var vStart = -1;
-    var vEnd = -1;
+    // Pierwszy tekst `<v>` zostaje w buforze czytnika ([XmlScanner.pinText]).
+    sc.unpin();
     String? vText;
     StringBuffer? inline;
     while (depth > 0) {
@@ -411,18 +413,24 @@ final class _XlsxReader {
           inT = false;
         }
       } else if (inV) {
-        if (vStart >= 0 || sc.textIsCdata) {
+        if (sc.pinStart >= 0 || sc.textIsCdata) {
           vText =
-              (vText ?? (vStart >= 0 ? sc.decode(vStart, vEnd) : '')) +
+              (vText ??
+                  (sc.pinStart >= 0 ? sc.decode(sc.pinStart, sc.pinEnd) : '')) +
               sc.text();
+          sc.unpin();
+        } else if (vText == null) {
+          sc.pinText();
         } else {
-          vStart = sc.textStart;
-          vEnd = sc.textEnd;
+          vText += sc.text();
         }
       } else if (inT && phonetic == 0) {
         inline!.write(sc.text());
       }
     }
+    final vStart = sc.pinStart;
+    final vEnd = sc.pinEnd;
+    sc.unpin();
     String value() => vText ?? (vStart >= 0 ? sc.decode(vStart, vEnd) : '');
     final hasValue = vText != null || vStart >= 0;
     switch (typeCode) {
@@ -480,7 +488,7 @@ final class _XlsxReader {
         );
       case 0x64: // d (ISO 8601)
         if (!hasValue) break;
-        final serial = serialFromIso(value());
+        final serial = serialFromIso(value(), dates);
         if (serial == null) {
           out.add(
             row,

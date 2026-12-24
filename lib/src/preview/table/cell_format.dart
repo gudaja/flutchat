@@ -179,14 +179,14 @@ String icuToExcelFormat(String pattern) {
 
 /// Wyświetlanie wartości według formatu komórki (składnia formatów Excela, także formaty
 /// z ods przepisane na nią): liczby, procenty, waluty, ułamki, notacja naukowa, daty
-/// i godziny (systemy dat 1900 i 1904, z fikcyjnym 29 lutego 1900 jak w Excelu).
+/// i godziny (systemy dat [TableDates]).
 final class CellFormatter {
-  CellFormatter(this.locale, {this.date1904 = false});
+  CellFormatter(this.locale, {this.dates = TableDates.excel1900});
 
   final TableLocale locale;
 
-  /// System dat 1904 (starsze pliki z Maca).
-  final bool date1904;
+  /// Od którego dnia liczone są daty.
+  final TableDates dates;
 
   final _parsed = <String, _Format>{};
 
@@ -415,7 +415,9 @@ final class CellFormatter {
   }
 
   String? _date(double value, _Section s) {
-    if (value < 0 || value >= 2958466) return null;
+    // Excel nie pokazuje dat sprzed swojego początku; ods ma daty od roku 1.
+    final lowest = dates == TableDates.ods ? -693593 : 0;
+    if (value < lowest || value >= 2958466) return null;
     final secondDecimals = s.secondDecimals;
     final scale = math.pow(10, secondDecimals).toInt();
     // Czas zaokrąglony do pokazywanej dokładności sekund.
@@ -524,8 +526,12 @@ final class CellFormatter {
 
   /// Rok, miesiąc, dzień i dzień tygodnia (0 to niedziela) dnia [days] systemu dat.
   ({int year, int month, int day, int weekday})? _dateParts(int days) {
-    if (date1904) {
-      final date = DateTime.utc(1904).add(Duration(days: days));
+    if (dates != TableDates.excel1900) {
+      final date =
+          (dates == TableDates.ods
+                  ? DateTime.utc(1899, 12, 30)
+                  : DateTime.utc(1904))
+              .add(Duration(days: days));
       return (
         year: date.year,
         month: date.month,
@@ -548,20 +554,24 @@ final class CellFormatter {
   }
 }
 
-/// Liczba dni od 30 grudnia 1899 (jak dzień w Excelu od 1 marca 1900) dla daty
-/// [date] w strefie UTC, z ułamkiem dnia.
-double serialFromDate(DateTime date) {
-  final base = DateTime.utc(1899, 12, 30);
+/// Dzień daty [date] (UTC, z ułamkiem dnia) w systemie [dates].
+double serialFromDate(
+  DateTime date, [
+  TableDates dates = TableDates.excel1900,
+]) {
+  final base = dates == TableDates.excel1904
+      ? DateTime.utc(1904)
+      : DateTime.utc(1899, 12, 30);
   final micros = date.difference(base).inMicroseconds;
   var serial = micros / Duration.microsecondsPerDay;
-  // Przed 1 marca 1900 Excel ma o jeden dzień mniej (fikcyjny 29 lutego).
-  if (serial < 61) serial -= 1;
+  // Od 1 stycznia do 28 lutego 1900 Excel ma o jeden dzień mniej (fikcyjny 29 lutego).
+  if (dates == TableDates.excel1900 && serial < 61) serial -= 1;
   return serial;
 }
 
-/// Data ISO 8601 (`2024-01-05`, `2024-01-05T13:45:00`) jako dzień systemu 1900; null,
-/// gdy napis nie jest datą.
-double? serialFromIso(String text) {
+/// Data ISO 8601 (`2024-01-05`, `2024-01-05T13:45:00`) jako dzień systemu [dates];
+/// null, gdy napis nie jest datą albo system Excela jej nie obejmuje.
+double? serialFromIso(String text, [TableDates dates = TableDates.excel1900]) {
   final t = text.trim();
   final m = RegExp(
     r'^(-?\d{4,})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?)?(Z|[+-]\d{2}:?\d{2})?$',
@@ -585,7 +595,26 @@ double? serialFromIso(String text) {
     int.parse(m[6] ?? '0'),
   );
   final frac = double.tryParse('0.${m[7] ?? '0'}') ?? 0;
-  return serialFromDate(date) + frac / 86400;
+  final serial = serialFromDate(date, dates) + frac / 86400;
+  // Excel nie ma dni sprzed początku swojego systemu: taka data zostaje tekstem.
+  if (dates != TableDates.ods &&
+      serial < (dates == TableDates.excel1900 ? 1 : 0)) {
+    return null;
+  }
+  return serial;
+}
+
+/// Od którego dnia liczone są daty zapisane jako liczby.
+enum TableDates {
+  /// Excel: dzień 1 to 1 stycznia 1900, z fikcyjnym 29 lutego 1900 (dzień 60).
+  excel1900,
+
+  /// Excel z dawnych wersji na Maca: dzień 0 to 1 stycznia 1904.
+  excel1904,
+
+  /// OpenDocument (i LibreOffice): dzień 0 to 30 grudnia 1899, bez fikcyjnego dnia,
+  /// także daty wcześniejsze.
+  ods,
 }
 
 /// Czas trwania ISO 8601 z ods (`PT13H45M00S`, `P1DT2H`) w dniach; null, gdy błędny.

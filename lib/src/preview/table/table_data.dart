@@ -159,7 +159,7 @@ final class TableBook {
   const TableBook({
     required this.sheets,
     this.active = 0,
-    this.date1904 = false,
+    this.dates = TableDates.excel1900,
   });
 
   final List<TableSheet> sheets;
@@ -167,8 +167,8 @@ final class TableBook {
   /// Arkusz otwarty na początku.
   final int active;
 
-  /// System dat 1904 (xlsx z dawnych wersji Excela na Maca).
-  final bool date1904;
+  /// Od którego dnia liczone są daty w komórkach.
+  final TableDates dates;
 }
 
 /// Napisy wszystkich komórek w jednym ciągu znaków (bez obiektu na komórkę).

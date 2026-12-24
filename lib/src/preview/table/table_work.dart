@@ -61,12 +61,12 @@ abstract final class TableWork {
     TableSheet sheet,
     TableLocale locale,
     String query, {
-    bool date1904 = false,
+    TableDates dates = TableDates.excel1900,
   }) => runner(_search, (
     sheet: sheet,
     locale: locale,
     query: query,
-    date1904: date1904,
+    dates: dates,
   ));
 
   /// Zakres jako tekst z tabulatorami między kolumnami; null, gdy za długi.
@@ -74,13 +74,9 @@ abstract final class TableWork {
     TableSheet sheet,
     TableLocale locale,
     CellRange range, {
-    bool date1904 = false,
-  }) => runner(_copy, (
-    sheet: sheet,
-    locale: locale,
-    range: range,
-    date1904: date1904,
-  ));
+    TableDates dates = TableDates.excel1900,
+  }) =>
+      runner(_copy, (sheet: sheet, locale: locale, range: range, dates: dates));
 }
 
 TableOpened openTable(
@@ -189,10 +185,10 @@ TableOpened _open(
 }
 
 TableMatches _search(
-  ({TableSheet sheet, TableLocale locale, String query, bool date1904}) job,
+  ({TableSheet sheet, TableLocale locale, String query, TableDates dates}) job,
 ) => searchSheet(
   job.sheet,
-  CellFormatter(job.locale, date1904: job.date1904),
+  CellFormatter(job.locale, dates: job.dates),
   job.query,
 );
 
@@ -228,10 +224,11 @@ final class _Stop implements Exception {
 }
 
 String? _copy(
-  ({TableSheet sheet, TableLocale locale, CellRange range, bool date1904}) job,
+  ({TableSheet sheet, TableLocale locale, CellRange range, TableDates dates})
+  job,
 ) => copyRange(
   job.sheet,
-  CellFormatter(job.locale, date1904: job.date1904),
+  CellFormatter(job.locale, dates: job.dates),
   job.range,
 );
 

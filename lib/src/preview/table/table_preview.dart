@@ -192,9 +192,9 @@ class _TablePreviewState extends State<TablePreview> {
 
   CellFormatter _formatter(BuildContext context, TableBook book) {
     final l10n = context.l10n;
-    final key = '${l10n.localeName}/${book.date1904}';
+    final key = '${l10n.localeName}/${book.dates}';
     if (_format == null || _formatLocale != key) {
-      _format = CellFormatter(_locale(context), date1904: book.date1904);
+      _format = CellFormatter(_locale(context), dates: book.dates);
       _formatLocale = key;
     }
     return _format!;
@@ -273,7 +273,7 @@ class _TablePreviewState extends State<TablePreview> {
           sheet,
           _locale(context),
           query,
-          date1904: book.date1904,
+          dates: book.dates,
         );
         if (!mounted || generation != _searchGeneration) return;
         final keys = <int>{};
@@ -314,7 +314,7 @@ class _TablePreviewState extends State<TablePreview> {
       sheet,
       _locale(context),
       _grid.selection.range,
-      date1904: book.date1904,
+      dates: book.dates,
     );
     if (!mounted) return;
     if (text == null) {

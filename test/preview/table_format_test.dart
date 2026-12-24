@@ -82,7 +82,7 @@ void main() {
     });
 
     test('system 1904', () {
-      final mac = CellFormatter(pl.locale, date1904: true);
+      final mac = CellFormatter(pl.locale, dates: TableDates.excel1904);
       expect(mac.number(0, 'yyyy-mm-dd'), '1904-01-01');
       expect(mac.number(43834, 'yyyy-mm-dd'), '2024-01-05');
     });
@@ -119,6 +119,14 @@ void main() {
       expect(serialFromIso('2024-01-05T12:00:00'), 45296.5);
       expect(serialFromIso('1900-01-01'), 1);
       expect(serialFromIso('1900-03-01'), 61);
+      expect(serialFromIso('1900-02-28'), 59);
+      expect(serialFromIso('1899-12-31'), isNull);
+      expect(serialFromIso('1900-01-01T06:00'), 1.25);
+      expect(serialFromIso('1900-03-01', TableDates.ods), 61);
+      expect(serialFromIso('1900-02-28', TableDates.ods), 60);
+      expect(serialFromIso('1899-12-31T12:00', TableDates.ods), 1.5);
+      expect(serialFromIso('1896-08-12T12:00', TableDates.ods), -1234.5);
+      expect(serialFromIso('1904-01-02', TableDates.excel1904), 1);
       expect(serialFromIso('nie data'), isNull);
       expect(daysFromIsoDuration('PT36H00M00S'), 1.5);
       expect(daysFromIsoDuration('PT13H45M00S'), closeTo(0.572916, 1e-6));

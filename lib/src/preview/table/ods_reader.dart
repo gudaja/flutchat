@@ -28,13 +28,13 @@ TableBook readOds(Uint8List bytes, {ZipBudget? budget, int? cellBudget}) {
       throw const TableProblemException(TableProblem.encrypted);
     }
     final reader = _OdsReader(cellBudget ?? maxTableCells);
-    final styles = zip.read('styles.xml', b);
-    if (styles != null) reader.scan(styles, tables: false);
-    final content = zip.read('content.xml', b);
+    final styles = zip.stream('styles.xml', b);
+    if (styles != null) reader.scan(XmlScanner.stream(styles), tables: false);
+    final content = zip.stream('content.xml', b);
     if (content == null) {
       throw const TableProblemException(TableProblem.corrupted);
     }
-    reader.scan(content, tables: true);
+    reader.scan(XmlScanner.stream(content), tables: true);
     return reader.finish();
   } on ZipLimitExceeded {
     throw const TableProblemException(TableProblem.tooLarge);
@@ -131,8 +131,7 @@ final class _OdsReader {
     'text-style',
   };
 
-  void scan(Uint8List data, {required bool tables}) {
-    final sc = XmlScanner(data);
+  void scan(XmlScanner sc, {required bool tables}) {
     _DataStyle? dataStyle;
     String? dataStyleName;
     var dataStyleDepth = 0;
@@ -330,6 +329,12 @@ final class _OdsReader {
             ..write('0' * required)
             ..write('#' * (decimals - required));
         }
+        // Podział przez 1000 (`#,##0,` w Excelu) zapisany jako współczynnik.
+        var factor = double.tryParse(attr('display-factor') ?? '') ?? 1;
+        while (factor >= 1000) {
+          code.write(',');
+          factor /= 1000;
+        }
       case 'scientific-number':
         final decimals = int.tryParse(attr('decimal-places') ?? '') ?? 2;
         final exponent = int.tryParse(attr('min-exponent-digits') ?? '') ?? 2;
@@ -337,11 +342,16 @@ final class _OdsReader {
           '0${decimals > 0 ? '.${'0' * decimals}' : ''}E+${'0' * exponent.clamp(1, 4)}',
         );
       case 'fraction':
-        final whole = (int.tryParse(attr('min-integer-digits') ?? '') ?? 0) > 0;
+        // Część całkowita jest, gdy jest atrybut (także „0”, czyli `#`).
+        final whole = attr('min-integer-digits') != null;
         final value = attr('denominator-value');
-        final digits = int.tryParse(attr('min-denominator-digits') ?? '') ?? 1;
+        final numerator = int.tryParse(attr('min-numerator-digits') ?? '') ?? 1;
+        final digits =
+            attr('max-denominator-value')?.length ??
+            int.tryParse(attr('min-denominator-digits') ?? '') ??
+            1;
         final den = value ?? '?' * digits.clamp(1, 3);
-        code.write('${whole ? '# ' : ''}${'?' * digits.clamp(1, 3)}/$den');
+        code.write('${whole ? '# ' : ''}${'?' * numerator.clamp(1, 3)}/$den');
       case 'text' || 'currency-symbol':
         _inLiteral = true;
       case 'text-content':
@@ -576,7 +586,7 @@ final class _OdsReader {
             };
         return (kind: CellKind.number, format: format, value: number);
       case 'date':
-        final serial = serialFromIso(dateValue ?? '');
+        final serial = serialFromIso(dateValue ?? '', TableDates.ods);
         if (serial == null) break;
         final format =
             styleFormat != null && isDateFormatCode(formatCodes[styleFormat])
@@ -690,6 +700,10 @@ final class _OdsReader {
         ),
     ];
     final active = built.indexWhere((s) => !s.hidden);
-    return TableBook(sheets: built, active: active < 0 ? 0 : active);
+    return TableBook(
+      sheets: built,
+      active: active < 0 ? 0 : active,
+      dates: TableDates.ods,
+    );
   }
 }

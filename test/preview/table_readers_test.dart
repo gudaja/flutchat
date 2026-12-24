@@ -269,8 +269,8 @@ void main() {
         ],
       );
       final book = readXlsx(bytes);
-      expect(book.date1904, isTrue);
-      final mac = CellFormatter(_format.locale, date1904: true);
+      expect(book.dates, TableDates.excel1904);
+      final mac = CellFormatter(_format.locale, dates: TableDates.excel1904);
       expect(_text(book.sheets.single, 'A1', mac), '2024-01-05');
     });
 
@@ -562,6 +562,43 @@ void main() {
       expect(_align(sheet, 'J1'), CellAlign.center);
     });
 
+    test('daty sprzed 1900, ułamki i dzielnik tysięcy jak w LibreOffice', () {
+      const styles =
+          '<number:date-style style:name="D"><number:year number:style="long"/><number:text>-</number:text><number:month number:style="long"/><number:text>-</number:text><number:day number:style="long"/><number:text> </number:text><number:hours number:style="long"/><number:text>:</number:text><number:minutes number:style="long"/></number:date-style>'
+          '<number:number-style style:name="F"><number:fraction number:min-integer-digits="0" number:min-numerator-digits="1" loext:max-numerator-digits="1" number:min-denominator-digits="1" number:max-denominator-value="9"/></number:number-style>'
+          '<number:number-style style:name="K"><number:number number:decimal-places="0" number:min-decimal-places="0" number:min-integer-digits="1" number:grouping="true" number:display-factor="1000"/></number:number-style>'
+          '<style:style style:name="cd" style:family="table-cell" style:data-style-name="D"/>'
+          '<style:style style:name="cf" style:family="table-cell" style:data-style-name="F"/>'
+          '<style:style style:name="ck" style:family="table-cell" style:data-style-name="K"/>';
+      String cell(String style, String attrs) =>
+          '<table:table-cell table:style-name="$style" $attrs><text:p>x</text:p></table:table-cell>';
+      final book = readOds(
+        odsOf(
+          styles: styles,
+          body:
+              '<table:table table:name="A"><table:table-row>'
+              '${cell('cd', 'office:value-type="date" office:date-value="1896-08-12T12:00:00"')}'
+              '${cell('cd', 'office:value-type="date" office:date-value="1899-12-31T00:00:00"')}'
+              '${cell('cd', 'office:value-type="date" office:date-value="1900-02-28T06:00:00"')}'
+              '${cell('cd', 'office:value-type="float" office:value="0"')}'
+              '${cell('cf', 'office:value-type="float" office:value="1234.5678"')}'
+              '${cell('cf', 'office:value-type="float" office:value="0.125"')}'
+              '${cell('ck', 'office:value-type="float" office:value="1234567.8"')}'
+              '</table:table-row></table:table>',
+        ),
+      );
+      expect(book.dates, TableDates.ods);
+      final format = CellFormatter(_format.locale, dates: book.dates);
+      final sheet = book.sheets.single;
+      expect(_text(sheet, 'A1', format), '1896-08-12 12:00');
+      expect(_text(sheet, 'B1', format), '1899-12-31 00:00');
+      expect(_text(sheet, 'C1', format), '1900-02-28 06:00');
+      expect(_text(sheet, 'D1', format), '1899-12-30 00:00');
+      expect(_text(sheet, 'E1', format), '1234 4/7');
+      expect(_text(sheet, 'F1', format), '1/8');
+      expect(_text(sheet, 'G1', format), '1${_nbsp}235');
+    });
+
     test('powtórzone wiersze i kolumny bez rozwijania pustych', () {
       final sw = Stopwatch()..start();
       final bytes = odsOf(
@@ -663,6 +700,99 @@ void main() {
     });
   });
 
+  group('czytanie kawałkami', () {
+    List<String> tokens(XmlScanner sc) {
+      final out = <String>[];
+      while (true) {
+        switch (sc.next()) {
+          case XmlToken.start:
+            out.add(
+              'S:${sc.decode(sc.nameStart, sc.nameEnd)} '
+              '${sc.attribute(xmlName('a'))} ${sc.attribute(xmlName('b'))}',
+            );
+          case XmlToken.end:
+            out.add('E:${sc.decode(sc.nameStart, sc.nameEnd)}');
+          case XmlToken.text:
+            out.add('T:${sc.text()}');
+          case XmlToken.eof:
+            return out;
+        }
+      }
+    }
+
+    const document =
+        '<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "b>c">]>'
+        '<r a="1" b=\'x&amp;y\'><!-- c > d --><t>Ala &lt;ma&gt; kota żółw</t>'
+        '<e a="długa wartość atrybutu"/><![CDATA[<raw>]]>koniec</r>';
+
+    test('te same elementy co z całego bufora', () {
+      final bytes = Uint8List.fromList(utf8.encode(document));
+      final whole = tokens(XmlScanner(bytes));
+      expect(whole, contains('T:Ala <ma> kota żółw'));
+      for (final chunk in [1, 2, 3, 7, 64]) {
+        expect(
+          tokens(XmlScanner.stream(_Chunks(bytes, chunk), window: 8)),
+          whole,
+          reason: 'kawałki po $chunk B',
+        );
+      }
+    });
+
+    test('zapamiętany tekst przeżywa przesunięcie bufora', () {
+      final bytes = Uint8List.fromList(
+        utf8.encode('<c><v>12345</v><x a="${'a' * 100}"/></c>'),
+      );
+      final sc = XmlScanner.stream(_Chunks(bytes, 3), window: 8);
+      while (sc.next() != XmlToken.text) {}
+      sc.pinText();
+      while (sc.next() != XmlToken.eof) {}
+      expect(sc.decode(sc.pinStart, sc.pinEnd), '12345');
+    });
+
+    test('arkusze większe od okna czytnika: wszystkie wartości', () {
+      const rows = 60000;
+      final xml = StringBuffer();
+      final ods = StringBuffer();
+      for (var r = 1; r <= rows; r++) {
+        xml.write(
+          '<row r="$r"><c r="A$r"><v>${r * 7}</v></c>'
+          '<c r="B$r" t="s"><v>${r % 3}</v></c>'
+          '<c r="C$r" t="str"><v>w$r</v></c></row>',
+        );
+        ods.write(
+          '<table:table-row><table:table-cell office:value-type="float" '
+          'office:value="${r * 7}"><text:p>${r * 7}</text:p></table:table-cell>'
+          '<table:table-cell office:value-type="string"><text:p>w$r</text:p>'
+          '</table:table-cell></table:table-row>',
+        );
+      }
+      expect(xml.length, greaterThan(3 << 20));
+      final sheet = readXlsx(
+        xlsxOf(
+          sheets: [XSheet('A', xml.toString())],
+          shared: const ['zero', 'jeden', 'dwa'],
+        ),
+      ).sheets.single;
+      final odsSheet = readOds(
+        odsOf(body: '<table:table table:name="A">$ods</table:table>'),
+      ).sheets.single;
+      expect(sheet.rowCount, rows);
+      expect(odsSheet.rowCount, rows);
+      const names = ['zero', 'jeden', 'dwa'];
+      final plain = CellFormatter(
+        TableLocale.of('en', trueText: 'TRUE', falseText: 'FALSE'),
+      );
+      for (var r = 0; r < rows; r++) {
+        final n = (r + 1) * 7;
+        expect(sheet.cell(r, 0, plain)?.text, '$n');
+        expect(sheet.cell(r, 1, plain)?.text, names[(r + 1) % 3]);
+        expect(sheet.cell(r, 2, plain)?.text, 'w${r + 1}');
+        expect(odsSheet.cell(r, 0, plain)?.text, '$n');
+        expect(odsSheet.cell(r, 1, plain)?.text, 'w${r + 1}');
+      }
+    });
+  });
+
   test('ścieżki w archiwum', () {
     expect(
       resolveZipPath('xl/workbook.xml', 'worksheets/a.xml'),
@@ -672,4 +802,25 @@ void main() {
     expect(resolveZipPath('xl/worksheets/a.xml', '../c.xml'), 'xl/c.xml');
     expect(normalizeZipPath(r'\XL\A.xml'), 'xl/a.xml');
   });
+}
+
+/// Źródło oddające dane po [chunk] bajtów (jak rozpakowywanie na bieżąco).
+final class _Chunks implements ByteSource {
+  _Chunks(this.bytes, this.chunk);
+
+  final Uint8List bytes;
+  final int chunk;
+  int _at = 0;
+
+  @override
+  int readInto(Uint8List into, int at, int count) {
+    final n = [
+      count,
+      chunk,
+      bytes.length - _at,
+    ].reduce((a, b) => a < b ? a : b);
+    into.setRange(at, at + n, bytes, _at);
+    _at += n;
+    return n;
+  }
 }

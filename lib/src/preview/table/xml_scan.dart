@@ -1,6 +1,12 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+/// Źródło danych dla [XmlScanner.stream]: wpisuje do `count` bajtów do `into` od `at`,
+/// zwraca ich liczbę (0 na końcu).
+abstract interface class ByteSource {
+  int readInto(Uint8List into, int at, int count);
+}
+
 /// Rodzaj elementu z [XmlScanner.next].
 enum XmlToken { start, end, text, eof }
 
@@ -23,11 +29,45 @@ const _pow10 = <double>[
 final class XmlScanner {
   XmlScanner(this.bytes, {int start = 0, int? end})
     : pos = start,
-      end = end ?? bytes.length;
+      end = end ?? bytes.length,
+      _source = null,
+      _exhausted = true;
 
-  final Uint8List bytes;
+  /// Czytnik danych podawanych kawałkami przez [source] (np. rozpakowywanych na bieżąco):
+  /// w pamięci jest tylko okno wokół bieżącego elementu, a nie cały dokument.
+  /// Położenia ([textStart], zakresy atrybutów) są ważne do następnego [next]; dłużej
+  /// tylko zakres zapamiętany przez [pinText].
+  XmlScanner.stream(ByteSource source, {int window = 1 << 20})
+    : bytes = Uint8List(window),
+      pos = 0,
+      end = 0,
+      _source = source,
+      _exhausted = false;
+
+  /// Bufor z danymi; przy czytaniu kawałkami zmienia się w [next].
+  Uint8List bytes;
   int pos;
-  final int end;
+  int end;
+
+  final ByteSource? _source;
+  bool _exhausted;
+
+  /// Zakres tekstu zachowany w buforze także po kolejnych [next] ([pinText]); -1, gdy
+  /// nic nie jest zapamiętane.
+  int pinStart = -1;
+  int pinEnd = -1;
+
+  /// Zapamiętuje zakres bieżącego tekstu do [unpin] (przy czytaniu kawałkami bufor
+  /// przesuwa się, a z nim [pinStart] i [pinEnd]).
+  void pinText() {
+    pinStart = textStart;
+    pinEnd = textEnd;
+  }
+
+  void unpin() {
+    pinStart = -1;
+    pinEnd = -1;
+  }
 
   XmlToken token = XmlToken.eof;
 
@@ -59,8 +99,23 @@ final class XmlScanner {
       selfClosing = false;
       return token = XmlToken.end;
     }
+    while (true) {
+      final from = pos;
+      final found = _scan();
+      if (pos >= end && !_exhausted) {
+        // Element może ciągnąć się za końcem bufora: dociąga dane i czyta go od nowa.
+        pos = from;
+        _fill();
+        continue;
+      }
+      if (found != null) return token = found;
+    }
+  }
+
+  /// Jeden element od [pos]: null po pominiętym komentarzu, instrukcji albo deklaracji.
+  XmlToken? _scan() {
     final b = bytes;
-    while (pos < end) {
+    if (pos < end) {
       if (b[pos] != 0x3C) {
         textStart = pos;
         while (pos < end && b[pos] != 0x3C) {
@@ -68,12 +123,12 @@ final class XmlScanner {
         }
         textEnd = pos;
         textIsCdata = false;
-        return token = XmlToken.text;
+        return XmlToken.text;
       }
       // '<'
       if (pos + 1 >= end) {
         pos = end;
-        break;
+        return XmlToken.eof;
       }
       final c = b[pos + 1];
       if (c == 0x2F) {
@@ -84,17 +139,17 @@ final class XmlScanner {
           pos++;
         }
         pos++;
-        return token = XmlToken.end;
+        return XmlToken.end;
       }
       if (c == 0x3F) {
         // <? … ?>
         pos = _skipPast(const [0x3F, 0x3E], pos + 2);
-        continue;
+        return null;
       }
       if (c == 0x21) {
         if (_startsWith(const [0x21, 0x2D, 0x2D], pos + 1)) {
           pos = _skipPast(const [0x2D, 0x2D, 0x3E], pos + 4);
-          continue;
+          return null;
         }
         if (_startsWith(const [
           0x21,
@@ -112,12 +167,12 @@ final class XmlScanner {
           textEnd = close < 0 ? end : close;
           pos = close < 0 ? end : close + 3;
           textIsCdata = true;
-          return token = XmlToken.text;
+          return XmlToken.text;
         }
         // <!DOCTYPE … [ … ]> albo inna deklaracja: pomijana w całości.
         sawDoctype = true;
         pos = _skipDeclaration(pos + 2);
-        continue;
+        return null;
       }
       pos++;
       _readName();
@@ -141,9 +196,34 @@ final class XmlScanner {
         _readAttribute();
       }
       _pendingEnd = selfClosing;
-      return token = XmlToken.start;
+      return XmlToken.start;
     }
-    return token = XmlToken.eof;
+    return XmlToken.eof;
+  }
+
+  /// Przesuwa niezużyte dane (od [pos] albo [pinStart]) na początek bufora i dociąga
+  /// następne; bufor rośnie, gdy jeden element się w nim nie mieści.
+  void _fill() {
+    final source = _source!;
+    final keep = pinStart >= 0 && pinStart < pos ? pinStart : pos;
+    if (keep > 0) {
+      bytes.setRange(0, end - keep, bytes, keep);
+      end -= keep;
+      pos -= keep;
+      if (pinStart >= 0) {
+        pinStart -= keep;
+        pinEnd -= keep;
+      }
+    }
+    if (end == bytes.length) {
+      bytes = Uint8List(bytes.length * 2)..setRange(0, end, bytes);
+    }
+    final read = source.readInto(bytes, end, bytes.length - end);
+    if (read <= 0) {
+      _exhausted = true;
+    } else {
+      end += read;
+    }
   }
 
   void _readName() {

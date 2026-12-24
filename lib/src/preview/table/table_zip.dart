@@ -1,11 +1,14 @@
 import 'dart:math' as math;
 
 import 'package:archive/archive.dart';
+import 'package:flutchat/src/preview/table/xml_scan.dart';
 import 'package:flutter/foundation.dart';
 
 /// Najwięcej bajtów po rozpakowaniu wszystkich czytanych części jednego pliku (arkusz
-/// 200 tys. wierszy × 20 kolumn to około 150 MB XML).
-const maxUnzippedBytes = kIsWeb ? 96 << 20 : 384 << 20;
+/// 200 tys. wierszy × 20 kolumn to około 150 MB XML w xlsx i 500 MB w ods). Duże części
+/// czyta [TableZip.stream] bez trzymania ich w pamięci, więc limit ogranicza czas pracy
+/// nad „bombą”, a nie pamięć.
+const maxUnzippedBytes = kIsWeb ? 192 << 20 : 1 << 30;
 
 /// Najwięcej pozycji w archiwum.
 const maxZipEntries = 20000;
@@ -82,6 +85,63 @@ final class TableZip {
     }
     budget.remaining -= output.length;
     return output.getBytes();
+  }
+
+  /// Część [path] rozpakowywana kawałkami w trakcie czytania (arkusze, wspólne napisy,
+  /// `content.xml`); null, gdy jej nie ma albo jest zapisana nieobsługiwaną metodą.
+  ByteSource? stream(String path, ZipBudget budget) {
+    final file = _files[normalizeZipPath(path)];
+    final raw = file?.rawContent;
+    if (file == null || raw == null) return null;
+    final compression = file.compression;
+    try {
+      final input = raw.getStream(decompress: false);
+      if (compression == null || compression == CompressionType.none) {
+        return _ZipStream(input, budget);
+      }
+      if (compression != CompressionType.deflate) return null;
+      return _ZipStream(
+        const ZLibDecoder().decodeLazy(input, raw: true),
+        budget,
+      );
+    } on Object {
+      return null;
+    }
+  }
+}
+
+/// Rozpakowywana na bieżąco część archiwum. Bajty liczy w miarę rozpakowywania; po
+/// przekroczeniu budżetu rzuca [ZipLimitExceeded]. Uszkodzone dane kończą odczyt jak
+/// koniec pliku.
+final class _ZipStream implements ByteSource {
+  _ZipStream(this._input, this._budget);
+
+  final InputStream _input;
+  final ZipBudget _budget;
+  bool _done = false;
+
+  @override
+  int readInto(Uint8List into, int at, int count) {
+    if (_done || count <= 0) return 0;
+    int read;
+    try {
+      read = _input.readInto(into, at, count);
+    } on Object {
+      read = 0;
+    }
+    if (read <= 0) {
+      _done = true;
+      _input.closeSync();
+      return 0;
+    }
+    if (read > _budget.remaining) {
+      _budget.remaining = 0;
+      _done = true;
+      _input.closeSync();
+      throw const ZipLimitExceeded();
+    }
+    _budget.remaining -= read;
+    return read;
   }
 }
 
