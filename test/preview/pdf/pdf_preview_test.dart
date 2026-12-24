@@ -568,6 +568,82 @@ void main() {
     });
   });
 
+  group('dostępność', () {
+    testWidgets('320 dp i skala tekstu 2: pasek, szukanie, spis', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await openPdf(
+        tester,
+        'raport.pdf',
+        richSamplePdf(),
+        width: 320,
+        height: 640,
+      );
+      await pumpUntil(tester, find.bySemanticsLabel('Strona 1 z 6'));
+      await settle(tester);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.bySemanticsLabel('Szukaj w pliku').first);
+      await tester.pump();
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(RcSearchField),
+          matching: find.byType(EditableText),
+        ),
+        'kiwi',
+      );
+      await pumpUntil(tester, find.text('1 z 2'));
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.bySemanticsLabel('Spis treści'));
+      await settle(tester, rounds: 3);
+      expect(tester.takeException(), isNull);
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    });
+
+    testWidgets('320 dp i skala tekstu 2: hasło', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await openPdf(
+        tester,
+        'tajne.pdf',
+        passwordPdf(),
+        width: 320,
+        height: 640,
+      );
+      await pumpUntil(tester, find.text('Hasło do dokumentu'));
+      await settle(tester, rounds: 3);
+      expect(tester.takeException(), isNull);
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    });
+  });
+
+  group('szybkie otwieranie i zamykanie', () {
+    testWidgets('pięć razy otwórz i od razu zamknij: nic nie zostaje', (
+      tester,
+    ) async {
+      final before = openPdfDocuments;
+      final bytes = manyPagesPdf(4000);
+      for (var i = 0; i < 5; i++) {
+        await openPdf(tester, 'duzy.pdf', bytes);
+        await tester.pump();
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+        expect(find.byType(PdfPreview), findsNothing);
+      }
+      // Dokumenty otwierane w tle są zwalniane, gdy PDFium skończy.
+      final end = DateTime.now().add(const Duration(seconds: 30));
+      while (openPdfDocuments != before && DateTime.now().isBefore(end)) {
+        await settle(tester, rounds: 1);
+      }
+      await settle(tester, rounds: 10);
+      expect(openPdfDocuments, before);
+      // Fokus wraca na kartę pliku.
+      expect(FocusManager.instance.primaryFocus?.debugLabel, 'FileCard');
+      expect(tester.takeException(), isNull);
+    });
+  });
+
   group('złośliwe pliki', () {
     testWidgets('spis treści z cyklem: bez spisu, PDFium dalej pracuje', (
       tester,
