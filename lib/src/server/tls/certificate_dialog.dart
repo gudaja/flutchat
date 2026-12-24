@@ -37,6 +37,19 @@ class CertificateDialog extends StatelessWidget {
 
   final CertificateRejection rejection;
 
+  /// Najdłuższy pokazywany podmiot i wystawca.
+  static const _nameLength = 256;
+
+  /// Podmiot i wystawcę wpisuje właściciel certyfikatu, czyli także napastnik: ciągi
+  /// odstępów udawałyby osobne wiersze okna, a bardzo długa nazwa spychałaby odcisk
+  /// pod przyciski. Znaki sterujące i spoza ASCII przychodzą już jako `\xHH`.
+  static String _name(String value) {
+    final text = value.replaceAll(RegExp(r'\s+'), ' ');
+    return text.length <= _nameLength
+        ? text
+        : '${text.substring(0, _nameLength)}…';
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -95,8 +108,8 @@ class CertificateDialog extends StatelessWidget {
           ),
           gap,
           row(l10n.certAddress, details.hostPort),
-          row(l10n.certSubject, details.subject),
-          row(l10n.certIssuer, details.issuer),
+          row(l10n.certSubject, _name(details.subject)),
+          row(l10n.certIssuer, _name(details.issuer)),
           row(
             l10n.certValidity,
             l10n.certValidityRange(

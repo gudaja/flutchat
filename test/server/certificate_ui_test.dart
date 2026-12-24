@@ -20,10 +20,11 @@ CertificateDetails details({
   String host = 'chat.example.com',
   int port = 443,
   String sha = 'ab',
+  String? subject,
 }) => CertificateDetails(
   host: host,
   port: port,
-  subject: '/CN=$host',
+  subject: subject ?? '/CN=$host',
   issuer: '/CN=Firma CA',
   notBefore: DateTime(2026),
   notAfter: DateTime(2099),
@@ -172,6 +173,27 @@ void main() {
       await tester.tap(_trustButton);
       await tester.pumpAndSettle();
       expect(trust.accepts(details()), isTrue);
+    });
+
+    testWidgets('podmiot z serwera: ciągi spacji nie udają osobnych wierszy, '
+        'długi skrócony, żeby odcisk nie uciekał w dół okna', (tester) async {
+      final trust = await pump(tester);
+      final gap = ' ' * 30;
+      final units = [for (var i = 0; i < 20; i++) '/OU=${'x' * 60}'].join();
+      trust.accepts(
+        details(subject: '/CN=a${gap}Odcisk SHA-256${gap}AB:CD$units'),
+      );
+      await tester.pumpAndSettle();
+
+      final shown = tester
+          .widgetList<SelectableText>(find.byType(SelectableText))
+          .map((text) => text.data!)
+          .firstWhere((text) => text.startsWith('/CN=a'));
+      expect(shown, startsWith('/CN=a Odcisk SHA-256 AB:CD/OU=x'));
+      expect(shown.length, lessThan(300));
+      expect(shown, endsWith('…'));
+      await tester.tap(_cancel);
+      await tester.pumpAndSettle();
     });
 
     testWidgets('inny port hosta konta (np. obraz z wiadomości) bez okna', (
