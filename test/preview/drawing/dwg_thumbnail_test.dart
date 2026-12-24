@@ -64,6 +64,21 @@ void main() {
     expect(t.image, _png);
   });
 
+  test('PNG o ogromnych wymiarach: uszkodzona, nie do dekodera', () {
+    // Nagłówek IHDR mówi 16000 × 16000: gigabajt pikseli z małego pliku.
+    final huge = Uint8List.fromList(_png);
+    ByteData.sublistView(huge)
+      ..setUint32(16, 16000)
+      ..setUint32(20, 16000);
+    final t = readDwgThumbnail(testDwg(png: huge));
+    expect(t.kind, DwgThumbnailKind.damaged);
+    expect(t.image, isNull);
+    // Z poprawną miniaturą BMP obok pokazujemy BMP.
+    final both = readDwgThumbnail(testDwg(bmp: testDib(8, 8), png: huge));
+    expect(both.kind, DwgThumbnailKind.image);
+    expect(both.png, isFalse);
+  });
+
   test('tylko WMF, brak obrazu, wskaźnik zerowy', () {
     expect(readDwgThumbnail(testDwg(wmf: true)).kind, DwgThumbnailKind.wmfOnly);
     expect(readDwgThumbnail(testDwg()).kind, DwgThumbnailKind.none);

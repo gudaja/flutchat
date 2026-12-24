@@ -30,6 +30,19 @@ abstract final class _Icons {
 /// Największy plik arkusza (spakowany; po rozpakowaniu limit ma `maxUnzippedBytes`).
 const maxTablePreviewBytes = kIsWeb ? 16 << 20 : 64 << 20;
 
+/// Najwięcej znaków treści komórki w pasku pod siatką i w opisie dla czytnika ekranu.
+/// Pasek układa cały tekst w wątku interfejsu: pole csv z niezamkniętym cudzysłowem
+/// (reszta pliku, miliony znaków) zatrzymywało aplikację po zaznaczeniu.
+const maxTableBarChars = 10000;
+
+/// Treść komórki do paska: długa ucięta z wielokropkiem.
+String tableBarText(String text) {
+  if (text.length <= maxTableBarChars) return text;
+  var end = maxTableBarChars;
+  if ((text.codeUnitAt(end - 1) & 0xFC00) == 0xD800) end--;
+  return '${text.substring(0, end)}…';
+}
+
 /// Rodzaj tabeli po rozszerzeniu albo (bez rozszerzenia) typie z serwera.
 TableFileKind? tableFileKind(String extension, String? mimeType) {
   switch (extension) {
@@ -637,11 +650,12 @@ class _TablePreviewState extends State<TablePreview> {
     final format = _formatter(context, book);
     final selection = _grid.selection;
     final view = sheet.cell(selection.row, selection.column, format);
+    final shown = view == null ? null : tableBarText(view.text);
     final address = cellAddress(selection.row, selection.column);
     final range = selection.range;
-    final cellText = view == null
+    final cellText = shown == null
         ? l10n.tableCellEmpty(address)
-        : l10n.tableCell(address, view.text);
+        : l10n.tableCell(address, shown);
     final announced = range.isSingle
         ? cellText
         : l10n.tableRange(range.toString(), cellText);
@@ -680,7 +694,7 @@ class _TablePreviewState extends State<TablePreview> {
                   Expanded(
                     child: SingleChildScrollView(
                       child: SelectableText(
-                        view?.text ?? '',
+                        shown ?? '',
                         style: t.p2.copyWith(color: c.fontDefault),
                       ),
                     ),
@@ -747,7 +761,10 @@ class _TablePreviewState extends State<TablePreview> {
 
   /// Link komórki z pliku albo adres wpisany jako tekst (tylko http, https, mailto).
   String? _linkOf(TableSheet sheet, int row, int column, CellView? view) {
-    final candidate = sheet.link(row, column) ?? view?.text.trim();
+    final text = view?.text;
+    final candidate =
+        sheet.link(row, column) ??
+        (text == null || text.length > maxTableBarChars ? null : text.trim());
     if (candidate == null || candidate.isEmpty || candidate.contains(' ')) {
       return null;
     }

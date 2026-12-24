@@ -64,7 +64,12 @@ typedef _Rel = ({String type, String target, bool external});
 /// wspólne napisy (z formatowaniem częściowym: sam tekst), style liczb, wartości komórek
 /// z zapisanym wynikiem formuł (formuł nie liczy), scalenia i linki zewnętrzne. Wykresów,
 /// obrazów, makr i zewnętrznych połączeń nie czyta wcale.
-TableBook readXlsx(Uint8List bytes, {ZipBudget? budget, int? cellBudget}) {
+TableBook readXlsx(
+  Uint8List bytes, {
+  ZipBudget? budget,
+  int? cellBudget,
+  int tokenLimit = maxTableXmlTokenBytes,
+}) {
   final ole = oleProblem(bytes);
   if (ole != null) throw TableProblemException(ole);
   final zip = TableZip.open(bytes);
@@ -73,6 +78,7 @@ TableBook readXlsx(Uint8List bytes, {ZipBudget? budget, int? cellBudget}) {
     zip,
     budget ?? ZipBudget(),
     cellBudget ?? maxTableCells,
+    tokenLimit,
   );
   try {
     return reader.read();
@@ -82,9 +88,10 @@ TableBook readXlsx(Uint8List bytes, {ZipBudget? budget, int? cellBudget}) {
 }
 
 final class _XlsxReader {
-  _XlsxReader(this.zip, this.budget, this.cellBudget);
+  _XlsxReader(this.zip, this.budget, this.cellBudget, this.tokenLimit);
 
   final TableZip zip;
+  final int tokenLimit;
   final ZipBudget budget;
   int cellBudget;
   final pool = TableStringsBuilder();
@@ -152,13 +159,9 @@ final class _XlsxReader {
       if (index - 1 == activeTab) active = builders.length;
       final path = resolveZipPath(workbookPath, rel.target);
       final builder = GridSheetBuilder(cellBudget: cellBudget);
-      final source = zip.stream(path, budget);
-      if (source != null) {
-        _readSheet(
-          XmlScanner.stream(source),
-          builder,
-          _rels(_relsPathOf(path)),
-        );
+      final scanner = scanZipPart(zip, path, budget, tokenLimit: tokenLimit);
+      if (scanner != null) {
+        _readSheet(scanner, builder, _rels(_relsPathOf(path)));
       }
       cellBudget = builder.cellBudget;
       builders.add((
@@ -272,10 +275,9 @@ final class _XlsxReader {
   /// Wspólne napisy: tekst `<t>` z `<si>` (z przebiegami `<r>` formatowania częściowego),
   /// bez wymowy `<rPh>`.
   void _readSharedStrings(String path) {
-    final source = zip.stream(path, budget);
-    if (source == null) return;
-    final sc = XmlScanner.stream(source);
-    final text = StringBuffer();
+    final sc = scanZipPart(zip, path, budget, tokenLimit: tokenLimit);
+    if (sc == null) return;
+    final text = CellTextBuffer();
     var inSi = false;
     var inT = false;
     var phonetic = 0;
@@ -384,8 +386,8 @@ final class _XlsxReader {
     var phonetic = 0;
     // Pierwszy tekst `<v>` zostaje w buforze czytnika ([XmlScanner.pinText]).
     sc.unpin();
-    String? vText;
-    StringBuffer? inline;
+    CellTextBuffer? vText;
+    CellTextBuffer? inline;
     while (depth > 0) {
       final token = sc.next();
       if (token == XmlToken.eof) break;
@@ -395,7 +397,7 @@ final class _XlsxReader {
           inV = true;
         } else if (sc.isNamed(_is)) {
           inIs = true;
-          inline ??= StringBuffer();
+          inline ??= CellTextBuffer();
         } else if (sc.isNamed(_rPh)) {
           phonetic++;
         } else if (inIs && sc.isNamed(_t)) {
@@ -413,16 +415,21 @@ final class _XlsxReader {
           inT = false;
         }
       } else if (inV) {
+        // Wartość z kilku kawałków (CDATA, komentarze w środku) składana w buforze
+        // z limitem: sklejanie napisów było kwadratowe.
         if (sc.pinStart >= 0 || sc.textIsCdata) {
-          vText =
-              (vText ??
-                  (sc.pinStart >= 0 ? sc.decode(sc.pinStart, sc.pinEnd) : '')) +
-              sc.text();
+          if (vText == null) {
+            vText = CellTextBuffer();
+            if (sc.pinStart >= 0) {
+              vText.write(sc.decode(sc.pinStart, sc.pinEnd));
+            }
+          }
+          vText.write(sc.text());
           sc.unpin();
         } else if (vText == null) {
           sc.pinText();
         } else {
-          vText += sc.text();
+          vText.write(sc.text());
         }
       } else if (inT && phonetic == 0) {
         inline!.write(sc.text());
@@ -431,13 +438,22 @@ final class _XlsxReader {
     final vStart = sc.pinStart;
     final vEnd = sc.pinEnd;
     sc.unpin();
-    String value() => vText ?? (vStart >= 0 ? sc.decode(vStart, vEnd) : '');
-    final hasValue = vText != null || vStart >= 0;
+    final joined = vText?.toString();
+    String value() {
+      if (joined != null) return joined;
+      if (vStart < 0) return '';
+      final text = sc.decode(vStart, vEnd);
+      return text.length > maxCellChars
+          ? (CellTextBuffer()..write(text)).toString()
+          : text;
+    }
+
+    final hasValue = joined != null || vStart >= 0;
     switch (typeCode) {
       case 0x6E: // n
         if (!hasValue) break;
-        final number = vText != null
-            ? double.tryParse(vText.trim())
+        final number = joined != null
+            ? double.tryParse(joined.trim())
             : sc.parseDouble(vStart, vEnd);
         if (number != null) {
           out.add(row, column, CellKind.number, format, number);
@@ -452,8 +468,8 @@ final class _XlsxReader {
         }
       case 0x73: // s
         if (!hasValue) break;
-        final index = vText != null
-            ? int.tryParse(vText.trim())
+        final index = joined != null
+            ? int.tryParse(joined.trim())
             : sc.parseIntBytes(vStart, vEnd);
         if (index != null && index >= 0 && index < sharedCount) {
           out.add(row, column, CellKind.text, format, index.toDouble());

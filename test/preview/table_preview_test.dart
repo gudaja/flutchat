@@ -475,6 +475,26 @@ void main() {
       expect(_cell('A2: Łódź'), findsOneWidget);
     });
 
+    testWidgets(
+      'pole bez zamykającego cudzysłowu: pasek treści bez zamrożenia',
+      (tester) async {
+        // Reszta pliku (milion znaków) jest jednym polem; pasek układał ją całą.
+        await open(
+          tester,
+          'cudzyslow.csv',
+          utf8.encode('a,b\n"${'x' * 1000000}\n1,2\n'),
+        );
+        await key(tester, LogicalKeyboardKey.arrowDown);
+        final label = find.bySemanticsLabel(RegExp('^A2: x'));
+        expect(label, findsOneWidget);
+        final text = tester.getSemantics(label).label;
+        expect(text.length, lessThan(maxTableBarChars + 10));
+        expect(text, endsWith('…'));
+        final bar = tester.widget<SelectableText>(find.byType(SelectableText));
+        expect(bar.data!.length, maxTableBarChars + 1);
+      },
+    );
+
     testWidgets('szerokość kolumny uwzględnia dalsze wiersze', (tester) async {
       final rows = [for (var i = 1; i <= 400; i++) '$i;x', '123456789;x'];
       await open(tester, 'd.csv', utf8.encode('Lp;N\n${rows.join('\n')}\n'));

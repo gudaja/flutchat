@@ -57,11 +57,18 @@ List<DrawingTextRun> parseTextValue(String value, {int maxLength = 10000}) {
           i += 3;
           continue;
       }
-      final digits = RegExp(r'^\d{1,3}').stringMatch(text.substring(i + 2));
-      if (digits != null) {
-        final code = int.parse(digits);
+      // Do trzech cyfr bez kopiowania reszty tekstu (inaczej czas rósł z kwadratem
+      // długości: tysiące takich napisów to kilkanaście sekund).
+      var end = i + 2, code = 0;
+      while (end < text.length && end < i + 5) {
+        final d = text.codeUnitAt(end) - 0x30;
+        if (d < 0 || d > 9) break;
+        code = code * 10 + d;
+        end++;
+      }
+      if (end > i + 2) {
         if (code > 0) buffer.writeCharCode(code);
-        i += 2 + digits.length;
+        i = end;
         continue;
       }
     }

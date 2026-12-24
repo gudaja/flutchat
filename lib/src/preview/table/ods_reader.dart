@@ -9,11 +9,22 @@ import 'package:flutchat/src/preview/table/xml_scan.dart';
 /// Najwięcej powtórzeń kolumny z treścią (`number-columns-repeated`) rozwijanych w komórki.
 const _maxRepeatedColumns = 1024;
 
+/// Najwięcej stylów komórek i stylów liczb (dalsze są pomijane).
+const _maxStyles = 1 << 16;
+
+/// Najdłuższy kod formatu złożony ze stylu liczb.
+const _maxFormatCode = 1024;
+
 /// Odczyt arkusza ods (OpenDocument): arkusze (ukryte z oznaczeniem), typy wartości
 /// (liczby, procenty, waluty, daty, czas, wartości logiczne, napisy, błędy), style liczb
 /// przepisane na składnię formatów Excela, scalenia i linki. Powtórzone wiersze i kolumny
 /// bez treści (`number-rows-repeated` bywa rzędu miliona) tylko przesuwają licznik.
-TableBook readOds(Uint8List bytes, {ZipBudget? budget, int? cellBudget}) {
+TableBook readOds(
+  Uint8List bytes, {
+  ZipBudget? budget,
+  int? cellBudget,
+  int tokenLimit = maxTableXmlTokenBytes,
+}) {
   final ole = oleProblem(bytes);
   if (ole != null) throw TableProblemException(ole);
   final zip = TableZip.open(bytes);
@@ -28,13 +39,13 @@ TableBook readOds(Uint8List bytes, {ZipBudget? budget, int? cellBudget}) {
       throw const TableProblemException(TableProblem.encrypted);
     }
     final reader = _OdsReader(cellBudget ?? maxTableCells);
-    final styles = zip.stream('styles.xml', b);
-    if (styles != null) reader.scan(XmlScanner.stream(styles), tables: false);
-    final content = zip.stream('content.xml', b);
+    final styles = scanZipPart(zip, 'styles.xml', b, tokenLimit: tokenLimit);
+    if (styles != null) reader.scan(styles, tables: false);
+    final content = scanZipPart(zip, 'content.xml', b, tokenLimit: tokenLimit);
     if (content == null) {
       throw const TableProblemException(TableProblem.corrupted);
     }
-    reader.scan(XmlScanner.stream(content), tables: true);
+    reader.scan(content, tables: true);
     return reader.finish();
   } on ZipLimitExceeded {
     throw const TableProblemException(TableProblem.tooLarge);
@@ -148,7 +159,9 @@ final class _OdsReader {
           dataStyleDepth--;
           _inLiteral = false;
           if (dataStyleDepth == 0) {
-            _dataStyles[dataStyleName!] = dataStyle;
+            if (_dataStyles.length < _maxStyles) {
+              _dataStyles[dataStyleName!] = dataStyle;
+            }
             dataStyle = null;
           }
         } else if (tables &&
@@ -161,7 +174,9 @@ final class _OdsReader {
         continue;
       }
       if (token == XmlToken.text) {
-        if (dataStyle != null && _inLiteral) {
+        if (dataStyle != null &&
+            _inLiteral &&
+            dataStyle.code.length < _maxFormatCode) {
           dataStyle.code.write(
             _literal(sc.text(), percent: dataStyle.kind == 'percentage-style'),
           );
@@ -197,7 +212,10 @@ final class _OdsReader {
       if (sc.isNamed(_style) && sc.hasPrefix(_style)) {
         final name = sc.attribute(_name);
         final family = sc.attribute(_family);
-        if (name != null && family == 'table-cell') {
+        if (name != null &&
+            family == 'table-cell' &&
+            (_cellStyles.length < _maxStyles ||
+                _cellStyles.containsKey(name))) {
           _cellStyles[name] = _CellStyle(
             dataStyle: sc.attribute(_dataStyleName),
             parent: sc.attribute(_parentStyleName),
@@ -245,7 +263,9 @@ final class _OdsReader {
           maxTableColumns,
         );
         final style = sc.attribute(_defaultCellStyleName);
-        if (style != null && style != 'Default') {
+        if (style != null &&
+            style != 'Default' &&
+            columnCount < maxTableColumns) {
           columnStyles.add((
             start: columnCount,
             end: columnCount + repeat,
@@ -263,6 +283,13 @@ final class _OdsReader {
         if (sc.selfClosing) {
           sc.next();
           row += repeat;
+          continue;
+        }
+        if (sheet.full) {
+          // Limit komórek wyczerpany: dalsze wiersze tylko się pomija, bez zbierania ich
+          // napisów, które i tak nie trafiłyby do arkusza.
+          sheet.truncated = true;
+          sc.skipElement();
           continue;
         }
         final cells = _readRow(sc, sheet, row, columnStyles);
@@ -305,16 +332,21 @@ final class _OdsReader {
 
   void _dataStyleChild(XmlScanner sc, _DataStyle style) {
     _inLiteral = false;
+    if (style.code.length >= _maxFormatCode) return;
     final local = _localName(sc);
     String? attr(String name) => sc.attribute(xmlName(name));
     bool long() => attr('style') == 'long';
     final code = style.code;
     switch (local) {
       case 'number':
-        final decimals = int.tryParse(attr('decimal-places') ?? '') ?? -1;
+        // Liczby cyfr jak w arkuszach (najwyżej 30): bez tego `min-integer-digits`
+        // rzędu miliarda budowało gigabajtowy kod formatu.
+        final decimals = (int.tryParse(attr('decimal-places') ?? '') ?? -1)
+            .clamp(-1, 30);
         final minDecimals =
             int.tryParse(attr('min-decimal-places') ?? '') ?? decimals;
-        final minInteger = int.tryParse(attr('min-integer-digits') ?? '') ?? 1;
+        final minInteger = (int.tryParse(attr('min-integer-digits') ?? '') ?? 1)
+            .clamp(0, 30);
         final grouping = attr('grouping') == 'true';
         if (decimals < 0 && minInteger <= 1 && !grouping) {
           code.write(generalFormat);
@@ -330,16 +362,24 @@ final class _OdsReader {
             ..write('#' * (decimals - required));
         }
         // Podział przez 1000 (`#,##0,` w Excelu) zapisany jako współczynnik.
+        // Najwyżej 8 razy: „Infinity” albo 1e999 to nieskończoność, która dzielona przez
+        // 1000 się nie zmienia (pętla bez końca).
         var factor = double.tryParse(attr('display-factor') ?? '') ?? 1;
-        while (factor >= 1000) {
+        for (var k = 0; k < 8 && factor >= 1000; k++) {
           code.write(',');
           factor /= 1000;
         }
       case 'scientific-number':
-        final decimals = int.tryParse(attr('decimal-places') ?? '') ?? 2;
+        final decimals = (int.tryParse(attr('decimal-places') ?? '') ?? 2)
+            .clamp(0, 30);
         final exponent = int.tryParse(attr('min-exponent-digits') ?? '') ?? 2;
+        // Zapis inżynierski (`##0.0E+0`): wykładnik co 3.
+        final interval = (int.tryParse(attr('exponent-interval') ?? '') ?? 1)
+            .clamp(1, 8);
+        final sign = attr('forced-exponent-sign') == 'false' ? '-' : '+';
         code.write(
-          '0${decimals > 0 ? '.${'0' * decimals}' : ''}E+${'0' * exponent.clamp(1, 4)}',
+          '${'#' * (interval - 1)}0${decimals > 0 ? '.${'0' * decimals.clamp(1, 30)}' : ''}'
+          'E$sign${'0' * exponent.clamp(1, 4)}',
         );
       case 'fraction':
         // Część całkowita jest, gdy jest atrybut (także „0”, czyli `#`).
@@ -367,13 +407,17 @@ final class _OdsReader {
         code.write(long() ? 'yyyy' : 'yy');
       case 'day-of-week':
         code.write(long() ? 'dddd' : 'ddd');
+      // Czas narastający (`truncate-on-overflow="false"`) dotyczy pierwszej jednostki:
+      // godzin, a bez nich minut (`[mm]:ss`) albo sekund.
       case 'hours':
-        code.write(style.elapsedHours ? '[h]' : (long() ? 'hh' : 'h'));
+        code.write(_elapsed(style) ? '[h]' : (long() ? 'hh' : 'h'));
       case 'minutes':
         // Zawsze dwie litery po godzinie: w składni Excela to minuty.
-        code.write(long() ? 'mm' : 'm');
+        final m = long() ? 'mm' : 'm';
+        code.write(_elapsed(style) ? '[$m]' : m);
       case 'seconds':
-        code.write(long() ? 'ss' : 's');
+        final s = long() ? 'ss' : 's';
+        code.write(_elapsed(style) ? '[$s]' : s);
         final decimals = int.tryParse(attr('decimal-places') ?? '') ?? 0;
         if (decimals > 0) code.write('.${'0' * decimals.clamp(1, 3)}');
       case 'am-pm':
@@ -385,6 +429,13 @@ final class _OdsReader {
           style.maps.add((condition: condition, style: apply));
         }
     }
+  }
+
+  /// Czy bieżąca jednostka czasu jest narastająca (tylko pierwsza w stylu).
+  static bool _elapsed(_DataStyle style) {
+    if (!style.elapsedHours) return false;
+    style.elapsedHours = false;
+    return true;
   }
 
   /// Tekst dosłowny w kodzie formatu; w stylu procentów znak `%` mnoży przez 100.
@@ -494,12 +545,25 @@ final class _OdsReader {
     return cells;
   }
 
+  /// Styl kolumny [column]. Zakresy są rosnące i rozłączne, więc szukanie połówkowe:
+  /// przeglądanie po kolei przy setkach tysięcy elementów `table:table-column` (wrogi
+  /// plik) mnożyło się przez liczbę komórek.
   String? _columnStyle(
     List<({int start, int end, String style})> styles,
     int column,
   ) {
-    for (final s in styles) {
-      if (column >= s.start && column < s.end) return s.style;
+    var lo = 0;
+    var hi = styles.length;
+    while (lo < hi) {
+      final mid = (lo + hi) >> 1;
+      final s = styles[mid];
+      if (column < s.start) {
+        hi = mid;
+      } else if (column >= s.end) {
+        lo = mid + 1;
+      } else {
+        return s.style;
+      }
     }
     return null;
   }
@@ -511,7 +575,7 @@ final class _OdsReader {
       sc.next();
       return (text: '', link: null);
     }
-    final out = StringBuffer();
+    final out = CellTextBuffer();
     String? link;
     var depth = 1;
     var paragraphs = 0;

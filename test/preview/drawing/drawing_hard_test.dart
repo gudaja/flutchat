@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutchat/src/preview/drawing/drawing_builder.dart';
 import 'package:flutchat/src/preview/drawing/drawing_model.dart';
+import 'package:flutchat/src/preview/drawing/drawing_text.dart';
 import 'package:flutchat/src/preview/drawing/dxf_reader.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -320,6 +321,63 @@ void main() {
       expect(d.approximated[DrawingApprox.patternOutline], 1);
     });
 
+    test('kreskowanie z tysiącami pełnych łuków: obrys liczony tylko do limitu', () async {
+      // Każdy pełny okrąg to kilkadziesiąt punktów obrysu; wcześniej powstawały
+      // wszystkie (setki tysięcy krawędzi: gigabajty), zanim limit je odrzucił.
+      const arcs = 200000;
+      final w = DxfWriter()
+        ..entity([
+          (0, 'HATCH'), (8, '0'), (2, 'SOLID'), (70, 1), (91, 1), //
+          (92, 1), (93, arcs),
+          for (var i = 0; i < arcs; i++) ...[
+            (72, 2), (10, (i % 7).toDouble()), (20, 0.0), (40, 1000.0), //
+            (50, 0.0), (51, 360.0), (73, 1),
+          ],
+          (97, 0), (75, 0), (76, 1), (98, 0),
+        ])
+        ..entity(dxfLine(0, 0, 1, 1));
+      final d = await timed(
+        w,
+        max: const Duration(seconds: 3),
+        limits: const DrawingLimits(maxVertices: 1000),
+      );
+      expect(d.limited, isTrue);
+      // Kreskowanie i linia po nim.
+      expect(d.skipped[DrawingSkip.limit], 2);
+    });
+
+    test(
+      'kreskowanie wzorem: zygzak przez tysiące linii wzoru to obrys',
+      () async {
+        // 4000 krawędzi przecina po 10 000 linii wzoru: 40 mln wpisów, zanim policzono,
+        // że odcinków jest ponad limit.
+        const n = 4000;
+        final w = DxfWriter()
+          ..entity([
+            (0, 'HATCH'), (8, '0'), (2, 'ANSI31'), (70, 0), (91, 1), //
+            (92, 2), (72, 0), (73, 1), (93, n),
+            for (var i = 0; i < n; i++) ...[
+              (10, (i % 2) * 1000.0),
+              (20, i * 1000.0 / n),
+            ],
+            (97, 0), (75, 0), (76, 1), (52, 0.0), (41, 1.0), (77, 0), (78, 1),
+            (53, 90.0), (43, 0.0), (44, 0.0), (45, -0.1), (46, 0.0), (79, 0),
+            (98, 0),
+          ]);
+        final d = await timed(w, max: const Duration(seconds: 3));
+        expect(d.approximated[DrawingApprox.patternOutline], 1);
+      },
+    );
+
+    test('tysiące napisów z kodami %%nnn: czas liniowy', () async {
+      final w = DxfWriter();
+      for (var i = 0; i < 1000; i++) {
+        w.entity(dxfTextEntity('%%1' * 3333, 0, i.toDouble(), 1));
+      }
+      await timed(w, max: const Duration(seconds: 3));
+      expect(parseTextValue('%%0659%%1x%%').single.text, 'A9\u0001x%%');
+    });
+
     test('bardzo długi tekst jest skracany', () async {
       final w = DxfWriter()..entity(dxfTextEntity('x' * 100000, 0, 0, 1));
       final d = await timed(w);
@@ -337,6 +395,52 @@ void main() {
         buildDrawing(w.text(), pacer: pacer),
         throwsA(isA<DrawingCancelled>()),
       );
+    });
+  });
+
+  group('współrzędne', () {
+    test('rysunek daleko od zera z elementem przy zerze: szczegóły zostają', () async {
+      // Mapa 2 km w układzie PL-2000 i zabłąkana linia w (0, 0). Punkty kafelka są w
+      // float32: jeden kafelek na oba miejsca to dokładność pół metra, odcinki
+      // 0,25 m stawały się punktami.
+      for (final (x0, y0, step) in [(5.5e6, 7.5e6, 40.0), (1e8, 1e8, 0.5)]) {
+        final w = DxfWriter();
+        for (var i = 0; i < 50; i++) {
+          final x = x0 + i * step;
+          w.entity(dxfLine(x, y0, x + 0.25, y0 + 0.25));
+        }
+        w.entity(dxfLine(0, 0, 1, 1));
+        final d = await timed(w);
+        final lengths = <double>[];
+        for (final t in d.spaces.first.tiles) {
+          for (final b in t.lines) {
+            final s = b.segments;
+            for (var i = 0; i + 3 < s.length; i += 4) {
+              lengths.add(
+                math.sqrt(
+                  math.pow(s[i + 2] - s[i], 2) +
+                      math.pow(s[i + 3] - s[i + 1], 2),
+                ),
+              );
+            }
+          }
+        }
+        expect(lengths, hasLength(51));
+        expect(
+          lengths.where((l) => (l - 0.25 * math.sqrt2).abs() < 1e-3),
+          hasLength(50),
+          reason: 'początek $x0, $y0',
+        );
+      }
+    });
+
+    test('zwykły rysunek: tyle kafelków co przedtem', () async {
+      final w = DxfWriter();
+      for (var i = 0; i < 3000; i++) {
+        w.entity(dxfLine(i % 100.0, i / 100, i % 100 + 0.5, i / 100 + 0.5));
+      }
+      final d = await timed(w);
+      expect(d.spaces.first.tiles, hasLength(2));
     });
   });
 }

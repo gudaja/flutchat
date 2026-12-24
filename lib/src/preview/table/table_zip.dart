@@ -13,6 +13,11 @@ const maxUnzippedBytes = kIsWeb ? 192 << 20 : 1 << 30;
 /// Najwięcej pozycji w archiwum.
 const maxZipEntries = 20000;
 
+/// Najwięcej bajtów jednego elementu XML (znacznika, tekstu albo komórki z przypiętą
+/// wartością) w części arkusza czytanej kawałkami. Bufor czytnika rośnie do rozmiaru
+/// elementu, więc jeden tekst 400 MB (spakowany do 400 KB) zajmował ponad gigabajt.
+const maxTableXmlTokenBytes = 16 << 20;
+
 /// Rozpakowana treść przekroczyła limit ([TableZip.read]).
 final class ZipLimitExceeded implements Exception {
   const ZipLimitExceeded();
@@ -110,6 +115,36 @@ final class TableZip {
     } on Object {
       return null;
     }
+  }
+}
+
+/// Czytnik XML części [path] rozpakowywanej kawałkami, z buforem najwyżej
+/// [tokenLimit] bajtów (dłuższy element rzuca [ZipLimitExceeded]); null, gdy części nie
+/// ma.
+XmlScanner? scanZipPart(
+  TableZip zip,
+  String path,
+  ZipBudget budget, {
+  int tokenLimit = maxTableXmlTokenBytes,
+}) {
+  final source = zip.stream(path, budget);
+  return source == null
+      ? null
+      : XmlScanner.stream(_TokenLimit(source, tokenLimit));
+}
+
+/// Źródło danych, które nie pozwala buforowi czytnika XML rosnąć ponad limit (bufor
+/// rośnie tylko wtedy, gdy jeden element się w nim nie mieści).
+final class _TokenLimit implements ByteSource {
+  _TokenLimit(this._source, this._limit);
+
+  final ByteSource _source;
+  final int _limit;
+
+  @override
+  int readInto(Uint8List into, int at, int count) {
+    if (into.length > _limit) throw const ZipLimitExceeded();
+    return _source.readInto(into, at, count);
   }
 }
 
