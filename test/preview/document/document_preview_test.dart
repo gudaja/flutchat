@@ -1,7 +1,5 @@
 // Pliki próbne to XML sklejany z kawałków: odstępy między nimi zmieniłyby treść.
 // ignore_for_file: missing_whitespace_between_adjacent_strings
-import 'dart:typed_data';
-
 import 'package:flutchat/src/preview/document/document_blocks.dart';
 import 'package:flutchat/src/preview/document/document_preview.dart';
 import 'package:flutchat/src/preview/document/document_work.dart';
@@ -10,7 +8,6 @@ import 'package:flutchat/src/preview/preview_formats.dart';
 import 'package:flutchat/src/preview/preview_load.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';

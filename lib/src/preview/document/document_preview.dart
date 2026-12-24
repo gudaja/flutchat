@@ -350,8 +350,8 @@ class _DocumentPreviewState extends State<DocumentPreview> {
 
   /// Akapit pod kluczem trafienia (tekst z zaznaczaniem owija go w kontener).
   static RenderParagraph? _paragraphOf(RenderObject? object) {
-    if (object == null || object is RenderParagraph)
-      return object as RenderParagraph?;
+    if (object == null) return null;
+    if (object is RenderParagraph) return object;
     RenderParagraph? found;
     object.visitChildren((child) => found ??= _paragraphOf(child));
     return found;
