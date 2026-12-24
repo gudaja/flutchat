@@ -289,14 +289,19 @@ final class CellFormatter {
       numberText = _fraction(x, s);
     } else if (s.exponent != null) {
       var exponent = x == 0 ? 0 : (math.log(x) / math.ln10).floor();
+      // Logarytm bywa o włos za mały albo za duży (1e15 daje 14,999…).
+      if (x != 0 && x >= math.pow(10, exponent + 1)) exponent++;
+      if (x != 0 && x < math.pow(10, exponent)) exponent--;
       final step = s.engineering;
       if (step > 1) exponent = (exponent / step).floor() * step;
       var mantissa = x == 0 ? 0.0 : x / math.pow(10, exponent);
       var digits = _digits(mantissa, s);
+      // Mantysa zaokrąglona w górę do 10 (albo 1000 w zapisie inżynierskim): następny
+      // wykładnik, np. 9,999 → 1,00E+01, a nie 10,00E+00.
       if (x != 0 &&
-          step <= 1 &&
-          double.parse(_plain(mantissa, s.decimals)) >= 10) {
-        exponent++;
+          double.parse(_plain(mantissa, s.decimals)) >=
+              math.pow(10, step > 1 ? step : 1)) {
+        exponent += step > 1 ? step : 1;
         mantissa = x / math.pow(10, exponent);
         digits = _digits(mantissa, s);
       }
@@ -345,7 +350,7 @@ final class CellFormatter {
   static bool _nonZero(String text) => RegExp('[1-9]').hasMatch(text);
 
   static String _plain(double x, int decimals) => x.abs() < 1e21
-      ? x.toStringAsFixed(decimals)
+      ? fixedDecimal(x, decimals)
       : x.toStringAsExponential(math.min(decimals, 20));
 
   /// Liczba [x] (bez znaku) według cyfr sekcji: zera wiodące, grupy tysięcy, miejsca
@@ -418,6 +423,13 @@ final class CellFormatter {
     // Excel nie pokazuje dat sprzed swojego początku; ods ma daty od roku 1.
     final lowest = dates == TableDates.ods ? -693593 : 0;
     if (value < lowest || value >= 2958466) return null;
+    // Ujemny czas narastający (ods, np. saldo godzin): minus przed całością, a nie
+    // godziny od tyłu z minutami od przodu (-0,01 dnia to -0:14:24, a nie 0:45:36).
+    if (value < 0 &&
+        s.tokens.any((t) => t.kind == _K.date && t.text.startsWith('['))) {
+      final positive = _date(-value, s);
+      return positive == null ? null : '-$positive';
+    }
     final secondDecimals = s.secondDecimals;
     final scale = math.pow(10, secondDecimals).toInt();
     // Czas zaokrąglony do pokazywanej dokładności sekund.
@@ -495,16 +507,20 @@ final class CellFormatter {
               out.write(
                 code == 'ss' ? second.toString().padLeft(2, '0') : '$second',
               );
-            case '[h]':
-              out.write(totalTicks ~/ (3600 * scale));
-            case '[m]':
-              out.write(totalTicks ~/ (60 * scale));
-            case '[s]':
-              out.write(totalTicks ~/ scale);
+            case '[h]' || '[hh]':
+              out.write(_elapsed(totalTicks ~/ (3600 * scale), code));
+            case '[m]' || '[mm]':
+              out.write(_elapsed(totalTicks ~/ (60 * scale), code));
+            case '[s]' || '[ss]':
+              out.write(_elapsed(totalTicks ~/ scale, code));
+            case 'AMPM':
+              out.write(hour < 12 ? 'AM' : 'PM');
             case 'ampm':
-              out.write(hour < 12 ? locale.am : locale.pm);
-            case 'ap':
+              out.write(hour < 12 ? 'am' : 'pm');
+            case 'AP':
               out.write(hour < 12 ? 'A' : 'P');
+            case 'ap':
+              out.write(hour < 12 ? 'a' : 'p');
             case 'frac':
               out.write(
                 '${locale.decimal}${sub.toString().padLeft(secondDecimals, '0')}',
@@ -523,6 +539,9 @@ final class CellFormatter {
     }
     return out.toString();
   }
+
+  static String _elapsed(int value, String code) =>
+      code.length == 4 ? value.toString().padLeft(2, '0') : '$value';
 
   /// Rok, miesiąc, dzień i dzień tygodnia (0 to niedziela) dnia [days] systemu dat.
   ({int year, int month, int day, int weekday})? _dateParts(int days) {
@@ -552,6 +571,48 @@ final class CellFormatter {
       weekday: date.weekday % 7,
     );
   }
+}
+
+/// [x] z [decimals] miejscami po kropce, zaokrąglone jak w Excelu i LibreOffice: od
+/// liczby zapisanej 15 cyframi znaczącymi, połówki w górę. `toStringAsFixed` zaokrągla
+/// wartość binarną, więc 2,675 (binarnie 2,67499…) dawało 2,67, a 0,285 jako procent 28%.
+String fixedDecimal(double x, int decimals) {
+  if (x == 0 || x.isNaN || x.isInfinite) return x.toStringAsFixed(decimals);
+  final p = x.abs().toStringAsExponential(14);
+  final e = p.indexOf('e');
+  final digits = <int>[
+    p.codeUnitAt(0) - 0x30,
+    for (final c in p.substring(2, e).codeUnits) c - 0x30,
+  ];
+  // Cyfry przed kropką.
+  var point = int.parse(p.substring(e + 1)) + 1;
+  if (point < 0) {
+    digits.insertAll(0, List.filled(-point, 0));
+    point = 0;
+  }
+  final keep = point + decimals;
+  if (keep < digits.length) {
+    final up = digits[keep] >= 5;
+    digits.length = keep;
+    if (up) {
+      var i = keep - 1;
+      while (i >= 0 && digits[i] == 9) {
+        digits[i--] = 0;
+      }
+      if (i >= 0) {
+        digits[i]++;
+      } else {
+        digits.insert(0, 1);
+        point++;
+      }
+    }
+  } else {
+    digits.addAll(List.filled(keep - digits.length, 0));
+  }
+  final integer = point == 0 ? '0' : digits.sublist(0, point).join();
+  final fraction = digits.sublist(point).join();
+  final sign = x < 0 ? '-' : '';
+  return decimals > 0 ? '$sign$integer.$fraction' : '$sign$integer';
 }
 
 /// Dzień daty [date] (UTC, z ułamkiem dnia) w systemie [dates].
@@ -627,6 +688,9 @@ double? daysFromIsoDuration(String text) {
   final days = part(2) + (part(3) * 3600 + part(4) * 60 + part(5)) / 86400;
   return m[1] == null ? days : -days;
 }
+
+/// Najdłuższy rozbierany kod formatu.
+const _maxCodeLength = 1024;
 
 enum _K {
   literal,
@@ -714,7 +778,9 @@ final class _Format {
   }
 
   static _Format parse(String code) {
-    final raw = _split(code);
+    // Excel przyjmuje kody do 255 znaków. Dłuższy (wrogi plik) jest ogólnym: tekst
+    // dosłowny był sklejany znak po znaku, czyli kwadratowo.
+    final raw = _split(code.length > _maxCodeLength ? generalFormat : code);
     final sections = [for (final s in raw) _parseSection(s)];
     final numeric = sections.where((s) => !s.isText).toList();
     if (numeric.length >= 2 && numeric.every((s) => s.condition == null)) {
@@ -810,12 +876,11 @@ final class _Format {
             : code.substring(i + 1, end);
         i = end < 0 ? code.length : end + 1;
         final low = inner.toLowerCase();
-        if (low == 'h' || low == 'hh') {
-          tokens.add(_Token(_K.date, '[h]'));
-        } else if (low == 'm' || low == 'mm') {
-          tokens.add(_Token(_K.date, '[m]'));
-        } else if (low == 's' || low == 'ss') {
-          tokens.add(_Token(_K.date, '[s]'));
+        if (low == 'h' || low == 'm' || low == 's') {
+          tokens.add(_Token(_K.date, '[$low]'));
+        } else if (low == 'hh' || low == 'mm' || low == 'ss') {
+          // `[mm]:ss`: co najmniej dwie cyfry (00:30).
+          tokens.add(_Token(_K.date, '[$low]'));
         } else if (inner.startsWith(r'$')) {
           // Waluta [$€-407] (symbol przed myślnikiem) albo sam język [$-415].
           final dash = inner.indexOf('-');
@@ -831,10 +896,11 @@ final class _Format {
         tokens.add(_Token(_K.general));
         i += 7;
       } else if (lower.startsWith('am/pm', i)) {
-        tokens.add(_Token(_K.date, 'ampm'));
+        // Wielkość liter jak w kodzie formatu (Excel i LibreOffice): AM/PM albo am/pm.
+        tokens.add(_Token(_K.date, c == 'a' ? 'ampm' : 'AMPM'));
         i += 5;
       } else if (lower.startsWith('a/p', i)) {
-        tokens.add(_Token(_K.date, 'ap'));
+        tokens.add(_Token(_K.date, c == 'a' ? 'ap' : 'AP'));
         i += 3;
       } else if (l == 'e' &&
           i + 1 < code.length &&
@@ -927,12 +993,15 @@ final class _Format {
         if (before == 'h' ||
             before == 'hh' ||
             before == '[h]' ||
+            before == '[hh]' ||
             after == 's' ||
             after == 'ss') {
           t.text = t.text == 'mm' ? 'MM' : 'M';
         }
       }
-      if (dateTokens.any((t) => t.text == 'ampm' || t.text == 'ap')) {
+      if (dateTokens.any(
+        (t) => const {'ampm', 'AMPM', 'ap', 'AP'}.contains(t.text),
+      )) {
         s.ampm = 'ampm';
       }
       // Ułamek sekund: „ss.00”.
@@ -1063,13 +1132,33 @@ final class _Format {
     if (k == slash + 1 &&
         k < s.tokens.length &&
         s.tokens[k].kind == _K.literal) {
-      // Stały mianownik (`# ?/8`): cyfry 1–9 są w formacie tekstem.
-      final t = s.tokens[k];
-      final digits = RegExp(r'^\d+').firstMatch(t.text)?[0];
-      if (digits != null) {
-        fixed = int.parse(digits);
-        t.text = t.text.substring(digits.length);
-        s.tokens.insert(k, _Token(_K.digit, digits));
+      // Stały mianownik (`# ?/8`, `# ?/100`): cyfry 1–9 są w formacie tekstem, a zera
+      // cyframi formatu, więc mianownik bywa rozbity na kilka elementów.
+      final digits = StringBuffer();
+      var j = k;
+      while (j < s.tokens.length) {
+        final t = s.tokens[j];
+        if (t.kind == _K.digit && t.text == '0' && digits.isNotEmpty) {
+          digits.write('0');
+          j++;
+          continue;
+        }
+        if (t.kind != _K.literal) break;
+        final lead = RegExp(r'^\d+').firstMatch(t.text)?[0] ?? '';
+        if (lead.isEmpty) break;
+        digits.write(lead);
+        if (lead.length < t.text.length) {
+          t.text = t.text.substring(lead.length);
+          break;
+        }
+        j++;
+      }
+      final value = digits.isEmpty ? null : int.tryParse(digits.toString());
+      if (value != null && value > 0) {
+        fixed = value;
+        s.tokens
+          ..removeRange(k, j)
+          ..insert(k, _Token(_K.digit, digits.toString()));
       }
     }
     final den = denominator.toString();

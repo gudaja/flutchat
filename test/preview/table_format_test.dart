@@ -133,6 +133,65 @@ void main() {
     });
   });
 
+  group('zgodność z LibreOffice (przegląd f54)', () {
+    test('zaokrąglenie od zapisu dziesiętnego, nie od wartości binarnej', () {
+      // Binarnie 2,675 to 2,67499…, 0,285 × 100 to 28,4999…: Excel i LibreOffice
+      // pokazują 2,68 i 29%.
+      expect(pl.number(2.675, '0.00'), '2,68');
+      expect(pl.number(1.005, '#,##0.00'), '1,01');
+      expect(pl.number(0.285, '0%'), '29%');
+      expect(pl.number(4.35, '0.0'), '4,4');
+      expect(pl.number(99999.995, '#,##0.00'), '100${nbsp}000,00');
+      expect(pl.number(-2.675, '0.00'), '-2,68');
+      expect(pl.number(1.115, '0.00E+00'), '1,12E+00');
+      expect(pl.number(0.0005, '0.000'), '0,001');
+      expect(pl.number(123456789.125, '0.00'), '123456789,13');
+      expect(fixedDecimal(0.7, 0), '1');
+      expect(fixedDecimal(0.04, 1), '0.0');
+      expect(fixedDecimal(9.995, 2), '10.00');
+      expect(fixedDecimal(1e-7, 3), '0.000');
+    });
+
+    test('ułamek ze stałym mianownikiem wielocyfrowym', () {
+      expect(pl.number(4.35, '# ?/100'), '4 35/100');
+      expect(pl.number(0.5, '# ?/100'), '50/100');
+      expect(pl.number(2.3, '# ?/10'), '2 3/10');
+      expect(pl.number(1.75, '?/20'), '35/20');
+      expect(pl.number(3.25, '# #/8'), '3 2/8');
+    });
+
+    test('zapis inżynierski i wykładnik przy potęgach dziesięciu', () {
+      expect(pl.number(1e15, '##0.0E+0'), '1,0E+15');
+      expect(pl.number(0.999999, '##0.0E+0'), '1,0E+0');
+      expect(pl.number(12.345, '##0.0E+0'), '12,3E+0');
+      expect(pl.number(1e15, '0.00E+00'), '1,00E+15');
+    });
+
+    test('czas narastający z dwiema cyframi i ujemny', () {
+      expect(pl.number(0, '[mm]:ss'), '00:00');
+      expect(pl.number(0.001234, '[mm]:ss'), '01:47');
+      expect(pl.number(1 / 24, '[hh]:mm'), '01:00');
+      expect(pl.number(1.5, '[h]:mm'), '36:00');
+      final ods = CellFormatter(pl.locale, dates: TableDates.ods);
+      expect(ods.number(-0.01, '[h]:mm:ss'), '-0:14:24');
+      expect(ods.number(-1234.5678, '[h]:mm:ss'), '-29629:37:38');
+      expect(ods.number(-0.5, '[mm]:ss'), '-720:00');
+    });
+
+    test('AM/PM jak w kodzie formatu, także po polsku', () {
+      expect(pl.number(0.35, 'h:mm AM/PM'), '8:24 AM');
+      expect(pl.number(0.75, 'h:mm am/pm'), '6:00 pm');
+      expect(pl.number(0.75, 'h:mm A/P'), '6:00 P');
+    });
+
+    test('bardzo długi kod formatu bez zawieszenia', () {
+      final code = 'ż' * 200000;
+      final sw = Stopwatch()..start();
+      expect(pl.number(1, code), '1');
+      expect(sw.elapsed, lessThan(const Duration(seconds: 2)));
+    });
+  });
+
   test('wzorce ICU na formaty Excela', () {
     expect(icuToExcelFormat('d.MM.y'), 'd.mm.yyyy');
     expect(icuToExcelFormat('h:mm a'), 'h:mm AM/PM');
