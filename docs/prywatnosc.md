@@ -1,0 +1,156 @@
+# Polityka prywatności flutchat
+
+[English](privacy.md)
+
+> **Szkic.** Miejsca oznaczone **[DO UZUPEŁNIENIA PRZEZ WŁAŚCICIELA: …]** musi uzupełnić
+> właściciel projektu przed opublikowaniem polityki albo zgłoszeniem aplikacji do sklepu. Część
+> techniczna opisuje kod z grudnia 2026 i została sprawdzona w źródłach; po zmianie kodu ten
+> dokument trzeba zmienić razem z nim.
+
+**Kto odpowiada:** **[DO UZUPEŁNIENIA PRZEZ WŁAŚCICIELA: osoba albo organizacja publikująca
+aplikację i sposób kontaktu w sprawach prywatności inny niż publiczne zgłoszenia]**
+
+**Obowiązuje od:** **[DO UZUPEŁNIENIA PRZEZ WŁAŚCICIELA]**
+
+## W skrócie
+
+flutchat to nieoficjalny klient serwerów Rocket.Chat. Nie ma własnego serwera: wszystko, co
+piszesz, trafia na serwer Rocket.Chat, na który się logujesz, prowadzony przez twoją organizację
+albo społeczność, a nie przez projekt flutchat. Aplikacja **nie zawiera analityki, reklam,
+śledzenia, zgłaszania awarii ani usług push**, a projekt nie dostaje od niej żadnych danych.
+
+Co dzieje się z wiadomościami i kontem na serwerze, określa polityka prywatności tego serwera.
+Zapytaj o nią administratora.
+
+## Z czym aplikacja się łączy
+
+### Twój serwer Rocket.Chat
+
+Aplikacja łączy się z adresem serwera, który podasz (REST i WebSocket): logowanie, pokoje,
+wiadomości, pliki, awatary, własne emoji, dźwięki powiadomień i ustawienia. Gdy serwer podaje pliki
+z CDN (`CDN_PREFIX`), pliki idą z tego adresu, a ciasteczko logowania aplikacja wysyła tylko do
+serwera i tego CDN.
+
+Gdy zamiast adresu wpiszesz jedno słowo (np. `acme`), aplikacja potraktuje je jako
+`https://acme.rocket.chat`, czyli serwer prowadzony przez Rocket.Chat.
+
+### Inne adresy, automatycznie
+
+Wiadomości mogą wskazywać treści z innych stron. Część z nich aplikacja pobiera **bez żadnego
+dotknięcia**, gdy tylko wiadomość jest na ekranie. Te strony widzą wtedy twój adres IP i czas, jak
+każda otwarta strona. Danych logowania aplikacja im nie wysyła.
+
+- **Obrazki podglądów linków.** Tytuł i opis strony pobiera serwer; obrazek podglądu aplikacja
+  pobiera prosto ze strony. Włączenie „Zwijaj multimedia” w preferencjach to wyłącza.
+- **Obrazki w załącznikach** dodanych przez integracje, boty albo webhooki z adresem na innej
+  stronie oraz ikony ich autorów. Obrazki podlegają ustawieniu „Pobieraj automatycznie” (domyślnie: zawsze), ikony autorów nie.
+- **Obrazki w blokach aplikacji Rocket.Chat** (UIKit) i w podglądach komend `/` (np. aplikacja do
+  szukania GIF-ów na serwerze).
+- **Pierwsza klatka filmów** z innych stron, gdy pozwala na to automatyczne pobieranie.
+- **Przekierowania:** gdy serwer przekierowuje awatar albo plik na inną stronę, aplikacja idzie za
+  przekierowaniem bez danych logowania.
+- Przy włączonym **lokalnym archiwum** załączniki pobierają się też w tle (nie przez dane
+  komórkowe).
+
+Obrazków z Markdownu (`![](adres)`) aplikacja nie wczytuje; pokazuje je jako linki.
+
+### Inne adresy, tylko gdy tego chcesz
+
+- **Linki**, które dotkniesz, otwierają się w przeglądarce systemu. Gdy tekst linku pokazuje inną
+  stronę niż ta, do której prowadzi, aplikacja najpierw ostrzega.
+- **Wideokonferencje** otwierają w przeglądarce adres zwrócony przez dostawcę konferencji
+  ustawionego na serwerze (Jitsi, Pexip, BigBlueButton…).
+- **Logowanie przez zewnętrznego dostawcę** (OAuth, SAML) otwiera stronę logowania serwera, która
+  przekazuje cię do dostawcy (np. Google, GitHub, firmowej usługi tożsamości). Na Androidzie, iOS i
+  macOS przez przeglądarkę systemu, na Linuksie i Windows w osobnym oknie logowania. Na Linuksie
+  dane tego okna są czyszczone po każdej próbie, na Windows nie.
+- **Awatar z adresu** wpisany w profilu: podgląd pobiera go spod tego adresu.
+- **Linki pomocy**, np. strona o wzorach (KaTeX), i link ostrzeżenia o wersji serwera (podawany
+  przez serwer).
+
+### Z czym aplikacja się nie łączy
+
+Bez usług analityki i reklam, bez zgłaszania awarii, bez Firebase i innych usług push, bez
+sprawdzania aktualizacji (sprawdzenie wersji serwera korzysta tylko z danych twojego serwera), bez
+usług czcionek (czcionki są w aplikacji), bez map i lokalizacji. Projekt nie ma serwera, który
+dostawałby dane z aplikacji.
+
+System operacyjny może łączyć się sam (np. sprawdzanie łączności, sprawdzanie certyfikatów przez
+przeglądarkę); to dzieje się poza aplikacją. Od systemu aplikacja czyta tylko rodzaj sieci (np.
+„dane komórkowe”), żeby zdecydować o automatycznym pobieraniu.
+
+## Co aplikacja przechowuje na urządzeniu
+
+| Co | Gdzie | Ochrona |
+|---|---|---|
+| Token logowania, identyfikator użytkownika i adres serwera każdego konta | Systemowy magazyn sekretów: Android Keystore, pęk kluczy Apple, Secret Service na Linuksie (GNOME Keyring, KWallet…); na Windows pliki szyfrowane kluczem z Menedżera poświadczeń; w przeglądarce szyfrowany magazyn strony. Na Linuksie bez Secret Service tylko w pamięci do zamknięcia aplikacji | Szyfrowane przez system |
+| Klucz prywatny szyfrowania end-to-end (i wygenerowane hasło E2E, dopóki nie potwierdzisz, że je zapisałeś) | Systemowy magazyn sekretów | Szyfrowane przez system |
+| Blokada aplikacji: skrót kodu PIN z solą (nigdy sam PIN), czas blokady, nieudane próby | Systemowy magazyn sekretów | Szyfrowane przez system |
+| Certyfikaty klienta dla serwerów, które ich wymagają | Systemowy magazyn sekretów | Szyfrowane przez system |
+| Pokoje, wiadomości (także **odszyfrowana treść wiadomości z E2EE**), użytkownicy, szkice, oczekujące wysyłki, ustawienia serwera, indeks szukania | Jedna baza SQLite na konto w katalogu danych aplikacji (Linux: `~/.local/share/flutchat/bazy/`; Windows: `%APPDATA%\flutchat\bazy`; Android, iOS, macOS: prywatna pamięć aplikacji; przeglądarka: pamięć strony) | **Bez szyfrowania** przez aplikację. Usunięte wiadomości są nadpisywane w pliku (`secure_delete`). Nazwa pliku koduje adres serwera i identyfikator użytkownika |
+| Ustawienia: motyw, język, rozmiar czcionki, kolejność kont, ostatni ekran, pobieranie multimediów, zaakceptowane certyfikaty serwerów, położenie okna | Preferencje aplikacji (Linux: `~/.local/share/io.github.gudaja.flutchat/shared_preferences.json`; Android: prywatna pamięć aplikacji) | Bez szyfrowania |
+| Szybkie odpowiedzi wpisane w powiadomieniu, gdy aplikacja nie działała (Android, iOS) | Preferencje aplikacji, do następnego uruchomienia | Bez szyfrowania |
+| Pobrane obrazy i pliki (pamięć podręczna, do 200 MB na konto) i pliki zachowane przez lokalne archiwum | Katalog pamięci podręcznej (Linux: `~/.cache/flutchat/media/`; Windows: `%LOCALAPPDATA%`; Android, iOS, macOS: prywatna pamięć podręczna aplikacji) | Katalog tylko dla ciebie; pliki z pokoi szyfrowanych zostają zaszyfrowane |
+| Pliki tymczasowe: nagrania głosowe przed wysłaniem, odszyfrowane pliki w trakcie odtwarzania | Systemowy katalog tymczasowy (na telefonie prywatny dla aplikacji) | Usuwane po użyciu, przy wylogowaniu i przy następnym starcie |
+| Pliki udostępnione do aplikacji z innych aplikacji Androida | Prywatna pamięć aplikacji wyłączona z kopii zapasowej | Usuwane po wysłaniu albo anulowaniu, najpóźniej po 24 godzinach |
+| Pliki i eksporty archiwum, które zapiszesz | Tam, gdzie wybierzesz | Eksport archiwum zawsze szyfrowany hasłem; tego, co zapiszesz, aplikacja nie usuwa |
+
+Aplikacja **nie zapisuje plików logów ani zrzutów awarii**. Komunikaty diagnostyczne idą tylko do
+konsoli programisty (`adb logcat`, terminal) i z założenia nie zawierają tokenów ani adresów.
+
+**Kopie zapasowe:** na Androidzie dane aplikacji są wyłączone z kopii w chmurze i z przenoszenia na
+nowe urządzenie.
+
+**Schowek:** aplikacja zapisuje do schowka tylko to, co skopiujesz (wiadomość, kod, link
+zaproszenia, kody zapasowe 2FA, hasło E2E) i potem go nie czyści. Czyta schowek tylko przy
+wklejaniu.
+
+**Powiadomienia** pokazują nadawcę i treść wiadomości, także z pokoi szyfrowanych (odszyfrowaną na
+urządzeniu), chyba że włączysz „Ukrywaj treść powiadomień”. Przy włączonej blokadzie aplikacji treść jest zawsze
+ukryta.
+
+## Wylogowanie i usuwanie danych
+
+Wylogowanie konta usuwa z urządzenia: plik bazy konta, jego klucze E2EE, pliki z pamięci
+podręcznej i archiwum, pliki tymczasowe, zapisane logowanie i część ustawień konta. Niektóre
+ustawienia zostają do odinstalowania aplikacji albo wyczyszczenia jej danych: wybór motywu dla
+serwera, zaakceptowane certyfikaty i certyfikaty klienta, blokada aplikacji, ostatni serwer i
+zamknięte ostrzeżenia o wersji. Plików i eksportów zapisanych przez ciebie aplikacja nie rusza.
+
+Odinstalowanie aplikacji (albo „wyczyść dane” na Androidzie) usuwa wszystko, co aplikacja zapisała
+we własnych katalogach. Na Linuksie i Windows usuń katalogi wymienione wyżej.
+
+Wylogowanie nie usuwa danych z serwera Rocket.Chat; o nich decyduje serwer. Jeśli serwer na to
+pozwala, konto można usunąć w ustawieniach profilu w aplikacji.
+
+## Uprawnienia
+
+Uprawnienia Androida w manifeście aplikacji (razem z dodanymi przez biblioteki):
+
+- **Mikrofon** (`RECORD_AUDIO`): tylko do wiadomości głosowych, w trakcie nagrywania.
+- **Powiadomienia** (`POST_NOTIFICATIONS`, `VIBRATE`): żeby pokazać nowe wiadomości.
+- **Sieć** (`INTERNET`, `ACCESS_NETWORK_STATE`): połączenie z serwerem i rozpoznanie danych
+  komórkowych.
+- **Uprawnienia liczników na ikonie** kilku producentów (Samsung, Huawei, Honor, Sony, HTC,
+  vivo…), dodane przez bibliotekę licznika: tylko do pokazania liczby nieprzeczytanych.
+
+Pliki i zdjęcia nie wymagają uprawnień: aplikacja dostaje tylko pliki wybrane w oknie systemu,
+wklejone, upuszczone albo udostępnione do niej. Aplikacja nie prosi o lokalizację, kontakty,
+aparat ani dostęp do pamięci.
+
+## Dzieci
+
+**[DO UZUPEŁNIENIA PRZEZ WŁAŚCICIELA: oświadczenie dla sklepów, np. że aplikacja nie jest
+skierowana do dzieci; zasady wieku na serwerze ustala jego operator.]**
+
+## Deklaracje w sklepach
+
+**[DO UZUPEŁNIENIA PRZEZ WŁAŚCICIELA przy publikacji: „Bezpieczeństwo danych” w Google Play,
+„Prywatność aplikacji” Apple i podobne formularze. Z faktów powyżej: twórca nie zbiera danych;
+dane idą na serwer wybrany przez użytkownika; w drodze są szyfrowane, gdy serwer używa HTTPS
+(aplikacja pozwala też na adresy `http://` i ostrzega przed nimi).]**
+
+## Zmiany
+
+**[DO UZUPEŁNIENIA PRZEZ WŁAŚCICIELA: jak ogłaszane są zmiany polityki, np. w historii repozytorium
+i opisach wydań.]**
