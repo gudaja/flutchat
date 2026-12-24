@@ -14,6 +14,10 @@ import 'package:flutter/foundation.dart';
 ///
 /// Gniazdo nasłuchuje tylko na 127.0.0.1; adres zawiera losowy token (128 bitów), bez którego
 /// pośrednik odpowiada 404. Zakresy (`Range`) przechodzą bez zmian, więc przewijanie działa.
+///
+/// Przez pośrednika idzie też zwykły `http`: mpv nigdy nie łączy się z serwerem sam, więc
+/// nie potrzebuje pośrednika sieciowego ze zmiennych środowiska (wyłącza go
+/// `configurePlayer`), a ruch do serwera idzie klientem aplikacji, który je stosuje.
 final class MediaRelay {
   MediaRelay({HttpClient Function()? client, this.maxEntries = 64})
     : _client = client ?? HttpClient.new;
@@ -141,12 +145,12 @@ final class MediaRelay {
   }
 }
 
-/// Adres dla odtwarzacza: HTTPS przez [MediaRelay], inne bez zmian.
+/// Adres dla odtwarzacza: HTTP i HTTPS przez [MediaRelay], inne (pliki) bez zmian.
 Future<(Uri, Map<String, String>)> relayedSource(
   Uri url,
   Map<String, String> headers,
 ) async {
-  if (url.scheme != 'https') return (url, headers);
+  if (url.scheme != 'https' && url.scheme != 'http') return (url, headers);
   return (
     await MediaRelay.instance.register(url, headers),
     const <String, String>{},

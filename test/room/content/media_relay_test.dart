@@ -245,10 +245,19 @@ void main() {
     },
   );
 
-  test('zwykły http bez pośrednika', () async {
+  test('zwykły http też przez pośrednika, plik lokalny bez zmian', () async {
     final url = Uri.parse('http://127.0.0.1:1/plik');
     final (relayed, headers) = await relayedSource(url, const {'a': 'b'});
-    expect(relayed, url);
-    expect(headers, {'a': 'b'});
+    addTearDown(() => releaseRelayedSource(relayed));
+    expect(relayed.host, '127.0.0.1');
+    expect(relayed.port, isNot(1));
+    expect(relayed.pathSegments.last, 'plik');
+    expect(headers, isEmpty, reason: 'nagłówki zostają w pośredniku');
+
+    final file = Uri.file('/tmp/film.mp4');
+    expect(await relayedSource(file, const {}), (
+      file,
+      const <String, String>{},
+    ));
   });
 }
