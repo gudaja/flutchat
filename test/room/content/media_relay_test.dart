@@ -163,14 +163,23 @@ void main() {
     skip: skip,
   );
 
-  test('odtwarzacz się rozłączył (przewijanie): pośrednik przestaje pobierać '
-      'plik', () async {
-    // Zwykłe gniazdo zamiast HttpServer: ten po rozłączeniu klienta po cichu wyrzuca dane,
-    // a gniazdo zgłasza błąd zapisu.
+  test('odtwarzacz się rozłączył (przewijanie): pośrednik zamyka połączenie '
+      'ze źródłem', () async {
+    // Zwykłe gniazdo zamiast HttpServer: ten po rozłączeniu klienta po cichu wyrzuca dane.
+    // Źródło pisze powoli i patrzy, czy pośrednik zamknął połączenie.
     final upstream = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(upstream.close);
     final outcome = Completer<String>();
+    void finish(String result) {
+      if (!outcome.isCompleted) outcome.complete(result);
+    }
+
     upstream.listen((socket) async {
+      socket.listen(
+        (_) {},
+        onDone: () => finish('zamknięte'),
+        onError: (Object _) => finish('zamknięte'),
+      );
       final chunk = List<int>.filled(64 * 1024, 1);
       const chunks = 2000;
       try {
@@ -178,16 +187,16 @@ void main() {
           'HTTP/1.1 200 OK\r\n'
           'Content-Length: ${chunk.length * chunks}\r\n\r\n',
         );
-        for (var i = 0; i < chunks; i++) {
+        for (var i = 0; i < chunks && !outcome.isCompleted; i++) {
           socket.add(chunk);
           await socket.flush();
           await Future<void>.delayed(const Duration(milliseconds: 1));
         }
-        await socket.close();
-        outcome.complete('wysłany cały plik');
+        finish('wysłany cały plik');
       } on Object {
+        finish('zamknięte');
+      } finally {
         socket.destroy();
-        outcome.complete('przerwane');
       }
     });
     final relay = MediaRelay();
@@ -208,8 +217,11 @@ void main() {
     player.destroy();
 
     expect(
-      await outcome.future.timeout(const Duration(seconds: 30)),
-      'przerwane',
+      await outcome.future.timeout(
+        const Duration(seconds: 5),
+        onTimeout: () => 'otwarte, źródło wstrzymane',
+      ),
+      'zamknięte',
     );
   });
 
