@@ -37,6 +37,7 @@ final class _Engine implements ModelEngine {
   bool disposed = false;
   int renders = 0;
   final motions = <bool>[];
+  final edges = <bool>[];
 
   @override
   Future<ModelSummary> load(Uint8List bytes, ModelFormat format) =>
@@ -46,6 +47,7 @@ final class _Engine implements ModelEngine {
   Future<ModelFrame> render(ModelFrameRequest request) {
     renders++;
     motions.add(request.motion);
+    edges.add(request.style.edges);
     return _inner.render(request);
   }
 
@@ -328,6 +330,24 @@ void main() {
       expect(engine.renders, renders);
       expect(ModelPreview.debugFrames, frames);
       expect(tester.binding.hasScheduledFrame, isFalse);
+    });
+
+    testWidgets('przełączenie krawędzi rysuje obraz z nowym ustawieniem', (
+      tester,
+    ) async {
+      await open(tester, 'kostka.stl', stlBinary(cube(20)));
+      await settleFrames(tester);
+      final engine = engines.single;
+      expect(engine.edges.last, isTrue);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyE);
+      await settleFrames(tester);
+      expect(engine.edges.last, isFalse);
+
+      await tester.tap(find.bySemanticsLabel('Krawędzie'));
+      await settleFrames(tester);
+      expect(engine.edges.last, isTrue);
+      expect(engine.motions.last, isFalse);
     });
 
     testWidgets('uwagi: pominięte trójkąty i obcięty plik', (tester) async {

@@ -242,10 +242,8 @@ class _ModelPreviewState extends State<ModelPreview> {
   /// Krok przesuwania klawiszem i przyciskiem: dziesiąta część okna.
   double get _panStep => math.min(_size.width, _size.height) / 10;
 
-  void _toggleEdges() {
-    setState(() => _edges = !_edges);
-    _requestFrame(motion: false);
-  }
+  /// Nowy obraz zamawia [build], gdy styl rysowania ma już nowe ustawienie.
+  void _toggleEdges() => setState(() => _edges = !_edges);
 
   // --- Klatki ---
 
@@ -506,8 +504,9 @@ class _ModelPreviewState extends State<ModelPreview> {
     if (old != null &&
         (old.background != style.background ||
             old.surface != style.surface ||
-            old.edge != style.edge)) {
-      // Inny motyw: nowy obraz po tej klatce.
+            old.edge != style.edge ||
+            old.edges != style.edges)) {
+      // Inny motyw albo krawędzie: nowy obraz po tej klatce.
       SchedulerBinding.instance.addPostFrameCallback((_) {
         if (mounted) _requestFrame(motion: false);
       });
