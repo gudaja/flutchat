@@ -37,6 +37,7 @@ final class _Engine implements ModelEngine {
   bool disposed = false;
   int renders = 0;
   final motions = <bool>[];
+  final edges = <bool>[];
 
   @override
   Future<ModelSummary> load(Uint8List bytes, ModelFormat format) =>
@@ -46,6 +47,7 @@ final class _Engine implements ModelEngine {
   Future<ModelFrame> render(ModelFrameRequest request) {
     renders++;
     motions.add(request.motion);
+    edges.add(request.style.edges);
     return _inner.render(request);
   }
 
@@ -78,6 +80,7 @@ void main() {
     String name,
     List<int> bytes, {
     double width = 800,
+    double height = 800,
     double textScale = 1,
   }) async {
     h.media.serve(_server.resolve('/file-upload/F1/$name'), FakeMedia(bytes));
@@ -85,6 +88,7 @@ void main() {
       tester,
       _withFile(name, bytes.length),
       width: width,
+      height: height,
       textScale: textScale,
     );
     await tester.tap(find.bySemanticsLabel(RegExp('^Podgląd pliku $name')));
@@ -330,6 +334,24 @@ void main() {
       expect(tester.binding.hasScheduledFrame, isFalse);
     });
 
+    testWidgets('przełączenie krawędzi rysuje obraz z nowym ustawieniem', (
+      tester,
+    ) async {
+      await open(tester, 'kostka.stl', stlBinary(cube(20)));
+      await settleFrames(tester);
+      final engine = engines.single;
+      expect(engine.edges.last, isTrue);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyE);
+      await settleFrames(tester);
+      expect(engine.edges.last, isFalse);
+
+      await tester.tap(find.bySemanticsLabel('Krawędzie'));
+      await settleFrames(tester);
+      expect(engine.edges.last, isTrue);
+      expect(engine.motions.last, isFalse);
+    });
+
     testWidgets('uwagi: pominięte trójkąty i obcięty plik', (tester) async {
       await open(
         tester,
@@ -362,6 +384,20 @@ void main() {
       expect(find.bySemanticsLabel(RegExp('^Model 3D ')), findsOneWidget);
       // Każdy przycisk z etykietą dla czytnika.
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+    });
+    testWidgets('telefon poziomo, tekst w skali 2 i uwagi bez przepełnień', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        'zly.stl',
+        stlLying(declared: 20, actual: 12, broken: true),
+        width: 640,
+        height: 360,
+        textScale: 2,
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.bySemanticsLabel(RegExp('^Model 3D ')), findsOneWidget);
     });
   });
 

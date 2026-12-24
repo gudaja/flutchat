@@ -13,6 +13,9 @@ const _maxDepth = 64;
 /// Najwięcej wystąpień obiektów po rozwinięciu składowych.
 const _maxInstances = 1 << 20;
 
+/// Wierzchołek obiektu, którego jeszcze nie ma w siatce.
+const _unmapped = 0xFFFFFFFF;
+
 /// Kawałek części modelu przekazywany naraz do czytnika XML.
 const _chunk = 256 << 10;
 
@@ -109,10 +112,16 @@ Iterable<double> read3mf(
   // powstanie: tysiąc składowych po tysiąc pustych obiektów to też bomba.
   final counts = <String, int>{};
   final instances = <String, int>{};
+  // Wierzchołki obiektów z trójkątami po rozwinięciu: każde wystąpienie przechodzi przez
+  // wszystkie wierzchołki swojego obiektu, także te bez trójkątów.
+  final vertexWork = <String, int>{};
+  final maxVertexWork = 3 * limits.maxTriangles;
   final visiting = <String>{};
-  (int, int) count(String part, int id, int depth) {
+  (int, int, int) count(String part, int id, int depth) {
     final key = '$part#$id';
-    if (counts[key] case final known?) return (known, instances[key]!);
+    if (counts[key] case final known?) {
+      return (known, instances[key]!, vertexWork[key]!);
+    }
     if (!visiting.add(key)) {
       throw const ModelReadException(ModelProblem.componentCycle);
     }
@@ -123,27 +132,39 @@ Iterable<double> read3mf(
     if (object == null) throw const ModelReadException(ModelProblem.corrupted);
     var triangles = object.triangles.length ~/ 3;
     var nodes = 1;
+    var work = triangles > 0 ? object.vertices.length ~/ 3 : 0;
     for (final c in object.components) {
-      final (t, n) = count(c.path ?? part, c.objectId, depth + 1);
+      final (t, n, w) = count(c.path ?? part, c.objectId, depth + 1);
       triangles += t;
       nodes += n;
-      if (triangles > limits.maxTriangles || nodes > _maxInstances) break;
+      work += w;
+      if (triangles > limits.maxTriangles ||
+          nodes > _maxInstances ||
+          work > maxVertexWork) {
+        break;
+      }
     }
     visiting.remove(key);
     instances[key] = math.min(nodes, _maxInstances + 1);
+    vertexWork[key] = math.min(work, maxVertexWork + 1);
     return (
       counts[key] = math.min(triangles, limits.maxTriangles + 1),
       instances[key]!,
+      vertexWork[key]!,
     );
   }
 
   var total = 0;
   var nodes = 0;
+  var work = 0;
   for (final item in items) {
-    final (t, n) = count(item.path ?? root, item.objectId, 0);
+    final (t, n, w) = count(item.path ?? root, item.objectId, 0);
     total += t;
     nodes += n;
-    if (total > limits.maxTriangles) {
+    work += w;
+    // Wierzchołków ponad trzy na trójkąt nie ma w zwykłej siatce: to model za duży na
+    // podgląd tak samo jak za dużo trójkątów.
+    if (total > limits.maxTriangles || work > maxVertexWork) {
       throw ModelReadException(
         ModelProblem.tooManyTriangles,
         limit: limits.maxTriangles,
@@ -497,11 +518,14 @@ void _emit(
   final vertexCount = object.vertices.length ~/ 3;
   if (object.triangles.length > 0) {
     final p = object.vertices.data;
-    final map = Uint32List(vertexCount);
+    // Do siatki trafiają tylko wierzchołki trójkątów, przy pierwszym użyciu.
+    final map = Uint32List(vertexCount)..fillRange(0, vertexCount, _unmapped);
     final m = transform;
-    for (var v = 0; v < vertexCount; v++) {
+    int vertex(int v) {
+      final known = map[v];
+      if (known != _unmapped) return known;
       final x = p[v * 3], y = p[v * 3 + 1], z = p[v * 3 + 2];
-      map[v] = m == null
+      return map[v] = m == null
           ? out.addVertex(x, y, z)
           : out.addVertex(
               x * m[0] + y * m[3] + z * m[6] + m[9],
@@ -509,6 +533,7 @@ void _emit(
               x * m[2] + y * m[5] + z * m[8] + m[11],
             );
     }
+
     // Odbicie lustrzane odwraca kolejność wierzchołków (strona zewnętrzna).
     final mirrored =
         m != null &&
@@ -525,10 +550,11 @@ void _emit(
         continue;
       }
       final color = colors == null || i >= colors.length ? 0 : colors[i];
+      final va = vertex(a), vb = vertex(b), vc = vertex(c);
       if (mirrored) {
-        out.addTriangle(map[a], map[c], map[b], color);
+        out.addTriangle(va, vc, vb, color);
       } else {
-        out.addTriangle(map[a], map[b], map[c], color);
+        out.addTriangle(va, vb, vc, color);
       }
     }
   }

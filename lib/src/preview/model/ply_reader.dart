@@ -117,6 +117,19 @@ Iterable<double> readPly(Uint8List bytes, MeshBuilder out) sync* {
     'binary_big_endian' => _BinaryValues(bytes, dataStart, Endian.big),
     _ => throw const ModelReadException(ModelProblem.corrupted),
   };
+  // Bez ścian (np. chmura punktów ze skanera) nie ma czego pokazać: bez czytania
+  // milionów wierzchołków do pamięci.
+  final hasFaces = elements.any(
+    (e) =>
+        e.name == 'face' &&
+        e.count > 0 &&
+        e.properties.any(
+          (p) =>
+              (p.name == 'vertex_indices' || p.name == 'vertex_index') &&
+              p.countType != null,
+        ),
+  );
+  if (!hasFaces) throw const ModelReadException(ModelProblem.empty);
   final vertices = GrowableUint32();
   GrowableUint32? colors;
   final polygon = <int>[];

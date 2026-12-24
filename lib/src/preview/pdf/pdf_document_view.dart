@@ -1,9 +1,12 @@
 import 'dart:async';
 
 import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/preview/pdf/pdf_outline_check_stub.dart'
+    if (dart.library.io) 'package:flutchat/src/preview/pdf/pdf_outline_check_io.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
+import 'package:rc_core/md.dart' show isClickableUrl;
 import 'package:rc_ui/rc_ui.dart';
 
 // Ikony w jednym miejscu: później może je zastąpić font ikon Rocket.Chat.
@@ -105,6 +108,12 @@ class _PdfDocumentViewState extends State<PdfDocumentView> {
 
   Future<void> _loadOutline() async {
     try {
+      // Spis z cyklem zawiesiłby wątek PDFium i zajął całą pamięć: wtedy bez spisu.
+      if (!await pdfOutlineIsSafe(widget.document)) {
+        debugPrint('Podgląd PDF: spis treści pominięty');
+        return;
+      }
+      if (!mounted) return;
       final outline = await widget.document.loadOutline();
       if (mounted) setState(() => _outline = outline);
     } on Object catch (error) {
@@ -280,7 +289,10 @@ class _PdfDocumentViewState extends State<PdfDocumentView> {
     }
     final url = link.url?.toString();
     final open = widget.onLink;
-    if (url == null || open == null) return;
+    // Tylko schematy, które otwiera droga linków z wiadomości (http, https, mailto, tel,
+    // ftp). Inne (`file:`, `javascript:`) i tak by się nie otworzyły, a okno z
+    // przyciskiem „Otwórz” sugerowałoby, że coś się stanie.
+    if (url == null || open == null || !isClickableUrl(url)) return;
     // Obszar linku w dokumencie nie pokazuje adresu: zawsze najpierw pytamy.
     final l10n = context.l10n;
     final confirmed = await showRcModal<bool>(
@@ -601,6 +613,30 @@ class _PdfDocumentViewState extends State<PdfDocumentView> {
               ),
             ),
           ),
+          // Przyciski razem: na wąskim ekranie nie rozchodzą się na dwa rzędy.
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: m.spacing(4),
+            children: [
+              RcIconButton(
+                icon: _Icons.previous,
+                semanticLabel: l10n.previewSearchPrevious,
+                onPressed: count == 0 ? null : () => _step(-1),
+              ),
+              RcIconButton(
+                icon: _Icons.next,
+                semanticLabel: l10n.previewSearchNext,
+                onPressed: count == 0 ? null : () => _step(1),
+              ),
+              RcIconButton(
+                icon: _Icons.close,
+                semanticLabel: l10n.previewSearchClose,
+                onPressed: _closeSearch,
+              ),
+            ],
+          ),
+          // Licznik po przyciskach: jego długość („1 z ponad 354” → „1 z 354”) nie może
+          // przesuwać przycisków pod palcem (Wrap ustawia dzieci po kolei).
           Semantics(
             container: true,
             liveRegion: true,
@@ -608,21 +644,6 @@ class _PdfDocumentViewState extends State<PdfDocumentView> {
               _searchStatus(context),
               style: t.c1.copyWith(color: c.fontDefault),
             ),
-          ),
-          RcIconButton(
-            icon: _Icons.previous,
-            semanticLabel: l10n.previewSearchPrevious,
-            onPressed: count == 0 ? null : () => _step(-1),
-          ),
-          RcIconButton(
-            icon: _Icons.next,
-            semanticLabel: l10n.previewSearchNext,
-            onPressed: count == 0 ? null : () => _step(1),
-          ),
-          RcIconButton(
-            icon: _Icons.close,
-            semanticLabel: l10n.previewSearchClose,
-            onPressed: _closeSearch,
           ),
         ],
       ),
@@ -662,6 +683,9 @@ class _ScrollThumb extends StatelessWidget {
 
 /// Spis treści dokumentu jako lista z wcięciami (rozwinięta cała). Enter albo dotknięcie
 /// przechodzi do miejsca w dokumencie, Esc zamyka panel.
+/// Najgłębszy poziom spisu treści z własnym wcięciem.
+const _maxIndentLevel = 6;
+
 class _OutlinePanel extends StatelessWidget {
   const _OutlinePanel({
     required this.nodes,
@@ -745,8 +769,11 @@ class _OutlinePanel extends StatelessWidget {
                             ? c.surfaceHover
                             : c.surfaceLight,
                         child: Padding(
+                          // Wcięcie najwyżej do 6. poziomu: głębsze pozycje wypadały
+                          // poza panel i miały tytuł o szerokości 0.
                           padding: EdgeInsetsDirectional.fromSTEB(
-                            m.spacing(16) + m.spacing(16) * depth,
+                            m.spacing(16) +
+                                m.spacing(16) * depth.clamp(0, _maxIndentLevel),
                             m.spacing(8),
                             m.spacing(16),
                             m.spacing(8),

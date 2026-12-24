@@ -115,6 +115,34 @@ void main() {
     expect(h.media.requests, isEmpty);
   });
 
+  testWidgets(
+    'wylogowanie w trakcie rysowania: miniatura nie zostaje w pamięci',
+    (tester) async {
+      final bytes = richSamplePdf();
+      await tester.runAsync(() => cache('raport.pdf', bytes));
+      final before = pdfThumbnailOpens;
+      await h.pump(tester, _withFile('raport.pdf', size: bytes.length));
+      // Bajty przeczytane, PDFium otwiera dokument.
+      for (var i = 0; i < 200 && pdfThumbnailOpens == before; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 1)),
+        );
+        await tester.pump();
+      }
+      expect(pdfThumbnailOpens, before + 1);
+      // Rysowanie trwa; wylogowanie (AccountMedia.wipe) czyści pamięć podręczną i miniatury.
+      await tester.runAsync(() => h.account.media.cache.wipe());
+      clearPdfThumbnails();
+      await settle(tester, rounds: 20);
+      expect(_thumbnail, findsNothing);
+      // Następne konto na tym serwerze: bez bajtów nie ma też miniatury z pamięci.
+      await h.pump(tester, message(id: 'inna', text: 'inna'));
+      await h.pump(tester, _withFile('raport.pdf', size: bytes.length));
+      await settle(tester, rounds: 20);
+      expect(_thumbnail, findsNothing);
+    },
+  );
+
   testWidgets('nieudana miniatura nie wraca po każdym zamknięciu podglądu', (
     tester,
   ) async {

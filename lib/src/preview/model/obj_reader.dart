@@ -19,9 +19,15 @@ Iterable<double> readObj(Uint8List bytes, MeshBuilder out) sync* {
   var lines = 0;
   var commands = 0;
 
-  /// Następny token wiersza z kontynuacją po `\`.
+  /// Następny token wiersza z kontynuacją po `\`; komentarz `#` kończy wiersz.
   bool next() {
     while (s.nextTokenInLine()) {
+      if (bytes[s.tokenStart] == 0x23) {
+        while (!s.atEnd && bytes[s.pos] != 0x0A) {
+          s.pos++;
+        }
+        return false;
+      }
       if (s.tokenEnd - s.tokenStart == 1 && bytes[s.tokenStart] == 0x5C) {
         s.skipLine();
         continue;

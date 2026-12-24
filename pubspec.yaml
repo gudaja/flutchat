@@ -42,6 +42,9 @@ dependencies:
   open_filex: ^5.0.0
   package_info_plus: ^10.2.2
   pasteboard: ^0.6.2
+  # Wiązania PDFium z pakietu pdfrx (ta sama biblioteka): sprawdzenie spisu treści przed
+  # pdfrx, który nie wykrywa cykli (lib/src/preview/pdf/pdf_outline_check_io.dart).
+  pdfium_dart: ^0.4.5
   pdfrx: ^3.8.2
   rc_core: any
   rc_data: any
