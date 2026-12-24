@@ -346,6 +346,15 @@ final class XmlScanner {
     return (_attrs[k * 4 + 2], _attrs[k * 4 + 3]);
   }
 
+  /// Pełna nazwa (z przedrostkiem) atrybutu numer [k] bieżącego znacznika (od 0 do
+  /// [attrCount]).
+  String attributeNameAt(int k) =>
+      _decoder.convert(bytes, _attrs[k * 4], _attrs[k * 4 + 1]);
+
+  /// Wartość (encje zamienione) atrybutu numer [k] bieżącego znacznika.
+  String attributeValueAt(int k) =>
+      decode(_attrs[k * 4 + 2], _attrs[k * 4 + 3]);
+
   /// Tekst bieżącego elementu tekstowego.
   String text() => textIsCdata
       ? _decoder.convert(bytes, textStart, textEnd)

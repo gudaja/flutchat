@@ -4,6 +4,7 @@ import 'package:flutchat/src/preview/drawing/drawing_preview.dart';
 import 'package:flutchat/src/preview/drawing/dwg_preview.dart';
 import 'package:flutchat/src/preview/model/model_preview.dart';
 import 'package:flutchat/src/preview/pdf/pdf_preview.dart';
+import 'package:flutchat/src/preview/presentation/presentation_preview.dart';
 import 'package:flutchat/src/preview/table/table_preview.dart';
 import 'package:flutchat/src/preview/text/markdown_preview.dart';
 import 'package:flutchat/src/preview/text/text_preview.dart';
@@ -63,6 +64,7 @@ final List<PreviewFormat> previewFormats = [
   const DxfPreviewFormat(),
   const DwgPreviewFormat(),
   const DocumentPreviewFormat(),
+  const PresentationPreviewFormat(),
   const MarkdownPreviewFormat(),
   const TextPreviewFormat(),
 ];

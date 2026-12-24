@@ -7137,4 +7137,120 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get documentImageMissing => 'The image is missing from the file';
+
+  @override
+  String get presentationPreparing => 'Preparing the presentation…';
+
+  @override
+  String get presentationLayoutNote =>
+      'The preview shows the slide content in order, without the layout, animations or transitions. For the exact look, use “Open in another app”.';
+
+  @override
+  String get presentationLayoutNoteWeb =>
+      'The preview shows the slide content in order, without the layout, animations or transitions. For the exact look, save the file and open it in another app.';
+
+  @override
+  String get presentationCorrupted =>
+      'This presentation cannot be read: the file may be damaged or in a different format. Save it or open it in another app.';
+
+  @override
+  String get presentationEncrypted =>
+      'The presentation is password protected, so the preview cannot show it. Save it or open it in another app.';
+
+  @override
+  String get presentationLegacyFormat =>
+      'This is the old PowerPoint format (ppt), which the preview does not show. Save the file or open it in another app.';
+
+  @override
+  String get presentationTooLarge =>
+      'The presentation is too large for the preview once unpacked. Save it or open it in another app.';
+
+  @override
+  String get presentationEmpty => 'The presentation has no slides.';
+
+  @override
+  String get presentationNoticeTruncated =>
+      'The presentation is too large: only its beginning is shown.';
+
+  @override
+  String get presentationNoticeMacros =>
+      'The presentation contains macros. The preview does not run them.';
+
+  @override
+  String get presentationContent => 'Presentation content';
+
+  @override
+  String get presentationOutline => 'Slides';
+
+  @override
+  String presentationOutlineEntry(int number, String title) {
+    return '$number. $title';
+  }
+
+  @override
+  String presentationOutlineUntitled(int number) {
+    return 'Slide $number';
+  }
+
+  @override
+  String get presentationPreviousSlide => 'Previous slide';
+
+  @override
+  String get presentationNextSlide => 'Next slide';
+
+  @override
+  String presentationPosition(int number, int total) {
+    return '$number / $total';
+  }
+
+  @override
+  String presentationSlideOf(int number, int total) {
+    return 'Slide $number of $total';
+  }
+
+  @override
+  String get presentationSlideHidden => 'Hidden';
+
+  @override
+  String presentationSlideHiddenLabel(String label) {
+    return '$label, hidden slide';
+  }
+
+  @override
+  String get presentationSpeakerNotes => 'Speaker notes';
+
+  @override
+  String get presentationChart => 'Chart';
+
+  @override
+  String presentationChartTitled(String title) {
+    return 'Chart: $title';
+  }
+
+  @override
+  String presentationChartNoData(String title) {
+    return 'Chart “$title”: the chart data is not in the file, so the preview cannot show it.';
+  }
+
+  @override
+  String get presentationChartNoDataUntitled =>
+      'Chart: the chart data is not in the file, so the preview cannot show it.';
+
+  @override
+  String presentationEmbedded(String title) {
+    return 'Embedded object “$title”, which the preview does not show.';
+  }
+
+  @override
+  String get presentationEmbeddedUntitled =>
+      'Embedded object, which the preview does not show.';
+
+  @override
+  String presentationMedia(String title) {
+    return 'Video or audio “$title”: the preview does not play it.';
+  }
+
+  @override
+  String get presentationMediaUntitled =>
+      'Video or audio: the preview does not play it.';
 }

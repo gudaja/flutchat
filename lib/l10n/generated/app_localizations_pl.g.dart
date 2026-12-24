@@ -7243,4 +7243,120 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get documentImageMissing => 'Brak obrazu w pliku';
+
+  @override
+  String get presentationPreparing => 'Przygotowywanie prezentacji…';
+
+  @override
+  String get presentationLayoutNote =>
+      'Podgląd pokazuje treść slajdów po kolei, bez układu, animacji i przejść. Wierny wygląd zobaczysz po „Otwórz w innej aplikacji”.';
+
+  @override
+  String get presentationLayoutNoteWeb =>
+      'Podgląd pokazuje treść slajdów po kolei, bez układu, animacji i przejść. Wierny wygląd zobaczysz po zapisaniu pliku i otwarciu go w innej aplikacji.';
+
+  @override
+  String get presentationCorrupted =>
+      'Tej prezentacji nie da się odczytać: plik może być uszkodzony albo mieć inny format. Zapisz go albo otwórz w innej aplikacji.';
+
+  @override
+  String get presentationEncrypted =>
+      'Prezentacja jest zabezpieczona hasłem, więc podgląd jej nie pokaże. Zapisz ją albo otwórz w innej aplikacji.';
+
+  @override
+  String get presentationLegacyFormat =>
+      'To stary format PowerPointa (ppt), którego podgląd nie pokazuje. Zapisz plik albo otwórz go w innej aplikacji.';
+
+  @override
+  String get presentationTooLarge =>
+      'Prezentacja po rozpakowaniu jest za duża na podgląd. Zapisz ją albo otwórz w innej aplikacji.';
+
+  @override
+  String get presentationEmpty => 'Prezentacja nie ma slajdów.';
+
+  @override
+  String get presentationNoticeTruncated =>
+      'Prezentacja jest za duża: widać tylko jej początek.';
+
+  @override
+  String get presentationNoticeMacros =>
+      'Prezentacja zawiera makra. Podgląd ich nie uruchamia.';
+
+  @override
+  String get presentationContent => 'Treść prezentacji';
+
+  @override
+  String get presentationOutline => 'Spis slajdów';
+
+  @override
+  String presentationOutlineEntry(int number, String title) {
+    return '$number. $title';
+  }
+
+  @override
+  String presentationOutlineUntitled(int number) {
+    return 'Slajd $number';
+  }
+
+  @override
+  String get presentationPreviousSlide => 'Poprzedni slajd';
+
+  @override
+  String get presentationNextSlide => 'Następny slajd';
+
+  @override
+  String presentationPosition(int number, int total) {
+    return '$number / $total';
+  }
+
+  @override
+  String presentationSlideOf(int number, int total) {
+    return 'Slajd $number z $total';
+  }
+
+  @override
+  String get presentationSlideHidden => 'Ukryty';
+
+  @override
+  String presentationSlideHiddenLabel(String label) {
+    return '$label, slajd ukryty';
+  }
+
+  @override
+  String get presentationSpeakerNotes => 'Notatki prelegenta';
+
+  @override
+  String get presentationChart => 'Wykres';
+
+  @override
+  String presentationChartTitled(String title) {
+    return 'Wykres: $title';
+  }
+
+  @override
+  String presentationChartNoData(String title) {
+    return 'Wykres „$title”: danych wykresu nie ma w pliku, więc podgląd go nie pokazuje.';
+  }
+
+  @override
+  String get presentationChartNoDataUntitled =>
+      'Wykres: danych wykresu nie ma w pliku, więc podgląd go nie pokazuje.';
+
+  @override
+  String presentationEmbedded(String title) {
+    return 'Obiekt osadzony „$title”, którego podgląd nie pokazuje.';
+  }
+
+  @override
+  String get presentationEmbeddedUntitled =>
+      'Obiekt osadzony, którego podgląd nie pokazuje.';
+
+  @override
+  String presentationMedia(String title) {
+    return 'Film albo dźwięk „$title”: podgląd go nie odtwarza.';
+  }
+
+  @override
+  String get presentationMediaUntitled =>
+      'Film albo dźwięk: podgląd go nie odtwarza.';
 }

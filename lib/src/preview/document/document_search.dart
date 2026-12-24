@@ -147,6 +147,16 @@ String? documentPlainText(DocDocument document) {
         if (block.alt.isNotEmpty) out.writeln(block.alt);
       case DocPageBreak():
         out.writeln();
+      case DocSlide():
+        out
+          ..writeln()
+          ..writeln('— ${block.number} —');
+      case DocSpeakerNotes():
+        for (final p in block.blocks) {
+          out.writeln('> ${p.text}');
+        }
+      case DocFrame():
+        if (block.title.isNotEmpty) out.writeln(block.title);
     }
     if (out.length > maxDocumentCopyChars) return null;
   }

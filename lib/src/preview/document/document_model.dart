@@ -176,6 +176,44 @@ final class DocNote extends DocBlock {
   final List<DocParagraph> blocks;
 }
 
+/// Początek slajdu prezentacji (MED-18): numer (od 1) i czy slajd jest ukryty. Tytuł,
+/// gdy jest, to następny blok (akapit z nagłówkiem); [titled] mówi, czy go ma.
+final class DocSlide extends DocBlock {
+  const DocSlide(this.number, {this.hidden = false, this.titled = false});
+
+  final int number;
+  final bool hidden;
+  final bool titled;
+}
+
+/// Notatki prelegenta pod slajdem.
+final class DocSpeakerNotes extends DocBlock {
+  const DocSpeakerNotes(this.blocks);
+
+  final List<DocParagraph> blocks;
+}
+
+/// Rodzaj treści, której podgląd nie rysuje, a tylko opisuje ramką.
+enum DocFrameKind {
+  /// Wykres: z danymi w pliku za ramką idzie ich tabela ([DocFrame.hasData]).
+  chart,
+
+  /// Obiekt osadzony (OLE, formuła, inny dokument).
+  embedded,
+
+  /// Film albo dźwięk.
+  media,
+}
+
+/// Ramka z opisem treści, której podgląd nie rysuje (wykres, obiekt osadzony).
+final class DocFrame extends DocBlock {
+  const DocFrame(this.kind, {this.title = '', this.hasData = false});
+
+  final DocFrameKind kind;
+  final String title;
+  final bool hasData;
+}
+
 /// Pozycja spisu treści: tytuł, poziom (od 0) i numer bloku.
 @immutable
 final class DocOutlineEntry {
@@ -281,7 +319,8 @@ List<String> blockTexts(DocBlock block) => switch (block) {
   ],
   final DocNote n => [for (final p in n.blocks) p.text],
   final DocImage i => [if (i.alt.isNotEmpty) i.alt],
-  DocPageBreak() => const [],
+  final DocSpeakerNotes n => [for (final p in n.blocks) p.text],
+  DocPageBreak() || DocSlide() || DocFrame() => const [],
 };
 
 /// Format numeru listy.
