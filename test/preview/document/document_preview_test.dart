@@ -530,8 +530,13 @@ void main() {
     await open(tester, docxOf(body.toString()));
     expect(find.byType(DocParagraphView).evaluate().length, lessThan(200));
     await key(tester, LogicalKeyboardKey.end);
+    final last = find.text('Akapit numer 59999 w bardzo długim dokumencie.');
+    expect(last, findsOneWidget);
+    // Koniec dokumentu przy dolnej krawędzi, poprzednie akapity nad nim (nie pusty
+    // ekran pod ostatnim akapitem).
+    expect(tester.getRect(last).bottom, greaterThan(550));
     expect(
-      find.text('Akapit numer 59999 w bardzo długim dokumencie.'),
+      find.text('Akapit numer 59990 w bardzo długim dokumencie.'),
       findsOneWidget,
     );
     await key(tester, LogicalKeyboardKey.pageUp);

@@ -93,7 +93,7 @@ class _DocumentPreviewState extends State<DocumentPreview> {
   );
 
   final _scroll = ScrollController();
-  final _centerKey = UniqueKey();
+  final _centerKey = GlobalKey(debugLabel: 'DocumentPreview.center');
   final _bodyFocus = FocusNode(debugLabel: 'DocumentPreview');
   final _outlineFocus = FocusNode(debugLabel: 'DocumentPreview.outline');
 
@@ -169,9 +169,22 @@ class _DocumentPreviewState extends State<DocumentPreview> {
     if (document == null) return;
     setState(() => _anchor = document.blocks.length);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scroll.hasClients) {
-        _scroll.jumpTo(_scroll.position.maxScrollExtent);
+      if (!_scroll.hasClients) return;
+      final position = _scroll.position;
+      if (position.maxScrollExtent > 0) {
+        _scroll.jumpTo(position.maxScrollExtent);
+        return;
       }
+      // Ostatni blok (kotwica listy) jest niższy od widoku: koniec dokumentu ma być
+      // przy dolnej krawędzi, z poprzednimi blokami nad nim, a nie sam u góry.
+      final sliver = _centerKey.currentContext?.findRenderObject();
+      final tail = sliver is RenderSliver
+          ? sliver.geometry?.scrollExtent
+          : null;
+      if (tail == null) return;
+      _scroll.jumpTo(
+        math.max(position.minScrollExtent, tail - position.viewportDimension),
+      );
     });
   }
 
