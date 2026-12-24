@@ -42,6 +42,9 @@ abstract final class MarkKeys {
   /// konto nie ma pokoi.
   static const roomListSynced = 'roomListSynced';
 
+  /// Chwila (zegar urządzenia, ms) ostatniego uzgodnienia listy pokoi z serwerem.
+  static const roomListAt = 'roomListAt';
+
   /// Dolna granica głównej osi pokoju: najstarsza wiadomość pobranej historii. Klucz ma
   /// postać `low:<rid>|<_id>`, a wartość to jej `ts` (patrz [LocalStore.mainLow]).
   static String roomLow(String rid) => 'low:$rid';
@@ -939,6 +942,19 @@ class LocalStore {
         db.messages.rid.equals(rid) & db.messages.threadId.equals(threadId),
       );
 
+  /// Czy wątek ma odpowiedzi zachowane przez archiwum (usunięte z serwera).
+  Future<bool> hasArchivedReplies(String rid, String threadId) async {
+    final query = db.selectOnly(db.messages)
+      ..addColumns([db.messages.id])
+      ..where(
+        db.messages.rid.equals(rid) &
+            db.messages.threadId.equals(threadId) &
+            db.messages.archivedAt.isNotNull(),
+      )
+      ..limit(1);
+    return await query.getSingleOrNull() != null;
+  }
+
   Future<Map<String, int>> _sentTimes(Expression<bool> filter) async {
     final query = db.selectOnly(db.messages)
       ..addColumns([db.messages.id, db.messages.ts])
@@ -1022,7 +1038,9 @@ class LocalStore {
   }
 
   /// Czy pokój pobiera archiwum (ARC-02): jego wiadomości uzgadnia pobieranie, więc pobranie
-  /// pokoju od nowa ich nie zapomina.
+  /// pokoju od nowa ich nie zapomina. Jedna reguła dla wszystkich miejsc, które zapominają
+  /// wiadomości bez znacznika usunięcia. Zachowane przy opuszczeniu pokoju chroni `archivedAt`,
+  /// a po powrocie zlecenie zapisane razem z jego zdjęciem ([takeRejoined]).
   Future<bool> _kept(String rid) => _archiveEntry(ArchiveKeys.job(rid));
 
   Future<bool> _archiveEntry(String id) async =>
@@ -1107,6 +1125,17 @@ class LocalStore {
   /// limitu pokoju (z zapasem [pruneSlack]).
   bool _pruneCutoff(DateTime before, RetentionPolicy policy) =>
       before.difference(now().subtract(policy.maxAge)).abs() <= pruneSlack;
+
+  /// Wiadomości pokoju z serwera na urządzeniu (także zachowane i odpowiedzi w wątkach).
+  Future<int> roomMessageCount(String rid) async =>
+      (await db
+              .customSelect(
+                'SELECT count(*) AS n FROM messages WHERE rid = ? AND delivery = ?',
+                variables: [Variable(rid), Variable(DeliveryStatus.sent.index)],
+                readsFrom: {db.messages},
+              )
+              .getSingle())
+          .read<int>('n');
 
   /// Wiadomości początkowe wątków pokoju z odpowiedziami, które są na serwerze.
   Future<List<String>> threadParents(String rid) async => [
@@ -1244,16 +1273,20 @@ class LocalStore {
   /// terminie (była starsza niż limit pokoju w chwili usunięcia); bez czasu usunięcia albo
   /// polityki pokoju nie wraca.
   ///
-  /// [joined]: chwile opuszczenia pokoi z eksportu, do których to urządzenie należy
-  /// ([restoreLeft]); ich wiadomości zachowane przy opuszczeniu wracają jako zwykłe.
+  /// [archivedAt]: zamiana `archivedAt` wiadomości pokoju z pliku `(z, na)`, gdy pokój jest
+  /// tu w innym stanie niż w pliku ([restoreLeft], [leaveRestored]): opuszczony w pliku,
+  /// a tu dołączony (zachowane przy opuszczeniu wracają jako zwykłe), albo opuszczony tu
+  /// (wiadomości dochodzą do jego zachowanej historii). Takie pokoje nie dostają wiersza
+  /// w `rooms`.
   Future<int> restoreRows(
     List<RoomRow> rooms,
     List<MessageRow> messages, {
-    Map<String, int> joined = const {},
+    Map<String, (int?, int?)> archivedAt = const {},
   }) async {
     var added = 0;
     await _write((touched) async {
       for (final room in rooms) {
+        if (archivedAt.containsKey(room.id)) continue;
         await db.into(db.rooms).insert(room, mode: InsertMode.insertOrIgnore);
       }
       final ids = {for (final m in messages) m.id};
@@ -1307,10 +1340,10 @@ class LocalStore {
         final restored = row.copyWith(
           delivery: DeliveryStatus.sent.index,
           sendBlock: const Value(null),
-          archivedAt:
-              row.archivedAt != null && joined[row.rid] == row.archivedAt
-              ? const Value(null)
-              : Value(row.archivedAt),
+          archivedAt: switch (archivedAt[row.rid]) {
+            (final from, final to) when from == row.archivedAt => Value(to),
+            _ => Value(row.archivedAt),
+          },
         );
         rows.add(restored);
         written.add((decodeMessage(restored), restored.json));
@@ -1341,6 +1374,23 @@ class LocalStore {
     return missing;
   }
 
+  /// Które z [ids] to wiadomości szyfrowane z opuszczonych pokoi (ARC-09): klucz pokoju
+  /// znikł przy wyjściu, więc innemu urządzeniu nic nie odtworzy kluczy ich plików.
+  Future<Set<String>> lockedFileMessages(Set<String> ids) async {
+    final locked = <String>{};
+    for (final chunk in _chunks(ids)) {
+      final query = db.selectOnly(db.messages)
+        ..addColumns([db.messages.id, db.messages.rid])
+        ..where(db.messages.id.isIn(chunk) & db.messages.e2e.isNotNull());
+      for (final row in await query.get()) {
+        if (await isLeftRoom(row.read(db.messages.rid)!)) {
+          locked.add(row.read(db.messages.id)!);
+        }
+      }
+    }
+    return locked;
+  }
+
   /// Zapomina odpowiedzi z serwera w wątkach bez okna (poza pokazanymi na kanale): nie są
   /// nigdzie widoczne, a otwarcie wątku pobiera je od nowa. Bez okna nic ich nie uzgadnia
   /// z serwerem, np. gdy rodzica usunięto zbiorczo, a pokój nie ma znacznika zmian.
@@ -1356,18 +1406,11 @@ class LocalStore {
   Future<void> forgetWindowlessReplies(
     String rid, {
     Set<String> openThreads = const {},
-  }) async {
+  }) => _write((touched) async {
+    // Zlecenie sprawdzone w tej samej transakcji co usunięcie: powrót do pokoju
+    // ([takeRejoined]) nie wejdzie między nie.
     final policy = await _policy(rid);
     final kept = await _kept(rid);
-    await _forgetWindowlessReplies(rid, openThreads, policy, kept: kept);
-  }
-
-  Future<void> _forgetWindowlessReplies(
-    String rid,
-    Set<String> openThreads,
-    RetentionPolicy? policy, {
-    required bool kept,
-  }) => _write((touched) async {
     Expression<bool> replies($MessagesTable m) =>
         m.rid.equals(rid) &
         m.delivery.equals(DeliveryStatus.sent.index) &
@@ -1736,9 +1779,10 @@ class LocalStore {
     List<({Bound low, Bound high})> keep = const [],
     Map<String, DateTime> deletedAt = const {},
   }) async {
-    final kept = await _kept(rid);
-    final policy = kept ? null : await _policy(rid);
     await _write((touched) async {
+      // W transakcji, jak w [forgetWindowlessReplies].
+      final kept = await _kept(rid);
+      final policy = kept ? null : await _policy(rid);
       if (policy != null) {
         await _archiveExpired(
           rid,
@@ -1811,6 +1855,15 @@ class LocalStore {
   }
 
   // --- Lista pokoi ---
+
+  Future<void> saveMark(String key, int value) async {
+    if (_wiped) return;
+    await db
+        .into(db.syncMarks)
+        .insertOnConflictUpdate(
+          SyncMarksCompanion.insert(key: key, value: value),
+        );
+  }
 
   Future<int?> mark(String key) async => (await (db.select(
     db.syncMarks,
@@ -2216,6 +2269,12 @@ class LocalStore {
     touched.add(rid);
   }
 
+  /// Opuszczone pokoje z historią na urządzeniu (bez subskrypcji).
+  Future<List<String>> leftRoomIds() async => [
+    for (final rid in await _leftRooms())
+      if (!await hasSubscription(rid)) rid,
+  ];
+
   /// Czy [rid] to opuszczony pokój z historią na urządzeniu (bez subskrypcji).
   Future<bool> isLeftRoom(String rid) async =>
       (await _leftRooms()).contains(rid) && !await hasSubscription(rid);
@@ -2264,6 +2323,7 @@ class LocalStore {
           isUtc: true,
         ),
         messages: messages,
+        fromFile: json['restored'] == true,
       );
     } on Object {
       return null;
@@ -2300,7 +2360,14 @@ class LocalStore {
   /// Powrót do opuszczonego pokoju: wiadomości zachowane przy opuszczeniu znów są zwykłe
   /// (uzgodni je synchronizacja), a wpis znika. Zwraca wpis (zlecenie i znaczniki
   /// uzgadniania z chwili opuszczenia) albo null, gdy to nie powrót.
-  Future<Json?> takeRejoined(String rid) async {
+  ///
+  /// [job] dostaje wpis i zwraca zlecenie archiwum do zapisu w tej samej transakcji: od
+  /// chwili, w której wiadomości przestają być zachowane, chroni je zlecenie ([_kept]), więc
+  /// żadna kolejność zdarzeń ich nie zapomni.
+  Future<Json?> takeRejoined(
+    String rid, {
+    String? Function(Json info)? job,
+  }) async {
     Json? info;
     await _write((touched) async {
       final value = await _leftValue(rid);
@@ -2314,6 +2381,17 @@ class LocalStore {
           ))
           .write(const MessagesCompanion(archivedAt: Value(null)));
       await _deleteLeftEntry(rid);
+      if (job?.call(json) case final job?) {
+        await db
+            .into(db.serverCache)
+            .insertOnConflictUpdate(
+              ServerCacheCompanion.insert(
+                kind: ArchiveKeys.kind,
+                id: ArchiveKeys.job(rid),
+                value: job,
+              ),
+            );
+      }
       touched.add(rid);
       info = json;
     });
@@ -2336,11 +2414,12 @@ class LocalStore {
       },
   ];
 
-  /// Dopisuje wpisy opuszczonych pokoi z eksportu, których tu nie ma. Zwraca chwile
-  /// opuszczenia (`archivedAt` ich wiadomości) pokoi, do których to urządzenie należy:
-  /// takich wpisów nie dopisuje, a ich wiadomości są tu zwykłe.
-  Future<Map<String, int>> restoreLeft(List<Json> entries) async {
-    final joined = <String, int>{};
+  /// Dopisuje wpisy opuszczonych pokoi z eksportu, których tu nie ma. Zwraca zamianę
+  /// `archivedAt` wiadomości (dla [restoreRows]) pokoi, które są tu w innym stanie: tu
+  /// dołączony (wiadomości są tu zwykłe) albo opuszczony w innej chwili (wiadomości
+  /// dochodzą do tutejszej historii, z jej datą).
+  Future<Map<String, (int?, int?)>> restoreLeft(List<Json> entries) async {
+    final rewrite = <String, (int?, int?)>{};
     await _write((_) async {
       for (final entry in entries) {
         final rid = entry['rid'];
@@ -2348,8 +2427,13 @@ class LocalStore {
         if (rid is! String || value is! String) continue;
         final left = _leftRoom(value, 0);
         if (left == null || left.rid != rid) continue;
+        final at = left.leftAt.millisecondsSinceEpoch;
         if (await hasSubscription(rid)) {
-          joined[rid] = left.leftAt.millisecondsSinceEpoch;
+          rewrite[rid] = (at, null);
+          continue;
+        }
+        if (await _leftValue(rid) case final here?) {
+          rewrite[rid] = (at, (_decode(here)['at']! as num).toInt());
           continue;
         }
         _leftChanged();
@@ -2365,7 +2449,63 @@ class LocalStore {
             );
       }
     });
-    return joined;
+    return rewrite;
+  }
+
+  /// Pokoje z pliku archiwum, które były tam dołączone, a to urządzenie do nich nie należy
+  /// (opuszczone tu albo nieznane): historia z pliku trafia do opuszczonych pokoi. Nieznany
+  /// pokój dostaje wpis z chwilą [at] (eksport: wtedy konto jeszcze w nim było) i znakiem
+  /// `restored`. Zwraca zamianę `archivedAt` jego wiadomości dla [restoreRows]. Pokój,
+  /// którego subskrypcja przyjdzie później (np. lista pokoi jeszcze nieznana albo sprzed
+  /// dołączenia), wraca jak po powrocie ([takeRejoined]) ze zleceniem z [jobs]: uzgodnienie
+  /// od znaczników z pliku.
+  Future<Map<String, (int?, int?)>> leaveRestored(
+    List<RoomRow> rooms, {
+    required int at,
+    String? username,
+    Map<String, String> jobs = const {},
+  }) async {
+    final rewrite = <String, (int?, int?)>{};
+    await _write((_) async {
+      for (final row in rooms) {
+        final rid = row.id;
+        if (await hasSubscription(rid)) continue;
+        if (await _leftValue(rid) case final here?) {
+          rewrite[rid] = (null, (_decode(here)['at']! as num).toInt());
+          continue;
+        }
+        final room = _decode(row.json)..remove('lastMessage');
+        final usernames = [
+          for (final name in (room['usernames'] as List<Object?>?) ?? const [])
+            if (name is String && name != username) name,
+        ];
+        _leftChanged();
+        await db
+            .into(db.serverCache)
+            .insert(
+              ServerCacheCompanion.insert(
+                kind: ArchiveKeys.kind,
+                id: ArchiveKeys.left(rid),
+                value: _encode({
+                  'at': at,
+                  'restored': true,
+                  'sub': {
+                    '_id': rid,
+                    'rid': rid,
+                    't': room['t'],
+                    'name': room['name'] ?? usernames.join(', '),
+                    'fname': ?room['fname'],
+                  },
+                  'room': room,
+                  'job': jobs[rid],
+                }),
+              ),
+              mode: InsertMode.insertOrIgnore,
+            );
+        rewrite[rid] = (null, at);
+      }
+    });
+    return rewrite;
   }
 
   /// Zmienia subskrypcję po potwierdzonej operacji, bez zmiany `_updatedAt`.

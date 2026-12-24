@@ -14,6 +14,7 @@ class VideoConfMessageBlock extends StatefulWidget {
     required this.callId,
     required this.rid,
     this.useRealName = false,
+    this.offline = false,
     super.key,
   });
 
@@ -21,6 +22,9 @@ class VideoConfMessageBlock extends StatefulWidget {
   final String callId;
   final String rid;
   final bool useRealName;
+
+  /// Wiadomość z archiwum: sama karta, bez pytania serwera o rozmowę.
+  final bool offline;
 
   /// Ilu uczestników pokazać awatarem (`MAX_USERS`).
   static const maxUsers = 3;
@@ -36,6 +40,7 @@ class _VideoConfMessageBlockState extends State<VideoConfMessageBlock> {
   @override
   void initState() {
     super.initState();
+    if (widget.offline) return;
     unawaited(_load());
     _changes = widget.account.realtime.events.listen((event) {
       if (event case VideoConferenceChanged(:final rid, :final callId)

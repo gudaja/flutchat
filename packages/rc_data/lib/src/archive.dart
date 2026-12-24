@@ -38,6 +38,7 @@ class SyncedMessageArchive implements MessageArchive {
     required this._settings,
     required this._onError,
     this._onRestored,
+    this._username,
   });
 
   final LocalStore _store;
@@ -53,6 +54,9 @@ class SyncedMessageArchive implements MessageArchive {
 
   /// Po zapisie przywróconych wiadomości (np. odtworzenie kluczy plików szyfrowanych).
   final void Function()? _onRestored;
+
+  /// Nazwa użytkownika konta: nazwa rozmowy bezpośredniej z pliku archiwum bez niej.
+  final String? _username;
 
   /// Zlecenia pobierania prowadzone przez to połączenie z bazą. Ustawienie i zlecenia są
   /// w bazie ([ArchiveKeys]), więc ich zmiany z innej karty przeglądarki działają od razu.
@@ -196,8 +200,20 @@ class SyncedMessageArchive implements MessageArchive {
     if (await _store.isLeftRoom(rid)) await _store.forgetRoom(rid);
   });
 
-  /// Chwile opuszczenia pokoi z przywracanego eksportu, do których to urządzenie należy.
-  final _joinedLeft = <String, int>{};
+  /// Przywracany plik: chwila zapisu i zamiana `archivedAt` wiadomości pokoi, które są tu
+  /// w innym stanie niż w pliku ([LocalStore.restoreRows]).
+  DateTime? _exportedAt;
+  final _rewrite = <String, (int?, int?)>{};
+
+  @override
+  void beginRestore({DateTime? exportedAt}) {
+    _exportedAt = exportedAt;
+    _rewrite.clear();
+  }
+
+  @override
+  Future<Set<String>> lockedFileMessages(Set<String> ids) =>
+      guard(() => _store.lockedFileMessages(ids));
 
   @override
   Future<void> download({Set<String>? rids}) => guard(() async {
@@ -316,6 +332,7 @@ class SyncedMessageArchive implements MessageArchive {
         'downloaded':
             job != null &&
             !job.partial &&
+            !job.once &&
             job.phase == ArchiveDownloadPhase.done,
       });
       if (rooms.length == size) {
@@ -371,35 +388,50 @@ class SyncedMessageArchive implements MessageArchive {
       for (final entry in batch.rooms) RoomRow.fromJson(entry['room']! as Json),
     ];
     if (batch.left.isNotEmpty) {
-      _joinedLeft.addAll(await _store.restoreLeft(batch.left));
+      _rewrite.addAll(await _store.restoreLeft(batch.left));
+    }
+    if (rooms.isNotEmpty) {
+      _rewrite.addAll(
+        await _store.leaveRestored(
+          rooms,
+          at: (_exportedAt ?? _store.now()).millisecondsSinceEpoch,
+          username: _username,
+          jobs: {
+            for (final entry in batch.rooms)
+              if (_Job.restored(entry) case final job?)
+                (entry['room']! as Json)['id']! as String: job.encode(),
+          },
+        ),
+      );
     }
     final added = await _store.restoreRows(rooms, [
       for (final row in batch.messages) MessageRow.fromJson(row),
-    ], joined: _joinedLeft);
+    ], archivedAt: _rewrite);
     // Przywrócone wiadomości mają zostać, także gdy serwer usunie je po terminie.
     if (batch.messages.isNotEmpty) {
       await _put(ArchiveKeys.enabled, 'true');
       _scheduleEnroll();
       _onRestored?.call();
+      // Licznik pobranych od razu z przywróconymi (pokoje przyszły w porcji przed nimi).
+      for (final rid in {
+        for (final row in batch.messages) row['rid']! as String,
+      }) {
+        if (_jobs[rid] case final job?) {
+          job.messages = await _store.roomMessageCount(rid);
+          await _save(rid, job);
+        }
+      }
     }
     // Przywrócone pokoje są uzgadniane z serwerem od znaczników z eksportu jak pobrane:
     // zmiany i usunięcia z czasu między eksportem a przywróceniem.
     var jobs = false;
     for (final entry in batch.rooms) {
       final rid = (entry['room']! as Json)['id']! as String;
-      final updated = (entry['updated'] as num?)?.toInt();
-      final deleted = (entry['deleted'] as num?)?.toInt();
-      if (_jobs.containsKey(rid) || updated == null || deleted == null) {
+      final job = _Job.restored(entry);
+      if (_jobs.containsKey(rid) || _rewrite.containsKey(rid) || job == null) {
         continue;
       }
-      // Pokój niepobrany na tamtym urządzeniu ma tylko jego wiadomości: jest uzgadniany,
-      // ale „Pobierz” pobierze jego historię.
-      final job = _Job()
-        ..phase = ArchiveDownloadPhase.done
-        ..started = true
-        ..updated = updated
-        ..deleted = deleted
-        ..partial = entry['downloaded'] != true;
+      job.messages = await _store.roomMessageCount(rid);
       _jobs[rid] = job;
       await _put(ArchiveKeys.job(rid), job.encode());
       jobs = true;
@@ -423,7 +455,7 @@ class SyncedMessageArchive implements MessageArchive {
   ArchiveDownloadProgress get _progress => ArchiveDownloadProgress(
     rooms: {
       for (final MapEntry(key: rid, value: job) in _jobs.entries)
-        if (!job.partial)
+        if (!job.partial && !job.once)
           rid: RoomDownloadProgress(
             rid: rid,
             phase: job.phase,
@@ -541,14 +573,6 @@ class SyncedMessageArchive implements MessageArchive {
   /// opuszczone, zaproszenia i pokoje wyłączone (także w innej karcie przeglądarki).
   Future<void> _enroll() async {
     if (_store.isWiped) return;
-    // Powrót do opuszczonego pokoju (ARC-09): zlecenie i znaczniki z chwili opuszczenia
-    // scalają zachowaną historię z serwerem.
-    final rejoined = <String, _Job>{};
-    for (final rid in await _store.rejoinedRooms()) {
-      if (await _store.takeRejoined(rid) case final info?) {
-        rejoined[rid] = _Job.rejoined(info);
-      }
-    }
     final db = _store.db;
     final enabled =
         await (db.select(db.serverCache)..where(
@@ -558,6 +582,35 @@ class SyncedMessageArchive implements MessageArchive {
             ))
             .getSingleOrNull() !=
         null;
+    // Powrót do opuszczonego pokoju (ARC-09): zlecenie i znaczniki z chwili opuszczenia
+    // scalają zachowaną historię z serwerem. Pokój wyłączony dostaje zlecenie tylko na
+    // uzgodnienie czasu nieobecności ([_Job.once]).
+    var rejoined = false;
+    for (final rid in await _store.rejoinedRooms()) {
+      _Job? job;
+      await _store.takeRejoined(
+        rid,
+        job: enabled && _running
+            ? (info) => (job = _Job.rejoined(
+                info,
+                once: _excluded.contains(rid),
+              )).encode()
+            : null,
+      );
+      if (job case final job?) {
+        _jobs[rid] = job;
+        job.messages = await _store.roomMessageCount(rid);
+        await _save(rid, job);
+        // Zmiany i usunięcia z czasu nieobecności uzgadnia od razu, nie w następnej rundzie.
+        if (!_toReconcile.contains(rid)) _toReconcile.add(rid);
+        rejoined = true;
+      }
+    }
+    if (rejoined) {
+      _order = null;
+      _emitProgress();
+      _wakeIfIdle();
+    }
     if (!enabled) return;
     final account = await accountRooms(
       _store,
@@ -573,10 +626,10 @@ class SyncedMessageArchive implements MessageArchive {
     // Bez listy pokoi z serwera brak subskrypcji nie znaczy, że pokój opuszczono.
     final listed = await _store.mark(MarkKeys.subscriptions) != null;
     final drop = {
-      for (final rid in _jobs.keys)
+      for (final MapEntry(key: rid, value: job) in _jobs.entries)
         if ((listed && !account.rooms.contains(rid)) ||
             account.invites.contains(rid) ||
-            _excluded.contains(rid))
+            (_excluded.contains(rid) && !job.once))
           rid,
     };
     if (add.isNotEmpty) {
@@ -591,7 +644,7 @@ class SyncedMessageArchive implements MessageArchive {
         }
       }
       add.removeAll(taken);
-      final jobs = {for (final rid in add) rid: rejoined[rid] ?? _Job()};
+      final jobs = {for (final rid in add) rid: _Job()};
       if (jobs.isNotEmpty && !_store.isWiped && _running) {
         await db.batch((batch) {
           batch.insertAll(db.serverCache, [
@@ -604,8 +657,6 @@ class SyncedMessageArchive implements MessageArchive {
           ], mode: InsertMode.insertOrIgnore);
         });
         _jobs.addAll(jobs);
-        // Zmiany i usunięcia z czasu nieobecności uzgadnia od razu, nie w następnej rundzie.
-        _toReconcile.addAll(jobs.keys.where(rejoined.containsKey));
         _order = null;
         _emitProgress();
         _wakeIfIdle();
@@ -686,6 +737,7 @@ class SyncedMessageArchive implements MessageArchive {
   /// po uzgodnieniu listy pokoi z serwerem w tym połączeniu.
   Future<bool> _unchanged(String rid) async {
     final job = _jobs[rid];
+    if (job != null && job.once) return false;
     if (job == null || job.updated == null || job.deleted == null) return true;
     final seen = job.seen;
     final checked = _time(job.checkedAt);
@@ -867,7 +919,7 @@ class SyncedMessageArchive implements MessageArchive {
         job
           ..started = true
           // Pierwsza strona (z otwarcia pokoju albo pobrana teraz) też jest pobraną historią.
-          ..messages += await _timelineMessages(rid)
+          ..messages = await _store.roomMessageCount(rid)
           ..older = state.hasOlder ? state.olderCursor : null
           ..updated ??= state.updatedCursor
           ..deleted ??= state.deletedCursor ?? state.updatedCursor;
@@ -880,7 +932,9 @@ class SyncedMessageArchive implements MessageArchive {
           older: older,
         );
         await _store.upsertMessages(page.messages, fromHistory: true);
-        job.messages += page.messages.length;
+        // Z bazy, nie z sumy stron: strony zachodzą na siebie na styku, a odpowiedzi
+        // pokazane też na kanale przychodzą drugi raz w wątku.
+        job.messages = await _store.roomMessageCount(rid);
         final more =
             page.older != null &&
             page.older != older &&
@@ -904,7 +958,7 @@ class SyncedMessageArchive implements MessageArchive {
             if (m.rid == rid) m,
         ];
         await _store.upsertMessages(replies, fromHistory: true);
-        job.messages += replies.length;
+        job.messages = await _store.roomMessageCount(rid);
         final read = job.offset + page.messages.length;
         if (page.messages.length < _config.archivePageSize ||
             (page.total != null && read >= page.total!)) {
@@ -918,20 +972,6 @@ class SyncedMessageArchive implements MessageArchive {
         return;
     }
     await _save(rid, job);
-  }
-
-  /// Wiadomości osi pokoju w bazie, które serwer jeszcze ma.
-  Future<int> _timelineMessages(String rid) async {
-    final db = _store.db;
-    final row = await db
-        .customSelect(
-          'SELECT count(*) AS n FROM messages WHERE rid = ? AND delivery = ? '
-          'AND archived_at IS NULL AND (thread_id IS NULL OR show_in_channel)',
-          variables: [Variable(rid), Variable(DeliveryStatus.sent.index)],
-          readsFrom: {db.messages},
-        )
-        .getSingle();
-    return row.read<int>('n');
   }
 
   Future<void> _startThreads(String rid, _Job job) async {
@@ -949,11 +989,14 @@ class SyncedMessageArchive implements MessageArchive {
     final job = _jobs[rid];
     var updated = job?.updated;
     var deleted = job?.deleted;
-    if (job == null || updated == null || deleted == null) return;
+    if (job == null || ((updated == null || deleted == null) && !job.once)) {
+      return;
+    }
     if (!await _store.hasSubscription(rid) || await _store.isInvited(rid)) {
       await cancelDownload(rids: {rid});
       return;
     }
+    if (updated == null || deleted == null) return _endOnce(rid);
     final seen = await roomFingerprint(_store, rid);
     final checkedAt = _store.now().millisecondsSinceEpoch;
     updated = await _changes(
@@ -996,6 +1039,15 @@ class SyncedMessageArchive implements MessageArchive {
       ..seen = seen
       ..checkedAt = checkedAt;
     await _save(rid, job);
+    if (job.once) await _endOnce(rid);
+  }
+
+  /// Koniec zlecenia pokoju wyłączonego po powrocie ([_Job.once]). Najpierw stan
+  /// synchronizacji pokoju: jego najnowsza strona zapomina odpowiedzi w wątkach bez okna
+  /// tylko w pokoju bez zlecenia, a potem pokój ma znaczniki i jest jak każdy wyłączony.
+  Future<void> _endOnce(String rid) async {
+    await _engine.ensureRoomState(rid);
+    await cancelDownload(rids: {rid});
   }
 
   /// Wszystkie strony `chat.syncMessages` od znacznika [from] z zakładką; zwraca nowy
@@ -1095,6 +1147,11 @@ class _Job {
   /// Pokój z przywróconego pliku bez całej historii: tylko uzgadnianie, poza postępem.
   bool partial = false;
 
+  /// Pokój wyłączony z zachowywania, do którego użytkownik wrócił: jedno uzgodnienie czasu
+  /// nieobecności (wiadomości zachowane przy opuszczeniu, w tym odpowiedzi w wątkach,
+  /// zostają, a usunięte w tym czasie znikają), potem zlecenie znika. Poza postępem.
+  bool once = false;
+
   String encode() => jsonEncode({
     'phase': phase.name,
     'started': started,
@@ -1107,21 +1164,46 @@ class _Job {
     'seen': seen,
     'checkedAt': checkedAt,
     'partial': partial,
+    'once': once,
   });
 
   /// Zlecenie po powrocie do opuszczonego pokoju ([LocalStore.takeRejoined]): to sprzed
   /// opuszczenia, a bez niego nowe ze znacznikami uzgadniania z chwili opuszczenia (zmiany
   /// i usunięcia z czasu nieobecności).
-  static _Job rejoined(Json info) {
+  static _Job rejoined(Json info, {bool once = false}) {
     int? time(String key) => (info[key] as num?)?.toInt();
     final job = switch (info['job']) {
       final String value => decode(value),
       _ => null,
     };
-    return (job ?? _Job())
+    final result = (job ?? _Job())
       ..seen = null
       ..updated ??= time('updated')
       ..deleted ??= time('deleted') ?? time('updated');
+    if (!once) return result;
+    return result
+      ..once = true
+      ..partial = false
+      ..phase = ArchiveDownloadPhase.done
+      ..started = true
+      ..older = null
+      ..threads.clear();
+  }
+
+  /// Zlecenie pokoju z pliku archiwum: uzgadnianie od znaczników z eksportu (zmiany
+  /// i usunięcia z czasu między eksportem a przywróceniem). Pokój niepobrany na tamtym
+  /// urządzeniu ma tylko jego wiadomości: jest uzgadniany, ale „Pobierz” pobierze jego
+  /// historię. Null bez znaczników.
+  static _Job? restored(Json entry) {
+    final updated = (entry['updated'] as num?)?.toInt();
+    final deleted = (entry['deleted'] as num?)?.toInt();
+    if (updated == null || deleted == null) return null;
+    return _Job()
+      ..phase = ArchiveDownloadPhase.done
+      ..started = true
+      ..updated = updated
+      ..deleted = deleted
+      ..partial = entry['downloaded'] != true;
   }
 
   static _Job? decode(String value) {
@@ -1141,7 +1223,8 @@ class _Job {
         ..messages = (json['messages'] as num?)?.toInt() ?? 0
         ..seen = json['seen'] as String?
         ..checkedAt = (json['checkedAt'] as num?)?.toInt()
-        ..partial = json['partial'] == true;
+        ..partial = json['partial'] == true
+        ..once = json['once'] == true;
     } on Object {
       return null;
     }

@@ -93,10 +93,13 @@ class _LeftRoomRow extends StatelessWidget {
       (cubit) => cubit.state.settings.useRealName,
     );
     final name = room.entry.title(useRealName: useRealName);
-    final details = l10n.deviceHistoryLeftRoom(
-      leftRoomDate(l10n, toLocal(room.leftAt)),
-      NumberFormat.decimalPattern(l10n.localeName).format(room.messages),
-    );
+    final details =
+        (room.fromFile
+        ? l10n.deviceHistoryLeftRoomFromFile
+        : l10n.deviceHistoryLeftRoom)(
+          leftRoomDate(l10n, toLocal(room.leftAt)),
+          NumberFormat.decimalPattern(l10n.localeName).format(room.messages),
+        );
     return Padding(
       padding: EdgeInsets.only(top: m.spacing(16)),
       child: Row(

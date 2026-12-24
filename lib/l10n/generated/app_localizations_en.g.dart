@@ -5136,6 +5136,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get deviceHistoryNoRooms =>
+      'This account has no rooms right now. History of rooms you join will be downloaded automatically.';
+
+  @override
   String get deviceHistoryRooms => 'Rooms';
 
   @override
@@ -5334,6 +5338,38 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String deviceHistoryTransferExportedLocked(String count, String locked) {
+    return 'File saved. Messages in the file: $count. Skipped file copies from left encrypted rooms: $locked. Without the room key another device could not open them.';
+  }
+
+  @override
+  String deviceHistoryTransferRestoredSkipped(
+    String messages,
+    String files,
+    String skipped,
+  ) {
+    return 'Restored. New messages: $messages, file copies: $files. Skipped file copies that do not fit the storage limits: $skipped.';
+  }
+
+  @override
+  String get deviceHistoryTransferLargeTitle => 'Large files in the archive';
+
+  @override
+  String deviceHistoryTransferLargeBody(
+    String limit,
+    String count,
+    String size,
+  ) {
+    return 'File copies larger than the single-file limit on this device ($limit): $count, $size in total. Restore them despite the limit? The limit for all copies still applies.';
+  }
+
+  @override
+  String get deviceHistoryTransferLargeRestore => 'Restore despite the limit';
+
+  @override
+  String get deviceHistoryTransferLargeSkip => 'Skip large files';
+
+  @override
   String get deviceHistoryTransferNotArchive =>
       'This is not a history file. Nothing was changed.';
 
@@ -5380,6 +5416,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String deviceHistoryLeftRoomFromFile(String date, String count) {
+    return 'Restored from a file, as of $date. You are not a member of this room now. Messages: $count.';
+  }
+
+  @override
   String leftRoomSuffix(String name) {
     return '$name (left)';
   }
@@ -5387,6 +5428,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String leftRoomBanner(String date) {
     return 'History copy on this device. You left this room on $date.';
+  }
+
+  @override
+  String leftRoomBannerFromFile(String date) {
+    return 'History copy restored from a file, as of $date. You are not a member of this room now.';
   }
 
   @override

@@ -174,6 +174,48 @@ void main() {
     expect(find.text('Pobierz'), findsNothing);
   });
 
+  testWidgets('automat na koncie bez pokoi: stan zamiast pustej sekcji, '
+      'czytany przez czytnik; z samym zaproszeniem tak samo', (tester) async {
+    final handle = tester.ensureSemantics();
+    final deps = LocalSearchDeps();
+    final invite = testRoom('r3', 'zaproszenie');
+    deps.accounts.rooms.current = [
+      RoomEntry(
+        subscription: invite.subscription.copyWith(
+          status: SubscriptionStatus.invited,
+          inviter: const UserRef(id: 'u2', username: 'ewa'),
+        ),
+      ),
+    ];
+    deps.archive.enabled = true;
+    await deps.start();
+    setView(tester, const Size(320, 900), textScale: 2);
+    await tester.pumpWidget(deps.app(location: Routes.deviceHistory));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    const text =
+        'Konto nie ma teraz żadnych pokoi. Historia pokoi, do których '
+        'dołączysz, będzie pobierana sama.';
+    await tester.scrollUntilVisible(
+      find.text(text),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.text(text), findsOneWidget);
+    expect(
+      tester.getSemantics(find.text(text)),
+      isSemantics(label: text, isLiveRegion: true),
+    );
+
+    // Pierwszy pokój: zwykły postęp zamiast tekstu.
+    deps.accounts.rooms.current = [testRoom('r1', 'general')];
+    deps.archive.emitProgress(_progress(done: 0));
+    await tester.pumpAndSettle();
+    expect(find.text(text), findsNothing);
+    handle.dispose();
+  });
+
   testWidgets('lista pokoi: wyłączenie i przywrócenie, szukanie, opis, że '
       'pobrane zostają', (tester) async {
     final deps = LocalSearchDeps();

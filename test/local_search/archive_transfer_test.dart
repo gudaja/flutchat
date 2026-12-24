@@ -120,7 +120,7 @@ void main() {
       password,
       onProgress: (phase, _) => phases.add(phase),
     );
-    expect(result, (messages: 4, files: 2));
+    expect(result, (messages: 4, files: 2, skipped: 0));
     expect(phases, {RestorePhase.checking, RestorePhase.restoring});
     expect(
       [for (final b in target.restored) b.toJson()],
@@ -138,7 +138,7 @@ void main() {
         target,
         files: targetFiles,
       ).restore(reader(file), password),
-      (messages: 0, files: 0),
+      (messages: 0, files: 0, skipped: 0),
     );
   });
 
@@ -155,7 +155,7 @@ void main() {
       target,
       files: targetFiles,
     ).restore(reader(await export(files: true)), password);
-    expect(result.files, 2);
+    expect(result!.files, 2);
     expect([for (final f in targetFiles.entries) f.messageId], ['m1', 'm3']);
   });
 
@@ -182,9 +182,107 @@ void main() {
       files: targetFiles,
     ).restore(reader(await export(files: true)), password);
     // Za duży plik pominięty, starszy obraz (70 000 B) nie mieści się obok nowszego,
-    // a mały plik z pokoju szyfrowanego (3 B) tak.
-    expect(result.files, 2);
+    // a mały plik z pokoju szyfrowanego (3 B) tak. Wynik mówi o obu pominiętych.
+    expect(result!.files, 2);
+    expect(result.skipped, 2);
     expect([for (final f in targetFiles.entries) f.messageId], ['m2', 'm3']);
+  });
+
+  group('kopie większe niż limit jednego pliku: decyzja przed zapisem', () {
+    late FakeArchive target;
+    late MemoryKeptFiles targetFiles;
+    late List<LargeFiles> asked;
+
+    setUp(() {
+      sourceFiles.put(
+        kept('/file-upload/d/duzy.png', 'm4'),
+        List.filled(200000, 3),
+      );
+      target = FakeArchive()
+        ..files = const KeptFilesSettings(
+          mode: KeptFilesMode.all,
+          maxBytes: null,
+          maxFileBytes: 150000,
+        );
+      targetFiles = MemoryKeptFiles();
+      asked = [];
+    });
+
+    Future<RestoreSummary?> restore(bool? answer) async =>
+        transfer(target, files: targetFiles).restore(
+          reader(await export(files: true)),
+          password,
+          onLarge: (large) async {
+            asked.add(large);
+            // Pytanie przed zapisem: baza i kopie jeszcze bez zmian.
+            expect(target.restored, isEmpty);
+            expect(targetFiles.entries, isEmpty);
+            return answer;
+          },
+        );
+
+    test('przywrócenie mimo limitu zapisuje także duży plik', () async {
+      final result = await restore(true);
+      expect(asked, [(count: 1, bytes: 200000, limit: 150000)]);
+      expect(result, (messages: 4, files: 3, skipped: 0));
+      expect(targetFiles.has('/file-upload/d/duzy.png'), isTrue);
+    });
+
+    test('pominięcie: wynik liczy pominięte', () async {
+      final result = await restore(false);
+      expect(result, (messages: 4, files: 2, skipped: 1));
+      expect(targetFiles.has('/file-upload/d/duzy.png'), isFalse);
+    });
+
+    test('zamknięcie pytania przerywa bez zmian', () async {
+      expect(await restore(null), isNull);
+      expect(target.restored, isEmpty);
+      expect(targetFiles.entries, isEmpty);
+    });
+
+    test('bez dużych plików nie pyta', () async {
+      target.files = const KeptFilesSettings(
+        mode: KeptFilesMode.all,
+        maxBytes: null,
+        maxFileBytes: null,
+      );
+      expect((await restore(null))!.files, 3);
+      expect(asked, isEmpty);
+    });
+  });
+
+  test('kopie z opuszczonych pokoi szyfrowanych nie trafiają do pliku: inne '
+      'urządzenie nie ma klucza pokoju', () async {
+    source.locked = {'m3'};
+    var locked = -1;
+    final out = BytesBuilder();
+    await transfer(source, files: sourceFiles)
+        .export(password, files: true, onLocked: (count) => locked = count)
+        .forEach(out.add);
+    expect(locked, 1);
+    final targetFiles = MemoryKeptFiles();
+    final result = await transfer(
+      FakeArchive(),
+      files: targetFiles,
+    ).restore(reader(out.takeBytes()), password);
+    expect(result!.files, 1);
+    expect(targetFiles.has('/file-upload/b/tajny.pdf'), isFalse);
+  });
+
+  test('przywracanie podaje bazie chwilę zapisu pliku (stan pokoi z '
+      'pliku)', () async {
+    final at = DateTime.utc(2026, 3, 4, 5, 6);
+    final out = BytesBuilder();
+    await ArchiveTransfer(
+      archive: source,
+      server: server,
+      userId: 'me',
+      now: () => at,
+    ).export(password).forEach(out.add);
+    final target = FakeArchive();
+    await transfer(target).restore(reader(out.takeBytes()), password);
+    // Tylko zapis, nie sprawdzanie pliku.
+    expect(target.restoreStarts, [at]);
   });
 
   test('kopia pliku idzie na dysk porcjami: odczyt pliku archiwum nie '
@@ -222,7 +320,7 @@ void main() {
       FakeArchive(),
       files: target,
     ).restore(reader(await export()), password);
-    expect(result.files, 0);
+    expect(result!.files, 0);
     expect(target.entries, isEmpty);
   });
 
@@ -373,7 +471,7 @@ void main() {
     );
     expect(target.restoredIds, {'m1', 'm2', 'm3'});
     final result = await transfer(target).restore(reader(file), password);
-    expect(result.messages, 1);
+    expect(result!.messages, 1);
     expect(target.restoredIds, {'m1', 'm2', 'm3', 'm4'});
   });
 
@@ -423,7 +521,7 @@ void main() {
       files: targetFiles,
       keeper: keeper,
     ).restore(slow, password);
-    expect(result.files, 1);
+    expect(result!.files, 1);
     for (var i = 0; i < 200; i++) {
       await Future<void>.delayed(Duration.zero);
     }

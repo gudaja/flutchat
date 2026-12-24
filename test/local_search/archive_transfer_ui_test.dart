@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/local_search/archive_transfer.dart';
+import 'package:flutchat/src/media/kept_files.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -35,17 +36,28 @@ final _batches = [
   ArchiveBatch(messages: [_row('m1'), _row('m2')]),
 ];
 
-/// Plik archiwum tego konta (albo innego użytkownika).
-Future<Uint8List> _archiveFile({String? userId}) async {
+KeptFile _kept(String key, String messageId) =>
+    KeptFile(key: key, messageId: messageId, rid: 'r1', ts: DateTime.utc(2026));
+
+/// Plik archiwum tego konta (albo innego użytkownika), z kopiami [files].
+Future<Uint8List> _archiveFile({String? userId, MemoryKeptFiles? files}) async {
   final out = BytesBuilder();
   final session = testSession();
   await ArchiveTransfer(
     archive: FakeArchive()..exported = _batches,
     server: session.baseUrl,
     userId: userId ?? session.userId,
-  ).export(_password).forEach(out.add);
+    kept: files,
+  ).export(_password, files: files != null).forEach(out.add);
   return out.takeBytes();
 }
+
+/// Plik z dwiema kopiami: małą (10 B) i dużą (5000 B).
+Future<Uint8List> _fileWithLargeCopy() => _archiveFile(
+  files: MemoryKeptFiles()
+    ..put(_kept('/file-upload/a/maly.png', 'm1'), List.filled(10, 1))
+    ..put(_kept('/file-upload/b/duzy.mp4', 'm2'), List.filled(5000, 2)),
+);
 
 void main() {
   Future<LocalSearchDeps> open(
@@ -53,9 +65,10 @@ void main() {
     Size size = const Size(900, 1600),
     double textScale = 1,
     bool web = false,
+    MemoryKeptFiles? kept,
   }) async {
     final deps = LocalSearchDeps();
-    deps.accounts.mediaCache = KeptMemoryCache(MemoryKeptFiles());
+    deps.accounts.mediaCache = KeptMemoryCache(kept ?? MemoryKeptFiles());
     deps.archive
       ..enabled = true
       ..exported = _batches;
@@ -286,6 +299,185 @@ void main() {
     await open(tester, web: true);
     await tap(tester, find.text('Zapisz do pliku'));
     expect(find.textContaining('Dołącz kopie plików'), findsNothing);
+  });
+
+  testWidgets('zapis: kopie z opuszczonych pokoi szyfrowanych pominięte i '
+      'wynik o tym mówi', (tester) async {
+    final kept = MemoryKeptFiles()
+      ..put(_kept('/file-upload/a/obraz.png', 'm1'), [1, 2, 3])
+      ..put(_kept('/file-upload/b/tajny.pdf', 'm2'), [4, 5, 6]);
+    final deps = await open(tester, kept: kept);
+    deps.archive.locked = {'m2'};
+    await tap(tester, find.text('Zapisz do pliku'));
+    await tester.enterText(entryField('Hasło do pliku'), _password);
+    await tester.enterText(entryField('Powtórz hasło'), _password);
+    await tester.tap(find.textContaining('Dołącz kopie plików'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Zapisz'));
+    await tester.pumpAndSettle();
+    await settleWork(tester);
+    expect(
+      status(
+        'Zapisano plik. Wiadomości w pliku: 2. Pominięte kopie plików z '
+        'opuszczonych pokoi szyfrowanych: 1.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  group('przywrócenie kopii większych niż limit jednego pliku', () {
+    Future<(LocalSearchDeps, MemoryKeptFiles)> openWithLimit(
+      WidgetTester tester, {
+      Size size = const Size(900, 1600),
+      double textScale = 1,
+    }) async {
+      final file = (await tester.runAsync(_fileWithLargeCopy))!;
+      final kept = MemoryKeptFiles();
+      final deps = await open(
+        tester,
+        kept: kept,
+        size: size,
+        textScale: textScale,
+      );
+      deps.archive.files = const KeptFilesSettings(
+        mode: KeptFilesMode.all,
+        maxBytes: null,
+        maxFileBytes: 1024,
+      );
+      deps.files.toPick = (name: 'historia.flutarch', bytes: file);
+      return (deps, kept);
+    }
+
+    Future<void> startRestore(WidgetTester tester) async {
+      await tap(tester, find.text('Przywróć z pliku'));
+      await tester.enterText(entryField('Hasło do pliku'), _password);
+      await tester.pump();
+      await tester.tap(find.text('Przywróć'));
+      await tester.pumpAndSettle();
+      await settleWork(tester);
+    }
+
+    const body =
+        'Kopie plików większe niż limit jednego pliku na tym urządzeniu '
+        '(1 KB): 1, razem 4,9 KB. Przywrócić je mimo limitu? Limit miejsca '
+        'na wszystkie kopie nadal obowiązuje.';
+
+    testWidgets('pytanie przed zapisem; pominięcie liczone w wyniku', (
+      tester,
+    ) async {
+      final (deps, kept) = await openWithLimit(tester);
+      await startRestore(tester);
+      expect(find.text('Duże pliki w archiwum'), findsOneWidget);
+      expect(find.text(body), findsOneWidget);
+      expect(deps.archive.restored, isEmpty);
+
+      await tester.tap(find.text('Pomiń duże pliki'));
+      await tester.pumpAndSettle();
+      await settleWork(tester);
+      expect(
+        status(
+          'Przywrócono. Nowe wiadomości: 2, kopie plików: 1. Pominięte kopie '
+          'plików, które nie mieszczą się w limitach miejsca: 1.',
+        ),
+        findsOneWidget,
+      );
+      expect(kept.has('/file-upload/b/duzy.mp4'), isFalse);
+      expect(kept.has('/file-upload/a/maly.png'), isTrue);
+    });
+
+    testWidgets('przywrócenie mimo limitu zapisuje duży plik', (tester) async {
+      final (_, kept) = await openWithLimit(tester);
+      await startRestore(tester);
+      await tester.tap(find.text('Przywróć mimo limitu'));
+      await tester.pumpAndSettle();
+      await settleWork(tester);
+      expect(
+        status('Przywrócono. Nowe wiadomości: 2, kopie plików: 2.'),
+        findsOneWidget,
+      );
+      expect(kept.has('/file-upload/b/duzy.mp4'), isTrue);
+    });
+
+    testWidgets('Escape zamyka pytanie: przywracanie przerwane bez zmian', (
+      tester,
+    ) async {
+      final (deps, kept) = await openWithLimit(tester);
+      await startRestore(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      await settleWork(tester);
+      expect(find.text('Duże pliki w archiwum'), findsNothing);
+      expect(deps.archive.restored, isEmpty);
+      expect(kept.entries, isEmpty);
+      expect(status('Przywrócono'), findsNothing);
+      // Przyciski znów dostępne.
+      expect(
+        tester.getSemantics(find.text('Przywróć z pliku')),
+        isSemantics(isButton: true, isEnabled: true),
+      );
+    });
+
+    testWidgets('czytnik ekranu i klawiatura: tytuł, treść, przyciski', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final (_, kept) = await openWithLimit(tester);
+      await startRestore(tester);
+      expect(find.text(body), findsOneWidget);
+      for (final label in ['Pomiń duże pliki', 'Przywróć mimo limitu']) {
+        expect(
+          tester.getSemantics(find.text(label)),
+          isSemantics(label: label, isButton: true, isEnabled: true),
+        );
+      }
+      final restore = find.text('Przywróć mimo limitu');
+      Focus.of(tester.element(restore)).requestFocus();
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      await settleWork(tester);
+      expect(kept.has('/file-upload/b/duzy.mp4'), isTrue);
+      handle.dispose();
+    });
+
+    for (final scale in [1.5, 2.0]) {
+      testWidgets('320 px, tekst ×$scale: pytanie bez przepełnienia', (
+        tester,
+      ) async {
+        await openWithLimit(
+          tester,
+          size: const Size(320, 900),
+          textScale: scale,
+        );
+        await startRestore(tester);
+        expect(tester.takeException(), isNull);
+        expect(find.text('Duże pliki w archiwum'), findsOneWidget);
+        await tester.tap(find.text('Pomiń duże pliki'));
+        await tester.pumpAndSettle();
+        await settleWork(tester);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
+
+  testWidgets('po przywróceniu liczby miejsca na urządzeniu od razu '
+      'aktualne', (tester) async {
+    final file = (await tester.runAsync(_archiveFile))!;
+    final deps = await open(tester);
+    expect(find.textContaining('Wiadomości: 0,'), findsOneWidget);
+    deps.archive.usageValue = const LocalStorageUsage(
+      messages: 2,
+      archived: 0,
+      bytes: 0,
+    );
+    deps.files.toPick = (name: 'historia.flutarch', bytes: file);
+    await tap(tester, find.text('Przywróć z pliku'));
+    await tester.enterText(entryField('Hasło do pliku'), _password);
+    await tester.pump();
+    await tester.tap(find.text('Przywróć'));
+    await tester.pumpAndSettle();
+    await settleWork(tester);
+    expect(find.textContaining('Wiadomości: 2,'), findsOneWidget);
   });
 
   for (final scale in [1.5, 2.0]) {

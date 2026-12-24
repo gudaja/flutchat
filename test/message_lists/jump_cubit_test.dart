@@ -14,7 +14,7 @@ class _Operations extends FakeMessageOperations {
   RcException? error;
 
   @override
-  Future<Message?> findMessage(String messageId) async {
+  Future<Message?> findMessage(String messageId, {bool local = false}) async {
     calls.add('find $messageId');
     return found[messageId];
   }

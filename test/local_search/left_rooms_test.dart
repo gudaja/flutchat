@@ -84,6 +84,30 @@ void main() {
       expect(find.text('adres /pokoj/r9'), findsOneWidget);
     });
 
+    testWidgets('historia z pliku, w którym pokój był dołączony: opis bez '
+        '„opuszczono”, z chwilą zapisu pliku', (tester) async {
+      final room = _room(messages: 7);
+      await open(
+        tester,
+        left: [
+          LeftRoom(
+            entry: room.entry,
+            leftAt: room.leftAt,
+            messages: room.messages,
+            fromFile: true,
+          ),
+        ],
+      );
+      expect(
+        find.text(
+          'Przywrócono z pliku, stan z 20 gru 2026 09:15. Nie należysz teraz '
+          'do tego pokoju. Wiadomości: 7.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Opuszczono'), findsNothing);
+    });
+
     testWidgets('„Usuń historię” po potwierdzeniu, którego nie da się cofnąć; '
         'rezygnacja nic nie usuwa', (tester) async {
       final deps = await open(tester);

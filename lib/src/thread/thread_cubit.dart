@@ -263,12 +263,16 @@ class ThreadCubit extends Cubit<ThreadState> implements MessageHost {
 
   /// Opuszczony pokój (ARC-09): wątek tylko do czytania, bez oznaczania jako przeczytany.
   void _onEntry(RoomOrLeft value) {
-    final (:entry, :leftAt) = value;
+    final (:entry, :leftAt, :fromFile) = value;
     final member = leftAt == null ? entry : null;
     _entryLoaded = true;
     emit(
       state.copyWith(
-        rules: state.rules.copyWithEntry(entry, leftAt: leftAt),
+        rules: state.rules.copyWithEntry(
+          entry,
+          leftAt: leftAt,
+          leftFromFile: fromFile,
+        ),
         unread: member?.isThreadUnread(threadId) ?? false,
         mentioned: member?.isThreadMentioned(threadId) ?? false,
       ),

@@ -846,11 +846,14 @@ class _RoomScreenState extends State<_RoomScreen> {
                                     buildWhen: (previous, current) =>
                                         previous.status != current.status ||
                                         previous.rules.leftAt !=
-                                            current.rules.leftAt,
+                                            current.rules.leftAt ||
+                                        previous.rules.leftFromFile !=
+                                            current.rules.leftFromFile,
                                     builder: (context, state) => _body(
                                       context,
                                       state.status,
                                       state.rules.leftAt,
+                                      fromFile: state.rules.leftFromFile,
                                     ),
                                   ),
                                 ),
@@ -923,7 +926,12 @@ class _RoomScreenState extends State<_RoomScreen> {
     );
   }
 
-  Widget _body(BuildContext context, RoomStatus status, DateTime? leftAt) {
+  Widget _body(
+    BuildContext context,
+    RoomStatus status,
+    DateTime? leftAt, {
+    bool fromFile = false,
+  }) {
     final l10n = context.l10n;
     switch (status) {
       case RoomStatus.loading:
@@ -963,6 +971,7 @@ class _RoomScreenState extends State<_RoomScreen> {
               top: false,
               child: LeftRoomBar(
                 leftAt: widget.toLocal(leftAt),
+                fromFile: fromFile,
                 onJoin: _canJoinLeft ? () => unawaited(_joinLeft()) : null,
               ),
             ),

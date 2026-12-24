@@ -519,11 +519,27 @@ void main() {
       await archive().setEnabled(enabled: true);
       await h.connect();
       await expectDownloaded('r1');
-      // Bez pierwszej strony (5) licznik nie sięgał liczby wiadomości pokoju. Strony
-      // pobierania liczą się tak, jak przyszły (bywają na styku), więc co najmniej.
+      // Bez pierwszej strony (5) licznik nie sięgał liczby wiadomości pokoju.
       expect(
         (await progress()).rooms['r1']!.messages,
         greaterThanOrEqualTo(13),
+      );
+    });
+
+    test('licznik pobranych liczy każdą wiadomość raz: strony na styku i '
+        'odpowiedź pokazana też na kanale', () async {
+      h = Harness(config: config);
+      room('r1', count: 23);
+      final parent = h.server.post('r1', 'wątek');
+      h.server
+        ..post('r1', 'odpowiedź', threadId: parent.id)
+        ..post('r1', 'też na kanale', threadId: parent.id, showInChannel: true);
+      await archive().setEnabled(enabled: true);
+      await h.connect();
+      await expectDownloaded('r1');
+      expect(
+        (await progress()).rooms['r1']!.messages,
+        (await h.stored('r1')).length,
       );
     });
 

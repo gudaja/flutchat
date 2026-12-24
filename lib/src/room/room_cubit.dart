@@ -329,7 +329,7 @@ class RoomCubit extends Cubit<RoomState> implements MessageHost {
   // --- Dane wejściowe -------------------------------------------------------
 
   void _onEntry(RoomOrLeft value) {
-    final (:entry, :leftAt) = value;
+    final (:entry, :leftAt, :fromFile) = value;
     _entryLoaded = true;
     _entryFailed = false;
     final member = leftAt == null ? entry : null;
@@ -341,7 +341,9 @@ class RoomCubit extends Cubit<RoomState> implements MessageHost {
     }
     if (member != null && !_boundaryFixed) _fixBoundary(member.subscription);
     _setPeer(member);
-    _emitRules(state.rules.copyWithEntry(entry, leftAt: leftAt));
+    _emitRules(
+      state.rules.copyWithEntry(entry, leftAt: leftAt, leftFromFile: fromFile),
+    );
     _maybeMarkRead();
   }
 

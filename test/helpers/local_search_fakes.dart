@@ -324,6 +324,19 @@ class FakeArchive implements MessageArchive {
     }
     return added;
   }
+
+  /// Chwile zapisu przywracanych plików ([beginRestore]).
+  final restoreStarts = <DateTime?>[];
+
+  @override
+  void beginRestore({DateTime? exportedAt}) => restoreStarts.add(exportedAt);
+
+  /// Wiadomości szyfrowane z opuszczonych pokoi ([lockedFileMessages]).
+  Set<String> locked = const {};
+
+  @override
+  Future<Set<String>> lockedFileMessages(Set<String> ids) async =>
+      ids.intersection(locked);
 }
 
 /// Okna pliku archiwum w pamięci: zapisany plik i plik do wyboru.

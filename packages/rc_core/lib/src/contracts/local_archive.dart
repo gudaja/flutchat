@@ -86,7 +86,19 @@ abstract interface class MessageArchive {
   /// tamto urządzenie nie pobrało całego, nie liczy się jako pobrany ([download] go pobierze).
   /// Ponowne przywrócenie tej samej porcji niczego nie zmienia. Zwraca liczbę dodanych
   /// wiadomości.
+  ///
+  /// Pokój dołączony w pliku, do którego to urządzenie nie należy, trafia do opuszczonych
+  /// pokoi ([watchLeftRooms]), a opuszczony w pliku, a tu dołączony, wraca jako zwykły.
   Future<int> restoreBatch(ArchiveBatch batch);
+
+  /// Zaczyna przywracanie jednego pliku zapisanego w chwili [exportedAt]: porcje
+  /// [restoreBatch] do następnego wywołania pochodzą z niego.
+  void beginRestore({DateTime? exportedAt});
+
+  /// Które z [ids] to wiadomości szyfrowane z opuszczonych pokoi: ich plików na innym
+  /// urządzeniu nie da się otworzyć (klucza pokoju już nie ma, a klucze plików nie idą do
+  /// eksportu).
+  Future<Set<String>> lockedFileMessages(Set<String> ids);
 }
 
 /// Porcja archiwum do przeniesienia: wiersze bazy jako JSON (format [MessageArchive]).
@@ -118,16 +130,22 @@ final class ArchiveBatch {
 
 /// Opuszczony pokój z historią na urządzeniu (ARC-09): subskrypcja i pokój z chwili
 /// opuszczenia (do nazwy i ikony), chwila opuszczenia i liczba zachowanych wiadomości.
+///
+/// [fromFile]: historia z pliku archiwum, w którym pokój był dołączony, a to urządzenie
+/// do niego nie należy. Chwili opuszczenia nie znamy: [leftAt] to chwila zapisu pliku, gdy
+/// konto było jeszcze w pokoju.
 final class LeftRoom {
   const LeftRoom({
     required this.entry,
     required this.leftAt,
     required this.messages,
+    this.fromFile = false,
   });
 
   final RoomEntry entry;
   final DateTime leftAt;
   final int messages;
+  final bool fromFile;
 
   String get rid => entry.rid;
 
@@ -136,10 +154,11 @@ final class LeftRoom {
       other is LeftRoom &&
       other.entry == entry &&
       other.leftAt == leftAt &&
-      other.messages == messages;
+      other.messages == messages &&
+      other.fromFile == fromFile;
 
   @override
-  int get hashCode => Object.hash(entry, leftAt, messages);
+  int get hashCode => Object.hash(entry, leftAt, messages, fromFile);
 
   @override
   String toString() => 'LeftRoom(${entry.rid}, $leftAt, $messages)';

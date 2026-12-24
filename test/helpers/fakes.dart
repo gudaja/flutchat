@@ -253,8 +253,8 @@ class FakeMessageOperations implements MessageOperations {
   }
 
   @override
-  Future<Message?> findMessage(String messageId) async {
-    calls.add('find $messageId');
+  Future<Message?> findMessage(String messageId, {bool local = false}) async {
+    calls.add(local ? 'find local $messageId' : 'find $messageId');
     return null;
   }
 

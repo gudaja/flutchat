@@ -5207,6 +5207,10 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
+  String get deviceHistoryNoRooms =>
+      'Konto nie ma teraz żadnych pokoi. Historia pokoi, do których dołączysz, będzie pobierana sama.';
+
+  @override
   String get deviceHistoryRooms => 'Pokoje';
 
   @override
@@ -5409,6 +5413,38 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
+  String deviceHistoryTransferExportedLocked(String count, String locked) {
+    return 'Zapisano plik. Wiadomości w pliku: $count. Pominięte kopie plików z opuszczonych pokoi szyfrowanych: $locked. Bez klucza pokoju inne urządzenie by ich nie otworzyło.';
+  }
+
+  @override
+  String deviceHistoryTransferRestoredSkipped(
+    String messages,
+    String files,
+    String skipped,
+  ) {
+    return 'Przywrócono. Nowe wiadomości: $messages, kopie plików: $files. Pominięte kopie plików, które nie mieszczą się w limitach miejsca: $skipped.';
+  }
+
+  @override
+  String get deviceHistoryTransferLargeTitle => 'Duże pliki w archiwum';
+
+  @override
+  String deviceHistoryTransferLargeBody(
+    String limit,
+    String count,
+    String size,
+  ) {
+    return 'Kopie plików większe niż limit jednego pliku na tym urządzeniu ($limit): $count, razem $size. Przywrócić je mimo limitu? Limit miejsca na wszystkie kopie nadal obowiązuje.';
+  }
+
+  @override
+  String get deviceHistoryTransferLargeRestore => 'Przywróć mimo limitu';
+
+  @override
+  String get deviceHistoryTransferLargeSkip => 'Pomiń duże pliki';
+
+  @override
   String get deviceHistoryTransferNotArchive =>
       'To nie jest plik z historią. Nic nie zmieniono.';
 
@@ -5456,6 +5492,11 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
+  String deviceHistoryLeftRoomFromFile(String date, String count) {
+    return 'Przywrócono z pliku, stan z $date. Nie należysz teraz do tego pokoju. Wiadomości: $count.';
+  }
+
+  @override
   String leftRoomSuffix(String name) {
     return '$name (opuszczony)';
   }
@@ -5463,6 +5504,11 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String leftRoomBanner(String date) {
     return 'Kopia historii na tym urządzeniu. Pokój opuszczono $date.';
+  }
+
+  @override
+  String leftRoomBannerFromFile(String date) {
+    return 'Kopia historii przywrócona z pliku, stan z $date. Nie należysz teraz do tego pokoju.';
   }
 
   @override

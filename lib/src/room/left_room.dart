@@ -26,9 +26,17 @@ Future<bool> confirmDeleteLeftRoom(BuildContext context, String name) {
 /// Pasek zamiast pola wiadomości w opuszczonym pokoju, jak pole z blokadą pisania: to kopia
 /// historii na urządzeniu, z chwilą opuszczenia (już w czasie lokalnym).
 class LeftRoomBar extends StatelessWidget {
-  const LeftRoomBar({required this.leftAt, this.onJoin, super.key});
+  const LeftRoomBar({
+    required this.leftAt,
+    this.fromFile = false,
+    this.onJoin,
+    super.key,
+  });
 
   final DateTime leftAt;
+
+  /// Historia z pliku, w którym pokój był dołączony: [leftAt] to chwila zapisu pliku.
+  final bool fromFile;
 
   /// „Dołącz” do kanału publicznego: bez tego opuszczonego kanału nie dałoby się otworzyć
   /// zwykłą drogą (katalog i linki prowadzą do tej kopii).
@@ -72,7 +80,9 @@ class LeftRoomBar extends StatelessWidget {
                   Icon(RcIcons.history, size: m.iconSize, color: c.fontHint),
                   Flexible(
                     child: Text(
-                      l10n.leftRoomBanner(leftRoomDate(l10n, leftAt)),
+                      (fromFile
+                          ? l10n.leftRoomBannerFromFile
+                          : l10n.leftRoomBanner)(leftRoomDate(l10n, leftAt)),
                       textAlign: TextAlign.center,
                       style: t.p2.copyWith(color: c.fontDefault),
                     ),

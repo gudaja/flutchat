@@ -34,8 +34,12 @@ final class ArchiveTransferException implements Exception {
   String toString() => 'ArchiveTransferException(${error.name})';
 }
 
-/// Wynik przywrócenia.
-typedef RestoreSummary = ({int messages, int files});
+/// Wynik przywrócenia: `skipped` to kopie plików z pliku, których nie zapisano, bo nie
+/// mieszczą się w limitach miejsca tego urządzenia.
+typedef RestoreSummary = ({int messages, int files, int skipped});
+
+/// Kopie plików w pliku archiwum większe niż limit jednego pliku na tym urządzeniu.
+typedef LargeFiles = ({int count, int bytes, int limit});
 
 /// Etap przywracania: sprawdzanie całego pliku (bez zmian w bazie), potem zapis.
 enum RestorePhase { checking, restoring }
@@ -64,7 +68,8 @@ const _maxRecord = 64 * 1024 * 1024;
 /// opcjonalnie kopie plików i zakończenie z liczbami. Bez tokenów, haseł i kluczy E2EE,
 /// także kluczy plików: kopie z pokoi szyfrowanych zostają szyfrogramem, a klucz pliku
 /// odtwarza po przywróceniu baza konta z zachowanej zaszyfrowanej treści wiadomości, gdy
-/// urządzenie ma klucz pokoju.
+/// urządzenie ma klucz pokoju. Kopii z opuszczonych pokoi szyfrowanych nie ma w pliku:
+/// klucz pokoju zniknął przy wyjściu, więc inne urządzenie by ich nie otworzyło.
 ///
 /// Przywrócenie czyta plik dwa razy: najpierw sprawdza całość (hasło, konto, budowa,
 /// liczby) bez żadnej zmiany, dopiero potem zapisuje. Zapis nie nadpisuje danych tego
@@ -95,13 +100,15 @@ final class ArchiveTransfer {
   final int iterations;
   final DateTime Function() _now;
 
-  /// Zaszyfrowany plik archiwum; [files] dołącza kopie plików.
+  /// Zaszyfrowany plik archiwum; [files] dołącza kopie plików. [onLocked] dostaje na końcu
+  /// liczbę kopii pominiętych, bo nie otworzą się na innym urządzeniu.
   Stream<Uint8List> export(
     String password, {
     bool files = false,
     void Function(int messages)? onProgress,
+    void Function(int files)? onLocked,
   }) => sealStream(
-    _plain(files: files, onProgress: onProgress),
+    _plain(files: files, onProgress: onProgress, onLocked: onLocked),
     password,
     iterations: iterations,
   );
@@ -109,6 +116,7 @@ final class ArchiveTransfer {
   Stream<List<int>> _plain({
     required bool files,
     void Function(int messages)? onProgress,
+    void Function(int files)? onLocked,
   }) async* {
     yield _json(_Kind.meta, {
       'format': _format,
@@ -119,6 +127,7 @@ final class ArchiveTransfer {
     var messages = 0;
     var rooms = 0;
     var copies = 0;
+    var locked = 0;
     await for (final batch in archive.exportBatches()) {
       messages += batch.messages.length;
       rooms += batch.rooms.length;
@@ -136,6 +145,10 @@ final class ArchiveTransfer {
         if ((await archive.missingMessages({file.messageId})).isNotEmpty) {
           continue;
         }
+        if ((await archive.lockedFileMessages({file.messageId})).isNotEmpty) {
+          locked++;
+          continue;
+        }
         final response = kept.open(file.key);
         if (response == null) continue;
         yield _json(_Kind.fileStart, file.toJson());
@@ -146,6 +159,7 @@ final class ArchiveTransfer {
         copies++;
       }
     }
+    onLocked?.call(locked);
     yield _json(_Kind.end, {
       'rooms': rooms,
       'messages': messages,
@@ -167,21 +181,43 @@ final class ArchiveTransfer {
   /// Przywraca plik z [open] (każde wywołanie czyta go od początku). Rzuca
   /// [ArchiveTransferException] (przed jakąkolwiek zmianą) albo [RcException] (zapis).
   /// [onProgress] dostaje etap i bajty pliku przeczytane w nim dotąd.
-  Future<RestoreSummary> restore(
+  ///
+  /// Gdy w pliku są kopie większe niż limit jednego pliku na tym urządzeniu, [onLarge]
+  /// decyduje przed zapisem: true zapisuje je mimo limitu, false pomija, a null przerywa
+  /// bez zmian (wynik null).
+  Future<RestoreSummary?> restore(
     Stream<List<int>> Function() open,
     String password, {
     void Function(RestorePhase phase, int bytes)? onProgress,
+    Future<bool?> Function(LargeFiles large)? onLarge,
   }) async {
-    await _read(open(), password, apply: false, onProgress: onProgress);
-    Future<RestoreSummary> apply() =>
-        _read(open(), password, apply: true, onProgress: onProgress);
+    final check = await _read(
+      open(),
+      password,
+      apply: false,
+      onProgress: onProgress,
+    );
+    var ignoreFileLimit = false;
+    if (check.large case final large? when onLarge != null) {
+      final answer = await onLarge(large);
+      if (answer == null) return null;
+      ignoreFileLimit = answer;
+    }
+    Future<RestoreSummary> apply() async => (await _read(
+      open(),
+      password,
+      apply: true,
+      ignoreFileLimit: ignoreFileLimit,
+      onProgress: onProgress,
+    )).summary;
     return keeper?.paused(apply) ?? apply();
   }
 
-  Future<RestoreSummary> _read(
+  Future<({RestoreSummary summary, LargeFiles? large})> _read(
     Stream<List<int>> source,
     String password, {
     required bool apply,
+    bool ignoreFileLimit = false,
     void Function(RestorePhase phase, int bytes)? onProgress,
   }) async {
     final phase = apply ? RestorePhase.restoring : RestorePhase.checking;
@@ -198,6 +234,9 @@ final class ArchiveTransfer {
     var files = 0;
     var added = 0;
     var keptFiles = 0;
+    var skipped = 0;
+    var large = 0;
+    var largeBytes = 0;
     KeptFile? file;
     var fileBytes = 0;
     StreamController<List<int>>? body;
@@ -223,7 +262,16 @@ final class ArchiveTransfer {
           case _Kind.meta:
             if (meta) throw _corrupted;
             meta = true;
-            _checkMeta(_decode(payload));
+            final json = _decode(payload);
+            _checkMeta(json);
+            if (apply) {
+              archive.beginRestore(
+                exportedAt: switch (json['exportedAt']) {
+                  final String at => DateTime.tryParse(at),
+                  _ => null,
+                },
+              );
+            }
           case _Kind.batch:
             final batch = _batch(_decode(payload));
             rooms += batch.rooms.length;
@@ -234,14 +282,19 @@ final class ArchiveTransfer {
             if (file == null) throw _corrupted;
             fileBytes = 0;
             final kept = this.kept;
-            if (apply &&
-                kept != null &&
-                !kept.has(file.key) &&
-                await _fits(
-                  kept,
-                  file,
-                  settings ??= await archive.watchFileSettings().first,
-                )) {
+            if (kept == null || kept.has(file.key)) break;
+            final limits = settings ??= await archive.watchFileSettings().first;
+            final maxFile = limits.maxFileBytes;
+            final over = maxFile != null && file.size > maxFile;
+            if (over) {
+              large++;
+              largeBytes += file.size;
+            }
+            if (!apply) break;
+            if ((over && !ignoreFileLimit) || _overTotal(kept, file, limits)) {
+              skipped++;
+            } else if ((await archive.missingMessages({file.messageId}))
+                .isEmpty) {
               final controller = body = StreamController<List<int>>(
                 onListen: wake,
                 onResume: wake,
@@ -307,21 +360,24 @@ final class ArchiveTransfer {
       }
     }
     if (!ended) throw _corrupted;
-    return (messages: added, files: keptFiles);
+    final limit = settings?.maxFileBytes;
+    return (
+      summary: (messages: added, files: keptFiles, skipped: skipped),
+      large: large == 0 || limit == null
+          ? null
+          : (count: large, bytes: largeBytes, limit: limit),
+    );
   }
 
-  /// Czy kopię [file] zapisać: mieści się w limitach tego urządzenia, a jej wiadomość jest
-  /// w bazie (nie jest znana jako usunięta).
-  Future<bool> _fits(
+  /// Czy kopia [file] przekroczyłaby miejsce na kopie. Tego limitu nie da się pominąć:
+  /// kopie w tle i tak usunęłyby najstarsze, żeby się w nim zmieścić.
+  static bool _overTotal(
     KeptFiles kept,
     KeptFile file,
     KeptFilesSettings settings,
-  ) async {
-    final maxFile = settings.maxFileBytes;
+  ) {
     final max = settings.maxBytes;
-    if (maxFile != null && file.size > maxFile) return false;
-    if (max != null && kept.totalBytes + file.size > max) return false;
-    return (await archive.missingMessages({file.messageId})).isEmpty;
+    return max != null && kept.totalBytes + file.size > max;
   }
 
   static const _corrupted = ArchiveTransferException(

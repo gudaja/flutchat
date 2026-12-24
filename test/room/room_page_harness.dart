@@ -34,8 +34,14 @@ class FailingMessageOperations extends FakeMessageOperations {
   final found = <String, Message>{};
   FakeMessageWindow? window;
 
+  /// Szukane wiadomości; z dopiskiem `local`, gdy tylko w bazie.
+  final finds = <String>[];
+
   @override
-  Future<Message?> findMessage(String messageId) async => found[messageId];
+  Future<Message?> findMessage(String messageId, {bool local = false}) async {
+    finds.add(local ? 'local $messageId' : messageId);
+    return found[messageId];
+  }
 
   @override
   Future<MessageWindow> openWindow(String rid, String messageId) async {

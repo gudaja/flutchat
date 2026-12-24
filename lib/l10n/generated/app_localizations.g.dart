@@ -8596,6 +8596,12 @@ abstract class AppLocalizations {
   /// **'Historia aktualna, sprawdzona {date}.'**
   String deviceHistoryUpToDate(String date);
 
+  /// No description provided for @deviceHistoryNoRooms.
+  ///
+  /// In pl, this message translates to:
+  /// **'Konto nie ma teraz żadnych pokoi. Historia pokoi, do których dołączysz, będzie pobierana sama.'**
+  String get deviceHistoryNoRooms;
+
   /// No description provided for @deviceHistoryRooms.
   ///
   /// In pl, this message translates to:
@@ -8920,6 +8926,50 @@ abstract class AppLocalizations {
   /// **'Przywrócono. Nowe wiadomości: {messages}, kopie plików: {files}.'**
   String deviceHistoryTransferRestored(String messages, String files);
 
+  /// No description provided for @deviceHistoryTransferExportedLocked.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zapisano plik. Wiadomości w pliku: {count}. Pominięte kopie plików z opuszczonych pokoi szyfrowanych: {locked}. Bez klucza pokoju inne urządzenie by ich nie otworzyło.'**
+  String deviceHistoryTransferExportedLocked(String count, String locked);
+
+  /// No description provided for @deviceHistoryTransferRestoredSkipped.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przywrócono. Nowe wiadomości: {messages}, kopie plików: {files}. Pominięte kopie plików, które nie mieszczą się w limitach miejsca: {skipped}.'**
+  String deviceHistoryTransferRestoredSkipped(
+    String messages,
+    String files,
+    String skipped,
+  );
+
+  /// No description provided for @deviceHistoryTransferLargeTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Duże pliki w archiwum'**
+  String get deviceHistoryTransferLargeTitle;
+
+  /// No description provided for @deviceHistoryTransferLargeBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kopie plików większe niż limit jednego pliku na tym urządzeniu ({limit}): {count}, razem {size}. Przywrócić je mimo limitu? Limit miejsca na wszystkie kopie nadal obowiązuje.'**
+  String deviceHistoryTransferLargeBody(
+    String limit,
+    String count,
+    String size,
+  );
+
+  /// No description provided for @deviceHistoryTransferLargeRestore.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przywróć mimo limitu'**
+  String get deviceHistoryTransferLargeRestore;
+
+  /// No description provided for @deviceHistoryTransferLargeSkip.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pomiń duże pliki'**
+  String get deviceHistoryTransferLargeSkip;
+
   /// No description provided for @deviceHistoryTransferNotArchive.
   ///
   /// In pl, this message translates to:
@@ -8992,6 +9042,12 @@ abstract class AppLocalizations {
   /// **'Opuszczono {date}. Wiadomości: {count}.'**
   String deviceHistoryLeftRoom(String date, String count);
 
+  /// No description provided for @deviceHistoryLeftRoomFromFile.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przywrócono z pliku, stan z {date}. Nie należysz teraz do tego pokoju. Wiadomości: {count}.'**
+  String deviceHistoryLeftRoomFromFile(String date, String count);
+
   /// No description provided for @leftRoomSuffix.
   ///
   /// In pl, this message translates to:
@@ -9003,6 +9059,12 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'Kopia historii na tym urządzeniu. Pokój opuszczono {date}.'**
   String leftRoomBanner(String date);
+
+  /// No description provided for @leftRoomBannerFromFile.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kopia historii przywrócona z pliku, stan z {date}. Nie należysz teraz do tego pokoju.'**
+  String leftRoomBannerFromFile(String date);
 
   /// No description provided for @leftRoomOpen.
   ///
