@@ -69,6 +69,20 @@ final class _FakePlayback implements MediaPlayback {
   Future<void> dispose() async => log.add('dispose');
 }
 
+/// Chwytacz klatek w pamięci: dziennik ścieżek plików.
+final class _Grabber implements VideoFrameGrabber {
+  _Grabber(this.frame);
+
+  VideoFrame? frame;
+  final log = <String>[];
+
+  @override
+  Future<VideoFrame?> grab(Uri url, Map<String, String> headers) async {
+    log.add(url.path);
+    return frame;
+  }
+}
+
 Attachment _audio(String name) => Attachment(
   type: 'file',
   title: name,
@@ -446,6 +460,151 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  group('f39: podgląd z klatki', () {
+    late _Grabber grabber;
+
+    setUp(() {
+      grabber = _Grabber(
+        VideoFrame(
+          image: solidPng(16, 9, const Color(0xFF0000FF)),
+          duration: const Duration(minutes: 1, seconds: 30),
+        ),
+      );
+      videoFrameGrabber = grabber;
+    });
+    tearDown(() => videoFrameGrabber = null);
+
+    Finder still() => find.descendant(
+      of: find.byType(MessageMediaPlayer),
+      matching: find.byType(Image),
+    );
+
+    testWidgets('kafelek pokazuje klatkę i długość, bez odtwarzacza', (
+      tester,
+    ) async {
+      await h.pump(tester, message(attachments: [_video('f.mp4')]));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      expect(grabber.log, ['/file-upload/Vf.mp4/f.mp4']);
+      expect(still(), findsOneWidget);
+      expect(find.text('1:30'), findsOneWidget);
+      expect(players, isEmpty);
+      expect(log, isEmpty);
+
+      await tester.tap(play('f.mp4'));
+      await tester.pump();
+      expect(log, ['open /file-upload/Vf.mp4/f.mp4']);
+      expect(find.byKey(const Key('obraz')), findsOneWidget);
+      expect(still(), findsNothing);
+    });
+
+    testWidgets('najwyżej jeden odtwarzacz wideo: następny zwalnia poprzedni', (
+      tester,
+    ) async {
+      await h.pump(
+        tester,
+        message(attachments: [_video('a.mp4'), _video('b.mp4')]),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      expect(still(), findsNWidgets(2));
+
+      await tester.tap(play('a.mp4'));
+      await tester.pump();
+      await tester.tap(play('b.mp4'));
+      await tester.pump();
+      expect(log, [
+        'open /file-upload/Va.mp4/a.mp4',
+        'dispose',
+        'open /file-upload/Vb.mp4/b.mp4',
+      ]);
+      // Pierwszy kafelek wrócił do klatki.
+      expect(still(), findsOneWidget);
+      expect(find.byKey(const Key('obraz')), findsOneWidget);
+      expect(play('a.mp4'), findsOneWidget);
+    });
+
+    testWidgets('kafelek, który zniknął przed swoją kolejką, nie robi klatki', (
+      tester,
+    ) async {
+      await h.pump(tester, message(attachments: [_video('f.mp4')]));
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
+      expect(grabber.log, isEmpty);
+    });
+
+    testWidgets('bez klatki (kodek, sieć): spokojna zaślepka, nie błąd', (
+      tester,
+    ) async {
+      grabber.frame = null;
+      await h.pump(tester, message(attachments: [_video('f.mp4')]));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      expect(grabber.log, hasLength(1));
+      expect(still(), findsNothing);
+      expect(find.byIcon(RcIcons.video), findsOneWidget);
+      expect(find.text('Nie udało się odtworzyć pliku.'), findsNothing);
+      expect(play('f.mp4'), findsOneWidget);
+    });
+
+    testWidgets('ponowne wejście do pokoju: klatka od razu, bez chwytacza', (
+      tester,
+    ) async {
+      await h.pump(tester, message(attachments: [_video('f.mp4')]));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(const SizedBox());
+
+      await h.pump(tester, message(attachments: [_video('f.mp4')]));
+      expect(still(), findsOneWidget);
+      expect(grabber.log, hasLength(1));
+    });
+
+    testWidgets('pełny ekran z klatki otwiera odtwarzacz zatrzymany', (
+      tester,
+    ) async {
+      await h.pump(tester, message(attachments: [_video('f.mp4')]));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Pełny ekran'));
+      await tester.pumpAndSettle();
+      expect(log, ['open /file-upload/Vf.mp4/f.mp4 (pierwsza klatka)']);
+      expect(find.bySemanticsLabel('Zamknij pełny ekran'), findsOneWidget);
+    });
+
+    testWidgets('przewinięcie i prędkość pod klatką trafiają do odtwarzacza', (
+      tester,
+    ) async {
+      await h.pump(tester, message(attachments: [_video('f.mp4')]));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('1x'));
+      await tester.pump();
+      expect(find.text('1,25x'), findsOneWidget);
+      expect(players, isEmpty);
+
+      await tester.tap(find.byType(Slider));
+      await tester.pumpAndSettle();
+      expect(log, [
+        'open /file-upload/Vf.mp4/f.mp4 (pierwsza klatka)',
+        'rate 1.25',
+        'seek 45',
+      ]);
+    });
+
+    testWidgets('dźwięk bez zmian: własny odtwarzacz, bez klatek', (
+      tester,
+    ) async {
+      await h.pump(tester, message(attachments: [_audio('a.ogg')]));
+      await tester.pump(const Duration(seconds: 1));
+      expect(grabber.log, isEmpty);
+      await tester.tap(play('a.ogg'));
+      await tester.pump();
+      expect(log, ['open /file-upload/Aa.ogg/a.ogg']);
+    });
+  });
 
   test('czas i kolejne prędkości', () {
     expect(playbackTimeText(const Duration(seconds: 65)), '1:05');

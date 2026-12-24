@@ -12,6 +12,8 @@ import 'package:flutchat/src/room/content/playback_factory_stub.dart'
     if (dart.library.io) 'package:flutchat/src/room/content/playback_factory_io.dart';
 import 'package:flutchat/src/room/content/player_options_stub.dart'
     if (dart.library.io) 'package:flutchat/src/room/content/player_options_io.dart';
+import 'package:flutchat/src/room/content/shared_playback.dart';
+import 'package:flutchat/src/room/content/video_frames.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -23,6 +25,8 @@ import 'package:rc_rest/rc_rest.dart' show ServerMediaUrls;
 import 'package:rc_ui/rc_ui.dart';
 
 export 'package:flutchat/src/room/content/playback.dart';
+export 'package:flutchat/src/room/content/video_frames.dart'
+    show VideoFrame, VideoFrameGrabber, videoFrameGrabber;
 
 /// Odtwarzacze dostępne na tej platformie; null: pliki dźwięku i wideo są kartami pliku.
 /// Ustawia je [initMediaPlayback] (w testach atrapa).
@@ -47,8 +51,13 @@ void Function(Uri source)? mediaSourceRelease;
 void initMediaPlayback() {
   try {
     MediaKit.ensureInitialized();
-    mediaPlaybackFactory =
+    final create =
         isolatedPlaybackFactory(defaultTargetPlatform) ?? _KitPlayback.new;
+    videoFrameGrabber = platformFrameGrabber(defaultTargetPlatform);
+    mediaPlaybackFactory = sharedVideoFactory(
+      create,
+      stills: videoFrameGrabber != null,
+    );
     mediaSourceRelay = relayedSource;
     mediaSourceRelease = releaseRelayedSource;
   } on Object catch (error) {
@@ -56,7 +65,7 @@ void initMediaPlayback() {
   }
 }
 
-final class _KitPlayback implements MediaPlayback {
+final class _KitPlayback implements ReusablePlayback {
   _KitPlayback({required bool video}) {
     unawaited(configurePlayer(_player));
     _controller = video ? VideoController(_player) : null;
@@ -79,7 +88,7 @@ final class _KitPlayback implements MediaPlayback {
     Map<String, String> headers = const {},
     bool play = true,
   }) async {
-    _set(_status.value.copyWith(loading: true, failed: false));
+    _set(PlaybackStatus(loading: true, rate: _status.value.rate));
     // Sama pierwsza klatka bez bufora: inaczej mpv pobierałby film, którego nikt nie
     // odtwarza (każdy film, który mignie na osi).
     _preview = !play;
@@ -101,6 +110,12 @@ final class _KitPlayback implements MediaPlayback {
 
   @override
   Future<void> pause() => _player.pause();
+
+  @override
+  Future<void> stop() async {
+    await _player.stop();
+    _set(PlaybackStatus(rate: _status.value.rate));
+  }
 
   @override
   Future<void> seek(Duration position) => _player.seek(position);
@@ -129,6 +144,19 @@ final class _KitPlayback implements MediaPlayback {
   }
 }
 
+/// Odtwarzacze z [create]; z podglądem z klatek ([stills]) wideo idzie przez jeden wspólny
+/// odtwarzacz ([SharedVideoPlayback]). Bez klatek (przeglądarka) każdy film ma własny
+/// odtwarzacz, bo żywe odtwarzacze są też podglądem.
+@visibleForTesting
+MediaPlaybackFactory sharedVideoFactory(
+  MediaPlaybackFactory create, {
+  required bool stills,
+}) {
+  if (!stills) return create;
+  final shared = SharedVideoPlayback(() => create(video: true));
+  return ({required video}) => video ? shared.lease() : create(video: false);
+}
+
 /// Prędkości jak w odtwarzaczu oryginału; przycisk przechodzi po nich w kółko.
 const playbackRates = [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
 
@@ -153,7 +181,17 @@ String playbackTimeText(Duration time) {
 /// w odtwarzaczu: K odtwarza i wstrzymuje, strzałki w bok przewijają, F to pełny ekran.
 /// Dźwięk zaczyna się pobierać dopiero po pierwszym „Odtwórz”, a wideo (poza szyfrowanym)
 /// pokazuje pierwszą klatkę, gdy kafelek zatrzyma się na ekranie; naraz gra tylko jeden
-/// odtwarzacz. Dane logowania idą w nagłówku (w
+/// odtwarzacz.
+///
+/// Gdzie jest [videoFrameGrabber] (poza przeglądarką), pierwsza klatka to nieruchomy obraz
+/// z [VideoFrames] z długością filmu, a odtwarzacz z teksturą obrazu powstaje dopiero po
+/// „Odtwórz” (albo przewinięciu, prędkości, pełnym ekranie), najwyżej jeden naraz: kolejny
+/// zwalnia poprzedni, a jego kafelek wraca do klatki. Każdy odtwarzacz z teksturą zostawiał
+/// pamięć natywną (f37), a kafelek z klatką żadnej. Bez klatki (brak libmpv, kodek, sieć)
+/// kafelek pokazuje zaślepkę jak przed jej wczytaniem. Film szyfrowany end-to-end dostaje
+/// klatkę dopiero z pliku odszyfrowanego do odtworzenia i tylko w pamięci.
+///
+/// Dane logowania idą w nagłówku (w
 /// przeglądarce, która nagłówków nie przyjmie, w adresie) i tylko do serwera, także po
 /// przekierowaniu.
 class MessageMediaPlayer extends StatefulWidget {
@@ -197,6 +235,19 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
   /// Odtwarzacz, który właśnie gra: następny go wstrzymuje.
   static _MessageMediaPlayerState? _current;
 
+  /// Kafelek z żywym odtwarzaczem wideo w trybie klatek ([_stills]): następny go zwalnia.
+  static _MessageMediaPlayerState? _live;
+
+  /// Podgląd filmu z nieruchomej klatki zamiast żywego odtwarzacza.
+  late final bool _stills = widget.video && videoFrameGrabber != null;
+
+  /// Klatka filmu, dopóki nie ma odtwarzacza.
+  VideoFrame? _frame;
+  VideoFrameRequest? _frameRequest;
+
+  /// Prędkość wybrana przed utworzeniem odtwarzacza.
+  double _rate = 1;
+
   MediaPlayback? _playback;
 
   /// Trwające otwieranie pliku (np. pierwsza klatka), na które czeka „Odtwórz”.
@@ -221,9 +272,21 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
   /// przewijanie nie otwiera odtwarzacza dla każdego mijanego filmu.
   static const _preloadDelay = Duration(milliseconds: 300);
 
+  /// Klucz klatki: adres pliku bez tokenu.
+  String? get _frameKey => switch (widget.media.urls.file(widget.link)) {
+    final url? => ServerMediaUrls.cacheKey(url),
+    null => null,
+  };
+
+  VideoFrames get _frames => VideoFrames.of(widget.media);
+
   @override
   void initState() {
     super.initState();
+    if (_stills) {
+      if (_frameKey case final key?) _frame = _frames.peek(key);
+      if (_frame != null) return;
+    }
     if (widget.video && widget.secret == null && widget.firstFrame) {
       _preload = Timer(_preloadDelay, _firstFrame);
     }
@@ -238,7 +301,8 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
         widget.firstFrame &&
         !oldWidget.firstFrame &&
         !(_preload?.isActive ?? false) &&
-        _playback == null) {
+        _playback == null &&
+        _frame == null) {
       _preload = Timer(_preloadDelay, _firstFrame);
     }
   }
@@ -249,22 +313,99 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
       _preload = Timer(_preloadDelay, _firstFrame);
       return;
     }
-    unawaited(_open(play: false));
+    if (!_stills) {
+      unawaited(_open(play: false));
+      return;
+    }
+    final key = _frameKey;
+    final url = widget.media.urls.file(widget.link);
+    if (key == null || url == null || _frame != null) return;
+    final request = _frameRequest = VideoFrameRequest();
+    unawaited(
+      _frames
+          .load(
+            key,
+            request: request,
+            source: () async {
+              if (!mounted) return null;
+              try {
+                final (source, headers) = await _source(url);
+                return (
+                  url: source,
+                  headers: headers,
+                  release: source.isScheme('file')
+                      ? null
+                      : () => mediaSourceRelease?.call(source),
+                );
+              } on Object catch (error) {
+                debugPrint('Klatka filmu: ${error.runtimeType}');
+                return null;
+              }
+            },
+          )
+          .then(_showFrame),
+    );
+  }
+
+  void _showFrame(VideoFrame? frame) {
+    if (frame != null && mounted && _frame == null) {
+      setState(() => _frame = frame);
+    }
   }
 
   @override
   void dispose() {
     _preload?.cancel();
+    _frameRequest?.cancel();
     _screenButton.dispose();
+    if (_current == this) _current = null;
+    if (_live == this) _live = null;
+    if (_relayedSource case final source?) mediaSourceRelease?.call(source);
+    unawaited(_closePlayback(_playback, _decrypted));
+    super.dispose();
+  }
+
+  /// Zwalnia odtwarzacz i odszyfrowany plik. Film szyfrowany bez klatki dostaje ją wcześniej
+  /// z odszyfrowanego pliku, tylko w pamięci (na dysk nie trafia nic jawnego poza plikiem
+  /// tymczasowym odtwarzacza, który zaraz znika).
+  Future<void> _closePlayback(
+    MediaPlayback? playback,
+    DecryptedMedia? decrypted,
+  ) async {
+    await playback?.dispose();
+    if (decrypted == null) return;
+    try {
+      final key = _frameKey;
+      if (_stills && _frame == null && key != null) {
+        _showFrame(
+          await _frames.load(
+            key,
+            persist: false,
+            source: () async => (
+              url: decrypted.uri,
+              headers: const <String, String>{},
+              release: null,
+            ),
+          ),
+        );
+      }
+    } finally {
+      await decrypted.dispose();
+    }
+  }
+
+  /// Kolejny odtwarzacz wideo zwalnia ten: kafelek wraca do klatki.
+  void _release() {
+    if (_live == this) _live = null;
     if (_current == this) _current = null;
     final playback = _playback;
     final decrypted = _decrypted;
     if (_relayedSource case final source?) mediaSourceRelease?.call(source);
-    unawaited(() async {
-      await playback?.dispose();
-      await decrypted?.dispose();
-    }());
-    super.dispose();
+    _relayedSource = null;
+    _decrypted = null;
+    _opening = null;
+    if (mounted) setState(() => _playback = null);
+    unawaited(_closePlayback(playback, decrypted));
   }
 
   Future<void> _toggle() async {
@@ -275,7 +416,9 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
       return;
     }
     final previous = _current;
-    if (previous != null && previous != this) {
+    // Poprzedni film z klatką i tak zwolni otwarcie tego ([_live]).
+    final released = _stills && existing == null && previous == _live;
+    if (previous != null && previous != this && !released) {
       unawaited(previous._playback?.pause());
     }
     _current = this;
@@ -294,6 +437,11 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
     final create = widget.factory ?? mediaPlaybackFactory;
     final url = widget.media.urls.file(widget.link);
     if (create == null || url == null) return;
+    if (_stills) {
+      final live = _live;
+      if (live != null && live != this) live._release();
+      _live = this;
+    }
     final playback = create(video: widget.video);
     setState(() {
       _playback = playback;
@@ -341,7 +489,46 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
     }
     if (!mounted) return;
     await playback.open(source.$1, headers: source.$2, play: play);
+    if (_rate != 1) await playback.setRate(_rate);
   }
+
+  /// Odtwarzacz otwarty (do pełnego ekranu albo przewinięcia z klatki), gdy jeszcze go nie
+  /// ma.
+  Future<MediaPlayback?> _ensurePlayback() async {
+    if (_playback == null) await _open(play: false);
+    await _opening;
+    return mounted ? _playback : null;
+  }
+
+  /// Przewinięcie paskiem pod klatką: odtwarzacz zatrzymany w tym miejscu, gdy plik się
+  /// wczyta (wcześniej mpv nie przewija).
+  Future<void> _seekFromFrame(Duration position) async {
+    final playback = await _ensurePlayback();
+    if (playback == null) return;
+    final status = playback.status;
+    if (status.value.duration <= Duration.zero && !status.value.failed) {
+      final loaded = Completer<void>();
+      void check() {
+        final value = status.value;
+        if ((value.duration > Duration.zero || value.failed) &&
+            !loaded.isCompleted) {
+          loaded.complete();
+        }
+      }
+
+      status.addListener(check);
+      try {
+        await loaded.future.timeout(_loadTimeout, onTimeout: () {});
+      } finally {
+        status.removeListener(check);
+      }
+    }
+    if (!mounted || _playback != playback) return;
+    await playback.seek(position);
+  }
+
+  /// Tyle przewinięcie z klatki czeka na wczytanie pliku.
+  static const _loadTimeout = Duration(seconds: 10);
 
   Future<void> _seekBy(Duration step) async {
     final playback = _playback;
@@ -359,8 +546,8 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
   }
 
   Future<void> _fullScreen() async {
-    final playback = _playback;
-    if (playback == null) return;
+    final playback = _stills ? await _ensurePlayback() : _playback;
+    if (playback == null || !mounted) return;
     final focus = FocusManager.instance.primaryFocus?.context;
     if (focus?.findAncestorStateOfType<_MessageMediaPlayerState>() != this) {
       _screenButton.requestFocus();
@@ -478,7 +665,22 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
   Widget build(BuildContext context) {
     final playback = _playback;
     final error = _error;
-    Widget controls = playback == null || _decrypting
+    final frame = playback == null ? _frame : null;
+    Widget controls = frame != null
+        ? _Controls(
+            status: PlaybackStatus(
+              loading: _decrypting,
+              duration: frame.duration,
+              rate: _rate,
+            ),
+            title: widget.title,
+            onToggle: _toggle,
+            onSeek: _seekFromFrame,
+            onRate: () async => setState(() => _rate = nextPlaybackRate(_rate)),
+            onFullScreen: _fullScreen,
+            fullScreenFocus: _screenButton,
+          )
+        : playback == null || _decrypting
         ? _Controls(
             status: PlaybackStatus(loading: _decrypting),
             title: widget.title,
@@ -549,7 +751,17 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
                     borderRadius: BorderRadius.circular(m.radiusMedium),
                     child: AspectRatio(
                       aspectRatio: 16 / 9,
-                      child: playback == null
+                      child: frame != null
+                          ? ColoredBox(
+                              color: c.fontPureBlack,
+                              child: Image.memory(
+                                frame.image,
+                                fit: BoxFit.contain,
+                                gaplessPlayback: true,
+                                excludeFromSemantics: true,
+                              ),
+                            )
+                          : playback == null
                           ? ColoredBox(
                               color: c.surfaceNeutral,
                               child: Center(

@@ -18,6 +18,8 @@ Kroki po kolei, każdy dopisuje wiersz JSON do WYNIKI:
   pair:N:A:B        N przełączeń tam i z powrotem między wierszami A i B listy, potem RSS
   videos:N:SZUKAJ   pokój z filmami (Ctrl+K, SZUKAJ, Enter), N razy: przewinięcie do kolejnego
                     filmu od dołu, odtworzenie 4 s i zatrzymanie; potem RSS
+  playexit:N:A:B:S  N razy: pokój A z filmami, Odtwórz przy najniższym filmie, po S sekundach
+                    (np. 0.2: szybkie wyjście w trakcie otwierania) pokój B; potem RSS
   sample:S:CO       RSS, wątki i deskryptory co CO sekund przez S sekund (ruch na żywo
                     uruchamia osobno `rc_fixture.py live`)
   heap:NAZWA        (profile) obiekty Darta według klas po GC; drugi i kolejny zapis w tym
@@ -348,28 +350,62 @@ def step_videos(s, n=10, query='f18-'):
     s.record('videos', played=played, before=before, **s.mem())
 
 
-def find_play(s):
-    """Środek przycisku odtwarzania: ciemny prostokąt podglądu z jasnym trójkątem. Szuka
-    największego zwartego obszaru bardzo ciemnych pikseli na osi i zwraca jego środek."""
-    x0, y0, w, h = TIMELINE
-    raw = s.grab(TIMELINE)
-    if not raw:
+def step_playexit(s, n=40, a=0, b=2, wait=2.0):
+    """N razy: pokój A (z filmami), Odtwórz przy najniższym filmie, po WAIT sekundach (także
+    ułamek sekundy: szybkie wyjście w trakcie otwierania) przejście do pokoju B. Potem RSS."""
+    rows = s.rows()
+    before = s.mem()
+    played = 0
+    for _ in range(int(n)):
+        s.click(140, rows[int(a)])
+        time.sleep(2.5)
+        target = find_play(s)
+        if target:
+            s.click(*target)
+            played += 1
+        time.sleep(float(wait))
+        s.click(140, rows[int(b)])
+        time.sleep(1.5)
+    time.sleep(5)
+    s.record('playexit', n=int(n), wait=float(wait), played=played, before=before, **s.mem())
+
+
+PLAY_STRIP = (300, 60, 160, 640)  # lewy pas osi: przycisk odtwarzania pod obrazem filmu
+
+
+def find_play(s, region=PLAY_STRIP):
+    """Środek przycisku odtwarzania (ciemne kółko ok. 16 px z jasnym trójkątem) przy lewej
+    krawędzi odtwarzacza, najniższy na ekranie. Treść podglądu (klatka, ciemna zaślepka) nie
+    ma znaczenia: kółko musi mieć jasne otoczenie, a litery są za cienkie."""
+    x0, y0, w, h = region
+    raw = s.grab(region)
+    if len(raw) < w * h * 3:
         return None
+    dark = bytearray(w * h)
+    for i in range(w * h):
+        r, g, b = raw[i * 3], raw[i * 3 + 1], raw[i * 3 + 2]
+        dark[i] = 1 if max(r, g, b) < 90 else 0
+
+    def fraction(cx, cy, radius_in, radius_out):
+        hit = total = 0
+        for yy in range(cy - radius_out, cy + radius_out + 1):
+            for xx in range(cx - radius_out, cx + radius_out + 1):
+                d2 = (xx - cx) ** 2 + (yy - cy) ** 2
+                if radius_in ** 2 <= d2 <= radius_out ** 2:
+                    total += 1
+                    hit += dark[yy * w + xx]
+        return hit / total if total else 0
+
     best = None
-    step = 6
-    for yy in range(0, h, step):
-        run_start, run = None, 0
-        for xx in range(0, w, step):
-            i = (yy * w + xx) * 3
-            px = raw[i:i + 3]
-            dark = len(px) == 3 and max(px) < 40
-            if dark:
-                run_start = xx if run == 0 else run_start
-                run += 1
-            if (not dark or xx + step >= w) and run:
-                if run * step >= 120 and (best is None or run > best[2]):
-                    best = (run_start + run * step // 2, yy, run)
-                run = 0
+    for cy in range(14, h - 14, 2):
+        for cx in range(14, w - 14, 2):
+            if not dark[cy * w + cx - 5] or not dark[cy * w + cx + 6]:
+                continue
+            # Pierścień kółka ciemny, otoczenie jasne.
+            if fraction(cx, cy, 5, 7) < 0.8 or fraction(cx, cy, 11, 13) > 0.1:
+                continue
+            if best is None or cy > best[1]:
+                best = (cx, cy)
     if not best:
         return None
     return x0 + best[0], y0 + best[1]
@@ -427,7 +463,8 @@ def main():
     args = ap.parse_args()
     s = Session(args)
     steps = {'login': step_login, 'cold': step_cold, 'open': step_open, 'scroll': step_scroll,
-             'switch': step_switch, 'heap': step_heap, 'pair': step_pair, 'videos': step_videos, 'sample': step_sample,
+             'switch': step_switch, 'heap': step_heap, 'pair': step_pair, 'videos': step_videos,
+             'playexit': step_playexit, 'sample': step_sample,
              'rss': lambda s: s.record('rss', **s.mem())}
     for spec in args.steps:
         name, *params = spec.split(':')

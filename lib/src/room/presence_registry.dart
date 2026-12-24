@@ -47,12 +47,11 @@ class PresenceRegistry {
   ///
   /// Rejestr zapomina powiadamiacz, gdy nikt go już nie słucha, a użytkownik nie jest
   /// śledzony. Bez tego każdy kiedykolwiek pokazany użytkownik zostawał w pamięci do
-  /// końca sesji.
+  /// końca sesji. Zapomniany powiadamiacz, którego ktoś trzymał i znowu słucha (np. widżet
+  /// wziął go w tej samej klatce, w której inny przestał słuchać), wraca do rejestru albo,
+  /// gdy jest już nowszy, idzie za nim: zmiany dochodzą do obu.
   ValueListenable<UserPresence?> listenable(String userId) =>
-      _notifiers[userId] ??= _PresenceNotifier(
-        _values[userId],
-        onUnused: (notifier) => _forget(userId, notifier),
-      );
+      _notifiers[userId] ??= _PresenceNotifier(this, userId);
 
   /// Liczba trzymanych powiadamiaczy (do sprawdzania, że nie rośnie).
   @visibleForTesting
@@ -61,6 +60,34 @@ class PresenceRegistry {
   void _forget(String userId, _PresenceNotifier notifier) {
     if (_counts.containsKey(userId) || notifier.inUse) return;
     if (identical(_notifiers[userId], notifier)) _notifiers.remove(userId);
+  }
+
+  /// [notifier] dostał pierwszego słuchacza.
+  void _attach(_PresenceNotifier notifier) {
+    if (_disposed) return;
+    final id = notifier.userId;
+    final current = _notifiers[id];
+    if (identical(current, notifier)) return;
+    if (current == null) {
+      _notifiers[id] = notifier;
+    } else {
+      notifier._following = current;
+      current.addListener(notifier._follow);
+    }
+    // Nie w trakcie `addListener`: słuchacz (np. widżet w `initState`) nie spodziewa się
+    // powiadomienia, zanim dodawanie się skończy.
+    scheduleMicrotask(notifier._follow);
+  }
+
+  /// [notifier] stracił ostatniego słuchacza.
+  void _detach(_PresenceNotifier notifier) {
+    final following = notifier._following;
+    if (following != null) {
+      notifier._following = null;
+      following.removeListener(notifier._follow);
+      return;
+    }
+    _forget(notifier.userId, notifier);
   }
 
   /// Kończy słuchanie połączenia (zamknięcie konta).
@@ -211,18 +238,38 @@ class PresenceRegistry {
   }
 }
 
-/// Powiadamiacz, który mówi rejestrowi, gdy odszedł jego ostatni słuchacz.
+/// Powiadamiacz, który mówi rejestrowi, gdy dostał pierwszego słuchacza i gdy odszedł
+/// ostatni.
 class _PresenceNotifier extends ValueNotifier<UserPresence?> {
-  _PresenceNotifier(super.value, {required this.onUnused});
+  _PresenceNotifier(this._registry, this.userId)
+    : super(_registry._values[userId]);
 
-  final void Function(_PresenceNotifier notifier) onUnused;
+  final PresenceRegistry _registry;
+  final String userId;
+
+  /// Nowszy powiadamiacz tego użytkownika, za którym idzie ten (zapomniany przez rejestr,
+  /// a znowu słuchany).
+  _PresenceNotifier? _following;
 
   bool get inUse => hasListeners;
+
+  /// Bieżąca obecność z rejestru (albo z nowszego powiadamiacza).
+  void _follow() {
+    if (!hasListeners) return;
+    value = _following?.value ?? _registry._values[userId];
+  }
+
+  @override
+  void addListener(VoidCallback listener) {
+    final first = !hasListeners;
+    super.addListener(listener);
+    if (first) _registry._attach(this);
+  }
 
   @override
   void removeListener(VoidCallback listener) {
     super.removeListener(listener);
-    if (!hasListeners) onUnused(this);
+    if (!hasListeners) _registry._detach(this);
   }
 }
 

@@ -40,7 +40,21 @@ class _Picker extends FilePickerPlatform {
   }
 }
 
-/// Odtwarzacz z „pierwszą klatką” w kolorze, bez dekodowania.
+/// Chwytacz z klatką filmu w kolorze [color] (16:9, wypełnia podgląd).
+final class _Grabber implements VideoFrameGrabber {
+  _Grabber(this.color);
+
+  final Color color;
+
+  @override
+  Future<VideoFrame?> grab(Uri url, Map<String, String> headers) async =>
+      VideoFrame(
+        image: solidPng(16, 9, color),
+        duration: const Duration(minutes: 1, seconds: 30),
+      );
+}
+
+/// Odtwarzacz z obrazem w kolorze, bez dekodowania.
 final class _Playback implements MediaPlayback {
   final _status = ValueNotifier(const PlaybackStatus());
 
@@ -130,7 +144,10 @@ void main() {
     FilePickerPlatform.instance = _Picker();
     mediaPlaybackFactory = ({required video}) => _Playback();
   });
-  tearDown(() => mediaPlaybackFactory = null);
+  tearDown(() {
+    mediaPlaybackFactory = null;
+    videoFrameGrabber = null;
+  });
 
   void serve(ContentHarness h) {
     h.media.serve(
@@ -160,9 +177,15 @@ void main() {
         final h = ContentHarness();
         addTearDown(h.close);
         serve(h);
+        final theme = RcThemes.byId(
+          id,
+          metrics: RcMetrics.forProfile(profile),
+        )!;
+        // Podgląd filmu to klatka z chwytacza (f39), w kolorze dawnej atrapy odtwarzacza.
+        videoFrameGrabber = _Grabber(theme.colors.primary.background);
         await expectGoldenFrames(
           tester,
-          theme: RcThemes.byId(id, metrics: RcMetrics.forProfile(profile))!,
+          theme: theme,
           screens: [_screen(h)],
           file: 'goldens/pliki/${id}_${profile.name}.png',
           prepare: () async {
@@ -172,6 +195,7 @@ void main() {
             }
             await tester.pump(const Duration(milliseconds: 300));
             await tester.pumpAndSettle();
+            await loadImages(tester);
           },
         );
         debugDefaultTargetPlatformOverride = null;
@@ -182,13 +206,18 @@ void main() {
       ) async {
         final h = ContentHarness();
         addTearDown(h.close);
+        final theme = RcThemes.byId(
+          id,
+          metrics: RcMetrics.forProfile(profile),
+        )!;
+        videoFrameGrabber = _Grabber(theme.colors.primary.background);
         final frame = goldenFrame(profile);
         await h.pump(
           tester,
           _messages().last,
           width: frame.width,
           height: frame.height,
-          theme: RcThemes.byId(id, metrics: RcMetrics.forProfile(profile)),
+          theme: theme,
         );
         await tester.pump(const Duration(milliseconds: 300));
         await tester.pumpAndSettle();

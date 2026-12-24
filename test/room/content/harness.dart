@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutchat/l10n/generated/app_localizations.g.dart';
 import 'package:flutchat/src/room/content/message_parts.dart';
@@ -160,6 +161,44 @@ Future<void> loadImages(WidgetTester tester) async {
     }
   });
   await tester.pumpAndSettle();
+}
+
+/// Obraz PNG [width]×[height] w jednym kolorze (np. klatka filmu w testach).
+Uint8List solidPng(int width, int height, Color color) {
+  final pixel = [
+    (color.r * 255).round(),
+    (color.g * 255).round(),
+    (color.b * 255).round(),
+  ];
+  final raw = <int>[
+    for (var y = 0; y < height; y++) ...[
+      0,
+      for (var x = 0; x < width; x++) ...pixel,
+    ],
+  ];
+  List<int> u32(int v) => [v >> 24 & 255, v >> 16 & 255, v >> 8 & 255, v & 255];
+  int crc(List<int> bytes) {
+    var c = 0xffffffff;
+    for (final b in bytes) {
+      c ^= b;
+      for (var k = 0; k < 8; k++) {
+        c = c & 1 == 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+      }
+    }
+    return c ^ 0xffffffff;
+  }
+
+  List<int> chunk(String type, List<int> data) {
+    final body = [...ascii.encode(type), ...data];
+    return [...u32(data.length), ...body, ...u32(crc(body))];
+  }
+
+  return Uint8List.fromList([
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, //
+    ...chunk('IHDR', [...u32(width), ...u32(height), 8, 2, 0, 0, 0]),
+    ...chunk('IDAT', zlib.encode(raw)),
+    ...chunk('IEND', const []),
+  ]);
 }
 
 /// Cały tekst w drzewie.
