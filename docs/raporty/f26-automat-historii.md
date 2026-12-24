@@ -415,13 +415,19 @@ raz na dobę.
 Jedna zasada dla wszystkich miejsc, które kasują wiadomości (`forgetWindowlessReplies` po
 pobraniu najnowszej strony, `resetRoomMessages`, `ageArchiveCandidates`): historii pokoju
 z zleceniem archiwum nie kasują (`_kept`). ARC-11 dba, żeby pokój z zachowaną historią
-miał zlecenie w każdej chwili, także w trakcie powrotu.
+miał zlecenie w każdej chwili, także w trakcie powrotu. Zlecenie jest sprawdzane w tej
+samej transakcji co usunięcie, więc powrót nie wejdzie między sprawdzenie a usunięcie.
 
 1. **Wyścig przy powrocie.** Odtworzony testem z kolejnością zdarzeń: po `takeRejoined`,
    a przed zapisem zlecenia, `forgetWindowlessReplies` z `_loadLatest` kasował zachowane
    odpowiedzi w wątkach (test: 0 zamiast 3). Teraz `takeRejoined` zapisuje zlecenie w tej
    samej transakcji, w której zdejmuje `archivedAt` i wpis opuszczonego pokoju. Bez
-   zachowywania pokój wraca jak dotąd (bez wpisu historii nie było).
+   zachowywania pokój wraca jak dotąd (bez wpisu historii nie było). Przegląd znalazł
+   jeszcze węższe okno: `forgetWindowlessReplies` i `resetRoomMessages` sprawdzały
+   zlecenie przed swoją transakcją, więc powrót między sprawdzeniem a usunięciem kasował
+   odpowiedzi w wątkach albo całą historię pokoju (test wstawia powrót dokładnie w to
+   miejsce przez `QueryInterceptor` bazy: 0 zamiast 3 odpowiedzi, 0 zamiast 11
+   wiadomości). Teraz sprawdzenie jest w transakcji usunięcia.
 2. **Pokój wyłączony, opuszczony i odzyskany.** Odtworzone: odpowiedzi w wątkach znikały.
    Teraz taki pokój dostaje zlecenie „raz” (`once`): ta sama transakcja, uzgodnienie zmian
    i usunięć z czasu nieobecności, potem ustawienie zwykłego stanu pokoju i zdjęcie zlecenia.
@@ -433,7 +439,12 @@ miał zlecenie w każdej chwili, także w trakcie powrotu.
    wiersza pokoju i zlecenia; na pasku w pokoju „Kopia historii przywrócona z pliku, stan
    z …”. Gdy tu pokój jest opuszczony, wiadomości dostają datę wyjścia z tego urządzenia.
    Odwrotnie (opuszczony w pliku, tu dołączony): wiadomości zwykłe, bez wpisu. Mapa zmian
-   dat (`_rewrite`) jest czyszczona przy każdym nowym pliku (`beginRestore`).
+   dat (`_rewrite`) jest czyszczona przy każdym nowym pliku (`beginRestore`). Wpis pokoju
+   z pliku ma zlecenie ze znacznikami eksportu: gdy subskrypcja przyjdzie później
+   (przywrócenie przed pierwszą listą pokoi, bez sieci albo ze starą listą), powrót
+   uzgadnia zmiany i usunięcia od chwili zapisu pliku jak zwykłe przywrócenie. Wcześniej
+   wracał bez znaczników i wiadomości usunięte w tym czasie zostawały (test). Bez listy
+   pokoi takie pokoje do pierwszej synchronizacji listy widać w „Opuszczone pokoje”.
 4. **Opuszczony pokój i wiadomości z archiwum bez żądań, które muszą zawieść.** Wątek
    opuszczonego pokoju nie pyta serwera wcale (także o wiadomość początkową i starsze
    odpowiedzi); bez wiadomości początkowej w bazie widok pokazuje „Wiadomość, od której zaczął się wątek, została usunięta albo nie masz do niej dostępu.”. Wątek
@@ -489,7 +500,18 @@ odpowiedzi, bez żadnego żądania o pokój ani wątek (jedyne to ogólne `comma
 Zaproszenie z powrotem przy otwartym pokoju: zwykły pokój z polem pisania, wątek z trzema
 odpowiedziami, uzgodnienie (`chat.syncMessages`, `rooms.history`, `chat.getThreadMessages`).
 Przywrócenia pliku nie próbowałem w aplikacji (okna wyboru pliku); ten przypadek sprawdza
-próba warstwy danych wyżej. Statusy `rooms.info` (403 bez dostępu, 400 po skasowaniu)
+próba warstwy danych wyżej.
+
+Przegląd powtórzył próbę aplikacji Linux (własne Xvfb, osobny katalog domowy, własna
+szyna sesji z atrapą portalu wyboru plików, która zwraca stały plik) na kontach `f33r-…`:
+licznik 11 przy 11 wiadomościach, po wyrzuceniu otwarcie pokoju, wątku, menu wiadomości,
+nieaktywnego przycisku UiKit i karty rozmowy wideo bez żadnego żądania o pokój (tylko
+`commands.list` i awatar). Powrót: oś z wiadomością z czasu nieobecności, wątek z trzema
+odpowiedziami. Zapis do pliku, drugie wyrzucenie i przywrócenie na drugim urządzeniu
+(czysty katalog domowy): pokój w „Opuszczone pokoje” z „Przywrócono z pliku, stan z …”
+i datą zapisu pliku, 14 wiadomości, bez żądań. Usunięcie wiadomości na serwerze
+i zaproszenie z powrotem: drugie urządzenie uzgodniło od znacznika z pliku
+(`chat.syncMessages` z `next` z eksportu), baza równa serwerowi. Statusy `rooms.info` (403 bez dostępu, 400 po skasowaniu)
 sprawdzone osobnym żądaniem na jednorazowej grupie.
 
 ### Testy ARC-11
@@ -511,6 +533,9 @@ sprawdzone osobnym żądaniem na jednorazowej grupie.
 - Złote obrazy `archive_transfer_large_*` (5 motywów × desktop/dotyk): wynik
   z pominiętymi kopiami i okno „Duże pliki w archiwum”.
 - Każdy test zmiany zachowania przechodzi tylko ze zmianą (sprawdzone na kodzie sprzed niej).
+- Przegląd: `archive_left_test.dart`, „powrót między sprawdzeniem zlecenia a usunięciem”
+  i „… a pobraniem pokoju od nowa” (powrót wstawiony między odczyt zlecenia i zapis) oraz
+  „przywrócenie przed listą pokoi z serwera”.
 
 ### Ograniczenia ARC-11
 
@@ -521,3 +546,9 @@ sprawdzone osobnym żądaniem na jednorazowej grupie.
   w bazie, to sam opis „Odpowiedź w wątku”.
 - Wiadomość rozmowy wideo usunięta przez serwer po terminie w pokoju dołączonym też
   pokazuje samą kartę, choć serwer mógłby jeszcze znać rozmowę.
+- Licznik „pobrane wiadomości” zmienia się przy pobieraniu stron, nie przy uzgadnianiu:
+  po powrocie do pokoju albo przywróceniu może do następnej strony pokazywać stan sprzed
+  uzgodnienia.
+- Kopie plików z pokoju szyfrowanego, który po przywróceniu trafia do opuszczonych (tu
+  nieznany), są przywracane, choć bez klucza pokoju się nie otworzą (eksport pomija tylko
+  pokoje opuszczone już w pliku).
