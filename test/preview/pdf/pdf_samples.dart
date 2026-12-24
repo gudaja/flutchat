@@ -182,6 +182,40 @@ Uint8List manyPagesPdf(int count) => samplePdf([
     SamplePage(lines: ['Strona $i', 'Tekst strony numer $i']),
 ]);
 
+/// Spis treści z cyklem: druga pozycja wskazuje pierwszą jako następną (A → B → A). Zamiana
+/// `/Prev` na `/Next` ma tę samą długość, więc tablica xref zostaje poprawna.
+Uint8List cyclicOutlinePdf() {
+  final text = latin1.decode(
+    samplePdf(
+      const [
+        SamplePage(lines: ['Cykl w spisie']),
+      ],
+      outline: const [SampleOutline('Pierwsza', 0), SampleOutline('Druga', 0)],
+    ),
+  );
+  final prev = RegExp(r'/Prev (\d+) 0 R').firstMatch(text)!;
+  final cyclic = text.replaceRange(
+    prev.start,
+    prev.end,
+    '/Next ${prev.group(1)} 0 R',
+  );
+  return Uint8List.fromList(latin1.encode(cyclic));
+}
+
+/// Spis treści zagnieżdżony na [depth] poziomów.
+Uint8List deepOutlinePdf(int depth) {
+  var node = SampleOutline('Poziom $depth', 0);
+  for (var i = depth - 1; i >= 1; i--) {
+    node = SampleOutline('Poziom $i', 0, [node]);
+  }
+  return samplePdf(
+    const [
+      SamplePage(lines: ['Gleboki spis']),
+    ],
+    outline: [node],
+  );
+}
+
 /// Jedna strona A0 (841 × 1189 mm).
 Uint8List a0Pdf() => samplePdf(const [
   SamplePage(lines: ['Plakat A0'], width: 2384, height: 3370),

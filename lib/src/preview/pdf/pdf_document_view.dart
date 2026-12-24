@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/preview/pdf/pdf_outline_check_stub.dart'
+    if (dart.library.io) 'package:flutchat/src/preview/pdf/pdf_outline_check_io.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
@@ -105,6 +107,12 @@ class _PdfDocumentViewState extends State<PdfDocumentView> {
 
   Future<void> _loadOutline() async {
     try {
+      // Spis z cyklem zawiesiłby wątek PDFium i zajął całą pamięć: wtedy bez spisu.
+      if (!await pdfOutlineIsSafe(widget.document)) {
+        debugPrint('Podgląd PDF: spis treści pominięty');
+        return;
+      }
+      if (!mounted) return;
       final outline = await widget.document.loadOutline();
       if (mounted) setState(() => _outline = outline);
     } on Object catch (error) {
@@ -670,6 +678,9 @@ class _ScrollThumb extends StatelessWidget {
 
 /// Spis treści dokumentu jako lista z wcięciami (rozwinięta cała). Enter albo dotknięcie
 /// przechodzi do miejsca w dokumencie, Esc zamyka panel.
+/// Najgłębszy poziom spisu treści z własnym wcięciem.
+const _maxIndentLevel = 6;
+
 class _OutlinePanel extends StatelessWidget {
   const _OutlinePanel({
     required this.nodes,
@@ -753,8 +764,11 @@ class _OutlinePanel extends StatelessWidget {
                             ? c.surfaceHover
                             : c.surfaceLight,
                         child: Padding(
+                          // Wcięcie najwyżej do 6. poziomu: głębsze pozycje wypadały
+                          // poza panel i miały tytuł o szerokości 0.
                           padding: EdgeInsetsDirectional.fromSTEB(
-                            m.spacing(16) + m.spacing(16) * depth,
+                            m.spacing(16) +
+                                m.spacing(16) * depth.clamp(0, _maxIndentLevel),
                             m.spacing(8),
                             m.spacing(16),
                             m.spacing(8),

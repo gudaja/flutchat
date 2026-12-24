@@ -568,6 +568,61 @@ void main() {
     });
   });
 
+  group('złośliwe pliki', () {
+    testWidgets('spis treści z cyklem: bez spisu, PDFium dalej pracuje', (
+      tester,
+    ) async {
+      // pdfrx nie wykrywa cykli w spisie: bez sprawdzenia wątek PDFium kręcił się bez
+      // końca i zajmował setki MB na sekundę.
+      final before = openPdfDocuments;
+      await openPdf(tester, 'cykl.pdf', cyclicOutlinePdf());
+      await pumpUntil(tester, find.bySemanticsLabel('Strona 1 z 1'));
+      await settle(tester);
+      expect(find.bySemanticsLabel('Spis treści'), findsNothing);
+      // Następny dokument otwiera się od razu: wątek PDFium nie jest zajęty.
+      final other = await tester.runAsync(
+        () => PdfDocument.openData(
+          richSamplePdf(),
+          sourceName: 'po-cyklu',
+        ).timeout(const Duration(seconds: 10)),
+      );
+      await tester.runAsync(() => other!.dispose());
+      await closePreview(tester);
+      expect(openPdfDocuments, before);
+    });
+
+    testWidgets('spis treści głębszy niż limit: bez spisu', (tester) async {
+      await openPdf(tester, 'gleboki.pdf', deepOutlinePdf(2000));
+      await pumpUntil(tester, find.bySemanticsLabel('Strona 1 z 1'));
+      await settle(tester);
+      expect(find.bySemanticsLabel('Spis treści'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('głęboki spis w limicie: każda pozycja widoczna', (
+      tester,
+    ) async {
+      await openPdf(tester, 'gleboki.pdf', deepOutlinePdf(40));
+      await pumpUntil(tester, find.bySemanticsLabel('Spis treści'));
+      await settle(tester);
+      await tester.tap(find.bySemanticsLabel('Spis treści'));
+      await tester.pump();
+      // Wcięcie 16 dp na poziom wypychało głębokie pozycje poza panel (szerokość 0).
+      await tester.scrollUntilVisible(
+        outlineItem('Poziom 40'),
+        200,
+        scrollable: find
+            .descendant(
+              of: find.byType(ListView),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      expect(tester.getSize(outlineItem('Poziom 40')).width, greaterThan(40));
+      expect(tester.takeException(), isNull);
+    });
+  });
+
   group('duże dokumenty', () {
     testWidgets('300 stron i strona A0 otwierają się, interfejs odpowiada', (
       tester,
