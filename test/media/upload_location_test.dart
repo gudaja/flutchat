@@ -6,6 +6,7 @@ import 'package:flutchat/src/e2ee/e2ee_files.dart';
 import 'package:flutchat/src/media/file_media_source.dart';
 import 'package:flutchat/src/media/location_scrubber.dart';
 import 'package:flutchat/src/media/location_scrubber_io.dart';
+import 'package:flutchat/src/media/location_scrubber_stub.dart';
 import 'package:flutchat/src/media/media_source.dart';
 import 'package:flutchat/src/media/upload_manager.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -418,5 +419,51 @@ void main() {
         expect(temp.listSync(), isEmpty, reason: 'kopia usunięta po wysłaniu');
       },
     );
+  });
+
+  group('MemoryLocationScrubber (przeglądarka)', () {
+    Future<Uint8List> read(MediaSource source) async {
+      final out = <int>[];
+      await for (final chunk in source.openRead()) {
+        out.addAll(chunk);
+      }
+      return Uint8List.fromList(out);
+    }
+
+    test('kopia w pamięci bez położenia, oryginał nietknięty', () async {
+      final original = richJpeg();
+      final before = Uint8List.fromList(original);
+      final result = await MemoryLocationScrubber().scrub(
+        BytesMediaSource('zdjecie.jpg', original, mimeType: 'image/jpeg'),
+      );
+      final removed = result as LocationRemoved;
+      expect(removed.copyPath, isNull);
+      expect(removed.source.mimeType, 'image/jpeg');
+      final cleaned = await read(removed.source);
+      expect(cleaned.length, original.length);
+      expect(containsText(cleaned, 'Atlantyda'), isFalse);
+      for (final base in exifBlocks(cleaned)) {
+        expect(tiffTags(cleaned, base).containsKey(0x8825), isFalse);
+      }
+      expect(original, before);
+    });
+
+    test('bez położenia: bez kopii; nie do usunięcia: zatrzymanie', () async {
+      final scrub = MemoryLocationScrubber();
+      expect(
+        await scrub.scrub(BytesMediaSource('a.jpg', fixture('plain.jpg'))),
+        isA<LocationKept>(),
+      );
+      final broken = exifWithGps()..[3] = 43;
+      expect(
+        await scrub.scrub(
+          BytesMediaSource(
+            'b.jpg',
+            insertSegments(fixture('plain.jpg'), [exifSegment(broken)]),
+          ),
+        ),
+        isA<LocationNotRemoved>(),
+      );
+    });
   });
 }
