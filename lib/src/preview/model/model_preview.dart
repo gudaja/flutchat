@@ -24,7 +24,9 @@ abstract final class _Icons {
   static const fit = RcIcons.arrowExpand;
   static const zoomIn = RcIcons.plus;
   static const zoomOut = RcIcons.hBar;
-  static const left = RcIcons.arrowLeft;
+  // Obrót i przesunięcie w strony ekranu, także od prawej do lewej (obejmuje dwie linie):
+  static const left =
+      RcIcons.arrowLeft; // rc-kierunek-ok: strona ekranu, nie tekstu
   static const right = RcIcons.arrowRight;
   static const up = RcIcons.arrowUp;
   static const down = RcIcons.arrowDown;
@@ -714,10 +716,7 @@ class _ModelPreviewState extends State<ModelPreview> {
                     children: [
                       ColoredBox(color: c.surfaceTint),
                       if (_image case final image?)
-                        RawImage(
-                          image: image,
-                          fit: BoxFit.fill,
-                        ),
+                        RawImage(image: image, fit: BoxFit.fill),
                       if (_focus.hasFocus)
                         IgnorePointer(
                           child: DecoratedBox(

@@ -4094,7 +4094,7 @@ abstract class AppLocalizations {
   /// No description provided for @model3dUnit.
   ///
   /// In pl, this message translates to:
-  /// **'{unit, select, micron{µm} millimeter{mm} centimeter{cm} meter{m} inch{cali} foot{stóp} other{}}'**
+  /// **'{unit, select, micron{µm} millimeter{mm} centimeter{cm} meter{m} inch{in} foot{ft} other{}}'**
   String model3dUnit(String unit);
 
   /// No description provided for @model3dNoUnit.

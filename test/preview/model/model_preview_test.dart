@@ -360,6 +360,8 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.bySemanticsLabel('Krawędzie'), findsOneWidget);
       expect(find.bySemanticsLabel(RegExp('^Model 3D ')), findsOneWidget);
+      // Każdy przycisk z etykietą dla czytnika.
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
     });
   });
 

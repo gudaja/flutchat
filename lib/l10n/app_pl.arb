@@ -823,7 +823,7 @@
   "@model3dDimensions": {"placeholders": {"x": {"type": "String"}, "y": {"type": "String"}, "z": {"type": "String"}}},
   "model3dDimensionsUnit": "{x} × {y} × {z} {unit}",
   "@model3dDimensionsUnit": {"placeholders": {"x": {"type": "String"}, "y": {"type": "String"}, "z": {"type": "String"}, "unit": {"type": "String"}}},
-  "model3dUnit": "{unit, select, micron{µm} millimeter{mm} centimeter{cm} meter{m} inch{cali} foot{stóp} other{}}",
+  "model3dUnit": "{unit, select, micron{µm} millimeter{mm} centimeter{cm} meter{m} inch{in} foot{ft} other{}}",
   "@model3dUnit": {"placeholders": {"unit": {"type": "String"}}},
   "model3dNoUnit": "plik {format} nie zapisuje jednostki",
   "@model3dNoUnit": {"placeholders": {"format": {"type": "String"}}},

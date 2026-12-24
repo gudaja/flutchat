@@ -256,7 +256,7 @@ Uint8List obj(Shape s, {bool negative = false, bool groups = false}) {
     out.writeln('vn 0 0 1');
   }
   for (final (n, f) in s.faces.indexed) {
-    if (groups && n % 2 == 0) out.writeln('g czesc$n\nusemtl material$n');
+    if (groups && n.isEven) out.writeln('g czesc$n\nusemtl material$n');
     if (negative) {
       // Każda ściana z własnymi wierzchołkami tuż przed nią.
       for (final i in f) {
@@ -443,14 +443,14 @@ String threeMfModel(
 
 const _contentTypes =
     '<?xml version="1.0" encoding="UTF-8"?>\n'
-    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
-    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
-    '<Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/>'
+    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"> '
+    '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/> '
+    '<Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/> '
     '</Types>';
 
 String _rels(String target) =>
     '<?xml version="1.0" encoding="UTF-8"?>\n'
-    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"> '
     '<Relationship Target="/$target" Id="rel0" '
     'Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/>'
     '</Relationships>';

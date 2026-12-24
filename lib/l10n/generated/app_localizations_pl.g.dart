@@ -2488,8 +2488,8 @@ class AppLocalizationsPl extends AppLocalizations {
       'millimeter': 'mm',
       'centimeter': 'cm',
       'meter': 'm',
-      'inch': 'cali',
-      'foot': 'stóp',
+      'inch': 'in',
+      'foot': 'ft',
       'other': '',
     });
     return '$_temp0';
