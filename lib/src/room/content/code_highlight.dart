@@ -83,7 +83,9 @@ abstract final class CodeHighlighting {
         style.copyWith(color: colors.text),
         _theme(colors, style),
       );
-      engine.highlight(code: code, language: name).render(renderer);
+      engine
+          .highlight(code: _defused(code), language: name)
+          .render(_OriginalText(renderer, code));
       span = renderer.span ?? plain;
     } on Object {
       // Gramatyka, która nie poradzi sobie z tekstem, nie może zepsuć wiadomości.
@@ -115,12 +117,51 @@ abstract final class CodeHighlighting {
     }
     try {
       final renderer = _RunRenderer();
-      engine.highlight(code: code, language: name).render(renderer);
+      engine.highlight(code: _defused(code), language: name).render(renderer);
       return Int32List.fromList(renderer.out);
     } on Object {
       return null;
     }
   }
+
+  /// Najdłuższy ciąg zwykłych spacji, który dostaje gramatyka.
+  static const _maxSpaceRun = 16;
+
+  /// [code] z dalszymi spacjami długich ciągów zamienionymi na twardą spację (ta sama
+  /// długość, więc te same położenia). Wzorzec zwrotów w komentarzach highlight.js
+  /// (`[ ]+(słowo ){3}`) na długim ciągu spacji wraca do każdej z nich: komentarz
+  /// z 20 000 spacji to ponad minuta, a 512 KB to godziny. `\s` w gramatykach nadal
+  /// pasuje do twardej spacji. Tekst do pokazania bierze się z oryginału ([_OriginalText]).
+  static String _defused(String code) {
+    if (!code.contains(' ' * (_maxSpaceRun + 1))) return code;
+    return code.replaceAllMapped(
+      RegExp(' {${_maxSpaceRun + 1},}'),
+      (m) => ' ' * _maxSpaceRun + '\u00a0' * (m[0]!.length - _maxSpaceRun),
+    );
+  }
+}
+
+/// Przekazuje kolorowanie dalej z tekstem oryginału zamiast tekstu po [CodeHighlighting._defused]
+/// (te same długości i kolejność).
+final class _OriginalText implements HighlightRenderer {
+  _OriginalText(this._inner, this._code);
+
+  final HighlightRenderer _inner;
+  final String _code;
+  int _pos = 0;
+
+  @override
+  void addText(String text) {
+    final end = _pos + text.length;
+    _inner.addText(_code.substring(_pos, end));
+    _pos = end;
+  }
+
+  @override
+  void openNode(DataNode node) => _inner.openNode(node);
+
+  @override
+  void closeNode(DataNode node) => _inner.closeNode(node);
 }
 
 /// Rodzaj fragmentu kodu, czyli pole [RcCodeColors], którym go kolorujemy.

@@ -5,6 +5,8 @@ import 'package:flutchat/src/preview/text/text_charset.dart';
 import 'package:flutchat/src/preview/text/text_rows.dart';
 import 'package:flutchat/src/room/content/code_highlight.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:rc_ui/rc_ui.dart';
 
 Uint8List _utf8(String text) => utf8.encode(text);
 
@@ -147,6 +149,38 @@ void main() {
       expect(kinds['void'], CodeTokenKind.keyword);
       expect(kinds['// x'], CodeTokenKind.comment);
     });
+
+    // Komentarz z długim ciągiem spacji: wzorzec zwrotów w komentarzach highlight.js
+    // wracał do każdej spacji (bez poprawki 20 000 spacji to ponad minuta, 512 KB godziny).
+    test(
+      'komentarz z długim ciągiem spacji w czasie liniowym, te same kolory',
+      () async {
+        final code = 'int a;\n//${' ' * 20000}koniec\nint b; // x  y';
+        final sw = Stopwatch()..start();
+        final runs = await CodeHighlighting.runs(code, 'java');
+        expect(sw.elapsed, lessThan(const Duration(seconds: 3)));
+        final kinds = {
+          for (var i = 0; i < runs!.length; i += 3)
+            code.substring(runs[i], runs[i + 1]).trim():
+                CodeTokenKind.values[runs[i + 2]],
+        };
+        expect(kinds['int'], CodeTokenKind.builtIn);
+        expect(kinds['//${' ' * 20000}koniec'.trim()], CodeTokenKind.comment);
+        expect(kinds['// x  y'], CodeTokenKind.comment);
+
+        const style = TextStyle(fontSize: 10);
+        final span = CodeHighlighting.highlight(
+          code,
+          'java',
+          const RcCodeColors.github(border: Color(0xFFE1E4E8)),
+          style,
+        );
+        expect(sw.elapsed, lessThan(const Duration(seconds: 6)));
+        // Pokazany (i kopiowany) tekst to oryginał, bez twardych spacji.
+        expect(span.toPlainText(), code);
+      },
+      timeout: const Timeout(Duration(seconds: 30)),
+    );
   });
 
   group('szukanie', () {
