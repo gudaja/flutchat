@@ -20,8 +20,10 @@ class CertificateTrustScope extends InheritedNotifier<CertificateTrust> {
 
 /// Pyta o zgodę, gdy certyfikat odrzucił serwer zalogowanego konta ([knownServers]) albo
 /// adres z wcześniejszą zgodą (certyfikat się zmienił). Inne adresy (CDN, cel
-/// przekierowania, obce obrazy, także inny port hosta konta) nie dostają okna. Jedno okno naraz; odmowa dla danego odcisku obowiązuje do
-/// końca działania programu (bez pytania przy każdej próbie połączenia).
+/// przekierowania, obce obrazy, także inny port hosta konta) nie dostają okna. Jedno okno
+/// naraz; odmowa obowiązuje dla całej pary host:port do końca działania programu, także dla
+/// kolejnego innego certyfikatu ([CertificateTrust.decline]). Zdanie można zmienić na ekranie
+/// serwera albo w ustawieniach.
 class CertificatePrompt extends StatefulWidget {
   const CertificatePrompt({
     required this.trust,
@@ -46,7 +48,6 @@ class CertificatePrompt extends StatefulWidget {
 
 class _CertificatePromptState extends State<CertificatePrompt> {
   late StreamSubscription<CertificateRejection> _subscription;
-  final _declined = <String>{};
   bool _asking = false;
 
   @override
@@ -72,8 +73,8 @@ class _CertificatePromptState extends State<CertificatePrompt> {
 
   Future<void> _onRejection(CertificateRejection rejection) async {
     final details = rejection.details;
-    final key = '${details.hostPort}|${details.sha256}';
-    if (_asking || _declined.contains(key)) return;
+    final trust = widget.trust;
+    if (_asking || trust.isDeclined(details.hostPort)) return;
     final known =
         rejection.previous != null ||
         widget.knownServers().contains(details.hostPort);
@@ -83,9 +84,9 @@ class _CertificatePromptState extends State<CertificatePrompt> {
     _asking = true;
     try {
       if (await askCertificateTrust(context, rejection)) {
-        await widget.trust.trust(details);
+        await trust.trust(details);
       } else {
-        _declined.add(key);
+        trust.decline(details.hostPort);
       }
     } finally {
       _asking = false;

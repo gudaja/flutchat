@@ -295,7 +295,13 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
     final url = widget.media.urls.file(widget.link);
     if (create == null || url == null) return;
     final playback = create(video: widget.video);
-    setState(() => _playback = playback);
+    setState(() {
+      _playback = playback;
+      if (_relayFailed) {
+        _relayFailed = false;
+        _error = null;
+      }
+    });
     final (Uri, Map<String, String>) source;
     if (widget.secret case final secret?) {
       final decrypted = await _decrypt(url, secret);
@@ -311,7 +317,22 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
       _decrypted = decrypted;
       source = (decrypted.uri, const <String, String>{});
     } else {
-      source = await _source(url);
+      try {
+        source = await _source(url);
+      } on Object catch (error) {
+        // Lokalny pośrednik nie wstał: bez niego odtwarzacz łączyłby się z serwerem sam,
+        // z pominięciem zasad certyfikatów, więc pliku nie otwieramy.
+        debugPrint('Pośrednik odtwarzacza: ${error.runtimeType}');
+        unawaited(playback.dispose());
+        if (mounted) {
+          setState(() {
+            _playback = null;
+            _relayFailed = true;
+            _error = context.l10n.mediaRelayFailed;
+          });
+        }
+        return;
+      }
       _relayedSource = source.$1;
       if (!mounted) {
         mediaSourceRelease?.call(source.$1);
@@ -408,8 +429,11 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
     }
   }
 
-  /// Błąd odszyfrowania pliku do odtworzenia.
+  /// Błąd odszyfrowania pliku albo startu pośrednika odtwarzacza.
   String? _error;
+
+  /// Pośrednik odtwarzacza nie wstał: pod błędem przycisk „Spróbuj ponownie”.
+  bool _relayFailed = false;
 
   /// Plik szyfrowany pobiera się i odszyfrowuje przed odtworzeniem.
   bool _decrypting = false;
@@ -487,6 +511,16 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
               style: t.c1.copyWith(color: RcColors.of(context).fontDanger),
             ),
           ),
+          if (_relayFailed)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: RcButton(
+                variant: RcButtonVariant.secondary,
+                size: RcButtonSize.small,
+                onPressed: () => unawaited(_toggle()),
+                child: Text(context.l10n.retry),
+              ),
+            ),
         ],
       );
     }

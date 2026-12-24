@@ -71,6 +71,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get certExpiredTitle => 'Server certificate has expired';
+
+  @override
+  String certExpiredIntro(String host, String saved, String expired) {
+    return 'The approval for this certificate of $host was saved on $saved, when it was still valid. It expired on $expired, so we ask again. Usually the administrator should replace it; keep trusting it only if you know why it has expired.';
+  }
+
+  @override
   String get certAddress => 'Address';
 
   @override
@@ -119,6 +127,18 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get certSettingsFiles =>
       'Own certificate authority or client certificate';
+
+  @override
+  String get certSettingsDeclined =>
+      'Rejected until the app is restarted: connections to this server do not work.';
+
+  @override
+  String get certReview => 'Show certificate';
+
+  @override
+  String certReviewLabel(String hostPort) {
+    return 'Show certificate of $hostPort and change the decision';
+  }
 
   @override
   String certRemovePin(String hostPort) {
@@ -183,7 +203,20 @@ class AppLocalizationsEn extends AppLocalizations {
       'The system password store is unavailable: the client certificate will be gone after the app closes.';
 
   @override
-  String get certAppliesToNew => 'Changes apply from the next connection.';
+  String get certAppliesToNew =>
+      'Changes apply at once: any change of a file closes open connections to this server.';
+
+  @override
+  String get certProxyUnsupported =>
+      'Connections to this server go through a network proxy (HTTPS_PROXY variable). Through a proxy the app does not use its own certificate authority or client certificate: a server with a certificate from your own authority will show the fingerprint approval window, and a server that requires a client certificate will refuse the connection. Add this server to NO_PROXY or start the app without a proxy.';
+
+  @override
+  String get certProxyShort =>
+      'Through a network proxy (HTTPS_PROXY) these files are not used.';
+
+  @override
+  String get mediaRelayFailed =>
+      'The local player relay could not be started, so the file was not opened.';
 
   @override
   String serverLogoLabel(String name) {
@@ -5675,6 +5708,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'The lock record on this device is damaged, so the PIN cannot be checked.';
 
   @override
+  String get appLockUnreadable =>
+      'The PIN could not be read from the system password store. Content stays hidden. Unlock the password store (keyring) and try again.';
+
+  @override
+  String get appLockStillUnreadable =>
+      'The password store still cannot be read.';
+
+  @override
+  String get appLockCounterUnsaved =>
+      'The wrong attempt counter could not be saved, so the next attempt is allowed only after a pause.';
+
+  @override
   String get appLockForgot => 'I forgot my PIN';
 
   @override
@@ -5720,6 +5765,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appLockLoggingOut => 'Signing out…';
 
   @override
+  String get appLockForgotFailedTitle => 'Could not remove the session';
+
+  @override
+  String get appLockForgotFailed =>
+      'The accounts are logged out, but a saved session could not be removed from the system password store. The PIN stays so that the account does not come back without a PIN after a restart. Unlock the password store (keyring) and try again.';
+
+  @override
   String get appLockRequiredTitle => 'The server requires an app lock';
 
   @override
@@ -5738,7 +5790,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get appLockUnavailable =>
-      'The lock needs the system password store, which is not available here.';
+      'The lock needs the system password store (in a browser: an https connection), which is not available here.';
 
   @override
   String get appLockForcedNote =>

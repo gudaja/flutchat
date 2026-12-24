@@ -24,6 +24,7 @@ final class NotificationTexts {
     required this.statusOffline,
     required this.trayUnread,
     required this.invitation,
+    this.language = 'pl',
   });
 
   static final polish = NotificationTexts(
@@ -50,6 +51,9 @@ final class NotificationTexts {
 
   /// Nazwa aplikacji (nadawca powiadomień, podpowiedź ikony w zasobniku).
   final String appName;
+
+  /// Kod języka napisów (atrybut `lang` powiadomienia w przeglądarce).
+  final String language;
 
   /// Treść powiadomienia przy ukrytej treści.
   final String hiddenContent;

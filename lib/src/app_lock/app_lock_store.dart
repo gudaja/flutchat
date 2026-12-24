@@ -63,6 +63,8 @@ abstract interface class AppLockStore {
   /// Czy zapis przetrwa zamknięcie programu. Bez tego blokady nie da się włączyć.
   Future<bool> get available;
 
+  /// Zapis albo null, gdy kodu nie ma. Rzuca [AppLockStoreUnreadable], gdy magazynu nie da się
+  /// teraz odczytać, i [AppLockStoreCorrupted], gdy zapis jest zepsuty.
   Future<AppLockRecord?> read();
 
   Future<void> write(AppLockRecord record);
@@ -74,6 +76,13 @@ abstract interface class AppLockStore {
 /// każdemu, kto zepsuje wpis.
 class AppLockStoreCorrupted implements Exception {
   const AppLockStoreCorrupted();
+}
+
+/// Magazynu haseł nie da się teraz odczytać (zablokowany pęk kluczy, wolno wstająca
+/// usługa, chwilowy błąd systemu). Zapis może być cały, więc to nie jest [AppLockStoreCorrupted]:
+/// treść zostaje zakryta, a odczyt można ponowić.
+class AppLockStoreUnreadable implements Exception {
+  const AppLockStoreUnreadable();
 }
 
 /// [AppLockStore] w systemowym magazynie haseł (Keychain, Keystore, Secret Service,
@@ -110,7 +119,7 @@ final class SecureAppLockStore implements AppLockStore {
       value = await _storage.read(key: key);
     } catch (error) {
       debugPrint('Blokada: odczyt magazynu (${error.runtimeType})');
-      throw const AppLockStoreCorrupted();
+      throw const AppLockStoreUnreadable();
     }
     if (value == null) return null;
     try {

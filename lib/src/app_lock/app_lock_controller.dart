@@ -69,6 +69,12 @@ class AppLockController extends ChangeNotifier {
   AppLockRecord? _record;
   bool _available = false;
   bool _corrupted = false;
+  bool _unreadable = false;
+  Future<bool>? _reading;
+
+  /// Licznik złych prób jest tylko w pamięci, bo zapis się nie udał: do udanego zapisu
+  /// kolejne sprawdzenie czeka co najmniej [unsavedPause] (restart zerowałby licznik).
+  bool _unsaved = false;
   LockRequirement _requirement = const LockRequirement();
   Map<String, ServerLockRule> _rules = const {};
   bool _busy = false;
@@ -86,6 +92,9 @@ class AppLockController extends ChangeNotifier {
 
   static const _recheck = Duration(seconds: 15);
 
+  /// Najkrótsza przerwa po złym kodzie, którego licznika nie udało się zapisać.
+  static const unsavedPause = Duration(seconds: 30);
+
   AppLockStatus get status => _status;
 
   /// Bieżący czas według zegara blokady (odliczanie przerwy na ekranie).
@@ -95,13 +104,19 @@ class AppLockController extends ChangeNotifier {
   bool get isLocked => _status != AppLockStatus.unlocked;
 
   /// Kod jest ustawiony.
-  bool get enabled => _record != null || _corrupted;
+  bool get enabled => _record != null || _corrupted || _unreadable;
 
   /// Magazyn haseł pozwala włączyć blokadę.
   bool get available => _available;
 
   /// Zapis blokady jest uszkodzony: odblokować da się tylko przez „Nie pamiętam kodu”.
   bool get corrupted => _corrupted;
+
+  /// Magazynu haseł nie dało się odczytać: treść zakryta do udanego [retryRead].
+  bool get unreadable => _unreadable;
+
+  /// Ostatnia zła próba jest policzona tylko w pamięci (zapis licznika się nie udał).
+  bool get counterUnsaved => _unsaved;
 
   /// Wybrany czas blokady w sekundach.
   int get chosenTimeout => _record?.timeoutSeconds ?? defaultLockTimeout;
@@ -126,7 +141,8 @@ class AppLockController extends ChangeNotifier {
     final record = _record;
     final last = record?.lastFailure;
     if (record == null || last == null) return null;
-    final delay = retryDelay(record.failures);
+    var delay = retryDelay(record.failures);
+    if (_unsaved && delay < unsavedPause) delay = unsavedPause;
     if (delay == Duration.zero) return null;
     final now = _clock();
     if (last.isAfter(now)) {
@@ -144,16 +160,49 @@ class AppLockController extends ChangeNotifier {
   /// Wczytuje zapis. Do końca treść jest zakryta.
   Future<void> load() async {
     _available = await _store.available;
-    try {
-      _record = await _store.read();
-    } on AppLockStoreCorrupted {
-      _corrupted = true;
-    }
+    await _readRecord();
     if (_disposed) return;
     _status = enabled ? AppLockStatus.locked : AppLockStatus.unlocked;
     _touch();
     _flushIfUnlocked();
     notifyListeners();
+  }
+
+  /// Ponawia odczyt magazynu, którego nie dało się odczytać ([unreadable]): przycisk
+  /// „Spróbuj ponownie” i powrót aplikacji na wierzch. Prawda, gdy odczyt się udał. Treść
+  /// zostaje zakryta, dopóki nie wiadomo, czy jest kod; po odczycie z kodem trzeba go wpisać.
+  Future<bool> retryRead() {
+    if (!_unreadable) return Future.value(true);
+    return _reading ??= _retryRead().whenComplete(() => _reading = null);
+  }
+
+  Future<bool> _retryRead() async {
+    await _readRecord();
+    if (_disposed) return false;
+    if (_unreadable) {
+      notifyListeners();
+      return false;
+    }
+    if (!enabled && _status == AppLockStatus.locked) {
+      _status = AppLockStatus.unlocked;
+      _touch();
+    }
+    notifyListeners();
+    _flushIfUnlocked();
+    return true;
+  }
+
+  Future<void> _readRecord() async {
+    try {
+      _record = await _store.read();
+      _unreadable = false;
+      _corrupted = false;
+    } on AppLockStoreCorrupted {
+      _corrupted = true;
+      _unreadable = false;
+    } on AppLockStoreUnreadable {
+      _unreadable = true;
+    }
   }
 
   /// Czy treść powiadomień ma być ukryta: aplikacja zablokowana albo zablokuje się, gdy
@@ -187,6 +236,7 @@ class AppLockController extends ChangeNotifier {
   void lifecycleChanged(AppLifecycleState state) {
     switch (state) {
       case AppLifecycleState.resumed:
+        if (_unreadable) unawaited(retryRead());
         final wasAway = _backgroundAt != null;
         if (enabled && _status == AppLockStatus.unlocked && _expired()) {
           _lock();
@@ -222,14 +272,21 @@ class AppLockController extends ChangeNotifier {
 
   /// Próba odblokowania kodem [pin].
   Future<UnlockResult> unlock(String pin) async {
-    final wait = retryAt;
-    if (wait != null) return MustWait(wait);
-    final record = _record;
-    if (record == null || _busy) {
+    if (_record == null || _busy) {
       return WrongPin(failures: failures, retryAt: retryAt);
     }
     _busy = true;
     try {
+      // Najpierw licznik z magazynu: inna karta albo kopia programu mogła już policzyć
+      // złe próby, a jej licznik w pamięci nie dodaje nam darmowych prób.
+      await _syncCounter();
+      if (_disposed) return const Unlocked();
+      final wait = retryAt;
+      if (wait != null) {
+        notifyListeners();
+        return MustWait(wait);
+      }
+      final record = _record!;
       final ok = isValidPin(pin) && await record.pin.matches(pin);
       if (_disposed) return const Unlocked();
       if (!ok) {
@@ -238,14 +295,15 @@ class AppLockController extends ChangeNotifier {
           lastFailure: _clock,
         );
         _record = next;
-        await _save(next);
+        _unsaved = !await _save(next);
         notifyListeners();
         return WrongPin(failures: next.failures, retryAt: retryAt);
       }
-      if (record.failures > 0) {
+      if (record.failures > 0 || _unsaved) {
         final next = record.copyWith(failures: 0, lastFailure: () => null);
         _record = next;
         await _save(next);
+        _unsaved = false;
       }
       _status = AppLockStatus.unlocked;
       _touch();
@@ -277,6 +335,8 @@ class AppLockController extends ChangeNotifier {
     if (_disposed) return;
     _record = record;
     _corrupted = false;
+    _unreadable = false;
+    _unsaved = false;
     if (_status == AppLockStatus.checking) _status = AppLockStatus.unlocked;
     _touch();
     notifyListeners();
@@ -316,11 +376,56 @@ class AppLockController extends ChangeNotifier {
     await _store.delete();
     _record = null;
     _corrupted = false;
+    _unreadable = false;
+    _unsaved = false;
     _status = AppLockStatus.unlocked;
     _idleTimer?.cancel();
     _touch();
     notifyListeners();
   }
+
+  /// Dociąga licznik złych prób z magazynu (większy wygrywa, późniejsza próba wygrywa).
+  /// Gdy wcześniejszy zapis licznika się nie udał, najpierw próbuje go zapisać jeszcze raz.
+  Future<void> _syncCounter() async {
+    final current = _record;
+    if (current == null) return;
+    if (_unsaved) {
+      if (!await _save(current)) return;
+      _unsaved = false;
+    }
+    final AppLockRecord? stored;
+    try {
+      stored = await _store.read();
+    } on Object catch (error) {
+      // Bez odczytu liczy się licznik w pamięci (nie mniejszy niż zapisany przez nas).
+      debugPrint('Blokada: odczyt licznika (${error.runtimeType})');
+      return;
+    }
+    // Kod wyłączony gdzie indziej: zostaje nasz zapis (ostrożniej, niż otworzyć bez kodu).
+    if (stored == null || _disposed) return;
+    final mine = _record ?? current;
+    if (!_sameHash(stored.pin, mine.pin)) {
+      // Kod zmieniony w innym oknie: obowiązuje nowy zapis razem z jego licznikiem.
+      _record = stored;
+      return;
+    }
+    final last = switch ((stored.lastFailure, mine.lastFailure)) {
+      (final a?, final b?) => a.isAfter(b) ? a : b,
+      (final a, final b) => a ?? b,
+    };
+    _record = mine.copyWith(
+      failures: stored.failures > mine.failures
+          ? stored.failures
+          : mine.failures,
+      lastFailure: () => last,
+      timeoutSeconds: stored.timeoutSeconds,
+    );
+  }
+
+  static bool _sameHash(PinHash a, PinHash b) =>
+      a.iterations == b.iterations &&
+      listEquals(a.salt, b.salt) &&
+      listEquals(a.hash, b.hash);
 
   void _lock() {
     _status = AppLockStatus.locked;
@@ -385,12 +490,14 @@ class AppLockController extends ChangeNotifier {
     }
   }
 
-  Future<void> _save(AppLockRecord record) async {
+  /// Zapis licznika; fałsz, gdy się nie udał (licznik zostaje w pamięci).
+  Future<bool> _save(AppLockRecord record) async {
     try {
       await _store.write(record);
+      return true;
     } catch (error) {
-      // Licznik zostaje w pamięci; kolejny zapis spróbuje znowu.
       debugPrint('Blokada: zapis licznika (${error.runtimeType})');
+      return false;
     }
   }
 

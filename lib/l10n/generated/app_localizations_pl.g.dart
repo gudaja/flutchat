@@ -71,6 +71,14 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
+  String get certExpiredTitle => 'Certyfikat serwera wygasł';
+
+  @override
+  String certExpiredIntro(String host, String saved, String expired) {
+    return 'Zgodę na ten certyfikat serwera $host zapisano $saved, gdy był jeszcze ważny. Certyfikat wygasł $expired, więc pytamy jeszcze raz. Zwykle administrator powinien go wymienić; zaufaj mu dalej tylko wtedy, gdy wiesz, dlaczego jest wygasły.';
+  }
+
+  @override
   String get certAddress => 'Adres';
 
   @override
@@ -118,6 +126,18 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get certSettingsFiles => 'Własny urząd albo certyfikat klienta';
+
+  @override
+  String get certSettingsDeclined =>
+      'Odrzucony do końca tego uruchomienia: połączenie z tym serwerem nie działa.';
+
+  @override
+  String get certReview => 'Pokaż certyfikat';
+
+  @override
+  String certReviewLabel(String hostPort) {
+    return 'Pokaż certyfikat $hostPort i zmień decyzję';
+  }
 
   @override
   String certRemovePin(String hostPort) {
@@ -182,7 +202,20 @@ class AppLocalizationsPl extends AppLocalizations {
       'Systemowy magazyn haseł jest niedostępny: certyfikat klienta zniknie po zamknięciu aplikacji.';
 
   @override
-  String get certAppliesToNew => 'Zmiany obowiązują od następnego połączenia.';
+  String get certAppliesToNew =>
+      'Zmiany obowiązują od razu: każda zmiana pliku zrywa otwarte połączenia z tym serwerem.';
+
+  @override
+  String get certProxyUnsupported =>
+      'Połączenia z tym serwerem idą przez pośrednika sieciowego (zmienna HTTPS_PROXY). Przez pośrednika aplikacja nie używa własnego urzędu ani certyfikatu klienta: serwer z certyfikatem z własnego urzędu pokaże okno zgody na odcisk, a serwer, który wymaga certyfikatu klienta, odrzuci połączenie. Dodaj ten serwer do NO_PROXY albo uruchom aplikację bez pośrednika.';
+
+  @override
+  String get certProxyShort =>
+      'Przez pośrednika sieciowego (HTTPS_PROXY) te pliki nie są używane.';
+
+  @override
+  String get mediaRelayFailed =>
+      'Nie udało się uruchomić lokalnego pośrednika odtwarzacza, więc pliku nie otwarto.';
 
   @override
   String serverLogoLabel(String name) {
@@ -5755,6 +5788,18 @@ class AppLocalizationsPl extends AppLocalizations {
       'Zapis blokady na tym urządzeniu jest uszkodzony, więc kodu nie da się sprawdzić.';
 
   @override
+  String get appLockUnreadable =>
+      'Nie udało się odczytać kodu z systemowego magazynu haseł. Treść zostaje zakryta. Odblokuj magazyn haseł (pęk kluczy) i spróbuj ponownie.';
+
+  @override
+  String get appLockStillUnreadable =>
+      'Dalej nie da się odczytać magazynu haseł.';
+
+  @override
+  String get appLockCounterUnsaved =>
+      'Nie udało się zapisać licznika złych prób, więc kolejna próba dopiero po przerwie.';
+
+  @override
   String get appLockForgot => 'Nie pamiętam kodu PIN';
 
   @override
@@ -5802,6 +5847,13 @@ class AppLocalizationsPl extends AppLocalizations {
   String get appLockLoggingOut => 'Wylogowywanie…';
 
   @override
+  String get appLockForgotFailedTitle => 'Nie udało się usunąć sesji';
+
+  @override
+  String get appLockForgotFailed =>
+      'Konta są wylogowane, ale zapisanej sesji nie udało się usunąć z systemowego magazynu haseł. Kod PIN zostaje, żeby po ponownym uruchomieniu konto nie wróciło bez kodu. Odblokuj magazyn haseł (pęk kluczy) i spróbuj ponownie.';
+
+  @override
   String get appLockRequiredTitle => 'Serwer wymaga blokady aplikacji';
 
   @override
@@ -5820,7 +5872,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get appLockUnavailable =>
-      'Blokada wymaga systemowego magazynu haseł, który jest tu niedostępny.';
+      'Blokada wymaga systemowego magazynu haseł (w przeglądarce: połączenia https), który jest tu niedostępny.';
 
   @override
   String get appLockForcedNote =>

@@ -193,6 +193,10 @@ final class CertificateRejection {
 
   /// Certyfikat inny niż ten, na który użytkownik się zgodził.
   bool get changed => previous != null && previous!.sha256 != details.sha256;
+
+  /// Ten sam certyfikat, na który użytkownik się zgodził, gdy był ważny, a od tego czasu
+  /// wygasł.
+  bool get expired => previous != null && previous!.sha256 == details.sha256;
 }
 
 /// Własny urząd certyfikacji serwera (PEM, dane jawne).
@@ -337,6 +341,11 @@ final class MemoryCertificateTrustStorage implements CertificateTrustStorage {
 ///   adresem jest odrzucany i zgłaszany jako zmieniony ([CertificateRejection.changed]);
 /// - zgoda działa tylko wtedy, gdy zwykłe sprawdzenie TLS zawiodło; nigdy nie ma „ufaj
 ///   wszystkim”;
+/// - zgoda na certyfikat ważny w chwili zgody przestaje działać, gdy certyfikat wygaśnie
+///   (pytamy jeszcze raz, [CertificateRejection.expired]); zgoda na certyfikat, który był
+///   wygasły już wtedy, działa dalej (użytkownik widział okres ważności);
+/// - odmowa ([decline]) dotyczy całej pary host:port do końca uruchomienia: okno już
+///   nie wraca same, a zdanie można zmienić na ekranie serwera albo w ustawieniach;
 /// - własny urząd certyfikacji i certyfikat klienta są przypisane do pary host:port
 ///   serwera; połączenia z innymi hostami używają zwykłego zaufania systemu.
 ///
@@ -359,7 +368,9 @@ class CertificateTrust extends ChangeNotifier {
   var _authorities = <String, CertificateAuthorityFile>{};
   var _clients = <String, ClientCertificate>{};
   final _rejected = <String, CertificateRejection>{};
+  final _declined = <String>{};
   final _rejections = StreamController<CertificateRejection>.broadcast();
+  final _revocations = StreamController<String>.broadcast(sync: true);
   int _revision = 0;
   bool _loaded = false;
 
@@ -413,15 +424,45 @@ class CertificateTrust extends ChangeNotifier {
   /// Odrzucone certyfikaty, w chwili odrzucenia.
   Stream<CertificateRejection> get rejections => _rejections.stream;
 
+  /// Pary host:port, dla których zaufanie właśnie się zmieniło (cofnięta zgoda, nowy,
+  /// zmieniony albo usunięty urząd lub certyfikat klienta). Otwarte połączenia z tą parą trzeba
+  /// zerwać: powstały na starych zasadach, a pula klienta HTTP i gniazdo DDP żyłyby dalej.
+  /// Zdarzenie przychodzi synchronicznie, przed powrotem z metody, która je wywołała.
+  Stream<String> get revocations => _revocations.stream;
+
   /// Czy przyjąć certyfikat, który nie przeszedł zwykłego sprawdzenia. Odrzucony zostaje
   /// zapamiętany do okna zgody ([lastRejection]) i zgłoszony w [rejections].
   bool accepts(CertificateDetails details) {
     final pin = _pins[details.hostPort];
-    if (pin != null && pin.sha256 == details.sha256) return true;
+    if (pin != null &&
+        pin.sha256 == details.sha256 &&
+        !_expiredSinceConsent(pin, details)) {
+      return true;
+    }
     final rejection = CertificateRejection(details, at: _now(), previous: pin);
     _rejected[details.hostPort] = rejection;
     _rejections.add(rejection);
     return false;
+  }
+
+  /// Certyfikat był ważny, gdy użytkownik się na niego zgodził, a teraz już nie jest.
+  bool _expiredSinceConsent(CertificatePin pin, CertificateDetails details) =>
+      !pin.savedAt.isAfter(details.notAfter) &&
+      _now().isAfter(details.notAfter);
+
+  /// Czy użytkownik w tym uruchomieniu odmówił zgody dla pary [hostPort].
+  bool isDeclined(String hostPort) => _declined.contains(hostPort);
+
+  /// Ostatnio odrzucone certyfikaty par, dla których użytkownik odmówił zgody (lista
+  /// w ustawieniach, żeby dało się zmienić zdanie).
+  List<CertificateRejection> get declined => [
+    for (final hostPort in _declined.toList()..sort()) ?_rejected[hostPort],
+  ];
+
+  /// Odmowa dla pary [hostPort] do końca uruchomienia: okno zgody nie wraca samo przy
+  /// kolejnych próbach połączenia. Zgoda ([trust]) ją znosi.
+  void decline(String hostPort) {
+    if (_declined.add(hostPort)) notifyListeners();
   }
 
   /// Ostatnio odrzucony certyfikat hosta [host] (dowolny port), nie starszy niż [since].
@@ -441,6 +482,7 @@ class CertificateTrust extends ChangeNotifier {
     await _whenReady();
     _pins[details.hostPort] = CertificatePin.of(details, _now());
     _rejected.remove(details.hostPort);
+    _declined.remove(details.hostPort);
     notifyListeners();
     await _storage.writePins(pins);
   }
@@ -449,6 +491,7 @@ class CertificateTrust extends ChangeNotifier {
   Future<void> forget(String hostPort) async {
     await _whenReady();
     if (_pins.remove(hostPort) == null) return;
+    _revocations.add(hostPort);
     notifyListeners();
     await _storage.writePins(pins);
   }
@@ -460,6 +503,7 @@ class CertificateTrust extends ChangeNotifier {
     await _whenReady();
     _authorities[hostPort] = file;
     _revision++;
+    _revocations.add(hostPort);
     notifyListeners();
     await _storage.writeAuthorities({..._authorities});
   }
@@ -468,6 +512,7 @@ class CertificateTrust extends ChangeNotifier {
     await _whenReady();
     if (_authorities.remove(hostPort) == null) return;
     _revision++;
+    _revocations.add(hostPort);
     notifyListeners();
     await _storage.writeAuthorities({..._authorities});
   }
@@ -476,6 +521,7 @@ class CertificateTrust extends ChangeNotifier {
     await _whenReady();
     _clients[hostPort] = certificate;
     _revision++;
+    _revocations.add(hostPort);
     notifyListeners();
     await _storage.writeClient(hostPort, certificate);
   }
@@ -484,6 +530,7 @@ class CertificateTrust extends ChangeNotifier {
     await _whenReady();
     if (_clients.remove(hostPort) == null) return;
     _revision++;
+    _revocations.add(hostPort);
     notifyListeners();
     await _storage.writeClient(hostPort, null);
   }
@@ -491,6 +538,7 @@ class CertificateTrust extends ChangeNotifier {
   @override
   void dispose() {
     unawaited(_rejections.close());
+    unawaited(_revocations.close());
     super.dispose();
   }
 }

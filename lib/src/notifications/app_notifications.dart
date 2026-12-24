@@ -100,6 +100,7 @@ class AppNotifications {
 
 /// Napisy powiadomień, zasobnika i menu w języku [l10n].
 NotificationTexts notificationTexts(AppLocalizations l10n) => NotificationTexts(
+  language: l10n.localeName,
   appName: l10n.appTitle,
   hiddenContent: l10n.notificationHiddenContent,
   reply: l10n.notificationReply,

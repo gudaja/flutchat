@@ -12,6 +12,25 @@ abstract interface class PersistenceAware {
   bool get isPersistent;
 }
 
+/// Magazyn, który pamięta sesje, których nie udało się skasować: zostałyby po ponownym
+/// uruchomieniu, choć konto wylogowano.
+abstract interface class DeletionAware {
+  /// Klucze kont, których sesji nie udało się skasować w tym uruchomieniu.
+  Set<String> get undeleted;
+
+  /// Ponawia kasowanie [undeleted]; prawda, gdy niczego już nie zostało.
+  Future<bool> retryDeletes();
+}
+
+/// Nie udało się skasować sesji z systemowego magazynu haseł; wpis zostaje do ponowienia
+/// ([DeletionAware.retryDeletes]).
+final class SessionDeleteFailed implements Exception {
+  const SessionDeleteFailed();
+
+  @override
+  String toString() => 'SessionDeleteFailed';
+}
+
 /// Sesje w systemowym magazynie haseł (Keychain, Keystore, Secret Service, Credential Manager,
 /// na web zaszyfrowany localStorage).
 ///
@@ -21,7 +40,12 @@ abstract interface class PersistenceAware {
 ///
 /// Przed pierwszym użyciem magazyn jest sprawdzany (`systemStoreUsable`); domyślnie na Linuksie
 /// przez D-Bus, bo tam błąd wtyczki kończy program, zamiast wrócić jako wyjątek.
-final class SecureSessionStore implements SessionStore, PersistenceAware {
+///
+/// Nieudane kasowanie nie jest połykane: [delete] rzuca [SessionDeleteFailed], a klucz zostaje
+/// w [undeleted], bo wpis w magazynie wróciłby po ponownym uruchomieniu (np. po „Nie pamiętam
+/// kodu” konto bez kodu).
+final class SecureSessionStore
+    implements SessionStore, PersistenceAware, DeletionAware {
   SecureSessionStore({
     FlutterSecureStorage? storage,
     Future<bool> Function()? systemStoreUsable,
@@ -33,6 +57,10 @@ final class SecureSessionStore implements SessionStore, PersistenceAware {
   final FlutterSecureStorage _storage;
   final Future<bool> Function() _systemStoreUsable;
   final _memory = <String, Session>{};
+  final _undeleted = <String>{};
+
+  /// Konta, których sesja w tym uruchomieniu była w magazynie systemowym.
+  final _inSystem = <String>{};
   bool _systemAvailable = true;
   late final Future<bool> _usable = _checkUsable();
 
@@ -40,14 +68,31 @@ final class SecureSessionStore implements SessionStore, PersistenceAware {
   bool get isPersistent => _systemAvailable;
 
   @override
+  Set<String> get undeleted => Set.unmodifiable(_undeleted);
+
+  @override
+  Future<bool> retryDeletes() async {
+    for (final key in _undeleted.toList()) {
+      try {
+        await delete(key);
+      } on SessionDeleteFailed {
+        // Zostaje w [undeleted].
+      }
+    }
+    return _undeleted.isEmpty;
+  }
+
+  @override
   Future<List<Session>> readAll() async {
     if (await _useSystem()) {
       try {
         final entries = await _storage.readAll();
-        return [
+        final sessions = [
           for (final MapEntry(:key, :value) in entries.entries)
             if (key.startsWith(keyPrefix)) ?_decode(key, value),
         ];
+        _inSystem.addAll(sessions.map((session) => session.accountKey));
+        return sessions;
       } catch (error) {
         _fallBackToMemory(error);
       }
@@ -63,6 +108,9 @@ final class SecureSessionStore implements SessionStore, PersistenceAware {
           key: _key(session.accountKey),
           value: jsonEncode(session.toJson()),
         );
+        // Nowe logowanie na to konto: wpis jest znowu potrzebny.
+        _undeleted.remove(session.accountKey);
+        _inSystem.add(session.accountKey);
         return;
       } catch (error) {
         _fallBackToMemory(error);
@@ -74,11 +122,29 @@ final class SecureSessionStore implements SessionStore, PersistenceAware {
   @override
   Future<void> delete(String accountKey) async {
     _memory.remove(accountKey);
-    if (!await _useSystem()) return;
+    final usable = await _usable;
+    if (!usable) {
+      // Sesje od początku tylko w pamięci: w magazynie nic po nich nie zostało.
+      _undeleted.remove(accountKey);
+      return;
+    }
+    if (!_systemAvailable) {
+      // Magazyn zawiódł w trakcie działania. Wpis sprzed błędu dalej tam jest, a drugi raz
+      // do magazynu w tym uruchomieniu nie idziemy.
+      if (!_inSystem.contains(accountKey)) return;
+      _undeleted.add(accountKey);
+      throw const SessionDeleteFailed();
+    }
     try {
       await _storage.delete(key: _key(accountKey));
+      _undeleted.remove(accountKey);
+      _inSystem.remove(accountKey);
     } catch (error) {
-      _fallBackToMemory(error);
+      // Nie przechodzimy do pamięci: wpis dalej jest w magazynie i wróci po ponownym
+      // uruchomieniu, więc wołający musi o tym wiedzieć.
+      _undeleted.add(accountKey);
+      debugPrint('Kasowanie sesji z magazynu haseł (${error.runtimeType})');
+      throw const SessionDeleteFailed();
     }
   }
 

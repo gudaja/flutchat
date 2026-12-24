@@ -38,12 +38,14 @@ Future<void> showServerCertificatesDialog(
   required CertificateTrust trust,
   required String hostPort,
   CertificateFilePicker? pick,
+  bool Function(String hostPort) usesProxy = connectionUsesProxy,
 }) => showRcModal<void>(
   context: context,
   builder: (context) => ServerCertificatesDialog(
     trust: trust,
     hostPort: hostPort,
     pick: pick ?? _pickWithSystem,
+    usesProxy: usesProxy,
   ),
 );
 
@@ -52,12 +54,16 @@ class ServerCertificatesDialog extends StatefulWidget {
     required this.trust,
     required this.hostPort,
     required this.pick,
+    this.usesProxy = connectionUsesProxy,
     super.key,
   });
 
   final CertificateTrust trust;
   final String hostPort;
   final CertificateFilePicker pick;
+
+  /// Czy połączenia z [hostPort] idą przez pośrednika sieciowego (wtedy pliki nie działają).
+  final bool Function(String hostPort) usesProxy;
 
   @override
   State<ServerCertificatesDialog> createState() =>
@@ -235,6 +241,8 @@ class _ServerCertificatesDialogState extends State<ServerCertificatesDialog> {
                 widget.hostPort,
                 style: t.p1m.copyWith(color: c.fontDefault),
               ),
+              if (widget.usesProxy(widget.hostPort))
+                hint(l10n.certProxyUnsupported, danger: true),
               heading(l10n.certAuthority),
               hint(l10n.certAuthorityHelp),
               fileRow(

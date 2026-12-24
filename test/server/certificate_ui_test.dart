@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutchat/src/server/server_cubit.dart';
 import 'package:flutchat/src/server/server_page.dart';
+import 'package:flutchat/src/server/tls/certificate_dialog.dart';
 import 'package:flutchat/src/server/tls/certificate_prompt.dart';
 import 'package:flutchat/src/server/tls/certificate_trust.dart';
 import 'package:flutchat/src/server/tls/certificates_section.dart';
@@ -148,8 +149,11 @@ void main() {
   });
 
   group('pytanie dla zalogowanego konta', () {
-    Future<CertificateTrust> pump(WidgetTester tester) async {
-      final trust = CertificateTrust();
+    Future<CertificateTrust> pump(
+      WidgetTester tester, {
+      DateTime Function()? now,
+    }) async {
+      final trust = CertificateTrust(now: now);
       final home = GlobalKey();
       await tester.pumpWidget(
         testApp(
@@ -222,6 +226,40 @@ void main() {
       expect(find.text('Niezaufany certyfikat serwera'), findsNothing);
       expect(trust.pins, isEmpty);
     });
+
+    testWidgets(
+      'odmowa dotyczy całej pary host:port, także innego certyfikatu',
+      (tester) async {
+        final trust = await pump(tester);
+        trust.accepts(details());
+        await tester.pumpAndSettle();
+        await tester.tap(_cancel);
+        await tester.pumpAndSettle();
+        expect(trust.isDeclined('chat.example.com:443'), isTrue);
+
+        trust.accepts(details(sha: 'cd'));
+        await tester.pumpAndSettle();
+        expect(find.byType(CertificateDialog), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'wygasły certyfikat ze zgodą: okno pyta jeszcze raz i mówi dlaczego',
+      (tester) async {
+        var now = DateTime(2098, 6);
+        final trust = await pump(tester, now: () => now);
+        await tester.runAsync(() => trust.trust(details()));
+        now = DateTime(2099, 3);
+        trust.accepts(details());
+        await tester.pumpAndSettle();
+
+        expect(find.text('Certyfikat serwera wygasł'), findsOneWidget);
+        expect(find.textContaining('gdy był jeszcze ważny'), findsOneWidget);
+        await tester.tap(_trustButton);
+        await tester.pumpAndSettle();
+        expect(trust.accepts(details()), isTrue);
+      },
+    );
   });
 
   group('ustawienia', () {
@@ -229,6 +267,7 @@ void main() {
       WidgetTester tester,
       CertificateTrust trust, {
       bool supported = true,
+      bool proxied = false,
     }) async {
       setView(tester, const Size(800, 900));
       await tester.pumpWidget(
@@ -236,7 +275,10 @@ void main() {
           CertificateTrustScope(
             notifier: trust,
             child: SingleChildScrollView(
-              child: CertificatesSection(supported: supported),
+              child: CertificatesSection(
+                supported: supported,
+                usesProxy: (_) => proxied,
+              ),
             ),
           ),
         ),
@@ -262,6 +304,53 @@ void main() {
 
       expect(trust.pins, isEmpty);
       expect(find.textContaining('Brak zapisanych zgód'), findsOneWidget);
+    });
+
+    testWidgets('pośrednik sieciowy: urząd i certyfikat klienta nie działają, '
+        'ekran mówi to wprost', (tester) async {
+      final trust = CertificateTrust();
+      await trust.setAuthority(
+        'chat.example.com:443',
+        const CertificateAuthorityFile(pem: 'x', name: 'firma-ca.pem'),
+      );
+      await pump(tester, trust, proxied: true);
+      expect(find.textContaining('te pliki nie są używane'), findsOneWidget);
+
+      await tester.tap(
+        find.bySemanticsLabel('Zmień certyfikaty dla chat.example.com:443'),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining('idą przez pośrednika sieciowego'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('NO_PROXY'), findsOneWidget);
+    });
+
+    testWidgets('odrzucony serwer: w ustawieniach można zmienić zdanie', (
+      tester,
+    ) async {
+      final trust = CertificateTrust();
+      trust
+        ..accepts(details())
+        ..decline('chat.example.com:443');
+      await pump(tester, trust);
+
+      expect(find.textContaining('Odrzucony do końca'), findsOneWidget);
+      expect(find.textContaining('Brak zapisanych zgód'), findsNothing);
+      await tester.tap(
+        find.bySemanticsLabel(
+          'Pokaż certyfikat chat.example.com:443 i zmień decyzję',
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Niezaufany certyfikat serwera'), findsOneWidget);
+      await tester.tap(_trustButton);
+      await tester.pumpAndSettle();
+
+      expect(trust.accepts(details()), isTrue);
+      expect(trust.isDeclined('chat.example.com:443'), isFalse);
+      expect(find.textContaining('Odrzucony do końca'), findsNothing);
     });
 
     testWidgets('w przeglądarce opis zamiast listy', (tester) async {

@@ -209,6 +209,62 @@ void main() {
       );
       expect(await socket.first, 'witaj');
     }, skip: skip);
+    test(
+      'cofnięcie zgody zrywa otwarte połączenia, także gniazdo DDP',
+      () async {
+        final server = await serve(
+          'self.crt',
+          'self.key',
+          handler: (request) async {
+            if (WebSocketTransformer.isUpgradeRequest(request)) {
+              final socket = await WebSocketTransformer.upgrade(request);
+              socket.add('witaj');
+              return;
+            }
+            request.response.write('ok');
+            await request.response.close();
+          },
+        );
+        addTearDown(() => server.close(force: true));
+        final trust = CertificateTrust();
+        final overrides = TrustHttpOverrides(trust);
+        final client = overrides.createHttpClient(null);
+        addTearDown(client.close);
+        final url = 'https://127.0.0.1:${server.port}/';
+        await expectLater(get(client, url), throwsA(isA<HandshakeException>()));
+        final details = trust.lastRejection(host: '127.0.0.1')!.details;
+        await trust.trust(details);
+        expect(await get(client, url), 200);
+        final socket = await WebSocket.connect(
+          'wss://127.0.0.1:${server.port}/websocket',
+          customClient: overrides.createHttpClient(null),
+        );
+        final messages = socket.toList();
+
+        await trust.forget(details.hostPort);
+        expect(await messages.timeout(const Duration(seconds: 5)), ['witaj']);
+        await expectLater(get(client, url), throwsA(isA<HandshakeException>()));
+        expect(overrides.openConnections(details.hostPort), 0);
+      },
+      skip: skip,
+    );
+  });
+
+  test('połączenie przez pośrednika według HTTPS_PROXY i NO_PROXY', () {
+    const proxy = {'https_proxy': 'http://proxy.firma.pl:3128'};
+    expect(
+      connectionUsesProxy('chat.firma.pl:443', environment: proxy),
+      isTrue,
+    );
+    expect(connectionUsesProxy('chat.firma.pl:443', environment: {}), isFalse);
+    expect(
+      connectionUsesProxy(
+        'chat.firma.pl:443',
+        environment: {...proxy, 'no_proxy': 'firma.pl'},
+      ),
+      isFalse,
+    );
+    expect(connectionUsesProxy('[::1]:8443', environment: {}), isFalse);
   });
 
   group('przez pośrednika HTTP (HTTPS_PROXY)', () {
@@ -363,6 +419,64 @@ void main() {
       },
       skip: skip,
     );
+
+    test('usunięcie urzędu zrywa otwarte połączenia z serwerem', () async {
+      final server = await serve('leaf.crt', 'leaf.key');
+      addTearDown(() => server.close(force: true));
+      final trust = CertificateTrust();
+      final overrides = TrustHttpOverrides(trust);
+      final client = overrides.createHttpClient(null);
+      addTearDown(client.close);
+      final hostPort = hostPortKey('127.0.0.1', server.port);
+      await trust.setAuthority(
+        hostPort,
+        CertificateAuthorityFile(
+          pem: await File(file('ca.crt')).readAsString(),
+          name: 'ca.crt',
+        ),
+      );
+      final url = 'https://127.0.0.1:${server.port}/';
+      expect(await get(client, url), 200);
+      expect(overrides.openConnections(hostPort), 1);
+
+      await trust.removeAuthority(hostPort);
+      expect(overrides.openConnections(hostPort), 0);
+      // Bezczynne połączenie z puli nie przechodzi dalej na starych zasadach.
+      await expectLater(get(client, url), throwsA(isA<HandshakeException>()));
+    }, skip: skip);
+
+    test('usunięcie certyfikatu klienta zrywa otwarte połączenia', () async {
+      final server = await serve(
+        'leaf.crt',
+        'leaf.key',
+        clientCertificate: true,
+      );
+      addTearDown(() => server.close(force: true));
+      final trust = CertificateTrust();
+      final client = TrustHttpOverrides(trust).createHttpClient(null);
+      addTearDown(client.close);
+      final hostPort = hostPortKey('127.0.0.1', server.port);
+      await trust.setAuthority(
+        hostPort,
+        CertificateAuthorityFile(
+          pem: await File(file('ca.crt')).readAsString(),
+          name: 'ca.crt',
+        ),
+      );
+      await trust.setClient(
+        hostPort,
+        ClientCertificate(
+          pkcs12: await File(file('client.p12')).readAsBytes(),
+          password: 'tajne',
+          name: 'client.p12',
+        ),
+      );
+      final url = 'https://127.0.0.1:${server.port}/';
+      expect(await get(client, url), 200);
+
+      await trust.removeClient(hostPort);
+      expect(await get(client, url), 403);
+    }, skip: skip);
 
     test('złe hasło i zły plik są rozpoznane bez treści błędu', () async {
       final p12 = await File(file('client.p12')).readAsBytes();

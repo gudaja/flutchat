@@ -14,15 +14,26 @@ import 'package:flutter/foundation.dart';
 ///
 /// Gniazdo nasłuchuje tylko na 127.0.0.1; adres zawiera losowy token (128 bitów), bez którego
 /// pośrednik odpowiada 404. Zakresy (`Range`) przechodzą bez zmian, więc przewijanie działa.
+///
+/// Przez pośrednika idzie też zwykły `http`: mpv nigdy nie łączy się z serwerem sam, więc
+/// nie potrzebuje pośrednika sieciowego ze zmiennych środowiska (wyłącza go
+/// `configurePlayer`), a ruch do serwera idzie klientem aplikacji, który je stosuje.
+/// Gniazdo, którego nie dało się otworzyć, nie zostaje zapamiętane: następne [register]
+/// próbuje znowu.
 final class MediaRelay {
-  MediaRelay({HttpClient Function()? client, this.maxEntries = 64})
-    : _client = client ?? HttpClient.new;
+  MediaRelay({
+    HttpClient Function()? client,
+    this.maxEntries = 64,
+    Future<HttpServer> Function()? bind,
+  }) : _client = client ?? HttpClient.new,
+       _bind = bind ?? _bindLoopback;
 
   static final instance = MediaRelay();
 
   static const maxRedirects = 5;
 
   final HttpClient Function() _client;
+  final Future<HttpServer> Function() _bind;
   final int maxEntries;
   final _random = Random.secure();
   final _entries = <String, ({Uri target, Map<String, String> headers})>{};
@@ -30,8 +41,16 @@ final class MediaRelay {
   HttpClient? _http;
 
   /// Adres dla odtwarzacza, pod którym pośrednik poda [target] z nagłówkami [headers].
+  /// Rzuca, gdy pośrednika nie da się uruchomić (np. brak gniazda na 127.0.0.1).
   Future<Uri> register(Uri target, Map<String, String> headers) async {
-    final server = await (_server ??= _start());
+    final starting = _server ??= _start();
+    final HttpServer server;
+    try {
+      server = await starting;
+    } on Object {
+      if (identical(_server, starting)) _server = null;
+      rethrow;
+    }
     final token = List.generate(
       16,
       (_) => _random.nextInt(256).toRadixString(16).padLeft(2, '0'),
@@ -67,8 +86,11 @@ final class MediaRelay {
     if (server != null) await (await server).close(force: true);
   }
 
+  static Future<HttpServer> _bindLoopback() =>
+      HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+
   Future<HttpServer> _start() async {
-    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final server = await _bind();
     server.listen((request) => unawaited(_handle(request)));
     return server;
   }
@@ -141,12 +163,13 @@ final class MediaRelay {
   }
 }
 
-/// Adres dla odtwarzacza: HTTPS przez [MediaRelay], inne bez zmian.
+/// Adres dla odtwarzacza: HTTP i HTTPS przez [MediaRelay], inne (pliki) bez zmian. Gdy
+/// pośrednika nie da się uruchomić, rzuca: odtwarzacz nie dostaje wtedy adresu serwera.
 Future<(Uri, Map<String, String>)> relayedSource(
   Uri url,
   Map<String, String> headers,
 ) async {
-  if (url.scheme != 'https') return (url, headers);
+  if (url.scheme != 'https' && url.scheme != 'http') return (url, headers);
   return (
     await MediaRelay.instance.register(url, headers),
     const <String, String>{},

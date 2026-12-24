@@ -203,6 +203,18 @@ abstract class AppLocalizations {
   /// **'Serwer {host} pokazał inny certyfikat niż ten, któremu zaufano wcześniej. Jeśli administrator nie zapowiadał wymiany certyfikatu, ktoś może przechwytywać połączenie.'**
   String certChangedIntro(String host);
 
+  /// No description provided for @certExpiredTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Certyfikat serwera wygasł'**
+  String get certExpiredTitle;
+
+  /// No description provided for @certExpiredIntro.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zgodę na ten certyfikat serwera {host} zapisano {saved}, gdy był jeszcze ważny. Certyfikat wygasł {expired}, więc pytamy jeszcze raz. Zwykle administrator powinien go wymienić; zaufaj mu dalej tylko wtedy, gdy wiesz, dlaczego jest wygasły.'**
+  String certExpiredIntro(String host, String saved, String expired);
+
   /// No description provided for @certAddress.
   ///
   /// In pl, this message translates to:
@@ -286,6 +298,24 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'Własny urząd albo certyfikat klienta'**
   String get certSettingsFiles;
+
+  /// No description provided for @certSettingsDeclined.
+  ///
+  /// In pl, this message translates to:
+  /// **'Odrzucony do końca tego uruchomienia: połączenie z tym serwerem nie działa.'**
+  String get certSettingsDeclined;
+
+  /// No description provided for @certReview.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pokaż certyfikat'**
+  String get certReview;
+
+  /// No description provided for @certReviewLabel.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pokaż certyfikat {hostPort} i zmień decyzję'**
+  String certReviewLabel(String hostPort);
 
   /// No description provided for @certRemovePin.
   ///
@@ -398,8 +428,26 @@ abstract class AppLocalizations {
   /// No description provided for @certAppliesToNew.
   ///
   /// In pl, this message translates to:
-  /// **'Zmiany obowiązują od następnego połączenia.'**
+  /// **'Zmiany obowiązują od razu: każda zmiana pliku zrywa otwarte połączenia z tym serwerem.'**
   String get certAppliesToNew;
+
+  /// No description provided for @certProxyUnsupported.
+  ///
+  /// In pl, this message translates to:
+  /// **'Połączenia z tym serwerem idą przez pośrednika sieciowego (zmienna HTTPS_PROXY). Przez pośrednika aplikacja nie używa własnego urzędu ani certyfikatu klienta: serwer z certyfikatem z własnego urzędu pokaże okno zgody na odcisk, a serwer, który wymaga certyfikatu klienta, odrzuci połączenie. Dodaj ten serwer do NO_PROXY albo uruchom aplikację bez pośrednika.'**
+  String get certProxyUnsupported;
+
+  /// No description provided for @certProxyShort.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przez pośrednika sieciowego (HTTPS_PROXY) te pliki nie są używane.'**
+  String get certProxyShort;
+
+  /// No description provided for @mediaRelayFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się uruchomić lokalnego pośrednika odtwarzacza, więc pliku nie otwarto.'**
+  String get mediaRelayFailed;
 
   /// No description provided for @serverLogoLabel.
   ///
@@ -9460,6 +9508,24 @@ abstract class AppLocalizations {
   /// **'Zapis blokady na tym urządzeniu jest uszkodzony, więc kodu nie da się sprawdzić.'**
   String get appLockCorrupted;
 
+  /// No description provided for @appLockUnreadable.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się odczytać kodu z systemowego magazynu haseł. Treść zostaje zakryta. Odblokuj magazyn haseł (pęk kluczy) i spróbuj ponownie.'**
+  String get appLockUnreadable;
+
+  /// No description provided for @appLockStillUnreadable.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dalej nie da się odczytać magazynu haseł.'**
+  String get appLockStillUnreadable;
+
+  /// No description provided for @appLockCounterUnsaved.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się zapisać licznika złych prób, więc kolejna próba dopiero po przerwie.'**
+  String get appLockCounterUnsaved;
+
   /// No description provided for @appLockForgot.
   ///
   /// In pl, this message translates to:
@@ -9508,6 +9574,18 @@ abstract class AppLocalizations {
   /// **'Wylogowywanie…'**
   String get appLockLoggingOut;
 
+  /// No description provided for @appLockForgotFailedTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się usunąć sesji'**
+  String get appLockForgotFailedTitle;
+
+  /// No description provided for @appLockForgotFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Konta są wylogowane, ale zapisanej sesji nie udało się usunąć z systemowego magazynu haseł. Kod PIN zostaje, żeby po ponownym uruchomieniu konto nie wróciło bez kodu. Odblokuj magazyn haseł (pęk kluczy) i spróbuj ponownie.'**
+  String get appLockForgotFailed;
+
   /// No description provided for @appLockRequiredTitle.
   ///
   /// In pl, this message translates to:
@@ -9541,7 +9619,7 @@ abstract class AppLocalizations {
   /// No description provided for @appLockUnavailable.
   ///
   /// In pl, this message translates to:
-  /// **'Blokada wymaga systemowego magazynu haseł, który jest tu niedostępny.'**
+  /// **'Blokada wymaga systemowego magazynu haseł (w przeglądarce: połączenia https), który jest tu niedostępny.'**
   String get appLockUnavailable;
 
   /// No description provided for @appLockForcedNote.

@@ -2,11 +2,24 @@ import 'package:flutter/foundation.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:window_manager/window_manager.dart' as wm;
 
-/// Bez urządzenia dźwięku (np. brak serwera dźwięku) mpv kończyłby plik od razu; tak gra
-/// dalej bez dźwięku, a obraz i czas idą.
+/// Opcje mpv ustawiane każdemu odtwarzaczowi.
+///
+/// * `audio-fallback-to-null`: bez urządzenia dźwięku (np. brak serwera dźwięku) mpv
+///   kończyłby plik od razu; tak gra dalej bez dźwięku, a obraz i czas idą.
+/// * `stream-lavf-o` z pustym `http_proxy`: FFmpeg w mpv bierze pośrednika ze zmiennej
+///   `http_proxy` także dla 127.0.0.1 (sprawdzone na żywo z mpv 0.41), więc plik z lokalnego
+///   pośrednika odtwarzacza szedłby przez obcy serwer albo wcale. Odtwarzacz dostaje tylko
+///   adresy 127.0.0.1 i pliki, a do serwera idzie klient aplikacji (ze zmiennymi środowiska).
+const playerOptions = {
+  'audio-fallback-to-null': 'yes',
+  'stream-lavf-o': 'http_proxy=',
+};
+
 Future<void> configurePlayer(Player player) async {
   if (player.platform case final NativePlayer native) {
-    await native.setProperty('audio-fallback-to-null', 'yes');
+    for (final MapEntry(:key, :value) in playerOptions.entries) {
+      await native.setProperty(key, value);
+    }
   }
 }
 

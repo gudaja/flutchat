@@ -2,6 +2,7 @@ import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/e2ee/screens/e2ee_dialogs.dart';
 import 'package:flutchat/src/e2ee/screens/logout_risks.dart';
 import 'package:flutchat/src/session/session_cubit.dart';
+import 'package:flutchat/src/storage/secure_session_store.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_ui/rc_ui.dart';
 
@@ -24,14 +25,23 @@ final class ForgetSummary {
   final bool unsavedE2ePassword;
 }
 
+/// Sesji któregoś konta nie udało się skasować z magazynu haseł: kod zostaje, bo po
+/// ponownym uruchomieniu konto wróciłoby bez kodu.
+final class ForgetIncomplete implements Exception {
+  const ForgetIncomplete();
+}
+
 /// Działania „Nie pamiętam kodu”: podsumowanie strat i wylogowanie wszystkich kont.
 final class ForgotPinActions {
   const ForgotPinActions({required this.summary, required this.logOutAll});
 
   /// Działania na kontach z [session]; po wylogowaniu [afterLogout] (usunięcie kodu).
+  /// Gdy [sessions] nie skasował którejś sesji, [logOutAll] rzuca [ForgetIncomplete], a kod
+  /// zostaje; ponowne wywołanie ponawia kasowanie.
   factory ForgotPinActions.forSession(
     SessionCubit session, {
     required Future<void> Function() afterLogout,
+    DeletionAware? sessions,
   }) => ForgotPinActions(
     summary: () async {
       final state = await _restored(session);
@@ -59,6 +69,11 @@ final class ForgotPinActions {
       // Konto, którego wylogowanie jeszcze trwa (zaczęte przed blokadą), zostaje na
       // liście; skasowanie kodu otworzyłoby je bez kodu.
       if (session.state.accounts.isNotEmpty) return;
+      if (sessions != null &&
+          sessions.undeleted.isNotEmpty &&
+          !await sessions.retryDeletes()) {
+        throw const ForgetIncomplete();
+      }
       await afterLogout();
     },
   );
@@ -139,7 +154,8 @@ class _ForgotPinDialog extends StatelessWidget {
   }
 }
 
-/// Postęp wylogowania; zamyka się sam po końcu.
+/// Postęp wylogowania; zamyka się sam po końcu. Gdy sesji nie udało się skasować, mówi to
+/// wprost i pozwala spróbować ponownie (kod zostaje).
 class _LoggingOut extends StatefulWidget {
   const _LoggingOut({required this.run});
 
@@ -150,17 +166,55 @@ class _LoggingOut extends StatefulWidget {
 }
 
 class _LoggingOutState extends State<_LoggingOut> {
+  bool _failed = false;
+
   @override
   void initState() {
     super.initState();
-    widget.run().whenComplete(() {
-      if (mounted) Navigator.pop(context);
-    });
+    _start();
+  }
+
+  void _start() {
+    setState(() => _failed = false);
+    widget.run().then(
+      (_) {
+        if (mounted) Navigator.pop(context);
+      },
+      onError: (Object error) {
+        debugPrint('Nie pamiętam kodu: ${error.runtimeType}');
+        if (mounted) setState(() => _failed = true);
+      },
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    if (_failed) {
+      return RcModal(
+        title: l10n.appLockForgotFailedTitle,
+        closeLabel: l10n.close,
+        actions: [
+          RcButton(
+            variant: RcButtonVariant.secondary,
+            size: RcButtonSize.medium,
+            onPressed: () => Navigator.pop(context),
+            child: Text(l10n.close),
+          ),
+          RcButton(
+            size: RcButtonSize.medium,
+            autofocus: true,
+            onPressed: _start,
+            child: Text(l10n.retry),
+          ),
+        ],
+        child: Semantics(
+          container: true,
+          liveRegion: true,
+          child: Text(l10n.appLockForgotFailed),
+        ),
+      );
+    }
     return RcModal(
       title: l10n.appLockLoggingOut,
       showCloseButton: false,
