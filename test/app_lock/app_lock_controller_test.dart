@@ -479,6 +479,39 @@ void main() {
       expect(lock.status, AppLockStatus.unlocked);
     });
 
+    test('druga kopia programu nie dodaje darmowych prób', () async {
+      final store = MemoryAppLockStore();
+      await (await _controller(store, clock)).setPin('246810');
+      // Dwie karty albo dwie kopie programu wczytały zapis jednocześnie.
+      final first = await _controller(store, clock);
+      final second = await _controller(store, clock);
+      for (var i = 0; i < freeAttempts; i++) {
+        await first.unlock('000000');
+      }
+      expect(store.record!.failures, freeAttempts);
+
+      final result = await second.unlock('000000') as WrongPin;
+      expect(result.failures, freeAttempts + 1);
+      expect(result.retryAt, clock.now.add(const Duration(seconds: 30)));
+      expect(await first.unlock('246810'), isA<MustWait>());
+    });
+
+    test(
+      'przerwa zapisana przez inną kopię obowiązuje przed sprawdzeniem kodu',
+      () async {
+        final store = MemoryAppLockStore();
+        await (await _controller(store, clock)).setPin('246810');
+        final first = await _controller(store, clock);
+        final second = await _controller(store, clock);
+        for (var i = 0; i <= freeAttempts; i++) {
+          await first.unlock('000000');
+        }
+        // Nawet dobry kod nie jest sprawdzany w czasie przerwy z innej kopii.
+        expect(await second.unlock('246810'), isA<MustWait>());
+        expect(second.failures, freeAttempts + 1);
+      },
+    );
+
     test('uszkodzony zapis nie otwiera aplikacji', () async {
       final storage = _Storage()
         ..values[SecureAppLockStore.key] = '{"zepsuty":';

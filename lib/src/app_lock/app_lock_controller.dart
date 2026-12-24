@@ -261,14 +261,21 @@ class AppLockController extends ChangeNotifier {
 
   /// Próba odblokowania kodem [pin].
   Future<UnlockResult> unlock(String pin) async {
-    final wait = retryAt;
-    if (wait != null) return MustWait(wait);
-    final record = _record;
-    if (record == null || _busy) {
+    if (_record == null || _busy) {
       return WrongPin(failures: failures, retryAt: retryAt);
     }
     _busy = true;
     try {
+      // Najpierw licznik z magazynu: inna karta albo kopia programu mogła już policzyć
+      // złe próby, a jej licznik w pamięci nie dodaje nam darmowych prób.
+      await _syncCounter();
+      if (_disposed) return const Unlocked();
+      final wait = retryAt;
+      if (wait != null) {
+        notifyListeners();
+        return MustWait(wait);
+      }
+      final record = _record!;
       final ok = isValidPin(pin) && await record.pin.matches(pin);
       if (_disposed) return const Unlocked();
       if (!ok) {
@@ -362,6 +369,44 @@ class AppLockController extends ChangeNotifier {
     _touch();
     notifyListeners();
   }
+
+  /// Dociąga licznik złych prób z magazynu (większy wygrywa, późniejsza próba wygrywa).
+  Future<void> _syncCounter() async {
+    final current = _record;
+    if (current == null) return;
+    final AppLockRecord? stored;
+    try {
+      stored = await _store.read();
+    } on Object catch (error) {
+      // Bez odczytu liczy się licznik w pamięci (nie mniejszy niż zapisany przez nas).
+      debugPrint('Blokada: odczyt licznika (${error.runtimeType})');
+      return;
+    }
+    // Kod wyłączony gdzie indziej: zostaje nasz zapis (ostrożniej, niż otworzyć bez kodu).
+    if (stored == null || _disposed) return;
+    final mine = _record ?? current;
+    if (!_sameHash(stored.pin, mine.pin)) {
+      // Kod zmieniony w innym oknie: obowiązuje nowy zapis razem z jego licznikiem.
+      _record = stored;
+      return;
+    }
+    final last = switch ((stored.lastFailure, mine.lastFailure)) {
+      (final a?, final b?) => a.isAfter(b) ? a : b,
+      (final a, final b) => a ?? b,
+    };
+    _record = mine.copyWith(
+      failures: stored.failures > mine.failures
+          ? stored.failures
+          : mine.failures,
+      lastFailure: () => last,
+      timeoutSeconds: stored.timeoutSeconds,
+    );
+  }
+
+  static bool _sameHash(PinHash a, PinHash b) =>
+      a.iterations == b.iterations &&
+      listEquals(a.salt, b.salt) &&
+      listEquals(a.hash, b.hash);
 
   void _lock() {
     _status = AppLockStatus.locked;
