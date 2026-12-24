@@ -10,7 +10,13 @@
 	<key>FlutterDeepLinkingEnabled</key>
 	<false/>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Flutchat używa mikrofonu do nagrywania wiadomości głosowych.</string>
+	<string>Flutchat używa mikrofonu do nagrywania wiadomości głosowych i dźwięku filmów nagrywanych aparatem.</string>
+	<!-- Aparat (image_picker, MED-10): zdjęcie albo film do wysłania w rozmowie. -->
+	<key>NSCameraUsageDescription</key>
+	<string>Flutchat używa aparatu, gdy robisz zdjęcie albo nagrywasz film do wysłania w rozmowie.</string>
+	<!-- Face ID przy blokadzie aplikacji (local_auth, PRF-08), tylko gdy włączysz tę opcję. -->
+	<key>NSFaceIDUsageDescription</key>
+	<string>Flutchat może odblokowywać aplikację za pomocą Face ID, jeśli włączysz to w preferencjach blokady.</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

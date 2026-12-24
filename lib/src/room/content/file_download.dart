@@ -5,10 +5,14 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/e2ee/screens/e2ee_media.dart';
 import 'package:flutchat/src/media/account_media.dart';
+import 'package:flutchat/src/media/file_media_source.dart';
+import 'package:flutchat/src/media/file_opener.dart';
+import 'package:flutchat/src/media/temp_files.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_e2ee/rc_e2ee.dart';
+import 'package:rc_rest/rc_rest.dart' show safeFileName;
 import 'package:rc_ui/rc_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -58,6 +62,7 @@ final class FileDownload extends ChangeNotifier {
     required this.fileName,
     this.mimeType,
     this.secret,
+    this.opener = const PlatformFileOpener(),
   });
 
   /// Wspólne pobieranie [link] na koncie [media].
@@ -67,6 +72,7 @@ final class FileDownload extends ChangeNotifier {
     required String fileName,
     String? mimeType,
     E2eSecretLoader? secret,
+    FileOpener opener = const PlatformFileOpener(),
   }) {
     final shared = _shared[media] ??= {};
     if (shared[link]?.target case final existing?) return existing;
@@ -76,6 +82,7 @@ final class FileDownload extends ChangeNotifier {
       fileName: fileName,
       mimeType: mimeType,
       secret: secret,
+      opener: opener,
     );
     shared
       ..removeWhere((_, ref) => ref.target == null)
@@ -97,6 +104,12 @@ final class FileDownload extends ChangeNotifier {
   /// Klucz pliku szyfrowanego end-to-end: zapisany plik jest odszyfrowany, a na web nie idzie
   /// przez przeglądarkę (pobrałaby szyfrogram).
   final E2eSecretLoader? secret;
+
+  /// Otwieranie zapisanego pliku w innej aplikacji (MED-06).
+  final FileOpener opener;
+
+  /// Ostatnie otwarcie: żadna aplikacja nie otwiera tego pliku (zostaje „Zapisz jako”).
+  bool noApp = false;
 
   /// Ostatnie pobranie przerwał błąd odszyfrowania (plik uszkodzony albo podmieniony).
   bool corrupted = false;
@@ -124,7 +137,12 @@ final class FileDownload extends ChangeNotifier {
   /// zmienić).
   bool get isProgram =>
       isProgramFile(fileName) ||
+      isProgramFile(safeFileName(fileName) ?? '') ||
       isProgramFile(savedTo?.pathSegments.lastOrNull ?? '');
+
+  /// Telefon: plik pobiera się do pamięci podręcznej aplikacji i otwiera w innej aplikacji
+  /// (bez okna zapisu). Programów nie: tylko „Zapisz jako”.
+  bool get opensHere => opener.opensFromCache && !isProgram && available;
 
   /// Zapisany plik można otworzyć w programie systemu (program tylko z folderu).
   ///
@@ -147,7 +165,28 @@ final class FileDownload extends ChangeNotifier {
       }.contains(defaultTargetPlatform);
 
   Future<void> open() async {
-    if (canOpen) await _launch(savedTo!);
+    if (!canOpen) return;
+    final saved = savedTo!;
+    if (saved.scheme == 'file') return _openFile(saved.toFilePath());
+    await _launch(saved);
+  }
+
+  /// Telefon: pobranie do pamięci podręcznej i otwarcie albo samo otwarcie już pobranego.
+  Future<void> openHere() async {
+    if (!opensHere) return;
+    if (canOpen) return open();
+    await start(here: true);
+  }
+
+  Future<void> _openFile(String path) async {
+    final outcome = await opener.open(path, mimeType: mimeType);
+    final failed = outcome == OpenOutcome.failed;
+    final missing = outcome == OpenOutcome.noApp;
+    if (openFailed != failed || noApp != missing) {
+      openFailed = failed;
+      noApp = missing;
+      notifyListeners();
+    }
   }
 
   Future<void> showInFolder() async {
@@ -172,7 +211,9 @@ final class FileDownload extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> start() async {
+  /// Pobiera plik: przez okno zapisu albo z [here] do pamięci podręcznej aplikacji
+  /// i od razu otwiera ([opensHere]).
+  Future<void> start({bool here = false}) async {
     final url = media.urls.file(link);
     if (url == null || phase == DownloadPhase.downloading) return;
     final secret = this.secret;
@@ -180,18 +221,21 @@ final class FileDownload extends ChangeNotifier {
       await launchUrl(media.urls.withCredentials(url, media.session));
       return;
     }
+    if (here && !opensHere) return;
     final cancel = _cancel = RcCancelToken();
     corrupted = false;
     openFailed = false;
+    noApp = false;
     try {
       final key = await secret?.call();
       // Skrót sprawdza strumień na końcu; błąd usuwa nowy plik (`saveFileFromStream`).
       final body = key == null
           ? _body(url, cancel)
           : decryptFileStream(_body(url, cancel), key);
-      final saved = savedTo = await _save(body);
+      final saved = savedTo = here ? await _saveHere(body) : await _save(body);
       // Na web okno zapisu nie zwraca miejsca: plik idzie do pobranych przeglądarki.
       _set(saved == null && !kIsWeb ? DownloadPhase.idle : DownloadPhase.done);
+      if (here && saved != null) await _openFile(saved.toFilePath());
     } on RcCancelledException {
       _set(DownloadPhase.idle);
     } on E2eException {
@@ -223,6 +267,15 @@ final class FileDownload extends ChangeNotifier {
     }
   }
 
+  /// Do pamięci podręcznej aplikacji pod oczyszczoną nazwą (bez katalogów i znaków
+  /// kierunku tekstu). Plik z pokoju szyfrowanego leży tam odszyfrowany do wylogowania albo
+  /// następnego uruchomienia (`deleteOpenedFiles`, `sweepOpenedFiles`).
+  Future<Uri> _saveHere(Stream<Uint8List> data) async {
+    final path = await createOpenTarget(safeFileName(fileName) ?? 'file');
+    await saveStreamToFile(data, path);
+    return Uri.file(path);
+  }
+
   Future<Uri?> _save(Stream<Uint8List> data) async {
     final mime = mimeType ?? 'application/octet-stream';
     if (FilePicker.supportsSaveFileFromStream) {
@@ -251,6 +304,7 @@ String? downloadStatusText(AppLocalizations l10n, FileDownload download) =>
         final p? => l10n.contentDownloadProgress((p * 100).floor()),
         null => l10n.contentDownloading,
       },
+      DownloadPhase.done when download.noApp => l10n.contentFileNoApp,
       DownloadPhase.done when download.openFailed => l10n.contentFileOpenFailed,
       DownloadPhase.done when download.isProgram =>
         l10n.contentDownloadDoneProgram,
@@ -283,6 +337,28 @@ class DownloadButton extends StatelessWidget {
             semanticLabel: l10n.contentDownloadCancel,
             size: size,
             onPressed: download.cancel,
+          );
+        }
+        // Telefon: „Otwórz plik” (pobranie do pamięci aplikacji i inna aplikacja) obok
+        // „Pobierz” (okno zapisu systemu, także gdy żadna aplikacja pliku nie otwiera).
+        if (download.opener.opensFromCache) {
+          return Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (download.opensHere)
+                RcIconButton(
+                  icon: _Icons.open,
+                  semanticLabel: l10n.contentFileOpen,
+                  size: size,
+                  onPressed: () => unawaited(download.openHere()),
+                ),
+              RcIconButton(
+                icon: _Icons.download,
+                semanticLabel: l10n.contentDownload,
+                size: size,
+                onPressed: download.available ? download.start : null,
+              ),
+            ],
           );
         }
         if (download.canOpen || download.canShowFolder) {

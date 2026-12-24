@@ -1721,6 +1721,54 @@ abstract class AppLocalizations {
   /// **'Zamykaj do zasobnika'**
   String get preferencesCloseToTray;
 
+  /// No description provided for @preferencesCloseToTrayHint.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zamknięte okno chowa się do zasobnika, a wiadomości dalej przychodzą. Aplikację kończy „Zakończ” w menu ikony.'**
+  String get preferencesCloseToTrayHint;
+
+  /// No description provided for @preferencesStartupSection.
+  ///
+  /// In pl, this message translates to:
+  /// **'Okno i uruchamianie'**
+  String get preferencesStartupSection;
+
+  /// No description provided for @preferencesLaunchAtStartup.
+  ///
+  /// In pl, this message translates to:
+  /// **'Uruchamiaj razem z systemem'**
+  String get preferencesLaunchAtStartup;
+
+  /// No description provided for @preferencesLaunchAtStartupFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się zmienić ustawienia systemu.'**
+  String get preferencesLaunchAtStartupFailed;
+
+  /// No description provided for @preferencesLaunchAtStartupApproval.
+  ///
+  /// In pl, this message translates to:
+  /// **'System czeka na Twoją zgodę: Ustawienia systemowe → Ogólne → Rzeczy otwierane podczas logowania.'**
+  String get preferencesLaunchAtStartupApproval;
+
+  /// No description provided for @preferencesStartInTray.
+  ///
+  /// In pl, this message translates to:
+  /// **'Po uruchomieniu z systemem tylko ikona w zasobniku'**
+  String get preferencesStartInTray;
+
+  /// No description provided for @trayNoticeTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'flutchat działa dalej w zasobniku'**
+  String get trayNoticeTitle;
+
+  /// No description provided for @trayNoticeBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zamknięte okno schowało się do zasobnika. Możesz to wyłączyć w Preferencjach („Zamykaj do zasobnika”).'**
+  String get trayNoticeBody;
+
   /// No description provided for @preferencesSound.
   ///
   /// In pl, this message translates to:
@@ -3611,6 +3659,12 @@ abstract class AppLocalizations {
   /// **'Nie udało się otworzyć pliku.'**
   String get contentFileOpenFailed;
 
+  /// No description provided for @contentFileNoApp.
+  ///
+  /// In pl, this message translates to:
+  /// **'Żadna aplikacja na tym urządzeniu nie otwiera tego pliku. Możesz go zapisać przyciskiem „Pobierz”.'**
+  String get contentFileNoApp;
+
   /// No description provided for @contentImageFailed.
   ///
   /// In pl, this message translates to:
@@ -4546,6 +4600,48 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'Nie udało się odczytać plików.'**
   String get composerPickFailed;
+
+  /// No description provided for @attachTakePhoto.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zrób zdjęcie'**
+  String get attachTakePhoto;
+
+  /// No description provided for @attachRecordVideo.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nagraj film'**
+  String get attachRecordVideo;
+
+  /// No description provided for @attachGallery.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zdjęcia i filmy'**
+  String get attachGallery;
+
+  /// No description provided for @attachFiles.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pliki'**
+  String get attachFiles;
+
+  /// No description provided for @attachCameraDenied.
+  ///
+  /// In pl, this message translates to:
+  /// **'Aplikacja nie ma dostępu do aparatu. Możesz go włączyć w ustawieniach systemu.'**
+  String get attachCameraDenied;
+
+  /// No description provided for @attachPhotosDenied.
+  ///
+  /// In pl, this message translates to:
+  /// **'Aplikacja nie ma dostępu do zdjęć. Możesz go włączyć w ustawieniach systemu.'**
+  String get attachPhotosDenied;
+
+  /// No description provided for @attachNoCamera.
+  ///
+  /// In pl, this message translates to:
+  /// **'Na tym urządzeniu nie ma aplikacji aparatu.'**
+  String get attachNoCamera;
 
   /// No description provided for @composerLinkTitle.
   ///
@@ -9791,6 +9887,72 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'{label} (wymóg serwera)'**
   String appLockTimeoutByServer(String label);
+
+  /// No description provided for @appLockBiometricToggle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Odblokowanie odciskiem palca lub twarzą'**
+  String get appLockBiometricToggle;
+
+  /// No description provided for @appLockBiometricHint.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kod PIN zawsze zostaje drugą drogą. Aplikację odblokuje każdy odcisk palca i każda twarz zapisane w systemie, także dodane później.'**
+  String get appLockBiometricHint;
+
+  /// No description provided for @appLockBiometricUnavailable.
+  ///
+  /// In pl, this message translates to:
+  /// **'Odblokowanie odciskiem palca lub twarzą wymaga czytnika i odcisku albo twarzy zapisanych w ustawieniach systemu.'**
+  String get appLockBiometricUnavailable;
+
+  /// No description provided for @appLockBiometricEnableTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Odblokowanie odciskiem palca lub twarzą'**
+  String get appLockBiometricEnableTitle;
+
+  /// No description provided for @appLockBiometricEnableBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wpisz kod PIN, a potem potwierdź odciskiem palca lub twarzą.'**
+  String get appLockBiometricEnableBody;
+
+  /// No description provided for @appLockBiometricEnable.
+  ///
+  /// In pl, this message translates to:
+  /// **'Włącz'**
+  String get appLockBiometricEnable;
+
+  /// No description provided for @appLockBiometricReason.
+  ///
+  /// In pl, this message translates to:
+  /// **'Odblokuj aplikację'**
+  String get appLockBiometricReason;
+
+  /// No description provided for @appLockBiometricUnlock.
+  ///
+  /// In pl, this message translates to:
+  /// **'Odblokuj odciskiem palca lub twarzą'**
+  String get appLockBiometricUnlock;
+
+  /// No description provided for @appLockBiometricLockedOut.
+  ///
+  /// In pl, this message translates to:
+  /// **'Za dużo prób odciskiem palca lub twarzą. Wpisz kod PIN.'**
+  String get appLockBiometricLockedOut;
+
+  /// No description provided for @appLockBiometricFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się sprawdzić odcisku palca ani twarzy. Wpisz kod PIN.'**
+  String get appLockBiometricFailed;
+
+  /// No description provided for @appLockBiometricNotConfirmed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Odblokowania odciskiem palca lub twarzą nie włączono, bo nie zostało potwierdzone.'**
+  String get appLockBiometricNotConfirmed;
 
   /// No description provided for @aboutTitle.
   ///

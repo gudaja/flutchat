@@ -15,7 +15,9 @@ import 'package:flutchat/src/app_lock/app_lock_gate.dart';
 import 'package:flutchat/src/external_login/external_login_factory.dart';
 import 'package:flutchat/src/links/link_hub.dart';
 import 'package:flutchat/src/links/system_links.dart';
+import 'package:flutchat/src/media/capture_recovery.dart';
 import 'package:flutchat/src/notifications/app_notifications.dart';
+import 'package:flutchat/src/notifications/notification_models.dart';
 import 'package:flutchat/src/notifications/popup_tracker.dart';
 import 'package:flutchat/src/notifications/unread_badge.dart';
 import 'package:flutchat/src/server/server_cubit.dart';
@@ -152,10 +154,39 @@ class _FlutchatAppState extends State<FlutchatApp> {
     _session.restore();
     // Koniec z zasobnika: baza i połączenie konta zamykają się przed końcem procesu.
     deps.notifications?.closeAccounts = _session.close;
+    // Zdjęcie odzyskane po zamknięciu aplikacji w czasie pracy aparatu (MED-10): jego
+    // konto i pokój, gdy konto jest już otwarte.
+    CaptureRecovery.shared?.addListener(_openRecoveredCapture);
+    _captureSessions = _session.stream.listen((_) => _openRecoveredCapture());
+  }
+
+  StreamSubscription<SessionState>? _captureSessions;
+  CaptureTarget? _openedCapture;
+
+  void _openRecoveredCapture() {
+    final target = CaptureRecovery.shared?.pending?.target;
+    if (target == null || target == _openedCapture) return;
+    final entry = _session.state.entry(target.accountKey);
+    if (entry == null || entry.status != AccountEntryStatus.open) return;
+    _openedCapture = target;
+    _whenUnlocked(
+      () => _switcher.open(
+        target.accountKey,
+        notificationLocation(
+          NotificationTarget(
+            accountKey: target.accountKey,
+            rid: target.rid,
+            threadId: target.threadId,
+          ),
+        ),
+      ),
+    );
   }
 
   @override
   void dispose() {
+    CaptureRecovery.shared?.removeListener(_openRecoveredCapture);
+    unawaited(_captureSessions?.cancel());
     if (widget.links == null) unawaited(_links.close());
     _switcher.detach();
     _router.dispose();

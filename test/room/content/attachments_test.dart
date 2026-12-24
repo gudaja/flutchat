@@ -546,28 +546,49 @@ void main() {
         debugDefaultTargetPlatformOverride = null;
       });
 
+      // MED-06: na telefonie zapisany plik otwiera open_filex (na Androidzie adres
+      // content:// z dostawcy aplikacji), a nie url_launcher z adresem file://.
       testWidgets('na telefonie tylko otwórz; błąd otwarcia widać', (
         tester,
       ) async {
-        opens = false;
+        final opened = <Object?>[];
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(const MethodChannel('open_file'), (
+              call,
+            ) async {
+              opened.add((call.arguments as Map)['file_path']);
+              return '{"type":-4,"message":"błąd"}';
+            });
+        addTearDown(
+          () => TestDefaultBinaryMessengerBinding
+              .instance
+              .defaultBinaryMessenger
+              .setMockMethodCallHandler(const MethodChannel('open_file'), null),
+        );
         await download(tester);
         expect(find.bySemanticsLabel('Pokaż w folderze'), findsNothing);
         await tester.tap(find.bySemanticsLabel('Otwórz plik'));
         await tester.pumpAndSettle();
-        expect(launched, ['file:///pobrane/notatka.txt']);
+        expect(opened, ['/pobrane/notatka.txt']);
+        expect(launched, isEmpty);
         expect(find.text('Nie udało się otworzyć pliku.'), findsOneWidget);
       });
 
       // Android (f28): `file_picker` zwraca samą ścieżkę z adresu dokumentu SAF (bez
-      // schematu i dostawcy), więc „Otwórz plik” dawał tylko „Nie udało się otworzyć”.
-      testWidgets('miejsce zapisu bez schematu: zapisano, bez „Otwórz plik”', (
-        tester,
-      ) async {
-        picker.returns = Uri.parse('/document/primary:Download/notatka.txt');
-        await download(tester);
-        expect(find.text('Zapisano'), findsOneWidget);
-        expect(find.bySemanticsLabel('Otwórz plik'), findsNothing);
-      });
+      // schematu i dostawcy), której nie da się otworzyć. „Otwórz plik” pobiera wtedy
+      // plik od nowa do pamięci aplikacji (MED-06, test/media/file_open_test.dart),
+      // a nie otwiera ścieżki SAF.
+      testWidgets(
+        'miejsce zapisu bez schematu: zapisano, otwarcie z pamięci aplikacji',
+        (tester) async {
+          picker.returns = Uri.parse('/document/primary:Download/notatka.txt');
+          await download(tester);
+          expect(find.text('Zapisano'), findsOneWidget);
+          expect(find.bySemanticsLabel('Otwórz plik'), findsOneWidget);
+          expect(find.bySemanticsLabel('Pobierz'), findsOneWidget);
+          expect(launched, isEmpty);
+        },
+      );
 
       testWidgets('program: bez „Otwórz”, tylko folder i ostrzeżenie', (
         tester,

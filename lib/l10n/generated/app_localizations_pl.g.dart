@@ -963,6 +963,35 @@ class AppLocalizationsPl extends AppLocalizations {
   String get preferencesCloseToTray => 'Zamykaj do zasobnika';
 
   @override
+  String get preferencesCloseToTrayHint =>
+      'Zamknięte okno chowa się do zasobnika, a wiadomości dalej przychodzą. Aplikację kończy „Zakończ” w menu ikony.';
+
+  @override
+  String get preferencesStartupSection => 'Okno i uruchamianie';
+
+  @override
+  String get preferencesLaunchAtStartup => 'Uruchamiaj razem z systemem';
+
+  @override
+  String get preferencesLaunchAtStartupFailed =>
+      'Nie udało się zmienić ustawienia systemu.';
+
+  @override
+  String get preferencesLaunchAtStartupApproval =>
+      'System czeka na Twoją zgodę: Ustawienia systemowe → Ogólne → Rzeczy otwierane podczas logowania.';
+
+  @override
+  String get preferencesStartInTray =>
+      'Po uruchomieniu z systemem tylko ikona w zasobniku';
+
+  @override
+  String get trayNoticeTitle => 'flutchat działa dalej w zasobniku';
+
+  @override
+  String get trayNoticeBody =>
+      'Zamknięte okno schowało się do zasobnika. Możesz to wyłączyć w Preferencjach („Zamykaj do zasobnika”).';
+
+  @override
   String get preferencesSound => 'Dźwięk';
 
   @override
@@ -2152,6 +2181,10 @@ class AppLocalizationsPl extends AppLocalizations {
   String get contentFileOpenFailed => 'Nie udało się otworzyć pliku.';
 
   @override
+  String get contentFileNoApp =>
+      'Żadna aplikacja na tym urządzeniu nie otwiera tego pliku. Możesz go zapisać przyciskiem „Pobierz”.';
+
+  @override
   String get contentImageFailed => 'Nie udało się wczytać obrazu.';
 
   @override
@@ -2756,6 +2789,29 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get composerPickFailed => 'Nie udało się odczytać plików.';
+
+  @override
+  String get attachTakePhoto => 'Zrób zdjęcie';
+
+  @override
+  String get attachRecordVideo => 'Nagraj film';
+
+  @override
+  String get attachGallery => 'Zdjęcia i filmy';
+
+  @override
+  String get attachFiles => 'Pliki';
+
+  @override
+  String get attachCameraDenied =>
+      'Aplikacja nie ma dostępu do aparatu. Możesz go włączyć w ustawieniach systemu.';
+
+  @override
+  String get attachPhotosDenied =>
+      'Aplikacja nie ma dostępu do zdjęć. Możesz go włączyć w ustawieniach systemu.';
+
+  @override
+  String get attachNoCamera => 'Na tym urządzeniu nie ma aplikacji aparatu.';
 
   @override
   String get composerLinkTitle => 'Dodaj link';
@@ -6001,6 +6057,47 @@ class AppLocalizationsPl extends AppLocalizations {
   String appLockTimeoutByServer(String label) {
     return '$label (wymóg serwera)';
   }
+
+  @override
+  String get appLockBiometricToggle =>
+      'Odblokowanie odciskiem palca lub twarzą';
+
+  @override
+  String get appLockBiometricHint =>
+      'Kod PIN zawsze zostaje drugą drogą. Aplikację odblokuje każdy odcisk palca i każda twarz zapisane w systemie, także dodane później.';
+
+  @override
+  String get appLockBiometricUnavailable =>
+      'Odblokowanie odciskiem palca lub twarzą wymaga czytnika i odcisku albo twarzy zapisanych w ustawieniach systemu.';
+
+  @override
+  String get appLockBiometricEnableTitle =>
+      'Odblokowanie odciskiem palca lub twarzą';
+
+  @override
+  String get appLockBiometricEnableBody =>
+      'Wpisz kod PIN, a potem potwierdź odciskiem palca lub twarzą.';
+
+  @override
+  String get appLockBiometricEnable => 'Włącz';
+
+  @override
+  String get appLockBiometricReason => 'Odblokuj aplikację';
+
+  @override
+  String get appLockBiometricUnlock => 'Odblokuj odciskiem palca lub twarzą';
+
+  @override
+  String get appLockBiometricLockedOut =>
+      'Za dużo prób odciskiem palca lub twarzą. Wpisz kod PIN.';
+
+  @override
+  String get appLockBiometricFailed =>
+      'Nie udało się sprawdzić odcisku palca ani twarzy. Wpisz kod PIN.';
+
+  @override
+  String get appLockBiometricNotConfirmed =>
+      'Odblokowania odciskiem palca lub twarzą nie włączono, bo nie zostało potwierdzone.';
 
   @override
   String get aboutTitle => 'O programie';

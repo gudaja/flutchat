@@ -141,4 +141,83 @@ void main() {
       'android-x64': 'x86_64',
     });
   });
+
+  test('f43: bez zbędnych uprawnień bibliotek, dostawca tylko własnych plików', () {
+    // open_filex dopisuje dostęp do pamięci, multimediów i instalowania pakietów;
+    // otwieramy tylko własne pliki z pamięci podręcznej.
+    for (final permission in [
+      'READ_EXTERNAL_STORAGE',
+      'READ_MEDIA_IMAGES',
+      'READ_MEDIA_VIDEO',
+      'READ_MEDIA_AUDIO',
+      'READ_MEDIA_VISUAL_USER_SELECTED',
+      'REQUEST_INSTALL_PACKAGES',
+    ]) {
+      expect(
+        manifest,
+        contains(
+          '<uses-permission android:name="android.permission.$permission" '
+          'tools:node="remove"/>',
+        ),
+        reason: permission,
+      );
+    }
+    // Zdjęcie robi aplikacja aparatu: bez CAMERA image_picker nie pyta o zgodę.
+    expect(manifest, isNot(contains('android.permission.CAMERA')));
+    expect(manifest, isNot(contains('ACCESS_MEDIA_LOCATION')));
+    expect(manifest, contains('android.permission.USE_BIOMETRIC'));
+
+    final provider = RegExp(
+      r'<provider\b[^>]*com\.crazecoder\.openfile\.FileProvider.*?</provider>',
+      dotAll: true,
+    ).firstMatch(manifest)?[0];
+    expect(provider, isNotNull);
+    expect(provider, contains('android:exported="false"'));
+    expect(provider, contains('tools:replace="android:resource"'));
+    final paths = RegExp(r'android:resource="@xml/(\w+)"')
+        .firstMatch(provider!)!
+        .group(1)!;
+    final xml = resource('@xml/$paths');
+    final entries = RegExp(r'<([\w-]+-path)\b([^>]*)/>')
+        .allMatches(xml)
+        .toList();
+    expect(entries, hasLength(1), reason: 'jeden katalog');
+    expect(entries.single.group(1), 'cache-path');
+    expect(entries.single.group(2), contains('path="flutchat-open/"'));
+  });
+
+  test('f43: odcisk palca wymaga FragmentActivity z motywem AppCompat', () {
+    final kotlin = File(
+      'android/app/src/main/kotlin/io/github/gudaja/flutchat/MainActivity.kt',
+    ).readAsStringSync();
+    expect(kotlin, contains('class MainActivity : FlutterFragmentActivity()'));
+    for (final dir in ['values', 'values-night']) {
+      final styles = File('android/app/src/main/res/$dir/styles.xml')
+          .readAsStringSync();
+      final parents = RegExp(r'parent="@style/([^"]+)"')
+          .allMatches(styles)
+          .map((m) => m.group(1)!);
+      expect(parents, isNotEmpty, reason: dir);
+      for (final parent in parents) {
+        expect(parent, startsWith('Theme.AppCompat'), reason: '$dir: $parent');
+      }
+    }
+  });
+
+  test('f43: opisy aparatu i Face ID w Info.plist (iOS)', () {
+    final plist = File('ios/Runner/Info.plist').readAsStringSync();
+    String? value(String key) =>
+        RegExp('<key>$key</key>\\s*<string>([^<]+)</string>')
+            .firstMatch(plist)
+            ?.group(1);
+    for (final key in [
+      'NSCameraUsageDescription',
+      'NSMicrophoneUsageDescription',
+      'NSFaceIDUsageDescription',
+    ]) {
+      expect(value(key), isNotNull, reason: key);
+    }
+    // Galeria (image_picker na iOS 14+ to PHPicker bez zgody; starsze pytają o bibliotekę).
+    expect(value('NSPhotoLibraryUsageDescription'), isNotNull);
+  });
 }

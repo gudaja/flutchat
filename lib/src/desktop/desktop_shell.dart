@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutchat/src/desktop/autostart.dart';
 import 'package:flutchat/src/desktop/desktop_ports.dart';
 import 'package:flutchat/src/desktop/tray_icon_painter.dart';
 import 'package:flutchat/src/desktop/window_placement.dart';
@@ -35,6 +36,8 @@ class DesktopShell {
     this._statuses,
     this._onStatusSelected,
     this._onQuit,
+    this._onClosedToTray,
+    this._startHidden = false,
     TargetPlatform? platform,
     this._screens = logicalScreenSizes,
     this._minimumSize = Size.zero,
@@ -65,6 +68,13 @@ class DesktopShell {
   final TargetPlatform _platform;
   final void Function(UserPresence presence)? _onStatusSelected;
   final Future<void> Function()? _onQuit;
+
+  /// Zamknięcie okna schowało je do zasobnika (pierwsze powiadomienie o tym).
+  final VoidCallback? _onClosedToTray;
+
+  /// Start z systemem z [startInTrayArgument]: przy działającym zasobniku okno zostaje
+  /// schowane (na Linuksie runner w ogóle go nie pokazuje), bez zasobnika pokazuje się.
+  final bool _startHidden;
   final List<Size> Function() _screens;
   final Size _minimumSize;
   final Duration _saveDelay;
@@ -85,6 +95,9 @@ class DesktopShell {
   /// Czy ikona w zasobniku działa (a więc czy zamykanie do niego jest możliwe).
   bool get hasTray => _hasTray;
 
+  /// Uruchamianie razem z systemem (preferencje); null, gdy go tu nie ma.
+  DesktopStartup? startup;
+
   /// Przywraca położenie okna i tworzy ikonę w zasobniku. Wołać raz, przed pokazaniem okna
   /// albo zaraz po starcie.
   Future<void> start() async {
@@ -99,6 +112,16 @@ class DesktopShell {
       _updateMenu();
       await _updateTray();
     }
+    if (_startHidden) {
+      // Bez zasobnika schowane okno nie miałoby jak wrócić.
+      if (_hasTray) {
+        // Bez zapisu położenia: okno jeszcze go nie dostało.
+        _window.hide();
+        _updateMenu();
+      } else {
+        showWindow();
+      }
+    }
   }
 
   void _restorePlacement() {
@@ -110,6 +133,13 @@ class DesktopShell {
     // Okno jeszcze niepokazane (Linux: GTK pokazuje je po pierwszej klatce i ustawia wtedy
     // własne położenie). Ponawiamy po pokazaniu; do tego czasu nie zapisujemy położenia.
     _pendingPlacement = placement;
+    // Okno startuje schowane: położenie dostanie przy pierwszym pokazaniu ([showWindow]).
+    if (!_startHidden) _applyWhenShown();
+  }
+
+  /// Czeka, aż system pokaże okno, i stawia je wtedy w zapamiętanym miejscu.
+  void _applyWhenShown() {
+    _showTimer?.cancel();
     var polls = 0;
     _showTimer = Timer.periodic(_showPoll, (timer) {
       if (!_window.isVisible && ++polls < 100) return;
@@ -147,6 +177,7 @@ class DesktopShell {
   Future<void> _onCloseRequested() async {
     if (_hasTray && _closeToTray.value && await _trayStillAvailable()) {
       hideWindow();
+      _onClosedToTray?.call();
     } else {
       await quit();
     }
@@ -167,6 +198,8 @@ class DesktopShell {
 
   Future<void> _save() async {
     _saveTimer?.cancel();
+    // Zapamiętane położenie czeka na pokazanie okna: nie nadpisujemy go domyślnym.
+    if (_pendingPlacement != null) return;
     final maximized = _window.isMaximized;
     final bounds = _window.bounds;
     if (!maximized && bounds != null) _lastNormalBounds = bounds;
@@ -177,6 +210,17 @@ class DesktopShell {
 
   void showWindow() {
     _window.show();
+    final pending = _pendingPlacement;
+    if (pending != null) {
+      if (_window.isVisible) {
+        _pendingPlacement = null;
+        _showTimer?.cancel();
+        _applyPlacement(pending);
+      } else {
+        // GTK pokazuje okno asynchronicznie.
+        _applyWhenShown();
+      }
+    }
     _updateMenu();
   }
 

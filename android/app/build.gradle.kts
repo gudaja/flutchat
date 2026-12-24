@@ -72,4 +72,8 @@ flutter {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    // Motywy Theme.AppCompat (res/values*/styles.xml): okno odcisku palca z local_auth na
+    // Androidzie 8 i starszych wymaga ich, inaczej aplikacja się zamyka. Ta sama wersja
+    // biblioteki trafia już do aplikacji przez open_filex.
+    implementation("androidx.appcompat:appcompat:1.6.1")
 }

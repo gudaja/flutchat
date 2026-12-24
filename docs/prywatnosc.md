@@ -85,13 +85,16 @@ przeglądarkę); to dzieje się poza aplikacją. Od systemu aplikacja czyta tylk
 |---|---|---|
 | Token logowania, identyfikator użytkownika i adres serwera każdego konta | Systemowy magazyn sekretów: Android Keystore, pęk kluczy Apple, Secret Service na Linuksie (GNOME Keyring, KWallet…); na Windows pliki szyfrowane kluczem z Menedżera poświadczeń; w przeglądarce szyfrowany magazyn strony. Na Linuksie bez Secret Service tylko w pamięci do zamknięcia aplikacji | Szyfrowane przez system |
 | Klucz prywatny szyfrowania end-to-end (i wygenerowane hasło E2E, dopóki nie potwierdzisz, że je zapisałeś) | Systemowy magazyn sekretów | Szyfrowane przez system |
-| Blokada aplikacji: skrót kodu PIN z solą (nigdy sam PIN), czas blokady, nieudane próby | Systemowy magazyn sekretów | Szyfrowane przez system |
+| Blokada aplikacji: skrót kodu PIN z solą (nigdy sam PIN), czas blokady, nieudane próby, czy włączono odblokowanie odciskiem palca lub twarzą | Systemowy magazyn sekretów | Szyfrowane przez system. Odciski palców i dane twarzy nie trafiają do aplikacji: system odpowiada tylko, czy sprawdzenie się udało |
 | Certyfikaty klienta dla serwerów, które ich wymagają | Systemowy magazyn sekretów | Szyfrowane przez system |
 | Pokoje, wiadomości (także **odszyfrowana treść wiadomości z E2EE**), użytkownicy, szkice, oczekujące wysyłki, ustawienia serwera, indeks szukania | Jedna baza SQLite na konto w katalogu danych aplikacji (Linux: `~/.local/share/flutchat/bazy/`; Windows: `%APPDATA%\flutchat\bazy`; Android, iOS, macOS: prywatna pamięć aplikacji; przeglądarka: pamięć strony) | **Bez szyfrowania** przez aplikację. Usunięte wiadomości są nadpisywane w pliku (`secure_delete`). Nazwa pliku koduje adres serwera i identyfikator użytkownika |
-| Ustawienia: motyw, język, rozmiar czcionki, kolejność kont, ostatni ekran, pobieranie multimediów, zaakceptowane certyfikaty serwerów, położenie okna | Preferencje aplikacji (Linux: `~/.local/share/io.github.gudaja.flutchat/shared_preferences.json`; Android: prywatna pamięć aplikacji) | Bez szyfrowania |
+| Ustawienia: motyw, język, rozmiar czcionki, kolejność kont, ostatni ekran, pobieranie multimediów, zaakceptowane certyfikaty serwerów, położenie okna, zamykanie do zasobnika, start z samą ikoną w zasobniku | Preferencje aplikacji (Linux: `~/.local/share/io.github.gudaja.flutchat/shared_preferences.json`; Android: prywatna pamięć aplikacji) | Bez szyfrowania |
 | Szybkie odpowiedzi wpisane w powiadomieniu, gdy aplikacja nie działała (Android, iOS) | Preferencje aplikacji, do następnego uruchomienia | Bez szyfrowania |
 | Pobrane obrazy i pliki (pamięć podręczna, do 200 MB na konto) i pliki zachowane przez lokalne archiwum | Katalog pamięci podręcznej (Linux: `~/.cache/flutchat/media/`; Windows: `%LOCALAPPDATA%`; Android, iOS, macOS: prywatna pamięć podręczna aplikacji) | Katalog tylko dla ciebie; pliki z pokoi szyfrowanych zostają zaszyfrowane |
 | Pliki tymczasowe: nagrania głosowe przed wysłaniem, odszyfrowane pliki w trakcie odtwarzania | Systemowy katalog tymczasowy (na telefonie prywatny dla aplikacji) | Usuwane po użyciu, przy wylogowaniu i przy następnym starcie |
+| Zdjęcia i filmy z aparatu albo z galerii (Android, iOS) | Prywatny katalog tymczasowy aplikacji (`flutchat-capture-…`) | Usuwane po wysłaniu, rezygnacji albo usunięciu z okna wysyłki; pozostałości (np. po awarii) przy następnym starcie, gdy mają 7 dni |
+| Pliki otwierane w innej aplikacji na telefonie (Android, iOS), **także odszyfrowane pliki z pokoi szyfrowanych** | Prywatny katalog pamięci podręcznej aplikacji (`flutchat-open`) | Usuwane przy wylogowaniu i przy następnym starcie aplikacji; system może usunąć je wcześniej. Inna aplikacja dostaje dostęp tylko do odczytu tego jednego pliku i może zachować własną kopię |
+| Wpis „Uruchamiaj razem z systemem” (komputery, tylko gdy go włączysz) | Linux: `~/.config/autostart/io.github.gudaja.flutchat.desktop`; Windows: klucz `Run` w rejestrze użytkownika; macOS: Rzeczy otwierane podczas logowania | Usuwany po wyłączeniu opcji. Odinstalowanie go nie usuwa na Linuksie i Windows: najpierw wyłącz opcję |
 | Pliki udostępnione do aplikacji z innych aplikacji Androida | Prywatna pamięć aplikacji wyłączona z kopii zapasowej | Usuwane po wysłaniu albo anulowaniu, najpóźniej po 24 godzinach |
 | Pliki i eksporty archiwum, które zapiszesz | Tam, gdzie wybierzesz | Eksport archiwum zawsze szyfrowany hasłem; tego, co zapiszesz, aplikacja nie usuwa |
 
@@ -100,6 +103,13 @@ konsoli programisty (`adb logcat`, terminal) i z założenia nie zawierają toke
 
 **Kopie zapasowe:** na Androidzie dane aplikacji są wyłączone z kopii w chmurze i z przenoszenia na
 nowe urządzenie.
+
+**Położenie w zdjęciach:** aplikacja wysyła zdjęcia i filmy bez zmian, niczego nie usuwa ani nie
+dopisuje do metadanych (tak samo oficjalna aplikacja mobilna robi z plikami z galerii). Zdjęcie
+może zawierać miejsce wykonania (GPS), jeśli zapisuje je aplikacja aparatu. Android usuwa
+położenie ze zdjęć z galerii dla aplikacji bez uprawnienia „położenie w multimediach”, o które ta
+aplikacja nie prosi. Serwery Rocket.Chat mają ustawienie usuwające te metadane z wysyłanych
+obrazów; czy jest włączone, decyduje administrator serwera.
 
 **Schowek:** aplikacja zapisuje do schowka tylko to, co skopiujesz (wiadomość, kod, link
 zaproszenia, kody zapasowe 2FA, hasło E2E) i potem go nie czyści. Czyta schowek tylko przy
@@ -131,12 +141,20 @@ Uprawnienia Androida w manifeście aplikacji (razem z dodanymi przez biblioteki)
 - **Powiadomienia** (`POST_NOTIFICATIONS`, `VIBRATE`): żeby pokazać nowe wiadomości.
 - **Sieć** (`INTERNET`, `ACCESS_NETWORK_STATE`): połączenie z serwerem i rozpoznanie danych
   komórkowych.
+- **Biometria** (`USE_BIOMETRIC` i `USE_FINGERPRINT` dodane przez bibliotekę AndroidX dla
+  Androida 8 i starszych): tylko gdy włączysz odblokowanie blokady aplikacji odciskiem palca
+  lub twarzą.
 - **Uprawnienia liczników na ikonie** kilku producentów (Samsung, Huawei, Honor, Sony, HTC,
   vivo…), dodane przez bibliotekę licznika: tylko do pokazania liczby nieprzeczytanych.
 
 Pliki i zdjęcia nie wymagają uprawnień: aplikacja dostaje tylko pliki wybrane w oknie systemu,
-wklejone, upuszczone albo udostępnione do niej. Aplikacja nie prosi o lokalizację, kontakty,
-aparat ani dostęp do pamięci.
+wklejone, upuszczone albo udostępnione do niej. Zdjęcia i filmy robi systemowa aplikacja
+aparatu, więc na Androidzie aplikacja nie ma uprawnienia do aparatu. Aplikacja nie prosi
+o lokalizację, kontakty, aparat ani dostęp do pamięci. Uprawnienia do pamięci, multimediów
+i instalowania pakietów, które dopisałaby biblioteka otwierania plików, są usunięte z manifestu.
+
+Na iOS aplikacja prosi o aparat (zdjęcia i filmy do wysłania), mikrofon (wiadomości głosowe
+i dźwięk nagrywanych filmów) i Face ID (tylko gdy włączysz odblokowanie twarzą).
 
 ## Dzieci
 

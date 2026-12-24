@@ -87,13 +87,16 @@ type from the system (for example "mobile data") to decide about automatic downl
 |---|---|---|
 | Sign-in token, user ID and server address for each account | System secret store: Android Keystore, Apple Keychain, Secret Service on Linux (GNOME Keyring, KWallet…); on Windows, files encrypted with a key kept in the Windows Credential Manager; in the browser, encrypted local storage. On Linux without a Secret Service they are kept only in memory until the app closes | Encrypted by the system |
 | End-to-end encryption private key (and the generated E2E password until you confirm you saved it) | System secret store | Encrypted by the system |
-| App lock: a salted hash of the PIN (never the PIN itself), timeout, failed attempts | System secret store | Encrypted by the system |
+| App lock: a salted hash of the PIN (never the PIN itself), timeout, failed attempts, whether fingerprint/face unlock is on | System secret store | Encrypted by the system. Fingerprints and face data never reach the app: the system only answers whether the check passed |
 | Client certificates for servers that require them | System secret store | Encrypted by the system |
 | Rooms, messages (including the **decrypted text of end-to-end encrypted messages**), users, drafts, pending uploads, server settings, search index | One SQLite database per account, in the app's data folder (Linux: `~/.local/share/flutchat/bazy/`; Windows: `%APPDATA%\flutchat\bazy`; Android, iOS, macOS: app-private storage; browser: site storage) | **Not encrypted** by the app. Deleted messages are overwritten in the file (`secure_delete`). The file name encodes the server address and user ID |
-| Settings: theme, language, font size, account order, last opened screen, media download settings, accepted server certificates, window position | App preferences (Linux: `~/.local/share/io.github.gudaja.flutchat/shared_preferences.json`; Android: app-private storage) | Not encrypted |
+| Settings: theme, language, font size, account order, last opened screen, media download settings, accepted server certificates, window position, closing to the tray, starting with only the tray icon | App preferences (Linux: `~/.local/share/io.github.gudaja.flutchat/shared_preferences.json`; Android: app-private storage) | Not encrypted |
 | Quick replies typed into a notification while the app was not running (Android, iOS) | App preferences, until the app next starts | Not encrypted |
 | Downloaded images and files (cache, max. 200 MB per account) and files kept by the local archive | App cache folder (Linux: `~/.cache/flutchat/media/`; Windows: `%LOCALAPPDATA%`; Android, iOS, macOS: app-private cache) | Folder readable only by you; files from encrypted rooms stay encrypted |
 | Temporary files: voice recordings before sending, decrypted files being played | System temporary folder (app-private on phones) | Deleted after use, at sign-out and at the next start |
+| Photos and videos taken with the camera or picked from the gallery (Android, iOS) | App-private temporary folder (`flutchat-capture-…`) | Deleted after sending, cancelling or removing them from the send dialog; leftovers (for example after a crash) at the next start once they are 7 days old |
+| Files you open in another app on the phone (Android, iOS), **including decrypted files from encrypted rooms** | App-private cache folder (`flutchat-open`) | Deleted at sign-out and at the next start of the app; the system may delete them earlier. The other app gets read-only access to that one file and may keep its own copy |
+| "Start with the system" entry (desktop, only if you turn it on) | Linux: `~/.config/autostart/io.github.gudaja.flutchat.desktop`; Windows: the `Run` key in the user's registry; macOS: Login Items | Removed when you turn the option off. Uninstalling does not remove it on Linux and Windows: turn the option off first |
 | Files shared into the app from other Android apps | App-private storage excluded from backup | Deleted after sending or cancelling, at the latest after 24 hours |
 | Files and archive exports you save | Where you choose | Archive exports are always password-encrypted; the app never deletes what you saved |
 
@@ -102,6 +105,13 @@ developer console (`adb logcat`, terminal) and do not contain tokens or addresse
 
 **Device backups:** on Android, the app's data is excluded from cloud backup and device-to-device
 transfer.
+
+**Location in photos:** the app sends photos and videos as they are, without removing or adding
+metadata (like the official mobile app does with gallery files). A photo may contain the place it
+was taken (GPS) if the camera app saves it. Android removes the location from gallery photos
+for apps without the "media location" permission, which this app does not ask for. Rocket.Chat
+servers have a setting that strips this metadata from uploaded images; whether it is on is up to
+the server's administrator.
 
 **Clipboard:** the app writes to the clipboard only when you copy something (a message, a code, an
 invite link, two-factor backup codes, your E2E password) and does not clear it afterwards. It reads
@@ -132,12 +142,19 @@ Android permissions in the app's manifest (including those added by libraries):
 - **Notifications** (`POST_NOTIFICATIONS`, `VIBRATE`): to show new messages.
 - **Network** (`INTERNET`, `ACCESS_NETWORK_STATE`): to talk to your server and to know whether
   you are on mobile data.
+- **Biometrics** (`USE_BIOMETRIC`, and `USE_FINGERPRINT` added by the AndroidX library for
+  Android 8 and older): only if you turn on fingerprint/face unlock of the app lock.
 - **Launcher badge permissions** of several phone makers (Samsung, Huawei, Honor, Sony, HTC,
   vivo…), added by the badge library: only to show the unread count on the app icon.
 
 Files and photos need no permission: the app gets only the files you pick in the system dialog,
-paste, drop or share into it. The app does not ask for location, contacts, the camera or storage
-access.
+paste, drop or share into it. Photos and videos are taken by the system camera app, so the app
+does not hold the camera permission on Android. The app does not ask for location, contacts,
+the camera or storage access. The storage, media and package-install permissions that the file
+opening library would add are removed from the manifest.
+
+On iOS the app asks for the camera (photos and videos to send), the microphone (voice messages
+and the sound of recorded videos) and Face ID (only if you turn on face unlock).
 
 ## Children
 

@@ -34,14 +34,19 @@ Chrome. The details are in the reports in [docs/raporty](docs/raporty) and in th
   edit, delete, pins, stars, link previews, slash commands, Rocket.Chat app blocks (UIKit),
   drafts, an offline send queue. Read receipts are not implemented.
 - Files: images, video and audio playback, voice messages, upload queue that survives restarts,
-  pasting images from the clipboard, drag and drop on desktop.
+  pasting images from the clipboard, drag and drop on desktop. On Android and iOS the attach
+  button also takes a photo or video with the system camera app or picks from the photo
+  gallery; downloaded files open in another app on the phone (on desktop: the system default
+  app).
 - End-to-end encryption (E2EE) for messages and files, in the same format as the official web
   client.
 - Local full-text search across all rooms (also encrypted rooms and offline) and an optional
   local archive that keeps messages the server deletes under a retention policy.
 - Notifications while the app is running (system notifications on Linux, Android and the web),
-  unread badge, tray icon on desktop.
-- PIN app lock, light, dark, high-contrast and custom themes (also per server), keyboard
+  unread badge, tray icon on desktop. On desktop, closing the window hides it to the tray (can be
+  turned off), and the app can start with the system, optionally with only the tray icon.
+- PIN app lock with optional fingerprint/face unlock (Android, iOS, macOS, Windows; the PIN
+  always works too), light, dark, high-contrast and custom themes (also per server), keyboard
   navigation, screen-reader labels, right-to-left languages. Languages: Polish and English.
 - Android: the app shows up in the system "Share" list for text, links and files.
 - Video conferences through the provider configured on the server (Jitsi, Pexip, BigBlueButton…);
@@ -60,6 +65,38 @@ Chrome. The details are in the reports in [docs/raporty](docs/raporty) and in th
 
 Nothing is promised for platforms that were never run.
 
+### Permissions
+
+The app asks for a permission only when the feature is first used.
+
+| Permission | Platform | Used for |
+|---|---|---|
+| Notifications | Android 13+ | System notifications about messages |
+| Microphone | Android, iOS, macOS | Voice messages; sound of videos recorded with the camera (iOS) |
+| Camera | iOS | Taking a photo or video to send. On Android the system camera app takes it; the app itself does not hold the camera permission |
+| Photo library | iOS 13 and older | Picking photos and videos (newer systems use a picker without a permission) |
+| Biometrics (fingerprint, Face ID) | Android, iOS | Optional unlock of the app lock |
+| Start at login | Windows, macOS, Linux | Only if you turn on "Start with the system" (macOS asks in System Settings → General → Login Items) |
+
+The Android app does not ask for storage, media or location access: files are picked and saved
+through the system dialogs, and other apps get a downloaded file through a read-only link to a
+single cache folder of the app.
+
+### Camera, opening files, fingerprint and autostart by platform
+
+| Feature | Android | iOS | Linux | Windows | macOS | Web |
+|---|---|---|---|---|---|---|
+| Camera, video, photo gallery in the attach menu | yes | yes | – (file picker) | – (file picker) | – (file picker) | – (file picker) |
+| Open a downloaded file in another app | yes | yes | yes (default app) | yes (default app) | yes (default app) | browser download |
+| Fingerprint/face unlock | yes | yes | – | Windows Hello | Touch ID | – |
+| Start with the system | – | – | yes (not in Flatpak/Snap) | yes | yes (macOS 13+) | – |
+| Start with only the tray icon | – | – | yes | yes | – | – |
+| Close the window to the tray | – | – | yes (if the desktop has a tray) | yes | yes | – |
+
+Only the Linux column was tried live; Android was checked with tests and a release build, the
+other platforms with tests only (see
+[docs/raporty/f43-aparat-pliki-odcisk-autostart.md](docs/raporty/f43-aparat-pliki-odcisk-autostart.md)).
+
 ## Known limitations
 
 - **No push notifications.** Android and iOS only get notifications while the app keeps its
@@ -73,7 +110,9 @@ Nothing is promised for platforms that were never run.
 - **SAML** on Rocket.Chat 9.1 needs an Enterprise license on the server; the client side was
   tested only against a mock server. **CAS** sign-in is not supported: the server hands the token
   back only to a browser window, which a native app cannot receive.
-- Fingerprint/face unlock is not available, only a PIN.
+- Fingerprint/face unlock does not notice when someone adds a new fingerprint or face to the
+  device: anyone the device accepts can unlock the app. Turn it off if others have their
+  fingerprints on your device. There is no fingerprint unlock on Linux and the web.
 - No native audio/video calls; conferences open in the browser.
 - Sharing into the app from other apps exists on Android only (no iOS share extension yet).
 - On Linux, voice messages need `parecord` and `pactl` (`pulseaudio-utils`, also works with

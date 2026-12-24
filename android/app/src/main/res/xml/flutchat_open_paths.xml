@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Jedyne miejsce, z którego dostawca open_filex daje innym aplikacjom pliki (tylko do odczytu):
+     katalog `flutchat-open` w pamięci podręcznej aplikacji (Directory.systemTemp na Androidzie).
+     Tworzy go lib/src/media/file_opener_io.dart; pliki znikają przy starcie i po wylogowaniu. -->
+<paths>
+    <cache-path name="open" path="flutchat-open/"/>
+</paths>

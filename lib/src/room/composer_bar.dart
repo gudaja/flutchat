@@ -7,8 +7,12 @@ import 'package:flutchat/src/commands/command_texts.dart';
 import 'package:flutchat/src/commands/commands_cubit.dart';
 import 'package:flutchat/src/commands/slash_commands.dart';
 import 'package:flutchat/src/emoji/emoji_names.dart';
+import 'package:flutchat/src/media/capture_recovery.dart';
+import 'package:flutchat/src/media/device_camera.dart';
+import 'package:flutchat/src/media/device_camera_picker.dart';
 import 'package:flutchat/src/media/media_source.dart';
 import 'package:flutchat/src/media/uploads_cubit.dart';
+import 'package:flutchat/src/room/composer/attach_menu.dart';
 import 'package:flutchat/src/room/composer/commands.dart';
 import 'package:flutchat/src/room/composer/emoji_picker.dart';
 import 'package:flutchat/src/room/composer/link_dialog.dart';
@@ -51,6 +55,7 @@ class ComposerBar extends StatelessWidget {
   const ComposerBar({
     this.account,
     this.mediaPicker = const PlatformMediaPicker(),
+    this.camera,
     this.controller,
     this.acceptsDrops = true,
     this.thread,
@@ -65,6 +70,9 @@ class ComposerBar extends StatelessWidget {
 
   /// Wybór plików i schowek (w testach atrapa).
   final MediaPicker mediaPicker;
+
+  /// Aparat i galeria (Android, iOS); domyślnie [platformCamera].
+  final DeviceCamera? camera;
 
   /// Fokus i upuszczanie plików z zewnątrz (np. na cały ekran pokoju).
   final ComposerBarController? controller;
@@ -102,6 +110,7 @@ class ComposerBar extends StatelessWidget {
       thread: thread,
       account: account,
       mediaPicker: mediaPicker,
+      camera: camera ?? platformCamera,
       controller: controller,
       acceptsDrops: acceptsDrops,
       commands: commands,
@@ -141,6 +150,7 @@ class _ComposerBarBody extends StatefulWidget {
     required this.room,
     required this.account,
     required this.mediaPicker,
+    required this.camera,
     required this.controller,
     required this.acceptsDrops,
     required this.thread,
@@ -155,6 +165,7 @@ class _ComposerBarBody extends StatefulWidget {
   final ThreadCubit? thread;
   final Account account;
   final MediaPicker mediaPicker;
+  final DeviceCamera camera;
   final ComposerBarController? controller;
   final bool acceptsDrops;
   final CommandsCubit? commands;
@@ -288,7 +299,22 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
           if (_recording) _cancelVoice();
         });
     _appActions = _account.appActions?.stream.listen((_) => setState(() {}));
+    // Zdjęcie odzyskane po zamknięciu aplikacji przez system w czasie pracy aparatu.
+    _recovered = RecoveredCaptureInbox(
+      recovery: CaptureRecovery.shared,
+      target: _captureTarget,
+      onFiles: (files) => unawaited(_offerFiles(files)),
+    );
   }
+
+  late final RecoveredCaptureInbox _recovered;
+
+  /// To pole jako miejsce, do którego wraca zdjęcie z aparatu.
+  CaptureTarget get _captureTarget => CaptureTarget(
+    accountKey: _account.session.accountKey,
+    rid: _room.rid,
+    threadId: widget.thread?.threadId,
+  );
 
   late final StreamSubscription<ComposerState> _blockChanges;
 
@@ -318,6 +344,7 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
 
   @override
   void dispose() {
+    _recovered.dispose();
     _lifecycle.dispose();
     unawaited(_blockChanges.cancel());
     unawaited(_voiceChanges?.cancel());
@@ -576,13 +603,34 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
     if (code != null && mounted) _insert('$code ');
   }
 
-  Future<void> _pickFiles() async {
+  /// Spinacz: na telefonie najpierw menu aparatu, filmu, galerii i plików.
+  Future<void> _pickFiles(BuildContext button) async {
+    final source = await chooseAttachSource(button, widget.camera);
+    if (source == null || !mounted) return;
+    final l10n = context.l10n;
     final List<MediaSource> files;
-    try {
-      files = await widget.mediaPicker.pick();
-    } on Exception {
-      if (mounted) _showError(context.l10n.composerPickFailed);
-      return;
+    if (source == AttachSource.files) {
+      try {
+        files = await widget.mediaPicker.pick();
+      } on Exception {
+        if (mounted) _showError(l10n.composerPickFailed);
+        return;
+      }
+    } else {
+      files = await captureForUpload(
+        l10n,
+        widget.camera,
+        switch (source) {
+          AttachSource.photo => CaptureKind.photo,
+          AttachSource.video => CaptureKind.video,
+          _ => CaptureKind.gallery,
+        },
+        onError: (message) {
+          if (mounted) _showError(message);
+        },
+        recovery: CaptureRecovery.shared,
+        target: _captureTarget,
+      );
     }
     await _offerFiles(files);
   }
@@ -651,7 +699,8 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
 
   /// Okno potwierdzenia, potem każdy plik z własnym opisem do kolejki wysyłek pokoju.
   Future<void> _offerFiles(List<MediaSource> files) async {
-    if (files.isEmpty || !mounted) return;
+    if (files.isEmpty) return;
+    if (!mounted) return unawaited(discardUnsent(files, const []));
     final direct = _isDirect;
     final chosen = await showUploadDialog(
       context,
@@ -659,6 +708,12 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
       rules: FileUploadRules.fromSettings(_settings),
       direct: direct,
     );
+    // Zdjęcia z aparatu, których nie wysłano, nie zostają w katalogu tymczasowym.
+    final sent = <MediaSource>[
+      if (mounted)
+        for (final choice in chosen ?? const <UploadChoice>[]) choice.source,
+    ];
+    unawaited(discardUnsent(files, sent));
     if (chosen == null || chosen.isEmpty || !mounted) return;
     if (_uploads.direct != direct) {
       unawaited(_uploads.close());
@@ -1040,10 +1095,14 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
                   ? () => unawaited(_startVoice())
                   : null,
             ),
-            RcIconButton(
-              icon: RcIcons.clip,
-              semanticLabel: l10n.composerAttach,
-              onPressed: _canAttach && !recording ? _pickFiles : null,
+            Builder(
+              builder: (button) => RcIconButton(
+                icon: RcIcons.clip,
+                semanticLabel: l10n.composerAttach,
+                onPressed: _canAttach && !recording
+                    ? () => unawaited(_pickFiles(button))
+                    : null,
+              ),
             ),
             if (!recording)
               ...composerAppActions(

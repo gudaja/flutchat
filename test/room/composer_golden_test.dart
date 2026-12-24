@@ -3,6 +3,7 @@ library;
 
 import 'dart:async';
 
+import 'package:flutchat/src/media/device_camera.dart';
 import 'package:flutchat/src/room/composer/uploads.dart';
 import 'package:flutchat/src/room/composer_bar.dart';
 import 'package:flutchat/src/room/composer_cubit.dart';
@@ -68,7 +69,11 @@ final class _Screen {
             BlocProvider.value(value: room),
             BlocProvider.value(value: composer),
           ],
-          child: ComposerBar(account: deps.account, mediaPicker: deps.picker),
+          child: ComposerBar(
+            account: deps.account,
+            mediaPicker: deps.picker,
+            camera: const NoDeviceCamera(),
+          ),
         ),
       ),
     ),

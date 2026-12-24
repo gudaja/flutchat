@@ -1,10 +1,23 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <!-- Powiadomienia o wiadomościach (Android 13+ pyta o zgodę). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <!-- Rozmowy i wysyłanie plików na serwer; pliki wybiera systemowe okno, bez uprawnień do pamięci. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Wiadomości głosowe (record); zgodę system pyta przy pierwszym nagraniu. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <!-- Odcisk palca albo twarz przy blokadzie aplikacji (local_auth, PRF-08). -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+    <!-- open_filex dopisuje dostęp do pamięci i multimediów, żeby otwierać pliki spoza
+         aplikacji. Otwieramy tylko własne pliki z katalogu podręcznego (FileProvider niżej),
+         więc te uprawnienia są zbędne. Aparatu (CAMERA) nie deklarujemy: zdjęcie robi
+         systemowa aplikacja aparatu, a image_picker pyta o zgodę tylko przy deklaracji. -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove"/>
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" tools:node="remove"/>
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" tools:node="remove"/>
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" tools:node="remove"/>
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" tools:node="remove"/>
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove"/>
     <!-- Bez kopii systemu (jak oryginalny klient mobilny): Android 11 i starsze przez
          allowBackup, 12+ przez dataExtractionRules, bo tam allowBackup nie wyłącza
          przenoszenia na nowe urządzenie. localeConfig: wybór języka aplikacji (Android 13+). -->
@@ -96,6 +109,21 @@
                 <data android:scheme="rocketchat" android:host="auth"/>
             </intent-filter>
         </activity>
+        <!-- Otwieranie pobranego pliku w innej aplikacji (open_filex, MED-06). Dostawca
+             biblioteki udostępnia cały dysk (root-path); tu tylko katalog plików do otwarcia
+             w pamięci podręcznej (lib/src/media/temp_files_io.dart). Inna aplikacja dostaje
+             adres content:// z prawem tylko do odczytu. -->
+        <provider
+            android:name="com.crazecoder.openfile.FileProvider"
+            android:authorities="${applicationId}.fileProvider.com.crazecoder.openfile"
+            android:exported="false"
+            android:grantUriPermissions="true"
+            tools:replace="android:authorities">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/flutchat_open_paths"
+                tools:replace="android:resource"/>
+        </provider>
         <!-- Szybka odpowiedź z powiadomienia (flutter_local_notifications). -->
         <receiver
             android:exported="false"

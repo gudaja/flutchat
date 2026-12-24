@@ -29,8 +29,8 @@ class LockScreen extends StatelessWidget {
   /// Wylogowanie wszystkich kont po ostrzeżeniu (`ForgotPin`).
   final ForgotPinActions onForgot;
 
-  /// Miejsce na inny sposób odblokowania (biometria): wymaga biblioteki spoza zaakceptowanej
-  /// listy, więc dziś nic tu nie ma.
+  /// Inny sposób odblokowania pod polem kodu: `BiometricUnlockButton` (odcisk palca albo
+  /// twarz), gdy jest włączony. Kod PIN zostaje zawsze.
   final Widget? alternativeUnlock;
 
   @override

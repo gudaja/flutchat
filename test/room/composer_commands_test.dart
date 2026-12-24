@@ -4,6 +4,7 @@ import 'package:flutchat/l10n/generated/app_localizations.g.dart';
 import 'package:flutchat/src/commands/command_texts.dart';
 import 'package:flutchat/src/commands/commands_cubit.dart';
 import 'package:flutchat/src/commands/slash_commands.dart';
+import 'package:flutchat/src/media/device_camera.dart';
 import 'package:flutchat/src/room/composer/commands.dart';
 import 'package:flutchat/src/room/composer/suggestions.dart';
 import 'package:flutchat/src/room/composer_bar.dart';
@@ -116,6 +117,7 @@ void main() {
                   child: ComposerBar(
                     account: deps.account,
                     mediaPicker: deps.picker,
+                    camera: const NoDeviceCamera(),
                     commands: commands,
                     onOpenRoom: opened.add,
                   ),

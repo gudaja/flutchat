@@ -12,12 +12,19 @@ struct _MyApplication {
   char** dart_entrypoint_arguments;
   GtkWindow* window;
   FlMethodChannel* desktop_channel;
+  // Start z systemem z --start-in-tray (lib/src/desktop/autostart.dart).
+  gboolean start_in_tray;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 
+static gboolean tray_available();
+
 // Called when first Flutter frame received.
 static void first_frame_cb(MyApplication* self, FlView* view) {
+  // Start w zasobniku: okno zostaje schowane, jeśli panel ma zasobnik (inaczej nie
+  // dałoby się go pokazać). Dart pokaże je, gdy ikony nie uda się utworzyć.
+  if (self->start_in_tray && tray_available()) return;
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
 }
 
@@ -208,6 +215,9 @@ static gboolean my_application_local_command_line(GApplication* application,
   MyApplication* self = MY_APPLICATION(application);
   // Strip out the first argument as it is the binary name.
   self->dart_entrypoint_arguments = g_strdupv(*arguments + 1);
+  for (gchar** arg = *arguments + 1; *arg != nullptr; arg++) {
+    if (strcmp(*arg, "--start-in-tray") == 0) self->start_in_tray = TRUE;
+  }
 
   g_autoptr(GError) error = nullptr;
   if (!g_application_register(application, nullptr, &error)) {
