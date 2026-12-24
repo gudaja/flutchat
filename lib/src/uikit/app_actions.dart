@@ -55,7 +55,7 @@ final class AppActionsState {
 /// pisania. Pobierane po połączeniu i od nowa, gdy serwer zgłosi zmianę przycisków
 /// (`actions/changed`) albo nową aplikację (`app/added`, słowniki).
 ///
-/// W przeglądarce ([web]) błąd sieci przy połączonym koncie to prawie zawsze CORS: serwer
+/// W przeglądarce (`web`) błąd sieci przy połączonym koncie to prawie zawsze CORS: serwer
 /// nie dodaje nagłówków CORS do `/api/apps/*` (trasy aplikacji odpowiadają przed warstwą
 /// CORS), więc przy kliencie z innego źródła każde kolejne zapytanie też zawiedzie. Po
 /// takim błędzie konto nie pyta już o aplikacje do końca sesji (oryginał też nie ponawia).
@@ -64,9 +64,8 @@ class AppActionsCubit extends Cubit<AppActionsState> {
     required this._api,
     required Stream<RealtimeEvent> events,
     required Stream<RealtimeStatus> status,
-    bool web = kIsWeb,
-  }) : _web = web,
-       super(const AppActionsState()) {
+    this._web = kIsWeb,
+  }) : super(const AppActionsState()) {
     _events = events.listen((event) {
       if (event case AppsChanged(:final key)) {
         if (key == 'actions/changed') unawaited(_loadButtons());
