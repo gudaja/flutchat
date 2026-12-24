@@ -114,4 +114,19 @@ void main() {
     }
     expect(h.media.requests, isEmpty);
   });
+
+  testWidgets('nieudana miniatura nie wraca po każdym zamknięciu podglądu', (
+    tester,
+  ) async {
+    await tester.runAsync(() => cache('tajne.pdf', passwordPdf()));
+    final before = pdfThumbnailOpens;
+    await h.pump(tester, _withFile('tajne.pdf', size: 1261));
+    await settle(tester, rounds: 20);
+    expect(pdfThumbnailOpens, before + 1);
+    // Zamknięcie podglądu PDF: karty bez bajtów sprawdzają pamięć jeszcze raz, ta już nie.
+    pdfThumbnailSources.value++;
+    await settle(tester, rounds: 20);
+    expect(pdfThumbnailOpens, before + 1);
+    expect(_thumbnail, findsNothing);
+  });
 }

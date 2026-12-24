@@ -203,6 +203,21 @@ Encryption, microphone and notifications need a secure context (`https://` or `l
 Standard Flutter builds (`flutter build windows|macos|ios`). They compile in CI but have never
 been run; expect problems.
 
+- **Windows: turn on Developer Mode** (Settings → System → For developers) and restart before the
+  first build. The PDF preview (pdfrx) builds PDFium through a native-assets hook that creates
+  symbolic links, and without Developer Mode the build stops with an error.
+- macOS and iOS: the first build downloads the PDFium xcframework from GitHub
+  (`espresso3389/pdfium-xcframework`) during `pod install`.
+
+### PDFium (PDF preview)
+
+On Linux, Android and Windows the first build downloads a prebuilt PDFium (`bblanchon/pdfium-binaries`,
+chromium/8125) from GitHub; the SHA-256 checksums are pinned in the `pdfium_dart` package. The
+build needs network access once, then uses the cache in `.dart_tool/`. On the web, PDFium runs as
+WebAssembly from the app's own assets (`assets/packages/pdfrx/assets/`), never from a CDN. The
+licenses of PDFium and its components are in `assets/licenses/LICENSE-PDFium.txt` and on the
+About screen.
+
 ### Helper script
 
 `tool/build.sh [linux|web|wasm|apk|apk-release|all]` builds several targets in parallel (debug,

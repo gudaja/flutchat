@@ -20,9 +20,17 @@ const maxPdfThumbnailSourceBytes = 16 << 20;
 final _images = <String, ui.Image>{};
 const _maxImages = 32;
 
-/// Pliki, których bajtów nie było na urządzeniu albo z których nie wyszła miniatura;
-/// czyszczone, gdy podgląd PDF się zamyka (mógł właśnie pobrać plik).
+/// Pliki, których bajtów nie było na urządzeniu; czyszczone, gdy podgląd PDF się zamyka
+/// (mógł właśnie pobrać plik).
 final _missing = <String>{};
+
+/// Pliki, których bajty były, a miniatura nie wyszła (hasło, uszkodzenie): bez ponawiania
+/// przy każdym zamknięciu podglądu.
+final _failed = <String>{};
+
+/// Ile razy PDFium otwierał plik dla miniatury (testy).
+@visibleForTesting
+int pdfThumbnailOpens = 0;
 
 /// Rysowanie miniatur po jednej, żeby przewijanie listy nie uruchamiało wielu naraz.
 Future<void> _queue = Future.value();
@@ -37,6 +45,7 @@ void clearPdfThumbnails() {
   }
   _images.clear();
   _missing.clear();
+  _failed.clear();
   _queue = Future.value();
 }
 
@@ -130,7 +139,7 @@ class _PdfThumbnailState extends State<PdfThumbnail> {
       _set(cached.clone());
       return;
     }
-    if (_missing.contains(key)) return;
+    if (_missing.contains(key) || _failed.contains(key)) return;
     final generation = ++_generation;
     final pixels =
         (RcMetrics.of(context).spacing(160) *
@@ -169,14 +178,17 @@ class _PdfThumbnailState extends State<PdfThumbnail> {
         bytes = await decryptFileBytes(bytes, secret);
       }
       if (!looksLikePdf(bytes)) {
-        _missing.add(key);
+        _failed.add(key);
         return null;
       }
       await ensurePdfEngine();
+      pdfThumbnailOpens++;
       // Bez dostawcy hasła: dokument z hasłem kończy się wyjątkiem i nie ma miniatury.
       document = await PdfDocument.openData(
         bytes,
         sourceName: 'flutchat-pdf-thumbnail-$key',
+        // Jak w podglądzie: bez czytania kawałkami przez wywołania zwrotne.
+        maxSizeToCacheOnMemory: bytes.length,
       );
       final page = document.pages.first;
       final height = pixels.toDouble();
@@ -190,7 +202,7 @@ class _PdfThumbnailState extends State<PdfThumbnail> {
         annotationRenderingMode: PdfAnnotationRenderingMode.annotation,
       );
       if (image == null) {
-        _missing.add(key);
+        _failed.add(key);
         return null;
       }
       _images[key] = image;
@@ -201,7 +213,7 @@ class _PdfThumbnailState extends State<PdfThumbnail> {
       return image;
     } on Object catch (error) {
       debugPrint('Miniatura PDF: ${error.runtimeType}');
-      _missing.add(key);
+      _failed.add(key);
       return null;
     } finally {
       await document?.dispose();

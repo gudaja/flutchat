@@ -557,5 +557,12 @@ void main() {
       await settle(tester);
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets('plik ponad 1 MB otwiera się', (tester) async {
+      final bytes = manyPagesPdf(4000);
+      expect(bytes.length, greaterThan(1 << 20));
+      await openPdf(tester, 'duzy.pdf', bytes);
+      await pumpUntil(tester, find.text('z 4000'));
+    });
   });
 }

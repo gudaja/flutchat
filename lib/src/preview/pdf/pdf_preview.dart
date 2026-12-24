@@ -143,6 +143,9 @@ class _PdfPreviewState extends State<PdfPreview> {
       final document = await PdfDocument.openData(
         widget.bytes,
         sourceName: 'flutchat-pdf-${++_documents}',
+        // Cały plik w pamięci PDFium: przy większych plikach pdfrx czyta kawałki przez
+        // wywołania zwrotne do tego izolatu, a w aplikacji otwieranie się na tym zawieszało.
+        maxSizeToCacheOnMemory: widget.bytes.length,
         // Pierwsza próba bez hasła; każde kolejne pytanie znaczy, że poprzednie było złe.
         passwordProvider: () => _ask(generation, wrong: asked++ > 0),
       );
