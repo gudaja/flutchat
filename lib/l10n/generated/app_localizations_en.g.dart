@@ -7016,4 +7016,120 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tableEmpty => 'The sheet is empty.';
+
+  @override
+  String get documentPreparing => 'Preparing the document…';
+
+  @override
+  String get documentLayoutNote =>
+      'The preview shows the content without the page layout. For the exact look, use “Open in another app”.';
+
+  @override
+  String get documentLayoutNoteWeb =>
+      'The preview shows the content without the page layout. For the exact look, save the file and open it in another app.';
+
+  @override
+  String get documentCorrupted =>
+      'This document cannot be read: the file may be damaged or in a different format. Save it or open it in another app.';
+
+  @override
+  String get documentEncrypted =>
+      'The document is password protected, so the preview cannot show it. Save it or open it in another app.';
+
+  @override
+  String get documentLegacyFormat =>
+      'This is the old Word format (doc), which the preview does not show. Save the file or open it in another app.';
+
+  @override
+  String get documentDrm =>
+      'This book is copy protected (DRM), so the preview cannot show it. Open it in a reader that has access to it.';
+
+  @override
+  String get documentTooLarge =>
+      'The document is too large for the preview once unpacked. Save it or open it in another app.';
+
+  @override
+  String get documentEmpty => 'The document has no content to show.';
+
+  @override
+  String get documentNoticeTrackedDeletions =>
+      'The document has tracked changes: inserted text is shown, deleted text is left out.';
+
+  @override
+  String get documentNoticeUnsupportedImages =>
+      'Some images (such as WMF or EMF) are not shown in the preview.';
+
+  @override
+  String get documentNoticeExternalImages =>
+      'Images from the internet are not downloaded: only their addresses are shown.';
+
+  @override
+  String get documentNoticeTruncated =>
+      'The document is too large: only its beginning is shown.';
+
+  @override
+  String get documentNoticeEquations => 'Equations are shown as plain text.';
+
+  @override
+  String get documentNoticeMacros =>
+      'The document contains macros. The preview does not run them.';
+
+  @override
+  String get documentNoticeImagesOmitted =>
+      'The document has too many images: some are left out.';
+
+  @override
+  String get documentOutline => 'Contents';
+
+  @override
+  String get documentZoomIn => 'Larger text';
+
+  @override
+  String get documentZoomOut => 'Smaller text';
+
+  @override
+  String documentZoom(int percent) {
+    return '$percent%';
+  }
+
+  @override
+  String documentZoomLabel(int percent) {
+    return 'Text size $percent%';
+  }
+
+  @override
+  String get documentCopied => 'Copied all text.';
+
+  @override
+  String get documentCopyTooLarge => 'The text is too long to copy in full.';
+
+  @override
+  String get documentContent => 'Document content';
+
+  @override
+  String get documentNotes => 'Notes';
+
+  @override
+  String documentTable(int rows, int columns) {
+    return 'Table: $rows rows, $columns columns';
+  }
+
+  @override
+  String get documentImage => 'Image';
+
+  @override
+  String documentImageExternal(String url) {
+    return 'Image from $url (not downloaded)';
+  }
+
+  @override
+  String documentImageUnsupported(String format) {
+    return 'Image in the $format format, which the preview does not show';
+  }
+
+  @override
+  String get documentImageTooLarge => 'The image is too large for the preview';
+
+  @override
+  String get documentImageMissing => 'The image is missing from the file';
 }
