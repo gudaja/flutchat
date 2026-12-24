@@ -1,11 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutchat/src/preview/file_preview_page.dart';
 import 'package:flutchat/src/preview/preview_formats.dart';
+import 'package:flutchat/src/preview/preview_load.dart';
 import 'package:flutchat/src/preview/text/markdown_document.dart';
 import 'package:flutchat/src/preview/text/text_preview.dart';
 import 'package:flutchat/src/preview/text/text_work.dart';
 import 'package:flutchat/src/room/content/file_card.dart';
+import 'package:flutchat/src/room/content/file_download.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -352,5 +355,35 @@ void main() {
       );
       expect(find.text('Kodowanie: UTF-8'), findsOneWidget);
     });
+  });
+
+  group('programy', () {
+    // Niewidoczne znaki kierunku i sterujące znikają z nazwy przy zapisie do otwarcia
+    // (`safeFileName`): „x.js‎” to na dysku „x.js”, który Windows uruchamia.
+    for (final name in ['skrypt.js\u200e', 'run.ba\u200ft', 'a.cm\td']) {
+      testWidgets('„${name.codeUnits}” bez „Otwórz w innej aplikacji”', (
+        tester,
+      ) async {
+        final url = _url('x');
+        h.media.serve(url, FakeMedia(utf8.encode('echo 1')));
+        await tester.pumpWidget(
+          app(
+            FilePreviewPage(
+              file: PreviewFile(
+                name: name,
+                media: h.account.media,
+                link: url.toString(),
+                mimeType: 'text/plain',
+              ),
+              format: previewFormatFor(name, 'text/plain')!,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('echo 1', findRichText: true), findsOneWidget);
+        expect(find.bySemanticsLabel('Otwórz w innej aplikacji'), findsNothing);
+        expect(isProgramFile(name), isTrue);
+      });
+    }
   });
 }

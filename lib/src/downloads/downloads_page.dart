@@ -462,7 +462,11 @@ class _DownloadTile extends StatelessWidget {
       ),
     );
     if (confirmed != true) return;
-    final deleted = await LocalFiles.delete(saved.toFilePath());
+    final path = saved.toFilePath();
+    // Plik podmieniony po pobraniu (inny rozmiar, nowszy, dowiązanie) nie jest już plikiem
+    // tego wpisu: zostaje, nawet gdy leży w tym samym miejscu.
+    final changed = !_isDownloadedFile(await LocalFiles.stat(path));
+    final deleted = !changed && await LocalFiles.delete(path);
     onChanged();
     if (!deleted && context.mounted) {
       await showRcModal<void>(
