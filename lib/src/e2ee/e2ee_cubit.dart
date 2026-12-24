@@ -142,12 +142,19 @@ class E2eeCubit extends Cubit<E2eeStatus> {
 
   /// Stan klucza pokoju [rid]: najpierw bieżący, potem każda zmiana (null: pokój nieznany
   /// klientowi albo nieszyfrowany).
-  Stream<E2eRoomState?> watchRoom(String rid) async* {
-    yield _client.roomState(rid);
-    yield* _client.roomStates
+  Stream<E2eRoomState?> watchRoom(String rid) => Stream.multi((sink) {
+    // Subskrypcja zmian przed odczytem bieżącego stanu: zmiana między nimi nie ginie.
+    final changes = _client.roomStates
         .where((change) => change.rid == rid)
-        .map((change) => change.state);
-  }
+        .listen(
+          (change) => sink.add(change.state),
+          onError: sink.addError,
+          onDone: sink.close,
+        );
+    sink
+      ..add(_client.roomState(rid))
+      ..onCancel = changes.cancel;
+  });
 
   /// Hasło E2E na nowym urządzeniu (stan [E2eState.enterPassword]).
   Future<void> enterPassword(String password) =>

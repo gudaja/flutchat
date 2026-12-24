@@ -177,7 +177,24 @@ class FileKeeper {
     await Future.any([Future<void>.delayed(time), _wake.future]);
   }
 
-  bool get _active => _enabled && _settings.mode != KeptFilesMode.off;
+  bool get _active =>
+      _enabled && _pauses == 0 && _settings.mode != KeptFilesMode.off;
+
+  int _pauses = 0;
+
+  /// Bez nowych kopii na czas [action], np. przywracania kopii z pliku archiwum (ARC-04): to
+  /// przywrócenie włącza archiwum, a kopie w tle pobierałyby z serwera te same pliki. Trwające
+  /// pobranie jest przerywane i wraca w kolejnym przejściu.
+  Future<T> paused<T>(Future<T> Function() action) async {
+    _pauses++;
+    _current?.cancel();
+    try {
+      return await action();
+    } finally {
+      _pauses--;
+      if (_pauses == 0) _poke();
+    }
+  }
 
   /// Usuwa kopie wiadomości, których nie ma już na urządzeniu: usuniętych ręcznie, ze skasowanego
   /// pokoju albo z usuniętej historii opuszczonego (ARC-09).

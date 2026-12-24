@@ -99,8 +99,8 @@ final class KeptFileTooLarge implements Exception {
   String toString() => 'KeptFileTooLarge';
 }
 
-/// Kopie plików konta w pamięci plików konta (`DiskMediaCache`, osobny podkatalog, który
-/// usuwa się razem z nią przy wylogowaniu). Spis kopii jest w pamięci po [load], więc
+/// Kopie plików konta w trwałym katalogu danych aplikacji (`DiskMediaCache.keptDirectory`),
+/// usuwane razem z pamięcią plików konta przy wylogowaniu. Spis kopii jest w pamięci po [load], więc
 /// [has] działa od razu. Poza web; w przeglądarce kopii nie ma.
 abstract class KeptFiles extends ChangeNotifier {
   /// Wczytuje spis z dysku i usuwa niedokończone zapisy. Kolejne wywołania czekają na

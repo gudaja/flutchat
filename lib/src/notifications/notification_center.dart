@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutchat/src/notifications/app_activity.dart';
+import 'package:flutchat/src/notifications/missed_messages.dart';
 import 'package:flutchat/src/notifications/notification_decision.dart';
 import 'package:flutchat/src/notifications/notification_hub.dart';
 import 'package:flutchat/src/notifications/notification_models.dart';
@@ -28,6 +29,13 @@ const _rememberedEvents = 500;
 /// albo powiadomienie systemowe (jedno na pokój, kolejne je zastępuje), usuwanie po
 /// przeczytaniu (także na innym urządzeniu), kliknięcie, szybka odpowiedź i licznik
 /// nieprzeczytanych.
+///
+/// Wiadomości z czasu przerwy w połączeniu (`connection`; także sprzed startu, z bazy) serwer
+/// nie zgłasza: gdy aplikacja jest w tle, przez [catchUpWindow] po połączeniu powiadomienie
+/// dostają pokoje, których ostatnia wiadomość jest nowsza niż przed przerwą
+/// ([missedMessages]): raz na pokój, najwyżej [missedMessagesLimit] z jednej przerwy,
+/// a `missedMark` pamięta, o czym już było, także po restarcie. Na wierzchu jak w oryginale:
+/// tylko zdarzenia na żywo.
 class NotificationCenter {
   NotificationCenter({
     required NotificationHub hub,
@@ -49,6 +57,9 @@ class NotificationCenter {
     NotificationTexts? texts,
     this._lookupTimeout = const Duration(seconds: 2),
     void Function(String message)? log,
+    Stream<RealtimeStatus>? connection,
+    this._missedMark,
+    this.catchUpWindow = const Duration(minutes: 1),
   }) : _hub = hub,
        _ownUsername = ownUsername ?? _noUsername,
        _options = options ?? ValueNotifier(const NotificationOptions()),
@@ -62,8 +73,20 @@ class NotificationCenter {
       rooms.listen(_onRooms, onError: (Object _) {}),
       preferences.listen(_onPreferences, onError: (Object _) {}),
       status.listen((s) => _presence = s.presence, onError: (Object _) {}),
+      ?connection?.listen(_onConnection, onError: (Object _) {}),
     ]);
   }
+
+  /// Jak długo po połączeniu lista pokoi może jeszcze przynieść wiadomości z przerwy.
+  final Duration catchUpWindow;
+  final MissedMessagesMark? _missedMark;
+
+  /// Ostatnie wiadomości pokoi przed przerwą; null bez przerwy. Na starcie z pierwszej listy.
+  MissedBaseline? _baseline;
+  bool _baselineFromStart = true;
+  bool _connected = false;
+  Timer? _catchUp;
+  final _missedRooms = <String>{};
 
   /// Konto (`Session.accountKey`).
   final String accountKey;
@@ -369,7 +392,77 @@ class NotificationCenter {
     return true;
   }
 
+  void _onConnection(RealtimeStatus status) {
+    switch (status) {
+      case RealtimeStatus.connected:
+        _connected = true;
+        _baselineFromStart = false;
+        if (_baseline == null) return;
+        _missedRooms.clear();
+        _catchUp?.cancel();
+        _catchUp = Timer(catchUpWindow, _endCatchUp);
+        _notifyMissed();
+      case RealtimeStatus.unauthorized:
+        _connected = false;
+        _endCatchUp();
+      case RealtimeStatus.stopped:
+        // Stan przed startem połączenia zostawia stan z listy pokoi z bazy.
+        if (_connected || _catchUp != null) _endCatchUp();
+        _connected = false;
+      case RealtimeStatus.connecting || RealtimeStatus.waiting:
+        if (_connected) {
+          // Druga przerwa w czasie uzupełniania: zostaje stan sprzed pierwszej.
+          final catchingUp = _catchUp?.isActive ?? false;
+          _catchUp?.cancel();
+          if (!catchingUp) _baseline = missedBaseline(_rooms);
+        }
+        _connected = false;
+    }
+  }
+
+  void _endCatchUp() {
+    _catchUp?.cancel();
+    _catchUp = null;
+    _baseline = null;
+    _baselineFromStart = false;
+  }
+
+  void _notifyMissed() {
+    final baseline = _baseline;
+    if (baseline == null || !(_catchUp?.isActive ?? false) || _closed) return;
+    if (_activity.value == AppActivity.active) return;
+    final mark = _missedMark?.read();
+    final missed = missedMessages(
+      rooms: _rooms,
+      baseline: baseline,
+      ownUserId: _ownUserId,
+      preferences: _preferences,
+      notifiedUpTo: mark,
+      skip: _missedRooms,
+      limit: missedMessagesLimit - _missedRooms.length,
+    );
+    if (missed.isEmpty) return;
+    var upTo = mark;
+    for (final (room, last) in missed) {
+      _missedRooms.add(room.rid);
+      if (upTo == null || last.ts.isAfter(upTo)) upTo = last.ts;
+      final reads = _reads[room.rid] ?? 0;
+      _enqueue(
+        () => _handle(
+          missedNotification(room, last, ownUserId: _ownUserId),
+          reads,
+          encrypted: last.e2e != null,
+        ),
+      );
+    }
+    _missedMark?.write(upTo!);
+  }
+
   void _onRooms(List<RoomEntry> rooms) {
+    if (_baselineFromStart && _baseline == null && !_connected) {
+      _baseline = missedBaseline(rooms);
+    }
+    _baselineFromStart = false;
     _rooms = rooms;
     final next = {for (final room in rooms) room.rid: room};
     _notifyInvites(next);
@@ -400,6 +493,7 @@ class NotificationCenter {
       ..clear()
       ..addAll(next);
     _updateUnread();
+    _notifyMissed();
   }
 
   /// Nowe zaproszenia do pokoi (RL-15): serwer nie wysyła o nich powiadomienia, a wiadomości
@@ -501,6 +595,7 @@ class NotificationCenter {
     if (_closed) return;
     _closed = true;
     _clearOnClose = clearNotifications;
+    _catchUp?.cancel();
     _unregister();
     _activity.removeListener(_onActivityChanged);
     for (final s in _subscriptions) {

@@ -123,7 +123,13 @@ void main() {
     final cache = open();
     await cache.kept.keep(_file('k1'), _body(10));
     await cache.wipe();
-    expect(Directory(root.path).listSync(), isEmpty);
+    // Zostaje najwyżej wspólny katalog kopii wszystkich kont, pusty.
+    expect(
+      Directory(root.path).listSync(recursive: true).whereType<File>(),
+      isEmpty,
+    );
+    expect(cache.directory.existsSync(), isFalse);
+    expect(cache.keptDirectory.existsSync(), isFalse);
     await expectLater(
       cache.kept.keep(_file('k2'), _body(10)),
       throwsA(isA<RcCancelledException>()),

@@ -85,6 +85,7 @@ class DeviceHistoryPage extends StatelessWidget {
               server: account.session.baseUrl,
               userId: account.session.userId,
               kept: kept,
+              keeper: kept == null ? null : media.keeper,
             ),
             picker,
           ),

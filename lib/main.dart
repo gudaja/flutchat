@@ -19,6 +19,7 @@ import 'package:flutchat/src/room/content/media_player.dart';
 import 'package:flutchat/src/server/tls/certificate_platform.dart';
 import 'package:flutchat/src/server/tls/certificate_trust.dart';
 import 'package:flutchat/src/server/tls/certificate_trust_storage.dart';
+import 'package:flutchat/src/session/account_database_files.dart';
 import 'package:flutchat/src/session/open_account.dart';
 import 'package:flutchat/src/storage/secure_session_store.dart';
 import 'package:flutchat/src/storage/settings_store.dart';
@@ -89,6 +90,8 @@ Future<void> main() async {
           serverApi: serverApi,
           onTokenRejected: onTokenRejected,
         ),
+        // Bazy wylogowanych kont, których nie udało się usunąć (Windows: otwarte pliki).
+        onSessionsRead: finishAccountDeletions,
       ),
     ),
   );

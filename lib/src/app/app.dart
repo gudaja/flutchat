@@ -45,6 +45,7 @@ final class AppDependencies {
     this.autoAway = true,
     this.certificateTrust,
     this.appLock,
+    this.onSessionsRead,
   });
 
   final RcServerApi serverApi;
@@ -63,6 +64,9 @@ final class AppDependencies {
 
   /// Blokada aplikacji kodem PIN (PRF-08); null: bez blokady (testy).
   final AppLockController? appLock;
+
+  /// Po odczycie zapamiętanych sesji przy starcie (`SessionCubit`); null: nic (testy).
+  final Future<void> Function(Set<String> accountKeys)? onSessionsRead;
 }
 
 class FlutchatApp extends StatefulWidget {
@@ -122,6 +126,7 @@ class _FlutchatAppState extends State<FlutchatApp> {
       onOrderChanged: _settings.rememberAccountOrder,
       // Nagrania przerwane wylogowaniem; trwające (też w drugiej kopii) zostają.
       onLoggedOut: (_) => unawaited(sweepVoiceTemp()),
+      onSessionsRead: deps.onSessionsRead,
     );
     _switcher = AccountSwitcher(
       session: _session,

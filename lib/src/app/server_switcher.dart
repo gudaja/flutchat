@@ -79,6 +79,7 @@ final class _AccountView {
     id: entry.key,
     name: summary.name,
     mark: mark,
+    wholeMark: isWholeServerMark(mark),
     detail: detail,
     image: image,
     mentions: summary.unread.count,
@@ -145,8 +146,8 @@ const _genericHostLabels = {
 /// Znak kafla konta na pasku, gdy sama nazwa serwera go nie odróżnia (null: wystarczy nazwa).
 ///
 /// Wiele serwerów ma domyślną nazwę „Rocket.Chat”. Przy powtórzonej nazwie znak pochodzi z
-/// adresu (`chat.firma.pl` → `firma`, adres IP → port bez wspólnego początku), a dla kont
-/// na tym samym serwerze z nazwy użytkownika.
+/// adresu (`chat.firma.pl` → `firma`, adres IP → cały port, który kafel pokazuje w całości,
+/// [isWholeServerMark]), a dla kont na tym samym serwerze z nazwy użytkownika.
 @visibleForTesting
 List<String?> serverMarks(
   List<({String name, Uri baseUrl, String username})> accounts,
@@ -179,7 +180,10 @@ List<String?> serverMarks(
   // Kafel pokazuje pierwszą literę znaku. Znaki o tej samej pierwszej literze (porty 3000
   // i 3100, użytkownicy „jan.kowalski” i „jan.nowak”) tracą wspólny początek, a gdy po tym
   // nadal część zaczyna się tak samo (3207, 3100 i 3200 → „207” i „200”), skracanie się powtarza.
-  final shortened = {for (final mark in marks.nonNulls) mark: mark};
+  final shortened = {
+    for (final mark in marks.nonNulls)
+      if (!isWholeServerMark(mark)) mark: mark,
+  };
   for (var changed = true; changed;) {
     changed = false;
     final groups = <String, List<String>>{};
@@ -208,6 +212,12 @@ List<String?> serverMarks(
   }
   return [for (final mark in marks) shortened[mark] ?? mark];
 }
+
+/// Znak, który kafel pokazuje w całości: port serwera pod adresem IP albo `localhost`
+/// (pierwsza cyfra portu niczego nie mówi, a po zdjęciu wspólnego początku zostawały same
+/// „0” i „1”).
+bool isWholeServerMark(String? mark) =>
+    mark != null && RegExp(r'^\d{1,5}$').hasMatch(mark);
 
 RcServerBarLabels _labels(BuildContext context) {
   final l10n = context.l10n;

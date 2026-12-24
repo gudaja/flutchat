@@ -8815,7 +8815,7 @@ abstract class AppLocalizations {
   /// No description provided for @deviceHistoryTransferFiles.
   ///
   /// In pl, this message translates to:
-  /// **'Dołącz kopie plików (bez plików z pokoi szyfrowanych)'**
+  /// **'Dołącz kopie plików (z pokoi szyfrowanych otworzą się tylko z kluczem pokoju)'**
   String get deviceHistoryTransferFiles;
 
   /// No description provided for @deviceHistoryTransferSave.

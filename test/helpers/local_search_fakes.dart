@@ -347,6 +347,12 @@ class FakeArchiveFiles implements ArchiveFiles {
     return true;
   }
 
+  /// Ile razy zwolniono kopię wybranego pliku.
+  int released = 0;
+
+  @override
+  Future<void> release() async => released++;
+
   @override
   Future<PickedArchive?> pick() async {
     final file = toPick;

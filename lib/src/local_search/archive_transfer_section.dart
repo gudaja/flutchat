@@ -131,13 +131,18 @@ class ArchiveTransferSection extends StatelessWidget {
   Future<void> _restore(BuildContext context) async {
     final cubit = context.read<ArchiveTransferCubit>();
     final file = await picker.pick();
-    if (file == null || !context.mounted) return;
-    final password = await showRcModal<String>(
-      context: context,
-      builder: (context) => _RestoreDialog(name: file.name),
-    );
-    if (password == null) return;
-    await cubit.restore(file, password);
+    if (file == null) return;
+    try {
+      if (!context.mounted) return;
+      final password = await showRcModal<String>(
+        context: context,
+        builder: (context) => _RestoreDialog(name: file.name),
+      );
+      if (password == null) return;
+      await cubit.restore(file, password);
+    } finally {
+      await picker.release();
+    }
   }
 }
 

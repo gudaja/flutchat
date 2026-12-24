@@ -21,6 +21,10 @@ abstract interface class ArchiveFiles {
 
   /// Plik wybrany przez użytkownika; null, gdy zrezygnował.
   Future<PickedArchive?> pick();
+
+  /// Po przywróceniu (także nieudanym albo przerwanym): usuwa kopię wybranego pliku, jeśli
+  /// okno wyboru ją zrobiło (Android kopiuje wybrany dokument do pamięci podręcznej).
+  Future<void> release();
 }
 
 /// [ArchiveFiles] przez `file_picker`.
@@ -60,6 +64,16 @@ final class PlatformArchiveFiles implements ArchiveFiles {
       bytes: bytes.takeBytes(),
     );
     return saved != null || kIsWeb;
+  }
+
+  @override
+  Future<void> release() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      await FilePicker.clearTemporaryFiles();
+    } on Object catch (error) {
+      debugPrint('Kopia wybranego pliku: ${error.runtimeType}');
+    }
   }
 
   @override

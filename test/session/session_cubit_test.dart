@@ -39,6 +39,40 @@ void main() {
   FakeAccountRepository dataOf(Account account) =>
       account.data as FakeAccountRepository;
 
+  test('po odczycie sesji, przed otwarciem kont: klucze zapamiętanych kont '
+      '(dokończenie usuwania baz); bez odczytu nic', () async {
+    store = MemorySessionStore([
+      testSession(),
+      testSession(userId: 'u2', username: 'bartek'),
+    ]);
+    final read = <Set<String>>[];
+    var openedBefore = -1;
+    final cubit = SessionCubit(
+      store: store,
+      accountFactory: accounts.call,
+      onSessionsRead: (keys) async {
+        openedBefore = accounts.created.length;
+        read.add(keys);
+      },
+    );
+    addTearDown(cubit.close);
+    await cubit.restore();
+    expect(read, [
+      {testSession().accountKey, testSession(userId: 'u2').accountKey},
+    ]);
+    expect(openedBefore, 0);
+
+    store = MemorySessionStore([testSession()])..failReads = true;
+    final failed = SessionCubit(
+      store: store,
+      accountFactory: accounts.call,
+      onSessionsRead: (keys) async => read.add(keys),
+    );
+    addTearDown(failed.close);
+    await failed.restore();
+    expect(read, hasLength(1));
+  });
+
   test('zaczyna od odczytu zapamiętanej sesji', () {
     expect(build().state.status, SessionStatus.restoring);
   });

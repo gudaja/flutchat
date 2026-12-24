@@ -156,6 +156,8 @@ class SyncedAccount
       budget: budget,
       settings: () => _settings,
       onError: onError,
+      // Klucze plików przywróconych wiadomości z pokoi szyfrowanych są w ich szyfrogramie.
+      onRestored: () => _e2e.schedule(null),
     );
     _archiveLoaded.complete(_archive.load().catchError(onError));
     _deletions = DeletionCheck(

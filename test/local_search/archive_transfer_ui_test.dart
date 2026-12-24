@@ -114,7 +114,9 @@ void main() {
       expect(find.text('Hasła się różnią.'), findsOneWidget);
       await tester.enterText(entryField('Powtórz hasło'), _password);
       await tester.tap(
-        find.text('Dołącz kopie plików (bez plików z pokoi szyfrowanych)'),
+        find.text(
+          'Dołącz kopie plików (z pokoi szyfrowanych otworzą się tylko z kluczem pokoju)',
+        ),
       );
       await tester.pumpAndSettle();
       await tester.tap(find.text('Zapisz'));
@@ -149,6 +151,8 @@ void main() {
     await settleWork(tester);
     expect(status('Złe hasło. Nic nie zmieniono.'), findsOneWidget);
     expect(deps.archive.restored, isEmpty);
+    // Kopia wybranego pliku (Android trzyma ją w pamięci podręcznej) znika po każdej próbie.
+    expect(deps.files.released, 1);
 
     await tap(tester, find.text('Przywróć z pliku'));
     await tester.enterText(entryField('Hasło do pliku'), _password);
@@ -161,6 +165,13 @@ void main() {
       findsOneWidget,
     );
     expect(deps.archive.restoredIds, {'m1', 'm2'});
+    expect(deps.files.released, 2);
+
+    // Rezygnacja w oknie hasła też zwalnia kopię.
+    await tap(tester, find.text('Przywróć z pliku'));
+    await tester.tap(find.text('Anuluj'));
+    await tester.pumpAndSettle();
+    expect(deps.files.released, 3);
   });
 
   testWidgets('obcy plik i archiwum innego konta: komunikat, bez zmian', (
@@ -257,10 +268,12 @@ void main() {
       );
       expect(
         tester.getSemantics(
-          find.text('Dołącz kopie plików (bez plików z pokoi szyfrowanych)'),
+          find.text(
+            'Dołącz kopie plików (z pokoi szyfrowanych otworzą się tylko z kluczem pokoju)',
+          ),
         ),
         isSemantics(
-          label: 'Dołącz kopie plików (bez plików z pokoi szyfrowanych)',
+          label: 'Dołącz kopie plików (z pokoi szyfrowanych otworzą się tylko z kluczem pokoju)',
           hasCheckedState: true,
           isChecked: false,
         ),

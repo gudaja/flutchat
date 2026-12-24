@@ -108,6 +108,37 @@ void main() {
     expect(find.bySemanticsLabel(RegExp('^Rocket.Chat')), findsNWidgets(2));
   });
 
+  testWidgets('cały znak na kaflu (port serwera pod adresem IP)', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      rcApp(
+        RcThemes.light(),
+        _bar(
+          items: const [
+            RcServerBarItem(
+              id: 'a',
+              name: 'Rocket.Chat',
+              mark: '3000',
+              wholeMark: true,
+            ),
+            RcServerBarItem(
+              id: 'b',
+              name: 'Rocket.Chat',
+              mark: '3100',
+              wholeMark: true,
+            ),
+          ],
+        ),
+      ),
+    );
+
+    expect(find.text('3000'), findsOneWidget);
+    expect(find.text('3100'), findsOneWidget);
+    expect(find.text('3'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('poza Scaffoldem litery mają styl motywu, bez podkreślenia', (
     tester,
   ) async {

@@ -5334,7 +5334,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get deviceHistoryTransferFiles =>
-      'Dołącz kopie plików (bez plików z pokoi szyfrowanych)';
+      'Dołącz kopie plików (z pokoi szyfrowanych otworzą się tylko z kluczem pokoju)';
 
   @override
   String get deviceHistoryTransferSave => 'Zapisz';

@@ -1758,7 +1758,7 @@
   "deviceHistoryTransferRepeat": "Powtórz hasło",
   "deviceHistoryTransferTooShort": "Hasło musi mieć co najmniej 8 znaków.",
   "deviceHistoryTransferMismatch": "Hasła się różnią.",
-  "deviceHistoryTransferFiles": "Dołącz kopie plików (bez plików z pokoi szyfrowanych)",
+  "deviceHistoryTransferFiles": "Dołącz kopie plików (z pokoi szyfrowanych otworzą się tylko z kluczem pokoju)",
   "deviceHistoryTransferSave": "Zapisz",
   "deviceHistoryTransferRestoreTitle": "Przywracanie historii",
   "deviceHistoryTransferRestoreBody": "Plik: {name}. Wpisz hasło ustawione przy zapisie. Aplikacja najpierw sprawdzi cały plik, a dopiero potem dopisze historię.",

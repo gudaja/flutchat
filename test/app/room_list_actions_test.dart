@@ -1,6 +1,7 @@
 import 'package:flutchat/src/app/app.dart';
 import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/external_login/external_login_factory.dart';
+import 'package:flutchat/src/rooms/keyboard_shortcuts.dart';
 import 'package:flutchat/src/storage/settings_store.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -404,7 +405,36 @@ void main() {
       await tester.tap(find.text('Skróty klawiszowe'));
       await tester.pumpAndSettle();
       expect(find.text('Pokaż skróty klawiszowe'), findsOneWidget);
-    });
+    }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+
+    testWidgets('telefon: podpowiedzi skrótów dopiero po klawiszu z '
+        'klawiatury fizycznej', (tester) async {
+      // Klawisze z poprzednich testów.
+      KeyboardHints.instance.debugReset();
+      addTearDown(KeyboardHints.instance.debugReset);
+      await pumpApp(tester);
+      String? placeholder() =>
+          tester.widget<RcSearchField>(find.byType(RcSearchField)).placeholder;
+      expect(placeholder(), 'Szukaj pokoju');
+      await tester.tap(find.byType(RcAccountButton));
+      await tester.pumpAndSettle();
+      expect(find.text('Skróty klawiszowe'), findsNothing);
+      await tester.tapAt(Offset.zero);
+      await tester.pumpAndSettle();
+
+      // Klawiatura ekranowa wysyła jako klawisze najwyżej Enter i Backspace.
+      await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(placeholder(), 'Szukaj pokoju');
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyA, character: 'a');
+      await tester.pumpAndSettle();
+      expect(placeholder(), 'Szukaj pokoju (Ctrl+K)');
+      await tester.tap(find.byType(RcAccountButton));
+      await tester.pumpAndSettle();
+      expect(find.text('Skróty klawiszowe'), findsOneWidget);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
   });
 
   group('gwiazdka ulubionego w nagłówku', () {

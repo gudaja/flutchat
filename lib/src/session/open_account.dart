@@ -7,7 +7,7 @@ import 'package:flutchat/src/e2ee/secure_e2e_key_store.dart';
 import 'package:flutchat/src/media/account_media.dart';
 import 'package:flutchat/src/media/metered_network.dart';
 import 'package:flutchat/src/session/account.dart';
-import 'package:flutchat/src/session/browser_database.dart';
+import 'package:flutchat/src/session/account_database_files.dart';
 import 'package:flutchat/src/storage/account_database.dart';
 import 'package:flutter/foundation.dart';
 import 'package:rc_core/rc_core.dart';
@@ -108,6 +108,10 @@ Future<Account> openAccount(
     );
   }
   final client = e2e;
+  // Ponowne logowanie, zanim zniknęła baza z wylogowania: baza zostaje w użyciu.
+  if (executor == null) {
+    cancelAccountDeletion(accountDatabaseName(session.accountKey));
+  }
   data = SyncedAccount(
     session: session,
     rest: api,
@@ -230,9 +234,9 @@ Future<Account> openAccount(
       await client?.dispose();
       ownRest?.close();
     },
-    // Baza z testów ([executor]) nie leży w przeglądarce.
+    // Baza z testów ([executor]) nie leży w pliku ani w przeglądarce.
     deleteDatabase: executor != null
         ? null
-        : () => deleteBrowserDatabase(accountDatabaseName(session.accountKey)),
+        : () => deleteAccountDatabase(accountDatabaseName(session.accountKey)),
   );
 }

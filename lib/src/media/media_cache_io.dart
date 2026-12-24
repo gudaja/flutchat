@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:flutchat/src/media/backup_exclusion.dart';
 import 'package:flutchat/src/media/kept_files_io.dart';
 import 'package:flutchat/src/media/media_cache.dart';
 import 'package:flutchat/src/storage/account_database.dart';
@@ -11,40 +12,142 @@ MediaCache openMediaCache(
   String accountKey, {
   required int maxBytes,
   String? root,
-}) => DiskMediaCache(
-  Directory(_accountDirectory(accountKey, root)),
-  maxBytes: maxBytes,
-);
+  String? keptRoot,
+}) => _open(accountKey, root, keptRoot, maxBytes: maxBytes);
 
-Future<void> wipeMediaCache(String accountKey, {String? root}) =>
-    DiskMediaCache(Directory(_accountDirectory(accountKey, root))).wipe();
+Future<void> wipeMediaCache(
+  String accountKey, {
+  String? root,
+  String? keptRoot,
+}) => _open(accountKey, root, keptRoot).wipe();
 
-String _accountDirectory(String accountKey, String? root) {
-  final base = root ?? mediaCacheRoot();
-  return '$base${Platform.pathSeparator}${accountDatabaseName(accountKey)}';
+/// Pamięć konta: pamięć podręczna w [root] (domyślnie [mediaCacheRoot]), kopie w [keptRoot]
+/// (domyślnie [keptFilesRoot]; z samym [root], np. w testach, w jego podkatalogu `kept`).
+/// Kopie z poprzedniego miejsca (`<stary katalog pamięci>/<konto>/kept`) przenosi pierwsze
+/// wczytanie kopii.
+DiskMediaCache _open(
+  String accountKey,
+  String? root,
+  String? keptRoot, {
+  int maxBytes = defaultMediaCacheBytes,
+}) {
+  final sep = Platform.pathSeparator;
+  final name = accountDatabaseName(accountKey);
+  final paths = root == null ? appStoragePaths() : null;
+  final cacheBase = root ?? paths!.cache;
+  final keptBase = keptRoot ?? (root == null ? paths!.kept : '$root${sep}kept');
+  final legacyBase = root ?? paths!.legacyCache;
+  return DiskMediaCache(
+    Directory('$cacheBase$sep$name'),
+    maxBytes: maxBytes,
+    keptDirectory: Directory('$keptBase$sep$name'),
+    legacyDirectory: Directory('$legacyBase$sep$name'),
+    onKeptRoot: excludeFromBackup,
+  );
 }
 
-/// Katalog pamięci podręcznej aplikacji. Linux i Windows: katalog pamięci podręcznej
-/// użytkownika; Android, iOS i macOS: katalog tymczasowy, który należy tylko do aplikacji. Gdy
-/// na Linuksie nie ma ani `XDG_CACHE_HOME`, ani `HOME`, zostaje wspólny katalog tymczasowy; katalog
-/// konta i tak jest prywatny (patrz [DiskMediaCache]).
-String mediaCacheRoot({Map<String, String>? environment}) {
+/// Katalog pamięci podręcznej aplikacji (`cache` z [appStoragePaths]).
+String mediaCacheRoot({Map<String, String>? environment}) =>
+    appStoragePaths(environment: environment).cache;
+
+/// Katalog kopii plików archiwum (`kept` z [appStoragePaths]).
+String keptFilesRoot({Map<String, String>? environment}) =>
+    appStoragePaths(environment: environment).kept;
+
+/// Miejsca plików aplikacji na dysku.
+typedef AppStoragePaths = ({
+  /// Pamięć podręczna mediów (system może ją wyczyścić).
+  String cache,
+
+  /// Kopie plików archiwum (ARC-03): trwały katalog danych aplikacji, obok baz kont.
+  String kept,
+
+  /// Pamięć podręczna sprzed ARC-10 (z kopiami w podkatalogach `kept` kont).
+  String legacyCache,
+
+  /// Katalog dokumentów aplikacji (`path_provider`), w którym drift trzyma bazy kont na
+  /// Androidzie, iOS i macOS; null na Linuksie i Windows (tam `databaseDirectoryFor`).
+  String? documents,
+});
+
+/// Miejsca plików bez `path_provider` (zależność tylko pośrednia), z katalogu tymczasowego
+/// i zmiennych środowiska:
+///
+/// - Linux: pamięć w `$XDG_CACHE_HOME` albo `~/.cache`, kopie w `$XDG_DATA_HOME` albo
+///   `~/.local/share` (jak bazy kont, `databaseDirectoryFor`);
+/// - Windows: pamięć w `%LOCALAPPDATA%`, kopie w `%APPDATA%` (jak bazy kont);
+/// - Android: katalog tymczasowy to `<dane aplikacji>/code_cache` (czyszczony przy aktualizacji);
+///   pamięć w `<dane>/cache`, kopie w `<dane>/app_flutter` (katalog dokumentów `path_provider`,
+///   w którym drift trzyma bazy kont);
+/// - iOS: katalog tymczasowy to `<kontener>/tmp`; pamięć w `<kontener>/Library/Caches`, kopie
+///   w `<kontener>/Documents` (bazy kont);
+/// - macOS (piaskownica, `HOME` to katalog danych kontenera): pamięć w `~/Library/Caches`, kopie
+///   w `~/Documents` (bazy kont).
+///
+/// Wszędzie w podkatalogach `flutchat/media` i `flutchat/kopie`. Gdy brak potrzebnych
+/// zmiennych (Linux bez `HOME`), zostaje katalog tymczasowy.
+AppStoragePaths appStoragePaths({
+  Map<String, String>? environment,
+  String? os,
+  String? systemTemp,
+  String? separator,
+}) {
   final env = environment ?? Platform.environment;
-  final sep = Platform.pathSeparator;
-  String? base;
-  if (Platform.isLinux) {
-    final xdg = env['XDG_CACHE_HOME'];
-    final home = env['HOME'];
-    if (xdg != null && xdg.startsWith('/')) {
-      base = xdg;
-    } else if (home != null && home.isNotEmpty) {
-      base = '$home/.cache';
-    }
-  } else if (Platform.isWindows) {
-    base = env['LOCALAPPDATA'];
+  final system = os ?? Platform.operatingSystem;
+  final sep = separator ?? Platform.pathSeparator;
+  var temp = systemTemp ?? Directory.systemTemp.path;
+  while (temp.length > 1 && temp.endsWith(sep)) {
+    temp = temp.substring(0, temp.length - 1);
   }
-  base ??= Directory.systemTemp.path;
-  return '$base${sep}flutchat${sep}media';
+  String parent(String path) {
+    final i = path.lastIndexOf(sep);
+    return i <= 0 ? path : path.substring(0, i);
+  }
+
+  String? absolute(String? value) =>
+      value != null && value.startsWith('/') ? value : null;
+  String? nonEmpty(String? value) =>
+      value == null || value.isEmpty ? null : value;
+  final home = nonEmpty(env['HOME']);
+
+  String? cache;
+  String? data;
+  String? documents;
+  var legacy = temp;
+  switch (system) {
+    case 'linux':
+      cache =
+          absolute(env['XDG_CACHE_HOME']) ??
+          (home == null ? null : '$home/.cache');
+      data =
+          absolute(env['XDG_DATA_HOME']) ??
+          (home == null ? null : '$home/.local/share');
+      legacy = cache ?? temp;
+    case 'windows':
+      cache = nonEmpty(env['LOCALAPPDATA']);
+      data = nonEmpty(env['APPDATA']) ?? cache;
+      legacy = cache ?? temp;
+    case 'android':
+      final app = parent(temp);
+      cache = '$app${sep}cache';
+      data = documents = '$app${sep}app_flutter';
+    case 'ios':
+      final container = parent(temp);
+      cache = '$container${sep}Library${sep}Caches';
+      data = documents = '$container${sep}Documents';
+    case 'macos':
+      if (home != null) {
+        cache = '$home${sep}Library${sep}Caches';
+        data = documents = '$home${sep}Documents';
+      }
+  }
+  String under(String base, String name) => '$base${sep}flutchat$sep$name';
+  return (
+    cache: under(cache ?? temp, 'media'),
+    kept: under(data ?? temp, 'kopie'),
+    legacyCache: under(legacy, 'media'),
+    documents: documents,
+  );
 }
 
 /// Pamięć podręczna w plikach jednego katalogu. Nazwa pliku to skrót klucza, a w pliku jest
@@ -55,27 +158,104 @@ String mediaCacheRoot({Map<String, String>? environment}) {
 /// Katalog dostępny dla innych użytkowników (starszy albo podłożony, np. we wspólnym `/tmp`)
 /// jest usuwany i tworzony od nowa; gdy się nie da, pamięć nie jest używana.
 ///
+/// Kopie plików ([kept]) leżą w [keptDirectory], zwykle w trwałym katalogu danych aplikacji
+/// (domyślnie podkatalog `kept`, jak przed ARC-10). On i jego katalog nadrzędny są prywatne
+/// (0700, nie dowiązania); kopii nie usuwa się z powodu praw: katalog dostępny dla innych
+/// dostaje prawa 0700. [onKeptRoot] dostaje katalog nadrzędny kopii po jego przygotowaniu
+/// (iOS i macOS: wykluczenie z kopii zapasowej). Kopie ze starego miejsca
+/// (`<legacyDirectory>/kept`) przenosi pierwsze wczytanie kopii; potem znika też stary katalog
+/// konta, gdy to nie [directory].
+///
 /// [wipe] czeka na zapisy w toku, więc nic nie zostaje na dysku po wylogowaniu.
 final class DiskMediaCache implements MediaCache {
-  DiskMediaCache(this.directory, {this.maxBytes = defaultMediaCacheBytes});
+  DiskMediaCache(
+    this.directory, {
+    this.maxBytes = defaultMediaCacheBytes,
+    Directory? keptDirectory,
+    this.legacyDirectory,
+    this.onKeptRoot,
+  }) : keptDirectory =
+           keptDirectory ??
+           Directory('${directory.path}${Platform.pathSeparator}kept');
 
   final Directory directory;
+  final Directory keptDirectory;
+  final Directory? legacyDirectory;
+  final void Function(String path)? onKeptRoot;
   final int maxBytes;
   int? _size;
   bool _wiped = false;
+  bool _keptRootReported = false;
   final _random = Random();
   final _writes = <Future<void>>{};
 
   static const _magic = [0x46, 0x43, 0x4D, 0x32]; // FCM2
 
-  /// Podkatalog `kept`: [_evict] i [_measure] liczą tylko pliki katalogu konta, więc kopie
-  /// mają własny limit.
+  /// [_evict] i [_measure] liczą tylko pliki katalogu konta, więc kopie mają własny limit.
   @override
   late final DiskKeptFiles kept = DiskKeptFiles(
-    Directory('${directory.path}${Platform.pathSeparator}kept'),
-    prepare: () => _privateDirectory(create: true),
+    keptDirectory,
+    prepare: _privateKept,
     hash: _hash,
+    migrate: _legacyKept == null ? null : _migrate,
   );
+
+  /// Kopie sprzed ARC-10, gdy leżą gdzie indziej niż [keptDirectory].
+  Directory? get _legacyKept {
+    final legacy = legacyDirectory;
+    if (legacy == null) return null;
+    final old = Directory('${legacy.path}${Platform.pathSeparator}kept');
+    return old.path == keptDirectory.path ? null : old;
+  }
+
+  Future<void> _migrate() async {
+    final old = _legacyKept!;
+    if (FileSystemEntity.typeSync(old.path, followLinks: false) !=
+        FileSystemEntityType.directory) {
+      return;
+    }
+    try {
+      await moveKeptFiles(old, keptDirectory, prepare: _privateKept);
+      final legacy = legacyDirectory!;
+      // Stara pamięć podręczna w katalogu tymczasowym (Android `code_cache`) i tak zniknie.
+      if (legacy.path != directory.path && legacy.existsSync()) {
+        await legacy.delete(recursive: true);
+      }
+    } on FileSystemException {
+      // Stare kopie zostają na miejscu; kolejne uruchomienie spróbuje znowu.
+    }
+  }
+
+  /// Przygotowuje prywatny katalog kopii i jego katalog nadrzędny.
+  bool _privateKept() {
+    if (_wiped) return false;
+    final root = keptDirectory.parent;
+    if (!_ensurePrivate(root)) return false;
+    if (!_keptRootReported) {
+      _keptRootReported = true;
+      onKeptRoot?.call(root.path);
+    }
+    return _ensurePrivate(keptDirectory);
+  }
+
+  /// Katalog [dir] tylko dla użytkownika. Brakujący tworzy z prawami 0700; istniejącemu
+  /// z szerszymi prawami odbiera prawa grupy i innych (kopie są trwałe, więc nie usuwa go jak
+  /// pamięci podręcznej). Fałsz: dowiązanie, plik albo nie da się.
+  static bool _ensurePrivate(Directory dir) {
+    var type = FileSystemEntity.typeSync(dir.path, followLinks: false);
+    if (type == FileSystemEntityType.notFound) {
+      _createPrivateAt(dir);
+      type = FileSystemEntity.typeSync(dir.path, followLinks: false);
+    }
+    if (type != FileSystemEntityType.directory) return false;
+    if (_isPrivateAt(dir)) return true;
+    try {
+      Process.runSync('chmod', ['700', dir.path]);
+    } on Object {
+      // Niżej: katalog nieprywatny nie jest używany.
+    }
+    return _isPrivateAt(dir);
+  }
 
   File _file(String key) =>
       File('${directory.path}${Platform.pathSeparator}${_hash(key)}.bin');
@@ -133,10 +313,12 @@ final class DiskMediaCache implements MediaCache {
     // Zapis, który już ruszył, mógłby po usunięciu katalogu utworzyć go od nowa.
     await Future.wait([for (final w in _writes) w.catchError((Object _) {})]);
     await kept.close();
-    try {
-      if (directory.existsSync()) await directory.delete(recursive: true);
-    } on FileSystemException {
-      // Katalogu już nie ma albo jest zajęty; ponowne wylogowanie spróbuje znowu.
+    for (final dir in [directory, keptDirectory, ?legacyDirectory]) {
+      try {
+        if (dir.existsSync()) await dir.delete(recursive: true);
+      } on FileSystemException {
+        // Katalogu już nie ma albo jest zajęty; ponowne wylogowanie spróbuje znowu.
+      }
     }
   }
 
@@ -161,15 +343,19 @@ final class DiskMediaCache implements MediaCache {
         _isPrivate();
   }
 
-  bool _isPrivate() =>
-      Platform.isWindows || directory.statSync().mode & 0x3f == 0; // 0o077
+  bool _isPrivate() => _isPrivateAt(directory);
+
+  static bool _isPrivateAt(Directory dir) =>
+      Platform.isWindows || dir.statSync().mode & 0x3f == 0; // 0o077
+
+  void _createPrivate() => _createPrivateAt(directory);
 
   /// Tworzy katalog z prawami 0700: katalog tymczasowy (`mkdtemp`) przemianowany na docelowy.
-  void _createPrivate() {
-    final parent = directory.parent..createSync(recursive: true);
+  static void _createPrivateAt(Directory dir) {
+    final parent = dir.parent..createSync(recursive: true);
     final temp = parent.createTempSync('.new-');
     try {
-      temp.renameSync(directory.path);
+      temp.renameSync(dir.path);
     } on FileSystemException {
       // Ktoś utworzył katalog w międzyczasie; sprawdzi go wywołujący.
       temp.deleteSync(recursive: true);

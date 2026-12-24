@@ -29,6 +29,7 @@ final class RcServerBarItem {
     required this.id,
     required this.name,
     this.mark,
+    this.wholeMark = false,
     this.detail,
     this.image,
     this.mentions = 0,
@@ -47,6 +48,10 @@ final class RcServerBarItem {
   /// Źródło litery i koloru kafla bez [image], gdy sama [name] nie odróżnia serwerów
   /// (np. kilka serwerów z domyślną nazwą).
   final String? mark;
+
+  /// Kafel bez [image] pokazuje cały [mark] (np. port serwera pod adresem IP), a nie jego
+  /// pierwszy znak.
+  final bool wholeMark;
 
   /// Drugi wiersz dymka, np. nazwa użytkownika i adres serwera.
   final String? detail;
@@ -254,6 +259,7 @@ class _ServerTile extends StatelessWidget {
       builder: (context, state) {
         final avatar = RcAvatar(
           name: item.mark ?? item.name,
+          letters: item.wholeMark ? item.mark : null,
           size: size,
           kind: RcAvatarKind.group,
           image: item.image,

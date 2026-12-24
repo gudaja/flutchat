@@ -4,6 +4,7 @@ import 'package:flutchat/l10n/generated/app_localizations.g.dart';
 import 'package:flutchat/src/desktop/desktop_settings.dart';
 import 'package:flutchat/src/desktop/desktop_shell.dart';
 import 'package:flutchat/src/notifications/app_activity.dart';
+import 'package:flutchat/src/notifications/missed_messages.dart';
 import 'package:flutchat/src/notifications/notification_hub.dart';
 import 'package:flutchat/src/notifications/notification_models.dart';
 import 'package:flutchat/src/notifications/notification_platform.dart';
@@ -21,7 +22,8 @@ class AppNotifications {
     required SharedPreferences prefs,
     NotificationTexts? texts,
     ValueListenable<AppActivity>? activity,
-  }) : texts = ValueNotifier(texts ?? NotificationTexts.polish),
+  }) : _prefs = prefs,
+       texts = ValueNotifier(texts ?? NotificationTexts.polish),
        settings = LocalNotificationSettings(prefs),
        activity = activity ?? AppActivityMonitor() {
     hub = NotificationHub(
@@ -32,6 +34,12 @@ class AppNotifications {
   }
 
   late final NotificationHub hub;
+  final SharedPreferences _prefs;
+
+  /// Do kiedy konto [accountKey] dostało powiadomienia o wiadomościach z przerwy
+  /// w połączeniu.
+  MissedMessagesMark missedMark(String accountKey) =>
+      PrefsMissedMessagesMark(_prefs, accountKey);
 
   /// Opcje tego urządzenia: powiadomienia systemowe, treść, dźwięk, zasobnik.
   final LocalNotificationSettings settings;

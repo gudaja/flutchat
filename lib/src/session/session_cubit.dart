@@ -164,6 +164,7 @@ class SessionCubit extends Cubit<SessionState> {
     this._order = const [],
     this._onOrderChanged,
     this._onLoggedOut,
+    this._onSessionsRead,
   }) : super(const SessionState());
 
   final SessionStore _store;
@@ -175,6 +176,10 @@ class SessionCubit extends Cubit<SessionState> {
   /// Po wylogowaniu konta (dane usunięte, konto zamknięte), np. sprzątanie plików
   /// tymczasowych nagrań.
   final void Function(String accountKey)? _onLoggedOut;
+
+  /// Przy starcie po odczycie zapamiętanych sesji (ich klucze), przed otwarciem kont, np.
+  /// dokończenie usuwania baz wylogowanych kont. Bez wywołania, gdy odczyt się nie udał.
+  final Future<void> Function(Set<String> accountKeys)? _onSessionsRead;
 
   /// Zapamiętana kolejność kont (klucze); nieznane na końcu.
   final List<String> _order;
@@ -204,6 +209,12 @@ class SessionCubit extends Cubit<SessionState> {
       );
       return;
     }
+    try {
+      await _onSessionsRead?.call({for (final s in sessions) s.accountKey});
+    } on Object catch (error) {
+      debugPrint('Po odczycie sesji: ${error.runtimeType}');
+    }
+    if (isClosed) return;
     final ordered = _sorted(sessions);
     // Ostatnio używane pierwsze; gdy się nie otworzy, następne w kolejności.
     final queue = [

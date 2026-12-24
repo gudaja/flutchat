@@ -240,8 +240,8 @@ final class Account {
     }
   }
 
-  /// Po wylogowaniu i [close]: usuwa samą bazę konta (w przeglądarce [wipe] zostawia pustą
-  /// bazę w OPFS albo IndexedDB).
+  /// Po wylogowaniu i [close]: usuwa samą bazę konta ([wipe] zostawia pustą bazę: plik
+  /// z `-wal` i `-shm` albo bazę w OPFS lub IndexedDB).
   Future<void> deleteDatabase() async => _deleteDatabase?.call();
 
   /// Zamyka najpierw to, co korzysta z danych (emoji, uprawnienia, wysyłki), potem
