@@ -42,9 +42,7 @@ void main() {
             wp('Zwykły'),
       ),
     );
-    final heads = [
-      for (final p in allParagraphs(d)) (p.text, p.heading),
-    ];
+    final heads = [for (final p in allParagraphs(d)) (p.text, p.heading)];
     expect(heads, [
       ('Rozdział', 1),
       ('Pochodny', 1),
@@ -109,8 +107,7 @@ void main() {
         '<w:lvlOverride w:ilvl="0"><w:startOverride w:val="1"/></w:lvlOverride></w:num>';
     String item(int num, int level, String text) => wp(
       text,
-      pPr:
-          '<w:numPr><w:ilvl w:val="$level"/><w:numId w:val="$num"/></w:numPr>',
+      pPr: '<w:numPr><w:ilvl w:val="$level"/><w:numId w:val="$num"/></w:numPr>',
     );
     final d = _read(
       docxOf(
@@ -170,9 +167,7 @@ void main() {
       (2, 1),
     ]);
     expect(
-      table.rows[1].cells.map(
-        (c) => (c.blocks.single as DocParagraph).text,
-      ),
+      table.rows[1].cells.map((c) => (c.blocks.single as DocParagraph).text),
       ['C', 'D'],
     );
     expect(table.rows[2].cells.length, 3);
@@ -240,13 +235,19 @@ void main() {
       ('wewnętrzny', '#cel'),
     ]);
     expect(d.anchors['cel'], 0);
-    expect((d.blocks[2] as DocParagraph).runs.single.link, 'https://a.example/');
+    expect(
+      (d.blocks[2] as DocParagraph).runs.single.link,
+      'https://a.example/',
+    );
     expect((d.blocks[3] as DocParagraph).runs.single.link, '#cel');
     final picture = d.blocks[4] as DocImage;
     expect(picture.url, 'http://tracker.example/p.gif');
     expect(picture.issue, DocImageIssue.external);
     // Kod pola i wynik obrazu z sieci nie trafiają do tekstu.
-    expect(allParagraphs(d).map((p) => p.text).join(), isNot(contains('wynik')));
+    expect(
+      allParagraphs(d).map((p) => p.text).join(),
+      isNot(contains('wynik')),
+    );
     expect(
       allParagraphs(d).map((p) => p.text).join(),
       isNot(contains('HYPERLINK')),
@@ -259,8 +260,7 @@ void main() {
         footnotes:
             '<w:footnote w:id="1"><w:p><w:r><w:footnoteRef/></w:r><w:r><w:t xml:space="preserve"> Treść przypisu.</w:t></w:r></w:p></w:footnote>'
             '<w:footnote w:id="2"><w:p><w:r><w:t>Drugi.</w:t></w:r></w:p></w:footnote>',
-        endnotes:
-            '<w:endnote w:id="5"><w:p><w:r><w:t>Końcowy.</w:t></w:r></w:p></w:endnote>',
+        endnotes: '<w:endnote w:id="5"><w:p><w:r><w:t>Końcowy.</w:t></w:r></w:p></w:endnote>',
         '<w:p><w:r><w:t>Tekst</w:t></w:r><w:r><w:footnoteReference w:id="2"/></w:r>'
         '<w:r><w:t> dalej</w:t></w:r><w:r><w:footnoteReference w:id="1"/></w:r>'
         '<w:r><w:endnoteReference w:id="5"/></w:r></w:p>',
@@ -295,7 +295,13 @@ void main() {
       ),
     );
     final texts = allParagraphs(d).map((p) => p.text).toList();
-    expect(texts, ['Przed polem ', 'W polu', 'po polu', 'Było nowe', 'Wzór: E=mc2']);
+    expect(texts, [
+      'Przed polem ',
+      'W polu',
+      'po polu',
+      'Było nowe',
+      'Wzór: E=mc2',
+    ]);
     expect(
       d.notices,
       containsAll([DocNotice.trackedDeletions, DocNotice.equations]),

@@ -134,7 +134,7 @@ void main() {
     }
     expect(previewFormatFor('bez', 'text/csv'), isA<TablePreviewFormat>());
     expect(previewFormatFor('a.txt', 'text/csv'), isA<TextPreviewFormat>());
-    expect(previewFormatFor('raport.docx', null), isNull);
+    expect(previewFormatFor('projekt.psd', null), isNull);
   });
 
   group('skoroszyt', () {

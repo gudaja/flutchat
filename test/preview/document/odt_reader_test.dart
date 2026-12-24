@@ -152,10 +152,7 @@ void main() {
     expect(table.rows[1].cells.length, 3);
     expect(table.rows[2].cells.length, 3);
     expect(table.rows[3].cells.first.rowSpan, 2);
-    expect(
-      allParagraphs(d).where((p) => p.text == 'x').length,
-      6,
-    );
+    expect(allParagraphs(d).where((p) => p.text == 'x').length, 6);
     expect((d.blocks[1] as DocParagraph).text, 'po');
   });
 
@@ -208,7 +205,10 @@ void main() {
     final first = d.blocks[0] as DocParagraph;
     expect(first.text, 'Tekst1 ciąg dalszy.');
     expect(first.runs[1].link, '#${note.anchor}');
-    expect((d.blocks[1] as DocParagraph).text, 'Dwa odstępy  i\ttab\nnowy wstawione');
+    expect(
+      (d.blocks[1] as DocParagraph).text,
+      'Dwa odstępy  i\ttab\nnowy wstawione',
+    );
     expect(d.notices, contains(DocNotice.trackedDeletions));
     expect(
       allParagraphs(d).map((p) => p.text).join(),
@@ -225,13 +225,25 @@ void main() {
   });
 
   test('plik z hasłem, nie zip, tytuł', () {
-    expect(_read(odtOf('<text:p>x</text:p>', encrypted: true)).problem,
-        DocProblem.encrypted);
+    expect(
+      _read(odtOf('<text:p>x</text:p>', encrypted: true)).problem,
+      DocProblem.encrypted,
+    );
     expect(
       _read(Uint8List.fromList('<office:text/>'.codeUnits)).problem,
       DocProblem.corrupted,
     );
     expect(_read(odtOf('<text:p>x</text:p>', title: 'Umowa')).title, 'Umowa');
+  });
+
+  test('lista bez stylu: wypunktowanie', () {
+    final d = _read(
+      odtOf(
+        '<text:list><text:list-item><text:p>pierwszy</text:p></text:list-item>'
+        '<text:list-item><text:p>drugi</text:p></text:list-item></text:list>',
+      ),
+    );
+    expect(allParagraphs(d).map((p) => p.listLabel), ['•', '•']);
   });
 
   test('lista na 1000 poziomów bez rekurencji', () {

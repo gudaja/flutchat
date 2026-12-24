@@ -74,7 +74,7 @@ void main() {
         previewFormatFor('plan.pdf', 'text/plain'),
         isNot(isA<TextPreviewFormat>()),
       );
-      expect(previewFormatFor('raport.docx', null), isNull);
+      expect(previewFormatFor('projekt.psd', null), isNull);
       expect(previewFormatFor('bez-rozszerzenia', 'text/plain'), isNotNull);
       expect(previewFormatFor('archiwum.zip', null), isNull);
       expect(binarySignature(Uint8List.fromList(tinyPng)), 'png');
@@ -120,8 +120,8 @@ void main() {
     testWidgets('plik w nieznanym formacie nie otwiera podglądu', (
       tester,
     ) async {
-      await h.pump(tester, _withFile('raport.docx', size: 10));
-      expect(find.bySemanticsLabel('Podgląd pliku raport.docx'), findsNothing);
+      await h.pump(tester, _withFile('projekt.psd', size: 10));
+      expect(find.bySemanticsLabel('Podgląd pliku projekt.psd'), findsNothing);
       expect(find.byType(FileCard), findsOneWidget);
       expect(h.media.requests, isEmpty);
     });

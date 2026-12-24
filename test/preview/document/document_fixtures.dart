@@ -88,8 +88,7 @@ Uint8List docxOf(
   }
   relXml.write('</Relationships>');
   return zipOf({
-    '[Content_Types].xml':
-        '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>',
+    '[Content_Types].xml': '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>',
     '_rels/.rels':
         '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
         '<Relationship Id="rId1" Type="$_relNs/officeDocument" Target="word/document.xml"/>'
@@ -100,7 +99,8 @@ Uint8List docxOf(
         '<w:document $_w><w:body>$body<w:sectPr/></w:body></w:document>',
     'word/_rels/document.xml.rels': relXml.toString(),
     if (styles != null)
-      'word/styles.xml': '<?xml version="1.0"?><w:styles $_w>$styles</w:styles>',
+      'word/styles.xml':
+          '<?xml version="1.0"?><w:styles $_w>$styles</w:styles>',
     if (numbering != null)
       'word/numbering.xml':
           '<?xml version="1.0"?><w:numbering $_w>$numbering</w:numbering>',

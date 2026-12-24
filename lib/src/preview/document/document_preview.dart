@@ -319,16 +319,13 @@ class _DocumentPreviewState extends State<DocumentPreview> {
     _revealSoon();
   }
 
-  bool _isBuilt(int block) {
-    final context = _currentKey.currentContext;
-    if (context == null) return false;
-    // Klucz trafienia mógł zostać na poprzednim bloku: sprawdza go następna klatka.
-    final matches = _matches;
-    if (matches == null) return false;
-    return _builtBlocks.contains(block);
-  }
+  /// Czy blok jest zbudowany (na ekranie albo tuż obok): wtedy wystarczy go
+  /// przesunąć, bez skoku.
+  bool _isBuilt(int block) => _builtBlocks.contains(block);
 
-  /// Bloki narysowane w ostatniej klatce.
+  final _selectionOrder = DocSelectionOrder();
+
+  /// Bloki zbudowane w ostatniej klatce.
   final Set<int> _builtBlocks = {};
 
   void _revealSoon() {
@@ -337,8 +334,8 @@ class _DocumentPreviewState extends State<DocumentPreview> {
 
   void _showCurrent() {
     if (!mounted || _matchCount == 0) return;
-    final object = _currentKey.currentContext?.findRenderObject();
-    if (object is! RenderParagraph || !object.attached) return;
+    final object = _paragraphOf(_currentKey.currentContext?.findRenderObject());
+    if (object == null || !object.attached) return;
     final range = _blockContext.currentRange;
     final boxes = range.isValid && !range.isCollapsed
         ? object.getBoxesForSelection(
@@ -349,6 +346,15 @@ class _DocumentPreviewState extends State<DocumentPreview> {
         ? Offset.zero & object.size
         : boxes.first.toRect().inflate(RcMetrics.of(context).spacing(24));
     object.showOnScreen(rect: rect);
+  }
+
+  /// Akapit pod kluczem trafienia (tekst z zaznaczaniem owija go w kontener).
+  static RenderParagraph? _paragraphOf(RenderObject? object) {
+    if (object == null || object is RenderParagraph)
+      return object as RenderParagraph?;
+    RenderParagraph? found;
+    object.visitChildren((child) => found ??= _paragraphOf(child));
+    return found;
   }
 
   Future<void> _copyAll() async {
@@ -686,10 +692,7 @@ class _DocumentPreviewState extends State<DocumentPreview> {
             container: true,
             label: l10n.documentContent,
             child: SelectionArea(
-              child: DocSelectionGroup(
-                separator: '\n',
-                child: Scrollbar(controller: _scroll, child: list),
-              ),
+              child: Scrollbar(controller: _scroll, child: list),
             ),
           ),
         ),
@@ -706,7 +709,15 @@ class _DocumentPreviewState extends State<DocumentPreview> {
         final inner = width - m.spacing(16) * 2;
         final child = index == 0
             ? _header(context, document)
-            : _block(context, document, index - 1, inner);
+            : DocSelectionGroup(
+                // Własny stan zaznaczania dla każdego bloku: po skoku to samo miejsce
+                // listy pokazuje inny blok.
+                key: ValueKey(index),
+                separator: '\n',
+                order: _selectionOrder,
+                index: index,
+                child: _block(context, document, index - 1, inner),
+              );
         return Center(
           child: SizedBox(
             width: width,

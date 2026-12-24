@@ -23,10 +23,7 @@ final class DocImageCache {
   final Set<ImageProvider> _providers = {};
 
   ImageProvider provider(Uint8List bytes, int width) {
-    final provider = ResizeImage(
-      MemoryImage(bytes),
-      width: width,
-    );
+    final provider = ResizeImage(MemoryImage(bytes), width: width);
     _providers.add(provider);
     return provider;
   }
@@ -431,21 +428,64 @@ class DocSelectionGroup extends StatefulWidget {
   const DocSelectionGroup({
     required this.separator,
     required this.child,
+    this.order,
+    this.index = 0,
     super.key,
   });
 
   final String separator;
   final Widget child;
 
+  /// Bloki przewijanej listy (lista łączy je bez odstępu): blok kończy się nową linią,
+  /// gdy zaznaczenie sięga dalszego bloku.
+  final DocSelectionOrder? order;
+
+  /// Numer bloku w [order].
+  final int index;
+
   @override
   State<DocSelectionGroup> createState() => _DocSelectionGroupState();
 }
 
+/// Grupy zaznaczania bloków przewijanej listy według numerów bloków.
+final class DocSelectionOrder {
+  final Map<int, _JoinDelegate> _groups = {};
+
+  bool _selectedAfter(int index) => _groups.entries.any(
+    (group) => group.key > index && group.value.value.hasSelection,
+  );
+}
+
 class _DocSelectionGroupState extends State<DocSelectionGroup> {
-  late final _JoinDelegate _delegate = _JoinDelegate(widget.separator);
+  late final _JoinDelegate _delegate = _JoinDelegate(widget.separator, this);
+
+  @override
+  void initState() {
+    super.initState();
+    widget.order?._groups[widget.index] = _delegate;
+  }
+
+  @override
+  void didUpdateWidget(DocSelectionGroup oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.order != widget.order || oldWidget.index != widget.index) {
+      _unregister(oldWidget);
+      widget.order?._groups[widget.index] = _delegate;
+    }
+  }
+
+  void _unregister(DocSelectionGroup from) {
+    final groups = from.order?._groups;
+    if (groups != null && identical(groups[from.index], _delegate)) {
+      groups.remove(from.index);
+    }
+  }
+
+  bool get _continues => widget.order?._selectedAfter(widget.index) ?? false;
 
   @override
   void dispose() {
+    _unregister(widget);
     _delegate.dispose();
     super.dispose();
   }
@@ -456,9 +496,10 @@ class _DocSelectionGroupState extends State<DocSelectionGroup> {
 }
 
 final class _JoinDelegate extends StaticSelectionContainerDelegate {
-  _JoinDelegate(this.separator);
+  _JoinDelegate(this.separator, this._group);
 
   final String separator;
+  final _DocSelectionGroupState _group;
 
   @override
   SelectedContent? getSelectedContent() {
@@ -468,7 +509,8 @@ final class _JoinDelegate extends StaticSelectionContainerDelegate {
           data.plainText,
     ];
     if (parts.isEmpty) return null;
-    return SelectedContent(plainText: parts.join(separator));
+    final text = parts.join(separator);
+    return SelectedContent(plainText: _group._continues ? '$text\n' : text);
   }
 }
 
@@ -689,9 +731,11 @@ class _DocTableViewState extends State<DocTableView> {
           charWidth * 40 + padding * 2,
         ),
     ];
+    // Wąska tabela wypełnia szerokość tekstu razem z lewą krawędzią.
+    final room = widget.maxWidth - m.borderDefault;
     final total = widths.fold<double>(0, (a, b) => a + b);
-    if (total < widget.maxWidth && total > 0) {
-      final grow = widget.maxWidth / total;
+    if (total < room && total > 0) {
+      final grow = room / total;
       for (var i = 0; i < widths.length; i++) {
         widths[i] *= grow;
       }

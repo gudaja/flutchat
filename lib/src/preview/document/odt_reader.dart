@@ -645,7 +645,9 @@ final class _OdtReader {
       final instance = frame.instance;
       final style = styles.lists[instance.style ?? ''] ?? const {};
       final lvl = math.min(level, 9);
-      final info = style[lvl + 1] ?? _OLevel();
+      // Lista bez stylu (albo bez tego poziomu): wypunktowanie.
+      final info = style[lvl + 1];
+      if (info == null) return (_bullet(null), level);
       if (info.format == DocNumberFormat.bullet) {
         return (_bullet(info.bullet), level);
       }
