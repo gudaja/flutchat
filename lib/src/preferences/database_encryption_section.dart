@@ -184,7 +184,12 @@ class _Notice extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: m.spacing(8),
       children: [
-        Text(text, style: t.p2.copyWith(color: c.fontDanger)),
+        // Błąd pojawia się po przełączaniu w tle: czytnik ekranu musi go usłyszeć.
+        Semantics(
+          container: true,
+          liveRegion: true,
+          child: Text(text, style: t.p2.copyWith(color: c.fontDanger)),
+        ),
         RcButton(
           variant: RcButtonVariant.secondary,
           size: RcButtonSize.medium,

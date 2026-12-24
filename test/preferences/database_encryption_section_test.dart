@@ -132,6 +132,31 @@ void main() {
     expect(find.text(_section), findsNothing);
   });
 
+  testWidgets('błąd przełączenia trafia do obszaru na żywo; okno 320 px', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    preference.value = true;
+    keys.failing = true;
+    final encryption = create();
+    await pumpRtlApp(
+      tester,
+      size: const Size(320, 640),
+      direction: TextDirection.ltr,
+      initialLocation: Routes.preferences,
+      databaseEncryption: encryption,
+    );
+    // Nowa baza przy magazynie, który nie zapisuje klucza: zostaje jawna z komunikatem.
+    await tester.runAsync(() => encryption.prepare(rtlFirma));
+    await _openSection(tester);
+    final notice = find.textContaining('nie jest zaszyfrowana');
+    await tester.ensureVisible(notice);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(tester.getSemantics(notice).flagsCollection.isLiveRegion, isTrue);
+    semantics.dispose();
+  });
+
   group('brak klucza', () {
     /// Zaszyfrowana baza konta [rtlFirma] i klucz, którego magazyn już nie ma.
     Future<void> lostKey(WidgetTester tester, DatabaseEncryption encryption) =>

@@ -300,3 +300,66 @@ Emulator usunąłem.
 - Zauważone przy próbie na żywo, poza zakresem: w drzewie AT-SPI rozwinięta treść
   `PreferenceSection` pojawia się po przycisku „O programie”, a nie pod nagłówkiem sekcji.
   Dotyczy wspólnego widżetu sekcji, nie tylko tej nowej.
+
+## Przegląd
+
+Niezależny przegląd z próbami na prawdziwych plikach. Główne pytanie: czy da się stracić
+lokalną historię albo trwale stracić do niej dostęp. Poprawione błędy są w tabeli niżej. Każdy
+ma test, który bez poprawki nie przechodzi.
+
+### Co poprawiono
+
+| Waga | Usterka | Poprawka | Test |
+|---|---|---|---|
+| wysoka | Po odszyfrowaniu klucz znikał z magazynu, zanim zmiana nazwy pliku była na dysku. Magazyn utrwala usunięcie od razu (Android: fsync pliku ustawień), a f2fs i btrfs utrwalają zmianę nazwy nawet po kilkudziesięciu sekundach. Utrata zasilania w tym czasie zostawiała zaszyfrowaną bazę bez klucza, czyli trwałą utratę historii. Raport wyżej zakładał, że wraca „stara baza z kluczem” | Po odszyfrowaniu fsync pliku bazy zaraz po zmianie nazwy (`_syncRename`). Przy szyfrowaniu nie, bo fsync jednego pliku na btrfs mógłby utrwalić zaszyfrowaną bazę przed wcześniej zapisanym kluczem | `database_cipher_fault_child.dart` przez `tool/database_cipher_fault.sh`: dziennik `rename`, `fsync` i `unlink` z LD_PRELOAD, fsync bazy między zmianą nazwy a usunięciem klucza |
+| średnia | `SwitchableExecutor`: zapytanie wydane w tej samej turze pętli zdarzeń co `replace` przechodziło przez wstrzymanie i trafiało na zamykane połączenie (błąd zapytania, np. utracony zapis synchronizacji albo kolejki wysyłki). Dwie wymiany wydane naraz biegły równocześnie. Wymiana czekająca na poprzednią ruszała po zamknięciu bazy (praca na zamkniętym koncie, otwarte połączenie bez właściciela) | Sprawdzenie wstrzymania i zajęcie bez `await` pomiędzy (`_enter`, `replace`, `close`); `replace` sprawdza zamknięcie po czekaniu | `switchable_executor_test.dart` (3 nowe) |
+| niska | Komunikat o nieudanym przełączeniu (np. brak miejsca) pojawiał się po pracy w tle bez ogłoszenia czytnikowi ekranu | `Semantics(container: true, liveRegion: true)` wokół komunikatu | `database_encryption_section_test.dart` (obszar na żywo, okno 320 px) |
+
+### Próby
+
+- **Zabijanie procesu (SIGKILL)**: `tool/database_cipher_kill.py` i
+  `test/storage/database_cipher_kill_child.dart`. Każda próba to osobny proces na tych samych
+  plikach: dwa konta (90–140 MB i 4–110 MB), ciągłe zapisy po jednym wierszu, przełączanie w obie
+  strony w kółko, zabicie w losowej chwili (zwykle w trakcie przełączania, co czwarte przy starcie
+  w trakcie dokańczania przerwanej zmiany). Następny proces sprawdza jak aplikacja po starcie:
+  `prepare` bez błędu klucza, wszystkie potwierdzone wiersze, `quick_check`, po dokończeniu zmiany
+  stan pliku zgodny z wyborem, przy włączonym brak nagłówka SQLite i tekstu wierszy we wszystkich
+  plikach katalogu. Wynik: 310 zabić w czterech seriach, w tym 250 na kodzie po poprawkach, 0
+  błędów. W tych 250 zabicie trafiło w przygotowanie 25 razy, w kopię 57, w zmianę klucza 120, w
+  sprawdzenie 38, w podmianę 4, w same zapisy 6. Przełączenie bazy 100 MB trwało ok. 1,1 s
+  (tmpfs).
+- **Błędy zapisu**: `tool/database_cipher_fault.sh` (biblioteka LD_PRELOAD): ENOSPC i EIO po
+  0 B, 64 KB i 2 MB zapisu kopii i jej dziennika, nieudany fsync kopii i dziennika, nieudana
+  zmiana nazwy, w obie strony (32 przypadki). Za każdym razem: błąd w `failures`, stan pliku bez
+  zmian, wszystkie wiersze, klucz w magazynie i w otwartej bazie bez zmian, brak resztek, konto
+  zapisuje dalej, ponowienie bez błędu kończy zmianę, a po zaszyfrowaniu w plikach nie ma
+  jawnego tekstu.
+- **Na żywo (Linux, debug, własny Xvfb, szyna z `linux_session_bus.conf`, własny
+  gnome-keyring)**: logowanie, pokój ze 120 wiadomościami ze znacznikiem, szkic. Włączenie:
+  plik bez nagłówka, bez znacznika i szkicu, w żadnym pliku danych, pamięci podręcznej
+  i konfiguracji sesji nie ma znacznika. Restart: historia i szkic są. Wyłączenie
+  z potwierdzeniem: plik jawny, znacznik i szkic w nim. Restart: historia i szkic są. Ponowne
+  włączenie, zablokowanie pęku kluczy i restart: ekran „Baza konta jest teraz niedostępna”
+  (po ponownym zalogowaniu, bo sesje też leżą w pęku), plik bazy bajt w bajt ten sam.
+- Zakleszczenie z raportu („transakcja czeka na zapytanie spoza niej”) nie jest nowe: sam drift
+  na zwykłym `NativeDatabase` czeka tak samo (sprawdzone próbą), `SwitchableExecutor` nie
+  dodaje nowego przypadku.
+- Bez zmian i w porządku: klucz zapisany i odczytany przed kopią, `_createKey` nie nadpisuje
+  klucza zaszyfrowanej bazy, chwilowy brak magazynu (wyjątek wtyczki, zablokowany pęk) nigdy
+  nie usuwa bazy ani klucza, „Zacznij od nowa” tylko po potwierdzeniu i tylko dla tego konta,
+  wylogowanie w trakcie szyfrowania czeka na koniec zmiany i usuwa pliki i klucz tylko tego
+  konta (nowy test w `database_encryption_test.dart`), eksport i przywracanie archiwum idą
+  przez zapytania (bez kopiowania pliku bazy), SQLite3MC z `TEMP_STORE=2` (pliki tymczasowe
+  w pamięci), `secure_delete` i FTS5 `secure-delete` ustawiane przy każdym otwarciu
+  zaszyfrowanej bazy w próbach.
+
+### Niepotwierdzone i otwarte
+
+- Utrata zasilania nie była symulowana. Poprawka opiera się na tym, jak ext4, btrfs, XFS i f2fs
+  utrwalają zmianę nazwy przy fsync pliku. Na APFS (macOS, iOS) i NTFS nie sprawdzano.
+- Druga kopia aplikacji na tej samej bazie: przełączenie podmienia plik, a druga kopia pisze
+  dalej do starego. Wydania na Linuksie i Windows uruchamiają się raz, Android ma jeden proces,
+  ale wersja debug i Linux bez szyny sesji pozwalają na dwie kopie (bez szyny nie ma jednak
+  magazynu haseł, więc i przełączania).
+- Pasek postępu ogłasza każdą zmianę procentu (tak samo jak przywracanie archiwum).
+- iOS, macOS, Windows i Android bez prób na żywo.
