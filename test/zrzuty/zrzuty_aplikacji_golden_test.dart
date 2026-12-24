@@ -70,8 +70,9 @@ class _Conversation extends EmptyMessageRepository {
   ];
 
   @override
+  // Od najnowszej, jak w kontrakcie repozytorium.
   Stream<List<Message>> watchTimeline(String rid) =>
-      Stream.value(rid == 'r1' ? _messages : const []);
+      Stream.value(rid == 'r1' ? _messages.reversed.toList() : const []);
 }
 
 void _goldenSetup() {
