@@ -333,4 +333,8 @@ final class GrowableUint32 {
   }
 
   int operator [](int i) => _data[i];
+
+  /// Kopia o dokładnej długości.
+  Uint32List toList() =>
+      Uint32List.fromList(Uint32List.sublistView(_data, 0, length));
 }

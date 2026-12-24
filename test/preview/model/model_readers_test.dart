@@ -192,7 +192,7 @@ void main() {
     });
 
     test('trójkąty o zerowym polu pomijane', () {
-      final text = '''
+      const text = '''
 solid zero
 facet normal 0 0 0
 outer loop
@@ -506,10 +506,10 @@ end_header
         '3D/3dmodel.model':
             '<?xml version="1.0"?><model unit="millimeter" '
             'xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" '
-            'xmlns:p="http://schemas.microsoft.com/3dmanufacturing/production/2015/06">'
-            '<resources><object id="5" type="model"><components>'
+            'xmlns:p="http://schemas.microsoft.com/3dmanufacturing/production/2015/06"> '
+            '<resources><object id="5" type="model"><components> '
             '<component p:path="/3D/Objects/czesc.model" objectid="1" '
-            'transform="1 0 0 0 1 0 0 0 1 100 0 0"/>'
+            'transform="1 0 0 0 1 0 0 0 1 100 0 0"/> '
             '</components></object></resources>'
             '<build><item objectid="5"/></build></model>',
         '3D/Objects/czesc.model': threeMfModel([
