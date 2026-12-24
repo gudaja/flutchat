@@ -5814,6 +5814,13 @@ class AppLocalizationsPl extends AppLocalizations {
   String get appLockLoggingOut => 'Wylogowywanie…';
 
   @override
+  String get appLockForgotFailedTitle => 'Nie udało się usunąć sesji';
+
+  @override
+  String get appLockForgotFailed =>
+      'Konta są wylogowane, ale zapisanej sesji nie udało się usunąć z systemowego magazynu haseł. Kod PIN zostaje, żeby po ponownym uruchomieniu konto nie wróciło bez kodu. Odblokuj magazyn haseł (pęk kluczy) i spróbuj ponownie.';
+
+  @override
   String get appLockRequiredTitle => 'Serwer wymaga blokady aplikacji';
 
   @override

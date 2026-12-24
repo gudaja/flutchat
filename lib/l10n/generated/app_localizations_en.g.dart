@@ -5732,6 +5732,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appLockLoggingOut => 'Signing out…';
 
   @override
+  String get appLockForgotFailedTitle => 'Could not remove the session';
+
+  @override
+  String get appLockForgotFailed =>
+      'The accounts are logged out, but a saved session could not be removed from the system password store. The PIN stays so that the account does not come back without a PIN after a restart. Unlock the password store (keyring) and try again.';
+
+  @override
   String get appLockRequiredTitle => 'The server requires an app lock';
 
   @override

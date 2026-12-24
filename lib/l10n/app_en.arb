@@ -1900,6 +1900,8 @@
   "appLockForgotConfirm": "{count, plural, =0{Remove PIN} one{Sign out the account} other{Sign out all accounts}}",
   "@appLockForgotConfirm": {"placeholders": {"count": {"type": "int"}}},
   "appLockLoggingOut": "Signing out…",
+  "appLockForgotFailedTitle": "Could not remove the session",
+  "appLockForgotFailed": "The accounts are logged out, but a saved session could not be removed from the system password store. The PIN stays so that the account does not come back without a PIN after a restart. Unlock the password store (keyring) and try again.",
   "appLockRequiredTitle": "The server requires an app lock",
   "appLockRequiredBody": "The server administrator requires the app to be protected with a PIN. Set a PIN to continue.",
   "appLockSection": "App lock",

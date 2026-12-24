@@ -110,6 +110,47 @@ void main() {
     expect(system.data, isEmpty);
   });
 
+  test('nieudane kasowanie jest zgłaszane i zostaje do ponowienia', () async {
+    await store.write(testSession());
+    system.unavailable = true;
+
+    await expectLater(
+      store.delete(testSession().accountKey),
+      throwsA(isA<SessionDeleteFailed>()),
+    );
+    expect(store.undeleted, {testSession().accountKey});
+    expect(await store.retryDeletes(), isFalse);
+
+    // Sesja dalej jest w magazynie: po ponownym uruchomieniu konto by wróciło.
+    system.unavailable = false;
+    expect(await storeOver(system).readAll(), [testSession()]);
+
+    expect(await store.retryDeletes(), isTrue);
+    expect(store.undeleted, isEmpty);
+    expect(system.data, isEmpty);
+  });
+
+  test(
+    'po błędzie magazynu w trakcie sesja sprzed błędu nie znika po cichu',
+    () async {
+      await store.write(testSession());
+      system.unavailable = true;
+      // Zapis innego konta przenosi magazyn do pamięci.
+      await store.write(testSession(userId: 'inny', username: 'bartek'));
+      expect(store.isPersistent, isFalse);
+
+      await expectLater(
+        store.delete(testSession().accountKey),
+        throwsA(isA<SessionDeleteFailed>()),
+      );
+      // Konto tylko z pamięci kasuje się bez błędu.
+      await store.delete(
+        testSession(userId: 'inny', username: 'bartek').accountKey,
+      );
+      expect(store.undeleted, {testSession().accountKey});
+    },
+  );
+
   test('pomija uszkodzone wpisy i cudze klucze', () async {
     await store.write(testSession());
     system.data['${SecureSessionStore.keyPrefix}zly-json'] = '{nie json';

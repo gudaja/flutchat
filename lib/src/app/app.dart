@@ -257,7 +257,13 @@ class _FlutchatAppState extends State<FlutchatApp> {
   /// Blokada kodem PIN zakrywa wszystko pod sobą, także okna i banery (PRF-08).
   Widget _locked(Widget child) {
     final lock = widget.dependencies.appLock;
-    return lock == null ? child : AppLockGate(controller: lock, child: child);
+    return lock == null
+        ? child
+        : AppLockGate(
+            controller: lock,
+            sessionStore: widget.dependencies.sessionStore,
+            child: child,
+          );
   }
 
   void _whenUnlocked(VoidCallback action) {

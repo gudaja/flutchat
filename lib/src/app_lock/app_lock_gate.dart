@@ -6,6 +6,7 @@ import 'package:flutchat/src/app_lock/lock_policy.dart';
 import 'package:flutchat/src/app_lock/lock_screen.dart';
 import 'package:flutchat/src/session/account.dart';
 import 'package:flutchat/src/session/session_cubit.dart';
+import 'package:flutchat/src/storage/secure_session_store.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -65,11 +66,15 @@ class AppLockGate extends StatefulWidget {
     required this.controller,
     required this.child,
     this.obscureInBackground,
+    this.sessionStore,
     super.key,
   });
 
   final AppLockController controller;
   final Widget child;
+
+  /// Magazyn sesji: „Nie pamiętam kodu” sprawdza, że sesje naprawdę zniknęły z urządzenia.
+  final SessionStore? sessionStore;
 
   /// Zasłona, gdy aplikacja nie jest na pierwszym planie (miniatura w przełączniku
   /// aplikacji). Null: na Androidzie i iOS; na komputerze okno w tle zostaje widoczne.
@@ -189,6 +194,10 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
         onForgot: ForgotPinActions.forSession(
           _session,
           afterLogout: lock.reset,
+          sessions: switch (widget.sessionStore) {
+            final DeletionAware store => store,
+            _ => null,
+          },
         ),
       ),
       AppLockStatus.unlocked when setup => LockSetupScreen(

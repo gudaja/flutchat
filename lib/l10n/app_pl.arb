@@ -1911,6 +1911,8 @@
   "appLockForgotConfirm": "{count, plural, =0{Usuń kod} one{Wyloguj konto} other{Wyloguj wszystkie konta}}",
   "@appLockForgotConfirm": {"placeholders": {"count": {"type": "int"}}},
   "appLockLoggingOut": "Wylogowywanie…",
+  "appLockForgotFailedTitle": "Nie udało się usunąć sesji",
+  "appLockForgotFailed": "Konta są wylogowane, ale zapisanej sesji nie udało się usunąć z systemowego magazynu haseł. Kod PIN zostaje, żeby po ponownym uruchomieniu konto nie wróciło bez kodu. Odblokuj magazyn haseł (pęk kluczy) i spróbuj ponownie.",
   "appLockRequiredTitle": "Serwer wymaga blokady aplikacji",
   "appLockRequiredBody": "Administrator serwera wymaga, żeby aplikacja była chroniona kodem PIN. Ustaw kod, żeby kontynuować.",
   "appLockSection": "Blokada aplikacji",

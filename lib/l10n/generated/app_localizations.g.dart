@@ -9526,6 +9526,18 @@ abstract class AppLocalizations {
   /// **'Wylogowywanie…'**
   String get appLockLoggingOut;
 
+  /// No description provided for @appLockForgotFailedTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się usunąć sesji'**
+  String get appLockForgotFailedTitle;
+
+  /// No description provided for @appLockForgotFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Konta są wylogowane, ale zapisanej sesji nie udało się usunąć z systemowego magazynu haseł. Kod PIN zostaje, żeby po ponownym uruchomieniu konto nie wróciło bez kodu. Odblokuj magazyn haseł (pęk kluczy) i spróbuj ponownie.'**
+  String get appLockForgotFailed;
+
   /// No description provided for @appLockRequiredTitle.
   ///
   /// In pl, this message translates to:
