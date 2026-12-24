@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/app/layout.dart';
 import 'package:flutchat/src/e2ee/screens/e2ee_media.dart';
 import 'package:flutchat/src/media/account_media.dart';
 import 'package:flutchat/src/media/file_media_source.dart';
@@ -116,6 +118,8 @@ class _FilePreviewPageState extends State<FilePreviewPage> {
   Widget build(BuildContext context) {
     final c = RcColors.of(context);
     final t = RcTypography.of(context);
+    // Na niskim ekranie z klawiaturą pasek z nazwą oddaje miejsce treści i szukaniu.
+    final crowded = keyboardCrowded(context);
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.escape): () =>
@@ -128,18 +132,19 @@ class _FilePreviewPageState extends State<FilePreviewPage> {
           style: t.p2.copyWith(color: c.fontDefault),
           child: ColoredBox(
             color: c.surfaceRoom,
-            child: SafeArea(
-              child: Material(
-                type: MaterialType.transparency,
-                child: ListenableBuilder(
-                  listenable: Listenable.merge([_load, ?widget.download]),
-                  builder: (context, _) => Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _bar(context),
-                      const RcDivider(),
-                      Expanded(child: _body(context)),
-                    ],
+            child: _AboveKeyboard(
+              child: SafeArea(
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: ListenableBuilder(
+                    listenable: Listenable.merge([_load, ?widget.download]),
+                    builder: (context, _) => Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (!crowded) ...[_bar(context), const RcDivider()],
+                        Expanded(child: _body(context)),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -385,6 +390,32 @@ class _State extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Zostawia treść nad klawiaturą ekranową: trasa podglądu nie ma Scaffold, który by to
+/// zrobił, a trafienie szukania i przyciski pod polem hasła chowałyby się pod klawiaturą.
+/// Najniższa wysokość chroni paski przed przepełnieniem na bardzo niskim ekranie.
+class _AboveKeyboard extends StatelessWidget {
+  const _AboveKeyboard({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final least = RcMetrics.of(context).spacing(240);
+    return LayoutBuilder(
+      builder: (context, constraints) => Padding(
+        padding: EdgeInsets.only(
+          bottom: math.max(
+            0,
+            math.min(keyboard, constraints.maxHeight - least),
+          ),
+        ),
+        child: child,
       ),
     );
   }

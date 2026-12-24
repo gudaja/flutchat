@@ -277,6 +277,44 @@ void main() {
       expect(find.text('drugi', findRichText: true), findsNothing);
     });
 
+    testWidgets('klawiatura ekranowa nie zasłania treści ani trafienia', (
+      tester,
+    ) async {
+      final text = '${'wiersz\n' * 60}szukane\n${'wiersz\n' * 60}';
+      h.media.serve(_url('k.txt'), FakeMedia(utf8.encode(text)));
+      await h.pump(tester, _withFile('k.txt', size: text.length));
+      await openCard(tester, 'k.txt');
+      final view = tester.view;
+      final screen = view.physicalSize.height / view.devicePixelRatio;
+      view.viewInsets = FakeViewPadding(bottom: 250 * view.devicePixelRatio);
+      addTearDown(view.resetViewInsets);
+      await tester.tap(find.bySemanticsLabel('Szukaj w pliku'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(EditableText), 'szukane');
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      final hit = find.text('szukane', findRichText: true).last;
+      expect(tester.getRect(hit).bottom, lessThanOrEqualTo(screen - 250));
+      expect(
+        tester.getRect(find.byType(TextPreview)).bottom,
+        lessThanOrEqualTo(screen - 250),
+      );
+    });
+
+    testWidgets('niski ekran z klawiaturą: bez przepełnień', (tester) async {
+      h.media.serve(_url('n.txt'), FakeMedia(utf8.encode('krótki\n' * 50)));
+      await h.pump(tester, _withFile('n.txt', size: 350), textScale: 2);
+      await openCard(tester, 'n.txt');
+      await tester.tap(find.bySemanticsLabel('Szukaj w pliku'));
+      await tester.pumpAndSettle();
+      final view = tester.view;
+      view.viewInsets = FakeViewPadding(bottom: 450 * view.devicePixelRatio);
+      addTearDown(view.resetViewInsets);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byType(EditableText), findsOneWidget);
+    });
+
     testWidgets('plik z samych końców wiersza: początek i informacja', (
       tester,
     ) async {
