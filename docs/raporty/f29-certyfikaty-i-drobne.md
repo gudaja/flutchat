@@ -52,14 +52,18 @@ Kod: `lib/src/server/tls/`.
   `http://127.0.0.1:port/<losowy 128-bitowy znacznik>/nazwa` i pobiera plik klientem aplikacji
   (z zasadami certyfikatów), przekazując `Range`. Ciasteczka sesji idą tylko do pierwotnej pary
   host:port; przekierowania obsługuje sam pośrednik i na inny host ciasteczek nie wysyła.
-  Odtwarzacz nie dostaje już ciasteczka w nagłówkach.
+  Odtwarzacz nie dostaje już ciasteczka w nagłówkach. Wpis (znacznik z ciasteczkiem) znika
+  razem z odtwarzaczem (`mediaSourceRelease`); macOS potrzebuje do gniazda nasłuchującego
+  uprawnienia `com.apple.security.network.server` w obu plikach uprawnień.
 - **Odcisk liczony synchronicznie.** `onBadCertificate` jest synchroniczne, więc SHA-256 liczy
   własna funkcja `sha256Bytes` (bez nowych zależności), sprawdzona na wektorach NIST.
 - **Pytanie o zgodę.** Ekran serwera: przy błędzie sieci `ServerCubit` sprawdza, czy w czasie
   tej próby był odrzucony certyfikat **dla wpisanego hosta**; jeśli tak, otwiera okno z adresem,
   podmiotem, wystawcą, okresem ważności i odciskiem SHA-256. Domyślny i mający fokus przycisk to
   „Anuluj”; Esc też anuluje. Zalogowane konta: `CertificatePrompt` nasłuchuje odrzuceń i pyta
-  tylko dla hostów zapisanych kont albo gdy certyfikat się zmienił. Zmieniony certyfikat ma
+  tylko dla par host:port serwerów zapisanych kont (inny port tego hosta okna nie dostaje)
+  albo gdy certyfikat się zmienił. Podmiot i wystawca w oknie mają zwinięte odstępy i są
+  skracane do 256 znaków (wpisuje je właściciel certyfikatu). Zmieniony certyfikat ma
   tytuł „Certyfikat serwera się zmienił” i pokazuje stary i nowy odcisk. Odmowa obowiązuje do
   końca uruchomienia (bez ponownego pytania co chwilę).
 - **Nigdy globalnie, nigdy dla innego hosta.** Nie ma żadnego przełącznika „ufaj wszystkim”.
@@ -82,15 +86,17 @@ Kod: `lib/src/server/tls/`.
 ### Czego to nie obejmuje
 
 - **Pośrednik HTTP(S) z `HTTPS_PROXY`**: przez pośrednika działa tylko zgoda na odcisk
-  (`badCertificateCallback` klienta); własny urząd i certyfikat klienta nie są wtedy używane.
+  (`badCertificateCallback` klienta, tylko dla swojej pary host:port, test w
+  `certificate_tls_test.dart`); własny urząd i certyfikat klienta nie są wtedy używane.
 - **Web**: tylko opis, aplikacja nie ma tam wpływu na TLS.
 - **Logowanie OAuth/SAML w przeglądarce systemowej** idzie poza aplikacją i jej zasadami.
 - **Usunięcie zgody** działa dla nowych połączeń; połączenia już otwarte w puli klienta żyją do
   wygaśnięcia bezczynności. Okno mówi „Zmiany obowiązują od następnego połączenia”.
 - **Wygasły certyfikat z zapisaną zgodą** jest dalej przyjmowany (zgoda dotyczy tego konkretnego
   certyfikatu; okno pokazuje okres ważności przy zgodzie). Do decyzji w przyszłości.
-- **Łańcuch z certyfikatem pośrednim**: sprawdzone, że `onBadCertificate` dostaje certyfikat
-  liścia, gdy serwer wysyła sam liść; łańcucha z pośrednim nie testowałem.
+- **Łańcuch z certyfikatem pośrednim**: `onBadCertificate` dostaje certyfikat serwera (liść),
+  także gdy serwer wysyła go z pośrednim; urząd główny z PEM wystarcza (test w
+  `certificate_tls_test.dart`, Linux).
 - **Pośrednik dla mediów** zmienia źródło odtwarzania dla wszystkich użytkowników na io (także
   bez własnych certyfikatów); filmy i dźwięk idą przez 127.0.0.1.
 
@@ -156,8 +162,8 @@ zainstalowany, więc niesprawdzony na żywo (tylko test z tą samą sekwencją z
 - Zgody i urzędy w preferencjach (to dane publiczne), certyfikat klienta z hasłem w bezpiecznym
   magazynie; przy braku Secret Service tylko w pamięci, z komunikatem.
 - Odmowa zgody obowiązuje do końca uruchomienia, żeby okno nie wracało przy każdym ponowieniu.
-- Okno na ekranie serwera tylko dla wpisanego hosta; dla kont tylko dla hostów zapisanych kont
-  (albo zmienionego certyfikatu). Obce hosty (np. obrazy z innych serwerów) nie dostają okna.
+- Okno na ekranie serwera tylko dla wpisanego hosta; dla kont tylko dla par host:port
+  zapisanych kont (albo zmienionego certyfikatu). Obce hosty (np. obrazy z innych serwerów) nie dostają okna.
 - `RcException` w `rc_core` jest zamknięta, więc odrzucenie certyfikatu idzie bocznym kanałem
   (`CertificateTrust.lastRejection` i strumień `rejections`), bez zmiany kontraktów.
 - Własne SHA-256 (synchroniczne, bez zależności) obok istniejącego w `rc_core`; tamto nie
@@ -182,7 +188,6 @@ zainstalowany, więc niesprawdzony na żywo (tylko test z tą samą sekwencją z
   ścieżka zapisu sprawdzona testami i testem na żywo.
 - Innych platform niż Linux (Android, iOS, macOS, Windows): kod jest wspólny dla io, ale nie
   uruchamiałem.
-- Łańcucha z certyfikatem pośrednim i pracy przez pośrednika `HTTPS_PROXY`.
 - Fcitx5 dla NAP-37.
 
 ## Bramka
