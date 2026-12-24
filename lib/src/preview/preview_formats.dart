@@ -1,7 +1,7 @@
 import 'package:flutchat/src/media/account_media.dart';
+import 'package:flutchat/src/preview/document/document_preview.dart';
 import 'package:flutchat/src/preview/drawing/drawing_preview.dart';
 import 'package:flutchat/src/preview/drawing/dwg_preview.dart';
-import 'package:flutchat/src/preview/document/document_preview.dart';
 import 'package:flutchat/src/preview/model/model_preview.dart';
 import 'package:flutchat/src/preview/pdf/pdf_preview.dart';
 import 'package:flutchat/src/preview/table/table_preview.dart';
