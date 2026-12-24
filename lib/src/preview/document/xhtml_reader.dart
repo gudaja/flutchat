@@ -1136,14 +1136,13 @@ final class CssStyle {
       CssStyle(style | other.style, hidden: hidden || other.hidden);
 }
 
-final _cssComments = RegExp(r'/\*.*?\*/', dotAll: true);
 final _cssClassSelector = RegExp(r'^[a-zA-Z0-9]*\.([-_a-zA-Z0-9]+)$');
 
 /// Reguły klas z arkusza [css] dopisane do [into]. Brane są tylko selektory
 /// `.klasa` i `znacznik.klasa` (bez potomków, pseudoklas i atrybutów); bloki `@media`
 /// i inne reguły z `@` są pomijane w całości.
 void parseCssClasses(String css, Map<String, CssStyle> into) {
-  final text = css.replaceAll(_cssComments, ' ');
+  final text = _withoutCssComments(css);
   var depth = 0;
   var start = 0;
   var skipDepth = -1;
@@ -1175,6 +1174,27 @@ void parseCssClasses(String css, Map<String, CssStyle> into) {
       start = i + 1;
     }
   }
+}
+
+/// [css] bez komentarzy `/* … */` (niezamknięty komentarz sięga do końca). Bez wyrażenia
+/// regularnego: przy tysiącach niezamkniętych `/*` szukało każdego zamknięcia od nowa, aż
+/// do końca arkusza.
+String _withoutCssComments(String css) {
+  var open = css.indexOf('/*');
+  if (open < 0) return css;
+  final out = StringBuffer();
+  var from = 0;
+  while (open >= 0) {
+    out
+      ..write(css.substring(from, open))
+      ..write(' ');
+    final close = css.indexOf('*/', open + 2);
+    if (close < 0) return out.toString();
+    from = close + 2;
+    open = css.indexOf('/*', from);
+  }
+  out.write(css.substring(from));
+  return out.toString();
 }
 
 /// Wyróżnienia z deklaracji CSS (`font-weight: bold; font-style: italic`).
