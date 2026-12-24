@@ -296,8 +296,9 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 
 ### Konto i serwery
 
-- [ ] **KS-10** OAuth / SAML / CAS (webview + `credentialToken`) _(L; po: KS-02)_
-      OAuth gotowy i sprawdzony na żywo; zostały SAML i CAS (raport f11).
+- [x] **KS-10** OAuth / SAML / CAS (webview + `credentialToken`) _(L; po: KS-02)_
+      OAuth sprawdzony na żywo. SAML tylko na atrapie: serwer wymaga licencji Enterprise.
+      CAS niemożliwy w aplikacji natywnej (serwer 9.1 nie oddaje jej tokenu): ekran logowania mówi o tym wprost (raport f32).
 - [x] **KS-11** Ustawienie username po OAuth _(S; po: KS-10)_
 - [x] **KS-13** Certyfikaty: self-signed / klienta (mTLS) _(M; po: F-01)_
 - [x] **KS-16** Usunięcie własnego konta _(S)_
@@ -328,7 +329,8 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 ### Profil i ustawienia użytkownika
 
 - [x] **PRF-07** Zarządzanie 2FA (TOTP włącz/wyłącz, kody zapasowe) _(M)_
-- [ ] **PRF-08** Blokada ekranu PIN/biometria _(M)_
+- [x] **PRF-08** Blokada ekranu PIN/biometria _(M)_
+      Kod PIN gotowy; biometria wymaga biblioteki spoza listy (np. `local_auth`).
 
 ### Administracja pokoju i workspace
 
@@ -411,7 +413,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 - [x] **NAP-40** Po powrocie sieci ponowne połączenie trwa ok. 25 s; po starcie bez sieci znika plakietka roli przy wiadomościach _(S)_
 - [x] **NAP-41** Pasek hasła szyfrowania przy 320 px i tekście 200% zajmuje jedną trzecią okna i nie da się go zwinąć; okno wylogowania przy kilku kontach nie podaje, które konto _(S)_
 - [ ] **NAP-44** Android: powiadomienie o wiadomościach z przerwy w połączeniu w tle, otwieranie zapisanego pliku, układ od krawędzi do krawędzi na Androidzie 15+, wideo sprawdzone na telefonie, biała ikona powiadomień, drobiazgi z raportu f28 _(M)_
-- [ ] **NAP-43** Dostępność: polskie nazwy emoji w reakcjach dla czytnika (drzewo dostępności Chrome i ogłaszane miejsca gotowe, raport f29) _(S; do A11Y-01)_
+- [x] **NAP-43** Dostępność: polskie nazwy emoji w reakcjach dla czytnika (drzewo dostępności Chrome i ogłaszane miejsca gotowe, raport f29) _(S; do A11Y-01)_
 - [ ] **NAP-42** Rozmowa wideo w trakcie przełączania kont, sprawdzona na serwerze z dostawcą _(S; do CALL-01)_
 
 ### Lokalne archiwum i szukanie
@@ -440,7 +442,8 @@ bazę, więc może je zachować i przeszukiwać bez serwera.
 - [ ] **PUB-03** Adres `noreply` z GitHuba zamiast prywatnego w całej historii _(S; nowe commity już go używają)_
 - [ ] **PUB-04** Wybór licencji i plik `LICENSE` _(S)_
 - [ ] **PUB-05** README po angielsku i polsku: opis „nieoficjalny klient Rocket.Chat”, zrzuty własnej aplikacji, budowanie, informacja o własnym identyfikatorze dla forków _(M)_
-- [ ] **PUB-06** Licencje użytych bibliotek, ikon i fontów, ekran „O programie” _(M)_
+- [x] **PUB-06** Licencje użytych bibliotek, ikon i fontów, ekran „O programie” _(M)_
+- [ ] **PUB-14** Licencje bibliotek natywnych w paczkach: czy gotowe libmpv i FFmpeg z media_kit (Windows, Android, Apple) są LGPL, obowiązek udostępnienia źródeł, zgodność BoringSSL z wybraną licencją _(S; przed PUB-04, tabela w raporcie f32)_
 - [ ] **PUB-07** Własne logo i ikona aplikacji na wszystkie platformy _(M)_
 - [ ] **PUB-08** `CONTRIBUTING.md`, zasady zgłaszania luk (`SECURITY.md`), szablony zgłoszeń _(S)_
 - [ ] **PUB-09** Polityka prywatności, wymagana przez sklepy _(S)_
