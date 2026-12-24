@@ -1,4 +1,5 @@
 import 'package:flutchat/src/media/account_media.dart';
+import 'package:flutchat/src/preview/table/table_preview.dart';
 import 'package:flutchat/src/preview/text/markdown_preview.dart';
 import 'package:flutchat/src/preview/text/text_preview.dart';
 import 'package:flutter/foundation.dart';
@@ -51,6 +52,7 @@ abstract base class PreviewFormat {
 
 /// Formaty w kolejności sprawdzania.
 final List<PreviewFormat> previewFormats = [
+  const TablePreviewFormat(),
   const MarkdownPreviewFormat(),
   const TextPreviewFormat(),
 ];

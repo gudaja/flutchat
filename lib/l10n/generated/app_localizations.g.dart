@@ -4049,6 +4049,156 @@ abstract class AppLocalizations {
   /// **'Pokaż obraz'**
   String get previewImageShow;
 
+  /// No description provided for @tableView.
+  ///
+  /// In pl, this message translates to:
+  /// **'Tabela'**
+  String get tableView;
+
+  /// No description provided for @tablePreparing.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przygotowywanie tabeli…'**
+  String get tablePreparing;
+
+  /// No description provided for @tableSeparator.
+  ///
+  /// In pl, this message translates to:
+  /// **'Separator'**
+  String get tableSeparator;
+
+  /// No description provided for @tableSeparatorValue.
+  ///
+  /// In pl, this message translates to:
+  /// **'Separator: {name}'**
+  String tableSeparatorValue(String name);
+
+  /// No description provided for @tableSeparatorComma.
+  ///
+  /// In pl, this message translates to:
+  /// **'przecinek'**
+  String get tableSeparatorComma;
+
+  /// No description provided for @tableSeparatorSemicolon.
+  ///
+  /// In pl, this message translates to:
+  /// **'średnik'**
+  String get tableSeparatorSemicolon;
+
+  /// No description provided for @tableSeparatorTab.
+  ///
+  /// In pl, this message translates to:
+  /// **'tabulator'**
+  String get tableSeparatorTab;
+
+  /// No description provided for @tableSeparatorPipe.
+  ///
+  /// In pl, this message translates to:
+  /// **'kreska pionowa'**
+  String get tableSeparatorPipe;
+
+  /// No description provided for @tableSize.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wiersze: {rows}, kolumny: {columns}'**
+  String tableSize(int rows, int columns);
+
+  /// No description provided for @tableSheets.
+  ///
+  /// In pl, this message translates to:
+  /// **'Arkusze'**
+  String get tableSheets;
+
+  /// No description provided for @tableSheetHidden.
+  ///
+  /// In pl, this message translates to:
+  /// **'{name} (ukryty)'**
+  String tableSheetHidden(String name);
+
+  /// No description provided for @tableGrid.
+  ///
+  /// In pl, this message translates to:
+  /// **'Arkusz {name}'**
+  String tableGrid(String name);
+
+  /// No description provided for @tableCell.
+  ///
+  /// In pl, this message translates to:
+  /// **'{address}: {text}'**
+  String tableCell(String address, String text);
+
+  /// No description provided for @tableCellEmpty.
+  ///
+  /// In pl, this message translates to:
+  /// **'{address}: pusta'**
+  String tableCellEmpty(String address);
+
+  /// No description provided for @tableRange.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zaznaczono {range}. {cell}'**
+  String tableRange(String range, String cell);
+
+  /// No description provided for @tableCopy.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kopiuj zaznaczone komórki'**
+  String get tableCopy;
+
+  /// No description provided for @tableCopied.
+  ///
+  /// In pl, this message translates to:
+  /// **'Skopiowano zaznaczone komórki.'**
+  String get tableCopied;
+
+  /// No description provided for @tableCopyTooLarge.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zaznaczenie jest za duże, żeby je skopiować.'**
+  String get tableCopyTooLarge;
+
+  /// No description provided for @tableOpenLink.
+  ///
+  /// In pl, this message translates to:
+  /// **'Otwórz link {url}'**
+  String tableOpenLink(String url);
+
+  /// No description provided for @tableTruncated.
+  ///
+  /// In pl, this message translates to:
+  /// **'{count, plural, one{Arkusz jest za duży: widać tylko pierwszy wiersz.} few{Arkusz jest za duży: widać tylko pierwsze {count} wiersze.} many{Arkusz jest za duży: widać tylko pierwsze {count} wierszy.} other{Arkusz jest za duży: widać tylko pierwsze {count} wiersza.}}'**
+  String tableTruncated(int count);
+
+  /// No description provided for @tableLegacyFormat.
+  ///
+  /// In pl, this message translates to:
+  /// **'To stary format Excela (xls), którego podgląd nie pokazuje. Zapisz plik albo otwórz go w innej aplikacji.'**
+  String get tableLegacyFormat;
+
+  /// No description provided for @tableEncrypted.
+  ///
+  /// In pl, this message translates to:
+  /// **'Plik jest zabezpieczony hasłem, więc podgląd go nie pokaże. Zapisz go albo otwórz w innej aplikacji.'**
+  String get tableEncrypted;
+
+  /// No description provided for @tableCorrupted.
+  ///
+  /// In pl, this message translates to:
+  /// **'Tego arkusza nie da się odczytać: plik może być uszkodzony. Zapisz go albo otwórz w innej aplikacji.'**
+  String get tableCorrupted;
+
+  /// No description provided for @tableTooLarge.
+  ///
+  /// In pl, this message translates to:
+  /// **'Arkusz po rozpakowaniu jest za duży na podgląd. Zapisz go albo otwórz w innej aplikacji.'**
+  String get tableTooLarge;
+
+  /// No description provided for @tableEmpty.
+  ///
+  /// In pl, this message translates to:
+  /// **'Arkusz jest pusty.'**
+  String get tableEmpty;
+
   /// No description provided for @downloadsTitle.
   ///
   /// In pl, this message translates to:

@@ -1,3 +1,4 @@
+import 'package:flutchat/src/preview/preview_formats.dart';
 import 'package:flutchat/src/preview/table/cell_format.dart';
 import 'package:flutchat/src/preview/table/csv_table.dart';
 import 'package:flutchat/src/preview/table/ods_reader.dart';
@@ -109,6 +110,21 @@ TableOpened _open(
         final detected = detectCharset(job.bytes);
         final charset = job.charset ?? detected.charset;
         final bom = charset == detected.charset ? detected.bom : 0;
+        // Plik binarny pod rozszerzeniem csv; ręczne kodowanie i tak pokazuje treść.
+        final sampleEnd = job.bytes.length < charsetSampleBytes
+            ? job.bytes.length
+            : charsetSampleBytes;
+        if (job.charset == null &&
+            (binarySignature(job.bytes) != null ||
+                !looksLikeText(job.bytes, bom, sampleEnd, charset))) {
+          return (
+            book: null,
+            problem: TableProblem.corrupted,
+            charset: charset,
+            bom: bom,
+            separator: null,
+          );
+        }
         final separator =
             job.separator ??
             detectSeparator(

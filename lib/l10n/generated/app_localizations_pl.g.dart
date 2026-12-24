@@ -2451,6 +2451,112 @@ class AppLocalizationsPl extends AppLocalizations {
   String get previewImageShow => 'Pokaż obraz';
 
   @override
+  String get tableView => 'Tabela';
+
+  @override
+  String get tablePreparing => 'Przygotowywanie tabeli…';
+
+  @override
+  String get tableSeparator => 'Separator';
+
+  @override
+  String tableSeparatorValue(String name) {
+    return 'Separator: $name';
+  }
+
+  @override
+  String get tableSeparatorComma => 'przecinek';
+
+  @override
+  String get tableSeparatorSemicolon => 'średnik';
+
+  @override
+  String get tableSeparatorTab => 'tabulator';
+
+  @override
+  String get tableSeparatorPipe => 'kreska pionowa';
+
+  @override
+  String tableSize(int rows, int columns) {
+    return 'Wiersze: $rows, kolumny: $columns';
+  }
+
+  @override
+  String get tableSheets => 'Arkusze';
+
+  @override
+  String tableSheetHidden(String name) {
+    return '$name (ukryty)';
+  }
+
+  @override
+  String tableGrid(String name) {
+    return 'Arkusz $name';
+  }
+
+  @override
+  String tableCell(String address, String text) {
+    return '$address: $text';
+  }
+
+  @override
+  String tableCellEmpty(String address) {
+    return '$address: pusta';
+  }
+
+  @override
+  String tableRange(String range, String cell) {
+    return 'Zaznaczono $range. $cell';
+  }
+
+  @override
+  String get tableCopy => 'Kopiuj zaznaczone komórki';
+
+  @override
+  String get tableCopied => 'Skopiowano zaznaczone komórki.';
+
+  @override
+  String get tableCopyTooLarge =>
+      'Zaznaczenie jest za duże, żeby je skopiować.';
+
+  @override
+  String tableOpenLink(String url) {
+    return 'Otwórz link $url';
+  }
+
+  @override
+  String tableTruncated(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Arkusz jest za duży: widać tylko pierwsze $count wiersza.',
+      many: 'Arkusz jest za duży: widać tylko pierwsze $count wierszy.',
+      few: 'Arkusz jest za duży: widać tylko pierwsze $count wiersze.',
+      one: 'Arkusz jest za duży: widać tylko pierwszy wiersz.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get tableLegacyFormat =>
+      'To stary format Excela (xls), którego podgląd nie pokazuje. Zapisz plik albo otwórz go w innej aplikacji.';
+
+  @override
+  String get tableEncrypted =>
+      'Plik jest zabezpieczony hasłem, więc podgląd go nie pokaże. Zapisz go albo otwórz w innej aplikacji.';
+
+  @override
+  String get tableCorrupted =>
+      'Tego arkusza nie da się odczytać: plik może być uszkodzony. Zapisz go albo otwórz w innej aplikacji.';
+
+  @override
+  String get tableTooLarge =>
+      'Arkusz po rozpakowaniu jest za duży na podgląd. Zapisz go albo otwórz w innej aplikacji.';
+
+  @override
+  String get tableEmpty => 'Arkusz jest pusty.';
+
+  @override
   String get downloadsTitle => 'Pobrane pliki';
 
   @override
