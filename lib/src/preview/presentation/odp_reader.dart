@@ -112,8 +112,9 @@ final class _OdpReader {
             }
           }
         }
-      } on XmlTreeLimit {
+      } on Exception catch (e) {
         // Style za duże: treść bez nich.
+        if (e is! XmlTreeLimit && e is! XmlTreeBudget) rethrow;
       }
     }
     final scanner = zip.scan('content.xml');
@@ -160,6 +161,8 @@ final class _OdpReader {
       }
     } on DocLimitReached {
       // Limit: zostaje początek prezentacji.
+    } on XmlTreeBudget {
+      b.notices.add(DocNotice.truncated);
     } on ZipLimitExceeded {
       if (b.blocks.isEmpty) {
         yield DocDocument.failed(DocProblem.tooLarge);
@@ -618,8 +621,10 @@ final class _OdpReader {
   XNode? _partTree(String path) {
     final scanner = zip.scan(path);
     if (scanner == null) return null;
-    final count = XTreeBuilder();
-    return count.parse(scanner);
+    // Licznik wszystkich części wspólny ze slajdami: ten sam obiekt w tysiącach ramek
+    // nie jest czytany bez końca.
+    _trees.resetCount();
+    return _trees.parse(scanner);
   }
 
   // Tekst.

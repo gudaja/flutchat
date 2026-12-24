@@ -648,6 +648,78 @@ void main() {
       print('pptx 5000 slajdów: ${watch.elapsedMilliseconds} ms');
     });
 
+    test(
+      'tekst pocięty komentarzami na milion kawałków: cały, w kilka sekund',
+      () {
+        final watch = Stopwatch()..start();
+        final d = readPptx(
+          pptxOf([
+            TestSlide(
+              shape(
+                '<a:p><a:r><a:t>${'a<!---->' * 1000000}b</a:t></a:r></a:p>',
+              ),
+            ),
+          ]),
+        );
+        expect(d.problem, isNull);
+        final text = d.blocks
+            .whereType<DocParagraph>()
+            .map((p) => p.text)
+            .join();
+        expect(text.length, 1000001);
+        expect(text.endsWith('ab'), isTrue);
+        // Sklejanie po kawałku trwało minuty.
+        expect(watch.elapsed, lessThan(const Duration(seconds: 15)));
+      },
+      timeout: const Timeout(Duration(seconds: 30)),
+    );
+
+    test(
+      'setki atrybutów na elemencie i ogromny tekst: część pominięta z uwagą',
+      () {
+        final attrs = [for (var k = 0; k < 250; k++) ' a$k=""'].join();
+        final d = readPptx(
+          pptxOf([
+            TestSlide(
+              '${shape(para('Pierwszy'), ph: _title)}${'<x$attrs/>' * 20000}',
+            ),
+            TestSlide(shape(para('Drugi'), ph: _title)),
+            TestSlide(
+              shape('<a:p><a:r><a:t>${'x' * (17 << 20)}</a:t></a:r></a:p>'),
+            ),
+            TestSlide(shape(para('Czwarty'), ph: _title)),
+          ]),
+        );
+        expect(d.problem, isNull);
+        expect(describe(d), ['#2', 'H:Drugi', '#4', 'H:Czwarty']);
+        expect(d.notices, contains(DocNotice.truncated));
+      },
+    );
+
+    test(
+      'ten sam duży slajd tysiące razy: koniec na limicie wszystkich części',
+      () {
+        final watch = Stopwatch()..start();
+        final d = readPptx(
+          pptxOf([
+            TestSlide('${shape(para('Duży'), ph: _title)}${'<a:x/>' * 390000}'),
+          ], order: List.filled(10000, 1)),
+        );
+        expect(d.problem, isNull);
+        expect(d.blocks.first, isA<DocSlide>());
+        expect(d.blocks.whereType<DocSlide>().length, lessThan(100));
+        expect(d.notices, contains(DocNotice.truncated));
+        // Bez limitu wszystkich części: blisko minuty (do końca budżetu rozpakowania).
+        expect(watch.elapsed, lessThan(const Duration(seconds: 25)));
+        // Pomiar do raportu.
+        // ignore: avoid_print
+        print(
+          'pptx ten sam slajd 10 000 razy: ${watch.elapsedMilliseconds} ms',
+        );
+      },
+      timeout: const Timeout(Duration(seconds: 30)),
+    );
+
     test('ponad limit slajdów: początek z uwagą', () {
       presentationSlideLimit = 50;
       addTearDown(() => presentationSlideLimit = maxPresentationSlides);

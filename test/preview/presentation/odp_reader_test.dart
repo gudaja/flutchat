@@ -254,6 +254,53 @@ void main() {
       );
     });
 
+    test(
+      'tekst pocięty komentarzami na milion kawałków: cały, w kilka sekund',
+      () {
+        final watch = Stopwatch()..start();
+        final d = readOdp(
+          odpOf([odpFrame(_p('${'a<!---->' * 1000000}b'), x: 1, y: 1)]),
+        );
+        expect(d.problem, isNull);
+        final text = d.blocks
+            .whereType<DocParagraph>()
+            .map((p) => p.text)
+            .join();
+        expect(text.length, 1000001);
+        // Sklejanie po kawałku trwało minuty.
+        expect(watch.elapsed, lessThan(const Duration(seconds: 15)));
+      },
+      timeout: const Timeout(Duration(seconds: 30)),
+    );
+
+    test('ten sam wykres w tysiącach ramek: koniec na limicie wszystkich części', () {
+      const chart =
+          '<office:document-content $odpNs><office:body><office:chart><chart:chart>';
+      final frame = odpFrame(
+        '<draw:object xlink:href="./Object 1"/>',
+        x: 1,
+        y: 1,
+        textBox: false,
+      );
+      final watch = Stopwatch()..start();
+      final d = readOdp(
+        odpOf(
+          [frame * 100000],
+          extra: {
+            'Object 1/content.xml':
+                '$chart${'<x/>' * 390000}</chart:chart></office:chart></office:body></office:document-content>',
+          },
+        ),
+      );
+      expect(d.problem, isNull);
+      expect(d.notices, contains(DocNotice.truncated));
+      // Bez limitu wszystkich części: blisko minuty (do końca budżetu rozpakowania).
+      expect(watch.elapsed, lessThan(const Duration(seconds: 25)));
+      // Pomiar do raportu.
+      // ignore: avoid_print
+      print('odp ten sam wykres 100 000 razy: ${watch.elapsedMilliseconds} ms');
+    }, timeout: const Timeout(Duration(seconds: 30)));
+
     test('lista w liście 10 000 razy i 5000 slajdów', () {
       final deep =
           '${'<text:list><text:list-item>' * 10000}${_p('Na dnie')}${'</text:list-item></text:list>' * 10000}';

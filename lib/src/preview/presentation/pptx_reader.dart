@@ -148,7 +148,8 @@ final class _PptxReader {
     final XNode? presentation;
     try {
       presentation = _tree(main);
-    } on XmlTreeLimit {
+    } on Exception catch (e) {
+      if (e is! XmlTreeLimit && e is! XmlTreeBudget) rethrow;
       yield DocDocument.failed(DocProblem.tooLarge);
       return;
     }
@@ -188,6 +189,8 @@ final class _PptxReader {
       }
     } on DocLimitReached {
       // Limit: zostaje początek prezentacji.
+    } on XmlTreeBudget {
+      b.notices.add(DocNotice.truncated);
     } on ZipLimitExceeded {
       if (b.blocks.isEmpty) {
         yield DocDocument.failed(DocProblem.tooLarge);
