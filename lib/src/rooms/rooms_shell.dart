@@ -271,14 +271,29 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
     }
   }
 
-  /// Enter w polu szukania otwiera pierwszy wynik, jak w oryginale.
+  /// Enter w polu szukania otwiera pierwszy wynik i czyści szukanie, jak wybór
+  /// w `NavBarSearchListbox` oryginału (Ctrl+K, nazwa, Enter: lista wraca do pełnej).
+  /// Kliknięty pokój zostawia filtr: tu wyniki są samą listą pokoi, nie oknem nad nią,
+  /// więc można przejść po kilku znalezionych.
   void _openFirstResult() {
     final state = context.read<RoomListCubit>().state;
     if (state.query.trim().isEmpty) return;
     final first = state.groups.firstOrNull?.rooms.firstOrNull;
-    if (first != null) return _open(first.rid);
     final found = context.read<RoomSearchCubit>().state.items.firstOrNull;
-    if (found != null) unawaited(_openFound(found));
+    if (first == null && found == null) return;
+    _clearSearch();
+    if (first != null) return _open(first.rid);
+    unawaited(_openFound(found!));
+  }
+
+  void _clearSearch() {
+    if (_query.text.isEmpty &&
+        context.read<RoomListCubit>().state.query.isEmpty) {
+      return;
+    }
+    _query.clear();
+    context.read<RoomListCubit>().search('');
+    context.read<RoomSearchCubit>().search('');
   }
 
   /// Pokój z serwera otwiera się jak z katalogu, osoba otwiera rozmowę z nią.
@@ -338,11 +353,7 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
   /// poprzednim tekstem). Pole szukania pokoi się czyści, bo wyniki są już na ekranie.
   void _searchMessages() {
     final text = _query.text.trim();
-    if (text.isNotEmpty) {
-      _query.clear();
-      context.read<RoomListCubit>().search('');
-      context.read<RoomSearchCubit>().search('');
-    }
+    if (text.isNotEmpty) _clearSearch();
     _setDrawer(open: false);
     context.go(Routes.searchMessages(text));
     context.read<MessageSearchCubit>().requestFocus();

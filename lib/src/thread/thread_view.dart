@@ -86,9 +86,9 @@ class _ThreadViewState extends State<ThreadView> {
         settings = value;
         sync();
       }, onError: (Object _) {}),
-      // Pole wątku z fokusem, gdy pojawi się pierwszy raz (`autoFocus` pola w `ThreadChat`
-      // oryginału), także gdy panel ustawił już fokus na przycisku wstecz. Na dotyku nie,
-      // żeby nie wysuwać klawiatury ekranowej.
+      // Pole wątku z fokusem, gdy pojawi się pierwszy raz, także gdy panel ustawił już
+      // fokus na przycisku wstecz. Na dotyku nie, żeby nie wysuwać klawiatury ekranowej
+      // (`useMessageBoxAutoFocus(!isTouchDevice)` w `MessageBox` oryginału).
       _thread.stream
           .where((state) => state.status == ThreadStatus.ready)
           .take(1)

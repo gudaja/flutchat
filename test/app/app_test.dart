@@ -911,6 +911,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(roomList, findsNothing);
     expect(find.text('Wiadomość do #general'), findsOneWidget);
+    // Jak w oryginale: wybór czyści szukanie, lista wraca do pełnej.
+    expect(tester.widget<TextField>(search).controller!.text, isEmpty);
+    await tester.tap(find.bySemanticsLabel('Pokaż listę pokoi'));
+    await tester.pumpAndSettle();
+    expect(roomList, findsNWidgets(3));
   });
 
   testWidgets('wąskie okno: Esc w polu szukania czyści je, potem zamyka '
