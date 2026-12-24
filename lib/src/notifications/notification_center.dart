@@ -54,6 +54,7 @@ class NotificationCenter {
     ValueListenable<AppActivity>? activity,
     this._sound = const SystemAlertSound(),
     this._drawAttention,
+    this._locked,
     NotificationTexts? texts,
     this._lookupTimeout = const Duration(seconds: 2),
     void Function(String message)? log,
@@ -112,6 +113,10 @@ class NotificationCenter {
   final ValueListenable<AppActivity> _activity;
   final NotificationSoundPlayer _sound;
   final void Function()? _drawAttention;
+
+  /// Blokada aplikacji (PRF-08): bez odpowiedzi z powiadomienia, bo wysłałaby wiadomość
+  /// bez kodu.
+  final bool Function()? _locked;
   NotificationTexts _texts;
 
   /// Napisy w nowym języku dla kolejnych powiadomień.
@@ -294,7 +299,7 @@ class NotificationCenter {
           threadKey: accountKey,
           silent: !decision.playsSound,
           // Odpowiedź wysłałaby wiadomość do pokoju przed przyjęciem zaproszenia.
-          allowReply: _hub.capabilities.reply && !n.invitation,
+          allowReply: _hub.capabilities.reply && !n.invitation && !_isLocked,
           count: count,
         ),
       );
@@ -572,8 +577,12 @@ class NotificationCenter {
     _openRequests.add(target);
   }
 
+  bool get _isLocked => _locked?.call() ?? false;
+
   void _onResponse(NotificationTarget target, NotificationResponse response) {
-    if (!response.isReply) return _open(target);
+    // Pole odpowiedzi z powiadomienia sprzed blokady: zamiast wysłania pokój otworzy się
+    // po odblokowaniu.
+    if (!response.isReply || _isLocked) return _open(target);
     final text = response.input?.trim() ?? '';
     // Pusta odpowiedź: jak kliknięcie w akcję bez treści, nic nie wysyłamy.
     if (text.isEmpty) return;

@@ -17,10 +17,14 @@ class LockScreen extends StatelessWidget {
     required this.controller,
     required this.onForgot,
     this.alternativeUnlock,
+    this.navigatorKey,
     super.key,
   });
 
   final AppLockController controller;
+
+  /// Własny nawigator ekranu („wstecz” zamyka jego okna).
+  final GlobalKey<NavigatorState>? navigatorKey;
 
   /// Wylogowanie wszystkich kont po ostrzeżeniu (`ForgotPin`).
   final ForgotPinActions onForgot;
@@ -31,6 +35,7 @@ class LockScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _OwnNavigator(
+    navigatorKey: navigatorKey,
     child: _LockPage(
       controller: controller,
       onForgot: onForgot,
@@ -63,12 +68,20 @@ class LockCurtain extends StatelessWidget {
 
 /// Ustawienie kodu wymagane przez serwer, zanim pokaże się treść.
 class LockSetupScreen extends StatelessWidget {
-  const LockSetupScreen({required this.controller, super.key});
+  const LockSetupScreen({
+    required this.controller,
+    this.navigatorKey,
+    super.key,
+  });
 
   final AppLockController controller;
 
+  /// Własny nawigator ekranu („wstecz” zamyka jego okna).
+  final GlobalKey<NavigatorState>? navigatorKey;
+
   @override
   Widget build(BuildContext context) => _OwnNavigator(
+    navigatorKey: navigatorKey,
     child: Builder(
       builder: (context) {
         final l10n = context.l10n;
@@ -95,12 +108,14 @@ class LockSetupScreen extends StatelessWidget {
 }
 
 class _OwnNavigator extends StatelessWidget {
-  const _OwnNavigator({required this.child});
+  const _OwnNavigator({required this.child, this.navigatorKey});
 
   final Widget child;
+  final GlobalKey<NavigatorState>? navigatorKey;
 
   @override
   Widget build(BuildContext context) => Navigator(
+    key: navigatorKey,
     onGenerateRoute: (_) => PageRouteBuilder<void>(
       pageBuilder: (_, _, _) => child,
       transitionDuration: Duration.zero,

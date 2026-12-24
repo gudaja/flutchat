@@ -84,6 +84,8 @@ class AppLockController extends ChangeNotifier {
 
   final _pending = <VoidCallback>[];
 
+  static const _recheck = Duration(seconds: 15);
+
   AppLockStatus get status => _status;
 
   /// Bieżący czas według zegara blokady (odliczanie przerwy na ekranie).
@@ -126,8 +128,17 @@ class AppLockController extends ChangeNotifier {
     if (record == null || last == null) return null;
     final delay = retryDelay(record.failures);
     if (delay == Duration.zero) return null;
+    final now = _clock();
+    if (last.isAfter(now)) {
+      // Zegar cofnięty po złej próbie: przerwa od teraz, a nie od czasu z przyszłości
+      // (inaczej trwałaby, aż zegar dogoni, np. latami).
+      final next = record.copyWith(lastFailure: () => now);
+      _record = next;
+      unawaited(_save(next));
+      return now.add(delay);
+    }
     final at = last.add(delay);
-    return at.isAfter(_clock()) ? at : null;
+    return at.isAfter(now) ? at : null;
   }
 
   /// Wczytuje zapis. Do końca treść jest zakryta.
@@ -166,6 +177,9 @@ class AppLockController extends ChangeNotifier {
   /// Użycie aplikacji (dotyk, mysz, klawiatura): odlicza czas bez użycia od nowa.
   void reportActivity() {
     if (_status != AppLockStatus.unlocked) return;
+    // Po uśpieniu komputera licznik czasu jeszcze nie zadziałał (stoi razem z zegarem
+    // monotonicznym), więc pierwszy ruch nie może liczyć od nowa.
+    if (enabled && _expired()) return _lock();
     _touch();
   }
 
@@ -286,8 +300,12 @@ class AppLockController extends ChangeNotifier {
     await _store.delete();
     _record = null;
     _corrupted = false;
+    // Blokada mogła zadziałać w trakcie (wyjście z aplikacji przy „od razu”); bez kodu
+    // nie byłoby czym jej zdjąć.
+    if (_status == AppLockStatus.locked) _status = AppLockStatus.unlocked;
     _idleTimer?.cancel();
     notifyListeners();
+    _flushIfUnlocked();
     return true;
   }
 
@@ -340,7 +358,14 @@ class AppLockController extends ChangeNotifier {
     if (!enabled || _status != AppLockStatus.unlocked || timeout == 0) return;
     final left =
         Duration(seconds: timeout) - _elapsed(_lastActivity, _sinceActivity);
-    _idleTimer = Timer(left.isNegative ? Duration.zero : left, () {
+    // Licznik czasu stoi w czasie uśpienia komputera, więc po wybudzeniu czekałby jeszcze
+    // resztę czasu z treścią na wierzchu. Dlatego zegar ścienny sprawdzamy co chwilę.
+    final wait = left.isNegative
+        ? Duration.zero
+        : left < _recheck
+        ? left
+        : _recheck;
+    _idleTimer = Timer(wait, () {
       _idleTimer = null;
       if (_disposed || _status != AppLockStatus.unlocked || !enabled) return;
       if (_expired()) {

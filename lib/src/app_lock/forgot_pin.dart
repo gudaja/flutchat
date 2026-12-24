@@ -56,6 +56,9 @@ final class ForgotPinActions {
       for (final key in [for (final entry in state.accounts) entry.key]) {
         await session.logOutAccount(key);
       }
+      // Konto, którego wylogowanie jeszcze trwa (zaczęte przed blokadą), zostaje na
+      // liście; skasowanie kodu otworzyłoby je bez kodu.
+      if (session.state.accounts.isNotEmpty) return;
       await afterLogout();
     },
   );

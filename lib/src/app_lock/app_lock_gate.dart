@@ -23,12 +23,21 @@ class AppLockScope extends InheritedNotifier<AppLockController> {
   static AppLockController? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<AppLockScope>()?.notifier;
 
-  /// Czy treść jest zakryta. Bez blokady w drzewie: nie.
+  /// Czy treść jest teraz zakryta; przebudowuje przy zmianie. Pliki przeciągane z systemu
+  /// trafiają do celów pod zasłoną (`desktop_drop` nie sprawdza trafienia), więc te cele
+  /// muszą się wtedy wyłączyć.
+  static bool covers(BuildContext context) {
+    final lock = maybeOf(context);
+    return lock != null && (lock.isLocked || lock.needsSetup);
+  }
+
+  /// Czy treść jest zakryta albo zakryje się przy najbliższym sprawdzeniu (po wybudzeniu
+  /// komputera). Bez blokady w drzewie: nie.
   static bool hidesContent(BuildContext context) =>
       context
           .getInheritedWidgetOfExactType<AppLockScope>()
           ?.notifier
-          ?.isLocked ??
+          ?.hidesContent ??
       false;
 }
 
@@ -76,6 +85,8 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
   final _settings = <Account, StreamSubscription<ServerSettings>>{};
   final _rules = <String, ServerLockRule>{};
   bool _away = false;
+  final _lockNavigator = GlobalKey<NavigatorState>();
+  final _setupNavigator = GlobalKey<NavigatorState>();
 
   AppLockController get _lock => widget.controller;
 
@@ -118,6 +129,21 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
     if (away != _away && mounted) setState(() => _away = away);
   }
 
+  /// Systemowe „wstecz” (Android) przy zakrytej treści: zamyka okno ekranu blokady albo
+  /// zostawia aplikację, ale nie cofa ekranów pod zasłoną. Obserwator jest zarejestrowany
+  /// przed nawigatorem aplikacji (ten jest niżej w drzewie), więc pyta się go pierwszego.
+  @override
+  Future<bool> didPopRoute() async {
+    final lock = _lock;
+    final curtain = _away && _obscureInBackground && lock.enabled;
+    if (!lock.isLocked && !lock.needsSetup && !curtain) return false;
+    for (final key in [_lockNavigator, _setupNavigator]) {
+      if (await key.currentState?.maybePop() ?? false) return true;
+    }
+    unawaited(SystemNavigator.pop());
+    return true;
+  }
+
   bool _onKey(KeyEvent event) {
     if (isLockShortcut(event) && _lock.enabled && !_lock.isLocked) {
       _lock.lockNow();
@@ -158,13 +184,17 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
       _ when curtain => const LockCurtain(),
       AppLockStatus.checking => const LockCurtain(),
       AppLockStatus.locked => LockScreen(
+        navigatorKey: _lockNavigator,
         controller: lock,
         onForgot: ForgotPinActions.forSession(
           _session,
           afterLogout: lock.reset,
         ),
       ),
-      AppLockStatus.unlocked when setup => LockSetupScreen(controller: lock),
+      AppLockStatus.unlocked when setup => LockSetupScreen(
+        navigatorKey: _setupNavigator,
+        controller: lock,
+      ),
       AppLockStatus.unlocked => null,
     };
     return AppLockScope(

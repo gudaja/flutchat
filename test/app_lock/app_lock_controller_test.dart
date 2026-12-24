@@ -166,6 +166,24 @@ void main() {
       expect(lock.isLocked, isTrue);
     });
 
+    test('cofnięty zegar nie wydłuża przerwy po błędach', () async {
+      final store = MemoryAppLockStore();
+      await (await _controller(store, clock)).setPin('246810');
+      final lock = await _controller(store, clock);
+      for (var i = 0; i <= freeAttempts; i++) {
+        await lock.unlock('000000');
+      }
+      expect(lock.retryAt, clock.now.add(const Duration(seconds: 30)));
+      // Zła próba przy zegarze w przyszłości (np. czas lokalny w RTC), potem korekta.
+      clock.advance(const Duration(days: -1));
+      expect(
+        lock.retryAt!.difference(clock.now),
+        lessThanOrEqualTo(const Duration(seconds: 30)),
+      );
+      clock.advance(const Duration(seconds: 31));
+      expect(await lock.unlock('246810'), isA<Unlocked>());
+    });
+
     test('przerwa po błędach przetrwa ponowne uruchomienie', () async {
       final store = MemoryAppLockStore();
       await (await _controller(store, clock)).setPin('246810');
@@ -235,6 +253,55 @@ void main() {
       expect(lock.hidesContent, isTrue);
       lock.lifecycleChanged(AppLifecycleState.resumed);
       expect(lock.status, AppLockStatus.locked);
+    });
+
+    test(
+      'pierwszy ruch po uśpieniu komputera blokuje, a nie liczy od nowa',
+      () async {
+        final lock = await _controller(MemoryAppLockStore(), clock);
+        await lock.setPin('246810', timeoutSeconds: 300);
+        // Uśpienie: zegar ścienny idzie, a zegar monotoniczny i liczniki czasu stoją;
+        // na pulpicie po wybudzeniu nie musi przyjść zmiana stanu aplikacji.
+        clock.advance(const Duration(hours: 8));
+        lock.reportActivity();
+        expect(lock.status, AppLockStatus.locked);
+      },
+    );
+
+    testWidgets('po wybudzeniu komputera blokuje się sama, bez ruchu', (
+      tester,
+    ) async {
+      final lock = AppLockController(
+        store: MemoryAppLockStore(),
+        clock: clock.call,
+        iterations: _iterations,
+      );
+      addTearDown(lock.dispose);
+      await tester.runAsync(() async {
+        await lock.load();
+        await lock.setPin('246810', timeoutSeconds: 1800);
+      });
+      // Licznik czasu w udawanym czasie testu.
+      lock.reportActivity();
+      await tester.pump(const Duration(minutes: 5));
+      expect(lock.isLocked, isFalse);
+      // Uśpienie: zegar ścienny poszedł o godziny, licznik czasu stał.
+      clock.advance(const Duration(hours: 8));
+      await tester.pump(const Duration(minutes: 1));
+      expect(lock.status, AppLockStatus.locked);
+    });
+
+    test('blokada w trakcie wyłączania nie zostawia ekranu bez kodu', () async {
+      final lock = await _controller(MemoryAppLockStore(), clock);
+      await lock.setPin('246810', timeoutSeconds: 0);
+      // Okno „Wyłącz blokadę” sprawdziło kod, a zanim wyłączyło, aplikacja zeszła w tło.
+      expect(await lock.verify('246810'), isTrue);
+      lock.lifecycleChanged(AppLifecycleState.hidden);
+      expect(lock.status, AppLockStatus.locked);
+      expect(await lock.disable(), isTrue);
+      lock.lifecycleChanged(AppLifecycleState.resumed);
+      // Bez kodu nie ma czym odblokować: ekran blokady zostałby na zawsze.
+      expect(lock.isLocked, isFalse);
     });
 
     test('ręczna blokada tylko z kodem', () async {

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/app_lock/app_lock_controller.dart';
@@ -10,12 +11,13 @@ import 'package:flutchat/src/notifications/notification_models.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:rc_ui/rc_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/notification_fakes.dart';
 import '../kierunek/rtl_app_harness.dart';
 import '../room/fakes.dart' show FakeMessageRepository, message;
-import 'app_lock_gate_test.dart' show finish, lockWith, pin;
+import 'app_lock_gate_test.dart' show enterPin, finish, lockWith, pin;
 
 class _Links implements LinkSource {
   final controller = StreamController<Uri>();
@@ -132,6 +134,90 @@ void main() {
     ]);
     await tester.pump(const Duration(seconds: 1));
     expect(announced, hasLength(1));
+    await finish(tester, lock);
+  });
+
+  testWidgets(
+    'po wybudzeniu komputera czytnik nie ogłasza, zanim zadziała blokada',
+    (tester) async {
+      final announced = <String>[];
+      tester.binding.defaultBinaryMessenger
+          .setMockDecodedMessageHandler<Object?>(SystemChannels.accessibility, (
+            message,
+          ) async {
+            final map = message! as Map<Object?, Object?>;
+            if (map['type'] == 'announce') {
+              announced.add((map['data']! as Map)['message'] as String);
+            }
+            return null;
+          });
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger
+            .setMockDecodedMessageHandler<Object?>(
+              SystemChannels.accessibility,
+              null,
+            ),
+      );
+      var now = DateTime(2026, 12, 24, 12);
+      final messages = FakeMessageRepository()..timeline = [message('m0')];
+      final lock = await lockWith(tester, unlocked: true, clock: () => now);
+      await pumpRtlApp(
+        tester,
+        direction: TextDirection.ltr,
+        initialLocation: Routes.room('r1'),
+        appLock: lock,
+        configure: (accounts) => accounts.messages = messages,
+      );
+
+      // Uśpienie: zegar ścienny poszedł o godziny, licznik czasu blokady jeszcze stoi.
+      now = now.add(const Duration(hours: 8));
+      messages.setTimeline([
+        message('n1', text: 'Tajna', after: const Duration(minutes: 1)),
+        ...messages.timeline,
+      ]);
+      await tester.pump(const Duration(seconds: 1));
+      expect(announced, isEmpty);
+      await finish(tester, lock);
+    },
+  );
+
+  testWidgets('plik upuszczony na zablokowane okno nie trafia do rozmowy', (
+    tester,
+  ) async {
+    final dir = Directory.systemTemp.createTempSync('upuszczenie');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final file = File('${dir.path}/notatka.txt')..writeAsStringSync('abc');
+    final lock = await lockWith(tester);
+    await pumpRtlApp(
+      tester,
+      direction: TextDirection.ltr,
+      initialLocation: Routes.room('r1'),
+      appLock: lock,
+    );
+    expect(find.text('Aplikacja zablokowana'), findsOneWidget);
+
+    final center = tester.getCenter(
+      find.byType(RcComposer, skipOffstage: false),
+    );
+    Future<void> platform(String method, Object arguments) =>
+        tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+          'desktop_drop',
+          const StandardMethodCodec().encodeMethodCall(
+            MethodCall(method, arguments),
+          ),
+          (_) {},
+        );
+    await platform('entered', [center.dx, center.dy]);
+    await tester.pump();
+    await tester.runAsync(() async {
+      await platform('performOperation', [file.path]);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    await tester.pumpAndSettle();
+
+    await enterPin(tester, pin);
+    expect(find.text('Aplikacja zablokowana'), findsNothing);
+    expect(find.text('notatka.txt'), findsNothing);
     await finish(tester, lock);
   });
 }

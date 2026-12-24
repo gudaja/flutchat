@@ -41,6 +41,8 @@ w `lib/src/preferences/app_lock_section.dart`.
   użycia: od razu, 1, 5, 15, 30 min (domyślnie) lub 1 h, jak w aplikacji mobilnej. „Bez użycia”
   to brak klawisza, wskaźnika i dotyku w oknie. Czas mierzymy zegarem ściennym i monotonicznym
   (dłuższy wygrywa), więc ani uśpienie komputera, ani cofnięcie zegara nie przedłuża sesji.
+  Licznik czasu Darta stoi w czasie uśpienia (jak zegar monotoniczny), więc zegar ścienny
+  sprawdzamy co 15 s, a pierwszy ruch po wybudzeniu blokuje, zamiast liczyć czas od nowa.
   Na pulpicie blokuje też skrót Ctrl+Shift+L (Cmd+Shift+L na Apple), przycisk „Zablokuj teraz”
   w sekcji preferencji i pozycja „Zablokuj teraz” w menu konta (tylko gdy kod jest ustawiony).
 - **Wymóg serwera.** `Force_Screen_Lock` i `Force_Screen_Lock_After` są publiczne w 9.1
@@ -54,7 +56,8 @@ w `lib/src/preferences/app_lock_section.dart`.
   kontach obowiązuje najsurowszy wymóg.
 - **Złe kody.** 4 próby bez przerwy, potem 30 s, 1 min, 5 min, 15 min i dalej po 1 h. Licznik
   i czas ostatniej próby są w zapisanym rekordzie, więc restart nie zeruje przerwy. Ekran pokazuje
-  liczbę prób i odliczanie (obszar na żywo dla czytnika).
+  liczbę prób i odliczanie (obszar na żywo dla czytnika). Czas próby z przyszłości (zegar cofnięty
+  po próbie) zastępujemy bieżącym, więc przerwa nie trwa, aż zegar dogoni.
 - **Zasłona.** Ekran blokady leży w `MaterialApp.builder` nad Navigatorem, więc zakrywa wszystkie
   trasy, okna dialogowe, menu, podgląd mediów i banery powiadomień w aplikacji. Drzewo pod spodem
   zostaje zbudowane (stan i przewinięcie wracają po odblokowaniu), ale jest
@@ -62,9 +65,14 @@ w `lib/src/preferences/app_lock_section.dart`.
   dostępności, bez fokusu i animacji. Ekran blokady ma własny Navigator, więc okno „Nie pamiętam
   kodu” otwiera się nad zasłoną, a nie pod nią. Na Androidzie i iOS, gdy aplikacja nie jest
   na pierwszym planie, w miejscu treści jest pusta zasłona (miniatura w przełączniku aplikacji).
+  Systemowe „wstecz” przy zasłonie zamyka okno ekranu blokady albo zostawia aplikację, ale nie
+  cofa ekranów pod spodem. Pliki przeciągnięte z systemu na zablokowane okno nie trafiają do
+  rozmowy (`AppLockScope.covers` wyłącza cele `desktop_drop`, które nie sprawdzają trafienia).
 - **Treść, która mogłaby wyjść poza zasłonę.**
   - Powiadomienia systemowe przy blokadzie wymuszają „ukryj treść” (`_LockAwareOptions`
-    w `app_notifications.dart`): tytuł to nazwa pokoju, treść „Nowa wiadomość”.
+    w `app_notifications.dart`): tytuł to nazwa pokoju, treść „Nowa wiadomość”. Nowe
+    powiadomienia nie mają wtedy pola odpowiedzi, a odpowiedź z powiadomienia sprzed blokady
+    niczego nie wysyła, tylko otwiera pokój po odblokowaniu.
   - Ogłoszenia nowych wiadomości dla czytnika w otwartym pokoju są przy blokadzie pomijane
     (`room_timeline.dart`).
   - Linki (`flutchat://`, `https://…` z systemu) czekają w `HeldLinkSource` i otwierają się
@@ -73,12 +81,15 @@ w `lib/src/preferences/app_lock_section.dart`.
   wiadomości, których serwer już nie ma), kopie plików, a przy niewysłanych wiadomościach,
   wysyłanych plikach i niezapisanym haśle E2E osobne ostrzeżenia z liczbami. Wiadomości na serwerze
   zostają. Dopiero potwierdzenie wylogowuje po kolei wszystkie konta (tą samą ścieżką co zwykłe
-  wylogowanie) i kasuje kod. Nic nie dzieje się po cichu.
+  wylogowanie) i kasuje kod. Nic nie dzieje się po cichu. Gdy któreś konto zostało na liście
+  (jego wylogowanie zaczęte przed blokadą jeszcze trwa), kod zostaje.
 - **Biometria.** `LockScreen` ma miejsce `alternativeUnlock` na przycisk odblokowania inną metodą.
   Bez nowej zależności nic tam dziś nie trafia.
 - **Brak Secret Service.** Gdy bezpieczny magazyn jest niedostępny, przełącznik jest wyłączony
   z wyjaśnieniem, bo kodu nie byłoby gdzie bezpiecznie trzymać. Uszkodzony rekord daje na ekranie
-  blokady komunikat i drogę przez „Nie pamiętam kodu”, a nie odblokowanie.
+  blokady komunikat i drogę przez „Nie pamiętam kodu”, a nie odblokowanie. Zapis blokady, sesje,
+  klucze E2E i certyfikaty dostają jeden wynik sprawdzenia magazynu na całe uruchomienie, więc
+  wolno wstający Secret Service nie daje sesji z magazynu przy „niedostępnym” kodzie.
 
 ### Czego blokada nie chroni (to samo, krócej, jest w sekcji preferencji)
 

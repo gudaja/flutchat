@@ -544,6 +544,7 @@ class _AccountRuntime {
         activity: n.activity,
         sound: createSoundPlayer(account.session.baseUrl),
         drawAttention: n.drawAttention,
+        locked: () => n.contentHidden?.call() ?? false,
         texts: n.texts.value,
         // Wiadomości z czasu przerwy w połączeniu, gdy aplikacja jest w tle.
         connection: account.realtime.statusChanges,

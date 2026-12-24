@@ -5,6 +5,7 @@ import 'package:flutchat/src/app/failures.dart';
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/app/layout.dart';
 import 'package:flutchat/src/app/routes.dart';
+import 'package:flutchat/src/app_lock/app_lock_gate.dart';
 import 'package:flutchat/src/commands/command_texts.dart';
 import 'package:flutchat/src/commands/commands_cubit.dart';
 import 'package:flutchat/src/commands/slash_commands.dart';
@@ -823,7 +824,7 @@ class _RoomScreenState extends State<_RoomScreen> {
                     // Pliki upuszczone na rozmowę idą do pola wiadomości, jak
                     // w oryginale; panel nad rozmową przyjmuje je sam.
                     content: DropTarget(
-                      enable: !covered,
+                      enable: !covered && !AppLockScope.covers(context),
                       onDragEntered: (_) => _onDragEntered(),
                       onDragExited: (_) => _onDragExited(),
                       onDragDone: (details) => unawaited(_onDrop(details)),
