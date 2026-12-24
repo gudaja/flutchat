@@ -44,10 +44,13 @@ class WebNotificationPlatform implements NotificationPlatform {
   );
 
   @override
-  Future<bool> initialize(NotificationTexts texts) async => _supported;
+  Future<bool> initialize(NotificationTexts texts) async {
+    _lang = texts.language;
+    return _supported;
+  }
 
   @override
-  void updateTexts(NotificationTexts texts) {}
+  void updateTexts(NotificationTexts texts) => _lang = texts.language;
 
   @override
   Future<NotificationPermission> checkPermission() async => _supported
@@ -101,7 +104,4 @@ class WebNotificationPlatform implements NotificationPlatform {
 
   @override
   Future<List<NotificationResponse>> launchResponses() async => const [];
-
-  /// Język powiadomień (atrybut `lang`).
-  set language(String code) => _lang = code;
 }
