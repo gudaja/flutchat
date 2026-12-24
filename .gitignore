@@ -50,6 +50,9 @@ app.*.map.json
 # FVM
 .fvm/
 
+# Ustawienia DevTools: rozszerzenie Dart w VS Code tworzy je samo
+devtools_options.yaml
+
 # Worktree agentów
 .claude/worktrees/
 
