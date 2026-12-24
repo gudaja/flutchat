@@ -89,33 +89,45 @@ class DrawingView extends ChangeNotifier {
     }
   }
 
-  /// Cała przestrzeń w oknie.
+  /// Rysunek w oknie. Gdy pojedyncze elementy leżą daleko od reszty
+  /// ([DrawingSpace.main]), najpierw główna część, a kolejne dopasowanie z tego miejsca
+  /// pokazuje całość.
   void fit({bool notify = true}) {
     final s = current;
     if (s.isEmpty || size.isEmpty) {
       cx = cy = 0;
       scale = 1;
     } else {
-      cx = (s.bounds[0] + s.bounds[2]) / 2;
-      cy = (s.bounds[1] + s.bounds[3]) / 2;
-      final w = s.width, h = s.height;
-      final sx = w > 0 ? size.width / w : double.infinity;
-      final sy = h > 0 ? size.height / h : double.infinity;
-      final fitScale = math.min(sx, sy);
-      scale = fitScale.isFinite ? fitScale * 0.92 : 1;
+      final before = (cx, cy, scale);
+      final main = s.main;
+      _fitTo(main ?? s.bounds);
+      if (notify && main != null && before == (cx, cy, scale)) {
+        _fitTo(s.bounds);
+      }
     }
     if (notify) notifyListeners();
   }
 
-  double get _fitScale {
-    final s = current;
-    if (s.isEmpty || size.isEmpty) return 1;
-    final w = math.max(s.width, s.height);
-    return w > 0 ? math.min(size.width, size.height) / w : 1;
+  void _fitTo(Float64List b) {
+    cx = (b[0] + b[2]) / 2;
+    cy = (b[1] + b[3]) / 2;
+    final w = b[2] - b[0], h = b[3] - b[1];
+    final sx = w > 0 ? size.width / w : double.infinity;
+    final sy = h > 0 ? size.height / h : double.infinity;
+    final fitScale = math.min(sx, sy);
+    scale = fitScale.isFinite ? fitScale * 0.92 : 1;
   }
 
-  double get minScale => _fitScale / 50;
-  double get maxScale => _fitScale * 1e6;
+  double _scaleFor(double extent) => current.isEmpty || size.isEmpty
+      ? 1
+      : extent > 0
+      ? math.min(size.width, size.height) / extent
+      : 1;
+
+  double get minScale =>
+      _scaleFor(math.max(current.width, current.height)) / 50;
+  double get maxScale =>
+      _scaleFor(math.max(current.shownWidth, current.shownHeight)) * 1e6;
 
   /// Powiększenie o [factor] względem punktu ekranu [focal].
   void zoomAt(Offset focal, double factor) {

@@ -4438,6 +4438,12 @@ abstract class AppLocalizations {
   /// **'Kreskowanie pokazane jako obrys (wzór zbyt gęsty albo bez opisu): {count}.'**
   String drawingApproxPattern(int count);
 
+  /// No description provided for @drawingFarElements.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pojedyncze elementy leżą daleko od reszty rysunku. Przycisk „{action}” pokazuje na zmianę główną część i całość.'**
+  String drawingFarElements(String action);
+
   /// No description provided for @drawingTruncated.
   ///
   /// In pl, this message translates to:

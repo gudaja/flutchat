@@ -2715,6 +2715,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String drawingFarElements(String action) {
+    return 'A few elements lie far from the rest of the drawing. The “$action” button switches between the main part and everything.';
+  }
+
+  @override
   String get drawingTruncated =>
       'The file is cut short or damaged: only the part that could be read is shown.';
 

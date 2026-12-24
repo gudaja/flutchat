@@ -310,6 +310,7 @@ final class DrawingSpace {
     required this.viewports,
     required this.entityCount,
     this.paperUnits,
+    this.main,
   });
 
   /// Nazwa układu; pusta dla przestrzeni modelu i papieru R12.
@@ -324,9 +325,18 @@ final class DrawingSpace {
   final int entityCount;
   final int? paperUnits;
 
+  /// Granice głównej części (jak [bounds]), gdy pojedyncze elementy leżą tak daleko od
+  /// reszty, że w całości nic nie widać (np. zabłąkana linia przy zerze, gdy mapa leży w
+  /// milionach); null, gdy takich elementów nie ma.
+  final Float64List? main;
+
   bool get isEmpty => !(bounds[2] >= bounds[0]);
   double get width => isEmpty ? 0 : bounds[2] - bounds[0];
   double get height => isEmpty ? 0 : bounds[3] - bounds[1];
+
+  /// Rozmiar tego, co widać po otwarciu: głównej części albo całości.
+  double get shownWidth => main == null ? width : main![2] - main![0];
+  double get shownHeight => main == null ? height : main![3] - main![1];
 }
 
 /// Wynik wczytania DXF.

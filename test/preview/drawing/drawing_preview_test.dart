@@ -207,6 +207,66 @@ void main() {
       expect(view.dark, isTrue);
     });
 
+    Uint8List map({required bool stray, int far = 1}) {
+      final w = DxfWriter();
+      for (var i = 0; i < 40; i++) {
+        final x = 6.5e6 + (i % 8) * 20, y = 5.8e6 + (i ~/ 8) * 20;
+        w.entity(dxfLine(x, y, x + 15, y + 15));
+      }
+      for (var i = 0; stray && i < far; i++) {
+        w.entity(dxfLine(i * 10, 0, i * 10 + 1, 1));
+      }
+      return w.text();
+    }
+
+    testWidgets(
+      'zabłąkany element przy zerze: widać mapę, a dopasowanie pokazuje '
+      'na zmianę całość',
+      (tester) async {
+        await _pumpPreview(tester, map(stray: true));
+        final view = _view(tester);
+        final note = find.textContaining('leżą daleko od reszty');
+        expect(note, findsOneWidget);
+        expect(find.textContaining('155 × 95'), findsOneWidget);
+        // Mapa ma 155 jednostek i wypełnia okno, a nie jest kropką w rogu.
+        final main = view.scale;
+        expect(main * 155, greaterThan(view.size.shortestSide * 0.5));
+        final center = view.toWorld(view.size.center(Offset.zero));
+        final space = view.current;
+        expect(center.$1 + space.originX, closeTo(6.5e6 + 77.5, 1));
+        expect(center.$2 + space.originY, closeTo(5.8e6 + 47.5, 1));
+        final fit = find.bySemanticsLabel('Dopasuj do okna');
+        await tester.tap(fit);
+        await tester.pump();
+        expect(view.scale * space.width, lessThanOrEqualTo(view.size.width));
+        expect(view.scale, lessThan(main / 1000));
+        await tester.tap(fit);
+        await tester.pump();
+        expect(view.scale, closeTo(main, main * 1e-9));
+        // Po przesunięciu dopasowanie wraca do głównej części.
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await tester.tap(fit);
+        await tester.pump();
+        expect(view.scale, closeTo(main, main * 1e-9));
+      },
+    );
+
+    testWidgets('bez dalekich elementów albo gdy jest ich dużo: całość', (
+      tester,
+    ) async {
+      for (final bytes in [map(stray: false), map(stray: true, far: 20)]) {
+        await _pumpPreview(tester, bytes);
+        final view = _view(tester);
+        expect(view.current.main, isNull);
+        expect(find.textContaining('leżą daleko od reszty'), findsNothing);
+        final whole = view.scale;
+        await tester.tap(find.bySemanticsLabel('Dopasuj do okna'));
+        await tester.pump();
+        expect(view.scale, closeTo(whole, whole * 1e-9));
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+
     testWidgets('klawiatura: + − 0 strzałki B L PageDown', (tester) async {
       await _pumpPreview(tester, sample);
       final view = _view(tester);

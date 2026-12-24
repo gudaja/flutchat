@@ -897,6 +897,8 @@
   "@drawingApproxGradient": {"placeholders": {"count": {"type": "int"}}},
   "drawingApproxPattern": "Kreskowanie pokazane jako obrys (wzór zbyt gęsty albo bez opisu): {count}.",
   "@drawingApproxPattern": {"placeholders": {"count": {"type": "int"}}},
+  "drawingFarElements": "Pojedyncze elementy leżą daleko od reszty rysunku. Przycisk „{action}” pokazuje na zmianę główną część i całość.",
+  "@drawingFarElements": {"placeholders": {"action": {"type": "String"}}},
   "drawingTruncated": "Plik jest urwany albo uszkodzony: widać tylko odczytaną część.",
   "drawingLimited": "Rysunek przekracza limit podglądu: widać tylko część. Całość otworzysz w innej aplikacji.",
   "drawingEncodingProblem": "Części liter nie dało się odczytać (nieobsługiwane kodowanie tekstów).",

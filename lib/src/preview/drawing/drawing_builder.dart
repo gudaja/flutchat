@@ -2150,6 +2150,7 @@ final class DrawingBuilder {
     for (var i = 0; i < total; i++) {
       index[i] = i;
     }
+    final main = s.model ? _mainPart(cx, cy, box) : null;
     // Podział k-d według środków elementów, aż do kafelków po kilka tysięcy elementów.
     final leaves = <(int, int)>[];
     final stack = <(int, int, int)>[(0, total, 0)];
@@ -2236,6 +2237,14 @@ final class DrawingBuilder {
       viewports: viewports,
       entityCount: s.entities,
       paperUnits: s.paperUnits,
+      main: main == null
+          ? null
+          : Float64List.fromList([
+              main[0] - originX,
+              main[1] - originY,
+              main[2] - originX,
+              main[3] - originY,
+            ]),
     );
   }
 
@@ -2389,6 +2398,59 @@ final class DrawingBuilder {
       vertices: vertices,
     );
   }
+}
+
+/// Granice głównej części rysunku, gdy najwyżej co dziesiąty element leży bardzo daleko od
+/// reszty, a całość jest przez to ponad 20 razy większa; inaczej null. Za resztę uchodzą
+/// środki między 5. a 95. setną częścią na każdej osi, z dużym zapasem na boki.
+Float64List? _mainPart(Float64List cx, Float64List cy, Float64List box) {
+  final n = cx.length;
+  if (n < 8) return null;
+  final trim = math.max(1, n ~/ 20);
+  final index = Int32List(n);
+  (double, double) middle(Float64List key) {
+    for (var i = 0; i < n; i++) {
+      index[i] = i;
+    }
+    _select(index, key, 0, n - 1, trim);
+    final low = key[index[trim]];
+    _select(index, key, 0, n - 1, n - 1 - trim);
+    return (low, key[index[n - 1 - trim]]);
+  }
+
+  final (x0, x1) = middle(cx);
+  final (y0, y1) = middle(cy);
+  final span = math.max(x1 - x0, y1 - y0);
+  if (!(span > 0)) return null;
+  final reach = span * 10;
+  final main = Float64List(4), whole = Float64List(4);
+  for (final b in [main, whole]) {
+    b
+      ..fillRange(0, 2, double.infinity)
+      ..fillRange(2, 4, double.negativeInfinity);
+  }
+  void grow(Float64List b, int k) {
+    b[0] = math.min(b[0], box[k * 4]);
+    b[1] = math.min(b[1], box[k * 4 + 1]);
+    b[2] = math.max(b[2], box[k * 4 + 2]);
+    b[3] = math.max(b[3], box[k * 4 + 3]);
+  }
+
+  var far = 0;
+  for (var k = 0; k < n; k++) {
+    grow(whole, k);
+    if (cx[k] < x0 - reach ||
+        cx[k] > x1 + reach ||
+        cy[k] < y0 - reach ||
+        cy[k] > y1 + reach) {
+      far++;
+    } else {
+      grow(main, k);
+    }
+  }
+  if (far == 0 || far * 10 > n) return null;
+  double extent(Float64List b) => math.max(b[2] - b[0], b[3] - b[1]);
+  return extent(whole) > extent(main) * 20 ? main : null;
 }
 
 /// Czy elementy `index[lo..hi)` po podziale w połowie (wzdłuż dłuższego boku środków)

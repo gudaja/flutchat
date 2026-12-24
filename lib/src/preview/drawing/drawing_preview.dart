@@ -334,6 +334,11 @@ class _DrawingPreviewState extends State<DrawingPreview> {
               drawingSummary(l10n, drawing, view.current),
               style: t.c1.copyWith(color: c.fontSecondaryInfo),
             ),
+            if (view.current.main != null)
+              Text(
+                l10n.drawingFarElements(l10n.drawingFit),
+                style: t.c1.copyWith(color: c.fontSecondaryInfo),
+              ),
             for (final note in notes)
               Text(note, style: t.c1.copyWith(color: c.fontDanger)),
           ],
@@ -635,8 +640,8 @@ String _number(String locale, double value) {
 /// Wymiary przestrzeni z jednostką (`$INSUNITS`; na papierze jednostka wydruku układu).
 String drawingSize(AppLocalizations l10n, Drawing drawing, DrawingSpace space) {
   if (space.isEmpty) return l10n.drawingEmpty;
-  final w = _number(l10n.localeName, space.width);
-  final h = _number(l10n.localeName, space.height);
+  final w = _number(l10n.localeName, space.shownWidth);
+  final h = _number(l10n.localeName, space.shownHeight);
   final unit = space.model
       ? insUnitsSymbol(drawing.units)
       : switch (space.paperUnits) {

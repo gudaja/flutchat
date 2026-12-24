@@ -2751,6 +2751,11 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
+  String drawingFarElements(String action) {
+    return 'Pojedyncze elementy leżą daleko od reszty rysunku. Przycisk „$action” pokazuje na zmianę główną część i całość.';
+  }
+
+  @override
   String get drawingTruncated =>
       'Plik jest urwany albo uszkodzony: widać tylko odczytaną część.';
 

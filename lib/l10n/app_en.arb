@@ -872,6 +872,8 @@
   "drawingSkipViewport": "viewport contents not seen from above",
   "drawingApproxGradient": "Gradients shown as solid fills: {count}.",
   "drawingApproxPattern": "Hatches shown as outlines (pattern too dense or not described): {count}.",
+  "drawingFarElements": "A few elements lie far from the rest of the drawing. The “{action}” button switches between the main part and everything.",
+  "@drawingFarElements": {"placeholders": {"action": {"type": "String"}}},
   "drawingTruncated": "The file is cut short or damaged: only the part that could be read is shown.",
   "drawingLimited": "The drawing is over the preview limit: only a part is shown. Open it in another app to see all of it.",
   "drawingEncodingProblem": "Some letters could not be read (unsupported text encoding).",
