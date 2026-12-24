@@ -600,6 +600,30 @@ class _PdfDocumentViewState extends State<PdfDocumentView> {
               ),
             ),
           ),
+          // Przyciski razem: na wąskim ekranie nie rozchodzą się na dwa rzędy.
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: m.spacing(4),
+            children: [
+              RcIconButton(
+                icon: _Icons.previous,
+                semanticLabel: l10n.previewSearchPrevious,
+                onPressed: count == 0 ? null : () => _step(-1),
+              ),
+              RcIconButton(
+                icon: _Icons.next,
+                semanticLabel: l10n.previewSearchNext,
+                onPressed: count == 0 ? null : () => _step(1),
+              ),
+              RcIconButton(
+                icon: _Icons.close,
+                semanticLabel: l10n.previewSearchClose,
+                onPressed: _closeSearch,
+              ),
+            ],
+          ),
+          // Licznik po przyciskach: jego długość („1 z ponad 354” → „1 z 354”) nie może
+          // przesuwać przycisków pod palcem (Wrap ustawia dzieci po kolei).
           Semantics(
             container: true,
             liveRegion: true,
@@ -607,21 +631,6 @@ class _PdfDocumentViewState extends State<PdfDocumentView> {
               _searchStatus(context),
               style: t.c1.copyWith(color: c.fontDefault),
             ),
-          ),
-          RcIconButton(
-            icon: _Icons.previous,
-            semanticLabel: l10n.previewSearchPrevious,
-            onPressed: count == 0 ? null : () => _step(-1),
-          ),
-          RcIconButton(
-            icon: _Icons.next,
-            semanticLabel: l10n.previewSearchNext,
-            onPressed: count == 0 ? null : () => _step(1),
-          ),
-          RcIconButton(
-            icon: _Icons.close,
-            semanticLabel: l10n.previewSearchClose,
-            onPressed: _closeSearch,
           ),
         ],
       ),

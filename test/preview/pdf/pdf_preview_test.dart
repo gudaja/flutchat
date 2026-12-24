@@ -416,6 +416,37 @@ void main() {
       expect(find.text('z 6'), findsNothing);
     });
 
+    testWidgets('szukanie na telefonie: przyciski nie skaczą z licznikiem', (
+      tester,
+    ) async {
+      // 360 dp: pole w pierwszym rzędzie, przyciski w drugim. Zmiana długości licznika
+      // („1 z ponad 354” → „1 z 354”) przesuwała je pod palcem.
+      await openPdf(tester, 'raport.pdf', richSamplePdf(), width: 360);
+      await pumpUntil(tester, find.bySemanticsLabel('Strona 1 z 6'));
+      await settle(tester);
+      await tester.tap(find.bySemanticsLabel('Szukaj w pliku').first);
+      await tester.pump();
+
+      List<Offset> buttons() => [
+        for (final label in ['Poprzednie trafienie', 'Następne trafienie'])
+          tester.getCenter(find.bySemanticsLabel(label).last),
+        tester.getCenter(find.bySemanticsLabel('Zamknij szukanie').last),
+      ];
+      final before = buttons();
+
+      final field = find.descendant(
+        of: find.byType(RcSearchField),
+        matching: find.byType(EditableText),
+      );
+      await tester.enterText(field, 'kiwi');
+      await pumpUntil(tester, find.text('1 z 2'));
+      expect(buttons(), before);
+      await tester.enterText(field, 'ananas');
+      await pumpUntil(tester, find.text('Brak trafień'));
+      expect(buttons(), before);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('spis treści: wcięcia, przejście do rozdziału, Esc zamyka', (
       tester,
     ) async {
