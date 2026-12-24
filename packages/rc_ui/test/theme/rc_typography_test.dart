@@ -83,6 +83,17 @@ void main() {
     },
   );
 
+  test('web: ❤ z kroju emoji, nie czarne z Inter (jak na Linuksie)', () {
+    for (final platform in TargetPlatform.values) {
+      expect(
+        rcEmojiFamily(platform, web: true),
+        'Noto Color Emoji',
+        reason: '$platform',
+      );
+    }
+    expect(rcEmojiFamily(TargetPlatform.linux, web: false), 'Noto Color Emoji');
+  });
+
   test('zwykły tekst dostaje krój emoji tylko na znakach z wariantem', () {
     final style = RcTypography.standard().p2;
     const text = 'Emoji 😀 ❤️ 1️⃣ ❤️‍🔥 #1 ❤ koniec';

@@ -1,4 +1,5 @@
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, kIsWeb, visibleForTesting;
 import 'package:material_ui/material_ui.dart';
 
 /// Rodzina Inter z pakietu rc_ui.
@@ -34,17 +35,24 @@ List<String> get rcSansFallbackOfPlatform =>
     : rcSansFallback;
 
 /// Styl samego znaku emoji: znak, który ma też Inter (np. ❤️ ze znakiem wyboru wariantu),
-/// inaczej wyszedłby czarno-biały z Inter. Linux: wprost z Noto Color Emoji; Android: rodzina
-/// bez takiej nazwy, więc znak bierze domyślny krój systemu, a gdy go nie ma (❤), kolorowy krój
-/// emoji z listy zapasowej systemu; iOS i macOS: Apple Color Emoji; Windows: Segoe UI Emoji.
-TextStyle rcEmojiStyle(TextStyle style) => switch (_emojiFamily) {
-  final family? => style.copyWith(fontFamily: family),
-  null => style,
-};
+/// inaczej wyszedłby czarno-biały z Inter. Krój z [rcEmojiFamily].
+TextStyle rcEmojiStyle(TextStyle style) =>
+    switch (rcEmojiFamily(defaultTargetPlatform)) {
+      final family? => style.copyWith(fontFamily: family),
+      null => style,
+    };
 
-String? get _emojiFamily => kIsWeb
-    ? null
-    : switch (defaultTargetPlatform) {
+/// Krój znaku emoji na [platform]. Linux: wprost z Noto Color Emoji; Android: rodzina bez
+/// takiej nazwy, więc znak bierze domyślny krój systemu, a gdy go nie ma (❤), kolorowy krój
+/// emoji z listy zapasowej systemu; iOS i macOS: Apple Color Emoji; Windows: Segoe UI Emoji.
+/// Web ([web]): przeglądarka nie daje krojów systemu, a silnik Fluttera dociąga Noto Color
+/// Emoji tylko dla znaków, których nie ma żaden krój stylu. Nazwa spoza zarejestrowanych
+/// krojów wyłącza Inter, więc ❤ też idzie z dociągniętego kroju emoji, w kolorze jak na
+/// Linuksie (nie czarny z Inter).
+@visibleForTesting
+String? rcEmojiFamily(TargetPlatform platform, {bool web = kIsWeb}) => web
+    ? _linuxEmojiFamily
+    : switch (platform) {
         TargetPlatform.linux || TargetPlatform.android => _linuxEmojiFamily,
         TargetPlatform.iOS || TargetPlatform.macOS => 'Apple Color Emoji',
         TargetPlatform.windows => 'Segoe UI Emoji',
