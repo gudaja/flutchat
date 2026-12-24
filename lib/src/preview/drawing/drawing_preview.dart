@@ -112,8 +112,10 @@ class _DrawingPreviewState extends State<DrawingPreview> {
     try {
       final drawing = await DrawingWork.load(widget.bytes, pacer: _pacer);
       if (!mounted) return;
+      // Tło na start jak motyw (białe płótno w ciemnym motywie razi); przycisk je zmienia.
+      final dark = Theme.of(context).brightness == Brightness.dark;
       setState(() {
-        _view = DrawingView(drawing);
+        _view = DrawingView(drawing, dark: dark);
         _renderer = DrawingRenderer(drawing);
         _phase = _Phase.ready;
       });

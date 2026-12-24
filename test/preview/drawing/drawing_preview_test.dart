@@ -1,7 +1,7 @@
 import 'dart:convert';
-
 import 'dart:ui' show Tristate;
 
+import 'package:flutchat/src/preview/drawing/drawing_model.dart';
 import 'package:flutchat/src/preview/drawing/drawing_painter.dart';
 import 'package:flutchat/src/preview/drawing/drawing_preview.dart';
 import 'package:flutchat/src/preview/drawing/dwg_preview.dart';
@@ -93,6 +93,37 @@ void main() {
   });
 
   group('widok', () {
+    test('kolory zbyt bliskie tłu dostają kontrast 3:1, reszta bez zmian', () {
+      const style = TextStyle();
+      const dark = DrawingPalette(
+        background: Color(0xFF1F2329),
+        foreground: Color(0xFFFFFFFF),
+        drafting: style,
+        sans: style,
+      );
+      const light = DrawingPalette(
+        background: Color(0xFFFFFFFF),
+        foreground: Color(0xFF000000),
+        drafting: style,
+        sans: style,
+      );
+      for (final (palette, rgb) in [
+        (dark, 0x0000FF),
+        (light, 0xFFFF00),
+        (light, 0x00FF00),
+      ]) {
+        final c = palette.colorOf(rgb);
+        expect(c, isNot(Color(0xFF000000 | rgb)));
+        expect(
+          DrawingPalette.contrast(c, palette.background),
+          greaterThanOrEqualTo(DrawingPalette.minContrast),
+        );
+      }
+      expect(light.colorOf(0xFF0000), const Color(0xFFFF0000));
+      expect(dark.colorOf(0x00FF00), const Color(0xFF00FF00));
+      expect(dark.colorOf(foregroundColor), dark.foreground);
+    });
+
     testWidgets('podsumowanie, uwagi i opis dla czytnika ekranu', (
       tester,
     ) async {
@@ -403,9 +434,10 @@ void main() {
       );
     }
 
-    testWidgets('ciemny motyw: kontrast i kolor 7 jak tło', (tester) async {
+    testWidgets('ciemny motyw: ciemne tło na start, kontrast', (tester) async {
       final handle = tester.ensureSemantics();
       await _pumpPreview(tester, sample, theme: RcThemes.byId('dark'));
+      expect(_view(tester).dark, isTrue, reason: 'tło jak motyw');
       await expectLater(tester, meetsGuideline(textContrastGuideline));
       handle.dispose();
     });

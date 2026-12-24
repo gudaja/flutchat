@@ -27,8 +27,27 @@ final class DrawingPalette {
   final TextStyle drafting;
   final TextStyle sans;
 
-  Color colorOf(int rgb) =>
-      rgb == foregroundColor ? foreground : Color(0xFF000000 | rgb);
+  /// Najmniejszy kontrast linii z tłem (WCAG 1.4.11, elementy graficzne).
+  static const minContrast = 3.0;
+
+  /// Kolor z pliku na tym tle. Zbyt bliski tłu (niebieski na ciemnym, żółty na białym)
+  /// jest przesuwany w stronę [foreground], aż osiągnie [minContrast].
+  Color colorOf(int rgb) {
+    if (rgb == foregroundColor) return foreground;
+    final color = Color(0xFF000000 | rgb);
+    if (contrast(color, background) >= minContrast) return color;
+    for (var t = 0.1; t < 1; t += 0.1) {
+      final mixed = Color.lerp(color, foreground, t)!;
+      if (contrast(mixed, background) >= minContrast) return mixed;
+    }
+    return foreground;
+  }
+
+  /// Stosunek kontrastu WCAG dwóch kolorów.
+  static double contrast(Color a, Color b) {
+    final la = a.computeLuminance(), lb = b.computeLuminance();
+    return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
+  }
 }
 
 /// Stan widoku: przestrzeń, środek i skala, widoczne warstwy, tło.

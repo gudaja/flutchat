@@ -26,8 +26,8 @@ Future<R> _now<M, R>(
   String? debugLabel,
 }) async => callback(message);
 
-/// Podgląd rysunków (MED-19, MED-20): DXF na jasnym tle, DXF na ciemnym tle z listą warstw
-/// i miniatura DWG.
+/// Podgląd rysunków (MED-19, MED-20): DXF na jasnym tle, DXF na ciemnym tle z listą warstw,
+/// układ z rzutnią i miniatura DWG.
 void main() {
   setUpAll(loadGoldenFonts);
   setUp(() => DrawingWork.runner = _now);
@@ -79,6 +79,12 @@ void main() {
               dxf,
             ),
             page(
+              '/file-upload/D/plyta.dxf',
+              'plyta.dxf',
+              const DxfPreviewFormat(),
+              dxf,
+            ),
+            page(
               '/file-upload/W/plyta.dwg',
               'plyta.dwg',
               const DwgPreviewFormat(),
@@ -96,6 +102,8 @@ void main() {
             // Drugi ekran: ciemne tło i lista warstw.
             await tester.tap(find.byIcon(RcIcons.moon).at(1));
             await tester.tap(find.byIcon(RcIcons.stack).at(1));
+            // Trzeci ekran: układ (arkusz z rzutnią na model).
+            await tester.tap(find.text('Arkusz 1').at(2));
             await tester.pumpAndSettle();
           },
           file: goldenPath('drawing', id, profile),
