@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutchat/src/media/file_media_source.dart';
+import 'package:flutchat/src/media/media_cache_io.dart' show appStoragePaths;
 import 'package:flutchat/src/media/media_source.dart';
 
 /// Początek nazwy katalogu z plikiem z aparatu albo galerii (w katalogu tymczasowym systemu;
@@ -90,8 +91,25 @@ Future<int> sweepCapturedFiles({
 }
 
 Directory _openRoot(Directory? root) => Directory(
-  '${(root ?? Directory.systemTemp).path}${Platform.pathSeparator}$openDirName',
+  root == null
+      ? openFilesRoot()
+      : '${root.path}${Platform.pathSeparator}$openDirName',
 );
+
+/// Katalog plików do otwarcia. Na Androidzie `Directory.systemTemp` to `code_cache`, a dostawca
+/// plików daje adresy tylko z `cache` aplikacji (`cache-path` w `flutchat_open_paths.xml`),
+/// więc tam idzie `cache`; gdzie indziej katalog tymczasowy.
+String openFilesRoot({String? os, String? systemTemp}) {
+  final system = os ?? Platform.operatingSystem;
+  final temp = systemTemp ?? Directory.systemTemp.path;
+  final base = system == 'android'
+      ? File(appStoragePaths(os: system, systemTemp: temp).cache)
+            .parent
+            .parent
+            .path
+      : temp;
+  return '$base${Platform.pathSeparator}$openDirName';
+}
 
 /// Katalogi plików do otwarcia utworzone przez ten proces.
 final _opened = <String>{};

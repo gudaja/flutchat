@@ -13,16 +13,20 @@ class MainActivity : FlutterFragmentActivity() {
     /** Udostępnianie z innych aplikacji (SYS-05), intencje z [ShareActivity]. */
     private var shareIn: ShareInChannel? = null
 
+    /** Odtworzenie aktywności: jej intencję już obsłużono. */
+    private var restored = false
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         shareIn = ShareInChannel(this, flutterEngine.dartExecutor.binaryMessenger)
+        // FlutterFragmentActivity dołącza fragment z silnikiem dopiero po onCreate, więc
+        // intencję z zimnego startu obsługujemy tutaj (w onCreate kanału jeszcze nie ma).
+        if (!restored) shareIn?.handle(intent)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // Silnik i kanał powstają w super.onCreate (configureFlutterEngine).
+        restored = savedInstanceState != null
         super.onCreate(savedInstanceState)
-        // Odtworzenie aktywności: jej intencję już obsłużono.
-        if (savedInstanceState == null) shareIn?.handle(intent)
     }
 
     override fun onNewIntent(intent: Intent) {

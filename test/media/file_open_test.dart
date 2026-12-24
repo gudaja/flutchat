@@ -148,6 +148,32 @@ void main() {
     expect(File(path).parent.existsSync(), isFalse);
   });
 
+  test(
+    'Android: katalog w cache aplikacji, z którego dostawca plików daje adresy',
+    () {
+      // Na Androidzie Directory.systemTemp to code_cache; dostawca (cache-path) go nie zna
+      // i open_filex kończył się IllegalArgumentException przy każdym pliku.
+      final paths = File('android/app/src/main/res/xml/flutchat_open_paths.xml')
+          .readAsStringSync();
+      expect(
+        paths,
+        contains('<cache-path name="open" path="flutchat-open/"/>'),
+      );
+      expect(
+        openFilesRoot(
+          os: 'android',
+          systemTemp: '/data/user/0/io.github.gudaja.flutchat/code_cache',
+        ),
+        '/data/user/0/io.github.gudaja.flutchat/cache/flutchat-open',
+      );
+      expect(
+        openFilesRoot(os: 'ios', systemTemp: '/k/tmp'),
+        '/k/tmp/flutchat-open',
+      );
+    },
+    testOn: '!windows',
+  );
+
   group('kanał open_filex', () {
     TestWidgetsFlutterBinding.ensureInitialized();
     late List<Map<Object?, Object?>> calls;

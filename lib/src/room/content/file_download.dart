@@ -34,6 +34,19 @@ final _programExtensions = {
   ...'ps1 psm1 py rb reg rpm run scf scpt scr sh terminal tool url vb vbe vbs workflow'
       .split(' '),
   ...'ws wsf wsh zsh'.split(' '),
+  // Windows: skrypty PowerShell, Pythona i COM, skróty ustawień i wyszukiwania, dodatki
+  // Excela, instalatory aktualizacji i pakietów.
+  ...'ade adp appinstaller diagcab gadget ins isp library-ms mde msh msh1 msh2'
+      .split(' '),
+  ...'msh1xml msh2xml mshxml mst msu ps1xml ps2 ps2xml psc1 psc2 psd1 pyc pyo'
+      .split(' '),
+  ...'pyw pyz pyzw sct searchconnector-ms settingcontent-ms shb shs wsc xbap xll'
+      .split(' '),
+  // macOS (skrót do pliku, pakiety instalatora, dodatki systemu), Android (pakiety
+  // dzielone) i Linux (instalacja z Flathub i Snap Store).
+  ...'action fileloc inetloc mpkg osax prefpane apkm apks xapk flatpak flatpakref'
+      .split(' '),
+  ...'flatpakrepo snap'.split(' '),
 };
 
 /// Czy plik o nazwie [fileName] system by uruchomił zamiast otworzyć.
