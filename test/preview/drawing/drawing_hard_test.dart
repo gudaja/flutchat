@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutchat/src/preview/drawing/drawing_builder.dart';
 import 'package:flutchat/src/preview/drawing/drawing_model.dart';
+import 'package:flutchat/src/preview/drawing/drawing_text.dart';
 import 'package:flutchat/src/preview/drawing/dxf_reader.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -367,6 +368,15 @@ void main() {
         expect(d.approximated[DrawingApprox.patternOutline], 1);
       },
     );
+
+    test('tysiące napisów z kodami %%nnn: czas liniowy', () async {
+      final w = DxfWriter();
+      for (var i = 0; i < 1000; i++) {
+        w.entity(dxfTextEntity('%%1' * 3333, 0, i.toDouble(), 1));
+      }
+      await timed(w, max: const Duration(seconds: 3));
+      expect(parseTextValue('%%0659%%1x%%').single.text, 'A9\u0001x%%');
+    });
 
     test('bardzo długi tekst jest skracany', () async {
       final w = DxfWriter()..entity(dxfTextEntity('x' * 100000, 0, 0, 1));
