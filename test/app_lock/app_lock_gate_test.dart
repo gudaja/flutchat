@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/app_lock/app_lock_controller.dart';
 import 'package:flutchat/src/app_lock/app_lock_store.dart';
 import 'package:flutchat/src/app_lock/lock_policy.dart';
@@ -268,6 +269,41 @@ void main() {
     expect(lock.enabled, isTrue);
     expect(lock.timeout, 60);
     expect(rooms, findsWidgets);
+    await finish(tester, lock);
+  });
+
+  testWidgets('„wstecz” przy blokadzie nie zmienia ekranów pod zasłoną', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final lock = await lockWith(tester);
+    await pumpRtlApp(
+      tester,
+      size: rtlNarrow,
+      direction: TextDirection.ltr,
+      initialLocation: Routes.room('r1'),
+      appLock: lock,
+    );
+    final composer = find.byType(RcComposer, skipOffstage: false);
+    expect(composer, findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(composer, findsOneWidget, reason: 'pokój dalej otwarty');
+
+    // Okno „Nie pamiętam kodu” zamyka „wstecz”, a nie ekran pod spodem.
+    await tester.tap(find.text('Nie pamiętam kodu PIN'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nie pamiętasz kodu PIN?'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Nie pamiętasz kodu PIN?'), findsNothing);
+    expect(composer, findsOneWidget);
+
+    await enterPin(tester, pin);
+    expect(find.byType(RcComposer), findsOneWidget);
+    debugDefaultTargetPlatformOverride = null;
     await finish(tester, lock);
   });
 
