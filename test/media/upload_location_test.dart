@@ -20,13 +20,13 @@ import 'location/samples.dart';
 final class _FakeScrubber implements LocationScrubber {
   final scrubbed = <String>[];
   Completer<void>? gate;
-  Object? error;
+  Exception? error;
 
   @override
   Future<LocationScrubResult> scrub(MediaSource source) async {
     scrubbed.add(source.name);
     await gate?.future;
-    if (error case final Object e) throw e;
+    if (error case final Exception e) throw e;
     if (source.name.contains('zly')) return const LocationNotRemoved('test');
     if (!source.name.contains('gps')) return const LocationKept();
     return LocationRemoved(

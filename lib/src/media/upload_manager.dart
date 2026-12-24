@@ -359,7 +359,7 @@ class UploadManager {
   Future<void> releaseAll() async {
     for (final entry in _tasks.values) {
       await _release(entry.path);
-      await _release(entry.copyPath);
+      if (entry.copyPath case final copy?) await _release(copy);
     }
   }
 
@@ -377,7 +377,8 @@ class UploadManager {
         ..original = null;
       if (changed) {
         unawaited(_release(entry.path));
-        unawaited(_release(entry.copyPath));
+        final copy = entry.copyPath;
+        if (copy != null) unawaited(_release(copy));
         entry.copyPath = null;
       }
     }

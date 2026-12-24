@@ -271,21 +271,24 @@ const xmpNamespaces =
     'xmlns:dc="http://purl.org/dc/elements/1.1/"';
 
 /// XMP z położeniem w atrybutach i elementach, orientacją i opisem, które zostają.
-String xmpWithLocation({String? extendedGuid}) =>
-    '<?xpacket begin="\u{FEFF}" id="W5M0MpCehiHzreSzNTczkc9d"?>'
-    '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF $xmpNamespaces>'
-    '<rdf:Description rdf:about="" exif:GPSLatitude="0,0.0N" '
-    'exif:GPSLongitude="0,0.0E" tiff:Orientation="6"'
-    '${extendedGuid == null ? '' : ' xmpNote:HasExtendedXMP="$extendedGuid"'}>'
-    '<photoshop:City>Atlantyda</photoshop:City>'
-    '<exif:GPSAltitude>0/1</exif:GPSAltitude>'
-    '<Iptc4xmpExt:LocationShown><rdf:Bag><rdf:li rdf:parseType="Resource">'
-    '<Iptc4xmpExt:City>Atlantyda</Iptc4xmpExt:City></rdf:li></rdf:Bag>'
-    '</Iptc4xmpExt:LocationShown>'
-    '<dc:description><rdf:Alt><rdf:li xml:lang="x-default">Zażółć gęślą jaźń'
-    '</rdf:li></rdf:Alt></dc:description>'
-    '</rdf:Description></rdf:RDF></x:xmpmeta>'
-    '${' ' * 64}<?xpacket end="w"?>';
+String xmpWithLocation({String? extendedGuid}) => [
+  '<?xpacket begin="\u{FEFF}" id="W5M0MpCehiHzreSzNTczkc9d"?>',
+  '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF $xmpNamespaces>',
+  '<rdf:Description rdf:about="" exif:GPSLatitude="0,0.0N" ',
+  'exif:GPSLongitude="0,0.0E" tiff:Orientation="6"',
+  if (extendedGuid != null) ' xmpNote:HasExtendedXMP="$extendedGuid"',
+  '>',
+  '<photoshop:City>Atlantyda</photoshop:City>',
+  '<exif:GPSAltitude>0/1</exif:GPSAltitude>',
+  '<Iptc4xmpExt:LocationShown><rdf:Bag><rdf:li rdf:parseType="Resource">',
+  '<Iptc4xmpExt:City>Atlantyda</Iptc4xmpExt:City></rdf:li></rdf:Bag>',
+  '</Iptc4xmpExt:LocationShown>',
+  '<dc:description><rdf:Alt><rdf:li xml:lang="x-default">Zażółć gęślą jaźń',
+  '</rdf:li></rdf:Alt></dc:description>',
+  '</rdf:Description></rdf:RDF></x:xmpmeta>',
+  ' ' * 64,
+  '<?xpacket end="w"?>',
+].join();
 
 /// Rozszerzony XMP z położeniem (elementy w innej przestrzeni nazw, prefiks nietypowy).
 String extendedXmpWithLocation() =>
@@ -377,7 +380,7 @@ Uint8List itxt(String keyword, List<int> text, {bool compressed = false}) =>
       'iTXt',
       concat([
         ascii(keyword),
-        [0, compressed ? 1 : 0, 0, 0, 0],
+        [0, if (compressed) 1 else 0, 0, 0, 0],
         if (compressed) zlib.encode(text) else text,
       ]),
     );

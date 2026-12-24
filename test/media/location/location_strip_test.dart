@@ -90,7 +90,7 @@ void main() {
           .firstMatch(text)!
           .group(1)!;
       // Kawałki rozszerzonego XMP: identyfikator i dane z każdego segmentu.
-      final marker = 'http://ns.adobe.com/xmp/extension/\x00';
+      const marker = 'http://ns.adobe.com/xmp/extension/\x00';
       final full = <int>[];
       var at = text.indexOf(marker);
       while (at >= 0) {

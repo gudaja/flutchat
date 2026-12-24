@@ -21,9 +21,13 @@ class StripLocationPreference extends ValueNotifier<bool> {
   Future<void>? _loading;
   bool _loaded = false;
 
-  /// Bieżąca wartość z pamięci urządzenia.
+  /// Bieżąca wartość z pamięci urządzenia. Gdy pamięć nie odpowiada (kanał wtyczki bez
+  /// obsługi), po chwili zostaje wartość domyślna: włączone, czyli bezpieczniej.
   Future<bool> read() async {
-    await (_loading ??= _load());
+    await (_loading ??= _load()).timeout(
+      const Duration(seconds: 2),
+      onTimeout: () {},
+    );
     return value;
   }
 
