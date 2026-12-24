@@ -76,6 +76,7 @@ final class FileDownload extends ChangeNotifier implements DownloadHandle {
     required this.link,
     required this.fileName,
     this.mimeType,
+    this.size,
     this.secret,
     this.secretJson,
     this.opener = const PlatformFileOpener(),
@@ -87,6 +88,7 @@ final class FileDownload extends ChangeNotifier implements DownloadHandle {
     String link, {
     required String fileName,
     String? mimeType,
+    int? size,
     E2eSecretLoader? secret,
     Json? secretJson,
     FileOpener opener = const PlatformFileOpener(),
@@ -98,6 +100,7 @@ final class FileDownload extends ChangeNotifier implements DownloadHandle {
       link: link,
       fileName: fileName,
       mimeType: mimeType,
+      size: size,
       secret: secret,
       secretJson: secretJson,
       opener: opener,
@@ -118,6 +121,9 @@ final class FileDownload extends ChangeNotifier implements DownloadHandle {
   final String link;
   final String fileName;
   final String? mimeType;
+
+  /// Rozmiar z wiadomości: postęp, gdy serwer nie poda długości odpowiedzi.
+  final int? size;
 
   /// Klucz pliku szyfrowanego end-to-end: zapisany plik jest odszyfrowany, a na web nie idzie
   /// przez przeglądarkę (pobrałaby szyfrogram).
@@ -307,13 +313,14 @@ final class FileDownload extends ChangeNotifier implements DownloadHandle {
       link: link,
       name: fileName,
       mimeType: mimeType,
+      size: size,
       here: here,
       secret: secretJson,
       replaces: retryOf,
     );
     retryOf = null;
     final response = await media.client.open(url, cancel: cancel);
-    total = response.length;
+    total = response.length ?? size;
     log.progress(id, 0, total);
     await for (final chunk in response.body.takeWhile(
       (_) => !cancel.isCancelled,

@@ -124,6 +124,24 @@ void main() {
       },
     );
 
+    test(
+      'bez długości z serwera gotowy wpis ma rozmiar z pobranych bajtów',
+      () {
+        final store = MemoryDownloadRecordStore();
+        final log = DownloadLog(store: store, now: () => _start);
+        final id = log.started(
+          handle: _Handle(),
+          link: '/file-upload/A/a.log',
+          name: 'a.log',
+        );
+        log
+          ..progress(id, 4096, null)
+          ..finished(id, savedTo: Uri.file('/pobrane/a.log'));
+        expect(log[id]?.size, 4096);
+        expect(store.records[id]?['size'], 4096);
+      },
+    );
+
     test('nowe pobranie po restarcie nie nadpisuje starego wpisu', () async {
       final store = MemoryDownloadRecordStore();
       final old = DownloadLog(
@@ -208,6 +226,28 @@ void main() {
       media: a.account.media,
       link: '/file-upload/F/$name',
       fileName: name,
+    );
+
+    test(
+      'serwer bez długości: postęp z rozmiaru podanego w wiadomości',
+      () async {
+        a.media.serve(
+          _server.resolve('/file-upload/F/duzy.log'),
+          FakeMedia(List.filled(6, 65), sendsLength: false),
+        );
+        final sizes = <int?>[];
+        a.log.addListener(() => sizes.add(a.log.records.firstOrNull?.size));
+        final file = FileDownload(
+          media: a.account.media,
+          link: '/file-upload/F/duzy.log',
+          fileName: 'duzy.log',
+          size: 6,
+        );
+        await file.start();
+        expect(file.total, 6);
+        expect(sizes.first, 6);
+        expect(a.log.records.single.state, DownloadState.done);
+      },
     );
 
     test(
@@ -418,6 +458,8 @@ void main() {
           find.textContaining('Pliku nie ma w zapisanym miejscu'),
           findsOneWidget,
         );
+        // Brakujący plik można pobrać jeszcze raz.
+        expect(find.bySemanticsLabel('Ponów'), findsOneWidget);
         expect(find.bySemanticsLabel('Otwórz plik'), findsOneWidget);
         expect(find.bySemanticsLabel('Pokaż w folderze'), findsOneWidget);
         await tester.tap(find.bySemanticsLabel('Otwórz plik'));
@@ -449,6 +491,7 @@ void main() {
           find.textContaining('Pliku nie ma w zapisanym miejscu'),
           findsNWidgets(2),
         );
+        expect(find.bySemanticsLabel('Ponów'), findsNWidgets(2));
       },
     );
 

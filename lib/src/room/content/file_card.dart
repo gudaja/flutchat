@@ -109,6 +109,7 @@ class _FileCardState extends State<FileCard> {
     widget.link,
     fileName: widget.title,
     mimeType: widget.mimeType,
+    size: widget.size,
     secret: widget.secret,
     secretJson: widget.secretJson,
   );

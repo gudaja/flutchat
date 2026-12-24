@@ -263,6 +263,11 @@ void main() {
       expect(find.byType(EditableText), findsNothing);
       // Podgląd dalej otwarty: Esc w szukaniu zamyka tylko szukanie.
       expect(find.text('drugi', findRichText: true), findsOneWidget);
+
+      // Fokus wraca na podgląd: kolejny Esc zamyka ekran.
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.text('drugi', findRichText: true), findsNothing);
     });
 
     testWidgets('zawijanie dzieli długi wiersz według szerokości okna', (

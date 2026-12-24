@@ -391,6 +391,7 @@ class _DownloadTile extends StatelessWidget {
       record.link,
       fileName: record.name,
       mimeType: record.mimeType,
+      size: record.size,
       secret: secretLoaderFromJson(record.secret),
       secretJson: record.secret,
     );
@@ -546,7 +547,8 @@ class _DownloadTile extends StatelessWidget {
           semanticLabel: l10n.contentDownloadCancel,
           onPressed: () => _log.cancel(record.id),
         ),
-      if (record.state.retryable && hasAccount)
+      // Plik przeniesiony albo usunięty poza aplikacją: można go pobrać jeszcze raz.
+      if ((record.state.retryable || (done && exists == false)) && hasAccount)
         RcIconButton(
           icon: _Icons.retry,
           semanticLabel: l10n.previewRetry,

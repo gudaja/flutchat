@@ -328,6 +328,8 @@ class _TextPreviewState extends State<TextPreview> {
       _matches = null;
       _query.clear();
     });
+    // Pole znika razem z fokusem: wraca na podgląd, żeby kolejny Esc zamknął ekran.
+    _focus.requestFocus();
   }
 
   void _search({bool now = false}) {

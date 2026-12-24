@@ -273,6 +273,10 @@ final class DownloadLog extends ChangeNotifier {
     _put(
       record.copyWith(
         state: state,
+        // Serwer bez długości (albo kopia z pamięci podręcznej): rozmiar z pobranych bajtów.
+        size: state == DownloadState.done && record.size == null
+            ? record.received
+            : null,
         savedTo: savedTo,
         endedAt: _now().toUtc(),
         corrupted: corrupted ?? false,
