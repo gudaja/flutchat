@@ -18,14 +18,14 @@ class CertificateTrustScope extends InheritedNotifier<CertificateTrust> {
       ?.notifier;
 }
 
-/// Pyta o zgodę, gdy certyfikat odrzucił serwer zalogowanego konta ([knownHosts]) albo
-/// adres z wcześniejszą zgodą (certyfikat się zmienił). Inne hosty (CDN, cel przekierowania,
-/// obce obrazy) nie dostają okna. Jedno okno naraz; odmowa dla danego odcisku obowiązuje do
+/// Pyta o zgodę, gdy certyfikat odrzucił serwer zalogowanego konta ([knownServers]) albo
+/// adres z wcześniejszą zgodą (certyfikat się zmienił). Inne adresy (CDN, cel
+/// przekierowania, obce obrazy, także inny port hosta konta) nie dostają okna. Jedno okno naraz; odmowa dla danego odcisku obowiązuje do
 /// końca działania programu (bez pytania przy każdej próbie połączenia).
 class CertificatePrompt extends StatefulWidget {
   const CertificatePrompt({
     required this.trust,
-    required this.knownHosts,
+    required this.knownServers,
     required this.dialogContext,
     required this.child,
     super.key,
@@ -33,8 +33,8 @@ class CertificatePrompt extends StatefulWidget {
 
   final CertificateTrust trust;
 
-  /// Hosty serwerów zalogowanych kont.
-  final Set<String> Function() knownHosts;
+  /// Pary host:port ([hostPortOf]) serwerów zalogowanych kont.
+  final Set<String> Function() knownServers;
 
   /// Kontekst pod nawigatorem, w którym da się otworzyć okno.
   final BuildContext? Function() dialogContext;
@@ -76,7 +76,7 @@ class _CertificatePromptState extends State<CertificatePrompt> {
     if (_asking || _declined.contains(key)) return;
     final known =
         rejection.previous != null ||
-        widget.knownHosts().contains(details.host.toLowerCase());
+        widget.knownServers().contains(details.hostPort);
     if (!known) return;
     final context = widget.dialogContext();
     if (context == null || !context.mounted) return;

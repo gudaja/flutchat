@@ -154,7 +154,7 @@ void main() {
         testApp(
           CertificatePrompt(
             trust: trust,
-            knownHosts: () => {'chat.example.com'},
+            knownServers: () => {'chat.example.com:443'},
             dialogContext: () => home.currentContext,
             child: SizedBox(key: home),
           ),
@@ -172,6 +172,15 @@ void main() {
       await tester.tap(_trustButton);
       await tester.pumpAndSettle();
       expect(trust.accepts(details()), isTrue);
+    });
+
+    testWidgets('inny port hosta konta (np. obraz z wiadomości) bez okna', (
+      tester,
+    ) async {
+      final trust = await pump(tester);
+      trust.accepts(details(port: 8443));
+      await tester.pumpAndSettle();
+      expect(find.text('Niezaufany certyfikat serwera'), findsNothing);
     });
 
     testWidgets('obcy host bez okna; odmowa nie pyta drugi raz', (
