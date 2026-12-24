@@ -605,6 +605,7 @@ void main(List<String> args) {
   }
   final teren = terrain(200000);
   write('teren-200k.stl', stlBinary(teren));
+  write('kula-200k.stl', stlBinary(sphere(50, rings: 224, segments: 448)));
   write('teren-1m.stl', stlBinary(terrain(1000000)));
   write('teren-200k.3mf', threeMf(teren, unit: 'centimeter'));
   write('uszkodzony-naglowek.stl', stlLying(declared: 4000000000, actual: 12));
