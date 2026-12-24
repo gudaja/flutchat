@@ -92,6 +92,47 @@ void main() {
       ]);
     });
 
+    test('pole tekstowe na stronie notatek idzie z notatkami (bez obrazu, stopki, daty, numeru)', () {
+      String notes(String shapes) =>
+          '<p:notes $pptNs><p:cSld><p:spTree>$shapes</p:spTree></p:cSld></p:notes>';
+      const group =
+          '<p:grpSp><p:nvGrpSpPr><p:cNvPr id="20" name="G"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>';
+      final d = readPptx(
+        pptxOf(
+          [
+            TestSlide(shape(para('Pierwszy'), ph: _title), notes: ''),
+            TestSlide(shape(para('Drugi'), ph: _title), notes: ''),
+          ],
+          extra: {
+            'ppt/notesSlides/notesSlide1.xml': notes(
+              '${shape(para('Obraz slajdu'), ph: 'type="sldImg"')}'
+              '${shape(para('Notatka.'), ph: 'type="body" idx="1"', id: 3)}'
+              '${shape(para('Pole w notatkach.'), id: 4)}'
+              '$group${shape(para('W grupie.'), id: 5)}</p:grpSp>'
+              '${shape(para('Ukryte.'), id: 6, cNvPr: ' hidden="1"')}'
+              '${shape(para('Nagłówek'), ph: 'type="hdr" idx="2"', id: 7)}'
+              '${shape(para('Stopka'), ph: 'type="ftr" idx="3"', id: 8)}'
+              '${shape(para('1.01.2026'), ph: 'type="dt" idx="4"', id: 9)}'
+              '${shape(para('1'), ph: 'type="sldNum" idx="5"', id: 10)}',
+            ),
+            'ppt/notesSlides/notesSlide2.xml': notes(
+              '${shape(para('Obraz slajdu'), ph: 'type="sldImg"')}'
+              '${shape('', ph: 'type="body" idx="1"', id: 3)}'
+              '${shape(para('Tylko pole tekstowe.'), id: 4)}',
+            ),
+          },
+        ),
+      );
+      expect(describe(d), [
+        '#1',
+        'H:Pierwszy',
+        'N:Notatka./Pole w notatkach./W grupie.',
+        '#2',
+        'H:Drugi',
+        'N:Tylko pole tekstowe.',
+      ]);
+    });
+
     test('makra: uwaga, nic nie jest uruchamiane', () {
       final d = readPptx(
         pptxOf([TestSlide(shape(para('A'), ph: _title))], macros: true),

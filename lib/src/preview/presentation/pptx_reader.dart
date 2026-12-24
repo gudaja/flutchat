@@ -1020,10 +1020,14 @@ final class _PptxReader {
     if (spTree == null) return;
     final rels = _rels(path);
     final context = _Slide(path, rels, null, null);
+    // Symbol notatek i każde inne pole z tekstem (pole tekstowe dodane na stronie
+    // notatek), bez obrazu slajdu, nagłówka, stopki, daty i numeru.
     final bodies = <XNode>[];
     for (final sp in spTree.findAll('sp')) {
-      final type = sp.child('nvSpPr')?.path(const ['nvPr', 'ph'])?.attr('type');
-      if (type != 'body') continue;
+      final nv = sp.child('nvSpPr');
+      if (_flag(nv?.child('cNvPr')?.attr('hidden')) ?? false) continue;
+      final ph = nv?.path(const ['nvPr', 'ph']);
+      if (ph != null && _skipped.contains(ph.attr('type') ?? 'body')) continue;
       final body = sp.child('txBody');
       if (body != null && _plain(body).trim().isNotEmpty) bodies.add(body);
     }

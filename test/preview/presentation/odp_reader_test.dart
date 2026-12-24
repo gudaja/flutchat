@@ -234,6 +234,38 @@ void main() {
       ]);
     });
 
+    test('pole tekstowe, kształt i grupa na stronie notatek idą z notatkami', () {
+      final d = readOdp(
+        odpOf([
+          '${odpFrame(_p('Tytuł'), cls: 'title', x: 1, y: 1)}'
+              '<presentation:notes>'
+              '<draw:page-thumbnail presentation:class="page"/>'
+              '${odpFrame(_p('Notatka.'), cls: 'notes', x: 1, y: 10)}'
+              '${odpFrame(_p('Pole w notatkach.'), x: 1, y: 20)}'
+              '<draw:custom-shape>${_p('Kształt.')}</draw:custom-shape>'
+              '<draw:g>${odpFrame(_p('W grupie.'), x: 1, y: 22)}</draw:g>'
+              '${odpFrame(_p('Nagłówek'), cls: 'header', x: 1, y: 0)}'
+              '${odpFrame(_p('Stopka'), cls: 'footer', x: 1, y: 27)}'
+              '${odpFrame(_p('1.01.2026'), cls: 'date-time', x: 1, y: 27)}'
+              '${odpFrame(_p('<text:page-number>1</text:page-number>'), cls: 'page-number', x: 1, y: 27)}'
+              '</presentation:notes>',
+          '${odpFrame(_p('Drugi'), cls: 'title', x: 1, y: 1)}'
+              '<presentation:notes>'
+              '${odpFrame(_p('Kliknij, aby dodać notatki'), cls: 'notes', x: 1, y: 10, extra: ' presentation:placeholder="true"')}'
+              '${odpFrame(_p('Tylko pole tekstowe.'), x: 1, y: 20)}'
+              '</presentation:notes>',
+        ]),
+      );
+      expect(describe(d), [
+        '#1',
+        'H:Tytuł',
+        'N:Notatka./Pole w notatkach./Kształt./W grupie.',
+        '#2',
+        'H:Drugi',
+        'N:Tylko pole tekstowe.',
+      ]);
+    });
+
     test('plik z hasłem, uszkodzony, zip bez prezentacji', () {
       final encrypted = odpOf(
         [odpFrame(_p('X'), x: 1, y: 1)],
