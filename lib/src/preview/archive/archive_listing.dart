@@ -213,12 +213,16 @@ final class _Entry {
 /// rozpakowuje strumieniem, bez trzymania danych).
 ///
 /// [fileName] (nazwa pliku archiwum) jest nazwą pliku w samym gz bez nazwy w nagłówku.
+/// [cp852]: nazwy zip bez UTF-8 w stronie kodowej 852 zamiast 437 (polski interfejs).
 Iterable<ArchiveListing?> archiveSteps(
   Uint8List bytes,
   ArchiveKind kind, {
   String fileName = '',
+  bool cp852 = false,
 }) sync* {
-  final reader = _Reader(kind).._fileName = fileName;
+  final reader = _Reader(kind)
+    .._fileName = fileName
+    .._cp852 = cp852;
   switch (kind) {
     case ArchiveKind.zip:
       yield* reader.zip(bytes);
@@ -235,10 +239,16 @@ ArchiveListing readArchive(
   Uint8List bytes,
   ArchiveKind kind, {
   String fileName = '',
+  bool cp852 = false,
 }) {
   ArchiveListing? last;
   try {
-    for (final step in archiveSteps(bytes, kind, fileName: fileName)) {
+    for (final step in archiveSteps(
+      bytes,
+      kind,
+      fileName: fileName,
+      cp852: cp852,
+    )) {
       if (step != null) last = step;
     }
   } on Object catch (error) {
@@ -406,7 +416,7 @@ final class _Reader {
           unicode ??
           (flags & 0x800 != 0
               ? utf8.decode(raw, allowMalformed: true)
-              : zipLegacyName(raw));
+              : zipLegacyName(raw, cp852: _cp852));
       final dos = _dosTime(dosDate, dosTime);
       final time = unixTime == null ? dos : _unixTime(unixTime, dos);
       var entryFlags = 0;
@@ -543,6 +553,9 @@ final class _Reader {
 
   /// Nazwa pliku archiwum (dla gz bez nazwy w nagłówku).
   String? _fileName;
+
+  /// Nazwy zip bez UTF-8 w stronie kodowej 852.
+  bool _cp852 = false;
 
   static String _withoutGz(String name) {
     final lower = name.toLowerCase();

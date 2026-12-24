@@ -139,6 +139,55 @@ void main() {
       );
     });
 
+    test('stare nazwy w CP852 (polski Windows, 7-Zip): przy cp852 po polsku', () {
+      // „Zażółć gęślą jaźń.txt” i „ŁÓDŹ/Świnoujście.txt” w CP852 bez znacznika UTF-8
+      // (bajty z Pythona: str.encode('cp852')), obok „Müller.txt”, który w CP437
+      // wygląda tak samo.
+      const names = [
+        [
+          0x5A, 0x61, 0xBE, 0xA2, 0x88, 0x86, 0x20, 0x67, 0xA9, 0x98, 0x6C, //
+          0xA5, 0x20, 0x6A, 0x61, 0xAB, 0xE4, 0x2E, 0x74, 0x78, 0x74,
+        ],
+        [
+          0x9D, 0xE0, 0x44, 0x8D, 0x2F, 0x97, 0x77, 0x69, 0x6E, 0x6F, 0x75, //
+          0x6A, 0x98, 0x63, 0x69, 0x65, 0x2E, 0x74, 0x78, 0x74,
+        ],
+        [0x4D, 0x81, 0x6C, 0x6C, 0x65, 0x72, 0x2E, 0x74, 0x78, 0x74],
+      ];
+      final zip = zipListingOf([
+        for (final raw in names)
+          TestZipEntry('', rawName: raw, flags: 0, madeBy: 0),
+      ]);
+      expect(tree(readArchive(zip, ArchiveKind.zip, cp852: true)), [
+        'ŁÓDŹ/ 1 0',
+        '  Świnoujście.txt 0',
+        'Müller.txt 0',
+        'Zażółć gęślą jaźń.txt 0',
+      ]);
+      // Bez polskiego interfejsu jak dotąd CP437 (unzip -l w innym języku też).
+      expect(readArchive(zip, ArchiveKind.zip).names, contains('Müller.txt'));
+      expect(
+        readArchive(zip, ArchiveKind.zip).names,
+        isNot(contains('Zażółć gęślą jaźń.txt')),
+      );
+    });
+
+    test('tablica CP852 zgodna z dekoderem Pythona', () {
+      final python = Process.runSync('python3', [
+        '-I',
+        '-c',
+        'import sys; sys.stdout.write(bytes(range(128,256)).decode("cp852"))',
+      ], stdoutEncoding: utf8);
+      if (python.exitCode != 0) {
+        markTestSkipped('brak python3');
+        return;
+      }
+      expect(
+        cp852Decode(Uint8List.fromList([for (var i = 128; i < 256; i++) i])),
+        python.stdout,
+      );
+    });
+
     test('wpisy zaszyfrowane (ZipCrypto i AES): kłódka i uwaga', () {
       final l = readArchive(
         zipListingOf([

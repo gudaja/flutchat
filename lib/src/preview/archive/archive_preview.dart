@@ -46,8 +46,9 @@ final class ArchivePreviewFormat extends PreviewFormat {
       ArchivePreview(content: content);
 }
 
-ArchiveListing _read(({Uint8List bytes, ArchiveKind kind, String name}) job) =>
-    readArchive(job.bytes, job.kind, fileName: job.name);
+ArchiveListing _read(
+  ({Uint8List bytes, ArchiveKind kind, String name, bool cp852}) job,
+) => readArchive(job.bytes, job.kind, fileName: job.name, cp852: job.cp852);
 
 /// Odczyt spisu w osobnym wątku; na web (bez wątków) w kawałkach po kilka
 /// milisekund, między którymi interfejs rysuje klatki.
@@ -60,24 +61,32 @@ abstract final class ArchiveWork {
   @visibleForTesting
   static bool chunked = kIsWeb;
 
+  /// [cp852]: nazwy zip bez UTF-8 w stronie kodowej 852 (polski interfejs).
   static Future<ArchiveListing> open(
     Uint8List bytes,
     ArchiveKind kind,
-    String name,
-  ) {
-    if (chunked) return _chunks(bytes, kind, name);
-    return runner(_read, (bytes: bytes, kind: kind, name: name));
+    String name, {
+    bool cp852 = false,
+  }) {
+    if (chunked) return _chunks(bytes, kind, name, cp852);
+    return runner(_read, (bytes: bytes, kind: kind, name: name, cp852: cp852));
   }
 
   static Future<ArchiveListing> _chunks(
     Uint8List bytes,
     ArchiveKind kind,
     String name,
+    bool cp852,
   ) async {
     ArchiveListing? last;
     final watch = Stopwatch()..start();
     try {
-      for (final step in archiveSteps(bytes, kind, fileName: name)) {
+      for (final step in archiveSteps(
+        bytes,
+        kind,
+        fileName: name,
+        cp852: cp852,
+      )) {
         if (step != null) last = step;
         if (watch.elapsedMilliseconds >= 8) {
           await Future<void>.delayed(Duration.zero);
@@ -134,10 +143,20 @@ class _ArchivePreviewState extends State<ArchivePreview> {
   final _headerKey = GlobalKey(debugLabel: 'ArchivePreview.header');
   double _rowExtent = 48;
 
+  bool _opened = false;
+
   @override
   void initState() {
     super.initState();
     _focus.addListener(_focusChanged);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Odczyt raz, gdy znany jest język (strona kodowa starych nazw zip).
+    if (_opened) return;
+    _opened = true;
     unawaited(_open());
   }
 
@@ -159,7 +178,15 @@ class _ArchivePreviewState extends State<ArchivePreview> {
     final kind =
         archiveKindFor(fileExtension(name), widget.content.mimeType, name) ??
         ArchiveKind.zip;
-    final listing = await ArchiveWork.open(widget.content.bytes, kind, name);
+    // Polski interfejs: stare nazwy zip (bez UTF-8) w stronie kodowej 852, jak
+    // w polskim Windows i w unzip w polskim systemie.
+    final cp852 = Localizations.localeOf(context).languageCode == 'pl';
+    final listing = await ArchiveWork.open(
+      widget.content.bytes,
+      kind,
+      name,
+      cp852: cp852,
+    );
     if (!mounted) return;
     final expanded = Uint8List(listing.length);
     // Jeden folder na wierzchu (typowe archiwum projektu): od razu rozwinięty.

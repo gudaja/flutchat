@@ -240,6 +240,26 @@ void main() {
     expect(find.text('/'), findsOne);
   });
 
+  testWidgets('polski interfejs: stara nazwa zip w CP852 po polsku', (
+    tester,
+  ) async {
+    // „Łódź.txt” w CP852 bez znacznika UTF-8 (polski Windows, 7-Zip).
+    await openPreview(
+      tester,
+      zipListingOf(const [
+        TestZipEntry(
+          '',
+          rawName: [0x9D, 0xA2, 0x64, 0xAB, 0x2E, 0x74, 0x78, 0x74],
+          flags: 0,
+          madeBy: 0,
+          size: 5,
+        ),
+      ]),
+      'polskie.zip',
+    );
+    expect(find.text('Łódź.txt'), findsOne);
+  });
+
   testWidgets('czas spoza zakresu dat: wiersz bez daty, bez błędu', (
     tester,
   ) async {

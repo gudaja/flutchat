@@ -6,10 +6,17 @@ const _cp437 =
     'ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜ¢£¥₧ƒáíóúñÑªº¿⌐¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬'
     '╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αßΓπΣσµτΦΘΩδ∞φε∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■ ';
 
+/// Znaki 0x80–0xFF strony kodowej 852 (DOS i Windows po polsku i w Europie Środkowej).
+const _cp852 =
+    'ÇüéâäůćçłëŐőîŹÄĆÉĹĺôöĽľŚśÖÜŤťŁ×čáíóúĄąŽžĘę¬źČş«»░▒▓│┤ÁÂĚŞ╣║╗╝Żż┐'
+    '└┴┬├─┼Ăă╚╔╩╦╠═╬¤đĐĎËďŇÍÎě┘┌█▄ŢŮ▀ÓßÔŃńňŠšŔÚŕŰýÝţ´\u00AD˝˛ˇ˘§÷¸°¨˙űŘř■\u00A0';
+
 /// Nazwa wpisu zip bez znacznika UTF-8: według specyfikacji to CP437, ale wiele
 /// programów (macOS, 7-Zip na Linuksie) zapisuje UTF-8 bez znacznika. Poprawny UTF-8
-/// ze znakami spoza ASCII jest więc czytany jako UTF-8, reszta jako CP437.
-String zipLegacyName(Uint8List raw) {
+/// ze znakami spoza ASCII jest więc czytany jako UTF-8, reszta w stronie kodowej DOS:
+/// CP437, a przy [cp852] (polski interfejs) CP852. Tak zapisują nazwy Eksplorator
+/// i 7-Zip w polskim Windows, i tak pokazuje je `unzip -l` w polskim systemie.
+String zipLegacyName(Uint8List raw, {bool cp852 = false}) {
   var ascii = true;
   for (final b in raw) {
     if (b >= 0x80) {
@@ -21,15 +28,20 @@ String zipLegacyName(Uint8List raw) {
   try {
     return utf8.decode(raw);
   } on FormatException {
-    return cp437Decode(raw);
+    return cp852 ? cp852Decode(raw) : cp437Decode(raw);
   }
 }
 
 /// Tekst z bajtów w stronie kodowej 437.
-String cp437Decode(Uint8List raw) {
+String cp437Decode(Uint8List raw) => _oemDecode(raw, _cp437);
+
+/// Tekst z bajtów w stronie kodowej 852.
+String cp852Decode(Uint8List raw) => _oemDecode(raw, _cp852);
+
+String _oemDecode(Uint8List raw, String table) {
   final out = StringBuffer();
   for (final b in raw) {
-    out.writeCharCode(b < 0x80 ? b : _cp437.codeUnitAt(b - 0x80));
+    out.writeCharCode(b < 0x80 ? b : table.codeUnitAt(b - 0x80));
   }
   return out.toString();
 }
