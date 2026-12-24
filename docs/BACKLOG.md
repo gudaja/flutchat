@@ -435,8 +435,8 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 
 Przywrócone do zakresu 2026-12-24. Podgląd działa w aplikacji, bez wysyłania pliku na zewnątrz, także w pokojach szyfrowanych.
 
-- [ ] **MED-12** Wspólny ekran podglądu pliku: wejście z wiadomości, listy plików i menedżera pobrań; pobieranie z postępem, limity rozmiaru, praca w tle, „Otwórz w innej aplikacji” i „Zapisz”, gdy formatu nie da się pokazać _(M; po: MED-06)_
-- [ ] **MED-13** Tekst i kod: txt, log, json, xml, yaml, ini, źródła z kolorowaniem, rozpoznawanie kodowania (UTF-8, UTF-16, Windows-1250, ISO-8859-2), duże pliki wierszami; md jako sformatowany tekst z przełącznikiem na źródło _(M; po: MED-12)_
+- [x] **MED-12** Wspólny ekran podglądu pliku: wejście z wiadomości, listy plików i menedżera pobrań; pobieranie z postępem, limity rozmiaru, praca w tle, „Otwórz w innej aplikacji” i „Zapisz”, gdy formatu nie da się pokazać _(M; po: MED-06)_
+- [x] **MED-13** Tekst i kod: txt, log, json, xml, yaml, ini, źródła z kolorowaniem, rozpoznawanie kodowania (UTF-8, UTF-16, Windows-1250, ISO-8859-2), duże pliki wierszami; md jako sformatowany tekst z przełącznikiem na źródło _(M; po: MED-12)_
 - [ ] **MED-14** PDF: strony, powiększanie, szukanie, zaznaczanie tekstu, hasło, miniatura w wiadomości (wymaga zgody na `pdfrx`) _(M; po: MED-12)_
 - [ ] **MED-15** Tabele: csv, tsv, xlsx, ods (wartości i arkusze, bez liczenia formuł i wykresów) _(M; po: MED-12; wymaga zgody na `archive` i `xml`)_
 - [ ] **MED-16** Dokumenty: docx, odt, rtf, epub jako tekst z nagłówkami, listami, tabelami i obrazami (bez wiernego układu stron) _(L; po: MED-15)_
@@ -445,7 +445,7 @@ Przywrócone do zakresu 2026-12-24. Podgląd działa w aplikacji, bez wysyłania
 - [ ] **MED-19** Rysunki DXF: linie, łuki, polilinie, splajny, teksty, wymiary, kreskowanie, bloki i warstwy, przesuwanie i powiększanie, własny kod bez biblioteki _(M; po: MED-12)_
 - [ ] **MED-20** DWG: miniatura zapisana w pliku i „Otwórz w innej aplikacji”; pełny odczyt nie, bo LibreDWG jest na GPL, a projekt na MIT _(S; po: MED-12)_
 - [ ] **MED-21** STEP, próba przed decyzją: OpenCASCADE (LGPL-2.1) na dwóch platformach, rozmiar, czas otwarcia prawdziwych plików, warunki licencji na iOS; najpierw pliki z gotową siatką (AP242) bez silnika CAD _(L; po: MED-17)_
-- [ ] **SYS-09** Menedżer pobrań: jedna lista trwających, zakończonych i nieudanych pobrań, postęp, anulowanie, ponowienie, otwarcie, pokazanie w folderze _(M; po: MED-06)_
+- [x] **SYS-09** Menedżer pobrań: jedna lista trwających, zakończonych i nieudanych pobrań, postęp, anulowanie, ponowienie, otwarcie, pokazanie w folderze _(M; po: MED-06)_
 
 ### Lokalne archiwum i szukanie
 
