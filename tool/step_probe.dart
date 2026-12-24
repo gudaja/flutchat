@@ -148,6 +148,7 @@ Map<String, Object?> _mesh(String path, double angleDeg, double relChord) {
     m,
     BrepTolerance(chord: relChord * size, maxAngle: angleDeg * math.pi / 180),
     angleUnit: scene.rootUnits.radians,
+    modelSize: size,
   );
   var area = 0.0, volume = 0.0, triangles = 0, badEdges = 0, edges = 0;
   var openInstances = 0;
@@ -215,7 +216,8 @@ Map<String, Object?> _mesh(String path, double angleDeg, double relChord) {
     'meshed': s.meshedFaces,
     'unsupported': s.unsupported,
     'failed': s.failed,
-    'forced': s.forced,
+    'imperfect': s.imperfect,
+    'repeated': s.repeatedFaces,
     'triangles': triangles,
     'skipped': skipped,
     'edges': edges,

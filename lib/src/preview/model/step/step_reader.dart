@@ -73,6 +73,7 @@ Iterable<double> readStep(
   yield 0.5;
 
   BrepMesher? mesher;
+  final size = _modelSize(m);
   final instances = scene.instances;
   for (var k = 0; k < instances.length; k++) {
     final inst = instances[k];
@@ -86,8 +87,9 @@ Iterable<double> readStep(
       if (mode == StepMode.withBrep) {
         mesher ??= BrepMesher(
           m,
-          BrepTolerance(chord: relativeChord * _modelSize(m)),
+          BrepTolerance(chord: relativeChord * size),
           angleUnit: scene.rootUnits.radians,
+          modelSize: size,
         );
         emitBrep(mesher, inst.id, t, scene.colors, out);
       }
