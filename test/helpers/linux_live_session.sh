@@ -8,6 +8,8 @@
 # Sterowanie przez KATALOG/ctl (FIFO), po jednym poleceniu w linii:
 #   start [ZMIENNA=wartość ...]   uruchamia aplikację (log: KATALOG/app.N.log, PID: KATALOG/app.pid)
 #   stop                          zamyka aplikację (SIGTERM, po 5 s SIGKILL)
+#                                 (gdy aplikacja zakończy się sama, kod wyjścia trafia na koniec
+#                                 jej logu: „[sesja] aplikacja zakończona sama, kod N”)
 #   quit                          zamyka aplikację, pęk kluczy, szynę i Xvfb
 #   sound-stop / sound-cont       SIGSTOP / SIGCONT własnego PipeWire (SOUND_SERVER=pipewire)
 # Atrapa usług pulpitu (powiadomienia, zasobnik): test/helpers/fake_desktop_bus.py, log
@@ -146,6 +148,11 @@ exec 3<>"$dir/ctl"
 end=$((SECONDS + max))
 echo ready >"$dir/state"
 while ((SECONDS < end)); do
+  # Aplikacja zakończona sama (np. błąd natywny): kod wyjścia na końcu jej logu.
+  if [[ -n $app ]] && ! kill -0 "$app" 2>/dev/null; then
+    wait "$app"; echo "[sesja] aplikacja zakończona sama, kod $?" >>"$dir/app.$n.log"
+    app=""; rm -f "$dir/app.pid"
+  fi
   read -r -t 2 -u 3 cmd args || continue
   case $cmd in
     start)
