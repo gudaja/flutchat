@@ -5790,7 +5790,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get appLockUnavailable =>
-      'The lock needs the system password store, which is not available here.';
+      'The lock needs the system password store (in a browser: an https connection), which is not available here.';
 
   @override
   String get appLockForcedNote =>

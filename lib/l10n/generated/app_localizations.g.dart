@@ -9619,7 +9619,7 @@ abstract class AppLocalizations {
   /// No description provided for @appLockUnavailable.
   ///
   /// In pl, this message translates to:
-  /// **'Blokada wymaga systemowego magazynu haseł, który jest tu niedostępny.'**
+  /// **'Blokada wymaga systemowego magazynu haseł (w przeglądarce: połączenia https), który jest tu niedostępny.'**
   String get appLockUnavailable;
 
   /// No description provided for @appLockForcedNote.

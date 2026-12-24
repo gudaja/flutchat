@@ -5872,7 +5872,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get appLockUnavailable =>
-      'Blokada wymaga systemowego magazynu haseł, który jest tu niedostępny.';
+      'Blokada wymaga systemowego magazynu haseł (w przeglądarce: połączenia https), który jest tu niedostępny.';
 
   @override
   String get appLockForcedNote =>

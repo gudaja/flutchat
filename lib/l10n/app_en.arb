@@ -1917,7 +1917,7 @@
   "appLockSection": "App lock",
   "appLockToggle": "Lock with a PIN",
   "appLockProtects": "The PIN protects against someone who picks up this device while it is unlocked: it covers the app after start and after the chosen time, hides notification content and the app switcher preview. It does not encrypt data: message history and files are stored on the device unencrypted, so anyone with access to the files or a backup can read them without the PIN.",
-  "appLockUnavailable": "The lock needs the system password store, which is not available here.",
+  "appLockUnavailable": "The lock needs the system password store (in a browser: an https connection), which is not available here.",
   "appLockForcedNote": "Required by the server; it cannot be turned off.",
   "appLockEnableTitle": "Set a PIN",
   "appLockChangePin": "Change PIN",

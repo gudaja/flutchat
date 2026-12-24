@@ -1928,7 +1928,7 @@
   "appLockSection": "Blokada aplikacji",
   "appLockToggle": "Blokada kodem PIN",
   "appLockProtects": "Kod PIN chroni przed osobą, która weźmie to urządzenie, gdy jest odblokowane: zakrywa aplikację po starcie i po wybranym czasie, ukrywa treść powiadomień i podgląd w przełączniku aplikacji. Nie szyfruje danych: historia wiadomości i pliki leżą na urządzeniu bez szyfrowania, więc kto ma dostęp do plików albo kopii zapasowej, odczyta je bez kodu.",
-  "appLockUnavailable": "Blokada wymaga systemowego magazynu haseł, który jest tu niedostępny.",
+  "appLockUnavailable": "Blokada wymaga systemowego magazynu haseł (w przeglądarce: połączenia https), który jest tu niedostępny.",
   "appLockForcedNote": "Wymagana przez serwer, nie można jej wyłączyć.",
   "appLockEnableTitle": "Ustaw kod PIN",
   "appLockChangePin": "Zmień kod PIN",
