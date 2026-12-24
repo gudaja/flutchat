@@ -133,6 +133,23 @@ void main() {
       ]);
     });
 
+    test('długie notatki w kilku blokach, tekst cały i po kolei', () {
+      final lines = [for (var i = 0; i < 3000; i++) 'Wiersz notatki numer $i.'];
+      final d = readPptx(
+        pptxOf([
+          TestSlide(
+            shape(para('Tytuł'), ph: _title),
+            notes: lines.map(para).join(),
+          ),
+          TestSlide(shape(para('Drugi'), ph: _title)),
+        ]),
+      );
+      final notes = d.blocks.whereType<DocSpeakerNotes>().toList();
+      expect(notes.length, greaterThan(10));
+      expect(notes.expand((n) => n.blocks).map((p) => p.text).toList(), lines);
+      expect(describe(d).last, 'H:Drugi');
+    });
+
     test('makra: uwaga, nic nie jest uruchamiane', () {
       final d = readPptx(
         pptxOf([TestSlide(shape(para('A'), ph: _title))], macros: true),

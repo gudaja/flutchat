@@ -506,7 +506,7 @@ final class DocBuilder {
     final note = _note;
     if (note != null && note.speaker) {
       _note = null;
-      if (note.blocks.isNotEmpty) _addTop(DocSpeakerNotes(note.blocks));
+      _addSpeakerNotes(note.blocks);
       return;
     }
     _note = null;
@@ -522,6 +522,27 @@ final class DocBuilder {
     _notes.add(
       DocNote(label: note.label, anchor: note.anchor, blocks: note.blocks),
     );
+  }
+
+  /// Notatki prelegenta w blokach najwyżej po [docParagraphHardChars] znaków
+  /// i 64 akapity: notatka z milionami znaków w jednym bloku zamroziłaby widok.
+  void _addSpeakerNotes(List<DocParagraph> paragraphs) {
+    var chunk = <DocParagraph>[];
+    var chars = 0;
+    var continued = false;
+    for (final p in paragraphs) {
+      final length = p.text.length;
+      if (chunk.isNotEmpty &&
+          (chars + length > docParagraphHardChars || chunk.length >= 64)) {
+        _addTop(DocSpeakerNotes(chunk, continued: continued));
+        continued = true;
+        chunk = [];
+        chars = 0;
+      }
+      chunk.add(p);
+      chars += length;
+    }
+    if (chunk.isNotEmpty) _addTop(DocSpeakerNotes(chunk, continued: continued));
   }
 
   /// Gotowy dokument: zamyka to, co otwarte (także po [DocLimitReached]), a przypisy
