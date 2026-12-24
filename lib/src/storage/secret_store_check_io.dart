@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+
 /// Uruchomienie polecenia; w testach zastępowane atrapą.
 typedef CommandRunner = Future<ProcessResult> Function(
   String executable,
@@ -13,8 +15,19 @@ typedef CommandRunner = Future<ProcessResult> Function(
 /// Fluttera 3.50 eksportuje własny `_Unwind_RaiseException`, więc taki wyjątek kończy cały
 /// program (abort) zamiast wrócić do Darta. Dlatego przed pierwszym użyciem sprawdzamy przez
 /// D-Bus, że Secret Service działa, a domyślna kolekcja istnieje i jest odblokowana.
-Future<bool> systemSecretStoreUsable() async =>
-    !Platform.isLinux || await linuxSecretServiceUsable(Process.run);
+///
+/// Wynik jest jeden na całe uruchomienie: blokada aplikacji i sesje muszą widzieć ten sam
+/// magazyn. Osobne pytania przy wolno wstającym Secret Service dawały sesje z magazynu
+/// i „niedostępny” zapis blokady, czyli aplikację bez kodu.
+Future<bool> systemSecretStoreUsable() => _usable ??= Platform.isLinux
+    ? linuxSecretServiceUsable(secretStoreCommands)
+    : Future.value(true);
+
+Future<bool>? _usable;
+
+/// Polecenia sprawdzenia; testy podstawiają atrapę.
+@visibleForTesting
+CommandRunner secretStoreCommands = Process.run;
 
 Future<bool> linuxSecretServiceUsable(CommandRunner run) async {
   const bus = ['--dest=org.freedesktop.DBus', '/org/freedesktop/DBus'];
