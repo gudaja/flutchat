@@ -197,6 +197,18 @@ final class _RProps {
 
   _RProps copy() => _RProps()..apply(this);
 
+  /// Dokładnie własności [o]: niczego nie zostawia po poprzednim fragmencie.
+  void set(_RProps o) {
+    bold = o.bold;
+    italic = o.italic;
+    underline = o.underline;
+    strike = o.strike;
+    sup = o.sup;
+    sub = o.sub;
+    code = o.code;
+    hidden = o.hidden;
+  }
+
   int get style =>
       (bold ?? false ? DocStyle.bold : 0) |
       (italic ?? false ? DocStyle.italic : 0) |
@@ -1109,16 +1121,7 @@ final class _DocxReader {
             }
           }
         } else if (s.isNamed(_r)) {
-          final base = paras.isEmpty ? _RProps() : paras.last.base;
-          run
-            ..bold = base.bold
-            ..italic = base.italic
-            ..underline = base.underline
-            ..strike = base.strike
-            ..sup = base.sup
-            ..sub = base.sub
-            ..code = base.code
-            ..hidden = base.hidden;
+          run.set(paras.isEmpty ? _RProps() : paras.last.base);
           customMark = false;
         } else if (s.isNamed(_hyperlink) || s.isNamed(_fldSimple)) {
           if (linkDepths.isNotEmpty && linkDepths.last == depth) {
@@ -1158,7 +1161,7 @@ final class _DocxReader {
         if (paras.isNotEmpty) {
           _readPPr(s, paras.last.direct);
           resolve(paras.last);
-          run.apply(paras.last.base);
+          run.set(paras.last.base);
         } else {
           s.skipElement();
         }
@@ -1226,7 +1229,7 @@ final class _DocxReader {
         final p = _ParaState();
         paras.add(p);
         resolve(p);
-        run.apply(p.base);
+        run.set(p.base);
         if (s.selfClosing) {
           s.next();
           paras.removeLast();

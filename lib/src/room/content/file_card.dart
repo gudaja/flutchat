@@ -29,8 +29,9 @@ abstract final class _Icons {
     if (type.startsWith('video/')) return video;
     return switch (ext) {
       'zip' || 'rar' || '7z' || 'gz' || 'tar' || 'bz2' || 'xz' => archive,
-      'xls' || 'xlsx' || 'ods' || 'csv' => sheet,
-      'pdf' || 'doc' || 'docx' || 'odt' || 'rtf' || 'txt' || 'md' => document,
+      'xls' || 'xlsx' || 'ods' || 'csv' || 'tsv' => sheet,
+      'pdf' || 'doc' || 'docx' || 'odt' || 'rtf' || 'epub' => document,
+      'txt' || 'md' => document,
       _ => other,
     };
   }

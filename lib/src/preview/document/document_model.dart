@@ -96,12 +96,14 @@ final class DocTableRow {
 
 /// Tabela. Długie tabele są dzielone na kawałki ([continued]: dalszy kawałek tej samej
 /// tabeli), żeby widok rysował tylko widoczne. [columnChars] to szacowana szerokość
-/// kolumn w znakach, wspólna dla wszystkich kawałków.
+/// kolumn w znakach, a [columnWords] najszersze słowa kolumn (kolumna nie może być od nich
+/// węższa, bo słowo złamałoby się w środku); wspólne dla wszystkich kawałków.
 final class DocTable extends DocBlock {
   const DocTable(
     this.rows, {
     required this.columnCount,
     required this.columnChars,
+    required this.columnWords,
     this.rtl = false,
     this.continued = false,
   });
@@ -109,6 +111,7 @@ final class DocTable extends DocBlock {
   final List<DocTableRow> rows;
   final int columnCount;
   final Uint16List columnChars;
+  final List<String> columnWords;
   final bool rtl;
   final bool continued;
 }

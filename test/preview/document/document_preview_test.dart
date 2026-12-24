@@ -8,6 +8,7 @@ import 'package:flutchat/src/preview/preview_formats.dart';
 import 'package:flutchat/src/preview/preview_load.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -422,6 +423,37 @@ void main() {
       tester.getSemantics(find.byType(DocTableView)),
       matchesSemantics(label: 'Tabela: wiersze 2, kolumny 20'),
     );
+  });
+
+  testWidgets('słowa w komórkach nie łamią się w środku', (tester) async {
+    const words = ['Sztuk', 'MMMMMM', 'WWWW@', 'Cena', 'Wymagania'];
+    final cells = [
+      for (final w in words)
+        '<w:tc>${wp(w, rPr: '<w:b/>')}${wp('$w $w $w $w $w $w $w $w $w $w')}</w:tc>',
+    ].join();
+    await open(
+      tester,
+      docxOf(
+        '<w:tbl><w:tr>$cells</w:tr></w:tbl><w:tbl><w:tr>'
+        '${[for (final w in words) '<w:tc>${wp(w, rPr: '<w:b/>')}</w:tc>'].join()}'
+        '</w:tr></w:tbl>',
+      ),
+      size: const Size(360, 700),
+    );
+    for (final w in words) {
+      final found = find.descendant(
+        of: find.byType(DocTableView),
+        matching: find.byWidgetPredicate(
+          (x) => x is RichText && x.text.toPlainText() == w,
+        ),
+      );
+      expect(found, findsNWidgets(2), reason: w);
+      for (final e in found.evaluate()) {
+        final box = e.renderObject! as RenderParagraph;
+        final line = box.getFullHeightForCaret(const TextPosition(offset: 0));
+        expect(box.size.height, lessThan(line * 1.5), reason: w);
+      }
+    }
   });
 
   testWidgets('wąska tabela wypełnia szerokość tekstu, prawa krawędź widoczna', (

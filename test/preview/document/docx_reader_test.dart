@@ -60,6 +60,32 @@ void main() {
     ]);
   });
 
+  test('wyróżnienie ze stylu akapitu nie przechodzi na następny akapit', () {
+    const styles =
+        '<w:style w:type="paragraph" w:default="1" w:styleId="N"><w:name w:val="Normal"/></w:style>'
+        '<w:style w:type="paragraph" w:styleId="Glowka"><w:name w:val="Table Heading"/><w:basedOn w:val="N"/>'
+        '<w:rPr><w:b/><w:i/></w:rPr></w:style>'
+        '<w:style w:type="paragraph" w:styleId="Tresc"><w:name w:val="Table Contents"/><w:basedOn w:val="N"/></w:style>';
+    final d = _read(
+      docxOf(
+        styles: styles,
+        wp('główka', pPr: '<w:pStyle w:val="Glowka"/>') +
+            wp('treść', pPr: '<w:pStyle w:val="Tresc"/>') +
+            wp('główka', pPr: '<w:pStyle w:val="Glowka"/>') +
+            wp('bez własności'),
+      ),
+    );
+    expect(
+      [for (final p in allParagraphs(d)) (p.text, p.runs.single.style)],
+      [
+        ('główka', DocStyle.bold | DocStyle.italic),
+        ('treść', 0),
+        ('główka', DocStyle.bold | DocStyle.italic),
+        ('bez własności', 0),
+      ],
+    );
+  });
+
   test('style znaków z dziedziczeniem i bezpośrednie', () {
     final d = _read(
       docxOf(

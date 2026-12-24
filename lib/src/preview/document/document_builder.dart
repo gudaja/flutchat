@@ -585,6 +585,8 @@ final class _Table {
     }
     columns = math.min(columns, maxDocTableColumns);
     final chars = Uint16List(columns);
+    final widest = List.filled(columns, '');
+    final weights = List.filled(columns, 0.0);
     for (var r = 0; r < rows.length && r < 200; r++) {
       var col = 0;
       for (final c in rows[r].cells) {
@@ -593,12 +595,19 @@ final class _Table {
           var longest = 0;
           for (final b in c.blocks) {
             if (b is DocParagraph) {
-              final words = b.text.split(RegExp(r'\s+'));
+              // Twarda spacja nie łamie wiersza, więc nie dzieli słowa.
+              final words = b.text.split(RegExp(r'[ \t\n\r]+'));
               final length = b.text.length;
               // Długi tekst i tak się zawinie: szerokość od najdłuższego słowa w górę.
               var word = 0;
               for (final w in words) {
                 word = math.max(word, w.length);
+                if (w.length > _maxColumnWord) continue;
+                final weight = _wordWeight(w);
+                if (weight > weights[col]) {
+                  weights[col] = weight;
+                  widest[col] = w;
+                }
               }
               longest = math.max(longest, math.max(word, math.min(length, 40)));
             } else if (b is DocImage) {
@@ -638,6 +647,7 @@ final class _Table {
           chunk,
           columnCount: columns,
           columnChars: chars,
+          columnWords: widest,
           rtl: rtl,
           continued: start > 0,
         ),
@@ -645,6 +655,27 @@ final class _Table {
     }
     return out;
   }
+}
+
+/// Dłuższe słowa (adresy, sumy kontrolne) i tak się łamią: kolumna ma górną granicę.
+const _maxColumnWord = 40;
+
+/// Przybliżona szerokość słowa, tylko do wyboru najszerszego: dokładnie mierzy widok.
+double _wordWeight(String word) {
+  var sum = 0.0;
+  for (final unit in word.codeUnits) {
+    sum += switch (unit) {
+      // i j l I t f r oraz . , : ; ' ! |
+      0x69 || 0x6a || 0x6c || 0x49 || 0x74 || 0x66 || 0x72 => 0.5,
+      0x2e || 0x2c || 0x3a || 0x3b || 0x27 || 0x21 || 0x7c => 0.5,
+      // m w M W @ %
+      0x6d || 0x77 || 0x4d || 0x57 || 0x40 || 0x25 => 1.5,
+      >= 0x41 && <= 0x5a => 1.2,
+      >= 0x2e80 => 1.8,
+      _ => 1,
+    };
+  }
+  return sum;
 }
 
 /// Obraz z bajtów z pliku: rozpoznany format i rozmiar z nagłówka, a gdy się nie da go

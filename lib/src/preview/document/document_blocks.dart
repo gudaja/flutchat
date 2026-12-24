@@ -724,13 +724,38 @@ class _DocTableViewState extends State<DocTableView> {
     final scaler = MediaQuery.textScalerOf(context);
     final charWidth = scaler.scale(base.fontSize ?? 14) * 0.55;
     final padding = m.spacing(8);
+    final limit = charWidth * 40;
+    // Ramka komórki też zabiera miejsce tekstowi.
+    final frame = padding * 2 + m.borderDefault;
+    final bold = base.copyWith(fontWeight: FontWeight.w700);
+    final painter = TextPainter(
+      textDirection: _direction(table.rtl),
+      textScaler: scaler,
+      maxLines: 1,
+    );
+    double measure(String word) {
+      if (word.isEmpty) return 0;
+      painter
+        ..text = TextSpan(text: word, style: bold)
+        ..layout();
+      return painter.width.ceilToDouble();
+    }
+
     final widths = <double>[
-      for (final chars in table.columnChars)
-        math.min(
-          math.max(chars * charWidth + padding * 2, m.spacing(48)),
-          charWidth * 40 + padding * 2,
+      for (var i = 0; i < table.columnChars.length; i++)
+        math.max(
+          math.min(
+                math.max(
+                  table.columnChars[i] * charWidth,
+                  measure(table.columnWords[i]),
+                ),
+                limit,
+              ) +
+              frame,
+          m.spacing(48),
         ),
     ];
+    painter.dispose();
     // Wąska tabela wypełnia szerokość tekstu razem z lewą krawędzią.
     final room = widget.maxWidth - m.borderDefault;
     final total = widths.fold<double>(0, (a, b) => a + b);
@@ -769,8 +794,8 @@ class _DocTableViewState extends State<DocTableView> {
                     context,
                     cell,
                     slot.paragraph,
-                    header ? base.copyWith(fontWeight: FontWeight.w700) : base,
-                    width - padding * 2,
+                    header ? bold : base,
+                    width - frame,
                   ),
           ),
         );
