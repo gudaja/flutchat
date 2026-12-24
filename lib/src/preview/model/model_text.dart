@@ -219,9 +219,11 @@ int? parseAsciiInt(Uint8List b, int start, int end) {
   return negative ? -value : value;
 }
 
-/// Czy początek pliku (po odstępach) to słowo [word] (wielkość liter bez znaczenia).
+/// Czy początek pliku (po znaczniku BOM UTF-8 i odstępach) to słowo [word] (wielkość
+/// liter bez znaczenia).
 bool startsWithWord(Uint8List b, String word) {
-  var i = 0;
+  // Edytory i programy z Windows często zaczynają plik tekstowy od BOM.
+  var i = b.length >= 3 && b[0] == 0xEF && b[1] == 0xBB && b[2] == 0xBF ? 3 : 0;
   while (i < b.length && i < 512 && b[i] <= 0x20) {
     i++;
   }
