@@ -11794,6 +11794,156 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'Film albo dźwięk: podgląd go nie odtwarza.'**
   String get presentationMediaUntitled;
+
+  /// No description provided for @archivePreparing.
+  ///
+  /// In pl, this message translates to:
+  /// **'Czytanie spisu archiwum…'**
+  String get archivePreparing;
+
+  /// No description provided for @archiveListOnly.
+  ///
+  /// In pl, this message translates to:
+  /// **'Podgląd pokazuje tylko spis zawartości i niczego nie wypakowuje. Plik ze środka otworzysz po „Otwórz w innej aplikacji”.'**
+  String get archiveListOnly;
+
+  /// No description provided for @archiveListOnlyWeb.
+  ///
+  /// In pl, this message translates to:
+  /// **'Podgląd pokazuje tylko spis zawartości i niczego nie wypakowuje. Plik ze środka otworzysz po zapisaniu archiwum i otwarciu go w innej aplikacji.'**
+  String get archiveListOnlyWeb;
+
+  /// No description provided for @archiveCorrupted.
+  ///
+  /// In pl, this message translates to:
+  /// **'Tego archiwum nie da się odczytać: plik może być uszkodzony albo mieć inny format. Zapisz go albo otwórz w innej aplikacji.'**
+  String get archiveCorrupted;
+
+  /// No description provided for @archiveMultipart.
+  ///
+  /// In pl, this message translates to:
+  /// **'To część archiwum podzielonego na kilka plików. Spis pokaże dopiero całe archiwum otwarte w innej aplikacji.'**
+  String get archiveMultipart;
+
+  /// No description provided for @archiveEmpty.
+  ///
+  /// In pl, this message translates to:
+  /// **'Archiwum jest puste.'**
+  String get archiveEmpty;
+
+  /// No description provided for @archiveContent.
+  ///
+  /// In pl, this message translates to:
+  /// **'Spis zawartości archiwum'**
+  String get archiveContent;
+
+  /// No description provided for @archiveExpandAll.
+  ///
+  /// In pl, this message translates to:
+  /// **'Rozwiń wszystkie foldery'**
+  String get archiveExpandAll;
+
+  /// No description provided for @archiveCollapseAll.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zwiń wszystkie foldery'**
+  String get archiveCollapseAll;
+
+  /// No description provided for @archiveFiles.
+  ///
+  /// In pl, this message translates to:
+  /// **'{count, plural, one{1 plik} few{{count} pliki} many{{count} plików} other{{count} pliku}}'**
+  String archiveFiles(int count);
+
+  /// No description provided for @archiveFolders.
+  ///
+  /// In pl, this message translates to:
+  /// **'{count, plural, one{1 folder} few{{count} foldery} many{{count} folderów} other{{count} folderu}}'**
+  String archiveFolders(int count);
+
+  /// No description provided for @archiveSummary.
+  ///
+  /// In pl, this message translates to:
+  /// **'{files}, {folders}, razem {size}'**
+  String archiveSummary(String files, String folders, String size);
+
+  /// No description provided for @archiveNoticeTooMany.
+  ///
+  /// In pl, this message translates to:
+  /// **'Archiwum ma więcej wpisów, niż podgląd pokazuje: widać pierwsze {limit}.'**
+  String archiveNoticeTooMany(int limit);
+
+  /// No description provided for @archiveNoticeTooManyOf.
+  ///
+  /// In pl, this message translates to:
+  /// **'Archiwum ma {total} wpisów: widać pierwsze {limit}.'**
+  String archiveNoticeTooManyOf(int total, int limit);
+
+  /// No description provided for @archiveNoticeTruncated.
+  ///
+  /// In pl, this message translates to:
+  /// **'Archiwum jest ucięte albo uszkodzone: spis kończy się w miejscu uszkodzenia.'**
+  String get archiveNoticeTruncated;
+
+  /// No description provided for @archiveNoticeUnpackLimit.
+  ///
+  /// In pl, this message translates to:
+  /// **'Archiwum po rozpakowaniu jest za duże na podgląd: spis pokazuje tylko jego początek.'**
+  String get archiveNoticeUnpackLimit;
+
+  /// No description provided for @archiveNoticeEncrypted.
+  ///
+  /// In pl, this message translates to:
+  /// **'Niektóre pliki są zaszyfrowane hasłem (oznaczone kłódką).'**
+  String get archiveNoticeEncrypted;
+
+  /// No description provided for @archiveNoticeUnsafe.
+  ///
+  /// In pl, this message translates to:
+  /// **'Niektóre nazwy są podejrzane (np. „..”, ścieżka od korzenia dysku, znaki sterujące albo zmieniające kierunek tekstu). Są pokazane dosłownie i oznaczone.'**
+  String get archiveNoticeUnsafe;
+
+  /// No description provided for @archiveNoticeGzSize.
+  ///
+  /// In pl, this message translates to:
+  /// **'Rozmiar zapisany w pliku gz może być za mały: po rozpakowaniu plik ma pewnie ponad 4 GB.'**
+  String get archiveNoticeGzSize;
+
+  /// No description provided for @archiveFolderLabel.
+  ///
+  /// In pl, this message translates to:
+  /// **'folder'**
+  String get archiveFolderLabel;
+
+  /// No description provided for @archiveEncrypted.
+  ///
+  /// In pl, this message translates to:
+  /// **'zaszyfrowany'**
+  String get archiveEncrypted;
+
+  /// No description provided for @archiveUnsafeName.
+  ///
+  /// In pl, this message translates to:
+  /// **'podejrzana nazwa'**
+  String get archiveUnsafeName;
+
+  /// No description provided for @archiveLink.
+  ///
+  /// In pl, this message translates to:
+  /// **'dowiązanie'**
+  String get archiveLink;
+
+  /// No description provided for @archiveSpecial.
+  ///
+  /// In pl, this message translates to:
+  /// **'plik specjalny'**
+  String get archiveSpecial;
+
+  /// No description provided for @archiveLevel.
+  ///
+  /// In pl, this message translates to:
+  /// **'poziom {level}'**
+  String archiveLevel(int level);
 }
 
 class _AppLocalizationsDelegate

@@ -7359,4 +7359,116 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get presentationMediaUntitled =>
       'Film albo dźwięk: podgląd go nie odtwarza.';
+
+  @override
+  String get archivePreparing => 'Czytanie spisu archiwum…';
+
+  @override
+  String get archiveListOnly =>
+      'Podgląd pokazuje tylko spis zawartości i niczego nie wypakowuje. Plik ze środka otworzysz po „Otwórz w innej aplikacji”.';
+
+  @override
+  String get archiveListOnlyWeb =>
+      'Podgląd pokazuje tylko spis zawartości i niczego nie wypakowuje. Plik ze środka otworzysz po zapisaniu archiwum i otwarciu go w innej aplikacji.';
+
+  @override
+  String get archiveCorrupted =>
+      'Tego archiwum nie da się odczytać: plik może być uszkodzony albo mieć inny format. Zapisz go albo otwórz w innej aplikacji.';
+
+  @override
+  String get archiveMultipart =>
+      'To część archiwum podzielonego na kilka plików. Spis pokaże dopiero całe archiwum otwarte w innej aplikacji.';
+
+  @override
+  String get archiveEmpty => 'Archiwum jest puste.';
+
+  @override
+  String get archiveContent => 'Spis zawartości archiwum';
+
+  @override
+  String get archiveExpandAll => 'Rozwiń wszystkie foldery';
+
+  @override
+  String get archiveCollapseAll => 'Zwiń wszystkie foldery';
+
+  @override
+  String archiveFiles(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pliku',
+      many: '$count plików',
+      few: '$count pliki',
+      one: '1 plik',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String archiveFolders(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count folderu',
+      many: '$count folderów',
+      few: '$count foldery',
+      one: '1 folder',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String archiveSummary(String files, String folders, String size) {
+    return '$files, $folders, razem $size';
+  }
+
+  @override
+  String archiveNoticeTooMany(int limit) {
+    return 'Archiwum ma więcej wpisów, niż podgląd pokazuje: widać pierwsze $limit.';
+  }
+
+  @override
+  String archiveNoticeTooManyOf(int total, int limit) {
+    return 'Archiwum ma $total wpisów: widać pierwsze $limit.';
+  }
+
+  @override
+  String get archiveNoticeTruncated =>
+      'Archiwum jest ucięte albo uszkodzone: spis kończy się w miejscu uszkodzenia.';
+
+  @override
+  String get archiveNoticeUnpackLimit =>
+      'Archiwum po rozpakowaniu jest za duże na podgląd: spis pokazuje tylko jego początek.';
+
+  @override
+  String get archiveNoticeEncrypted =>
+      'Niektóre pliki są zaszyfrowane hasłem (oznaczone kłódką).';
+
+  @override
+  String get archiveNoticeUnsafe =>
+      'Niektóre nazwy są podejrzane (np. „..”, ścieżka od korzenia dysku, znaki sterujące albo zmieniające kierunek tekstu). Są pokazane dosłownie i oznaczone.';
+
+  @override
+  String get archiveNoticeGzSize =>
+      'Rozmiar zapisany w pliku gz może być za mały: po rozpakowaniu plik ma pewnie ponad 4 GB.';
+
+  @override
+  String get archiveFolderLabel => 'folder';
+
+  @override
+  String get archiveEncrypted => 'zaszyfrowany';
+
+  @override
+  String get archiveUnsafeName => 'podejrzana nazwa';
+
+  @override
+  String get archiveLink => 'dowiązanie';
+
+  @override
+  String get archiveSpecial => 'plik specjalny';
+
+  @override
+  String archiveLevel(int level) {
+    return 'poziom $level';
+  }
 }

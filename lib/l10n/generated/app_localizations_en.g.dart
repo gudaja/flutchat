@@ -7253,4 +7253,112 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get presentationMediaUntitled =>
       'Video or audio: the preview does not play it.';
+
+  @override
+  String get archivePreparing => 'Reading the archive contents…';
+
+  @override
+  String get archiveListOnly =>
+      'The preview only lists the contents and extracts nothing. To open a file from inside, use “Open in another app”.';
+
+  @override
+  String get archiveListOnlyWeb =>
+      'The preview only lists the contents and extracts nothing. To open a file from inside, save the archive and open it in another app.';
+
+  @override
+  String get archiveCorrupted =>
+      'This archive cannot be read: the file may be damaged or in a different format. Save it or open it in another app.';
+
+  @override
+  String get archiveMultipart =>
+      'This is one part of an archive split into several files. Its contents can only be listed by opening the whole archive in another app.';
+
+  @override
+  String get archiveEmpty => 'The archive is empty.';
+
+  @override
+  String get archiveContent => 'Archive contents';
+
+  @override
+  String get archiveExpandAll => 'Expand all folders';
+
+  @override
+  String get archiveCollapseAll => 'Collapse all folders';
+
+  @override
+  String archiveFiles(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files',
+      one: '1 file',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String archiveFolders(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count folders',
+      one: '1 folder',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String archiveSummary(String files, String folders, String size) {
+    return '$files, $folders, $size in total';
+  }
+
+  @override
+  String archiveNoticeTooMany(int limit) {
+    return 'The archive has more entries than the preview shows: only the first $limit are listed.';
+  }
+
+  @override
+  String archiveNoticeTooManyOf(int total, int limit) {
+    return 'The archive has $total entries: only the first $limit are listed.';
+  }
+
+  @override
+  String get archiveNoticeTruncated =>
+      'The archive is cut short or damaged: the list ends where the damage begins.';
+
+  @override
+  String get archiveNoticeUnpackLimit =>
+      'The archive is too large for the preview once unpacked: only the beginning is listed.';
+
+  @override
+  String get archiveNoticeEncrypted =>
+      'Some files are password protected (marked with a lock).';
+
+  @override
+  String get archiveNoticeUnsafe =>
+      'Some names are suspicious (such as “..”, a path from the drive root, or control or text direction characters). They are shown literally and marked.';
+
+  @override
+  String get archiveNoticeGzSize =>
+      'The size stored in the gz file may be too small: unpacked, the file is probably over 4 GB.';
+
+  @override
+  String get archiveFolderLabel => 'folder';
+
+  @override
+  String get archiveEncrypted => 'encrypted';
+
+  @override
+  String get archiveUnsafeName => 'suspicious name';
+
+  @override
+  String get archiveLink => 'link';
+
+  @override
+  String get archiveSpecial => 'special file';
+
+  @override
+  String archiveLevel(int level) {
+    return 'level $level';
+  }
 }

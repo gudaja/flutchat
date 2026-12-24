@@ -1,4 +1,5 @@
 import 'package:flutchat/src/media/account_media.dart';
+import 'package:flutchat/src/preview/archive/archive_preview.dart';
 import 'package:flutchat/src/preview/document/document_preview.dart';
 import 'package:flutchat/src/preview/drawing/drawing_preview.dart';
 import 'package:flutchat/src/preview/drawing/dwg_preview.dart';
@@ -65,6 +66,9 @@ final List<PreviewFormat> previewFormats = [
   const DwgPreviewFormat(),
   const DocumentPreviewFormat(),
   const PresentationPreviewFormat(),
+  // Po formatach, które same są zipem (docx, xlsx, odt, epub, 3mf, pptx): rozpoznanie
+  // po rozszerzeniu, więc te zachowują swoje podglądy.
+  const ArchivePreviewFormat(),
   const MarkdownPreviewFormat(),
   const TextPreviewFormat(),
 ];

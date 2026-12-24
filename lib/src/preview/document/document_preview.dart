@@ -25,8 +25,8 @@ abstract final class _Icons {
   static const next = RcIcons.chevronDown;
   static const close = RcIcons.cross;
   static const info = RcIcons.info;
-  static const previousSlide = RcIcons.arrowBack;
-  static const nextSlide = RcIcons.arrowForward;
+  static const previousSlide = RcDirectionalIcons.arrowBack;
+  static const nextSlide = RcDirectionalIcons.arrowForward;
 }
 
 /// Największy plik dokumentu (spakowany; po rozpakowaniu limit ma `maxDocUnzippedBytes`).

@@ -12,8 +12,7 @@ import 'package:flutter/foundation.dart';
 /// Najwięcej slajdów pokazanych w podglądzie; dalsze są pominięte z uwagą.
 const maxPresentationSlides = kIsWeb ? 2000 : 10000;
 
-/// Limit slajdów w użyciu; testy podają mniejszy.
-@visibleForTesting
+/// Limit slajdów w użyciu (pptx i odp); testy podają mniejszy.
 int presentationSlideLimit = maxPresentationSlides;
 
 /// Najwięcej wierszy i serii tabeli danych wykresu.
