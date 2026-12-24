@@ -43,6 +43,16 @@ String? pageLabel(WidgetTester tester) => tester
       orElse: () => null,
     );
 
+/// Czeka, aż etykieta bieżącej strony będzie równa [label] (przewijanie trwa
+/// w prawdziwym czasie, pod obciążeniem dłużej), i sprawdza ją.
+Future<void> expectPage(WidgetTester tester, String label) async {
+  final end = DateTime.now().add(const Duration(seconds: 30));
+  while (pageLabel(tester) != label && DateTime.now().isBefore(end)) {
+    await settle(tester, rounds: 1);
+  }
+  expect(pageLabel(tester), label);
+}
+
 /// Czy strona [page] (od 1) jest choć częściowo w widoku.
 bool pageVisible(WidgetTester tester, int page) {
   final controller = tester
@@ -347,14 +357,12 @@ void main() {
       await tester.tap(field);
       await tester.enterText(field, '25');
       await tester.testTextInput.receiveAction(TextInputAction.go);
-      await settle(tester, rounds: 15);
-      expect(pageLabel(tester), 'Strona 25 z 40');
+      await expectPage(tester, 'Strona 25 z 40');
       // Za duży numer: ostatnia strona.
       await tester.tap(field);
       await tester.enterText(field, '999');
       await tester.testTextInput.receiveAction(TextInputAction.go);
-      await settle(tester, rounds: 15);
-      expect(pageLabel(tester), 'Strona 40 z 40');
+      await expectPage(tester, 'Strona 40 z 40');
       expect(tester.widget<EditableText>(field).controller.text, '40');
     });
 
@@ -427,8 +435,7 @@ void main() {
       );
 
       await tester.tap(outlineItem('Rozdzial drugi'));
-      await settle(tester, rounds: 15);
-      expect(pageLabel(tester), 'Strona 5 z 6');
+      await expectPage(tester, 'Strona 5 z 6');
       // Szeroki ekran: panel zostaje obok stron.
       expect(outlineItem('Wstep'), findsOneWidget);
 
@@ -448,9 +455,8 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Spis treści'));
       await tester.pump();
       await tester.tap(outlineItem('Rozdzial pierwszy'));
-      await settle(tester, rounds: 15);
+      await expectPage(tester, 'Strona 2 z 6');
       expect(outlineItem('Wstep'), findsNothing);
-      expect(pageLabel(tester), 'Strona 2 z 6');
     });
 
     testWidgets(
@@ -490,9 +496,8 @@ void main() {
         // Link wewnętrzny przewija do strony bez pytania.
         final internal = links.firstWhere((l) => l.dest != null);
         await tester.tapAt(centerOf(internal));
-        await settle(tester, rounds: 15);
+        await expectPage(tester, 'Strona 5 z 6');
         expect(find.text('Otworzyć link z dokumentu?'), findsNothing);
-        expect(pageLabel(tester), 'Strona 5 z 6');
       },
     );
 
@@ -541,8 +546,7 @@ void main() {
       await settle(tester);
       expect(FocusManager.instance.primaryFocus?.debugLabel, 'PdfPreview');
       await tester.sendKeyEvent(LogicalKeyboardKey.end);
-      await settle(tester, rounds: 15);
-      expect(pageLabel(tester), 'Strona 300 z 300');
+      await expectPage(tester, 'Strona 300 z 300');
       await closePreview(tester);
 
       await openPdf(tester, 'plakat.pdf', a0Pdf());

@@ -149,13 +149,17 @@ class _PdfDocumentViewState extends State<PdfDocumentView> {
     if (documentWidth <= 0) return;
     final fitted = old.width / documentWidth;
     if ((controller.currentZoom - fitted).abs() > fitted * 0.01) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !controller.isReady) return;
-      final matrix = controller.calcMatrixFitWidthForPage(pageNumber: _page);
-      if (matrix != null) {
-        unawaited(controller.goTo(matrix, duration: Duration.zero));
-      }
-    });
+    // Od razu (pdfrx woła to już po przeliczeniu układu) i bez skoku na początek strony:
+    // dopasowanie o klatkę później przerywało przejście wybrane w tej chwili ze spisu treści.
+    final zoom = size.width / documentWidth;
+    final top = controller.visibleRect.top;
+    final center = Offset(documentWidth / 2, top + size.height / zoom / 2);
+    unawaited(
+      controller.goTo(
+        controller.calcMatrixFor(center, zoom: zoom),
+        duration: Duration.zero,
+      ),
+    );
   }
 
   void _goToPage(String value) {
@@ -398,11 +402,7 @@ class _PdfDocumentViewState extends State<PdfDocumentView> {
             spacing: m.spacing(8),
             margin: m.spacing(8),
           ),
-          pageDropShadow: BoxShadow(
-            color: c.shadowElevationBorder,
-            blurRadius: m.spacing(2),
-            spreadRadius: m.borderDefault,
-          ),
+          pageDropShadow: RcShadows.of(context).elevation1.firstOrNull,
           // Strony są białe w każdym motywie: kolor ostrzeżeń z tła ciemnych motywów byłby
           // na nich nieczytelny, a kropka „zaraz wracam” jest jasna wszędzie.
           matchTextColor: c.statusBulletAway.withValues(alpha: 0.3),
@@ -646,9 +646,7 @@ class _ScrollThumb extends StatelessWidget {
           color: c.surfaceLight,
           borderRadius: BorderRadius.circular(m.radiusMedium),
           border: Border.all(color: c.strokeLight, width: m.borderDefault),
-          boxShadow: [
-            BoxShadow(color: c.shadowElevation1, blurRadius: m.spacing(2)),
-          ],
+          boxShadow: RcShadows.of(context).elevation1,
         ),
         child: Center(
           child: Text(
