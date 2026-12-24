@@ -88,6 +88,15 @@ const bundledResources = [
     origin: 'https://emojibase.dev',
   ),
   BundledResource(
+    // Przetłumaczone nazwy emoji w emojibase pochodzą z adnotacji CLDR.
+    name: 'Unicode CLDR',
+    license: 'Unicode-3.0',
+    files: ['assets/emoji/**'],
+    source: LicenseSource.asset,
+    licenseAsset: 'assets/licenses/LICENSE-Unicode-CLDR.txt',
+    origin: 'https://cldr.unicode.org',
+  ),
+  BundledResource(
     name: 'Noto Color Emoji',
     license: 'OFL-1.1',
     files: ['web/fonts/notocoloremoji/**'],

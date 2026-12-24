@@ -94,6 +94,21 @@ void main() {
     );
   });
 
+  test('nazwy emoji z CLDR mają też licencję Unicode', () {
+    // emojibase bierze przetłumaczone nazwy z Unicode CLDR; jego licencja wymaga
+    // dołączenia informacji o prawach autorskich do danych.
+    for (final file in [
+      'assets/emoji/names_pl.txt',
+      'assets/emoji/names_en.txt',
+    ]) {
+      final licenses = [
+        for (final r in bundledResources)
+          if (r.covers(file)) r.license,
+      ];
+      expect(licenses, containsAll(['MIT', 'Unicode-3.0']), reason: file);
+    }
+  });
+
   test('każdy wpis obejmuje istniejący plik', () {
     final files = _bundledFiles();
     for (final resource in bundledResources) {
