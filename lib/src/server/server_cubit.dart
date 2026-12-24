@@ -124,6 +124,10 @@ class ServerCubit extends Cubit<ServerState> {
   /// Powrót do wyboru serwera; adres zostaje do poprawienia.
   void change() => emit(ServerState(address: state.address));
 
+  /// Wybór serwera nowego konta: pole od pustego adresu, jak w oryginale. Dopisanie do
+  /// adresu poprzedniego serwera dawałoby zły adres.
+  void startNew() => emit(const ServerState());
+
   static String _displayAddress(Uri? server) {
     if (server == null) return '';
     final text = server.toString();
