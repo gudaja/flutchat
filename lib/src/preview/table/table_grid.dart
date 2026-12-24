@@ -457,6 +457,8 @@ class _TableGridState extends State<TableGrid> {
                 supportedDevices: const {PointerDeviceKind.mouse},
               ),
               (r) {
+                // Kotwica tam, gdzie wciśnięto przycisk, nie tam, gdzie ruszył.
+                r.dragStartBehavior = DragStartBehavior.down;
                 r.onStart = (d) => _tapCell(d.localPosition);
                 r.onUpdate = (d) {
                   final (row, column) = _cellAt(d.localPosition);
@@ -604,6 +606,8 @@ class _TableGridState extends State<TableGrid> {
       },
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
+        // Granica tam, gdzie wciśnięto, nie tam, gdzie przeciąganie ruszyło.
+        dragStartBehavior: DragStartBehavior.down,
         onHorizontalDragStart: (d) {
           final column = boundaryAt(d.localPosition.dx);
           if (column == null) return;

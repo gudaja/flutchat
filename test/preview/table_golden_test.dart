@@ -1,8 +1,9 @@
+// Pliki próbne to XML sklejany z kawałków: odstępy między nimi zmieniłyby treść.
+// ignore_for_file: missing_whitespace_between_adjacent_strings
 @Tags(['golden'])
 library;
 
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:flutchat/src/preview/file_preview_page.dart';
 import 'package:flutchat/src/preview/preview_load.dart';

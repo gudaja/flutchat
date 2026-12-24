@@ -131,13 +131,6 @@ class _TablePreviewState extends State<TablePreview> {
     super.initState();
     _grid.addListener(_onSelection);
     unawaited(_open());
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final current = FocusManager.instance.primaryFocus;
-      if (mounted &&
-          (current == null || current.context?.widget is! EditableText)) {
-        _gridFocus.requestFocus();
-      }
-    });
   }
 
   @override
@@ -152,9 +145,8 @@ class _TablePreviewState extends State<TablePreview> {
     super.dispose();
   }
 
-  void _onSelection() {
-    if (_status != null) setState(() => _status = null);
-  }
+  /// Nowe zaznaczenie: pasek treści i opis dla czytnika; komunikat kopiowania znika.
+  void _onSelection() => setState(() => _status = null);
 
   Future<void> _open() async {
     final generation = ++_generation;
@@ -175,6 +167,18 @@ class _TablePreviewState extends State<TablePreview> {
     });
     _grid.select(0, 0);
     if (_query.text.isNotEmpty) _search(now: true);
+    _focusGrid();
+  }
+
+  /// Fokus na siatkę (skróty i strzałki działają od razu), chyba że użytkownik pisze.
+  void _focusGrid() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final current = FocusManager.instance.primaryFocus;
+      if (mounted &&
+          (current == null || current.context?.widget is! EditableText)) {
+        _gridFocus.requestFocus();
+      }
+    });
   }
 
   void _reopen({TextCharset? charset, CsvSeparator? separator}) {
@@ -219,6 +223,7 @@ class _TablePreviewState extends State<TablePreview> {
     });
     _grid.select(0, 0);
     if (_query.text.isNotEmpty) _search(now: true);
+    _focusGrid();
   }
 
   // Szukanie: te same skróty co w podglądzie tekstu.

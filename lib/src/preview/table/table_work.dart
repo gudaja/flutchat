@@ -38,6 +38,10 @@ abstract final class TableWork {
   @visibleForTesting
   static ComputeImpl runner = compute;
 
+  /// Najwięcej komórek pliku; testy podają mniej.
+  @visibleForTesting
+  static int cellLimit = maxTableCells;
+
   static Future<TableOpened> open(
     Uint8List bytes,
     TableFileKind kind, {
@@ -50,6 +54,7 @@ abstract final class TableWork {
     name: name,
     charset: charset,
     separator: separator,
+    cells: cellLimit,
   ));
 
   static Future<TableMatches> search(
@@ -84,12 +89,14 @@ TableOpened openTable(
   required String name,
   TextCharset? charset,
   CsvSeparator? separator,
+  int cells = maxTableCells,
 }) => _open((
   bytes: bytes,
   kind: kind,
   name: name,
   charset: charset,
   separator: separator,
+  cells: cells,
 ));
 
 TableOpened _open(
@@ -99,6 +106,7 @@ TableOpened _open(
     String name,
     TextCharset? charset,
     CsvSeparator? separator,
+    int cells,
   })
   job,
 ) {
@@ -141,6 +149,7 @@ TableOpened _open(
           separator: separator,
           name: job.name,
           begin: bom,
+          cellBudget: job.cells,
         );
         return (
           book: TableBook(sheets: [sheet]),
@@ -157,7 +166,7 @@ TableOpened _open(
           }
         }
         return (
-          book: readXlsx(job.bytes),
+          book: readXlsx(job.bytes, cellBudget: job.cells),
           problem: null,
           charset: null,
           bom: 0,
@@ -165,7 +174,7 @@ TableOpened _open(
         );
       case TableFileKind.ods:
         return (
-          book: readOds(job.bytes),
+          book: readOds(job.bytes, cellBudget: job.cells),
           problem: null,
           charset: null,
           bom: 0,
