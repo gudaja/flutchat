@@ -7,6 +7,7 @@ import 'dart:convert';
 
 import 'package:flutchat/src/preview/file_preview_page.dart';
 import 'package:flutchat/src/preview/preview_load.dart';
+import 'package:flutchat/src/preview/table/table_grid.dart';
 import 'package:flutchat/src/preview/table/table_preview.dart';
 import 'package:flutchat/src/preview/table/table_work.dart';
 import 'package:flutchat/src/room/content/file_download.dart';
@@ -18,6 +19,7 @@ import 'package:rc_ui/rc_ui.dart';
 import '../helpers/fakes.dart';
 import '../helpers/media_fakes.dart';
 import '../login/golden_frames.dart';
+import '../room/content/harness.dart' show app;
 import 'table_fixtures.dart';
 
 final _server = Uri.parse('https://chat.example.com');
@@ -76,6 +78,44 @@ void main() {
   setUpAll(loadGoldenFonts);
   setUp(() => TableWork.runner = _now);
   tearDown(() => TableWork.runner = compute);
+
+  testWidgets('dotyk: pięć cyfr mieści się w kolumnie z marginesami', (
+    tester,
+  ) async {
+    tester.view
+      ..physicalSize = const Size(360, 640)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final csv = utf8.encode('Lp;N\n10001;a\n10002;b\n');
+    final media = testMedia(
+      testSession(),
+      client: FakeMediaClient()
+        ..serve(_server.resolve('/file-upload/L/lp.csv'), FakeMedia(csv)),
+    );
+    await tester.pumpWidget(
+      app(
+        FilePreviewPage(
+          file: PreviewFile(
+            name: 'lp.csv',
+            media: media,
+            link: '/file-upload/L/lp.csv',
+            size: csv.length,
+          ),
+          format: const TablePreviewFormat(),
+        ),
+        theme: RcThemes.light(
+          metrics: RcMetrics.forProfile(RcInputProfile.touch),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    // Numery wierszy (dwie cyfry i margines), pięć cyfr i dwa marginesy po 8 px: punkt
+    // tuż przed końcem kolumny A. Bez marginesów należałby już do B.
+    final grid = tester.getRect(find.byType(TableGrid));
+    await tester.tapAt(Offset(grid.left + 83, grid.top + 70));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel(RegExp('^A2: ')), findsOneWidget);
+  });
 
   for (final id in goldenThemeIds) {
     for (final profile in RcInputProfile.values) {

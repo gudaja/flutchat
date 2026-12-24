@@ -136,6 +136,9 @@ class _TableGridState extends State<TableGrid> {
   Float64List _widthChars = Float64List(0);
   Float64List _lefts = Float64List(1);
   double _charWidth = 8;
+
+  /// Margines komórki z każdej strony: większy na dotyku, doliczany do szerokości treści.
+  double _cellPadding = 4;
   double _rowHeight = 24;
   double _viewportHeight = 0;
 
@@ -213,7 +216,7 @@ class _TableGridState extends State<TableGrid> {
         if (view == null) continue;
         final text = view.text;
         final newline = text.indexOf('\n');
-        final length = (newline < 0 ? text.length : newline).toDouble() + 1.5;
+        final length = (newline < 0 ? text.length : newline).toDouble() + 0.5;
         if (!seen[c]) {
           widths[c] = math.max(4, length);
           seen[c] = true;
@@ -232,7 +235,7 @@ class _TableGridState extends State<TableGrid> {
     final n = _widthChars.length;
     final lefts = Float64List(n + 1);
     for (var c = 0; c < n; c++) {
-      lefts[c + 1] = lefts[c] + _widthChars[c] * _charWidth;
+      lefts[c + 1] = lefts[c] + _widthChars[c] * _charWidth + _cellPadding * 2;
     }
     _lefts = lefts;
   }
@@ -382,6 +385,7 @@ class _TableGridState extends State<TableGrid> {
     final lineHeight = painter.height;
     painter.dispose();
     final padding = m.spacing(m.isTouch ? 8 : 4);
+    _cellPadding = padding;
     _rowHeight = (lineHeight + padding * 2).ceilToDouble();
     _layoutColumns();
     final digits = math.max(2, widget.sheet.rowCount.toString().length);

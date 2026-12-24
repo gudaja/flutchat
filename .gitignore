@@ -68,3 +68,6 @@ tool/agents/lokalne.env
 
 # Obrazy z nieudanych porównań goldenów
 failures/
+
+# Dane robocze kompilatora Kotlin
+/android/.kotlin/
