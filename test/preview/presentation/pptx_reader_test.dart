@@ -176,6 +176,32 @@ void main() {
       ]);
     });
 
+    test('a:xfrm bez położenia (sam obrót): położenie z układu, bez błędu', () {
+      final d = readPptx(
+        pptxOf([
+          TestSlide(
+            '${shape(para('Niżej'), box: xfrm(0, 9000), id: 4)}'
+            '${shape(para('Treść z układu'), ph: _body, box: '<a:xfrm rot="5400000"/>', id: 3)}'
+            '${shape(para('Tytuł'), ph: _title, box: '<a:xfrm><a:ext cx="10" cy="10"/></a:xfrm>')}'
+            '<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="5" name="W"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr>'
+            '<p:xfrm/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart">'
+            '<c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" r:id="rC"/></a:graphicData></a:graphic></p:graphicFrame>'
+            '<p:pic><p:nvPicPr><p:cNvPr id="6" name="O" descr="Obraz"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr>'
+            '<p:blipFill><a:blip r:embed="rX"/></p:blipFill><p:spPr><a:xfrm flipH="1"/></p:spPr></p:pic>',
+          ),
+        ]),
+      );
+      expect(d.problem, isNull);
+      expect(describe(d), [
+        '#1',
+        'H:Tytuł',
+        'Niżej',
+        '• Treść z układu',
+        'F:chart:',
+        'IMG:Obraz (missing)',
+      ]);
+    });
+
     test('bez położenia u któregoś kształtu: kolejność z pliku', () {
       final d = readPptx(
         pptxOf([

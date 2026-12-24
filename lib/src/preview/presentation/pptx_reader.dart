@@ -518,10 +518,9 @@ final class _PptxReader {
     final masterPh = type == null || slide.master == null
         ? null
         : _match(slide.master!.phs, layoutPh?.type ?? type, null);
-    final own = sp.child('spPr')?.child('xfrm');
-    final box = own != null
-        ? xf.apply(_box(own)!)
-        : layoutPh?.box ?? masterPh?.box;
+    // `a:xfrm` bywa bez położenia (sam obrót): wtedy położenie z układu.
+    final own = _box(sp.child('spPr')?.child('xfrm'));
+    final box = own != null ? xf.apply(own) : layoutPh?.box ?? masterPh?.box;
     final master = slide.master;
     final category = type == null
         ? (master?.other ?? const <_Lvl?>[])
@@ -575,8 +574,8 @@ final class _PptxReader {
     final alt = _alt(cNvPr);
     final nvPr = nv?.child('nvPr');
     final ph = nvPr?.child('ph');
-    final own = pic.child('spPr')?.child('xfrm');
-    SlideBox? box = own == null ? null : xf.apply(_box(own)!);
+    final own = _box(pic.child('spPr')?.child('xfrm'));
+    SlideBox? box = own == null ? null : xf.apply(own);
     if (box == null && ph != null && slide.layout != null) {
       box = _match(
         slide.layout!.phs,
@@ -631,8 +630,8 @@ final class _PptxReader {
   void _graphicFrame(XNode frame, _Xf xf, _Slide slide) {
     final cNvPr = frame.child('nvGraphicFramePr')?.child('cNvPr');
     if (_flag(cNvPr?.attr('hidden')) ?? false) return;
-    final own = frame.child('xfrm');
-    final box = own == null ? null : xf.apply(_box(own)!);
+    final own = _box(frame.child('xfrm'));
+    final box = own == null ? null : xf.apply(own);
     final data = frame.child('graphic')?.child('graphicData');
     if (data == null) return;
     final uri = data.attr('uri') ?? '';
