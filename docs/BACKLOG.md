@@ -166,6 +166,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 
 - [x] **NOT-01** Powiadomienie w aplikacji (baner przy aktywnej sesji) _(S; po: F-02)_
 - [ ] **NOT-02** Natywne powiadomienia systemowe (Windows, Linux, macOS, web Notification API) z kliknięciem → pokój _(M; po: NOT-01)_
+      Linux (X11) i Chrome sprawdzone (raport f36); Windows i macOS napisane, nieuruchamiane.
 
 ### Profil i ustawienia użytkownika
 
@@ -284,6 +285,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 
 - [x] **SYS-01** Ikona w zasobniku z menu (status, pokaż/ukryj, wyjdź) i stanem nieprzeczytanych _(M; po: RL-03)_
 - [ ] **SYS-02** Badge: dock (macOS), overlay paska zadań (Windows), ikona aplikacji (Android/iOS z pusha), tytuł karty (web) _(M; po: RL-03)_
+      Linux i tytuł karty sprawdzone (raport f36); reszta napisana, nieuruchamiana; w tle na telefonach wymaga push (NOT-04).
 - [x] **SYS-04** Deep linki `rocketchat://<akcja>?…` i `https://go.rocket.chat/<akcja>?…`: `auth`, `room`, `invite`, `conference` _(M; po: KS-06; `shareextension` w SYS-05)_
 - [x] **SYS-06** Linki do pokoi i wiadomości w przeglądarce (routing web `/channel/<name>`, `/group/<name>`, `/direct/<rid>`, `?msg=`) _(M; po: MSG-13)_
 
@@ -324,6 +326,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 ### Powiadomienia
 
 - [ ] **NOT-03** Szybka odpowiedź z powiadomienia _(M; po: NOT-02)_
+      Napisane dla Windows, macOS, Androida i iOS, nieuruchamiane; brak na Linuksie (wymaga `dbus`) i w przeglądarce (wymaga service workera).
 - [ ] **NOT-07** Diagnostyka push _(S; po: NOT-04)_
 
 ### Profil i ustawienia użytkownika
@@ -362,6 +365,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 ### Integracja z systemem
 
 - [ ] **SYS-03** Miganie okna / podskakiwanie ikony w docku przy nowej wiadomości _(S; po: NOT-02)_
+      Linux sprawdzony (raport f36); Windows i macOS napisane, nieuruchamiane.
 - [x] **SYS-05** Udostępnianie z innych aplikacji (Android intent, iOS share extension, odnośnik `shareextension`) _(L; po: MED-01)_
       Android gotowy (raport f35).
 - [ ] **SYS-13** Udostępnianie na iOS: rozszerzenie z App Group i odnośnik `shareextension` _(M; wymaga Maca i konta Apple)_
@@ -415,7 +419,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 - [x] **NAP-40** Po powrocie sieci ponowne połączenie trwa ok. 25 s; po starcie bez sieci znika plakietka roli przy wiadomościach _(S)_
 - [x] **NAP-41** Pasek hasła szyfrowania przy 320 px i tekście 200% zajmuje jedną trzecią okna i nie da się go zwinąć; okno wylogowania przy kilku kontach nie podaje, które konto _(S)_
 - [ ] **NAP-44** Android: otwieranie zapisanego pliku (wymaga URI albo biblioteki), układ od krawędzi do krawędzi na Androidzie 15+, wideo sprawdzone na telefonie, biała ikona powiadomień (przy PUB-07). Powiadomienia z przerwy w połączeniu i drobiazgi z f28 gotowe (raport f31) _(M)_
-- [ ] **NAP-45** Blokada i certyfikaty, reszta z przeglądu: „Spróbuj ponownie” przy chwilowym błędzie magazynu haseł (dziś tylko wylogowanie kont); licznik złych prób wspólny dla kilku kart i kopii; nieudane skasowanie sesji zgłaszane przy „Nie pamiętam kodu”; odmowa certyfikatu dla całego serwera do końca uruchomienia; ponowne pytanie po wygaśnięciu certyfikatu ze zgodą; komunikat, gdy pośrednik odtwarzacza nie wstanie; odtwarzacz przy `http_proxy` w środowisku; cofnięcie zgody zrywa otwarte połączenia _(M; do PRF-08, KS-13)_
+- [x] **NAP-45** Blokada i certyfikaty, reszta z przeglądu: „Spróbuj ponownie” przy chwilowym błędzie magazynu haseł (dziś tylko wylogowanie kont); licznik złych prób wspólny dla kilku kart i kopii; nieudane skasowanie sesji zgłaszane przy „Nie pamiętam kodu”; odmowa certyfikatu dla całego serwera do końca uruchomienia; ponowne pytanie po wygaśnięciu certyfikatu ze zgodą; komunikat, gdy pośrednik odtwarzacza nie wstanie; odtwarzacz przy `http_proxy` w środowisku; cofnięcie zgody zrywa otwarte połączenia _(M; do PRF-08, KS-13)_
 - [x] **NAP-43** Dostępność: polskie nazwy emoji w reakcjach dla czytnika (drzewo dostępności Chrome i ogłaszane miejsca gotowe, raport f29) _(S; do A11Y-01)_
 - [ ] **NAP-42** Rozmowa wideo w trakcie przełączania kont, sprawdzona na serwerze z dostawcą _(S; do CALL-01)_
 
