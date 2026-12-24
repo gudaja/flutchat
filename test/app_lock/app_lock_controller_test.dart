@@ -287,6 +287,22 @@ void main() {
       expect(lock.status, AppLockStatus.locked);
     });
 
+    test(
+      'zamknięcie okna („wstecz” na Androidzie) blokuje bez czekania',
+      () async {
+        // Silnik przeżywa aktywność, więc powrót nie zaczyna od nowego uruchomienia.
+        final lock = await _controller(MemoryAppLockStore(), clock);
+        await lock.setPin('246810', timeoutSeconds: 300);
+        lock
+          ..lifecycleChanged(AppLifecycleState.inactive)
+          ..lifecycleChanged(AppLifecycleState.hidden)
+          ..lifecycleChanged(AppLifecycleState.paused);
+        expect(lock.isLocked, isFalse);
+        lock.lifecycleChanged(AppLifecycleState.detached);
+        expect(lock.status, AppLockStatus.locked);
+      },
+    );
+
     test('blokuje się po czasie bez użycia', () async {
       final lock = await _controller(MemoryAppLockStore(), clock);
       await lock.setPin('246810', timeoutSeconds: 60);

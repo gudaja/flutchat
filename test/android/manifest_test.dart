@@ -186,6 +186,33 @@ void main() {
     expect(entries.single.group(2), contains('path="flutchat-open/"'));
   });
 
+  test(
+    'jeden silnik Fluttera na proces, niezniszczony razem z aktywnością',
+    () {
+      // Silnik niszczony przez „wstecz” zostawiał w libmpv adres nieistniejącego kodu Darta
+      // i następny film kończył proces (SIGSEGV w `ff_mediacodec_dec_init`).
+      final kotlin = File(
+        'android/app/src/main/kotlin/io/github/gudaja/flutchat/MainActivity.kt',
+      ).readAsStringSync();
+      // Sam `provideFlutterEngine` nie wystarcza: fragment i tak niszczy taki silnik.
+      expect(
+        kotlin,
+        contains('override fun getCachedEngineId(): String = ENGINE'),
+      );
+      expect(
+        kotlin,
+        contains('override fun shouldDestroyEngineWithHost(): Boolean = false'),
+      );
+      expect(kotlin, isNot(contains('super.configureFlutterEngine')));
+      // Dotknięte powiadomienie przy nowej aktywności i działającym Darcie.
+      expect(kotlin, contains('activityControlSurface.onNewIntent(intent)'));
+      final plugin = RegExp(r'"(SELECT_\w+)"')
+          .allMatches(kotlin)
+          .map((m) => m[1]);
+      expect(plugin, {'SELECT_NOTIFICATION', 'SELECT_FOREGROUND_NOTIFICATION'});
+    },
+  );
+
   test('f43: odcisk palca wymaga FragmentActivity z motywem AppCompat', () {
     final kotlin = File(
       'android/app/src/main/kotlin/io/github/gudaja/flutchat/MainActivity.kt',

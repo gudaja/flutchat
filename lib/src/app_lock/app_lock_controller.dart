@@ -262,7 +262,11 @@ class AppLockController extends ChangeNotifier {
           ..reset()
           ..start();
         if (enabled && timeout == 0) _lock();
-      case AppLifecycleState.inactive || AppLifecycleState.detached:
+      // Android: „wstecz” zamknęło okno, a silnik (jeden na proces) działa dalej. Powrót to
+      // dla użytkownika nowe uruchomienie, więc z blokadą, bez czekania na jej czas.
+      case AppLifecycleState.detached:
+        if (enabled && _status == AppLockStatus.unlocked) _lock();
+      case AppLifecycleState.inactive:
         break;
     }
   }
