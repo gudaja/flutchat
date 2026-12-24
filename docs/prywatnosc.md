@@ -112,7 +112,8 @@ je aparat. Domyślnie aplikacja usuwa je przed wysłaniem (Preferencje → Wysy�
 wysyłki: aparatu, galerii, wyboru pliku, przeciągnięcia, wklejenia, udostępnienia z innej aplikacji,
 przeglądarki i ponowienia z kolejki; w pokoju szyfrowanym położenie znika przed zaszyfrowaniem.
 Wysyłana jest kopia, oryginał na urządzeniu zostaje bez zmian. Obraz i dźwięk nie są kodowane od
-nowa: zmieniane są tylko metadane, a długość pliku się nie zmienia.
+nowa: zmieniane są tylko metadane, a długość pliku się nie zmienia. Ze zdjęcia na awatar (Twój albo
+pokoju) położenie znika zawsze, także przy wyłączonym przełączniku.
 
 Usuwane są: współrzędne GPS z EXIF (JPEG, TIFF, HEIC/AVIF, PNG, WebP, także z miniatury i z
 dodatkowych obrazów w pliku), z XMP (także rozszerzonego) właściwości położenia oraz miasto, region,

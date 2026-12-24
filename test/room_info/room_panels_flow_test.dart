@@ -1,8 +1,13 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutchat/src/app/routes.dart';
+import 'package:flutchat/src/media/location/location_strip.dart';
 import 'package:flutchat/src/preferences/preference_fields.dart';
 import 'package:flutchat/src/room/composer_cubit.dart';
+import 'package:flutchat/src/room/panels/room/edit_panel.dart'
+    show roomAvatarPicker;
 import 'package:flutchat/src/room/panels/room_panels.dart';
 import 'package:flutchat/src/room_info/panel_parts.dart';
 import 'package:flutchat/src/room_info/user_card.dart';
@@ -15,6 +20,7 @@ import 'package:rc_core/rc_core.dart';
 import 'package:rc_ui/rc_ui.dart';
 
 import '../helpers/local_search_fakes.dart' show FakeArchive;
+import '../room/composer_harness.dart' show FakeMediaPicker, memoryFile;
 import '../room/fakes.dart';
 import '../room/room_page_harness.dart';
 import 'room_info_harness.dart';
@@ -835,5 +841,32 @@ void main() {
       deps.roomOperations.calls,
       contains(allOf(startsWith('saveSettings r1'), contains('Nowy temat'))),
     );
+  });
+
+  testWidgets('edycja: obrazek pokoju idzie na serwer bez położenia', (
+    tester,
+  ) async {
+    final photo = File('test/fixtures/location/gps.jpg').readAsBytesSync();
+    final previous = roomAvatarPicker;
+    roomAvatarPicker = FakeMediaPicker()
+      ..picked = [memoryFile('a.jpg', photo, mimeType: 'image/jpeg')];
+    addTearDown(() => roomAvatarPicker = previous);
+    setUpDeps();
+    await pump(tester, panel: RoomPanelIds.edit);
+
+    await tester.tap(find.widgetWithText(RcButton, 'Wgraj awatar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(RcButton, 'Zapisz'));
+    await tester.pumpAndSettle();
+
+    final call = deps.roomOperations.calls.singleWhere(
+      (c) => c.startsWith('saveSettings r1'),
+    );
+    final sent = base64Decode(
+      RegExp(r'data:image/jpeg;base64,([A-Za-z0-9+/=]+)').firstMatch(call)![1]!,
+    );
+    expect(sent, hasLength(photo.length));
+    expect(sent, isNot(photo));
+    expect(stripLocationInMemory(sent).status, LocationStripStatus.unchanged);
   });
 }

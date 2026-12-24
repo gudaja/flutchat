@@ -114,7 +114,8 @@ saves it. By default the app removes it before sending (Preferences → Sending 
 way of sending: camera, gallery, file picker, drag and drop, paste, sharing from another app, the
 browser and retrying from the queue; in an encrypted room the location is removed before
 encryption. The app sends a copy; the original on your device is never changed. Image and sound are
-not re-encoded: only metadata changes, and the file keeps its length.
+not re-encoded: only metadata changes, and the file keeps its length. The location is always removed
+from a picture used as an avatar (yours or a room's), even with the setting off.
 
 Removed: GPS coordinates in EXIF (JPEG, TIFF, HEIC/AVIF, PNG, WebP, including the thumbnail and
 extra images inside the file), location properties in XMP (extended XMP too) together with city,

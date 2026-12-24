@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/media/avatar_image.dart';
 import 'package:flutchat/src/media/media_source.dart';
 import 'package:flutchat/src/room/composer/media_picker.dart';
 import 'package:flutchat/src/room/panels/room/info_panel.dart';
@@ -115,8 +116,17 @@ class _RoomEditPanelState extends State<RoomEditPanel> {
     final file = files.single;
     final bytes = BytesBuilder(copy: false);
     await file.openRead().forEach(bytes.add);
-    final data = bytes.takeBytes();
+    if (!mounted) return;
     final mime = file.mimeType ?? _imageMime(file.name);
+    final data = avatarWithoutLocation(
+      bytes.takeBytes(),
+      name: file.name,
+      mimeType: mime,
+    );
+    if (data == null) {
+      showNotice(context, context.l10n.uploadRejectedType(file.name));
+      return;
+    }
     setState(() {
       _avatarBytes = data;
       _avatar = 'data:$mime;base64,${base64Encode(data)}';

@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutchat/src/app/failures.dart';
+import 'package:flutchat/src/media/location/location_strip.dart';
 import 'package:flutchat/src/media/media_source.dart';
 import 'package:flutchat/src/profile/profile_cubit.dart';
 import 'package:flutchat/src/profile/second_factor.dart';
@@ -513,6 +515,29 @@ void main() {
       expect(await cubit.resetAvatar(), isFalse);
       expect(rest.avatarCalls, isEmpty);
     });
+
+    test(
+      'zdjęcie na awatar traci położenie, zanim trafi do podglądu',
+      () async {
+        final cubit = await ready();
+        final photo = File('test/fixtures/location/gps.jpg').readAsBytesSync();
+        expect(
+          stripLocationInMemory(photo).status,
+          LocationStripStatus.cleaned,
+          reason: 'wzorzec ma położenie',
+        );
+        expect(
+          await cubit.chooseAvatarFile(BytesMediaSource('a.jpg', photo)),
+          isNull,
+        );
+        final draft = cubit.state.avatarDraft! as AvatarFileDraft;
+        expect(draft.bytes, hasLength(photo.length));
+        expect(
+          stripLocationInMemory(draft.bytes).status,
+          LocationStripStatus.unchanged,
+        );
+      },
+    );
 
     test(
       'wybór to podgląd: zapis dopiero z profilem, potem bez szkicu',

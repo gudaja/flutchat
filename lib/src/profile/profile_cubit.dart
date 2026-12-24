@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutchat/src/app/failures.dart';
+import 'package:flutchat/src/media/avatar_image.dart';
 import 'package:flutchat/src/media/media_source.dart';
 import 'package:flutchat/src/profile/second_factor.dart';
 import 'package:flutchat/src/room/clock.dart';
@@ -756,12 +757,18 @@ class ProfileCubit extends Cubit<ProfileState> {
             ? null
             : UploadRejection.typeNotAllowed);
     if (rejection != null) return rejection;
-    final bytes = BytesBuilder(copy: false);
-    await file.openRead().forEach(bytes.add);
+    final builder = BytesBuilder(copy: false);
+    await file.openRead().forEach(builder.add);
     if (isClosed) return null;
+    final bytes = avatarWithoutLocation(
+      builder.takeBytes(),
+      name: file.name,
+      mimeType: type,
+    );
+    if (bytes == null) return UploadRejection.typeNotAllowed;
     emit(
       state.copyWith(
-        avatarDraft: () => AvatarFileDraft(file.name, bytes.takeBytes(), type),
+        avatarDraft: () => AvatarFileDraft(file.name, bytes, type),
         avatarFailure: () => null,
       ),
     );
