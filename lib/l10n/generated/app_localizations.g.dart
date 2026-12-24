@@ -9837,7 +9837,7 @@ abstract class AppLocalizations {
   /// No description provided for @dbEncWorking.
   ///
   /// In pl, this message translates to:
-  /// **'Aplikacja działa w tym czasie normalnie, a zmiana dokończy się także po ponownym uruchomieniu.'**
+  /// **'W tym czasie to konto czeka z odczytem i zapisem, nic nie ginie; przerwana zmiana dokończy się po ponownym uruchomieniu.'**
   String get dbEncWorking;
 
   /// No description provided for @dbEncNotEncrypted.

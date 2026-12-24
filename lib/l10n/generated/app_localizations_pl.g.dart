@@ -6032,7 +6032,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get dbEncWorking =>
-      'Aplikacja działa w tym czasie normalnie, a zmiana dokończy się także po ponownym uruchomieniu.';
+      'W tym czasie to konto czeka z odczytem i zapisem, nic nie ginie; przerwana zmiana dokończy się po ponownym uruchomieniu.';
 
   @override
   String dbEncNotEncrypted(String account, String reason) {

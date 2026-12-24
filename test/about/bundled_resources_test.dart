@@ -109,6 +109,18 @@ void main() {
     }
   });
 
+  test('biblioteka SQLite wybrana w sekcji hooks ma wpis o licencji', () {
+    // Pakiet sqlite3 dołącza tylko licencję swojego kodu; SQLite3 Multiple Ciphers (F-09)
+    // ma własną licencję MIT, której treść musi być w programie.
+    final pubspec = File('pubspec.yaml').readAsStringSync();
+    expect(pubspec, contains('source: sqlite3mc'));
+    final entry = bundledResources.singleWhere(
+      (r) => r.name == 'SQLite3 Multiple Ciphers',
+    );
+    expect(entry.license, 'MIT');
+    expect(assetLicenses[entry.name], entry.licenseAsset);
+  });
+
   test('każdy wpis obejmuje istniejący plik', () {
     final files = _bundledFiles();
     for (final resource in bundledResources) {

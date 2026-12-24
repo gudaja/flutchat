@@ -1965,7 +1965,7 @@
   "@dbEncEncrypting": {"placeholders": {"account": {"type": "String"}, "percent": {"type": "int"}}},
   "dbEncDecrypting": "Decrypting the database of {account}: {percent}%",
   "@dbEncDecrypting": {"placeholders": {"account": {"type": "String"}, "percent": {"type": "int"}}},
-  "dbEncWorking": "The app keeps working meanwhile, and the change also finishes after a restart.",
+  "dbEncWorking": "Meanwhile this account waits with reads and writes and nothing is lost; an interrupted change finishes after a restart.",
   "dbEncNotEncrypted": "The database of {account} is not encrypted: {reason}.",
   "@dbEncNotEncrypted": {"placeholders": {"account": {"type": "String"}, "reason": {"type": "String"}}},
   "dbEncNotDecrypted": "The database of {account} is still encrypted: {reason}.",

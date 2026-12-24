@@ -5950,7 +5950,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dbEncWorking =>
-      'The app keeps working meanwhile, and the change also finishes after a restart.';
+      'Meanwhile this account waits with reads and writes and nothing is lost; an interrupted change finishes after a restart.';
 
   @override
   String dbEncNotEncrypted(String account, String reason) {
