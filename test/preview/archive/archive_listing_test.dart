@@ -479,6 +479,31 @@ void main() {
       expect(archiveVisibleRows(l, all), hasLength(10001));
     });
 
+    test('nazwy pax po megabajcie: spis do limitu węzłów, bez gigabajtów', () {
+      final b = BytesBuilder();
+      for (var k = 0; k < 12; k++) {
+        // Ścieżka 1 MB z 500 tys. części; każdy wpis w innym folderze.
+        final pax = utf8.encode(paxRecord('path', 'w$k/${'ab/' * 333000}plik'));
+        b
+          ..add(tarHeader('PaxHeader', type: 0x78, size: pax.length))
+          ..add(tarData(pax))
+          ..add(tarHeader('zastępcza'));
+      }
+      b
+        ..add(tarHeader('ostatni.txt'))
+        ..add(Uint8List(1024));
+      final watch = Stopwatch()..start();
+      final l = readArchive(b.toBytes(), ArchiveKind.tar);
+      watch.stop();
+      expect(l.problem, isNull);
+      // Przed poprawką 4 mln folderów (ponad gigabajt pamięci), a przy 2000 takich
+      // wpisach z tar.gz ponad 4 GB.
+      expect(l.length, lessThanOrEqualTo(maxArchiveNodes + 400000));
+      expect(l.notices, contains(ArchiveNotice.tooManyEntries));
+      expect(l.entryCount, lessThan(13));
+      expect(watch.elapsed, lessThan(const Duration(seconds: 10)));
+    });
+
     test('milion wpisów: spis do limitu z uwagą', () {
       final entries = [
         for (var i = 0; i < 1000000; i++)

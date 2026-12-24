@@ -13,6 +13,16 @@ const maxArchiveEntries = kIsWeb ? 100000 : 500000;
 /// przewijane, ale bomba gz zajęłaby procesor na długo).
 const maxArchiveUnpackedBytes = kIsWeb ? 256 << 20 : 2 << 30;
 
+/// Najwięcej znaków wszystkich nazw razem: tysiące wpisów z nazwami po megabajcie
+/// (pax) zajęłyby gigabajty, a ich części minuty składania drzewa.
+const maxArchiveNameChars = kIsWeb ? 16 << 20 : 64 << 20;
+
+/// Najwięcej węzłów drzewa (plików i folderów, także tych tylko w ścieżkach).
+const maxArchiveNodes = kIsWeb ? 200000 : 1000000;
+
+/// Najwięcej części ścieżek wszystkich wpisów razem (każda to szukanie folderu).
+const maxArchivePathParts = kIsWeb ? 2000000 : 8000000;
+
 /// Najdłuższa nazwa z nagłówka pax albo GNU.
 const _maxLongName = 64 << 10;
 
@@ -242,6 +252,9 @@ ArchiveListing readArchive(
 abstract final class ArchiveLimits {
   static int entries = maxArchiveEntries;
   static int unpacked = maxArchiveUnpackedBytes;
+  static int nameChars = maxArchiveNameChars;
+  static int nodes = maxArchiveNodes;
+  static int pathParts = maxArchivePathParts;
 }
 
 final class _Reader {
@@ -252,10 +265,13 @@ final class _Reader {
   final Set<ArchiveNotice> notices = {};
   ArchiveProblem? problem;
   int? declared;
+  int _nameChars = 0;
 
-  /// Wpis; false, gdy spis jest pełny.
+  /// Wpis; false, gdy spis jest pełny (wpisy albo znaki nazw).
   bool add(String path, double size, double time, int flags) {
-    if (entries.length >= ArchiveLimits.entries) {
+    _nameChars += path.length;
+    if (entries.length >= ArchiveLimits.entries ||
+        _nameChars > ArchiveLimits.nameChars) {
       notices.add(ArchiveNotice.tooManyEntries);
       return false;
     }
@@ -687,6 +703,9 @@ final class _Reader {
     final folders = <String, int>{};
     var unsafe = false;
     var encrypted = false;
+    var used = 0;
+    var parts = 0;
+    var tooMany = false;
 
     int folder(int parent, String name, {required bool flagged}) {
       final key = '$parent\u0000$name';
@@ -707,7 +726,17 @@ final class _Reader {
     }
 
     for (final e in entries) {
+      if (names.length >= ArchiveLimits.nodes) {
+        tooMany = true;
+        break;
+      }
       final path = splitArchivePath(e.path);
+      parts += path.segments.length;
+      if (parts > ArchiveLimits.pathParts) {
+        tooMany = true;
+        break;
+      }
+      used++;
       if (path.segments.isEmpty) continue;
       var parent = 0;
       if (path.absolute != null) {
@@ -798,11 +827,12 @@ final class _Reader {
       depths: depths,
       notices: {
         ...notices,
+        if (tooMany) ArchiveNotice.tooManyEntries,
         if (unsafe) ArchiveNotice.unsafeNames,
         if (encrypted) ArchiveNotice.encrypted,
       },
       declaredEntries: declared,
-      entryCount: entries.length,
+      entryCount: used,
     );
   }
 }
