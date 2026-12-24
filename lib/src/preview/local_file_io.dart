@@ -20,6 +20,18 @@ Future<int?> localFileSize(String path) async {
   }
 }
 
+Future<({int size, DateTime modified})?> localFileStat(String path) async {
+  try {
+    // Dowiązanie albo katalog to już nie plik z pobrania.
+    final type = FileSystemEntity.typeSync(path, followLinks: false);
+    if (type != FileSystemEntityType.file) return null;
+    final stat = File(path).statSync();
+    return (size: stat.size, modified: stat.modified);
+  } on FileSystemException {
+    return null;
+  }
+}
+
 Future<bool> deleteLocalFile(String path) async {
   try {
     await File(path).delete();

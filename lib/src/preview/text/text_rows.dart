@@ -10,6 +10,12 @@ const tabColumns = 4;
 /// ogromny.
 const maxRowColumns = 1000;
 
+/// Najwięcej wierszy ekranu: indeks to 8 bajtów na wiersz, więc plik z samych końców
+/// wiersza (64 MB to 64 mln wierszy) zająłby pół gigabajta. Dalsza część pliku nie jest
+/// pokazywana ([TextRows.truncated]). O jeden mniej niż potęga dwójki: początki wierszy
+/// razem z końcem pliku mieszczą się w tablicy bez podwajania.
+const maxTextRows = (1 << 22) - 1;
+
 /// Ile kolumn zajmuje znak w czcionce o stałej szerokości: znaki łączące i niewidoczne 0,
 /// szerokie (CJK, emoji) 2, reszta 1.
 int charColumns(int cp) {
@@ -45,6 +51,7 @@ final class TextRows {
     required this.lineCount,
     required this.widest,
     this.charStarts,
+    this.truncated = false,
   });
 
   /// Początek każdego wiersza w bajtach i na końcu długość pliku (wierszy + 1).
@@ -61,6 +68,9 @@ final class TextRows {
 
   /// Początek każdego wiersza w jednostkach UTF-16 tekstu od [TextRows.starts] pierwszego.
   final Uint32List? charStarts;
+
+  /// Plik ma więcej wierszy ekranu niż limit: widać tylko początek.
+  final bool truncated;
 
   int get length => lines.length;
 
@@ -101,13 +111,15 @@ final class _Uint32Builder {
 
 /// Dzieli tekst z [bytes] (od [begin], czyli za BOM) na wiersze ekranu o najwyżej [columns]
 /// kolumnach. Koniec wiersza to LF, CRLF albo samo CR; końcowy znak nowego wiersza nie
-/// tworzy pustego wiersza na końcu. Z [withChars] liczy też [TextRows.charStarts].
+/// tworzy pustego wiersza na końcu. Z [withChars] liczy też [TextRows.charStarts]. Po
+/// [maxRows] wierszach ekranu podział się kończy ([TextRows.truncated]).
 TextRows buildRows(
   Uint8List bytes,
   TextCharset charset,
   int columns, {
   int begin = 0,
   bool withChars = false,
+  int maxRows = maxTextRows,
 }) {
   final limit = columns < 1 ? 1 : columns;
   final end = bytes.length;
@@ -119,10 +131,18 @@ TextRows buildRows(
   var col = 0;
   var widest = 0;
   var unitsSoFar = 0;
-  void startRow(int at) {
+  var lastLine = 0;
+  int? cut;
+  bool startRow(int at) {
+    if (starts.length >= maxRows) {
+      cut = at;
+      return false;
+    }
     starts.add(at);
     lines.add(line);
+    lastLine = line;
     chars?.add(unitsSoFar);
+    return true;
   }
 
   startRow(begin);
@@ -142,7 +162,7 @@ TextRows buildRows(
       if (col > widest) widest = col;
       col = 0;
       line++;
-      if (reader.hasMore) startRow(reader.pos);
+      if (reader.hasMore && !startRow(reader.pos)) break;
       continue;
     }
     var width = cp == 0x09 ? tabColumns - col % tabColumns : charColumns(cp);
@@ -151,21 +171,24 @@ TextRows buildRows(
       col = 0;
       // Znak przechodzi do nowego wiersza ekranu: liczony od jego początku.
       unitsSoFar -= cp > 0xFFFF ? 2 : 1;
-      startRow(at);
+      if (!startRow(at)) break;
       unitsSoFar += cp > 0xFFFF ? 2 : 1;
       if (cp == 0x09) width = tabColumns;
     }
     col += width;
   }
   if (col > widest) widest = col;
-  starts.add(end);
+  final truncated = cut != null;
+  starts.add(cut ?? end);
   return TextRows(
     starts: starts.take(),
     lines: lines.take(),
-    lineCount:
-        line + (end > begin && !_endsWithNewline(bytes, charset) ? 1 : 0),
+    lineCount: truncated
+        ? lastLine + 1
+        : line + (end > begin && !_endsWithNewline(bytes, charset) ? 1 : 0),
     widest: widest,
     charStarts: chars?.take(),
+    truncated: truncated,
   );
 }
 

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:isolate';
 
 import 'package:flutchat/src/preview/text/markdown_document.dart';
 import 'package:flutchat/src/preview/text/text_charset.dart';
@@ -67,18 +68,69 @@ abstract final class TextWork {
   static Future<List<MdBlock>> markdown(Uint8List bytes) =>
       runner(markdownDocumentBlocks, bytes);
 
-  /// Przedziały kolorowania składni całego tekstu (od [begin]).
+  /// Najdłużej trwające kolorowanie w tle (plik 512 KB to zwykle kilka sekund). Dłuższe
+  /// przerywa się, a tekst zostaje bez kolorów.
+  @visibleForTesting
+  static Duration highlightTimeLimit = const Duration(seconds: 30);
+
+  /// Przedziały kolorowania składni całego tekstu (od [begin]); null, gdy się nie udało
+  /// albo trwało dłużej niż [highlightTimeLimit].
+  ///
+  /// Gramatyki highlight.js mają wzorce, które na złośliwym tekście liczą się godzinami
+  /// (np. klucze INI/TOML `a.b.c…` bez `=`), a wyrażenia regularnego nie da się przerwać.
+  /// Dlatego poza web kolorowanie idzie we własnym wątku, który po czasie jest zabijany
+  /// (`compute` czekałby do końca, a wątek dalej zajmowałby procesor po zamknięciu podglądu).
   static Future<Int32List?> highlight(
     Uint8List bytes,
     TextCharset charset, {
     required int begin,
     required String language,
-  }) => runner(_highlight, (
-    bytes: bytes,
-    charset: charset,
-    begin: begin,
-    language: language,
-  ));
+  }) {
+    final job = (
+      bytes: bytes,
+      charset: charset,
+      begin: begin,
+      language: language,
+    );
+    // Na web nie ma wątków; testy widżetów podmieniają [runner].
+    if (kIsWeb || !identical(runner, compute)) return runner(_highlight, job);
+    return _highlightWithin(job, highlightTimeLimit);
+  }
+}
+
+typedef _HighlightJob = ({
+  Uint8List bytes,
+  TextCharset charset,
+  int begin,
+  String language,
+});
+
+Future<Int32List?> _highlightWithin(_HighlightJob job, Duration limit) async {
+  final port = ReceivePort();
+  try {
+    final isolate = await Isolate.spawn(
+      _highlightInIsolate,
+      (job: job, reply: port.sendPort),
+      onExit: port.sendPort,
+      onError: port.sendPort,
+      debugName: 'TextWork.highlight',
+    );
+    final timer = Timer(limit, () => isolate.kill(priority: Isolate.immediate));
+    // Wynik, a po zabiciu albo błędzie null (onExit) lub lista (onError).
+    final message = await port.first;
+    timer.cancel();
+    return message is Int32List ? message : null;
+  } on Object {
+    return null;
+  } finally {
+    port.close();
+  }
+}
+
+Future<void> _highlightInIsolate(
+  ({_HighlightJob job, SendPort reply}) message,
+) async {
+  Isolate.exit(message.reply, await _highlight(message.job));
 }
 
 TextAnalysis _analyze(
@@ -132,9 +184,7 @@ TextMatches _search(
   ({Uint8List bytes, TextCharset charset, TextRows rows, String query}) job,
 ) => searchRows(job.bytes, job.charset, job.rows, job.query);
 
-Future<Int32List?> _highlight(
-  ({Uint8List bytes, TextCharset charset, int begin, String language}) job,
-) => CodeHighlighting.runs(
+Future<Int32List?> _highlight(_HighlightJob job) => CodeHighlighting.runs(
   decodeText(job.bytes, job.begin, job.bytes.length, job.charset),
   job.language,
 );

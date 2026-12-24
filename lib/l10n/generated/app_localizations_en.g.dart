@@ -2404,6 +2404,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get previewNoHighlight => 'Large file: no syntax highlighting.';
 
   @override
+  String get previewRowsTruncated =>
+      'The file has too many lines: only its beginning is shown.';
+
+  @override
   String get previewFormatted => 'Formatted';
 
   @override
@@ -2476,6 +2480,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get downloadsDeleteFileFailed => 'Could not delete the file.';
+
+  @override
+  String downloadsDeleteFileChanged(String name) {
+    return 'The file $name at this location changed after the download, so it was not deleted.';
+  }
 
   @override
   String downloadsActions(String name) {

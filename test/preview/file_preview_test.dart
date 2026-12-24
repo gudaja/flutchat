@@ -1,11 +1,15 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutchat/src/preview/file_preview_page.dart';
 import 'package:flutchat/src/preview/preview_formats.dart';
+import 'package:flutchat/src/preview/preview_load.dart';
 import 'package:flutchat/src/preview/text/markdown_document.dart';
 import 'package:flutchat/src/preview/text/text_preview.dart';
+import 'package:flutchat/src/preview/text/text_rows.dart';
 import 'package:flutchat/src/preview/text/text_work.dart';
 import 'package:flutchat/src/room/content/file_card.dart';
+import 'package:flutchat/src/room/content/file_download.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -270,6 +274,22 @@ void main() {
       expect(find.text('drugi', findRichText: true), findsNothing);
     });
 
+    testWidgets('plik z samych końców wiersza: początek i informacja', (
+      tester,
+    ) async {
+      const size = maxTextRows + 1000;
+      h.media.serve(
+        _url('puste.log'),
+        FakeMedia(Uint8List(size)..fillRange(0, size, 0x0A)),
+      );
+      await h.pump(tester, _withFile('puste.log', size: size));
+      await openCard(tester, 'puste.log');
+      expect(
+        find.text('Plik ma za dużo wierszy: widać tylko jego początek.'),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('zawijanie dzieli długi wiersz według szerokości okna', (
       tester,
     ) async {
@@ -353,4 +373,76 @@ void main() {
       expect(find.text('Kodowanie: UTF-8'), findsOneWidget);
     });
   });
+
+  group('limit rozmiaru', () {
+    testWidgets('bez długości z serwera i bez rozmiaru w wiadomości', (
+      tester,
+    ) async {
+      // Serwer z `Transfer-Encoding: chunked`: limit działa w trakcie pobierania, a nie
+      // dopiero po wczytaniu całego pliku do pamięci (na web limit podglądu jest mniejszy
+      // niż limit wczytywania).
+      final url = _url('duzy.txt');
+      h.media
+        ..chunkSize = 4
+        ..serve(url, FakeMedia(List.filled(400, 65), sendsLength: false));
+      final load = PreviewLoad(
+        PreviewFile(
+          name: 'duzy.txt',
+          media: h.account.media,
+          link: url.toString(),
+        ),
+        const _SmallFormat(),
+      );
+      addTearDown(load.dispose);
+      await tester.runAsync(load.start);
+      expect(load.phase, PreviewPhase.tooLarge);
+      // Żądanie przerwane (dio zamyka wtedy połączenie; atrapa i tak oddaje resztę).
+      expect(h.media.cancels.single?.isCancelled, isTrue);
+    });
+  });
+
+  group('programy', () {
+    // Niewidoczne znaki kierunku i sterujące znikają z nazwy przy zapisie do otwarcia
+    // (`safeFileName`): „x.js‎” to na dysku „x.js”, który Windows uruchamia.
+    for (final name in ['skrypt.js\u200e', 'run.ba\u200ft', 'a.cm\td']) {
+      testWidgets('„${name.codeUnits}” bez „Otwórz w innej aplikacji”', (
+        tester,
+      ) async {
+        final url = _url('x');
+        h.media.serve(url, FakeMedia(utf8.encode('echo 1')));
+        await tester.pumpWidget(
+          app(
+            FilePreviewPage(
+              file: PreviewFile(
+                name: name,
+                media: h.account.media,
+                link: url.toString(),
+                mimeType: 'text/plain',
+              ),
+              format: previewFormatFor(name, 'text/plain')!,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('echo 1', findRichText: true), findsOneWidget);
+        expect(find.bySemanticsLabel('Otwórz w innej aplikacji'), findsNothing);
+        expect(isProgramFile(name), isTrue);
+      });
+    }
+  });
+}
+
+/// Format z małym limitem (test limitu w trakcie pobierania).
+final class _SmallFormat extends PreviewFormat {
+  const _SmallFormat();
+
+  @override
+  bool matches(String extension, String? mimeType) => true;
+
+  @override
+  int get maxBytes => 12;
+
+  @override
+  Widget build(BuildContext context, PreviewContent content) =>
+      const SizedBox.shrink();
 }

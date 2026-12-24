@@ -462,7 +462,11 @@ class _DownloadTile extends StatelessWidget {
       ),
     );
     if (confirmed != true) return;
-    final deleted = await LocalFiles.delete(saved.toFilePath());
+    final path = saved.toFilePath();
+    // Plik podmieniony po pobraniu (inny rozmiar, nowszy, dowiązanie) nie jest już plikiem
+    // tego wpisu: zostaje, nawet gdy leży w tym samym miejscu.
+    final changed = !_isDownloadedFile(await LocalFiles.stat(path));
+    final deleted = !changed && await LocalFiles.delete(path);
     onChanged();
     if (!deleted && context.mounted) {
       await showRcModal<void>(
@@ -476,10 +480,25 @@ class _DownloadTile extends StatelessWidget {
               child: Text(l10n.close),
             ),
           ],
-          child: Text(record.name),
+          child: Text(
+            changed
+                ? l10n.downloadsDeleteFileChanged(record.name)
+                : record.name,
+          ),
         ),
       );
     }
+  }
+
+  /// Czy [stat] opisuje plik zapisany przez to pobranie: ten sam rozmiar i bez zmian po
+  /// jego końcu (z zapasem na dokładność czasu w systemie plików).
+  bool _isDownloadedFile(({int size, DateTime modified})? stat) {
+    if (stat == null) return false;
+    final expected = record.received > 0 ? record.received : record.size;
+    if (expected != null && stat.size != expected) return false;
+    final ended = record.endedAt;
+    return ended == null ||
+        !stat.modified.isAfter(ended.add(const Duration(seconds: 2)));
   }
 
   Future<void> _more(BuildContext button) async {
@@ -529,7 +548,10 @@ class _DownloadTile extends StatelessWidget {
     final t = RcTypography.of(context);
     final saved = record.savedTo;
     final done = record.state == DownloadState.done;
-    final program = isProgramFile(record.name);
+    // Nazwę mogło zmienić okno zapisu: liczy się też ta na dysku.
+    final program =
+        isProgramFile(record.name) ||
+        isProgramFile(saved?.pathSegments.lastOrNull ?? '');
     final hasAccount = account.entry.account != null;
     final previewable =
         previewFormatFor(record.name, record.mimeType) != null &&

@@ -3,8 +3,11 @@ import 'dart:typed_data';
 
 import 'package:flutchat/src/preview/text/text_charset.dart';
 import 'package:flutchat/src/preview/text/text_rows.dart';
+import 'package:flutchat/src/preview/text/text_work.dart';
 import 'package:flutchat/src/room/content/code_highlight.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:rc_ui/rc_ui.dart';
 
 Uint8List _utf8(String text) => utf8.encode(text);
 
@@ -32,6 +35,32 @@ void main() {
         );
       },
     );
+
+    test('plik z samych końców wiersza: liczba wierszy ekranu ograniczona', () {
+      // 16 MB samych LF to 16 mln wierszy, czyli bez limitu 128 MB indeksu (a dla 64 MB
+      // pół gigabajta) przy pliku, który mieści się w limicie podglądu.
+      final bytes = Uint8List(16 << 20)..fillRange(0, 16 << 20, 0x0A);
+      final rows = buildRows(bytes, TextCharset.utf8, maxRowColumns);
+      expect(rows.length, maxTextRows);
+      expect(rows.truncated, isTrue);
+      expect(rows.starts.last, maxTextRows);
+      expect(rows.lineCount, maxTextRows);
+      expect(
+        rows.starts.lengthInBytes + rows.lines.lengthInBytes,
+        lessThanOrEqualTo(8 * maxTextRows + 8),
+      );
+    });
+
+    test('limit w środku długiego wiersza dzielonego na wiersze ekranu', () {
+      final bytes = _utf8('ab\n${'x' * 10}\nc');
+      final rows = buildRows(bytes, TextCharset.utf8, 4, maxRows: 3);
+      expect(_texts(bytes, rows), ['ab', 'xxxx', 'xxxx']);
+      expect(rows.truncated, isTrue);
+      expect(rows.lineCount, 2);
+      final whole = buildRows(bytes, TextCharset.utf8, 4);
+      expect(whole.truncated, isFalse);
+      expect(_texts(bytes, whole), ['ab', 'xxxx', 'xxxx', 'xx', 'c']);
+    });
 
     test('ostatni wiersz bez końca wiersza i puste wiersze', () {
       final bytes = _utf8('a\n\n\nb');
@@ -121,6 +150,66 @@ void main() {
       expect(kinds['void'], CodeTokenKind.keyword);
       expect(kinds['// x'], CodeTokenKind.comment);
     });
+
+    // Komentarz z długim ciągiem spacji: wzorzec zwrotów w komentarzach highlight.js
+    // wracał do każdej spacji (bez poprawki 20 000 spacji to ponad minuta, 512 KB godziny).
+    test(
+      'komentarz z długim ciągiem spacji w czasie liniowym, te same kolory',
+      () async {
+        final code = 'int a;\n//${' ' * 20000}koniec\nint b; // x  y';
+        final sw = Stopwatch()..start();
+        final runs = await CodeHighlighting.runs(code, 'java');
+        expect(sw.elapsed, lessThan(const Duration(seconds: 3)));
+        final kinds = {
+          for (var i = 0; i < runs!.length; i += 3)
+            code.substring(runs[i], runs[i + 1]).trim():
+                CodeTokenKind.values[runs[i + 2]],
+        };
+        expect(kinds['int'], CodeTokenKind.builtIn);
+        expect(kinds['//${' ' * 20000}koniec'.trim()], CodeTokenKind.comment);
+        expect(kinds['// x  y'], CodeTokenKind.comment);
+
+        const style = TextStyle(fontSize: 10);
+        final span = CodeHighlighting.highlight(
+          code,
+          'java',
+          const RcCodeColors.github(border: Color(0xFFE1E4E8)),
+          style,
+        );
+        expect(sw.elapsed, lessThan(const Duration(seconds: 6)));
+        // Pokazany (i kopiowany) tekst to oryginał, bez twardych spacji.
+        expect(span.toPlainText(), code);
+      },
+      timeout: const Timeout(Duration(seconds: 30)),
+    );
+  });
+
+  group('kolorowanie w tle', () {
+    // Klucze INI/TOML `a.b.c…` bez `=`: wzorzec klucza gramatyki sprawdza przy każdej
+    // kropce cały dalszy łańcuch (18 KB to 9 s, 180 KB to kwadrans).
+    test('za długie kolorowanie jest przerywane, zwykłe działa', () async {
+      TextWork.highlightTimeLimit = const Duration(seconds: 1);
+      addTearDown(
+        () => TextWork.highlightTimeLimit = const Duration(seconds: 30),
+      );
+      final sw = Stopwatch()..start();
+      final runs = await TextWork.highlight(
+        _utf8('ab.' * 60000),
+        TextCharset.utf8,
+        begin: 0,
+        language: 'ini',
+      );
+      expect(runs, isNull);
+      expect(sw.elapsed, lessThan(const Duration(seconds: 10)));
+      final ok = await TextWork.highlight(
+        _utf8('[sekcja]\nklucz = 1\n'),
+        TextCharset.utf8,
+        begin: 0,
+        language: 'ini',
+      );
+      expect(ok, isNotNull);
+      expect(ok, isNotEmpty);
+    }, timeout: const Timeout(Duration(seconds: 60)));
   });
 
   group('szukanie', () {

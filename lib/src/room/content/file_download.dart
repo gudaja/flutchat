@@ -50,8 +50,14 @@ final _programExtensions = {
   ...'flatpakrepo snap'.split(' '),
 };
 
-/// Czy plik o nazwie [fileName] system by uruchomił zamiast otworzyć.
-bool isProgramFile(String fileName) {
+/// Czy plik o nazwie [fileName] system by uruchomił zamiast otworzyć. Sprawdza też nazwę
+/// po oczyszczeniu ([safeFileName]), bo pod nią plik trafia na dysk: „x.js” z niewidocznym
+/// znakiem kierunku albo sterującym w rozszerzeniu zapisuje się jako „x.js”.
+bool isProgramFile(String fileName) =>
+    _hasProgramExtension(fileName) ||
+    _hasProgramExtension(safeFileName(fileName) ?? '');
+
+bool _hasProgramExtension(String fileName) {
   // Windows pomija końcowe kropki i spacje: „a.exe.” zapisuje się jako „a.exe”.
   final name = fileName.replaceFirst(RegExp(r'[. ]+$'), '');
   final dot = name.lastIndexOf('.');

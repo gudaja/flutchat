@@ -362,6 +362,16 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    /// Operacje na prawdziwych plikach (sprawdzenie, usunięcie) i okna po nich.
+    Future<void> settleFiles(WidgetTester tester) async {
+      for (var i = 0; i < 3; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await tester.pumpAndSettle();
+      }
+    }
+
     testWidgets('wpisy obu kont z nazwą konta, postęp i przerwanie', (
       tester,
     ) async {
@@ -441,7 +451,9 @@ void main() {
           link: '/file-upload/A/jest.txt',
           name: 'jest.txt',
         );
-        anna.log.finished(kept, savedTo: file.uri);
+        anna.log
+          ..progress(kept, 7, 7)
+          ..finished(kept, savedTo: file.uri);
         final gone = anna.log.started(
           handle: _Handle(),
           link: '/file-upload/A/zniknal.txt',
@@ -478,10 +490,7 @@ void main() {
             matching: find.text('Usuń plik z dysku'),
           ),
         );
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 50)),
-        );
-        await tester.pumpAndSettle();
+        await settleFiles(tester);
         expect(file.existsSync(), isFalse);
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 50)),
@@ -492,6 +501,97 @@ void main() {
           findsNWidgets(2),
         );
         expect(find.bySemanticsLabel('Ponów'), findsNWidgets(2));
+      },
+    );
+
+    testWidgets(
+      'program według nazwy na dysku albo po oczyszczeniu: bez „Otwórz”',
+      (tester) async {
+        final dir = await tester.runAsync(
+          () => Directory.systemTemp.createTemp('flutchat-pobrane'),
+        );
+        addTearDown(() => dir!.deleteSync(recursive: true));
+        // Okno zapisu zmieniło nazwę, a w drugiej nazwie rozszerzenie rozdziela niewidoczny
+        // znak, którego nie ma w nazwie na dysku.
+        for (final (name, onDisk) in [
+          ('raport.txt', 'raport.exe'),
+          ('skrypt.j\u200es', 'skrypt.js'),
+        ]) {
+          final file = File('${dir!.path}/$onDisk')..writeAsStringSync('x');
+          final id = anna.log.started(
+            handle: _Handle(),
+            link: name,
+            name: name,
+          );
+          anna.log
+            ..progress(id, 1, 1)
+            ..finished(id, savedTo: file.uri);
+        }
+        await pump(tester);
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await tester.pumpAndSettle();
+        expect(find.bySemanticsLabel('Pokaż w folderze'), findsNWidgets(2));
+        expect(find.bySemanticsLabel('Otwórz plik'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      '„Usuń plik z dysku” nie usuwa pliku podmienionego po pobraniu',
+      (tester) async {
+        final dir = await tester.runAsync(
+          () => Directory.systemTemp.createTemp('flutchat-pobrane'),
+        );
+        addTearDown(() => dir!.deleteSync(recursive: true));
+        final other = File('${dir!.path}/inny.txt')..writeAsStringSync('abcde');
+        final same = File('${dir.path}/ten-sam.txt')
+          ..writeAsStringSync('abcde');
+        for (final file in [other, same]) {
+          final name = file.uri.pathSegments.last;
+          final id = anna.log.started(
+            handle: _Handle(),
+            link: name,
+            name: name,
+          );
+          anna.log
+            ..progress(id, 5, 5)
+            ..finished(id, savedTo: file.uri);
+        }
+        // Użytkownik zapisał w tych miejscach inne pliki: dłuższy i tej samej długości,
+        // ale nowszy niż koniec pobrania.
+        other.writeAsStringSync('zupełnie inny dokument');
+        same
+          ..writeAsStringSync('12345')
+          ..setLastModifiedSync(DateTime.now().add(const Duration(hours: 1)));
+        await pump(tester);
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        await tester.pumpAndSettle();
+
+        for (final file in [other, same]) {
+          final name = file.uri.pathSegments.last;
+          await tester.tap(find.bySemanticsLabel('Akcje pliku $name'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Usuń plik z dysku'));
+          await tester.pumpAndSettle();
+          await tester.tap(
+            find.descendant(
+              of: find.byType(RcModal),
+              matching: find.text('Usuń plik z dysku'),
+            ),
+          );
+          await settleFiles(tester);
+          expect(file.existsSync(), isTrue, reason: name);
+          expect(
+            find.textContaining('zmienił się po pobraniu'),
+            findsOneWidget,
+            reason: name,
+          );
+          await tester.tap(find.text('Zamknij'));
+          await tester.pumpAndSettle();
+        }
       },
     );
 

@@ -805,6 +805,7 @@
   "previewSearchPositionMore": "{index} z ponad {count}",
   "@previewSearchPositionMore": {"placeholders": {"index": {"type": "int"}, "count": {"type": "int"}}},
   "previewNoHighlight": "Duży plik: bez kolorowania składni.",
+  "previewRowsTruncated": "Plik ma za dużo wierszy: widać tylko jego początek.",
   "previewFormatted": "Sformatowany",
   "previewSource": "Źródło",
   "previewMarkdownTooLarge": "Plik jest za duży na formatowanie, widać źródło.",
@@ -829,6 +830,8 @@
   "downloadsDeleteFileBody": "Plik {name} zniknie z dysku. Tego nie da się cofnąć.",
   "@downloadsDeleteFileBody": {"placeholders": {"name": {"type": "String"}}},
   "downloadsDeleteFileFailed": "Nie udało się usunąć pliku.",
+  "downloadsDeleteFileChanged": "Plik {name} w tym miejscu zmienił się po pobraniu, więc go nie usunięto.",
+  "@downloadsDeleteFileChanged": {"placeholders": {"name": {"type": "String"}}},
   "downloadsActions": "Akcje pliku {name}",
   "@downloadsActions": {"placeholders": {"name": {"type": "String"}}},
 

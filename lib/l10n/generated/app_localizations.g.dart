@@ -4013,6 +4013,12 @@ abstract class AppLocalizations {
   /// **'Duży plik: bez kolorowania składni.'**
   String get previewNoHighlight;
 
+  /// No description provided for @previewRowsTruncated.
+  ///
+  /// In pl, this message translates to:
+  /// **'Plik ma za dużo wierszy: widać tylko jego początek.'**
+  String get previewRowsTruncated;
+
   /// No description provided for @previewFormatted.
   ///
   /// In pl, this message translates to:
@@ -4132,6 +4138,12 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'Nie udało się usunąć pliku.'**
   String get downloadsDeleteFileFailed;
+
+  /// No description provided for @downloadsDeleteFileChanged.
+  ///
+  /// In pl, this message translates to:
+  /// **'Plik {name} w tym miejscu zmienił się po pobraniu, więc go nie usunięto.'**
+  String downloadsDeleteFileChanged(String name);
 
   /// No description provided for @downloadsActions.
   ///

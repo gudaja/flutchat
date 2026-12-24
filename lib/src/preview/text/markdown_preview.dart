@@ -19,6 +19,22 @@ abstract final class _Icons {
 /// Największy plik Markdown pokazany jako sformatowany tekst; większy tylko jako źródło.
 const maxFormattedMarkdownBytes = 1 << 20;
 
+/// Najdłuższy blok kodu dokumentu kolorowany przy rysowaniu (w wątku interfejsu), jak
+/// domyślnie najdłuższa wiadomość serwera. Wiadomość ogranicza serwer, a dokument może mieć
+/// wiele bloków po [maxHighlightedCode] znaków, na których niektóre gramatyki liczą się
+/// w czasie kwadratowym (blok INI 18 KB to około 9 s bez odpowiedzi aplikacji). Dłuższy
+/// blok zostaje zwykłym tekstem.
+const maxDocumentHighlightedCode = 5000;
+
+TextSpan _highlightDocumentCode(
+  String code,
+  String? language,
+  RcCodeColors colors,
+  TextStyle style,
+) => code.length > maxDocumentHighlightedCode
+    ? rcPlainCodeHighlighter(code, language, colors, style)
+    : CodeHighlighting.highlight(code, language, colors, style);
+
 /// Markdown: domyślnie sformatowany rysownikiem wiadomości, z przełącznikiem na źródło.
 final class MarkdownPreviewFormat extends PreviewFormat {
   const MarkdownPreviewFormat();
@@ -205,7 +221,7 @@ class _MarkdownPreviewState extends State<MarkdownPreview> {
       ),
       onLinkTap: onLink,
       codeHighlighter: CodeHighlighting.isReady
-          ? CodeHighlighting.highlight
+          ? _highlightDocumentCode
           : rcPlainCodeHighlighter,
       imageBuilder: (url, alt) =>
           ExternalImage(url: url, alt: alt, media: media),
