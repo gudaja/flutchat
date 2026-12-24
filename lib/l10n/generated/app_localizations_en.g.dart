@@ -71,6 +71,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get certExpiredTitle => 'Server certificate has expired';
+
+  @override
+  String certExpiredIntro(String host, String saved, String expired) {
+    return 'The approval for this certificate of $host was saved on $saved, when it was still valid. It expired on $expired, so we ask again. Usually the administrator should replace it; keep trusting it only if you know why it has expired.';
+  }
+
+  @override
   String get certAddress => 'Address';
 
   @override

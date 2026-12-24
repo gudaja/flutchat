@@ -242,6 +242,24 @@ void main() {
         expect(find.byType(CertificateDialog), findsNothing);
       },
     );
+
+    testWidgets(
+      'wygasły certyfikat ze zgodą: okno pyta jeszcze raz i mówi dlaczego',
+      (tester) async {
+        var now = DateTime(2098, 6);
+        final trust = await pump(tester, now: () => now);
+        await tester.runAsync(() => trust.trust(details()));
+        now = DateTime(2099, 3);
+        trust.accepts(details());
+        await tester.pumpAndSettle();
+
+        expect(find.text('Certyfikat serwera wygasł'), findsOneWidget);
+        expect(find.textContaining('gdy był jeszcze ważny'), findsOneWidget);
+        await tester.tap(_trustButton);
+        await tester.pumpAndSettle();
+        expect(trust.accepts(details()), isTrue);
+      },
+    );
   });
 
   group('ustawienia', () {

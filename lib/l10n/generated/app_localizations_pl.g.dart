@@ -71,6 +71,14 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
+  String get certExpiredTitle => 'Certyfikat serwera wygasł';
+
+  @override
+  String certExpiredIntro(String host, String saved, String expired) {
+    return 'Zgodę na ten certyfikat serwera $host zapisano $saved, gdy był jeszcze ważny. Certyfikat wygasł $expired, więc pytamy jeszcze raz. Zwykle administrator powinien go wymienić; zaufaj mu dalej tylko wtedy, gdy wiesz, dlaczego jest wygasły.';
+  }
+
+  @override
   String get certAddress => 'Adres';
 
   @override

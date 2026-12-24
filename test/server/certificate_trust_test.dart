@@ -86,6 +86,43 @@ void main() {
       expect(trust.lastRejection(host: 'inny.pl'), isNull);
     });
 
+    test(
+      'zgoda na certyfikat ważny w chwili zgody wygasa razem z nim',
+      () async {
+        var now = DateTime(2026, 6);
+        final trust = CertificateTrust(now: () => now);
+        await trust.trust(details());
+        expect(trust.accepts(details()), isTrue);
+
+        now = DateTime(2027, 2);
+        expect(trust.accepts(details()), isFalse);
+        final rejection = trust.lastRejection(host: 'chat.firma.pl')!;
+        expect(rejection.expired, isTrue);
+        expect(rejection.changed, isFalse);
+        expect(rejection.previous!.savedAt, DateTime(2026, 6));
+
+        // Ponowna zgoda na wygasły już certyfikat obowiązuje dalej.
+        await trust.trust(details());
+        expect(trust.accepts(details()), isTrue);
+      },
+    );
+
+    test(
+      'certyfikat wygasły już przy zgodzie nie pyta przy kolejnym starcie',
+      () async {
+        final storage = MemoryCertificateTrustStorage();
+        final now = DateTime(2027, 6);
+        await CertificateTrust(
+          storage: storage,
+          now: () => now,
+        ).trust(details());
+
+        final restarted = CertificateTrust(storage: storage, now: () => now);
+        await restarted.ready;
+        expect(restarted.accepts(details()), isTrue);
+      },
+    );
+
     test('odmowa dotyczy całej pary host:port, zgoda ją znosi', () async {
       final trust = CertificateTrust();
       expect(trust.accepts(details()), isFalse);

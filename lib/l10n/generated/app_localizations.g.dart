@@ -203,6 +203,18 @@ abstract class AppLocalizations {
   /// **'Serwer {host} pokazał inny certyfikat niż ten, któremu zaufano wcześniej. Jeśli administrator nie zapowiadał wymiany certyfikatu, ktoś może przechwytywać połączenie.'**
   String certChangedIntro(String host);
 
+  /// No description provided for @certExpiredTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Certyfikat serwera wygasł'**
+  String get certExpiredTitle;
+
+  /// No description provided for @certExpiredIntro.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zgodę na ten certyfikat serwera {host} zapisano {saved}, gdy był jeszcze ważny. Certyfikat wygasł {expired}, więc pytamy jeszcze raz. Zwykle administrator powinien go wymienić; zaufaj mu dalej tylko wtedy, gdy wiesz, dlaczego jest wygasły.'**
+  String certExpiredIntro(String host, String saved, String expired);
+
   /// No description provided for @certAddress.
   ///
   /// In pl, this message translates to:

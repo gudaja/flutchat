@@ -59,6 +59,7 @@ class CertificateDialog extends StatelessWidget {
     final details = rejection.details;
     final previous = rejection.previous;
     final changed = rejection.changed;
+    final expired = rejection.expired;
     final date = DateFormat.yMMMd(Localizations.localeOf(context).toString());
     final gap = SizedBox(height: m.spacing(12));
 
@@ -79,7 +80,11 @@ class CertificateDialog extends StatelessWidget {
     );
 
     return RcModal(
-      title: changed ? l10n.certChangedTitle : l10n.certTitle,
+      title: changed
+          ? l10n.certChangedTitle
+          : expired
+          ? l10n.certExpiredTitle
+          : l10n.certTitle,
       closeLabel: l10n.close,
       actions: [
         RcButton(
@@ -103,8 +108,16 @@ class CertificateDialog extends StatelessWidget {
           Text(
             changed
                 ? l10n.certChangedIntro(details.host)
+                : expired && previous != null
+                ? l10n.certExpiredIntro(
+                    details.host,
+                    date.format(previous.savedAt.toLocal()),
+                    date.format(details.notAfter.toLocal()),
+                  )
                 : l10n.certIntro(details.host),
-            style: t.p2.copyWith(color: changed ? c.fontDanger : c.fontDefault),
+            style: t.p2.copyWith(
+              color: changed || expired ? c.fontDanger : c.fontDefault,
+            ),
           ),
           gap,
           row(l10n.certAddress, details.hostPort),

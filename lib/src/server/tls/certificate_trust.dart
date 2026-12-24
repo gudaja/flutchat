@@ -193,6 +193,10 @@ final class CertificateRejection {
 
   /// Certyfikat inny niż ten, na który użytkownik się zgodził.
   bool get changed => previous != null && previous!.sha256 != details.sha256;
+
+  /// Ten sam certyfikat, na który użytkownik się zgodził, gdy był ważny, a od tego czasu
+  /// wygasł.
+  bool get expired => previous != null && previous!.sha256 == details.sha256;
 }
 
 /// Własny urząd certyfikacji serwera (PEM, dane jawne).
@@ -337,6 +341,9 @@ final class MemoryCertificateTrustStorage implements CertificateTrustStorage {
 ///   adresem jest odrzucany i zgłaszany jako zmieniony ([CertificateRejection.changed]);
 /// - zgoda działa tylko wtedy, gdy zwykłe sprawdzenie TLS zawiodło; nigdy nie ma „ufaj
 ///   wszystkim”;
+/// - zgoda na certyfikat ważny w chwili zgody przestaje działać, gdy certyfikat wygaśnie
+///   (pytamy jeszcze raz, [CertificateRejection.expired]); zgoda na certyfikat, który był
+///   wygasły już wtedy, działa dalej (użytkownik widział okres ważności);
 /// - odmowa ([decline]) dotyczy całej pary host:port do końca uruchomienia: okno już
 ///   nie wraca same, a zdanie można zmienić na ekranie serwera albo w ustawieniach;
 /// - własny urząd certyfikacji i certyfikat klienta są przypisane do pary host:port
@@ -420,12 +427,21 @@ class CertificateTrust extends ChangeNotifier {
   /// zapamiętany do okna zgody ([lastRejection]) i zgłoszony w [rejections].
   bool accepts(CertificateDetails details) {
     final pin = _pins[details.hostPort];
-    if (pin != null && pin.sha256 == details.sha256) return true;
+    if (pin != null &&
+        pin.sha256 == details.sha256 &&
+        !_expiredSinceConsent(pin, details)) {
+      return true;
+    }
     final rejection = CertificateRejection(details, at: _now(), previous: pin);
     _rejected[details.hostPort] = rejection;
     _rejections.add(rejection);
     return false;
   }
+
+  /// Certyfikat był ważny, gdy użytkownik się na niego zgodził, a teraz już nie jest.
+  bool _expiredSinceConsent(CertificatePin pin, CertificateDetails details) =>
+      !pin.savedAt.isAfter(details.notAfter) &&
+      _now().isAfter(details.notAfter);
 
   /// Czy użytkownik w tym uruchomieniu odmówił zgody dla pary [hostPort].
   bool isDeclined(String hostPort) => _declined.contains(hostPort);
