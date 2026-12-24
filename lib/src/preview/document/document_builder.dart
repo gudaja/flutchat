@@ -121,17 +121,19 @@ final class DocBuilder {
       notices.add(DocNotice.truncated);
       throw const DocLimitReached();
     }
-    var rest = s;
-    while (_para!.chars + rest.length > docParagraphSoftChars) {
-      final (cut, skip) = _splitPoint(rest, _para!.chars);
+    // Podział od miejsca [from], bez kopiowania reszty tekstu przy każdym kawałku
+    // (dla tekstu z milionami znaków to było kwadratowe).
+    var from = 0;
+    while (_para!.chars + s.length - from > docParagraphSoftChars) {
+      final (cut, skip) = _splitPoint(s, from, _para!.chars);
       if (cut < 0) break;
-      _append(rest.substring(0, cut), style, link);
+      _append(s.substring(from, cut), style, link);
       final para = _para!;
       endParagraph();
       _para = para.continuation(trimStart: para.trimStart);
-      rest = rest.substring(cut + skip);
+      from = cut + skip;
     }
-    _append(rest, style, link);
+    _append(from == 0 ? s : s.substring(from), style, link);
   }
 
   void _append(String s, int style, String? link) {
@@ -145,20 +147,27 @@ final class DocBuilder {
     _para!.chars += s.length;
   }
 
-  /// Miejsce podziału zbyt długiego akapitu w tekście [s] dopisywanym za [before]
-  /// znakami: (pozycja, ile znaków pominąć), a (-1, 0), gdy jeszcze nie trzeba dzielić.
-  static (int, int) _splitPoint(String s, int before) {
-    final soft = math.max(0, docParagraphSoftChars - before);
-    final hard = math.max(0, docParagraphHardChars - before);
-    final line = s.indexOf('\n', soft);
-    if (line >= 0 && line <= hard) return (line, 1);
+  /// Miejsce podziału zbyt długiego akapitu w tekście [s] od [from], dopisywanym za
+  /// [before] znakami: (pozycja w [s], ile znaków pominąć), a (-1, 0), gdy jeszcze nie
+  /// trzeba dzielić. Szuka tylko między granicą miękką i twardą.
+  static (int, int) _splitPoint(String s, int from, int before) {
+    final int soft = from + math.max(0, docParagraphSoftChars - before);
+    final int hard = from + math.max(0, docParagraphHardChars - before);
+    final lineEnd = math.min(hard, s.length - 1);
+    for (var i = soft; i <= lineEnd; i++) {
+      if (s.codeUnitAt(i) == 0x0A) return (i, 1);
+    }
     if (s.length <= hard) return (-1, 0);
-    final space = s.lastIndexOf(' ', hard);
-    if (space >= soft && (space > 0 || before > 0)) return (space, 1);
+    for (var i = hard; i >= soft; i--) {
+      if (s.codeUnitAt(i) == 0x20) {
+        if (i > from || before > 0) return (i, 1);
+        break;
+      }
+    }
     // Bez odstępu: podział w środku słowa (przed [s], gdy akapit już jest pełny), ale
     // nie między połówkami pary zastępczej.
     var cut = hard;
-    if (cut > 0) {
+    if (cut > from) {
       final unit = s.codeUnitAt(cut);
       if (unit >= 0xDC00 && unit <= 0xDFFF) cut--;
     }
@@ -497,7 +506,7 @@ final class DocBuilder {
     final note = _note;
     if (note != null && note.speaker) {
       _note = null;
-      if (note.blocks.isNotEmpty) _addTop(DocSpeakerNotes(note.blocks));
+      _addSpeakerNotes(note.blocks);
       return;
     }
     _note = null;
@@ -513,6 +522,27 @@ final class DocBuilder {
     _notes.add(
       DocNote(label: note.label, anchor: note.anchor, blocks: note.blocks),
     );
+  }
+
+  /// Notatki prelegenta w blokach najwyżej po [docParagraphHardChars] znaków
+  /// i 64 akapity: notatka z milionami znaków w jednym bloku zamroziłaby widok.
+  void _addSpeakerNotes(List<DocParagraph> paragraphs) {
+    var chunk = <DocParagraph>[];
+    var chars = 0;
+    var continued = false;
+    for (final p in paragraphs) {
+      final length = p.text.length;
+      if (chunk.isNotEmpty &&
+          (chars + length > docParagraphHardChars || chunk.length >= 64)) {
+        _addTop(DocSpeakerNotes(chunk, continued: continued));
+        continued = true;
+        chunk = [];
+        chars = 0;
+      }
+      chunk.add(p);
+      chars += length;
+    }
+    if (chunk.isNotEmpty) _addTop(DocSpeakerNotes(chunk, continued: continued));
   }
 
   /// Gotowy dokument: zamyka to, co otwarte (także po [DocLimitReached]), a przypisy

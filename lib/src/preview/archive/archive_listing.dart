@@ -13,6 +13,16 @@ const maxArchiveEntries = kIsWeb ? 100000 : 500000;
 /// przewijane, ale bomba gz zajęłaby procesor na długo).
 const maxArchiveUnpackedBytes = kIsWeb ? 256 << 20 : 2 << 30;
 
+/// Najwięcej znaków wszystkich nazw razem: tysiące wpisów z nazwami po megabajcie
+/// (pax) zajęłyby gigabajty, a ich części minuty składania drzewa.
+const maxArchiveNameChars = kIsWeb ? 16 << 20 : 64 << 20;
+
+/// Najwięcej węzłów drzewa (plików i folderów, także tych tylko w ścieżkach).
+const maxArchiveNodes = kIsWeb ? 200000 : 1000000;
+
+/// Najwięcej części ścieżek wszystkich wpisów razem (każda to szukanie folderu).
+const maxArchivePathParts = kIsWeb ? 2000000 : 8000000;
+
 /// Najdłuższa nazwa z nagłówka pax albo GNU.
 const _maxLongName = 64 << 10;
 
@@ -203,12 +213,16 @@ final class _Entry {
 /// rozpakowuje strumieniem, bez trzymania danych).
 ///
 /// [fileName] (nazwa pliku archiwum) jest nazwą pliku w samym gz bez nazwy w nagłówku.
+/// [cp852]: nazwy zip bez UTF-8 w stronie kodowej 852 zamiast 437 (polski interfejs).
 Iterable<ArchiveListing?> archiveSteps(
   Uint8List bytes,
   ArchiveKind kind, {
   String fileName = '',
+  bool cp852 = false,
 }) sync* {
-  final reader = _Reader(kind).._fileName = fileName;
+  final reader = _Reader(kind)
+    .._fileName = fileName
+    .._cp852 = cp852;
   switch (kind) {
     case ArchiveKind.zip:
       yield* reader.zip(bytes);
@@ -225,10 +239,16 @@ ArchiveListing readArchive(
   Uint8List bytes,
   ArchiveKind kind, {
   String fileName = '',
+  bool cp852 = false,
 }) {
   ArchiveListing? last;
   try {
-    for (final step in archiveSteps(bytes, kind, fileName: fileName)) {
+    for (final step in archiveSteps(
+      bytes,
+      kind,
+      fileName: fileName,
+      cp852: cp852,
+    )) {
       if (step != null) last = step;
     }
   } on Object catch (error) {
@@ -242,20 +262,29 @@ ArchiveListing readArchive(
 abstract final class ArchiveLimits {
   static int entries = maxArchiveEntries;
   static int unpacked = maxArchiveUnpackedBytes;
+  static int nameChars = maxArchiveNameChars;
+  static int nodes = maxArchiveNodes;
+  static int pathParts = maxArchivePathParts;
 }
 
 final class _Reader {
   _Reader(this.kind);
+
+  /// Największy czas, jaki da się pokazać jako datę (`DateTime`), w milisekundach.
+  static const _maxTime = 8.64e15;
 
   ArchiveKind kind;
   final List<_Entry> entries = [];
   final Set<ArchiveNotice> notices = {};
   ArchiveProblem? problem;
   int? declared;
+  int _nameChars = 0;
 
-  /// Wpis; false, gdy spis jest pełny.
+  /// Wpis; false, gdy spis jest pełny (wpisy albo znaki nazw).
   bool add(String path, double size, double time, int flags) {
-    if (entries.length >= ArchiveLimits.entries) {
+    _nameChars += path.length;
+    if (entries.length >= ArchiveLimits.entries ||
+        _nameChars > ArchiveLimits.nameChars) {
       notices.add(ArchiveNotice.tooManyEntries);
       return false;
     }
@@ -296,20 +325,31 @@ final class _Reader {
     var total = u16(eocd + 10);
     var cdSize = u32(eocd + 12);
     var cdOffset = u32(eocd + 16);
+    // Miejsce, przed którym kończy się katalog centralny (koniec katalogu albo jego
+    // wersja zip64).
+    var cdBefore = eocd;
     if (total == 0xFFFF || cdSize == 0xFFFFFFFF || cdOffset == 0xFFFFFFFF) {
       final locator = eocd - 20;
       if (locator >= 0 && u32(locator) == 0x07064b50) {
-        final at = u64(locator + 8);
-        if (at + 56 <= b.length && u32(at) == 0x06064b50) {
+        bool isRecord(int at) =>
+            at >= 0 && at + 56 <= b.length && u32(at) == 0x06064b50;
+        var at = u64(locator + 8);
+        // Z doklejonym początkiem położenie z lokatora jest przesunięte: zapis zip64
+        // stoi tuż przed lokatorem.
+        if (!isRecord(at)) at = locator - 56;
+        if (isRecord(at)) {
           total = u64(at + 32);
           cdSize = u64(at + 40);
           cdOffset = u64(at + 48);
+          cdBefore = at;
         }
       }
     }
-    // Archiwum z doklejonym początkiem (samorozpakowujące się): przesunięcie.
-    if (cdOffset + 4 > b.length || u32(cdOffset) != 0x02014b50) {
-      final shifted = eocd - cdSize;
+    // Archiwum z doklejonym początkiem (samorozpakowujące się, sklejone): przesunięcie.
+    if (cdOffset < 0 ||
+        cdOffset + 4 > b.length ||
+        u32(cdOffset) != 0x02014b50) {
+      final shifted = cdBefore - cdSize;
       if (shifted >= 0 &&
           shifted + 4 <= b.length &&
           u32(shifted) == 0x02014b50) {
@@ -349,7 +389,7 @@ final class _Reader {
       }
       final raw = Uint8List.sublistView(b, nameStart, extraStart);
       String? unicode;
-      var time = double.nan;
+      int? unixTime;
       // Pola dodatkowe: zip64 (rozmiar), ścieżka Unicode, czas uniksowy.
       var e = extraStart;
       final extraEnd = extraStart + extraLength;
@@ -368,7 +408,7 @@ final class _Reader {
             );
           }
         } else if (id == 0x5455 && length >= 5 && b[body] & 1 != 0) {
-          time = u32(body + 1) * 1000.0;
+          unixTime = u32(body + 1);
         }
         e = body + length;
       }
@@ -376,8 +416,9 @@ final class _Reader {
           unicode ??
           (flags & 0x800 != 0
               ? utf8.decode(raw, allowMalformed: true)
-              : zipLegacyName(raw));
-      if (time.isNaN) time = _dosTime(dosDate, dosTime);
+              : zipLegacyName(raw, cp852: _cp852));
+      final dos = _dosTime(dosDate, dosTime);
+      final time = unixTime == null ? dos : _unixTime(unixTime, dos);
       var entryFlags = 0;
       if (flags & 1 != 0 || method == 99) entryFlags |= ArchiveFlag.encrypted;
       final unixMode = madeBy == 3 ? external >> 16 : 0;
@@ -395,6 +436,17 @@ final class _Reader {
     if (math.max(total, read) > entries.length) {
       declared = math.max(total, read);
     }
+  }
+
+  /// Czas uniksowy z pola 0x5455 w milisekundach. Pole ma 32 bity: Info-ZIP
+  /// zapisuje czas sprzed 1970 jako ujemny, a po 2038 jako ponad 2^31, więc z dwóch
+  /// odczytań wygrywa bliższe czasowi MS-DOS [dos] (bez niego: ze znakiem).
+  static double _unixTime(int value, double dos) {
+    final unsigned = value * 1000.0;
+    if (value < 0x80000000) return unsigned;
+    final signed = (value - 0x100000000) * 1000.0;
+    if (dos.isNaN) return signed;
+    return (unsigned - dos).abs() < (signed - dos).abs() ? unsigned : signed;
   }
 
   /// Czas MS-DOS (czas lokalny bez strefy) w milisekundach; NaN, gdy pusty.
@@ -438,10 +490,18 @@ final class _Reader {
         problem = ArchiveProblem.corrupted;
         return;
       }
-      // Nazwa w nagłówku gz jest w ISO-8859-1.
-      name = latin1.decode(
-        Uint8List.sublistView(b, at, math.min(end, at + _maxLongName)),
+      // Nazwa w nagłówku gz ma być w ISO-8859-1, ale gzip zapisuje bajty nazwy pliku
+      // z systemu (dziś UTF-8): poprawny UTF-8 jako UTF-8, reszta jako ISO-8859-1.
+      final raw = Uint8List.sublistView(
+        b,
+        at,
+        math.min(end, at + _maxLongName),
       );
+      try {
+        name = utf8.decode(raw);
+      } on FormatException {
+        name = latin1.decode(raw);
+      }
       at = end + 1;
     }
     if (flags & 16 != 0) {
@@ -494,6 +554,9 @@ final class _Reader {
   /// Nazwa pliku archiwum (dla gz bez nazwy w nagłówku).
   String? _fileName;
 
+  /// Nazwy zip bez UTF-8 w stronie kodowej 852.
+  bool _cp852 = false;
+
   static String _withoutGz(String name) {
     final lower = name.toLowerCase();
     if (lower.endsWith('.gz')) return name.substring(0, name.length - 3);
@@ -523,6 +586,21 @@ final class _Reader {
       any = true;
     }
     return any ? v : 0;
+  }
+
+  /// Czas zmiany z nagłówka tar w milisekundach: ósemkowo albo binarnie (GNU, także
+  /// ujemny sprzed 1970 w kodzie uzupełnień do dwóch); NaN, gdy pole jest błędne.
+  static double _tarTime(Uint8List h) {
+    if (h[136] != 0xFF) {
+      final v = _octal(h, 136, 12);
+      return v < 0 ? double.nan : v * 1000.0;
+    }
+    var v = 0;
+    for (var i = 136; i < 148; i++) {
+      v = v * 256 + (h[i] ^ 0xFF);
+      if (v > 0x1FFFFFFFFFFFFF) return double.nan;
+    }
+    return -(v + 1) * 1000.0;
   }
 
   static bool _isTarHeader(Uint8List h) {
@@ -560,6 +638,8 @@ final class _Reader {
     String? paxPath;
     double? paxSize;
     double? paxTime;
+    // Plik rzadki w pax (GNU.sparse.*): prawdziwy rozmiar, a nazwa z GNU.sparse.name.
+    double? paxRealSize;
     var first = true;
     var count = 0;
     while (true) {
@@ -605,13 +685,33 @@ final class _Reader {
           longName = _field(body, 0, body.length);
         } else if (type == 0x78) {
           final pax = _pax(body);
-          paxPath = pax['path'] ?? paxPath;
+          paxPath = pax['GNU.sparse.name'] ?? pax['path'] ?? paxPath;
+          final real = double.tryParse(
+            pax['GNU.sparse.realsize'] ?? pax['GNU.sparse.size'] ?? '',
+          );
+          if (real != null) paxRealSize = real;
           final s = double.tryParse(pax['size'] ?? '');
           if (s != null) paxSize = s;
           final t = double.tryParse(pax['mtime'] ?? '');
           if (t != null) paxTime = t * 1000;
         }
         continue;
+      }
+      // Plik rzadki GNU („S”): rozmiar w nagłówku to tylko zapisane fragmenty,
+      // prawdziwy jest dalej, a dłuższa mapa fragmentów zajmuje bloki przed danymi.
+      var shownSize = paxRealSize ?? size.toDouble();
+      if (type == 0x53) {
+        final real = _octal(h, 483, 12);
+        if (real >= 0) shownSize = real.toDouble();
+        var extended = h[482] != 0;
+        while (extended) {
+          final map = blocks.next();
+          if (map == null) {
+            notices.add(ArchiveNotice.truncated);
+            return;
+          }
+          extended = map[504] != 0;
+        }
       }
       final ustar = h[257] == 0x75 && h[262] == 0 && h[263] == 0x30;
       var name = _field(h, 0, 100);
@@ -620,9 +720,12 @@ final class _Reader {
         if (prefix.isNotEmpty) name = '$prefix/$name';
       }
       name = paxPath ?? longName ?? name;
-      // Zero to brak daty (jak w gz), nie 1 stycznia 1970.
-      final rawTime = paxTime ?? _octal(h, 136, 12) * 1000.0;
-      final mtime = rawTime == 0 ? double.nan : rawTime;
+      // Zero to brak daty (jak w gz), nie 1 stycznia 1970; czas spoza zakresu dat
+      // (pax „1e300”, „Infinity”) też.
+      final rawTime = paxTime ?? _tarTime(h);
+      final mtime = rawTime == 0 || !(rawTime.abs() <= _maxTime)
+          ? double.nan
+          : rawTime;
       var flags = 0;
       switch (type) {
         case 0x35:
@@ -639,8 +742,9 @@ final class _Reader {
       paxPath = null;
       paxSize = null;
       paxTime = null;
+      paxRealSize = null;
       final isData = flags & (ArchiveFlag.folder | ArchiveFlag.link) == 0;
-      if (!add(name, isData ? size.toDouble() : 0, mtime, flags)) return;
+      if (!add(name, isData ? shownSize : 0, mtime, flags)) return;
       // Dane wpisów specjalnych i linków nie są przechowywane (rozmiar 0).
       if (padded > 0 && !blocks.skip(padded)) {
         notices.add(ArchiveNotice.truncated);
@@ -687,6 +791,9 @@ final class _Reader {
     final folders = <String, int>{};
     var unsafe = false;
     var encrypted = false;
+    var used = 0;
+    var parts = 0;
+    var tooMany = false;
 
     int folder(int parent, String name, {required bool flagged}) {
       final key = '$parent\u0000$name';
@@ -707,7 +814,17 @@ final class _Reader {
     }
 
     for (final e in entries) {
+      if (names.length >= ArchiveLimits.nodes) {
+        tooMany = true;
+        break;
+      }
       final path = splitArchivePath(e.path);
+      parts += path.segments.length;
+      if (parts > ArchiveLimits.pathParts) {
+        tooMany = true;
+        break;
+      }
+      used++;
       if (path.segments.isEmpty) continue;
       var parent = 0;
       if (path.absolute != null) {
@@ -798,11 +915,12 @@ final class _Reader {
       depths: depths,
       notices: {
         ...notices,
+        if (tooMany) ArchiveNotice.tooManyEntries,
         if (unsafe) ArchiveNotice.unsafeNames,
         if (encrypted) ArchiveNotice.encrypted,
       },
       declaredEntries: declared,
-      entryCount: entries.length,
+      entryCount: used,
     );
   }
 }

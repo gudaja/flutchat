@@ -92,6 +92,64 @@ void main() {
       ]);
     });
 
+    test('pole tekstowe na stronie notatek idzie z notatkami (bez obrazu, stopki, daty, numeru)', () {
+      String notes(String shapes) =>
+          '<p:notes $pptNs><p:cSld><p:spTree>$shapes</p:spTree></p:cSld></p:notes>';
+      const group =
+          '<p:grpSp><p:nvGrpSpPr><p:cNvPr id="20" name="G"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>';
+      final d = readPptx(
+        pptxOf(
+          [
+            TestSlide(shape(para('Pierwszy'), ph: _title), notes: ''),
+            TestSlide(shape(para('Drugi'), ph: _title), notes: ''),
+          ],
+          extra: {
+            'ppt/notesSlides/notesSlide1.xml': notes(
+              '${shape(para('Obraz slajdu'), ph: 'type="sldImg"')}'
+              '${shape(para('Notatka.'), ph: 'type="body" idx="1"', id: 3)}'
+              '${shape(para('Pole w notatkach.'), id: 4)}'
+              '$group${shape(para('W grupie.'), id: 5)}</p:grpSp>'
+              '${shape(para('Ukryte.'), id: 6, cNvPr: ' hidden="1"')}'
+              '${shape(para('Nagłówek'), ph: 'type="hdr" idx="2"', id: 7)}'
+              '${shape(para('Stopka'), ph: 'type="ftr" idx="3"', id: 8)}'
+              '${shape(para('1.01.2026'), ph: 'type="dt" idx="4"', id: 9)}'
+              '${shape(para('1'), ph: 'type="sldNum" idx="5"', id: 10)}',
+            ),
+            'ppt/notesSlides/notesSlide2.xml': notes(
+              '${shape(para('Obraz slajdu'), ph: 'type="sldImg"')}'
+              '${shape('', ph: 'type="body" idx="1"', id: 3)}'
+              '${shape(para('Tylko pole tekstowe.'), id: 4)}',
+            ),
+          },
+        ),
+      );
+      expect(describe(d), [
+        '#1',
+        'H:Pierwszy',
+        'N:Notatka./Pole w notatkach./W grupie.',
+        '#2',
+        'H:Drugi',
+        'N:Tylko pole tekstowe.',
+      ]);
+    });
+
+    test('długie notatki w kilku blokach, tekst cały i po kolei', () {
+      final lines = [for (var i = 0; i < 3000; i++) 'Wiersz notatki numer $i.'];
+      final d = readPptx(
+        pptxOf([
+          TestSlide(
+            shape(para('Tytuł'), ph: _title),
+            notes: lines.map(para).join(),
+          ),
+          TestSlide(shape(para('Drugi'), ph: _title)),
+        ]),
+      );
+      final notes = d.blocks.whereType<DocSpeakerNotes>().toList();
+      expect(notes.length, greaterThan(10));
+      expect(notes.expand((n) => n.blocks).map((p) => p.text).toList(), lines);
+      expect(describe(d).last, 'H:Drugi');
+    });
+
     test('makra: uwaga, nic nie jest uruchamiane', () {
       final d = readPptx(
         pptxOf([TestSlide(shape(para('A'), ph: _title))], macros: true),
@@ -148,6 +206,19 @@ void main() {
       ]);
     });
 
+    test('grupa ukryta: nic z niej nie jest treścią', () {
+      final d = readPptx(
+        pptxOf([
+          TestSlide(
+            '${shape(para('Widoczny'), box: xfrm(0, 0))}'
+            '<p:grpSp><p:nvGrpSpPr><p:cNvPr id="9" name="G" hidden="1"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>'
+            '${shape(para('W ukrytej grupie'), box: xfrm(0, 10), id: 3)}</p:grpSp>',
+          ),
+        ]),
+      );
+      expect(describe(d), ['#1 bez tytułu', 'Widoczny']);
+    });
+
     test('grupy zagnieżdżone: współrzędne przeliczone na slajd', () {
       // Grupa przesunięta w dół o 5000 i pomniejszona o połowę: dziecko z y=2000
       // trafia na 6000, więc pod kształt z y=5500.
@@ -173,6 +244,32 @@ void main() {
         'W grupie wyżej',
         'Środek',
         'W grupie niżej',
+      ]);
+    });
+
+    test('a:xfrm bez położenia (sam obrót): położenie z układu, bez błędu', () {
+      final d = readPptx(
+        pptxOf([
+          TestSlide(
+            '${shape(para('Niżej'), box: xfrm(0, 9000), id: 4)}'
+            '${shape(para('Treść z układu'), ph: _body, box: '<a:xfrm rot="5400000"/>', id: 3)}'
+            '${shape(para('Tytuł'), ph: _title, box: '<a:xfrm><a:ext cx="10" cy="10"/></a:xfrm>')}'
+            '<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="5" name="W"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr>'
+            '<p:xfrm/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart">'
+            '<c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" r:id="rC"/></a:graphicData></a:graphic></p:graphicFrame>'
+            '<p:pic><p:nvPicPr><p:cNvPr id="6" name="O" descr="Obraz"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr>'
+            '<p:blipFill><a:blip r:embed="rX"/></p:blipFill><p:spPr><a:xfrm flipH="1"/></p:spPr></p:pic>',
+          ),
+        ]),
+      );
+      expect(d.problem, isNull);
+      expect(describe(d), [
+        '#1',
+        'H:Tytuł',
+        'Niżej',
+        '• Treść z układu',
+        'F:chart:',
+        'IMG:Obraz (missing)',
       ]);
     });
 
@@ -647,6 +744,78 @@ void main() {
       // ignore: avoid_print
       print('pptx 5000 slajdów: ${watch.elapsedMilliseconds} ms');
     });
+
+    test(
+      'tekst pocięty komentarzami na milion kawałków: cały, w kilka sekund',
+      () {
+        final watch = Stopwatch()..start();
+        final d = readPptx(
+          pptxOf([
+            TestSlide(
+              shape(
+                '<a:p><a:r><a:t>${'a<!---->' * 1000000}b</a:t></a:r></a:p>',
+              ),
+            ),
+          ]),
+        );
+        expect(d.problem, isNull);
+        final text = d.blocks
+            .whereType<DocParagraph>()
+            .map((p) => p.text)
+            .join();
+        expect(text.length, 1000001);
+        expect(text.endsWith('ab'), isTrue);
+        // Sklejanie po kawałku trwało minuty.
+        expect(watch.elapsed, lessThan(const Duration(seconds: 15)));
+      },
+      timeout: const Timeout(Duration(seconds: 30)),
+    );
+
+    test(
+      'setki atrybutów na elemencie i ogromny tekst: część pominięta z uwagą',
+      () {
+        final attrs = [for (var k = 0; k < 250; k++) ' a$k=""'].join();
+        final d = readPptx(
+          pptxOf([
+            TestSlide(
+              '${shape(para('Pierwszy'), ph: _title)}${'<x$attrs/>' * 20000}',
+            ),
+            TestSlide(shape(para('Drugi'), ph: _title)),
+            TestSlide(
+              shape('<a:p><a:r><a:t>${'x' * (17 << 20)}</a:t></a:r></a:p>'),
+            ),
+            TestSlide(shape(para('Czwarty'), ph: _title)),
+          ]),
+        );
+        expect(d.problem, isNull);
+        expect(describe(d), ['#2', 'H:Drugi', '#4', 'H:Czwarty']);
+        expect(d.notices, contains(DocNotice.truncated));
+      },
+    );
+
+    test(
+      'ten sam duży slajd tysiące razy: koniec na limicie wszystkich części',
+      () {
+        final watch = Stopwatch()..start();
+        final d = readPptx(
+          pptxOf([
+            TestSlide('${shape(para('Duży'), ph: _title)}${'<a:x/>' * 390000}'),
+          ], order: List.filled(10000, 1)),
+        );
+        expect(d.problem, isNull);
+        expect(d.blocks.first, isA<DocSlide>());
+        expect(d.blocks.whereType<DocSlide>().length, lessThan(100));
+        expect(d.notices, contains(DocNotice.truncated));
+        // Bez limitu wszystkich części: blisko minuty (do końca budżetu rozpakowania).
+        expect(watch.elapsed, lessThan(const Duration(seconds: 25)));
+        // Pomiar do raportu.
+        // ignore: avoid_print
+        print(
+          'pptx ten sam slajd 10 000 razy: ${watch.elapsedMilliseconds} ms',
+        );
+      },
+      timeout: const Timeout(Duration(seconds: 30)),
+    );
 
     test('ponad limit slajdów: początek z uwagą', () {
       presentationSlideLimit = 50;

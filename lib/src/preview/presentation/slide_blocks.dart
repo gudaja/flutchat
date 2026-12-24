@@ -97,6 +97,7 @@ class SlideHeaderView extends StatelessWidget {
 }
 
 /// Notatki prelegenta: tło i nagłówek „Notatki prelegenta” oddzielają je od slajdu.
+/// Dalszy ciąg długich notatek (osobny blok) nie powtarza nagłówka.
 class SpeakerNotesView extends StatelessWidget {
   const SpeakerNotesView({
     required this.notes,
@@ -116,8 +117,9 @@ class SpeakerNotesView extends StatelessWidget {
     final m = RcMetrics.of(context);
     final t = RcTypography.of(context);
     final small = t.p2.copyWith(color: c.fontDefault);
+    final continued = notes.continued;
     return Padding(
-      padding: EdgeInsets.only(top: m.spacing(8)),
+      padding: EdgeInsets.only(top: continued ? 0 : m.spacing(8)),
       child: Container(
         padding: EdgeInsets.all(m.spacing(12)),
         decoration: BoxDecoration(
@@ -131,17 +133,18 @@ class SpeakerNotesView extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: m.spacing(4),
           children: [
-            SelectionContainer.disabled(
-              // Osobny węzeł: inaczej nagłówek wchłania tekst notatek.
-              child: Semantics(
-                container: true,
-                header: true,
-                child: Text(
-                  l10n.presentationSpeakerNotes,
-                  style: t.p2b.copyWith(color: c.fontTitlesLabels),
+            if (!continued)
+              SelectionContainer.disabled(
+                // Osobny węzeł: inaczej nagłówek wchłania tekst notatek.
+                child: Semantics(
+                  container: true,
+                  header: true,
+                  child: Text(
+                    l10n.presentationSpeakerNotes,
+                    style: t.p2b.copyWith(color: c.fontTitlesLabels),
+                  ),
                 ),
               ),
-            ),
             DocSelectionGroup(
               separator: '\n',
               child: Column(

@@ -139,6 +139,55 @@ void main() {
       );
     });
 
+    test('stare nazwy w CP852 (polski Windows, 7-Zip): przy cp852 po polsku', () {
+      // „Zażółć gęślą jaźń.txt” i „ŁÓDŹ/Świnoujście.txt” w CP852 bez znacznika UTF-8
+      // (bajty z Pythona: str.encode('cp852')), obok „Müller.txt”, który w CP437
+      // wygląda tak samo.
+      const names = [
+        [
+          0x5A, 0x61, 0xBE, 0xA2, 0x88, 0x86, 0x20, 0x67, 0xA9, 0x98, 0x6C, //
+          0xA5, 0x20, 0x6A, 0x61, 0xAB, 0xE4, 0x2E, 0x74, 0x78, 0x74,
+        ],
+        [
+          0x9D, 0xE0, 0x44, 0x8D, 0x2F, 0x97, 0x77, 0x69, 0x6E, 0x6F, 0x75, //
+          0x6A, 0x98, 0x63, 0x69, 0x65, 0x2E, 0x74, 0x78, 0x74,
+        ],
+        [0x4D, 0x81, 0x6C, 0x6C, 0x65, 0x72, 0x2E, 0x74, 0x78, 0x74],
+      ];
+      final zip = zipListingOf([
+        for (final raw in names)
+          TestZipEntry('', rawName: raw, flags: 0, madeBy: 0),
+      ]);
+      expect(tree(readArchive(zip, ArchiveKind.zip, cp852: true)), [
+        'ŁÓDŹ/ 1 0',
+        '  Świnoujście.txt 0',
+        'Müller.txt 0',
+        'Zażółć gęślą jaźń.txt 0',
+      ]);
+      // Bez polskiego interfejsu jak dotąd CP437 (unzip -l w innym języku też).
+      expect(readArchive(zip, ArchiveKind.zip).names, contains('Müller.txt'));
+      expect(
+        readArchive(zip, ArchiveKind.zip).names,
+        isNot(contains('Zażółć gęślą jaźń.txt')),
+      );
+    });
+
+    test('tablica CP852 zgodna z dekoderem Pythona', () {
+      final python = Process.runSync('python3', [
+        '-I',
+        '-c',
+        'import sys; sys.stdout.write(bytes(range(128,256)).decode("cp852"))',
+      ], stdoutEncoding: utf8);
+      if (python.exitCode != 0) {
+        markTestSkipped('brak python3');
+        return;
+      }
+      expect(
+        cp852Decode(Uint8List.fromList([for (var i = 128; i < 256; i++) i])),
+        python.stdout,
+      );
+    });
+
     test('wpisy zaszyfrowane (ZipCrypto i AES): kłódka i uwaga', () {
       final l = readArchive(
         zipListingOf([
@@ -190,6 +239,31 @@ void main() {
       );
       expect(tree(l), ['a.txt 3', 'link 0 (dowiązanie)']);
     });
+
+    test(
+      'sklejone: zip i zip64 za innym archiwum, spis ostatniego (jak unzip)',
+      () {
+        final first = zipListingOf([
+          const TestZipEntry('pierwszy.txt', size: 1),
+        ]);
+        for (final zip64 in [false, true]) {
+          final second = zipListingOf([
+            const TestZipEntry('drugi/a.txt', size: 2),
+            const TestZipEntry('drugi/b.txt', size: 3),
+          ], zip64: zip64);
+          final l = readArchive(
+            Uint8List.fromList([...first, ...second]),
+            ArchiveKind.zip,
+          );
+          expect(l.problem, isNull, reason: 'zip64: $zip64');
+          expect(tree(l), [
+            'drugi/ 2 5',
+            '  a.txt 2',
+            '  b.txt 3',
+          ], reason: 'zip64: $zip64');
+        }
+      },
+    );
 
     test('uszkodzone, ucięte, losowe, wieloczęściowe', () {
       final good = zipListingOf([
@@ -286,6 +360,80 @@ void main() {
         expect(r >= 0x20 && (r < 0x7F || r > 0x9F), isTrue);
         expect(r < 0x2066 || r > 0x2069, isTrue);
       }
+    });
+  });
+
+  group('daty graniczne', () {
+    test(
+      'zip: czas uniksowy sprzed 1970 i po 2038 (32 bity, z datą MS-DOS)',
+      () {
+        List<int> ut(int seconds) => zipExtra(0x5455, [
+          1,
+          ...(ByteData(4)..setUint32(0, seconds & 0xFFFFFFFF, Endian.little))
+              .buffer
+              .asUint8List(),
+        ]);
+        final old = DateTime.utc(1960, 6, 1, 12).millisecondsSinceEpoch ~/ 1000;
+        final future =
+            DateTime.utc(2050, 3, 1, 10).millisecondsSinceEpoch ~/ 1000;
+        final l = readArchive(
+          zipListingOf([
+            // Info-ZIP: data MS-DOS nie sięga przed 1980, więc jest 1980-01-01.
+            TestZipEntry(
+              'stary.txt',
+              dosDate: 0x0021,
+              dosTime: 0,
+              extra: ut(old),
+            ),
+            TestZipEntry(
+              'przyszły.txt',
+              dosDate: ((2050 - 1980) << 9) | (3 << 5) | 1,
+              dosTime: 10 << 11,
+              extra: ut(future),
+            ),
+            TestZipEntry('bez_dos.txt', dosDate: 0, dosTime: 0, extra: ut(old)),
+          ]),
+          ArchiveKind.zip,
+        );
+        DateTime at(String name) => DateTime.fromMillisecondsSinceEpoch(
+          l.times[l.names.indexOf(name)].round(),
+          isUtc: true,
+        );
+        expect(at('stary.txt'), DateTime.utc(1960, 6, 1, 12));
+        expect(at('przyszły.txt'), DateTime.utc(2050, 3, 1, 10));
+        expect(at('bez_dos.txt'), DateTime.utc(1960, 6, 1, 12));
+      },
+    );
+
+    test('tar: czas ujemny binarnie (GNU) i czas spoza zakresu dat (pax)', () {
+      final negative = tarHeader('stary.txt', ustar: false);
+      // -302443200 s (1960-06-01 12:00 UTC) w 12 bajtach kodu uzupełnień do dwóch.
+      final value = BigInt.from(-302443200).toUnsigned(96);
+      for (var i = 0; i < 12; i++) {
+        negative[136 + i] = ((value >> (8 * (11 - i))) & BigInt.from(0xFF))
+            .toInt();
+      }
+      _resum(negative);
+      final b = BytesBuilder()..add(negative);
+      for (final (name, mtime) in [
+        ('daleko.txt', '10000000000000'),
+        ('nieskończoność.txt', 'Infinity'),
+      ]) {
+        final pax = utf8.encode(paxRecord('mtime', mtime));
+        b
+          ..add(tarHeader('PaxHeader', type: 0x78, size: pax.length))
+          ..add(tarData(pax))
+          ..add(tarHeader(name));
+      }
+      b.add(Uint8List(1024));
+      final l = readArchive(b.toBytes(), ArchiveKind.tar);
+      double at(String name) => l.times[l.names.indexOf(name)];
+      expect(
+        at('stary.txt'),
+        DateTime.utc(1960, 6, 1, 12).millisecondsSinceEpoch,
+      );
+      expect(at('daleko.txt').isNaN, isTrue);
+      expect(at('nieskończoność.txt').isNaN, isTrue);
     });
   });
 
@@ -410,6 +558,11 @@ void main() {
         expect(l.kind, ArchiveKind.gz);
         expect(tree(l), ['raport.csv 12345']);
         expect(l.times[1], 1700000000000);
+        // Nazwa w ISO-8859-1 (niepoprawny UTF-8) zostaje w ISO-8859-1.
+        expect(
+          readArchive(gzipOf(data, name: 'café.txt'), ArchiveKind.gz).names[1],
+          'café.txt',
+        );
         final anonymous = gzipOf(data);
         expect(
           readArchive(
@@ -477,6 +630,31 @@ void main() {
       expect(l.sizes[1], 9);
       final all = Uint8List(l.length)..fillRange(0, l.length, 1);
       expect(archiveVisibleRows(l, all), hasLength(10001));
+    });
+
+    test('nazwy pax po megabajcie: spis do limitu węzłów, bez gigabajtów', () {
+      final b = BytesBuilder();
+      for (var k = 0; k < 12; k++) {
+        // Ścieżka 1 MB z 500 tys. części; każdy wpis w innym folderze.
+        final pax = utf8.encode(paxRecord('path', 'w$k/${'ab/' * 333000}plik'));
+        b
+          ..add(tarHeader('PaxHeader', type: 0x78, size: pax.length))
+          ..add(tarData(pax))
+          ..add(tarHeader('zastępcza'));
+      }
+      b
+        ..add(tarHeader('ostatni.txt'))
+        ..add(Uint8List(1024));
+      final watch = Stopwatch()..start();
+      final l = readArchive(b.toBytes(), ArchiveKind.tar);
+      watch.stop();
+      expect(l.problem, isNull);
+      // Przed poprawką 4 mln folderów (ponad gigabajt pamięci), a przy 2000 takich
+      // wpisach z tar.gz ponad 4 GB.
+      expect(l.length, lessThanOrEqualTo(1400000));
+      expect(l.notices, contains(ArchiveNotice.tooManyEntries));
+      expect(l.entryCount, lessThan(13));
+      expect(watch.elapsed, lessThan(const Duration(seconds: 10)));
     });
 
     test('milion wpisów: spis do limitu z uwagą', () {
@@ -682,7 +860,116 @@ void main() {
         }
       }
     });
+
+    test('gzip: nazwa z polskimi znakami w nagłówku', () {
+      if (!has('gzip')) {
+        markTestSkipped('brak polecenia gzip');
+        return;
+      }
+      File('${dir.path}/Łódź gęślą.txt').writeAsStringSync('treść');
+      final r = Process.runSync('gzip', [
+        '-k',
+        'Łódź gęślą.txt',
+      ], workingDirectory: dir.path);
+      expect(r.exitCode, 0, reason: '${r.stderr}');
+      final l = readArchive(
+        File('${dir.path}/Łódź gęślą.txt.gz').readAsBytesSync(),
+        ArchiveKind.gz,
+        fileName: 'inna.gz',
+      );
+      expect(tree(l), ['Łódź gęślą.txt 7']);
+      expect(l.notices, isEmpty);
+    });
+
+    test('daty sprzed 1970 i po 2038: zip i tar GNU', () {
+      if (!has('zip') || !has('tar')) {
+        markTestSkipped('brak polecenia zip albo tar');
+        return;
+      }
+      final dates = {
+        'stary.txt': DateTime.utc(1960, 6, 1, 12),
+        'przyszły.txt': DateTime.utc(2050, 3, 1, 10),
+      };
+      dates.forEach((name, date) {
+        File('${dir.path}/d/$name')
+          ..createSync(recursive: true)
+          ..setLastModifiedSync(date);
+      });
+      for (final (command, args, kind) in [
+        ('zip', ['-qr', 'd.zip', 'd'], ArchiveKind.zip),
+        ('tar', ['--format=gnu', '-cf', 'd.tar', 'd'], ArchiveKind.tar),
+      ]) {
+        final r = Process.runSync(command, args, workingDirectory: dir.path);
+        expect(r.exitCode, 0, reason: '$command: ${r.stderr}');
+        final l = readArchive(
+          File('${dir.path}/${args[args.length - 2]}').readAsBytesSync(),
+          kind,
+        );
+        dates.forEach((name, date) {
+          expect(
+            l.times[l.names.indexOf(name)],
+            date.millisecondsSinceEpoch,
+            reason: '$command $name',
+          );
+        });
+      }
+    });
+
+    test('plik rzadki (tar -S, GNU i pax): prawdziwa nazwa i rozmiar, reszta spisu', () {
+      if (!has('tar')) {
+        markTestSkipped('brak polecenia tar');
+        return;
+      }
+      // 100 MB z siedmioma fragmentami danych: mapa GNU nie mieści się w nagłówku.
+      final sparse = File('${dir.path}/src/rzadki.img')
+        ..createSync(recursive: true);
+      final raf = sparse.openSync(mode: FileMode.write);
+      for (var k = 0; k < 7; k++) {
+        raf
+          ..setPositionSync(k * (8 << 20))
+          ..writeFromSync(List.filled(4096, 7));
+      }
+      raf
+        ..truncateSync(100 << 20)
+        ..closeSync();
+      File('${dir.path}/src/po.txt').writeAsStringSync('po');
+      for (final format in ['gnu', 'posix']) {
+        final r = Process.runSync('tar', [
+          '--format=$format',
+          '-S',
+          '-cf',
+          '$format.tar',
+          'src/rzadki.img',
+          'src/po.txt',
+        ], workingDirectory: dir.path);
+        expect(r.exitCode, 0, reason: '$format: ${r.stderr}');
+        final l = readArchive(
+          File('${dir.path}/$format.tar').readAsBytesSync(),
+          ArchiveKind.tar,
+        );
+        expect(l.notices, isEmpty, reason: format);
+        expect(tree(l), [
+          'src/ 2 ${(100 << 20) + 2}',
+          '  po.txt 2',
+          '  rzadki.img ${100 << 20}',
+        ], reason: format);
+      }
+    });
   });
+}
+
+/// Suma kontrolna nagłówka tar od nowa (po zmianie pól).
+void _resum(Uint8List h) {
+  h.fillRange(148, 156, 0x20);
+  var sum = 0;
+  for (final b in h) {
+    sum += b;
+  }
+  h.setRange(
+    148,
+    156,
+    ascii.encode('${sum.toRadixString(8).padLeft(6, '0')}\u0000 '),
+  );
 }
 
 int _indexOf(Uint8List b, List<int> magic, int from) {

@@ -1,15 +1,35 @@
 import 'package:flutchat/src/preview/table/xml_scan.dart';
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 
 /// Najwięcej elementów jednej części czytanej jako drzewo (slajd, układ, wykres).
 const maxXmlTreeNodes = 400000;
+
+/// Najwięcej atrybutów jednej części (element może mieć ich setki, a każdy to osobny
+/// napis w pamięci).
+const maxXmlTreeAttributes = 1 << 20;
+
+/// Najwięcej znaków tekstu jednej części.
+const maxXmlTreeChars = 16 << 20;
+
+/// Najwięcej elementów i atrybutów wszystkich części jednego pliku razem. Ta sama duża
+/// część wskazana tysiące razy (slajd, wykres) byłaby inaczej czytana od nowa przez
+/// minutę.
+const maxXmlTreeTotal = kIsWeb ? 4000000 : 12000000;
 
 /// Najgłębsze zagnieżdżenie elementów w drzewie; głębsze są pomijane (grupa w grupie
 /// tysiące razy).
 const maxXmlTreeDepth = 256;
 
-/// Część ma więcej elementów niż [maxXmlTreeNodes].
+/// Część ma więcej elementów niż [maxXmlTreeNodes] (albo atrybutów, znaków tekstu niż
+/// [maxXmlTreeAttributes], [maxXmlTreeChars]).
 final class XmlTreeLimit implements Exception {
   const XmlTreeLimit();
+}
+
+/// Wszystkie części pliku razem mają więcej elementów i atrybutów niż
+/// [maxXmlTreeTotal]: odczyt kończy się na tym, co już jest.
+final class XmlTreeBudget implements Exception {
+  const XmlTreeBudget();
 }
 
 /// Element XML w pamięci: nazwa lokalna, przedrostek, atrybuty i dzieci (elementy
@@ -132,19 +152,35 @@ final class XNode {
   }
 }
 
-/// Składa drzewa z [XmlScanner]: nazwy są wspólne (te same napisy), a liczba elementów
-/// ograniczona [maxNodes] łącznie dla wszystkich drzew tego składacza.
+/// Składa drzewa z [XmlScanner]: nazwy są wspólne (te same napisy). Liczba elementów,
+/// atrybutów i znaków jednej części jest ograniczona ([maxNodes], [XmlTreeLimit]),
+/// a elementów i atrybutów wszystkich drzew tego składacza razem [maxTotal]
+/// ([XmlTreeBudget]).
 final class XTreeBuilder {
-  XTreeBuilder({this.maxNodes = maxXmlTreeNodes});
+  XTreeBuilder({this.maxNodes = maxXmlTreeNodes, int? maxTotal})
+    : maxTotal = maxTotal ?? totalLimit;
+
+  /// Limit wszystkich części razem; testy podają mniejszy.
+  @visibleForTesting
+  static int totalLimit = maxXmlTreeTotal;
 
   final int maxNodes;
+  final int maxTotal;
   int _nodes = 0;
+  int _attributes = 0;
+  int _chars = 0;
+  int _total = 0;
   final Map<String, String> _names = {};
 
   String _intern(String s) => _names.putIfAbsent(s, () => s);
 
-  /// Zaczyna nowe drzewo z osobnym licznikiem elementów.
-  void resetCount() => _nodes = 0;
+  /// Zaczyna nowe drzewo z osobnym licznikiem elementów (licznik wszystkich części
+  /// zostaje).
+  void resetCount() {
+    _nodes = 0;
+    _attributes = 0;
+    _chars = 0;
+  }
 
   /// Drzewo całej części czytanej przez [s]; null, gdy nie ma w niej elementu.
   XNode? parse(XmlScanner s) {
@@ -161,6 +197,15 @@ final class XTreeBuilder {
   XNode subtree(XmlScanner s) {
     final root = _node(s);
     final stack = <XNode>[root];
+    // Tekst elementu od ostatniego dziecka: kawałki (przedzielone komentarzami, CDATA)
+    // są zbierane w buforze, nie sklejane po kolei (to byłoby kwadratowe).
+    final pending = StringBuffer();
+    void flush() {
+      if (pending.isEmpty) return;
+      stack.last.children.add(pending.toString());
+      pending.clear();
+    }
+
     while (stack.isNotEmpty) {
       switch (s.next()) {
         case XmlToken.start:
@@ -169,22 +214,22 @@ final class XTreeBuilder {
             continue;
           }
           final node = _node(s);
+          flush();
           stack.last.children.add(node);
           stack.add(node);
         case XmlToken.end:
+          flush();
           stack.removeLast();
         case XmlToken.text:
           final text = s.text();
           if (text.isEmpty) continue;
           // Odstępy z wcięć między elementami (ze znakiem nowego wiersza) nie są treścią.
           if (!s.textIsCdata && _blankWithBreak(text)) continue;
-          final children = stack.last.children;
-          if (children.isNotEmpty && children.last is String) {
-            children[children.length - 1] = (children.last as String) + text;
-          } else {
-            children.add(text);
-          }
+          _chars += text.length;
+          if (_chars > maxXmlTreeChars) throw const XmlTreeLimit();
+          pending.write(text);
         case XmlToken.eof:
+          flush();
           return root;
       }
     }
@@ -193,6 +238,10 @@ final class XTreeBuilder {
 
   XNode _node(XmlScanner s) {
     if (++_nodes > maxNodes) throw const XmlTreeLimit();
+    _attributes += s.attrCount;
+    if (_attributes > maxXmlTreeAttributes) throw const XmlTreeLimit();
+    _total += 1 + s.attrCount;
+    if (_total > maxTotal) throw const XmlTreeBudget();
     final name = s.decode(s.nameStart, s.nameEnd);
     final colon = name.indexOf(':');
     final node = colon < 0

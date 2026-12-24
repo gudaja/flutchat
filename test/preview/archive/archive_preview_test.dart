@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutchat/src/preview/archive/archive_preview.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -235,6 +238,45 @@ void main() {
     expect(_label(tester, 'zwykły.txt'), isNot(contains('podejrzana')));
     // Ścieżka od korzenia: osobny węzeł „/”.
     expect(find.text('/'), findsOne);
+  });
+
+  testWidgets('polski interfejs: stara nazwa zip w CP852 po polsku', (
+    tester,
+  ) async {
+    // „Łódź.txt” w CP852 bez znacznika UTF-8 (polski Windows, 7-Zip).
+    await openPreview(
+      tester,
+      zipListingOf(const [
+        TestZipEntry(
+          '',
+          rawName: [0x9D, 0xA2, 0x64, 0xAB, 0x2E, 0x74, 0x78, 0x74],
+          flags: 0,
+          madeBy: 0,
+          size: 5,
+        ),
+      ]),
+      'polskie.zip',
+    );
+    expect(find.text('Łódź.txt'), findsOne);
+  });
+
+  testWidgets('czas spoza zakresu dat: wiersz bez daty, bez błędu', (
+    tester,
+  ) async {
+    final pax = utf8.encode(paxRecord('mtime', '10000000000000'));
+    final tar =
+        (BytesBuilder()
+              ..add(tarHeader('PaxHeader', type: 0x78, size: pax.length))
+              ..add(tarData(pax))
+              ..add(tarHeader('daleko.txt', size: 3))
+              ..add(tarData([1, 2, 3]))
+              ..add(Uint8List(1024)))
+            .toBytes();
+    await openPreview(tester, tar, 'daty.tar');
+    expect(tester.takeException(), isNull);
+    // Bez daty: sam rozmiar w opisie.
+    expect(_label(tester, 'daleko.txt'), isNot(contains('·')));
+    expect(_label(tester, 'daleko.txt'), endsWith('poziom 1'));
   });
 
   testWidgets('komunikaty: uszkodzone, część wieloczęściowego, puste', (

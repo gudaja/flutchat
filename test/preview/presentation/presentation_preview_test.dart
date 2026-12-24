@@ -190,6 +190,25 @@ void main() {
     );
   });
 
+  testWidgets('notatki z 12 mln znaków: widok bez zacięcia, nagłówek raz', (
+    tester,
+  ) async {
+    final words = List.filled(2000000, 'słowo').join(' ');
+    final watch = Stopwatch()..start();
+    await openPreview(
+      tester,
+      pptxOf([
+        _slide('Slajd', ['A'], notes: para(words)),
+      ]),
+      'notatki.pptx',
+    );
+    watch.stop();
+    expect(find.text('Notatki prelegenta'), findsOne);
+    // Przed poprawką notatki były jednym blokiem układanym w całości w wątku
+    // interfejsu: ok. 40 s.
+    expect(watch.elapsed, lessThan(const Duration(seconds: 10)));
+  });
+
   testWidgets('pasek: poprzedni i następny slajd, licznik, spis slajdów', (
     tester,
   ) async {

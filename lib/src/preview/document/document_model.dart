@@ -186,11 +186,13 @@ final class DocSlide extends DocBlock {
   final bool titled;
 }
 
-/// Notatki prelegenta pod slajdem.
+/// Notatki prelegenta pod slajdem. Długie notatki są w kilku kolejnych blokach (widok
+/// układa blok w całości); [continued]: dalszy ciąg, bez nagłówka.
 final class DocSpeakerNotes extends DocBlock {
-  const DocSpeakerNotes(this.blocks);
+  const DocSpeakerNotes(this.blocks, {this.continued = false});
 
   final List<DocParagraph> blocks;
+  final bool continued;
 }
 
 /// Rodzaj treści, której podgląd nie rysuje, a tylko opisuje ramką.

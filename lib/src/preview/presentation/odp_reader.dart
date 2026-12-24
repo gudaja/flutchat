@@ -112,8 +112,9 @@ final class _OdpReader {
             }
           }
         }
-      } on XmlTreeLimit {
+      } on Exception catch (e) {
         // Style za duże: treść bez nich.
+        if (e is! XmlTreeLimit && e is! XmlTreeBudget) rethrow;
       }
     }
     final scanner = zip.scan('content.xml');
@@ -160,6 +161,8 @@ final class _OdpReader {
       }
     } on DocLimitReached {
       // Limit: zostaje początek prezentacji.
+    } on XmlTreeBudget {
+      b.notices.add(DocNotice.truncated);
     } on ZipLimitExceeded {
       if (b.blocks.isEmpty) {
         yield DocDocument.failed(DocProblem.tooLarge);
@@ -347,16 +350,7 @@ final class _OdpReader {
         if (node.prefix != 'draw' && node.local != 'frame') continue;
         final cls = node.attrNs('class') ?? '';
         if (node.attrNs('placeholder') == 'true') continue;
-        if (const {
-          'header',
-          'footer',
-          'date-time',
-          'page-number',
-          'page',
-          'handout',
-        }.contains(cls)) {
-          continue;
-        }
+        if (_decorations.contains(cls)) continue;
         final box = _box(node);
         final list = _frameList(node.attrNs('style-name'));
         if (cls == 'title' && title == null && _hasText(node)) {
@@ -402,6 +396,16 @@ final class _OdpReader {
     final n = notes;
     if (n != null) _notes(n);
   }
+
+  /// Klasy ramek, które nie są treścią: nagłówek, stopka, data, numer, obraz slajdu.
+  static const _decorations = {
+    'header',
+    'footer',
+    'date-time',
+    'page-number',
+    'page',
+    'handout',
+  };
 
   static bool _mostlyRtl(XNode page) {
     var rtl = 0;
@@ -618,8 +622,10 @@ final class _OdpReader {
   XNode? _partTree(String path) {
     final scanner = zip.scan(path);
     if (scanner == null) return null;
-    final count = XTreeBuilder();
-    return count.parse(scanner);
+    // Licznik wszystkich części wspólny ze slajdami: ten sam obiekt w tysiącach ramek
+    // nie jest czytany bez końca.
+    _trees.resetCount();
+    return _trees.parse(scanner);
   }
 
   // Tekst.
@@ -839,14 +845,25 @@ final class _OdpReader {
     b.endTable();
   }
 
+  /// Notatki: ramka notatek i każde inne pole albo kształt z tekstem na stronie
+  /// notatek (także w grupie), bez obrazu slajdu, nagłówka, stopki, daty i numeru.
   void _notes(XNode notes) {
     final bodies = <XNode>[];
-    for (final frame in notes.elements('frame')) {
-      if (frame.attrNs('class') != 'notes') continue;
-      if (frame.attrNs('placeholder') == 'true') continue;
-      final box = frame.child('text-box');
-      if (box != null && _hasText(box)) bodies.add(box);
+    void walk(XNode parent) {
+      for (final node in parent.elements()) {
+        if (node.local == 'g') {
+          walk(node);
+          continue;
+        }
+        if (node.prefix != 'draw' || node.local == 'page-thumbnail') continue;
+        if (node.attrNs('placeholder') == 'true') continue;
+        if (_decorations.contains(node.attrNs('class') ?? '')) continue;
+        final box = node.local == 'frame' ? node.child('text-box') : node;
+        if (box != null && _hasText(box)) bodies.add(box);
+      }
     }
+
+    walk(notes);
     if (bodies.isEmpty) return;
     b.startSpeakerNotes();
     for (final box in bodies) {

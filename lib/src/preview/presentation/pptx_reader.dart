@@ -148,7 +148,8 @@ final class _PptxReader {
     final XNode? presentation;
     try {
       presentation = _tree(main);
-    } on XmlTreeLimit {
+    } on Exception catch (e) {
+      if (e is! XmlTreeLimit && e is! XmlTreeBudget) rethrow;
       yield DocDocument.failed(DocProblem.tooLarge);
       return;
     }
@@ -188,6 +189,8 @@ final class _PptxReader {
       }
     } on DocLimitReached {
       // Limit: zostaje początek prezentacji.
+    } on XmlTreeBudget {
+      b.notices.add(DocNotice.truncated);
     } on ZipLimitExceeded {
       if (b.blocks.isEmpty) {
         yield DocDocument.failed(DocProblem.tooLarge);
@@ -420,6 +423,9 @@ final class _PptxReader {
         case 'sp':
           _shape(node, xf, slide);
         case 'grpSp':
+          // Grupa ukryta (okienko zaznaczenia) ukrywa wszystko w niej.
+          final cNvPr = node.child('nvGrpSpPr')?.child('cNvPr');
+          if (_flag(cNvPr?.attr('hidden')) ?? false) continue;
           final x = node.child('grpSpPr')?.child('xfrm');
           _walk(node, _groupXf(x, xf), slide);
         case 'graphicFrame':
@@ -515,10 +521,9 @@ final class _PptxReader {
     final masterPh = type == null || slide.master == null
         ? null
         : _match(slide.master!.phs, layoutPh?.type ?? type, null);
-    final own = sp.child('spPr')?.child('xfrm');
-    final box = own != null
-        ? xf.apply(_box(own)!)
-        : layoutPh?.box ?? masterPh?.box;
+    // `a:xfrm` bywa bez położenia (sam obrót): wtedy położenie z układu.
+    final own = _box(sp.child('spPr')?.child('xfrm'));
+    final box = own != null ? xf.apply(own) : layoutPh?.box ?? masterPh?.box;
     final master = slide.master;
     final category = type == null
         ? (master?.other ?? const <_Lvl?>[])
@@ -572,8 +577,8 @@ final class _PptxReader {
     final alt = _alt(cNvPr);
     final nvPr = nv?.child('nvPr');
     final ph = nvPr?.child('ph');
-    final own = pic.child('spPr')?.child('xfrm');
-    SlideBox? box = own == null ? null : xf.apply(_box(own)!);
+    final own = _box(pic.child('spPr')?.child('xfrm'));
+    SlideBox? box = own == null ? null : xf.apply(own);
     if (box == null && ph != null && slide.layout != null) {
       box = _match(
         slide.layout!.phs,
@@ -628,8 +633,8 @@ final class _PptxReader {
   void _graphicFrame(XNode frame, _Xf xf, _Slide slide) {
     final cNvPr = frame.child('nvGraphicFramePr')?.child('cNvPr');
     if (_flag(cNvPr?.attr('hidden')) ?? false) return;
-    final own = frame.child('xfrm');
-    final box = own == null ? null : xf.apply(_box(own)!);
+    final own = _box(frame.child('xfrm'));
+    final box = own == null ? null : xf.apply(own);
     final data = frame.child('graphic')?.child('graphicData');
     if (data == null) return;
     final uri = data.attr('uri') ?? '';
@@ -1018,10 +1023,14 @@ final class _PptxReader {
     if (spTree == null) return;
     final rels = _rels(path);
     final context = _Slide(path, rels, null, null);
+    // Symbol notatek i każde inne pole z tekstem (pole tekstowe dodane na stronie
+    // notatek), bez obrazu slajdu, nagłówka, stopki, daty i numeru.
     final bodies = <XNode>[];
     for (final sp in spTree.findAll('sp')) {
-      final type = sp.child('nvSpPr')?.path(const ['nvPr', 'ph'])?.attr('type');
-      if (type != 'body') continue;
+      final nv = sp.child('nvSpPr');
+      if (_flag(nv?.child('cNvPr')?.attr('hidden')) ?? false) continue;
+      final ph = nv?.path(const ['nvPr', 'ph']);
+      if (ph != null && _skipped.contains(ph.attr('type') ?? 'body')) continue;
       final body = sp.child('txBody');
       if (body != null && _plain(body).trim().isNotEmpty) bodies.add(body);
     }
