@@ -6920,4 +6920,121 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get tableEmpty => 'Arkusz jest pusty.';
+
+  @override
+  String get documentPreparing => 'Przygotowywanie dokumentu…';
+
+  @override
+  String get documentLayoutNote =>
+      'Podgląd pokazuje samą treść, bez układu stron. Wierny wygląd zobaczysz po „Otwórz w innej aplikacji”.';
+
+  @override
+  String get documentLayoutNoteWeb =>
+      'Podgląd pokazuje samą treść, bez układu stron. Wierny wygląd zobaczysz po zapisaniu pliku i otwarciu go w innej aplikacji.';
+
+  @override
+  String get documentCorrupted =>
+      'Tego dokumentu nie da się odczytać: plik może być uszkodzony albo mieć inny format. Zapisz go albo otwórz w innej aplikacji.';
+
+  @override
+  String get documentEncrypted =>
+      'Dokument jest zabezpieczony hasłem, więc podgląd go nie pokaże. Zapisz go albo otwórz w innej aplikacji.';
+
+  @override
+  String get documentLegacyFormat =>
+      'To stary format Worda (doc), którego podgląd nie pokazuje. Zapisz plik albo otwórz go w innej aplikacji.';
+
+  @override
+  String get documentDrm =>
+      'Ta książka jest zabezpieczona przed kopiowaniem (DRM), więc podgląd jej nie pokaże. Otwórz ją w czytniku, który ma do niej dostęp.';
+
+  @override
+  String get documentTooLarge =>
+      'Dokument po rozpakowaniu jest za duży na podgląd. Zapisz go albo otwórz w innej aplikacji.';
+
+  @override
+  String get documentEmpty => 'Dokument nie ma treści do pokazania.';
+
+  @override
+  String get documentNoticeTrackedDeletions =>
+      'Dokument ma śledzone zmiany: wstawiony tekst jest pokazany, usunięty pominięty.';
+
+  @override
+  String get documentNoticeUnsupportedImages =>
+      'Niektórych obrazów (np. WMF, EMF) podgląd nie pokazuje.';
+
+  @override
+  String get documentNoticeExternalImages =>
+      'Obrazy z internetu nie są pobierane: widać tylko ich adresy.';
+
+  @override
+  String get documentNoticeTruncated =>
+      'Dokument jest za duży: widać tylko jego początek.';
+
+  @override
+  String get documentNoticeEquations => 'Wzory są pokazane jako zwykły tekst.';
+
+  @override
+  String get documentNoticeMacros =>
+      'Dokument zawiera makra. Podgląd ich nie uruchamia.';
+
+  @override
+  String get documentNoticeImagesOmitted =>
+      'Dokument ma za dużo obrazów: część pominięto.';
+
+  @override
+  String get documentOutline => 'Spis treści';
+
+  @override
+  String get documentZoomIn => 'Powiększ tekst';
+
+  @override
+  String get documentZoomOut => 'Pomniejsz tekst';
+
+  @override
+  String documentZoom(int percent) {
+    return '$percent%';
+  }
+
+  @override
+  String documentZoomLabel(int percent) {
+    return 'Rozmiar tekstu $percent%';
+  }
+
+  @override
+  String get documentCopied => 'Skopiowano cały tekst.';
+
+  @override
+  String get documentCopyTooLarge =>
+      'Tekst jest za długi, żeby skopiować go w całości.';
+
+  @override
+  String get documentContent => 'Treść dokumentu';
+
+  @override
+  String get documentNotes => 'Przypisy';
+
+  @override
+  String documentTable(int rows, int columns) {
+    return 'Tabela: wiersze $rows, kolumny $columns';
+  }
+
+  @override
+  String get documentImage => 'Obraz';
+
+  @override
+  String documentImageExternal(String url) {
+    return 'Obraz z adresu $url (nie jest pobierany)';
+  }
+
+  @override
+  String documentImageUnsupported(String format) {
+    return 'Obraz w formacie $format, którego podgląd nie pokazuje';
+  }
+
+  @override
+  String get documentImageTooLarge => 'Obraz jest za duży na podgląd';
+
+  @override
+  String get documentImageMissing => 'Brak obrazu w pliku';
 }

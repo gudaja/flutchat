@@ -11153,6 +11153,192 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'Arkusz jest pusty.'**
   String get tableEmpty;
+
+  /// No description provided for @documentPreparing.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przygotowywanie dokumentu…'**
+  String get documentPreparing;
+
+  /// No description provided for @documentLayoutNote.
+  ///
+  /// In pl, this message translates to:
+  /// **'Podgląd pokazuje samą treść, bez układu stron. Wierny wygląd zobaczysz po „Otwórz w innej aplikacji”.'**
+  String get documentLayoutNote;
+
+  /// No description provided for @documentLayoutNoteWeb.
+  ///
+  /// In pl, this message translates to:
+  /// **'Podgląd pokazuje samą treść, bez układu stron. Wierny wygląd zobaczysz po zapisaniu pliku i otwarciu go w innej aplikacji.'**
+  String get documentLayoutNoteWeb;
+
+  /// No description provided for @documentCorrupted.
+  ///
+  /// In pl, this message translates to:
+  /// **'Tego dokumentu nie da się odczytać: plik może być uszkodzony albo mieć inny format. Zapisz go albo otwórz w innej aplikacji.'**
+  String get documentCorrupted;
+
+  /// No description provided for @documentEncrypted.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dokument jest zabezpieczony hasłem, więc podgląd go nie pokaże. Zapisz go albo otwórz w innej aplikacji.'**
+  String get documentEncrypted;
+
+  /// No description provided for @documentLegacyFormat.
+  ///
+  /// In pl, this message translates to:
+  /// **'To stary format Worda (doc), którego podgląd nie pokazuje. Zapisz plik albo otwórz go w innej aplikacji.'**
+  String get documentLegacyFormat;
+
+  /// No description provided for @documentDrm.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ta książka jest zabezpieczona przed kopiowaniem (DRM), więc podgląd jej nie pokaże. Otwórz ją w czytniku, który ma do niej dostęp.'**
+  String get documentDrm;
+
+  /// No description provided for @documentTooLarge.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dokument po rozpakowaniu jest za duży na podgląd. Zapisz go albo otwórz w innej aplikacji.'**
+  String get documentTooLarge;
+
+  /// No description provided for @documentEmpty.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dokument nie ma treści do pokazania.'**
+  String get documentEmpty;
+
+  /// No description provided for @documentNoticeTrackedDeletions.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dokument ma śledzone zmiany: wstawiony tekst jest pokazany, usunięty pominięty.'**
+  String get documentNoticeTrackedDeletions;
+
+  /// No description provided for @documentNoticeUnsupportedImages.
+  ///
+  /// In pl, this message translates to:
+  /// **'Niektórych obrazów (np. WMF, EMF) podgląd nie pokazuje.'**
+  String get documentNoticeUnsupportedImages;
+
+  /// No description provided for @documentNoticeExternalImages.
+  ///
+  /// In pl, this message translates to:
+  /// **'Obrazy z internetu nie są pobierane: widać tylko ich adresy.'**
+  String get documentNoticeExternalImages;
+
+  /// No description provided for @documentNoticeTruncated.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dokument jest za duży: widać tylko jego początek.'**
+  String get documentNoticeTruncated;
+
+  /// No description provided for @documentNoticeEquations.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wzory są pokazane jako zwykły tekst.'**
+  String get documentNoticeEquations;
+
+  /// No description provided for @documentNoticeMacros.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dokument zawiera makra. Podgląd ich nie uruchamia.'**
+  String get documentNoticeMacros;
+
+  /// No description provided for @documentNoticeImagesOmitted.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dokument ma za dużo obrazów: część pominięto.'**
+  String get documentNoticeImagesOmitted;
+
+  /// No description provided for @documentOutline.
+  ///
+  /// In pl, this message translates to:
+  /// **'Spis treści'**
+  String get documentOutline;
+
+  /// No description provided for @documentZoomIn.
+  ///
+  /// In pl, this message translates to:
+  /// **'Powiększ tekst'**
+  String get documentZoomIn;
+
+  /// No description provided for @documentZoomOut.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pomniejsz tekst'**
+  String get documentZoomOut;
+
+  /// No description provided for @documentZoom.
+  ///
+  /// In pl, this message translates to:
+  /// **'{percent}%'**
+  String documentZoom(int percent);
+
+  /// No description provided for @documentZoomLabel.
+  ///
+  /// In pl, this message translates to:
+  /// **'Rozmiar tekstu {percent}%'**
+  String documentZoomLabel(int percent);
+
+  /// No description provided for @documentCopied.
+  ///
+  /// In pl, this message translates to:
+  /// **'Skopiowano cały tekst.'**
+  String get documentCopied;
+
+  /// No description provided for @documentCopyTooLarge.
+  ///
+  /// In pl, this message translates to:
+  /// **'Tekst jest za długi, żeby skopiować go w całości.'**
+  String get documentCopyTooLarge;
+
+  /// No description provided for @documentContent.
+  ///
+  /// In pl, this message translates to:
+  /// **'Treść dokumentu'**
+  String get documentContent;
+
+  /// No description provided for @documentNotes.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przypisy'**
+  String get documentNotes;
+
+  /// No description provided for @documentTable.
+  ///
+  /// In pl, this message translates to:
+  /// **'Tabela: wiersze {rows}, kolumny {columns}'**
+  String documentTable(int rows, int columns);
+
+  /// No description provided for @documentImage.
+  ///
+  /// In pl, this message translates to:
+  /// **'Obraz'**
+  String get documentImage;
+
+  /// No description provided for @documentImageExternal.
+  ///
+  /// In pl, this message translates to:
+  /// **'Obraz z adresu {url} (nie jest pobierany)'**
+  String documentImageExternal(String url);
+
+  /// No description provided for @documentImageUnsupported.
+  ///
+  /// In pl, this message translates to:
+  /// **'Obraz w formacie {format}, którego podgląd nie pokazuje'**
+  String documentImageUnsupported(String format);
+
+  /// No description provided for @documentImageTooLarge.
+  ///
+  /// In pl, this message translates to:
+  /// **'Obraz jest za duży na podgląd'**
+  String get documentImageTooLarge;
+
+  /// No description provided for @documentImageMissing.
+  ///
+  /// In pl, this message translates to:
+  /// **'Brak obrazu w pliku'**
+  String get documentImageMissing;
 }
 
 class _AppLocalizationsDelegate

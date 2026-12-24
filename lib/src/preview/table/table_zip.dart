@@ -95,7 +95,9 @@ final class TableZip {
     if (file == null || raw == null) return null;
     final compression = file.compression;
     try {
-      final input = raw.getStream(decompress: false);
+      // Strumień części jest wspólny: drugi odczyt (np. style i treść dokumentu) zaczyna
+      // od początku, a nie od miejsca, w którym skończył pierwszy.
+      final input = raw.getStream(decompress: false)..reset();
       if (compression == null || compression == CompressionType.none) {
         return _ZipStream(input, budget);
       }
