@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:isolate';
 
+import 'package:flutchat/src/room/content/frame_image.dart';
 import 'package:flutchat/src/room/content/kit_playback_engine.dart';
 import 'package:flutchat/src/room/content/player_options_io.dart';
 import 'package:flutchat/src/room/content/video_frames.dart';
@@ -21,9 +22,11 @@ typedef FrameEngineFactory = FrameEngine Function();
 /// wzrost pamięci natywnej przy filmach (f37) był przy teksturach wtyczki, a sam libmpv
 /// z `vo=null` przy setkach klatek stoi w miejscu (pomiar w raporcie f39). Bez dekodowania
 /// sprzętowego (mpv nie ładuje sterownika GL, w którym f37 złapał `double free`), bez
-/// dźwięku i napisów, bez bufora; obraz zmniejszony najwyżej do [maxWidth] px szerokości.
+/// dźwięku i napisów, bez bufora. Bez filtrów obrazu: libmpv na Androidzie nie ma filtrów
+/// FFmpeg i z filtrem nie robiła klatek, więc zmniejszenie (i obrót, którego mpv nie zrobił
+/// sam) robi [framePng].
 @visibleForTesting
-Map<String, String> frameEngineOptions(int maxWidth) => {
+const frameEngineOptions = {
   // media_kit bez `VideoController` wyłącza obraz (`vid=no`).
   'vid': 'auto',
   'hwdec': 'no',
@@ -31,7 +34,6 @@ Map<String, String> frameEngineOptions(int maxWidth) => {
   'aid': 'no',
   'sid': 'no',
   'cache': 'no',
-  'vf': "lavfi=[scale='min($maxWidth,iw)':-2]",
 };
 
 /// [FrameEngine] z media_kit: `open` zatrzymany na początku, `screenshot-raw` po pierwszej
@@ -39,10 +41,12 @@ Map<String, String> frameEngineOptions(int maxWidth) => {
 final class KitFrameEngine implements FrameEngine {
   KitFrameEngine({
     this.maxWidth = 640,
+    this.maxHeight = 360,
     this.timeout = const Duration(seconds: 10),
   });
 
   final int maxWidth;
+  final int maxHeight;
 
   /// Tyle czeka na pierwszą klatkę (sieć, duży plik).
   final Duration timeout;
@@ -56,7 +60,7 @@ final class KitFrameEngine implements FrameEngine {
       configuration: const PlayerConfiguration(muted: true),
     );
     await configurePlayer(player);
-    for (final MapEntry(:key, :value) in frameEngineOptions(maxWidth).entries) {
+    for (final MapEntry(:key, :value) in frameEngineOptions.entries) {
       await setPlayerOption(player, key, value);
     }
     return player;
@@ -67,25 +71,17 @@ final class KitFrameEngine implements FrameEngine {
     final player = _player ??= await _create();
     final stream = player.stream;
     try {
-      final shown = stream.videoParams
-          .firstWhere((p) => (p.dw ?? 0) > 0 && (p.dh ?? 0) > 0)
-          .then((_) => true);
-      final failed = stream.error.first.then((_) => false);
+      final shown = stream.videoParams.firstWhere(
+        (p) => (p.dw ?? 0) > 0 && (p.dh ?? 0) > 0,
+      );
+      final failed = stream.error.first.then((_) => null);
       await player.open(Media(url, httpHeaders: headers), play: false);
-      final ok = await Future.any([shown, failed])
-          .timeout(timeout, onTimeout: () => false);
-      if (!ok) return null;
-      // Obraz trafia do wyjścia chwilę po parametrach.
-      Uint8List? image;
-      for (var i = 0; i < 40 && image == null; i++) {
-        image = await player.screenshot();
-        if (image == null) {
-          await Future<void>.delayed(const Duration(milliseconds: 50));
-        }
-      }
-      if (image == null) return null;
+      final params = await Future.any<VideoParams?>([shown, failed])
+          .timeout(timeout, onTimeout: () => null);
+      final image = params == null ? null : await _image(player, params);
+      // Długość także bez klatki (np. plik bez obrazu): kafelek pokazuje ją pod zaślepką.
       var duration = player.state.duration;
-      if (duration <= Duration.zero) {
+      if (duration <= Duration.zero && params != null) {
         duration = await stream.duration
             .firstWhere((d) => d > Duration.zero)
             .timeout(
@@ -93,11 +89,57 @@ final class KitFrameEngine implements FrameEngine {
               onTimeout: () => Duration.zero,
             );
       }
-      return VideoFrame(image: image, duration: duration);
+      if (image == null && duration <= Duration.zero) return null;
+      return VideoFrame(image: image ?? Uint8List(0), duration: duration);
     } finally {
       await player.stop();
     }
   }
+
+  Future<Uint8List?> _image(Player player, VideoParams params) async {
+    // Obraz trafia do wyjścia chwilę po parametrach.
+    Uint8List? raw;
+    for (var i = 0; i < 40 && raw == null; i++) {
+      raw = await player.screenshot(format: null);
+      if (raw == null) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+    }
+    if (raw == null) return null;
+    // Obraz po filtrach mpv: tam, gdzie jest filtr obrotu (Linux), już obrócony
+    // (`rotate` 0), a bez niego (Android) jeszcze nie.
+    Future<int?> out(String name) async => switch (player.platform) {
+      final NativePlayer native => int.tryParse(
+        await native.getProperty('video-out-params/$name'),
+      ),
+      _ => null,
+    };
+    final width = await out('dw') ?? params.dw!;
+    final height = await out('dh') ?? params.dh!;
+    final rotate = await out('rotate');
+    if (raw.length < width * height * 4) return null;
+    return _png(raw, width, height, rotate ?? 0, (maxWidth, maxHeight));
+  }
+
+  /// [framePng] w osobnym izolacie (w zasięgu tylko to, co tam trafia).
+  static Future<Uint8List?> _png(
+    Uint8List raw,
+    int width,
+    int height,
+    int rotate,
+    (int, int) max,
+  ) => Isolate.run(
+    () => framePng(
+      raw,
+      width: width,
+      height: height,
+      // `screenshot-raw` daje obraz w rozmiarze wyświetlania, wiersze wyrównane.
+      stride: raw.length ~/ height,
+      rotate: rotate,
+      maxWidth: max.$1,
+      maxHeight: max.$2,
+    ),
+  );
 
   @override
   Future<void> dispose() async {
@@ -113,16 +155,20 @@ final class KitFrameEngine implements FrameEngine {
 /// [FrameEngine] z media_kit.
 FrameEngine kitFrameEngine() => KitFrameEngine();
 
-/// Chwytacz w izolacie głównym (Android, iOS, macOS, Windows: tam odtwarzacze też są
-/// w izolacie głównym). Odtwarzacz zwalniany po [idle] bez próśb.
+/// Chwytacz w izolacie głównym (Android, iOS, macOS: tam odtwarzacze też są w izolacie
+/// głównym). Odtwarzacz zwalniany po [idle] bez próśb. Klatka, która nie przyjdzie
+/// w [timeout] (np. rdzeń mpv utknął), kończy się błędem, a następna prośba dostaje nowy
+/// odtwarzacz: inaczej wspólna kolejka klatek stałaby do końca działania aplikacji.
 final class LocalFrameGrabber implements VideoFrameGrabber {
   LocalFrameGrabber({
     FrameEngineFactory engine = kitFrameEngine,
     this.idle = const Duration(seconds: 30),
+    this.timeout = const Duration(seconds: 30),
   }) : _create = engine;
 
   final FrameEngineFactory _create;
   final Duration idle;
+  final Duration timeout;
   FrameEngine? _engine;
   Timer? _idle;
 
@@ -131,15 +177,18 @@ final class LocalFrameGrabber implements VideoFrameGrabber {
     _idle?.cancel();
     final engine = _engine ??= _create();
     try {
-      return await engine.grab(url.toString(), headers);
-    } on Object catch (error) {
-      debugPrint('Klatka filmu: ${error.runtimeType}');
-      return null;
+      return await engine.grab(url.toString(), headers).timeout(timeout);
+    } on TimeoutException {
+      if (identical(_engine, engine)) _engine = null;
+      unawaited(engine.dispose());
+      rethrow;
     } finally {
-      _idle = Timer(idle, () {
-        _engine = null;
-        unawaited(engine.dispose());
-      });
+      if (identical(_engine, engine)) {
+        _idle = Timer(idle, () {
+          _engine = null;
+          unawaited(engine.dispose());
+        });
+      }
     }
   }
 }
@@ -155,8 +204,9 @@ typedef FrameWorkerSpawner = Future<Isolate?> Function(
 /// potrafi utknąć w serwerze dźwięku, a wtedy stoi tylko ten izolat. Izolat powstaje przy
 /// pierwszej prośbie i kończy się po [idle] bez próśb.
 ///
-/// Gdy odpowiedź nie przyjdzie w [timeout], chwytacz przestaje robić klatki (kafelki
-/// pokazują zaślepkę), dopóki izolat nie odpowie: nowy izolat utknąłby tak samo.
+/// Gdy odpowiedź nie przyjdzie w [timeout], chwytacz przestaje robić klatki (prośby kończą
+/// się błędem [TimeoutException], kafelki pokazują zaślepkę), dopóki izolat nie odpowie: nowy
+/// izolat utknąłby tak samo.
 final class IsolatedFrameGrabber implements VideoFrameGrabber {
   IsolatedFrameGrabber({
     this._engine = kitFrameEngine,
@@ -182,7 +232,7 @@ final class IsolatedFrameGrabber implements VideoFrameGrabber {
   Future<VideoFrame?> grab(Uri url, Map<String, String> headers) async {
     _idle?.cancel();
     final worker = _worker ??= _FrameWorker(_spawn, _engine);
-    if (worker.stuck) return null;
+    if (worker.stuck) throw TimeoutException('izolat klatek nie odpowiada');
     final id = _next++;
     try {
       return await worker.grab(id, url.toString(), headers, timeout);
@@ -264,7 +314,7 @@ final class _FrameWorker {
         debugPrint('Klatki filmów: brak odpowiedzi w ${timeout.inSeconds} s');
         stuck = true;
         _waiting.remove(id);
-        return null;
+        throw TimeoutException('izolat klatek nie odpowiada', timeout);
       },
     );
   }

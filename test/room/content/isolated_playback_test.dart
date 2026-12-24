@@ -8,7 +8,10 @@ import 'package:flutchat/src/room/content/playback.dart';
 import 'package:flutchat/src/room/content/playback_factory_io.dart';
 import 'package:flutchat/src/room/content/video_surface.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'harness.dart';
 
 /// Jak libmpv z rdzeniem utkniętym w PipeWire: tworzenie odtwarzacza blokuje wątek
 /// (synchroniczne `mpv_hook_add`), a nie zwraca Future.
@@ -30,18 +33,18 @@ class _Engine implements PlaybackEngine {
 
   final List<String> log;
   final _status = ValueNotifier(const PlaybackStatus());
-  final _size = StreamController<(int, int)>.broadcast();
+  final _size = StreamController<(int, int, int)>.broadcast();
   final prepared = Completer<int?>();
   Completer<void>? stopGate;
 
   void set(PlaybackStatus status) => _status.value = status;
-  void size(int w, int h) => _size.add((w, h));
+  void size(int w, int h, {int turns = 0}) => _size.add((w, h, turns));
 
   @override
   ValueListenable<PlaybackStatus> get status => _status;
 
   @override
-  Stream<(int, int)> get videoSize => _size.stream;
+  Stream<(int, int, int)> get videoSize => _size.stream;
 
   @override
   Future<int?> prepare({required bool video}) {
@@ -84,10 +87,12 @@ class _Surfaces implements VideoSurfaces {
 
   final List<String> log;
 
+  _Surface? last;
+
   @override
   Future<VideoSurface> create(int handle) async {
     log.add('surface create $handle');
-    return _Surface(log);
+    return last = _Surface(log);
   }
 }
 
@@ -97,7 +102,7 @@ class _Surface implements VideoSurface {
   final List<String> log;
 
   @override
-  final texture = ValueNotifier<VideoTexture?>(null);
+  final ValueNotifier<VideoTexture?> texture = ValueNotifier(null);
 
   @override
   Future<void> setSize(int width, int height) async =>
@@ -270,6 +275,36 @@ void main() {
     await _until(() => log.last == 'engine dispose');
     // Teksturę zwalnia się dopiero, gdy rdzeń potwierdził zatrzymanie.
     expect(log.sublist(4), ['stop', 'surface dispose', 'engine dispose']);
+  });
+
+  testWidgets('wideo obrócone w metadanych: tekstura bez obrotu, obraz obraca '
+      'Flutter (libmpv bez GL pada na obróconym filmie)', (tester) async {
+    final log = <String>[];
+    final surfaces = _Surfaces(log);
+    // Porty, zegary i futures odtwarzacza w prawdziwym czasie.
+    final playback = (await tester.runAsync(() async {
+      final engine = _Engine(log);
+      final playback = IsolatedPlayback(
+        isVideo: true,
+        engine: _blockingEngine,
+        surfaces: surfaces,
+        spawn: _inProcess(engine),
+      );
+      await playback.open(Uri.parse('http://serwer/f.mp4'), play: false);
+      engine.prepared.complete(7);
+      await _until(() => log.contains('surface create 7'));
+      engine.size(1280, 720, turns: 1);
+      await _until(() => log.contains('surface size 1280x720'));
+      return playback;
+    }))!;
+    surfaces.last!.texture.value = const VideoTexture(
+      id: 1,
+      width: 1280,
+      height: 720,
+    );
+    await tester.pumpWidget(app(Builder(builder: playback.video)));
+    expect(tester.widget<RotatedBox>(find.byType(RotatedBox)).quarterTurns, 1);
+    await tester.runAsync(playback.dispose);
   });
 
   test(

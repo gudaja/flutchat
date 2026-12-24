@@ -11,8 +11,9 @@ import 'package:flutter/widgets.dart';
 abstract interface class PlaybackEngine {
   ValueListenable<PlaybackStatus> get status;
 
-  /// Rozmiar obrazu (szerokość, wysokość) po każdej zmianie.
-  Stream<(int, int)> get videoSize;
+  /// Rozmiar obrazu (szerokość, wysokość, tak jak go rysuje mpv) i obrót do wyświetlenia
+  /// (ćwierćobroty zgodnie z ruchem wskazówek zegara) po każdej zmianie.
+  Stream<(int, int, int)> get videoSize;
 
   /// Tworzy odtwarzacz. Dla wideo zwraca uchwyt natywny dla tekstury obrazu; kończy się
   /// dopiero, gdy odtwarzacz odpowiada (rdzeń nie utknął przy szukaniu wyjścia dźwięku).
@@ -117,6 +118,9 @@ final class IsolatedPlayback implements ReusablePlayback {
   final _status = ValueNotifier(const PlaybackStatus());
   final _replies = RawReceivePort(null, 'odtwarzacz: odpowiedzi');
   final _surface = ValueNotifier<VideoSurface?>(null);
+
+  /// Obrót obrazu z metadanych filmu, który robi Flutter, a nie mpv.
+  final _turns = ValueNotifier(0);
   Isolate? _isolate;
   SendPort? _worker;
   Timer? _readyTimer;
@@ -157,7 +161,8 @@ final class IsolatedPlayback implements ReusablePlayback {
         unawaited(_onReady(handle));
       case final PlaybackStatus status:
         if (!_disposed) _status.value = status;
-      case ('size', final int width, final int height):
+      case ('size', final int width, final int height, final int turns):
+        _turns.value = turns;
         unawaited(_surface.value?.setSize(width, height));
       case ('stopped',):
         // Też odpowiedź na [stop] sprzed zwalniania.
@@ -278,9 +283,10 @@ final class IsolatedPlayback implements ReusablePlayback {
   Future<void> setRate(double rate) async => _send(('rate', rate));
 
   @override
-  Widget video(BuildContext context) => ValueListenableBuilder(
-    valueListenable: _surface,
-    builder: (context, surface, _) => VideoSurfaceView(surface: surface),
+  Widget video(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([_surface, _turns]),
+    builder: (context, _) =>
+        VideoSurfaceView(surface: _surface.value, quarterTurns: _turns.value),
   );
 
   @override
@@ -344,7 +350,7 @@ void runPlaybackWorker(
         (handle) {
           engine.status.addListener(() => replies.send(engine.status.value));
           engine.videoSize.listen(
-            (size) => replies.send(('size', size.$1, size.$2)),
+            (size) => replies.send(('size', size.$1, size.$2, size.$3)),
           );
           replies.send(('ready', handle));
           return true;

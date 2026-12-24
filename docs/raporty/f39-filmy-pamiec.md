@@ -197,3 +197,77 @@ python3 test/helpers/rc_fixture.py cleanup $S
   (z pękiem kluczy). Zrzuty, wydania i wyniki pomiarów tylko w `build/` (poza repozytorium).
 - Zatrzymane wszystkie moje procesy (sesje Xvfb, aplikacje, PipeWire sesji); ustawień
   globalnych serwera, haseł ani danych seed nie zmieniałem, kontenerów nie ruszałem.
+
+## 8. Przegląd
+
+Poprawki po przeglądzie przebudowy. Każda ma test, który na kodzie sprzed poprawek nie
+przechodzi (w `video_lease_test.dart` 8 z 9 testów pada bez zmian w `lib/`).
+
+### 8.1. Co poprawiono
+
+| Usterka | Poprawka | Test |
+|---|---|---|
+| Film szyfrowany zostawiał odszyfrowany plik albo adres pośrednika 127.0.0.1, gdy kafel stracił odtwarzacz w trakcie otwierania | `_openPlayback` po każdym `await` sprawdza, czy odtwarzacz jest nadal jego; jeśli nie, usuwa odszyfrowany plik i zwalnia adres pośrednika. Adres zapisywany dopiero po tym sprawdzeniu | `video_lease_test.dart` |
+| Android: brak klatek (libmpv na Androidzie bez filtrów lavfi, więc `vf=scale` nie działa) | Chwytacz bierze surowy obraz (`screenshot(format: null)`), a skalowanie, obrót i zapis PNG robi Dart w izolacie (`frame_image.dart`). Wymiary i obrót z `video-out-params`. Długość jest znana także bez obrazu | `frame_image_test.dart`, `video_frames_test.dart` |
+| Android: `open()` po `stop()` na tym samym odtwarzaczu zawieszał się (wtyczka odpina powierzchnię, `vid=no`) | Poza Linuksem odtwarzacz nie jest używany ponownie: nowy na każdy film, zwalniany razem z widokiem. Linux zostaje przy jednym wspólnym odtwarzaczu w izolacie | na żywo (stary APK zawiesza się, nowy nie) |
+| Windows: `screenshot()` w media_kit 1.2.6 przydziela za mało pamięci (19 bajtów zamiast rozmiaru obrazu) | Na Windows nie ma chwytacza klatek: podgląd jak przed f39, żywym odtwarzaczem | `video_frames_test.dart` (wybór chwytacza na platformę) |
+| Pozycja i prędkość ginęły po przejęciu odtwarzacza | Zapisywane przy zwolnieniu, przywracane przy ponownym otwarciu; kontrolki pod klatką pokazują zapamiętaną pozycję | `video_lease_test.dart` |
+| Prośby o klatkę po cofnięciu zgody (`firstFrame`) | `didUpdateWidget` anuluje oczekujące prośby | `video_lease_test.dart` |
+| Chwilowe błędy (sieć, 5xx, limit czasu) zapamiętane jako trwałe | Chwytacz rzuca wyjątek przy błędach chwilowych; trwałe porażki wygasają po 10 min (`retryFailedAfter`) | `video_frames_test.dart` |
+| Uszkodzona klatka z pamięci podręcznej | Bajty bez nagłówka PNG/JPEG odrzucane, klatka powstaje od nowa; kafel ma zaślepkę zamiast błędu dekodowania | `video_frames_test.dart` |
+| `LocalFrameGrabber` bez limitu czasu | Limit 30 s; po przekroczeniu silnik jest porzucany, następny film dostaje nowy | `video_frames_test.dart` |
+| Film krótszy niż sekunda pokazywał 0:00 | Długość poniżej 1 s pokazywana jako 0:01 | `video_lease_test.dart` |
+| Linux: awaria mpv (asercja `mp_image_crop`) przy obróconym filmie w renderowaniu programowym | Odtwarzacz w izolacie ma `video-rotate=no`, a obrót z metadanych robi Flutter (`RotatedBox` nad teksturą) | `isolated_playback_test.dart` |
+
+### 8.2. Dowód na żywo
+
+Serwer testowy, jednorazowe konta i pokoje, filmy: A (20 s), B (20 s, obrót 90° w
+metadanych), C (krótszy niż sekunda), F (15 s).
+
+- Android (jednorazowy emulator, wydanie release): klatki A, B (obrócona poprawnie), C i F;
+  długości 0:20, 0:20, 0:01, 0:15. Odtwórz działa. Wyjście z pokoju w trakcie odtwarzania,
+  powrót po ok. 20 s i ponowne Odtwórz: film gra. Ten sam scenariusz na APK sprzed poprawek
+  zawiesza się na 0:00. A gra po B; kafel, który oddał odtwarzacz, wraca do klatki
+  z zachowaną pozycją (np. 0:16). Obraz w trakcie gry na emulatorze bez GPU jest czarny
+  (znane ograniczenie emulatora, dźwięk i licznik idą).
+- Linux (własny Xvfb, renderowanie programowe, wydanie release): klatki A, B (obrócona), C,
+  F; długości jak wyżej. B gra bez awarii, obraz obrócony. A podczas gry B wraca do klatki z
+  pozycją. Wyjście z pokoju w trakcie gry, powrót i Odtwórz: film gra.
+- Chwytacz na prawdziwym libmpv (Linux): klatki zgodne z wzorcem ffmpeg dla filmów
+  obróconych i anamorficznych, kolory jak w starej ścieżce z `vf`; plik tylko z dźwiękiem daje
+  samą długość, uszkodzony plik daje brak klatki.
+
+Pomiaru pamięci nie powtarzałem: cykl życia odtwarzacza na Linuksie się nie zmienił (zmiana
+dotyczy tylko obrotu).
+
+### 8.3. Decyzje i koszty
+
+- PNG zamiast JPEG: bez dodatkowego pakietu nie ma enkodera JPEG. Klatka 640×360 ma
+  23–125 KB dla obrazów syntetycznych, do ok. 500 KB dla szumu (JPEG ok. 40 KB). Pamięć
+  podręczna klatek rośnie szybciej.
+- Windows: każdy kafel filmu ma własny żywy odtwarzacz, jak przed f39. Wzrostu pamięci na
+  Windows nie mierzono.
+- Android, iOS, macOS: nowy odtwarzacz na każdy film (bez ponownego użycia). Czasu otwarcia
+  nie mierzono.
+
+### 8.4. Niepotwierdzone i otwarte
+
+- E2EE na żywo: serwer testowy bez E2EE. Usuwanie odszyfrowanego pliku sprawdzone testem.
+- iOS, macOS i Windows nie uruchamiane, tylko testy i analiza.
+- `screenshot()` na Androidzie, iOS i macOS nadal idzie przez media_kit (przydział z
+  `calloc`); działa na Androidzie, na iOS i macOS niesprawdzone.
+- Kolory w trakcie odtwarzania na Linuksie są wyblakłe; tak było już przed f39.
+- Linux: przy ponownym użyciu odtwarzacza przez chwilę może zostać rozmiar tekstury
+  poprzedniego filmu (niski priorytet).
+- media_kit zapisuje plik listy odtwarzania z adresem pośrednika na ok. 5 s.
+- Sprzątanie plików tymczasowych E2EE (`sweepE2eTemp`) na macOS i Windows niesprawdzone.
+- Plik tylko z dźwiękiem: chwytacz czeka na obraz do limitu (10 s), zanim zapisze samą długość.
+- Drzewo dostępności z uiautomator na Androidzie pokazywało nieaktualne etykiety (Odtwórz,
+  0:00), mimo że film grał; odtwarzanie sprawdzone zrzutami ekranu i logiem dźwięku.
+
+### 8.5. Wyniki testów i sprzątanie
+
+- `tool/check.sh --golden`: wszystkie kroki OK (format, analyze, testy wszystkich pakietów).
+- Konta i pokoje testowe usunięte; sprawdzone przez REST administratora: 0 z 8 zostało.
+- Emulator, sesja Xvfb, aplikacje i katalogi tymczasowe usunięte; ustawień serwera, haseł
+  ani danych startowych nie zmieniano.

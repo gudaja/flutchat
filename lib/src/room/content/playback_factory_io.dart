@@ -19,8 +19,13 @@ MediaPlaybackFactory? isolatedPlaybackFactory(TargetPlatform platform) =>
     : null;
 
 /// Chwytacz klatek do podglądu filmów: na Linuksie w osobnym izolacie (jak odtwarzacze),
-/// gdzie indziej w izolacie głównym.
-VideoFrameGrabber platformFrameGrabber(TargetPlatform platform) =>
-    platform == TargetPlatform.linux
-    ? IsolatedFrameGrabber()
-    : LocalFrameGrabber();
+/// gdzie indziej w izolacie głównym. Na Windows bez chwytacza (podglądem jest żywy
+/// odtwarzacz, jak przed klatkami): `Player.screenshot` w media_kit 1.2.6 przydziela tablicę
+/// argumentów mpv za małą o bajty końcowego wskaźnika NULL, a pamięć z `CoTaskMemAlloc` poza
+/// przydziałem nie musi być wyzerowana, więc mpv mógłby czytać śmieciowy argument.
+VideoFrameGrabber? platformFrameGrabber(TargetPlatform platform) =>
+    switch (platform) {
+      TargetPlatform.linux => IsolatedFrameGrabber(),
+      TargetPlatform.windows => null,
+      _ => LocalFrameGrabber(),
+    };
