@@ -156,7 +156,8 @@ final class PreviewLoad extends ChangeNotifier {
     void progress(int got, int? all) {
       received = got;
       total = all ?? total;
-      if (all != null && all > max) {
+      // Także bez długości z serwera: przerwanie od razu po przekroczeniu limitu.
+      if ((all != null && all > max) || got > max) {
         _overLimit = true;
         cancel.cancel();
       }

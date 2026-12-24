@@ -374,6 +374,33 @@ void main() {
     });
   });
 
+  group('limit rozmiaru', () {
+    testWidgets('bez długości z serwera i bez rozmiaru w wiadomości', (
+      tester,
+    ) async {
+      // Serwer z `Transfer-Encoding: chunked`: limit działa w trakcie pobierania, a nie
+      // dopiero po wczytaniu całego pliku do pamięci (na web limit podglądu jest mniejszy
+      // niż limit wczytywania).
+      final url = _url('duzy.txt');
+      h.media
+        ..chunkSize = 4
+        ..serve(url, FakeMedia(List.filled(400, 65), sendsLength: false));
+      final load = PreviewLoad(
+        PreviewFile(
+          name: 'duzy.txt',
+          media: h.account.media,
+          link: url.toString(),
+        ),
+        const _SmallFormat(),
+      );
+      addTearDown(load.dispose);
+      await tester.runAsync(load.start);
+      expect(load.phase, PreviewPhase.tooLarge);
+      // Żądanie przerwane (dio zamyka wtedy połączenie; atrapa i tak oddaje resztę).
+      expect(h.media.cancels.single?.isCancelled, isTrue);
+    });
+  });
+
   group('programy', () {
     // Niewidoczne znaki kierunku i sterujące znikają z nazwy przy zapisie do otwarcia
     // (`safeFileName`): „x.js‎” to na dysku „x.js”, który Windows uruchamia.
@@ -403,4 +430,19 @@ void main() {
       });
     }
   });
+}
+
+/// Format z małym limitem (test limitu w trakcie pobierania).
+final class _SmallFormat extends PreviewFormat {
+  const _SmallFormat();
+
+  @override
+  bool matches(String extension, String? mimeType) => true;
+
+  @override
+  int get maxBytes => 12;
+
+  @override
+  Widget build(BuildContext context, PreviewContent content) =>
+      const SizedBox.shrink();
 }
