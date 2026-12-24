@@ -36,8 +36,9 @@ final class KeyboardHints extends ChangeNotifier
   bool get value => _seen || _desktop(_platform ?? defaultTargetPlatform);
 
   static bool _desktop(TargetPlatform platform) => switch (platform) {
-    TargetPlatform.linux || TargetPlatform.windows || TargetPlatform.macOS =>
-      true,
+    TargetPlatform.linux ||
+    TargetPlatform.windows ||
+    TargetPlatform.macOS => true,
     _ => false,
   };
 
