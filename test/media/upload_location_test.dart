@@ -138,6 +138,22 @@ void main() {
     expect(api.uploadedBytes['F1'], everyElement(7));
   });
 
+  test('włączenie przed ponowieniem: ponowienie idzie bez położenia', () async {
+    strip = false;
+    api.uploadError = const RcNetworkException('brak sieci');
+    final manager = open();
+    final task = manager.add('r', _file('gps.jpg'));
+    await settle();
+    expect(manager.tasks.single.phase, UploadPhase.failed);
+    strip = true;
+    api.uploadError = null;
+    manager.retry(task.id);
+    await settle();
+    expect(manager.tasks.single.phase, UploadPhase.done);
+    expect(scrubber.scrubbed, ['gps.jpg']);
+    expect(api.uploadedBytes.values.last, everyElement(0));
+  });
+
   test(
     'ustawienie czytane przed każdym plikiem: zmiana od następnego',
     () async {
@@ -328,6 +344,21 @@ void main() {
         isA<LocationNotRemoved>(),
       );
       expect(temp.listSync(), isEmpty);
+    });
+
+    test('nie da się utworzyć katalogu kopii (brak miejsca): plik bez '
+        'położenia idzie bez zmian, z położeniem nie idzie', () async {
+      // Zwykły plik zamiast katalogu: tworzenie katalogu w nim zawodzi także dla roota.
+      final blocked = File('${temp.path}/nie-katalog')..writeAsStringSync('x');
+      final scrub = IoLocationScrubber(root: Directory(blocked.path));
+      expect(
+        await scrub.scrub(await disk('a.jpg', fixture('plain.jpg'))),
+        isA<LocationKept>(),
+      );
+      await expectLater(
+        scrub.scrub(await disk('b.jpg', richJpeg())),
+        throwsA(isA<FileSystemException>()),
+      );
     });
 
     test(

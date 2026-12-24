@@ -81,4 +81,77 @@ void main() {
     expect(api.calls, ['upload r mapa.jpg', 'confirm r F1']);
     expect(find.text('Wyślij z położeniem'), findsNothing);
   });
+
+  testWidgets(
+    'kilka plików naraz w oknie 320 przy tekście 2×: każdy z przyciskiem, '
+    'bez przepełnienia, z nazwą pliku dla czytnika ekranu',
+    (tester) async {
+      tester.view
+        ..physicalSize = const Size(320, 640)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final semantics = tester.ensureSemantics();
+      final api = FakeUploadApi();
+      final manager = UploadManager(
+        api: api,
+        settings: () => const ServerSettings({
+          'FileUpload_Enabled': true,
+          'FileUpload_MaxFileSize': 1000,
+        }),
+        scrubber: _Scrubber(),
+        stripLocation: () async => true,
+      );
+      final uploads = UploadsCubit(manager, 'r');
+      addTearDown(() async {
+        await uploads.close();
+        await manager.close();
+      });
+      for (final locale in const [Locale('pl'), Locale('en')]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: buildThemeData(RcThemes.light()),
+            locale: locale,
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              ...GlobalMaterialLocalizations.delegates,
+            ],
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: const TextScaler.linear(2)),
+              child: child!,
+            ),
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: UploadsBar(uploads: uploads, maxFileSize: 1000),
+              ),
+            ),
+          ),
+        );
+        if (locale.languageCode == 'pl') {
+          uploads.add([
+            for (final name in ['wakacje_na_plazy_2026.jpg', 'b.mov', 'c.heic'])
+              BytesMediaSource(name, Uint8List(10)),
+          ]);
+        }
+        for (var i = 0; i < 10; i++) {
+          await tester.pump();
+        }
+        expect(tester.takeException(), isNull);
+        final named = locale.languageCode == 'pl'
+            ? 'Wyślij b.mov z położeniem'
+            : 'Send b.mov with location';
+        expect(find.bySemanticsLabel(named), findsOneWidget);
+        expect(
+          find.text(
+            locale.languageCode == 'pl'
+                ? 'Wyślij z położeniem'
+                : 'Send with location',
+          ),
+          findsNWidgets(3),
+        );
+      }
+      semantics.dispose();
+    },
+  );
 }

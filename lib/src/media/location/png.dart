@@ -79,6 +79,9 @@ void _exif(_Chunk chunk, LocationEdits edits) {
     sub,
     depth: 1,
   );
+  for (final (start, end) in sub.benign) {
+    edits.benign.add((chunk.dataStart + start, chunk.dataStart + end));
+  }
   if (!sub.changed) {
     edits.problems.addAll(sub.problems);
     return;

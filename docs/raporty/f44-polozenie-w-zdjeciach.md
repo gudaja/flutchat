@@ -226,3 +226,112 @@ w tym czasie nie stoi. Pasek pokazuje „Usuwanie położenia…”.
 - **Niezależne narzędzie dla TIFF, PNG z „Raw profile” i ścieżek `gpmd`:** brak exiftool w
   systemie, więc sprawdzone tylko własnym czytnikiem w testach.
 - **Pomiar na telefonie:** pomiary pochodzą tylko z komputera.
+
+## Przegląd
+
+Niezależny przegląd kodu z `git diff 98a3aa8 db87264`. Każdy zarzut był najpierw potwierdzony
+próbą. Każda poprawka ma test, który bez niej nie przechodzi: sprawdzone przez cofnięcie każdej
+poprawki osobno. Pliki próbne powstały z bajtów według specyfikacji, z ffmpeg, ImageMagick
+i Pillow. Współrzędne we wszystkich próbach: 0°, 0°.
+
+### A. Czy położenie mogło pójść bez ostrzeżenia przy włączonym przełączniku
+
+Tak, w pięciu przypadkach. Wszystkie są poprawione:
+
+| Przypadek | Co się działo | Teraz |
+|-----------|---------------|-------|
+| XMP w UTF-16 albo UTF-32 (JPEG, TIFF 700, WebP) | `unchanged`, plik szedł z położeniem | skaner zna nazwy w UTF-16 i UTF-32 (jeden wzorzec na obie kolejności bajtów): zatrzymanie z „Wyślij z położeniem” |
+| film pofragmentowany (`moof`) ze ścieżką `gpmd`/`camm`/`mebx` | `unchanged`, próbki we fragmentach zostawały | problem „ścieżka położenia w pofragmentowanym filmie”: zatrzymanie |
+| „zdjęcie w ruchu” z doklejonym filmem, który ma ścieżkę danych | próbki zostawały, a wyzerowany był zły zakres (przesunięcia `stco`/`co64` brane względem początku pliku zamiast początku filmu): uszkodzony `moov` filmu | przesunięcia `stco`/`co64` i `iloc` liczone od początku filmu: próbki wyzerowane, film taki sam jak po oczyszczeniu go osobno |
+| MKV/WebM ze znacznikiem `LOCATION` (ffmpeg `-metadata location=`) | `unchanged` | skaner zna znacznik Matroski: zatrzymanie (czyszczenia MKV nie ma) |
+| ponowienie po włączeniu przełącznika | plik wysłany najpierw przy wyłączonym przełączniku był oznaczany jako przygotowany, więc po błędzie sieci, włączeniu przełącznika i „Ponów” szedł oryginał z położeniem | wyłączony przełącznik nie oznacza pliku jako przygotowanego: ustawienie jest czytane przy każdej próbie |
+
+Bez zmian, bo działa poprawnie:
+
+- iPhone HEIC (siatka w `idat`, `Exif` w `mdat`, XMP `mime`, mapa głębi `auxl`, `iloc` v1);
+- Ultra HDR (MPF z mapą wzmocnienia);
+- Samsung (dane SEFT za JPEG z `MotionPhoto_Data`: GPS i `©xyz` znikają, stopka zostaje);
+- EXIF little i big endian, katalog GPS wskazany z pod-IFD Exif;
+- Lightroom (XMP w atrybutach, rozszerzony XMP ponad 64 KB, IPTC ze skrótem);
+- `mebx` z kluczem orientacji (zostaje) i z kluczem położenia (zerowany);
+- z ffmpeg: MP4 i 3GP z `©xyz`, MOV z kluczami `com.apple.quicktime.location.*` (inne klucze
+  zostają, ffprobe), MP4 pofragmentowany i ISMV z `©xyz`. Wszystkie po zmianie się dekodują
+  (ffmpeg).
+
+Zostaje (opisane w dokumentach prywatności):
+
+- MakerNotes: według dokumentacji ExifTool popularni producenci nie zapisują tam współrzędnych,
+  tylko nazwy miejsc: Panasonic 0x0067–0x006f i 0x0080 (Location, Country, State, City,
+  Landmark), Nikon 0x0039 LocationInfo (aparaty z GPS), Samsung Type2 0x0030/0x0031
+  (LocalLocationName, LocationName). Apple, Canon i Sony nie mają tam położenia. To zwykły tekst
+  bez znacznika, więc taniego, ogólnego śladu nie ma. Wymagałoby to czytania notatek każdego
+  producenta osobno;
+- w stopce SEFT Samsunga kod kraju sieci (`MCC_Data`), czyli tylko kraj;
+- CR3 (katalog GPS w `uuid`/CMT4) i BigTIFF big endian;
+- XMP w HEIF zapisany z `content_encoding`;
+- IPTC z uszkodzoną budową: w polach IPTC nie ma znacznika, który mógłby zatrzymać plik;
+- inne drogi niż kolejka wysyłek (np. własny awatar) nie były w zakresie i nie są sprawdzone.
+
+### B. Uszkodzenia, fałszywe alarmy, zawieszenie
+
+| Zarzut | Próba | Waga | Poprawka |
+|--------|-------|------|----------|
+| plik bez położenia zmieniany, nie „bajt w bajt” | 62 015 obrazów i filmów z systemu i zależności: 0 zatrzymanych, ale 12 bez położenia było zmienianych. Puste `LocationCreated`/`LocationShown` z GIMP-a (9) i katalogi GPS bez współrzędnych: tylko wersja (2) albo stan odbiornika i układ odniesienia (1) | niska (plik szedł, obraz ten sam) | katalog GPS bez znaczników miejsca i puste właściwości XMP zostają. Ich zakresy trafiają do `LocationEdits.benign`, a skaner nie liczy śladów leżących w całości w tych zakresach. Teraz te 12 plików jest `unchanged`, a 79 pozostałych zmienianych ma prawdziwe położenie (współrzędne, miasto albo miejsce w XMP/IPTC) |
+| zawieszenie okna w web | film 500 MB w Chrome: całe usuwanie w jednym kroku, 3–5 s (JS); w WASM w Node 6–16 s | średnia | `stripLocationInMemoryAsync`: szukanie śladów kawałkami po 1 MB z oddawaniem pętli zdarzeń. Porównanie całego pliku zastąpione sprawdzeniem samych zmian. Chrome, 500 MB: najdłuższa przerwa 300 ms z `©xyz` (kopia pliku), 66 ms bez położenia |
+| brak katalogu na kopię (brak miejsca, brak dostępu) | `createTempSync` rzucał przed przejrzeniem pliku, więc plik **bez** położenia był zatrzymywany z komunikatem o położeniu | niska | katalog jest potrzebny tylko do zapisu kopii. Plik bez położenia idzie bez zmian, plik z położeniem nadal się zatrzymuje |
+
+Bez błędów:
+
+- Pliki inne niż multimedia: pdf (także z XMP `exif:GPSLatitude`), zip, docx, txt i md ze słowami
+  „GPSLatitude”, „location” i „ISO6709” są `unchanged`. Wygenerowane obrazy i filmy (szum JPEG,
+  PNG, WebP, TIFF, GIF, AVIF, BMP; JPEG progresywny i CMYK; Pillow z EXIF bez GPS; H.264, HEVC,
+  AV1, VP9 w MP4, MOV, MKV, WebM i M4V; film 480 MB z szumem; losowe bajty pod nazwą .jpg, .mp4
+  i .png): 39 plików, wszystkie `unchanged`.
+- Losowe uszkodzenia: 1 200 000 przypadków w 58 s (22 pliki wzorcowe, w tym nowe układy;
+  obcięcia, zmienione bajty, wstawki, skrajne długości 16- i 32-bitowe, powtórzenia, sklejki).
+  Bez wyjątku i bez zawieszenia, najdłuższy przypadek 3 ms. Wynik `cleaned` nie ma śladu i ma
+  tę samą długość, a `unchanged` nie ma śladu poza pustymi zakresami.
+- Web: rdzeń skompilowany do JS (Node i Chrome) i do WASM (Node) daje te same wyniki co maszyna
+  wirtualna Darta. Skrót wyników 20 000 przypadków jest identyczny we wszystkich trzech.
+- Plik ponad 2 GB: plik rzadki MP4 4,4 GB (`mdat` z długością 64-bitową, `co64` z próbką
+  `gpmd` za granicą 4 GB, `©xyz` w `moov` na końcu). Wynik `cleaned`, zmienione dokładnie
+  125 bajtów, 40 s, najwyżej 159 MB pamięci.
+
+### Kolejka, ustawienie, interfejs
+
+- Oryginał, sprzątanie kopii (wysłanie, przerwanie w trakcie usuwania, usunięcie z listy,
+  wylogowanie), rozmiar z kopii i pokój szyfrowany: testy autora pokrywają te drogi, a przegląd
+  kodu nie znalazł luki. Błąd zapisu kopii (np. brak miejsca w trakcie) usuwa kopię
+  (`_delete`, `_deleteDir`) i zatrzymuje plik z wyborem. Dwa konta mają osobne katalogi kopii
+  tego samego procesu; sprzątanie po starcie usuwa tylko katalogi procesów, które nie działają.
+- Odczyt ustawienia „bez czekania”: `main` czeka na `SharedPreferences.getInstance()` przed
+  `runApp`, więc `read()` dostaje zapisaną wartość w mikrozadaniach, przed zegarem zerowym.
+  Użytkownik, który wyłączył usuwanie, nie dostanie po starcie innego zachowania. Wartość
+  domyślna (włączone) zadziała tylko wtedy, gdy pamięć urządzenia nie odpowiada; to bezpieczniejsza
+  strona.
+- Interfejs: nowy test sprawdza trzy pliki naraz w oknie 320 przy tekście 2× po polsku
+  i angielsku: każdy wiersz ma komunikat i własny przycisk, bez przepełnienia, a czytnik ekranu
+  czyta „Wyślij <nazwa> z położeniem”. Nie ma „wyślij wszystkie z położeniem”, więc przy wielu
+  plikach trzeba kliknąć każdy (świadoma decyzja dla każdego pliku).
+- Dokumenty prywatności: poprawione zdania o tym, co nie jest rozpoznawane (UTF-16, MKV
+  i pofragmentowane filmy teraz zatrzymują plik). Dopisane, że pusty katalog GPS i puste pola
+  XMP nie zmieniają pliku.
+
+### Testy przeglądu
+
+- `test/media/location/location_review_test.dart` (8): UTF-16/32, film pofragmentowany, MKV,
+  zdjęcie w ruchu ze ścieżką danych, pusty katalog GPS (JPEG i PNG, obie kolejności bajtów),
+  puste XMP z GIMP-a, wersja kawałkami = wersja zwykła, oddawanie pętli zdarzeń przy 24 MB;
+- `test/media/upload_location_test.dart` (+2): ponowienie po włączeniu przełącznika, brak
+  katalogu kopii;
+- `test/media/uploads_bar_location_test.dart` (+1): kilka plików, okno 320, tekst 2×, pl i en.
+
+### Niesprawdzone
+
+- Pliki prosto z telefonów i aparatów: próbki powstały według specyfikacji i z narzędzi, a nie
+  z urządzeń.
+- Android, iOS, Windows i macOS na żywo; aplikacja web na żywo (rdzeń w Chrome tak).
+- Na Windows i macOS sprawdzanie, czy proces działa, nie korzysta z `/proc`. Dlatego
+  sprzątanie po starcie uzna drugą, działającą kopię aplikacji za zakończoną i może usunąć jej
+  kopię przed wysłaniem.
+- Serwer: przegląd nie zmienia rozmów z serwerem, więc prób na żywo nie było.

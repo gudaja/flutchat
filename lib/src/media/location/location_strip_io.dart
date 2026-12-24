@@ -37,7 +37,7 @@ FileStripResult stripLocationFile(
       );
     }
     if (plan.patches.isEmpty) {
-      return _scanOnly(src)
+      return _scanOnly(src, plan.benign)
           ? FileStripResult(
               LocationStripStatus.failed,
               plan.found,
@@ -45,7 +45,12 @@ FileStripResult stripLocationFile(
             )
           : FileStripResult(LocationStripStatus.unchanged, const {});
     }
-    final (changed, leftover) = _copyWithPatches(src, plan.patches, target);
+    final (changed, leftover) = _copyWithPatches(
+      src,
+      plan.patches,
+      target,
+      plan.benign,
+    );
     if (!changed || leftover) {
       _delete(target);
       if (leftover) {
@@ -68,8 +73,8 @@ FileStripResult stripLocationFile(
 
 const _block = 1024 * 1024;
 
-bool _scanOnly(FileBytes src) {
-  final scanner = LocationScanner();
+bool _scanOnly(FileBytes src, List<(int, int)> benign) {
+  final scanner = LocationScanner(ignore: benign);
   for (var at = 0; at < src.length && !scanner.found; at += _block) {
     scanner.add(src.readFresh(at, _block));
   }
@@ -82,9 +87,10 @@ bool _scanOnly(FileBytes src) {
   FileBytes src,
   List<Patch> patches,
   String target,
+  List<(int, int)> benign,
 ) {
   final out = File(target).openSync(mode: FileMode.writeOnly);
-  final scanner = LocationScanner();
+  final scanner = LocationScanner(ignore: benign);
   var changed = false;
   var first = 0;
   try {

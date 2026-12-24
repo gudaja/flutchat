@@ -23,6 +23,7 @@ final class LocationPlan {
     required this.found,
     required this.problems,
     required this.damaged,
+    this.benign = const [],
   });
 
   final MediaFormat format;
@@ -36,6 +37,9 @@ final class LocationPlan {
 
   /// Budowa pliku jest uszkodzona albo nie do końca zrozumiała.
   final bool damaged;
+
+  /// Przeczytane puste zakresy, w których ślad położenia nie zatrzymuje pliku.
+  final List<(int, int)> benign;
 
   /// Czy plik w ogóle przeglądać pod kątem położenia (obraz albo film).
   bool get isMedia => format != MediaFormat.notMedia;
@@ -120,5 +124,6 @@ LocationPlan planLocationRemoval(
     found: edits.found,
     problems: edits.problems,
     damaged: edits.damaged,
+    benign: edits.benign,
   );
 }

@@ -41,18 +41,30 @@ final class IoLocationScrubber implements LocationScrubber {
     final mimeType = source.mimeType;
     if (source is DiskMediaSource) {
       final path = source.path;
-      final dir = _base.createTempSync('$cleanCopyPrefix$pid-');
-      final target = '${dir.path}${Platform.pathSeparator}${_safe(name)}';
+      final sep = Platform.pathSeparator;
+      Directory? dir;
+      try {
+        dir = _base.createTempSync('$cleanCopyPrefix$pid-');
+      } on FileSystemException {
+        // Brak miejsca albo dostępu: plik bez położenia i tak może iść bez zmian (kopia nie
+        // jest potrzebna); dopiero zapis kopii do tej ścieżki się nie uda i zatrzyma plik.
+        dir = null;
+      }
+      final target = dir == null
+          ? '${_base.path}$sep$cleanCopyPrefix$pid-brak$sep${_safe(name)}'
+          : '${dir.path}$sep${_safe(name)}';
       FileStripResult run() =>
           stripLocationFile(path, target, name: name, mimeType: mimeType);
       final FileStripResult result;
       try {
         result = source.length <= inlineLimit ? run() : await Isolate.run(run);
       } on Object {
-        _deleteDir(dir);
+        if (dir != null) _deleteDir(dir);
         rethrow;
       }
-      if (result.status != LocationStripStatus.cleaned) _deleteDir(dir);
+      if (dir != null && result.status != LocationStripStatus.cleaned) {
+        _deleteDir(dir);
+      }
       return switch (result.status) {
         LocationStripStatus.unchanged => const LocationKept(),
         LocationStripStatus.failed => LocationNotRemoved(result.reason ?? ''),
