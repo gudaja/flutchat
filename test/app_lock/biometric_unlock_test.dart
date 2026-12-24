@@ -228,6 +228,55 @@ void main() {
       await finish(tester, lock);
     });
 
+    testWidgets(
+      'okno systemu przełącza aplikację w tło: wynik dalej odblokowuje',
+      (tester) async {
+        final biometrics = FakeBiometrics();
+        final lock = await lockWithBiometrics(tester, biometrics);
+        await pumpRtlApp(tester, direction: TextDirection.ltr, appLock: lock);
+        await settle(tester, () => _button.evaluate().isNotEmpty);
+        final prompt = biometrics.pending = Completer();
+        await tester.tap(_button);
+        await tester.pump();
+        // BiometricPrompt (Android) i Face ID (iOS) zabierają aplikacji fokus.
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.inactive,
+        );
+        await tester.pump();
+        prompt.complete(BiometricOutcome.success);
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
+        await tester.pumpAndSettle();
+        expect(lock.isLocked, isFalse);
+        expect(find.text('Aplikacja zablokowana'), findsNothing);
+        await finish(tester, lock);
+      },
+    );
+
+    testWidgets('spóźniony odcisk nie odblokowuje następnego zablokowania', (
+      tester,
+    ) async {
+      final biometrics = FakeBiometrics();
+      final lock = await lockWithBiometrics(tester, biometrics);
+      await pumpRtlApp(tester, direction: TextDirection.ltr, appLock: lock);
+      await settle(tester, () => _button.evaluate().isNotEmpty);
+      final prompt = biometrics.pending = Completer();
+      await tester.tap(_button);
+      await tester.pump();
+      await enterPin(tester, pin);
+      expect(lock.isLocked, isFalse);
+      // Nowe zablokowanie pokaże własne okno (anulowane); stare dopiero teraz kończy się
+      // sukcesem.
+      biometrics.pending = null;
+      lock.lockNow();
+      await tester.pump();
+      prompt.complete(BiometricOutcome.success);
+      await tester.pumpAndSettle();
+      expect(lock.isLocked, isTrue);
+      await finish(tester, lock);
+    });
+
     testWidgets('bez zapisanego odcisku albo bez opcji: tylko kod PIN', (
       tester,
     ) async {

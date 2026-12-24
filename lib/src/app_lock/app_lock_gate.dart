@@ -193,7 +193,11 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
     final curtain = _away && _obscureInBackground && lock.enabled;
     final hidden = lock.isLocked || setup || curtain;
     final Widget? cover = switch (lock.status) {
-      _ when curtain => const LockCurtain(),
+      // Ekran blokady zostaje pod oknem odcisku palca (Android i iOS przełączają wtedy
+      // aplikację w `inactive`): zasłona w jego miejscu kasowała przycisk, a z nim wynik
+      // sprawdzenia, więc odcisk nigdy nie odblokowywał. Treści i tak na nim nie ma.
+      _ when curtain && lock.status != AppLockStatus.locked =>
+        const LockCurtain(),
       AppLockStatus.checking => const LockCurtain(),
       AppLockStatus.locked => LockScreen(
         navigatorKey: _lockNavigator,
