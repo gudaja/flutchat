@@ -5963,7 +5963,7 @@ class AppLocalizationsPl extends AppLocalizations {
       many: '$count plików',
       few: '$count pliki',
       one: '1 plik',
-      zero: 'Pliki',
+      zero: 'Brak plików',
     );
     return '$_temp0';
   }

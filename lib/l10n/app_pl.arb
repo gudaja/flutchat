@@ -1956,7 +1956,7 @@
   "shareSent": "Udostępniono.",
   "shareFailed": "Nie udało się udostępnić do: {names}.",
   "@shareFailed": {"placeholders": {"names": {"type": "String"}}},
-  "shareFiles": "{count, plural, =0{Pliki} one{1 plik} few{{count} pliki} many{{count} plików} other{{count} pliku}}",
+  "shareFiles": "{count, plural, =0{Brak plików} one{1 plik} few{{count} pliki} many{{count} plików} other{{count} pliku}}",
   "@shareFiles": {"placeholders": {"count": {"type": "int"}}},
   "shareUnnamedFile": "plik bez nazwy",
   "shareSkippedForbidden": "{name}: pominięty, bo aplikacja, która go podała, nie udostępniła go bezpiecznie.",

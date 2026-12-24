@@ -1945,7 +1945,7 @@
   "shareSent": "Shared.",
   "shareFailed": "Could not share to: {names}.",
   "@shareFailed": {"placeholders": {"names": {"type": "String"}}},
-  "shareFiles": "{count, plural, =0{Files} one{1 file} other{{count} files}}",
+  "shareFiles": "{count, plural, =0{No files} one{1 file} other{{count} files}}",
   "@shareFiles": {"placeholders": {"count": {"type": "int"}}},
   "shareUnnamedFile": "unnamed file",
   "shareSkippedForbidden": "{name}: skipped because the app that provided it did not share it safely.",

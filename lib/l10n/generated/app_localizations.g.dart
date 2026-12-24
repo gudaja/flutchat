@@ -9745,7 +9745,7 @@ abstract class AppLocalizations {
   /// No description provided for @shareFiles.
   ///
   /// In pl, this message translates to:
-  /// **'{count, plural, =0{Pliki} one{1 plik} few{{count} pliki} many{{count} plików} other{{count} pliku}}'**
+  /// **'{count, plural, =0{Brak plików} one{1 plik} few{{count} pliki} many{{count} plików} other{{count} pliku}}'**
   String shareFiles(int count);
 
   /// No description provided for @shareUnnamedFile.

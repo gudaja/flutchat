@@ -5878,7 +5878,7 @@ class AppLocalizationsEn extends AppLocalizations {
       locale: localeName,
       other: '$count files',
       one: '1 file',
-      zero: 'Files',
+      zero: 'No files',
     );
     return '$_temp0';
   }
