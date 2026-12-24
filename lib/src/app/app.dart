@@ -25,6 +25,8 @@ import 'package:flutchat/src/session/account.dart';
 import 'package:flutchat/src/session/session_cubit.dart';
 import 'package:flutchat/src/settings/media_auto_download_scope.dart';
 import 'package:flutchat/src/settings/settings_cubit.dart';
+import 'package:flutchat/src/share_in/share_in.dart';
+import 'package:flutchat/src/share_in/share_inbox.dart';
 import 'package:flutchat/src/storage/settings_store.dart';
 import 'package:flutchat/src/voice/voice_files.dart';
 import 'package:flutter/services.dart';
@@ -71,10 +73,15 @@ class FlutchatApp extends StatefulWidget {
     this.initialLocation = Routes.rooms,
     this.externalLogin = const ExternalLoginFactory(),
     this.links,
+    this.shareInbox,
     super.key,
   });
 
   final AppDependencies dependencies;
+
+  /// Udostępnienia z innych aplikacji (SYS-05, Android); `main` tworzy skrzynkę przed
+  /// `runApp`. Null: bez udostępniania (testy, inne platformy).
+  final ShareInbox? shareInbox;
 
   /// Logowanie przez usługi zewnętrzne (f9-ekrany-wejscia); testy podają atrapy.
   final ExternalLoginFactory externalLogin;
@@ -255,6 +262,18 @@ class _FlutchatAppState extends State<FlutchatApp> {
     return lock == null ? child : AppLockGate(controller: lock, child: child);
   }
 
+  /// Okno udostępniania dla treści z innych aplikacji (SYS-05).
+  Widget _sharing(Widget child) {
+    final inbox = widget.shareInbox;
+    if (inbox == null) return child;
+    return ShareIn(
+      inbox: inbox,
+      router: _router,
+      onOpen: _switcher.open,
+      child: child,
+    );
+  }
+
   void _whenUnlocked(VoidCallback action) {
     final lock = widget.dependencies.appLock;
     lock == null ? action() : lock.whenUnlocked(action);
@@ -302,21 +321,23 @@ class _FlutchatAppState extends State<FlutchatApp> {
                   hub: _links,
                   router: _router,
                   sessionStore: deps.sessionStore,
-                  child: AccountServices(
-                    router: _router,
-                    settingsStore: deps.settingsStore,
-                    notifications: notifications,
-                    autoAway: deps.autoAway,
-                    popups: _popups.open,
-                    // Kliknięte powiadomienie czeka na odblokowanie.
-                    onOpenTarget: (target) => _whenUnlocked(
-                      () => _switcher.open(
-                        target.accountKey,
-                        notificationLocation(target),
+                  child: _sharing(
+                    AccountServices(
+                      router: _router,
+                      settingsStore: deps.settingsStore,
+                      notifications: notifications,
+                      autoAway: deps.autoAway,
+                      popups: _popups.open,
+                      // Kliknięte powiadomienie czeka na odblokowanie.
+                      onOpenTarget: (target) => _whenUnlocked(
+                        () => _switcher.open(
+                          target.accountKey,
+                          notificationLocation(target),
+                        ),
                       ),
-                    ),
-                    child: MediaAutoDownloadScope(
-                      child: _certificates(child ?? const SizedBox.shrink()),
+                      child: MediaAutoDownloadScope(
+                        child: _certificates(child ?? const SizedBox.shrink()),
+                      ),
                     ),
                   ),
                 ),

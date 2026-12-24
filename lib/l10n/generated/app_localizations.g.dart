@@ -9693,6 +9693,102 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'Zasoby własne projektu (licencja projektu jeszcze niewybrana)'**
   String get aboutProjectLicense;
+
+  /// No description provided for @shareTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Udostępnij'**
+  String get shareTitle;
+
+  /// No description provided for @shareAccount.
+  ///
+  /// In pl, this message translates to:
+  /// **'Konto'**
+  String get shareAccount;
+
+  /// No description provided for @shareMessage.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wiadomość'**
+  String get shareMessage;
+
+  /// No description provided for @shareMessageHint.
+  ///
+  /// In pl, this message translates to:
+  /// **'Treść wiadomości'**
+  String get shareMessageHint;
+
+  /// No description provided for @shareMessageOptionalHint.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wiadomość przed plikami (opcjonalnie)'**
+  String get shareMessageOptionalHint;
+
+  /// No description provided for @shareNext.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dalej'**
+  String get shareNext;
+
+  /// No description provided for @shareSent.
+  ///
+  /// In pl, this message translates to:
+  /// **'Udostępniono.'**
+  String get shareSent;
+
+  /// No description provided for @shareFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się udostępnić do: {names}.'**
+  String shareFailed(String names);
+
+  /// No description provided for @shareFiles.
+  ///
+  /// In pl, this message translates to:
+  /// **'{count, plural, =0{Pliki} one{1 plik} few{{count} pliki} many{{count} plików} other{{count} pliku}}'**
+  String shareFiles(int count);
+
+  /// No description provided for @shareUnnamedFile.
+  ///
+  /// In pl, this message translates to:
+  /// **'plik bez nazwy'**
+  String get shareUnnamedFile;
+
+  /// No description provided for @shareSkippedForbidden.
+  ///
+  /// In pl, this message translates to:
+  /// **'{name}: pominięty, bo aplikacja, która go podała, nie udostępniła go bezpiecznie.'**
+  String shareSkippedForbidden(String name);
+
+  /// No description provided for @shareSkippedTooLarge.
+  ///
+  /// In pl, this message translates to:
+  /// **'{name}: za duży, żeby go przygotować do wysłania ({size}).'**
+  String shareSkippedTooLarge(String name, String size);
+
+  /// No description provided for @shareSkippedUnreadable.
+  ///
+  /// In pl, this message translates to:
+  /// **'{name}: nie udało się odczytać pliku.'**
+  String shareSkippedUnreadable(String name);
+
+  /// No description provided for @shareSkippedTooMany.
+  ///
+  /// In pl, this message translates to:
+  /// **'{count, plural, one{Pominięto 1 plik ponad limit 100 plików naraz.} few{Pominięto {count} pliki ponad limit 100 plików naraz.} many{Pominięto {count} plików ponad limit 100 plików naraz.} other{Pominięto {count} pliku ponad limit 100 plików naraz.}}'**
+  String shareSkippedTooMany(int count);
+
+  /// No description provided for @shareFilesMissing.
+  ///
+  /// In pl, this message translates to:
+  /// **'Udostępnionych plików nie ma już na urządzeniu. Udostępnij je jeszcze raz.'**
+  String get shareFilesMissing;
+
+  /// No description provided for @shareNeedsAccount.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zaloguj się, żeby wysłać to, co udostępniono z innej aplikacji.'**
+  String get shareNeedsAccount;
 }
 
 class _AppLocalizationsDelegate

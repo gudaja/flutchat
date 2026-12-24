@@ -20,6 +20,9 @@ import 'package:flutchat/src/server/tls/certificate_platform.dart';
 import 'package:flutchat/src/server/tls/certificate_trust.dart';
 import 'package:flutchat/src/server/tls/certificate_trust_storage.dart';
 import 'package:flutchat/src/session/open_account.dart';
+import 'package:flutchat/src/share_in/share_files.dart';
+import 'package:flutchat/src/share_in/share_in_source.dart';
+import 'package:flutchat/src/share_in/share_inbox.dart';
 import 'package:flutchat/src/storage/secure_session_store.dart';
 import 'package:flutchat/src/storage/settings_store.dart';
 import 'package:flutchat/src/voice/voice_files.dart';
@@ -48,6 +51,14 @@ Future<void> main() async {
   final links = LinkHub(
     source: kIsWeb ? null : HeldLinkSource(AppLinksSource(), appLock),
   );
+  // Udostępnianie z innych aplikacji (SYS-05, Android): paczki też czekają na odblokowanie.
+  final shareInbox = !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+      ? ShareInbox(
+          source: ChannelShareInSource(),
+          lock: appLock,
+          files: createShareFiles(),
+        )
+      : null;
   // Ustawienia przed pierwszą klatką, żeby nie mignął zły motyw ani język.
   final prefs = await SharedPreferences.getInstance();
   final settingsStore = SettingsStore(prefs);
@@ -77,6 +88,7 @@ Future<void> main() async {
   runApp(
     FlutchatApp(
       links: links,
+      shareInbox: shareInbox,
       dependencies: AppDependencies(
         serverApi: serverApi,
         sessionStore: SecureSessionStore(),

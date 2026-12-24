@@ -5844,4 +5844,79 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get aboutProjectLicense =>
       'The project\'s own resources (project license not chosen yet)';
+
+  @override
+  String get shareTitle => 'Share';
+
+  @override
+  String get shareAccount => 'Account';
+
+  @override
+  String get shareMessage => 'Message';
+
+  @override
+  String get shareMessageHint => 'Message text';
+
+  @override
+  String get shareMessageOptionalHint => 'Message before the files (optional)';
+
+  @override
+  String get shareNext => 'Next';
+
+  @override
+  String get shareSent => 'Shared.';
+
+  @override
+  String shareFailed(String names) {
+    return 'Could not share to: $names.';
+  }
+
+  @override
+  String shareFiles(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files',
+      one: '1 file',
+      zero: 'Files',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get shareUnnamedFile => 'unnamed file';
+
+  @override
+  String shareSkippedForbidden(String name) {
+    return '$name: skipped because the app that provided it did not share it safely.';
+  }
+
+  @override
+  String shareSkippedTooLarge(String name, String size) {
+    return '$name: too large to prepare for sending ($size).';
+  }
+
+  @override
+  String shareSkippedUnreadable(String name) {
+    return '$name: the file could not be read.';
+  }
+
+  @override
+  String shareSkippedTooMany(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Skipped $count files over the limit of 100 files at once.',
+      one: 'Skipped 1 file over the limit of 100 files at once.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get shareFilesMissing =>
+      'The shared files are no longer on this device. Share them again.';
+
+  @override
+  String get shareNeedsAccount =>
+      'Sign in to send what was shared from another app.';
 }
