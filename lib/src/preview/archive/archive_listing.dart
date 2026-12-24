@@ -260,6 +260,9 @@ abstract final class ArchiveLimits {
 final class _Reader {
   _Reader(this.kind);
 
+  /// Największy czas, jaki da się pokazać jako datę (`DateTime`), w milisekundach.
+  static const _maxTime = 8.64e15;
+
   ArchiveKind kind;
   final List<_Entry> entries = [];
   final Set<ArchiveNotice> notices = {};
@@ -365,7 +368,7 @@ final class _Reader {
       }
       final raw = Uint8List.sublistView(b, nameStart, extraStart);
       String? unicode;
-      var time = double.nan;
+      int? unixTime;
       // Pola dodatkowe: zip64 (rozmiar), ścieżka Unicode, czas uniksowy.
       var e = extraStart;
       final extraEnd = extraStart + extraLength;
@@ -384,7 +387,7 @@ final class _Reader {
             );
           }
         } else if (id == 0x5455 && length >= 5 && b[body] & 1 != 0) {
-          time = u32(body + 1) * 1000.0;
+          unixTime = u32(body + 1);
         }
         e = body + length;
       }
@@ -393,7 +396,8 @@ final class _Reader {
           (flags & 0x800 != 0
               ? utf8.decode(raw, allowMalformed: true)
               : zipLegacyName(raw));
-      if (time.isNaN) time = _dosTime(dosDate, dosTime);
+      final dos = _dosTime(dosDate, dosTime);
+      final time = unixTime == null ? dos : _unixTime(unixTime, dos);
       var entryFlags = 0;
       if (flags & 1 != 0 || method == 99) entryFlags |= ArchiveFlag.encrypted;
       final unixMode = madeBy == 3 ? external >> 16 : 0;
@@ -411,6 +415,17 @@ final class _Reader {
     if (math.max(total, read) > entries.length) {
       declared = math.max(total, read);
     }
+  }
+
+  /// Czas uniksowy z pola 0x5455 w milisekundach. Pole ma 32 bity: Info-ZIP
+  /// zapisuje czas sprzed 1970 jako ujemny, a po 2038 jako ponad 2^31, więc z dwóch
+  /// odczytań wygrywa bliższe czasowi MS-DOS [dos] (bez niego: ze znakiem).
+  static double _unixTime(int value, double dos) {
+    final unsigned = value * 1000.0;
+    if (value < 0x80000000) return unsigned;
+    final signed = (value - 0x100000000) * 1000.0;
+    if (dos.isNaN) return signed;
+    return (unsigned - dos).abs() < (signed - dos).abs() ? unsigned : signed;
   }
 
   /// Czas MS-DOS (czas lokalny bez strefy) w milisekundach; NaN, gdy pusty.
@@ -541,6 +556,21 @@ final class _Reader {
     return any ? v : 0;
   }
 
+  /// Czas zmiany z nagłówka tar w milisekundach: ósemkowo albo binarnie (GNU, także
+  /// ujemny sprzed 1970 w kodzie uzupełnień do dwóch); NaN, gdy pole jest błędne.
+  static double _tarTime(Uint8List h) {
+    if (h[136] != 0xFF) {
+      final v = _octal(h, 136, 12);
+      return v < 0 ? double.nan : v * 1000.0;
+    }
+    var v = 0;
+    for (var i = 136; i < 148; i++) {
+      v = v * 256 + (h[i] ^ 0xFF);
+      if (v > 0x1FFFFFFFFFFFFF) return double.nan;
+    }
+    return -(v + 1) * 1000.0;
+  }
+
   static bool _isTarHeader(Uint8List h) {
     if (h.length < 512) return false;
     var empty = true;
@@ -658,9 +688,12 @@ final class _Reader {
         if (prefix.isNotEmpty) name = '$prefix/$name';
       }
       name = paxPath ?? longName ?? name;
-      // Zero to brak daty (jak w gz), nie 1 stycznia 1970.
-      final rawTime = paxTime ?? _octal(h, 136, 12) * 1000.0;
-      final mtime = rawTime == 0 ? double.nan : rawTime;
+      // Zero to brak daty (jak w gz), nie 1 stycznia 1970; czas spoza zakresu dat
+      // (pax „1e300”, „Infinity”) też.
+      final rawTime = paxTime ?? _tarTime(h);
+      final mtime = rawTime == 0 || !(rawTime.abs() <= _maxTime)
+          ? double.nan
+          : rawTime;
       var flags = 0;
       switch (type) {
         case 0x35:

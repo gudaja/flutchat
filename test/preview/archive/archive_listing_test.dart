@@ -289,6 +289,80 @@ void main() {
     });
   });
 
+  group('daty graniczne', () {
+    test(
+      'zip: czas uniksowy sprzed 1970 i po 2038 (32 bity, z datą MS-DOS)',
+      () {
+        List<int> ut(int seconds) => zipExtra(0x5455, [
+          1,
+          ...(ByteData(4)..setUint32(0, seconds & 0xFFFFFFFF, Endian.little))
+              .buffer
+              .asUint8List(),
+        ]);
+        final old = DateTime.utc(1960, 6, 1, 12).millisecondsSinceEpoch ~/ 1000;
+        final future =
+            DateTime.utc(2050, 3, 1, 10).millisecondsSinceEpoch ~/ 1000;
+        final l = readArchive(
+          zipListingOf([
+            // Info-ZIP: data MS-DOS nie sięga przed 1980, więc jest 1980-01-01.
+            TestZipEntry(
+              'stary.txt',
+              dosDate: 0x0021,
+              dosTime: 0,
+              extra: ut(old),
+            ),
+            TestZipEntry(
+              'przyszły.txt',
+              dosDate: ((2050 - 1980) << 9) | (3 << 5) | 1,
+              dosTime: 10 << 11,
+              extra: ut(future),
+            ),
+            TestZipEntry('bez_dos.txt', dosDate: 0, dosTime: 0, extra: ut(old)),
+          ]),
+          ArchiveKind.zip,
+        );
+        DateTime at(String name) => DateTime.fromMillisecondsSinceEpoch(
+          l.times[l.names.indexOf(name)].round(),
+          isUtc: true,
+        );
+        expect(at('stary.txt'), DateTime.utc(1960, 6, 1, 12));
+        expect(at('przyszły.txt'), DateTime.utc(2050, 3, 1, 10));
+        expect(at('bez_dos.txt'), DateTime.utc(1960, 6, 1, 12));
+      },
+    );
+
+    test('tar: czas ujemny binarnie (GNU) i czas spoza zakresu dat (pax)', () {
+      final negative = tarHeader('stary.txt', ustar: false);
+      // -302443200 s (1960-06-01 12:00 UTC) w 12 bajtach kodu uzupełnień do dwóch.
+      final value = BigInt.from(-302443200).toUnsigned(96);
+      for (var i = 0; i < 12; i++) {
+        negative[136 + i] = ((value >> (8 * (11 - i))) & BigInt.from(0xFF))
+            .toInt();
+      }
+      _resum(negative);
+      final b = BytesBuilder()..add(negative);
+      for (final (name, mtime) in [
+        ('daleko.txt', '10000000000000'),
+        ('nieskończoność.txt', 'Infinity'),
+      ]) {
+        final pax = utf8.encode(paxRecord('mtime', mtime));
+        b
+          ..add(tarHeader('PaxHeader', type: 0x78, size: pax.length))
+          ..add(tarData(pax))
+          ..add(tarHeader(name));
+      }
+      b.add(Uint8List(1024));
+      final l = readArchive(b.toBytes(), ArchiveKind.tar);
+      double at(String name) => l.times[l.names.indexOf(name)];
+      expect(
+        at('stary.txt'),
+        DateTime.utc(1960, 6, 1, 12).millisecondsSinceEpoch,
+      );
+      expect(at('daleko.txt').isNaN, isTrue);
+      expect(at('nieskończoność.txt').isNaN, isTrue);
+    });
+  });
+
   group('tar', () {
     test('czas zero to brak daty, inny czas w milisekundach', () {
       final tar =
@@ -708,6 +782,40 @@ void main() {
       }
     });
 
+    test('daty sprzed 1970 i po 2038: zip i tar GNU', () {
+      if (!has('zip') || !has('tar')) {
+        markTestSkipped('brak polecenia zip albo tar');
+        return;
+      }
+      final dates = {
+        'stary.txt': DateTime.utc(1960, 6, 1, 12),
+        'przyszły.txt': DateTime.utc(2050, 3, 1, 10),
+      };
+      dates.forEach((name, date) {
+        File('${dir.path}/d/$name')
+          ..createSync(recursive: true)
+          ..setLastModifiedSync(date);
+      });
+      for (final (command, args, kind) in [
+        ('zip', ['-qr', 'd.zip', 'd'], ArchiveKind.zip),
+        ('tar', ['--format=gnu', '-cf', 'd.tar', 'd'], ArchiveKind.tar),
+      ]) {
+        final r = Process.runSync(command, args, workingDirectory: dir.path);
+        expect(r.exitCode, 0, reason: '$command: ${r.stderr}');
+        final l = readArchive(
+          File('${dir.path}/${args[args.length - 2]}').readAsBytesSync(),
+          kind,
+        );
+        dates.forEach((name, date) {
+          expect(
+            l.times[l.names.indexOf(name)],
+            date.millisecondsSinceEpoch,
+            reason: '$command $name',
+          );
+        });
+      }
+    });
+
     test('plik rzadki (tar -S, GNU i pax): prawdziwa nazwa i rozmiar, reszta spisu', () {
       if (!has('tar')) {
         markTestSkipped('brak polecenia tar');
@@ -749,6 +857,20 @@ void main() {
       }
     });
   });
+}
+
+/// Suma kontrolna nagłówka tar od nowa (po zmianie pól).
+void _resum(Uint8List h) {
+  h.fillRange(148, 156, 0x20);
+  var sum = 0;
+  for (final b in h) {
+    sum += b;
+  }
+  h.setRange(
+    148,
+    156,
+    ascii.encode('${sum.toRadixString(8).padLeft(6, '0')}\u0000 '),
+  );
 }
 
 int _indexOf(Uint8List b, List<int> magic, int from) {
