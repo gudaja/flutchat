@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutchat/src/preview/text/text_charset.dart';
 import 'package:flutchat/src/preview/text/text_rows.dart';
+import 'package:flutchat/src/preview/text/text_work.dart';
 import 'package:flutchat/src/room/content/code_highlight.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -181,6 +182,34 @@ void main() {
       },
       timeout: const Timeout(Duration(seconds: 30)),
     );
+  });
+
+  group('kolorowanie w tle', () {
+    // Klucze INI/TOML `a.b.c…` bez `=`: wzorzec klucza gramatyki sprawdza przy każdej
+    // kropce cały dalszy łańcuch (18 KB to 9 s, 180 KB to kwadrans).
+    test('za długie kolorowanie jest przerywane, zwykłe działa', () async {
+      TextWork.highlightTimeLimit = const Duration(seconds: 1);
+      addTearDown(
+        () => TextWork.highlightTimeLimit = const Duration(seconds: 30),
+      );
+      final sw = Stopwatch()..start();
+      final runs = await TextWork.highlight(
+        _utf8('ab.' * 60000),
+        TextCharset.utf8,
+        begin: 0,
+        language: 'ini',
+      );
+      expect(runs, isNull);
+      expect(sw.elapsed, lessThan(const Duration(seconds: 10)));
+      final ok = await TextWork.highlight(
+        _utf8('[sekcja]\nklucz = 1\n'),
+        TextCharset.utf8,
+        begin: 0,
+        language: 'ini',
+      );
+      expect(ok, isNotNull);
+      expect(ok, isNotEmpty);
+    }, timeout: const Timeout(Duration(seconds: 60)));
   });
 
   group('szukanie', () {
