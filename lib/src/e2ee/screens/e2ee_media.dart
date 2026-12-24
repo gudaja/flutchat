@@ -20,6 +20,27 @@ E2eSecretLoader? attachmentSecretLoader(Attachment attachment) =>
 E2eSecretLoader? roomFileSecretLoader(RoomFile file) =>
     file.encryption == null ? null : () => roomFileSecret(file);
 
+/// Źródło klucza pliku z załącznika (`encryption`, `hashes`) do zapisania we wpisie listy
+/// pobrań; null dla zwykłego pliku.
+Json? attachmentSecretJson(Attachment attachment) =>
+    switch (attachment.encryption) {
+      final Json encryption => {
+        'encryption': encryption,
+        'hashes': ?attachment.hashes,
+      },
+      null => null,
+    };
+
+/// [attachmentSecretJson] dla pliku z listy plików pokoju.
+Json? roomFileSecretJson(RoomFile file) => switch (file.encryption) {
+  final Json encryption => {'encryption': encryption, 'hashes': ?file.hashes},
+  null => null,
+};
+
+/// Klucz pliku z zapisanego źródła ([attachmentSecretJson]); null dla zwykłego pliku.
+E2eSecretLoader? secretLoaderFromJson(Json? json) =>
+    json == null ? null : () => E2eFileSecret.fromJson(json);
+
 /// Obraz z załącznika spod [link]: szyfrowany odszyfrowany po sprawdzeniu skrótu.
 ImageProvider? attachmentImageOf(
   AccountMedia media,

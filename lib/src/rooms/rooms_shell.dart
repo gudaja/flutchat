@@ -8,6 +8,7 @@ import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/app/server_switcher.dart';
 import 'package:flutchat/src/app/system_bars.dart';
 import 'package:flutchat/src/app/widgets.dart';
+import 'package:flutchat/src/downloads/downloads_page.dart';
 import 'package:flutchat/src/e2ee/screens/e2ee_banner.dart';
 import 'package:flutchat/src/first_sync/first_sync_gate.dart';
 import 'package:flutchat/src/local_search/message_search_cubit.dart';
@@ -500,56 +501,72 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
                                 removeTop: widget.accountHeader,
                                 child: ValueListenableBuilder<Me>(
                                   valueListenable: widget.account.me,
-                                  builder: (context, own, _) => RoomListTopBar(
-                                    me: own,
-                                    media: widget.account.media,
-                                    userApps: () => userAppActionItems(
-                                      context.l10n,
-                                      widget.account,
-                                    ),
-                                    onUserApp: (choice) => chooseUserAppAction(
-                                      widget.account,
-                                      choice,
-                                    ),
-                                    search: search,
-                                    onToggleList: drawer
-                                        ? () => _setDrawer(open: !_drawerOpen)
-                                        : null,
-                                    onHome: () => context.go(Routes.rooms),
-                                    home: widget.home,
-                                    onNewChat: widget.onNewChat,
-                                    onCreate: widget.onCreate,
-                                    onDirectory: () {
-                                      _setDrawer(open: false);
-                                      context.go(Routes.directory);
-                                    },
-                                    directory: widget.directory,
-                                    onPreferences: () {
-                                      _setDrawer(open: false);
-                                      context.go(Routes.preferences);
-                                    },
-                                    onProfile: () {
-                                      _setDrawer(open: false);
-                                      context.go(Routes.profile);
-                                    },
-                                    onDeviceHistory:
-                                        widget.account.archive == null
-                                        ? null
-                                        : () {
-                                            _setDrawer(open: false);
-                                            context.go(Routes.deviceHistory);
-                                          },
-                                    onAddAccount: () {
-                                      _setDrawer(open: false);
-                                      context
-                                          .read<AccountSwitcher>()
-                                          .startAdding();
-                                    },
-                                    status: context.read<StatusCubit>(),
-                                    onShortcuts: hints ? _shortcuts : null,
-                                    onPreferenceChange: _savePreferences,
-                                    e2ee: widget.account.e2ee,
-                                  ),
+                                  builder: (context, own, _) =>
+                                      DownloadsEntryBuilder(
+                                        builder: (context, downloads) =>
+                                            RoomListTopBar(
+                                              downloads: downloads,
+                                              me: own,
+                                              media: widget.account.media,
+                                              userApps: () =>
+                                                  userAppActionItems(
+                                                    context.l10n,
+                                                    widget.account,
+                                                  ),
+                                              onUserApp: (choice) =>
+                                                  chooseUserAppAction(
+                                                    widget.account,
+                                                    choice,
+                                                  ),
+                                              search: search,
+                                              onToggleList: drawer
+                                                  ? () => _setDrawer(
+                                                      open: !_drawerOpen,
+                                                    )
+                                                  : null,
+                                              onHome: () =>
+                                                  context.go(Routes.rooms),
+                                              home: widget.home,
+                                              onNewChat: widget.onNewChat,
+                                              onCreate: widget.onCreate,
+                                              onDirectory: () {
+                                                _setDrawer(open: false);
+                                                context.go(Routes.directory);
+                                              },
+                                              directory: widget.directory,
+                                              onPreferences: () {
+                                                _setDrawer(open: false);
+                                                context.go(Routes.preferences);
+                                              },
+                                              onProfile: () {
+                                                _setDrawer(open: false);
+                                                context.go(Routes.profile);
+                                              },
+                                              onDeviceHistory:
+                                                  widget.account.archive == null
+                                                  ? null
+                                                  : () {
+                                                      _setDrawer(open: false);
+                                                      context.go(
+                                                        Routes.deviceHistory,
+                                                      );
+                                                    },
+                                              onAddAccount: () {
+                                                _setDrawer(open: false);
+                                                context
+                                                    .read<AccountSwitcher>()
+                                                    .startAdding();
+                                              },
+                                              status: context
+                                                  .read<StatusCubit>(),
+                                              onShortcuts: hints
+                                                  ? _shortcuts
+                                                  : null,
+                                              onPreferenceChange:
+                                                  _savePreferences,
+                                              e2ee: widget.account.e2ee,
+                                            ),
+                                      ),
                                 ),
                               ),
                             ],

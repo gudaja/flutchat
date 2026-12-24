@@ -183,6 +183,7 @@ class _ImageAttachmentState extends State<_ImageAttachment> {
     fileName: widget.image.title,
     mimeType: widget.image.mimeType,
     secret: widget.image.secret,
+    secretJson: attachmentSecretJson(widget.attachment),
   );
 
   @override
@@ -277,6 +278,7 @@ class _MediaAttachmentState extends State<_MediaAttachment> {
     fileName: _title,
     mimeType: widget.attachment.audioType ?? widget.attachment.videoType,
     secret: attachmentSecretLoader(widget.attachment),
+    secretJson: attachmentSecretJson(widget.attachment),
   );
 
   @override
@@ -353,6 +355,8 @@ class _FileAttachment extends StatelessWidget {
       format: a.format,
       mimeType: a.audioType ?? a.videoType ?? a.imageType,
       secret: attachmentSecretLoader(a),
+      secretJson: attachmentSecretJson(a),
+      onLink: (url, label) => env.openLink(url, label: label),
     );
     return Column(
       mainAxisSize: MainAxisSize.min,

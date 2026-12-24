@@ -1,3 +1,4 @@
+import 'package:flutchat/src/downloads/download_log.dart';
 import 'package:flutchat/src/e2ee/e2ee_files.dart';
 import 'package:flutchat/src/media/file_keeper.dart';
 import 'package:flutchat/src/media/kept_files.dart';
@@ -37,7 +38,9 @@ final class AccountMedia {
     Stream<Object?>? changes,
     LocationScrubber? locationScrubber,
     Future<bool> Function()? stripLocation,
-  }) : _clearImages = clearImages ?? _clearFlutterImages,
+    DownloadLog? downloads,
+  }) : downloads = downloads ?? DownloadLog(),
+       _clearImages = clearImages ?? _clearFlutterImages,
        urls = ServerMediaUrls.fromSettings(session.baseUrl, settings()),
        cache = cache ?? openMediaCache(session.accountKey, root: cacheRoot) {
     final network = client ?? DioMediaClient(session, urls);
@@ -72,6 +75,9 @@ final class AccountMedia {
   }
 
   final Session session;
+
+  /// Lista pobrań konta (SYS-09): każde zapisanie pliku z wiadomości dopisuje do niej wpis.
+  final DownloadLog downloads;
 
   /// Adresy według ustawień z chwili utworzenia (`CDN_PREFIX` zmienia się rzadko; nowa wartość
   /// obowiązuje od kolejnego otwarcia konta).

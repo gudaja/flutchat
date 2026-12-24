@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/downloads/download_log.dart';
 import 'package:flutchat/src/e2ee/screens/e2ee_media.dart';
 import 'package:flutchat/src/media/account_media.dart';
 import 'package:flutchat/src/media/file_media_source.dart';
@@ -61,20 +62,23 @@ bool isProgramFile(String fileName) {
 enum DownloadPhase { idle, downloading, done, failed }
 
 /// Pobieranie jednego pliku z wiadomości: okno zapisu systemu, potem treść strumieniem,
-/// z postępem i przerwaniem. Na web przeglądarka pobiera plik z linku (z tokenem w adresie,
+/// z postępem i przerwaniem. Każde pobranie, którego treść poszła (po wyborze miejsca),
+/// trafia na listę pobrań konta (`AccountMedia.downloads`, SYS-09). Na web przeglądarka pobiera plik z linku (z tokenem w adresie,
 /// jak oryginał), bez postępu.
 ///
 /// Trwa do końca albo do przerwania przyciskiem: kafelek przewinięty poza ekran, inny obraz
 /// w podglądzie i zamknięty podgląd go nie przerywają. Widżety biorą je przez
 /// [FileDownload.of], więc kafelek i podgląd tego samego pliku pokazują ten sam postęp,
 /// także po powrocie.
-final class FileDownload extends ChangeNotifier {
+final class FileDownload extends ChangeNotifier implements DownloadHandle {
   FileDownload({
     required this.media,
     required this.link,
     required this.fileName,
     this.mimeType,
+    this.size,
     this.secret,
+    this.secretJson,
     this.opener = const PlatformFileOpener(),
   });
 
@@ -84,7 +88,9 @@ final class FileDownload extends ChangeNotifier {
     String link, {
     required String fileName,
     String? mimeType,
+    int? size,
     E2eSecretLoader? secret,
+    Json? secretJson,
     FileOpener opener = const PlatformFileOpener(),
   }) {
     final shared = _shared[media] ??= {};
@@ -94,7 +100,9 @@ final class FileDownload extends ChangeNotifier {
       link: link,
       fileName: fileName,
       mimeType: mimeType,
+      size: size,
       secret: secret,
+      secretJson: secretJson,
       opener: opener,
     );
     shared
@@ -114,9 +122,22 @@ final class FileDownload extends ChangeNotifier {
   final String fileName;
   final String? mimeType;
 
+  /// Rozmiar z wiadomości: postęp, gdy serwer nie poda długości odpowiedzi.
+  final int? size;
+
   /// Klucz pliku szyfrowanego end-to-end: zapisany plik jest odszyfrowany, a na web nie idzie
   /// przez przeglądarkę (pobrałaby szyfrogram).
   final E2eSecretLoader? secret;
+
+  /// Źródło [secret] (`encryption` i `hashes`) zapisywane we wpisie listy pobrań, żeby
+  /// ponowić pobranie po restarcie.
+  final Json? secretJson;
+
+  /// Następne pobranie zastępuje ten wpis listy pobrań (ponowienie z listy).
+  String? retryOf;
+
+  /// Wpis listy pobrań trwającego pobrania.
+  String? _record;
 
   /// Otwieranie zapisanego pliku w innej aplikacji (MED-06).
   final FileOpener opener;
@@ -243,35 +264,69 @@ final class FileDownload extends ChangeNotifier {
       final key = await secret?.call();
       // Skrót sprawdza strumień na końcu; błąd usuwa nowy plik (`saveFileFromStream`).
       final body = key == null
-          ? _body(url, cancel)
-          : decryptFileStream(_body(url, cancel), key);
+          ? _body(url, cancel, here: here)
+          : decryptFileStream(_body(url, cancel, here: here), key);
       final saved = savedTo = here ? await _saveHere(body) : await _save(body);
       // Na web okno zapisu nie zwraca miejsca: plik idzie do pobranych przeglądarki.
-      _set(saved == null && !kIsWeb ? DownloadPhase.idle : DownloadPhase.done);
+      final done = saved != null || kIsWeb;
+      _set(done ? DownloadPhase.done : DownloadPhase.idle);
+      _log(
+        (log, id) => done ? log.finished(id, savedTo: saved) : log.discard(id),
+      );
       if (here && saved != null) await _openFile(saved.toFilePath());
     } on RcCancelledException {
       _set(DownloadPhase.idle);
+      _log((log, id) => log.cancelled(id));
     } on E2eException {
       corrupted = true;
       _set(DownloadPhase.failed);
+      _log((log, id) => log.failed(id, corrupted: true));
     } on Object {
-      _set(cancel.isCancelled ? DownloadPhase.idle : DownloadPhase.failed);
+      final cancelled = cancel.isCancelled;
+      _set(cancelled ? DownloadPhase.idle : DownloadPhase.failed);
+      _log((log, id) => cancelled ? log.cancelled(id) : log.failed(id));
     }
   }
 
+  /// Kończy wpis listy pobrań trwającego pobrania.
+  void _log(void Function(DownloadLog log, String id) end) {
+    final id = _record;
+    _record = null;
+    if (id != null) end(media.downloads, id);
+  }
+
+  @override
   void cancel() => _cancel?.cancel();
 
   /// Treść pobierana dopiero, gdy okno zapisu po nią sięgnie (po wyborze miejsca).
-  Stream<Uint8List> _body(Uri url, RcCancelToken cancel) async* {
+  Stream<Uint8List> _body(
+    Uri url,
+    RcCancelToken cancel, {
+    required bool here,
+  }) async* {
     received = 0;
     total = null;
     _set(DownloadPhase.downloading);
+    final log = media.downloads;
+    final id = _record = log.started(
+      handle: this,
+      link: link,
+      name: fileName,
+      mimeType: mimeType,
+      size: size,
+      here: here,
+      secret: secretJson,
+      replaces: retryOf,
+    );
+    retryOf = null;
     final response = await media.client.open(url, cancel: cancel);
-    total = response.length;
+    total = response.length ?? size;
+    log.progress(id, 0, total);
     await for (final chunk in response.body.takeWhile(
       (_) => !cancel.isCancelled,
     )) {
       received += chunk.length;
+      log.progress(id, received, total);
       notifyListeners();
       yield chunk is Uint8List ? chunk : Uint8List.fromList(chunk);
     }

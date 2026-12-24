@@ -70,6 +70,7 @@ final class RcMessageBodyOptions {
     this.codeHighlighter = rcPlainCodeHighlighter,
     this.onCodeCopied,
     this.highlight,
+    this.imageBuilder,
   });
 
   final RcMessageBodyLabels labels;
@@ -100,4 +101,8 @@ final class RcMessageBodyOptions {
   /// Szukany tekst: jego wystąpienia w zwykłym tekście (bez względu na wielkość liter)
   /// są wyróżnione jak trafienia wyszukiwania w oryginale.
   final String? highlight;
+
+  /// Obraz z treści (`![alt](url)`) jako widżet aplikacji, np. adres z przyciskiem
+  /// wczytania. Null: obraz jest linkiem (adresu nie pobieramy sami).
+  final Widget Function(String url, String alt)? imageBuilder;
 }

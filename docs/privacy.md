@@ -67,6 +67,8 @@ Images written in Markdown (`![](address)`) are not loaded; they are shown as li
   window. On Linux the sign-in window's data is cleared after each attempt; on Windows it is not.
 - **An avatar from an address** you type in your profile is previewed by downloading it from that
   address.
+- **Images from other addresses in a Markdown document preview**: the app first shows only the
+  address and downloads the image only after you click "Show image".
 - **Help links** such as the formula (KaTeX) help page, and the server version warning's link
   (provided by your server).
 
@@ -90,14 +92,14 @@ type from the system (for example "mobile data") to decide about automatic downl
 | App lock: a salted hash of the PIN (never the PIN itself), timeout, failed attempts, whether fingerprint/face unlock is on | System secret store | Encrypted by the system. Fingerprints and face data never reach the app: the system only answers whether the check passed |
 | Client certificates for servers that require them | System secret store | Encrypted by the system |
 | Each account's database key, when you turn on "Encrypt the message database" (random 256 bits, separate per account) | System secret store, never in a file | Encrypted by the system |
-| Rooms, messages (including the **decrypted text of end-to-end encrypted messages**), users, drafts, pending uploads, server settings, search index | One SQLite database per account, in the app's data folder (Linux: `~/.local/share/flutchat/bazy/`; Windows: `%APPDATA%\flutchat\bazy`; Android, iOS, macOS: app-private storage; browser: site storage) | **Not encrypted** by the app by default. With "Encrypt the message database" on in Preferences (one setting for all accounts; not in the browser and not on Linux without a Secret Service) the whole file, journals (`-journal`, `-wal`) included, is encrypted (SQLite3 Multiple Ciphers, ChaCha20-Poly1305) with a key from the secret store; when switching, the app writes a new copy next to it, verifies it and only then replaces the file. Deleted messages are overwritten in the file (`secure_delete`). The file name encodes the server address and user ID |
+| Rooms, messages (including the **decrypted text of end-to-end encrypted messages**), users, drafts, pending uploads, server settings, search index, the list of downloaded files (file name, also from encrypted rooms, file address on the server, where it was saved, state and time, and for files from encrypted rooms the file key needed to retry) | One SQLite database per account, in the app's data folder (Linux: `~/.local/share/flutchat/bazy/`; Windows: `%APPDATA%\flutchat\bazy`; Android, iOS, macOS: app-private storage; browser: site storage) | **Not encrypted** by the app by default. With "Encrypt the message database" on in Preferences (one setting for all accounts; not in the browser and not on Linux without a Secret Service) the whole file, journals (`-journal`, `-wal`) included, is encrypted (SQLite3 Multiple Ciphers, ChaCha20-Poly1305) with a key from the secret store; when switching, the app writes a new copy next to it, verifies it and only then replaces the file. Deleted messages are overwritten in the file (`secure_delete`). The file name encodes the server address and user ID |
 | Settings: theme, language, font size, account order, last opened screen, media download settings, removing location from photos, accepted server certificates, window position, closing to the tray, starting with only the tray icon | App preferences (Linux: `~/.local/share/io.github.gudaja.flutchat/shared_preferences.json`; Android: app-private storage) | Not encrypted |
 | Quick replies typed into a notification while the app was not running (Android, iOS) | App preferences, until the app next starts | Not encrypted |
 | Downloaded images and files (cache, max. 200 MB per account) and files kept by the local archive | App cache folder (Linux: `~/.cache/flutchat/media/`; Windows: `%LOCALAPPDATA%`; Android, iOS, macOS: app-private cache) | Folder readable only by you; files from encrypted rooms stay encrypted. Database encryption does **not** cover them |
 | Temporary files: voice recordings before sending, decrypted files being played | System temporary folder (app-private on phones) | Deleted after use, at sign-out and at the next start |
 | Photos and videos taken with the camera or picked from the gallery (Android, iOS) | App-private temporary folder (`flutchat-capture-…`) | Deleted after sending, cancelling or removing them from the send dialog; leftovers (for example after a crash) at the next start once they are 7 days old |
 | Copies of photos and videos without location, before sending (when "Remove location from photos and videos" is on; not in the browser, where the copy stays in memory) | System temporary folder, app-private on phones (`flutchat-capture-clean-…`) | Deleted after sending, cancelling, removing from the upload list and at sign-out; leftovers after a crash at the first upload after the next start |
-| Files you open in another app on the phone (Android, iOS), **including decrypted files from encrypted rooms** | App-private cache folder (`flutchat-open`) | Deleted at sign-out and at the next start of the app; the system may delete them earlier. The other app gets read-only access to that one file and may keep its own copy |
+| Files you open in another app on the phone (Android, iOS), and on computers files opened from the preview screen, **including decrypted files from encrypted rooms** | Phone: app-private cache folder (`flutchat-open`); computer: system temporary folder (`flutchat-open`) | Deleted at sign-out and at the next start of the app; the system may delete them earlier. The other app gets read-only access to that one file and may keep its own copy |
 | "Start with the system" entry (desktop, only if you turn it on) | Linux: `~/.config/autostart/io.github.gudaja.flutchat.desktop`; Windows: the `Run` key in the user's registry; macOS: Login Items | Removed when you turn the option off. Uninstalling does not remove it on Linux and Windows: turn the option off first |
 | Files shared into the app from other Android apps | App-private storage excluded from backup | Deleted after sending or cancelling, at the latest after 24 hours |
 | Files and archive exports you save | Where you choose | Archive exports are always password-encrypted; the app never deletes what you saved |
@@ -138,6 +140,16 @@ not ask for, but a photo picked through the system file window arrives with the 
 Rocket.Chat servers also have their own setting that strips EXIF metadata from uploaded images (not
 videos); whether it is on is up to the server's administrator.
 
+**File preview:** the content of a file shown on the preview screen (text, code, Markdown) is kept in
+memory only. A file downloaded for the preview goes to the same cache as other downloaded files (a
+file from an encrypted room stays encrypted and is decrypted only in memory). Previews are not added
+to the list of downloaded files.
+
+**The list of downloaded files** covers all accounts and survives a restart. Removing an entry does
+not delete the file; the app deletes a file from disk only after you confirm. An account's entries
+are removed at sign-out together with the account's database. With database encryption on, the list
+is encrypted with it.
+
 **Clipboard:** the app writes to the clipboard only when you copy something (a message, a code, an
 invite link, two-factor backup codes, your E2E password) and does not clear it afterwards. It reads
 the clipboard only when you paste.
@@ -147,7 +159,7 @@ device), unless you turn on "Hide notification content". With the app lock on, c
 
 ## Signing out and removing data
 
-Signing out of an account deletes, on the device: the account's database file and its database key,
+Signing out of an account deletes, on the device: the account's database file (with the account's list of downloaded files) and its database key,
 its end-to-end encryption keys, its cached and archived files, temporary files, the stored sign-in,
 and some per-account settings. Some settings stay until you uninstall the app or clear its data: the
 per-server theme choices, accepted certificates and client certificates, the app lock, the database

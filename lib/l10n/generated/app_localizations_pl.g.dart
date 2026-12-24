@@ -2316,6 +2316,200 @@ class AppLocalizationsPl extends AppLocalizations {
   String get contentLinkCheckOpen => 'Otwórz';
 
   @override
+  String previewOpen(String name) {
+    return 'Podgląd pliku $name';
+  }
+
+  @override
+  String get previewSave => 'Zapisz';
+
+  @override
+  String get previewOpenElsewhere => 'Otwórz w innej aplikacji';
+
+  @override
+  String get previewLoading => 'Wczytywanie pliku…';
+
+  @override
+  String previewLoadingProgress(int percent) {
+    return 'Wczytywanie pliku… $percent%';
+  }
+
+  @override
+  String get previewCancelled => 'Wczytywanie przerwane.';
+
+  @override
+  String get previewRetry => 'Ponów';
+
+  @override
+  String get previewFailed => 'Nie udało się wczytać pliku.';
+
+  @override
+  String get previewFailedNetwork =>
+      'Brak połączenia z serwerem. Sprawdź sieć i ponów.';
+
+  @override
+  String get previewFailedForbidden => 'Nie masz dostępu do tego pliku.';
+
+  @override
+  String get previewFailedMissing => 'Tego pliku nie ma już na serwerze.';
+
+  @override
+  String previewTooLarge(String size, String limit) {
+    return 'Plik ma $size, a podgląd pokazuje pliki do $limit. Zapisz go albo otwórz w innej aplikacji.';
+  }
+
+  @override
+  String previewTooLargeUnknown(String limit) {
+    return 'Podgląd pokazuje pliki do $limit, a ten jest większy. Zapisz go albo otwórz w innej aplikacji.';
+  }
+
+  @override
+  String get previewNotText =>
+      'Tego pliku nie da się pokazać: może być uszkodzony albo mieć inny format. Zapisz go albo otwórz w innej aplikacji.';
+
+  @override
+  String get previewPreparing => 'Przygotowywanie tekstu…';
+
+  @override
+  String get previewEncoding => 'Kodowanie';
+
+  @override
+  String previewEncodingValue(String name) {
+    return 'Kodowanie: $name';
+  }
+
+  @override
+  String get previewWrap => 'Zawijaj wiersze';
+
+  @override
+  String get previewLineNumbers => 'Numery wierszy';
+
+  @override
+  String previewLineCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count wiersza',
+      many: '$count wierszy',
+      few: '$count wiersze',
+      one: '$count wiersz',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get previewCopyAll => 'Kopiuj cały tekst';
+
+  @override
+  String get previewSearch => 'Szukaj w pliku';
+
+  @override
+  String get previewSearchNext => 'Następne trafienie';
+
+  @override
+  String get previewSearchPrevious => 'Poprzednie trafienie';
+
+  @override
+  String get previewSearchClose => 'Zamknij szukanie';
+
+  @override
+  String get previewSearchNone => 'Brak trafień';
+
+  @override
+  String previewSearchPosition(int index, int count) {
+    return '$index z $count';
+  }
+
+  @override
+  String previewSearchPositionMore(int index, int count) {
+    return '$index z ponad $count';
+  }
+
+  @override
+  String get previewNoHighlight => 'Duży plik: bez kolorowania składni.';
+
+  @override
+  String get previewFormatted => 'Sformatowany';
+
+  @override
+  String get previewSource => 'Źródło';
+
+  @override
+  String get previewMarkdownTooLarge =>
+      'Plik jest za duży na formatowanie, widać źródło.';
+
+  @override
+  String previewImageAddress(String url) {
+    return 'obraz z adresu $url';
+  }
+
+  @override
+  String get previewImageShow => 'Pokaż obraz';
+
+  @override
+  String get downloadsTitle => 'Pobrane pliki';
+
+  @override
+  String downloadsRunning(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Pobrane pliki, trwa $count pobierania',
+      many: 'Pobrane pliki, trwa $count pobierań',
+      few: 'Pobrane pliki, trwają $count pobierania',
+      one: 'Pobrane pliki, trwa $count pobieranie',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get downloadsEmpty => 'Nic jeszcze nie pobrano.';
+
+  @override
+  String get downloadsDone => 'Zapisano';
+
+  @override
+  String get downloadsFailed => 'Nie udało się pobrać';
+
+  @override
+  String get downloadsInterrupted => 'Przerwane przez zamknięcie aplikacji';
+
+  @override
+  String get downloadsCancelled => 'Przerwano';
+
+  @override
+  String get downloadsMissing =>
+      'Pliku nie ma w zapisanym miejscu: przeniesiony albo usunięty';
+
+  @override
+  String get downloadsPreview => 'Podgląd';
+
+  @override
+  String get downloadsRemoveEntry => 'Usuń z listy';
+
+  @override
+  String get downloadsClearFinished => 'Usuń zakończone z listy';
+
+  @override
+  String get downloadsDeleteFile => 'Usuń plik z dysku';
+
+  @override
+  String get downloadsDeleteFileTitle => 'Usunąć plik?';
+
+  @override
+  String downloadsDeleteFileBody(String name) {
+    return 'Plik $name zniknie z dysku. Tego nie da się cofnąć.';
+  }
+
+  @override
+  String get downloadsDeleteFileFailed => 'Nie udało się usunąć pliku.';
+
+  @override
+  String downloadsActions(String name) {
+    return 'Akcje pliku $name';
+  }
+
+  @override
   String get commandsTitle => 'Komendy';
 
   @override

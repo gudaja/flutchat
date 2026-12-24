@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/app/server_switcher.dart';
 import 'package:flutchat/src/app_lock/app_lock_gate.dart';
+import 'package:flutchat/src/downloads/downloads_page.dart';
 import 'package:flutchat/src/e2ee/e2ee_cubit.dart';
 import 'package:flutchat/src/e2ee/screens/e2ee_dialogs.dart';
 import 'package:flutchat/src/e2ee/screens/logout_risks.dart';
@@ -44,6 +45,7 @@ class RoomListTopBar extends StatelessWidget {
     this.e2ee,
     this.userApps,
     this.onUserApp,
+    this.downloads,
     super.key,
   });
 
@@ -103,6 +105,9 @@ class RoomListTopBar extends StatelessWidget {
   final List<RcMenuItem<Object>> Function()? userApps;
   final ValueChanged<Object>? onUserApp;
 
+  /// Lista pobrań (SYS-09); null, gdy jest pusta (przycisku wtedy nie ma).
+  final DownloadsEntry? downloads;
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
@@ -114,11 +119,13 @@ class RoomListTopBar extends StatelessWidget {
       final openDirectory = onDirectory;
       final display = onPreferenceChange;
       final create = onCreate;
+      final downloads = this.downloads;
       final actions = [
         goHome,
         openDirectory,
         display,
         create ?? newChat,
+        downloads,
       ].nonNulls.length;
       // Miejsce na przyciski obok pola szukania; gdy go brak (wąskie okno, duża czcionka),
       // akcje chowają się w jednym menu, a pole przechodzi pod przyciski.
@@ -146,6 +153,7 @@ class RoomListTopBar extends StatelessWidget {
             _ActionsButton(
               onHome: goHome,
               onDirectory: openDirectory,
+              onDownloads: downloads,
               onDisplay: display,
               onNewChat: createInMenu ? newChat : null,
               onCreate: createInMenu ? create : null,
@@ -166,6 +174,7 @@ class RoomListTopBar extends StatelessWidget {
                 onPressed: openDirectory,
               ),
             if (display != null) _DisplayButton(onChange: display),
+            if (downloads != null) DownloadsButton(entry: downloads),
           ],
           if (!createInMenu)
             if (create != null)
@@ -207,7 +216,7 @@ class RoomListTopBar extends StatelessWidget {
   );
 }
 
-enum _Action { home, directory, display, create }
+enum _Action { home, directory, downloads, display, create }
 
 /// Akcje paska zebrane w jednym menu na ciasnym pasku (jak `NavBarPagesStackMenu`
 /// oryginału na telefonie).
@@ -216,12 +225,14 @@ class _ActionsButton extends StatelessWidget {
     required this.onHome,
     required this.onDirectory,
     required this.onDisplay,
+    this.onDownloads,
     required this.onNewChat,
     required this.onCreate,
   });
 
   final VoidCallback? onHome;
   final VoidCallback? onDirectory;
+  final DownloadsEntry? onDownloads;
   final ValueChanged<Map<String, Object?>>? onDisplay;
   final VoidCallback? onNewChat;
   final void Function(BuildContext button)? onCreate;
@@ -252,6 +263,14 @@ class _ActionsButton extends StatelessWidget {
                     label: l10n.catalogTitle,
                     icon: RcIcons.notebookHashtag,
                   ),
+                if (onDownloads case final downloads?)
+                  RcMenuItem(
+                    value: _Action.downloads,
+                    label: downloads.running > 0
+                        ? l10n.downloadsRunning(downloads.running)
+                        : l10n.downloadsTitle,
+                    icon: RcIcons.download,
+                  ),
                 if (display != null)
                   RcMenuItem(
                     value: _Action.display,
@@ -276,6 +295,8 @@ class _ActionsButton extends StatelessWidget {
             onHome?.call();
           case _Action.directory:
             onDirectory?.call();
+          case _Action.downloads:
+            onDownloads?.open();
           case _Action.display:
             if (display != null) await _openDisplayMenu(context, display);
           case _Action.create:

@@ -464,6 +464,22 @@ class SyncedAccount
   void savePendingUpload(String id, Json? upload) =>
       _persist(() => _store.savePendingUpload(id, upload));
 
+  // --- Lista pobrań (SYS-09) ---
+
+  /// Wpisy listy pobrań tego konta (JSON aplikacji po id); pusta po błędzie odczytu.
+  Future<Map<String, Json>> readDownloads() async {
+    try {
+      return await _store.readDownloads();
+    } on Object catch (error, stackTrace) {
+      _onError(error, stackTrace);
+      return const {};
+    }
+  }
+
+  /// Zapisuje wpis [id] (null go usuwa), po kolei z innymi zapisami konta.
+  void saveDownload(String id, Json? record) =>
+      _persist(() => _store.saveDownload(id, record));
+
   /// Zamyka bazę. Po [wipe] aplikacja może potem usunąć jej plik.
   Future<void> close() async {
     _messages.cancelRetry();

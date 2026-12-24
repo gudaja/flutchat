@@ -25,6 +25,7 @@ final class FakeMedia {
     this.contentType = 'image/png',
     this.fileName,
     this.redirectedTo,
+    this.sendsLength = true,
   });
 
   FakeMedia.svg()
@@ -36,6 +37,9 @@ final class FakeMedia {
 
   /// Adres po przekierowaniach (jak [MediaResponse.url]); null: adres żądania.
   final Uri? redirectedTo;
+
+  /// Czy odpowiedź podaje długość (serwer z `Transfer-Encoding: chunked` jej nie podaje).
+  final bool sendsLength;
 }
 
 /// [RcMediaClient] w pamięci: adres (bez tokenu) → treść albo błąd. Zapisuje żądania.
@@ -84,7 +88,7 @@ class FakeMediaClient implements RcMediaClient {
         return MediaResponse(
           body: Stream.fromIterable(chunks),
           contentType: media.contentType,
-          length: media.bytes.length,
+          length: media.sendsLength ? media.bytes.length : null,
           fileName: media.fileName,
           url: media.redirectedTo ?? url,
         );
