@@ -89,11 +89,12 @@ przeglądarkę); to dzieje się poza aplikacją. Od systemu aplikacja czyta tylk
 | Certyfikaty klienta dla serwerów, które ich wymagają | Systemowy magazyn sekretów | Szyfrowane przez system |
 | Klucz bazy każdego konta, gdy włączysz „Szyfruj bazę wiadomości” (losowe 256 bitów, osobny dla każdego konta) | Systemowy magazyn sekretów, nigdy w pliku | Szyfrowane przez system |
 | Pokoje, wiadomości (także **odszyfrowana treść wiadomości z E2EE**), użytkownicy, szkice, oczekujące wysyłki, ustawienia serwera, indeks szukania | Jedna baza SQLite na konto w katalogu danych aplikacji (Linux: `~/.local/share/flutchat/bazy/`; Windows: `%APPDATA%\flutchat\bazy`; Android, iOS, macOS: prywatna pamięć aplikacji; przeglądarka: pamięć strony) | Domyślnie **bez szyfrowania** przez aplikację. Po włączeniu w Preferencjach „Szyfruj bazę wiadomości” (jedno ustawienie dla wszystkich kont; nie w przeglądarce i nie na Linuksie bez Secret Service) cały plik razem z dziennikami (`-journal`, `-wal`) jest szyfrowany (SQLite3 Multiple Ciphers, ChaCha20-Poly1305) kluczem z magazynu sekretów; przy przełączaniu aplikacja zapisuje obok nową kopię, sprawdza ją i dopiero wtedy podmienia plik. Usunięte wiadomości są nadpisywane w pliku (`secure_delete`). Nazwa pliku koduje adres serwera i identyfikator użytkownika |
-| Ustawienia: motyw, język, rozmiar czcionki, kolejność kont, ostatni ekran, pobieranie multimediów, zaakceptowane certyfikaty serwerów, położenie okna, zamykanie do zasobnika, start z samą ikoną w zasobniku | Preferencje aplikacji (Linux: `~/.local/share/io.github.gudaja.flutchat/shared_preferences.json`; Android: prywatna pamięć aplikacji) | Bez szyfrowania |
+| Ustawienia: motyw, język, rozmiar czcionki, kolejność kont, ostatni ekran, pobieranie multimediów, usuwanie położenia ze zdjęć, zaakceptowane certyfikaty serwerów, położenie okna, zamykanie do zasobnika, start z samą ikoną w zasobniku | Preferencje aplikacji (Linux: `~/.local/share/io.github.gudaja.flutchat/shared_preferences.json`; Android: prywatna pamięć aplikacji) | Bez szyfrowania |
 | Szybkie odpowiedzi wpisane w powiadomieniu, gdy aplikacja nie działała (Android, iOS) | Preferencje aplikacji, do następnego uruchomienia | Bez szyfrowania |
 | Pobrane obrazy i pliki (pamięć podręczna, do 200 MB na konto) i pliki zachowane przez lokalne archiwum | Katalog pamięci podręcznej (Linux: `~/.cache/flutchat/media/`; Windows: `%LOCALAPPDATA%`; Android, iOS, macOS: prywatna pamięć podręczna aplikacji) | Katalog tylko dla ciebie; pliki z pokoi szyfrowanych zostają zaszyfrowane. Szyfrowanie bazy ich **nie obejmuje** |
 | Pliki tymczasowe: nagrania głosowe przed wysłaniem, odszyfrowane pliki w trakcie odtwarzania | Systemowy katalog tymczasowy (na telefonie prywatny dla aplikacji) | Usuwane po użyciu, przy wylogowaniu i przy następnym starcie |
 | Zdjęcia i filmy z aparatu albo z galerii (Android, iOS) | Prywatny katalog tymczasowy aplikacji (`flutchat-capture-…`) | Usuwane po wysłaniu, rezygnacji albo usunięciu z okna wysyłki; pozostałości (np. po awarii) przy następnym starcie, gdy mają 7 dni |
+| Kopie zdjęć i filmów bez położenia przed wysłaniem (gdy włączone „Usuwaj położenie ze zdjęć i filmów”; nie w przeglądarce, tam kopia jest tylko w pamięci) | Systemowy katalog tymczasowy, na telefonie prywatny dla aplikacji (`flutchat-capture-clean-…`) | Usuwane po wysłaniu, anulowaniu, usunięciu z listy wysyłek i przy wylogowaniu; pozostałości po awarii przy pierwszej wysyłce po następnym starcie |
 | Pliki otwierane w innej aplikacji na telefonie (Android, iOS), **także odszyfrowane pliki z pokoi szyfrowanych** | Prywatny katalog pamięci podręcznej aplikacji (`flutchat-open`) | Usuwane przy wylogowaniu i przy następnym starcie aplikacji; system może usunąć je wcześniej. Inna aplikacja dostaje dostęp tylko do odczytu tego jednego pliku i może zachować własną kopię |
 | Wpis „Uruchamiaj razem z systemem” (komputery, tylko gdy go włączysz) | Linux: `~/.config/autostart/io.github.gudaja.flutchat.desktop`; Windows: klucz `Run` w rejestrze użytkownika; macOS: Rzeczy otwierane podczas logowania | Usuwany po wyłączeniu opcji. Odinstalowanie go nie usuwa na Linuksie i Windows: najpierw wyłącz opcję |
 | Pliki udostępnione do aplikacji z innych aplikacji Androida | Prywatna pamięć aplikacji wyłączona z kopii zapasowej | Usuwane po wysłaniu albo anulowaniu, najpóźniej po 24 godzinach |
@@ -105,13 +106,32 @@ konsoli programisty (`adb logcat`, terminal) i z założenia nie zawierają toke
 **Kopie zapasowe:** na Androidzie dane aplikacji są wyłączone z kopii w chmurze i z przenoszenia na
 nowe urządzenie.
 
-**Położenie w zdjęciach:** aplikacja wysyła zdjęcia i filmy bez zmian, niczego nie usuwa ani nie
-dopisuje do metadanych (tak samo oficjalna aplikacja mobilna robi z plikami z galerii). Zdjęcie
-może zawierać miejsce wykonania (GPS), jeśli zapisuje je aplikacja aparatu. Nie należy liczyć na to,
-że usunie je system: część wersji Androida ukrywa położenie przed aplikacjami bez uprawnienia
-„położenie w multimediach”, o które ta aplikacja nie prosi, ale zdjęcie wybrane przez systemowe
-okno plików przychodzi z położeniem. Serwery Rocket.Chat mają ustawienie usuwające te metadane
-z wysyłanych obrazów; czy jest włączone, decyduje administrator serwera.
+**Położenie w zdjęciach:** zdjęcie albo film może zawierać miejsce wykonania (GPS), jeśli zapisuje
+je aparat. Domyślnie aplikacja usuwa je przed wysłaniem (Preferencje → Wysyłanie zdjęć i filmów →
+„Usuwaj położenie ze zdjęć i filmów”; zmiana działa od następnego pliku). Dotyczy to każdej drogi
+wysyłki: aparatu, galerii, wyboru pliku, przeciągnięcia, wklejenia, udostępnienia z innej aplikacji,
+przeglądarki i ponowienia z kolejki; w pokoju szyfrowanym położenie znika przed zaszyfrowaniem.
+Wysyłana jest kopia, oryginał na urządzeniu zostaje bez zmian. Obraz i dźwięk nie są kodowane od
+nowa: zmieniane są tylko metadane, a długość pliku się nie zmienia.
+
+Usuwane są: współrzędne GPS z EXIF (JPEG, TIFF, HEIC/AVIF, PNG, WebP, także z miniatury i z
+dodatkowych obrazów w pliku), z XMP (także rozszerzonego) właściwości położenia oraz miasto, region,
+kraj i miejsce wykonania, pola miejsca w IPTC, w filmach MP4, MOV i 3GP wpisy położenia (`©xyz`,
+`loci`, klucze QuickTime z położeniem) i ścieżki danych z zapisem trasy, a w „zdjęciach w ruchu”
+także położenie w doklejonym filmie. Zostają pozostałe metadane, między innymi model i numer seryjny
+aparatu, data i godzina, orientacja, profil kolorów i inne klucze QuickTime; puste pola IPTC
+zostają jako spacje. Plik bez położenia idzie bez zmian, bajt w bajt. Rzadkich zapisów, których
+aplikacja nie rozpoznaje (np. XMP w UTF-16, położenie w prywatnych notatkach producenta aparatu,
+surowe pliki aparatów), nie usuwa.
+
+Jeśli aplikacja wykryje położenie, ale nie potrafi go usunąć (np. nieznany albo uszkodzony układ
+pliku, GIF z metadanymi XMP), nie wysyła pliku i pokazuje komunikat z przyciskiem „Wyślij z
+położeniem”; tylko wtedy plik idzie z położeniem, i to dopiero po twoim wyborze. Po wyłączeniu
+przełącznika zdjęcia i filmy idą bez zmian. Nie należy liczyć na system: część wersji Androida
+ukrywa położenie przed aplikacjami bez uprawnienia „położenie w multimediach”, o które ta aplikacja
+nie prosi, ale zdjęcie wybrane przez systemowe okno plików przychodzi z położeniem. Serwery
+Rocket.Chat mają też własne ustawienie usuwające metadane EXIF z wysyłanych obrazów (nie z filmów);
+czy jest włączone, decyduje administrator serwera.
 
 **Schowek:** aplikacja zapisuje do schowka tylko to, co skopiujesz (wiadomość, kod, link
 zaproszenia, kody zapasowe 2FA, hasło E2E) i potem go nie czyści. Czyta schowek tylko przy

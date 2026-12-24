@@ -91,11 +91,12 @@ type from the system (for example "mobile data") to decide about automatic downl
 | Client certificates for servers that require them | System secret store | Encrypted by the system |
 | Each account's database key, when you turn on "Encrypt the message database" (random 256 bits, separate per account) | System secret store, never in a file | Encrypted by the system |
 | Rooms, messages (including the **decrypted text of end-to-end encrypted messages**), users, drafts, pending uploads, server settings, search index | One SQLite database per account, in the app's data folder (Linux: `~/.local/share/flutchat/bazy/`; Windows: `%APPDATA%\flutchat\bazy`; Android, iOS, macOS: app-private storage; browser: site storage) | **Not encrypted** by the app by default. With "Encrypt the message database" on in Preferences (one setting for all accounts; not in the browser and not on Linux without a Secret Service) the whole file, journals (`-journal`, `-wal`) included, is encrypted (SQLite3 Multiple Ciphers, ChaCha20-Poly1305) with a key from the secret store; when switching, the app writes a new copy next to it, verifies it and only then replaces the file. Deleted messages are overwritten in the file (`secure_delete`). The file name encodes the server address and user ID |
-| Settings: theme, language, font size, account order, last opened screen, media download settings, accepted server certificates, window position, closing to the tray, starting with only the tray icon | App preferences (Linux: `~/.local/share/io.github.gudaja.flutchat/shared_preferences.json`; Android: app-private storage) | Not encrypted |
+| Settings: theme, language, font size, account order, last opened screen, media download settings, removing location from photos, accepted server certificates, window position, closing to the tray, starting with only the tray icon | App preferences (Linux: `~/.local/share/io.github.gudaja.flutchat/shared_preferences.json`; Android: app-private storage) | Not encrypted |
 | Quick replies typed into a notification while the app was not running (Android, iOS) | App preferences, until the app next starts | Not encrypted |
 | Downloaded images and files (cache, max. 200 MB per account) and files kept by the local archive | App cache folder (Linux: `~/.cache/flutchat/media/`; Windows: `%LOCALAPPDATA%`; Android, iOS, macOS: app-private cache) | Folder readable only by you; files from encrypted rooms stay encrypted. Database encryption does **not** cover them |
 | Temporary files: voice recordings before sending, decrypted files being played | System temporary folder (app-private on phones) | Deleted after use, at sign-out and at the next start |
 | Photos and videos taken with the camera or picked from the gallery (Android, iOS) | App-private temporary folder (`flutchat-capture-…`) | Deleted after sending, cancelling or removing them from the send dialog; leftovers (for example after a crash) at the next start once they are 7 days old |
+| Copies of photos and videos without location, before sending (when "Remove location from photos and videos" is on; not in the browser, where the copy stays in memory) | System temporary folder, app-private on phones (`flutchat-capture-clean-…`) | Deleted after sending, cancelling, removing from the upload list and at sign-out; leftovers after a crash at the first upload after the next start |
 | Files you open in another app on the phone (Android, iOS), **including decrypted files from encrypted rooms** | App-private cache folder (`flutchat-open`) | Deleted at sign-out and at the next start of the app; the system may delete them earlier. The other app gets read-only access to that one file and may keep its own copy |
 | "Start with the system" entry (desktop, only if you turn it on) | Linux: `~/.config/autostart/io.github.gudaja.flutchat.desktop`; Windows: the `Run` key in the user's registry; macOS: Login Items | Removed when you turn the option off. Uninstalling does not remove it on Linux and Windows: turn the option off first |
 | Files shared into the app from other Android apps | App-private storage excluded from backup | Deleted after sending or cancelling, at the latest after 24 hours |
@@ -107,13 +108,32 @@ developer console (`adb logcat`, terminal) and do not contain tokens or addresse
 **Device backups:** on Android, the app's data is excluded from cloud backup and device-to-device
 transfer.
 
-**Location in photos:** the app sends photos and videos as they are, without removing or adding
-metadata (like the official mobile app does with gallery files). A photo may contain the place it
-was taken (GPS) if the camera app saves it. Do not count on the system to remove it: some Android
+**Location in photos:** a photo or video may contain the place it was taken (GPS) if the camera
+saves it. By default the app removes it before sending (Preferences → Sending photos and videos →
+"Remove location from photos and videos"; a change applies from the next file). This covers every
+way of sending: camera, gallery, file picker, drag and drop, paste, sharing from another app, the
+browser and retrying from the queue; in an encrypted room the location is removed before
+encryption. The app sends a copy; the original on your device is never changed. Image and sound are
+not re-encoded: only metadata changes, and the file keeps its length.
+
+Removed: GPS coordinates in EXIF (JPEG, TIFF, HEIC/AVIF, PNG, WebP, including the thumbnail and
+extra images inside the file), location properties in XMP (extended XMP too) together with city,
+region, country and shot location, the location fields in IPTC, the location entries in MP4, MOV
+and 3GP videos (`©xyz`, `loci`, QuickTime location keys) and timed metadata tracks that record a
+route, and in motion photos also the location in the attached video. Other metadata stays, among
+others the camera model and serial number, date and time, orientation, colour profile and other
+QuickTime keys; emptied IPTC fields stay as spaces. A file with no location is sent byte for byte. Rare forms the app does not
+recognise (for example UTF-16 XMP, a location inside the camera maker's private notes, camera raw
+files) are not removed.
+
+If the app finds a location but cannot remove it (for example an unknown or damaged file layout, or
+a GIF with XMP metadata), it does not send the file and shows a message with a "Send with location"
+button; only then does the file go out with its location, and only after you choose so. With the
+switch off, photos and videos are sent as they are. Do not count on the system: some Android
 versions hide the location from apps without the "media location" permission, which this app does
 not ask for, but a photo picked through the system file window arrives with the location intact.
-Rocket.Chat servers have a setting that strips this metadata from uploaded images; whether it is on
-is up to the server's administrator.
+Rocket.Chat servers also have their own setting that strips EXIF metadata from uploaded images (not
+videos); whether it is on is up to the server's administrator.
 
 **Clipboard:** the app writes to the clipboard only when you copy something (a message, a code, an
 invite link, two-factor backup codes, your E2E password) and does not clear it afterwards. It reads

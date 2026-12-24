@@ -8,6 +8,7 @@ import 'package:flutchat/src/preferences/appearance_sync.dart';
 import 'package:flutchat/src/preferences/database_encryption_section.dart';
 import 'package:flutchat/src/preferences/desktop_startup_section.dart';
 import 'package:flutchat/src/preferences/media_download_section.dart';
+import 'package:flutchat/src/preferences/media_upload_section.dart';
 import 'package:flutchat/src/preferences/preference_fields.dart';
 import 'package:flutchat/src/preferences/preferences_cubit.dart';
 import 'package:flutchat/src/preferences/theme_editor_controller.dart';
@@ -119,6 +120,7 @@ class _PreferencesView extends StatelessWidget {
                           _PresenceSection(),
                           _MessagesSection(),
                           MediaDownloadSection(),
+                          MediaUploadSection(),
                           _NotificationsSection(),
                           _SoundSection(),
                           _SidebarSection(),

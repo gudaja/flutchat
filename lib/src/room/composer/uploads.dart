@@ -49,11 +49,13 @@ String uploadStatusText(
   required int maxFileSize,
 }) => switch (task.phase) {
   UploadPhase.queued => l10n.uploadQueued,
+  UploadPhase.uploading when task.preparing => l10n.uploadPreparing,
   UploadPhase.uploading => l10n.uploadProgress(
     ((task.progress ?? 0) * 100).floor(),
   ),
   UploadPhase.confirming || UploadPhase.done => l10n.uploadConfirming,
   UploadPhase.uncertain => l10n.uploadUncertain,
+  UploadPhase.failed when task.locationProblem => l10n.uploadLocationFailed,
   UploadPhase.failed => switch (task.error) {
     // Pokój szyfrowany bez gotowych kluczy: plik nie wyszedł, „Ponów” po starcie E2EE.
     RcE2eBlockedException(:final reason) =>
@@ -194,6 +196,18 @@ class _UploadRow extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (task.locationProblem)
+                  Semantics(
+                    label: l10n.uploadSendWithLocationNamed(task.fileName),
+                    excludeSemantics: true,
+                    button: true,
+                    child: RcButton(
+                      variant: RcButtonVariant.secondaryDanger,
+                      size: RcButtonSize.small,
+                      onPressed: () => uploads.sendWithLocation(task.id),
+                      child: Text(l10n.uploadSendWithLocation),
+                    ),
+                  ),
                 if (task.isActive)
                   ExcludeSemantics(
                     child: ClipRRect(
@@ -215,7 +229,8 @@ class _UploadRow extends StatelessWidget {
               semanticLabel: l10n.uploadCancelNamed(task.fileName),
               onPressed: () => uploads.cancel(task.id),
             ),
-          if (task.canRetry)
+          // Ponowienie przygotowałoby plik tak samo; zamiast niego „Wyślij z położeniem”.
+          if (task.canRetry && !task.locationProblem)
             RcIconButton(
               icon: RcIcons.reload,
               semanticLabel: l10n.uploadRetryNamed(task.fileName),

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutchat/src/e2ee/e2ee_files.dart';
 import 'package:flutchat/src/media/file_media_source.dart';
+import 'package:flutchat/src/media/location_scrubber.dart';
 import 'package:flutchat/src/media/media_source.dart';
 import 'package:flutchat/src/media/temp_files.dart';
 import 'package:flutter/foundation.dart';
@@ -54,6 +55,8 @@ final class UploadTask {
     this.error,
     this.rejection,
     this.message,
+    this.preparing = false,
+    this.locationProblem = false,
   });
 
   /// Id nadane przez klienta (nie id pliku na serwerze).
@@ -75,6 +78,13 @@ final class UploadTask {
   final RcException? error;
   final UploadRejection? rejection;
   final Message? message;
+
+  /// Trwa usuwanie położenia przed przesłaniem (faza [UploadPhase.uploading] bez postępu).
+  final bool preparing;
+
+  /// [UploadPhase.failed], bo położenia nie dało się usunąć (uszkodzony albo nieznany plik).
+  /// Plik nie poszedł; `sendWithLocation` wysyła go świadomie bez zmian.
+  final bool locationProblem;
 
   /// Postęp 0…1 przesyłania; null, gdy nieznany.
   double? get progress => switch (phase) {
@@ -104,6 +114,9 @@ final class UploadTask {
     RcException? error,
     bool clearError = false,
     Message? message,
+    bool preparing = false,
+    bool? locationProblem,
+    UploadRejection? rejection,
   }) => UploadTask(
     id: id,
     rid: rid,
@@ -117,8 +130,12 @@ final class UploadTask {
     sent: sent ?? this.sent,
     total: total ?? this.total,
     error: clearError ? null : (error ?? this.error),
-    rejection: rejection,
+    rejection: rejection ?? this.rejection,
     message: message ?? this.message,
+    preparing: preparing,
+    locationProblem: clearError
+        ? false
+        : (locationProblem ?? this.locationProblem),
   );
 
   @override
@@ -146,6 +163,12 @@ final class UploadTask {
 ///
 /// Plik z aparatu albo galerii (własny katalog tymczasowy) jest usuwany, gdy wiadomość
 /// powstanie i gdy użytkownik usunie wysyłkę z listy (`release`); zwykłych plików nie rusza.
+///
+/// Z [LocationScrubber] i włączonym `stripLocation` każdy plik, skądkolwiek przyszedł, tuż
+/// przed przesłaniem (i przed szyfrowaniem) traci położenie: idzie kopia bez niego, oryginał
+/// zostaje nietknięty. Kopia znika po wysłaniu, przerwaniu, usunięciu z listy i wylogowaniu.
+/// Gdy położenia nie da się usunąć, wysyłka staje ([UploadTask.locationProblem]) do decyzji
+/// użytkownika ([sendWithLocation]).
 class UploadManager {
   UploadManager({
     required this._api,
@@ -155,6 +178,8 @@ class UploadManager {
     Stream<RealtimeStatus>? connection,
     this._pending,
     Future<void> Function(String? path)? release,
+    this._scrubber,
+    this._stripLocation,
   }) : _release = release ?? discardCapturedFile {
     _connection = connection?.listen(_onConnection);
     if (_pending != null) unawaited(_restore(_pending));
@@ -165,6 +190,10 @@ class UploadManager {
   final String Function() _newId;
   final UploadEncryption? _encryption;
   final PendingUploadRepository? _pending;
+  final LocationScrubber? _scrubber;
+
+  /// Czy usuwać położenie (ustawienie czytane przed każdym plikiem).
+  final Future<bool> Function()? _stripLocation;
 
   /// Zwolnienie pliku, którego wysyłka już go nie potrzebuje (domyślnie usuwa tylko pliki
   /// tymczasowe z aparatu).
@@ -236,6 +265,7 @@ class UploadManager {
     final entry = _tasks[task.id] = _Entry(
       task,
       rejection == null ? source : null,
+      direct: direct,
     )..path = source is DiskMediaSource ? source.path : null;
     _save(entry);
     _notify();
@@ -252,7 +282,31 @@ class UploadManager {
     if (entry == null || !entry.task.canCancel) return false;
     entry.cancel?.cancel();
     _update(entry, entry.task._copy(phase: UploadPhase.cancelled));
+    _dropCopy(entry);
     return true;
+  }
+
+  /// Wysyła plik, z którego nie dało się usunąć położenia, bez zmian (świadoma decyzja
+  /// użytkownika). Fałsz, gdy zadanie nie czeka na taką decyzję.
+  bool sendWithLocation(String id) {
+    final entry = _tasks[id];
+    if (entry == null || !entry.task.locationProblem) return false;
+    entry.keepLocation = true;
+    return retry(id);
+  }
+
+  /// Usuwa kopię bez położenia; kolejna próba przygotuje plik od nowa z oryginału.
+  void _dropCopy(_Entry entry) {
+    final copy = entry.copyPath;
+    entry.copyPath = null;
+    if (copy != null) unawaited(_release(copy));
+    final original = entry.original;
+    if (original != null) {
+      entry
+        ..original = null
+        ..prepared = false;
+      if (entry.source != null) entry.source = original;
+    }
   }
 
   /// Ponawia nieudaną, przerwaną albo niepewną wysyłkę (kolejka pokoju). Gdy potwierdzenie mogło
@@ -285,6 +339,7 @@ class UploadManager {
     _tasks.remove(id);
     _pending?.savePendingUpload(id, null);
     unawaited(_release(entry.path));
+    _dropCopy(entry);
     _notify();
     return true;
   }
@@ -304,6 +359,7 @@ class UploadManager {
   Future<void> releaseAll() async {
     for (final entry in _tasks.values) {
       await _release(entry.path);
+      if (entry.copyPath case final copy?) await _release(copy);
     }
   }
 
@@ -316,8 +372,15 @@ class UploadManager {
     final changed = entry.task.phase != task.phase;
     entry.task = task;
     if (task.phase == UploadPhase.done) {
-      entry.source = null;
-      if (changed) unawaited(_release(entry.path));
+      entry
+        ..source = null
+        ..original = null;
+      if (changed) {
+        unawaited(_release(entry.path));
+        final copy = entry.copyPath;
+        if (copy != null) unawaited(_release(copy));
+        entry.copyPath = null;
+      }
     }
     if (changed) _save(entry);
     _notify();
@@ -518,14 +581,19 @@ class UploadManager {
         entry,
         entry.task._copy(phase: UploadPhase.uploading, sent: 0, total: 0),
       );
+      if (!entry.prepared && !await _prepare(entry)) {
+        entry.cancel = null;
+        return;
+      }
       try {
         final task = entry.task;
+        final source = entry.source!;
         final encrypted = await _encryption?.prepare(
           task.rid,
           name: task.fileName,
           mimeType: task.mimeType,
-          length: task.size,
-          read: entry.source!.openRead,
+          length: source.length,
+          read: source.openRead,
         );
         entry.encrypted = encrypted;
         if (entry.task.phase == UploadPhase.cancelled) return;
@@ -533,9 +601,9 @@ class UploadManager {
             ? await _api.uploadMedia(
                 task.rid,
                 fileName: task.fileName,
-                length: task.size,
+                length: source.length,
                 mimeType: task.mimeType,
-                read: entry.source!.openRead,
+                read: source.openRead,
                 cancel: cancel,
                 onProgress: (sent, total) => _progress(entry, sent, total),
               )
@@ -572,6 +640,76 @@ class UploadManager {
       }
     }
     await _confirm(entry, uploaded);
+  }
+
+  /// Usuwa położenie z pliku przed przesłaniem (gdy ustawienie jest włączone). Fałsz, gdy
+  /// wysyłka nie może iść dalej: przerwana w trakcie albo położenia nie dało się usunąć.
+  Future<bool> _prepare(_Entry entry) async {
+    final scrubber = _scrubber;
+    final strip = _stripLocation;
+    final source = entry.source;
+    if (scrubber == null ||
+        strip == null ||
+        source == null ||
+        entry.keepLocation ||
+        !await strip()) {
+      entry.prepared = true;
+      return true;
+    }
+    _update(entry, entry.task._copy(preparing: true));
+    LocationScrubResult result;
+    try {
+      result = await scrubber.scrub(source);
+    } on Object catch (error) {
+      // Nie wiadomo, czy w pliku jest położenie: bez zgody użytkownika nie idzie.
+      debugPrint('Położenie: ${error.runtimeType}');
+      result = const LocationNotRemoved('błąd odczytu');
+    }
+    final wanted =
+        !_closed &&
+        identical(_tasks[entry.task.id], entry) &&
+        entry.task.phase == UploadPhase.uploading;
+    if (!wanted) {
+      if (result case LocationRemoved(:final copyPath)) {
+        unawaited(_release(copyPath));
+      }
+      return false;
+    }
+    switch (result) {
+      case LocationKept():
+        entry.prepared = true;
+        return true;
+      case LocationRemoved(:final source, :final copyPath):
+        entry
+          ..original = entry.source
+          ..source = source
+          ..copyPath = copyPath
+          ..prepared = true;
+        // Zasady serwera dla pliku po zmianie (długość zostaje ta sama, ale to on idzie).
+        final rejection = FileUploadRules.fromSettings(_settings()).check(
+          fileName: entry.task.fileName,
+          size: source.length,
+          mimeType: entry.task.mimeType,
+          direct: entry.direct,
+        );
+        if (rejection != null) {
+          _update(
+            entry,
+            entry.task._copy(phase: UploadPhase.rejected, rejection: rejection),
+          );
+          _dropCopy(entry);
+          return false;
+        }
+        _update(entry, entry.task._copy());
+        return true;
+      case LocationNotRemoved(:final reason):
+        debugPrint('Położenie nie usunięte: $reason');
+        _update(
+          entry,
+          entry.task._copy(phase: UploadPhase.failed, locationProblem: true),
+        );
+        return false;
+    }
   }
 
   void _progress(_Entry entry, int sent, int total) {
@@ -703,7 +841,7 @@ class UploadManager {
 }
 
 final class _Entry {
-  _Entry(this.task, this.source);
+  _Entry(this.task, this.source, {this.direct = false});
 
   UploadTask task;
 
@@ -732,4 +870,19 @@ final class _Entry {
 
   /// [uploaded] sprzed restartu, bez danych szyfrowania: potwierdzić go nie wolno.
   bool restored = false;
+
+  /// Rozmowa bezpośrednia (zasady serwera przy sprawdzaniu pliku po zmianie).
+  final bool direct;
+
+  /// Plik przygotowany do wysłania (położenie usunięte albo go nie było).
+  bool prepared = false;
+
+  /// Oryginał, gdy [source] to kopia bez położenia.
+  MediaSource? original;
+
+  /// Kopia bez położenia na dysku (do usunięcia).
+  String? copyPath;
+
+  /// Użytkownik świadomie wysyła plik z położeniem, którego nie dało się usunąć.
+  bool keepLocation = false;
 }
