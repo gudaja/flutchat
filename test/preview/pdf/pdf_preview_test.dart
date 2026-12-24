@@ -155,6 +155,8 @@ void main() {
         await openPdf(tester, 'raport.pdf', richSamplePdf());
         await pumpUntil(tester, find.text('z 6'));
         await pumpUntil(tester, find.bySemanticsLabel('Strona 1 z 6'));
+        // Spis treści przychodzi po sprawdzeniu (pdfOutlineIsSafe).
+        await pumpUntil(tester, find.bySemanticsLabel('Spis treści'));
         expect(find.bySemanticsLabel('Spis treści'), findsOneWidget);
         expect(find.bySemanticsLabel('Powiększ'), findsOneWidget);
         expect(openPdfDocuments, before + 1);

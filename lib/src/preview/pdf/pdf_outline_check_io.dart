@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ffi';
 
 import 'package:pdfium_dart/pdfium_dart.dart' as pdfium;
@@ -18,27 +19,31 @@ pdfium.PDFium? _bindings;
 /// drugi raz, z więcej niż [maxPdfOutlineNodes] pozycjami albo głębszy niż
 /// [maxPdfOutlineDepth]. PDFium ma cały plik w pamięci (`maxSizeToCacheOnMemory`), więc
 /// przejście nie czyta danych przez wywołania zwrotne do wątku PDFium.
+///
+/// `useNativeDocumentHandle` wstrzymuje wątek PDFium na czas przejścia i wznawia go po
+/// nim. Wznowienie musi przyjść zawsze, więc całość idzie w strefie głównej: w strefie,
+/// której kolejka stoi (udawany czas testu widżetu po jego końcu), wątek PDFium zostałby
+/// wstrzymany na zawsze dla całego procesu i żaden dokument by się już nie otworzył.
 Future<bool> pdfOutlineIsSafe(PdfDocument document) =>
-    document.useNativeDocumentHandle((handle) {
-      final lib = _bindings ??= pdfium.getPdfium(
-        modulePath: Pdfrx.pdfiumModulePath,
-      );
-      final doc = pdfium.FPDF_DOCUMENT.fromAddress(handle);
-      final seen = <int>{};
-      final pending = [(lib.FPDFBookmark_GetFirstChild(doc, nullptr), 1)];
-      while (pending.isNotEmpty) {
-        var (bookmark, depth) = pending.removeLast();
-        if (bookmark != nullptr && depth > maxPdfOutlineDepth) return false;
-        while (bookmark != nullptr) {
-          if (!seen.add(bookmark.address) || seen.length > maxPdfOutlineNodes) {
-            return false;
-          }
-          pending.add((
-            lib.FPDFBookmark_GetFirstChild(doc, bookmark),
-            depth + 1,
-          ));
-          bookmark = lib.FPDFBookmark_GetNextSibling(doc, bookmark);
-        }
+    Zone.root.run(() => document.useNativeDocumentHandle(_check));
+
+bool _check(int handle) {
+  final lib = _bindings ??= pdfium.getPdfium(
+    modulePath: Pdfrx.pdfiumModulePath,
+  );
+  final doc = pdfium.FPDF_DOCUMENT.fromAddress(handle);
+  final seen = <int>{};
+  final pending = [(lib.FPDFBookmark_GetFirstChild(doc, nullptr), 1)];
+  while (pending.isNotEmpty) {
+    var (bookmark, depth) = pending.removeLast();
+    if (bookmark != nullptr && depth > maxPdfOutlineDepth) return false;
+    while (bookmark != nullptr) {
+      if (!seen.add(bookmark.address) || seen.length > maxPdfOutlineNodes) {
+        return false;
       }
-      return true;
-    });
+      pending.add((lib.FPDFBookmark_GetFirstChild(doc, bookmark), depth + 1));
+      bookmark = lib.FPDFBookmark_GetNextSibling(doc, bookmark);
+    }
+  }
+  return true;
+}
