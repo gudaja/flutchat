@@ -36,6 +36,10 @@ final class BrepStats {
       failed.values.fold(0, (a, b) => a + b);
 
   void fail(String reason) => failed[reason] = (failed[reason] ?? 0) + 1;
+
+  /// Opisy ścian niedokładnych (tylko w pomiarach).
+  static bool debug = false;
+  final List<String> notes = [];
 }
 
 /// Ściana po podziale: współrzędne (x, y, z kolejno) i trójkąty (indeksy w [positions]).
@@ -254,7 +258,15 @@ final class BrepMesher {
     if (result == null) return null;
     stats.meshedFaces++;
     stats.triangles += result.triangles.length ~/ 3;
-    if (builder.imperfect) stats.imperfect++;
+    if (builder.imperfect) {
+      stats.imperfect++;
+      if (BrepStats.debug) {
+        stats.notes.add(
+          '#$faceId ${surface.runtimeType} ${surface.shapeKey} '
+          'pętle ${loops.map((l) => l.count).join('/')} ${builder.note}',
+        );
+      }
+    }
     final mesh = FaceMesh(faceId, result.positions, result.triangles);
     if (key != null) {
       _repeats[key.$1] = _Cached(
@@ -621,6 +633,7 @@ final class _FaceBuilder implements CdtRefiner {
 
   /// Część brzegu nieodtworzona albo za mało punktów zagęszczenia.
   bool imperfect = false;
+  String note = '';
 
   // Punkty obszaru: (u, v), położenie i źródło (numer punktu pętli albo −1).
   final List<double> _u = [];
@@ -957,7 +970,10 @@ final class _FaceBuilder implements CdtRefiner {
       return null;
     }
     final cdt = t.cdt;
-    if (cdt.failedSegments > 0) imperfect = true;
+    if (cdt.failedSegments > 0) {
+      imperfect = true;
+      note += 'brzeg ${cdt.failedSegments} ';
+    }
     // Pole obszaru z pierścieni (parzystość) i z trójkątów: duża różnica to zły obszar.
     var expected = 0.0;
     for (var k = 0; k < polygons.length; k++) {
@@ -971,7 +987,10 @@ final class _FaceBuilder implements CdtRefiner {
     }
     final steiner = cdt.pointCount - inputCount - 4;
     mesher.pointBudget -= math.max(0, steiner);
-    if (steiner >= budget) imperfect = true;
+    if (steiner >= budget) {
+      imperfect = true;
+      note += 'budżet $budget ';
+    }
     return _output(cdt, t.triangles);
   }
 
@@ -1289,56 +1308,52 @@ final class _FaceBuilder implements CdtRefiner {
 
   Cdt? _cdt;
 
-  @override
-  bool needsSplit(int a, int b, int c, int boundary) {
-    final cdt = _cdt;
-    if (cdt == null) return false;
-    final x = _xyz;
-    final tol2 = tol.chord * tol.chord;
-    final ua = cdt.u(a), ub = cdt.u(b), uc = cdt.u(c);
-    final va = cdt.v(a), vb = cdt.v(b), vc = cdt.v(c);
-    // Odchylenie w środku ciężkości.
-    s.eval((ua + ub + uc) / 3, (va + vb + vc) / 3, _p);
-    final gx = (x[a * 3] + x[b * 3] + x[c * 3]) / 3;
-    final gy = (x[a * 3 + 1] + x[b * 3 + 1] + x[c * 3 + 1]) / 3;
-    final gz = (x[a * 3 + 2] + x[b * 3 + 2] + x[c * 3 + 2]) / 3;
-    var ex = _p[0] - gx, ey = _p[1] - gy, ez = _p[2] - gz;
-    if (ex * ex + ey * ey + ez * ez > tol2) return true;
-    // Odchylenie w środkach krawędzi.
-    for (final (bit, i, j, ui, uj, vi, vj) in [
-      (1, a, b, ua, ub, va, vb),
-      (2, b, c, ub, uc, vb, vc),
-      (4, c, a, uc, ua, vc, va),
-    ]) {
-      // Krawędź brzegu nie jest dzielona; jej odchylenie ogranicza podział krzywej.
-      if (boundary & bit != 0) continue;
-      s.eval((ui + uj) / 2, (vi + vj) / 2, _p);
-      ex = _p[0] - (x[i * 3] + x[j * 3]) / 2;
-      ey = _p[1] - (x[i * 3 + 1] + x[j * 3 + 1]) / 2;
-      ez = _p[2] - (x[i * 3 + 2] + x[j * 3 + 2]) / 2;
-      if (ex * ex + ey * ey + ez * ez > tol2) return true;
+  /// Normalne punktów (liczone przy pierwszym użyciu; NaN: biegun).
+  final List<double> _normals = [];
+
+  void _normal(int i, Cdt cdt) {
+    while (_normals.length < (i + 1) * 3) {
+      _normals.add(double.infinity);
     }
-    // Kąt między normalną trójkąta a normalną powierzchni.
-    final abx = x[b * 3] - x[a * 3],
-        aby = x[b * 3 + 1] - x[a * 3 + 1],
-        abz = x[b * 3 + 2] - x[a * 3 + 2];
-    final acx = x[c * 3] - x[a * 3],
-        acy = x[c * 3 + 1] - x[a * 3 + 1],
-        acz = x[c * 3 + 2] - x[a * 3 + 2];
-    final nx = aby * acz - abz * acy;
-    final ny = abz * acx - abx * acz;
-    final nz = abx * acy - aby * acx;
-    final ln = math.sqrt(nx * nx + ny * ny + nz * nz);
-    if (!(ln > tol2 * 1e-6)) return false;
-    s.derivs((ua + ub + uc) / 3, (va + vb + vc) / 3, _d);
+    if (_normals[i * 3] != double.infinity) return;
+    s.derivs(cdt.u(i), cdt.v(i), _d);
     final sx = _d[4] * _d[8] - _d[5] * _d[7];
     final sy = _d[5] * _d[6] - _d[3] * _d[8];
     final sz = _d[3] * _d[7] - _d[4] * _d[6];
-    final ls = math.sqrt(sx * sx + sy * sy + sz * sz);
-    if (!(ls > 0)) return false;
-    final cos = (nx * sx + ny * sy + nz * sz) / (ln * ls);
-    return cos < math.cos(tol.maxAngle / 2);
+    final l = math.sqrt(sx * sx + sy * sy + sz * sz);
+    final ok = l > 1e-12 * (_d[3].abs() + _d[4].abs() + _d[5].abs() + 1e-300);
+    _normals[i * 3] = ok ? sx / l : double.nan;
+    _normals[i * 3 + 1] = ok ? sy / l : double.nan;
+    _normals[i * 3 + 2] = ok ? sz / l : double.nan;
   }
+
+  @override
+  bool splitEdge(int a, int b) {
+    final cdt = _cdt;
+    if (cdt == null) return false;
+    final x = _xyz;
+    final dx = x[b * 3] - x[a * 3],
+        dy = x[b * 3 + 1] - x[a * 3 + 1],
+        dz = x[b * 3 + 2] - x[a * 3 + 2];
+    final len2 = dx * dx + dy * dy + dz * dz;
+    final tol2 = tol.chord * tol.chord;
+    // Krawędź krótsza niż tolerancja nie wymaga podziału.
+    if (len2 < tol2 * 1e-2) return false;
+    s.eval((cdt.u(a) + cdt.u(b)) / 2, (cdt.v(a) + cdt.v(b)) / 2, _p);
+    final ex = _p[0] - (x[a * 3] + x[b * 3]) / 2;
+    final ey = _p[1] - (x[a * 3 + 1] + x[b * 3 + 1]) / 2;
+    final ez = _p[2] - (x[a * 3 + 2] + x[b * 3 + 2]) / 2;
+    if (ex * ex + ey * ey + ez * ez > tol2) return true;
+    // Kąt między normalnymi powierzchni na końcach.
+    _normal(a, cdt);
+    _normal(b, cdt);
+    final n = _normals;
+    final cos =
+        n[a * 3] * n[b * 3] + n[a * 3 + 1] * n[b * 3 + 1] + n[a * 3 + 2] * n[b * 3 + 2];
+    return cos < _cosMax;
+  }
+
+  late final double _cosMax = math.cos(tol.maxAngle);
 
   _FaceResult _output(Cdt cdt, List<int> tris) {
     // Punkty o tych samych współrzędnych (kopie biegunów, szwów, cięć) łączone; trójkąty

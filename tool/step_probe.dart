@@ -19,6 +19,7 @@ import 'package:flutchat/src/preview/model/step/step_scene.dart';
 import 'package:flutchat/src/preview/model/step/step_tessellated.dart';
 
 void main(List<String> args) {
+  BrepStats.debug = Platform.environment['STEP_DEBUG'] == '1';
   if (args.isEmpty) {
     stderr.writeln('step_probe parse|survey|mesh …');
     exit(2);
@@ -217,6 +218,7 @@ Map<String, Object?> _mesh(String path, double angleDeg, double relChord) {
     'unsupported': s.unsupported,
     'failed': s.failed,
     'imperfect': s.imperfect,
+    'notes': s.notes.take(20).toList(),
     'repeated': s.repeatedFaces,
     'triangles': triangles,
     'skipped': skipped,

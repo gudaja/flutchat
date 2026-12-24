@@ -46,8 +46,8 @@ abstract interface class CdtRefiner {
 
   void added(int index, double u, double v);
 
-  /// [boundary]: bity krawędzi (a, b), (b, c), (c, a) leżących na brzegu obszaru.
-  bool needsSplit(int a, int b, int c, int boundary);
+  /// Czy krawędź wewnętrzną (a, b) trzeba podzielić w środku.
+  bool splitEdge(int a, int b);
 }
 
 /// Trójkątowanie z ograniczeniami. Punkty wejściowe mają numery 0..n-1; cztery narożniki
@@ -735,8 +735,9 @@ final class Cdt {
     _legalize(stack, null);
   }
 
-  /// Zagęszczanie wnętrza: trójkąt, który trzeba podzielić, dostaje punkt w środku
-  /// najdłuższej krawędzi (gdy nie jest brzegiem) albo w środku ciężkości. Najwyżej
+  /// Zagęszczanie wnętrza: krawędź wewnętrzna, którą trzeba podzielić
+  /// ([CdtRefiner.splitEdge]), dostaje punkt w środku; najpierw najdłuższa z krawędzi
+  /// trójkąta. Krawędzi brzegu nie dzielę (należą też do sąsiedniej ściany). Najwyżej
   /// [budget] nowych punktów.
   int refine(CdtRefiner r, int budget) {
     r.attach(this);
@@ -746,9 +747,10 @@ final class Cdt {
     }
     var added = 0;
     final touched = <int>[];
+    final stack = <int>[];
     var head = 0;
-    // Najmniejsza powierzchnia trójkąta do podziału (w jednostkach znormalizowanych).
-    const minArea = 1e-20;
+    final order = [0, 1, 2];
+    final len = Float64List(3);
     while (head < queue.length && added < budget) {
       final t = queue[head++];
       if (head > 1 << 20 && head * 2 > queue.length) {
@@ -756,59 +758,39 @@ final class Cdt {
         head = 0;
       }
       if (_in[t] != 1) continue;
-      final a = _tv[t * 3], b = _tv[t * 3 + 1], c = _tv[t * 3 + 2];
-      if (!(_orient(a, b, c) > minArea)) continue;
-      final boundary =
-          (_tc[t * 3] > 0 ? 1 : 0) |
-          (_tc[t * 3 + 1] > 0 ? 2 : 0) |
-          (_tc[t * 3 + 2] > 0 ? 4 : 0);
-      if (!r.needsSplit(a, b, c, boundary)) continue;
-      // Najdłuższa krawędź.
-      var best = -1;
-      var bestLen = -1.0;
       for (var k = 0; k < 3; k++) {
         final p = _tv[t * 3 + k], q = _tv[t * 3 + (k + 1) % 3];
         final dx = _x[q] - _x[p], dy = _y[q] - _y[p];
-        final len = dx * dx + dy * dy;
-        if (len > bestLen) {
-          bestLen = len;
-          best = k;
+        len[k] = dx * dx + dy * dy;
+      }
+      order.sort((a, b) => len[b].compareTo(len[a]));
+      var split = -1;
+      for (final k in order) {
+        if (_tc[t * 3 + k] > 0) continue;
+        final o = _tn[t * 3 + k];
+        if (o < 0 || _in[o] != 1) continue;
+        if (!(len[k] > 1e-24)) continue;
+        if (r.splitEdge(_tv[t * 3 + k], _tv[t * 3 + (k + 1) % 3])) {
+          split = k;
+          break;
         }
       }
-      double px, py;
-      if (_tc[t * 3 + best] == 0 && _tn[t * 3 + best] >= 0) {
-        final p = _tv[t * 3 + best], q = _tv[t * 3 + (best + 1) % 3];
-        px = (_x[p] + _x[q]) / 2;
-        py = (_y[p] + _y[q]) / 2;
-      } else {
-        px = (_x[a] + _x[b] + _x[c]) / 3;
-        py = (_y[a] + _y[b] + _y[c]) / 3;
-      }
+      if (split < 0) continue;
+      final p = _tv[t * 3 + split], q = _tv[t * 3 + (split + 1) % 3];
       final index = _x.length;
-      _x.add(px);
-      _y.add(py);
+      _x.add((_x[p] + _x[q]) / 2);
+      _y.add((_y[p] + _y[q]) / 2);
       _vt.add(-1);
       _rep.add(-1);
-      touched.clear();
       r.added(index, u(index), v(index));
-      _last = t;
-      final got = _insert(
-        index,
-        px,
-        py,
-        touched: touched,
-        allowOnConstraint: false,
-      );
-      if (got != index) {
-        // Za blisko istniejącego punktu albo na brzegu: punkt zostaje nieużyty.
-        rejected++;
-        continue;
-      }
+      touched.clear();
+      stack.clear();
+      _split4(t, split, index, stack);
+      _legalize(stack, touched);
       added++;
       for (final x in touched) {
         if (_in[x] == 1) queue.add(x);
       }
-      queue.add(t);
     }
     return added;
   }
