@@ -141,9 +141,9 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 - [x] **MED-02** Wyświetlanie obrazów: blurhash-like `image_preview` (base64 JPEG), wymiary, miniatury _(M; po: F-01)_
 - [x] **MED-03** Podgląd pełnoekranowy, zoom, galeria obrazów pokoju _(M; po: MED-02)_
 - [x] **MED-04** Odtwarzacz audio (ogg/opus, mp3) _(M; po: MED-02)_
-- [ ] **MED-06** Pobieranie/zapis pliku, otwieranie w systemie _(S)_
+- [x] **MED-06** Pobieranie/zapis pliku, otwieranie w systemie _(S)_
       Pulpit gotowy. Otwieranie na telefonie wymaga biblioteki (np. `open_filex`); do tego czasu na iOS przycisk trzeba ukryć.
-- [ ] **MED-10** Aparat i galeria (mobile), wybór plików (desktop) _(S; po: MED-01)_
+- [x] **MED-10** Aparat i galeria (mobile), wybór plików (desktop) _(S; po: MED-01)_
       Wybór plików na pulpicie działa; aparat i galeria na telefonie wymagają biblioteki (np. `image_picker`).
 
 ### Wątki
@@ -312,7 +312,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 
 ### Media i pliki
 
-- [ ] **MED-08** Nagrywanie wideo _(M; po: MED-01)_
+- [x] **MED-08** Nagrywanie wideo _(M; po: MED-01)_
 - [x] **MED-11** Auto-pobieranie mediów wg sieci _(S)_
 
 ### Zespoły (Teams)
@@ -370,7 +370,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
       Android gotowy (raport f35).
 - [ ] **SYS-13** Udostępnianie na iOS: rozszerzenie z App Group i odnośnik `shareextension` _(M; wymaga Maca i konta Apple)_
 - [ ] **SYS-08** Sprawdzanie pisowni _(M)_
-- [ ] **SYS-10** Autostart, minimalizacja do zasobnika przy zamknięciu _(S; po: SYS-01)_
+- [x] **SYS-10** Autostart, minimalizacja do zasobnika przy zamknięciu _(S; po: SYS-01)_
       Zamykanie do zasobnika działa; autostart wymaga biblioteki (np. `launch_at_startup`).
 
 ## Do naprawy (znalezione w przeglądach)
@@ -418,11 +418,15 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 - [x] **NAP-39** Wiele kont: przełączanie i wylogowanie w trakcie wysyłki pliku, nagrywania, rozmowy wideo i pierwszej synchronizacji sprawdzone na żywo; droga powrotu, gdy wszystkie konta wygasły _(S; do KS-06)_
 - [x] **NAP-40** Po powrocie sieci ponowne połączenie trwa ok. 25 s; po starcie bez sieci znika plakietka roli przy wiadomościach _(S)_
 - [x] **NAP-41** Pasek hasła szyfrowania przy 320 px i tekście 200% zajmuje jedną trzecią okna i nie da się go zwinąć; okno wylogowania przy kilku kontach nie podaje, które konto _(S)_
-- [ ] **NAP-44** Android: otwieranie zapisanego pliku (wymaga URI albo biblioteki), układ od krawędzi do krawędzi na Androidzie 15+, wideo sprawdzone na telefonie, biała ikona powiadomień (przy PUB-07). Powiadomienia z przerwy w połączeniu i drobiazgi z f28 gotowe (raport f31) _(M)_
+- [ ] **NAP-44** Android: układ od krawędzi do krawędzi na Androidzie 15+, wideo sprawdzone na telefonie, biała ikona powiadomień (przy PUB-07). Otwieranie plików (raport f43), powiadomienia z przerwy w połączeniu i drobiazgi z f28 (raport f31) gotowe _(M)_
 - [x] **NAP-46** Próba całej aplikacji w wersji wydaniowej na dużym koncie, pamięć i płynność; naprawione: rosnący rejestr obecności, motyw gubiony po wylogowaniu drugiego konta (raport `docs/raporty/f37-cala-aplikacja.md`) _(L)_
-- [ ] **NAP-47** Filmy w pokoju: podgląd jako klatka, najwyżej jeden odtwarzacz naraz; dziś na Linuksie każda wizyta w pokoju z filmami zostawia pamięć, a przy szybkim przełączaniu aplikacja może się przerwać _(M; do MED-05)_
+- [x] **NAP-47** Filmy w pokoju: podgląd jako klatka, najwyżej jeden odtwarzacz naraz (raport `docs/raporty/f39-filmy-pamiec.md`); na Windows podgląd dalej przez żywy odtwarzacz _(M; do MED-05)_
 - [x] **NAP-48** Drobne usterki z próby całej aplikacji: fokus w wątku i oknach usuwania, separator nieprzeczytanych w web, pole adresu przy dodawaniu konta, motyw ekranu blokady _(S)_
 - [x] **NAP-49** Rozmowa wideo: pytać serwer o listę dostawców (`video-conference.providers`) i przy pustej nie wywoływać `capabilities`, które zwraca błąd 400 _(S; do CALL-01)_
+- [x] **NAP-50** Seria zdarzeń na żywo (np. po powrocie połączenia) nakładana w czasie proporcjonalnym do długości, nie do jej kwadratu _(S; do F-02)_
+- [ ] **NAP-51** Usuwanie położenia (GPS) i innych metadanych ze zdjęć przed wysłaniem, z przełącznikiem _(S; do MED-10)_
+- [ ] **NAP-52** Do sprawdzenia na prawdziwym telefonie: film z aparatu (aparat emulatora pada), obraz w trakcie odtwarzania filmu, odcisk palca i otwieranie plików na iOS _(S; do MED-08, NAP-47, PRF-08)_
+- [ ] **NAP-53** Filmy na Linuksie: ok. 1,8 MB pamięci zostaje po każdym odtworzeniu, przyczyna nieznana _(S; do NAP-47)_
 - [x] **NAP-45** Blokada i certyfikaty, reszta z przeglądu: „Spróbuj ponownie” przy chwilowym błędzie magazynu haseł (dziś tylko wylogowanie kont); licznik złych prób wspólny dla kilku kart i kopii; nieudane skasowanie sesji zgłaszane przy „Nie pamiętam kodu”; odmowa certyfikatu dla całego serwera do końca uruchomienia; ponowne pytanie po wygaśnięciu certyfikatu ze zgodą; komunikat, gdy pośrednik odtwarzacza nie wstanie; odtwarzacz przy `http_proxy` w środowisku; cofnięcie zgody zrywa otwarte połączenia _(M; do PRF-08, KS-13)_
 - [x] **NAP-43** Dostępność: polskie nazwy emoji w reakcjach dla czytnika (drzewo dostępności Chrome i ogłaszane miejsca gotowe, raport f29) _(S; do A11Y-01)_
 - [ ] **NAP-42** Rozmowa wideo w trakcie przełączania kont, sprawdzona na serwerze z dostawcą _(S; do CALL-01)_

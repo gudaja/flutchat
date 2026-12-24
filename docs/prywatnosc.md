@@ -107,10 +107,11 @@ nowe urządzenie.
 
 **Położenie w zdjęciach:** aplikacja wysyła zdjęcia i filmy bez zmian, niczego nie usuwa ani nie
 dopisuje do metadanych (tak samo oficjalna aplikacja mobilna robi z plikami z galerii). Zdjęcie
-może zawierać miejsce wykonania (GPS), jeśli zapisuje je aplikacja aparatu. Android usuwa
-położenie ze zdjęć z galerii dla aplikacji bez uprawnienia „położenie w multimediach”, o które ta
-aplikacja nie prosi. Serwery Rocket.Chat mają ustawienie usuwające te metadane z wysyłanych
-obrazów; czy jest włączone, decyduje administrator serwera.
+może zawierać miejsce wykonania (GPS), jeśli zapisuje je aplikacja aparatu. Nie należy liczyć na to,
+że usunie je system: część wersji Androida ukrywa położenie przed aplikacjami bez uprawnienia
+„położenie w multimediach”, o które ta aplikacja nie prosi, ale zdjęcie wybrane przez systemowe
+okno plików przychodzi z położeniem. Serwery Rocket.Chat mają ustawienie usuwające te metadane
+z wysyłanych obrazów; czy jest włączone, decyduje administrator serwera.
 
 **Schowek:** aplikacja zapisuje do schowka tylko to, co skopiujesz (wiadomość, kod, link
 zaproszenia, kody zapasowe 2FA, hasło E2E) i potem go nie czyści. Czyta schowek tylko przy

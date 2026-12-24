@@ -109,10 +109,11 @@ transfer.
 
 **Location in photos:** the app sends photos and videos as they are, without removing or adding
 metadata (like the official mobile app does with gallery files). A photo may contain the place it
-was taken (GPS) if the camera app saves it. Android removes the location from gallery photos
-for apps without the "media location" permission, which this app does not ask for. Rocket.Chat
-servers have a setting that strips this metadata from uploaded images; whether it is on is up to
-the server's administrator.
+was taken (GPS) if the camera app saves it. Do not count on the system to remove it: some Android
+versions hide the location from apps without the "media location" permission, which this app does
+not ask for, but a photo picked through the system file window arrives with the location intact.
+Rocket.Chat servers have a setting that strips this metadata from uploaded images; whether it is on
+is up to the server's administrator.
 
 **Clipboard:** the app writes to the clipboard only when you copy something (a message, a code, an
 invite link, two-factor backup codes, your E2E password) and does not clear it afterwards. It reads
