@@ -1609,8 +1609,17 @@ final class DrawingBuilder {
       return;
     }
     final tolerance = size * 5e-4;
+    // Obrys najwyżej tylu punktów, ile zostało w limicie: pół miliona krawędzi łuków
+    // (plik 20 MB) to setki milionów punktów i kilka gigabajtów, zanim limit je odrzuci.
+    var room = limits.maxVertices - _vertices;
     for (final loop in e.loops) {
-      final ring = _flattenLoop(loop, tolerance);
+      final ring = _flattenLoop(loop, tolerance, room);
+      if (ring == null) {
+        limited = true;
+        _skip(DrawingSkip.limit);
+        return;
+      }
+      room -= ring.length ~/ 2;
       if (ring.length >= 6) rings.add(ring);
     }
     if (rings.isEmpty) {
@@ -1655,10 +1664,17 @@ final class DrawingBuilder {
     }
   }
 
-  List<double> _flattenLoop(DxfHatchLoop loop, double tolerance) {
+  /// Pętla obrysu jako pierścień punktów `x, y`; null, gdy punktów byłoby więcej niż
+  /// [room].
+  List<double>? _flattenLoop(DxfHatchLoop loop, double tolerance, int room) {
     final out = <double>[];
+    var full = false;
     void add(double x, double y) {
-      if (!_ok(x) || !_ok(y)) return;
+      if (full || !_ok(x) || !_ok(y)) return;
+      if (out.length >= room * 2) {
+        full = true;
+        return;
+      }
       final n = out.length;
       if (n >= 2 &&
           (out[n - 2] - x).abs() < 1e-12 &&
@@ -1697,6 +1713,7 @@ final class DrawingBuilder {
         }
       case DxfHatchEdges():
         for (final edge in loop.edges) {
+          if (full) break;
           switch (edge) {
             case DxfEdgeLine():
               add(edge.x1, edge.y1);
@@ -1780,6 +1797,7 @@ final class DrawingBuilder {
           }
         }
     }
+    if (full) return null;
     // Pierścień bez powtórzonego punktu na końcu.
     if (out.length >= 4 &&
         (out[0] - out[out.length - 2]).abs() < 1e-12 &&
@@ -1835,6 +1853,26 @@ final class DrawingBuilder {
       familyLines += k1 - k0 + 1;
       if (familyLines > limits.maxHatchLines) return null;
       // Krawędzie przypisane do numerów linii, które przecinają.
+      // Przecięć krawędzi z liniami wzoru najwyżej tyle, ile odcinków wzoru (inaczej
+      // obrys): zygzak 200 tys. krawędzi przez 16 tys. linii to 3 mld wpisów i
+      // kilkanaście gigabajtów pamięci z pliku 4 MB.
+      var crossings = 0;
+      for (final ring in rings) {
+        final n = ring.length ~/ 2;
+        for (var i = 0; i < n; i++) {
+          final j = (i + 1) % n;
+          final sa =
+              ((ring[i * 2] - line.bx) * nx +
+                  (ring[i * 2 + 1] - line.by) * ny) /
+              spacing;
+          final sb =
+              ((ring[j * 2] - line.bx) * nx +
+                  (ring[j * 2 + 1] - line.by) * ny) /
+              spacing;
+          crossings += (sa - sb).abs().floor() + 1;
+          if (crossings > limits.maxHatchSegments * 4) return null;
+        }
+      }
       final buckets = <int, List<int>>{};
       final edges = <double>[];
       for (final ring in rings) {
