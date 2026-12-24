@@ -1961,6 +1961,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'The message that started this thread was deleted or you have no access to it.';
 
   @override
+  String get threadParentMissing =>
+      'The message that started this thread is not on this device.';
+
+  @override
   String get threadLoadFailed => 'Could not load the thread.';
 
   @override
@@ -5140,6 +5144,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'This account has no rooms right now. History of rooms you join will be downloaded automatically.';
 
   @override
+  String get deviceHistoryAllExcluded =>
+      'All rooms are turned off in the list below, so no history is being downloaded. History of rooms you turn on there or join later will be downloaded automatically.';
+
+  @override
   String get deviceHistoryRooms => 'Rooms';
 
   @override
@@ -5151,6 +5159,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deviceHistoryRoomsEmpty => 'No rooms match.';
+
+  @override
+  String get deviceHistoryRoomsNone => 'This account has no rooms right now.';
 
   @override
   String get deviceHistoryRoomsMore => 'Show more';
@@ -5349,6 +5360,11 @@ class AppLocalizationsEn extends AppLocalizations {
     String skipped,
   ) {
     return 'Restored. New messages: $messages, file copies: $files. Skipped file copies that do not fit the storage limits: $skipped.';
+  }
+
+  @override
+  String deviceHistoryTransferRestoredLocked(String locked) {
+    return 'Skipped file copies from left encrypted rooms: $locked. They could not be opened without the room key.';
   }
 
   @override

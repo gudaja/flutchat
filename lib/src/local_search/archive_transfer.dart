@@ -35,8 +35,9 @@ final class ArchiveTransferException implements Exception {
 }
 
 /// Wynik przywrócenia: `skipped` to kopie plików z pliku, których nie zapisano, bo nie
-/// mieszczą się w limitach miejsca tego urządzenia.
-typedef RestoreSummary = ({int messages, int files, int skipped});
+/// mieszczą się w limitach miejsca tego urządzenia, a `locked` kopie z pokoi szyfrowanych,
+/// które trafiły tu do opuszczonych: bez klucza pokoju by się nie otworzyły.
+typedef RestoreSummary = ({int messages, int files, int skipped, int locked});
 
 /// Kopie plików w pliku archiwum większe niż limit jednego pliku na tym urządzeniu.
 typedef LargeFiles = ({int count, int bytes, int limit});
@@ -69,7 +70,9 @@ const _maxRecord = 64 * 1024 * 1024;
 /// także kluczy plików: kopie z pokoi szyfrowanych zostają szyfrogramem, a klucz pliku
 /// odtwarza po przywróceniu baza konta z zachowanej zaszyfrowanej treści wiadomości, gdy
 /// urządzenie ma klucz pokoju. Kopii z opuszczonych pokoi szyfrowanych nie ma w pliku:
-/// klucz pokoju zniknął przy wyjściu, więc inne urządzenie by ich nie otworzyło.
+/// klucz pokoju zniknął przy wyjściu, więc inne urządzenie by ich nie otworzyło. Z tego
+/// samego powodu przywracanie pomija kopie z pokoi szyfrowanych, które trafiają tu do
+/// opuszczonych.
 ///
 /// Przywrócenie czyta plik dwa razy: najpierw sprawdza całość (hasło, konto, budowa,
 /// liczby) bez żadnej zmiany, dopiero potem zapisuje. Zapis nie nadpisuje danych tego
@@ -235,6 +238,7 @@ final class ArchiveTransfer {
     var added = 0;
     var keptFiles = 0;
     var skipped = 0;
+    var locked = 0;
     var large = 0;
     var largeBytes = 0;
     KeptFile? file;
@@ -291,7 +295,12 @@ final class ArchiveTransfer {
               largeBytes += file.size;
             }
             if (!apply) break;
-            if ((over && !ignoreFileLimit) || _overTotal(kept, file, limits)) {
+            // Wiadomości są już w bazie (porcje przed kopiami), a z nimi stan pokoju.
+            if ((await archive.lockedFileMessages({file.messageId}))
+                .isNotEmpty) {
+              locked++;
+            } else if ((over && !ignoreFileLimit) ||
+                _overTotal(kept, file, limits)) {
               skipped++;
             } else if ((await archive.missingMessages({file.messageId}))
                 .isEmpty) {
@@ -362,7 +371,12 @@ final class ArchiveTransfer {
     if (!ended) throw _corrupted;
     final limit = settings?.maxFileBytes;
     return (
-      summary: (messages: added, files: keptFiles, skipped: skipped),
+      summary: (
+        messages: added,
+        files: keptFiles,
+        skipped: skipped,
+        locked: locked,
+      ),
       large: large == 0 || limit == null
           ? null
           : (count: large, bytes: largeBytes, limit: limit),

@@ -40,8 +40,8 @@ class _ShownCubit extends ArchiveTransferCubit {
   }
 }
 
-/// Kopie plików większe niż limit (ARC-11): wynik przywrócenia z pominiętymi kopiami,
-/// a obok pytanie przed zapisem.
+/// Kopie plików większe niż limit (ARC-11): wynik przywrócenia z pominiętymi kopiami
+/// (także z opuszczonych pokoi szyfrowanych, ARC-12), a obok pytanie przed zapisem.
 void main() {
   setUpAll(loadGoldenFonts);
 
@@ -99,6 +99,7 @@ void main() {
                       messages: 12480,
                       files: 34,
                       skipped: 3,
+                      locked: 2,
                       outcome: TransferOutcome.restored,
                     ),
                   ),

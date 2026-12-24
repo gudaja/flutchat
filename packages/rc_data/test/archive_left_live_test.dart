@@ -1,10 +1,12 @@
 /// ARC-11 na żywym serwerze: historia opuszczonego pokoju przy powrocie, przywrócenie pliku
-/// na urządzeniu w innym stanie pokoju i opuszczony pokój bez żądań do serwera.
+/// na urządzeniu w innym stanie pokoju i opuszczony pokój bez żądań do serwera. ARC-12:
+/// licznik pobranych po powrocie i wątek opuszczonego pokoju bez wiadomości początkowej.
 ///
 /// `RC_URL=… RC_USER=… RC_USER2=… RC_TEST_PASSWORD=… dart test -t live
 /// test/archive_left_live_test.dart`. RC_USER to konto aplikacji (wyrzucane z pokoju
 /// i zapraszane z powrotem), RC_USER2 zakłada pokój i pisze. Bez zmiennych test jest
-/// pomijany. Pokój `f33a-arch-…` jest usuwany na końcu, także po błędzie.
+/// pomijany. Pokój `RC_PREFIX-arch-…` (domyślnie `f33a`) jest usuwany na końcu, także po
+/// błędzie.
 @Tags(['live'])
 @Timeout(Duration(minutes: 6))
 library;
@@ -26,6 +28,7 @@ final _url = _env['RC_URL'];
 final _password = _env['RC_TEST_PASSWORD'];
 final _user1 = _env['RC_USER'] ?? 'alice';
 final _user2 = _env['RC_USER2'] ?? 'bob';
+final _prefix = _env['RC_PREFIX'] ?? 'f33a';
 
 const _wait = Duration(seconds: 60);
 
@@ -237,7 +240,7 @@ void main() {
       owner = DioRestApi(ownerSession!);
       final room = await owner.createRoom(
         CreateRoomRequest(
-          name: 'f33a-arch-${newRcId().substring(0, 8).toLowerCase()}',
+          name: '$_prefix-arch-${newRcId().substring(0, 8).toLowerCase()}',
           private: true,
           members: [_user1],
         ),
@@ -323,6 +326,8 @@ void main() {
       final noParent = await a.account.threads.watchThread(rid, parent).first;
       expect(noParent.parent, isNull);
       expect(noParent.loaded, isTrue);
+      // ARC-12: odpowiedzi z bazy są, choć wiadomości początkowej nie ma.
+      expect(noParent.replies.map((m) => m.id), unorderedEquals(replies));
       await a.account.threads.closeThread(rid, parent);
       await a.account.messages.closeRoom(rid);
       expect([
@@ -363,6 +368,13 @@ void main() {
         final edited = stored.firstWhere((m) => m.id == plain[2]);
         return edited.text == 'zmieniona' ? null : 'bez edycji';
       });
+      // ARC-12: licznik pobranych po powrocie i uzgodnieniu to liczba wiadomości w bazie.
+      await _eventually('licznik pobranych równy bazie', () async {
+        final progress = await a.archive.watchDownload().first;
+        final counted = progress.rooms[rid]?.messages;
+        final stored = (await a.stored(rid)).length;
+        return counted == stored ? null : 'licznik $counted, w bazie $stored';
+      });
       final back = await a.stored(rid);
       expect(back.map((m) => m.id), containsAll([...replies, newer.id]));
       expect(back.map((m) => m.id), contains(lateReply.id));
@@ -399,7 +411,7 @@ void main() {
       expect(restored.messages, back.length);
       expect(
         restored.entry.title(useRealName: false),
-        startsWith('f33a-arch-'),
+        startsWith('$_prefix-arch-'),
       );
       final rooms = await b.account.rooms.watchRooms(includeHidden: true).first;
       expect(rooms.map((r) => r.rid), isNot(contains(rid)));

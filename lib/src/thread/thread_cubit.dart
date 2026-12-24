@@ -17,7 +17,8 @@ enum ThreadStatus {
   loading,
   ready,
 
-  /// Brak wiadomości początkowej (usunięta albo bez dostępu).
+  /// Brak wiadomości początkowej (usunięta albo bez dostępu). W opuszczonym pokoju wątek
+  /// bez niej jest gotowy: odpowiedzi z bazy.
   unavailable,
 
   /// Odczyt z bazy się nie udał.
@@ -357,8 +358,10 @@ class ThreadCubit extends Cubit<ThreadState> implements MessageHost {
       null => ThreadStatus.loading,
       // Bez rodzica w bazie i bez okna: wątek jeszcze się ładuje.
       ThreadSnapshot(parent: null, loaded: false) => ThreadStatus.loading,
-      ThreadSnapshot(parent: null) => ThreadStatus.unavailable,
       _ when !_entryLoaded => ThreadStatus.loading,
+      // Opuszczony pokój (ARC-09): odpowiedzi z bazy, choć bez wiadomości początkowej.
+      ThreadSnapshot(parent: null) when !state.rules.isLeft =>
+        ThreadStatus.unavailable,
       _ => ThreadStatus.ready,
     };
     emit(

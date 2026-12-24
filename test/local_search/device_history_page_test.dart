@@ -207,11 +207,79 @@ void main() {
       tester.getSemantics(find.text(text)),
       isSemantics(label: text, isLiveRegion: true),
     );
+    // Lista „Pokoje” przy pustym polu szukania nie mówi o niepasujących.
+    await tester.scrollUntilVisible(
+      find.text('Konto nie ma teraz żadnych pokoi.'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Żaden pokój nie pasuje.'), findsNothing);
 
     // Pierwszy pokój: zwykły postęp zamiast tekstu.
     deps.accounts.rooms.current = [testRoom('r1', 'general')];
     deps.archive.emitProgress(_progress(done: 0));
     await tester.pumpAndSettle();
+    expect(find.text(text), findsNothing);
+    handle.dispose();
+  });
+
+  testWidgets('przed listą pokoi z serwera żaden tekst nie mówi, że konto nie '
+      'ma pokoi', (tester) async {
+    final deps = LocalSearchDeps();
+    deps.accounts.rooms.listSynced = false;
+    deps.archive.enabled = true;
+    await deps.start();
+    setView(tester, const Size(320, 1400), textScale: 2);
+    await tester.pumpWidget(deps.app(location: Routes.deviceHistory));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining('Konto nie ma'), findsNothing);
+    expect(find.text('Żaden pokój nie pasuje.'), findsNothing);
+
+    deps.accounts.rooms.emit(const []);
+    await tester.pumpAndSettle();
+    expect(find.text('Konto nie ma teraz żadnych pokoi.'), findsOneWidget);
+  });
+
+  testWidgets('automat, wszystkie pokoje wyłączone: stan zamiast pustej '
+      'sekcji, czytany przez czytnik; włączenie pokoju go zdejmuje', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final deps = LocalSearchDeps();
+    deps.archive
+      ..enabled = true
+      ..excluded = {'r1', 'r2'};
+    await deps.start();
+    setView(tester, const Size(320, 1400), textScale: 2);
+    await tester.pumpWidget(deps.app(location: Routes.deviceHistory));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    const text =
+        'Wszystkie pokoje są wyłączone na liście niżej, więc historia nie jest '
+        'pobierana. Historia pokoi, które tam włączysz albo do których '
+        'dołączysz, będzie pobierana sama.';
+    await tester.scrollUntilVisible(
+      find.text(text),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining('Konto nie ma'), findsNothing);
+    expect(
+      tester.getSemantics(find.text(text)),
+      isSemantics(label: text, isLiveRegion: true),
+    );
+
+    final general = find.descendant(
+      of: find.widgetWithText(PreferenceToggle, 'general'),
+      matching: find.byType(RcToggle),
+    );
+    await tester.ensureVisible(general);
+    await tester.pumpAndSettle();
+    await tester.tap(general);
+    await tester.pumpAndSettle();
+    expect(deps.archive.calls, ['excluded r1 false']);
     expect(find.text(text), findsNothing);
     handle.dispose();
   });

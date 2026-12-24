@@ -100,24 +100,29 @@ class ArchiveTransferSection extends StatelessWidget {
       ),
       TransferPhase.idle => switch (state.outcome) {
         null => null,
-        TransferOutcome.exported when state.skipped > 0 =>
+        TransferOutcome.exported when state.locked > 0 =>
           l10n.deviceHistoryTransferExportedLocked(
             count(state.messages),
-            count(state.skipped),
+            count(state.locked),
           ),
         TransferOutcome.exported => l10n.deviceHistoryTransferExported(
           count(state.messages),
         ),
-        TransferOutcome.restored when state.skipped > 0 =>
-          l10n.deviceHistoryTransferRestoredSkipped(
-            count(state.messages),
-            count(state.files),
-            count(state.skipped),
-          ),
-        TransferOutcome.restored => l10n.deviceHistoryTransferRestored(
-          count(state.messages),
-          count(state.files),
-        ),
+        TransferOutcome.restored => [
+          if (state.skipped > 0)
+            l10n.deviceHistoryTransferRestoredSkipped(
+              count(state.messages),
+              count(state.files),
+              count(state.skipped),
+            )
+          else
+            l10n.deviceHistoryTransferRestored(
+              count(state.messages),
+              count(state.files),
+            ),
+          if (state.locked > 0)
+            l10n.deviceHistoryTransferRestoredLocked(count(state.locked)),
+        ].join(' '),
         TransferOutcome.notArchive => l10n.deviceHistoryTransferNotArchive,
         TransferOutcome.unsupported => l10n.deviceHistoryTransferUnsupported,
         TransferOutcome.wrongPassword =>

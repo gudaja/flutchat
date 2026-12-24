@@ -325,6 +325,28 @@ void main() {
     );
   });
 
+  testWidgets('przywrócenie: kopie z pokoi szyfrowanych, które trafiają tu do '
+      'opuszczonych, pominięte i policzone w wyniku', (tester) async {
+    final file = (await tester.runAsync(_fileWithLargeCopy))!;
+    final kept = MemoryKeptFiles();
+    final deps = await open(tester, kept: kept);
+    deps.archive.locked = {'m2'};
+    deps.files.toPick = (name: 'historia.flutarch', bytes: file);
+    await tap(tester, find.text('Przywróć z pliku'));
+    await tester.enterText(entryField('Hasło do pliku'), _password);
+    await tester.pump();
+    await tester.tap(find.text('Przywróć'));
+    await tester.pumpAndSettle();
+    await settleWork(tester);
+    const text =
+        'Przywrócono. Nowe wiadomości: 2, kopie plików: 1. Pominięte kopie '
+        'plików z opuszczonych pokoi szyfrowanych: 1. Bez klucza pokoju nie '
+        'dałoby się ich otworzyć.';
+    expect(status(text), findsOneWidget);
+    expect(kept.has('/file-upload/b/duzy.mp4'), isFalse);
+    expect(kept.has('/file-upload/a/maly.png'), isTrue);
+  });
+
   group('przywrócenie kopii większych niż limit jednego pliku', () {
     Future<(LocalSearchDeps, MemoryKeptFiles)> openWithLimit(
       WidgetTester tester, {

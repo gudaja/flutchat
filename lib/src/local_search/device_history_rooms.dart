@@ -36,6 +36,10 @@ class _DeviceHistoryRoomsState extends State<DeviceHistoryRooms> {
     final useRealName = context.select<RoomListCubit, bool>(
       (list) => list.state.useRealName,
     );
+    // Przed listą pokoi z serwera pusta lista nie znaczy, że konto nie ma pokoi.
+    final listed = context.select<RoomListCubit, bool>(
+      (list) => list.state.status == RoomListStatus.ready,
+    );
     final query = _query.trim().toLowerCase();
     final rooms = [
       for (final entry in state.rooms)
@@ -71,14 +75,16 @@ class _DeviceHistoryRoomsState extends State<DeviceHistoryRooms> {
           }),
         ),
         SizedBox(height: m.spacing(8)),
-        if (matching.isEmpty)
+        if (matching.isEmpty && (listed || rooms.isNotEmpty))
           Padding(
             padding: EdgeInsetsDirectional.symmetric(vertical: m.spacing(8)),
             child: Semantics(
               container: true,
               liveRegion: true,
               child: Text(
-                l10n.deviceHistoryRoomsEmpty,
+                rooms.isEmpty
+                    ? l10n.deviceHistoryRoomsNone
+                    : l10n.deviceHistoryRoomsEmpty,
                 style: t.p2.copyWith(color: c.fontHint),
               ),
             ),

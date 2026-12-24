@@ -1127,11 +1127,21 @@ class LocalStore {
       before.difference(now().subtract(policy.maxAge)).abs() <= pruneSlack;
 
   /// Wiadomości pokoju z serwera na urządzeniu (także zachowane i odpowiedzi w wątkach).
+  ///
+  /// Wszystkie wiadomości pokoju z samego indeksu osi minus nieliczne niewysłane (wysłana ma
+  /// najniższy indeks stanu): warunek `delivery = ?` wybierał indeks stanu wysyłki
+  /// i czytał wiersze wszystkich pokoi, a licznik pobranych liczy pokój po każdej zmianie.
   Future<int> roomMessageCount(String rid) async =>
       (await db
               .customSelect(
-                'SELECT count(*) AS n FROM messages WHERE rid = ? AND delivery = ?',
-                variables: [Variable(rid), Variable(DeliveryStatus.sent.index)],
+                'SELECT (SELECT count(*) FROM messages WHERE rid = ?) - '
+                '(SELECT count(*) FROM messages WHERE delivery > ? AND +rid = ?) '
+                'AS n',
+                variables: [
+                  Variable(rid),
+                  Variable(DeliveryStatus.sent.index),
+                  Variable(rid),
+                ],
                 readsFrom: {db.messages},
               )
               .getSingle())
@@ -1375,9 +1385,13 @@ class LocalStore {
   }
 
   /// Które z [ids] to wiadomości szyfrowane z opuszczonych pokoi (ARC-09): klucz pokoju
-  /// znikł przy wyjściu, więc innemu urządzeniu nic nie odtworzy kluczy ich plików.
+  /// znikł przy wyjściu, więc innemu urządzeniu nic nie odtworzy kluczy ich plików, a pokój
+  /// przywrócony z pliku do opuszczonych nie ma go tutaj wcale. Bez listy pokoi z serwera
+  /// pokój bez subskrypcji może się jeszcze okazać dołączony: wtedy żadna. Znacznik
+  /// subskrypcji nie wystarcza: konto bez pokoi go nie dostaje.
   Future<Set<String>> lockedFileMessages(Set<String> ids) async {
     final locked = <String>{};
+    if (!await watchRoomListSynced().first) return locked;
     for (final chunk in _chunks(ids)) {
       final query = db.selectOnly(db.messages)
         ..addColumns([db.messages.id, db.messages.rid])
