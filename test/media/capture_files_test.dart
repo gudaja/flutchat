@@ -383,6 +383,17 @@ void main() {
       expect(released.last, '/c/flutchat-capture-2/b.jpg');
       expect(sent.id, isNot(failed.id));
     });
+
+    test('wylogowanie usuwa zdjęcie czekające w kolejce', () async {
+      api.uploadError = const RcNetworkException('sieć');
+      manager.add('r', _DiskFile('/c/flutchat-capture-3/c.jpg'));
+      await settle();
+      expect(manager.tasks.single.phase, UploadPhase.failed);
+      expect(released, isEmpty);
+      await manager.close();
+      await manager.releaseAll();
+      expect(released, ['/c/flutchat-capture-3/c.jpg']);
+    });
   });
 }
 

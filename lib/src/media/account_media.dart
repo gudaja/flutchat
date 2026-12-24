@@ -151,6 +151,7 @@ final class AccountMedia {
   /// Fluttera). Przerwane pobrania kończą się błędem, więc nie trafią już do pamięci obrazów.
   Future<void> wipe() async {
     await close();
+    await uploads.releaseAll();
     await cache.wipe();
     // Pliki otwarte w innej aplikacji (także odszyfrowane z pokojów E2EE).
     await deleteOpenedFiles();

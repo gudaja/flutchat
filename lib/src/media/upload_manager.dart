@@ -299,6 +299,14 @@ class UploadManager {
     await _changes.close();
   }
 
+  /// Po wylogowaniu (po [close]): zwalnia pliki wysyłek, które już nie ruszą, czyli usuwa
+  /// czekające zdjęcia z aparatu; wysyłki konta znikają razem z jego bazą.
+  Future<void> releaseAll() async {
+    for (final entry in _tasks.values) {
+      await _release(entry.path);
+    }
+  }
+
   void _notify() {
     if (!_changes.isClosed) _changes.add(null);
   }
