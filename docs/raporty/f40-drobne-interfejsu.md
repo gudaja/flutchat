@@ -113,3 +113,9 @@
 - Punkt 6.3 z f37 „licznik pobranych wiadomości spada po wyjściu z pokoju” nie był w tym
   zleceniu (kod archiwum ARC-12).
 - Punkt 11a (capabilities): opisany wyżej, do backlogu.
+
+## 5. Zmiana po scaleniu
+
+Punkt 11b: zapytania wyłącza teraz tylko błąd sieci w kliencie web z innego źródła niż serwer
+(`isCrossOrigin`). Wcześniej jedna chwilowa awaria sieci chowała przyciski aplikacji do końca
+sesji także w kliencie z tego samego adresu co serwer, gdzie CORS nie działa.

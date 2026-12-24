@@ -55,16 +55,17 @@ final class AppActionsState {
 /// pisania. Pobierane po połączeniu i od nowa, gdy serwer zgłosi zmianę przycisków
 /// (`actions/changed`) albo nową aplikację (`app/added`, słowniki).
 ///
-/// W przeglądarce (`web`) błąd sieci przy połączonym koncie to prawie zawsze CORS: serwer
-/// nie dodaje nagłówków CORS do `/api/apps/*` (trasy aplikacji odpowiadają przed warstwą
-/// CORS), więc przy kliencie z innego źródła każde kolejne zapytanie też zawiedzie. Po
-/// takim błędzie konto nie pyta już o aplikacje do końca sesji (oryginał też nie ponawia).
+/// W przeglądarce z klientem z innego źródła niż serwer (`crossOrigin`) błąd sieci przy
+/// połączonym koncie to prawie zawsze CORS: serwer nie dodaje nagłówków CORS do
+/// `/api/apps/*` (trasy aplikacji odpowiadają przed warstwą CORS), więc każde kolejne
+/// zapytanie też zawiedzie. Po takim błędzie konto nie pyta już o aplikacje do końca sesji
+/// (oryginał też nie ponawia). Z tego samego źródła błąd sieci jest chwilowy.
 class AppActionsCubit extends Cubit<AppActionsState> {
   AppActionsCubit({
     required this._api,
     required Stream<RealtimeEvent> events,
     required Stream<RealtimeStatus> status,
-    this._web = kIsWeb,
+    this._crossOrigin = false,
   }) : super(const AppActionsState()) {
     _events = events.listen((event) {
       if (event case AppsChanged(:final key)) {
@@ -79,7 +80,7 @@ class AppActionsCubit extends Cubit<AppActionsState> {
   }
 
   final RcAppsApi _api;
-  final bool _web;
+  final bool _crossOrigin;
   late final StreamSubscription<RealtimeEvent> _events;
   late final StreamSubscription<RealtimeStatus> _status;
 
@@ -88,9 +89,11 @@ class AppActionsCubit extends Cubit<AppActionsState> {
 
   Future<void> load() => Future.wait([_loadButtons(), _loadTranslations()]);
 
-  /// Błąd sieci w przeglądarce wyłącza kolejne zapytania (patrz opis klasy).
+  /// Błąd sieci przy innym źródle wyłącza kolejne zapytania (patrz opis klasy).
   void _failed(RcException error) {
-    if (_web && error is RcNetworkException && error is! RcCancelledException) {
+    if (_crossOrigin &&
+        error is RcNetworkException &&
+        error is! RcCancelledException) {
       _unreachable = true;
     }
   }
@@ -229,3 +232,8 @@ bool _roomMatches(List<String>? types, Room room) =>
         _ => false,
       },
     );
+
+/// Czy przeglądarka łączy się z [server] z innego źródła ([page] to adres strony aplikacji).
+/// Poza przeglądarką CORS nie istnieje.
+bool isCrossOrigin(Uri server, {Uri? page, bool web = kIsWeb}) =>
+    web && (page ?? Uri.base).origin != server.origin;

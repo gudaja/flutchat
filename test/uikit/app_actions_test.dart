@@ -305,11 +305,11 @@ void main() {
       expect(cubit.state.roleIds, {'support': 'x8Kq2', 'owner': 'owner'});
     });
 
-    for (final web in [true, false]) {
+    for (final crossOrigin in [true, false]) {
       test(
-        web
-            ? 'web: po błędzie sieci (CORS) bez kolejnych zapytań'
-            : 'poza web błąd sieci nie wyłącza zapytań',
+        crossOrigin
+            ? 'inne źródło: po błędzie sieci (CORS) bez kolejnych zapytań'
+            : 'to samo źródło: błąd sieci nie wyłącza zapytań',
         () async {
           final api = _Api()
             ..error = const RcNetworkException('XMLHttpRequest');
@@ -319,7 +319,7 @@ void main() {
             api: api,
             events: events.stream,
             status: status.stream,
-            web: web,
+            crossOrigin: crossOrigin,
           );
           addTearDown(() async {
             await cubit.close();
@@ -340,19 +340,28 @@ void main() {
           expect((
             api.buttonCalls,
             api.translationCalls,
-          ), web ? (1, 1) : (3, 3));
+          ), crossOrigin ? (1, 1) : (3, 3));
         },
       );
     }
 
-    test('web: błąd serwera (nie sieci) nie wyłącza zapytań', () async {
+    test('inne źródło tylko w przeglądarce i przy innym adresie strony', () {
+      final server = Uri.parse('https://czat.example.org/rocket');
+      final same = Uri.parse('https://czat.example.org/app/#/home');
+      final other = Uri.parse('https://app.example.org/');
+      expect(isCrossOrigin(server, page: same, web: true), isFalse);
+      expect(isCrossOrigin(server, page: other, web: true), isTrue);
+      expect(isCrossOrigin(server, page: other, web: false), isFalse);
+    });
+
+    test('inne źródło: błąd serwera (nie sieci) nie wyłącza zapytań', () async {
       final api = _Api()..error = const RcApiException('brak', statusCode: 404);
       final status = StreamController<RealtimeStatus>.broadcast();
       final cubit = AppActionsCubit(
         api: api,
         events: const Stream.empty(),
         status: status.stream,
-        web: true,
+        crossOrigin: true,
       );
       addTearDown(() async {
         await cubit.close();

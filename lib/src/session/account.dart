@@ -197,6 +197,7 @@ final class Account {
         api: apps,
         events: realtime.events,
         status: realtime.statusChanges,
+        crossOrigin: isCrossOrigin(session.baseUrl),
       ),
     ),
     _ => null,
