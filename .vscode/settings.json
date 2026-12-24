@@ -1,0 +1,8 @@
+{
+  // Wersja z .fvmrc: `fvm use` tworzy to dowiązanie. Bez niego rozszerzenie bierze Fluttera z PATH.
+  "dart.flutterSdkPath": ".fvm/flutter_sdk",
+  // Kopie robocze agentów to pełne kopie projektu: bez tego edytor analizuje wszystkie naraz.
+  "dart.analysisExcludedFolders": [".claude"],
+  "files.watcherExclude": { "**/.claude/worktrees/**": true },
+  "search.exclude": { "**/.claude/worktrees/**": true }
+}
