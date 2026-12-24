@@ -460,7 +460,7 @@ void main() {
       expect(images.single.bytes, _png);
       expect(images.single.width, 1);
       expect(images.single.formatName, 'PNG');
-      expect(_text(doc), 'Przed \n po');
+      expect(_text(doc), 'Przed\npo');
       expect(doc.notices, isEmpty);
     });
 

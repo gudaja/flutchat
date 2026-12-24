@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -133,6 +134,7 @@ final class _EpubReader {
       // Bez spisu: dalej i tak nic się nie rozpakuje, rozdziały to rozstrzygną.
       toc.clear();
     }
+    _stylesheets();
     final rights = zip.has('META-INF/rights.xml');
     var readable = 0;
     var garbage = 0;
@@ -188,6 +190,18 @@ final class _EpubReader {
     yield _finish();
   }
 
+  /// Arkusze CSS z archiwum (do 1 MB każdy, najwyżej 32): z nich tylko wyróżnienia klas.
+  void _stylesheets() {
+    var count = 0;
+    for (final item in manifestOrder) {
+      if (item.mediaType != 'text/css') continue;
+      if (++count > 32) break;
+      final bytes = zip.read(item.path, limit: 1 << 20);
+      if (bytes == null) continue;
+      xhtml.addStylesheet(utf8.decode(bytes, allowMalformed: true));
+    }
+  }
+
   /// Gotowy dokument: kotwice za końcem wskazują ostatni blok, spis treści z książki
   /// (bez niego: z nagłówków).
   DocDocument _finish() {
@@ -199,13 +213,38 @@ final class _EpubReader {
     } else {
       anchors.updateAll((_, v) => v > last ? last : v);
     }
+    final outline = last < 0 ? null : _outline(anchors, last);
+    if (outline != null) _promoteHeadings(done.blocks, outline);
     return DocDocument(
       blocks: done.blocks,
       title: done.title,
       notices: done.notices,
       anchors: anchors,
-      outline: last < 0 ? const [] : _outline(anchors, last),
+      outline: last < 0 ? const [] : outline,
     );
+  }
+
+  /// Akapit, do którego prowadzi pozycja spisu treści i który ma jej tytuł, staje się
+  /// nagłówkiem jej poziomu: np. LibreOffice zapisuje nagłówki jako zwykłe akapity z
+  /// klasą CSS (samą wielkością czcionki), więc bez tego książka nie miałaby nagłówków.
+  static void _promoteHeadings(
+    List<DocBlock> blocks,
+    List<DocOutlineEntry> outline,
+  ) {
+    for (final entry in outline) {
+      final block = blocks[entry.block];
+      if (block is! DocParagraph || block.heading > 0 || block.isListItem) {
+        continue;
+      }
+      if (collapseSpaces(block.text) != entry.title) continue;
+      blocks[entry.block] = DocParagraph(
+        block.runs,
+        heading: math.min(entry.level + 1, 6),
+        rtl: block.rtl,
+        align: block.align,
+        indent: block.indent,
+      );
+    }
   }
 
   /// Części przeczytane w całości. [DocZip] daje każdą część tylko raz, a dokument nav

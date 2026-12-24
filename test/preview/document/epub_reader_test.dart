@@ -158,6 +158,55 @@ Uint8List _epub3({
 );
 
 void main() {
+  test('jak z LibreOffice: wyróżnienia z klas CSS, nagłówki z celów spisu treści', () {
+    const css =
+        '/* arkusz */ .span2 { font-weight: bold; } .span3{font-style:italic}\n'
+        'p.ukryty { display: none } .span4 { text-decoration: underline line-through }\n'
+        '@media print { .span1 { font-weight: bold } }\n'
+        '.span0 { font-size: 18pt; } div .span5 { font-weight: bold }';
+    final doc = _read(
+      _book(
+        manifest: [
+          ('nav', 'nav.xhtml', 'application/xhtml+xml', 'nav'),
+          ('s1', 'sections/s1.xhtml', 'application/xhtml+xml', null),
+          ('css', 'styles/stylesheet.css', 'text/css', null),
+        ],
+        spine: ['s1'],
+        files: {
+          'nav.xhtml': _xhtml(
+            '<nav epub:type="toc"><ol><li><a href="sections/s1.xhtml">Tytuł rozdziału</a>'
+            '<ol><li><a href="sections/s1.xhtml#p2">Podtytuł</a></li></ol></li></ol></nav>',
+          ),
+          'styles/stylesheet.css': css,
+          'sections/s1.xhtml': _xhtml(
+            '<p class="para0"><span class="span0">Tytuł rozdziału</span></p>'
+            '<p><span class="span1">Zwykły </span><span class="span2 inna">gruby</span>'
+            '<span class="span3"> pochyły</span><span class="span4"> oba</span>'
+            '<span class="span5"> nie gruby</span>'
+            '<span style="font-weight: 700"> gruby2</span></p>'
+            '<p class="ukryty">Ukryty akapit.</p>'
+            '<p id="p2">Podtytuł</p><p>Treść.</p>',
+          ),
+        },
+      ),
+    );
+    expect(doc.problem, isNull);
+    final paragraphs = doc.blocks.whereType<DocParagraph>().toList();
+    expect(paragraphs.first.text, 'Tytuł rozdziału');
+    expect(paragraphs.first.heading, 1);
+    final runs = {for (final r in paragraphs[1].runs) r.text.trim(): r.style};
+    expect(runs['Zwykły'], 0);
+    expect(runs['gruby'], DocStyle.bold);
+    expect(runs['pochyły'], DocStyle.italic);
+    expect(runs['oba'], DocStyle.underline | DocStyle.strike);
+    expect(runs['nie gruby'], 0);
+    expect(runs['gruby2'], DocStyle.bold);
+    expect(_texts(doc).join(), isNot(contains('Ukryty')));
+    final sub = paragraphs.firstWhere((p) => p.text == 'Podtytuł');
+    expect(sub.heading, 2);
+    expect(paragraphs.last.heading, 0);
+  });
+
   group('epub 3', () {
     test('rozdziały, okładka, tytuł, obraz, linki i spis z nav', () {
       final doc = _read(_epub3());

@@ -40,6 +40,40 @@ final class XhtmlReader {
   /// Ostatni dokument miał treść (choć jeden znacznik).
   bool sawMarkup = false;
 
+  /// Wyróżnienia i ukrycie z klas CSS arkuszy z archiwum ([addStylesheet]).
+  final Map<String, CssStyle> _classes = {};
+  final Map<String, CssStyle> _classSets = {};
+
+  /// Dopisuje reguły klas z arkusza [css] z archiwum (np. `.span2 { font-weight: bold }`).
+  /// Tylko wyróżnienia tekstu i `display: none`; kolory, czcionki i układ są pomijane, a
+  /// `@import` i adresy w arkuszu nie są wczytywane.
+  void addStylesheet(String css) {
+    parseCssClasses(css, _classes);
+    _classSets.clear();
+  }
+
+  CssStyle _cssOf(XmlScanner s) {
+    var result = CssStyle.none;
+    if (_classes.isNotEmpty) {
+      final names = _attr(s, _classAttrName);
+      if (names != null && names.isNotEmpty) {
+        result = _classSets.putIfAbsent(names, () {
+          var combined = CssStyle.none;
+          for (final name in names.trim().split(_spaces)) {
+            final rule = _classes[name];
+            if (rule != null) combined = combined.merge(rule);
+          }
+          return combined;
+        });
+      }
+    }
+    final inline = _attr(s, _styleName);
+    if (inline != null && inline.isNotEmpty) {
+      result = result.merge(parseCssDeclarations(inline));
+    }
+    return result;
+  }
+
   String _path = '';
   final List<_Frame> _stack = [];
   int _overflow = 0;
@@ -124,11 +158,13 @@ final class XhtmlReader {
       return;
     }
     final f = _Frame.child(name, parent);
-    if (_hidden(s) || _skipped.contains(name)) {
+    final css = _cssOf(s);
+    if (_hidden(s) || css.hidden || _skipped.contains(name)) {
       f.mode = _Mode.skip;
       _push(f);
       return;
     }
+    f.style |= css.style;
     final dir = _attr(s, _dirName);
     if (dir == 'rtl') {
       f.rtl = true;
@@ -782,6 +818,7 @@ final _colspanName = xmlName('colspan');
 final _rowspanName = xmlName('rowspan');
 final _hiddenName = xmlName('hidden');
 final _styleName = xmlName('style');
+final _classAttrName = xmlName('class');
 
 /// Elementy HTML bez treści: nie trafiają na stos (także bez `/>` w niedbałym HTML).
 const _voidElements = {
@@ -1085,3 +1122,95 @@ const _latin1 = [
   'eth', 'ntilde', 'ograve', 'oacute', 'ocirc', 'otilde', 'ouml', 'divide',
   'oslash', 'ugrave', 'uacute', 'ucirc', 'uuml', 'yacute', 'thorn', 'yuml',
 ];
+
+/// Wyróżnienia tekstu z reguły CSS: bity [DocStyle] i `display: none`.
+final class CssStyle {
+  const CssStyle(this.style, {this.hidden = false});
+
+  static const none = CssStyle(0);
+
+  final int style;
+  final bool hidden;
+
+  CssStyle merge(CssStyle other) =>
+      CssStyle(style | other.style, hidden: hidden || other.hidden);
+}
+
+final _cssComments = RegExp(r'/\*.*?\*/', dotAll: true);
+final _cssClassSelector = RegExp(r'^[a-zA-Z0-9]*\.([-_a-zA-Z0-9]+)$');
+
+/// Reguły klas z arkusza [css] dopisane do [into]. Brane są tylko selektory
+/// `.klasa` i `znacznik.klasa` (bez potomków, pseudoklas i atrybutów); bloki `@media`
+/// i inne reguły z `@` są pomijane w całości.
+void parseCssClasses(String css, Map<String, CssStyle> into) {
+  final text = css.replaceAll(_cssComments, ' ');
+  var depth = 0;
+  var start = 0;
+  var skipDepth = -1;
+  var selector = '';
+  for (var i = 0; i < text.length; i++) {
+    final c = text.codeUnitAt(i);
+    if (c == 0x7B) {
+      // {
+      final head = text.substring(start, i).trim();
+      if (head.startsWith('@') && skipDepth < 0) skipDepth = depth;
+      depth++;
+      selector = head;
+      start = i + 1;
+    } else if (c == 0x7D) {
+      // }
+      if (depth > 0) depth--;
+      if (skipDepth < 0 && depth == 0) {
+        final rule = parseCssDeclarations(text.substring(start, i));
+        if (rule.style != 0 || rule.hidden) {
+          for (final part in selector.split(',')) {
+            final match = _cssClassSelector.firstMatch(part.trim());
+            if (match == null) continue;
+            final name = match.group(1)!;
+            into[name] = (into[name] ?? CssStyle.none).merge(rule);
+          }
+        }
+      }
+      if (skipDepth >= 0 && depth <= skipDepth) skipDepth = -1;
+      start = i + 1;
+    }
+  }
+}
+
+/// Wyróżnienia z deklaracji CSS (`font-weight: bold; font-style: italic`).
+CssStyle parseCssDeclarations(String declarations) {
+  var style = 0;
+  var hidden = false;
+  for (final declaration in declarations.split(';')) {
+    final colon = declaration.indexOf(':');
+    if (colon < 0) continue;
+    final name = declaration.substring(0, colon).trim().toLowerCase();
+    final value = declaration
+        .substring(colon + 1)
+        .replaceAll('!important', '')
+        .trim()
+        .toLowerCase();
+    switch (name) {
+      case 'font-weight':
+        final weight = int.tryParse(value);
+        if (value == 'bold' ||
+            value == 'bolder' ||
+            (weight != null && weight >= 600)) {
+          style |= DocStyle.bold;
+        }
+      case 'font-style':
+        if (value.startsWith('italic') || value.startsWith('oblique')) {
+          style |= DocStyle.italic;
+        }
+      case 'text-decoration' || 'text-decoration-line':
+        if (value.contains('underline')) style |= DocStyle.underline;
+        if (value.contains('line-through')) style |= DocStyle.strike;
+      case 'vertical-align':
+        if (value == 'super') style |= DocStyle.superscript;
+        if (value == 'sub') style |= DocStyle.subscript;
+      case 'display':
+        if (value == 'none') hidden = true;
+    }
+  }
+  return CssStyle(style, hidden: hidden);
+}

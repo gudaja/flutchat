@@ -150,6 +150,7 @@ final class DocBuilder {
     if (runs.every((r) => r.text.trim().isEmpty) && !para.preformatted) {
       return;
     }
+    if (!para.preformatted) _trimSpaces(runs);
     _add(
       DocParagraph(
         runs,
@@ -162,6 +163,51 @@ final class DocBuilder {
         preformatted: para.preformatted,
       ),
     );
+  }
+
+  /// Bez spacji na brzegach akapitu (np. tekst za obrazem, który przeciął akapit:
+  /// „Obraz: (obraz) dalej”).
+  static void _trimSpaces(List<DocRun> runs) {
+    while (runs.isNotEmpty) {
+      final first = runs.first;
+      final text = _trimSpace(first.text, start: true);
+      if (text.length == first.text.length) break;
+      if (text.isEmpty) {
+        runs.removeAt(0);
+      } else {
+        runs[0] = DocRun(text, style: first.style, link: first.link);
+      }
+    }
+    while (runs.isNotEmpty) {
+      final last = runs.last;
+      final text = _trimSpace(last.text, start: false);
+      if (text.length == last.text.length) break;
+      if (text.isEmpty) {
+        runs.removeLast();
+      } else {
+        runs[runs.length - 1] = DocRun(
+          text,
+          style: last.style,
+          link: last.link,
+        );
+      }
+    }
+  }
+
+  /// [text] bez zwykłych spacji na początku albo końcu (twarda spacja to treść).
+  static String _trimSpace(String text, {required bool start}) {
+    var from = 0;
+    var to = text.length;
+    if (start) {
+      while (from < to && text.codeUnitAt(from) == 0x20) {
+        from++;
+      }
+    } else {
+      while (to > from && text.codeUnitAt(to - 1) == 0x20) {
+        to--;
+      }
+    }
+    return text.substring(from, to);
   }
 
   /// Dodaje gotowy blok w bieżącym miejscu.

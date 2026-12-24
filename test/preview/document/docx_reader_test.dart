@@ -274,7 +274,7 @@ void main() {
     final notes = d.blocks.whereType<DocNote>().toList();
     expect(notes.map((n) => (n.label, n.blocks.map((b) => b.text).join())), [
       ('1', 'Drugi.'),
-      ('2', ' Treść przypisu.'),
+      ('2', 'Treść przypisu.'),
       ('i', 'Końcowy.'),
     ]);
     expect(d.anchors['docx-footnote-2'], d.blocks.indexOf(notes.first));
@@ -296,7 +296,7 @@ void main() {
     );
     final texts = allParagraphs(d).map((p) => p.text).toList();
     expect(texts, [
-      'Przed polem ',
+      'Przed polem',
       'W polu',
       'po polu',
       'Było nowe',
