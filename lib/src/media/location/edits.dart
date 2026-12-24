@@ -39,6 +39,7 @@ final class LocationEdits {
     found.addAll(other.found);
     problems.addAll(other.problems);
     images.addAll(other.images);
+    benign.addAll(other.benign);
   }
 
   final patches = <Patch>[];
@@ -46,6 +47,10 @@ final class LocationEdits {
 
   /// Położenie wykryte, ale nie dało się go usunąć (powód dla dziennika, bez danych pliku).
   final problems = <String>[];
+
+  /// Zakresy pliku `[start, end)` przeczytane i puste (katalog GPS bez współrzędnych, pusta
+  /// właściwość XMP): zostają bez zmian, a ślad położenia w nich nie zatrzymuje pliku.
+  final benign = <(int, int)>[];
 
   /// Obrazy w pliku już przetworzone (początek → koniec), żeby ten sam obraz nie był
   /// przetwarzany dwa razy, a przegląd danych za obrazem mógł go przeskoczyć.
@@ -128,6 +133,13 @@ final class Extents {
   }) {
     _map(start, length, (offset, from, count) {
       edits.fill(offset, count, kind, fill: fill);
+    });
+  }
+
+  /// Pusty zakres danych logicznych (patrz [LocationEdits.benign]).
+  void benign(LocationEdits edits, int start, int length) {
+    _map(start, length, (offset, from, count) {
+      edits.benign.add((offset, offset + count));
     });
   }
 

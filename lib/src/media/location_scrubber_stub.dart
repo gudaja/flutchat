@@ -8,8 +8,9 @@ import 'package:flutchat/src/media/media_source.dart';
 LocationScrubber defaultLocationScrubber() => MemoryLocationScrubber();
 
 /// Przeglądarka: plik i tak jest w pamięci ([BytesMediaSource]), a wątków Darta tu nie ma,
-/// więc usuwanie idzie na miejscu, po oddaniu kroku pętli zdarzeń (żeby okno wysyłki
-/// zdążyło się zamknąć). Zmienia się tylko kilka bloków metadanych.
+/// więc usuwanie idzie na miejscu. Zmienia się tylko kilka bloków metadanych, ale ślady
+/// położenia trzeba sprawdzić w całym pliku: to idzie kawałkami, z oddawaniem pętli zdarzeń,
+/// żeby okno nie stało przy dużym filmie.
 final class MemoryLocationScrubber implements LocationScrubber {
   @override
   Future<LocationScrubResult> scrub(MediaSource source) async {
@@ -17,8 +18,7 @@ final class MemoryLocationScrubber implements LocationScrubber {
     await for (final chunk in source.openRead()) {
       builder.add(chunk);
     }
-    await Future<void>.delayed(Duration.zero);
-    final result = stripLocationInMemory(
+    final result = await stripLocationInMemoryAsync(
       builder.takeBytes(),
       name: source.name,
       mimeType: source.mimeType,

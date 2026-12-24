@@ -94,8 +94,14 @@ void removeTiffLocation(
     }
     final gps = ifd.entries.where((e) => e.tag == _gpsPointer).firstOrNull;
     if (gps != null) {
-      _zeroGpsIfd(tiff, gps.firstValue);
-      _dropEntry(tiff, ifd, ifd.entries.indexOf(gps));
+      final index = ifd.entries.indexOf(gps);
+      if (_withoutPlace(tiff, gps.firstValue)) {
+        final at = base + ifd.offset + 2 + 12 * index;
+        edits.benign.add((at, at + 12));
+      } else {
+        _zeroGpsIfd(tiff, gps.firstValue);
+        _dropEntry(tiff, ifd, index);
+      }
     }
     if (thumbOffset != null && thumbLength != null && thumbLength > 0) {
       final start = base + thumbOffset;
@@ -159,6 +165,25 @@ void _metadataTag(_Tiff tiff, _Entry entry, LocationEdits edits, int depth) {
         ),
       );
   }
+}
+
+/// Znaczniki katalogu GPS, które mówią, gdzie zrobiono zdjęcie: szerokość, długość i wysokość,
+/// cel (`GPSDest…`) i opis obszaru. Sama wersja, data, stan odbiornika czy układ odniesienia
+/// tego nie mówią: aparat bez sygnału albo z wyłączonym położeniem zapisuje taki katalog.
+const _placeTags = {
+  1, 2, 3, 4, 5, 6, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, //
+  0x19, 0x1A, 0x1C,
+};
+
+/// Czy katalog GPS daje się przeczytać i nie ma w nim miejsca: wtedy plik zostaje bez zmian.
+bool _withoutPlace(_Tiff tiff, int offset) {
+  final _Ifd ifd;
+  try {
+    ifd = tiff.ifd(offset);
+  } on MalformedMedia {
+    return false;
+  }
+  return !ifd.entries.any((e) => _placeTags.contains(e.tag));
 }
 
 /// Zeruje katalog GPS i wartości jego wpisów (to, co wykracza poza TIFF, pomija).

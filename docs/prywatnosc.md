@@ -120,12 +120,14 @@ kraj i miejsce wykonania, pola miejsca w IPTC, w filmach MP4, MOV i 3GP wpisy po
 `loci`, klucze QuickTime z położeniem) i ścieżki danych z zapisem trasy, a w „zdjęciach w ruchu”
 także położenie w doklejonym filmie. Zostają pozostałe metadane, między innymi model i numer seryjny
 aparatu, data i godzina, orientacja, profil kolorów i inne klucze QuickTime; puste pola IPTC
-zostają jako spacje. Plik bez położenia idzie bez zmian, bajt w bajt. Rzadkich zapisów, których
-aplikacja nie rozpoznaje (np. XMP w UTF-16, położenie w prywatnych notatkach producenta aparatu,
-surowe pliki aparatów), nie usuwa.
+zostają jako spacje. Plik bez położenia idzie bez zmian, bajt w bajt (także wtedy, gdy ma tylko
+pusty katalog GPS albo puste pola miejsca w XMP). Nie są rozpoznawane i zostają: nazwy miejsc
+w prywatnych notatkach producenta aparatu (np. Panasonic, Nikon, Samsung) i położenie w surowych
+plikach aparatów o własnej budowie (np. CR3).
 
 Jeśli aplikacja wykryje położenie, ale nie potrafi go usunąć (np. nieznany albo uszkodzony układ
-pliku, GIF z metadanymi XMP), nie wysyła pliku i pokazuje komunikat z przyciskiem „Wyślij z
+pliku, GIF z metadanymi XMP, XMP w UTF-16, znacznik położenia w filmie MKV albo WebM, ścieżka z
+trasą w filmie pofragmentowanym), nie wysyła pliku i pokazuje komunikat z przyciskiem „Wyślij z
 położeniem”; tylko wtedy plik idzie z położeniem, i to dopiero po twoim wyborze. Po wyłączeniu
 przełącznika zdjęcia i filmy idą bez zmian. Nie należy liczyć na system: część wersji Androida
 ukrywa położenie przed aplikacjami bez uprawnienia „położenie w multimediach”, o które ta aplikacja

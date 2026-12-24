@@ -109,7 +109,7 @@ int removeBmffLocation(
   if (first == null || !_firstBoxes.contains(first.type)) {
     throw const MalformedMedia('ISOBMFF: nieznany początek');
   }
-  final walker = _Walker(src, edits, depth);
+  final walker = _Walker(src, edits, depth, start);
   var pos = start;
   while (pos + 8 <= end) {
     edits.step();
@@ -121,6 +121,11 @@ int removeBmffLocation(
     }
     walker.box(box, 0, null);
     pos = box.end;
+  }
+  // W filmie pofragmentowanym próbki są opisane w `moof`, nie w tabelach `moov`, więc
+  // zerowanie ich nie obejmuje: ścieżka z położeniem zostałaby po cichu.
+  if (walker.fragmented && walker.locationTrack) {
+    edits.problems.add('ścieżka położenia w pofragmentowanym filmie');
   }
   return pos;
 }
@@ -135,11 +140,21 @@ final class _Track {
 }
 
 final class _Walker {
-  _Walker(this.src, this.edits, this.depth);
+  _Walker(this.src, this.edits, this.depth, this.origin);
 
   final RandomBytes src;
   final LocationEdits edits;
   final int depth;
+
+  /// Początek filmu w pliku: przesunięcia `stco`/`co64` i `iloc` liczy się od niego (film
+  /// doklejony do zdjęcia w ruchu zaczyna się za obrazem JPEG).
+  final int origin;
+
+  /// Film ma fragmenty (`moof`, `mvex`).
+  bool fragmented = false;
+
+  /// Film ma ścieżkę danych z położeniem.
+  bool locationTrack = false;
 
   Uint8List _payload(_Box box) {
     if (box.payloadLength > maxMetadataBlock) {
@@ -156,6 +171,7 @@ final class _Walker {
     edits.step();
     if (level > _maxDepth) throw const MalformedMedia('ISOBMFF: za głęboko');
     final type = box.type;
+    if (type == 'moof' || type == 'mvex') fragmented = true;
     if (_locationBoxes.contains(type)) {
       _neutralize(box);
       return;
@@ -401,6 +417,9 @@ final class _Walker {
         where.replace(edits, patch.offset, bytes, kind);
       }
     }
+    for (final (start, end) in sub.benign) {
+      where.benign(edits, start, end - start);
+    }
     edits
       ..found.addAll(sub.found)
       ..problems.addAll(sub.problems);
@@ -457,7 +476,7 @@ final class _Walker {
         pos += lengthSize;
         final int at;
         if (method == 0) {
-          at = base + offset;
+          at = origin + base + offset;
           if (length == 0) length = src.length - at;
         } else if (method == 1 && idat != null) {
           at = idat.payload + base + offset;
@@ -523,6 +542,7 @@ final class _Walker {
         _locationTracks.contains(track.format) ||
         (track.format == 'mebx' && track.locationKeys);
     if (!carries) return;
+    locationTrack = true;
     final stsz = track.stsz;
     final stsc = track.stsc;
     final stco = track.stco;
@@ -587,9 +607,11 @@ final class _Walker {
       }
       if (runCount == 0) break;
       final perChunk = runsData.u32(8 + 12 * run + 4);
-      var offset = wide
-          ? chunksData.u64(8 + 8 * chunk)
-          : chunksData.u32(8 + 4 * chunk);
+      var offset =
+          origin +
+          (wide
+              ? chunksData.u64(8 + 8 * chunk)
+              : chunksData.u32(8 + 4 * chunk));
       final chunkStart = offset;
       for (var s = 0; s < perChunk && sample < count; s++, sample++) {
         edits.step();

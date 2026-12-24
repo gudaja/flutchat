@@ -122,12 +122,14 @@ region, country and shot location, the location fields in IPTC, the location ent
 and 3GP videos (`©xyz`, `loci`, QuickTime location keys) and timed metadata tracks that record a
 route, and in motion photos also the location in the attached video. Other metadata stays, among
 others the camera model and serial number, date and time, orientation, colour profile and other
-QuickTime keys; emptied IPTC fields stay as spaces. A file with no location is sent byte for byte. Rare forms the app does not
-recognise (for example UTF-16 XMP, a location inside the camera maker's private notes, camera raw
-files) are not removed.
+QuickTime keys; emptied IPTC fields stay as spaces. A file with no location is sent byte for byte
+(also when it only has an empty GPS directory or empty place fields in XMP). Not recognised and
+kept: place names in the camera maker's private notes (for example Panasonic, Nikon, Samsung) and
+location in camera raw files with their own layout (for example CR3).
 
-If the app finds a location but cannot remove it (for example an unknown or damaged file layout, or
-a GIF with XMP metadata), it does not send the file and shows a message with a "Send with location"
+If the app finds a location but cannot remove it (for example an unknown or damaged file layout, a
+GIF with XMP metadata, UTF-16 XMP, a location tag in an MKV or WebM video, or a route track in a
+fragmented video), it does not send the file and shows a message with a "Send with location"
 button; only then does the file go out with its location, and only after you choose so. With the
 switch off, photos and videos are sent as they are. Do not count on the system: some Android
 versions hide the location from apps without the "media location" permission, which this app does

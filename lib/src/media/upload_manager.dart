@@ -651,11 +651,13 @@ class UploadManager {
     if (scrubber == null ||
         strip == null ||
         source == null ||
-        entry.keepLocation ||
-        !await strip()) {
+        entry.keepLocation) {
       entry.prepared = true;
       return true;
     }
+    // Wyłączone ustawienie nie oznacza pliku jako przygotowanego: po włączeniu przełącznika
+    // ponowienie tego samego pliku idzie już bez położenia.
+    if (!await strip()) return true;
     _update(entry, entry.task._copy(preparing: true));
     LocationScrubResult result;
     try {

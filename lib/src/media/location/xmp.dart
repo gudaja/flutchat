@@ -31,12 +31,16 @@ bool isXmpLocationProperty(String namespace, String local) {
 
 /// Wynik przejrzenia pakietu XMP.
 final class XmpScan {
-  XmpScan(this.blanks, this.extendedGuid);
+  XmpScan(this.blanks, this.extendedGuid, [this.empties = const []]);
 
   /// Zakresy `[start, end)` do zastąpienia spacjami: całe elementy właściwości położenia
   /// albo atrybuty `prefiks:Nazwa="…"`. Białe znaki w tych miejscach są poprawnym XML,
   /// a długość pakietu się nie zmienia.
   final List<(int, int)> blanks;
+
+  /// Właściwości położenia bez żadnej wartości (np. pusta lista `LocationCreated`, którą
+  /// zapisuje GIMP): położenia w nich nie ma, więc zostają bez zmian.
+  final List<(int, int)> empties;
 
   /// Miejsce wartości `xmpNote:HasExtendedXMP` (32 znaki), jeśli jest.
   final (int, int)? extendedGuid;
@@ -48,14 +52,18 @@ final class XmpScan {
 /// znaków wielobajtowych UTF-8 są zawsze ≥ 0x80, więc nie da się ich z nimi pomylić.
 XmpScan scanXmp(Uint8List b, {LocationEdits? budget}) {
   final blanks = <(int, int)>[];
+  final empties = <(int, int)>[];
   (int, int)? guid;
   final stack = <_Element>[];
   var targetDepth = -1;
+  // Czy w bieżącej właściwości położenia jest jakakolwiek wartość (tekst albo atrybut).
+  var targetData = false;
   final n = b.length;
   var i = 0;
   while (i < n) {
     budget?.step();
     if (b[i] != 0x3C) {
+      if (targetDepth >= 0 && !_space(b[i])) targetData = true;
       i++;
       continue;
     }
@@ -64,6 +72,7 @@ XmpScan scanXmp(Uint8List b, {LocationEdits? budget}) {
     } else if (_at(b, i, '<!--')) {
       i = _after(b, i + 4, '-->');
     } else if (_at(b, i, '<![CDATA[')) {
+      if (targetDepth >= 0) targetData = true;
       i = _after(b, i + 9, ']]>');
     } else if (_at(b, i, '<!')) {
       i = _after(b, i + 2, '>');
@@ -81,7 +90,7 @@ XmpScan scanXmp(Uint8List b, {LocationEdits? budget}) {
         guid ??= _trimmed(b, element.contentStart, i);
       }
       if (targetDepth == stack.length) {
-        blanks.add((element.start, close));
+        (targetData ? blanks : empties).add((element.start, close));
         targetDepth = -1;
       }
       i = close;
@@ -100,14 +109,18 @@ XmpScan scanXmp(Uint8List b, {LocationEdits? budget}) {
           if (_isNamespaceDeclaration(attribute.name)) continue;
           final (ns, local) = _resolve(scopes, attribute.name, element: false);
           if (isXmpLocationProperty(ns, local)) {
-            blanks.add((attribute.start, attribute.end));
+            final empty = attribute.value.trim().isEmpty;
+            (empty ? empties : blanks).add((attribute.start, attribute.end));
           } else if (ns == _xmpNote && local == 'HasExtendedXMP') {
             guid ??= (attribute.valueStart, attribute.valueEnd);
           }
         }
+      } else if (_hasValue(scopes, tag)) {
+        targetData = true;
       }
+      if (target) targetData = _hasValue(scopes, tag);
       if (tag.selfClosing) {
-        if (target) blanks.add((i, tag.end));
+        if (target) (targetData ? blanks : empties).add((i, tag.end));
       } else {
         if (stack.length >= 256) throw const MalformedMedia('XMP: za głęboko');
         stack.add(
@@ -128,7 +141,18 @@ XmpScan scanXmp(Uint8List b, {LocationEdits? budget}) {
     }
   }
   if (stack.isNotEmpty) throw const MalformedMedia('XMP: niezamknięty element');
-  return XmpScan(blanks, guid);
+  return XmpScan(blanks, guid, empties);
+}
+
+/// Czy znacznik ma atrybut z wartością (poza deklaracjami przestrzeni nazw i budową RDF).
+bool _hasValue(Map<String, String> scopes, _Tag tag) {
+  for (final attribute in tag.attributes) {
+    if (_isNamespaceDeclaration(attribute.name)) continue;
+    final (ns, local) = _resolve(scopes, attribute.name, element: false);
+    if (ns == _rdf && local == 'parseType') continue;
+    if (attribute.value.trim().isNotEmpty) return true;
+  }
+  return false;
 }
 
 /// Dodaje do [edits] zastąpienie położenia w pakiecie [xmp] leżącym w pliku w [where].
@@ -137,6 +161,9 @@ XmpScan removeXmpLocation(Uint8List xmp, Extents where, LocationEdits edits) {
   final scan = scanXmp(_packetBody(xmp), budget: edits);
   for (final (start, end) in scan.blanks) {
     where.fill(edits, start, end - start, LocationKind.xmp, fill: 0x20);
+  }
+  for (final (start, end) in scan.empties) {
+    where.benign(edits, start, end - start);
   }
   return scan;
 }
