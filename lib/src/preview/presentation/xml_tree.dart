@@ -14,7 +14,7 @@ const maxXmlTreeChars = 16 << 20;
 /// Najwięcej elementów i atrybutów wszystkich części jednego pliku razem. Ta sama duża
 /// część wskazana tysiące razy (slajd, wykres) byłaby inaczej czytana od nowa przez
 /// minutę.
-const maxXmlTreeTotal = kIsWeb ? 3000000 : 12000000;
+const maxXmlTreeTotal = kIsWeb ? 4000000 : 12000000;
 
 /// Najgłębsze zagnieżdżenie elementów w drzewie; głębsze są pomijane (grupa w grupie
 /// tysiące razy).
