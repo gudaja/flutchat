@@ -591,6 +591,50 @@ void main() {
       expect(openPdfDocuments, before);
     });
 
+    testWidgets('link file: i javascript: bez okna potwierdzenia', (
+      tester,
+    ) async {
+      // Droga linków z wiadomości i tak ich nie otworzy: okno „Otworzyć link?” z
+      // przyciskiem, który nic nie robi, tylko myliło.
+      await openPdf(
+        tester,
+        'linki.pdf',
+        samplePdf(const [
+          SamplePage(
+            lines: ['Linki'],
+            links: [
+              SampleLink.uri('file:///etc/passwd', [72, 700, 300, 730]),
+              SampleLink.uri('javascript:alert(1)', [72, 600, 300, 630]),
+            ],
+          ),
+        ]),
+      );
+      await pumpUntil(tester, find.bySemanticsLabel('Strona 1 z 1'));
+      await settle(tester, rounds: 20);
+      final controller = tester
+          .widget<PdfViewer>(find.byType(PdfViewer))
+          .controller!;
+      final links = await tester.runAsync(
+        () => controller.document.pages[0].loadLinks(),
+      );
+      expect(links, hasLength(2));
+      for (final link in links!) {
+        await tester.tapAt(
+          controller.documentToGlobal(
+            controller
+                .calcRectForRectInsidePage(
+                  pageNumber: 1,
+                  rect: link.rects.first,
+                )
+                .center,
+          )!,
+        );
+        await settle(tester, rounds: 3);
+        expect(find.text('Otworzyć link z dokumentu?'), findsNothing);
+      }
+      expect(h.calls, isEmpty);
+    });
+
     testWidgets('spis treści głębszy niż limit: bez spisu', (tester) async {
       await openPdf(tester, 'gleboki.pdf', deepOutlinePdf(2000));
       await pumpUntil(tester, find.bySemanticsLabel('Strona 1 z 1'));

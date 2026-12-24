@@ -6,6 +6,7 @@ import 'package:flutchat/src/preview/pdf/pdf_outline_check_stub.dart'
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
+import 'package:rc_core/md.dart' show isClickableUrl;
 import 'package:rc_ui/rc_ui.dart';
 
 // Ikony w jednym miejscu: później może je zastąpić font ikon Rocket.Chat.
@@ -288,7 +289,10 @@ class _PdfDocumentViewState extends State<PdfDocumentView> {
     }
     final url = link.url?.toString();
     final open = widget.onLink;
-    if (url == null || open == null) return;
+    // Tylko schematy, które otwiera droga linków z wiadomości (http, https, mailto, tel,
+    // ftp). Inne (`file:`, `javascript:`) i tak by się nie otworzyły, a okno z
+    // przyciskiem „Otwórz” sugerowałoby, że coś się stanie.
+    if (url == null || open == null || !isClickableUrl(url)) return;
     // Obszar linku w dokumencie nie pokazuje adresu: zawsze najpierw pytamy.
     final l10n = context.l10n;
     final confirmed = await showRcModal<bool>(
