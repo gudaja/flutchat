@@ -32,8 +32,11 @@ class SwitchableExecutor extends QueryExecutor {
   /// (także gdy [work] się nie udało: wtedy z tym, co [work] zostawiło). Błąd [work] leci
   /// dalej.
   Future<T> replace<T>(Future<T> Function() work) async {
+    for (var other = _paused; other != null; other = _paused) {
+      await other.future;
+    }
+    // Także po czekaniu: w tym czasie konto mogło się zamknąć.
     if (_closed) throw StateError('Baza jest zamknięta');
-    await _whileReplacing();
     final paused = _paused = Completer<void>();
     try {
       if (_active > 0) await (_idle = Completer<void>()).future;
@@ -63,14 +66,14 @@ class SwitchableExecutor extends QueryExecutor {
     }
   }
 
-  Future<void> _whileReplacing() async {
+  // Tu, w [replace] i w [close] pętla bez `await`, gdy nic nie trwa: sprawdzenie i zajęcie
+  // dzieją się w tej samej chwili. Każde `await` (nawet na gotowej przyszłości) wpuszczało
+  // między nie [replace], które zamykało połączenie pod już wpuszczonym zapytaniem albo
+  // ruszało drugi raz naraz.
+  Future<void> _enter() async {
     for (var paused = _paused; paused != null; paused = _paused) {
       await paused.future;
     }
-  }
-
-  Future<void> _enter() async {
-    await _whileReplacing();
     if (_closed) throw StateError('Baza jest zamknięta');
     _active++;
   }
@@ -129,7 +132,9 @@ class SwitchableExecutor extends QueryExecutor {
 
   @override
   Future<void> close() async {
-    await _whileReplacing();
+    for (var paused = _paused; paused != null; paused = _paused) {
+      await paused.future;
+    }
     _closed = true;
     // Trwające zapytania i transakcje kończą się przed zamknięciem, jak w samym drift.
     if (_active > 0) await (_idle ??= Completer<void>()).future;

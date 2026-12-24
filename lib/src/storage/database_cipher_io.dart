@@ -248,6 +248,7 @@ Future<void> convertDatabase(
     }
     // Zmiana nazwy zastępuje plik w jednym kroku: przed nią jest stara baza, po niej nowa.
     File(files.copyPath).renameSync(files.path);
+    if (toKey == null) _syncRename(files.path);
   } on Object catch (error) {
     poll?.cancel();
     if (open != null) await _closeQuietly(open);
@@ -341,6 +342,28 @@ DatabaseConversionError _reasonOf(Object error) {
     5 || 6 => DatabaseConversionError.busy, // SQLITE_BUSY, SQLITE_LOCKED
     _ => DatabaseConversionError.other,
   };
+}
+
+/// Po odszyfrowaniu: utrwala zmianę nazwy, zanim klucz zniknie z magazynu. Magazyn utrwala
+/// usunięcie od razu (np. Android: fsync pliku ustawień), a system plików zmianę nazwy nawet
+/// po kilkudziesięciu sekundach (f2fs, btrfs), więc po utracie zasilania mogła wrócić
+/// zaszyfrowana baza bez klucza. Katalogu Dart nie otworzy, a fsync pliku po zmianie nazwy
+/// utrwala ją w ext4, btrfs, XFS i f2fs.
+///
+/// Przy szyfrowaniu nie: klucz zapisany wcześniej mógłby być jeszcze nietrwały (btrfs utrwala
+/// zmiany nazw po kolei, a fsync jednego pliku przeskakuje kolejkę), a zaszyfrowana baza bez
+/// klucza to utrata. Błąd niczego nie psuje: podmiana już się stała.
+void _syncRename(String path) {
+  try {
+    final handle = File(path).openSync(mode: FileMode.append);
+    try {
+      handle.flushSync();
+    } finally {
+      handle.closeSync();
+    }
+  } on FileSystemException catch (error) {
+    debugPrint('Utrwalenie podmiany bazy: ${error.osError?.errorCode}');
+  }
 }
 
 void _deleteIfExists(String path) {

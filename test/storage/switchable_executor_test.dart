@@ -89,6 +89,71 @@ void main() {
     expect(await count(db), 3);
   });
 
+  test('zapis wydany zaraz po rozpoczęciu wymiany czeka na nią '
+      '(nie trafia na zamykane połączenie)', () async {
+    final switchable = executor();
+    final db = _Db(switchable);
+    addTearDown(db.close);
+    await count(db);
+
+    final rowsDuringWork = <int>[];
+    final replacing = switchable.replace(() async {
+      rowsDuringWork.addAll(await readRows(path));
+    });
+    // W tej samej turze pętli zdarzeń, zanim wymiana zdążyła wstrzymać zapytania.
+    final write = switchable.runInsert('INSERT INTO t VALUES (7)', []);
+    final second = switchable.replace(() async {});
+    await replacing;
+    await second;
+    await write;
+
+    expect(rowsDuringWork, isEmpty);
+    expect(await count(db), 1);
+  });
+
+  test('dwie wymiany wydane naraz idą po kolei', () async {
+    final switchable = executor();
+    final db = _Db(switchable);
+    addTearDown(db.close);
+    await count(db);
+    var running = 0;
+    var overlap = false;
+    Future<void> work() async {
+      running++;
+      if (running > 1) overlap = true;
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      running--;
+    }
+
+    await Future.wait([switchable.replace(work), switchable.replace(work)]);
+    expect(overlap, isFalse);
+    expect(await count(db), 0);
+  });
+
+  test(
+    'wymiana czekająca na poprzednią nie rusza po zamknięciu bazy',
+    () async {
+      final switchable = executor();
+      final db = _Db(switchable);
+      await count(db);
+      final release = Completer<void>();
+      final first = switchable.replace(() => release.future);
+      final closing = switchable.close();
+      var worked = false;
+      final second = expectLater(
+        switchable.replace(() async => worked = true),
+        throwsStateError,
+      );
+      release.complete();
+      await first;
+      await closing;
+      await second;
+      expect(worked, isFalse);
+      expect(opened, 1);
+      await db.close();
+    },
+  );
+
   test('błąd pracy: baza otwiera się znowu, błąd leci dalej', () async {
     final switchable = executor();
     final db = _Db(switchable);

@@ -1,8 +1,10 @@
 // F-09: wybór szyfrowania baz, klucze kont, przełączanie otwartych baz, brak klucza.
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
+import 'package:flutchat/src/session/account_database_files.dart';
 import 'package:flutchat/src/session/database_encryption.dart';
 import 'package:flutchat/src/storage/account_database.dart';
 import 'package:flutchat/src/storage/database_cipher.dart';
@@ -428,6 +430,56 @@ void main() {
       },
     );
   });
+
+  test(
+    'wylogowanie w trakcie szyfrowania: zmiana kończy się przed zamknięciem, '
+    'potem znikają pliki i klucz tylko tego konta',
+    () async {
+      final paused = Completer<void>();
+      final release = Completer<void>();
+      final encryption = DatabaseEncryption(
+        keys: keys,
+        preference: preference,
+        directory: () => dir.path,
+        cipherAvailable: () async => true,
+        supported: true,
+        checkpoint: (step) async {
+          if (step == DatabaseConversionStep.rekey && !paused.isCompleted) {
+            paused.complete();
+            await release.future;
+          }
+        },
+      );
+      addTearDown(encryption.dispose);
+      final anne = await open(encryption, anna);
+      final bart = await open(encryption, bartek);
+      await anne.put('a', secretText);
+      await bart.put('b', secretText);
+
+      final enabling = encryption.setEnabled(true);
+      await paused.future;
+      // Wylogowanie jak w `openAccount`: odłączenie, zamknięcie, usunięcie plików i klucza.
+      encryption.detach(anna.accountKey, anne.executor);
+      final closing = anne.db.close();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      release.complete();
+      await closing;
+      await deleteAccountDatabase(
+        accountDatabaseName(anna.accountKey),
+        directory: dir.path,
+      );
+      await encryption.forget(anna.accountKey);
+      await enabling;
+
+      expect(encryption.failures, isEmpty);
+      expect(keys.keys.keys, [bartek.accountKey]);
+      expect(listFiles(dir), [
+        '${accountDatabaseName(bartek.accountKey)}.sqlite',
+      ]);
+      expect(databaseFileState(bart.path), DatabaseFileState.encrypted);
+      expect(await bart.values(), [secretText]);
+    },
+  );
 
   test('wylogowanie: klucz znika z magazynu', () async {
     preference.value = true;
