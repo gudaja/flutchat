@@ -635,7 +635,19 @@ void main() {
       });
 
       test('typowe programy systemów', () {
-        for (final name in ['a.pif', 'a.scf', 'a.msc', 'a.chm', 'a.jnlp']) {
+        for (final name in [
+          'a.pif',
+          'a.scf',
+          'a.msc',
+          'a.chm',
+          'a.jnlp',
+          'ustawienia.settingcontent-ms',
+          'dodatek.xll',
+          'skrypt.pyw',
+          'skrot.fileloc',
+          'gra.xapk',
+          'program.flatpakref',
+        ]) {
           expect(isProgramFile(name), isTrue, reason: name);
         }
         expect(isProgramFile('raport.pdf'), isFalse);
