@@ -443,6 +443,12 @@ abstract class AppLocalizations {
   /// **'Przez pośrednika sieciowego (HTTPS_PROXY) te pliki nie są używane.'**
   String get certProxyShort;
 
+  /// No description provided for @mediaRelayFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się uruchomić lokalnego pośrednika odtwarzacza, więc pliku nie otwarto.'**
+  String get mediaRelayFailed;
+
   /// No description provided for @serverLogoLabel.
   ///
   /// In pl, this message translates to:

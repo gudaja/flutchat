@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutchat/src/room/content/file_card.dart';
 import 'package:flutchat/src/room/content/media_player.dart';
 import 'package:flutter/foundation.dart';
@@ -167,6 +169,39 @@ void main() {
     expect(log, ['open /token/a.ogg']);
     expect(players.single.headers, isEmpty);
   });
+
+  testWidgets(
+    'pośrednik odtwarzacza nie wstał: komunikat i „Spróbuj ponownie”, '
+    'nigdy adres serwera w odtwarzaczu',
+    (tester) async {
+      var fail = true;
+      mediaSourceRelay = (url, headers) async {
+        if (fail) throw const SocketException('brak gniazda');
+        return (
+          Uri.parse('http://127.0.0.1:9/token/a.ogg'),
+          const <String, String>{},
+        );
+      };
+      addTearDown(() => mediaSourceRelay = null);
+      serve('a.ogg');
+      await h.pump(tester, message(attachments: [_audio('a.ogg')]));
+      await tester.tap(play('a.ogg'));
+      await tester.pumpAndSettle();
+
+      expect(log.where((entry) => entry.startsWith('open')), isEmpty);
+      expect(log, ['dispose']);
+      expect(find.textContaining('lokalnego pośrednika'), findsOneWidget);
+      final retry = find.widgetWithText(RcButton, 'Spróbuj ponownie');
+      expect(retry, findsOneWidget);
+
+      fail = false;
+      await tester.tap(retry);
+      await tester.pumpAndSettle();
+      expect(log.last, 'open /token/a.ogg');
+      expect(find.textContaining('lokalnego pośrednika'), findsNothing);
+      expect(retry, findsNothing);
+    },
+  );
 
   testWidgets('KS-13: odtwarzacz znika razem z wiadomością: adres pośrednika '
       'zwolniony', (tester) async {

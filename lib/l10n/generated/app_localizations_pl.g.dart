@@ -214,6 +214,10 @@ class AppLocalizationsPl extends AppLocalizations {
       'Przez pośrednika sieciowego (HTTPS_PROXY) te pliki nie są używane.';
 
   @override
+  String get mediaRelayFailed =>
+      'Nie udało się uruchomić lokalnego pośrednika odtwarzacza, więc pliku nie otwarto.';
+
+  @override
   String serverLogoLabel(String name) {
     return 'Logo serwera $name';
   }

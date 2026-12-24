@@ -215,6 +215,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Through a network proxy (HTTPS_PROXY) these files are not used.';
 
   @override
+  String get mediaRelayFailed =>
+      'The local player relay could not be started, so the file was not opened.';
+
+  @override
   String serverLogoLabel(String name) {
     return '$name server logo';
   }

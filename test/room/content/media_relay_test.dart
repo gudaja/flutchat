@@ -260,4 +260,28 @@ void main() {
       const <String, String>{},
     ));
   });
+
+  test('pośrednik, który nie wstał, zgłasza błąd, a następna próba startuje '
+      'od nowa', () async {
+    var attempts = 0;
+    final relay = MediaRelay(
+      bind: () async {
+        attempts++;
+        if (attempts == 1) {
+          throw const SocketException('brak gniazda na 127.0.0.1');
+        }
+        return HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      },
+    );
+    addTearDown(relay.close);
+    final target = Uri.parse('https://chat.example.com/plik');
+
+    await expectLater(
+      relay.register(target, const {}),
+      throwsA(isA<SocketException>()),
+    );
+    final local = await relay.register(target, const {});
+    expect(local.host, '127.0.0.1');
+    expect(attempts, 2);
+  });
 }
