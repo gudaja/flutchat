@@ -21,13 +21,15 @@ class StripLocationPreference extends ValueNotifier<bool> {
   Future<void>? _loading;
   bool _loaded = false;
 
-  /// Bieżąca wartość z pamięci urządzenia. Gdy pamięć nie odpowiada (kanał wtyczki bez
-  /// obsługi), po chwili zostaje wartość domyślna: włączone, czyli bezpieczniej.
+  /// Bieżąca wartość z pamięci urządzenia. Aplikacja otwiera preferencje przy starcie, więc
+  /// odczyt kończy się od razu; gdy pamięć nie odpowiada (np. kanał wtyczki bez obsługi),
+  /// obowiązuje wartość domyślna: włączone, czyli bezpieczniej. Późniejsze wczytanie
+  /// zmienia wartość dla kolejnych plików.
   Future<bool> read() async {
-    await (_loading ??= _load()).timeout(
-      const Duration(seconds: 2),
-      onTimeout: () {},
-    );
+    final loading = _loading ??= _load();
+    if (!_loaded) {
+      await Future.any([loading, Future<void>.delayed(Duration.zero)]);
+    }
     return value;
   }
 
