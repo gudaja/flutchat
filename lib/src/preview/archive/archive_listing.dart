@@ -576,6 +576,8 @@ final class _Reader {
     String? paxPath;
     double? paxSize;
     double? paxTime;
+    // Plik rzadki w pax (GNU.sparse.*): prawdziwy rozmiar, a nazwa z GNU.sparse.name.
+    double? paxRealSize;
     var first = true;
     var count = 0;
     while (true) {
@@ -621,13 +623,33 @@ final class _Reader {
           longName = _field(body, 0, body.length);
         } else if (type == 0x78) {
           final pax = _pax(body);
-          paxPath = pax['path'] ?? paxPath;
+          paxPath = pax['GNU.sparse.name'] ?? pax['path'] ?? paxPath;
+          final real = double.tryParse(
+            pax['GNU.sparse.realsize'] ?? pax['GNU.sparse.size'] ?? '',
+          );
+          if (real != null) paxRealSize = real;
           final s = double.tryParse(pax['size'] ?? '');
           if (s != null) paxSize = s;
           final t = double.tryParse(pax['mtime'] ?? '');
           if (t != null) paxTime = t * 1000;
         }
         continue;
+      }
+      // Plik rzadki GNU („S”): rozmiar w nagłówku to tylko zapisane fragmenty,
+      // prawdziwy jest dalej, a dłuższa mapa fragmentów zajmuje bloki przed danymi.
+      var shownSize = paxRealSize ?? size.toDouble();
+      if (type == 0x53) {
+        final real = _octal(h, 483, 12);
+        if (real >= 0) shownSize = real.toDouble();
+        var extended = h[482] != 0;
+        while (extended) {
+          final map = blocks.next();
+          if (map == null) {
+            notices.add(ArchiveNotice.truncated);
+            return;
+          }
+          extended = map[504] != 0;
+        }
       }
       final ustar = h[257] == 0x75 && h[262] == 0 && h[263] == 0x30;
       var name = _field(h, 0, 100);
@@ -655,8 +677,9 @@ final class _Reader {
       paxPath = null;
       paxSize = null;
       paxTime = null;
+      paxRealSize = null;
       final isData = flags & (ArchiveFlag.folder | ArchiveFlag.link) == 0;
-      if (!add(name, isData ? size.toDouble() : 0, mtime, flags)) return;
+      if (!add(name, isData ? shownSize : 0, mtime, flags)) return;
       // Dane wpisów specjalnych i linków nie są przechowywane (rozmiar 0).
       if (padded > 0 && !blocks.skip(padded)) {
         notices.add(ArchiveNotice.truncated);

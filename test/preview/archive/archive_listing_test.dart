@@ -498,7 +498,7 @@ void main() {
       expect(l.problem, isNull);
       // Przed poprawką 4 mln folderów (ponad gigabajt pamięci), a przy 2000 takich
       // wpisach z tar.gz ponad 4 GB.
-      expect(l.length, lessThanOrEqualTo(maxArchiveNodes + 400000));
+      expect(l.length, lessThanOrEqualTo(1400000));
       expect(l.notices, contains(ArchiveNotice.tooManyEntries));
       expect(l.entryCount, lessThan(13));
       expect(watch.elapsed, lessThan(const Duration(seconds: 10)));
@@ -705,6 +705,47 @@ void main() {
           );
           expect(l.names, contains('zażółć gęślą.txt'), reason: format);
         }
+      }
+    });
+
+    test('plik rzadki (tar -S, GNU i pax): prawdziwa nazwa i rozmiar, reszta spisu', () {
+      if (!has('tar')) {
+        markTestSkipped('brak polecenia tar');
+        return;
+      }
+      // 100 MB z siedmioma fragmentami danych: mapa GNU nie mieści się w nagłówku.
+      final sparse = File('${dir.path}/src/rzadki.img')
+        ..createSync(recursive: true);
+      final raf = sparse.openSync(mode: FileMode.write);
+      for (var k = 0; k < 7; k++) {
+        raf
+          ..setPositionSync(k * (8 << 20))
+          ..writeFromSync(List.filled(4096, 7));
+      }
+      raf
+        ..truncateSync(100 << 20)
+        ..closeSync();
+      File('${dir.path}/src/po.txt').writeAsStringSync('po');
+      for (final format in ['gnu', 'posix']) {
+        final r = Process.runSync('tar', [
+          '--format=$format',
+          '-S',
+          '-cf',
+          '$format.tar',
+          'src/rzadki.img',
+          'src/po.txt',
+        ], workingDirectory: dir.path);
+        expect(r.exitCode, 0, reason: '$format: ${r.stderr}');
+        final l = readArchive(
+          File('${dir.path}/$format.tar').readAsBytesSync(),
+          ArchiveKind.tar,
+        );
+        expect(l.notices, isEmpty, reason: format);
+        expect(tree(l), [
+          'src/ 2 ${(100 << 20) + 2}',
+          '  po.txt 2',
+          '  rzadki.img ${100 << 20}',
+        ], reason: format);
       }
     });
   });
