@@ -271,3 +271,110 @@ dotyczy tylko obrotu).
 - Konta i pokoje testowe usunięte; sprawdzone przez REST administratora: 0 z 8 zostało.
 - Emulator, sesja Xvfb, aplikacje i katalogi tymczasowe usunięte; ustawień serwera, haseł
   ani danych startowych nie zmieniano.
+
+## 9. Pamięć po odtworzeniu filmu: areny glibc (NAP-53)
+
+### 9.1. Wynik
+
+- To nie wyciek żywych alokacji. Zajęta pamięć malloc (`in use` z `malloc_stats`) rośnie
+  o ok. 0,07 MB na odtworzenie i tak samo przy 128 i przy 2 arenach. Resztę wzrostu stanowią
+  wolne kawałki, które glibc trzyma w arenach wątków.
+- Przy domyślnych arenach wzrost się nie wypłaszczał w 420 odtworzeniach: ok. 0,8 MB RSS na
+  odtworzenie (przy 16 rdzeniach, 128 arenach; w p. 2.3 przy 28 rdzeniach i 224 arenach było
+  1,8 MB), a pamięć aren od glibc (`system bytes`) między 360. a 420. odtworzeniem urosła
+  o 90 MB.
+- Sam libmpv (mały program, bez Fluttera i media_kit) też trzyma wolną pamięć, ale po ok. 100
+  odtworzeniach przestaje rosnąć. W aplikacji wątki mpv trafiają za każdym filmem do innych
+  aren (w procesie jest ok. 100 wątków), a każda z nich zachowuje własny szczyt (bufory
+  demuxera, klatki). Pamięć należy do alokatora glibc i wątków libmpv/FFmpeg, nie do
+  obiektów naszego kodu ani media_kit.
+- Obejście: `linux/runner/main.cc` ustawia na starcie `mallopt(M_ARENA_MAX, 2)`, chyba że
+  ustawiono zmienną `MALLOC_ARENA_MAX`. Po zmianie pamięć stoi.
+
+### 9.2. Metoda
+
+Wydanie release, własny Xvfb, PipeWire sesji, impeller wyłączony, komputer z 16 rdzeniami.
+Cztery filmy w trzech pokojach: H.264 1280×720 (20 s), H.264 1920×1080 (15 s), VP9 854×480
+(25 s), H.264 640×360 (30 s). Cykl: pokój z filmem (po kolei trzy pokoje), Odtwórz przy
+najniższym filmie, 3 s gry, przejście do zwykłego pokoju, razem ok. 6,8 s. Pomiar co 20
+odtworzeń: RSS, RSS z `/proc/PID/smaps` według odwzorowań (`[heap]` to główna arena, areny
+wątków to anonimowe odwzorowania na granicy 64 MB) i, w wybranych chwilach, `malloc_stats()`
+wywołane przez gdb w procesie aplikacji. Dwie aplikacje szły równolegle: z domyślnymi
+arenami i z `MALLOC_ARENA_MAX=2`.
+
+### 9.3. Aplikacja (RSS w MB)
+
+| Odtworzenia | 20 | 100 | 200 | 300 |
+|---|---|---|---|---|
+| domyślne areny (128): RSS | 738 | 799 | 878 | 856 |
+| domyślne areny: areny wątków w RSS | 302 | 374 | 420 | 415 |
+| `MALLOC_ARENA_MAX=2`: RSS | 601 | 562 | 616 | 571 |
+| `MALLOC_ARENA_MAX=2`: areny wątków w RSS | 92 | 100 | 98 | 84 |
+
+Po ok. 300 odtworzeniach inne procesy na komputerze zabrały pamięć i jądro przeniosło część
+obu aplikacji do pamięci wymiany (238 i 140 MB), więc dalej liczyłem RSS razem z wymianą
+(`RssAnon` + `VmSwap`). Między 360. a 420. odtworzeniem przy domyślnych arenach przybyło
+624 → 674 MB, a przy dwóch arenach było 356 → 349 MB.
+
+`malloc_stats()` (gdb), za każdym razem po zwolnieniu wspólnego odtwarzacza (minuta bez
+filmu, 82 wątki), więc w tym samym stanie:
+
+| | domyślne areny, po 360 | po 420 | 2 areny, po 360 | po 420 |
+|---|---|---|---|---|
+| od systemu (`system bytes`) | 1314 MB | 1404 MB | 611 MB | 629 MB |
+| zajęte (`in use`) | 364,6 MB | 369,0 MB | 364,3 MB | 368,8 MB |
+
+Przy domyślnych arenach po 360 odtworzeniach: główna arena 309 MB od systemu, w tym 219 MB
+zajętych; 127 aren wątków razem 935 MB, w tym 120 MB zajętych. Są areny z 37 MB od systemu
+i 0 MB zajętych.
+
+### 9.4. Sam libmpv
+
+Program w C (poza repozytorium): jeden uchwyt mpv, opcje jak w media_kit (`cache`,
+`demuxer-max-bytes` 32 MB, `vo=libmpv`, `hwdec=auto`, `vid=auto`, `video-rotate=no`),
+renderowanie programowe 1280×720 jak `texture_sw` media_kit_video, `ao=null`, lokalne pliki
+(te same cztery filmy), 1,5 s gry i `stop`, 240 odtworzeń, `mallinfo2()` co 20. Oba warianty
+szły równolegle.
+
+| Odtworzenia | 20 | 100 | 240 |
+|---|---|---|---|
+| domyślne areny: RSS / zajęte / wolne w arenach (MB) | 322 / 38,7 / 183 | 367 / 39,7 / 228 | 369 / 39,9 / 229 |
+| `MALLOC_ARENA_MAX=2` | 262 / 38,7 / 123 | 345 / 39,8 / 208 | 357 / 39,8 / 215 |
+
+Zajęta pamięć libmpv stoi (39–41 MB), wolna dochodzi do ok. 230 MB i po ok. 100
+odtworzeniach przestaje rosnąć. Koszt dwóch aren w samym libmpv: 7560 zamiast 7785
+narysowanych klatek (−3%) i 111 zamiast 107 s czasu procesora użytkownika (oba programy szły
+naraz, więc różnica jest w granicach szumu).
+
+### 9.5. Po zmianie (`mallopt` w `main.cc`, bez zmiennej środowiska)
+
+| Odtworzenia | 20 | 40 | 60 | 80 | 100 | 120 |
+|---|---|---|---|---|---|---|
+| RSS (MB) | 543 | 507 | 554 | 544 | 511 | 548 |
+
+`malloc_stats` pokazuje 2 areny (571 MB od systemu, 416 MB zajętych, z żywym odtwarzaczem).
+Odtwarzanie działa: 117 ze 120 uruchomień. Trzy przyciski nie zostały znalezione na zrzucie,
+gdy równolegle szło `tool/check.sh`; bez obciążenia było 20 z 20. W logach aplikacji nie ma
+`double free`, „zakończona sama” ani „brak odpowiedzi” (ok. 550 odtworzeń we wszystkich
+próbach).
+
+### 9.6. Decyzje i otwarte
+
+- Obejście w uruchamiaczu, a nie co N filmów nowy odtwarzacz: areny należą do procesu, więc
+  nowy rdzeń mpv nic by nie oddał. Zmienna `MALLOC_ARENA_MAX` ma pierwszeństwo, więc można
+  wrócić do domyślnych aren bez przebudowy (pomiar, porównanie).
+- Dwie areny dotyczą całego procesu (wątki Fluttera i GTK też). Płynności przewijania i
+  animacji przy dwóch arenach nie mierzyłem, tylko odtwarzanie i dekodowanie w libmpv.
+- Wcześniejsza próba z `malloc_trim(0)` (p. 2.2) nic nie oddała. Prawdopodobnie wolne
+  kawałki są rozproszone między zajętymi i nie tworzą całych stron; tego nie sprawdzałem.
+- Pozostały wzrost zajętej pamięci, ok. 0,07 MB na odtworzenie, nie jest wyjaśniony (mogą to
+  być pamięci podręczne).
+- Narzędzia pomiaru (krok z kolejnymi pokojami, podział smaps, program z libmpv) były
+  kopiami poza repozytorium. `linux_memory_probe.py` zostaje bez zmian.
+
+### 9.7. Sprzątanie
+
+- Konta i pokoje `f45-` usunięte przez `rc_fixture.py cleanup`; sprawdzone przez REST
+  administratora.
+- Sesje Xvfb (ekrany :1490 i :1491), aplikacje, PipeWire sesji i katalog tymczasowy usunięte.
+  Ustawień serwera, haseł ani danych startowych nie zmieniano.
