@@ -469,10 +469,18 @@ final class _Reader {
         problem = ArchiveProblem.corrupted;
         return;
       }
-      // Nazwa w nagłówku gz jest w ISO-8859-1.
-      name = latin1.decode(
-        Uint8List.sublistView(b, at, math.min(end, at + _maxLongName)),
+      // Nazwa w nagłówku gz ma być w ISO-8859-1, ale gzip zapisuje bajty nazwy pliku
+      // z systemu (dziś UTF-8): poprawny UTF-8 jako UTF-8, reszta jako ISO-8859-1.
+      final raw = Uint8List.sublistView(
+        b,
+        at,
+        math.min(end, at + _maxLongName),
       );
+      try {
+        name = utf8.decode(raw);
+      } on FormatException {
+        name = latin1.decode(raw);
+      }
       at = end + 1;
     }
     if (flags & 16 != 0) {

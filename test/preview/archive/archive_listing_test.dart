@@ -484,6 +484,11 @@ void main() {
         expect(l.kind, ArchiveKind.gz);
         expect(tree(l), ['raport.csv 12345']);
         expect(l.times[1], 1700000000000);
+        // Nazwa w ISO-8859-1 (niepoprawny UTF-8) zostaje w ISO-8859-1.
+        expect(
+          readArchive(gzipOf(data, name: 'café.txt'), ArchiveKind.gz).names[1],
+          'café.txt',
+        );
         final anonymous = gzipOf(data);
         expect(
           readArchive(
@@ -780,6 +785,26 @@ void main() {
           expect(l.names, contains('zażółć gęślą.txt'), reason: format);
         }
       }
+    });
+
+    test('gzip: nazwa z polskimi znakami w nagłówku', () {
+      if (!has('gzip')) {
+        markTestSkipped('brak polecenia gzip');
+        return;
+      }
+      File('${dir.path}/Łódź gęślą.txt').writeAsStringSync('treść');
+      final r = Process.runSync('gzip', [
+        '-k',
+        'Łódź gęślą.txt',
+      ], workingDirectory: dir.path);
+      expect(r.exitCode, 0, reason: '${r.stderr}');
+      final l = readArchive(
+        File('${dir.path}/Łódź gęślą.txt.gz').readAsBytesSync(),
+        ArchiveKind.gz,
+        fileName: 'inna.gz',
+      );
+      expect(tree(l), ['Łódź gęślą.txt 7']);
+      expect(l.notices, isEmpty);
     });
 
     test('daty sprzed 1970 i po 2038: zip i tar GNU', () {
