@@ -450,7 +450,7 @@ class _TextPreviewState extends State<TextPreview> {
   void _measure(TextStyle style, TextScaler scaler) {
     final painter = TextPainter(
       text: TextSpan(text: '0123456789', style: style),
-      textDirection: TextDirection.ltr,
+      textDirection: Directionality.of(context),
       textScaler: scaler,
       maxLines: 1,
     )..layout();

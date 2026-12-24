@@ -798,7 +798,7 @@
   "previewImageShow": "Show image",
 
   "downloadsTitle": "Downloads",
-  "downloadsRunning": "{count, plural, one{Downloads, {count} in progress} other{Downloads, {count} in progress}}",
+  "downloadsRunning": "{count, plural, one{Downloads ({count} in progress)} other{Downloads ({count} in progress)}}",
   "downloadsEmpty": "Nothing downloaded yet.",
   "downloadsDone": "Saved",
   "downloadsFailed": "Download failed",
