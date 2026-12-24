@@ -127,10 +127,10 @@ bez zmian: licencje nowych pakietów (BSD-3 i MIT) Flutter dodaje sam z ich plik
 
 | Funkcja | Linux | Android | iOS | Windows | macOS | Web |
 |---|---|---|---|---|---|---|
-| Menu aparatu, filmu, galerii | n/d (wybór plików) | tylko testy + APK | tylko testy | n/d | n/d | n/d |
-| Odzyskanie zdjęcia po zamknięciu | n/d | tylko testy | n/d | n/d | n/d | n/d |
-| Otwieranie pobranego pliku | **na żywo** | tylko testy + manifest APK | tylko testy | tylko testy | tylko testy | n/d (pobieranie przeglądarki) |
-| Odcisk palca / twarz | n/d (ukryte) | tylko testy | tylko testy | tylko testy | tylko testy | n/d |
+| Menu aparatu, filmu, galerii | n/d (wybór plików) | **na żywo** (emulator, przegląd); film tylko testy | tylko testy | n/d | n/d | n/d |
+| Odzyskanie zdjęcia po zamknięciu | n/d | **na żywo** (emulator, przegląd) | n/d | n/d | n/d | n/d |
+| Otwieranie pobranego pliku | **na żywo** | **na żywo po poprawce** (emulator, przegląd) | tylko testy | tylko testy | tylko testy | n/d (pobieranie przeglądarki) |
+| Odcisk palca / twarz | n/d (ukryte) | **na żywo po poprawce** (emulator, przegląd) | tylko testy | tylko testy | tylko testy | n/d |
 | Uruchamiaj razem z systemem | **na żywo** | n/d | n/d | tylko testy | tylko testy | n/d |
 | Start tylko z ikoną w zasobniku | **na żywo** | n/d | n/d | tylko testy | n/d | n/d |
 | Zamykanie do zasobnika + powiadomienie | **na żywo** | n/d | n/d | tylko testy | tylko testy | n/d |
@@ -238,3 +238,79 @@ występują, dostawca `open_filex` wskazuje `xml/flutchat_open_paths`.
 - `Exec` w pliku autostartu: `nativeapi` dodaje cudzysłowy przy spacjach i `"`/`\`, ale nie
   podwaja `%` (specyfikacja XDG). Ścieżka z `%` jest mało prawdopodobna; nie poprawiałem
   biblioteki.
+
+## Przegląd
+
+Niezależny przegląd zmiany (`b7d130f..d83f9b5`): kod, wydanie x86_64 na jednorazowym emulatorze
+(`system-images;android-34;google_apis;x86_64`, obraz był w SDK; punkt „Android na żywo” wyżej
+jest nieaktualny) i krótko Linux na Xvfb. Konta, pokój i AVD były jednorazowe i zostały usunięte.
+
+### Poprawione
+
+Każda poprawka w osobnym commicie; test bez niej nie przechodzi albo błąd był widoczny na
+emulatorze.
+
+| Błąd | Dowód | Poprawka |
+|---|---|---|
+| Android: „Otwórz plik” zawsze kończył się „Nie udało się otworzyć pliku”. `Directory.systemTemp` to na Androidzie `code_cache`, a dostawca plików zna tylko `cache` (`cache-path`), więc `FileProvider.getUriForFile` rzucał `IllegalArgumentException` | logcat: „Failed to find configured root that contains …/code_cache/flutchat-open/…” | katalog `flutchat-open` w `cache` aplikacji (`openFilesRoot`, z `appStoragePaths`); test w `test/media/file_open_test.dart` sprawdza też ścieżki z `flutchat_open_paths.xml` |
+| Android (i iOS): udany odcisk palca niczego nie odblokowywał, ani z przycisku, ani z okna pokazanego samo. Okno systemu przełącza aplikację w `inactive`, a zasłona zastępowała wtedy ekran blokady: przycisk znikał razem z oczekującym wynikiem | emulator: `adb emu finger touch` zarejestrowanym palcem, ekran blokady zostaje; test „okno systemu przełącza aplikację w tło” | przy zablokowanej aplikacji zostaje ekran blokady (treści na nim nie ma); test, że spóźniony wynik nie odblokowuje następnego zablokowania |
+| Android: treść udostępniona przy zimnym starcie przepadała. `FlutterFragmentActivity` konfiguruje silnik dopiero po `onCreate`, więc kanału udostępniania jeszcze nie było | emulator: `SEND` do `ShareActivity` po `force-stop`, po odblokowaniu brak okna „Udostępnij”; po poprawce okno jest i tekst trafia do pokoju | intencja obsługiwana w `configureFlutterEngine` (raz, nie przy odtworzeniu aktywności) |
+| Wylogowanie zostawiało zdjęcia z aparatu czekające w kolejce wysyłek (do 7 dni) | test „wylogowanie usuwa zdjęcie czekające w kolejce” | `UploadManager.releaseAll` w `AccountMedia.wipe` |
+| Lista programów bez „Otwórz” nie miała m.in. `.settingcontent-ms`, `.library-ms`, `.xll`, `.pyw`, `.sct`, `.appinstaller` (Windows), `.fileloc`, `.mpkg` (macOS), `.xapk`, `.apks` (Android), `.flatpakref` (Linux) | test „typowe programy systemów” | rozszerzenia dopisane |
+
+### Sprawdzone na emulatorze (Android 14, po poprawkach)
+
+- Spinacz: menu „Zrób zdjęcie”, „Nagraj film”, „Zdjęcia i filmy”, „Pliki”. Zdjęcie aplikacją
+  aparatu bez pytania o uprawnienia, okno wysyłki z `IMG_…jpg`; rezygnacja usuwa katalog
+  `flutchat-capture-…`, wysłanie też.
+- Galeria (systemowy wybór dokumentów): dwa pliki naraz, wysłane, katalogi usunięte.
+- Brak aplikacji aparatu (`pm disable-user`): „Na tym urządzeniu nie ma aplikacji aparatu”.
+  Odmowy uprawnień na Androidzie nie ma: aplikacja nie deklaruje `CAMERA` ani uprawnień do
+  pamięci, więc nic nie pyta.
+- Zabicie procesu w czasie aparatu (`am kill`), potem „Gotowe”: nowy proces pokazuje okno wysyłki
+  w tym samym pokoju; także z blokadą (najpierw odcisk palca, potem okno). Zapis pola znika.
+- Otwieranie: `.txt` → wybór aplikacji, `content://…/open/<pid>-…/notatka.txt` z prawem tylko do
+  odczytu tego jednego pliku dla aplikacji docelowej (`dumpsys activity permissions`: `mode=0x1`);
+  plik bez znanego typu → `*/*`; `.zip` bez aplikacji → „Żadna aplikacja … Pobierz”; `.apk` ma
+  tylko „Pobierz”. W scalonym manifeście dostawca `exported=false`, ścieżki tylko
+  `flutchat_open_paths`. Wylogowanie usuwa `cache/flutchat-open`, start sprząta katalogi
+  poprzedniego procesu.
+- Typ z serwera inny niż rozszerzenie (`paczka.zip` wysłany jako
+  `application/vnd.android.package-archive`): do kanału idzie typ z rozszerzenia
+  (`application/x-zip-compressed`), instalator się nie otwiera.
+- Odcisk palca (PIN urządzenia, palec zapisany przez `adb emu finger touch`): włączenie wymaga
+  kodu (zły kod: „Zły kod PIN”) i palca (anulowanie: nie włącza); po zablokowaniu okno samo,
+  zły palec nie odblokowuje, dobry odblokowuje; aplikacja w tle w trakcie okna nie odblokowuje;
+  pięć złych palców: „Za dużo prób…”, kod PIN działa dalej.
+- Udostępnianie z działającej aplikacji i z zimnego startu (przez ekran blokady), linki
+  `rocketchat://room` z zimnego startu i z tła, obrót ekranu (bez powtórnego okna udostępniania),
+  ekran startowy w jasnym i ciemnym motywie systemu.
+
+### Linux (Xvfb, bez zasobnika)
+
+`--start-in-tray` bez usługi zasobnika: okno się pokazuje. Zamknięcie (`WM_DELETE_WINDOW`) przy
+domyślnie włączonym zamykaniu do zasobnika kończy proces (kod 0), okno nie zostaje schowane.
+
+### Otwarte
+
+- **Położenie w zdjęciach z galerii:** na emulatorze wybór szedł przez systemowe okno dokumentów
+  (`image_picker` bez photo pickera), a plik w katalogu `flutchat-capture-…` miał nietknięte GPS
+  z EXIF. Zdanie w `docs/prywatnosc.md` i `docs/privacy.md`, że Android usuwa położenie ze zdjęć
+  z galerii, w tej ścieżce nie jest prawdą; do poprawienia w dokumentach albo do decyzji
+  o usuwaniu metadanych.
+- **Film z aparatu:** aplikacja aparatu emulatora (AOSP Camera2) pada przy zapisie filmu
+  z intencji (`NullPointerException` w `VideoModule.saveVideo`); flutchat wraca bez okna i bez
+  pliku. Nagranie filmu trzeba sprawdzić na telefonie.
+- `image_picker` zostawia w `cache` puste katalogi po przeniesionych plikach i pusty `.mp4` po
+  nieudanym filmie; nie są nasze (`flutchat-capture-…`), więc ich nie sprzątamy. Mało miejsca,
+  system czyści `cache` sam.
+- Odzyskane zdjęcie dla konta, które przed otwarciem zostało wylogowane, czeka do sprzątania
+  po 7 dniach (prywatny katalog).
+- Okno odcisku palca na Androidzie ma tytuł „Authentication required” (opisane wyżej);
+  ekran startowy w ciemnym motywie ma teraz szare tło AppCompat zamiast czarnego.
+- `%` w ścieżce autostartu na Linuksie (opisane wyżej): GLib usuwa `%x` przed podziałem `Exec`,
+  więc wpis by nie zadziałał; `$` i cudzysłowy są bezpieczne (GLib nie rozwija zmiennych).
+  Wpis po usuniętej aplikacji zostaje i przy logowaniu po prostu się nie uruchamia.
+- Nie sprawdzone na żywo: pliki z pokoju E2EE otwierane w innej aplikacji, dwa konta naraz
+  z plikami do otwarcia (wylogowanie jednego usuwa pliki do otwarcia z całego procesu),
+  iOS, Windows, macOS.
