@@ -4,7 +4,8 @@ Stan: gotowe; `tool/check.sh --live --golden` przechodzi,
 próba na żywo warstwy danych i aplikacji Linux na jednorazowym serwerze przeszła.
 Dopisane później: historia opuszczonego pokoju zostaje na urządzeniu (ARC-09) oraz kolejność
 rundy uzgadniania, rozłożone dobowe sprawdzenie i licznik z pierwszą stroną (ARC-08), sekcja
-„ARC-09 i ARC-08”. Potem domknięcie przeglądu ARC-09 (ARC-11), sekcja „ARC-11”.
+„ARC-09 i ARC-08”. Potem domknięcie przeglądu ARC-09 (ARC-11), sekcja „ARC-11”, i drobiazgi
+z przeglądu ARC-11 (ARC-12), sekcja „ARC-12”.
 
 ## Jak działa
 
@@ -268,7 +269,8 @@ zależy od czasu (czeka 50 ms na ponowienie po 20 ms) i nie włącza archiwum. O
   całą historię”, który prowadzi do ekranu historii. Przy działającym automacie warto go ukryć
   albo zmienić na „Historia na tym urządzeniu”.
 - Licznik „pobrane wiadomości” obejmuje pierwszą stronę pokoju (ARC-08) i od ARC-11 jest
-  liczbą wiadomości pokoju w bazie, więc wiadomość pobrana dwa razy liczy się raz.
+  liczbą wiadomości pokoju w bazie, więc wiadomość pobrana dwa razy liczy się raz. Od ARC-12
+  zmienia się też po uzgodnieniu, powrocie do pokoju i każdej innej zmianie wiadomości pokoju.
 - Pokoje szyfrowane sprawdziłem testami na atrapie, nie na żywo (próba wymagałaby kluczy E2EE).
 - Nie zmieniałem `docs/BACKLOG.md` (poza zakresem plików).
 
@@ -332,7 +334,8 @@ dodatkowych zapytań (`plain_perf_test` bez zmian).
 - Pełne sprawdzenie pokoju bez zmian jest raz na dobę, o stałej porze wyliczonej z id
   pokoju.
 - Licznik „pobrane wiadomości” dolicza pierwszą stronę pokoju. Od ARC-11 to liczba
-  wiadomości pokoju w bazie po każdej stronie, nie suma stron.
+  wiadomości pokoju w bazie po każdej stronie, nie suma stron, a od ARC-12 także po
+  uzgodnieniu (sekcja „ARC-12”).
 
 ### Co zmienia pokój na serwerze przy wyjściu (9.1.2)
 
@@ -447,7 +450,9 @@ samej transakcji co usunięcie, więc powrót nie wejdzie między sprawdzenie a 
    pokoi takie pokoje do pierwszej synchronizacji listy widać w „Opuszczone pokoje”.
 4. **Opuszczony pokój i wiadomości z archiwum bez żądań, które muszą zawieść.** Wątek
    opuszczonego pokoju nie pyta serwera wcale (także o wiadomość początkową i starsze
-   odpowiedzi); bez wiadomości początkowej w bazie widok pokazuje „Wiadomość, od której zaczął się wątek, została usunięta albo nie masz do niej dostępu.”. Wątek
+   odpowiedzi); bez wiadomości początkowej w bazie widok od ARC-12 pokazuje zachowane
+   odpowiedzi i nad nimi „Wiadomości, od której zaczął się wątek, nie ma na tym
+   urządzeniu.”. Wątek
    pokoju dołączonego, którego wiadomości początkowej serwer nie zna, a odpowiedzi zachowało
    archiwum, jest tylko lokalny (serwer odmówiłby listy odpowiedzi). Bloki UiKit wiadomości
    z archiwum są widoczne, ale bez akcji, blok rozmowy wideo nie pyta
@@ -464,7 +469,8 @@ samej transakcji co usunięcie, więc powrót nie wejdzie między sprawdzenie a 
    przy `error-room-not-found`. Każda inna odpowiedź i błąd sieci zostawia historię. Bez
    takiej przerwy żadnych dodatkowych żądań.
 6. **Licznik pobranych** to liczba wiadomości pokoju w bazie (strony na styku i odpowiedzi
-   pokazane też na kanale liczą się raz). Automat na koncie bez pokoi pokazuje „Konto nie
+   pokazane też na kanale liczą się raz); od ARC-12 odświeżany po każdej zmianie wiadomości
+   pokoju, nie tylko po stronie. Automat na koncie bez pokoi pokazuje „Konto nie
    ma teraz żadnych pokoi. Historia pokoi, do których dołączysz, będzie pobierana sama.”
 7. **Przywracanie** (f31): licznik pobranych zaraz po przywróceniu jest z bazy, a liczby
    „Miejsce na urządzeniu” odświeżają się po przywróceniu. Kopie większe niż limit jednego
@@ -477,7 +483,9 @@ samej transakcji co usunięcie, więc powrót nie wejdzie między sprawdzenie a 
    odszyfrowana treść wiadomości zostaje z kluczem pliku. Plik archiwum nie ma kluczy
    plików, a nowe urządzenie nie ma klucza pokoju (konto już w nim nie jest), więc nie
    odtworzy klucza pliku z szyfrogramu i kopii nie otworzy. Takich kopii eksport więc nie
-   zapisuje (`lockedFileMessages`), a wynik zapisu mówi, ile pominął.
+   zapisuje (`lockedFileMessages`), a wynik zapisu mówi, ile pominął. Kopii z pokoju
+   szyfrowanego, który dopiero przywrócenie umieszcza w opuszczonych, od ARC-12 nie
+   przywraca też przywracanie (sekcja „ARC-12”).
 
 ### Próba na żywo ARC-11
 
@@ -539,16 +547,106 @@ sprawdzone osobnym żądaniem na jednorazowej grupie.
 
 ### Ograniczenia ARC-11
 
-- Wątek opuszczonego pokoju bez wiadomości początkowej w bazie pokazuje tekst o usuniętej albo niedostępnej wiadomości początkowej,
-  choć odpowiedzi mogą być w bazie (widać je na osi, gdy były pokazane na kanale, i
-  w szukaniu).
+- Wątek opuszczonego pokoju bez wiadomości początkowej w bazie: od ARC-12 pokazuje
+  odpowiedzi z bazy z opisem, że początku nie ma na tym urządzeniu.
 - Początek wątku nad odpowiedzią w opuszczonym pokoju, gdy wiadomości początkowej nie ma
   w bazie, to sam opis „Odpowiedź w wątku”.
 - Wiadomość rozmowy wideo usunięta przez serwer po terminie w pokoju dołączonym też
   pokazuje samą kartę, choć serwer mógłby jeszcze znać rozmowę.
-- Licznik „pobrane wiadomości” zmienia się przy pobieraniu stron, nie przy uzgadnianiu:
-  po powrocie do pokoju albo przywróceniu może do następnej strony pokazywać stan sprzed
-  uzgodnienia.
-- Kopie plików z pokoju szyfrowanego, który po przywróceniu trafia do opuszczonych (tu
-  nieznany), są przywracane, choć bez klucza pokoju się nie otworzą (eksport pomija tylko
-  pokoje opuszczone już w pliku).
+- Licznik „pobrane wiadomości” zmieniał się tylko przy pobieraniu stron, a kopie plików
+  z pokoju szyfrowanego, który po przywróceniu trafia do opuszczonych, były przywracane.
+  Oba poprawia ARC-12.
+
+## ARC-12: drobiazgi z przeglądu ARC-11
+
+Każdy punkt najpierw potwierdzony testem, który bez zmiany nie przechodzi.
+
+1. **Licznik „pobrane wiadomości” po uzgodnieniu.** Odtworzone testem z powrotem do pokoju
+   i wiadomością z przerwy w połączeniu: licznik 14, w bazie 15 (dokładnie jak w przeglądzie).
+   Licznik liczył pokój tylko po pobranej stronie i przy powrocie, przed uzgodnieniem.
+   Teraz archiwum słucha `LocalStore.messageChanges` (zbiór pokoi przy każdym zapisie
+   wiadomości), zbiera pokoje ze zleceniem i po `SyncConfig.archiveCountDelay` (2 s) liczy
+   każdy z nich raz (`roomMessageCount`, jedno zapytanie na pokój), dla wszystkich zmian
+   z tej chwili, a nie przy każdej wiadomości. Zapis zlecenia tylko, gdy liczba się
+   zmieniła. Dzięki temu licznik zgadza się z bazą także po usunięciach z uzgadniania,
+   po przywróceniu i po wiadomościach z otwartego pokoju. Zmiany ogłaszane bez pokoi
+   (zapis innej karty przeglądarki) liczy tamta karta; własne zapisy przychodzą z pokojami.
+   Zatrzymanie archiwum anuluje odliczanie i czeka na trwające liczenie.
+2. **Kopie plików pokoju szyfrowanego, który po przywróceniu trafia do opuszczonych.**
+   Odtworzone: przywracanie zapisywało takie kopie. Przywracanie czyta porcje wiadomości
+   przed kopiami, więc przy każdej kopii pyta bazę `lockedFileMessages` (szyfrowana
+   wiadomość z pokoju opuszczonego tutaj) i takiej kopii nie zapisuje. Wynik ma osobną
+   liczbę `locked`, a komunikat po przywróceniu dopisuje „Pominięte kopie plików
+   z opuszczonych pokoi szyfrowanych: N. Bez klucza pokoju nie dałoby się ich otworzyć.”
+   (stan cubitu `locked`, wspólny z zapisem, który wcześniej trzymał tę liczbę
+   w `skipped`). Gdy lista pokoi z serwera jeszcze nie przyszła (brak znacznika
+   `subscriptions`), `lockedFileMessages` nic nie blokuje: pokój bez subskrypcji może się
+   okazać dołączony, a wtedy jego klucz odtworzy klucz pliku, więc kopia zostaje. Test na
+   bazie: przed listą pokoi kopie nie są blokowane, a po liście pokój okazuje się dołączony;
+   z listą, w której pokoju nie ma, kopie są blokowane. Pytanie o duże pliki przed zapisem
+   liczy jeszcze takie kopie (sprawdzanie pliku nie zmienia bazy, więc stanu pokoju nie zna).
+3. **Teksty pustych stanów.** Na koncie, którego wszystkie pokoje są wyłączone, sekcja
+   „Pobieranie historii” była pusta (nie było postępu, a pokoje były). Teraz: „Wszystkie
+   pokoje są wyłączone na liście niżej, więc historia nie jest pobierana. Historia pokoi,
+   które tam włączysz albo do których dołączysz, będzie pobierana sama.” (obszar na żywo
+   dla czytnika). Lista „Pokoje” konta bez pokoi pokazuje „Konto nie ma teraz żadnych
+   pokoi.” zamiast „Żaden pokój nie pasuje.”, także przy pustym polu szukania.
+4. **Zatrzymanie archiwum w trakcie powrotu do pokoju.** Odtworzone testem, który zatrzymuje
+   archiwum zaraz po odczycie pokoi, do których konto wróciło (`QueryInterceptor` na
+   zapytaniu `rejoinedRooms`): `takeRejoined` zdejmował `archivedAt` i wpis bez zlecenia,
+   a potem `forgetWindowlessReplies` i `resetRoomMessages` kasowały odpowiedzi w wątkach
+   i całą historię pokoju (0 zamiast 3 odpowiedzi). Teraz przy włączonym zachowywaniu
+   zlecenie powstaje w tej samej transakcji zawsze, także po zatrzymaniu; zapisane czeka
+   na następne uruchomienie, które uzgadnia pokój jak po zwykłym powrocie (test na pliku
+   bazy z ponownym startem konta).
+5. **Wątek opuszczonego pokoju bez wiadomości początkowej.** Baza dawała odpowiedzi
+   (test rozszerzony), ale `ThreadCubit` bez rodzica od razu przechodził w stan
+   „niedostępny”. Teraz w opuszczonym pokoju wątek bez rodzica jest gotowy: odpowiedzi
+   z bazy, a w miejscu wiadomości początkowej (po wczytaniu całości) „Wiadomości, od której
+   zaczął się wątek, nie ma na tym urządzeniu.”. Tytuł panelu to „Wątek”, na dole pasek
+   opuszczonego pokoju. W dołączonym pokoju bez zmian („usunięta albo brak dostępu”).
+
+### Próba na żywo ARC-12
+
+`packages/rc_data/test/archive_left_live_test.dart` (zmienna `RC_PREFIX` ustawia przedrostek
+pokoju) na serwerze testowym 9.1.2, na jednorazowych kontach `f38a-…` (usunięte po próbie):
+po powrocie do pokoju licznik pobranych równy liczbie wiadomości w bazie, wątek opuszczonego
+pokoju bez wiadomości początkowej w bazie ma wszystkie cztery odpowiedzi, bez żądań o pokój
+i wątek. Przeszło.
+
+Aplikacja Linux (debug, własny Xvfb, osobny katalog domowy, renderowanie bez Impellera) na
+tym samym serwerze, konta `f38a-…` i pokój `f38a-watek-…` (usunięte po próbie):
+
+| krok | wynik |
+|---|---|
+| włączenie zachowywania, grupa z wątkiem | „Pokoje: 1 z 1, pobrane wiadomości: 11”, w bazie 11 |
+| wyłączenie jedynego pokoju | „Wszystkie pokoje są wyłączone na liście niżej…” zamiast pustej sekcji |
+| wyrzucenie z grupy | „Konto nie ma teraz żadnych pokoi.” na liście „Pokoje”, pokój w „Opuszczone pokoje” |
+| wiadomość początkowa usunięta z bazy (jak po czyszczeniu), „Otwórz”, „Odpowiedź w wątku” | panel wątku: opis braku początku i cztery odpowiedzi |
+| wiadomość w czasie nieobecności, zaproszenie z powrotem | „pobrane wiadomości: 14”, w bazie 14 (przed ARC-12 licznik zostawał przy stanie sprzed uzgodnienia) |
+
+Kopii plików pokoju szyfrowanego nie próbowałem na żywo (wymaga kluczy E2EE): sprawdzają je
+testy bazy i przywracania.
+
+### Testy ARC-12
+
+- `archive_left_test.dart` (rc_data), grupa „ARC-12”: licznik po powrocie i po uzgodnieniu,
+  zatrzymanie archiwum w trakcie powrotu, kopie z pokoju szyfrowanego nieznanego tutaj (z listą
+  pokoi i przed nią); wątek bez wiadomości początkowej sprawdza też odpowiedzi.
+- `archive_transfer_test.dart` i `archive_transfer_ui_test.dart` (aplikacja): pominięcie
+  kopii z pokoju, który trafia do opuszczonych, i komunikat z ich liczbą.
+- `device_history_page_test.dart`: wszystkie pokoje wyłączone (tekst, czytnik, 320 px przy
+  tekście ×2, włączenie pokoju zdejmuje tekst), konto bez pokoi na liście „Pokoje”.
+- `left_room_test.dart`: wątek bez początku (odpowiedzi, opis, czytnik, klawiatura, 320 px
+  przy ×1,5 i ×2).
+- Złote obrazy: `test/room/goldens/watek/opuszczony_*` (5 motywów × desktop/dotyk) i
+  `archive_transfer_large_*` z pominiętymi kopiami obu rodzajów.
+- Każdy test zmiany zachowania przechodzi tylko ze zmianą (sprawdzone na kodzie sprzed niej).
+
+### Ograniczenia ARC-12
+
+- Wiadomości przychodzące na żywo do nieotwartego pokoju nie trafiają do bazy (dochodzą
+  przy uzgodnieniu), więc licznik też je pokazuje dopiero wtedy; zawsze zgadza się z bazą.
+- Kopia z pokoju szyfrowanego przywrócona przed pierwszą listą pokoi zostaje, nawet gdy
+  pokój okaże się opuszczony (bez klucza się nie otworzy). Usunąć ją można przez „Usuń
+  historię” pokoju albo „Usuń kopie plików”.

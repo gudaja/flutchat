@@ -3293,6 +3293,12 @@ abstract class AppLocalizations {
   /// **'Wiadomość, od której zaczął się wątek, została usunięta albo nie masz do niej dostępu.'**
   String get threadUnavailable;
 
+  /// No description provided for @threadParentMissing.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wiadomości, od której zaczął się wątek, nie ma na tym urządzeniu.'**
+  String get threadParentMissing;
+
   /// No description provided for @threadLoadFailed.
   ///
   /// In pl, this message translates to:
@@ -8602,6 +8608,12 @@ abstract class AppLocalizations {
   /// **'Konto nie ma teraz żadnych pokoi. Historia pokoi, do których dołączysz, będzie pobierana sama.'**
   String get deviceHistoryNoRooms;
 
+  /// No description provided for @deviceHistoryAllExcluded.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wszystkie pokoje są wyłączone na liście niżej, więc historia nie jest pobierana. Historia pokoi, które tam włączysz albo do których dołączysz, będzie pobierana sama.'**
+  String get deviceHistoryAllExcluded;
+
   /// No description provided for @deviceHistoryRooms.
   ///
   /// In pl, this message translates to:
@@ -8625,6 +8637,12 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'Żaden pokój nie pasuje.'**
   String get deviceHistoryRoomsEmpty;
+
+  /// No description provided for @deviceHistoryRoomsNone.
+  ///
+  /// In pl, this message translates to:
+  /// **'Konto nie ma teraz żadnych pokoi.'**
+  String get deviceHistoryRoomsNone;
 
   /// No description provided for @deviceHistoryRoomsMore.
   ///
@@ -8941,6 +8959,12 @@ abstract class AppLocalizations {
     String files,
     String skipped,
   );
+
+  /// No description provided for @deviceHistoryTransferRestoredLocked.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pominięte kopie plików z opuszczonych pokoi szyfrowanych: {locked}. Bez klucza pokoju nie dałoby się ich otworzyć.'**
+  String deviceHistoryTransferRestoredLocked(String locked);
 
   /// No description provided for @deviceHistoryTransferLargeTitle.
   ///

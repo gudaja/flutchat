@@ -10,7 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/rc_core.dart';
-import 'package:rc_ui/rc_ui.dart' show RcThreadOriginRow;
+import 'package:rc_ui/rc_ui.dart' show RcContextualBar, RcThreadOriginRow;
 
 import '../helpers/fakes.dart' show FakeRoomRepository;
 import '../helpers/local_search_fakes.dart' show FakeArchive, FakeLocalSearch;
@@ -298,6 +298,92 @@ void main() {
         find.widgetWithText(RcThreadOriginRow, 'Odpowiedź w wątku'),
         findsOneWidget,
       );
+    });
+
+    group('wątek bez wiadomości początkowej w bazie', () {
+      const missing =
+          'Wiadomości, od której zaczął się wątek, nie ma na tym urządzeniu.';
+
+      setUp(() {
+        final leftAt = archive.left.single.leftAt;
+        deps.threadData.snapshot = ThreadSnapshot(
+          parent: null,
+          replies: [
+            message(
+              'w1',
+              text: 'Pierwsza zachowana odpowiedź',
+              threadId: 'w9',
+            ).copyWith(archivedAt: leftAt),
+            message(
+              'w2',
+              text: 'Druga zachowana odpowiedź',
+              threadId: 'w9',
+              after: const Duration(minutes: 1),
+            ).copyWith(archivedAt: leftAt),
+          ],
+          hasOlder: false,
+          loaded: true,
+        );
+      });
+
+      Future<void> open(
+        WidgetTester tester, {
+        Size size = const Size(1100, 800),
+        double textScale = 1,
+      }) => pump(
+        tester,
+        size: size,
+        textScale: textScale,
+        location: Routes.roomPanel('r1', RoomPanelIds.thread, 'w9'),
+      );
+
+      testWidgets('odpowiedzi z bazy i prawdziwy opis braku początku', (
+        tester,
+      ) async {
+        final semantics = tester.ensureSemantics();
+        await open(tester);
+        expect(find.text('Pierwsza zachowana odpowiedź'), findsOneWidget);
+        expect(find.text('Druga zachowana odpowiedź'), findsOneWidget);
+        expect(find.text(missing), findsOneWidget);
+        expect(find.textContaining('została usunięta'), findsNothing);
+        expect(
+          tester.getSemantics(find.text(missing)),
+          matchesSemantics(label: missing),
+        );
+        expect(deps.roomOperations.calls, isEmpty);
+        // Klawiatura: fokus przechodzi po panelu, Escape go zamyka.
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pumpAndSettle();
+        expect(FocusManager.instance.primaryFocus, isNotNull);
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(find.text(missing), findsNothing);
+        semantics.dispose();
+      });
+
+      for (final scale in [1.5, 2.0]) {
+        testWidgets('szerokość 320, tekst ×$scale: bez przepełnienia', (
+          tester,
+        ) async {
+          await open(tester, size: const Size(320, 700), textScale: scale);
+          expect(tester.takeException(), isNull);
+          await tester.scrollUntilVisible(
+            find.text(missing),
+            200,
+            scrollable: find
+                .descendant(
+                  of: find.byType(RcContextualBar),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+          );
+          expect(tester.takeException(), isNull);
+          expect(
+            tester.getRect(find.text(missing)).right,
+            lessThanOrEqualTo(320),
+          );
+        });
+      }
     });
 
     testWidgets('szukanie w pokoju tylko na urządzeniu', (tester) async {

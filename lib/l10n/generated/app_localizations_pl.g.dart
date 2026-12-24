@@ -1979,6 +1979,10 @@ class AppLocalizationsPl extends AppLocalizations {
       'Wiadomość, od której zaczął się wątek, została usunięta albo nie masz do niej dostępu.';
 
   @override
+  String get threadParentMissing =>
+      'Wiadomości, od której zaczął się wątek, nie ma na tym urządzeniu.';
+
+  @override
   String get threadLoadFailed => 'Nie udało się wczytać wątku.';
 
   @override
@@ -5211,6 +5215,10 @@ class AppLocalizationsPl extends AppLocalizations {
       'Konto nie ma teraz żadnych pokoi. Historia pokoi, do których dołączysz, będzie pobierana sama.';
 
   @override
+  String get deviceHistoryAllExcluded =>
+      'Wszystkie pokoje są wyłączone na liście niżej, więc historia nie jest pobierana. Historia pokoi, które tam włączysz albo do których dołączysz, będzie pobierana sama.';
+
+  @override
   String get deviceHistoryRooms => 'Pokoje';
 
   @override
@@ -5222,6 +5230,9 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get deviceHistoryRoomsEmpty => 'Żaden pokój nie pasuje.';
+
+  @override
+  String get deviceHistoryRoomsNone => 'Konto nie ma teraz żadnych pokoi.';
 
   @override
   String get deviceHistoryRoomsMore => 'Pokaż więcej';
@@ -5424,6 +5435,11 @@ class AppLocalizationsPl extends AppLocalizations {
     String skipped,
   ) {
     return 'Przywrócono. Nowe wiadomości: $messages, kopie plików: $files. Pominięte kopie plików, które nie mieszczą się w limitach miejsca: $skipped.';
+  }
+
+  @override
+  String deviceHistoryTransferRestoredLocked(String locked) {
+    return 'Pominięte kopie plików z opuszczonych pokoi szyfrowanych: $locked. Bez klucza pokoju nie dałoby się ich otworzyć.';
   }
 
   @override

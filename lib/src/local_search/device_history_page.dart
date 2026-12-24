@@ -322,6 +322,13 @@ class _Download extends StatelessWidget {
     final started = total > 0;
     // Bez żadnego pokoju (poza zaproszeniami) pasek postępu nie ma czego pokazać.
     final noRooms = auto && !started && listed && !missing;
+    // Pokoje są, ale wszystkie wyłączone: bez tekstu sekcja byłaby pusta.
+    final excludedAll = context.select<DeviceHistoryCubit, bool>((cubit) {
+      final state = cubit.state;
+      return state.rooms.isNotEmpty &&
+          state.rooms.every((entry) => state.excluded.contains(entry.rid));
+    });
+    final allExcluded = auto && !started && excludedAll;
     final checked = progress.checkedAt;
     final status = !started
         ? null
@@ -354,12 +361,14 @@ class _Download extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: m.spacing(8),
       children: [
-        if (noRooms)
+        if (noRooms || allExcluded)
           Semantics(
             container: true,
             liveRegion: true,
             child: Text(
-              l10n.deviceHistoryNoRooms,
+              allExcluded
+                  ? l10n.deviceHistoryAllExcluded
+                  : l10n.deviceHistoryNoRooms,
               style: t.p2.copyWith(color: c.fontDefault),
             ),
           ),

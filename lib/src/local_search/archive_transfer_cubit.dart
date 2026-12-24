@@ -24,6 +24,7 @@ final class ArchiveTransferState {
     this.messages = 0,
     this.files = 0,
     this.skipped = 0,
+    this.locked = 0,
     this.percent = 0,
     this.outcome,
   });
@@ -36,9 +37,12 @@ final class ArchiveTransferState {
   /// Przywrócone kopie plików.
   final int files;
 
-  /// Kopie plików pominięte: przy przywróceniu przez limity miejsca, przy zapisie, bo nie
-  /// otworzą się na innym urządzeniu (opuszczone pokoje szyfrowane).
+  /// Kopie plików pominięte przy przywróceniu przez limity miejsca.
   final int skipped;
+
+  /// Kopie plików z opuszczonych pokoi szyfrowanych pominięte, bo bez klucza pokoju się
+  /// nie otworzą: przy zapisie na innym urządzeniu, przy przywróceniu tutaj.
+  final int locked;
 
   /// Postęp sprawdzania i przywracania pliku.
   final int percent;
@@ -89,7 +93,7 @@ class ArchiveTransferCubit extends Cubit<ArchiveTransferState> {
       _emit(
         ArchiveTransferState(
           messages: messages,
-          skipped: locked,
+          locked: locked,
           outcome: saved ? TransferOutcome.exported : null,
         ),
       );
@@ -133,6 +137,7 @@ class ArchiveTransferCubit extends Cubit<ArchiveTransferState> {
                 messages: result.messages,
                 files: result.files,
                 skipped: result.skipped,
+                locked: result.locked,
                 outcome: TransferOutcome.restored,
               ),
       );

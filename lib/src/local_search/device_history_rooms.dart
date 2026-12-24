@@ -78,7 +78,9 @@ class _DeviceHistoryRoomsState extends State<DeviceHistoryRooms> {
               container: true,
               liveRegion: true,
               child: Text(
-                l10n.deviceHistoryRoomsEmpty,
+                rooms.isEmpty
+                    ? l10n.deviceHistoryRoomsNone
+                    : l10n.deviceHistoryRoomsEmpty,
                 style: t.p2.copyWith(color: c.fontHint),
               ),
             ),

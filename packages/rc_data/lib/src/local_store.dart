@@ -1375,9 +1375,12 @@ class LocalStore {
   }
 
   /// Które z [ids] to wiadomości szyfrowane z opuszczonych pokoi (ARC-09): klucz pokoju
-  /// znikł przy wyjściu, więc innemu urządzeniu nic nie odtworzy kluczy ich plików.
+  /// znikł przy wyjściu, więc innemu urządzeniu nic nie odtworzy kluczy ich plików, a pokój
+  /// przywrócony z pliku do opuszczonych nie ma go tutaj wcale. Bez listy pokoi z serwera
+  /// pokój bez subskrypcji może się jeszcze okazać dołączony: wtedy żadna.
   Future<Set<String>> lockedFileMessages(Set<String> ids) async {
     final locked = <String>{};
+    if (await mark(MarkKeys.subscriptions) == null) return locked;
     for (final chunk in _chunks(ids)) {
       final query = db.selectOnly(db.messages)
         ..addColumns([db.messages.id, db.messages.rid])

@@ -120,7 +120,7 @@ void main() {
       password,
       onProgress: (phase, _) => phases.add(phase),
     );
-    expect(result, (messages: 4, files: 2, skipped: 0));
+    expect(result, (messages: 4, files: 2, skipped: 0, locked: 0));
     expect(phases, {RestorePhase.checking, RestorePhase.restoring});
     expect(
       [for (final b in target.restored) b.toJson()],
@@ -138,7 +138,7 @@ void main() {
         target,
         files: targetFiles,
       ).restore(reader(file), password),
-      (messages: 0, files: 0, skipped: 0),
+      (messages: 0, files: 0, skipped: 0, locked: 0),
     );
   });
 
@@ -224,13 +224,13 @@ void main() {
     test('przywrócenie mimo limitu zapisuje także duży plik', () async {
       final result = await restore(true);
       expect(asked, [(count: 1, bytes: 200000, limit: 150000)]);
-      expect(result, (messages: 4, files: 3, skipped: 0));
+      expect(result, (messages: 4, files: 3, skipped: 0, locked: 0));
       expect(targetFiles.has('/file-upload/d/duzy.png'), isTrue);
     });
 
     test('pominięcie: wynik liczy pominięte', () async {
       final result = await restore(false);
-      expect(result, (messages: 4, files: 2, skipped: 1));
+      expect(result, (messages: 4, files: 2, skipped: 1, locked: 0));
       expect(targetFiles.has('/file-upload/d/duzy.png'), isFalse);
     });
 
@@ -268,6 +268,24 @@ void main() {
     expect(result!.files, 1);
     expect(targetFiles.has('/file-upload/b/tajny.pdf'), isFalse);
   });
+
+  test(
+    'kopie z pokoju szyfrowanego, który trafia tu do opuszczonych, nie są '
+    'przywracane: bez klucza pokoju się nie otworzą; wynik je liczy',
+    () async {
+      final file = await export(files: true);
+      // Baza tego urządzenia po porcjach z pliku: pokój r1 nieznany, więc opuszczony.
+      final target = FakeArchive()..locked = {'m3'};
+      final targetFiles = MemoryKeptFiles();
+      final result = await transfer(
+        target,
+        files: targetFiles,
+      ).restore(reader(file), password);
+      expect(result, (messages: 4, files: 1, skipped: 0, locked: 1));
+      expect(targetFiles.has('/file-upload/a/obraz.png'), isTrue);
+      expect(targetFiles.has('/file-upload/b/tajny.pdf'), isFalse);
+    },
+  );
 
   test('przywracanie podaje bazie chwilę zapisu pliku (stan pokoi z '
       'pliku)', () async {

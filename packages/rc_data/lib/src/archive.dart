@@ -96,6 +96,14 @@ class SyncedMessageArchive implements MessageArchive {
   bool _enrollDue = false;
   Future<void>? _enrolling;
 
+  /// Pokoje ze zleceniem, których wiadomości zmieniły się od ostatniego liczenia
+  /// ([ArchiveDownloadProgress.messages]), i liczenie zaplanowane po
+  /// [SyncConfig.archiveCountDelay].
+  final _uncounted = <String>{};
+  Timer? _countTimer;
+  Future<void>? _counting;
+  StreamSubscription<Set<String>?>? _messageChanges;
+
   /// Pętla czeka na pracę (a nie odstęp między żądaniami).
   bool _idleWaiting = false;
 
@@ -501,6 +509,7 @@ class SyncedMessageArchive implements MessageArchive {
     _subscriptionChanges = _store.db
         .tableUpdates(TableUpdateQuery.onTable(_store.db.subscriptions))
         .listen((_) => _scheduleEnroll());
+    _messageChanges = _store.messageChanges.listen(_messagesChanged);
     _loop = _run();
     _scheduleEnroll();
   }
@@ -514,8 +523,12 @@ class SyncedMessageArchive implements MessageArchive {
     await _status?.cancel();
     await _subscriptionChanges?.cancel();
     _subscriptionChanges = null;
+    await _messageChanges?.cancel();
+    _countTimer?.cancel();
+    _countTimer = null;
     _poke();
     await _enrolling;
+    await _counting;
   }
 
   Future<void> get stopped => _loop ?? Future.value();
@@ -542,6 +555,36 @@ class SyncedMessageArchive implements MessageArchive {
   /// Budzi pętlę czekającą na pracę, ale nie skraca odstępu między żądaniami.
   void _wakeIfIdle() {
     if (_idleWaiting) _poke();
+  }
+
+  /// Licznik pobranych mówi, ile wiadomości pokoju jest w bazie, także po uzgodnieniu,
+  /// powrocie do pokoju i wiadomościach na żywo. Null (zapis innej karty przeglądarki)
+  /// pomija: jej zlecenia liczy ona, a własne zapisy też przychodzą tu z pokojami.
+  void _messagesChanged(Set<String>? rids) {
+    if (rids == null) return;
+    _uncounted.addAll(rids.where(_jobs.containsKey));
+    if (_uncounted.isEmpty || !_running) return;
+    _countTimer ??= Timer(_config.archiveCountDelay, () {
+      _countTimer = null;
+      _counting = _count();
+    });
+  }
+
+  Future<void> _count() async {
+    final rids = _uncounted.toList();
+    _uncounted.clear();
+    try {
+      for (final rid in rids) {
+        final job = _jobs[rid];
+        if (job == null) continue;
+        final count = await _store.roomMessageCount(rid);
+        if (count == job.messages) continue;
+        job.messages = count;
+        await _save(rid, job);
+      }
+    } on Object catch (error, stackTrace) {
+      if (!_store.isWiped) _onError(error, stackTrace);
+    }
   }
 
   // --- Automat (ARC-07) ---
@@ -584,13 +627,15 @@ class SyncedMessageArchive implements MessageArchive {
         null;
     // Powrót do opuszczonego pokoju (ARC-09): zlecenie i znaczniki z chwili opuszczenia
     // scalają zachowaną historię z serwerem. Pokój wyłączony dostaje zlecenie tylko na
-    // uzgodnienie czasu nieobecności ([_Job.once]).
+    // uzgodnienie czasu nieobecności ([_Job.once]). Zlecenie powstaje także po zatrzymaniu
+    // archiwum w trakcie tej pętli: zdjęcie ochrony bez niego oddałoby zachowaną historię
+    // zapominaniu, a zapisane czeka na następne uruchomienie.
     var rejoined = false;
     for (final rid in await _store.rejoinedRooms()) {
       _Job? job;
       await _store.takeRejoined(
         rid,
-        job: enabled && _running
+        job: enabled
             ? (info) => (job = _Job.rejoined(
                 info,
                 once: _excluded.contains(rid),

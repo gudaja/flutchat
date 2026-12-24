@@ -2,12 +2,20 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:drift/drift.dart'
-    show ApplyInterceptor, QueryExecutor, QueryInterceptor, Value, Variable;
+    show
+        ApplyInterceptor,
+        QueryExecutor,
+        QueryInterceptor,
+        Value,
+        Variable,
+        driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_data/rc_data.dart' show SyncConfig;
+import 'package:rc_data/src/archive.dart' show SyncedMessageArchive;
 import 'package:rc_data/src/db/database.dart' show MessagesCompanion;
 import 'package:rc_data/src/local_store.dart';
 import 'package:test/test.dart';
@@ -23,6 +31,7 @@ const config = SyncConfig(
   archiveRateLimitWait: Duration(milliseconds: 20),
   backgroundSyncRequests: 1000,
   removedRoomCheckDelay: Duration(milliseconds: 5),
+  archiveCountDelay: Duration(milliseconds: 5),
 );
 
 void main() {
@@ -341,29 +350,31 @@ void main() {
   });
 
   group('wątek bez wiadomości początkowej w bazie', () {
-    test(
-      'opuszczony pokój: bez żądań, wątek pokazany jako niedostępny',
-      () async {
-        harness();
-        final thread = await room('r1');
-        await start();
-        h.server.kick('r1');
-        await h.idle();
-        await (h.db.delete(
-          h.db.messages,
-        )..where((m) => m.id.equals(thread))).go();
-        final calls = h.server.calls.length;
-        await h.threads.openThread('r1', thread);
-        await h.idle();
-        expect(h.server.calls.length, calls);
-        final snapshot = await h.thread('r1', thread);
-        expect(snapshot.parent, isNull);
-        expect(snapshot.loaded, isTrue);
-        expect(await h.threads.loadOlderReplies('r1', thread), isFalse);
-        expect(h.server.calls.length, calls);
-        await h.threads.closeThread('r1', thread);
-      },
-    );
+    test('opuszczony pokój: bez żądań, odpowiedzi z bazy bez wiadomości początkowej', () async {
+      harness();
+      final thread = await room('r1');
+      await start();
+      h.server.kick('r1');
+      await h.idle();
+      await (h.db.delete(
+        h.db.messages,
+      )..where((m) => m.id.equals(thread))).go();
+      final calls = h.server.calls.length;
+      await h.threads.openThread('r1', thread);
+      await h.idle();
+      expect(h.server.calls.length, calls);
+      final snapshot = await h.thread('r1', thread);
+      expect(snapshot.parent, isNull);
+      expect(snapshot.loaded, isTrue);
+      expect(snapshot.hasOlder, isFalse);
+      expect(
+        [for (final m in snapshot.replies) m.text],
+        ['r1 odpowiedź 0', 'r1 odpowiedź 1', 'r1 odpowiedź 2'],
+      );
+      expect(await h.threads.loadOlderReplies('r1', thread), isFalse);
+      expect(h.server.calls.length, calls);
+      await h.threads.closeThread('r1', thread);
+    });
 
     test('pokój dołączony, wątek tylko w archiwum: jedno pytanie o wiadomość '
         'początkową, bez listy odpowiedzi, której serwer by odmówił', () async {
@@ -915,6 +926,164 @@ void main() {
     });
   });
 
+  group('ARC-12', () {
+    Future<int> counter(String rid) async =>
+        (await archive().watchDownload().first).rooms[rid]!.messages;
+
+    /// Licznik pobranych liczy pokój ze zmianami po krótkiej chwili.
+    Future<void> counted() async {
+      await h.idle();
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      await h.idle();
+    }
+
+    test('licznik pobranych po powrocie do pokoju i po uzgodnieniu to liczba '
+        'wiadomości w bazie', () async {
+      harness();
+      await room('r1', count: 10);
+      await start();
+      h.server.kick('r1');
+      await h.idle();
+      h.server.post('r1', 'w czasie nieobecności');
+      final gone = h.server.roomMessages('r1').first;
+      h.server.remove(gone.id);
+
+      await h.account.roomOperations.join('r1');
+      await counted();
+      expect(await counter('r1'), (await h.stored('r1')).length);
+
+      // Uzgodnienie po połączeniu dopisuje wiadomość z przerwy.
+      h.realtime.disconnect();
+      final late = h.server.post('r1', 'w przerwie');
+      h.realtime.connect();
+      await counted();
+      expect(await h.local(late.id), isNotNull);
+      expect(await counter('r1'), (await h.stored('r1')).length);
+    });
+
+    test('zatrzymanie archiwum w trakcie powrotu do pokoju: ochrona historii '
+        'nie znika bez zlecenia', () async {
+      final dir = await Directory.systemTemp.createTemp('rc_data_left');
+      addTearDown(() => dir.delete(recursive: true));
+      driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+      addTearDown(
+        () => driftRuntimeOptions.dontWarnAboutMultipleDatabases = false,
+      );
+      final file = File('${dir.path}/konto.sqlite');
+      final rejoin = _OnRejoin();
+      h = Harness(
+        config: config,
+        executor: NativeDatabase(file).interceptWith(rejoin),
+      );
+      final thread = await room('r1');
+      await start();
+      h.server.kick('r1');
+      await h.idle();
+      final count = (await h.stored('r1')).length;
+      // Archiwum staje zaraz po odczycie pokoi, do których konto wróciło.
+      rejoin.action = (h.account.archive as SyncedMessageArchive).stop;
+      await h.account.roomOperations.join('r1');
+      await h.idle();
+      await h.account.stop();
+      expect(rejoin.fired, isTrue);
+
+      // Zanim archiwum ruszy znowu: najnowsza strona pokoju i zdarzenie usunięcia
+      // zbiorczego w nieotwartym pokoju.
+      final store = LocalStore(h.db);
+      await store.forgetWindowlessReplies('r1');
+      await store.resetRoomMessages('r1');
+      expect([
+        for (final m in await h.stored('r1'))
+          if (m.threadId == thread) m.text,
+      ], hasLength(3));
+      expect(await h.stored('r1'), hasLength(count));
+
+      // Następne uruchomienie uzgadnia pokój jak po zwykłym powrocie.
+      final server = h.server;
+      await h.dispose();
+      h = Harness(
+        config: config,
+        executor: NativeDatabase(file),
+        server: server,
+      );
+      await h.connect();
+      expect(await left(), isEmpty);
+      expect(await h.stored('r1'), hasLength(count));
+      expect((await h.stored('r1')).every((m) => m.archivedAt == null), isTrue);
+      expect(
+        (await archive().watchDownload().first).rooms['r1']?.phase,
+        ArchiveDownloadPhase.done,
+      );
+    });
+
+    group('kopie plików pokoju szyfrowanego nieznanego tutaj', () {
+      /// Eksport konta z pokojem szyfrowanym r1 (odszyfrowane wiadomości) i r2.
+      Future<List<ArchiveBatch>> exported() async {
+        harness();
+        await room('r1');
+        await room('r2');
+        await start();
+        final batches = [
+          await for (final batch in archive().exportBatches())
+            ArchiveBatch(
+              rooms: batch.rooms,
+              left: batch.left,
+              messages: [
+                for (final m in batch.messages)
+                  {
+                    ...m,
+                    if (m['rid'] == 'r1')
+                      'e2e': E2eMessageState.encrypted.index,
+                  },
+              ],
+            ),
+        ];
+        await h.dispose();
+        return batches;
+      }
+
+      Set<String> ids(List<ArchiveBatch> batches, String rid) => {
+        for (final b in batches)
+          for (final m in b.messages)
+            if (m['rid'] == rid) m['id']! as String,
+      };
+
+      Future<void> restore(List<ArchiveBatch> batches) async {
+        for (final batch in batches) {
+          await archive().restoreBatch(batch);
+        }
+      }
+
+      test('pokój trafia do opuszczonych: kopie bez klucza pokoju są '
+          'bezużyteczne', () async {
+        final batches = await exported();
+        h = Harness(config: config, server: FakeServer()..addRoom('r2'));
+        await h.connect();
+        await restore(batches);
+        final r1 = ids(batches, 'r1');
+        expect(await archive().lockedFileMessages(r1), r1);
+        expect(await archive().lockedFileMessages(ids(batches, 'r2')), isEmpty);
+      });
+
+      test('przed listą pokoi z serwera kopie zostają: pokój może się okazać '
+          'dołączony', () async {
+        final batches = await exported();
+        final server = h.server;
+        h = Harness(config: config, server: server);
+        await h.account.start();
+        await restore(batches);
+        final r1 = ids(batches, 'r1');
+        expect(await archive().lockedFileMessages(r1), isEmpty);
+
+        // Konto należy do pokoju: po liście pokoi to zwykły pokój.
+        h.realtime.connect();
+        await h.idle();
+        expect(await left(), isEmpty);
+        expect(await archive().lockedFileMessages(r1), isEmpty);
+      });
+    });
+  });
+
   test('wylogowanie usuwa historię opuszczonych pokoi', () async {
     harness();
     await room('r1');
@@ -929,6 +1098,31 @@ void main() {
     expect(rows, isEmpty);
     expect(await h.stored('r1'), isEmpty);
   });
+}
+
+/// Wykonuje [action] zaraz po odczycie pokoi, do których konto wróciło
+/// ([LocalStore.rejoinedRooms]), gdy taki pokój jest.
+class _OnRejoin extends QueryInterceptor {
+  Future<void> Function()? action;
+  bool fired = false;
+
+  @override
+  Future<List<Map<String, Object?>>> runSelect(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) async {
+    final rows = await executor.runSelect(statement, args);
+    final action = this.action;
+    if (action != null &&
+        rows.isNotEmpty &&
+        statement.contains('JOIN subscriptions s')) {
+      this.action = null;
+      fired = true;
+      unawaited(Zone.root.run(action));
+    }
+    return rows;
+  }
 }
 
 /// Wykonuje zdarzenie zaraz po odczycie wiersza archiwum o danym id: wstawia je między

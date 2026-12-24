@@ -17,6 +17,7 @@ class SyncConfig {
     this.archiveRateLimitWait = const Duration(minutes: 1),
     this.archiveReconcileInterval = const Duration(hours: 1),
     this.archiveFullCheckInterval = const Duration(days: 1),
+    this.archiveCountDelay = const Duration(seconds: 2),
     this.searchIndexBatch = 500,
     this.searchIndexDelay = const Duration(milliseconds: 20),
     this.searchScrubPages = 256,
@@ -77,6 +78,10 @@ class SyncConfig {
   /// uzgodnienia, ale nie dłużej niż przez ten czas: edycje i reakcje starszych wiadomości
   /// nie zmieniają pokoju.
   final Duration archiveFullCheckInterval;
+
+  /// Licznik pobranych wiadomości liczy pokój ze zmienionymi wiadomościami po tym czasie,
+  /// raz dla wszystkich zmian z tej chwili, a nie przy każdej wiadomości.
+  final Duration archiveCountDelay;
 
   /// Wiadomości na porcję budowy indeksu szukania dla danych sprzed jego powstania.
   final int searchIndexBatch;

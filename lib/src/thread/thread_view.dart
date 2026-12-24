@@ -534,7 +534,9 @@ class _ThreadTimelineState extends State<_ThreadTimeline> {
                   _entry(
                     MessageItem(parent.copyWith(threadCount: 0)),
                     key: 'rodzic',
-                  ),
+                  )
+                else if (state.history == HistoryStatus.complete)
+                  _Notice(text: context.l10n.threadParentMissing),
                 if (state.history == HistoryStatus.loading)
                   Padding(
                     padding: EdgeInsets.all(m.spacing(12)),
