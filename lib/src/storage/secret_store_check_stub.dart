@@ -12,3 +12,6 @@ bool get secureContext => _isSecureContext ?? false;
 
 @JS('isSecureContext')
 external bool? get _isSecureContext;
+
+/// W przeglądarce klucza bazy nie ma gdzie trzymać; sprawdzenie od nowa nic nie zmienia.
+Future<bool> recheckSystemSecretStore() async => secureContext;

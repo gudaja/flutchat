@@ -24,6 +24,8 @@ import 'package:flutchat/src/server/server_cubit.dart';
 import 'package:flutchat/src/server/tls/certificate_prompt.dart';
 import 'package:flutchat/src/server/tls/certificate_trust.dart';
 import 'package:flutchat/src/session/account.dart';
+import 'package:flutchat/src/session/database_encryption.dart';
+import 'package:flutchat/src/session/database_problem_gate.dart';
 import 'package:flutchat/src/session/session_cubit.dart';
 import 'package:flutchat/src/settings/media_auto_download_scope.dart';
 import 'package:flutchat/src/settings/settings_cubit.dart';
@@ -50,6 +52,7 @@ final class AppDependencies {
     this.certificateTrust,
     this.appLock,
     this.onSessionsRead,
+    this.databaseEncryption,
   });
 
   final RcServerApi serverApi;
@@ -71,6 +74,9 @@ final class AppDependencies {
 
   /// Po odczycie zapamiętanych sesji przy starcie (`SessionCubit`); null: nic (testy).
   final Future<void> Function(Set<String> accountKeys)? onSessionsRead;
+
+  /// Szyfrowanie baz kont (F-09); null: bez niego (testy, przeglądarka).
+  final DatabaseEncryption? databaseEncryption;
 }
 
 class FlutchatApp extends StatefulWidget {
@@ -304,6 +310,15 @@ class _FlutchatAppState extends State<FlutchatApp> {
           );
   }
 
+  /// Konta, których bazy nie da się otworzyć z braku klucza (F-09): ekran z decyzją pod
+  /// blokadą kodem PIN, nad resztą aplikacji.
+  Widget _databaseProblems(Widget child) {
+    final encryption = widget.dependencies.databaseEncryption;
+    return encryption == null
+        ? child
+        : DatabaseProblemGate(encryption: encryption, child: child);
+  }
+
   /// Okno udostępniania dla treści z innych aplikacji (SYS-05).
   Widget _sharing(Widget child) {
     final inbox = widget.shareInbox;
@@ -358,27 +373,31 @@ class _FlutchatAppState extends State<FlutchatApp> {
           // Linux nie ogłasza obszarów na żywo sam (A11Y-01).
           child: RcLiveRegionAnnouncer(
             child: _locked(
-              DebugDirection(
-                child: SystemLinks(
-                  hub: _links,
-                  router: _router,
-                  sessionStore: deps.sessionStore,
-                  child: _sharing(
-                    AccountServices(
-                      router: _router,
-                      settingsStore: deps.settingsStore,
-                      notifications: notifications,
-                      autoAway: deps.autoAway,
-                      popups: _popups.open,
-                      // Kliknięte powiadomienie czeka na odblokowanie.
-                      onOpenTarget: (target) => _whenUnlocked(
-                        () => _switcher.open(
-                          target.accountKey,
-                          notificationLocation(target),
+              _databaseProblems(
+                DebugDirection(
+                  child: SystemLinks(
+                    hub: _links,
+                    router: _router,
+                    sessionStore: deps.sessionStore,
+                    child: _sharing(
+                      AccountServices(
+                        router: _router,
+                        settingsStore: deps.settingsStore,
+                        notifications: notifications,
+                        autoAway: deps.autoAway,
+                        popups: _popups.open,
+                        // Kliknięte powiadomienie czeka na odblokowanie.
+                        onOpenTarget: (target) => _whenUnlocked(
+                          () => _switcher.open(
+                            target.accountKey,
+                            notificationLocation(target),
+                          ),
                         ),
-                      ),
-                      child: MediaAutoDownloadScope(
-                        child: _certificates(child ?? const SizedBox.shrink()),
+                        child: MediaAutoDownloadScope(
+                          child: _certificates(
+                            child ?? const SizedBox.shrink(),
+                          ),
+                        ),
                       ),
                     ),
                   ),

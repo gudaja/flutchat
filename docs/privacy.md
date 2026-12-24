@@ -89,10 +89,11 @@ type from the system (for example "mobile data") to decide about automatic downl
 | End-to-end encryption private key (and the generated E2E password until you confirm you saved it) | System secret store | Encrypted by the system |
 | App lock: a salted hash of the PIN (never the PIN itself), timeout, failed attempts, whether fingerprint/face unlock is on | System secret store | Encrypted by the system. Fingerprints and face data never reach the app: the system only answers whether the check passed |
 | Client certificates for servers that require them | System secret store | Encrypted by the system |
-| Rooms, messages (including the **decrypted text of end-to-end encrypted messages**), users, drafts, pending uploads, server settings, search index | One SQLite database per account, in the app's data folder (Linux: `~/.local/share/flutchat/bazy/`; Windows: `%APPDATA%\flutchat\bazy`; Android, iOS, macOS: app-private storage; browser: site storage) | **Not encrypted** by the app. Deleted messages are overwritten in the file (`secure_delete`). The file name encodes the server address and user ID |
+| Each account's database key, when you turn on "Encrypt the message database" (random 256 bits, separate per account) | System secret store, never in a file | Encrypted by the system |
+| Rooms, messages (including the **decrypted text of end-to-end encrypted messages**), users, drafts, pending uploads, server settings, search index | One SQLite database per account, in the app's data folder (Linux: `~/.local/share/flutchat/bazy/`; Windows: `%APPDATA%\flutchat\bazy`; Android, iOS, macOS: app-private storage; browser: site storage) | **Not encrypted** by the app by default. With "Encrypt the message database" on in Preferences (one setting for all accounts; not in the browser and not on Linux without a Secret Service) the whole file, journals (`-journal`, `-wal`) included, is encrypted (SQLite3 Multiple Ciphers, ChaCha20-Poly1305) with a key from the secret store; when switching, the app writes a new copy next to it, verifies it and only then replaces the file. Deleted messages are overwritten in the file (`secure_delete`). The file name encodes the server address and user ID |
 | Settings: theme, language, font size, account order, last opened screen, media download settings, accepted server certificates, window position, closing to the tray, starting with only the tray icon | App preferences (Linux: `~/.local/share/io.github.gudaja.flutchat/shared_preferences.json`; Android: app-private storage) | Not encrypted |
 | Quick replies typed into a notification while the app was not running (Android, iOS) | App preferences, until the app next starts | Not encrypted |
-| Downloaded images and files (cache, max. 200 MB per account) and files kept by the local archive | App cache folder (Linux: `~/.cache/flutchat/media/`; Windows: `%LOCALAPPDATA%`; Android, iOS, macOS: app-private cache) | Folder readable only by you; files from encrypted rooms stay encrypted |
+| Downloaded images and files (cache, max. 200 MB per account) and files kept by the local archive | App cache folder (Linux: `~/.cache/flutchat/media/`; Windows: `%LOCALAPPDATA%`; Android, iOS, macOS: app-private cache) | Folder readable only by you; files from encrypted rooms stay encrypted. Database encryption does **not** cover them |
 | Temporary files: voice recordings before sending, decrypted files being played | System temporary folder (app-private on phones) | Deleted after use, at sign-out and at the next start |
 | Photos and videos taken with the camera or picked from the gallery (Android, iOS) | App-private temporary folder (`flutchat-capture-…`) | Deleted after sending, cancelling or removing them from the send dialog; leftovers (for example after a crash) at the next start once they are 7 days old |
 | Files you open in another app on the phone (Android, iOS), **including decrypted files from encrypted rooms** | App-private cache folder (`flutchat-open`) | Deleted at sign-out and at the next start of the app; the system may delete them earlier. The other app gets read-only access to that one file and may keep its own copy |
@@ -122,11 +123,12 @@ device), unless you turn on "Hide notification content". With the app lock on, c
 
 ## Signing out and removing data
 
-Signing out of an account deletes, on the device: the account's database file, its end-to-end
-encryption keys, its cached and archived files, temporary files, the stored sign-in, and some
-per-account settings. Some settings stay until you uninstall the app or clear its data: the
-per-server theme choices, accepted certificates and client certificates, the app lock, the last
-used server, and dismissed version warnings. Files and exports you saved yourself are not touched.
+Signing out of an account deletes, on the device: the account's database file and its database key,
+its end-to-end encryption keys, its cached and archived files, temporary files, the stored sign-in,
+and some per-account settings. Some settings stay until you uninstall the app or clear its data: the
+per-server theme choices, accepted certificates and client certificates, the app lock, the database
+encryption choice, the last used server, and dismissed version warnings. Files and exports you saved
+yourself are not touched.
 
 Uninstalling the app (or "clear data" on Android) removes everything the app stored in its own
 folders. On Linux and Windows, delete the folders listed above.

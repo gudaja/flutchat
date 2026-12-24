@@ -5,6 +5,7 @@ import 'package:flutchat/src/app/debug_direction.dart';
 import 'package:flutchat/src/app/routes.dart';
 import 'package:flutchat/src/app_lock/app_lock_controller.dart';
 import 'package:flutchat/src/external_login/external_login_factory.dart';
+import 'package:flutchat/src/session/database_encryption.dart';
 import 'package:flutchat/src/storage/settings_store.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -38,6 +39,7 @@ Future<void> pumpRtlApp(
   List<Session>? sessions,
   void Function(FakeAccounts accounts)? configure,
   AppLockController? appLock,
+  DatabaseEncryption? databaseEncryption,
 }) async {
   final api = MockServerApi();
   when(() => api.publicSettings(any()))
@@ -82,6 +84,7 @@ Future<void> pumpRtlApp(
         accountFactory: accounts.call,
         autoAway: false,
         appLock: appLock,
+        databaseEncryption: databaseEncryption,
       ),
     ),
   );

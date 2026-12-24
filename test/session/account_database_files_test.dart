@@ -85,6 +85,21 @@ void main() {
     },
   );
 
+  test('ponowne logowanie po zwolnieniu plików usuwa starą bazę (zaszyfrowana '
+      'byłaby bez klucza)', () async {
+    database(anna);
+    database(bob);
+    busyWal(anna);
+    await deleteAccountDatabase(anna, directory: dir.path);
+    freeWal(anna);
+    cancelAccountDeletion(anna, directory: dir.path);
+    expect(files(), ['$bob.sqlite', '$bob.sqlite-shm', '$bob.sqlite-wal']);
+
+    // Bez znacznika (zwykłe otwarcie konta) baza zostaje.
+    cancelAccountDeletion(bob, directory: dir.path);
+    expect(files(), hasLength(3));
+  });
+
   test('przy starcie znika tylko baza ze znacznikiem', () async {
     database(anna);
     await finishAccountDeletions({}, directory: dir.path);

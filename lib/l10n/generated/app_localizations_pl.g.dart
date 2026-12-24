@@ -5990,7 +5990,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get appLockProtects =>
-      'Kod PIN chroni przed osobą, która weźmie to urządzenie, gdy jest odblokowane: zakrywa aplikację po starcie i po wybranym czasie, ukrywa treść powiadomień i podgląd w przełączniku aplikacji. Nie szyfruje danych: historia wiadomości i pliki leżą na urządzeniu bez szyfrowania, więc kto ma dostęp do plików albo kopii zapasowej, odczyta je bez kodu.';
+      'Kod PIN chroni przed osobą, która weźmie to urządzenie, gdy jest odblokowane: zakrywa aplikację po starcie i po wybranym czasie, ukrywa treść powiadomień i podgląd w przełączniku aplikacji. Sam kod nie szyfruje danych: kto ma dostęp do plików albo kopii zapasowej, odczyta bez niego pobrane pliki, a historię wiadomości wtedy, gdy baza nie jest zaszyfrowana (niżej).';
 
   @override
   String get appLockUnavailable =>
@@ -6217,4 +6217,132 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get shareNeedsAccount =>
       'Zaloguj się, żeby wysłać to, co udostępniono z innej aplikacji.';
+
+  @override
+  String get dbEncSection => 'Szyfrowanie bazy na urządzeniu';
+
+  @override
+  String get dbEncToggle => 'Szyfruj bazę wiadomości';
+
+  @override
+  String get dbEncCovers =>
+      'Obejmuje wiadomości, szkice, kolejkę wysyłki i indeks szukania wszystkich kont na tym urządzeniu (klucz leży w systemowym magazynie haseł); pobrane pliki, ich kopie i pamięć podręczna obrazów nie są szyfrowane.';
+
+  @override
+  String get dbEncNoSecretStore =>
+      'Niedostępne: klucz musiałby leżeć w systemowym magazynie haseł (np. GNOME Keyring albo KWallet), a tu go nie ma.';
+
+  @override
+  String get dbEncNoCipher =>
+      'Niedostępne: nie udało się wczytać biblioteki szyfrującej bazę.';
+
+  @override
+  String dbEncEncrypting(String account, int percent) {
+    return 'Szyfrowanie bazy konta $account: $percent%';
+  }
+
+  @override
+  String dbEncDecrypting(String account, int percent) {
+    return 'Odszyfrowywanie bazy konta $account: $percent%';
+  }
+
+  @override
+  String get dbEncWorking =>
+      'W tym czasie to konto czeka z odczytem i zapisem, nic nie ginie; przerwana zmiana dokończy się po ponownym uruchomieniu.';
+
+  @override
+  String dbEncNotEncrypted(String account, String reason) {
+    return 'Baza konta $account nie jest zaszyfrowana: $reason.';
+  }
+
+  @override
+  String dbEncNotDecrypted(String account, String reason) {
+    return 'Baza konta $account jest nadal zaszyfrowana: $reason.';
+  }
+
+  @override
+  String get dbEncReasonNoSpace => 'za mało miejsca na dysku na kopię bazy';
+
+  @override
+  String get dbEncReasonKeyStore =>
+      'systemowy magazyn haseł nie zapisał klucza';
+
+  @override
+  String get dbEncReasonVerification =>
+      'kopia bazy nie przeszła sprawdzenia, więc została stara baza';
+
+  @override
+  String get dbEncReasonBusy =>
+      'baza jest zajęta, może przez drugą kopię aplikacji';
+
+  @override
+  String get dbEncReasonOther => 'nieoczekiwany błąd zapisu';
+
+  @override
+  String get dbEncRetry => 'Spróbuj ponownie';
+
+  @override
+  String get dbEncDisableTitle => 'Wyłączyć szyfrowanie bazy?';
+
+  @override
+  String get dbEncDisableBody =>
+      'Bazy wszystkich kont zostaną zapisane na tym urządzeniu bez szyfrowania, a ich klucze usunięte z magazynu haseł.';
+
+  @override
+  String get dbEncDisable => 'Wyłącz';
+
+  @override
+  String dbEncProblems(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Baz $count konta nie da się teraz otworzyć.',
+      many: 'Baz $count kont nie da się teraz otworzyć.',
+      few: 'Baz $count kont nie da się teraz otworzyć.',
+      one: 'Bazy jednego konta nie da się teraz otworzyć.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get dbEncShowProblems => 'Pokaż';
+
+  @override
+  String get dbKeyUnavailableTitle => 'Baza konta jest teraz niedostępna';
+
+  @override
+  String dbKeyUnavailableBody(String account) {
+    return 'Lokalna historia konta $account jest zaszyfrowana, a systemowy magazyn haseł, w którym leży klucz, jest teraz niedostępny (np. zablokowany pęk kluczy). Nic nie zostało usunięte. Odblokuj magazyn haseł i spróbuj ponownie.';
+  }
+
+  @override
+  String get dbKeyLostTitle => 'Nie da się odczytać lokalnej historii';
+
+  @override
+  String dbKeyLostBody(String account) {
+    return 'Klucza do zaszyfrowanej historii konta $account nie ma w systemowym magazynie haseł albo nie pasuje (np. po wyczyszczeniu magazynu albo odtworzeniu kopii zapasowej). Lokalnej historii tego konta nie da się odczytać. Wiadomości na serwerze zostały.';
+  }
+
+  @override
+  String get dbKeyRetry => 'Spróbuj ponownie';
+
+  @override
+  String get dbKeyStillFailing => 'Dalej nie da się otworzyć bazy tego konta.';
+
+  @override
+  String get dbKeyLater => 'Nie teraz';
+
+  @override
+  String get dbKeyStartOver => 'Zacznij od nowa';
+
+  @override
+  String dbKeyStartOverConfirm(String account) {
+    return 'Z tego urządzenia zniknie nieczytelna lokalna historia konta $account, a z nią wiadomości zachowane w archiwum, których serwer już nie ma, niewysłane wiadomości i szkice. Konto pobierze historię z serwera od nowa. Tego nie da się cofnąć.';
+  }
+
+  @override
+  String get dbKeyStartOverAction => 'Usuń i zacznij od nowa';
+
+  @override
+  String get dbKeyCancel => 'Anuluj';
 }

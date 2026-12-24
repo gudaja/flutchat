@@ -11,3 +11,6 @@ Future<void> finishAccountDeletions(
   Set<String> accountKeys, {
   String? directory,
 }) async {}
+
+/// W przeglądarce bazy nie leżą w plikach.
+String? accountDatabaseDirectory() => null;

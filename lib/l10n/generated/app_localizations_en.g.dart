@@ -5908,7 +5908,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get appLockProtects =>
-      'The PIN protects against someone who picks up this device while it is unlocked: it covers the app after start and after the chosen time, hides notification content and the app switcher preview. It does not encrypt data: message history and files are stored on the device unencrypted, so anyone with access to the files or a backup can read them without the PIN.';
+      'The PIN protects against someone who picks up this device while it is unlocked: it covers the app after start and after the chosen time, hides notification content and the app switcher preview. The PIN itself does not encrypt data: anyone with access to the files or a backup can read downloaded files without it, and the message history too unless the database is encrypted (below).';
 
   @override
   String get appLockUnavailable =>
@@ -6128,4 +6128,133 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get shareNeedsAccount =>
       'Sign in to send what was shared from another app.';
+
+  @override
+  String get dbEncSection => 'Database encryption on this device';
+
+  @override
+  String get dbEncToggle => 'Encrypt the message database';
+
+  @override
+  String get dbEncCovers =>
+      'Covers messages, drafts, the send queue and the search index of all accounts on this device (the key is kept in the system password store); downloaded files, their copies and the image cache are not encrypted.';
+
+  @override
+  String get dbEncNoSecretStore =>
+      'Not available: the key would have to be kept in a system password store (for example GNOME Keyring or KWallet), and there is none here.';
+
+  @override
+  String get dbEncNoCipher =>
+      'Not available: the database encryption library could not be loaded.';
+
+  @override
+  String dbEncEncrypting(String account, int percent) {
+    return 'Encrypting the database of $account: $percent%';
+  }
+
+  @override
+  String dbEncDecrypting(String account, int percent) {
+    return 'Decrypting the database of $account: $percent%';
+  }
+
+  @override
+  String get dbEncWorking =>
+      'Meanwhile this account waits with reads and writes and nothing is lost; an interrupted change finishes after a restart.';
+
+  @override
+  String dbEncNotEncrypted(String account, String reason) {
+    return 'The database of $account is not encrypted: $reason.';
+  }
+
+  @override
+  String dbEncNotDecrypted(String account, String reason) {
+    return 'The database of $account is still encrypted: $reason.';
+  }
+
+  @override
+  String get dbEncReasonNoSpace =>
+      'not enough disk space for a copy of the database';
+
+  @override
+  String get dbEncReasonKeyStore =>
+      'the system password store did not save the key';
+
+  @override
+  String get dbEncReasonVerification =>
+      'the copy of the database failed the check, so the old database was kept';
+
+  @override
+  String get dbEncReasonBusy =>
+      'the database is busy, maybe because of a second copy of the app';
+
+  @override
+  String get dbEncReasonOther => 'unexpected write error';
+
+  @override
+  String get dbEncRetry => 'Try again';
+
+  @override
+  String get dbEncDisableTitle => 'Turn off database encryption?';
+
+  @override
+  String get dbEncDisableBody =>
+      'The databases of all accounts will be stored on this device unencrypted, and their keys removed from the password store.';
+
+  @override
+  String get dbEncDisable => 'Turn off';
+
+  @override
+  String dbEncProblems(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'The databases of $count accounts cannot be opened right now.',
+      one: 'The database of one account cannot be opened right now.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get dbEncShowProblems => 'Show';
+
+  @override
+  String get dbKeyUnavailableTitle =>
+      'The account database is unavailable right now';
+
+  @override
+  String dbKeyUnavailableBody(String account) {
+    return 'The local history of $account is encrypted, and the system password store that holds the key is unavailable right now (for example a locked keyring). Nothing was deleted. Unlock the password store and try again.';
+  }
+
+  @override
+  String get dbKeyLostTitle => 'The local history cannot be read';
+
+  @override
+  String dbKeyLostBody(String account) {
+    return 'The key to the encrypted history of $account is missing from the system password store or does not match (for example after the store was cleared or a backup was restored). The local history of this account cannot be read. Messages on the server are still there.';
+  }
+
+  @override
+  String get dbKeyRetry => 'Try again';
+
+  @override
+  String get dbKeyStillFailing =>
+      'The database of this account still cannot be opened.';
+
+  @override
+  String get dbKeyLater => 'Not now';
+
+  @override
+  String get dbKeyStartOver => 'Start over';
+
+  @override
+  String dbKeyStartOverConfirm(String account) {
+    return 'The unreadable local history of $account will be removed from this device, together with archived messages the server no longer has, unsent messages and drafts. The account will download its history from the server again. This cannot be undone.';
+  }
+
+  @override
+  String get dbKeyStartOverAction => 'Remove and start over';
+
+  @override
+  String get dbKeyCancel => 'Cancel';
 }

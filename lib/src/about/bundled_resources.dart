@@ -134,6 +134,17 @@ const bundledResources = [
     origin: 'https://github.com/simolus3/sqlite3.dart',
   ),
   BundledResource(
+    // Biblioteka natywna (Android, iOS, Linux, macOS, Windows) z wydania pakietu sqlite3,
+    // wybrana w sekcji `hooks` pliku pubspec.yaml (szyfrowanie bazy, F-09). Pakiet dołącza
+    // licencję swojego kodu, a nie tej biblioteki; w repozytorium nie ma jej plików.
+    name: 'SQLite3 Multiple Ciphers',
+    license: 'MIT',
+    files: [],
+    source: LicenseSource.asset,
+    licenseAsset: 'assets/licenses/LICENSE-SQLite3MultipleCiphers.txt',
+    origin: 'https://github.com/utelle/SQLite3MultipleCiphers',
+  ),
+  BundledResource(
     name: 'drift',
     license: 'MIT',
     files: ['web/drift_worker.js'],
