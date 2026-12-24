@@ -1,0 +1,36 @@
+{
+  // F5 uruchamia pierwszą konfigurację albo ostatnio wybraną w panelu „Run and Debug”.
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "flutchat: Linux",
+      "type": "dart",
+      "request": "launch",
+      "program": "lib/main.dart",
+      "deviceId": "linux"
+    },
+    {
+      "name": "flutchat: Chrome",
+      "type": "dart",
+      "request": "launch",
+      "program": "lib/main.dart",
+      "deviceId": "chrome",
+      // Stały port: przeglądarka trzyma konto i bazę osobno dla każdego adresu.
+      "args": ["--web-port", "8090"]
+    },
+    {
+      // Urządzenie z paska stanu VS Code: telefon, emulator, Windows, macOS.
+      "name": "flutchat: wybrane urządzenie",
+      "type": "dart",
+      "request": "launch",
+      "program": "lib/main.dart"
+    },
+    {
+      "name": "flutchat: wybrane urządzenie, pomiar wydajności (profile)",
+      "type": "dart",
+      "request": "launch",
+      "program": "lib/main.dart",
+      "flutterMode": "profile"
+    }
+  ]
+}

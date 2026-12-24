@@ -120,6 +120,12 @@ flutter build linux --release      # build/linux/x64/release/bundle/flutchat
 flutter run -d linux               # debug run
 ```
 
+### VS Code
+
+Run `fvm use` once in the project folder (or link `.fvm/flutter_sdk` to your Flutter SDK), open the
+folder and press F5. The first configuration runs on Linux; the others in the "Run and Debug" panel
+use Chrome or the device chosen in the status bar.
+
 ### Android
 
 Android SDK with platform 37, the NDK version Flutter asks for, and JDK 17 or 21 (a full JDK
