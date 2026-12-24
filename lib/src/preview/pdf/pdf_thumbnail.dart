@@ -38,8 +38,13 @@ Future<void> _queue = Future.value();
 /// Rośnie po zamknięciu podglądu PDF: karty bez miniatury sprawdzają pamięć jeszcze raz.
 final pdfThumbnailSources = ValueNotifier<int>(0);
 
+/// Rośnie przy każdym [clearPdfThumbnails]: rysowanie zaczęte wcześniej nie zapisuje już
+/// obrazu (wylogowanie w trakcie rysowania zostawiałoby odszyfrowaną stronę w pamięci).
+int _epoch = 0;
+
 /// Zapomina miniatury i kolejkę rysowania (wylogowanie, testy).
 void clearPdfThumbnails() {
+  _epoch++;
   for (final image in _images.values) {
     image.dispose();
   }
@@ -160,6 +165,7 @@ class _PdfThumbnailState extends State<PdfThumbnail> {
     if (!mounted || key != _key) return null;
     final existing = _images[key];
     if (existing != null) return existing;
+    final epoch = _epoch;
     PdfDocument? document;
     try {
       final cached = await widget.media.cache.read(key);
@@ -203,6 +209,10 @@ class _PdfThumbnailState extends State<PdfThumbnail> {
       );
       if (image == null) {
         _failed.add(key);
+        return null;
+      }
+      if (epoch != _epoch) {
+        image.dispose();
         return null;
       }
       _images[key] = image;
