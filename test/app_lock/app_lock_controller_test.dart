@@ -250,6 +250,29 @@ void main() {
       },
     );
 
+    testWidgets('po wybudzeniu komputera blokuje się sama, bez ruchu', (
+      tester,
+    ) async {
+      final lock = AppLockController(
+        store: MemoryAppLockStore(),
+        clock: clock.call,
+        iterations: _iterations,
+      );
+      addTearDown(lock.dispose);
+      await tester.runAsync(() async {
+        await lock.load();
+        await lock.setPin('246810', timeoutSeconds: 1800);
+      });
+      // Licznik czasu w udawanym czasie testu.
+      lock.reportActivity();
+      await tester.pump(const Duration(minutes: 5));
+      expect(lock.isLocked, isFalse);
+      // Uśpienie: zegar ścienny poszedł o godziny, licznik czasu stał.
+      clock.advance(const Duration(hours: 8));
+      await tester.pump(const Duration(minutes: 1));
+      expect(lock.status, AppLockStatus.locked);
+    });
+
     test('ręczna blokada tylko z kodem', () async {
       final lock = await _controller(MemoryAppLockStore(), clock);
       lock.lockNow();

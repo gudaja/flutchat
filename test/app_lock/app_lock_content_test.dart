@@ -134,4 +134,48 @@ void main() {
     expect(announced, hasLength(1));
     await finish(tester, lock);
   });
+
+  testWidgets(
+    'po wybudzeniu komputera czytnik nie ogłasza, zanim zadziała blokada',
+    (tester) async {
+      final announced = <String>[];
+      tester.binding.defaultBinaryMessenger
+          .setMockDecodedMessageHandler<Object?>(SystemChannels.accessibility, (
+            message,
+          ) async {
+            final map = message! as Map<Object?, Object?>;
+            if (map['type'] == 'announce') {
+              announced.add((map['data']! as Map)['message'] as String);
+            }
+            return null;
+          });
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger
+            .setMockDecodedMessageHandler<Object?>(
+              SystemChannels.accessibility,
+              null,
+            ),
+      );
+      var now = DateTime(2026, 12, 24, 12);
+      final messages = FakeMessageRepository()..timeline = [message('m0')];
+      final lock = await lockWith(tester, unlocked: true, clock: () => now);
+      await pumpRtlApp(
+        tester,
+        direction: TextDirection.ltr,
+        initialLocation: Routes.room('r1'),
+        appLock: lock,
+        configure: (accounts) => accounts.messages = messages,
+      );
+
+      // Uśpienie: zegar ścienny poszedł o godziny, licznik czasu blokady jeszcze stoi.
+      now = now.add(const Duration(hours: 8));
+      messages.setTimeline([
+        message('n1', text: 'Tajna', after: const Duration(minutes: 1)),
+        ...messages.timeline,
+      ]);
+      await tester.pump(const Duration(seconds: 1));
+      expect(announced, isEmpty);
+      await finish(tester, lock);
+    },
+  );
 }

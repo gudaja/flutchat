@@ -22,9 +22,10 @@ Future<AppLockController> lockWith(
   WidgetTester tester, {
   String? code = pin,
   bool unlocked = false,
+  DateTime Function()? clock,
 }) async {
   final store = MemoryAppLockStore();
-  final lock = AppLockController(store: store, iterations: 10);
+  final lock = AppLockController(store: store, clock: clock, iterations: 10);
   await tester.runAsync(() async {
     if (code != null) {
       final setup = AppLockController(store: store, iterations: 10);

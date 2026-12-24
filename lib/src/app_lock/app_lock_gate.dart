@@ -23,12 +23,13 @@ class AppLockScope extends InheritedNotifier<AppLockController> {
   static AppLockController? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<AppLockScope>()?.notifier;
 
-  /// Czy treść jest zakryta. Bez blokady w drzewie: nie.
+  /// Czy treść jest zakryta albo zakryje się przy najbliższym sprawdzeniu (po wybudzeniu
+  /// komputera). Bez blokady w drzewie: nie.
   static bool hidesContent(BuildContext context) =>
       context
           .getInheritedWidgetOfExactType<AppLockScope>()
           ?.notifier
-          ?.isLocked ??
+          ?.hidesContent ??
       false;
 }
 

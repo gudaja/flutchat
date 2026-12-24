@@ -84,6 +84,8 @@ class AppLockController extends ChangeNotifier {
 
   final _pending = <VoidCallback>[];
 
+  static const _recheck = Duration(seconds: 15);
+
   AppLockStatus get status => _status;
 
   /// Bieżący czas według zegara blokady (odliczanie przerwy na ekranie).
@@ -343,7 +345,14 @@ class AppLockController extends ChangeNotifier {
     if (!enabled || _status != AppLockStatus.unlocked || timeout == 0) return;
     final left =
         Duration(seconds: timeout) - _elapsed(_lastActivity, _sinceActivity);
-    _idleTimer = Timer(left.isNegative ? Duration.zero : left, () {
+    // Licznik czasu stoi w czasie uśpienia komputera, więc po wybudzeniu czekałby jeszcze
+    // resztę czasu z treścią na wierzchu. Dlatego zegar ścienny sprawdzamy co chwilę.
+    final wait = left.isNegative
+        ? Duration.zero
+        : left < _recheck
+        ? left
+        : _recheck;
+    _idleTimer = Timer(wait, () {
       _idleTimer = null;
       if (_disposed || _status != AppLockStatus.unlocked || !enabled) return;
       if (_expired()) {
