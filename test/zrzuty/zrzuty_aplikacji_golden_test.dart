@@ -108,16 +108,12 @@ Future<void> _pump(
     ..physicalSize = size
     ..devicePixelRatio = 1;
   addTearDown(tester.view.reset);
+  // Atrapa zostaje do końca pliku: zdjęta przy sprzątaniu ginęła, zanim aplikacja się
+  // od niej odłączyła.
   const network = EventChannel('dev.fluttercommunity.plus/connectivity_status');
   tester.binding.defaultBinaryMessenger.setMockStreamHandler(
     network,
     MockStreamHandler.inline(onListen: (_, _) {}),
-  );
-  addTearDown(
-    () => tester.binding.defaultBinaryMessenger.setMockStreamHandler(
-      network,
-      null,
-    ),
   );
   await tester.pumpWidget(
     FlutchatApp(
