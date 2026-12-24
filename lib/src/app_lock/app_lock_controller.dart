@@ -128,8 +128,17 @@ class AppLockController extends ChangeNotifier {
     if (record == null || last == null) return null;
     final delay = retryDelay(record.failures);
     if (delay == Duration.zero) return null;
+    final now = _clock();
+    if (last.isAfter(now)) {
+      // Zegar cofnięty po złej próbie: przerwa od teraz, a nie od czasu z przyszłości
+      // (inaczej trwałaby, aż zegar dogoni, np. latami).
+      final next = record.copyWith(lastFailure: () => now);
+      _record = next;
+      unawaited(_save(next));
+      return now.add(delay);
+    }
     final at = last.add(delay);
-    return at.isAfter(_clock()) ? at : null;
+    return at.isAfter(now) ? at : null;
   }
 
   /// Wczytuje zapis. Do końca treść jest zakryta.

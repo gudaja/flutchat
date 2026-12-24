@@ -166,6 +166,24 @@ void main() {
       expect(lock.isLocked, isTrue);
     });
 
+    test('cofnięty zegar nie wydłuża przerwy po błędach', () async {
+      final store = MemoryAppLockStore();
+      await (await _controller(store, clock)).setPin('246810');
+      final lock = await _controller(store, clock);
+      for (var i = 0; i <= freeAttempts; i++) {
+        await lock.unlock('000000');
+      }
+      expect(lock.retryAt, clock.now.add(const Duration(seconds: 30)));
+      // Zła próba przy zegarze w przyszłości (np. czas lokalny w RTC), potem korekta.
+      clock.advance(const Duration(days: -1));
+      expect(
+        lock.retryAt!.difference(clock.now),
+        lessThanOrEqualTo(const Duration(seconds: 30)),
+      );
+      clock.advance(const Duration(seconds: 31));
+      expect(await lock.unlock('246810'), isA<Unlocked>());
+    });
+
     test('przerwa po błędach przetrwa ponowne uruchomienie', () async {
       final store = MemoryAppLockStore();
       await (await _controller(store, clock)).setPin('246810');
