@@ -4013,6 +4013,12 @@ abstract class AppLocalizations {
   /// **'Duży plik: bez kolorowania składni.'**
   String get previewNoHighlight;
 
+  /// No description provided for @previewRowsTruncated.
+  ///
+  /// In pl, this message translates to:
+  /// **'Plik ma za dużo wierszy: widać tylko jego początek.'**
+  String get previewRowsTruncated;
+
   /// No description provided for @previewFormatted.
   ///
   /// In pl, this message translates to:

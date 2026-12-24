@@ -2429,6 +2429,10 @@ class AppLocalizationsPl extends AppLocalizations {
   String get previewNoHighlight => 'Duży plik: bez kolorowania składni.';
 
   @override
+  String get previewRowsTruncated =>
+      'Plik ma za dużo wierszy: widać tylko jego początek.';
+
+  @override
   String get previewFormatted => 'Sformatowany';
 
   @override

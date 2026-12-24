@@ -513,6 +513,19 @@ class _TextPreviewState extends State<TextPreview> {
                   style: t.c1.copyWith(color: c.fontSecondaryInfo),
                 ),
               ),
+            if (analysis != null &&
+                analysis.isText &&
+                (_rows?.truncated ?? false))
+              Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: m.spacing(16),
+                  vertical: m.spacing(4),
+                ),
+                child: Text(
+                  l10n.previewRowsTruncated,
+                  style: t.c1.copyWith(color: c.fontSecondaryInfo),
+                ),
+              ),
           ],
         ),
       ),

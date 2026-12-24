@@ -791,6 +791,7 @@
   "previewSearchPosition": "{index} of {count}",
   "previewSearchPositionMore": "{index} of over {count}",
   "previewNoHighlight": "Large file: no syntax highlighting.",
+  "previewRowsTruncated": "The file has too many lines: only its beginning is shown.",
   "previewFormatted": "Formatted",
   "previewSource": "Source",
   "previewMarkdownTooLarge": "The file is too large to format, showing the source.",

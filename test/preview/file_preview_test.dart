@@ -6,6 +6,7 @@ import 'package:flutchat/src/preview/preview_formats.dart';
 import 'package:flutchat/src/preview/preview_load.dart';
 import 'package:flutchat/src/preview/text/markdown_document.dart';
 import 'package:flutchat/src/preview/text/text_preview.dart';
+import 'package:flutchat/src/preview/text/text_rows.dart';
 import 'package:flutchat/src/preview/text/text_work.dart';
 import 'package:flutchat/src/room/content/file_card.dart';
 import 'package:flutchat/src/room/content/file_download.dart';
@@ -271,6 +272,22 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(find.text('drugi', findRichText: true), findsNothing);
+    });
+
+    testWidgets('plik z samych końców wiersza: początek i informacja', (
+      tester,
+    ) async {
+      const size = maxTextRows + 1000;
+      h.media.serve(
+        _url('puste.log'),
+        FakeMedia(Uint8List(size)..fillRange(0, size, 0x0A)),
+      );
+      await h.pump(tester, _withFile('puste.log', size: size));
+      await openCard(tester, 'puste.log');
+      expect(
+        find.text('Plik ma za dużo wierszy: widać tylko jego początek.'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('zawijanie dzieli długi wiersz według szerokości okna', (

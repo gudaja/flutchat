@@ -33,6 +33,32 @@ void main() {
       },
     );
 
+    test('plik z samych końców wiersza: liczba wierszy ekranu ograniczona', () {
+      // 16 MB samych LF to 16 mln wierszy, czyli bez limitu 128 MB indeksu (a dla 64 MB
+      // pół gigabajta) przy pliku, który mieści się w limicie podglądu.
+      final bytes = Uint8List(16 << 20)..fillRange(0, 16 << 20, 0x0A);
+      final rows = buildRows(bytes, TextCharset.utf8, maxRowColumns);
+      expect(rows.length, maxTextRows);
+      expect(rows.truncated, isTrue);
+      expect(rows.starts.last, maxTextRows);
+      expect(rows.lineCount, maxTextRows);
+      expect(
+        rows.starts.lengthInBytes + rows.lines.lengthInBytes,
+        lessThanOrEqualTo(8 * maxTextRows + 8),
+      );
+    });
+
+    test('limit w środku długiego wiersza dzielonego na wiersze ekranu', () {
+      final bytes = _utf8('ab\n${'x' * 10}\nc');
+      final rows = buildRows(bytes, TextCharset.utf8, 4, maxRows: 3);
+      expect(_texts(bytes, rows), ['ab', 'xxxx', 'xxxx']);
+      expect(rows.truncated, isTrue);
+      expect(rows.lineCount, 2);
+      final whole = buildRows(bytes, TextCharset.utf8, 4);
+      expect(whole.truncated, isFalse);
+      expect(_texts(bytes, whole), ['ab', 'xxxx', 'xxxx', 'xx', 'c']);
+    });
+
     test('ostatni wiersz bez końca wiersza i puste wiersze', () {
       final bytes = _utf8('a\n\n\nb');
       final rows = buildRows(bytes, TextCharset.utf8, maxRowColumns);

@@ -2404,6 +2404,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get previewNoHighlight => 'Large file: no syntax highlighting.';
 
   @override
+  String get previewRowsTruncated =>
+      'The file has too many lines: only its beginning is shown.';
+
+  @override
   String get previewFormatted => 'Formatted';
 
   @override
