@@ -168,6 +168,28 @@ void main() {
     expect(players.single.headers, isEmpty);
   });
 
+  testWidgets('KS-13: odtwarzacz znika razem z wiadomością: adres pośrednika '
+      'zwolniony', (tester) async {
+    final local = Uri.parse('http://127.0.0.1:9/token/a.ogg');
+    final released = <Uri>[];
+    mediaSourceRelay = (url, headers) async =>
+        (local, const <String, String>{});
+    mediaSourceRelease = released.add;
+    addTearDown(() {
+      mediaSourceRelay = null;
+      mediaSourceRelease = null;
+    });
+    serve('a.ogg');
+    await h.pump(tester, message(attachments: [_audio('a.ogg')]));
+    await tester.tap(play('a.ogg'));
+    await tester.pump();
+    expect(released, isEmpty);
+
+    await tester.pumpWidget(const SizedBox());
+    expect(released, [local]);
+    expect(log.last, 'dispose');
+  });
+
   testWidgets('przekierowanie do obcego hosta: odtwarzacz bez ciasteczka', (
     tester,
   ) async {

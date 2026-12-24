@@ -38,6 +38,10 @@ Future<(Uri, Map<String, String>)> Function(
 )?
 mediaSourceRelay;
 
+/// Zwalnia adres z [mediaSourceRelay], gdy odtwarzacz znika (wpis pośrednika przestaje
+/// działać). Null (testy): nic.
+void Function(Uri source)? mediaSourceRelease;
+
 /// Przygotowuje media_kit; bez biblioteki odtwarzacza (np. brak libmpv na Linuksie)
 /// odtwarzacza nie ma, a dźwięk i wideo pokazują się jako pliki do pobrania.
 void initMediaPlayback() {
@@ -46,6 +50,7 @@ void initMediaPlayback() {
     mediaPlaybackFactory =
         isolatedPlaybackFactory(defaultTargetPlatform) ?? _KitPlayback.new;
     mediaSourceRelay = relayedSource;
+    mediaSourceRelease = releaseRelayedSource;
   } on Object catch (error) {
     debugPrint('Odtwarzacz niedostępny: ${error.runtimeType}');
   }
@@ -200,6 +205,9 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
   /// Odszyfrowany plik w odtwarzaczu; usuwany razem z nim.
   DecryptedMedia? _decrypted;
 
+  /// Adres z [mediaSourceRelay]; zwalniany razem z odtwarzaczem.
+  Uri? _relayedSource;
+
   Timer? _preload;
 
   /// Przycisk pełnego ekranu: po kliknięciu myszą fokus wraca na niego, a nie na inną
@@ -251,6 +259,7 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
     if (_current == this) _current = null;
     final playback = _playback;
     final decrypted = _decrypted;
+    if (_relayedSource case final source?) mediaSourceRelease?.call(source);
     unawaited(() async {
       await playback?.dispose();
       await decrypted?.dispose();
@@ -303,6 +312,11 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
       source = (decrypted.uri, const <String, String>{});
     } else {
       source = await _source(url);
+      _relayedSource = source.$1;
+      if (!mounted) {
+        mediaSourceRelease?.call(source.$1);
+        return;
+      }
     }
     if (!mounted) return;
     await playback.open(source.$1, headers: source.$2, play: play);

@@ -152,3 +152,6 @@ Future<(Uri, Map<String, String>)> relayedSource(
     const <String, String>{},
   );
 }
+
+/// Zwalnia adres z [relayedSource].
+void releaseRelayedSource(Uri source) => MediaRelay.instance.release(source);

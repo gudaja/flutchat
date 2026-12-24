@@ -3,3 +3,5 @@ Future<(Uri, Map<String, String>)> relayedSource(
   Uri url,
   Map<String, String> headers,
 ) async => (url, headers);
+
+void releaseRelayedSource(Uri source) {}
