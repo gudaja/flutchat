@@ -225,6 +225,26 @@ void main() {
     );
   });
 
+  test(
+    'macOS: aplikacja w piaskownicy może nasłuchiwać (pośrednik na 127.0.0.1)',
+    () {
+      // Bez `network.server` piaskownica nie pozwala otworzyć gniazda nasłuchującego, także
+      // na 127.0.0.1: w wydaniu żaden film ani dźwięk HTTPS by nie ruszył.
+      for (final name in ['DebugProfile', 'Release']) {
+        final text = File('macos/Runner/$name.entitlements').readAsStringSync();
+        expect(
+          text,
+          matches(
+            RegExp(
+              r'<key>com\.apple\.security\.network\.server</key>\s*<true/>',
+            ),
+          ),
+          reason: name,
+        );
+      }
+    },
+  );
+
   test('zwykły http bez pośrednika', () async {
     final url = Uri.parse('http://127.0.0.1:1/plik');
     final (relayed, headers) = await relayedSource(url, const {'a': 'b'});
