@@ -2505,6 +2505,11 @@ class AppLocalizationsPl extends AppLocalizations {
   String get downloadsDeleteFileFailed => 'Nie udało się usunąć pliku.';
 
   @override
+  String downloadsDeleteFileChanged(String name) {
+    return 'Plik $name w tym miejscu zmienił się po pobraniu, więc go nie usunięto.';
+  }
+
+  @override
   String downloadsActions(String name) {
     return 'Akcje pliku $name';
   }

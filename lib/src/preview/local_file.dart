@@ -14,6 +14,11 @@ abstract final class LocalFiles {
   /// Rozmiar pliku [path]; null, gdy go nie ma.
   static Future<int?> size(String path) => platform.localFileSize(path);
 
+  /// Rozmiar i czas zmiany zwykłego pliku [path]; null, gdy go nie ma albo to dowiązanie
+  /// lub katalog.
+  static Future<({int size, DateTime modified})?> stat(String path) =>
+      platform.localFileStat(path);
+
   /// Usuwa plik [path]; fałsz, gdy się nie udało (plik zostaje).
   static Future<bool> delete(String path) => platform.deleteLocalFile(path);
 }

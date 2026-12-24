@@ -2478,6 +2478,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get downloadsDeleteFileFailed => 'Could not delete the file.';
 
   @override
+  String downloadsDeleteFileChanged(String name) {
+    return 'The file $name at this location changed after the download, so it was not deleted.';
+  }
+
+  @override
   String downloadsActions(String name) {
     return 'Actions for $name';
   }

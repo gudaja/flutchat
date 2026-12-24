@@ -4133,6 +4133,12 @@ abstract class AppLocalizations {
   /// **'Nie udało się usunąć pliku.'**
   String get downloadsDeleteFileFailed;
 
+  /// No description provided for @downloadsDeleteFileChanged.
+  ///
+  /// In pl, this message translates to:
+  /// **'Plik {name} w tym miejscu zmienił się po pobraniu, więc go nie usunięto.'**
+  String downloadsDeleteFileChanged(String name);
+
   /// No description provided for @downloadsActions.
   ///
   /// In pl, this message translates to:

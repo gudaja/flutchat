@@ -812,6 +812,7 @@
   "downloadsDeleteFileTitle": "Delete the file?",
   "downloadsDeleteFileBody": "The file {name} will be removed from the disk. This can't be undone.",
   "downloadsDeleteFileFailed": "Could not delete the file.",
+  "downloadsDeleteFileChanged": "The file {name} at this location changed after the download, so it was not deleted.",
   "downloadsActions": "Actions for {name}",
 
   "commandsTitle": "Commands",
