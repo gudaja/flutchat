@@ -4,6 +4,12 @@ name: Windows, macOS i iOS
 # ręcznie albo przez wypchnięcie gałęzi platformy/<cokolwiek>.
 on:
   workflow_dispatch:
+    inputs:
+      platforma:
+        description: Co zbudować
+        type: choice
+        options: [wszystkie, windows, apple]
+        default: wszystkie
   push:
     branches: ['platformy/**']
 
@@ -12,6 +18,7 @@ permissions:
 
 jobs:
   windows:
+    if: inputs.platforma != 'apple'
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -23,6 +30,7 @@ jobs:
       - run: flutter build windows --debug
 
   apple:
+    if: inputs.platforma != 'windows'
     runs-on: macos-latest
     timeout-minutes: 40
     steps:
