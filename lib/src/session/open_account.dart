@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:drift/drift.dart' show QueryExecutor;
+import 'package:flutchat/src/downloads/download_log.dart';
 import 'package:flutchat/src/e2ee/e2ee_cubit.dart';
 import 'package:flutchat/src/e2ee/e2ee_files.dart';
 import 'package:flutchat/src/e2ee/secure_e2e_key_store.dart';
@@ -208,7 +209,13 @@ Future<Account> openAccount(
     encryption?.attach(session, switchable, databaseKey);
   }
 
+  // Lista pobrań z bazy konta (SYS-09): przerwane przy ostatnim zamknięciu stają się
+  // nieudane z ponowieniem.
+  final downloads = DownloadLog(store: _SyncedDownloads(data));
+  unawaited(downloads.load());
+
   return Account(
+    downloads: downloads,
     api: api,
     realtime: live,
     data: data,
@@ -224,6 +231,7 @@ Future<Account> openAccount(
     emojiStore: data,
     // Ustawienia są już wczytane z bazy, więc adresy plików znają CDN serwera.
     openMedia: () => AccountMedia(
+      downloads: downloads,
       session: session,
       api: api,
       settings: () => data.settings,
@@ -282,4 +290,17 @@ Future<Account> openAccount(
             }
           },
   );
+}
+
+/// Lista pobrań w bazie konta.
+final class _SyncedDownloads implements DownloadRecordStore {
+  const _SyncedDownloads(this._data);
+
+  final SyncedAccount _data;
+
+  @override
+  Future<Map<String, Json>> readDownloads() => _data.readDownloads();
+
+  @override
+  void saveDownload(String id, Json? record) => _data.saveDownload(id, record);
 }

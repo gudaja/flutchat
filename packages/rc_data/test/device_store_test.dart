@@ -6,7 +6,7 @@ import 'package:test/test.dart';
 
 import 'support/harness.dart';
 
-/// Szkice pól wiadomości i przerwane wysyłki plików w bazie konta.
+/// Szkice pól wiadomości, przerwane wysyłki plików i lista pobrań w bazie konta.
 void main() {
   late Directory dir;
   late File file;
@@ -85,6 +85,31 @@ void main() {
       expect(await again.account.readDrafts(), isEmpty);
       await again.account.wipe();
       expect(await again.account.readPendingUploads(), isEmpty);
+    },
+  );
+
+  test(
+    'lista pobrań zostaje po ponownym otwarciu, wylogowanie ją usuwa',
+    () async {
+      final h = open();
+      h.account
+        ..saveDownload('D1', {'name': 'tajny-plan.txt', 'state': 'done'})
+        ..saveDownload('D2', {'name': 'chwilowy.txt'})
+        ..saveDownload('D2', null);
+      await close(h);
+      final again = open();
+      expect(await again.account.readDownloads(), {
+        'D1': {'name': 'tajny-plan.txt', 'state': 'done'},
+      });
+      expect(await again.account.readPendingUploads(), isEmpty);
+      await again.account.wipe();
+      expect(await again.account.readDownloads(), isEmpty);
+      again.account.saveDownload('D3', {'name': 'po wylogowaniu'});
+      expect(await again.account.readDownloads(), isEmpty);
+      await close(again);
+      // Nazwa pliku nie zostaje w pliku bazy (bezpieczne usuwanie stron).
+      final raw = await file.readAsBytes();
+      expect(String.fromCharCodes(raw).contains('tajny-plan'), isFalse);
     },
   );
 }

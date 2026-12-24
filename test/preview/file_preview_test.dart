@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:flutchat/src/preview/preview_formats.dart';
 import 'package:flutchat/src/preview/text/markdown_document.dart';
@@ -198,7 +197,8 @@ void main() {
       h.media.serve(
         _url('dane.log'),
         FakeMedia([
-          for (var i = 0; i < 300; i++) i % 7 == 0 ? 0 : 0x41 + i % 20,
+          for (var i = 0; i < 300; i++)
+            if (i % 7 == 0) 0 else 0x41 + i % 20,
         ]),
       );
       await h.pump(tester, _withFile('dane.log', size: 300));

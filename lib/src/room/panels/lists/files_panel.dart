@@ -229,6 +229,7 @@ class _FileRowState extends State<FileRow> {
         fileName: file.name,
         mimeType: file.type,
         secret: roomFileSecretLoader(file),
+        secretJson: roomFileSecretJson(file),
       ),
       null => null,
     };

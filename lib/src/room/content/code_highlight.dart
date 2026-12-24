@@ -159,12 +159,7 @@ final Map<String, CodeTokenKind> codeScopeKinds = {
     'section',
   ])
     scope: CodeTokenKind.title,
-  for (final scope in const [
-    'string',
-    'regexp',
-    'meta-string',
-    'char.escape_',
-  ])
+  for (final scope in const ['string', 'regexp', 'meta-string', 'char.escape_'])
     scope: CodeTokenKind.string,
   for (final scope in const ['number', 'literal', 'symbol', 'bullet'])
     scope: CodeTokenKind.number,

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutchat/src/downloads/download_log.dart';
 import 'package:flutchat/src/e2ee/e2ee_cubit.dart';
 import 'package:flutchat/src/media/account_media.dart';
 import 'package:flutchat/src/media/media_cache.dart';
@@ -272,7 +273,9 @@ AccountMedia testMedia(
   RcRestApi? api,
   RcMediaClient? client,
   MediaCache? cache,
+  DownloadLog? downloads,
 }) => AccountMedia(
+  downloads: downloads,
   session: session,
   api: api ?? MockRestApi(),
   settings: () => const ServerSettings({}),
@@ -305,6 +308,7 @@ Account testAccount({
   Future<void> Function()? deleteDatabase,
   MessageArchive? archive,
   LocalMessageSearch? localSearch,
+  DownloadLog? downloads,
 }) {
   // Dane konta odświeżane po połączeniu (`Account.me`): atrapa oddaje te z logowania.
   if (api is MockRestApi) when(api.me).thenAnswer((_) async => api.session.me);
@@ -327,7 +331,9 @@ Account testAccount({
       api: api,
       client: mediaClient,
       cache: mediaCache,
+      downloads: downloads,
     ),
+    downloads: downloads,
     wipeClosedMedia: () async => log?.add('wipe media'),
     onClose: onClose,
     deleteDatabase: deleteDatabase,

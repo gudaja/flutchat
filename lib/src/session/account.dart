@@ -1,3 +1,4 @@
+import 'package:flutchat/src/downloads/download_log.dart';
 import 'package:flutchat/src/e2ee/e2ee_cubit.dart';
 import 'package:flutchat/src/e2ee/screens/e2ee_media.dart';
 import 'package:flutchat/src/emoji/emoji_catalog_cubit.dart';
@@ -40,6 +41,7 @@ final class Account {
     this._onClose,
     this._openE2ee,
     this._deleteDatabase,
+    this._downloads,
   });
 
   final RcRestApi api;
@@ -122,6 +124,11 @@ final class Account {
 
   /// Pliki i obrazy konta (awatary, załączniki, wysyłki), z pamięcią podręczną konta.
   AccountMedia get media => _media ??= _create<AccountMedia>(_openMedia);
+
+  /// Lista pobrań konta (SYS-09), także zanim ktoś otworzy [media]; konto bez niej (np.
+  /// w testach) bierze listę z [media].
+  DownloadLog get downloads => _downloads ?? media.downloads;
+  final DownloadLog? _downloads;
 
   /// Emoji Unicode, własne emoji serwera i ostatnio używane.
   EmojiCatalogCubit get emoji => _emoji ??= _create<EmojiCatalogCubit>(

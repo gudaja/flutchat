@@ -5,6 +5,7 @@ import 'package:flutchat/src/preview/file_preview_page.dart';
 import 'package:flutchat/src/room/content/file_download.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:rc_core/rc_core.dart';
 import 'package:rc_ui/rc_ui.dart';
 
 // Ikony w jednym miejscu: później może je zastąpić font ikon Rocket.Chat.
@@ -68,6 +69,7 @@ class FileCard extends StatefulWidget {
     this.format,
     this.mimeType,
     this.secret,
+    this.secretJson,
     this.onLink,
     super.key,
   });
@@ -81,6 +83,9 @@ class FileCard extends StatefulWidget {
 
   /// Klucz pliku szyfrowanego end-to-end: pobranie zapisuje plik odszyfrowany.
   final E2eSecretLoader? secret;
+
+  /// Źródło [secret] do zapisania we wpisie listy pobrań.
+  final Json? secretJson;
 
   /// Linki z treści podglądu (ta sama droga co w wiadomościach).
   final void Function(String url, String? label)? onLink;
@@ -105,6 +110,7 @@ class _FileCardState extends State<FileCard> {
     fileName: widget.title,
     mimeType: widget.mimeType,
     secret: widget.secret,
+    secretJson: widget.secretJson,
   );
 
   @override
