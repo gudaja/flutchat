@@ -62,6 +62,28 @@
                 <data android:path="/conference"/>
             </intent-filter>
         </activity>
+        <!-- „Udostępnij” z innych aplikacji (SYS-05): tekst, odnośnik, jeden i wiele plików.
+             Aktywność bez wyglądu przekazuje treść do MainActivity w zadaniu aplikacji i się
+             zamyka; filtr na MainActivity (singleTop) uruchamiałby jej drugą kopię w zadaniu
+             aplikacji udostępniającej. -->
+        <activity
+            android:name=".ShareActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="*/*"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="*/*"/>
+            </intent-filter>
+        </activity>
         <!-- Powrót z logowania zewnętrznego (flutter_web_auth_2): rocketchat://auth?… ze strony serwera. -->
         <activity
             android:name="com.linusu.flutter_web_auth_2.CallbackActivity"
