@@ -245,9 +245,9 @@ class _FlutchatAppState extends State<FlutchatApp> {
     if (trust == null) return child;
     return CertificatePrompt(
       trust: trust,
-      knownHosts: () => {
+      knownServers: () => {
         for (final entry in _session.state.accounts)
-          entry.session.baseUrl.host.toLowerCase(),
+          hostPortOf(entry.session.baseUrl),
       },
       dialogContext: () => _router.routerDelegate.navigatorKey.currentContext,
       child: child,

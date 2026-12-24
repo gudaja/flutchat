@@ -1,6 +1,7 @@
 @TestOn('vm')
 library;
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutchat/src/room/content/media_relay_io.dart';
@@ -160,6 +161,88 @@ void main() {
       expect(cookies['localhost/plik'], isNull);
     },
     skip: skip,
+  );
+
+  test('odtwarzacz się rozłączył (przewijanie): pośrednik zamyka połączenie '
+      'ze źródłem', () async {
+    // Zwykłe gniazdo zamiast HttpServer: ten po rozłączeniu klienta po cichu wyrzuca dane.
+    // Źródło pisze powoli i patrzy, czy pośrednik zamknął połączenie.
+    final upstream = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(upstream.close);
+    final outcome = Completer<String>();
+    void finish(String result) {
+      if (!outcome.isCompleted) outcome.complete(result);
+    }
+
+    upstream.listen((socket) async {
+      socket.listen(
+        (_) {},
+        onDone: () => finish('zamknięte'),
+        onError: (Object _) => finish('zamknięte'),
+      );
+      final chunk = List<int>.filled(64 * 1024, 1);
+      const chunks = 2000;
+      try {
+        socket.write(
+          'HTTP/1.1 200 OK\r\n'
+          'Content-Length: ${chunk.length * chunks}\r\n\r\n',
+        );
+        for (var i = 0; i < chunks && !outcome.isCompleted; i++) {
+          socket.add(chunk);
+          await socket.flush();
+          await Future<void>.delayed(const Duration(milliseconds: 1));
+        }
+        finish('wysłany cały plik');
+      } on Object {
+        finish('zamknięte');
+      } finally {
+        socket.destroy();
+      }
+    });
+    final relay = MediaRelay();
+    addTearDown(relay.close);
+    final local = await relay.register(
+      Uri.parse('http://127.0.0.1:${upstream.port}/film.mp4'),
+      const {},
+    );
+
+    final player = await Socket.connect(local.host, local.port);
+    player.write('GET ${local.path} HTTP/1.1\r\nHost: x\r\n\r\n');
+    final first = Completer<void>();
+    final reading = player.listen((_) {
+      if (!first.isCompleted) first.complete();
+    });
+    await first.future;
+    await reading.cancel();
+    player.destroy();
+
+    expect(
+      await outcome.future.timeout(
+        const Duration(seconds: 5),
+        onTimeout: () => 'otwarte, źródło wstrzymane',
+      ),
+      'zamknięte',
+    );
+  });
+
+  test(
+    'macOS: aplikacja w piaskownicy może nasłuchiwać (pośrednik na 127.0.0.1)',
+    () {
+      // Bez `network.server` piaskownica nie pozwala otworzyć gniazda nasłuchującego, także
+      // na 127.0.0.1: w wydaniu żaden film ani dźwięk HTTPS by nie ruszył.
+      for (final name in ['DebugProfile', 'Release']) {
+        final text = File('macos/Runner/$name.entitlements').readAsStringSync();
+        expect(
+          text,
+          matches(
+            RegExp(
+              r'<key>com\.apple\.security\.network\.server</key>\s*<true/>',
+            ),
+          ),
+          reason: name,
+        );
+      }
+    },
   );
 
   test('zwykły http bez pośrednika', () async {

@@ -211,6 +211,75 @@ void main() {
     }, skip: skip);
   });
 
+  group('przez pośrednika HTTP (HTTPS_PROXY)', () {
+    /// Pośrednik CONNECT; [targets] zapisuje, dokąd prowadził tunele.
+    Future<ServerSocket> proxy(List<String> targets) async {
+      final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      server.listen((client) {
+        final head = <int>[];
+        late StreamSubscription<List<int>> reading;
+        reading = client.listen((data) async {
+          head.addAll(data);
+          final text = latin1.decode(head);
+          if (!text.contains('\r\n\r\n')) return;
+          reading.pause();
+          final target = text.split(' ')[1];
+          targets.add(target);
+          final colon = target.lastIndexOf(':');
+          final upstream = await Socket.connect(
+            target.substring(0, colon),
+            int.parse(target.substring(colon + 1)),
+          );
+          client.write('HTTP/1.1 200 Connection established\r\n\r\n');
+          reading
+            ..onData(upstream.add)
+            ..onDone(upstream.destroy)
+            ..resume();
+          upstream.listen(
+            client.add,
+            onDone: () {
+              unawaited(reading.cancel());
+              client.destroy();
+            },
+          );
+        });
+      });
+      return server;
+    }
+
+    test(
+      'zgoda działa tylko dla swojej pary host:port, bez zgody odrzucony',
+      () async {
+        final server = await serve('self.crt', 'self.key');
+        addTearDown(() => server.close(force: true));
+        final targets = <String>[];
+        final relay = await proxy(targets);
+        addTearDown(relay.close);
+        final trust = CertificateTrust();
+        final client = TrustHttpOverrides(trust).createHttpClient(null)
+          ..findProxy = (_) => 'PROXY 127.0.0.1:${relay.port}';
+        addTearDown(() => client.close(force: true));
+
+        await expectLater(
+          get(client, 'https://127.0.0.1:${server.port}/'),
+          throwsA(isA<HandshakeException>()),
+        );
+        expect(targets, ['127.0.0.1:${server.port}']);
+        final rejection = trust.lastRejection(host: '127.0.0.1')!;
+        expect(rejection.details.hostPort, '127.0.0.1:${server.port}');
+        await trust.trust(rejection.details);
+
+        expect(await get(client, 'https://127.0.0.1:${server.port}/'), 200);
+        await expectLater(
+          get(client, 'https://localhost:${server.port}/'),
+          throwsA(isA<HandshakeException>()),
+        );
+        expect(targets.last, 'localhost:${server.port}');
+      },
+      skip: skip,
+    );
+  });
+
   group('własny urząd i certyfikat klienta', () {
     test('urząd z pliku PEM działa tylko dla swojej pary host:port', () async {
       final server = await serve('leaf.crt', 'leaf.key');
@@ -232,6 +301,32 @@ void main() {
         get(client, 'https://localhost:${server.port}/'),
         throwsA(isA<HandshakeException>()),
       );
+    }, skip: skip);
+
+    test('łańcuch urząd → pośredni → serwer: z urzędem działa, bez niego okno '
+        'dostaje certyfikat serwera, nie pośredni', () async {
+      final server = await serve('deep-chain.crt', 'deep.key');
+      addTearDown(() => server.close(force: true));
+      final trust = CertificateTrust();
+      final client = TrustHttpOverrides(trust).createHttpClient(null);
+      addTearDown(client.close);
+      final url = 'https://127.0.0.1:${server.port}/';
+
+      await expectLater(get(client, url), throwsA(isA<HandshakeException>()));
+      final details = trust.lastRejection(host: '127.0.0.1')!.details;
+      expect(details.sha256, await certificateFingerprint(file('deep.crt')));
+      expect(details.subject, contains('127.0.0.1'));
+
+      await trust.setAuthority(
+        hostPortKey('127.0.0.1', server.port),
+        CertificateAuthorityFile(
+          pem: await File(file('ca.crt')).readAsString(),
+          name: 'ca.crt',
+        ),
+      );
+      final fresh = TrustHttpOverrides(trust).createHttpClient(null);
+      addTearDown(fresh.close);
+      expect(await get(fresh, url), 200);
     }, skip: skip);
 
     test(
