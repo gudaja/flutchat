@@ -300,8 +300,12 @@ class AppLockController extends ChangeNotifier {
     await _store.delete();
     _record = null;
     _corrupted = false;
+    // Blokada mogła zadziałać w trakcie (wyjście z aplikacji przy „od razu”); bez kodu
+    // nie byłoby czym jej zdjąć.
+    if (_status == AppLockStatus.locked) _status = AppLockStatus.unlocked;
     _idleTimer?.cancel();
     notifyListeners();
+    _flushIfUnlocked();
     return true;
   }
 

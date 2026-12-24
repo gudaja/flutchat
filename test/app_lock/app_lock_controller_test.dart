@@ -291,6 +291,19 @@ void main() {
       expect(lock.status, AppLockStatus.locked);
     });
 
+    test('blokada w trakcie wyłączania nie zostawia ekranu bez kodu', () async {
+      final lock = await _controller(MemoryAppLockStore(), clock);
+      await lock.setPin('246810', timeoutSeconds: 0);
+      // Okno „Wyłącz blokadę” sprawdziło kod, a zanim wyłączyło, aplikacja zeszła w tło.
+      expect(await lock.verify('246810'), isTrue);
+      lock.lifecycleChanged(AppLifecycleState.hidden);
+      expect(lock.status, AppLockStatus.locked);
+      expect(await lock.disable(), isTrue);
+      lock.lifecycleChanged(AppLifecycleState.resumed);
+      // Bez kodu nie ma czym odblokować: ekran blokady zostałby na zawsze.
+      expect(lock.isLocked, isFalse);
+    });
+
     test('ręczna blokada tylko z kodem', () async {
       final lock = await _controller(MemoryAppLockStore(), clock);
       lock.lockNow();
