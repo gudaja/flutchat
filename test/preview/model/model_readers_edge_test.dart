@@ -41,6 +41,16 @@ void main() {
       expect(r.skipped, 0);
       expect(_size(r.mesh), [2, 2, 2]);
     });
+    test('same uszkodzone trójkąty (przecinki dziesiętne): uszkodzony', () {
+      final text = utf8
+          .decode(stlAscii(cube(2).translated(0.5, 0.25, 0.75)))
+          .replaceAllMapped(RegExp(r'(\d)\.(\d)'), (m) => '${m[1]},${m[2]}');
+      expect(text, contains(','));
+      expect(
+        () => _read(utf8.encode(text), ModelFormat.stl),
+        _problem(ModelProblem.corrupted),
+      );
+    });
   });
 
   group('OBJ', () {

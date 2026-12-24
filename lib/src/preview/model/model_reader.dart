@@ -68,8 +68,11 @@ final class ModelReading {
       throw const ModelReadException(ModelProblem.corrupted);
     }
     if (out.triangleCount == 0) {
+      // Same uszkodzone trójkąty (np. przecinki zamiast kropek) to nie pusty plik.
       throw ModelReadException(
-        out.truncated ? ModelProblem.corrupted : ModelProblem.empty,
+        out.truncated || out.skipped > 0
+            ? ModelProblem.corrupted
+            : ModelProblem.empty,
       );
     }
     result = ModelReadResult(
