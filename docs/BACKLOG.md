@@ -100,7 +100,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 ### Fundament (przekrój)
 
 - [x] **F-08** Obsługa trybu offline (kolejka wysyłki, status temp/error) _(M; po: F-06)_
-- [ ] **F-09** Szyfrowanie lokalnej bazy na urządzeniu _(M; po: F-06)_
+- [x] **F-09** Szyfrowanie lokalnej bazy na urządzeniu, do włączenia w preferencjach (raport `docs/raporty/f42-szyfrowanie-bazy.md`) _(M; po: F-06)_
 
 ### Konto i serwery
 
