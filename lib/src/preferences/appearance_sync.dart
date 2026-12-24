@@ -186,13 +186,17 @@ class AppearanceSync {
     if (server == last || server == null) {
       final value = server ?? spec.byDefault;
       if (local == value) return;
-      if (!_pushLocalChanges()) {
+      // Wybór użytkownika na tym koncie zawsze ma zmianę w toku (wyżej). Inna wartość
+      // urządzenia przy serwerze bez zmian od ostatniego uzgodnienia przyszła więc
+      // z innego konta (np. drugiego, już wylogowanego): wygrywa serwer, inaczej wartość
+      // tamtego konta nadpisałaby wybór zapisany na tym.
+      if (!_pushLocalChanges() || server != null) {
         await spec.apply(value);
         if (server != null) await _save(key, last: server);
         return;
       }
-      // Serwer bez zmian od ostatniego uzgodnienia albo bez wartości (konto nigdy jej nie
-      // ustawiło): zmiana z urządzenia idzie na serwer.
+      // Serwer bez wartości (konto nigdy jej nie ustawiło): wybór z urządzenia, np. sprzed
+      // zalogowania, idzie na serwer.
       await _write(key, local);
       return;
     }

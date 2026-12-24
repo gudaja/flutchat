@@ -166,6 +166,38 @@ void main() {
     expect(second.writes, isEmpty);
   });
 
+  test('po wylogowaniu drugiego konta motyw z jego serwera nie nadpisuje '
+      'wyboru pierwszego (f37)', () async {
+    final first = _Server();
+    final second = _Server();
+    var multiple = false;
+    bool push() => !multiple;
+
+    // Jedno konto: wybór użytkownika idzie na jego serwer.
+    final a = await start(first, accountKey: 'a', pushLocalChanges: push);
+    await a.setThemeMode(AppThemeMode.highContrast);
+    await a.setFontScale(1.5);
+    await settle();
+    await a.close();
+
+    // Drugie konto bez zapisanego wyglądu: urządzenie idzie za jego serwerem.
+    multiple = true;
+    final b = await start(second, accountKey: 'b', pushLocalChanges: push);
+    expect(settings.state.themeMode, AppThemeMode.system);
+    await b.close();
+
+    // Wylogowanie drugiego konta: znowu jedno konto, a jego serwer się nie zmienił.
+    multiple = false;
+    await start(first, accountKey: 'a', pushLocalChanges: push);
+
+    expect(settings.state.themeMode, AppThemeMode.highContrast);
+    expect(settings.state.fontScale, 1.5);
+    expect(first.preferences.themeAppearance, 'high-contrast');
+    expect(first.preferences[fontSizePreference], '150%');
+    expect(first.writes, hasLength(2));
+    expect(second.writes, isEmpty);
+  });
+
   test('kilka kont: wybór użytkownika i tak idzie na serwer', () async {
     final server = _Server({PreferenceKeys.themeAppearence: 'dark'});
     final sync = await start(server, pushLocalChanges: () => false);

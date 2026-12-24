@@ -19,11 +19,12 @@ class PresenceRegistry {
   final RcRestApi? _rest;
   final _counts = <String, int>{};
   final _values = <String, UserPresence>{};
-  final _notifiers = <String, ValueNotifier<UserPresence?>>{};
+  final _notifiers = <String, _PresenceNotifier>{};
   final _changes = StreamController<void>.broadcast(sync: true);
   StreamSubscription<RealtimeEvent>? _events;
   StreamSubscription<RealtimeStatus>? _status;
   bool _connected = false;
+  bool _disposed = false;
 
   /// Użytkownicy czekający na pobranie obecności (jedno żądanie na kolejkę zadań).
   final _toFetch = <String>{};
@@ -43,8 +44,34 @@ class PresenceRegistry {
   UserPresence? presenceOf(String userId) => _values[userId];
 
   /// Obecność [userId] do słuchania przez widżety; null, gdy nieznana.
+  ///
+  /// Rejestr zapomina powiadamiacz, gdy nikt go już nie słucha, a użytkownik nie jest
+  /// śledzony. Bez tego każdy kiedykolwiek pokazany użytkownik zostawał w pamięci do
+  /// końca sesji.
   ValueListenable<UserPresence?> listenable(String userId) =>
-      _notifiers[userId] ??= ValueNotifier(_values[userId]);
+      _notifiers[userId] ??= _PresenceNotifier(
+        _values[userId],
+        onUnused: (notifier) => _forget(userId, notifier),
+      );
+
+  /// Liczba trzymanych powiadamiaczy (do sprawdzania, że nie rośnie).
+  @visibleForTesting
+  int get notifierCount => _notifiers.length;
+
+  void _forget(String userId, _PresenceNotifier notifier) {
+    if (_counts.containsKey(userId) || notifier.inUse) return;
+    if (identical(_notifiers[userId], notifier)) _notifiers.remove(userId);
+  }
+
+  /// Kończy słuchanie połączenia (zamknięcie konta).
+  void dispose() {
+    _disposed = true;
+    _counts.clear();
+    _toFetch.clear();
+    _notifiers.clear();
+    _stop();
+    unawaited(_changes.close());
+  }
 
   /// Dodaje [userIds] do śledzonych. [known] to obecność podana przez serwer przed chwilą
   /// (np. z listy członków): użyta dla tych, których jeszcze nie znamy, bez pytania serwera.
@@ -53,7 +80,7 @@ class PresenceRegistry {
     Set<String> userIds, {
     Map<String, UserPresence> known = const {},
   }) {
-    if (userIds.isEmpty) return () {};
+    if (userIds.isEmpty || _disposed) return () {};
     final ids = {...userIds};
     final added = <String>{};
     for (final id in ids) {
@@ -78,7 +105,7 @@ class PresenceRegistry {
     }
     var released = false;
     return () {
-      if (released) return;
+      if (released || _disposed) return;
       released = true;
       final removed = <String>{};
       for (final id in ids) {
@@ -96,6 +123,7 @@ class PresenceRegistry {
       for (final id in removed) {
         _toFetch.remove(id);
         changed |= _set(id, null);
+        if (_notifiers[id] case final notifier?) _forget(id, notifier);
       }
       if (changed) _notify();
       if (_counts.isEmpty) _stop();
@@ -180,6 +208,21 @@ class PresenceRegistry {
 
   void _notify() {
     if (!_changes.isClosed) _changes.add(null);
+  }
+}
+
+/// Powiadamiacz, który mówi rejestrowi, gdy odszedł jego ostatni słuchacz.
+class _PresenceNotifier extends ValueNotifier<UserPresence?> {
+  _PresenceNotifier(super.value, {required this.onUnused});
+
+  final void Function(_PresenceNotifier notifier) onUnused;
+
+  bool get inUse => hasListeners;
+
+  @override
+  void removeListener(VoidCallback listener) {
+    super.removeListener(listener);
+    if (!hasListeners) onUnused(this);
   }
 }
 

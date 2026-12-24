@@ -149,7 +149,10 @@ final class Account {
   );
 
   /// Wspólny zbiór śledzonej obecności (lista pokoi i rozmowy).
-  late final PresenceRegistry presence = PresenceRegistry(realtime, rest: api);
+  PresenceRegistry get presence => _presence ??= _create<PresenceRegistry>(
+    () => PresenceRegistry(realtime, rest: api),
+  );
+  PresenceRegistry? _presence;
 
   /// Szkice pól wiadomości: w bazie konta i na serwerze.
   ComposerDrafts get drafts => _drafts ??= _create<ComposerDrafts>(
@@ -253,6 +256,7 @@ final class Account {
     _closed = true;
     await _drafts?.close();
     _me?.dispose();
+    _presence?.dispose();
     await _e2ee?.close();
     await _videoConf?.close();
     await _appActions?.close();
