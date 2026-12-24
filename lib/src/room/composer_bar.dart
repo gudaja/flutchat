@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/app_lock/app_lock_gate.dart';
 import 'package:flutchat/src/commands/command_texts.dart';
 import 'package:flutchat/src/commands/commands_cubit.dart';
 import 'package:flutchat/src/commands/slash_commands.dart';
@@ -860,7 +861,7 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
     final m = RcMetrics.of(context);
     final paddingH = m.composerPaddingH;
     return DropTarget(
-      enable: widget.acceptsDrops,
+      enable: widget.acceptsDrops && !AppLockScope.covers(context),
       onDragEntered: (_) {
         if (_canAttach) setState(() => _dragging = true);
       },

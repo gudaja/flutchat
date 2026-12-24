@@ -23,6 +23,14 @@ class AppLockScope extends InheritedNotifier<AppLockController> {
   static AppLockController? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<AppLockScope>()?.notifier;
 
+  /// Czy treść jest teraz zakryta; przebudowuje przy zmianie. Pliki przeciągane z systemu
+  /// trafiają do celów pod zasłoną (`desktop_drop` nie sprawdza trafienia), więc te cele
+  /// muszą się wtedy wyłączyć.
+  static bool covers(BuildContext context) {
+    final lock = maybeOf(context);
+    return lock != null && (lock.isLocked || lock.needsSetup);
+  }
+
   /// Czy treść jest zakryta albo zakryje się przy najbliższym sprawdzeniu (po wybudzeniu
   /// komputera). Bez blokady w drzewie: nie.
   static bool hidesContent(BuildContext context) =>
