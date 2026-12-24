@@ -405,7 +405,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 - [x] **NAP-26** Nagrania głosowe: sprzątanie plików tymczasowych (`sweepVoiceTemp`) nie jest wywoływane _(S)_
 - [x] **NAP-27** Zdjęcia z obrotem EXIF mają zamienione wymiary w zaszyfrowanym załączniku _(S)_
 - [x] **NAP-28** Oznaczenie „pokazane też w kanale” przy odpowiedzi z wątku; ikona grupy prywatnej w części miejsc to `#`; licznik rośnie przy otwartym pokoju _(S)_
-- [ ] **NAP-29** Web: brak zapasowego kroju dla pisma chińskiego, japońskiego, koreańskiego i arabskiego _(S; decyzja o rozmiarze pobierania)_
+- [x] **NAP-29** Web: brak zapasowego kroju dla pisma chińskiego, japońskiego, koreańskiego i arabskiego. Decyzja z 2026-12-24: bez tych krojów, bo powiększyłyby pobieranie; wrócić, gdy ktoś o nie poprosi _(S)_
 - [x] **NAP-30** Zmiana uprawnień roli nie dociera na żywo (`permissions-changed`), dopiero po ponownym uruchomieniu _(S)_
 - [x] **NAP-31** Bloki aplikacji: `time_picker`, `linear_scale`, `callout`, `conditional`, data w formacie języka, rozmiar obrazka, „Pokaż więcej” przy wielu przyciskach _(M; do UIK-01)_
 - [x] **NAP-32** Przyciski aplikacji w menu pokoju na liście (`roomSideBarAction`) _(S)_
@@ -425,7 +425,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 - [x] **NAP-49** Rozmowa wideo: pytać serwer o listę dostawców (`video-conference.providers`) i przy pustej nie wywoływać `capabilities`, które zwraca błąd 400 _(S; do CALL-01)_
 - [x] **NAP-50** Seria zdarzeń na żywo (np. po powrocie połączenia) nakładana w czasie proporcjonalnym do długości, nie do jej kwadratu _(S; do F-02)_
 - [x] **NAP-51** Usuwanie położenia (GPS) i innych metadanych ze zdjęć przed wysłaniem, z przełącznikiem (raport `docs/raporty/f44-polozenie-w-zdjeciach.md`) _(S; do MED-10)_
-- [ ] **NAP-52** Do sprawdzenia na prawdziwym telefonie: zdjęcie i film z aparatu, odcisk palca, otwieranie plików na iOS. Sprawdzone na Androidzie 16: obraz w trakcie odtwarzania, podgląd plików, link, udostępnianie i powiadomienie po wyjściu z aplikacji, blokada, film bez położenia _(S; do MED-08, NAP-47, PRF-08)_
+- [ ] **NAP-52** Do sprawdzenia na iPhonie: otwieranie plików, aparat, Face ID. Android 16 sprawdzony na telefonie: zdjęcie i film z aparatu, obraz w trakcie odtwarzania, odcisk palca, podgląd plików, link, udostępnianie i powiadomienie po wyjściu z aplikacji, blokada, film bez położenia _(S; do MED-08, NAP-47, PRF-08; wymaga iPhone'a)_
 - [x] **NAP-53** Filmy na Linuksie: pamięć po odtworzeniach trzymał alokator systemu (areny glibc), nie wyciek; dwie areny zatrzymują wzrost (raport `docs/raporty/f39-filmy-pamiec.md`, sekcja 9) _(S; do NAP-47)_
 - [x] **NAP-54** Android: aplikacja zamykała się przy odtwarzaniu filmu, gdy wcześniej zagrał dźwięk powiadomienia i użytkownik wyszedł przyciskiem Wstecz. Jeden silnik Fluttera na proces; przy okazji powiadomienia przychodzą także po takim wyjściu, dopóki system nie zamknie procesu _(S; do NAP-47)_
 - [x] **NAP-45** Blokada i certyfikaty, reszta z przeglądu: „Spróbuj ponownie” przy chwilowym błędzie magazynu haseł (dziś tylko wylogowanie kont); licznik złych prób wspólny dla kilku kart i kopii; nieudane skasowanie sesji zgłaszane przy „Nie pamiętam kodu”; odmowa certyfikatu dla całego serwera do końca uruchomienia; ponowne pytanie po wygaśnięciu certyfikatu ze zgodą; komunikat, gdy pośrednik odtwarzacza nie wstanie; odtwarzacz przy `http_proxy` w środowisku; cofnięcie zgody zrywa otwarte połączenia _(M; do PRF-08, KS-13)_
