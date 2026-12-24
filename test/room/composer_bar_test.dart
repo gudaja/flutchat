@@ -1,7 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutchat/l10n/generated/app_localizations.g.dart';
+import 'package:flutchat/src/media/capture_recovery.dart';
+import 'package:flutchat/src/media/device_camera.dart';
+import 'package:flutchat/src/media/media_source.dart';
+import 'package:flutchat/src/media/temp_files_io.dart';
 import 'package:flutchat/src/permissions/permissions.dart';
 import 'package:flutchat/src/room/composer/emoji_picker.dart';
 import 'package:flutchat/src/room/composer/link_dialog.dart';
@@ -20,6 +25,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_ui/rc_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers/fakes.dart';
 import '../helpers/media_fakes.dart';
@@ -98,6 +104,7 @@ void main() {
     String? threadId,
     VoiceRecorderCubit Function(VoiceLimits limits) voiceRecorder = recordVoice,
     TextDirection direction = TextDirection.ltr,
+    DeviceCamera camera = const NoDeviceCamera(),
   }) async {
     var (room, composer) = reuse ?? cubits(rid, permissions);
     ThreadCubit? thread;
@@ -126,6 +133,7 @@ void main() {
     final bar = ComposerBar(
       account: deps.account,
       mediaPicker: deps.picker,
+      camera: camera,
       thread: thread,
       voiceRecorder: voiceRecorder,
     );
@@ -1742,9 +1750,176 @@ void main() {
       }
     }
   });
+  group('aparat na telefonie', () {
+    late _FakeCamera camera;
+
+    setUp(() => camera = _FakeCamera());
+    tearDown(() => CaptureRecovery.shared = null);
+
+    Future<void> choose(WidgetTester tester, String item) async {
+      await tester.tap(find.bySemanticsLabel('Dołącz pliki'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(item));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('spinacz: menu z aparatem, filmem, galerią i plikami', (
+      tester,
+    ) async {
+      deps.picker.picked = [
+        memoryFile('z dysku.txt', const [1]),
+      ];
+      await pump(tester, profile: RcInputProfile.touch, camera: camera);
+      await tester.tap(find.bySemanticsLabel('Dołącz pliki'));
+      await tester.pumpAndSettle();
+      for (final item in ['Zrób zdjęcie', 'Nagraj film', 'Zdjęcia i filmy']) {
+        expect(find.text(item), findsOneWidget);
+      }
+      await tester.tap(find.text('Pliki'));
+      await tester.pumpAndSettle();
+      expect(camera.asked, isEmpty);
+      expect(find.text('z dysku.txt'), findsOneWidget);
+    });
+
+    testWidgets('zdjęcie i film z aparatu, galeria: okno wysyłki', (
+      tester,
+    ) async {
+      await pump(tester, profile: RcInputProfile.touch, camera: camera);
+      final cases = {
+        'Zrób zdjęcie': CaptureKind.photo,
+        'Nagraj film': CaptureKind.video,
+        'Zdjęcia i filmy': CaptureKind.gallery,
+      };
+      for (final MapEntry(key: item, value: kind) in cases.entries) {
+        camera.result = [memoryFile('${kind.name}.jpg', tinyPng)];
+        await choose(tester, item);
+        expect(camera.asked.last, kind);
+        expect(
+          find.descendant(
+            of: find.byType(UploadDialog),
+            matching: find.text('${kind.name}.jpg'),
+          ),
+          findsOneWidget,
+        );
+        await tester.tap(find.text('Anuluj'));
+        await tester.pumpAndSettle();
+      }
+      expect(deps.api.calls, isEmpty);
+    });
+
+    testWidgets('odmowa i brak aparatu: zrozumiały komunikat, bez okna', (
+      tester,
+    ) async {
+      await pump(tester, profile: RcInputProfile.touch, camera: camera);
+      camera.error = const CaptureDenied(CaptureKind.photo);
+      await choose(tester, 'Zrób zdjęcie');
+      expect(find.textContaining('nie ma dostępu do aparatu'), findsOneWidget);
+      ScaffoldMessenger.of(tester.element(find.byType(ComposerBar)))
+          .removeCurrentSnackBar();
+      await tester.pumpAndSettle();
+      camera.error = const CaptureDenied(CaptureKind.gallery);
+      await choose(tester, 'Zdjęcia i filmy');
+      expect(find.textContaining('nie ma dostępu do zdjęć'), findsOneWidget);
+      ScaffoldMessenger.of(tester.element(find.byType(ComposerBar)))
+          .removeCurrentSnackBar();
+      await tester.pumpAndSettle();
+      camera.error = const CaptureUnavailable();
+      await choose(tester, 'Nagraj film');
+      expect(find.textContaining('aparatu'), findsOneWidget);
+      expect(find.byType(UploadDialog), findsNothing);
+    });
+
+    testWidgets('niewysłane zdjęcie z aparatu znika z dysku', (tester) async {
+      final file = (await tester.runAsync(() async {
+        final temp = await Directory.systemTemp.createTemp('f43-test-');
+        addTearDown(() => temp.delete(recursive: true));
+        final raw = File('${temp.path}/raw.jpg')..writeAsBytesSync(tinyPng);
+        return adoptCapturedFile(raw.path, name: 'IMG_1.jpg', root: temp);
+      }))!;
+      final path = (file as DiskMediaSource).path;
+      camera.result = [file];
+      await pump(tester, profile: RcInputProfile.touch, camera: camera);
+      await choose(tester, 'Zrób zdjęcie');
+      expect(find.text('IMG_1.jpg'), findsWidgets);
+      await tester.tap(find.text('Anuluj'));
+      await tester.pumpAndSettle();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      expect(File(path).existsSync(), isFalse);
+    });
+
+    testWidgets(
+      'zdjęcie odzyskane po zamknięciu przez system wraca do swojego pola',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({});
+        final prefs = (await tester.runAsync(SharedPreferences.getInstance))!;
+        final recovery = CaptureRecovery(prefs: prefs, camera: camera);
+        CaptureRecovery.shared = recovery;
+        final target = CaptureTarget(
+          accountKey: testSession().accountKey,
+          rid: 'r1',
+        );
+        await tester.runAsync(() => recovery.remember(target));
+        camera.lost = [memoryFile('IMG_odzyskane.jpg', tinyPng)];
+        await tester.runAsync(recovery.recover);
+
+        await pump(tester, rid: 'r2', camera: camera);
+        await tester.pumpAndSettle();
+        expect(find.byType(UploadDialog), findsNothing, reason: 'inny pokój');
+
+        await pump(tester, camera: camera);
+        await tester.pumpAndSettle();
+        expect(find.text('IMG_odzyskane.jpg'), findsWidgets);
+        expect(recovery.pending, isNull);
+      },
+    );
+
+    testWidgets('aparat zapamiętuje pole na czas pracy i potem zapomina', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = (await tester.runAsync(SharedPreferences.getInstance))!;
+      CaptureRecovery.shared = CaptureRecovery(prefs: prefs, camera: camera);
+      final opened = Completer<List<MediaSource>>();
+      camera.pending = opened;
+      await pump(tester, profile: RcInputProfile.touch, camera: camera);
+      await choose(tester, 'Zrób zdjęcie');
+      expect(
+        jsonDecode(prefs.getString('aparat.otwarty_z')!),
+        CaptureTarget(accountKey: testSession().accountKey, rid: 'r1').toJson(),
+      );
+      opened.complete(const []);
+      await tester.pumpAndSettle();
+      expect(prefs.getString('aparat.otwarty_z'), isNull);
+    });
+  });
 }
 
 /// Uprawnienia ustalone w teście.
 class _Permissions extends Cubit<Permissions> {
   _Permissions(super.initialState);
+}
+
+/// Aparat telefonu: zapisuje, o co go poproszono, i oddaje ustalone pliki albo błąd.
+class _FakeCamera implements DeviceCamera {
+  final asked = <CaptureKind>[];
+  List<MediaSource> result = const [];
+  List<MediaSource> lost = const [];
+  Exception? error;
+  Completer<List<MediaSource>>? pending;
+
+  @override
+  bool get supported => true;
+
+  @override
+  Future<List<MediaSource>> capture(CaptureKind kind) async {
+    asked.add(kind);
+    if (pending case final pending?) return pending.future;
+    if (error case final error?) throw error;
+    return result;
+  }
+
+  @override
+  Future<List<MediaSource>> recoverLost() async => lost;
 }

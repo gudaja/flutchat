@@ -27,8 +27,12 @@ class FakeShellWindow implements ShellWindow {
   @override
   void maximize() => isMaximized = true;
 
+  /// Jak GTK: [show] pokazuje okno dopiero później (test ustawia [isVisible] sam).
+  bool deferShow = false;
+
   @override
   void show() {
+    if (deferShow) return;
     isVisible = true;
     isFocused = true;
   }

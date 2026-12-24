@@ -6,6 +6,7 @@ import 'package:flutchat/src/app_lock/app_lock_gate.dart';
 import 'package:flutchat/src/app_lock/lock_policy.dart';
 import 'package:flutchat/src/app_lock/pin_form.dart';
 import 'package:flutchat/src/app_lock/pin_hash.dart';
+import 'package:flutchat/src/preferences/biometric_unlock_section.dart';
 import 'package:flutchat/src/preferences/preference_fields.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -53,6 +54,7 @@ class AppLockSection extends StatelessWidget {
               ],
               onChanged: (seconds) => unawaited(lock.setTimeout(seconds)),
             ),
+            BiometricUnlockToggle(lock: lock),
             SizedBox(height: m.spacing(16)),
             Wrap(
               spacing: m.spacing(8),

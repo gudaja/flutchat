@@ -1,12 +1,18 @@
+import 'dart:async';
+
 import 'package:flutchat/src/notifications/notification_models.dart';
+import 'package:flutchat/src/notifications/notification_platform.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+/// Id powiadomienia „aplikacja działa dalej w zasobniku” (poza kontami i pokojami).
+final int trayNoticeId = notificationIdFor('', 'pulpit.zasobnik');
 
 /// Ustawienia pulpitu i powiadomień na tym urządzeniu (`shared_preferences`), z podglądem
 /// zmian dla ekranu ustawień, `DesktopShell` i `NotificationCenter`.
 class LocalNotificationSettings {
   LocalNotificationSettings(this._prefs)
-    : closeToTray = ValueNotifier(_prefs.getBool(_closeToTrayKey) ?? false),
+    : closeToTray = ValueNotifier(_prefs.getBool(_closeToTrayKey) ?? true),
       options = ValueNotifier(
         NotificationOptions(
           systemNotifications: _prefs.getBool(_systemKey) ?? true,
@@ -16,15 +22,30 @@ class LocalNotificationSettings {
       );
 
   static const _closeToTrayKey = 'pulpit.zamykanie_do_zasobnika';
+  static const _trayNoticeKey = 'pulpit.zasobnik_powiadomiono';
   static const _systemKey = 'powiadomienia.systemowe';
   static const _hideContentKey = 'powiadomienia.ukryj_tresc';
   static const _soundKey = 'powiadomienia.dzwiek';
 
   final SharedPreferences _prefs;
 
-  /// Zamknięcie okna chowa je do zasobnika (domyślnie wyłączone). Działa tylko wtedy, gdy
-  /// zasobnik jest; inaczej okno zamyka się normalnie.
+  /// Zamknięcie okna chowa je do zasobnika (domyślnie włączone, SYS-10; za pierwszym razem
+  /// aplikacja o tym mówi, [trayNoticeShown]). Działa tylko wtedy, gdy zasobnik jest;
+  /// inaczej okno zamyka się normalnie.
   final ValueNotifier<bool> closeToTray;
+
+  /// Użytkownik dostał już powiadomienie, że zamknięte okno schowało się do zasobnika.
+  bool get trayNoticeShown => _prefs.getBool(_trayNoticeKey) ?? false;
+
+  Future<void> markTrayNoticeShown() => _prefs.setBool(_trayNoticeKey, true);
+
+  /// Prawda tylko za pierwszym razem: wtedy aplikacja mówi, że okno schowało się do
+  /// zasobnika (i zapamiętuje, że już powiedziała).
+  bool takeTrayNotice() {
+    if (trayNoticeShown) return false;
+    unawaited(markTrayNoticeShown());
+    return true;
+  }
 
   final ValueNotifier<NotificationOptions> options;
 

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutchat/src/app_lock/app_lock_controller.dart';
+import 'package:flutchat/src/app_lock/biometric_unlock_button.dart';
 import 'package:flutchat/src/app_lock/forgot_pin.dart';
 import 'package:flutchat/src/app_lock/lock_policy.dart';
 import 'package:flutchat/src/app_lock/lock_screen.dart';
@@ -91,6 +92,11 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
   final _rules = <String, ServerLockRule>{};
   bool _away = false;
   final _lockNavigator = GlobalKey<NavigatorState>();
+
+  /// Okno odcisku palca pokazało się już samo przy tym zablokowaniu (na iOS okno Face ID
+  /// przełącza aplikację w tło, a zasłona przebudowuje ekran blokady: bez tego okno
+  /// wracałoby w kółko).
+  bool _biometricPrompted = false;
   final _setupNavigator = GlobalKey<NavigatorState>();
 
   AppLockController get _lock => widget.controller;
@@ -124,6 +130,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
   }
 
   void _changed() {
+    if (_lock.status == AppLockStatus.unlocked) _biometricPrompted = false;
     if (mounted) setState(() {});
   }
 
@@ -191,6 +198,13 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
       AppLockStatus.locked => LockScreen(
         navigatorKey: _lockNavigator,
         controller: lock,
+        alternativeUnlock: lock.biometricEnabled
+            ? BiometricUnlockButton(
+                controller: lock,
+                autoPrompt: _obscureInBackground && !_biometricPrompted,
+                onAutoPrompted: () => _biometricPrompted = true,
+              )
+            : null,
         onForgot: ForgotPinActions.forSession(
           _session,
           afterLogout: lock.reset,

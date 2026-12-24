@@ -5,6 +5,7 @@ import 'package:flutchat/src/notifications/app_notifications.dart';
 import 'package:flutchat/src/notifications/notification_platform.dart';
 import 'package:flutchat/src/preferences/app_lock_section.dart';
 import 'package:flutchat/src/preferences/appearance_sync.dart';
+import 'package:flutchat/src/preferences/desktop_startup_section.dart';
 import 'package:flutchat/src/preferences/media_download_section.dart';
 import 'package:flutchat/src/preferences/preference_fields.dart';
 import 'package:flutchat/src/preferences/preferences_cubit.dart';
@@ -120,6 +121,7 @@ class _PreferencesView extends StatelessWidget {
                           _NotificationsSection(),
                           _SoundSection(),
                           _SidebarSection(),
+                          DesktopStartupSection(),
                           AppLockSection(),
                           CertificatesSection(),
                         ],
@@ -779,13 +781,8 @@ class _DeviceNotifications extends StatelessWidget {
     final t = RcTypography.of(context);
     final settings = notifications.settings;
     final hub = notifications.hub;
-    final shell = notifications.shell;
     return ListenableBuilder(
-      listenable: Listenable.merge([
-        settings.options,
-        settings.closeToTray,
-        hub.permission,
-      ]),
+      listenable: Listenable.merge([settings.options, hub.permission]),
       builder: (context, _) {
         final options = settings.options.value;
         final permission = hub.permission.value;
@@ -833,14 +830,7 @@ class _DeviceNotifications extends StatelessWidget {
               onChanged: (value) =>
                   settings.setOptions(options.copyWith(sound: value)),
             ),
-            if (shell != null && shell.hasTray) ...[
-              SizedBox(height: m.spacing(16)),
-              PreferenceToggle(
-                label: l10n.preferencesCloseToTray,
-                value: settings.closeToTray.value,
-                onChanged: settings.setCloseToTray,
-              ),
-            ],
+            // Zamykanie do zasobnika: sekcja „Okno i uruchamianie” (SYS-10).
           ],
         );
       },

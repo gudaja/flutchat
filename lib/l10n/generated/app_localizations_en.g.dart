@@ -951,6 +951,35 @@ class AppLocalizationsEn extends AppLocalizations {
   String get preferencesCloseToTray => 'Close to tray';
 
   @override
+  String get preferencesCloseToTrayHint =>
+      'A closed window hides in the tray and messages keep coming. Quit the app with “Quit” in the tray icon menu.';
+
+  @override
+  String get preferencesStartupSection => 'Window and startup';
+
+  @override
+  String get preferencesLaunchAtStartup => 'Launch at system startup';
+
+  @override
+  String get preferencesLaunchAtStartupFailed =>
+      'Couldn\'t change the system setting.';
+
+  @override
+  String get preferencesLaunchAtStartupApproval =>
+      'The system is waiting for your approval: System Settings → General → Login Items.';
+
+  @override
+  String get preferencesStartInTray =>
+      'When launched at startup, show only the tray icon';
+
+  @override
+  String get trayNoticeTitle => 'flutchat is still running in the tray';
+
+  @override
+  String get trayNoticeBody =>
+      'The closed window is hidden in the tray. You can turn this off in Preferences (“Close to tray”).';
+
+  @override
   String get preferencesSound => 'Sound';
 
   @override
@@ -2134,6 +2163,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get contentFileOpenFailed => 'Couldn\'t open the file.';
 
   @override
+  String get contentFileNoApp =>
+      'No app on this device can open this file. You can save it with “Download”.';
+
+  @override
   String get contentImageFailed => 'Couldn\'t load the image.';
 
   @override
@@ -2722,6 +2755,29 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get composerPickFailed => 'Couldn\'t read the files.';
+
+  @override
+  String get attachTakePhoto => 'Take photo';
+
+  @override
+  String get attachRecordVideo => 'Record video';
+
+  @override
+  String get attachGallery => 'Photos and videos';
+
+  @override
+  String get attachFiles => 'Files';
+
+  @override
+  String get attachCameraDenied =>
+      'The app has no access to the camera. You can allow it in the system settings.';
+
+  @override
+  String get attachPhotosDenied =>
+      'The app has no access to your photos. You can allow it in the system settings.';
+
+  @override
+  String get attachNoCamera => 'This device has no camera app.';
 
   @override
   String get composerLinkTitle => 'Add link';
@@ -5919,6 +5975,45 @@ class AppLocalizationsEn extends AppLocalizations {
   String appLockTimeoutByServer(String label) {
     return '$label (required by the server)';
   }
+
+  @override
+  String get appLockBiometricToggle => 'Unlock with fingerprint or face';
+
+  @override
+  String get appLockBiometricHint =>
+      'The PIN always remains a second way in. Any fingerprint or face saved in the system unlocks the app, including ones added later.';
+
+  @override
+  String get appLockBiometricUnavailable =>
+      'Unlocking with a fingerprint or face needs a sensor and a fingerprint or face saved in the system settings.';
+
+  @override
+  String get appLockBiometricEnableTitle => 'Unlock with fingerprint or face';
+
+  @override
+  String get appLockBiometricEnableBody =>
+      'Enter your PIN, then confirm with your fingerprint or face.';
+
+  @override
+  String get appLockBiometricEnable => 'Turn on';
+
+  @override
+  String get appLockBiometricReason => 'Unlock the app';
+
+  @override
+  String get appLockBiometricUnlock => 'Unlock with fingerprint or face';
+
+  @override
+  String get appLockBiometricLockedOut =>
+      'Too many fingerprint or face attempts. Enter your PIN.';
+
+  @override
+  String get appLockBiometricFailed =>
+      'Couldn\'t check your fingerprint or face. Enter your PIN.';
+
+  @override
+  String get appLockBiometricNotConfirmed =>
+      'Unlocking with a fingerprint or face wasn\'t turned on because it wasn\'t confirmed.';
 
   @override
   String get aboutTitle => 'About';

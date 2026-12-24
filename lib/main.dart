@@ -5,15 +5,22 @@ import 'package:flutchat/src/app/app.dart';
 import 'package:flutchat/src/app/licenses.dart';
 import 'package:flutchat/src/app_lock/app_lock_controller.dart';
 import 'package:flutchat/src/app_lock/app_lock_store.dart';
+import 'package:flutchat/src/app_lock/biometric_auth.dart';
 import 'package:flutchat/src/app_lock/held_links.dart';
+import 'package:flutchat/src/desktop/autostart.dart';
 import 'package:flutchat/src/desktop/desktop_integration.dart';
+import 'package:flutchat/src/desktop/desktop_settings.dart';
 import 'package:flutchat/src/desktop/tray_icon_painter.dart';
 import 'package:flutchat/src/desktop/window_placement.dart';
 import 'package:flutchat/src/e2ee/screens/e2ee_media.dart';
 import 'package:flutchat/src/links/link_hub.dart';
 import 'package:flutchat/src/links/link_source.dart';
+import 'package:flutchat/src/media/capture_recovery.dart';
+import 'package:flutchat/src/media/device_camera_picker.dart';
+import 'package:flutchat/src/media/temp_files.dart';
 import 'package:flutchat/src/notifications/app_badge.dart';
 import 'package:flutchat/src/notifications/app_notifications.dart';
+import 'package:flutchat/src/notifications/notification_platform.dart';
 import 'package:flutchat/src/notifications/notification_platforms.dart';
 import 'package:flutchat/src/room/content/media_player.dart';
 import 'package:flutchat/src/server/tls/certificate_platform.dart';
@@ -34,7 +41,7 @@ import 'package:rc_rest/rc_rest.dart';
 import 'package:rc_ui/rc_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-Future<void> main() async {
+Future<void> main(List<String> args) async {
   // Adresy bez `#`, jak w kliencie web: `/channel/<nazwa>` prowadzi do pokoju.
   usePathUrlStrategy();
   WidgetsFlutterBinding.ensureInitialized();
@@ -44,8 +51,15 @@ Future<void> main() async {
   unawaited(sweepDecryptedMedia());
   // Katalogi nagrań głosowych po awarii; trwające nagrania innej kopii są zablokowane.
   unawaited(sweepVoiceTemp());
-  // Blokada kodem PIN (PRF-08): do wczytania zapisu treść jest zakryta.
-  final appLock = AppLockController(store: SecureAppLockStore());
+  // Zdjęcia z aparatu sprzed tygodnia i pliki otwarte w innej aplikacji (MED-06, MED-10).
+  unawaited(sweepCapturedFiles());
+  unawaited(sweepOpenedFiles());
+  // Blokada kodem PIN (PRF-08): do wczytania zapisu treść jest zakryta. Odcisk palca
+  // albo twarz jako druga droga, gdy platforma je ma.
+  final appLock = AppLockController(
+    store: SecureAppLockStore(),
+    biometrics: platformBiometrics(),
+  );
   unawaited(appLock.load());
   // Linki systemowe jak najwcześniej, żeby nie zgubić linku z zimnego startu; czekają
   // na odblokowanie.
@@ -63,6 +77,14 @@ Future<void> main() async {
   // Ustawienia przed pierwszą klatką, żeby nie mignął zły motyw ani język.
   final prefs = await SharedPreferences.getInstance();
   final settingsStore = SettingsStore(prefs);
+  // Zdjęcie z aparatu, gdy Android zamknął aplikację w czasie jego pracy (MED-10).
+  if (platformCamera.supported) {
+    final recovery = CaptureRecovery.shared = CaptureRecovery(
+      prefs: prefs,
+      camera: platformCamera,
+    );
+    unawaited(recovery.recover());
+  }
   // Zgody na certyfikaty serwerów przed pierwszym połączeniem (KS-13).
   final certificateTrust = certificateTrustSupported
       ? CertificateTrust(storage: DeviceCertificateTrustStorage(prefs))
@@ -123,6 +145,24 @@ Future<void> main() async {
       // i połączenie, zanim proces się skończy.
       onQuit: () async => notifications.closeAccounts?.call(),
       minimumSize: minimumWindowSize,
+      // Start z systemem z „tylko ikona w zasobniku” (SYS-10).
+      startHidden: args.contains(startInTrayArgument),
+      onTrayNotice: () {
+        final texts = lookupAppLocalizations(
+          Locale(settingsStore.read().languageCode ?? l10n.localeName),
+        );
+        unawaited(
+          notifications.hub.show(
+            SystemNotification(
+              id: trayNoticeId,
+              title: texts.trayNoticeTitle,
+              body: texts.trayNoticeBody,
+              // Bez celu: kliknięcie niczego nie otwiera.
+              payload: '',
+            ),
+          ),
+        );
+      },
       style: TrayIconStyle(
         foreground: colors.strokeHighlight,
         badgeBackground: colors.badgeLevel4,

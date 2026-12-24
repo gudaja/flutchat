@@ -21,4 +21,6 @@ Future<DesktopShell?> startDesktopShell({
   void Function(UserPresence presence)? onStatusSelected,
   Future<void> Function()? onQuit,
   Size minimumSize = Size.zero,
+  bool startHidden = false,
+  VoidCallback? onTrayNotice,
 }) async => null;

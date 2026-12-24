@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutchat/src/e2ee/e2ee_files.dart';
 import 'package:flutchat/src/media/file_media_source.dart';
 import 'package:flutchat/src/media/media_source.dart';
+import 'package:flutchat/src/media/temp_files.dart';
 import 'package:flutter/foundation.dart';
 import 'package:rc_core/rc_core.dart';
 
@@ -142,6 +143,9 @@ final class UploadTask {
 /// idzie od nowa, a niepewne potwierdzenie najpierw sprawdza zmiany pokoju, więc nie powstaje
 /// druga wiadomość. Wysyłki plików z dysku zapisane w `pending` wracają po restarcie
 /// aplikacji, jeśli plik jeszcze jest.
+///
+/// Plik z aparatu albo galerii (własny katalog tymczasowy) jest usuwany, gdy wiadomość
+/// powstanie i gdy użytkownik usunie wysyłkę z listy (`release`); zwykłych plików nie rusza.
 class UploadManager {
   UploadManager({
     required this._api,
@@ -150,7 +154,8 @@ class UploadManager {
     this._encryption,
     Stream<RealtimeStatus>? connection,
     this._pending,
-  }) {
+    Future<void> Function(String? path)? release,
+  }) : _release = release ?? discardCapturedFile {
     _connection = connection?.listen(_onConnection);
     if (_pending != null) unawaited(_restore(_pending));
   }
@@ -160,6 +165,10 @@ class UploadManager {
   final String Function() _newId;
   final UploadEncryption? _encryption;
   final PendingUploadRepository? _pending;
+
+  /// Zwolnienie pliku, którego wysyłka już go nie potrzebuje (domyślnie usuwa tylko pliki
+  /// tymczasowe z aparatu).
+  final Future<void> Function(String? path) _release;
   StreamSubscription<RealtimeStatus>? _connection;
 
   /// Czy połączenie było; zdarzenie `connected` po przerwie wznawia wysyłki.
@@ -275,6 +284,7 @@ class UploadManager {
     if (entry.task.isActive || phase == UploadPhase.uncertain) return false;
     _tasks.remove(id);
     _pending?.savePendingUpload(id, null);
+    unawaited(_release(entry.path));
     _notify();
     return true;
   }
@@ -297,7 +307,10 @@ class UploadManager {
     if (!identical(_tasks[task.id], entry)) return;
     final changed = entry.task.phase != task.phase;
     entry.task = task;
-    if (task.phase == UploadPhase.done) entry.source = null;
+    if (task.phase == UploadPhase.done) {
+      entry.source = null;
+      if (changed) unawaited(_release(entry.path));
+    }
     if (changed) _save(entry);
     _notify();
   }

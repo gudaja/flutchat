@@ -32,6 +32,7 @@ final class _Harness {
     bool closeToTray = false,
     this._onQuit,
     this.platform = TargetPlatform.linux,
+    this.startHidden = false,
   }) : tray = FakeShellTray(accepts: trayAccepts),
        closeToTray = ValueNotifier(closeToTray);
 
@@ -47,6 +48,8 @@ final class _Harness {
   final presence = ValueNotifier<UserPresence?>(UserPresence.online);
   final allowedStatuses = ValueNotifier(trayStatuses);
   final TargetPlatform platform;
+  final bool startHidden;
+  int closedToTray = 0;
   final statuses = <UserPresence>[];
   final rendered = <UnreadSummary>[];
   int quits = 0;
@@ -77,6 +80,8 @@ final class _Harness {
         quits++;
         await _onQuit?.call();
       },
+      onClosedToTray: () => closedToTray++,
+      startHidden: startHidden,
       quitTimeout: const Duration(milliseconds: 50),
       screens: () => screens,
       minimumSize: const Size(360, 480),
@@ -313,6 +318,94 @@ void main() {
       expect(h.window.listenerCount, 0);
     });
   });
+
+  group('start z systemem w zasobniku', () {
+    const saved = WindowPlacement(Rect.fromLTWH(120, 80, 900, 650));
+
+    test('z zasobnikiem okno zostaje schowane, menu ma „Pokaż”', () async {
+      final h = _Harness(startHidden: true);
+      await h.start();
+      expect(h.window.isVisible, isFalse);
+      expect(h.tray.labels.first, _texts.trayShow);
+      expect(h.window.destroyed, isFalse);
+    });
+
+    test(
+      'bez zasobnika okno się pokazuje (inaczej nie miałoby jak wrócić)',
+      () async {
+        final h = _Harness(startHidden: true, trayAvailable: false);
+        h.window.isVisible = false;
+        await h.start();
+        expect(h.window.isVisible, isTrue);
+      },
+    );
+
+    test('zapamiętane położenie przy pierwszym pokazaniu; schowane okno go nie '
+        'nadpisuje', () async {
+      final h = _Harness(startHidden: true);
+      h.window.isVisible = false;
+      await h.start(prefs: {'okno.polozenie': _saved(saved)});
+      // Linux: GTK ustawia własne miejsce niepokazanemu oknu.
+      h.window
+        ..bounds = const Rect.fromLTWH(0, 0, 900, 650)
+        ..emit(const ShellWindowChanged());
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      h.shell.savePlacement();
+      await pumpEventQueue();
+      expect(h.store.read(), saved, reason: 'zapis bez (0, 0)');
+      expect(h.window.isVisible, isFalse, reason: 'bez pokazania po czasie');
+
+      h.tray.action(_texts.trayShow).onSelected();
+      expect(h.window.isVisible, isTrue);
+      expect(h.window.bounds, saved.bounds);
+      h.shell.dispose();
+    });
+
+    test(
+      'okno pokazane z opóźnieniem dostaje położenie, gdy się pojawi',
+      () async {
+        final h = _Harness(startHidden: true);
+        h.window.isVisible = false;
+        await h.start(prefs: {'okno.polozenie': _saved(saved)});
+        h.window.bounds = const Rect.fromLTWH(0, 0, 900, 650);
+        // Pokazanie w GTK kończy się dopiero w kolejnej klatce.
+        h.window.deferShow = true;
+        h.shell.showWindow();
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        expect(h.window.bounds, const Rect.fromLTWH(0, 0, 900, 650));
+        h.window.isVisible = true;
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        expect(h.window.bounds, saved.bounds);
+        h.shell.dispose();
+      },
+    );
+
+    test('zwykły start nie chowa okna', () async {
+      final h = _Harness();
+      await h.start();
+      expect(h.window.isVisible, isTrue);
+    });
+  });
+
+  test(
+    'schowanie do zasobnika zamknięciem zgłasza się za każdym razem',
+    () async {
+      final h = _Harness(closeToTray: true);
+      await h.start();
+      h.window.requestClose();
+      await pumpEventQueue();
+      h.shell.showWindow();
+      h.window.requestClose();
+      await pumpEventQueue();
+      expect(h.closedToTray, 2);
+
+      final quitting = _Harness();
+      await quitting.start();
+      quitting.window.requestClose();
+      await pumpEventQueue();
+      expect(quitting.closedToTray, 0, reason: 'bez zasobnika nic nie chowa');
+    },
+  );
 
   group('zasobnik', () {
     test('menu: pokaż/ukryj, status, zakończ', () async {

@@ -30,11 +30,15 @@ dependencies:
   flutter_web_plugins:
     sdk: flutter
   go_router: ^18.2.1
+  image_picker: ^1.2.4
   intl: any
+  launch_at_startup: ^0.6.0
+  local_auth: ^3.0.4
   material_ui: ^1.14.0
   media_kit: ^1.2.6
   media_kit_libs_video: ^1.0.7
   media_kit_video: ^2.0.1
+  open_filex: ^5.0.0
   package_info_plus: ^10.2.2
   pasteboard: ^0.6.2
   rc_core: any

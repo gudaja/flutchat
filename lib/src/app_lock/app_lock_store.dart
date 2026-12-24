@@ -16,6 +16,7 @@ final class AppLockRecord {
     this.timeoutSeconds = defaultLockTimeout,
     this.failures = 0,
     this.lastFailure,
+    this.biometric = false,
   });
 
   final PinHash pin;
@@ -27,16 +28,22 @@ final class AppLockRecord {
   /// Czas ostatniej błędnej próby (zegar urządzenia).
   final DateTime? lastFailure;
 
+  /// Odblokowanie odciskiem palca albo twarzą włączone (obok kodu, który zawsze działa).
+  /// Leży w tym samym zapisie co skrót kodu, więc nie da się go włączyć bez magazynu haseł.
+  final bool biometric;
+
   AppLockRecord copyWith({
     PinHash? pin,
     int? timeoutSeconds,
     int? failures,
     DateTime? Function()? lastFailure,
+    bool? biometric,
   }) => AppLockRecord(
     pin: pin ?? this.pin,
     timeoutSeconds: timeoutSeconds ?? this.timeoutSeconds,
     failures: failures ?? this.failures,
     lastFailure: lastFailure == null ? this.lastFailure : lastFailure(),
+    biometric: biometric ?? this.biometric,
   );
 
   Map<String, Object?> toJson() => {
@@ -45,6 +52,7 @@ final class AppLockRecord {
     'timeout': timeoutSeconds,
     'failures': failures,
     'lastFailure': lastFailure?.millisecondsSinceEpoch,
+    if (biometric) 'biometric': true,
   };
 
   static AppLockRecord fromJson(Map<String, Object?> json) => AppLockRecord(
@@ -55,6 +63,7 @@ final class AppLockRecord {
       final int ms => DateTime.fromMillisecondsSinceEpoch(ms),
       _ => null,
     },
+    biometric: json['biometric'] == true,
   );
 }
 

@@ -244,18 +244,33 @@ void main() {
   });
 
   group('ustawienia lokalne', () {
+    // SYS-10: zamknięcie okna chowa do zasobnika (gdy zasobnik działa), a za pierwszym
+    // razem aplikacja o tym mówi.
     test(
-      'domyślne: bez zamykania do zasobnika, powiadomienia systemowe z treścią',
+      'domyślne: zamykanie do zasobnika, powiadomienia systemowe z treścią',
       () async {
         SharedPreferences.setMockInitialValues({});
         final settings = LocalNotificationSettings(
           await SharedPreferences.getInstance(),
         );
-        expect(settings.closeToTray.value, isFalse);
+        expect(settings.closeToTray.value, isTrue);
+        expect(settings.trayNoticeShown, isFalse);
         expect(settings.options.value, const NotificationOptions());
         settings.dispose();
       },
     );
+
+    test('wyłączone zamykanie do zasobnika zostaje wyłączone', () async {
+      SharedPreferences.setMockInitialValues({
+        'pulpit.zamykanie_do_zasobnika': false,
+      });
+      final prefs = await SharedPreferences.getInstance();
+      final settings = LocalNotificationSettings(prefs);
+      expect(settings.closeToTray.value, isFalse);
+      await settings.markTrayNoticeShown();
+      expect(LocalNotificationSettings(prefs).trayNoticeShown, isTrue);
+      settings.dispose();
+    });
 
     test('zapis i odczyt po ponownym uruchomieniu', () async {
       SharedPreferences.setMockInitialValues({});

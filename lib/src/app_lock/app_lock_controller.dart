@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutchat/src/app_lock/app_lock_store.dart';
+import 'package:flutchat/src/app_lock/biometric_auth.dart';
 import 'package:flutchat/src/app_lock/lock_policy.dart';
 import 'package:flutchat/src/app_lock/pin_hash.dart';
 import 'package:flutter/foundation.dart';
@@ -59,7 +60,11 @@ class AppLockController extends ChangeNotifier {
     required this._store,
     DateTime Function()? clock,
     this._iterations = pinIterations,
+    this.biometrics,
   }) : _clock = clock ?? DateTime.now;
+
+  /// Odcisk palca albo twarz (`local_auth`); null, gdy platforma ich nie ma (Linux, web).
+  final BiometricAuth? biometrics;
 
   final AppLockStore _store;
   final DateTime Function() _clock;
@@ -135,6 +140,10 @@ class AppLockController extends ChangeNotifier {
 
   /// Kolejne błędne próby.
   int get failures => _record?.failures ?? 0;
+
+  /// Odblokowanie odciskiem palca albo twarzą jest włączone.
+  bool get biometricEnabled =>
+      biometrics != null && (_record?.biometric ?? false);
 
   /// Od kiedy wolno spróbować znowu; null: od razu.
   DateTime? get retryAt {
@@ -315,6 +324,39 @@ class AppLockController extends ChangeNotifier {
     }
   }
 
+  /// Odblokowanie po udanym sprawdzeniu odcisku palca albo twarzy ([biometrics]). Tylko
+  /// przy włączonej opcji i czytelnym zapisie kodu. Licznik złych kodów zostaje: zeruje go
+  /// wyłącznie poprawny kod, bo odcisk dopisany w systemie (przez kogoś, kto zna kod
+  /// urządzenia) nie może dawać nowych prób zgadywania kodu aplikacji. Fałsz, gdy nie
+  /// odblokowano.
+  bool unlockWithBiometrics() {
+    if (_status != AppLockStatus.locked ||
+        _record == null ||
+        !biometricEnabled ||
+        _corrupted ||
+        _unreadable) {
+      return false;
+    }
+    _status = AppLockStatus.unlocked;
+    _touch();
+    notifyListeners();
+    _flushIfUnlocked();
+    return true;
+  }
+
+  /// Włącza albo wyłącza odblokowanie odciskiem palca lub twarzą (włączenie po sprawdzeniu
+  /// kodu i odcisku przez wołającego).
+  Future<void> setBiometric({required bool enabled}) async {
+    final record = _record;
+    if (record == null || record.biometric == enabled) return;
+    if (enabled && biometrics == null) return;
+    final next = record.copyWith(biometric: enabled);
+    await _store.write(next);
+    if (_disposed) return;
+    _record = next;
+    notifyListeners();
+  }
+
   /// Sprawdza [pin] bez odblokowania i bez liczenia prób (zmiana i wyłączenie kodu w
   /// odblokowanej aplikacji).
   Future<bool> verify(String pin) async {
@@ -330,6 +372,8 @@ class AppLockController extends ChangeNotifier {
     final record = AppLockRecord(
       pin: await PinHash.create(pin, iterations: _iterations),
       timeoutSeconds: timeoutSeconds ?? chosenTimeout,
+      // Zmiana kodu zostawia wybór odcisku palca; nowy kod zaczyna bez niego.
+      biometric: _record?.biometric ?? false,
     );
     await _store.write(record);
     if (_disposed) return;
@@ -419,6 +463,7 @@ class AppLockController extends ChangeNotifier {
           : mine.failures,
       lastFailure: () => last,
       timeoutSeconds: stored.timeoutSeconds,
+      biometric: stored.biometric,
     );
   }
 
