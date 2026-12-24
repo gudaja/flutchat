@@ -237,9 +237,13 @@ final class DownloadLog extends ChangeNotifier {
     Json? secret,
     String? replaces,
   }) {
-    final id = replaces != null && _records.containsKey(replaces)
-        ? replaces
-        : '${_now().microsecondsSinceEpoch}-${_sequence++}';
+    var id = replaces;
+    if (id == null || !_records.containsKey(id)) {
+      // Licznik zaczyna od zera po każdym starcie: id nie może trafić na stary wpis.
+      do {
+        id = '${_now().microsecondsSinceEpoch}-${_sequence++}';
+      } while (_records.containsKey(id));
+    }
     _live[id] = handle;
     _put(
       DownloadRecord(

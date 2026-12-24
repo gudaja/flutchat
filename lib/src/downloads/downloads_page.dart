@@ -625,9 +625,10 @@ class _DownloadTile extends StatelessWidget {
                 ),
                 if (record.state == DownloadState.running)
                   SizedBox(
+                    width: double.infinity,
                     height: m.borderMedium,
                     child: ColoredBox(
-                      color: c.strokeExtraLight,
+                      color: c.strokeLight,
                       child: FractionallySizedBox(
                         alignment: AlignmentDirectional.centerStart,
                         // Bez rozmiaru pliku pasek jest pełny: widać, że coś trwa.

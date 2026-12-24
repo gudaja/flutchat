@@ -124,6 +124,24 @@ void main() {
       },
     );
 
+    test('nowe pobranie po restarcie nie nadpisuje starego wpisu', () async {
+      final store = MemoryDownloadRecordStore();
+      final old = DownloadLog(
+        store: store,
+        now: () => _start,
+      ).started(handle: _Handle(), link: '/file-upload/A/a.txt', name: 'a.txt');
+      final log = DownloadLog(store: store, now: () => _start);
+      await log.load();
+      final id = log.started(
+        handle: _Handle(),
+        link: '/file-upload/B/b.txt',
+        name: 'b.txt',
+      );
+      expect(id, isNot(old));
+      expect(log[old]?.state, DownloadState.interrupted);
+      expect(store.records.keys, unorderedEquals([old, id]));
+    });
+
     test(
       'po restarcie trwające są przerwane (i tak zapisane), reszta zostaje',
       () async {

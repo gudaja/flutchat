@@ -137,6 +137,9 @@ class TextPreview extends StatefulWidget {
 
 class _TextPreviewState extends State<TextPreview> {
   TextAnalysis? _analysis;
+
+  /// Numer bieżącej [_analysis]; kolory starszej treści odrzucamy.
+  int _analyzed = 0;
   TextRows? _rows;
   TextCharset? _forced;
   bool _wrap = false;
@@ -149,6 +152,9 @@ class _TextPreviewState extends State<TextPreview> {
 
   /// Kolejne zlecenia pracy w tle: wynik starszego jest pomijany.
   int _generation = 0;
+
+  /// Numer podziału na wiersze; nowa analiza unieważnia też starsze podziały.
+  int _layouts = 0;
 
   bool _searching = false;
   final _query = TextEditingController();
@@ -217,6 +223,7 @@ class _TextPreviewState extends State<TextPreview> {
 
   Future<void> _analyze() async {
     final generation = ++_generation;
+    _layouts++;
     final analysis = await TextWork.analyze(
       widget.bytes,
       columns: _columns,
@@ -226,23 +233,25 @@ class _TextPreviewState extends State<TextPreview> {
     if (!mounted || generation != _generation) return;
     setState(() {
       _analysis = analysis;
+      _analyzed = generation;
       _rows = analysis.rows;
       _runs = null;
     });
     if (!analysis.isText) return;
-    if (_highlightable) unawaited(_highlight(generation));
+    if (_highlightable) unawaited(_highlight(analysis, generation));
     if (_query.text.isNotEmpty) _search(now: true);
   }
 
-  Future<void> _highlight(int generation) async {
-    final analysis = _analysis!;
+  /// Kolory zależą tylko od treści i kodowania, nie od podziału na wiersze: wynik
+  /// przyjmujemy, dopóki [analysis] (numer [analyzed]) jest aktualna.
+  Future<void> _highlight(TextAnalysis analysis, int analyzed) async {
     final runs = await TextWork.highlight(
       widget.bytes,
       analysis.charset,
       begin: analysis.bom,
       language: widget.language!,
     );
-    if (!mounted || generation != _generation) return;
+    if (!mounted || analyzed != _analyzed) return;
     setState(() => _runs = runs);
   }
 
@@ -250,7 +259,8 @@ class _TextPreviewState extends State<TextPreview> {
   Future<void> _layout() async {
     final analysis = _analysis;
     if (analysis == null || !analysis.isText) return;
-    final generation = ++_generation;
+    final generation = ++_layouts;
+    final analyzed = _analyzed;
     final rows = await TextWork.layout(
       widget.bytes,
       analysis.charset,
@@ -258,10 +268,9 @@ class _TextPreviewState extends State<TextPreview> {
       columns: _columns,
       withChars: _highlightable,
     );
-    if (!mounted || generation != _generation) return;
+    if (!mounted || generation != _layouts || analyzed != _analyzed) return;
     final top = _topLine();
     setState(() => _rows = rows);
-    if (_highlightable && _runs == null) unawaited(_highlight(generation));
     // Ten sam wiersz pliku zostaje na górze.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_vertical.hasClients && top != null) {

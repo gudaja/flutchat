@@ -105,7 +105,8 @@ abstract final class CodeHighlighting {
   /// widocznych wierszy dużego pliku. Null, gdy język jest nieznany albo gramatyka zawiodła.
   /// Wczytuje gramatyki (w nowym wątku też).
   static Future<Int32List?> runs(String code, String language) async {
-    await load();
+    // Po wczytaniu bez czekania na wspólną przyszłość [load] (testy: inna strefa).
+    if (_engine == null) await load();
     final engine = _engine!;
     final name = _aliases?[language.trim().toLowerCase()];
     if (name == null) return null;
