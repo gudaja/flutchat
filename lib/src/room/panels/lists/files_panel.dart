@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/e2ee/screens/e2ee_media.dart';
+import 'package:flutchat/src/preview/file_preview_page.dart';
+import 'package:flutchat/src/room/content/content_env.dart';
 import 'package:flutchat/src/room/content/file_card.dart';
 import 'package:flutchat/src/room/content/file_download.dart';
 import 'package:flutchat/src/room/content/image_attachment.dart';
@@ -21,7 +23,7 @@ Widget filesPanel(BuildContext context, RoomPanelArgs args) =>
     FilesPanel(args: args);
 
 /// Pliki pokoju jak `RoomFiles` w oryginale: rodzaj, szukanie po nazwie i strony; obraz
-/// otwiera się w podglądzie, każdy plik można pobrać.
+/// i plik w znanym formacie (MED-12) otwierają się w podglądzie, każdy plik można pobrać.
 class FilesPanel extends StatefulWidget {
   const FilesPanel({required this.args, super.key});
 
@@ -155,17 +157,32 @@ class _FilesPanelState extends State<FilesPanel> {
 }
 
 /// Plik na liście: miniatura obrazu albo ikona rodzaju, nazwa, rozmiar, autor, czas
-/// i pobieranie.
-class FileRow extends StatelessWidget {
+/// i pobieranie. Dotknięcie otwiera podgląd obrazu albo pliku w znanym formacie; po
+/// zamknięciu podglądu fokus wraca na wiersz.
+class FileRow extends StatefulWidget {
   const FileRow({required this.file, this.onPreview, super.key});
 
   final RoomFile file;
 
-  /// Podgląd obrazu; null dla innych plików.
+  /// Podgląd obrazu; null dla innych plików (te otwierają podgląd formatu, gdy jest).
   final VoidCallback? onPreview;
 
   @override
+  State<FileRow> createState() => _FileRowState();
+}
+
+class _FileRowState extends State<FileRow> {
+  final _focus = FocusNode(debugLabel: 'FileRow');
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final file = widget.file;
     final l10n = context.l10n;
     final scope = RoomScope.of(context);
     final media = scope.account.media;
@@ -205,6 +222,16 @@ class FileRow extends StatelessWidget {
               ),
             ),
     );
+    final download = switch (file.url) {
+      final url? => FileDownload.of(
+        media,
+        url,
+        fileName: file.name,
+        mimeType: file.type,
+        secret: roomFileSecretLoader(file),
+      ),
+      null => null,
+    };
     final row = Padding(
       padding: m.messagePadding,
       child: Row(
@@ -231,25 +258,37 @@ class FileRow extends StatelessWidget {
               ],
             ),
           ),
-          if (file.url case final url?)
-            DownloadButton(
-              download: FileDownload.of(
-                media,
-                url,
-                fileName: file.name,
-                mimeType: file.type,
-                secret: roomFileSecretLoader(file),
-              ),
-            ),
+          if (download != null) DownloadButton(download: download),
         ],
       ),
     );
-    final open = onPreview;
+    final open =
+        widget.onPreview ??
+        switch ((file.url, download)) {
+          (final url?, final download?) => previewOpener(
+            context,
+            media: media,
+            link: url,
+            name: file.name,
+            size: file.size,
+            mimeType: file.type,
+            secret: roomFileSecretLoader(file),
+            download: download,
+            onLink: (url, label) => ContentEnv(
+              account: scope.account,
+              useRealName: scope.useRealName,
+              actions: scope.partsActions,
+            ).openLink(url, label: label),
+            returnFocus: _focus,
+          ),
+          _ => null,
+        };
     if (open == null) {
       return MergeSemantics(child: row);
     }
     return RcTapTarget(
       onTap: open,
+      focusNode: _focus,
       semanticLabel: [file.name, details].join(', '),
       builder: (context, state) => ColoredBox(
         color: state.hovered || state.focused || state.pressed

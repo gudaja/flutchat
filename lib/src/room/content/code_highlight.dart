@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/md.dart';
 import 'package:rc_ui/rc_ui.dart';
@@ -93,59 +95,151 @@ abstract final class CodeHighlighting {
   }
 
   /// Klasy highlight.js na kolory [RcCodeColors] (opis pól w tej klasie).
-  static Map<String, TextStyle> _theme(RcCodeColors c, TextStyle style) {
-    TextStyle s(Color color) => style.copyWith(color: color);
-    return {
-      for (final scope in const [
-        'keyword',
-        'tag',
-        'doctag',
-        'meta-keyword',
-        'template-tag',
-        'selector-tag',
-        'variable.language_',
-      ])
-        scope: s(c.keyword),
-      for (final scope in const [
-        'title',
-        'title.class_',
-        'title.class_.inherited__',
-        'title.function_',
-        'name',
-        'section',
-      ])
-        scope: s(c.title),
-      for (final scope in const [
-        'string',
-        'regexp',
-        'meta-string',
-        'char.escape_',
-      ])
-        scope: s(c.string),
-      for (final scope in const ['number', 'literal', 'symbol', 'bullet'])
-        scope: s(c.number),
-      for (final scope in const ['comment', 'meta', 'quote'])
-        scope: s(c.comment),
-      for (final scope in const ['built_in', 'type', 'params'])
-        scope: s(c.builtIn),
-      for (final scope in const [
-        'attribute',
-        'attr',
-        'selector-attr',
-        'selector-class',
-        'selector-id',
-        'selector-pseudo',
-        'property',
-      ])
-        scope: s(c.attribute),
-      for (final scope in const ['variable', 'template-variable', 'subst'])
-        scope: s(c.variable),
-      'addition': s(c.addition),
-      'deletion': s(c.deletion),
-      'emphasis': style.copyWith(color: c.text, fontStyle: FontStyle.italic),
-      'strong': style.copyWith(color: c.text, fontWeight: FontWeight.bold),
-    };
+  static Map<String, TextStyle> _theme(RcCodeColors c, TextStyle style) => {
+    for (final MapEntry(:key, :value) in codeScopeKinds.entries)
+      key: codeTokenStyle(value, c, style),
+  };
+
+  /// Kolorowanie [code] jako trójki (początek, koniec w jednostkach UTF-16, rodzaj
+  /// [CodeTokenKind.index]) bez budowania [TextSpan]: do liczenia w tle i rysowania tylko
+  /// widocznych wierszy dużego pliku. Null, gdy język jest nieznany albo gramatyka zawiodła.
+  /// Wczytuje gramatyki (w nowym wątku też).
+  static Future<Int32List?> runs(String code, String language) async {
+    await load();
+    final engine = _engine!;
+    final name = _aliases?[language.trim().toLowerCase()];
+    if (name == null) return null;
+    if (engine.getLanguage(name) == null) {
+      engine.registerLanguage(name, grammars.builtinAllLanguages[name]!);
+    }
+    try {
+      final renderer = _RunRenderer();
+      engine.highlight(code: code, language: name).render(renderer);
+      return Int32List.fromList(renderer.out);
+    } on Object {
+      return null;
+    }
   }
+}
+
+/// Rodzaj fragmentu kodu, czyli pole [RcCodeColors], którym go kolorujemy.
+enum CodeTokenKind {
+  keyword,
+  title,
+  string,
+  number,
+  comment,
+  builtIn,
+  attribute,
+  variable,
+  addition,
+  deletion,
+  emphasis,
+  strong,
+}
+
+/// Klasy highlight.js i ich rodzaje.
+final Map<String, CodeTokenKind> codeScopeKinds = {
+  for (final scope in const [
+    'keyword',
+    'tag',
+    'doctag',
+    'meta-keyword',
+    'template-tag',
+    'selector-tag',
+    'variable.language_',
+  ])
+    scope: CodeTokenKind.keyword,
+  for (final scope in const [
+    'title',
+    'title.class_',
+    'title.class_.inherited__',
+    'title.function_',
+    'name',
+    'section',
+  ])
+    scope: CodeTokenKind.title,
+  for (final scope in const [
+    'string',
+    'regexp',
+    'meta-string',
+    'char.escape_',
+  ])
+    scope: CodeTokenKind.string,
+  for (final scope in const ['number', 'literal', 'symbol', 'bullet'])
+    scope: CodeTokenKind.number,
+  for (final scope in const ['comment', 'meta', 'quote'])
+    scope: CodeTokenKind.comment,
+  for (final scope in const ['built_in', 'type', 'params'])
+    scope: CodeTokenKind.builtIn,
+  for (final scope in const [
+    'attribute',
+    'attr',
+    'selector-attr',
+    'selector-class',
+    'selector-id',
+    'selector-pseudo',
+    'property',
+  ])
+    scope: CodeTokenKind.attribute,
+  for (final scope in const ['variable', 'template-variable', 'subst'])
+    scope: CodeTokenKind.variable,
+  'addition': CodeTokenKind.addition,
+  'deletion': CodeTokenKind.deletion,
+  'emphasis': CodeTokenKind.emphasis,
+  'strong': CodeTokenKind.strong,
+};
+
+/// Styl fragmentu rodzaju [kind] na bazie [style].
+TextStyle codeTokenStyle(CodeTokenKind kind, RcCodeColors c, TextStyle style) =>
+    switch (kind) {
+      CodeTokenKind.keyword => style.copyWith(color: c.keyword),
+      CodeTokenKind.title => style.copyWith(color: c.title),
+      CodeTokenKind.string => style.copyWith(color: c.string),
+      CodeTokenKind.number => style.copyWith(color: c.number),
+      CodeTokenKind.comment => style.copyWith(color: c.comment),
+      CodeTokenKind.builtIn => style.copyWith(color: c.builtIn),
+      CodeTokenKind.attribute => style.copyWith(color: c.attribute),
+      CodeTokenKind.variable => style.copyWith(color: c.variable),
+      CodeTokenKind.addition => style.copyWith(color: c.addition),
+      CodeTokenKind.deletion => style.copyWith(color: c.deletion),
+      CodeTokenKind.emphasis => style.copyWith(
+        color: c.text,
+        fontStyle: FontStyle.italic,
+      ),
+      CodeTokenKind.strong => style.copyWith(
+        color: c.text,
+        fontWeight: FontWeight.bold,
+      ),
+    };
+
+/// Zbiera przedziały kolorowania jak `TextSpanRenderer`: tekst dostaje rodzaj klasy
+/// najbliższego otwartego węzła (bez dziedziczenia po dalszych).
+final class _RunRenderer implements HighlightRenderer {
+  final _stack = <String?>[];
+  final out = <int>[];
+  int _pos = 0;
+
+  @override
+  void addText(String text) {
+    final kind = _stack.isEmpty ? null : codeScopeKinds[_stack.last];
+    final end = _pos + text.length;
+    if (kind != null && text.isNotEmpty) {
+      final n = out.length;
+      if (n >= 3 && out[n - 2] == _pos && out[n - 1] == kind.index) {
+        out[n - 2] = end;
+      } else {
+        out.addAll([_pos, end, kind.index]);
+      }
+    }
+    _pos = end;
+  }
+
+  @override
+  void openNode(DataNode node) => _stack.add(node.scope);
+
+  @override
+  void closeNode(DataNode node) => _stack.removeLast();
 }
 
 /// Czy w blokach jest kod, który warto pokolorować (także w cytatach i spoilerach).

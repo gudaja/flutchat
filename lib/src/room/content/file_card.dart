@@ -1,6 +1,7 @@
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/e2ee/screens/e2ee_media.dart';
 import 'package:flutchat/src/media/account_media.dart';
+import 'package:flutchat/src/preview/file_preview_page.dart';
 import 'package:flutchat/src/room/content/file_download.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -55,6 +56,9 @@ String fileDetailsText(String locale, {int? size, String? format}) => [
 
 /// Plik z wiadomości (także dźwięk i wideo, na razie bez odtwarzacza): ikona typu, nazwa,
 /// rozmiar i pobieranie z postępem. Wysokość nie zmienia się w trakcie pobierania.
+///
+/// Plik w formacie, który umiemy pokazać (MED-12), otwiera dotknięciem (Enter, Spacja)
+/// podgląd; po jego zamknięciu fokus wraca na kartę.
 class FileCard extends StatefulWidget {
   const FileCard({
     required this.media,
@@ -64,6 +68,7 @@ class FileCard extends StatefulWidget {
     this.format,
     this.mimeType,
     this.secret,
+    this.onLink,
     super.key,
   });
 
@@ -77,12 +82,22 @@ class FileCard extends StatefulWidget {
   /// Klucz pliku szyfrowanego end-to-end: pobranie zapisuje plik odszyfrowany.
   final E2eSecretLoader? secret;
 
+  /// Linki z treści podglądu (ta sama droga co w wiadomościach).
+  final void Function(String url, String? label)? onLink;
+
   @override
   State<FileCard> createState() => _FileCardState();
 }
 
 class _FileCardState extends State<FileCard> {
   late FileDownload _download = _create();
+  final _focus = FocusNode(debugLabel: 'FileCard');
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
 
   FileDownload _create() => FileDownload.of(
     widget.media,
@@ -112,11 +127,23 @@ class _FileCardState extends State<FileCard> {
       size: widget.size,
       format: widget.format,
     );
-    return ConstrainedBox(
+    final open = previewOpener(
+      context,
+      media: widget.media,
+      link: widget.link,
+      name: widget.title,
+      size: widget.size,
+      mimeType: widget.mimeType,
+      secret: widget.secret,
+      download: _download,
+      onLink: widget.onLink,
+      returnFocus: _focus,
+    );
+    Widget card(bool highlighted) => ConstrainedBox(
       constraints: BoxConstraints(maxWidth: m.linkPreviewWidth),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: c.surfaceTint,
+          color: highlighted ? c.surfaceHover : c.surfaceTint,
           borderRadius: radius,
           border: Border.all(color: c.strokeExtraLight, width: m.borderDefault),
         ),
@@ -175,6 +202,14 @@ class _FileCardState extends State<FileCard> {
           ),
         ),
       ),
+    );
+    if (open == null) return card(false);
+    return RcTapTarget(
+      onTap: open,
+      focusNode: _focus,
+      semanticLabel: l10n.previewOpen(widget.title),
+      builder: (context, state) =>
+          card(state.hovered || state.focused || state.pressed),
     );
   }
 }

@@ -428,8 +428,17 @@ final class _Spans {
           );
         }
       case MdImage(:final url, :final alt):
-        // Obraz z obcego adresu pokazujemy jako link: nie pobieramy go sami.
-        inline(MdLink(url, [MdText(alt.isEmpty ? url : alt)]), s);
+        final image = ctx.options.imageBuilder;
+        if (image != null && !ctx.hidden) {
+          _widget(
+            image(url, alt),
+            s.text,
+            alignment: PlaceholderAlignment.middle,
+          );
+        } else {
+          // Obraz z obcego adresu pokazujemy jako link: nie pobieramy go sami.
+          inline(MdLink(url, [MdText(alt.isEmpty ? url : alt)]), s);
+        }
       case MdUserMention():
         _userMention(node, s);
       case MdChannelMention(:final name, :final channel):

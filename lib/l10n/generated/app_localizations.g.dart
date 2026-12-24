@@ -3839,6 +3839,306 @@ abstract class AppLocalizations {
   /// **'Otwórz'**
   String get contentLinkCheckOpen;
 
+  /// No description provided for @previewOpen.
+  ///
+  /// In pl, this message translates to:
+  /// **'Podgląd pliku {name}'**
+  String previewOpen(String name);
+
+  /// No description provided for @previewSave.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zapisz'**
+  String get previewSave;
+
+  /// No description provided for @previewOpenElsewhere.
+  ///
+  /// In pl, this message translates to:
+  /// **'Otwórz w innej aplikacji'**
+  String get previewOpenElsewhere;
+
+  /// No description provided for @previewLoading.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wczytywanie pliku…'**
+  String get previewLoading;
+
+  /// No description provided for @previewLoadingProgress.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wczytywanie pliku… {percent}%'**
+  String previewLoadingProgress(int percent);
+
+  /// No description provided for @previewCancelled.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wczytywanie przerwane.'**
+  String get previewCancelled;
+
+  /// No description provided for @previewRetry.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ponów'**
+  String get previewRetry;
+
+  /// No description provided for @previewFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się wczytać pliku.'**
+  String get previewFailed;
+
+  /// No description provided for @previewFailedNetwork.
+  ///
+  /// In pl, this message translates to:
+  /// **'Brak połączenia z serwerem. Sprawdź sieć i ponów.'**
+  String get previewFailedNetwork;
+
+  /// No description provided for @previewFailedForbidden.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie masz dostępu do tego pliku.'**
+  String get previewFailedForbidden;
+
+  /// No description provided for @previewFailedMissing.
+  ///
+  /// In pl, this message translates to:
+  /// **'Tego pliku nie ma już na serwerze.'**
+  String get previewFailedMissing;
+
+  /// No description provided for @previewTooLarge.
+  ///
+  /// In pl, this message translates to:
+  /// **'Plik ma {size}, a podgląd pokazuje pliki do {limit}. Zapisz go albo otwórz w innej aplikacji.'**
+  String previewTooLarge(String size, String limit);
+
+  /// No description provided for @previewTooLargeUnknown.
+  ///
+  /// In pl, this message translates to:
+  /// **'Podgląd pokazuje pliki do {limit}, a ten jest większy. Zapisz go albo otwórz w innej aplikacji.'**
+  String previewTooLargeUnknown(String limit);
+
+  /// No description provided for @previewNotText.
+  ///
+  /// In pl, this message translates to:
+  /// **'Tego pliku nie da się pokazać: może być uszkodzony albo mieć inny format. Zapisz go albo otwórz w innej aplikacji.'**
+  String get previewNotText;
+
+  /// No description provided for @previewPreparing.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przygotowywanie tekstu…'**
+  String get previewPreparing;
+
+  /// No description provided for @previewEncoding.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kodowanie'**
+  String get previewEncoding;
+
+  /// No description provided for @previewEncodingValue.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kodowanie: {name}'**
+  String previewEncodingValue(String name);
+
+  /// No description provided for @previewWrap.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zawijaj wiersze'**
+  String get previewWrap;
+
+  /// No description provided for @previewLineNumbers.
+  ///
+  /// In pl, this message translates to:
+  /// **'Numery wierszy'**
+  String get previewLineNumbers;
+
+  /// No description provided for @previewLineCount.
+  ///
+  /// In pl, this message translates to:
+  /// **'{count, plural, one{{count} wiersz} few{{count} wiersze} many{{count} wierszy} other{{count} wiersza}}'**
+  String previewLineCount(int count);
+
+  /// No description provided for @previewCopyAll.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kopiuj cały tekst'**
+  String get previewCopyAll;
+
+  /// No description provided for @previewSearch.
+  ///
+  /// In pl, this message translates to:
+  /// **'Szukaj w pliku'**
+  String get previewSearch;
+
+  /// No description provided for @previewSearchNext.
+  ///
+  /// In pl, this message translates to:
+  /// **'Następne trafienie'**
+  String get previewSearchNext;
+
+  /// No description provided for @previewSearchPrevious.
+  ///
+  /// In pl, this message translates to:
+  /// **'Poprzednie trafienie'**
+  String get previewSearchPrevious;
+
+  /// No description provided for @previewSearchClose.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zamknij szukanie'**
+  String get previewSearchClose;
+
+  /// No description provided for @previewSearchNone.
+  ///
+  /// In pl, this message translates to:
+  /// **'Brak trafień'**
+  String get previewSearchNone;
+
+  /// No description provided for @previewSearchPosition.
+  ///
+  /// In pl, this message translates to:
+  /// **'{index} z {count}'**
+  String previewSearchPosition(int index, int count);
+
+  /// No description provided for @previewSearchPositionMore.
+  ///
+  /// In pl, this message translates to:
+  /// **'{index} z ponad {count}'**
+  String previewSearchPositionMore(int index, int count);
+
+  /// No description provided for @previewNoHighlight.
+  ///
+  /// In pl, this message translates to:
+  /// **'Duży plik: bez kolorowania składni.'**
+  String get previewNoHighlight;
+
+  /// No description provided for @previewFormatted.
+  ///
+  /// In pl, this message translates to:
+  /// **'Sformatowany'**
+  String get previewFormatted;
+
+  /// No description provided for @previewSource.
+  ///
+  /// In pl, this message translates to:
+  /// **'Źródło'**
+  String get previewSource;
+
+  /// No description provided for @previewMarkdownTooLarge.
+  ///
+  /// In pl, this message translates to:
+  /// **'Plik jest za duży na formatowanie, widać źródło.'**
+  String get previewMarkdownTooLarge;
+
+  /// No description provided for @previewImageAddress.
+  ///
+  /// In pl, this message translates to:
+  /// **'obraz z adresu {url}'**
+  String previewImageAddress(String url);
+
+  /// No description provided for @previewImageShow.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pokaż obraz'**
+  String get previewImageShow;
+
+  /// No description provided for @downloadsTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pobrane pliki'**
+  String get downloadsTitle;
+
+  /// No description provided for @downloadsRunning.
+  ///
+  /// In pl, this message translates to:
+  /// **'{count, plural, one{Pobrane pliki, trwa {count} pobieranie} few{Pobrane pliki, trwają {count} pobierania} many{Pobrane pliki, trwa {count} pobierań} other{Pobrane pliki, trwa {count} pobierania}}'**
+  String downloadsRunning(int count);
+
+  /// No description provided for @downloadsEmpty.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nic jeszcze nie pobrano.'**
+  String get downloadsEmpty;
+
+  /// No description provided for @downloadsDone.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zapisano'**
+  String get downloadsDone;
+
+  /// No description provided for @downloadsFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się pobrać'**
+  String get downloadsFailed;
+
+  /// No description provided for @downloadsInterrupted.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przerwane przez zamknięcie aplikacji'**
+  String get downloadsInterrupted;
+
+  /// No description provided for @downloadsCancelled.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przerwano'**
+  String get downloadsCancelled;
+
+  /// No description provided for @downloadsMissing.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pliku nie ma w zapisanym miejscu: przeniesiony albo usunięty'**
+  String get downloadsMissing;
+
+  /// No description provided for @downloadsPreview.
+  ///
+  /// In pl, this message translates to:
+  /// **'Podgląd'**
+  String get downloadsPreview;
+
+  /// No description provided for @downloadsRemoveEntry.
+  ///
+  /// In pl, this message translates to:
+  /// **'Usuń z listy'**
+  String get downloadsRemoveEntry;
+
+  /// No description provided for @downloadsClearFinished.
+  ///
+  /// In pl, this message translates to:
+  /// **'Usuń zakończone z listy'**
+  String get downloadsClearFinished;
+
+  /// No description provided for @downloadsDeleteFile.
+  ///
+  /// In pl, this message translates to:
+  /// **'Usuń plik z dysku'**
+  String get downloadsDeleteFile;
+
+  /// No description provided for @downloadsDeleteFileTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Usunąć plik?'**
+  String get downloadsDeleteFileTitle;
+
+  /// No description provided for @downloadsDeleteFileBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Plik {name} zniknie z dysku. Tego nie da się cofnąć.'**
+  String downloadsDeleteFileBody(String name);
+
+  /// No description provided for @downloadsDeleteFileFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się usunąć pliku.'**
+  String get downloadsDeleteFileFailed;
+
+  /// No description provided for @downloadsActions.
+  ///
+  /// In pl, this message translates to:
+  /// **'Akcje pliku {name}'**
+  String downloadsActions(String name);
+
   /// No description provided for @commandsTitle.
   ///
   /// In pl, this message translates to:

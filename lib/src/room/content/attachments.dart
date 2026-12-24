@@ -353,6 +353,7 @@ class _FileAttachment extends StatelessWidget {
       format: a.format,
       mimeType: a.audioType ?? a.videoType ?? a.imageType,
       secret: attachmentSecretLoader(a),
+      onLink: (url, label) => env.openLink(url, label: label),
     );
     return Column(
       mainAxisSize: MainAxisSize.min,

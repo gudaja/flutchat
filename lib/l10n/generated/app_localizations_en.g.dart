@@ -2293,6 +2293,196 @@ class AppLocalizationsEn extends AppLocalizations {
   String get contentLinkCheckOpen => 'Open';
 
   @override
+  String previewOpen(String name) {
+    return 'Preview file $name';
+  }
+
+  @override
+  String get previewSave => 'Save';
+
+  @override
+  String get previewOpenElsewhere => 'Open in another app';
+
+  @override
+  String get previewLoading => 'Loading file…';
+
+  @override
+  String previewLoadingProgress(int percent) {
+    return 'Loading file… $percent%';
+  }
+
+  @override
+  String get previewCancelled => 'Loading cancelled.';
+
+  @override
+  String get previewRetry => 'Retry';
+
+  @override
+  String get previewFailed => 'Could not load the file.';
+
+  @override
+  String get previewFailedNetwork =>
+      'No connection to the server. Check your network and retry.';
+
+  @override
+  String get previewFailedForbidden => 'You don\'t have access to this file.';
+
+  @override
+  String get previewFailedMissing => 'This file is no longer on the server.';
+
+  @override
+  String previewTooLarge(String size, String limit) {
+    return 'The file is $size and the preview shows files up to $limit. Save it or open it in another app.';
+  }
+
+  @override
+  String previewTooLargeUnknown(String limit) {
+    return 'The preview shows files up to $limit and this one is larger. Save it or open it in another app.';
+  }
+
+  @override
+  String get previewNotText =>
+      'This file can\'t be shown: it may be damaged or in a different format. Save it or open it in another app.';
+
+  @override
+  String get previewPreparing => 'Preparing text…';
+
+  @override
+  String get previewEncoding => 'Encoding';
+
+  @override
+  String previewEncodingValue(String name) {
+    return 'Encoding: $name';
+  }
+
+  @override
+  String get previewWrap => 'Wrap lines';
+
+  @override
+  String get previewLineNumbers => 'Line numbers';
+
+  @override
+  String previewLineCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count lines',
+      one: '$count line',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get previewCopyAll => 'Copy all text';
+
+  @override
+  String get previewSearch => 'Search in file';
+
+  @override
+  String get previewSearchNext => 'Next match';
+
+  @override
+  String get previewSearchPrevious => 'Previous match';
+
+  @override
+  String get previewSearchClose => 'Close search';
+
+  @override
+  String get previewSearchNone => 'No matches';
+
+  @override
+  String previewSearchPosition(int index, int count) {
+    return '$index of $count';
+  }
+
+  @override
+  String previewSearchPositionMore(int index, int count) {
+    return '$index of over $count';
+  }
+
+  @override
+  String get previewNoHighlight => 'Large file: no syntax highlighting.';
+
+  @override
+  String get previewFormatted => 'Formatted';
+
+  @override
+  String get previewSource => 'Source';
+
+  @override
+  String get previewMarkdownTooLarge =>
+      'The file is too large to format, showing the source.';
+
+  @override
+  String previewImageAddress(String url) {
+    return 'image from $url';
+  }
+
+  @override
+  String get previewImageShow => 'Show image';
+
+  @override
+  String get downloadsTitle => 'Downloads';
+
+  @override
+  String downloadsRunning(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Downloads, $count in progress',
+      one: 'Downloads, $count in progress',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get downloadsEmpty => 'Nothing downloaded yet.';
+
+  @override
+  String get downloadsDone => 'Saved';
+
+  @override
+  String get downloadsFailed => 'Download failed';
+
+  @override
+  String get downloadsInterrupted => 'Interrupted when the app closed';
+
+  @override
+  String get downloadsCancelled => 'Cancelled';
+
+  @override
+  String get downloadsMissing =>
+      'The file is not where it was saved: moved or deleted';
+
+  @override
+  String get downloadsPreview => 'Preview';
+
+  @override
+  String get downloadsRemoveEntry => 'Remove from list';
+
+  @override
+  String get downloadsClearFinished => 'Remove finished from list';
+
+  @override
+  String get downloadsDeleteFile => 'Delete file from disk';
+
+  @override
+  String get downloadsDeleteFileTitle => 'Delete the file?';
+
+  @override
+  String downloadsDeleteFileBody(String name) {
+    return 'The file $name will be removed from the disk. This can\'t be undone.';
+  }
+
+  @override
+  String get downloadsDeleteFileFailed => 'Could not delete the file.';
+
+  @override
+  String downloadsActions(String name) {
+    return 'Actions for $name';
+  }
+
+  @override
   String get commandsTitle => 'Commands';
 
   @override
