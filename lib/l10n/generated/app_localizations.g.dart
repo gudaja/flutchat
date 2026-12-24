@@ -4043,6 +4043,222 @@ abstract class AppLocalizations {
   /// **'Pokaż obraz'**
   String get previewImageShow;
 
+  /// No description provided for @model3dPreparing.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przygotowywanie modelu…'**
+  String get model3dPreparing;
+
+  /// No description provided for @model3dCorrupted.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się odczytać modelu: plik jest uszkodzony albo ma inny format. Zapisz go albo otwórz w innej aplikacji.'**
+  String get model3dCorrupted;
+
+  /// No description provided for @model3dEmpty.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ten plik nie zawiera żadnych trójkątów do pokazania.'**
+  String get model3dEmpty;
+
+  /// No description provided for @model3dTooMany.
+  ///
+  /// In pl, this message translates to:
+  /// **'Model ma ponad {limit} trójkątów, a podgląd pokazuje najwyżej tyle. Zapisz go albo otwórz w programie do modeli 3D.'**
+  String model3dTooMany(String limit);
+
+  /// No description provided for @model3dTooLargeUnpacked.
+  ///
+  /// In pl, this message translates to:
+  /// **'Plik 3MF po rozpakowaniu miałby ponad {size}, a podgląd rozpakowuje najwyżej {limit}. Zapisz go albo otwórz w innej aplikacji.'**
+  String model3dTooLargeUnpacked(String size, String limit);
+
+  /// No description provided for @model3dCycle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Plik 3MF jest uszkodzony: części modelu odwołują się same do siebie. Zapisz go albo otwórz w innej aplikacji.'**
+  String get model3dCycle;
+
+  /// No description provided for @model3dDimensions.
+  ///
+  /// In pl, this message translates to:
+  /// **'{x} × {y} × {z}'**
+  String model3dDimensions(String x, String y, String z);
+
+  /// No description provided for @model3dDimensionsUnit.
+  ///
+  /// In pl, this message translates to:
+  /// **'{x} × {y} × {z} {unit}'**
+  String model3dDimensionsUnit(String x, String y, String z, String unit);
+
+  /// No description provided for @model3dUnit.
+  ///
+  /// In pl, this message translates to:
+  /// **'{unit, select, micron{µm} millimeter{mm} centimeter{cm} meter{m} inch{cali} foot{stóp} other{}}'**
+  String model3dUnit(String unit);
+
+  /// No description provided for @model3dNoUnit.
+  ///
+  /// In pl, this message translates to:
+  /// **'plik {format} nie zapisuje jednostki'**
+  String model3dNoUnit(String format);
+
+  /// No description provided for @model3dTriangles.
+  ///
+  /// In pl, this message translates to:
+  /// **'{count, plural, one{{count} trójkąt} few{{count} trójkąty} many{{count} trójkątów} other{{count} trójkąta}}'**
+  String model3dTriangles(int count);
+
+  /// No description provided for @model3dSkipped.
+  ///
+  /// In pl, this message translates to:
+  /// **'{count, plural, one{Pominięto {count} uszkodzony trójkąt} few{Pominięto {count} uszkodzone trójkąty} many{Pominięto {count} uszkodzonych trójkątów} other{Pominięto {count} uszkodzonego trójkąta}} (błędne współrzędne albo zerowe pole).'**
+  String model3dSkipped(int count);
+
+  /// No description provided for @model3dTruncated.
+  ///
+  /// In pl, this message translates to:
+  /// **'Plik jest obcięty: widać tylko to, co dało się odczytać.'**
+  String get model3dTruncated;
+
+  /// No description provided for @model3dSimplified.
+  ///
+  /// In pl, this message translates to:
+  /// **'Podczas obracania model jest uproszczony.'**
+  String get model3dSimplified;
+
+  /// No description provided for @model3dDescription.
+  ///
+  /// In pl, this message translates to:
+  /// **'Model 3D {name}: {dimensions}, {triangles}'**
+  String model3dDescription(String name, String dimensions, String triangles);
+
+  /// No description provided for @model3dHint.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przeciągnij, żeby obrócić; dwoma palcami, prawym przyciskiem albo z Shift przesuń; kółkiem albo szczypaniem powiększ. Strzałki obracają, Shift ze strzałkami przesuwa, plus i minus powiększają, 0 dopasowuje, 1 do 4 zmieniają widok, E przełącza krawędzie.'**
+  String get model3dHint;
+
+  /// No description provided for @model3dView.
+  ///
+  /// In pl, this message translates to:
+  /// **'Widok'**
+  String get model3dView;
+
+  /// No description provided for @model3dViewFront.
+  ///
+  /// In pl, this message translates to:
+  /// **'z przodu'**
+  String get model3dViewFront;
+
+  /// No description provided for @model3dViewTop.
+  ///
+  /// In pl, this message translates to:
+  /// **'z góry'**
+  String get model3dViewTop;
+
+  /// No description provided for @model3dViewSide.
+  ///
+  /// In pl, this message translates to:
+  /// **'z boku'**
+  String get model3dViewSide;
+
+  /// No description provided for @model3dViewIso.
+  ///
+  /// In pl, this message translates to:
+  /// **'ukośny'**
+  String get model3dViewIso;
+
+  /// No description provided for @model3dViewCustom.
+  ///
+  /// In pl, this message translates to:
+  /// **'własny'**
+  String get model3dViewCustom;
+
+  /// No description provided for @model3dViewValue.
+  ///
+  /// In pl, this message translates to:
+  /// **'Widok {view}, powiększenie {percent}%'**
+  String model3dViewValue(String view, int percent);
+
+  /// No description provided for @model3dFit.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dopasuj do okna'**
+  String get model3dFit;
+
+  /// No description provided for @model3dZoomIn.
+  ///
+  /// In pl, this message translates to:
+  /// **'Powiększ'**
+  String get model3dZoomIn;
+
+  /// No description provided for @model3dZoomOut.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pomniejsz'**
+  String get model3dZoomOut;
+
+  /// No description provided for @model3dRotateLeft.
+  ///
+  /// In pl, this message translates to:
+  /// **'Obróć w lewo'**
+  String get model3dRotateLeft;
+
+  /// No description provided for @model3dRotateRight.
+  ///
+  /// In pl, this message translates to:
+  /// **'Obróć w prawo'**
+  String get model3dRotateRight;
+
+  /// No description provided for @model3dRotateUp.
+  ///
+  /// In pl, this message translates to:
+  /// **'Obróć w górę'**
+  String get model3dRotateUp;
+
+  /// No description provided for @model3dRotateDown.
+  ///
+  /// In pl, this message translates to:
+  /// **'Obróć w dół'**
+  String get model3dRotateDown;
+
+  /// No description provided for @model3dPanLeft.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przesuń w lewo'**
+  String get model3dPanLeft;
+
+  /// No description provided for @model3dPanRight.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przesuń w prawo'**
+  String get model3dPanRight;
+
+  /// No description provided for @model3dPanUp.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przesuń w górę'**
+  String get model3dPanUp;
+
+  /// No description provided for @model3dPanDown.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przesuń w dół'**
+  String get model3dPanDown;
+
+  /// No description provided for @model3dPanMode.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przesuwanie zamiast obracania'**
+  String get model3dPanMode;
+
+  /// No description provided for @model3dEdges.
+  ///
+  /// In pl, this message translates to:
+  /// **'Krawędzie'**
+  String get model3dEdges;
+
   /// No description provided for @downloadsTitle.
   ///
   /// In pl, this message translates to:

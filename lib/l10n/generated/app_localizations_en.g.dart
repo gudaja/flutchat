@@ -2422,6 +2422,167 @@ class AppLocalizationsEn extends AppLocalizations {
   String get previewImageShow => 'Show image';
 
   @override
+  String get model3dPreparing => 'Preparing the model…';
+
+  @override
+  String get model3dCorrupted =>
+      'Couldn\'t read the model: the file is damaged or in a different format. Save it or open it in another app.';
+
+  @override
+  String get model3dEmpty => 'This file has no triangles to show.';
+
+  @override
+  String model3dTooMany(String limit) {
+    return 'The model has more than $limit triangles, the most the preview shows. Save it or open it in a 3D modelling app.';
+  }
+
+  @override
+  String model3dTooLargeUnpacked(String size, String limit) {
+    return 'Unpacked, this 3MF file would take more than $size, and the preview unpacks at most $limit. Save it or open it in another app.';
+  }
+
+  @override
+  String get model3dCycle =>
+      'The 3MF file is damaged: parts of the model refer to themselves. Save it or open it in another app.';
+
+  @override
+  String model3dDimensions(String x, String y, String z) {
+    return '$x × $y × $z';
+  }
+
+  @override
+  String model3dDimensionsUnit(String x, String y, String z, String unit) {
+    return '$x × $y × $z $unit';
+  }
+
+  @override
+  String model3dUnit(String unit) {
+    String _temp0 = intl.Intl.selectLogic(unit, {
+      'micron': 'µm',
+      'millimeter': 'mm',
+      'centimeter': 'cm',
+      'meter': 'm',
+      'inch': 'in',
+      'foot': 'ft',
+      'other': '',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String model3dNoUnit(String format) {
+    return '$format files don\'t store a unit';
+  }
+
+  @override
+  String model3dTriangles(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$countString triangles',
+      one: '$countString triangle',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String model3dSkipped(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Skipped $countString broken triangles',
+      one: 'Skipped $countString broken triangle',
+    );
+    return '$_temp0 (invalid coordinates or zero area).';
+  }
+
+  @override
+  String get model3dTruncated =>
+      'The file is truncated: only what could be read is shown.';
+
+  @override
+  String get model3dSimplified => 'The model is simplified while it rotates.';
+
+  @override
+  String model3dDescription(String name, String dimensions, String triangles) {
+    return '3D model $name: $dimensions, $triangles';
+  }
+
+  @override
+  String get model3dHint =>
+      'Drag to rotate; pan with two fingers, the right button or Shift; zoom with the wheel or a pinch. Arrow keys rotate, Shift with arrows pans, plus and minus zoom, 0 fits, 1 to 4 change the view, E toggles edges.';
+
+  @override
+  String get model3dView => 'View';
+
+  @override
+  String get model3dViewFront => 'front';
+
+  @override
+  String get model3dViewTop => 'top';
+
+  @override
+  String get model3dViewSide => 'side';
+
+  @override
+  String get model3dViewIso => 'isometric';
+
+  @override
+  String get model3dViewCustom => 'custom';
+
+  @override
+  String model3dViewValue(String view, int percent) {
+    return 'View $view, zoom $percent%';
+  }
+
+  @override
+  String get model3dFit => 'Fit to window';
+
+  @override
+  String get model3dZoomIn => 'Zoom in';
+
+  @override
+  String get model3dZoomOut => 'Zoom out';
+
+  @override
+  String get model3dRotateLeft => 'Rotate left';
+
+  @override
+  String get model3dRotateRight => 'Rotate right';
+
+  @override
+  String get model3dRotateUp => 'Rotate up';
+
+  @override
+  String get model3dRotateDown => 'Rotate down';
+
+  @override
+  String get model3dPanLeft => 'Pan left';
+
+  @override
+  String get model3dPanRight => 'Pan right';
+
+  @override
+  String get model3dPanUp => 'Pan up';
+
+  @override
+  String get model3dPanDown => 'Pan down';
+
+  @override
+  String get model3dPanMode => 'Pan instead of rotate';
+
+  @override
+  String get model3dEdges => 'Edges';
+
+  @override
   String get downloadsTitle => 'Downloads';
 
   @override

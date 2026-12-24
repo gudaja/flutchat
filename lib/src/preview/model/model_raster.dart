@@ -58,6 +58,9 @@ final class RasterView {
 /// odblasku.
 const _lx = -0.42, _ly = 0.55, _lz = 0.72;
 
+/// Słabsze światło wypełniające z prawej i z dołu: ściany w cieniu nie są czarne.
+const _fx = 0.55, _fy = -0.1, _fz = 0.83;
+
 /// Rysuje [mesh] z buforem głębi (każdy piksel pokazuje najbliższą ścianę, także przy
 /// przenikających się i długich trójkątach) i zwraca obraz RGBA [RasterView.width] ×
 /// [RasterView.height]. Ściany cieniowane płasko światłem z kierunku patrzącego,
@@ -228,7 +231,8 @@ void _triangles(
     final nh = math.max(0, nx * hx + ny * hy + nz * hz);
     final nh2 = nh * nh, nh4 = nh2 * nh2, nh8 = nh4 * nh4;
     final specular = nh8 * nh8 * nh8 * 0.18 * 255;
-    final light = 0.32 + 0.68 * diffuse;
+    final fill = math.max(0, nx * _fx + ny * _fy + nz * _fz);
+    final light = 0.34 + 0.56 * diffuse + 0.2 * fill;
     final base = faceColors != null && faceColors[t] != 0
         ? faceColors[t]
         : surface;
