@@ -413,6 +413,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 - [x] **NAP-40** Po powrocie sieci ponowne połączenie trwa ok. 25 s; po starcie bez sieci znika plakietka roli przy wiadomościach _(S)_
 - [x] **NAP-41** Pasek hasła szyfrowania przy 320 px i tekście 200% zajmuje jedną trzecią okna i nie da się go zwinąć; okno wylogowania przy kilku kontach nie podaje, które konto _(S)_
 - [ ] **NAP-44** Android: otwieranie zapisanego pliku (wymaga URI albo biblioteki), układ od krawędzi do krawędzi na Androidzie 15+, wideo sprawdzone na telefonie, biała ikona powiadomień (przy PUB-07). Powiadomienia z przerwy w połączeniu i drobiazgi z f28 gotowe (raport f31) _(M)_
+- [ ] **NAP-45** Blokada i certyfikaty, reszta z przeglądu: „Spróbuj ponownie” przy chwilowym błędzie magazynu haseł (dziś tylko wylogowanie kont); licznik złych prób wspólny dla kilku kart i kopii; nieudane skasowanie sesji zgłaszane przy „Nie pamiętam kodu”; odmowa certyfikatu dla całego serwera do końca uruchomienia; ponowne pytanie po wygaśnięciu certyfikatu ze zgodą; komunikat, gdy pośrednik odtwarzacza nie wstanie; odtwarzacz przy `http_proxy` w środowisku; cofnięcie zgody zrywa otwarte połączenia _(M; do PRF-08, KS-13)_
 - [x] **NAP-43** Dostępność: polskie nazwy emoji w reakcjach dla czytnika (drzewo dostępności Chrome i ogłaszane miejsca gotowe, raport f29) _(S; do A11Y-01)_
 - [ ] **NAP-42** Rozmowa wideo w trakcie przełączania kont, sprawdzona na serwerze z dostawcą _(S; do CALL-01)_
 
