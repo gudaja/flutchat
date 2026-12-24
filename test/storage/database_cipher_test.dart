@@ -3,7 +3,6 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutchat/src/storage/database_cipher.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -183,8 +182,9 @@ void main() {
         test('${encrypting ? 'włączanie' : 'wyłączanie'}, krok ${step.name}', () async {
           final key = generateDatabaseKey();
           await createSampleDatabase(files.path);
-          if (!encrypting)
+          if (!encrypting) {
             await convertDatabase(files, fromKey: null, toKey: key);
+          }
           final oldKey = encrypting ? null : key;
           final before = await readSample(files.path, key: oldKey);
 

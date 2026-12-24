@@ -131,6 +131,8 @@ class SwitchableExecutor extends QueryExecutor {
   Future<void> close() async {
     await _whileReplacing();
     _closed = true;
+    // Trwające zapytania i transakcje kończą się przed zamknięciem, jak w samym drift.
+    if (_active > 0) await (_idle ??= Completer<void>()).future;
     await _current.close();
   }
 }

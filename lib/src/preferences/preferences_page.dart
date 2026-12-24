@@ -5,6 +5,7 @@ import 'package:flutchat/src/notifications/app_notifications.dart';
 import 'package:flutchat/src/notifications/notification_platform.dart';
 import 'package:flutchat/src/preferences/app_lock_section.dart';
 import 'package:flutchat/src/preferences/appearance_sync.dart';
+import 'package:flutchat/src/preferences/database_encryption_section.dart';
 import 'package:flutchat/src/preferences/media_download_section.dart';
 import 'package:flutchat/src/preferences/preference_fields.dart';
 import 'package:flutchat/src/preferences/preferences_cubit.dart';
@@ -121,6 +122,7 @@ class _PreferencesView extends StatelessWidget {
                           _SoundSection(),
                           _SidebarSection(),
                           AppLockSection(),
+                          DatabaseEncryptionSection(),
                           CertificatesSection(),
                         ],
                       ),

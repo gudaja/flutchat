@@ -353,6 +353,10 @@ class DatabaseEncryption extends ChangeNotifier {
     ]);
   }
 
+  /// Kończy się, gdy zaplanowane przełączenia się skończą (testy).
+  @visibleForTesting
+  Future<void> get settled => _queue;
+
   /// Przełączenia idą po kolei: jedna kopia bazy naraz na dysku.
   Future<void> _schedule(String accountKey) {
     final next = _queue.then((_) => _reconcile(accountKey));

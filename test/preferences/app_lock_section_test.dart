@@ -41,7 +41,7 @@ void main() {
       appLock: lock,
     );
     await _openSection(tester);
-    expect(find.textContaining('Nie szyfruje danych'), findsOneWidget);
+    expect(find.textContaining('Sam kod nie szyfruje danych'), findsOneWidget);
     expect(find.text('Zmień kod PIN'), findsNothing);
 
     await _tapVisible(tester, find.text('Blokada kodem PIN'));

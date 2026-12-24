@@ -20,10 +20,12 @@ import 'package:flutchat/src/server/tls/certificate_platform.dart';
 import 'package:flutchat/src/server/tls/certificate_trust.dart';
 import 'package:flutchat/src/server/tls/certificate_trust_storage.dart';
 import 'package:flutchat/src/session/account_database_files.dart';
+import 'package:flutchat/src/session/database_encryption.dart';
 import 'package:flutchat/src/session/open_account.dart';
 import 'package:flutchat/src/share_in/share_files.dart';
 import 'package:flutchat/src/share_in/share_in_source.dart';
 import 'package:flutchat/src/share_in/share_inbox.dart';
+import 'package:flutchat/src/storage/database_key_store.dart';
 import 'package:flutchat/src/storage/secure_session_store.dart';
 import 'package:flutchat/src/storage/settings_store.dart';
 import 'package:flutchat/src/voice/voice_files.dart';
@@ -69,6 +71,13 @@ Future<void> main() async {
       : null;
   if (certificateTrust != null) installCertificateTrust(certificateTrust);
   final serverApi = DioServerApi();
+  // Szyfrowanie baz kont (F-09), wybór dla całego urządzenia; w przeglądarce go nie ma.
+  final databaseEncryption = kIsWeb
+      ? null
+      : DatabaseEncryption(
+          keys: SecureDatabaseKeyStore(),
+          preference: SharedDatabaseEncryptionPreference(prefs),
+        );
   final language = settingsStore.read().languageCode;
   final l10n = lookupAppLocalizations(
     language != null
@@ -97,10 +106,12 @@ Future<void> main() async {
         notifications: notifications,
         certificateTrust: certificateTrust,
         appLock: appLock,
+        databaseEncryption: databaseEncryption,
         accountFactory: (session, {required onTokenRejected}) => openAccount(
           session,
           serverApi: serverApi,
           onTokenRejected: onTokenRejected,
+          encryption: databaseEncryption,
         ),
         // Bazy wylogowanych kont, których nie udało się usunąć (Windows: otwarte pliki).
         onSessionsRead: finishAccountDeletions,

@@ -9705,7 +9705,7 @@ abstract class AppLocalizations {
   /// No description provided for @appLockProtects.
   ///
   /// In pl, this message translates to:
-  /// **'Kod PIN chroni przed osobą, która weźmie to urządzenie, gdy jest odblokowane: zakrywa aplikację po starcie i po wybranym czasie, ukrywa treść powiadomień i podgląd w przełączniku aplikacji. Nie szyfruje danych: historia wiadomości i pliki leżą na urządzeniu bez szyfrowania, więc kto ma dostęp do plików albo kopii zapasowej, odczyta je bez kodu.'**
+  /// **'Kod PIN chroni przed osobą, która weźmie to urządzenie, gdy jest odblokowane: zakrywa aplikację po starcie i po wybranym czasie, ukrywa treść powiadomień i podgląd w przełączniku aplikacji. Sam kod nie szyfruje danych: kto ma dostęp do plików albo kopii zapasowej, odczyta bez niego pobrane pliki, a historię wiadomości wtedy, gdy baza nie jest zaszyfrowana (niżej).'**
   String get appLockProtects;
 
   /// No description provided for @appLockUnavailable.
@@ -9791,6 +9791,198 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'{label} (wymóg serwera)'**
   String appLockTimeoutByServer(String label);
+
+  /// No description provided for @dbEncSection.
+  ///
+  /// In pl, this message translates to:
+  /// **'Szyfrowanie bazy na urządzeniu'**
+  String get dbEncSection;
+
+  /// No description provided for @dbEncToggle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Szyfruj bazę wiadomości'**
+  String get dbEncToggle;
+
+  /// No description provided for @dbEncCovers.
+  ///
+  /// In pl, this message translates to:
+  /// **'Obejmuje wiadomości, szkice, kolejkę wysyłki i indeks szukania wszystkich kont na tym urządzeniu (klucz leży w systemowym magazynie haseł); pobrane pliki, ich kopie i pamięć podręczna obrazów nie są szyfrowane.'**
+  String get dbEncCovers;
+
+  /// No description provided for @dbEncNoSecretStore.
+  ///
+  /// In pl, this message translates to:
+  /// **'Niedostępne: klucz musiałby leżeć w systemowym magazynie haseł (np. GNOME Keyring albo KWallet), a tu go nie ma.'**
+  String get dbEncNoSecretStore;
+
+  /// No description provided for @dbEncNoCipher.
+  ///
+  /// In pl, this message translates to:
+  /// **'Niedostępne: nie udało się wczytać biblioteki szyfrującej bazę.'**
+  String get dbEncNoCipher;
+
+  /// No description provided for @dbEncEncrypting.
+  ///
+  /// In pl, this message translates to:
+  /// **'Szyfrowanie bazy konta {account}: {percent}%'**
+  String dbEncEncrypting(String account, int percent);
+
+  /// No description provided for @dbEncDecrypting.
+  ///
+  /// In pl, this message translates to:
+  /// **'Odszyfrowywanie bazy konta {account}: {percent}%'**
+  String dbEncDecrypting(String account, int percent);
+
+  /// No description provided for @dbEncWorking.
+  ///
+  /// In pl, this message translates to:
+  /// **'Aplikacja działa w tym czasie normalnie, a zmiana dokończy się także po ponownym uruchomieniu.'**
+  String get dbEncWorking;
+
+  /// No description provided for @dbEncNotEncrypted.
+  ///
+  /// In pl, this message translates to:
+  /// **'Baza konta {account} nie jest zaszyfrowana: {reason}.'**
+  String dbEncNotEncrypted(String account, String reason);
+
+  /// No description provided for @dbEncNotDecrypted.
+  ///
+  /// In pl, this message translates to:
+  /// **'Baza konta {account} jest nadal zaszyfrowana: {reason}.'**
+  String dbEncNotDecrypted(String account, String reason);
+
+  /// No description provided for @dbEncReasonNoSpace.
+  ///
+  /// In pl, this message translates to:
+  /// **'za mało miejsca na dysku na kopię bazy'**
+  String get dbEncReasonNoSpace;
+
+  /// No description provided for @dbEncReasonKeyStore.
+  ///
+  /// In pl, this message translates to:
+  /// **'systemowy magazyn haseł nie zapisał klucza'**
+  String get dbEncReasonKeyStore;
+
+  /// No description provided for @dbEncReasonVerification.
+  ///
+  /// In pl, this message translates to:
+  /// **'kopia bazy nie przeszła sprawdzenia, więc została stara baza'**
+  String get dbEncReasonVerification;
+
+  /// No description provided for @dbEncReasonBusy.
+  ///
+  /// In pl, this message translates to:
+  /// **'baza jest zajęta, może przez drugą kopię aplikacji'**
+  String get dbEncReasonBusy;
+
+  /// No description provided for @dbEncReasonOther.
+  ///
+  /// In pl, this message translates to:
+  /// **'nieoczekiwany błąd zapisu'**
+  String get dbEncReasonOther;
+
+  /// No description provided for @dbEncRetry.
+  ///
+  /// In pl, this message translates to:
+  /// **'Spróbuj ponownie'**
+  String get dbEncRetry;
+
+  /// No description provided for @dbEncDisableTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wyłączyć szyfrowanie bazy?'**
+  String get dbEncDisableTitle;
+
+  /// No description provided for @dbEncDisableBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Bazy wszystkich kont zostaną zapisane na tym urządzeniu bez szyfrowania, a ich klucze usunięte z magazynu haseł.'**
+  String get dbEncDisableBody;
+
+  /// No description provided for @dbEncDisable.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wyłącz'**
+  String get dbEncDisable;
+
+  /// No description provided for @dbEncProblems.
+  ///
+  /// In pl, this message translates to:
+  /// **'{count, plural, one{Bazy jednego konta nie da się teraz otworzyć.} few{Baz {count} kont nie da się teraz otworzyć.} many{Baz {count} kont nie da się teraz otworzyć.} other{Baz {count} konta nie da się teraz otworzyć.}}'**
+  String dbEncProblems(int count);
+
+  /// No description provided for @dbEncShowProblems.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pokaż'**
+  String get dbEncShowProblems;
+
+  /// No description provided for @dbKeyUnavailableTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Baza konta jest teraz niedostępna'**
+  String get dbKeyUnavailableTitle;
+
+  /// No description provided for @dbKeyUnavailableBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Lokalna historia konta {account} jest zaszyfrowana, a systemowy magazyn haseł, w którym leży klucz, jest teraz niedostępny (np. zablokowany pęk kluczy). Nic nie zostało usunięte. Odblokuj magazyn haseł i spróbuj ponownie.'**
+  String dbKeyUnavailableBody(String account);
+
+  /// No description provided for @dbKeyLostTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie da się odczytać lokalnej historii'**
+  String get dbKeyLostTitle;
+
+  /// No description provided for @dbKeyLostBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Klucza do zaszyfrowanej historii konta {account} nie ma w systemowym magazynie haseł albo nie pasuje (np. po wyczyszczeniu magazynu albo odtworzeniu kopii zapasowej). Lokalnej historii tego konta nie da się odczytać. Wiadomości na serwerze zostały.'**
+  String dbKeyLostBody(String account);
+
+  /// No description provided for @dbKeyRetry.
+  ///
+  /// In pl, this message translates to:
+  /// **'Spróbuj ponownie'**
+  String get dbKeyRetry;
+
+  /// No description provided for @dbKeyStillFailing.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dalej nie da się otworzyć bazy tego konta.'**
+  String get dbKeyStillFailing;
+
+  /// No description provided for @dbKeyLater.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie teraz'**
+  String get dbKeyLater;
+
+  /// No description provided for @dbKeyStartOver.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zacznij od nowa'**
+  String get dbKeyStartOver;
+
+  /// No description provided for @dbKeyStartOverConfirm.
+  ///
+  /// In pl, this message translates to:
+  /// **'Z tego urządzenia zniknie nieczytelna lokalna historia konta {account}, a z nią wiadomości zachowane w archiwum, których serwer już nie ma, niewysłane wiadomości i szkice. Konto pobierze historię z serwera od nowa. Tego nie da się cofnąć.'**
+  String dbKeyStartOverConfirm(String account);
+
+  /// No description provided for @dbKeyStartOverAction.
+  ///
+  /// In pl, this message translates to:
+  /// **'Usuń i zacznij od nowa'**
+  String get dbKeyStartOverAction;
+
+  /// No description provided for @dbKeyCancel.
+  ///
+  /// In pl, this message translates to:
+  /// **'Anuluj'**
+  String get dbKeyCancel;
 
   /// No description provided for @aboutTitle.
   ///
