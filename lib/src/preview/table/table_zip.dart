@@ -69,6 +69,8 @@ final class TableZip {
       return null;
     }
     final output = _LimitedOutput(budget.remaining);
+    // Po nieudanym odczycie część zostaje w archiwum: za dużą czyta potem [stream]
+    // (np. `content.xml` dokumentu odt ponad limit odczytu w całości).
     try {
       file.decompress(output);
     } on ZipLimitExceeded {
@@ -76,9 +78,8 @@ final class TableZip {
       rethrow;
     } on Object {
       return null;
-    } finally {
-      file.clear();
     }
+    file.clear();
     if (output.length > budget.remaining) {
       budget.remaining = 0;
       throw const ZipLimitExceeded();
