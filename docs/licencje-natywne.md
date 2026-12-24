@@ -1,7 +1,7 @@
 # Licencje bibliotek natywnych w paczkach flutchat (PUB-14)
 
 Stan na 2026-12-24, wersje z `pubspec.lock`. To zebrane fakty ze źródłami, **nie porada prawna**
-i nie wybór licencji: decyzja należy do właściciela (PUB-04). Ścieżki `pakiet-wersja/…` oznaczają
+ani uzasadnienie wyboru licencji: właściciel wybrał MIT (PUB-04, plik `LICENSE`). Ścieżki `pakiet-wersja/…` oznaczają
 pliki pakietu w pamięci podręcznej pub (`.pub-cache/hosted/pub.dev/`), do sprawdzenia po
 `flutter pub get`. Licencje pakietów Darta, fontów i ikon opisuje raport
 [f32](raporty/f32-blokada-i-logowanie-firmowe.md) (223 pakiety, żaden GPL ani LGPL; `dbus` i `nm`

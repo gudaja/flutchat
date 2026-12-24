@@ -5960,10 +5960,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get aboutProjectLicense =>
-      'The project\'s own resources (project license not chosen yet)';
-
-  @override
   String get shareTitle => 'Share';
 
   @override

@@ -452,7 +452,7 @@ bazę, więc może je zachować i przeszukiwać bez serwera.
 - [ ] **PUB-02** Usunięcie prywatnych ścieżek, nazw komputerów i zrzutów oryginalnego klienta z całej historii _(S)_
       Także katalogi `failures/` i `android/build/`, które trafiły do historii przez pomyłkę.
 - [ ] **PUB-03** Adres `noreply` z GitHuba zamiast prywatnego w całej historii _(S; nowe commity już go używają)_
-- [ ] **PUB-04** Wybór licencji i plik `LICENSE` _(S)_
+- [x] **PUB-04** Wybór licencji i plik `LICENSE` _(S)_
 - [x] **PUB-05** README po angielsku i polsku: opis „nieoficjalny klient Rocket.Chat”, zrzuty własnej aplikacji, budowanie, informacja o własnym identyfikatorze dla forków _(M)_
 - [x] **PUB-06** Licencje użytych bibliotek, ikon i fontów, ekran „O programie” _(M)_
 - [x] **PUB-14** Licencje bibliotek natywnych w paczkach: czy gotowe libmpv i FFmpeg z media_kit (Windows, Android, Apple) są LGPL, obowiązek udostępnienia źródeł, zgodność BoringSSL z wybraną licencją _(S; przed PUB-04, tabela w raporcie f32)_

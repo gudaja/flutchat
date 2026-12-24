@@ -3,9 +3,8 @@
 Thank you for taking the time. flutchat is an unofficial Rocket.Chat client; please read
 [README.md](README.md) first, especially the platform table and known limitations.
 
-The project does not have a license yet (see the README). Until the owner picks one, it is not
-settled under which terms contributions will be published; please keep that in mind before you
-send larger changes.
+The project is released under the [MIT license](LICENSE). By sending a contribution you agree that
+it is published under the same terms.
 
 ## Before you start
 

@@ -182,9 +182,6 @@ class _ResourceRow extends StatelessWidget {
     final c = RcColors.of(context);
     final m = RcMetrics.of(context);
     final t = RcTypography.of(context);
-    final license = resource.source == LicenseSource.project
-        ? l10n.aboutProjectLicense
-        : resource.license;
     return DecoratedBox(
       decoration: BoxDecoration(
         border: Border(
@@ -205,26 +202,28 @@ class _ResourceRow extends StatelessWidget {
                       resource.name,
                       style: t.p2b.copyWith(color: c.fontTitlesLabels),
                     ),
-                    Text(license, style: t.p2.copyWith(color: c.fontHint)),
+                    Text(
+                      resource.license,
+                      style: t.p2.copyWith(color: c.fontHint),
+                    ),
                   ],
                 ),
               ),
             ),
-            if (resource.source != LicenseSource.project)
-              // Czytnik słyszy, czyja to licencja, a nie kilka razy to samo.
-              Semantics(
-                container: true,
-                button: true,
-                label: l10n.aboutShowLicenseOf(resource.name),
-                onTap: () => _showLicense(context, resource),
-                excludeSemantics: true,
-                child: RcButton(
-                  variant: RcButtonVariant.secondary,
-                  size: RcButtonSize.small,
-                  onPressed: () => _showLicense(context, resource),
-                  child: Text(l10n.aboutShowLicense),
-                ),
+            // Czytnik słyszy, czyja to licencja, a nie kilka razy to samo.
+            Semantics(
+              container: true,
+              button: true,
+              label: l10n.aboutShowLicenseOf(resource.name),
+              onTap: () => _showLicense(context, resource),
+              excludeSemantics: true,
+              child: RcButton(
+                variant: RcButtonVariant.secondary,
+                size: RcButtonSize.small,
+                onPressed: () => _showLicense(context, resource),
+                child: Text(l10n.aboutShowLicense),
               ),
+            ),
           ],
         ),
       ),
@@ -244,8 +243,6 @@ Future<String> licenseText(BundledResource resource) async {
       return entries
           .map((e) => e.paragraphs.map((p) => p.text).join('\n'))
           .join('\n\n');
-    case LicenseSource.project:
-      return '';
   }
 }
 

@@ -6042,10 +6042,6 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
-  String get aboutProjectLicense =>
-      'Zasoby własne projektu (licencja projektu jeszcze niewybrana)';
-
-  @override
   String get shareTitle => 'Udostępnij';
 
   @override
