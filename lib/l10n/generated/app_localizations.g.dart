@@ -10877,6 +10877,132 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'Anuluj'**
   String get dbKeyCancel;
+
+  /// No description provided for @previewPdfOpening.
+  ///
+  /// In pl, this message translates to:
+  /// **'Otwieranie dokumentu…'**
+  String get previewPdfOpening;
+
+  /// No description provided for @previewPdfFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Tego dokumentu PDF nie da się otworzyć: może być uszkodzony. Zapisz go albo otwórz w innej aplikacji.'**
+  String get previewPdfFailed;
+
+  /// No description provided for @previewPdfPasswordTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dokument jest chroniony hasłem.'**
+  String get previewPdfPasswordTitle;
+
+  /// No description provided for @previewPdfPassword.
+  ///
+  /// In pl, this message translates to:
+  /// **'Hasło do dokumentu'**
+  String get previewPdfPassword;
+
+  /// No description provided for @previewPdfPasswordWrong.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nieprawidłowe hasło. Spróbuj jeszcze raz.'**
+  String get previewPdfPasswordWrong;
+
+  /// No description provided for @previewPdfPasswordOpen.
+  ///
+  /// In pl, this message translates to:
+  /// **'Otwórz'**
+  String get previewPdfPasswordOpen;
+
+  /// No description provided for @previewPdfLocked.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dokument zostaje zamknięty bez hasła.'**
+  String get previewPdfLocked;
+
+  /// No description provided for @previewPdfEnterPassword.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wpisz hasło'**
+  String get previewPdfEnterPassword;
+
+  /// No description provided for @previewPdfZoomIn.
+  ///
+  /// In pl, this message translates to:
+  /// **'Powiększ'**
+  String get previewPdfZoomIn;
+
+  /// No description provided for @previewPdfZoomOut.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pomniejsz'**
+  String get previewPdfZoomOut;
+
+  /// No description provided for @previewPdfFitWidth.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dopasuj do szerokości'**
+  String get previewPdfFitWidth;
+
+  /// No description provided for @previewPdfZoom.
+  ///
+  /// In pl, this message translates to:
+  /// **'{percent}%'**
+  String previewPdfZoom(int percent);
+
+  /// No description provided for @previewPdfZoomLabel.
+  ///
+  /// In pl, this message translates to:
+  /// **'Powiększenie {percent}%'**
+  String previewPdfZoomLabel(int percent);
+
+  /// No description provided for @previewPdfPage.
+  ///
+  /// In pl, this message translates to:
+  /// **'Numer strony'**
+  String get previewPdfPage;
+
+  /// No description provided for @previewPdfPageOf.
+  ///
+  /// In pl, this message translates to:
+  /// **'z {count}'**
+  String previewPdfPageOf(int count);
+
+  /// No description provided for @previewPdfPageStatus.
+  ///
+  /// In pl, this message translates to:
+  /// **'Strona {page} z {count}'**
+  String previewPdfPageStatus(int page, int count);
+
+  /// No description provided for @previewPdfOutline.
+  ///
+  /// In pl, this message translates to:
+  /// **'Spis treści'**
+  String get previewPdfOutline;
+
+  /// No description provided for @previewPdfSearching.
+  ///
+  /// In pl, this message translates to:
+  /// **'Szukanie…'**
+  String get previewPdfSearching;
+
+  /// No description provided for @previewPdfLinkTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Otworzyć link z dokumentu?'**
+  String get previewPdfLinkTitle;
+
+  /// No description provided for @previewPdfLinkBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Link prowadzi do: {url}'**
+  String previewPdfLinkBody(String url);
+
+  /// No description provided for @previewPdfLinkOpen.
+  ///
+  /// In pl, this message translates to:
+  /// **'Otwórz'**
+  String get previewPdfLinkOpen;
 }
 
 class _AppLocalizationsDelegate

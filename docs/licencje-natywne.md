@@ -148,6 +148,30 @@ Na Linuksie paczka nie zawiera tych bibliotek; obowiązki ma dystrybucja, która
 Niezależnie od wyboru licencji projektu obowiązki z LGPL dla gotowych libmpv/FFmpeg (punkty 1–7
 wyżej) zostają, bo dotyczą tych bibliotek, nie kodu flutchat.
 
+## PDFium w podglądzie PDF (MED-14, f47)
+
+- Pakiety: `pdfrx` 3.8.2 (MIT), `pdfrx_engine` 0.10.9, `pdfium_flutter` 0.4.4, `pdfium_dart` 0.4.5
+  (`pubspec.lock`).
+- Android, Linux, Windows: hook natywnych zasobów `pdfium_dart-0.4.5/hook/build.dart` pobiera
+  gotowe biblioteki z wydania chromium/8125 `bblanchon/pdfium-binaries` (sumy SHA-256 wpisane
+  w hooku) i kompiluje małą bibliotekę `pdfrx_pdfium_gate` (kod pakietu, MIT). iOS i macOS:
+  podspec `pdfium_flutter-0.4.4/darwin/` pobiera xcframework `espresso3389/pdfium-xcframework`.
+  Web: `pdfium.wasm` z zasobów pakietu pdfrx (bez CDN).
+- Wydanie zbudowano z `pdf_enable_v8 = false` i `pdf_enable_xfa = false` (`args.gn` w
+  archiwum): bez silnika JavaScriptu i formularzy XFA.
+- Wkompilowane składniki i ich licencje: PDFium (BSD-3-Clause), pdfium-binaries (MIT), Abseil
+  (Apache-2.0), AGG (BSD-3), Dragonbox (Apache-2.0 z wyjątkiem LLVM / BSL-1.0), fast_float
+  (MIT/Apache-2.0/BSL-1.0), FreeType (FTL), HarfBuzz (MIT), Highway (Apache-2.0), ICU
+  (Unicode-3.0), Little CMS (MIT), libjpeg-turbo (IJG, BSD-3, Zlib), OpenJPEG (BSD-2), libpng
+  (libpng-2.0), LLVM libc (Apache-2.0 z wyjątkiem LLVM), simdutf (MIT/Apache-2.0), zlib (Zlib);
+  na Androidzie dodatkowo Catapult (BSD-3), cpu_features (Apache-2.0) i libunwind (Apache-2.0
+  z wyjątkiem LLVM).
+- Hook odrzuca katalog `licenses/` z archiwum, a pakiety nie rejestrują licencji w
+  `LicenseRegistry`. Teksty zebrałem z archiwów (sprawdzonych sumą) do
+  `assets/licenses/LICENSE-PDFium.txt`; wpis „PDFium” w `lib/src/about/bundled_resources.dart`
+  pokazuje je na ekranie „O programie”.
+- Żaden składnik nie jest na GPL ani LGPL.
+
 ## Czego nie sprawdzono
 
 - Przepis budowania wydania Windows `2023-09-24` (tylko napisy w DLL) i zawartość `ANGLE.7z`.
@@ -156,3 +180,5 @@ wyżej) zostają, bo dotyczą tych bibliotek, nie kodu flutchat.
 - Zawartość gotowego `libbssl_dart` (czy zbudowano go dokładnie z rewizji z `REVISION`).
 - Prawna ocena iOS (biblioteki LGPL w podpisanej paczce) — pytanie do prawnika.
 - `assets/badge/*.ico` (pochodzenie, raport f32) — poza bibliotekami natywnymi.
+- Licencje w xcframework PDFium dla iOS i macOS (tekstów nie porównałem z archiwami Linux i
+  Android; wydanie to samo, chromium/8125) i czy ta budowa też jest bez V8.

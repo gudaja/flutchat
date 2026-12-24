@@ -438,7 +438,7 @@ Przywrócone do zakresu 2026-12-24. Podgląd działa w aplikacji, bez wysyłania
 
 - [x] **MED-12** Wspólny ekran podglądu pliku: wejście z wiadomości, listy plików i menedżera pobrań; pobieranie z postępem, limity rozmiaru, praca w tle, „Otwórz w innej aplikacji” i „Zapisz”, gdy formatu nie da się pokazać _(M; po: MED-06)_
 - [x] **MED-13** Tekst i kod: txt, log, json, xml, yaml, ini, źródła z kolorowaniem, rozpoznawanie kodowania (UTF-8, UTF-16, Windows-1250, ISO-8859-2), duże pliki wierszami; md jako sformatowany tekst z przełącznikiem na źródło _(M; po: MED-12)_
-- [ ] **MED-14** PDF: strony, powiększanie, szukanie, zaznaczanie tekstu, hasło, miniatura w wiadomości (wymaga zgody na `pdfrx`) _(M; po: MED-12)_
+- [x] **MED-14** PDF: strony, powiększanie, szukanie, zaznaczanie tekstu, hasło, miniatura w wiadomości _(M; po: MED-12)_
 - [ ] **MED-15** Tabele: csv, tsv, xlsx, ods (wartości i arkusze, bez liczenia formuł i wykresów) _(M; po: MED-12; wymaga zgody na `archive` i `xml`)_
 - [ ] **MED-16** Dokumenty: docx, odt, rtf, epub jako tekst z nagłówkami, listami, tabelami i obrazami (bez wiernego układu stron) _(L; po: MED-15)_
 - [x] **MED-17** Modele 3D: stl, obj, ply, 3mf z obracaniem, powiększaniem i wymiarami, własny rysownik bez biblioteki _(M; po: MED-12)_

@@ -143,6 +143,20 @@ const bundledResources = [
     origin: 'https://github.com/utelle/SQLite3MultipleCiphers',
   ),
   BundledResource(
+    // Biblioteka natywna (Android, iOS, Linux, macOS, Windows) i moduł WebAssembly podglądu
+    // PDF (pakiety pdfrx, pdfium_flutter, pdfium_dart). Pakiety dołączają tylko licencje
+    // swojego kodu: teksty PDFium i wkompilowanych w nią składników (FreeType, ICU,
+    // libjpeg-turbo, OpenJPEG, libpng, zlib, Little CMS, Abseil…) są w jednym pliku.
+    name: 'PDFium',
+    license:
+        'BSD-3-Clause AND Apache-2.0 AND FTL AND Unicode-3.0 AND MIT AND '
+        'BSD-2-Clause AND IJG AND Zlib AND libpng-2.0 AND BSL-1.0',
+    files: [],
+    source: LicenseSource.asset,
+    licenseAsset: 'assets/licenses/LICENSE-PDFium.txt',
+    origin: 'https://pdfium.googlesource.com/pdfium/',
+  ),
+  BundledResource(
     name: 'drift',
     license: 'MIT',
     files: ['web/drift_worker.js'],

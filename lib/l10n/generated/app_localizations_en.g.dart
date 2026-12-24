@@ -6643,4 +6643,79 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dbKeyCancel => 'Cancel';
+
+  @override
+  String get previewPdfOpening => 'Opening document…';
+
+  @override
+  String get previewPdfFailed =>
+      'This PDF document can\'t be opened: it may be damaged. Save it or open it in another app.';
+
+  @override
+  String get previewPdfPasswordTitle => 'This document is password protected.';
+
+  @override
+  String get previewPdfPassword => 'Document password';
+
+  @override
+  String get previewPdfPasswordWrong => 'Wrong password. Try again.';
+
+  @override
+  String get previewPdfPasswordOpen => 'Open';
+
+  @override
+  String get previewPdfLocked =>
+      'The document stays locked without its password.';
+
+  @override
+  String get previewPdfEnterPassword => 'Enter password';
+
+  @override
+  String get previewPdfZoomIn => 'Zoom in';
+
+  @override
+  String get previewPdfZoomOut => 'Zoom out';
+
+  @override
+  String get previewPdfFitWidth => 'Fit to width';
+
+  @override
+  String previewPdfZoom(int percent) {
+    return '$percent%';
+  }
+
+  @override
+  String previewPdfZoomLabel(int percent) {
+    return 'Zoom $percent%';
+  }
+
+  @override
+  String get previewPdfPage => 'Page number';
+
+  @override
+  String previewPdfPageOf(int count) {
+    return 'of $count';
+  }
+
+  @override
+  String previewPdfPageStatus(int page, int count) {
+    return 'Page $page of $count';
+  }
+
+  @override
+  String get previewPdfOutline => 'Contents';
+
+  @override
+  String get previewPdfSearching => 'Searching…';
+
+  @override
+  String get previewPdfLinkTitle => 'Open link from the document?';
+
+  @override
+  String previewPdfLinkBody(String url) {
+    return 'The link leads to: $url';
+  }
+
+  @override
+  String get previewPdfLinkOpen => 'Open';
 }

@@ -9,6 +9,7 @@ import 'package:flutchat/src/media/media_loader.dart';
 import 'package:flutchat/src/media/server_image.dart';
 import 'package:flutchat/src/media/temp_files.dart';
 import 'package:flutchat/src/media/upload_manager.dart';
+import 'package:flutchat/src/preview/pdf/pdf_thumbnail.dart';
 import 'package:flutter/painting.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_rest/rc_rest.dart';
@@ -169,5 +170,7 @@ final class AccountMedia {
     // Pliki otwarte w innej aplikacji (także odszyfrowane z pokojów E2EE).
     await deleteOpenedFiles();
     _clearImages();
+    // Miniatury PDF (także z pokojów szyfrowanych) są tylko w pamięci.
+    clearPdfThumbnails();
   }
 }

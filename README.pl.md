@@ -165,6 +165,21 @@ Szyfrowanie, mikrofon i powiadomienia wymagają bezpiecznego kontekstu (`https:/
 Zwykłe budowanie Fluttera (`flutter build windows|macos|ios`). Kompiluje się w CI, ale nigdy nie
 było uruchamiane; należy spodziewać się problemów.
 
+- **Windows: włącz tryb dewelopera** (Ustawienia → System → Dla deweloperów) i uruchom komputer
+  ponownie przed pierwszym budowaniem. Podgląd PDF (pdfrx) buduje PDFium przez hook natywnych
+  zasobów, który tworzy dowiązania symboliczne; bez trybu dewelopera budowanie kończy się błędem.
+- macOS i iOS: pierwsze budowanie pobiera xcframework PDFium z GitHuba
+  (`espresso3389/pdfium-xcframework`) w trakcie `pod install`.
+
+### PDFium (podgląd PDF)
+
+Na Linuksie, Androidzie i Windowsie pierwsze budowanie pobiera gotowe PDFium
+(`bblanchon/pdfium-binaries`, chromium/8125) z GitHuba; sumy SHA-256 są wpisane w pakiecie
+`pdfium_dart`. Sieć jest potrzebna raz, potem budowanie korzysta z pamięci w `.dart_tool/`. Na
+webie PDFium działa jako WebAssembly z zasobów samej aplikacji (`assets/packages/pdfrx/assets/`),
+nigdy z CDN. Licencje PDFium i jego składników są w `assets/licenses/LICENSE-PDFium.txt` i na
+ekranie „O programie”.
+
 ### Skrypt pomocniczy
 
 `tool/build.sh [linux|web|wasm|apk|apk-release|all]` buduje kilka celów równolegle (debug, poza
