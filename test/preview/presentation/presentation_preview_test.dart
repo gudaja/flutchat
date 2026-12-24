@@ -461,6 +461,13 @@ void main() {
       expect(tester.getRect(match).top, greaterThanOrEqualTo(0));
     },
   );
+
+  testWidgets('web: odczyt w kawałkach kończy się prezentacją', (tester) async {
+    DocumentWork.chunked = true;
+    await openPreview(tester, _deck(300, lines: 3), 'web.pptx');
+    expect(find.text('Tytuł slajdu 1'), findsOne);
+    expect(_position(tester), '1 / 300');
+  });
 }
 
 /// Czy tekst [part] leży w regionie na żywo z `container: true`.

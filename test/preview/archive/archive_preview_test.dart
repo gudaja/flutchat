@@ -292,6 +292,16 @@ void main() {
     await pressKey(tester, LogicalKeyboardKey.end);
     expect(_selected(tester), 'tajne.txt');
   });
+
+  testWidgets('web: odczyt w kawałkach kończy się spisem', (tester) async {
+    ArchiveWork.chunked = true;
+    final entries = [
+      for (var i = 0; i < 20000; i++) TestZipEntry('w/plik$i.txt', size: 1),
+    ];
+    await openPreview(tester, zipListingOf(entries), 'web.zip');
+    expect(find.textContaining(RegExp(r'^20\s000 plików, 1 folder')), findsOne);
+    expect(find.text('w'), findsOne);
+  });
 }
 
 const _projectEntries = [
