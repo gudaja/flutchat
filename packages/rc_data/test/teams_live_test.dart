@@ -25,7 +25,9 @@ final _password = _env['RC_TEST_PASSWORD'];
 final _user1 = _env['RC_USER'] ?? 'alice';
 final _user2 = _env['RC_USER2'] ?? 'bob';
 
-const _wait = Duration(seconds: 20);
+/// Dłużej niż okno limitów serwera (60 s): konto jest wspólne z innymi testami na żywo, a po
+/// limicie klient ponawia subskrypcję i pobiera listę dopiero w następnym oknie.
+const _wait = Duration(seconds: 75);
 
 void main() {
   final skip = _url == null || _password == null
