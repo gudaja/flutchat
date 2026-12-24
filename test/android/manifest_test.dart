@@ -70,6 +70,59 @@ void main() {
     expect(declared, translated);
   });
 
+  test('„Udostępnij” trafia do aktywności pośredniej, nie do MainActivity', () {
+    // SYS-05: MainActivity (singleTop) z filtrem SEND startowałaby drugi raz w zadaniu
+    // aplikacji udostępniającej, z drugim silnikiem Fluttera i drugą bazą.
+    final activities = {
+      for (final m in RegExp(
+        r'<activity\b([^>]*?)(?:/>|>(.*?)</activity>)',
+        dotAll: true,
+      ).allMatches(manifest))
+        RegExp(r'android:name="([^"]+)"').firstMatch(m.group(1)!)!.group(1)!:
+            '${m.group(1)}${m.group(2) ?? ''}',
+    };
+    final share = activities['.ShareActivity'];
+    expect(share, isNotNull);
+    for (final action in ['SEND', 'SEND_MULTIPLE']) {
+      expect(
+        share,
+        matches(
+          RegExp(
+            '<action android:name="android.intent.action.$action"/>\\s*'
+            '<category android:name="android.intent.category.DEFAULT"/>\\s*'
+            '<data android:mimeType="\\*/\\*"/>',
+          ),
+        ),
+        reason: action,
+      );
+    }
+    expect(share, contains('android:theme="@android:style/Theme.NoDisplay"'));
+    expect(share, contains('android:noHistory="true"'));
+    expect(share, contains('android:taskAffinity=""'));
+    expect(activities['.MainActivity'], isNot(contains('action.SEND')));
+    final kotlin = File(
+      'android/app/src/main/kotlin/io/github/gudaja/flutchat/ShareActivity.kt',
+    ).readAsStringSync();
+    expect(kotlin, contains('FLAG_GRANT_READ_URI_PERMISSION'));
+    expect(kotlin, contains('FLAG_ACTIVITY_NEW_TASK'));
+  });
+
+  test('kopiowanie udostępnionych plików przyjmuje tylko content:// od innych', () {
+    // file:// i dostawca tej aplikacji dawałyby obcej aplikacji nasze prywatne pliki
+    // (baza, klucze), które poszłyby na serwer.
+    final kotlin = File(
+      'android/app/src/main/kotlin/io/github/gudaja/flutchat/ShareInChannel.kt',
+    ).readAsStringSync();
+    expect(
+      kotlin,
+      contains(
+        'if (uri.scheme != ContentResolver.SCHEME_CONTENT) return false',
+      ),
+    );
+    expect(kotlin, contains('provider.packageName != context.packageName'));
+    expect(kotlin, contains('noBackupFilesDir'));
+  });
+
   test('APK z --target-platform ma tylko biblioteki wybranych ABI', () {
     // `tool/build.sh apk-release` buduje dla arm64, a libmpv trafiał też do
     // `lib/armeabi-v7a` i `lib/x86_64` (bez `libflutter.so`).

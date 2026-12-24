@@ -5926,4 +5926,84 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get aboutProjectLicense =>
       'Zasoby własne projektu (licencja projektu jeszcze niewybrana)';
+
+  @override
+  String get shareTitle => 'Udostępnij';
+
+  @override
+  String get shareAccount => 'Konto';
+
+  @override
+  String get shareMessage => 'Wiadomość';
+
+  @override
+  String get shareMessageHint => 'Treść wiadomości';
+
+  @override
+  String get shareMessageOptionalHint =>
+      'Wiadomość przed plikami (opcjonalnie)';
+
+  @override
+  String get shareNext => 'Dalej';
+
+  @override
+  String get shareSent => 'Udostępniono.';
+
+  @override
+  String shareFailed(String names) {
+    return 'Nie udało się udostępnić do: $names.';
+  }
+
+  @override
+  String shareFiles(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pliku',
+      many: '$count plików',
+      few: '$count pliki',
+      one: '1 plik',
+      zero: 'Brak plików',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get shareUnnamedFile => 'plik bez nazwy';
+
+  @override
+  String shareSkippedForbidden(String name) {
+    return '$name: pominięty, bo aplikacja, która go podała, nie udostępniła go bezpiecznie.';
+  }
+
+  @override
+  String shareSkippedTooLarge(String name, String size) {
+    return '$name: za duży, żeby go przygotować do wysłania ($size).';
+  }
+
+  @override
+  String shareSkippedUnreadable(String name) {
+    return '$name: nie udało się odczytać pliku.';
+  }
+
+  @override
+  String shareSkippedTooMany(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Pominięto $count pliku ponad limit 100 plików naraz.',
+      many: 'Pominięto $count plików ponad limit 100 plików naraz.',
+      few: 'Pominięto $count pliki ponad limit 100 plików naraz.',
+      one: 'Pominięto 1 plik ponad limit 100 plików naraz.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get shareFilesMissing =>
+      'Udostępnionych plików nie ma już na urządzeniu. Udostępnij je jeszcze raz.';
+
+  @override
+  String get shareNeedsAccount =>
+      'Zaloguj się, żeby wysłać to, co udostępniono z innej aplikacji.';
 }

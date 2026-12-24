@@ -1,0 +1,65 @@
+name: Bug report
+description: Something in flutchat does not work as expected.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. flutchat is an **unofficial** Rocket.Chat client: problems with the
+        Rocket.Chat server or the official apps belong to Rocket.Chat, not here.
+        **Security problems:** do not use this form, see SECURITY.md.
+        Please replace real names, server addresses, tokens and messages with made-up ones.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open room …
+        2. Tap …
+        3. …
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      multiple: true
+      options:
+        - Linux
+        - Web (which browser? write below)
+        - Android
+        - Windows
+        - macOS
+        - iOS
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System and device
+      placeholder: e.g. Ubuntu 26.04 (Wayland, GNOME), Android 15 on a phone, Chrome 140
+  - type: input
+    id: version
+    attributes:
+      label: flutchat version or commit
+      description: Shown in "About"; for your own build, the commit hash.
+    validations:
+      required: true
+  - type: input
+    id: server
+    attributes:
+      label: Rocket.Chat server version
+      placeholder: e.g. 9.1.2
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs and screenshots
+      description: Console output (`flutter run`, `adb logcat`), screenshots or a screen recording. Remove private data first.
+      render: text
