@@ -143,8 +143,12 @@ class _PdfPreviewState extends State<PdfPreview> {
       final document = await PdfDocument.openData(
         widget.bytes,
         sourceName: 'flutchat-pdf-${++_documents}',
-        // Cały plik w pamięci PDFium: przy większych plikach pdfrx czyta kawałki przez
-        // wywołania zwrotne do tego izolatu, a w aplikacji otwieranie się na tym zawieszało.
+        // Cały plik w pamięci PDFium. Powyżej domyślnego 1 MB pdfrx czyta plik kawałkami
+        // (zwykle po 512 B) przez wywołanie zwrotne do tego izolatu, a wątek PDFium czeka
+        // na każdą odpowiedź. Izolat interfejsu, który rysuje klatki, odpowiada mniej więcej
+        // raz na klatkę: podręcznik 10 MB to ok. 7300 odczytów przy samym otwarciu (ponad
+        // minuta), a każda strona, tekst i szukanie dokładają następne. W teście widżetu
+        // odpowiedź czeka w kolejce mikrozadań udawanego czasu, więc otwarcie stoi.
         maxSizeToCacheOnMemory: widget.bytes.length,
         // Pierwsza próba bez hasła; każde kolejne pytanie znaczy, że poprzednie było złe.
         passwordProvider: () => _ask(generation, wrong: asked++ > 0),

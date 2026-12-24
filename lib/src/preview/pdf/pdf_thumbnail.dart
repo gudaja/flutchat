@@ -193,7 +193,7 @@ class _PdfThumbnailState extends State<PdfThumbnail> {
       document = await PdfDocument.openData(
         bytes,
         sourceName: 'flutchat-pdf-thumbnail-$key',
-        // Jak w podglądzie: bez czytania kawałkami przez wywołania zwrotne.
+        // Jak w podglądzie: bez czytania kawałkami przez wywołania zwrotne (PdfPreview).
         maxSizeToCacheOnMemory: bytes.length,
       );
       final page = document.pages.first;
