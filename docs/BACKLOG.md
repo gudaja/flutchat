@@ -431,6 +431,19 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 - [x] **NAP-43** Dostępność: polskie nazwy emoji w reakcjach dla czytnika (drzewo dostępności Chrome i ogłaszane miejsca gotowe, raport f29) _(S; do A11Y-01)_
 - [ ] **NAP-42** Rozmowa wideo w trakcie przełączania kont, sprawdzona na serwerze z dostawcą _(S; do CALL-01)_
 
+### Podgląd plików i pobieranie
+
+Przywrócone do zakresu 2026-12-24. Podgląd działa w aplikacji, bez wysyłania pliku na zewnątrz, także w pokojach szyfrowanych.
+
+- [ ] **MED-12** Wspólny ekran podglądu pliku: wejście z wiadomości, listy plików i menedżera pobrań; pobieranie z postępem, limity rozmiaru, praca w tle, „Otwórz w innej aplikacji” i „Zapisz”, gdy formatu nie da się pokazać _(M; po: MED-06)_
+- [ ] **MED-13** Tekst i kod: txt, log, json, xml, yaml, ini, źródła z kolorowaniem, rozpoznawanie kodowania (UTF-8, UTF-16, Windows-1250, ISO-8859-2), duże pliki wierszami; md jako sformatowany tekst z przełącznikiem na źródło _(M; po: MED-12)_
+- [ ] **MED-14** PDF: strony, powiększanie, szukanie, zaznaczanie tekstu, hasło, miniatura w wiadomości (wymaga zgody na `pdfrx`) _(M; po: MED-12)_
+- [ ] **MED-15** Tabele: csv, tsv, xlsx, ods (wartości i arkusze, bez liczenia formuł i wykresów) _(M; po: MED-12; wymaga zgody na `archive` i `xml`)_
+- [ ] **MED-16** Dokumenty: docx, odt, rtf, epub jako tekst z nagłówkami, listami, tabelami i obrazami (bez wiernego układu stron) _(L; po: MED-15)_
+- [ ] **MED-17** Modele 3D: stl, obj, ply, 3mf z obracaniem, powiększaniem i wymiarami, własny rysownik bez biblioteki _(M; po: MED-12)_
+- [ ] **MED-18** Prezentacje pptx, odp (tekst i obrazy slajdów) oraz spis zawartości archiwów zip, tar, gz _(M; po: MED-16)_
+- [ ] **SYS-09** Menedżer pobrań: jedna lista trwających, zakończonych i nieudanych pobrań, postęp, anulowanie, ponowienie, otwarcie, pokazanie w folderze _(M; po: MED-06)_
+
 ### Lokalne archiwum i szukanie
 
 Serwer z polityką przechowywania (`RetentionPolicy_*`) kasuje starsze wiadomości i pliki. Klient ma własną
@@ -482,7 +495,6 @@ Funkcje płatne (EE), wyłączone na serwerze albo spoza klienta zespołu. Możn
 - **MSG-16** Potwierdzenia odczytu
 - **MSG-23** Automatyczne tłumaczenie
 - **MSG-24** Udostępnianie lokalizacji
-- **MED-12** Podgląd PDF / dokumentów
 - **NOT-08** Web push przy zamkniętej karcie
 - **PRF-09** Pobranie danych użytkownika
 - **ADM-08** Usuń pokój, wyczyść historię, eksport
@@ -494,7 +506,6 @@ Funkcje płatne (EE), wyłączone na serwerze albo spoza klienta zespołu. Możn
 - **CALL-02** Dzwonienie w DM (ringing, CallKit/ConnectionService)
 - **CALL-03** Natywne rozmowy (LiveKit), VoIP, historia połączeń
 - **CALL-04** Udostępnianie ekranu, okno rozmowy
-- **SYS-09** Menedżer pobrań
 - **SYS-11** Auto-aktualizacja
 - **SYS-12** Linki `tel:`/`callto:`, kalendarz Outlook
 - **Livechat** widget dla odwiedzających strony WWW (osobny produkt)
