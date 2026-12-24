@@ -1,4 +1,6 @@
 import 'package:flutchat/src/media/account_media.dart';
+import 'package:flutchat/src/preview/drawing/drawing_preview.dart';
+import 'package:flutchat/src/preview/drawing/dwg_preview.dart';
 import 'package:flutchat/src/preview/text/markdown_preview.dart';
 import 'package:flutchat/src/preview/text/text_preview.dart';
 import 'package:flutter/foundation.dart';
@@ -51,6 +53,8 @@ abstract base class PreviewFormat {
 
 /// Formaty w kolejności sprawdzania.
 final List<PreviewFormat> previewFormats = [
+  const DxfPreviewFormat(),
+  const DwgPreviewFormat(),
   const MarkdownPreviewFormat(),
   const TextPreviewFormat(),
 ];

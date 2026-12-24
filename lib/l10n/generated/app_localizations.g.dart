@@ -4049,6 +4049,281 @@ abstract class AppLocalizations {
   /// **'Pokaż obraz'**
   String get previewImageShow;
 
+  /// No description provided for @drawingPreparing.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przygotowywanie rysunku…'**
+  String get drawingPreparing;
+
+  /// No description provided for @drawingFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się odczytać rysunku. Zapisz go albo otwórz w innej aplikacji.'**
+  String get drawingFailed;
+
+  /// No description provided for @drawingFit.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dopasuj do okna'**
+  String get drawingFit;
+
+  /// No description provided for @drawingZoomIn.
+  ///
+  /// In pl, this message translates to:
+  /// **'Powiększ'**
+  String get drawingZoomIn;
+
+  /// No description provided for @drawingZoomOut.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pomniejsz'**
+  String get drawingZoomOut;
+
+  /// No description provided for @drawingLayers.
+  ///
+  /// In pl, this message translates to:
+  /// **'Warstwy'**
+  String get drawingLayers;
+
+  /// No description provided for @drawingDarkBackground.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ciemne tło'**
+  String get drawingDarkBackground;
+
+  /// No description provided for @drawingModel.
+  ///
+  /// In pl, this message translates to:
+  /// **'Model'**
+  String get drawingModel;
+
+  /// No description provided for @drawingPaper.
+  ///
+  /// In pl, this message translates to:
+  /// **'Papier'**
+  String get drawingPaper;
+
+  /// No description provided for @drawingFormat.
+  ///
+  /// In pl, this message translates to:
+  /// **'DXF, {version}'**
+  String drawingFormat(String version);
+
+  /// No description provided for @drawingFormatBinary.
+  ///
+  /// In pl, this message translates to:
+  /// **'binarny DXF, {version}'**
+  String drawingFormatBinary(String version);
+
+  /// No description provided for @drawingSizeUnit.
+  ///
+  /// In pl, this message translates to:
+  /// **'{width} × {height} {unit}'**
+  String drawingSizeUnit(String width, String height, String unit);
+
+  /// No description provided for @drawingSizeNoUnit.
+  ///
+  /// In pl, this message translates to:
+  /// **'{width} × {height}, jednostka nieokreślona w pliku'**
+  String drawingSizeNoUnit(String width, String height);
+
+  /// No description provided for @drawingEmpty.
+  ///
+  /// In pl, this message translates to:
+  /// **'rysunek jest pusty'**
+  String get drawingEmpty;
+
+  /// No description provided for @drawingEntityCount.
+  ///
+  /// In pl, this message translates to:
+  /// **'{count, plural, one{{count} element} few{{count} elementy} many{{count} elementów} other{{count} elementu}}'**
+  String drawingEntityCount(int count);
+
+  /// No description provided for @drawingLayerCount.
+  ///
+  /// In pl, this message translates to:
+  /// **'{count, plural, one{{count} warstwa} few{{count} warstwy} many{{count} warstw} other{{count} warstwy}}'**
+  String drawingLayerCount(int count);
+
+  /// No description provided for @drawingDescription.
+  ///
+  /// In pl, this message translates to:
+  /// **'Rysunek {name}: {size}, {entities}, {layers}'**
+  String drawingDescription(
+    String name,
+    String size,
+    String entities,
+    String layers,
+  );
+
+  /// No description provided for @drawingSkipped.
+  ///
+  /// In pl, this message translates to:
+  /// **'{count, plural, one{Pominięto {count} element: {list}.} few{Pominięto {count} elementy: {list}.} many{Pominięto {count} elementów: {list}.} other{Pominięto {count} elementu: {list}.}}'**
+  String drawingSkipped(int count, String list);
+
+  /// No description provided for @drawingSkipInvalid.
+  ///
+  /// In pl, this message translates to:
+  /// **'uszkodzone dane'**
+  String get drawingSkipInvalid;
+
+  /// No description provided for @drawingSkipSelfInsert.
+  ///
+  /// In pl, this message translates to:
+  /// **'blok wstawiający sam siebie'**
+  String get drawingSkipSelfInsert;
+
+  /// No description provided for @drawingSkipDepth.
+  ///
+  /// In pl, this message translates to:
+  /// **'zbyt głębokie zagnieżdżenie bloków'**
+  String get drawingSkipDepth;
+
+  /// No description provided for @drawingSkipLimit.
+  ///
+  /// In pl, this message translates to:
+  /// **'ponad limit podglądu'**
+  String get drawingSkipLimit;
+
+  /// No description provided for @drawingSkipMissingBlock.
+  ///
+  /// In pl, this message translates to:
+  /// **'brak definicji bloku'**
+  String get drawingSkipMissingBlock;
+
+  /// No description provided for @drawingSkipXref.
+  ///
+  /// In pl, this message translates to:
+  /// **'odnośnik do innego pliku'**
+  String get drawingSkipXref;
+
+  /// No description provided for @drawingSkipSplineTooLarge.
+  ///
+  /// In pl, this message translates to:
+  /// **'zbyt duży splajn'**
+  String get drawingSkipSplineTooLarge;
+
+  /// No description provided for @drawingSkipViewport.
+  ///
+  /// In pl, this message translates to:
+  /// **'zawartość rzutni bez widoku z góry'**
+  String get drawingSkipViewport;
+
+  /// No description provided for @drawingApproxGradient.
+  ///
+  /// In pl, this message translates to:
+  /// **'Gradienty pokazane jako jednolite wypełnienie: {count}.'**
+  String drawingApproxGradient(int count);
+
+  /// No description provided for @drawingApproxPattern.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kreskowanie pokazane jako obrys (wzór zbyt gęsty albo bez opisu): {count}.'**
+  String drawingApproxPattern(int count);
+
+  /// No description provided for @drawingTruncated.
+  ///
+  /// In pl, this message translates to:
+  /// **'Plik jest urwany albo uszkodzony: widać tylko odczytaną część.'**
+  String get drawingTruncated;
+
+  /// No description provided for @drawingLimited.
+  ///
+  /// In pl, this message translates to:
+  /// **'Rysunek przekracza limit podglądu: widać tylko część. Całość otworzysz w innej aplikacji.'**
+  String get drawingLimited;
+
+  /// No description provided for @drawingEncodingProblem.
+  ///
+  /// In pl, this message translates to:
+  /// **'Części liter nie dało się odczytać (nieobsługiwane kodowanie tekstów).'**
+  String get drawingEncodingProblem;
+
+  /// No description provided for @drawingLayersTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Warstwy ({count})'**
+  String drawingLayersTitle(int count);
+
+  /// No description provided for @drawingLayersShowAll.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pokaż wszystkie'**
+  String get drawingLayersShowAll;
+
+  /// No description provided for @drawingLayersHideAll.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ukryj wszystkie'**
+  String get drawingLayersHideAll;
+
+  /// No description provided for @drawingLayersClose.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zamknij listę warstw'**
+  String get drawingLayersClose;
+
+  /// No description provided for @drawingLayerOff.
+  ///
+  /// In pl, this message translates to:
+  /// **'wyłączona w pliku'**
+  String get drawingLayerOff;
+
+  /// No description provided for @drawingLayerFrozen.
+  ///
+  /// In pl, this message translates to:
+  /// **'zamrożona w pliku'**
+  String get drawingLayerFrozen;
+
+  /// No description provided for @dwgVersion.
+  ///
+  /// In pl, this message translates to:
+  /// **'Rysunek DWG z {name} ({code})'**
+  String dwgVersion(String name, String code);
+
+  /// No description provided for @dwgVersionUnknown.
+  ///
+  /// In pl, this message translates to:
+  /// **'Rysunek DWG, wersja {code}'**
+  String dwgVersionUnknown(String code);
+
+  /// No description provided for @dwgThumbnailOnly.
+  ///
+  /// In pl, this message translates to:
+  /// **'To tylko miniatura zapisana w pliku. Podgląd nie odczytuje rysunków DWG: całość zobaczysz w programie CAD po „Zapisz” albo „Otwórz w innej aplikacji”.'**
+  String get dwgThumbnailOnly;
+
+  /// No description provided for @dwgNoThumbnail.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ten plik DWG nie ma zapisanej miniatury. Rysunek zobaczysz w programie CAD po „Zapisz” albo „Otwórz w innej aplikacji”.'**
+  String get dwgNoThumbnail;
+
+  /// No description provided for @dwgWmfOnly.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ten plik DWG ma tylko miniaturę w formacie WMF, której podgląd nie pokazuje. Rysunek zobaczysz w programie CAD po „Zapisz” albo „Otwórz w innej aplikacji”.'**
+  String get dwgWmfOnly;
+
+  /// No description provided for @dwgDamaged.
+  ///
+  /// In pl, this message translates to:
+  /// **'Miniatury w tym pliku nie da się odczytać. Rysunek zobaczysz w programie CAD po „Zapisz” albo „Otwórz w innej aplikacji”.'**
+  String get dwgDamaged;
+
+  /// No description provided for @dwgOldVersion.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pliki DWG sprzed AutoCAD R13 nie mają miniatury. Rysunek zobaczysz w programie CAD po „Zapisz” albo „Otwórz w innej aplikacji”.'**
+  String get dwgOldVersion;
+
+  /// No description provided for @dwgThumbnailLabel.
+  ///
+  /// In pl, this message translates to:
+  /// **'Miniatura rysunku {name}'**
+  String dwgThumbnailLabel(String name);
+
   /// No description provided for @downloadsTitle.
   ///
   /// In pl, this message translates to:

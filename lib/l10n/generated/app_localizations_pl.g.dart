@@ -2451,6 +2451,207 @@ class AppLocalizationsPl extends AppLocalizations {
   String get previewImageShow => 'Pokaż obraz';
 
   @override
+  String get drawingPreparing => 'Przygotowywanie rysunku…';
+
+  @override
+  String get drawingFailed =>
+      'Nie udało się odczytać rysunku. Zapisz go albo otwórz w innej aplikacji.';
+
+  @override
+  String get drawingFit => 'Dopasuj do okna';
+
+  @override
+  String get drawingZoomIn => 'Powiększ';
+
+  @override
+  String get drawingZoomOut => 'Pomniejsz';
+
+  @override
+  String get drawingLayers => 'Warstwy';
+
+  @override
+  String get drawingDarkBackground => 'Ciemne tło';
+
+  @override
+  String get drawingModel => 'Model';
+
+  @override
+  String get drawingPaper => 'Papier';
+
+  @override
+  String drawingFormat(String version) {
+    return 'DXF, $version';
+  }
+
+  @override
+  String drawingFormatBinary(String version) {
+    return 'binarny DXF, $version';
+  }
+
+  @override
+  String drawingSizeUnit(String width, String height, String unit) {
+    return '$width × $height $unit';
+  }
+
+  @override
+  String drawingSizeNoUnit(String width, String height) {
+    return '$width × $height, jednostka nieokreślona w pliku';
+  }
+
+  @override
+  String get drawingEmpty => 'rysunek jest pusty';
+
+  @override
+  String drawingEntityCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count elementu',
+      many: '$count elementów',
+      few: '$count elementy',
+      one: '$count element',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String drawingLayerCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count warstwy',
+      many: '$count warstw',
+      few: '$count warstwy',
+      one: '$count warstwa',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String drawingDescription(
+    String name,
+    String size,
+    String entities,
+    String layers,
+  ) {
+    return 'Rysunek $name: $size, $entities, $layers';
+  }
+
+  @override
+  String drawingSkipped(int count, String list) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Pominięto $count elementu: $list.',
+      many: 'Pominięto $count elementów: $list.',
+      few: 'Pominięto $count elementy: $list.',
+      one: 'Pominięto $count element: $list.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get drawingSkipInvalid => 'uszkodzone dane';
+
+  @override
+  String get drawingSkipSelfInsert => 'blok wstawiający sam siebie';
+
+  @override
+  String get drawingSkipDepth => 'zbyt głębokie zagnieżdżenie bloków';
+
+  @override
+  String get drawingSkipLimit => 'ponad limit podglądu';
+
+  @override
+  String get drawingSkipMissingBlock => 'brak definicji bloku';
+
+  @override
+  String get drawingSkipXref => 'odnośnik do innego pliku';
+
+  @override
+  String get drawingSkipSplineTooLarge => 'zbyt duży splajn';
+
+  @override
+  String get drawingSkipViewport => 'zawartość rzutni bez widoku z góry';
+
+  @override
+  String drawingApproxGradient(int count) {
+    return 'Gradienty pokazane jako jednolite wypełnienie: $count.';
+  }
+
+  @override
+  String drawingApproxPattern(int count) {
+    return 'Kreskowanie pokazane jako obrys (wzór zbyt gęsty albo bez opisu): $count.';
+  }
+
+  @override
+  String get drawingTruncated =>
+      'Plik jest urwany albo uszkodzony: widać tylko odczytaną część.';
+
+  @override
+  String get drawingLimited =>
+      'Rysunek przekracza limit podglądu: widać tylko część. Całość otworzysz w innej aplikacji.';
+
+  @override
+  String get drawingEncodingProblem =>
+      'Części liter nie dało się odczytać (nieobsługiwane kodowanie tekstów).';
+
+  @override
+  String drawingLayersTitle(int count) {
+    return 'Warstwy ($count)';
+  }
+
+  @override
+  String get drawingLayersShowAll => 'Pokaż wszystkie';
+
+  @override
+  String get drawingLayersHideAll => 'Ukryj wszystkie';
+
+  @override
+  String get drawingLayersClose => 'Zamknij listę warstw';
+
+  @override
+  String get drawingLayerOff => 'wyłączona w pliku';
+
+  @override
+  String get drawingLayerFrozen => 'zamrożona w pliku';
+
+  @override
+  String dwgVersion(String name, String code) {
+    return 'Rysunek DWG z $name ($code)';
+  }
+
+  @override
+  String dwgVersionUnknown(String code) {
+    return 'Rysunek DWG, wersja $code';
+  }
+
+  @override
+  String get dwgThumbnailOnly =>
+      'To tylko miniatura zapisana w pliku. Podgląd nie odczytuje rysunków DWG: całość zobaczysz w programie CAD po „Zapisz” albo „Otwórz w innej aplikacji”.';
+
+  @override
+  String get dwgNoThumbnail =>
+      'Ten plik DWG nie ma zapisanej miniatury. Rysunek zobaczysz w programie CAD po „Zapisz” albo „Otwórz w innej aplikacji”.';
+
+  @override
+  String get dwgWmfOnly =>
+      'Ten plik DWG ma tylko miniaturę w formacie WMF, której podgląd nie pokazuje. Rysunek zobaczysz w programie CAD po „Zapisz” albo „Otwórz w innej aplikacji”.';
+
+  @override
+  String get dwgDamaged =>
+      'Miniatury w tym pliku nie da się odczytać. Rysunek zobaczysz w programie CAD po „Zapisz” albo „Otwórz w innej aplikacji”.';
+
+  @override
+  String get dwgOldVersion =>
+      'Pliki DWG sprzed AutoCAD R13 nie mają miniatury. Rysunek zobaczysz w programie CAD po „Zapisz” albo „Otwórz w innej aplikacji”.';
+
+  @override
+  String dwgThumbnailLabel(String name) {
+    return 'Miniatura rysunku $name';
+  }
+
+  @override
   String get downloadsTitle => 'Pobrane pliki';
 
   @override
