@@ -191,6 +191,31 @@ void main() {
       expect(tree(l), ['a.txt 3', 'link 0 (dowiązanie)']);
     });
 
+    test(
+      'sklejone: zip i zip64 za innym archiwum, spis ostatniego (jak unzip)',
+      () {
+        final first = zipListingOf([
+          const TestZipEntry('pierwszy.txt', size: 1),
+        ]);
+        for (final zip64 in [false, true]) {
+          final second = zipListingOf([
+            const TestZipEntry('drugi/a.txt', size: 2),
+            const TestZipEntry('drugi/b.txt', size: 3),
+          ], zip64: zip64);
+          final l = readArchive(
+            Uint8List.fromList([...first, ...second]),
+            ArchiveKind.zip,
+          );
+          expect(l.problem, isNull, reason: 'zip64: $zip64');
+          expect(tree(l), [
+            'drugi/ 2 5',
+            '  a.txt 2',
+            '  b.txt 3',
+          ], reason: 'zip64: $zip64');
+        }
+      },
+    );
+
     test('uszkodzone, ucięte, losowe, wieloczęściowe', () {
       final good = zipListingOf([
         for (var i = 0; i < 50; i++) TestZipEntry('plik$i.txt', size: i),

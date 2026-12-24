@@ -315,20 +315,31 @@ final class _Reader {
     var total = u16(eocd + 10);
     var cdSize = u32(eocd + 12);
     var cdOffset = u32(eocd + 16);
+    // Miejsce, przed którym kończy się katalog centralny (koniec katalogu albo jego
+    // wersja zip64).
+    var cdBefore = eocd;
     if (total == 0xFFFF || cdSize == 0xFFFFFFFF || cdOffset == 0xFFFFFFFF) {
       final locator = eocd - 20;
       if (locator >= 0 && u32(locator) == 0x07064b50) {
-        final at = u64(locator + 8);
-        if (at + 56 <= b.length && u32(at) == 0x06064b50) {
+        bool isRecord(int at) =>
+            at >= 0 && at + 56 <= b.length && u32(at) == 0x06064b50;
+        var at = u64(locator + 8);
+        // Z doklejonym początkiem położenie z lokatora jest przesunięte: zapis zip64
+        // stoi tuż przed lokatorem.
+        if (!isRecord(at)) at = locator - 56;
+        if (isRecord(at)) {
           total = u64(at + 32);
           cdSize = u64(at + 40);
           cdOffset = u64(at + 48);
+          cdBefore = at;
         }
       }
     }
-    // Archiwum z doklejonym początkiem (samorozpakowujące się): przesunięcie.
-    if (cdOffset + 4 > b.length || u32(cdOffset) != 0x02014b50) {
-      final shifted = eocd - cdSize;
+    // Archiwum z doklejonym początkiem (samorozpakowujące się, sklejone): przesunięcie.
+    if (cdOffset < 0 ||
+        cdOffset + 4 > b.length ||
+        u32(cdOffset) != 0x02014b50) {
+      final shifted = cdBefore - cdSize;
       if (shifted >= 0 &&
           shifted + 4 <= b.length &&
           u32(shifted) == 0x02014b50) {
