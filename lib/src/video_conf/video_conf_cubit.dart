@@ -211,7 +211,7 @@ class VideoConfCubit extends Cubit<VideoConfState> {
 
   Stream<VideoConfError> get errors => _errors.stream;
 
-  /// `video-conference.capabilities`: błąd (zwykle `no-videoconf-provider-app`) ukrywa
+  /// Możliwości dostawcy: jego brak albo błąd (np. dostawca nieskonfigurowany) ukrywa
   /// rozmowy. Ponawiane, gdy zmienią się aplikacje serwera.
   Future<void> loadCapabilities() async {
     VideoConferenceCapabilities? capabilities;

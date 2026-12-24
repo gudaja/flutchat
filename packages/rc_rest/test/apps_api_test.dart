@@ -209,7 +209,53 @@ void main() {
   });
 
   group('rozmowy wideo', () {
-    test('capabilities bez dostawcy: 400 no-videoconf-provider-app', () async {
+    List<String> paths() => [
+      for (final request in adapter.requests) request.uri.pathSegments.last,
+    ];
+
+    test('serwer bez dostawcy: bez zapytania o capabilities', () async {
+      serve((_) => FakeResponse.json({'data': <Object?>[], 'success': true}));
+      expect(await api.videoConferenceCapabilities(), isNull);
+      expect(paths(), ['video-conference.providers']);
+    });
+
+    test('capabilities dostawcy', () async {
+      serve(
+        (request) => FakeResponse.json(
+          request.uri.path.endsWith('video-conference.providers')
+              ? {
+                  'data': [
+                    {'key': 'jitsi', 'label': 'Jitsi'},
+                  ],
+                  'success': true,
+                }
+              : {
+                  'providerName': 'jitsi',
+                  'capabilities': {'mic': true},
+                  'success': true,
+                },
+        ),
+      );
+      expect((await api.videoConferenceCapabilities())?.mic, isTrue);
+      expect(paths(), [
+        'video-conference.providers',
+        'video-conference.capabilities',
+      ]);
+    });
+
+    test('błąd listy dostawców nie ukrywa rozmów', () async {
+      serve(
+        (request) => request.uri.path.endsWith('video-conference.providers')
+            ? FakeResponse.json({'success': false}, status: 404)
+            : FakeResponse.json({
+                'capabilities': {'cam': true},
+                'success': true,
+              }),
+      );
+      expect((await api.videoConferenceCapabilities())?.cam, isTrue);
+    });
+
+    test('dostawca nieskonfigurowany: 400 z capabilities', () async {
       serve(
         (_) => FakeResponse.json({
           'success': false,

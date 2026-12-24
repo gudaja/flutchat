@@ -1356,7 +1356,17 @@ class DioRestApi
   }
 
   @override
-  Future<VideoConferenceCapabilities> videoConferenceCapabilities() async {
+  Future<VideoConferenceCapabilities?> videoConferenceCapabilities() async {
+    // Bez dostawcy `capabilities` zawsze kończy się błędem 400 (w konsoli przeglądarki
+    // widać go przy każdym starcie), więc najpierw lista dostawców.
+    try {
+      final providers = await _get('video-conference.providers');
+      if (providers['data'] case final List<Object?> list when list.isEmpty) {
+        return null;
+      }
+    } on RcApiException {
+      // Serwer bez tej listy: rozstrzyga `capabilities`.
+    }
     final json = await _get('video-conference.capabilities');
     return VideoConferenceCapabilities.fromJson(json['capabilities']);
   }

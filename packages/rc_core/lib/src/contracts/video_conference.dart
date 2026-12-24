@@ -6,9 +6,9 @@ import 'package:rc_core/src/models/video_conference.dart';
 ///
 /// Osobny kontrakt obok [RcRestApi]: implementuje go `DioRestApi`.
 abstract interface class RcVideoConferenceApi {
-  /// `video-conference.capabilities`. Bez dostawcy serwer odpowiada 400
-  /// (`no-videoconf-provider-app` i podobne): [RcApiException].
-  Future<VideoConferenceCapabilities> videoConferenceCapabilities();
+  /// `video-conference.capabilities`; null, gdy `video-conference.providers` mówi, że serwer
+  /// nie ma dostawcy. Dostawca wyłączony albo nieskonfigurowany: 400 ([RcApiException]).
+  Future<VideoConferenceCapabilities?> videoConferenceCapabilities();
 
   /// `video-conference.start` z `allowRinging`.
   Future<VideoConferenceStart> startVideoConference(
