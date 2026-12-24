@@ -1065,6 +1065,16 @@ void main() {
         expect(await archive().lockedFileMessages(ids(batches, 'r2')), isEmpty);
       });
 
+      test('konto bez żadnego pokoju: lista pokoi przyszła, choć bez '
+          'subskrypcji', () async {
+        final batches = await exported();
+        h = Harness(config: config, server: FakeServer());
+        await h.connect();
+        await restore(batches);
+        final r1 = ids(batches, 'r1');
+        expect(await archive().lockedFileMessages(r1), r1);
+      });
+
       test('przed listą pokoi z serwera kopie zostają: pokój może się okazać '
           'dołączony', () async {
         final batches = await exported();

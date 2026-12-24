@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_data/rc_data.dart';
+import 'package:rc_data/src/local_store.dart';
 import 'package:test/test.dart';
 
 import 'support/harness.dart';
@@ -209,5 +210,44 @@ void main() {
     });
     // Strona historii to 10 wiadomości; znane z osi nad stroną nie są potrzebne.
     expect(rows, lessThan(50));
+  });
+  // Licznik pobranych liczy pokój po zmianach jego wiadomości (ARC-12): warunek na stan
+  // wysyłki wprost wybierał indeks `delivery` i czytał wiersze wszystkich pokoi.
+  test('liczba wiadomości pokoju z indeksu pokoju, bez wysyłanych', () async {
+    await h.db.customStatement(
+      'INSERT INTO messages (id, rid, ts, show_in_channel, delivery, json) '
+      "VALUES ('p1', 'r1', 1, 1, 1, '{}'), ('p2', 'r2', 1, 1, 3, '{}')",
+    );
+    final store = LocalStore(h.db);
+    final sent =
+        (await h.db
+                .customSelect(
+                  "SELECT count(*) AS n FROM messages WHERE rid = 'r1' "
+                  'AND delivery = 0',
+                )
+                .getSingle())
+            .read<int>('n');
+    expect(sent, greaterThan(0));
+    final counts = await recorder.record(
+      () async => [
+        await store.roomMessageCount('r1'),
+        await store.roomMessageCount('r2'),
+      ],
+    );
+    expect(counts, [sent, 0]);
+    final plan = [
+      for (final MapEntry(key: sql, value: args) in recorder.selects.entries)
+        for (final row
+            in await h.db
+                .customSelect(
+                  'EXPLAIN QUERY PLAN $sql',
+                  variables: [for (final arg in args) Variable(arg)],
+                )
+                .get())
+          row.data['detail']! as String,
+    ];
+    expect(plan, contains(contains('COVERING INDEX messages_timeline')));
+    expect(plan, everyElement(isNot(contains('delivery=?'))));
+    expect(plan, everyElement(isNot(startsWith('SCAN messages'))));
   });
 }

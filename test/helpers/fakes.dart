@@ -97,6 +97,9 @@ class FakeRoomRepository implements RoomRepository {
   final _rooms = StreamController<List<RoomEntry>>.broadcast();
   List<RoomEntry> current = const [];
 
+  /// Czy lista pokoi przyszła już z serwera: bez niej [watchRooms] nic nie podaje.
+  bool listSynced = true;
+
   void emit(List<RoomEntry> rooms) {
     current = rooms;
     _rooms.add(rooms);
@@ -106,7 +109,7 @@ class FakeRoomRepository implements RoomRepository {
 
   @override
   Stream<List<RoomEntry>> watchRooms({bool includeHidden = false}) async* {
-    yield current;
+    if (listSynced) yield current;
     yield* _rooms.stream;
   }
 

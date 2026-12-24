@@ -568,7 +568,7 @@ Każdy punkt najpierw potwierdzony testem, który bez zmiany nie przechodzi.
    wiadomości), zbiera pokoje ze zleceniem i po `SyncConfig.archiveCountDelay` (2 s) liczy
    każdy z nich raz (`roomMessageCount`, jedno zapytanie na pokój), dla wszystkich zmian
    z tej chwili, a nie przy każdej wiadomości. Zapis zlecenia tylko, gdy liczba się
-   zmieniła. Dzięki temu licznik zgadza się z bazą także po usunięciach z uzgadniania,
+   zmieniła. Samo liczenie czyta tylko indeks osi pokoju (po przeglądzie, niżej). Dzięki temu licznik zgadza się z bazą także po usunięciach z uzgadniania,
    po przywróceniu i po wiadomościach z otwartego pokoju. Zmiany ogłaszane bez pokoi
    (zapis innej karty przeglądarki) liczy tamta karta; własne zapisy przychodzą z pokojami.
    Zatrzymanie archiwum anuluje odliczanie i czeka na trwające liczenie.
@@ -579,8 +579,8 @@ Każdy punkt najpierw potwierdzony testem, który bez zmiany nie przechodzi.
    liczbę `locked`, a komunikat po przywróceniu dopisuje „Pominięte kopie plików
    z opuszczonych pokoi szyfrowanych: N. Bez klucza pokoju nie dałoby się ich otworzyć.”
    (stan cubitu `locked`, wspólny z zapisem, który wcześniej trzymał tę liczbę
-   w `skipped`). Gdy lista pokoi z serwera jeszcze nie przyszła (brak znacznika
-   `subscriptions`), `lockedFileMessages` nic nie blokuje: pokój bez subskrypcji może się
+   w `skipped`). Gdy lista pokoi z serwera jeszcze nie przyszła (brak znaczników
+   `roomListSynced` i `subscriptions`), `lockedFileMessages` nic nie blokuje: pokój bez subskrypcji może się
    okazać dołączony, a wtedy jego klucz odtworzy klucz pliku, więc kopia zostaje. Test na
    bazie: przed listą pokoi kopie nie są blokowane, a po liście pokój okazuje się dołączony;
    z listą, w której pokoju nie ma, kopie są blokowane. Pytanie o duże pliki przed zapisem
@@ -590,7 +590,8 @@ Każdy punkt najpierw potwierdzony testem, który bez zmiany nie przechodzi.
    pokoje są wyłączone na liście niżej, więc historia nie jest pobierana. Historia pokoi,
    które tam włączysz albo do których dołączysz, będzie pobierana sama.” (obszar na żywo
    dla czytnika). Lista „Pokoje” konta bez pokoi pokazuje „Konto nie ma teraz żadnych
-   pokoi.” zamiast „Żaden pokój nie pasuje.”, także przy pustym polu szukania.
+   pokoi.” zamiast „Żaden pokój nie pasuje.”, także przy pustym polu szukania; przed
+   pierwszą listą pokoi z serwera nie pokazuje żadnego z tych tekstów.
 4. **Zatrzymanie archiwum w trakcie powrotu do pokoju.** Odtworzone testem, który zatrzymuje
    archiwum zaraz po odczycie pokoi, do których konto wróciło (`QueryInterceptor` na
    zapytaniu `rejoinedRooms`): `takeRejoined` zdejmował `archivedAt` i wpis bez zlecenia,
@@ -643,6 +644,40 @@ testy bazy i przywracania.
   `archive_transfer_large_*` z pominiętymi kopiami obu rodzajów.
 - Każdy test zmiany zachowania przechodzi tylko ze zmianą (sprawdzone na kodzie sprzed niej).
 
+### Przegląd ARC-12
+
+Niezależny przegląd zmian ARC-12; każdy błąd potwierdzony testem, który bez poprawki nie
+przechodzi.
+
+- **Koszt licznika na dużej bazie.** `roomMessageCount` (`rid = ? AND delivery = ?`)
+  wybierał indeks `messages_delivery`, więc liczenie jednego pokoju czytało wiersze
+  wszystkich wysłanych wiadomości wszystkich pokoi. Na bazie 600 tys. wiadomości (pokój
+  300 tys. i sto pokoi po 3 tys.) każde liczenie trwało ok. 140 ms niezależnie od pokoju,
+  a od ARC-12 licznik liczy pokój po każdej zmianie jego wiadomości (najwyżej raz na 2 s).
+  Teraz liczba to wszystkie wiadomości pokoju z samego indeksu osi (`messages_timeline`,
+  bez czytania wierszy) minus nieliczne niewysłane z indeksu stanu wysyłki: 15 ms dla
+  pokoju 300 tys., poniżej 1 ms dla pokoju 3 tys. Test planu zapytania w
+  `query_plan_test.dart` (rc_data), z poprawnością liczby przy wiadomościach wysyłanych.
+- **Kopie bez klucza na koncie bez pokoi.** Znacznik `subscriptions` powstaje dopiero z
+  pierwszej subskrypcji, więc na koncie bez żadnego pokoju (np. wyrzuconym ze wszystkich,
+  które przywraca historię na nowym urządzeniu) `lockedFileMessages` nigdy nic nie
+  blokował i bezużyteczne kopie wracały bez słowa. Teraz liczy się też znacznik
+  `roomListSynced`, zapisywany przy każdej liście pokoi (jak w `watchRoomListSynced`).
+  Test w grupie „ARC-12” `archive_left_test.dart`.
+- **„Konto nie ma teraz żadnych pokoi.” przed listą pokoi.** Lista pokoi nic nie podaje
+  przed pierwszą listą z serwera (nowe logowanie, brak sieci), więc lista „Pokoje” mówiła,
+  że konto nie ma pokoi, choć ich jeszcze nie znała. Teraz tekst czeka na listę, jak tekst
+  sekcji „Pobieranie historii”. Test w `device_history_page_test.dart` (atrapa
+  `FakeRoomRepository.listSynced`).
+
+Próba aplikacji Linux po poprawkach (własny Xvfb, osobny katalog domowy, bez Impellera, konta
+`f38r-…` i pokój `f38r-arch-…`, usunięte po próbie): po włączeniu zachowywania
+„pobrane wiadomości: 13” przy 13 w bazie; wyrzucenie, wiadomość i odpowiedź w wątku w czasie
+nieobecności, zaproszenie z powrotem: 17 przy 17 w bazie; po ponownym wyrzuceniu lista
+„Pokoje” mówi „Konto nie ma teraz żadnych pokoi.”, a wątek opuszczonego pokoju z wiadomością
+początkową usuniętą z bazy pokazuje opis braku początku i cztery odpowiedzi.
+`archive_left_live_test.dart` na tych kontach przeszedł.
+
 ### Ograniczenia ARC-12
 
 - Wiadomości przychodzące na żywo do nieotwartego pokoju nie trafiają do bazy (dochodzą
@@ -650,3 +685,7 @@ testy bazy i przywracania.
 - Kopia z pokoju szyfrowanego przywrócona przed pierwszą listą pokoi zostaje, nawet gdy
   pokój okaże się opuszczony (bez klucza się nie otworzy). Usunąć ją można przez „Usuń
   historię” pokoju albo „Usuń kopie plików”.
+- Lista pokoi zapamiętana z poprzedniego uruchomienia liczy się jako lista: przywrócenie bez
+  sieci, zanim przyjdzie nowa, traktuje pokój dołączony w międzyczasie na innym urządzeniu
+  jak opuszczony i pomija jego kopie szyfrowane (z liczbą w komunikacie). Po połączeniu
+  pokój wraca jako dołączony; pliki są wtedy na serwerze, chyba że już je usunął.

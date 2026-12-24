@@ -223,6 +223,24 @@ void main() {
     handle.dispose();
   });
 
+  testWidgets('przed listą pokoi z serwera żaden tekst nie mówi, że konto nie '
+      'ma pokoi', (tester) async {
+    final deps = LocalSearchDeps();
+    deps.accounts.rooms.listSynced = false;
+    deps.archive.enabled = true;
+    await deps.start();
+    setView(tester, const Size(320, 1400), textScale: 2);
+    await tester.pumpWidget(deps.app(location: Routes.deviceHistory));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining('Konto nie ma'), findsNothing);
+    expect(find.text('Żaden pokój nie pasuje.'), findsNothing);
+
+    deps.accounts.rooms.emit(const []);
+    await tester.pumpAndSettle();
+    expect(find.text('Konto nie ma teraz żadnych pokoi.'), findsOneWidget);
+  });
+
   testWidgets('automat, wszystkie pokoje wyłączone: stan zamiast pustej '
       'sekcji, czytany przez czytnik; włączenie pokoju go zdejmuje', (
     tester,
