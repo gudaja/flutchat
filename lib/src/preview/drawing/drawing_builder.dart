@@ -150,6 +150,14 @@ const _polylineChunk = 512;
 /// Najwięcej elementów i punktów w kafelku.
 const _tileItems = 2048, _tileVertices = 16384;
 
+/// Kafelek dzielony dalej, gdy jego połowa jest tyle razy mniejsza od całości: punkty
+/// kafelka są zapisane w float32 (7 cyfr), więc rysunek daleko od zera z jednym
+/// elementem przy zerze tracił szczegóły (odcinki 0,25 jednostki w punkt).
+const _tileSpread = 1e4;
+
+/// Najwięcej takich dodatkowych podziałów w jednej przestrzeni.
+const _spreadSplits = 4096;
+
 /// Rosnąca tablica liczb.
 final class _F64 {
   Float64List data = Float64List(64);
@@ -2145,6 +2153,7 @@ final class DrawingBuilder {
     // Podział k-d według środków elementów, aż do kafelków po kilka tysięcy elementów.
     final leaves = <(int, int)>[];
     final stack = <(int, int, int)>[(0, total, 0)];
+    var spreadSplits = _spreadSplits;
     while (stack.isNotEmpty) {
       final (lo, hi, depth) = stack.removeLast();
       var points = 0;
@@ -2154,6 +2163,17 @@ final class DrawingBuilder {
       if ((hi - lo <= _tileItems && points <= _tileVertices) ||
           hi - lo <= 1 ||
           depth > 40) {
+        if (hi - lo > 1 &&
+            depth <= 40 &&
+            spreadSplits > 0 &&
+            _spread(index, lo, hi, cx, cy, box)) {
+          spreadSplits--;
+          final mid = (lo + hi) >> 1;
+          stack
+            ..add((lo, mid, depth + 1))
+            ..add((mid, hi, depth + 1));
+          continue;
+        }
         if (hi > lo) leaves.add((lo, hi));
         continue;
       }
@@ -2369,6 +2389,50 @@ final class DrawingBuilder {
       vertices: vertices,
     );
   }
+}
+
+/// Czy elementy `index[lo..hi)` po podziale w połowie (wzdłuż dłuższego boku środków)
+/// mają połowę [_tileSpread] razy mniejszą od całości. Gdy tak, `index` zostaje
+/// podzielony; gdy nie, kolejność (a z nią kolejność rysowania) się nie zmienia.
+bool _spread(
+  Int32List index,
+  int lo,
+  int hi,
+  Float64List cx,
+  Float64List cy,
+  Float64List box,
+) {
+  var ax = double.infinity, ay = double.infinity;
+  var bx = double.negativeInfinity, by = double.negativeInfinity;
+  for (var i = lo; i < hi; i++) {
+    final k = index[i];
+    ax = math.min(ax, cx[k]);
+    bx = math.max(bx, cx[k]);
+    ay = math.min(ay, cy[k]);
+    by = math.max(by, cy[k]);
+  }
+  if (!(bx - ax > 0 || by - ay > 0)) return false;
+  double extent(int from, int to) {
+    var x0 = double.infinity, y0 = double.infinity;
+    var x1 = double.negativeInfinity, y1 = double.negativeInfinity;
+    for (var i = from; i < to; i++) {
+      final k = index[i];
+      x0 = math.min(x0, box[k * 4]);
+      y0 = math.min(y0, box[k * 4 + 1]);
+      x1 = math.max(x1, box[k * 4 + 2]);
+      y1 = math.max(y1, box[k * 4 + 3]);
+    }
+    return math.max(x1 - x0, y1 - y0);
+  }
+
+  final whole = extent(lo, hi);
+  final before = Int32List.fromList(index.sublist(lo, hi));
+  final mid = (lo + hi) >> 1;
+  _select(index, bx - ax >= by - ay ? cx : cy, lo, hi - 1, mid);
+  final part = math.min(extent(lo, mid), extent(mid, hi));
+  if (whole > part * _tileSpread) return true;
+  index.setRange(lo, hi, before);
+  return false;
 }
 
 /// Wybór k-tego elementu (quickselect) w `index[lo..hi]` według [key].

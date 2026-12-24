@@ -397,4 +397,47 @@ void main() {
       );
     });
   });
+
+  group('współrzędne', () {
+    test('rysunek daleko od zera z elementem przy zerze: szczegóły zostają', () async {
+      // Np. mapa w układzie PL-2000 i zabłąkana linia w (0, 0). Punkty kafelka są w
+      // float32: jeden kafelek na oba miejsca zamieniał odcinki 0,25 w punkty.
+      const far = 1e8;
+      final w = DxfWriter();
+      for (var i = 0; i < 50; i++) {
+        final x = far + i * 0.5;
+        w.entity(dxfLine(x, far, x + 0.25, far + 0.25));
+      }
+      w.entity(dxfLine(0, 0, 1, 1));
+      final d = await timed(w);
+      final lengths = <double>[];
+      for (final t in d.spaces.first.tiles) {
+        for (final b in t.lines) {
+          final s = b.segments;
+          for (var i = 0; i + 3 < s.length; i += 4) {
+            lengths.add(
+              math.sqrt(
+                math.pow(s[i + 2] - s[i], 2) + math.pow(s[i + 3] - s[i + 1], 2),
+              ),
+            );
+          }
+        }
+      }
+      expect(lengths, hasLength(51));
+      final short = lengths.where((l) => l < 1).toList();
+      expect(short, hasLength(50));
+      for (final l in short) {
+        expect(l, closeTo(0.25 * math.sqrt2, 1e-3));
+      }
+    });
+
+    test('zwykły rysunek: tyle kafelków co przedtem', () async {
+      final w = DxfWriter();
+      for (var i = 0; i < 3000; i++) {
+        w.entity(dxfLine(i % 100.0, i / 100, i % 100 + 0.5, i / 100 + 0.5));
+      }
+      final d = await timed(w);
+      expect(d.spaces.first.tiles, hasLength(2));
+    });
+  });
 }
