@@ -200,6 +200,7 @@ class _ThemeEditorPageState extends State<ThemeEditorPage> {
         actions: [
           RcButton(
             variant: RcButtonVariant.secondary,
+            autofocus: true,
             onPressed: () => Navigator.of(dialog).pop(false),
             child: Text(l10n.cancel),
           ),

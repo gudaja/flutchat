@@ -182,6 +182,7 @@ class AccountLeaveGuard {
           actions: [
             RcButton(
               variant: RcButtonVariant.secondary,
+              autofocus: true,
               size: RcButtonSize.medium,
               onPressed: () => Navigator.pop(context, false),
               child: Text(l10n.accountUnsavedStay),

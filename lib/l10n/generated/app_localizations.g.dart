@@ -1088,7 +1088,7 @@ abstract class AppLocalizations {
   /// No description provided for @roomMenuHideGroup.
   ///
   /// In pl, this message translates to:
-  /// **'Czy na pewno chcesz ukryć grupę „{name}”?'**
+  /// **'Czy na pewno chcesz ukryć kanał prywatny „{name}”?'**
   String roomMenuHideGroup(String name);
 
   /// No description provided for @roomMenuHideDirect.
@@ -1118,7 +1118,7 @@ abstract class AppLocalizations {
   /// No description provided for @roomMenuLeaveGroup.
   ///
   /// In pl, this message translates to:
-  /// **'Czy na pewno chcesz opuścić grupę „{name}”?'**
+  /// **'Czy na pewno chcesz opuścić kanał prywatny „{name}”?'**
   String roomMenuLeaveGroup(String name);
 
   /// No description provided for @roomMenuReadAllTitle.
@@ -5882,7 +5882,7 @@ abstract class AppLocalizations {
   /// No description provided for @createDiscussionParent.
   ///
   /// In pl, this message translates to:
-  /// **'Kanał lub grupa nadrzędna'**
+  /// **'Pokój nadrzędny'**
   String get createDiscussionParent;
 
   /// No description provided for @createDiscussionParentHint.
@@ -7966,6 +7966,12 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'{count, plural, one{Jeden plik jest jeszcze wysyłany albo czeka na ponowienie i przepadnie.} few{{count} pliki są jeszcze wysyłane albo czekają na ponowienie i przepadną.} many{{count} plików jest jeszcze wysyłanych albo czeka na ponowienie i przepadnie.} other{{count} pliku jest jeszcze wysyłane i przepadnie.}}'**
   String logoutUploads(int count);
+
+  /// No description provided for @logoutDeviceHistory.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kopia historii na tym urządzeniu też zostanie usunięta. Nie ma jej na serwerze ani na innych urządzeniach. Żeby ją zachować, najpierw zapisz ją do pliku na stronie „Historia na tym urządzeniu”.'**
+  String get logoutDeviceHistory;
 
   /// No description provided for @logoutAnyway.
   ///

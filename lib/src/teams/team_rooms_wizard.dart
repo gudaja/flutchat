@@ -131,12 +131,16 @@ class _TeamRoomsWizardState extends State<_TeamRoomsWizard> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final cancel = RcButton(
+    // Przy działaniu niszczącym fokus na „Anuluj” albo „Wstecz”, nie na potwierdzeniu.
+    final danger = widget.danger;
+    RcButton cancelButton({bool autofocus = false}) => RcButton(
       variant: RcButtonVariant.secondary,
       size: RcButtonSize.medium,
+      autofocus: autofocus,
       onPressed: () => Navigator.pop(context),
       child: Text(l10n.cancel),
     );
+    final cancel = cancelButton();
     return switch (_step) {
       _Step.loading => RcModal(
         title: widget.title,
@@ -180,25 +184,26 @@ class _TeamRoomsWizardState extends State<_TeamRoomsWizard> {
           onToggleAll: _toggleAll,
         ),
       ),
+      // Klucz: przyciski kroku wyboru nie przechodzą (z fokusem) do potwierdzenia.
       _Step.confirm => RcModal(
+        key: const ValueKey(_Step.confirm),
         title: widget.confirmTitle ?? widget.title,
         closeLabel: l10n.close,
         actions: [
           if (_rooms.isEmpty)
-            cancel
+            cancelButton(autofocus: danger)
           else
             RcButton(
               variant: RcButtonVariant.secondary,
               size: RcButtonSize.medium,
+              autofocus: danger,
               onPressed: () => setState(() => _step = _Step.choose),
               child: Text(l10n.teamBack),
             ),
           RcButton(
-            variant: widget.danger
-                ? RcButtonVariant.danger
-                : RcButtonVariant.primary,
+            variant: danger ? RcButtonVariant.danger : RcButtonVariant.primary,
             size: RcButtonSize.medium,
-            autofocus: true,
+            autofocus: !danger,
             onPressed: () => Navigator.pop(context, [
               for (final room in _rooms)
                 if (_selected.contains(room.id)) room.id,

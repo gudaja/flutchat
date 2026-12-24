@@ -572,6 +572,7 @@ class _RelinquishDialogState extends State<_RelinquishDialog> {
           RcButton(
             variant: RcButtonVariant.secondary,
             size: RcButtonSize.medium,
+            autofocus: true,
             onPressed: () => Navigator.pop(context),
             child: Text(l10n.cancel),
           ),

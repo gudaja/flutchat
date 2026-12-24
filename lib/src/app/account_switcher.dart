@@ -78,10 +78,10 @@ class AccountSwitcher {
     router.go(locationFor(accountKey, location));
   }
 
-  /// Dodawanie konta: wybór serwera (adres poprzedniego zostaje do poprawienia).
+  /// Dodawanie konta: wybór serwera od pustego pola.
   void startAdding() {
     _session.startAdding();
-    _server.change();
+    _server.startNew();
     _router?.go(Routes.server);
   }
 

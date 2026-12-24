@@ -250,6 +250,56 @@ void main() {
     );
 
     test(
+      'własna wiadomość zdejmuje separator, jak wysyłka w oryginale',
+      () async {
+        account
+          ..messages.timeline = messages
+          ..rooms.current = [roomEntry(unread: 2, lastSeen: t0.add(minute))];
+        final cubit = create();
+        await settle();
+        expect(shape(cubit.state), contains('U'));
+        final own = message(
+          'm',
+          author: me,
+          after: minute * 4,
+          delivery: DeliveryStatus.pending,
+        );
+        account.messages.setTimeline([own, ...messages]);
+        await settle();
+        expect(shape(cubit.state), isNot(contains('U')));
+
+        // Później, gdy użytkownik nie czyta: separator tylko nad nowszą od własnej, także
+        // gdy `ls` z serwera jeszcze się nie przesunął.
+        reading(cubit, atBottom: false);
+        account.messages.setTimeline([
+          message('d', author: ewa, after: minute * 6),
+          own.copyWith(delivery: DeliveryStatus.sent),
+          ...messages,
+        ]);
+        account.rooms.emit([roomEntry(unread: 3, lastSeen: t0.add(minute))]);
+        await settle();
+        expect(shape(cubit.state).take(3), ['d', 'U', 'm']);
+        expect(shape(cubit.state).where((e) => e == 'U'), hasLength(1));
+      },
+    );
+
+    test('własna sprzed otwarcia (np. nieudana) zostawia separator', () async {
+      account
+        ..messages.timeline = [
+          message(
+            'f',
+            author: me,
+            after: minute * 4,
+          ).copyWith(delivery: DeliveryStatus.failed),
+          ...messages,
+        ]
+        ..rooms.current = [roomEntry(unread: 2, lastSeen: t0.add(minute))];
+      final cubit = create();
+      await settle();
+      expect(shape(cubit.state), contains('U'));
+    });
+
+    test(
       'nowe wiadomości, gdy użytkownik nie czyta, dostają separator',
       () async {
         account

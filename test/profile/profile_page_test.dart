@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_ui/rc_ui.dart';
 
+import '../helpers/focus_helpers.dart';
 import '../helpers/profile_fakes.dart';
 import 'account_harness.dart';
 
@@ -321,6 +322,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Jesteś jedynym właścicielem pokoi'), findsOneWidget);
+      expect(focusedButtonText(), 'Anuluj');
       expect(find.textContaining('zespol'), findsOneWidget);
       expect(find.textContaining('pusty'), findsOneWidget);
       expect(deps.deletions, isEmpty);
@@ -476,6 +478,7 @@ void main() {
     final leave = deps.guard.confirmLeave(context);
     await tester.pumpAndSettle();
     expect(find.text('Niezapisane zmiany'), findsOneWidget);
+    expect(focusedButtonText(), 'Wróć do edycji');
     await tester.tap(find.text('Wróć do edycji'));
     await tester.pumpAndSettle();
     expect(await leave, isFalse);

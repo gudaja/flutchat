@@ -291,6 +291,15 @@ class RoomCubit extends Cubit<RoomState> implements MessageHost {
   DateTime? _unreadBoundary;
   bool _boundaryFixed = false;
 
+  /// Czas najnowszej własnej wiadomości nowszej niż granica: wysłanie zdejmuje separator
+  /// (`readStateManager.clearUnreadMark()` przy wysyłce w oryginale), a wszystko do niej
+  /// liczy się jako przeczytane także przy nowej granicy.
+  DateTime? _readUpTo;
+
+  /// Własne wiadomości z pierwszego odczytu osi: wysłane przed otwarciem pokoju (np.
+  /// nieudane z poprzedniej sesji) nie zdejmują separatora.
+  Set<String>? _ownBeforeOpen;
+
   RoomVisibility _visibility = (
     onTop: false,
     appActive: false,
@@ -355,6 +364,7 @@ class RoomCubit extends Cubit<RoomState> implements MessageHost {
 
   void _onMessages(List<Message> messages) {
     _messages = messages;
+    _clearUnreadAfterOwn();
     _messagesLoaded = true;
     _messagesFailed = false;
     _rebuild();
@@ -458,7 +468,34 @@ class RoomCubit extends Cubit<RoomState> implements MessageHost {
   void _fixBoundary(Subscription subscription) {
     if (_reading || !_hasUnread(subscription)) return;
     _boundaryFixed = true;
-    _unreadBoundary = subscription.lastSeen ?? subscription.joinedAt;
+    final seen = subscription.lastSeen ?? subscription.joinedAt;
+    final readUpTo = _readUpTo;
+    _unreadBoundary =
+        readUpTo != null && (seen == null || seen.isBefore(readUpTo))
+        ? readUpTo
+        : seen;
+  }
+
+  /// Własna wiadomość nowsza niż granica, wysłana, gdy pokój jest otwarty, zdejmuje
+  /// separator; nowa granica może powstać przy kolejnych nieprzeczytanych.
+  void _clearUnreadAfterOwn() {
+    final before = _ownBeforeOpen ??= {
+      for (final message in _messages)
+        if (message.author.id == _me.id) message.id,
+    };
+    final boundary = _unreadBoundary;
+    if (boundary == null) return;
+    for (final message in _messages) {
+      if (!message.ts.isAfter(boundary)) return;
+      if (message.author.id == _me.id &&
+          !message.isSystem &&
+          !before.contains(message.id)) {
+        _readUpTo = message.ts;
+        _unreadBoundary = null;
+        _boundaryFixed = false;
+        return;
+      }
+    }
   }
 
   static bool _hasUnread(Subscription subscription) =>

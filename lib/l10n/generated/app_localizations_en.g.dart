@@ -603,7 +603,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String roomMenuHideGroup(String name) {
-    return 'Are you sure you want to hide the group \"$name\"?';
+    return 'Are you sure you want to hide the private channel \"$name\"?';
   }
 
   @override
@@ -624,7 +624,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String roomMenuLeaveGroup(String name) {
-    return 'Are you sure you want to leave the group \"$name\"?';
+    return 'Are you sure you want to leave the private channel \"$name\"?';
   }
 
   @override
@@ -2059,7 +2059,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get discussionNew => 'New discussion';
 
   @override
-  String get discussionParent => 'Parent channel or group';
+  String get discussionParent => 'Parent room';
 
   @override
   String discussionParentLink(String name) {
@@ -3486,7 +3486,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'A discussion is a separate room linked to a channel, keeping the conversation apart.';
 
   @override
-  String get createDiscussionParent => 'Parent channel or group';
+  String get createDiscussionParent => 'Parent room';
 
   @override
   String get createDiscussionParentHint => 'Search for a room';
@@ -4441,7 +4441,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get e2eeEnterBody =>
-      'To access your encrypted private groups and direct messages, enter your encryption password. You need to enter it on every device you use, since the key is not stored on the server.';
+      'To access your encrypted private rooms and direct messages, enter your encryption password. You need to enter it on every device you use, since the key is not stored on the server.';
 
   @override
   String get e2eePasswordLabel => 'Encryption password';
@@ -4741,6 +4741,10 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get logoutDeviceHistory =>
+      'The history copy on this device will be deleted too. It isn\'t on the server or on your other devices. To keep it, first save it to a file on the \"History on this device\" page.';
 
   @override
   String get logoutAnyway => 'Log out anyway';

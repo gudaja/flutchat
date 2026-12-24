@@ -609,7 +609,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String roomMenuHideGroup(String name) {
-    return 'Czy na pewno chcesz ukryć grupę „$name”?';
+    return 'Czy na pewno chcesz ukryć kanał prywatny „$name”?';
   }
 
   @override
@@ -630,7 +630,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String roomMenuLeaveGroup(String name) {
-    return 'Czy na pewno chcesz opuścić grupę „$name”?';
+    return 'Czy na pewno chcesz opuścić kanał prywatny „$name”?';
   }
 
   @override
@@ -3530,7 +3530,7 @@ class AppLocalizationsPl extends AppLocalizations {
       'Dyskusja to osobny pokój powiązany z kanałem, w którym rozmowa nie miesza się z resztą.';
 
   @override
-  String get createDiscussionParent => 'Kanał lub grupa nadrzędna';
+  String get createDiscussionParent => 'Pokój nadrzędny';
 
   @override
   String get createDiscussionParentHint => 'Szukaj pokoju';
@@ -4803,6 +4803,10 @@ class AppLocalizationsPl extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get logoutDeviceHistory =>
+      'Kopia historii na tym urządzeniu też zostanie usunięta. Nie ma jej na serwerze ani na innych urządzeniach. Żeby ją zachować, najpierw zapisz ją do pliku na stronie „Historia na tym urządzeniu”.';
 
   @override
   String get logoutAnyway => 'Wyloguj mimo to';

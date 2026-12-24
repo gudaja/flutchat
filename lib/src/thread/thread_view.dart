@@ -86,6 +86,19 @@ class _ThreadViewState extends State<ThreadView> {
         settings = value;
         sync();
       }, onError: (Object _) {}),
+      // Pole wątku z fokusem, gdy pojawi się pierwszy raz, także gdy panel ustawił już
+      // fokus na przycisku wstecz. Na dotyku nie, żeby nie wysuwać klawiatury ekranowej
+      // (`useMessageBoxAutoFocus(!isTouchDevice)` w `MessageBox` oryginału).
+      _thread.stream
+          .where((state) => state.status == ThreadStatus.ready)
+          .take(1)
+          .listen((_) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted && !RcMetrics.of(context).isTouch) {
+                _composerControl.focus();
+              }
+            });
+          }),
       _thread.failures.listen((failure) {
         if (mounted) _notify(roomActionFailureText(context.l10n, failure));
       }),

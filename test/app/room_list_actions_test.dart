@@ -319,6 +319,7 @@ void main() {
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
       expect(location(tester).path, Routes.room('r9'));
+      expect(tester.widget<TextField>(search).controller!.text, isEmpty);
     });
   });
 

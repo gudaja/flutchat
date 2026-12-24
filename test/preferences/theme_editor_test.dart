@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_ui/rc_ui.dart';
 
+import '../helpers/focus_helpers.dart';
 import '../login/entry_harness.dart';
 import 'preferences_harness.dart';
 
@@ -249,6 +250,7 @@ void main() {
       // Usunięcie: najpierw pytanie, anulowanie niczego nie zmienia.
       await tap(tester, find.text('Usuń motyw'));
       expect(find.text('Usunąć motyw „Mój motyw”?'), findsOneWidget);
+      expect(focusedButtonText(), 'Anuluj');
       await tap(tester, find.text('Anuluj'));
       expect(deps.settings.state.customThemes, hasLength(1));
       await tap(tester, find.text('Usuń motyw'));

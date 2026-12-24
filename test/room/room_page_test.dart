@@ -15,6 +15,7 @@ import 'package:rc_core/rc_core.dart';
 import 'package:rc_ui/rc_ui.dart';
 
 import '../emoji/emoji_names_fakes.dart';
+import '../helpers/focus_helpers.dart';
 import '../helpers/media_fakes.dart';
 import 'fakes.dart';
 import 'room_page_harness.dart';
@@ -950,6 +951,15 @@ void main() {
       await openMenu(tester, 'Wiadomość 3');
       await choose(tester, 'Usuń');
       expect(find.text('Usunąć wiadomość?'), findsOneWidget);
+      // Fokus na „Anuluj” (jak w oryginale): Enter zaraz po otwarciu nic nie usuwa.
+      expect(focusedButtonText(), 'Anuluj');
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(find.text('Usunąć wiadomość?'), findsNothing);
+      expect(deps.data.messages.calls, isNot(contains('delete m3')));
+
+      await openMenu(tester, 'Wiadomość 3');
+      await choose(tester, 'Usuń');
       await tester.tap(find.widgetWithText(RcButton, 'Anuluj'));
       await tester.pumpAndSettle();
       expect(deps.data.messages.calls, isNot(contains('delete m3')));

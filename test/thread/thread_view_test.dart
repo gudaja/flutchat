@@ -50,6 +50,7 @@ void main() {
     Size size = _wide,
     double textScale = 1,
     String? location,
+    RcInputProfile profile = RcInputProfile.desktop,
   }) async {
     tester.view
       ..devicePixelRatio = 1
@@ -63,6 +64,7 @@ void main() {
         deps,
         location: location ?? Routes.roomPanel('r1', RoomPanelIds.thread, 'p1'),
         panels: roomPanels,
+        theme: RcThemes.light(metrics: RcMetrics.forProfile(profile)),
         router: (value) => router = value,
       ),
     );
@@ -306,6 +308,81 @@ void main() {
     semantics.dispose();
   });
 
+  group('fokus po otwarciu panelu', () {
+    final loading = deps0();
+
+    Future<void> open(WidgetTester tester, {bool settle = true}) async {
+      router.go(Routes.roomPanel('r1', RoomPanelIds.thread, 'p1'));
+      if (settle) {
+        await tester.pumpAndSettle();
+        return;
+      }
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    bool threadFieldFocused(WidgetTester tester) =>
+        tester.widget<TextField>(threadField).focusNode!.hasFocus;
+
+    testWidgets('z klawiatury: w polu wątku, nie na przycisku wstecz', (
+      tester,
+    ) async {
+      FocusManager.instance.highlightStrategy =
+          FocusHighlightStrategy.alwaysTraditional;
+      addTearDown(
+        () => FocusManager.instance.highlightStrategy =
+            FocusHighlightStrategy.automatic,
+      );
+      await pump(tester, location: Routes.room('r1'));
+      await open(tester);
+      expect(threadFieldFocused(tester), isTrue);
+    });
+
+    testWidgets('myszą: w polu wątku', (tester) async {
+      FocusManager.instance.highlightStrategy =
+          FocusHighlightStrategy.alwaysTouch;
+      addTearDown(
+        () => FocusManager.instance.highlightStrategy =
+            FocusHighlightStrategy.automatic,
+      );
+      await pump(tester, location: Routes.room('r1'));
+      await open(tester);
+      expect(threadFieldFocused(tester), isTrue);
+    });
+
+    testWidgets('wątek wczytany po otwarciu: fokus przechodzi do pola', (
+      tester,
+    ) async {
+      FocusManager.instance.highlightStrategy =
+          FocusHighlightStrategy.alwaysTraditional;
+      addTearDown(
+        () => FocusManager.instance.highlightStrategy =
+            FocusHighlightStrategy.automatic,
+      );
+      final ready = deps.threadData.snapshot;
+      deps.threadData.snapshot = loading;
+      await pump(tester, location: Routes.room('r1'));
+      await open(tester, settle: false);
+      expect(threadField, findsNothing);
+      deps.threadData.setSnapshot(ready);
+      await tester.pumpAndSettle();
+      expect(threadFieldFocused(tester), isTrue);
+    });
+
+    testWidgets('dotyk: bez fokusu w polu (bez klawiatury ekranowej)', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        location: Routes.room('r1'),
+        profile: RcInputProfile.touch,
+      );
+      await open(tester);
+      expect(threadFieldFocused(tester), isFalse);
+    });
+  });
+
   testWidgets('klawiatura: Tab dochodzi do pola wątku, Esc zamyka panel', (
     tester,
   ) async {
@@ -400,3 +477,11 @@ void main() {
 }
 
 const _minute = Duration(minutes: 1);
+
+/// Migawka wątku jeszcze bez danych (panel pokazuje wczytywanie).
+ThreadSnapshot deps0() => const ThreadSnapshot(
+  parent: null,
+  replies: [],
+  hasOlder: false,
+  loaded: false,
+);

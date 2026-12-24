@@ -575,14 +575,16 @@ Future<bool> _confirmDelete(BuildContext context) async {
     builder: (context) => RcModal(
       title: l10n.messageMenuDeleteTitle,
       actions: [
+        // Fokus na „Anuluj”, jak `DeleteMessageConfirmModal` oryginału: Enter
+        // zaraz po otwarciu niczego nie usuwa.
         RcButton(
           variant: RcButtonVariant.secondary,
+          autofocus: true,
           onPressed: () => Navigator.of(context).pop(false),
           child: Text(l10n.cancel),
         ),
         RcButton(
           variant: RcButtonVariant.danger,
-          autofocus: true,
           onPressed: () => Navigator.of(context).pop(true),
           child: Text(l10n.messageTileDelete),
         ),

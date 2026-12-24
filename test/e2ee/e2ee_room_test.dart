@@ -10,6 +10,7 @@ import 'package:rc_e2ee/rc_e2ee.dart';
 import 'package:rc_ui/rc_ui.dart';
 
 import '../helpers/fakes.dart';
+import '../helpers/focus_helpers.dart';
 import '../room/fakes.dart';
 import '../room/room_page_harness.dart';
 import 'e2ee_fakes.dart';
@@ -357,6 +358,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Wyłączyć szyfrowanie?'), findsOneWidget);
       expect(find.textContaining('osłabi prywatność'), findsOneWidget);
+      expect(focusedButtonText(), 'Anuluj');
       await tester.tap(find.widgetWithText(RcButton, 'Anuluj'));
       await tester.pumpAndSettle();
       expect(_cubit(deps).calls, isEmpty);
@@ -429,6 +431,7 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.textContaining('nie można cofnąć'), findsOneWidget);
+        expect(focusedButtonText(), 'Anuluj');
         expect(_cubit(deps).calls, isEmpty);
         await tester.tap(
           find.widgetWithText(RcButton, 'Zresetuj klucze szyfrowania'),

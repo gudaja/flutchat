@@ -422,13 +422,18 @@ void main() {
     tester,
   ) async {
     store = MemorySessionStore([firma]);
-    await pumpApp(tester);
+    await pumpApp(tester, prefs: {'ostatni_serwer': 'https://firma.example'});
 
     await tester.tap(find.bySemanticsLabel(RegExp('^Konto: ')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Dodaj konto'));
     await tester.pumpAndSettle();
     expect(find.text('Połącz z serwerem'), findsOneWidget);
+    // Puste pole adresu, jak w oryginale (bez adresu poprzedniego serwera).
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      isEmpty,
+    );
     final entry = tester
         .element(find.text('Połącz z serwerem'))
         .read<SessionCubit>()

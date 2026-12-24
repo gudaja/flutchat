@@ -139,9 +139,20 @@ flutter build web --release
 flutter build web --release --wasm --output build/web-wasm
 ```
 
-Gdy aplikacja web jest pod innym adresem niż serwer, ustawienia CORS serwera muszą ją
-dopuszczać. Szyfrowanie, mikrofon i powiadomienia wymagają bezpiecznego kontekstu (`https://`
-albo `localhost`).
+Gdy aplikacja web jest pod innym adresem (źródłem) niż serwer, ustawienia CORS serwera muszą ją
+dopuszczać:
+
+- W administracji Rocket.Chat (Ustawienia → Ogólne → REST API) włącz `API_Enable_CORS` i ustaw
+  `API_CORS_Origin` na adres aplikacji albo `*`. Bez tego przeglądarka odrzuca zapytania wstępne
+  (preflight) zalogowanych żądań (nagłówki `X-User-Id` i `X-Auth-Token`).
+- Rocket.Chat 9.1 nie dodaje nagłówków CORS do odpowiedzi `/api/apps/*` (przyciski aplikacji
+  serwera i ich etykiety), niezależnie od tych ustawień. Z innego źródła te zapytania zawsze
+  zawodzą, więc przycisków aplikacji nie ma; aplikacja pyta raz na sesję konta i nie ponawia.
+  Żeby je mieć, udostępnij aplikację pod adresem serwera albo dodaj nagłówek
+  `Access-Control-Allow-Origin` do odpowiedzi `/api/apps/` w serwerze pośredniczącym.
+
+Szyfrowanie, mikrofon i powiadomienia wymagają bezpiecznego kontekstu (`https://` albo
+`localhost`).
 
 ### Windows, macOS, iOS
 

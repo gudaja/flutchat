@@ -587,6 +587,7 @@ class _ResetE2eeKeysDialogState extends State<ResetE2eeKeysDialog> {
           actions: [
             RcButton(
               variant: RcButtonVariant.secondary,
+              autofocus: true,
               size: RcButtonSize.medium,
               onPressed: () => Navigator.pop(context),
               child: Text(l10n.cancel),
