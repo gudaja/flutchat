@@ -423,6 +423,9 @@ final class _PptxReader {
         case 'sp':
           _shape(node, xf, slide);
         case 'grpSp':
+          // Grupa ukryta (okienko zaznaczenia) ukrywa wszystko w niej.
+          final cNvPr = node.child('nvGrpSpPr')?.child('cNvPr');
+          if (_flag(cNvPr?.attr('hidden')) ?? false) continue;
           final x = node.child('grpSpPr')?.child('xfrm');
           _walk(node, _groupXf(x, xf), slide);
         case 'graphicFrame':

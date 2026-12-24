@@ -206,6 +206,19 @@ void main() {
       ]);
     });
 
+    test('grupa ukryta: nic z niej nie jest treścią', () {
+      final d = readPptx(
+        pptxOf([
+          TestSlide(
+            '${shape(para('Widoczny'), box: xfrm(0, 0))}'
+            '<p:grpSp><p:nvGrpSpPr><p:cNvPr id="9" name="G" hidden="1"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>'
+            '${shape(para('W ukrytej grupie'), box: xfrm(0, 10), id: 3)}</p:grpSp>',
+          ),
+        ]),
+      );
+      expect(describe(d), ['#1 bez tytułu', 'Widoczny']);
+    });
+
     test('grupy zagnieżdżone: współrzędne przeliczone na slajd', () {
       // Grupa przesunięta w dół o 5000 i pomniejszona o połowę: dziecko z y=2000
       // trafia na 6000, więc pod kształt z y=5500.
