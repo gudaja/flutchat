@@ -163,9 +163,17 @@ do_test() {
   # Testy na żywo pakietów Darta używają tych samych kont, a serwer liczy limity żądań
   # i subskrypcji na użytkownika i adres: równoległe pliki zabierają je sobie nawzajem.
   if ((live)) && ! is_flutter_pkg .; then args+=(--concurrency 1); fi
-  local rc
+  local rc flutter_done=0
   if is_flutter_pkg .; then
     "$FLUTTER" test --no-pub "${args[@]}"
+    rc=$?
+    # Telefony i macOS rysują Impellerem, a testy domyślnie Skią: różnice (np. linie
+    # o szerokości 0) widać tylko tak. Goldeny są ze Skii.
+    if ((rc == 0)) && [[ "$pkg" == . ]]; then
+      "$FLUTTER" test --no-pub --enable-impeller --exclude-tags golden,live,live-e2e test/preview
+      rc=$?
+    fi
+    flutter_done=1
   elif command -v flock >/dev/null; then
     # Testy dartowe pakietów workspace dzielą plik .dart_tool/native_assets.yaml (mapowanie
     # bibliotek z hooków, np. sqlite3 w rc_data i boring w rc_e2ee). Równoległe `dart test`
@@ -174,7 +182,7 @@ do_test() {
   else
     "$DART" test "${args[@]}"
   fi
-  rc=$?
+  ((flutter_done)) || rc=$?
   # 79: żaden test nie pasuje do filtrów (np. wszystkie mają tag live).
   if ((rc == 79)); then
     echo "brak testów po filtrach tagów" >"$logdir/$id.note"
