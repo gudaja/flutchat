@@ -604,6 +604,25 @@ void main() {
     );
 
     test(
+      'jeden tekst 15 mln znaków (bez łamania wiersza): podział liniowy',
+      () {
+        final words = List.filled(2500000, 'słowo').join(' ');
+        final watch = Stopwatch()..start();
+        final d = _read(docxOf('<w:p><w:r><w:t>$words</w:t></w:r></w:p>'));
+        watch.stop();
+        final paras = d.blocks.cast<DocParagraph>();
+        expect(
+          paras.every((p) => p.text.length <= docParagraphHardChars),
+          isTrue,
+        );
+        expect(paras.map((p) => p.text).join(' '), words);
+        // Przed poprawką każdy kawałek kopiował resztę tekstu (kwadratowo): kilkanaście
+        // sekund.
+        expect(watch.elapsed, lessThan(const Duration(seconds: 5)));
+      },
+    );
+
+    test(
       'jeden ogromny tekst w treści: komunikat zamiast gigabajta pamięci',
       () {
         DocZip.tokenLimit = 2 << 20;
