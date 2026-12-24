@@ -638,7 +638,7 @@ void main() {
       while (openPdfDocuments != before && DateTime.now().isBefore(end)) {
         await settle(tester, rounds: 1);
       }
-      await settle(tester, rounds: 10);
+      await settle(tester);
       expect(openPdfDocuments, before);
       // Fokus wraca na kartę pliku.
       expect(FocusManager.instance.primaryFocus?.debugLabel, 'FileCard');
