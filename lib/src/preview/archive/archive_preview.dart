@@ -94,6 +94,8 @@ abstract final class ArchiveWork {
 /// Wiersze widoczne w drzewie: węzły w kolejności rysowania przy danych rozwinięciach.
 @visibleForTesting
 Int32List archiveVisibleRows(ArchiveListing listing, Uint8List expanded) {
+  // Nieudany odczyt nie ma nawet korzenia; samo puste archiwum ma tylko korzeń.
+  if (listing.length <= 1) return Int32List(0);
   final out = <int>[];
   // Bez rekurencji: folder w folderze tysiące razy nie wyczerpie stosu.
   final stack = <(int, int)>[(0, 0)];

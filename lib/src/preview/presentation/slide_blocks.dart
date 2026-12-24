@@ -131,7 +131,9 @@ class SpeakerNotesView extends StatelessWidget {
           spacing: m.spacing(4),
           children: [
             SelectionContainer.disabled(
+              // Osobny węzeł: inaczej nagłówek wchłania tekst notatek.
               child: Semantics(
+                container: true,
                 header: true,
                 child: Text(
                   l10n.presentationSpeakerNotes,

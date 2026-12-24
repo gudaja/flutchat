@@ -7287,10 +7287,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String archiveFiles(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count files',
+      other: '$countString files',
       one: '1 file',
     );
     return '$_temp0';
@@ -7298,10 +7302,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String archiveFolders(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count folders',
+      other: '$countString folders',
       one: '1 folder',
     );
     return '$_temp0';
@@ -7314,12 +7322,23 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String archiveNoticeTooMany(int limit) {
-    return 'The archive has more entries than the preview shows: only the first $limit are listed.';
+    final intl.NumberFormat limitNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String limitString = limitNumberFormat.format(limit);
+
+    return 'The archive has more entries than the preview shows: only the first $limitString are listed.';
   }
 
   @override
   String archiveNoticeTooManyOf(int total, int limit) {
-    return 'The archive has $total entries: only the first $limit are listed.';
+    final intl.NumberFormat totalNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String totalString = totalNumberFormat.format(total);
+    final intl.NumberFormat limitNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String limitString = limitNumberFormat.format(limit);
+
+    return 'The archive has $totalString entries: only the first $limitString are listed.';
   }
 
   @override

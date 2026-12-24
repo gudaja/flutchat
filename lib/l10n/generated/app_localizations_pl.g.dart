@@ -7393,12 +7393,16 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String archiveFiles(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count pliku',
-      many: '$count plików',
-      few: '$count pliki',
+      other: '$countString pliku',
+      many: '$countString plików',
+      few: '$countString pliki',
       one: '1 plik',
     );
     return '$_temp0';
@@ -7406,12 +7410,16 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String archiveFolders(int count) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count folderu',
-      many: '$count folderów',
-      few: '$count foldery',
+      other: '$countString folderu',
+      many: '$countString folderów',
+      few: '$countString foldery',
       one: '1 folder',
     );
     return '$_temp0';
@@ -7424,12 +7432,23 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String archiveNoticeTooMany(int limit) {
-    return 'Archiwum ma więcej wpisów, niż podgląd pokazuje: widać pierwsze $limit.';
+    final intl.NumberFormat limitNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String limitString = limitNumberFormat.format(limit);
+
+    return 'Archiwum ma więcej wpisów, niż podgląd pokazuje: widać pierwsze $limitString.';
   }
 
   @override
   String archiveNoticeTooManyOf(int total, int limit) {
-    return 'Archiwum ma $total wpisów: widać pierwsze $limit.';
+    final intl.NumberFormat totalNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String totalString = totalNumberFormat.format(total);
+    final intl.NumberFormat limitNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String limitString = limitNumberFormat.format(limit);
+
+    return 'Archiwum ma $totalString wpisów: widać pierwsze $limitString.';
   }
 
   @override

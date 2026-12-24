@@ -99,6 +99,10 @@ class _DocumentPreviewState extends State<DocumentPreview> {
   final Map<int, BuildContext> _probes = {};
   bool _slideCheckPending = false;
 
+  /// Slajd wybrany przyciskiem albo spisem: zostaje bieżący, dopóki jego początek
+  /// jest na ekranie (krótki ostatni slajd nie trafia na górę widoku).
+  int? _pinnedSlide;
+
   DocDocument? _document;
   final _images = DocImageCache();
   final _currentKey = GlobalKey(debugLabel: 'DocumentPreview.match');
@@ -182,7 +186,7 @@ class _DocumentPreviewState extends State<DocumentPreview> {
     final item = (block + 1).clamp(0, document.blocks.length);
     setState(() {
       _anchor = item;
-      if (_slides.isNotEmpty) _slide = _slideOf(block);
+      if (_slides.isNotEmpty) _slide = _pinnedSlide = _slideOf(block);
     });
     if (_scroll.hasClients) _scroll.jumpTo(0);
   }
@@ -222,16 +226,24 @@ class _DocumentPreviewState extends State<DocumentPreview> {
   /// Bieżący slajd z bloku na górze widoku (po przewinięciu).
   void _checkSlide() {
     if (!mounted || !_scroll.hasClients || _slides.isEmpty) return;
-    final pixels = _scroll.position.pixels;
+    final position = _scroll.position;
+    final pixels = position.pixels;
+    final pinned = _pinnedSlide;
+    if (pinned != null) {
+      final start = _probeStart(_slides[pinned] + 1);
+      if (start != null &&
+          start >= pixels - 1 &&
+          start < pixels + position.viewportDimension) {
+        if (pinned != _slide) setState(() => _slide = pinned);
+        return;
+      }
+      _pinnedSlide = null;
+    }
     int? top;
     var best = double.negativeInfinity;
-    for (final MapEntry(key: index, value: context) in _probes.entries) {
-      final box = context.findRenderObject();
-      if (box is! RenderBox || !box.attached || !box.hasSize) continue;
-      final viewport = RenderAbstractViewport.maybeOf(box);
-      if (viewport == null) continue;
-      final start = viewport.getOffsetToReveal(box, 0).offset;
-      if (start <= pixels + 1 && start > best) {
+    for (final index in _probes.keys) {
+      final start = _probeStart(index);
+      if (start != null && start <= pixels + 1 && start > best) {
         best = start;
         top = index;
       }
@@ -241,18 +253,35 @@ class _DocumentPreviewState extends State<DocumentPreview> {
     if (slide != _slide) setState(() => _slide = slide);
   }
 
+  /// Przesunięcie przewijania, przy którym element [index] listy jest na górze
+  /// widoku (null: element nie jest zbudowany).
+  double? _probeStart(int index) {
+    final box = _probes[index]?.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+    final viewport = RenderAbstractViewport.maybeOf(box);
+    if (viewport == null) return null;
+    return viewport.getOffsetToReveal(box, 0).offset;
+  }
+
   void _toStart() {
-    setState(() => _anchor = 0);
+    _pinnedSlide = null;
+    setState(() {
+      _anchor = 0;
+      _slide = 0;
+    });
     if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 
   void _toEnd() {
     final document = _document;
     if (document == null) return;
+    _pinnedSlide = null;
     setState(() => _anchor = document.blocks.length);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_scroll.hasClients) return;
       final position = _scroll.position;
+      // Przesunięcie bywa to samo co przed zmianą kotwicy: licznik slajdów od nowa.
+      _scheduleSlideCheck();
       if (position.maxScrollExtent > 0) {
         _scroll.jumpTo(position.maxScrollExtent);
         return;
@@ -272,6 +301,7 @@ class _DocumentPreviewState extends State<DocumentPreview> {
 
   void _scrollBy(double fraction) {
     if (!_scroll.hasClients) return;
+    _pinnedSlide = null;
     final position = _scroll.position;
     final target = (position.pixels + position.viewportDimension * fraction)
         .clamp(position.minScrollExtent, position.maxScrollExtent);

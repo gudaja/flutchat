@@ -316,7 +316,7 @@ void main() {
           ..add(tarData([1, 2, 3]))
           ..add(tarHeader('PaxHeader', type: 0x78, size: pax.length))
           ..add(tarData(pax))
-          ..add(tarHeader('krótka', size: 0))
+          ..add(tarHeader('krótka'))
           ..add(tarData(List.filled(123456, 0)))
           ..add(tarHeader('link', type: 0x32, link: 'a.txt'))
           ..add(tarHeader('fifo', type: 0x36))
@@ -675,7 +675,7 @@ Uint8List _gzip(List<int> data, {String? name, int mtime = 0}) {
   // Bez nagłówka i sumy zlib: surowy deflate.
   final raw = deflated.sublist(2, deflated.length - 4);
   final header = BytesBuilder()
-    ..add([0x1F, 0x8B, 8, name == null ? 0 : 8])
+    ..add([0x1F, 0x8B, 8, if (name == null) 0 else 8])
     ..add(
       (ByteData(4)..setUint32(0, mtime, Endian.little)).buffer.asUint8List(),
     )

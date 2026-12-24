@@ -132,8 +132,8 @@ void main() {
             TestSlide(
               '<p:pic><p:nvPicPr><p:cNvPr id="9" name="tło" descr="Tło"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr>'
               '<p:blipFill><a:blip r:embed="rIdI"/></p:blipFill><p:spPr>${xfrm(0, 0, 9000, 7000)}</p:spPr></p:pic>'
-              '${shape(para('Niżej po prawej'), box: xfrm(5000, 3000, 3000, 1000), id: 3)}'
-              '${shape(para('Wyżej po lewej'), box: xfrm(100, 1000, 3000, 1000), id: 4)}',
+              '${shape(para('Niżej po prawej'), box: xfrm(5000, 3000, 3000), id: 3)}'
+              '${shape(para('Wyżej po lewej'), box: xfrm(100, 1000, 3000), id: 4)}',
               rels: {'rIdI': ('image', '../media/a.png', false)},
             ),
           ],
@@ -161,8 +161,8 @@ void main() {
       final d = readPptx(
         pptxOf([
           TestSlide(
-            '$group${shape(para('W grupie niżej'), box: xfrm(0, 2000, 1000, 1000), id: 12)}'
-            '${shape(para('W grupie wyżej'), box: xfrm(0, 0, 1000, 1000), id: 13)}'
+            '$group${shape(para('W grupie niżej'), box: xfrm(0, 2000), id: 12)}'
+            '${shape(para('W grupie wyżej'), box: xfrm(0, 0), id: 13)}'
             '</p:grpSp></p:grpSp>'
             '${shape(para('Środek'), box: xfrm(0, 5500, 1000, 200), id: 3)}',
           ),
@@ -258,8 +258,8 @@ void main() {
         pptxOf([
           TestSlide(
             '${shape('${para('A')}${para('B')}', ph: _body)}'
-            '${shape('${para('Z kształtu')}', box: xfrm(0, 9000), lstStyle: '<a:lvl1pPr><a:buChar char="▸"/></a:lvl1pPr>', id: 3)}'
-            '${shape('${para('Pole tekstowe')}', box: xfrm(0, 9500), id: 4)}',
+            '${shape(para('Z kształtu'), box: xfrm(0, 9000), lstStyle: '<a:lvl1pPr><a:buChar char="▸"/></a:lvl1pPr>', id: 3)}'
+            '${shape(para('Pole tekstowe'), box: xfrm(0, 9500), id: 4)}',
           ),
         ], layout: layout),
       );
@@ -514,7 +514,7 @@ void main() {
       final d = readPptx(
         pptxOf(
           [
-            TestSlide(
+            const TestSlide(
               frame,
               rels: {'rIdD': ('diagramData', '../diagrams/data1.xml', false)},
             ),

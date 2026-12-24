@@ -392,8 +392,9 @@ final class _Reader {
       read++;
       if (read % 4096 == 0) yield null;
     }
-    if (math.max(total, read) > entries.length)
+    if (math.max(total, read) > entries.length) {
       declared = math.max(total, read);
+    }
   }
 
   /// Czas MS-DOS (czas lokalny bez strefy) w milisekundach; NaN, gdy pusty.

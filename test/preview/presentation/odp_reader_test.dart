@@ -30,10 +30,8 @@ void main() {
       final d = readOdp(
         odpOf(
           [
-            '${odpFrame(_p('Wstęp'), cls: 'title', x: 2, y: 1)}'
-                '${odpFrame('', cls: 'subtitle', x: 2, y: 5, extra: ' presentation:placeholder="true"')}',
-            '${odpFrame(_p('Ukryty'), cls: 'title', x: 2, y: 1)}'
-                '${odpFrame(_p('Treść'), cls: 'outline', x: 2, y: 5)}',
+            '${odpFrame(_p('Wstęp'), cls: 'title', x: 2, y: 1)}${odpFrame('', cls: 'subtitle', x: 2, y: 5, extra: ' presentation:placeholder="true"')}',
+            '${odpFrame(_p('Ukryty'), cls: 'title', x: 2, y: 1)}${odpFrame(_p('Treść'), cls: 'outline', x: 2, y: 5)}',
             odpFrame(_p('Bez tytułu'), x: 2, y: 3),
           ],
           pageAttrs: ['', ' draw:style-name="dp2"'],
@@ -58,13 +56,7 @@ void main() {
     test('kolejność ramek z położenia, grupy, data i numer strony pominięte', () {
       final d = readOdp(
         odpOf([
-          '${odpFrame(_p('Stopka'), x: 2, y: 15)}'
-              '${odpFrame(_p('Prawa'), x: 14, y: 5)}'
-              '${odpFrame(_p('Lewa'), x: 2, y: 5.2)}'
-              '<draw:g><draw:custom-shape svg:x="9cm" svg:y="12cm" svg:width="4cm" svg:height="1cm">${_p('Grupa B')}</draw:custom-shape>'
-              '<draw:custom-shape svg:x="2cm" svg:y="12cm" svg:width="4cm" svg:height="1cm">${_p('Grupa A')}</draw:custom-shape></draw:g>'
-              '${odpFrame(_p('7'), cls: 'page-number', x: 20, y: 18)}'
-              '${odpFrame(_p('Tytuł'), cls: 'title', x: 2, y: 1)}',
+          '${odpFrame(_p('Stopka'), x: 2, y: 15)}${odpFrame(_p('Prawa'), x: 14, y: 5)}${odpFrame(_p('Lewa'), x: 2, y: 5.2)}<draw:g><draw:custom-shape svg:x="9cm" svg:y="12cm" svg:width="4cm" svg:height="1cm">${_p('Grupa B')}</draw:custom-shape><draw:custom-shape svg:x="2cm" svg:y="12cm" svg:width="4cm" svg:height="1cm">${_p('Grupa A')}</draw:custom-shape></draw:g>${odpFrame(_p('7'), cls: 'page-number', x: 20, y: 18)}${odpFrame(_p('Tytuł'), cls: 'title', x: 2, y: 1)}',
         ]),
       );
       expect(describe(d), [
@@ -171,14 +163,7 @@ void main() {
       final d = readOdp(
         odpOf(
           [
-            '${odpFrame('<table:table><table:table-column table:number-columns-repeated="3"/>'
-                '<table:table-row><table:table-cell table:number-columns-spanned="2">${_p('Scalone')}</table:table-cell>'
-                '<table:covered-table-cell/><table:table-cell>${_p('C')}</table:table-cell></table:table-row>'
-                '<table:table-row><table:table-cell>${_p('A2')}</table:table-cell><table:table-cell>${_p('B2')}</table:table-cell>'
-                '<table:table-cell>${_p('C2')}</table:table-cell></table:table-row></table:table>', x: 1, y: 2, textBox: false)}'
-                '${odpFrame('<draw:image xlink:href="Pictures/a.png"/><svg:title>Tytuł obrazu</svg:title><svg:desc>Opis obrazu</svg:desc>', x: 1, y: 8, textBox: false)}'
-                '${odpFrame('<draw:image xlink:href="https://192.0.2.1/x.png"/>', x: 1, y: 12, textBox: false)}'
-                '${odpFrame(_p('Idź do <text:a xlink:href="#page2">drugiego</text:a> i <text:a xlink:href="https://example.com">strony</text:a>'), x: 1, y: 16)}',
+            '${odpFrame('<table:table><table:table-column table:number-columns-repeated="3"/><table:table-row><table:table-cell table:number-columns-spanned="2">${_p('Scalone')}</table:table-cell><table:covered-table-cell/><table:table-cell>${_p('C')}</table:table-cell></table:table-row><table:table-row><table:table-cell>${_p('A2')}</table:table-cell><table:table-cell>${_p('B2')}</table:table-cell><table:table-cell>${_p('C2')}</table:table-cell></table:table-row></table:table>', x: 1, y: 2, textBox: false)}${odpFrame('<draw:image xlink:href="Pictures/a.png"/><svg:title>Tytuł obrazu</svg:title><svg:desc>Opis obrazu</svg:desc>', x: 1, y: 8, textBox: false)}${odpFrame('<draw:image xlink:href="https://192.0.2.1/x.png"/>', x: 1, y: 12, textBox: false)}${odpFrame(_p('Idź do <text:a xlink:href="#page2">drugiego</text:a> i <text:a xlink:href="https://example.com">strony</text:a>'), x: 1, y: 16)}',
             odpFrame(_p('Cel'), cls: 'title', x: 1, y: 1),
           ],
           extra: {'Pictures/a.png': png},
@@ -235,10 +220,7 @@ void main() {
       final d = readOdp(
         odpOf(
           [
-            '${odpFrame('<draw:object xlink:href="./Object 1"/>', x: 1, y: 1, textBox: false)}'
-                '${odpFrame('<draw:object xlink:href="./Object 2"/><svg:title>Pusty</svg:title>', x: 1, y: 9, textBox: false)}'
-                '<presentation:notes>${odpFrame('', cls: 'page', textBox: false)}'
-                '${odpFrame(_p('Notatka.'), cls: 'notes', x: 1, y: 1)}</presentation:notes>',
+            '${odpFrame('<draw:object xlink:href="./Object 1"/>', x: 1, y: 1, textBox: false)}${odpFrame('<draw:object xlink:href="./Object 2"/><svg:title>Pusty</svg:title>', x: 1, y: 9, textBox: false)}<presentation:notes>${odpFrame('', cls: 'page', textBox: false)}${odpFrame(_p('Notatka.'), cls: 'notes', x: 1, y: 1)}</presentation:notes>',
           ],
           extra: {'Object 1/content.xml': chart, 'Object 2/content.xml': empty},
         ),
