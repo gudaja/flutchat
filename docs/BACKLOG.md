@@ -442,7 +442,7 @@ Przywrócone do zakresu 2026-12-24. Podgląd działa w aplikacji, bez wysyłania
 - [x] **MED-15** Tabele: csv, tsv, xlsx, ods (wartości i arkusze, bez liczenia formuł i wykresów) _(M; po: MED-12; wymaga zgody na `archive` i `xml`)_
 - [x] **MED-16** Dokumenty: docx, odt, rtf, epub jako tekst z nagłówkami, listami, tabelami i obrazami (bez wiernego układu stron) _(L; po: MED-15)_
 - [x] **MED-17** Modele 3D: stl, obj, ply, 3mf z obracaniem, powiększaniem i wymiarami, własny rysownik bez biblioteki _(M; po: MED-12)_
-- [ ] **MED-18** Prezentacje pptx, odp (tekst i obrazy slajdów) oraz spis zawartości archiwów zip, tar, gz _(M; po: MED-16)_
+- [x] **MED-18** Prezentacje pptx, odp (tekst i obrazy slajdów) oraz spis zawartości archiwów zip, tar, gz _(M; po: MED-16)_
 - [x] **MED-19** Rysunki DXF: linie, łuki, polilinie, splajny, teksty, wymiary, kreskowanie, bloki i warstwy, przesuwanie i powiększanie, własny kod bez biblioteki _(M; po: MED-12)_
 - [x] **MED-20** DWG: miniatura zapisana w pliku i „Otwórz w innej aplikacji”; pełny odczyt nie, bo LibreDWG jest na GPL, a projekt na MIT _(S; po: MED-12)_
 - [ ] **MED-21** STEP, próba przed decyzją: OpenCASCADE (LGPL-2.1) na dwóch platformach, rozmiar, czas otwarcia prawdziwych plików, warunki licencji na iOS; najpierw pliki z gotową siatką (AP242) bez silnika CAD _(L; po: MED-17)_
