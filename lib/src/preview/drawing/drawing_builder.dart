@@ -152,8 +152,8 @@ const _tileItems = 2048, _tileVertices = 16384;
 
 /// Kafelek dzielony dalej, gdy jego połowa jest tyle razy mniejsza od całości: punkty
 /// kafelka są zapisane w float32 (7 cyfr), więc rysunek daleko od zera z jednym
-/// elementem przy zerze tracił szczegóły (odcinki 0,25 jednostki w punkt).
-const _tileSpread = 1e4;
+/// elementem przy zerze tracił szczegóły (mapa w PL-2000: dokładność pół metra).
+const _tileSpread = 100.0;
 
 /// Najwięcej takich dodatkowych podziałów w jednej przestrzeni.
 const _spreadSplits = 4096;
