@@ -1406,18 +1406,11 @@ class LocalStore {
   Future<void> forgetWindowlessReplies(
     String rid, {
     Set<String> openThreads = const {},
-  }) async {
+  }) => _write((touched) async {
+    // Zlecenie sprawdzone w tej samej transakcji co usunięcie: powrót do pokoju
+    // ([takeRejoined]) nie wejdzie między nie.
     final policy = await _policy(rid);
     final kept = await _kept(rid);
-    await _forgetWindowlessReplies(rid, openThreads, policy, kept: kept);
-  }
-
-  Future<void> _forgetWindowlessReplies(
-    String rid,
-    Set<String> openThreads,
-    RetentionPolicy? policy, {
-    required bool kept,
-  }) => _write((touched) async {
     Expression<bool> replies($MessagesTable m) =>
         m.rid.equals(rid) &
         m.delivery.equals(DeliveryStatus.sent.index) &
@@ -1786,9 +1779,10 @@ class LocalStore {
     List<({Bound low, Bound high})> keep = const [],
     Map<String, DateTime> deletedAt = const {},
   }) async {
-    final kept = await _kept(rid);
-    final policy = kept ? null : await _policy(rid);
     await _write((touched) async {
+      // W transakcji, jak w [forgetWindowlessReplies].
+      final kept = await _kept(rid);
+      final policy = kept ? null : await _policy(rid);
       if (policy != null) {
         await _archiveExpired(
           rid,
@@ -2462,11 +2456,14 @@ class LocalStore {
   /// (opuszczone tu albo nieznane): historia z pliku trafia do opuszczonych pokoi. Nieznany
   /// pokój dostaje wpis z chwilą [at] (eksport: wtedy konto jeszcze w nim było) i znakiem
   /// `restored`. Zwraca zamianę `archivedAt` jego wiadomości dla [restoreRows]. Pokój,
-  /// którego subskrypcja przyjdzie później, wraca jak po powrocie ([takeRejoined]).
+  /// którego subskrypcja przyjdzie później (np. lista pokoi jeszcze nieznana albo sprzed
+  /// dołączenia), wraca jak po powrocie ([takeRejoined]) ze zleceniem z [jobs]: uzgodnienie
+  /// od znaczników z pliku.
   Future<Map<String, (int?, int?)>> leaveRestored(
     List<RoomRow> rooms, {
     required int at,
     String? username,
+    Map<String, String> jobs = const {},
   }) async {
     final rewrite = <String, (int?, int?)>{};
     await _write((_) async {
@@ -2500,6 +2497,7 @@ class LocalStore {
                     'fname': ?room['fname'],
                   },
                   'room': room,
+                  'job': jobs[rid],
                 }),
               ),
               mode: InsertMode.insertOrIgnore,

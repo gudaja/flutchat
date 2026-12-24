@@ -1,8 +1,11 @@
 // ARC-09: historia opuszczonego pokoju zostaje na urządzeniu, dopóki użytkownik jej nie usunie.
 
+import 'dart:async';
 import 'dart:convert';
 
-import 'package:drift/drift.dart' show Value, Variable;
+import 'package:drift/drift.dart'
+    show ApplyInterceptor, QueryExecutor, QueryInterceptor, Value, Variable;
+import 'package:drift/native.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_data/rc_data.dart' show SyncConfig;
 import 'package:rc_data/src/db/database.dart' show MessagesCompanion;
@@ -474,6 +477,76 @@ void main() {
       expect(await h.stored('r1'), hasLength(count));
     });
 
+    test(
+      'powrót między sprawdzeniem zlecenia a usunięciem nie usuwa odpowiedzi',
+      () async {
+        final between = _Between();
+        h = Harness(
+          config: config,
+          executor: NativeDatabase.memory().interceptWith(between),
+        );
+        final thread = await room('r1');
+        await start();
+        h.server.kick('r1');
+        await h.idle();
+        await h.account.stop();
+        final store = LocalStore(h.db);
+        await store.upsertSubscription(
+          const Subscription(
+            id: 's-r1',
+            rid: 'r1',
+            type: RoomType.privateGroup,
+            name: 'Nazwa r1',
+          ),
+        );
+        Future<void> takeRejoined() async =>
+            store.takeRejoined('r1', job: (_) => '{}');
+
+        // Archiwum zdejmuje wpis zaraz po tym, jak zapominanie sprawdziło, że pokój nie ma
+        // zlecenia, a zanim cokolwiek usunęło.
+        between.after(ArchiveKeys.job('r1'), takeRejoined);
+        await store.forgetWindowlessReplies('r1');
+        await between.done;
+        expect(await store.isLeftRoom('r1'), isFalse);
+        expect([
+          for (final m in await h.stored('r1'))
+            if (m.threadId == thread) m.text,
+        ], hasLength(3));
+      },
+    );
+
+    test('powrót między sprawdzeniem zlecenia a pobraniem pokoju od nowa nie usuwa '
+        'historii', () async {
+      final between = _Between();
+      h = Harness(
+        config: config,
+        executor: NativeDatabase.memory().interceptWith(between),
+      );
+      await room('r1');
+      await start();
+      h.server.kick('r1');
+      await h.idle();
+      await h.account.stop();
+      final store = LocalStore(h.db);
+      await store.upsertSubscription(
+        const Subscription(
+          id: 's-r1',
+          rid: 'r1',
+          type: RoomType.privateGroup,
+          name: 'Nazwa r1',
+        ),
+      );
+      final count = (await h.stored('r1')).length;
+      between.after(
+        ArchiveKeys.job('r1'),
+        () async => store.takeRejoined('r1', job: (_) => '{}'),
+      );
+      await store.resetRoomMessages('r1');
+      await between.done;
+      expect(await store.isLeftRoom('r1'), isFalse);
+      expect(await h.stored('r1'), hasLength(count));
+    });
+
     test('pokój wyłączony z zachowywania: po powrocie odpowiedzi w wątkach zostają, '
         'a usunięte ręcznie w czasie nieobecności znikają', () async {
       harness();
@@ -724,6 +797,31 @@ void main() {
       expect(await h.stored('r1'), isEmpty);
     });
 
+    test('przywrócenie przed listą pokoi z serwera: pokój, do którego konto należy, '
+        'wraca uzgodniony od znaczników z pliku', () async {
+      final batches = await exported();
+      final server = h.server;
+      final gone = server
+          .roomMessages('r1')
+          .firstWhere((m) => m.text == 'r1 2');
+      // Usunięta po zapisie pliku, a przed przywróceniem.
+      server.remove(gone.id);
+      h = Harness(config: config, server: server);
+      // Bez sieci: lista pokoi jeszcze nieznana.
+      await h.account.start();
+      await restore(batches);
+
+      h.realtime.connect();
+      await h.idle();
+      expect(await left(), isEmpty);
+      expect(await h.local(gone.id), isNull);
+      expect(
+        {for (final m in await h.stored('r1')) m.id},
+        {for (final m in server.roomMessages('r1')) m.id},
+      );
+      expect((await h.stored('r1')).every((m) => m.archivedAt == null), isTrue);
+    });
+
     test(
       'pokój opuszczony tutaj: wiadomości z pliku dochodzą do jego historii z '
       'tutejszą datą',
@@ -831,4 +929,40 @@ void main() {
     expect(rows, isEmpty);
     expect(await h.stored('r1'), isEmpty);
   });
+}
+
+/// Wykonuje zdarzenie zaraz po odczycie wiersza archiwum o danym id: wstawia je między
+/// sprawdzenie a zapis, który na nim polega. Gdy sprawdzenie jest w transakcji, zdarzenie
+/// czeka na jej koniec (po krótkiej chwili odczyt idzie dalej, a [done] kończy się później).
+class _Between extends QueryInterceptor {
+  String? _id;
+  Future<void> Function()? _action;
+  Future<void> done = Future.value();
+
+  void after(String id, Future<void> Function() action) {
+    _id = id;
+    _action = action;
+  }
+
+  @override
+  Future<List<Map<String, Object?>>> runSelect(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) async {
+    final rows = await executor.runSelect(statement, args);
+    final action = _action;
+    if (action != null &&
+        statement.contains('server_cache') &&
+        args.contains(_id)) {
+      _action = null;
+      // Poza strefą transakcji odczytu: zdarzenie jest osobne, nie jej częścią.
+      done = Zone.root.run(action);
+      await Future.any([
+        done,
+        Future<void>.delayed(const Duration(milliseconds: 50)),
+      ]);
+    }
+    return rows;
+  }
 }

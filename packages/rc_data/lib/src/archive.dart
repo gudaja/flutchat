@@ -396,6 +396,11 @@ class SyncedMessageArchive implements MessageArchive {
           rooms,
           at: (_exportedAt ?? _store.now()).millisecondsSinceEpoch,
           username: _username,
+          jobs: {
+            for (final entry in batch.rooms)
+              if (_Job.restored(entry) case final job?)
+                (entry['room']! as Json)['id']! as String: job.encode(),
+          },
         ),
       );
     }
@@ -422,23 +427,11 @@ class SyncedMessageArchive implements MessageArchive {
     var jobs = false;
     for (final entry in batch.rooms) {
       final rid = (entry['room']! as Json)['id']! as String;
-      final updated = (entry['updated'] as num?)?.toInt();
-      final deleted = (entry['deleted'] as num?)?.toInt();
-      if (_jobs.containsKey(rid) ||
-          _rewrite.containsKey(rid) ||
-          updated == null ||
-          deleted == null) {
+      final job = _Job.restored(entry);
+      if (_jobs.containsKey(rid) || _rewrite.containsKey(rid) || job == null) {
         continue;
       }
-      // Pokój niepobrany na tamtym urządzeniu ma tylko jego wiadomości: jest uzgadniany,
-      // ale „Pobierz” pobierze jego historię.
-      final job = _Job()
-        ..phase = ArchiveDownloadPhase.done
-        ..started = true
-        ..updated = updated
-        ..deleted = deleted
-        ..messages = await _store.roomMessageCount(rid)
-        ..partial = entry['downloaded'] != true;
+      job.messages = await _store.roomMessageCount(rid);
       _jobs[rid] = job;
       await _put(ArchiveKeys.job(rid), job.encode());
       jobs = true;
@@ -1195,6 +1188,22 @@ class _Job {
       ..started = true
       ..older = null
       ..threads.clear();
+  }
+
+  /// Zlecenie pokoju z pliku archiwum: uzgadnianie od znaczników z eksportu (zmiany
+  /// i usunięcia z czasu między eksportem a przywróceniem). Pokój niepobrany na tamtym
+  /// urządzeniu ma tylko jego wiadomości: jest uzgadniany, ale „Pobierz” pobierze jego
+  /// historię. Null bez znaczników.
+  static _Job? restored(Json entry) {
+    final updated = (entry['updated'] as num?)?.toInt();
+    final deleted = (entry['deleted'] as num?)?.toInt();
+    if (updated == null || deleted == null) return null;
+    return _Job()
+      ..phase = ArchiveDownloadPhase.done
+      ..started = true
+      ..updated = updated
+      ..deleted = deleted
+      ..partial = entry['downloaded'] != true;
   }
 
   static _Job? decode(String value) {
