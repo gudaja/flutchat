@@ -2,6 +2,9 @@ import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/e2ee/screens/e2ee_media.dart';
 import 'package:flutchat/src/media/account_media.dart';
 import 'package:flutchat/src/preview/file_preview_page.dart';
+import 'package:flutchat/src/preview/pdf/pdf_preview.dart';
+import 'package:flutchat/src/preview/pdf/pdf_thumbnail.dart';
+import 'package:flutchat/src/preview/preview_formats.dart';
 import 'package:flutchat/src/room/content/file_download.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -104,6 +107,10 @@ class _FileCardState extends State<FileCard> {
     super.dispose();
   }
 
+  /// Karta dokumentu PDF pokazuje pierwszą stronę, gdy bajty są już na urządzeniu.
+  bool get _isPdf =>
+      previewFormatFor(widget.title, widget.mimeType) is PdfPreviewFormat;
+
   FileDownload _create() => FileDownload.of(
     widget.media,
     widget.link,
@@ -158,46 +165,61 @@ class _FileCardState extends State<FileCard> {
           borderRadius: radius,
           child: Stack(
             children: [
-              Padding(
-                padding: m.linkPreviewPadding,
-                child: Row(
-                  spacing: m.spacing(8),
-                  children: [
-                    Icon(
-                      _Icons.of(widget.mimeType, widget.title),
-                      size: m.filePreviewIcon,
-                      color: c.fontSecondaryInfo,
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (_isPdf)
+                    PdfThumbnail(
+                      media: widget.media,
+                      link: widget.link,
+                      size: widget.size,
+                      secret: widget.secret,
                     ),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            widget.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: t.p2.copyWith(color: c.fontTitlesLabels),
-                          ),
-                          ListenableBuilder(
-                            listenable: _download,
-                            builder: (context, _) => Text(
-                              downloadStatusText(l10n, _download) ?? details,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: t.c1.copyWith(
-                                color: _download.phase == DownloadPhase.failed
-                                    ? c.fontDanger
-                                    : c.fontSecondaryInfo,
+                  Padding(
+                    padding: m.linkPreviewPadding,
+                    child: Row(
+                      spacing: m.spacing(8),
+                      children: [
+                        Icon(
+                          _Icons.of(widget.mimeType, widget.title),
+                          size: m.filePreviewIcon,
+                          color: c.fontSecondaryInfo,
+                        ),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                widget.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: t.p2.copyWith(color: c.fontTitlesLabels),
                               ),
-                            ),
+                              ListenableBuilder(
+                                listenable: _download,
+                                builder: (context, _) => Text(
+                                  downloadStatusText(l10n, _download) ??
+                                      details,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: t.c1.copyWith(
+                                    color:
+                                        _download.phase == DownloadPhase.failed
+                                        ? c.fontDanger
+                                        : c.fontSecondaryInfo,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
+                        ),
+                        DownloadButton(download: _download),
+                      ],
                     ),
-                    DownloadButton(download: _download),
-                  ],
-                ),
+                  ),
+                ],
               ),
               Positioned(
                 left: 0,

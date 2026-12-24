@@ -2447,6 +2447,81 @@ class AppLocalizationsPl extends AppLocalizations {
   String get previewImageShow => 'Pokaż obraz';
 
   @override
+  String get previewPdfOpening => 'Otwieranie dokumentu…';
+
+  @override
+  String get previewPdfFailed =>
+      'Tego dokumentu PDF nie da się otworzyć: może być uszkodzony. Zapisz go albo otwórz w innej aplikacji.';
+
+  @override
+  String get previewPdfPasswordTitle => 'Dokument jest chroniony hasłem.';
+
+  @override
+  String get previewPdfPassword => 'Hasło do dokumentu';
+
+  @override
+  String get previewPdfPasswordWrong =>
+      'Nieprawidłowe hasło. Spróbuj jeszcze raz.';
+
+  @override
+  String get previewPdfPasswordOpen => 'Otwórz';
+
+  @override
+  String get previewPdfLocked => 'Dokument zostaje zamknięty bez hasła.';
+
+  @override
+  String get previewPdfEnterPassword => 'Wpisz hasło';
+
+  @override
+  String get previewPdfZoomIn => 'Powiększ';
+
+  @override
+  String get previewPdfZoomOut => 'Pomniejsz';
+
+  @override
+  String get previewPdfFitWidth => 'Dopasuj do szerokości';
+
+  @override
+  String previewPdfZoom(int percent) {
+    return '$percent%';
+  }
+
+  @override
+  String previewPdfZoomLabel(int percent) {
+    return 'Powiększenie $percent%';
+  }
+
+  @override
+  String get previewPdfPage => 'Numer strony';
+
+  @override
+  String previewPdfPageOf(int count) {
+    return 'z $count';
+  }
+
+  @override
+  String previewPdfPageStatus(int page, int count) {
+    return 'Strona $page z $count';
+  }
+
+  @override
+  String get previewPdfOutline => 'Spis treści';
+
+  @override
+  String get previewPdfSearching => 'Szukanie…';
+
+  @override
+  String get previewPdfLinkTitle => 'Otworzyć link z dokumentu?';
+
+  @override
+  String previewPdfLinkBody(String url) {
+    return 'Link prowadzi do: $url';
+  }
+
+  @override
+  String get previewPdfLinkOpen => 'Otwórz';
+
+  @override
   String get downloadsTitle => 'Pobrane pliki';
 
   @override

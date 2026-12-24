@@ -66,7 +66,10 @@ void main() {
         previewFormatFor('dane.json', 'application/octet-stream'),
         isNotNull,
       );
-      expect(previewFormatFor('plan.pdf', 'text/plain'), isNull);
+      expect(
+        previewFormatFor('plan.pdf', 'text/plain'),
+        isNot(isA<TextPreviewFormat>()),
+      );
       expect(previewFormatFor('raport.docx', null), isNull);
       expect(previewFormatFor('bez-rozszerzenia', 'text/plain'), isNotNull);
       expect(previewFormatFor('archiwum.zip', null), isNull);

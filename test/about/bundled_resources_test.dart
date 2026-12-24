@@ -121,6 +121,28 @@ void main() {
     expect(assetLicenses[entry.name], entry.licenseAsset);
   });
 
+  test('PDFium z podglądu PDF ma wpis z licencjami składników', () async {
+    // pdfium_dart pobiera bibliotekę bez plików licencji (MED-14); ich treść jest w programie.
+    final lock = File('pubspec.lock').readAsStringSync();
+    expect(lock, contains('\n  pdfium_dart:\n'));
+    final entry = bundledResources.singleWhere((r) => r.name == 'PDFium');
+    expect(assetLicenses[entry.name], entry.licenseAsset);
+    final text = await rootBundle.loadString(entry.licenseAsset!);
+    for (final part in [
+      'The PDFium Authors',
+      'The FreeType Project LICENSE',
+      'UNICODE LICENSE V3',
+      'libjpeg-turbo',
+      'OpenJPEG',
+      'PNG Reference Library License',
+      'Jean-loup Gailly and Mark Adler',
+      'Little Color Management System',
+      'Apache License',
+    ]) {
+      expect(text, contains(part), reason: part);
+    }
+  });
+
   test('każdy wpis obejmuje istniejący plik', () {
     final files = _bundledFiles();
     for (final resource in bundledResources) {
