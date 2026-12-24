@@ -1969,7 +1969,6 @@
   "aboutShowLicense": "License",
   "aboutShowLicenseOf": "License: {name}",
   "@aboutShowLicenseOf": {"placeholders": {"name": {"type": "String"}}},
-  "aboutProjectLicense": "The project's own resources (project license not chosen yet)",
 
   "shareTitle": "Share",
   "shareAccount": "Account",

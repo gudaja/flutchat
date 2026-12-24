@@ -9858,12 +9858,6 @@ abstract class AppLocalizations {
   /// **'Licencja: {name}'**
   String aboutShowLicenseOf(String name);
 
-  /// No description provided for @aboutProjectLicense.
-  ///
-  /// In pl, this message translates to:
-  /// **'Zasoby własne projektu (licencja projektu jeszcze niewybrana)'**
-  String get aboutProjectLicense;
-
   /// No description provided for @shareTitle.
   ///
   /// In pl, this message translates to:

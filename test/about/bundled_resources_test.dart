@@ -119,7 +119,7 @@ void main() {
                   name: '',
                   license: '',
                   files: [pattern],
-                  source: LicenseSource.project,
+                  source: LicenseSource.asset,
                 ).covers(f),
               )
             : File(pattern).existsSync();
@@ -142,8 +142,6 @@ void main() {
             contains('\n  ${resource.licensePackage}:\n'),
             reason: resource.name,
           );
-        case LicenseSource.project:
-          expect(resource.licenseAsset, isNull);
       }
     }
   });

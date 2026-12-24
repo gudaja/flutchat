@@ -1980,7 +1980,6 @@
   "aboutShowLicense": "Licencja",
   "aboutShowLicenseOf": "Licencja: {name}",
   "@aboutShowLicenseOf": {"placeholders": {"name": {"type": "String"}}},
-  "aboutProjectLicense": "Zasoby własne projektu (licencja projektu jeszcze niewybrana)",
 
   "shareTitle": "Udostępnij",
   "shareAccount": "Konto",

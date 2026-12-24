@@ -16,9 +16,9 @@ keeps its own local copy of your rooms and messages, so search and history also 
 The screenshots come from a test with made-up people and rooms
 (`test/zrzuty/zrzuty_aplikacji_golden_test.dart`); the app is shown in Polish.
 
-**Status:** under development, no released builds yet. **License:** not decided yet. Until the
-owner picks one, there is no `LICENSE` file and the code is not licensed for reuse
-(see [docs/licencje-natywne.md](docs/licencje-natywne.md) for the license facts collected so far).
+**Status:** under development, no released builds yet. **License:** [MIT](LICENSE).
+Bundled libraries, fonts and icons keep their own licenses (listed on the About screen; native
+libraries: [docs/licencje-natywne.md](docs/licencje-natywne.md)).
 
 ## What works
 

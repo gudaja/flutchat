@@ -17,9 +17,9 @@ i trzyma własną kopię pokoi i wiadomości, więc szukanie i historia działaj
 Zrzuty pochodzą z testu na zmyślonych osobach i pokojach
 (`test/zrzuty/zrzuty_aplikacji_golden_test.dart`).
 
-**Stan:** w budowie, bez wydanych wersji. **Licencja:** jeszcze niewybrana. Dopóki właściciel jej
-nie wybierze, nie ma pliku `LICENSE` i kodu nie wolno ponownie wykorzystywać
-(zebrane fakty o licencjach: [docs/licencje-natywne.md](docs/licencje-natywne.md)).
+**Stan:** w budowie, bez wydanych wersji. **Licencja:** [MIT](LICENSE).
+Dołączane biblioteki, fonty i ikony mają własne licencje (lista na ekranie „O programie”;
+biblioteki natywne: [docs/licencje-natywne.md](docs/licencje-natywne.md)).
 
 ## Co działa
 

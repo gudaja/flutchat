@@ -7,9 +7,6 @@ enum LicenseSource {
 
   /// Wpis pakietu w `LicenseRegistry` (Flutter dołącza licencje pakietów sam).
   package,
-
-  /// Zasób własny projektu: licencja projektu (jeszcze niewybrana, PUB-04).
-  project,
 }
 
 /// Zasób dołączony do repozytorium (font, ikona, dane, plik web) z licencją. Test
@@ -146,11 +143,12 @@ const bundledResources = [
   ),
   BundledResource(
     name: 'flutchat',
-    license: 'NOASSERTION',
+    license: 'MIT',
     files: [
       // Nakładki licznika na pasku zadań Windows.
       'assets/badge/*.ico',
     ],
-    source: LicenseSource.project,
+    source: LicenseSource.asset,
+    licenseAsset: 'LICENSE',
   ),
 ];

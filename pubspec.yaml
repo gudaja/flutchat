@@ -69,6 +69,7 @@ flutter:
     - packages/rc_core/src/emoji/LICENSE-emojibase.txt
     # Treści licencji zasobów dla ekranu „O programie” (lib/src/about/bundled_resources.dart).
     - assets/licenses/
+    - LICENSE
     - web/fonts/LICENSE-NotoColorEmoji.txt
     - web/fonts/LICENSE-Roboto.txt
     # Nakładki licznika na pasku zadań Windows (lib/src/notifications/app_badge_io.dart).
