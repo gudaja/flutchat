@@ -428,7 +428,7 @@ abstract class AppLocalizations {
   /// No description provided for @certAppliesToNew.
   ///
   /// In pl, this message translates to:
-  /// **'Zmiany obowiązują od następnego połączenia.'**
+  /// **'Zmiany obowiązują od razu: każda zmiana pliku zrywa otwarte połączenia z tym serwerem.'**
   String get certAppliesToNew;
 
   /// No description provided for @serverLogoLabel.

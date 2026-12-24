@@ -202,7 +202,8 @@ class AppLocalizationsPl extends AppLocalizations {
       'Systemowy magazyn haseł jest niedostępny: certyfikat klienta zniknie po zamknięciu aplikacji.';
 
   @override
-  String get certAppliesToNew => 'Zmiany obowiązują od następnego połączenia.';
+  String get certAppliesToNew =>
+      'Zmiany obowiązują od razu: każda zmiana pliku zrywa otwarte połączenia z tym serwerem.';
 
   @override
   String serverLogoLabel(String name) {

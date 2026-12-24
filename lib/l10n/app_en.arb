@@ -59,7 +59,7 @@
   "certBadFile": "This is not a valid certificate file.",
   "certBadPassword": "Wrong password for the certificate file.",
   "certNotPersistent": "The system password store is unavailable: the client certificate will be gone after the app closes.",
-  "certAppliesToNew": "Changes apply from the next connection.",
+  "certAppliesToNew": "Changes apply at once: any change of a file closes open connections to this server.",
   "serverLogoLabel": "{name} server logo",
   "@serverLogoLabel": {"placeholders": {"name": {"type": "String"}}},
 

@@ -65,11 +65,51 @@ void checkClientCertificate(Uint8List pkcs12, String password) {
 /// z hostem i portem tego gniazda. Przez pośrednika HTTP (`HTTPS_PROXY`) tunel tworzy sam
 /// `HttpClient` ze zwykłym kontekstem, ale zgody działają przez [HttpClient.badCertificateCallback]
 /// (ten też dostaje host i port celu).
+///
+/// Gniazda HTTPS (także tunele przez pośrednika) są zapamiętane według pary host:port
+/// celu. Gdy zaufanie do pary się zmieni ([CertificateTrust.revocations]: cofnięta zgoda,
+/// usunięty urząd albo certyfikat klienta), wszystkie otwarte połączenia z nią są zrywane,
+/// także bezczynne w puli klienta i gniazdo DDP: następne połączenie przechodzi sprawdzenie
+/// na nowych zasadach.
 final class TrustHttpOverrides extends HttpOverrides {
-  TrustHttpOverrides(this.trust);
+  TrustHttpOverrides(this.trust) {
+    trust.revocations.listen(closeConnections);
+  }
 
   final CertificateTrust trust;
   final _contexts = <String, ({int revision, SecurityContext? context})>{};
+  final _open = <String, Set<Socket>>{};
+
+  /// Liczba otwartych gniazd z parą [hostPort] (testy).
+  @visibleForTesting
+  int openConnections(String hostPort) => _open[hostPort]?.length ?? 0;
+
+  /// Zrywa otwarte połączenia z parą [hostPort].
+  void closeConnections(String hostPort) {
+    final sockets = _open.remove(hostPort);
+    if (sockets == null) return;
+    for (final socket in sockets) {
+      socket.destroy();
+    }
+  }
+
+  ConnectionTask<Socket> _tracked(
+    String hostPort,
+    ConnectionTask<Socket> task,
+  ) {
+    task.socket.then((socket) {
+      final open = _open.putIfAbsent(hostPort, () => <Socket>{})..add(socket);
+      void forget() {
+        open.remove(socket);
+        if (open.isEmpty && identical(_open[hostPort], open)) {
+          _open.remove(hostPort);
+        }
+      }
+
+      socket.done.then((_) => forget(), onError: (Object _) => forget());
+    }, onError: (Object _) {});
+    return task;
+  }
 
   @override
   HttpClient createHttpClient(SecurityContext? context) {
@@ -87,19 +127,26 @@ final class TrustHttpOverrides extends HttpOverrides {
     int? proxyPort,
     SecurityContext? base,
   ) async {
-    if (proxyHost != null && proxyPort != null) {
-      return Socket.startConnect(proxyHost, proxyPort);
-    }
     final host = uri.host;
     final port = uri.port;
-    if (!uri.isScheme('https')) return Socket.startConnect(host, port);
+    final key = hostPortKey(host, port);
+    final secure = uri.isScheme('https');
+    if (proxyHost != null && proxyPort != null) {
+      final task = await Socket.startConnect(proxyHost, proxyPort);
+      // Tunel do serwera HTTPS: zerwanie gniazda pośrednika zrywa i tunel.
+      return secure ? _tracked(key, task) : task;
+    }
+    if (!secure) return Socket.startConnect(host, port);
     await trust.ready;
-    return SecureSocket.startConnect(
-      host,
-      port,
-      context: contextFor(hostPortKey(host, port)) ?? base,
-      onBadCertificate: (certificate) =>
-          trust.accepts(describeCertificate(certificate, host, port)),
+    return _tracked(
+      key,
+      await SecureSocket.startConnect(
+        host,
+        port,
+        context: contextFor(key) ?? base,
+        onBadCertificate: (certificate) =>
+            trust.accepts(describeCertificate(certificate, host, port)),
+      ),
     );
   }
 

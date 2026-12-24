@@ -65,7 +65,7 @@
   "certBadFile": "To nie jest poprawny plik certyfikatu.",
   "certBadPassword": "Złe hasło do pliku certyfikatu.",
   "certNotPersistent": "Systemowy magazyn haseł jest niedostępny: certyfikat klienta zniknie po zamknięciu aplikacji.",
-  "certAppliesToNew": "Zmiany obowiązują od następnego połączenia.",
+  "certAppliesToNew": "Zmiany obowiązują od razu: każda zmiana pliku zrywa otwarte połączenia z tym serwerem.",
   "serverLogoLabel": "Logo serwera {name}",
   "@serverLogoLabel": {"placeholders": {"name": {"type": "String"}}},
 

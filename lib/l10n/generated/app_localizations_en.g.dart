@@ -203,7 +203,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'The system password store is unavailable: the client certificate will be gone after the app closes.';
 
   @override
-  String get certAppliesToNew => 'Changes apply from the next connection.';
+  String get certAppliesToNew =>
+      'Changes apply at once: any change of a file closes open connections to this server.';
 
   @override
   String serverLogoLabel(String name) {

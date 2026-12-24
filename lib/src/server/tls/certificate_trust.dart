@@ -370,6 +370,7 @@ class CertificateTrust extends ChangeNotifier {
   final _rejected = <String, CertificateRejection>{};
   final _declined = <String>{};
   final _rejections = StreamController<CertificateRejection>.broadcast();
+  final _revocations = StreamController<String>.broadcast(sync: true);
   int _revision = 0;
   bool _loaded = false;
 
@@ -422,6 +423,12 @@ class CertificateTrust extends ChangeNotifier {
 
   /// Odrzucone certyfikaty, w chwili odrzucenia.
   Stream<CertificateRejection> get rejections => _rejections.stream;
+
+  /// Pary host:port, dla których zaufanie właśnie się zmieniło (cofnięta zgoda, nowy,
+  /// zmieniony albo usunięty urząd lub certyfikat klienta). Otwarte połączenia z tą parą trzeba
+  /// zerwać: powstały na starych zasadach, a pula klienta HTTP i gniazdo DDP żyłyby dalej.
+  /// Zdarzenie przychodzi synchronicznie, przed powrotem z metody, która je wywołała.
+  Stream<String> get revocations => _revocations.stream;
 
   /// Czy przyjąć certyfikat, który nie przeszedł zwykłego sprawdzenia. Odrzucony zostaje
   /// zapamiętany do okna zgody ([lastRejection]) i zgłoszony w [rejections].
@@ -484,6 +491,7 @@ class CertificateTrust extends ChangeNotifier {
   Future<void> forget(String hostPort) async {
     await _whenReady();
     if (_pins.remove(hostPort) == null) return;
+    _revocations.add(hostPort);
     notifyListeners();
     await _storage.writePins(pins);
   }
@@ -495,6 +503,7 @@ class CertificateTrust extends ChangeNotifier {
     await _whenReady();
     _authorities[hostPort] = file;
     _revision++;
+    _revocations.add(hostPort);
     notifyListeners();
     await _storage.writeAuthorities({..._authorities});
   }
@@ -503,6 +512,7 @@ class CertificateTrust extends ChangeNotifier {
     await _whenReady();
     if (_authorities.remove(hostPort) == null) return;
     _revision++;
+    _revocations.add(hostPort);
     notifyListeners();
     await _storage.writeAuthorities({..._authorities});
   }
@@ -511,6 +521,7 @@ class CertificateTrust extends ChangeNotifier {
     await _whenReady();
     _clients[hostPort] = certificate;
     _revision++;
+    _revocations.add(hostPort);
     notifyListeners();
     await _storage.writeClient(hostPort, certificate);
   }
@@ -519,6 +530,7 @@ class CertificateTrust extends ChangeNotifier {
     await _whenReady();
     if (_clients.remove(hostPort) == null) return;
     _revision++;
+    _revocations.add(hostPort);
     notifyListeners();
     await _storage.writeClient(hostPort, null);
   }
@@ -526,6 +538,7 @@ class CertificateTrust extends ChangeNotifier {
   @override
   void dispose() {
     unawaited(_rejections.close());
+    unawaited(_revocations.close());
     super.dispose();
   }
 }
