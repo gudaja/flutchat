@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:flutchat/src/downloads/download_log.dart';
 import 'package:flutchat/src/session/account.dart';
 import 'package:flutchat/src/session/database_encryption.dart';
 import 'package:flutchat/src/session/open_account.dart';
@@ -89,6 +90,36 @@ void main() {
     },
   );
 
+  test(
+    'lista pobrań w zaszyfrowanej bazie konta: nazwy plików nie leżą jawnie',
+    () async {
+      final account = await open();
+      final log = account.downloads;
+      await log.load();
+      final id = log.started(
+        handle: _Handle(),
+        link: '/file-upload/E/tajny-plan-pokoju.txt',
+        name: 'tajny-plan-pokoju.txt',
+      );
+      log.finished(id, savedTo: Uri.file('/pobrane/tajny-plan-pokoju.txt'));
+      await account.close();
+
+      expect(databaseFileState(path()), DatabaseFileState.encrypted);
+      for (final suffix in ['', '-wal']) {
+        final file = File('${path()}$suffix');
+        if (!file.existsSync()) continue;
+        expect(
+          String.fromCharCodes(file.readAsBytesSync()).contains('tajny-plan'),
+          isFalse,
+        );
+      }
+      final again = await open();
+      await again.downloads.load();
+      expect(again.downloads.records.single.name, 'tajny-plan-pokoju.txt');
+      await again.close();
+    },
+  );
+
   test('brak klucza: konto nie otwiera połączeń, baza zostaje', () async {
     final account = await open();
     await account.close();
@@ -112,4 +143,9 @@ void main() {
     expect(File(path()).existsSync(), isFalse);
     expect(keys.keys, isEmpty);
   });
+}
+
+final class _Handle implements DownloadHandle {
+  @override
+  void cancel() {}
 }
