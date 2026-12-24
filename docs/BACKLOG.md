@@ -424,7 +424,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 - [x] **NAP-48** Drobne usterki z próby całej aplikacji: fokus w wątku i oknach usuwania, separator nieprzeczytanych w web, pole adresu przy dodawaniu konta, motyw ekranu blokady _(S)_
 - [x] **NAP-49** Rozmowa wideo: pytać serwer o listę dostawców (`video-conference.providers`) i przy pustej nie wywoływać `capabilities`, które zwraca błąd 400 _(S; do CALL-01)_
 - [x] **NAP-50** Seria zdarzeń na żywo (np. po powrocie połączenia) nakładana w czasie proporcjonalnym do długości, nie do jej kwadratu _(S; do F-02)_
-- [ ] **NAP-51** Usuwanie położenia (GPS) i innych metadanych ze zdjęć przed wysłaniem, z przełącznikiem _(S; do MED-10)_
+- [x] **NAP-51** Usuwanie położenia (GPS) i innych metadanych ze zdjęć przed wysłaniem, z przełącznikiem (raport `docs/raporty/f44-polozenie-w-zdjeciach.md`) _(S; do MED-10)_
 - [ ] **NAP-52** Do sprawdzenia na prawdziwym telefonie: film z aparatu (aparat emulatora pada), obraz w trakcie odtwarzania filmu, odcisk palca i otwieranie plików na iOS _(S; do MED-08, NAP-47, PRF-08)_
 - [ ] **NAP-53** Filmy na Linuksie: ok. 1,8 MB pamięci zostaje po każdym odtworzeniu, przyczyna nieznana _(S; do NAP-47)_
 - [x] **NAP-45** Blokada i certyfikaty, reszta z przeglądu: „Spróbuj ponownie” przy chwilowym błędzie magazynu haseł (dziś tylko wylogowanie kont); licznik złych prób wspólny dla kilku kart i kopii; nieudane skasowanie sesji zgłaszane przy „Nie pamiętam kodu”; odmowa certyfikatu dla całego serwera do końca uruchomienia; ponowne pytanie po wygaśnięciu certyfikatu ze zgodą; komunikat, gdy pośrednik odtwarzacza nie wstanie; odtwarzacz przy `http_proxy` w środowisku; cofnięcie zgody zrywa otwarte połączenia _(M; do PRF-08, KS-13)_
