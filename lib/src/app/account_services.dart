@@ -544,6 +544,7 @@ class _AccountRuntime {
         activity: n.activity,
         sound: createSoundPlayer(account.session.baseUrl),
         drawAttention: n.drawAttention,
+        locked: () => n.contentHidden?.call() ?? false,
         texts: n.texts.value,
       );
       void unread() => _update(summary.copyWith(unread: center.unread.value));

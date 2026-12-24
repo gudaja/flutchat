@@ -86,6 +86,7 @@ final class _Harness {
       activity: activityValue,
       sound: sound,
       drawAttention: () => attention++,
+      locked: () => locked,
       log: logs.add,
     );
     center.banners.listen(banners.add);
@@ -95,6 +96,9 @@ final class _Harness {
   String? ownUsername = 'ja';
   String? serverLabel;
   bool muted = false;
+
+  /// Blokada aplikacji (PRF-08) ukrywa treść.
+  bool locked = false;
 
   final FakeNotificationPlatform platform;
   final AppActivity activity;
@@ -856,6 +860,29 @@ void main() {
       expect(h.replies, hasLength(1), reason: 'pusta odpowiedź nic nie wysyła');
       await h.close();
     });
+
+    test(
+      'przy blokadzie aplikacji odpowiedź z powiadomienia nic nie wysyła',
+      () async {
+        final h = _Harness();
+        await h.init();
+        final opened = <NotificationTarget>[];
+        h.center.openRequests.listen(opened.add);
+        await h.send(_event('r1'));
+        // Powiadomienie sprzed blokady ma pole odpowiedzi.
+        expect(h.platform.shown.single.allowReply, isTrue);
+        h.locked = true;
+        h.platform.reply(h.platform.shown.single, 'bez kodu');
+        await pumpEventQueue();
+        expect(h.replies, isEmpty);
+        // Zamiast wysłania pokój otworzy się dopiero po odblokowaniu.
+        expect(opened.single.rid, 'r1');
+
+        await h.send(_event('r2', id: 'm2'));
+        expect(h.platform.shown.last.allowReply, isFalse);
+        await h.close();
+      },
+    );
 
     test(
       'start z powiadomienia: kliknięcie czeka na konto i na słuchacza',
