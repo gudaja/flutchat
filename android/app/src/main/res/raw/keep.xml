@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ikonę powiadomień zna tylko kod w Darcie: bez tego wpisu usuwanie nieużywanych zasobów
+     wycięłoby ją z wydania i powiadomienia by nie działały. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_stat_flutchat" />

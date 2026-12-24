@@ -113,13 +113,11 @@ const bundledResources = [
     name: 'Flutter',
     license: 'BSD-3-Clause',
     files: [
-      // Ikony z szablonu projektu Fluttera, do wymiany na własne (PUB-07).
-      'web/favicon.png',
-      'web/icons/*.png',
       'web/flutter_bootstrap.js',
-      'android/app/src/main/res/mipmap-*/ic_launcher.png',
-      'ios/Runner/Assets.xcassets/**',
-      'macos/Runner/Assets.xcassets/**',
+      // Pusty obrazek startowy i opisy zestawów z szablonu projektu Fluttera.
+      'ios/Runner/Assets.xcassets/LaunchImage.imageset/**',
+      'ios/Runner/Assets.xcassets/AppIcon.appiconset/Contents.json',
+      'macos/Runner/Assets.xcassets/AppIcon.appiconset/Contents.json',
     ],
     source: LicenseSource.asset,
     licenseAsset: 'assets/licenses/LICENSE-Flutter.txt',
@@ -158,6 +156,13 @@ const bundledResources = [
     files: [
       // Nakładki licznika na pasku zadań Windows.
       'assets/badge/*.ico',
+      // Znak aplikacji i ikony z niego (tool/gen_app_icons.py).
+      'assets/logo/*',
+      'web/favicon.png',
+      'web/icons/*.png',
+      'android/app/src/main/res/mipmap-*/ic_launcher.png',
+      'ios/Runner/Assets.xcassets/AppIcon.appiconset/*.png',
+      'macos/Runner/Assets.xcassets/AppIcon.appiconset/*.png',
     ],
     source: LicenseSource.asset,
     licenseAsset: 'LICENSE',
