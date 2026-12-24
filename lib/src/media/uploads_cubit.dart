@@ -58,6 +58,9 @@ class UploadsCubit extends Cubit<List<UploadTask>> {
 
   bool cancel(String id) => _manager.cancel(id);
 
+  /// Świadome wysłanie pliku, z którego nie dało się usunąć położenia.
+  bool sendWithLocation(String id) => _manager.sendWithLocation(id);
+
   bool dismiss(String id) => _manager.dismiss(id);
 
   /// Usuwa z listy wszystkie zakończone (wysłane, odrzucone, przerwane).

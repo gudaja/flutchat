@@ -1,6 +1,8 @@
 import 'package:flutchat/src/e2ee/e2ee_files.dart';
 import 'package:flutchat/src/media/file_keeper.dart';
 import 'package:flutchat/src/media/kept_files.dart';
+import 'package:flutchat/src/media/location_preference.dart';
+import 'package:flutchat/src/media/location_scrubber.dart';
 import 'package:flutchat/src/media/media_cache.dart';
 import 'package:flutchat/src/media/media_loader.dart';
 import 'package:flutchat/src/media/server_image.dart';
@@ -33,6 +35,8 @@ final class AccountMedia {
     MessageArchive? archive,
     Stream<bool>? metered,
     Stream<Object?>? changes,
+    LocationScrubber? locationScrubber,
+    Future<bool> Function()? stripLocation,
   }) : _clearImages = clearImages ?? _clearFlutterImages,
        urls = ServerMediaUrls.fromSettings(session.baseUrl, settings()),
        cache = cache ?? openMediaCache(session.accountKey, root: cacheRoot) {
@@ -61,6 +65,9 @@ final class AccountMedia {
       encryption: encryption,
       connection: connection,
       pending: pendingUploads,
+      // Położenie ze zdjęć i filmów znika przed wysłaniem (ustawienie urządzenia).
+      scrubber: locationScrubber ?? defaultLocationScrubber(),
+      stripLocation: stripLocation ?? StripLocationPreference.instance.read,
     );
   }
 

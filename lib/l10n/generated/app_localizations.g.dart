@@ -1619,6 +1619,24 @@ abstract class AppLocalizations {
   /// **'Bez limitu'**
   String get preferencesMediaLimitNone;
 
+  /// No description provided for @preferencesMediaUpload.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wysyłanie zdjęć i filmów'**
+  String get preferencesMediaUpload;
+
+  /// No description provided for @preferencesStripLocation.
+  ///
+  /// In pl, this message translates to:
+  /// **'Usuwaj położenie ze zdjęć i filmów'**
+  String get preferencesStripLocation;
+
+  /// No description provided for @preferencesStripLocationHint.
+  ///
+  /// In pl, this message translates to:
+  /// **'Przed wysłaniem aplikacja usuwa z kopii pliku miejsce wykonania (GPS, miasto, kraj). Obraz i pozostałe dane zostają bez zmian. Działa od następnego pliku.'**
+  String get preferencesStripLocationHint;
+
   /// No description provided for @preferencesNotifications.
   ///
   /// In pl, this message translates to:
@@ -4960,6 +4978,30 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'Usuń {name} z listy'**
   String uploadDismissNamed(String name);
+
+  /// No description provided for @uploadPreparing.
+  ///
+  /// In pl, this message translates to:
+  /// **'Usuwanie położenia…'**
+  String get uploadPreparing;
+
+  /// No description provided for @uploadLocationFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się usunąć położenia z tego pliku, więc nie został wysłany.'**
+  String get uploadLocationFailed;
+
+  /// No description provided for @uploadSendWithLocation.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wyślij z położeniem'**
+  String get uploadSendWithLocation;
+
+  /// No description provided for @uploadSendWithLocationNamed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wyślij {name} z położeniem'**
+  String uploadSendWithLocationNamed(String name);
 
   /// No description provided for @uploadsLabel.
   ///

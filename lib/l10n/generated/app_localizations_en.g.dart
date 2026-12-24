@@ -898,6 +898,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get preferencesMediaLimitNone => 'No limit';
 
   @override
+  String get preferencesMediaUpload => 'Sending photos and videos';
+
+  @override
+  String get preferencesStripLocation =>
+      'Remove location from photos and videos';
+
+  @override
+  String get preferencesStripLocationHint =>
+      'Before sending, the app removes where it was taken (GPS, city, country) from a copy of the file. The image and other data stay the same. Applies from the next file.';
+
+  @override
   String get preferencesNotifications => 'Notifications';
 
   @override
@@ -2957,6 +2968,21 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String uploadDismissNamed(String name) {
     return 'Dismiss $name';
+  }
+
+  @override
+  String get uploadPreparing => 'Removing location…';
+
+  @override
+  String get uploadLocationFailed =>
+      'Couldn\'t remove the location from this file, so it wasn\'t sent.';
+
+  @override
+  String get uploadSendWithLocation => 'Send with location';
+
+  @override
+  String uploadSendWithLocationNamed(String name) {
+    return 'Send $name with location';
   }
 
   @override

@@ -910,6 +910,16 @@ class AppLocalizationsPl extends AppLocalizations {
   String get preferencesMediaLimitNone => 'Bez limitu';
 
   @override
+  String get preferencesMediaUpload => 'Wysyłanie zdjęć i filmów';
+
+  @override
+  String get preferencesStripLocation => 'Usuwaj położenie ze zdjęć i filmów';
+
+  @override
+  String get preferencesStripLocationHint =>
+      'Przed wysłaniem aplikacja usuwa z kopii pliku miejsce wykonania (GPS, miasto, kraj). Obraz i pozostałe dane zostają bez zmian. Działa od następnego pliku.';
+
+  @override
   String get preferencesNotifications => 'Powiadomienia';
 
   @override
@@ -2995,6 +3005,21 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String uploadDismissNamed(String name) {
     return 'Usuń $name z listy';
+  }
+
+  @override
+  String get uploadPreparing => 'Usuwanie położenia…';
+
+  @override
+  String get uploadLocationFailed =>
+      'Nie udało się usunąć położenia z tego pliku, więc nie został wysłany.';
+
+  @override
+  String get uploadSendWithLocation => 'Wyślij z położeniem';
+
+  @override
+  String uploadSendWithLocationNamed(String name) {
+    return 'Wyślij $name z położeniem';
   }
 
   @override

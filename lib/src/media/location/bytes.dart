@@ -76,6 +76,20 @@ final class Patch {
     }
   }
 
+  /// Czy zmiana zmieni któryś bajt [chunk] (kawałek pliku od [chunkOffset]).
+  bool differs(Uint8List chunk, int chunkOffset) {
+    final start = offset > chunkOffset ? offset : chunkOffset;
+    final stop = end < chunkOffset + chunk.length
+        ? end
+        : chunkOffset + chunk.length;
+    final data = bytes;
+    for (var i = start; i < stop; i++) {
+      final value = data == null ? fill : data[i - offset];
+      if (chunk[i - chunkOffset] != value) return true;
+    }
+    return false;
+  }
+
   @override
   String toString() => 'Patch($offset, $length)';
 }
