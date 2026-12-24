@@ -105,9 +105,7 @@ void main() {
   setUpAll(loadGoldenFonts);
 
   // Prawdziwy obraz zamiast piksela: widać dopasowanie do zarezerwowanego miejsca.
-  final photo = File(
-    'ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-60x60@3x.png',
-  ).readAsBytesSync();
+  final photo = File('test/fixtures/przykladowe_zdjecie.png').readAsBytesSync();
 
   for (final id in goldenThemeIds) {
     for (final profile in RcInputProfile.values) {
