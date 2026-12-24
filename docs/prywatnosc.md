@@ -65,6 +65,8 @@ Obrazków z Markdownu (`![](adres)`) aplikacja nie wczytuje; pokazuje je jako li
   macOS przez przeglądarkę systemu, na Linuksie i Windows w osobnym oknie logowania. Na Linuksie
   dane tego okna są czyszczone po każdej próbie, na Windows nie.
 - **Awatar z adresu** wpisany w profilu: podgląd pobiera go spod tego adresu.
+- **Obrazy z obcych adresów w podglądzie dokumentu Markdown**: aplikacja pokazuje najpierw tylko
+  adres i pobiera obraz dopiero po kliknięciu „Pokaż obraz”.
 - **Linki pomocy**, np. strona o wzorach (KaTeX), i link ostrzeżenia o wersji serwera (podawany
   przez serwer).
 
@@ -88,14 +90,14 @@ przeglądarkę); to dzieje się poza aplikacją. Od systemu aplikacja czyta tylk
 | Blokada aplikacji: skrót kodu PIN z solą (nigdy sam PIN), czas blokady, nieudane próby, czy włączono odblokowanie odciskiem palca lub twarzą | Systemowy magazyn sekretów | Szyfrowane przez system. Odciski palców i dane twarzy nie trafiają do aplikacji: system odpowiada tylko, czy sprawdzenie się udało |
 | Certyfikaty klienta dla serwerów, które ich wymagają | Systemowy magazyn sekretów | Szyfrowane przez system |
 | Klucz bazy każdego konta, gdy włączysz „Szyfruj bazę wiadomości” (losowe 256 bitów, osobny dla każdego konta) | Systemowy magazyn sekretów, nigdy w pliku | Szyfrowane przez system |
-| Pokoje, wiadomości (także **odszyfrowana treść wiadomości z E2EE**), użytkownicy, szkice, oczekujące wysyłki, ustawienia serwera, indeks szukania | Jedna baza SQLite na konto w katalogu danych aplikacji (Linux: `~/.local/share/flutchat/bazy/`; Windows: `%APPDATA%\flutchat\bazy`; Android, iOS, macOS: prywatna pamięć aplikacji; przeglądarka: pamięć strony) | Domyślnie **bez szyfrowania** przez aplikację. Po włączeniu w Preferencjach „Szyfruj bazę wiadomości” (jedno ustawienie dla wszystkich kont; nie w przeglądarce i nie na Linuksie bez Secret Service) cały plik razem z dziennikami (`-journal`, `-wal`) jest szyfrowany (SQLite3 Multiple Ciphers, ChaCha20-Poly1305) kluczem z magazynu sekretów; przy przełączaniu aplikacja zapisuje obok nową kopię, sprawdza ją i dopiero wtedy podmienia plik. Usunięte wiadomości są nadpisywane w pliku (`secure_delete`). Nazwa pliku koduje adres serwera i identyfikator użytkownika |
+| Pokoje, wiadomości (także **odszyfrowana treść wiadomości z E2EE**), użytkownicy, szkice, oczekujące wysyłki, ustawienia serwera, indeks szukania, lista pobranych plików (nazwa pliku, także z pokoi szyfrowanych, adres pliku na serwerze, miejsce zapisu, stan i czas pobrania, a dla plików z pokoi szyfrowanych klucz pliku potrzebny do ponowienia) | Jedna baza SQLite na konto w katalogu danych aplikacji (Linux: `~/.local/share/flutchat/bazy/`; Windows: `%APPDATA%\flutchat\bazy`; Android, iOS, macOS: prywatna pamięć aplikacji; przeglądarka: pamięć strony) | Domyślnie **bez szyfrowania** przez aplikację. Po włączeniu w Preferencjach „Szyfruj bazę wiadomości” (jedno ustawienie dla wszystkich kont; nie w przeglądarce i nie na Linuksie bez Secret Service) cały plik razem z dziennikami (`-journal`, `-wal`) jest szyfrowany (SQLite3 Multiple Ciphers, ChaCha20-Poly1305) kluczem z magazynu sekretów; przy przełączaniu aplikacja zapisuje obok nową kopię, sprawdza ją i dopiero wtedy podmienia plik. Usunięte wiadomości są nadpisywane w pliku (`secure_delete`). Nazwa pliku koduje adres serwera i identyfikator użytkownika |
 | Ustawienia: motyw, język, rozmiar czcionki, kolejność kont, ostatni ekran, pobieranie multimediów, usuwanie położenia ze zdjęć, zaakceptowane certyfikaty serwerów, położenie okna, zamykanie do zasobnika, start z samą ikoną w zasobniku | Preferencje aplikacji (Linux: `~/.local/share/io.github.gudaja.flutchat/shared_preferences.json`; Android: prywatna pamięć aplikacji) | Bez szyfrowania |
 | Szybkie odpowiedzi wpisane w powiadomieniu, gdy aplikacja nie działała (Android, iOS) | Preferencje aplikacji, do następnego uruchomienia | Bez szyfrowania |
 | Pobrane obrazy i pliki (pamięć podręczna, do 200 MB na konto) i pliki zachowane przez lokalne archiwum | Katalog pamięci podręcznej (Linux: `~/.cache/flutchat/media/`; Windows: `%LOCALAPPDATA%`; Android, iOS, macOS: prywatna pamięć podręczna aplikacji) | Katalog tylko dla ciebie; pliki z pokoi szyfrowanych zostają zaszyfrowane. Szyfrowanie bazy ich **nie obejmuje** |
 | Pliki tymczasowe: nagrania głosowe przed wysłaniem, odszyfrowane pliki w trakcie odtwarzania | Systemowy katalog tymczasowy (na telefonie prywatny dla aplikacji) | Usuwane po użyciu, przy wylogowaniu i przy następnym starcie |
 | Zdjęcia i filmy z aparatu albo z galerii (Android, iOS) | Prywatny katalog tymczasowy aplikacji (`flutchat-capture-…`) | Usuwane po wysłaniu, rezygnacji albo usunięciu z okna wysyłki; pozostałości (np. po awarii) przy następnym starcie, gdy mają 7 dni |
 | Kopie zdjęć i filmów bez położenia przed wysłaniem (gdy włączone „Usuwaj położenie ze zdjęć i filmów”; nie w przeglądarce, tam kopia jest tylko w pamięci) | Systemowy katalog tymczasowy, na telefonie prywatny dla aplikacji (`flutchat-capture-clean-…`) | Usuwane po wysłaniu, anulowaniu, usunięciu z listy wysyłek i przy wylogowaniu; pozostałości po awarii przy pierwszej wysyłce po następnym starcie |
-| Pliki otwierane w innej aplikacji na telefonie (Android, iOS), **także odszyfrowane pliki z pokoi szyfrowanych** | Prywatny katalog pamięci podręcznej aplikacji (`flutchat-open`) | Usuwane przy wylogowaniu i przy następnym starcie aplikacji; system może usunąć je wcześniej. Inna aplikacja dostaje dostęp tylko do odczytu tego jednego pliku i może zachować własną kopię |
+| Pliki otwierane w innej aplikacji na telefonie (Android, iOS), a na komputerach pliki otwierane z ekranu podglądu, **także odszyfrowane pliki z pokoi szyfrowanych** | Telefon: prywatny katalog pamięci podręcznej aplikacji (`flutchat-open`); komputer: systemowy katalog tymczasowy (`flutchat-open`) | Usuwane przy wylogowaniu i przy następnym starcie aplikacji; system może usunąć je wcześniej. Inna aplikacja dostaje dostęp tylko do odczytu tego jednego pliku i może zachować własną kopię |
 | Wpis „Uruchamiaj razem z systemem” (komputery, tylko gdy go włączysz) | Linux: `~/.config/autostart/io.github.gudaja.flutchat.desktop`; Windows: klucz `Run` w rejestrze użytkownika; macOS: Rzeczy otwierane podczas logowania | Usuwany po wyłączeniu opcji. Odinstalowanie go nie usuwa na Linuksie i Windows: najpierw wyłącz opcję |
 | Pliki udostępnione do aplikacji z innych aplikacji Androida | Prywatna pamięć aplikacji wyłączona z kopii zapasowej | Usuwane po wysłaniu albo anulowaniu, najpóźniej po 24 godzinach |
 | Pliki i eksporty archiwum, które zapiszesz | Tam, gdzie wybierzesz | Eksport archiwum zawsze szyfrowany hasłem; tego, co zapiszesz, aplikacja nie usuwa |
@@ -133,6 +135,15 @@ nie prosi, ale zdjęcie wybrane przez systemowe okno plików przychodzi z poło�
 Rocket.Chat mają też własne ustawienie usuwające metadane EXIF z wysyłanych obrazów (nie z filmów);
 czy jest włączone, decyduje administrator serwera.
 
+**Podgląd plików:** treść pliku oglądanego na ekranie podglądu (tekst, kod, Markdown) jest tylko w
+pamięci. Plik pobrany do podglądu trafia do tej samej pamięci podręcznej co inne pobrane pliki (plik
+z pokoju szyfrowanego zaszyfrowany, odszyfrowany tylko w pamięci). Podgląd nie trafia na listę
+pobranych plików.
+
+**Lista pobranych plików** obejmuje wszystkie konta i przetrwa ponowne uruchomienie. Usunięcie wpisu
+nie usuwa pliku; plik z dysku aplikacja usuwa tylko po twoim potwierdzeniu. Wpisy konta znikają przy
+wylogowaniu razem z bazą konta. Przy włączonym szyfrowaniu bazy lista jest zaszyfrowana razem z nią.
+
 **Schowek:** aplikacja zapisuje do schowka tylko to, co skopiujesz (wiadomość, kod, link
 zaproszenia, kody zapasowe 2FA, hasło E2E) i potem go nie czyści. Czyta schowek tylko przy
 wklejaniu.
@@ -143,7 +154,7 @@ ukryta.
 
 ## Wylogowanie i usuwanie danych
 
-Wylogowanie konta usuwa z urządzenia: plik bazy konta i jego klucz bazy, klucze E2EE, pliki z pamięci
+Wylogowanie konta usuwa z urządzenia: plik bazy konta (razem z listą pobranych plików konta) i jego klucz bazy, klucze E2EE, pliki z pamięci
 podręcznej i archiwum, pliki tymczasowe, zapisane logowanie i część ustawień konta. Niektóre
 ustawienia zostają do odinstalowania aplikacji albo wyczyszczenia jej danych: wybór motywu dla
 serwera, zaakceptowane certyfikaty i certyfikaty klienta, blokada aplikacji, wybór szyfrowania bazy, ostatni serwer i
