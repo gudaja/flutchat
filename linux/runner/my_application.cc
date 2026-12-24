@@ -41,10 +41,19 @@ static gboolean tray_available() {
   return has_owner;
 }
 
+// Ostatni licznik z Darta i wyróżnienie po requestAttention (do zdarzenia
+// fokusu): każde Update wysyła oba, więc nowy licznik nie gasi wyróżnienia.
+static gint64 launcher_count = 0;
+static gboolean launcher_count_visible = FALSE;
+static gboolean launcher_attention = FALSE;
+
 // Licznik i wyróżnienie ikony w doku (com.canonical.Unity.LauncherEntry:
 // Ubuntu Dock, Dash to Dock, KDE Plasma, Plank).
 static void set_launcher_entry(gint64 count, gboolean count_visible,
                                gboolean urgent) {
+  launcher_count = count;
+  launcher_count_visible = count_visible;
+  urgent = urgent || launcher_attention;
   g_autoptr(GError) error = nullptr;
   g_autoptr(GDBusConnection) bus =
       g_bus_get_sync(G_BUS_TYPE_SESSION, nullptr, &error);
@@ -64,9 +73,18 @@ static void set_launcher_entry(gint64 count, gboolean count_visible,
       &error);
 }
 
+// Wyróżnienie w doku: na Wayland GTK 3 pomija wskazówkę pilności okna, a doki
+// czytają pole urgent z LauncherEntry.
+static void set_launcher_attention(gboolean attention) {
+  if (launcher_attention == attention) return;
+  launcher_attention = attention;
+  set_launcher_entry(launcher_count, launcher_count_visible, FALSE);
+}
+
 static gboolean focus_in_cb(GtkWidget* widget, GdkEvent* event,
                             gpointer user_data) {
   gtk_window_set_urgency_hint(GTK_WINDOW(widget), FALSE);
+  set_launcher_attention(FALSE);
   return FALSE;
 }
 
@@ -92,6 +110,7 @@ static void desktop_method_cb(FlMethodChannel* channel, FlMethodCall* call,
         !(gtk_widget_get_visible(GTK_WIDGET(self->window)) &&
           gtk_window_is_active(self->window))) {
       gtk_window_set_urgency_hint(self->window, TRUE);
+      set_launcher_attention(TRUE);
     }
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
   } else if (strcmp(method, "setLauncherEntry") == 0) {

@@ -416,7 +416,19 @@ void main() {
         // Zwrócenie uwagi na schowane (nieaktywne) okno: wyróżnienie w WM_HINTS.
         // Bez menedżera okien nie da się odebrać fokusu widocznemu oknu, więc sprawdzamy
         // na oknie schowanym do zasobnika.
+        final markAttention = _bus().length;
         await shell.drawAttention();
+        // Na Wayland GTK 3 pomija wskazówkę pilności, więc wyróżnienie idzie też do doku
+        // (pole urgent w LauncherEntry), z ostatnim licznikiem.
+        final urgent = await _waitBus(
+          (e) => e['event'] == 'Launcher',
+          after: markAttention,
+        );
+        expect(urgent['props'], {
+          'count': 3,
+          'count-visible': true,
+          'urgent': true,
+        });
         // GDK zapisuje WM_HINTS schowanego okna dopiero przy pokazaniu. Wskaźnik poza
         // oknem: bez menedżera okien fokus idzie za wskaźnikiem i skasowałby wyróżnienie.
         await Process.run('xdotool', ['mousemove', '1590', '990']);
@@ -428,8 +440,20 @@ void main() {
           isNotEmpty,
           reason: 'WM_HINTS: $hints',
         );
+        final markFocus = _bus().length;
         shell.showWindow();
         await _until(() => window.isVisible);
+        window.focus();
+        // Fokus gasi wyróżnienie w doku (licznik zostaje).
+        final calm = await _waitBus(
+          (e) => e['event'] == 'Launcher',
+          after: markFocus,
+        );
+        expect(calm['props'], {
+          'count': 3,
+          'count-visible': true,
+          'urgent': false,
+        });
 
         // Przesunięcie zapisuje nowe położenie.
         window.bounds = const Rect.fromLTWH(200, 150, 820, 600).toNative();
