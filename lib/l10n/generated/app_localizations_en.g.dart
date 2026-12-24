@@ -6718,4 +6718,107 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get previewPdfLinkOpen => 'Open';
+
+  @override
+  String get tableView => 'Table';
+
+  @override
+  String get tablePreparing => 'Preparing the table…';
+
+  @override
+  String get tableSeparator => 'Separator';
+
+  @override
+  String tableSeparatorValue(String name) {
+    return 'Separator: $name';
+  }
+
+  @override
+  String get tableSeparatorComma => 'comma';
+
+  @override
+  String get tableSeparatorSemicolon => 'semicolon';
+
+  @override
+  String get tableSeparatorTab => 'tab';
+
+  @override
+  String get tableSeparatorPipe => 'vertical bar';
+
+  @override
+  String tableSize(int rows, int columns) {
+    return 'Rows: $rows, columns: $columns';
+  }
+
+  @override
+  String get tableSheets => 'Sheets';
+
+  @override
+  String tableSheetHidden(String name) {
+    return '$name (hidden)';
+  }
+
+  @override
+  String tableGrid(String name) {
+    return 'Sheet $name';
+  }
+
+  @override
+  String tableCell(String address, String text) {
+    return '$address: $text';
+  }
+
+  @override
+  String tableCellEmpty(String address) {
+    return '$address: empty';
+  }
+
+  @override
+  String tableRange(String range, String cell) {
+    return 'Selected $range. $cell';
+  }
+
+  @override
+  String get tableCopy => 'Copy selected cells';
+
+  @override
+  String get tableCopied => 'Selected cells copied.';
+
+  @override
+  String get tableCopyTooLarge => 'The selection is too large to copy.';
+
+  @override
+  String tableOpenLink(String url) {
+    return 'Open link $url';
+  }
+
+  @override
+  String tableTruncated(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'The sheet is too large: only the first $count rows are shown.',
+      one: 'The sheet is too large: only the first row is shown.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get tableLegacyFormat =>
+      'This is the old Excel format (xls), which the preview does not show. Save the file or open it in another app.';
+
+  @override
+  String get tableEncrypted =>
+      'The file is password protected, so the preview cannot show it. Save it or open it in another app.';
+
+  @override
+  String get tableCorrupted =>
+      'This spreadsheet cannot be read: the file may be damaged. Save it or open it in another app.';
+
+  @override
+  String get tableTooLarge =>
+      'The spreadsheet is too large for the preview once unpacked. Save it or open it in another app.';
+
+  @override
+  String get tableEmpty => 'The sheet is empty.';
 }

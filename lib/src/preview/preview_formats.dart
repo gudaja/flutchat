@@ -1,6 +1,7 @@
 import 'package:flutchat/src/media/account_media.dart';
 import 'package:flutchat/src/preview/model/model_preview.dart';
 import 'package:flutchat/src/preview/pdf/pdf_preview.dart';
+import 'package:flutchat/src/preview/table/table_preview.dart';
 import 'package:flutchat/src/preview/text/markdown_preview.dart';
 import 'package:flutchat/src/preview/text/text_preview.dart';
 import 'package:flutter/foundation.dart';
@@ -55,6 +56,7 @@ abstract base class PreviewFormat {
 final List<PreviewFormat> previewFormats = [
   const PdfPreviewFormat(),
   const ModelPreviewFormat(),
+  const TablePreviewFormat(),
   const MarkdownPreviewFormat(),
   const TextPreviewFormat(),
 ];
