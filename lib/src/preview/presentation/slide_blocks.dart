@@ -7,7 +7,7 @@ import 'package:rc_ui/rc_ui.dart';
 // Ikony w jednym miejscu: później może je zastąpić font ikon Rocket.Chat.
 abstract final class _Icons {
   static const chart = RcIcons.arrowRise;
-  static const embedded = RcIcons.fileGeneric;
+  static const embedded = RcIcons.file;
   static const media = RcIcons.play;
   static const hidden = RcIcons.eyeOff;
 }
@@ -27,14 +27,15 @@ class SlideHeaderView extends StatelessWidget {
     final m = RcMetrics.of(context);
     final t = RcTypography.of(context);
     final label = l10n.presentationSlideOf(slide.number, total);
+    final first = slide.number == 1;
     return SelectionContainer.disabled(
       child: Padding(
-        padding: EdgeInsets.only(top: slide.number > 1 ? m.spacing(24) : 0),
+        padding: EdgeInsets.only(top: first ? 0 : m.spacing(24)),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: m.spacing(8),
           children: [
-            if (slide.number > 1) const ExcludeSemantics(child: RcDivider()),
+            if (!first) const ExcludeSemantics(child: RcDivider()),
             Semantics(
               container: true,
               header: !slide.titled,

@@ -76,7 +76,11 @@ void main() {
       );
       expect(previewFormatFor('projekt.psd', null), isNull);
       expect(previewFormatFor('bez-rozszerzenia', 'text/plain'), isNotNull);
-      expect(previewFormatFor('archiwum.zip', null), isNull);
+      // Zip ma spis zawartości (MED-18); 7z, rar, bz2 i xz nie mają podglądu.
+      expect(previewFormatFor('archiwum.zip', null), isNotNull);
+      for (final name in ['a.7z', 'a.rar', 'a.tar.bz2', 'a.tar.xz', 'a.xz']) {
+        expect(previewFormatFor(name, null), isNull, reason: name);
+      }
       expect(binarySignature(Uint8List.fromList(tinyPng)), 'png');
       expect(binarySignature(utf8.encode('%PDF-1.7')), 'pdf');
       expect(binarySignature(utf8.encode('zwykły tekst')), isNull);

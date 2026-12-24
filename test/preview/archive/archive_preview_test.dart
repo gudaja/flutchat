@@ -1,4 +1,3 @@
-
 import 'package:flutchat/src/preview/archive/archive_preview.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -68,11 +67,7 @@ void main() {
     expect(find.text('main.dart'), findsNothing);
     expect(
       tester.getSemantics(_row('projekt')),
-      isSemantics(
-        isButton: true,
-        hasExpandedState: true,
-        isExpanded: true,
-      ),
+      isSemantics(isButton: true, hasExpandedState: true, isExpanded: true),
     );
     expect(_label(tester, 'projekt'), contains('folder'));
     expect(_label(tester, 'projekt'), contains('4 pliki'));
@@ -104,10 +99,7 @@ void main() {
     await tester.tap(find.text('src'));
     await tester.pumpAndSettle();
     expect(find.text('main.dart'), findsOne);
-    expect(
-      tester.getSemantics(_row('src')),
-      isSemantics(isExpanded: true),
-    );
+    expect(tester.getSemantics(_row('src')), isSemantics(isExpanded: true));
     await tester.tap(find.text('src'));
     await tester.pumpAndSettle();
     expect(find.text('main.dart'), findsNothing);

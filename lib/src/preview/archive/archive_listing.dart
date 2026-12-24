@@ -620,7 +620,9 @@ final class _Reader {
         if (prefix.isNotEmpty) name = '$prefix/$name';
       }
       name = paxPath ?? longName ?? name;
-      final mtime = paxTime ?? _octal(h, 136, 12) * 1000.0;
+      // Zero to brak daty (jak w gz), nie 1 stycznia 1970.
+      final rawTime = paxTime ?? _octal(h, 136, 12) * 1000.0;
+      final mtime = rawTime == 0 ? double.nan : rawTime;
       var flags = 0;
       switch (type) {
         case 0x35:

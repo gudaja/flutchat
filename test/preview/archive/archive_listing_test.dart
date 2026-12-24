@@ -290,6 +290,21 @@ void main() {
   });
 
   group('tar', () {
+    test('czas zero to brak daty, inny czas w milisekundach', () {
+      final tar =
+          (BytesBuilder()
+                ..add(tarHeader('bez_daty.txt', mtime: 0))
+                ..add(tarHeader('z_datą.txt', mtime: 1700000000))
+                ..add(Uint8List(1024)))
+              .toBytes();
+      final l = readArchive(tar, ArchiveKind.tar);
+      final byName = {
+        for (var n = 1; n < l.length; n++) l.names[n]: l.times[n],
+      };
+      expect(byName['bez_daty.txt']!.isNaN, isTrue);
+      expect(byName['z_datą.txt'], 1700000000000);
+    });
+
     test(
       'ustar z przedrostkiem, GNU długa nazwa, pax, foldery, dowiązania',
       () {
@@ -390,12 +405,12 @@ void main() {
       'sam gz: nazwa z nagłówka, rozmiar z końca, data; bez nazwy z pliku',
       () {
         final data = utf8.encode('x' * 12345);
-        final named = _gzip(data, name: 'raport.csv', mtime: 1700000000);
+        final named = gzipOf(data, name: 'raport.csv', mtime: 1700000000);
         final l = readArchive(named, ArchiveKind.gz, fileName: 'raport.csv.gz');
         expect(l.kind, ArchiveKind.gz);
         expect(tree(l), ['raport.csv 12345']);
         expect(l.times[1], 1700000000000);
-        final anonymous = _gzip(data);
+        final anonymous = gzipOf(data);
         expect(
           readArchive(
             anonymous,
@@ -405,7 +420,7 @@ void main() {
           'dane.json',
         );
         // Nazwa z nagłówka jest niezaufana jak każda inna.
-        final hostile = _gzip(data, name: '../../.bashrc');
+        final hostile = gzipOf(data, name: '../../.bashrc');
         expect(
           tree(readArchive(hostile, ArchiveKind.gz))[0],
           '../ 1 12345 (podejrzany)',
@@ -418,7 +433,7 @@ void main() {
       () {
         // 64 MB zer to około 64 KB po spakowaniu.
         final zeros = Uint8List(64 << 20);
-        final bomb = _gzip(zeros, name: 'zera.bin');
+        final bomb = gzipOf(zeros, name: 'zera.bin');
         final watch = Stopwatch()..start();
         final l = readArchive(bomb, ArchiveKind.gz);
         expect(tree(l), ['zera.bin ${64 << 20}']);
@@ -670,27 +685,3 @@ int _nth(Uint8List b, List<int> magic, int n) {
 }
 
 /// gz z nagłówkiem: nazwa (FNAME) i czas.
-Uint8List _gzip(List<int> data, {String? name, int mtime = 0}) {
-  final deflated = const ZLibEncoder().encode(data);
-  // Bez nagłówka i sumy zlib: surowy deflate.
-  final raw = deflated.sublist(2, deflated.length - 4);
-  final header = BytesBuilder()
-    ..add([0x1F, 0x8B, 8, if (name == null) 0 else 8])
-    ..add(
-      (ByteData(4)..setUint32(0, mtime, Endian.little)).buffer.asUint8List(),
-    )
-    ..add([0, 3]);
-  if (name != null) header.add([...latin1.encode(name), 0]);
-  final crc = getCrc32(data);
-  return (BytesBuilder()
-        ..add(header.toBytes())
-        ..add(raw)
-        ..add(
-          (ByteData(8)
-                ..setUint32(0, crc, Endian.little)
-                ..setUint32(4, data.length & 0xFFFFFFFF, Endian.little))
-              .buffer
-              .asUint8List(),
-        ))
-      .toBytes();
-}

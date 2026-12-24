@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:archive/archive.dart' show getCrc32;
+import 'package:archive/archive.dart' show ZLibEncoder, getCrc32;
 
 /// Wpis zip do katalogu centralnego próbnego archiwum.
 final class TestZipEntry {
@@ -204,4 +204,30 @@ String paxRecord(String key, String value) {
     length = n + '$length'.length;
   }
   return '$length$body';
+}
+
+/// Plik gz z nagłówkiem: nazwa [name] (FNAME) i czas [mtime] w sekundach.
+Uint8List gzipOf(List<int> data, {String? name, int mtime = 0}) {
+  final deflated = const ZLibEncoder().encode(data);
+  // Bez nagłówka i sumy zlib: surowy deflate.
+  final raw = deflated.sublist(2, deflated.length - 4);
+  final header = BytesBuilder()
+    ..add([0x1F, 0x8B, 8, if (name == null) 0 else 8])
+    ..add(
+      (ByteData(4)..setUint32(0, mtime, Endian.little)).buffer.asUint8List(),
+    )
+    ..add([0, 3]);
+  if (name != null) header.add([...latin1.encode(name), 0]);
+  final crc = getCrc32(data);
+  return (BytesBuilder()
+        ..add(header.toBytes())
+        ..add(raw)
+        ..add(
+          (ByteData(8)
+                ..setUint32(0, crc, Endian.little)
+                ..setUint32(4, data.length & 0xFFFFFFFF, Endian.little))
+              .buffer
+              .asUint8List(),
+        ))
+      .toBytes();
 }

@@ -15,7 +15,7 @@ import 'package:rc_ui/rc_ui.dart';
 // Ikony w jednym miejscu: później może je zastąpić font ikon Rocket.Chat.
 abstract final class _Icons {
   static const folder = RcIcons.folder;
-  static const file = RcIcons.fileGeneric;
+  static const file = RcIcons.file;
   static const expanded = RcIcons.chevronDown;
   static const collapsed = RcDirectionalIcons.chevronRight;
   static const lock = RcIcons.lock;
@@ -379,7 +379,7 @@ class _ArchivePreviewState extends State<ArchivePreview> {
     double line(TextStyle style) {
       final painter = TextPainter(
         text: TextSpan(text: 'Ąg', style: style),
-        textDirection: TextDirection.ltr,
+        textDirection: Directionality.of(context),
         textScaler: scaler,
         maxLines: 1,
       )..layout();
