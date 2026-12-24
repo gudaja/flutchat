@@ -65,7 +65,11 @@ void initMediaPlayback() {
   }
 }
 
-final class _KitPlayback implements ReusablePlayback {
+/// Odtwarzacz w izolacie głównym (Android, iOS, macOS, Windows). Nie jest [ReusablePlayback]:
+/// na Androidzie `open` po `stop` na tym samym odtwarzaczu z `VideoController` zawieszał się
+/// (wtyczka po `stop` odpina powierzchnię obrazu i ustawia `vid=no`), więc wspólny
+/// odtwarzacz tworzy tu nowy na każdy film, jak przed klatkami.
+final class _KitPlayback implements MediaPlayback {
   _KitPlayback({required bool video}) {
     unawaited(configurePlayer(_player));
     _controller = video ? VideoController(_player) : null;
@@ -110,12 +114,6 @@ final class _KitPlayback implements ReusablePlayback {
 
   @override
   Future<void> pause() => _player.pause();
-
-  @override
-  Future<void> stop() async {
-    await _player.stop();
-    _set(PlaybackStatus(rate: _status.value.rate));
-  }
 
   @override
   Future<void> seek(Duration position) => _player.seek(position);
@@ -245,8 +243,13 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
   VideoFrame? _frame;
   VideoFrameRequest? _frameRequest;
 
-  /// Prędkość wybrana przed utworzeniem odtwarzacza.
+  /// Prędkość wybrana przed utworzeniem odtwarzacza albo ta, z którą film stanął, gdy inny
+  /// wziął wspólny odtwarzacz.
   double _rate = 1;
+
+  /// Miejsce, w którym film stanął, gdy inny wziął wspólny odtwarzacz (albo wybrane paskiem
+  /// pod klatką): kolejne otwarcie zaczyna tu.
+  Duration _resumeAt = Duration.zero;
 
   MediaPlayback? _playback;
 
@@ -295,6 +298,11 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
   @override
   void didUpdateWidget(MessageMediaPlayer oldWidget) {
     super.didUpdateWidget(oldWidget);
+    // Zgoda cofnięta (np. sieć komórkowa): prośba czekająca w kolejce nie pobiera pliku.
+    if (oldWidget.firstFrame && !widget.firstFrame) {
+      _preload?.cancel();
+      _frameRequest?.cancel();
+    }
     // Zgoda przyszła później (np. po przejściu na Wi‑Fi).
     if (widget.video &&
         widget.secret == null &&
@@ -329,7 +337,7 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
             source: () async {
               if (!mounted) return null;
               try {
-                final (source, headers) = await _source(url);
+                final (source, headers) = await _source(url, frame: true);
                 return (
                   url: source,
                   headers: headers,
@@ -367,7 +375,8 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
 
   /// Zwalnia odtwarzacz i odszyfrowany plik. Film szyfrowany bez klatki dostaje ją wcześniej
   /// z odszyfrowanego pliku, tylko w pamięci (na dysk nie trafia nic jawnego poza plikiem
-  /// tymczasowym odtwarzacza, który zaraz znika).
+  /// tymczasowym odtwarzacza, który zaraz znika). Tylko gdy chwytacz jest wolny: klatka
+  /// innego filmu trwa do kilkudziesięciu sekund, a jawny plik nie może tyle czekać.
   Future<void> _closePlayback(
     MediaPlayback? playback,
     DecryptedMedia? decrypted,
@@ -376,7 +385,7 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
     if (decrypted == null) return;
     try {
       final key = _frameKey;
-      if (_stills && _frame == null && key != null) {
+      if (_stills && _frame == null && key != null && !_frames.busy) {
         _showFrame(
           await _frames.load(
             key,
@@ -400,6 +409,14 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
     if (_current == this) _current = null;
     final playback = _playback;
     final decrypted = _decrypted;
+    // Ponowne „Odtwórz” wraca w to samo miejsce, z tą samą prędkością.
+    if (playback?.status.value case final status?
+        when status.duration > Duration.zero) {
+      _rate = status.rate;
+      _resumeAt = status.position < status.duration
+          ? status.position
+          : Duration.zero;
+    }
     if (_relayedSource case final source?) mediaSourceRelease?.call(source);
     _relayedSource = null;
     _decrypted = null;
@@ -450,15 +467,19 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
         _error = null;
       }
     });
+    // Kafelek zniknął albo inny film wziął odtwarzacz ([_release]), gdy plik się
+    // przygotowywał: plik i adres nie mają już właściciela.
+    bool gone() => !mounted || _playback != playback;
     final (Uri, Map<String, String>) source;
     if (widget.secret case final secret?) {
       final decrypted = await _decrypt(url, secret);
       if (decrypted == null) {
-        if (mounted) setState(() => _playback = null);
+        if (gone()) return;
+        setState(() => _playback = null);
         unawaited(playback.dispose());
         return;
       }
-      if (!mounted) {
+      if (gone()) {
         unawaited(decrypted.dispose());
         return;
       }
@@ -468,28 +489,27 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
       try {
         source = await _source(url);
       } on Object catch (error) {
+        if (gone()) return;
         // Lokalny pośrednik nie wstał: bez niego odtwarzacz łączyłby się z serwerem sam,
         // z pominięciem zasad certyfikatów, więc pliku nie otwieramy.
         debugPrint('Pośrednik odtwarzacza: ${error.runtimeType}');
         unawaited(playback.dispose());
-        if (mounted) {
-          setState(() {
-            _playback = null;
-            _relayFailed = true;
-            _error = context.l10n.mediaRelayFailed;
-          });
-        }
+        setState(() {
+          _playback = null;
+          _relayFailed = true;
+          _error = context.l10n.mediaRelayFailed;
+        });
         return;
       }
-      _relayedSource = source.$1;
-      if (!mounted) {
+      if (gone()) {
         mediaSourceRelease?.call(source.$1);
         return;
       }
+      _relayedSource = source.$1;
     }
-    if (!mounted) return;
     await playback.open(source.$1, headers: source.$2, play: play);
     if (_rate != 1) await playback.setRate(_rate);
+    if (_resumeAt > Duration.zero) await _seekWhenLoaded(playback, _resumeAt);
   }
 
   /// Odtwarzacz otwarty (do pełnego ekranu albo przewinięcia z klatki), gdy jeszcze go nie
@@ -500,11 +520,17 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
     return mounted ? _playback : null;
   }
 
-  /// Przewinięcie paskiem pod klatką: odtwarzacz zatrzymany w tym miejscu, gdy plik się
-  /// wczyta (wcześniej mpv nie przewija).
+  /// Przewinięcie paskiem pod klatką: odtwarzacz zatrzymany w tym miejscu.
   Future<void> _seekFromFrame(Duration position) async {
-    final playback = await _ensurePlayback();
-    if (playback == null) return;
+    _resumeAt = position;
+    await _ensurePlayback();
+  }
+
+  /// Przewija [playback], gdy plik się wczyta (wcześniej mpv nie przewija).
+  Future<void> _seekWhenLoaded(
+    MediaPlayback playback,
+    Duration position,
+  ) async {
     final status = playback.status;
     if (status.value.duration <= Duration.zero && !status.value.failed) {
       final loaded = Completer<void>();
@@ -628,13 +654,18 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
   /// Adres i nagłówki dla odtwarzacza. Poza przeglądarką odtwarzacz sam idzie za
   /// przekierowaniami i wysyła nagłówki do każdego hosta (np. podpisany adres S3), więc
   /// przekierowania przechodzi wcześniej klient plików konta, a ciasteczko sesji dostaje
-  /// tylko serwer docelowy. Plik niedostępny: bez ciasteczka (odtwarzacz pokaże błąd).
+  /// tylko serwer docelowy. Plik niedostępny: bez ciasteczka (odtwarzacz pokaże błąd), a dla
+  /// klatki (`frame` w [_source]) przy błędzie, który może minąć, wyjątek: brak sieci nie
+  /// może zostać zapamiętany jako plik bez klatki.
   static Future<(Uri, Map<String, String>)> _relayed(
     Uri url,
     Map<String, String> headers,
   ) async => await mediaSourceRelay?.call(url, headers) ?? (url, headers);
 
-  Future<(Uri, Map<String, String>)> _source(Uri url) async {
+  Future<(Uri, Map<String, String>)> _source(
+    Uri url, {
+    bool frame = false,
+  }) async {
     final media = widget.media;
     final urls = media.urls;
     final session = media.session;
@@ -656,7 +687,10 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
         if (urls.isTrusted(target))
           'Cookie': 'rc_uid=${session.userId}; rc_token=${session.authToken}',
       });
-    } on RcException {
+    } on RcException catch (error) {
+      // Brak sieci, limit żądań, sesja albo błąd serwera mogą minąć: klatka później.
+      final gone = error is RcApiException && (error.statusCode ?? 0) < 500;
+      if (frame && !gone) rethrow;
       return _relayed(url, const <String, String>{});
     }
   }
@@ -670,6 +704,7 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
         ? _Controls(
             status: PlaybackStatus(
               loading: _decrypting,
+              position: _resumeAt,
               duration: frame.duration,
               rate: _rate,
             ),
@@ -734,6 +769,16 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
     }
     final m = RcMetrics.of(context);
     final c = RcColors.of(context);
+    final placeholder = ColoredBox(
+      color: c.surfaceNeutral,
+      child: Center(
+        child: Icon(
+          RcIcons.video,
+          size: m.filePreviewIcon,
+          color: c.fontSecondaryInfo,
+        ),
+      ),
+    );
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = math.min(constraints.maxWidth, m.attachmentImageMaxWidth);
@@ -751,7 +796,7 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
                     borderRadius: BorderRadius.circular(m.radiusMedium),
                     child: AspectRatio(
                       aspectRatio: 16 / 9,
-                      child: frame != null
+                      child: frame != null && frame.image.isNotEmpty
                           ? ColoredBox(
                               color: c.fontPureBlack,
                               child: Image.memory(
@@ -759,19 +804,12 @@ class _MessageMediaPlayerState extends State<MessageMediaPlayer> {
                                 fit: BoxFit.contain,
                                 gaplessPlayback: true,
                                 excludeFromSemantics: true,
+                                // Uszkodzona klatka z pamięci podręcznej.
+                                errorBuilder: (context, _, _) => placeholder,
                               ),
                             )
                           : playback == null
-                          ? ColoredBox(
-                              color: c.surfaceNeutral,
-                              child: Center(
-                                child: Icon(
-                                  RcIcons.video,
-                                  size: m.filePreviewIcon,
-                                  color: c.fontSecondaryInfo,
-                                ),
-                              ),
-                            )
+                          ? placeholder
                           : ExcludeSemantics(child: playback.video(context)),
                     ),
                   ),
@@ -993,7 +1031,11 @@ class _Controls extends StatelessWidget {
           )
         : null;
     final positionText = Text(playbackTimeText(status.position), style: time);
-    final durationText = Text(playbackTimeText(status.duration), style: time);
+    // Film krótszy niż sekunda nie ma długości 0:00 (jak plik bez metadanych).
+    final duration = status.duration > Duration.zero
+        ? Duration(seconds: math.max(1, status.duration.inSeconds))
+        : Duration.zero;
+    final durationText = Text(playbackTimeText(duration), style: time);
     return LayoutBuilder(
       builder: (context, constraints) {
         // Wąsko albo w dużym tekście: czasy i prędkość pod paskiem (jeden wiersz potrzebuje

@@ -18,6 +18,8 @@ abstract interface class ReusablePlayback implements MediaPlayback {
 /// wspólny odtwarzacz. Kolejne [lease] odbiera go poprzedniemu, `dispose` widoku zamyka plik
 /// ([ReusablePlayback.stop]), a odtwarzacz czeka na następny film. Po [idle] bez widoku
 /// odtwarzacz jest zwalniany; po błędzie (np. rdzeń utknął) następny widok dostaje nowy.
+/// Odtwarzacz, który nie jest [ReusablePlayback] (poza Linuksem), jest zwalniany razem
+/// z widokiem: wtedy pilnuje tylko, żeby naraz był jeden.
 final class SharedVideoPlayback {
   SharedVideoPlayback(this._create, {this.idle = const Duration(minutes: 1)});
 

@@ -12,8 +12,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+/// Klatka [size] bajtów z początkiem pliku PNG.
 VideoFrame _frame(int size, {int seconds = 9}) => VideoFrame(
-  image: Uint8List(size)..fillRange(0, size, 7),
+  image: Uint8List(size)
+    ..fillRange(0, size, 7)
+    ..setAll(0, const [0x89, 0x50, 0x4E, 0x47]),
   duration: Duration(seconds: seconds),
 );
 
@@ -21,6 +24,9 @@ VideoFrame _frame(int size, {int seconds = 9}) => VideoFrame(
 final class _Grabber implements VideoFrameGrabber {
   final log = <String>[];
   final results = <String, VideoFrame?>{};
+
+  /// Adresy, dla których chwytacz kończy się błędem (np. limit czasu).
+  final failing = <String>{};
   Completer<void>? gate;
   int running = 0;
   int maxRunning = 0;
@@ -32,6 +38,7 @@ final class _Grabber implements VideoFrameGrabber {
     if (running > maxRunning) maxRunning = running;
     try {
       await gate?.future;
+      if (failing.contains(url.path)) throw TimeoutException(url.path);
       return results.containsKey(url.path) ? results[url.path] : _frame(100);
     } finally {
       running--;
@@ -271,6 +278,105 @@ void main() {
       expect(grabber.log, ['/zly']);
     });
 
+    test('błąd chwilowy (limit czasu, sieć) nie jest pamiętany', () async {
+      final grabber = _Grabber()..failing.add('/a');
+      final frames = VideoFrames(_Cache(), grabber: grabber);
+      expect(await frames.load('a', source: () async => _source('/a')), isNull);
+      expect(frames.hasFailed('a'), isFalse);
+      grabber.failing.clear();
+      expect(
+        await frames.load('a', source: () async => _source('/a')),
+        isNotNull,
+      );
+      expect(grabber.log, ['/a', '/a']);
+    });
+
+    test('bez adresu (np. brak sieci) nie jest pamiętany', () async {
+      final grabber = _Grabber();
+      final frames = VideoFrames(_Cache(), grabber: grabber);
+      expect(await frames.load('a', source: () async => null), isNull);
+      expect(frames.hasFailed('a'), isFalse);
+      expect(
+        await frames.load('a', source: () async => _source('/a')),
+        isNotNull,
+      );
+    });
+
+    test('plik bez klatki: ponowna próba po czasie', () async {
+      final grabber = _Grabber()..results['/zly'] = null;
+      final frames = VideoFrames(
+        _Cache(),
+        grabber: grabber,
+        retryFailedAfter: Duration.zero,
+      );
+      for (var i = 0; i < 2; i++) {
+        await frames.load('zly', source: () async => _source('/zly'));
+      }
+      expect(grabber.log, ['/zly', '/zly']);
+    });
+
+    test('sama długość bez obrazu: pamiętana, bez zapisu na dysk', () async {
+      final cache = _Cache();
+      final grabber = _Grabber()
+        ..results['/a'] = VideoFrame(
+          image: Uint8List(0),
+          duration: const Duration(seconds: 20),
+        );
+      final frames = VideoFrames(cache, grabber: grabber);
+      final frame = await frames.load('a', source: () async => _source('/a'));
+      await pumpEventQueue();
+      expect(frame!.duration, const Duration(seconds: 20));
+      expect(frame.image, isEmpty);
+      expect(frames.hasFailed('a'), isFalse);
+      expect(frames.peek('a'), same(frame));
+      expect(cache.writes, isEmpty);
+    });
+
+    test('uszkodzona klatka w pamięci podręcznej powstaje od nowa', () async {
+      final cache = _Cache();
+      await cache.write(
+        'video-frame:a',
+        CachedMedia(
+          Uint8List.fromList([1, 2, 3]),
+          contentType: 'image/jpeg;duration-ms=5000',
+        ),
+      );
+      final grabber = _Grabber();
+      final frame = await VideoFrames(
+        cache,
+        grabber: grabber,
+      ).load('a', source: () async => _source('/a'));
+      expect(grabber.log, ['/a']);
+      expect(frame!.image, hasLength(100));
+    });
+
+    test(
+      'izolat, który nie odpowiadał, nie zostawia filmów bez klatki',
+      () async {
+        final log = <String>[];
+        final engine = _Engine(log)..gate = Completer<void>();
+        final isolated = IsolatedFrameGrabber(
+          spawn: _inProcess(engine),
+          timeout: const Duration(milliseconds: 100),
+        );
+        final frames = VideoFrames(_Cache(), grabber: isolated);
+        expect(
+          await frames.load('a', source: () async => _source('/a')),
+          isNull,
+        );
+        expect(
+          await frames.load('b', source: () async => _source('/b')),
+          isNull,
+        );
+        engine.gate!.complete();
+        await _until(() => !isolated.stuck);
+        expect(
+          await frames.load('b', source: () async => _source('/b')),
+          isNotNull,
+        );
+      },
+    );
+
     test('bez chwytacza (web) nic nie robi', () async {
       final frames = VideoFrames(_Cache());
       expect(await frames.load('a', source: () async => _source('/a')), isNull);
@@ -426,15 +532,15 @@ void main() {
         spawn: _inProcess(engine),
         timeout: const Duration(milliseconds: 100),
       );
-      expect(
-        await grabber.grab(Uri.parse('http://127.0.0.1:9/a.mp4'), const {}),
-        isNull,
+      await expectLater(
+        grabber.grab(Uri.parse('http://127.0.0.1:9/a.mp4'), const {}),
+        throwsA(isA<TimeoutException>()),
       );
       expect(grabber.stuck, isTrue);
       // Kolejne prośby nie trafiają do izolatu, który stoi.
-      expect(
-        await grabber.grab(Uri.parse('http://127.0.0.1:9/b.mp4'), const {}),
-        isNull,
+      await expectLater(
+        grabber.grab(Uri.parse('http://127.0.0.1:9/b.mp4'), const {}),
+        throwsA(isA<TimeoutException>()),
       );
       expect(log, ['grab http://127.0.0.1:9/a.mp4']);
 
@@ -446,18 +552,16 @@ void main() {
       );
     });
 
-    test(
-      'opcje mpv: bez obrazu na ekranie, bez dźwięku i dekodowania sprzętowego',
-      () {
-        final options = frameEngineOptions(640);
-        expect(options['vid'], 'auto');
-        expect(options['hwdec'], 'no');
-        expect(options['ao'], 'null');
-        expect(options['aid'], 'no');
-        expect(options['cache'], 'no');
-        expect(options['vf'], contains('min(640,iw)'));
-      },
-    );
+    test('opcje mpv: bez obrazu na ekranie, bez dźwięku i dekodowania sprzętowego, '
+        'bez filtrów (libmpv na Androidzie nie ma filtrów FFmpeg)', () {
+      const options = frameEngineOptions;
+      expect(options['vid'], 'auto');
+      expect(options['hwdec'], 'no');
+      expect(options['ao'], 'null');
+      expect(options['aid'], 'no');
+      expect(options['cache'], 'no');
+      expect(options.containsKey('vf'), isFalse);
+    });
 
     test(
       'na Linuksie chwytacz w izolacie, gdzie indziej w izolacie głównym',
@@ -470,10 +574,40 @@ void main() {
           TargetPlatform.android,
           TargetPlatform.iOS,
           TargetPlatform.macOS,
-          TargetPlatform.windows,
         ]) {
           expect(platformFrameGrabber(platform), isA<LocalFrameGrabber>());
         }
+        // `Player.screenshot` w media_kit 1.2.6 na Windows czyta poza przydziałem.
+        expect(platformFrameGrabber(TargetPlatform.windows), isNull);
+      },
+    );
+
+    test(
+      'chwytacz w izolacie głównym: klatka, która nie przychodzi, kończy się '
+      'błędem, a następna dostaje nowy odtwarzacz',
+      () async {
+        final log = <String>[];
+        final engines = <_Engine>[];
+        final grabber = LocalFrameGrabber(
+          engine: () {
+            final engine = _Engine(log);
+            if (engines.isEmpty) engine.gate = Completer<void>();
+            engines.add(engine);
+            return engine;
+          },
+          timeout: const Duration(milliseconds: 100),
+          idle: const Duration(milliseconds: 50),
+        );
+        await expectLater(
+          grabber.grab(Uri.parse('http://127.0.0.1:9/a.mp4'), const {}),
+          throwsA(isA<TimeoutException>()),
+        );
+        expect(
+          await grabber.grab(Uri.parse('http://127.0.0.1:9/b.mp4'), const {}),
+          isNotNull,
+        );
+        expect(engines, hasLength(2));
+        await _until(() => log.where((e) => e == 'dispose').length == 2);
       },
     );
 

@@ -16,8 +16,8 @@ final class KitPlaybackEngine implements PlaybackEngine {
   Player? _player;
   final _status = ValueNotifier(const PlaybackStatus());
   final _subscriptions = <StreamSubscription<Object?>>[];
-  final _size = StreamController<(int, int)>.broadcast();
-  (int, int)? _lastSize;
+  final _size = StreamController<(int, int, int)>.broadcast();
+  (int, int, int)? _lastSize;
 
   /// Otwarty tylko po pierwszą klatkę: bez bufora i bez ścieżki dźwięku.
   bool _preview = false;
@@ -28,7 +28,7 @@ final class KitPlaybackEngine implements PlaybackEngine {
   ValueListenable<PlaybackStatus> get status => _status;
 
   @override
-  Stream<(int, int)> get videoSize => _size.stream;
+  Stream<(int, int, int)> get videoSize => _size.stream;
 
   @override
   Future<int?> prepare({required bool video}) async {
@@ -47,16 +47,30 @@ final class KitPlaybackEngine implements PlaybackEngine {
       await setPlayerOption(player, 'vo', 'libmpv');
       await setPlayerOption(player, 'hwdec', 'auto');
       await setPlayerOption(player, 'vid', 'auto');
+      // Obrót z metadanych robi Flutter ([videoSize]): libmpv przy rysowaniu programowym
+      // (bez GL, np. maszyna wirtualna) kończy proces na asercji `mp_image_crop` przy filmie
+      // obróconym.
+      await setPlayerOption(player, 'video-rotate', 'no');
     }
     _subscriptions
       ..addAll(bindKitStatus(player, _status))
       ..add(
-        player.stream.videoParams.listen((params) {
+        player.stream.videoParams.listen((params) async {
           final (w, h) = (params.dw ?? 0, params.dh ?? 0);
           if (w <= 0 || h <= 0) return;
-          final rotated = params.rotate == 90 || params.rotate == 270;
-          final size = rotated ? (h, w) : (w, h);
-          if (size == _lastSize) return;
+          // Obrót z pliku (`video-params` są bez niego przez `video-rotate=no`); starszy mpv
+          // bez `current-tracks`: z parametrów dekodera.
+          Future<int?> property(String name) async => switch (player.platform) {
+            final NativePlayer native => int.tryParse(
+              await native.getProperty(name),
+            ),
+            _ => null,
+          };
+          final rotate =
+              await property('current-tracks/video/demux-rotation') ??
+              await property('video-dec-params/rotate');
+          final size = (w, h, (rotate ?? 0) ~/ 90 % 4);
+          if (size == _lastSize || _size.isClosed) return;
           _lastSize = size;
           _size.add(size);
         }),

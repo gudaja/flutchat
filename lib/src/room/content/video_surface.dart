@@ -141,9 +141,16 @@ final class _KitSurface implements VideoSurface {
 
 /// Obraz z [surface] wpasowany w dostępne miejsce, na czarnym tle.
 class VideoSurfaceView extends StatelessWidget {
-  const VideoSurfaceView({required this.surface, super.key});
+  const VideoSurfaceView({
+    required this.surface,
+    this.quarterTurns = 0,
+    super.key,
+  });
 
   final VideoSurface? surface;
+
+  /// Obrót obrazu z metadanych filmu (zgodnie z ruchem wskazówek zegara).
+  final int quarterTurns;
 
   @override
   Widget build(BuildContext context) {
@@ -158,10 +165,13 @@ class VideoSurfaceView extends StatelessWidget {
             ? const SizedBox.expand()
             : Center(
                 child: FittedBox(
-                  child: SizedBox(
-                    width: texture.width,
-                    height: texture.height,
-                    child: Texture(textureId: texture.id),
+                  child: RotatedBox(
+                    quarterTurns: quarterTurns,
+                    child: SizedBox(
+                      width: texture.width,
+                      height: texture.height,
+                      child: Texture(textureId: texture.id),
+                    ),
                   ),
                 ),
               ),
