@@ -596,25 +596,32 @@ class _TablePreviewState extends State<TablePreview> {
               ),
             ),
           ),
+          // Przyciski razem i przed licznikiem: jego długość nie przesuwa ich pod palcem.
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: m.spacing(4),
+            children: [
+              RcIconButton(
+                icon: _Icons.previous,
+                semanticLabel: l10n.previewSearchPrevious,
+                onPressed: count == 0 ? null : () => _step(-1),
+              ),
+              RcIconButton(
+                icon: _Icons.next,
+                semanticLabel: l10n.previewSearchNext,
+                onPressed: count == 0 ? null : () => _step(1),
+              ),
+              RcIconButton(
+                icon: _Icons.close,
+                semanticLabel: l10n.previewSearchClose,
+                onPressed: _closeSearch,
+              ),
+            ],
+          ),
           Semantics(
             container: true,
             liveRegion: true,
             child: Text(status, style: t.c1.copyWith(color: c.fontDefault)),
-          ),
-          RcIconButton(
-            icon: _Icons.previous,
-            semanticLabel: l10n.previewSearchPrevious,
-            onPressed: count == 0 ? null : () => _step(-1),
-          ),
-          RcIconButton(
-            icon: _Icons.next,
-            semanticLabel: l10n.previewSearchNext,
-            onPressed: count == 0 ? null : () => _step(1),
-          ),
-          RcIconButton(
-            icon: _Icons.close,
-            semanticLabel: l10n.previewSearchClose,
-            onPressed: _closeSearch,
           ),
         ],
       ),

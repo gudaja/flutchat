@@ -486,6 +486,27 @@ void main() {
       expect(find.bySemanticsLabel(RegExp('^A2: ')), findsOneWidget);
     });
 
+    testWidgets('szukanie na telefonie: przyciski nie skaczą z licznikiem', (
+      tester,
+    ) async {
+      await open(tester, 'p.csv', utf8.encode('a;b\nkot;kot\n'), width: 360);
+      await tester.tap(find.bySemanticsLabel('Szukaj w pliku'));
+      await tester.pumpAndSettle();
+      final next = find.bySemanticsLabel('Następne trafienie');
+      final before = tester.getRect(next);
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(RcSearchField),
+          matching: find.byType(EditableText),
+        ),
+        'kot',
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      expect(find.text('1 z 2'), findsOneWidget);
+      expect(tester.getRect(next), before);
+    });
+
     testWidgets('obraz pod nazwą csv nie trafia do tabeli', (tester) async {
       await open(tester, 'obraz.csv', tinyPng);
       expect(

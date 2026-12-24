@@ -277,6 +277,23 @@ void main() {
       expect(find.text('drugi', findRichText: true), findsNothing);
     });
 
+    testWidgets('szukanie na telefonie: przyciski nie skaczą z licznikiem', (
+      tester,
+    ) async {
+      h.media.serve(_url('p.txt'), FakeMedia(utf8.encode('kot\nkot\n')));
+      await h.pump(tester, _withFile('p.txt', size: 8), width: 360);
+      await openCard(tester, 'p.txt');
+      await tester.tap(find.bySemanticsLabel('Szukaj w pliku'));
+      await tester.pumpAndSettle();
+      final next = find.bySemanticsLabel('Następne trafienie');
+      final before = tester.getRect(next);
+      await tester.enterText(find.byType(EditableText), 'kot');
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      expect(find.text('1 z 2'), findsOneWidget);
+      expect(tester.getRect(next), before);
+    });
+
     testWidgets('klawiatura ekranowa nie zasłania treści ani trafienia', (
       tester,
     ) async {
