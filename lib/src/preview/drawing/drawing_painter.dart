@@ -9,6 +9,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// Kolor zapisany w pliku rysunku (RGB, bez przezroczystości).
+Color fileColor(int rgb) =>
+    // dart format off
+    Color(0xFF000000 | rgb); // rc-token-ok: kolor zapisany w pliku rysunku
+    // dart format on
+
 /// Kolory i kroje do rysowania (z motywu, bez stałych w kodzie).
 @immutable
 final class DrawingPalette {
@@ -35,7 +41,7 @@ final class DrawingPalette {
   /// jest przesuwany w stronę [foreground], aż osiągnie [minContrast].
   Color colorOf(int rgb) {
     if (rgb == foregroundColor) return foreground;
-    final color = Color(0xFF000000 | rgb);
+    final color = fileColor(rgb);
     if (contrast(color, background) >= minContrast) return color;
     for (var t = 0.1; t < 1; t += 0.1) {
       final mixed = Color.lerp(color, foreground, t)!;
@@ -925,11 +931,12 @@ final class DrawingRenderer {
     final color = palette.colorOf(drawing.styles[text.style].color);
     final col = text.multiline ? (text.attachment - 1) % 3 : 0;
     final align = text.multiline
-        ? const [TextAlign.left, TextAlign.center, TextAlign.right][col]
-        : TextAlign.left;
+        ? const [TextAlign.start, TextAlign.center, TextAlign.end][col]
+        : TextAlign.start;
     final builder = ui.ParagraphBuilder(
       ui.ParagraphStyle(
         textAlign: align,
+        // rc-kierunek-ok: położenie tekstu w rysunku wyznacza plik (punkt wstawienia), nie język
         textDirection: TextDirection.ltr,
         fontFamily: base.fontFamily,
         fontSize: _layoutFont,
@@ -944,7 +951,10 @@ final class DrawingRenderer {
       ];
       builder
         ..pushStyle(
-          ui.TextStyle(
+          // Kolor z pliku, rozmiar układania potem skalowany do wysokości z rysunku.
+          // dart format off
+          ui.TextStyle( // rc-token-ok: tekst rysunku, kolor i wysokość z pliku
+          // dart format on
             color: run.color == null ? color : palette.colorOf(run.color!),
             fontFamily: base.fontFamily,
             fontFamilyFallback: base.fontFamilyFallback,

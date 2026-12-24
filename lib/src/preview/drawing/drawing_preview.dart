@@ -546,7 +546,7 @@ class _LayersPanel extends StatelessWidget {
                               decoration: BoxDecoration(
                                 color: layer.color == foregroundColor
                                     ? c.fontDefault
-                                    : Color(0xFF000000 | layer.color),
+                                    : fileColor(layer.color),
                                 border: Border.all(
                                   color: c.strokeMedium,
                                   width: m.borderDefault,
