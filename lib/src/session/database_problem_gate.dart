@@ -199,6 +199,7 @@ class _ProblemPageState extends State<_ProblemPage> {
                       ),
                     if (_stillFailing && !_confirming)
                       Semantics(
+                        container: true,
                         liveRegion: true,
                         child: Text(
                           l10n.dbKeyStillFailing,
