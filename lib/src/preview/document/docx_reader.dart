@@ -530,7 +530,11 @@ final class _Num {
 final class _Numbering {
   final Map<int, _AbstractNum> abstracts = {};
   final Map<int, _Num> nums = {};
+
+  /// Liczniki poziomów; [_unset] to poziom jeszcze nieużyty (lista może zaczynać się
+  /// od zera, więc zero nie może tego oznaczać).
   final Map<int, List<int>> _counters = {};
+  static const _unset = -0x80000000;
   final Set<int> _started = {};
 
   static _Numbering parse(Uint8List? bytes) {
@@ -539,6 +543,7 @@ final class _Numbering {
     final s = XmlScanner(bytes);
     _AbstractNum? abstract;
     _Num? num;
+    var numKey = -1;
     _Level? level;
     var levelIndex = 0;
     var overrideLevel = -1;
@@ -564,11 +569,13 @@ final class _Numbering {
       } else if (depth == 1 && s.isNamed(_num)) {
         final id = s.intAttribute(_numId) ?? -1;
         num = _Num(-1);
+        numKey = id;
         n.nums.putIfAbsent(id, () => num!);
       } else if (num != null && s.isNamed(_abstractNumId)) {
         final id = s.intAttribute(_val) ?? -1;
         final fresh = _Num(id);
-        n.nums.updateAll((key, value) => identical(value, num) ? fresh : value);
+        // Tylko gdy ten numer jest zapisany (pierwszy o tym identyfikatorze).
+        if (identical(n.nums[numKey], num)) n.nums[numKey] = fresh;
         num = fresh;
       } else if (num != null && s.isNamed(_lvlOverride)) {
         overrideLevel = s.intAttribute(_ilvlAttr) ?? -1;
@@ -647,19 +654,22 @@ final class _Numbering {
     final level = ilvl.clamp(0, 8);
     _Level? levelOf(int l) => num.levelOverride[l] ?? abstract.levels[l];
     int startOf(int l) => num.startOverride[l] ?? levelOf(l)?.start ?? 1;
-    final counters = _counters.putIfAbsent(abstractId, () => List.filled(9, 0));
+    final counters = _counters.putIfAbsent(
+      abstractId,
+      () => List.filled(9, _unset),
+    );
     if (_started.add(numId)) {
       // Pierwsze użycie numeru z wznowieniem: licznik od nowa.
       for (final l in num.startOverride.keys) {
-        if (l >= 0 && l < 9) counters[l] = 0;
+        if (l >= 0 && l < 9) counters[l] = _unset;
       }
     }
     final info = levelOf(level);
-    counters[level] = counters[level] == 0
+    counters[level] = counters[level] == _unset
         ? startOf(level)
         : counters[level] + 1;
     for (var l = level + 1; l < 9; l++) {
-      counters[l] = 0;
+      counters[l] = _unset;
     }
     if (info == null) return '';
     if (info.bullet) return _bullet(info.text);
@@ -670,7 +680,7 @@ final class _Numbering {
       if (ch == 0x25 && k + 1 < text.length) {
         final d = text.codeUnitAt(k + 1) - 0x31;
         if (d >= 0 && d < 9) {
-          final value = counters[d] == 0 ? startOf(d) : counters[d];
+          final value = counters[d] == _unset ? startOf(d) : counters[d];
           final lvl = levelOf(d);
           final format = info.legal || lvl == null
               ? DocNumberFormat.decimal
@@ -783,8 +793,11 @@ final class _DocxReader {
   String? _title;
   bool _sawBody = false;
 
-  /// Przypisy w kolejności odwołań: (rodzaj, id, etykieta).
+  /// Przypisy w kolejności odwołań: (rodzaj, id, etykieta). Każdy tylko raz: kolejne
+  /// odwołanie do tego samego przypisu dostaje jego etykietę, a treść nie jest czytana
+  /// znowu (wrogi plik z milionem odwołań do dużego przypisu zawiesiłby odczyt).
   final List<(bool, int, String)> _noteOrder = [];
+  final Map<(bool, int), String> _noteLabels = {};
   int _footnoteCount = 0;
   int _endnoteCount = 0;
 
@@ -950,6 +963,8 @@ final class _DocxReader {
     final paras = <_ParaState>[];
     final tables = <_TableState>[];
     final fields = <_Field>[];
+    // Pola głębiej niż [_maxNesting] (tylko we wrogim pliku): liczone, ich tekst ukryty.
+    var fieldOverflow = 0;
     final links = <String?>[];
     final linkDepths = <int>[];
     final run = _RProps();
@@ -962,6 +977,7 @@ final class _DocxReader {
     var customMark = false;
 
     bool suppressed() {
+      if (fieldOverflow > 0) return true;
       for (final f in fields) {
         if (!f.result || f.hideResult) return true;
       }
@@ -990,6 +1006,7 @@ final class _DocxReader {
           rtl: p.rtl,
           align: p.align,
           indent: p.indent,
+          continuation: true,
         );
         return;
       }
@@ -1371,8 +1388,11 @@ final class _DocxReader {
         }
         if (!s.selfClosing) {
           depth++;
-          links.add(link);
-          linkDepths.add(depth - 1);
+          // Głębsze linki pomijane: bieżący link szukany jest przy każdym tekście.
+          if (links.length < _maxNesting) {
+            links.add(link);
+            linkDepths.add(depth - 1);
+          }
         } else {
           s.next();
         }
@@ -1388,8 +1408,10 @@ final class _DocxReader {
             depth--;
             continue;
           }
-          links.add(field.link);
-          linkDepths.add(depth - 1);
+          if (links.length < _maxNesting) {
+            links.add(field.link);
+            linkDepths.add(depth - 1);
+          }
         } else {
           s.next();
         }
@@ -1397,9 +1419,13 @@ final class _DocxReader {
       } else if (s.isNamed(_fldChar)) {
         switch (s.attribute(_fldCharType)) {
           case 'begin':
-            fields.add(_Field());
+            if (fieldOverflow > 0 || fields.length >= _maxNesting) {
+              fieldOverflow++;
+            } else {
+              fields.add(_Field());
+            }
           case 'separate':
-            if (fields.isNotEmpty) {
+            if (fieldOverflow == 0 && fields.isNotEmpty) {
               final f = fields.last;
               final parsed = _parseField(f.instr.toString());
               f
@@ -1418,7 +1444,9 @@ final class _DocxReader {
               }
             }
           case 'end':
-            if (fields.isNotEmpty) {
+            if (fieldOverflow > 0) {
+              fieldOverflow--;
+            } else if (fields.isNotEmpty) {
               final f = fields.removeLast();
               if (!f.result) {
                 final parsed = _parseField(f.instr.toString());
@@ -1428,7 +1456,9 @@ final class _DocxReader {
         }
       } else if (s.isNamed(_instrText)) {
         if (!s.selfClosing) {
-          final buffer = fields.isEmpty ? null : fields.last.instr;
+          final buffer = fields.isEmpty || fieldOverflow > 0
+              ? null
+              : fields.last.instr;
           var d = 1;
           while (d > 0) {
             final t2 = s.next();
@@ -1469,10 +1499,20 @@ final class _DocxReader {
         final end = s.isNamed(_endnoteReference);
         final id = s.intAttribute(_id);
         customMark = _on2(s.attribute(_customMarkFollows));
-        if (id != null && !customMark) {
+        final known = id == null ? null : _noteLabels[(end, id)];
+        if (id != null && known != null) {
+          if (!customMark) {
+            emit(
+              known,
+              extra: DocStyle.noteRef | DocStyle.superscript,
+              link: '#${_noteAnchor(end, id)}',
+            );
+          }
+        } else if (id != null && !customMark) {
           final label = end
               ? formatListNumber(++_endnoteCount, DocNumberFormat.lowerRoman)
               : '${++_footnoteCount}';
+          _noteLabels[(end, id)] = label;
           _noteOrder.add((end, id, label));
           emit(
             label,
@@ -1480,8 +1520,8 @@ final class _DocxReader {
             link: '#${_noteAnchor(end, id)}',
           );
         } else if (id != null) {
-          final label = end ? '*' : '*';
-          _noteOrder.add((end, id, label));
+          _noteLabels[(end, id)] = '*';
+          _noteOrder.add((end, id, '*'));
         }
       } else if (s.isNamed(_footnoteRef) || s.isNamed(_endnoteRef)) {
         // Numer przypisu w jego treści: widok pokazuje etykietę osobno.
@@ -1599,6 +1639,9 @@ void _readTcPr(XmlScanner s, _TableState t) {
     }
   }
 }
+
+/// Najgłębsze zagnieżdżenie pól i linków śledzone przez czytnik.
+const _maxNesting = 64;
 
 bool _on2(String? v) => v == '1' || v == 'true' || v == 'on';
 

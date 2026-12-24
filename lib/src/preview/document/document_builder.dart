@@ -32,6 +32,13 @@ const docTableChunkRows = 100;
 /// Najwięcej kolumn tabeli; dalsze komórki wiersza trafiają do ostatniej.
 const maxDocTableColumns = 64;
 
+/// Akapit dłuższy niż tyle znaków jest dzielony na bloki przy najbliższym końcu wiersza
+/// (`\n`), a dłuższy niż [docParagraphHardChars] także bez niego, przy odstępie. Widok
+/// układa każdy akapit w całości w wątku interfejsu: dokument z milionami znaków w
+/// jednym akapicie (np. wiersze rozdzielone tylko łamaniem wiersza) zamroziłby go.
+const docParagraphSoftChars = 4096;
+const docParagraphHardChars = 16384;
+
 /// Dokument przekroczył limit: czytnik kończy, a [DocBuilder.finish] zwraca początek.
 final class DocLimitReached implements Exception {
   const DocLimitReached();
@@ -80,6 +87,8 @@ final class DocBuilder {
   bool get acceptsImages =>
       _images < maxDocImages && _imageBytes < maxDocImageBytes;
 
+  /// Nowy akapit. [continuation]: dalszy ciąg akapitu przeciętego przez pole tekstowe
+  /// albo tabelę (spacje na jego początku są odstępem po tym, co go przecięło).
   void startParagraph({
     int heading = 0,
     int listLevel = -1,
@@ -88,6 +97,7 @@ final class DocBuilder {
     DocAlign align = DocAlign.start,
     int indent = 0,
     bool preformatted = false,
+    bool continuation = false,
   }) {
     if (_para != null) endParagraph();
     _para = _Para(
@@ -98,6 +108,7 @@ final class DocBuilder {
       align: align,
       indent: indent.clamp(0, maxDocListLevel),
       preformatted: preformatted,
+      trimStart: continuation || _note != null,
     );
   }
 
@@ -110,12 +121,48 @@ final class DocBuilder {
       notices.add(DocNotice.truncated);
       throw const DocLimitReached();
     }
+    var rest = s;
+    while (_para!.chars + rest.length > docParagraphSoftChars) {
+      final (cut, skip) = _splitPoint(rest, _para!.chars);
+      if (cut < 0) break;
+      _append(rest.substring(0, cut), style, link);
+      final para = _para!;
+      endParagraph();
+      _para = para.continuation(trimStart: para.trimStart);
+      rest = rest.substring(cut + skip);
+    }
+    _append(rest, style, link);
+  }
+
+  void _append(String s, int style, String? link) {
+    if (s.isEmpty) return;
     if (_buf.isNotEmpty && (style != _bufStyle || link != _bufLink)) {
       _flushRun();
     }
     _bufStyle = style;
     _bufLink = link;
     _buf.write(s);
+    _para!.chars += s.length;
+  }
+
+  /// Miejsce podziału zbyt długiego akapitu w tekście [s] dopisywanym za [before]
+  /// znakami: (pozycja, ile znaków pominąć), a (-1, 0), gdy jeszcze nie trzeba dzielić.
+  static (int, int) _splitPoint(String s, int before) {
+    final soft = math.max(0, docParagraphSoftChars - before);
+    final hard = math.max(0, docParagraphHardChars - before);
+    final line = s.indexOf('\n', soft);
+    if (line >= 0 && line <= hard) return (line, 1);
+    if (s.length <= hard) return (-1, 0);
+    final space = s.lastIndexOf(' ', hard);
+    if (space >= soft && (space > 0 || before > 0)) return (space, 1);
+    // Bez odstępu: podział w środku słowa (przed [s], gdy akapit już jest pełny), ale
+    // nie między połówkami pary zastępczej.
+    var cut = hard;
+    if (cut > 0) {
+      final unit = s.codeUnitAt(cut);
+      if (unit >= 0xDC00 && unit <= 0xDFFF) cut--;
+    }
+    return (cut, 0);
   }
 
   void _flushRun() {
@@ -150,7 +197,7 @@ final class DocBuilder {
     if (runs.every((r) => r.text.trim().isEmpty) && !para.preformatted) {
       return;
     }
-    if (!para.preformatted) _trimSpaces(runs);
+    if (!para.preformatted) _trimSpaces(runs, start: para.trimStart);
     _add(
       DocParagraph(
         runs,
@@ -165,33 +212,41 @@ final class DocBuilder {
     );
   }
 
-  /// Bez spacji na brzegach akapitu (np. tekst za obrazem, który przeciął akapit:
-  /// „Obraz: (obraz) dalej”).
-  static void _trimSpaces(List<DocRun> runs) {
-    while (runs.isNotEmpty) {
-      final first = runs.first;
-      final text = _trimSpace(first.text, start: true);
-      if (text.length == first.text.length) break;
-      if (text.isEmpty) {
-        runs.removeAt(0);
-      } else {
-        runs[0] = DocRun(text, style: first.style, link: first.link);
+  /// Bez spacji na końcu akapitu, a w dalszym ciągu akapitu przeciętego obrazem, polem
+  /// tekstowym albo podziałem strony (i w przypisie, po jego numerze) także na początku:
+  /// „Obraz: (obraz) dalej”. Na początku zwykłego akapitu spacje zostają, bo to wcięcie
+  /// (np. wiersze kodu w odt zapisane `text:s`).
+  static void _trimSpaces(List<DocRun> runs, {required bool start}) {
+    if (start) {
+      var drop = 0;
+      while (drop < runs.length) {
+        final first = runs[drop];
+        final text = _trimSpace(first.text, start: true);
+        if (text.isEmpty) {
+          drop++;
+          continue;
+        }
+        if (text.length != first.text.length) {
+          runs[drop] = DocRun(text, style: first.style, link: first.link);
+        }
+        break;
       }
+      runs.removeRange(0, drop);
     }
-    while (runs.isNotEmpty) {
-      final last = runs.last;
+    var keep = runs.length;
+    while (keep > 0) {
+      final last = runs[keep - 1];
       final text = _trimSpace(last.text, start: false);
-      if (text.length == last.text.length) break;
       if (text.isEmpty) {
-        runs.removeLast();
-      } else {
-        runs[runs.length - 1] = DocRun(
-          text,
-          style: last.style,
-          link: last.link,
-        );
+        keep--;
+        continue;
       }
+      if (text.length != last.text.length) {
+        runs[keep - 1] = DocRun(text, style: last.style, link: last.link);
+      }
+      break;
     }
+    runs.removeRange(keep, runs.length);
   }
 
   /// [text] bez zwykłych spacji na początku albo końcu (twarda spacja to treść).
@@ -485,6 +540,7 @@ final class _Para {
     required this.align,
     required this.indent,
     required this.preformatted,
+    this.trimStart = false,
   });
 
   final int heading;
@@ -495,8 +551,15 @@ final class _Para {
   final int indent;
   final bool preformatted;
 
-  /// Dalszy ciąg akapitu po obrazie: ten sam format, bez znacznika listy.
-  _Para continuation() => _Para(
+  /// Spacje na początku to odstęp po tym, co przecięło akapit (obraz, pole tekstowe).
+  final bool trimStart;
+
+  /// Znaki dopisane do akapitu (do podziału zbyt długiego).
+  int chars = 0;
+
+  /// Dalszy ciąg akapitu po obrazie (albo po podziale zbyt długiego akapitu, wtedy
+  /// [trimStart] jak w nim): ten sam format, bez znacznika listy.
+  _Para continuation({bool trimStart = true}) => _Para(
     heading: heading,
     listLevel: listLevel,
     listLabel: listLabel == null ? null : '',
@@ -504,6 +567,7 @@ final class _Para {
     align: align,
     indent: indent,
     preformatted: preformatted,
+    trimStart: trimStart,
   );
 }
 
