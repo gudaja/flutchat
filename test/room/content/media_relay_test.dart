@@ -1,6 +1,7 @@
 @TestOn('vm')
 library;
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutchat/src/room/content/media_relay_io.dart';
@@ -161,6 +162,56 @@ void main() {
     },
     skip: skip,
   );
+
+  test('odtwarzacz się rozłączył (przewijanie): pośrednik przestaje pobierać '
+      'plik', () async {
+    // Zwykłe gniazdo zamiast HttpServer: ten po rozłączeniu klienta po cichu wyrzuca dane,
+    // a gniazdo zgłasza błąd zapisu.
+    final upstream = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(upstream.close);
+    final outcome = Completer<String>();
+    upstream.listen((socket) async {
+      final chunk = List<int>.filled(64 * 1024, 1);
+      const chunks = 2000;
+      try {
+        socket.write(
+          'HTTP/1.1 200 OK\r\n'
+          'Content-Length: ${chunk.length * chunks}\r\n\r\n',
+        );
+        for (var i = 0; i < chunks; i++) {
+          socket.add(chunk);
+          await socket.flush();
+          await Future<void>.delayed(const Duration(milliseconds: 1));
+        }
+        await socket.close();
+        outcome.complete('wysłany cały plik');
+      } on Object {
+        socket.destroy();
+        outcome.complete('przerwane');
+      }
+    });
+    final relay = MediaRelay();
+    addTearDown(relay.close);
+    final local = await relay.register(
+      Uri.parse('http://127.0.0.1:${upstream.port}/film.mp4'),
+      const {},
+    );
+
+    final player = await Socket.connect(local.host, local.port);
+    player.write('GET ${local.path} HTTP/1.1\r\nHost: x\r\n\r\n');
+    final first = Completer<void>();
+    final reading = player.listen((_) {
+      if (!first.isCompleted) first.complete();
+    });
+    await first.future;
+    await reading.cancel();
+    player.destroy();
+
+    expect(
+      await outcome.future.timeout(const Duration(seconds: 30)),
+      'przerwane',
+    );
+  });
 
   test('zwykły http bez pośrednika', () async {
     final url = Uri.parse('http://127.0.0.1:1/plik');
