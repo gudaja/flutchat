@@ -189,7 +189,13 @@ const _regionPx = 4096.0;
 /// kolorów; przesuwanie tylko przestawia obrazy. Brakujące obrazy powstają w budżecie
 /// czasu na klatkę, a reszta w następnych klatkach. Po wszystkim nie ma już klatek.
 final class DrawingRenderer {
-  DrawingRenderer(this.drawing);
+  DrawingRenderer(this.drawing) {
+    live++;
+  }
+
+  /// Renderery jeszcze niezwolnione (testy: zamknięcie podglądu zwalnia pamięć).
+  @visibleForTesting
+  static int live = 0;
 
   final Drawing drawing;
   final _pictures = <DrawingTile, List<_Picture>>{};
@@ -210,8 +216,14 @@ final class DrawingRenderer {
   static const _maxPictures = 768;
   static const _maxTexts = 6000;
 
+  /// Zapamiętane obrazy kafelków i ułożone teksty.
+  int get cached =>
+      _pictures.values.fold(0, (a, l) => a + l.length) + _texts.length;
+
   void dispose() {
+    if (_disposed) return;
     _disposed = true;
+    live--;
     for (final list in _pictures.values) {
       for (final p in list) {
         p.picture.dispose();

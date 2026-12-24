@@ -117,6 +117,15 @@ class _DrawingPreviewState extends State<DrawingPreview> {
         _renderer = DrawingRenderer(drawing);
         _phase = _Phase.ready;
       });
+      // Strona podglądu trzyma fokus na sobie (autofocus potomka już nie zadziała): skróty
+      // rysunku działają od razu, chyba że użytkownik jest już na którymś przycisku.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final primary = FocusManager.instance.primaryFocus;
+        if (primary == null || _focus.ancestors.contains(primary)) {
+          _focus.requestFocus();
+        }
+      });
     } on DrawingCancelled {
       return;
     } on DxfFormatError {
@@ -365,6 +374,7 @@ class _DrawingPreviewState extends State<DrawingPreview> {
         },
         child: GestureDetector(
           onScaleStart: (details) {
+            _focus.requestFocus();
             _gestureScale = 1;
             _gestureFocal = details.localFocalPoint;
           },
@@ -385,7 +395,7 @@ class _DrawingPreviewState extends State<DrawingPreview> {
             cursor: SystemMouseCursors.grab,
             child: CustomPaint(
               size: Size.infinite,
-              painter: _Painter(view, _renderer!, palette),
+              painter: DrawingPainter(view, _renderer!, palette),
             ),
           ),
         ),
@@ -394,8 +404,9 @@ class _DrawingPreviewState extends State<DrawingPreview> {
   }
 }
 
-class _Painter extends CustomPainter {
-  _Painter(this.view, this.renderer, this.palette) : super(repaint: view);
+/// Płótno rysunku: przerysowuje się na każdą zmianę widoku (bez klatek, gdy stoi).
+class DrawingPainter extends CustomPainter {
+  DrawingPainter(this.view, this.renderer, this.palette) : super(repaint: view);
 
   final DrawingView view;
   final DrawingRenderer renderer;
@@ -412,7 +423,7 @@ class _Painter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Painter old) =>
+  bool shouldRepaint(DrawingPainter old) =>
       old.view != view ||
       old.renderer != renderer ||
       old.palette.background != palette.background ||
