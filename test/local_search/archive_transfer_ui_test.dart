@@ -151,6 +151,8 @@ void main() {
     await settleWork(tester);
     expect(status('Złe hasło. Nic nie zmieniono.'), findsOneWidget);
     expect(deps.archive.restored, isEmpty);
+    // Kopia wybranego pliku (Android trzyma ją w pamięci podręcznej) znika po każdej próbie.
+    expect(deps.files.released, 1);
 
     await tap(tester, find.text('Przywróć z pliku'));
     await tester.enterText(entryField('Hasło do pliku'), _password);
@@ -163,6 +165,13 @@ void main() {
       findsOneWidget,
     );
     expect(deps.archive.restoredIds, {'m1', 'm2'});
+    expect(deps.files.released, 2);
+
+    // Rezygnacja w oknie hasła też zwalnia kopię.
+    await tap(tester, find.text('Przywróć z pliku'));
+    await tester.tap(find.text('Anuluj'));
+    await tester.pumpAndSettle();
+    expect(deps.files.released, 3);
   });
 
   testWidgets('obcy plik i archiwum innego konta: komunikat, bez zmian', (
