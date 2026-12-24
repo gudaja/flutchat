@@ -5755,6 +5755,18 @@ class AppLocalizationsPl extends AppLocalizations {
       'Zapis blokady na tym urządzeniu jest uszkodzony, więc kodu nie da się sprawdzić.';
 
   @override
+  String get appLockUnreadable =>
+      'Nie udało się odczytać kodu z systemowego magazynu haseł. Treść zostaje zakryta. Odblokuj magazyn haseł (pęk kluczy) i spróbuj ponownie.';
+
+  @override
+  String get appLockStillUnreadable =>
+      'Dalej nie da się odczytać magazynu haseł.';
+
+  @override
+  String get appLockCounterUnsaved =>
+      'Nie udało się zapisać licznika złych prób, więc kolejna próba dopiero po przerwie.';
+
+  @override
   String get appLockForgot => 'Nie pamiętam kodu PIN';
 
   @override

@@ -9460,6 +9460,24 @@ abstract class AppLocalizations {
   /// **'Zapis blokady na tym urządzeniu jest uszkodzony, więc kodu nie da się sprawdzić.'**
   String get appLockCorrupted;
 
+  /// No description provided for @appLockUnreadable.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się odczytać kodu z systemowego magazynu haseł. Treść zostaje zakryta. Odblokuj magazyn haseł (pęk kluczy) i spróbuj ponownie.'**
+  String get appLockUnreadable;
+
+  /// No description provided for @appLockStillUnreadable.
+  ///
+  /// In pl, this message translates to:
+  /// **'Dalej nie da się odczytać magazynu haseł.'**
+  String get appLockStillUnreadable;
+
+  /// No description provided for @appLockCounterUnsaved.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się zapisać licznika złych prób, więc kolejna próba dopiero po przerwie.'**
+  String get appLockCounterUnsaved;
+
   /// No description provided for @appLockForgot.
   ///
   /// In pl, this message translates to:

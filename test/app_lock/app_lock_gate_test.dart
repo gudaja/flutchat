@@ -137,6 +137,49 @@ void main() {
     await finish(tester, lock);
   });
 
+  testWidgets(
+    'magazynu nie da się odczytać: treść zakryta i „Spróbuj ponownie”',
+    (tester) async {
+      final store = _HeldStore();
+      final lock = AppLockController(store: store, iterations: 10);
+      await tester.runAsync(() async {
+        final setup = AppLockController(store: store, iterations: 10);
+        await setup.load();
+        await setup.setPin(pin);
+        setup.dispose();
+        store.readFails = true;
+        await lock.load();
+      });
+      await pumpRtlApp(tester, direction: TextDirection.ltr, appLock: lock);
+
+      expect(
+        find.textContaining('Nie udało się odczytać kodu'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('uszkodzony'), findsNothing);
+      expect(find.byType(TextField), findsNothing);
+      expect(rooms, findsNothing);
+      final retry = find.widgetWithText(RcButton, 'Spróbuj ponownie');
+
+      await tester.tap(retry);
+      await settle(tester, () => false);
+      expect(
+        find.text('Dalej nie da się odczytać magazynu haseł.'),
+        findsOneWidget,
+      );
+      expect(rooms, findsNothing);
+
+      store.readFails = false;
+      await tester.tap(retry);
+      await settle(tester, () => find.byType(TextField).evaluate().isNotEmpty);
+      expect(retry, findsNothing);
+      expect(rooms, findsNothing, reason: 'po odczycie trzeba wpisać kod');
+      await enterPin(tester, pin);
+      expect(rooms, findsWidgets);
+      await finish(tester, lock);
+    },
+  );
+
   testWidgets('po przerwie za złe kody kursor wraca do pola', (tester) async {
     var now = DateTime.utc(2026, 12, 24, 12);
     final store = MemoryAppLockStore();
@@ -340,12 +383,16 @@ final class _HeldStore implements AppLockStore {
   AppLockRecord? _record;
   Completer<void>? hold;
   bool waiting = false;
+  bool readFails = false;
 
   @override
   Future<bool> get available async => true;
 
   @override
-  Future<AppLockRecord?> read() async => _record;
+  Future<AppLockRecord?> read() async {
+    if (readFails) throw const AppLockStoreUnreadable();
+    return _record;
+  }
 
   @override
   Future<void> write(AppLockRecord record) async {

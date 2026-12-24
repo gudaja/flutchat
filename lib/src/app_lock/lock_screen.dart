@@ -268,6 +268,23 @@ class _LockPageState extends State<_LockPage> {
     if (_lock.retryAt == null) _focusAfterRebuild();
   }
 
+  /// Ponowny odczyt magazynu haseł, którego nie dało się odczytać.
+  Future<void> _retryRead() async {
+    if (_busy) return;
+    final l10n = context.l10n;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final ok = await _lock.retryRead();
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _error = ok ? null : l10n.appLockStillUnreadable;
+    });
+    if (ok) _focusAfterRebuild();
+  }
+
   /// Pole przyjmie kursor dopiero po przebudowie, gdy znów jest włączone.
   void _focusAfterRebuild() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -293,11 +310,33 @@ class _LockPageState extends State<_LockPage> {
     final wait = _waitText(l10n);
     final message = wait ?? _error;
     final corrupted = _lock.corrupted;
+    final unreadable = _lock.unreadable;
     return _LockLayout(
       title: l10n.appLockTitle,
-      description: corrupted ? l10n.appLockCorrupted : l10n.appLockEnterPin,
+      description: unreadable
+          ? l10n.appLockUnreadable
+          : corrupted
+          ? l10n.appLockCorrupted
+          : l10n.appLockEnterPin,
       children: [
-        if (!corrupted) ...[
+        if (unreadable) ...[
+          Semantics(
+            container: true,
+            liveRegion: true,
+            child: Text(
+              _error ?? '',
+              textAlign: TextAlign.center,
+              style: t.p2.copyWith(color: c.fontDanger),
+            ),
+          ),
+          RcButton(
+            size: RcButtonSize.medium,
+            expand: true,
+            autofocus: true,
+            onPressed: _busy ? null : _retryRead,
+            child: Text(l10n.retry),
+          ),
+        ] else if (!corrupted) ...[
           PinField(
             controller: _pin,
             focusNode: _focus,

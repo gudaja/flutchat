@@ -69,6 +69,8 @@ class AppLockController extends ChangeNotifier {
   AppLockRecord? _record;
   bool _available = false;
   bool _corrupted = false;
+  bool _unreadable = false;
+  Future<bool>? _reading;
   LockRequirement _requirement = const LockRequirement();
   Map<String, ServerLockRule> _rules = const {};
   bool _busy = false;
@@ -95,13 +97,16 @@ class AppLockController extends ChangeNotifier {
   bool get isLocked => _status != AppLockStatus.unlocked;
 
   /// Kod jest ustawiony.
-  bool get enabled => _record != null || _corrupted;
+  bool get enabled => _record != null || _corrupted || _unreadable;
 
   /// Magazyn haseł pozwala włączyć blokadę.
   bool get available => _available;
 
   /// Zapis blokady jest uszkodzony: odblokować da się tylko przez „Nie pamiętam kodu”.
   bool get corrupted => _corrupted;
+
+  /// Magazynu haseł nie dało się odczytać: treść zakryta do udanego [retryRead].
+  bool get unreadable => _unreadable;
 
   /// Wybrany czas blokady w sekundach.
   int get chosenTimeout => _record?.timeoutSeconds ?? defaultLockTimeout;
@@ -144,16 +149,49 @@ class AppLockController extends ChangeNotifier {
   /// Wczytuje zapis. Do końca treść jest zakryta.
   Future<void> load() async {
     _available = await _store.available;
-    try {
-      _record = await _store.read();
-    } on AppLockStoreCorrupted {
-      _corrupted = true;
-    }
+    await _readRecord();
     if (_disposed) return;
     _status = enabled ? AppLockStatus.locked : AppLockStatus.unlocked;
     _touch();
     _flushIfUnlocked();
     notifyListeners();
+  }
+
+  /// Ponawia odczyt magazynu, którego nie dało się odczytać ([unreadable]): przycisk
+  /// „Spróbuj ponownie” i powrót aplikacji na wierzch. Prawda, gdy odczyt się udał. Treść
+  /// zostaje zakryta, dopóki nie wiadomo, czy jest kod; po odczycie z kodem trzeba go wpisać.
+  Future<bool> retryRead() {
+    if (!_unreadable) return Future.value(true);
+    return _reading ??= _retryRead().whenComplete(() => _reading = null);
+  }
+
+  Future<bool> _retryRead() async {
+    await _readRecord();
+    if (_disposed) return false;
+    if (_unreadable) {
+      notifyListeners();
+      return false;
+    }
+    if (!enabled && _status == AppLockStatus.locked) {
+      _status = AppLockStatus.unlocked;
+      _touch();
+    }
+    notifyListeners();
+    _flushIfUnlocked();
+    return true;
+  }
+
+  Future<void> _readRecord() async {
+    try {
+      _record = await _store.read();
+      _unreadable = false;
+      _corrupted = false;
+    } on AppLockStoreCorrupted {
+      _corrupted = true;
+      _unreadable = false;
+    } on AppLockStoreUnreadable {
+      _unreadable = true;
+    }
   }
 
   /// Czy treść powiadomień ma być ukryta: aplikacja zablokowana albo zablokuje się, gdy
@@ -187,6 +225,7 @@ class AppLockController extends ChangeNotifier {
   void lifecycleChanged(AppLifecycleState state) {
     switch (state) {
       case AppLifecycleState.resumed:
+        if (_unreadable) unawaited(retryRead());
         final wasAway = _backgroundAt != null;
         if (enabled && _status == AppLockStatus.unlocked && _expired()) {
           _lock();
@@ -277,6 +316,7 @@ class AppLockController extends ChangeNotifier {
     if (_disposed) return;
     _record = record;
     _corrupted = false;
+    _unreadable = false;
     if (_status == AppLockStatus.checking) _status = AppLockStatus.unlocked;
     _touch();
     notifyListeners();
@@ -316,6 +356,7 @@ class AppLockController extends ChangeNotifier {
     await _store.delete();
     _record = null;
     _corrupted = false;
+    _unreadable = false;
     _status = AppLockStatus.unlocked;
     _idleTimer?.cancel();
     _touch();

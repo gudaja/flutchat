@@ -4,7 +4,7 @@ import 'package:flutchat/src/app_lock/app_lock_controller.dart';
 import 'package:flutchat/src/app_lock/app_lock_store.dart';
 import 'package:flutchat/src/app_lock/lock_policy.dart';
 import 'package:flutchat/src/app_lock/pin_hash.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,6 +17,25 @@ class _Clock {
   DateTime now = DateTime(2026, 12, 24, 12);
   DateTime call() => now;
   void advance(Duration d) => now = now.add(d);
+}
+
+/// [_Storage], którego odczyt można chwilowo zepsuć (zablokowany pęk kluczy).
+class _ThrowingStorage extends _Storage {
+  bool readFails = false;
+
+  @override
+  Future<String?> read({
+    required String key,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async {
+    if (readFails) throw PlatformException(code: 'locked');
+    return super.read(key: key);
+  }
 }
 
 class _Storage extends Fake implements FlutterSecureStorage {
@@ -55,6 +74,33 @@ class _Storage extends Fake implements FlutterSecureStorage {
     AppleOptions? mOptions,
     WindowsOptions? wOptions,
   }) async => values.remove(key);
+}
+
+/// Magazyn w pamięci, którego odczyt i zapis można chwilowo zepsuć.
+class _FlakyStore implements AppLockStore {
+  final _memory = MemoryAppLockStore();
+  bool readFails = false;
+  bool writeFails = false;
+
+  AppLockRecord? get record => _memory.record;
+
+  @override
+  Future<bool> get available async => true;
+
+  @override
+  Future<AppLockRecord?> read() async {
+    if (readFails) throw const AppLockStoreUnreadable();
+    return _memory.read();
+  }
+
+  @override
+  Future<void> write(AppLockRecord record) async {
+    if (writeFails) throw StateError('magazyn niedostępny');
+    await _memory.write(record);
+  }
+
+  @override
+  Future<void> delete() => _memory.delete();
 }
 
 Future<AppLockController> _controller(AppLockStore store, _Clock clock) async {
@@ -380,6 +426,57 @@ void main() {
       expect(lock.enabled, isFalse);
       expect(store.record, isNull);
       expect(done, isEmpty);
+    });
+
+    test('chwilowy błąd odczytu magazynu to nie uszkodzony zapis', () async {
+      final storage = _ThrowingStorage();
+      final store = SecureAppLockStore(
+        storage: storage,
+        systemStoreUsable: () async => true,
+      );
+      await (await _controller(store, clock)).setPin('246810');
+      storage.readFails = true;
+
+      final lock = await _controller(store, clock);
+      expect(lock.status, AppLockStatus.locked, reason: 'treść zakryta');
+      expect(lock.unreadable, isTrue);
+      expect(lock.corrupted, isFalse);
+      expect(lock.enabled, isTrue);
+      expect(await lock.retryRead(), isFalse);
+      expect(lock.isLocked, isTrue);
+
+      storage.readFails = false;
+      expect(await lock.retryRead(), isTrue);
+      expect(lock.unreadable, isFalse);
+      expect(lock.status, AppLockStatus.locked, reason: 'trzeba wpisać kod');
+      expect(await lock.unlock('246810'), isA<Unlocked>());
+      expect(storage.values, isNotEmpty, reason: 'kod nie został skasowany');
+    });
+
+    test('powrót aplikacji na wierzch ponawia odczyt magazynu', () async {
+      final store = _FlakyStore();
+      await (await _controller(store, clock)).setPin('246810');
+      store.readFails = true;
+      final lock = await _controller(store, clock);
+      expect(lock.unreadable, isTrue);
+
+      store.readFails = false;
+      lock
+        ..lifecycleChanged(AppLifecycleState.hidden)
+        ..lifecycleChanged(AppLifecycleState.resumed);
+      await pumpEventQueue();
+      expect(lock.unreadable, isFalse);
+      expect(lock.status, AppLockStatus.locked);
+      expect(lock.enabled, isTrue);
+    });
+
+    test('odczyt po błędzie bez kodu w magazynie otwiera aplikację', () async {
+      final store = _FlakyStore()..readFails = true;
+      final lock = await _controller(store, clock);
+      expect(lock.isLocked, isTrue);
+      store.readFails = false;
+      expect(await lock.retryRead(), isTrue);
+      expect(lock.status, AppLockStatus.unlocked);
     });
 
     test('uszkodzony zapis nie otwiera aplikacji', () async {

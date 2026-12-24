@@ -5675,6 +5675,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'The lock record on this device is damaged, so the PIN cannot be checked.';
 
   @override
+  String get appLockUnreadable =>
+      'The PIN could not be read from the system password store. Content stays hidden. Unlock the password store (keyring) and try again.';
+
+  @override
+  String get appLockStillUnreadable =>
+      'The password store still cannot be read.';
+
+  @override
+  String get appLockCounterUnsaved =>
+      'The wrong attempt counter could not be saved, so the next attempt is allowed only after a pause.';
+
+  @override
   String get appLockForgot => 'I forgot my PIN';
 
   @override
