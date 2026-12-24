@@ -453,6 +453,50 @@ void main() {
     );
 
     test(
+      'długie łamane: kawałki ze wspólnymi końcami, kafelki do 16 tys. punktów',
+      () async {
+        final w = DxfWriter();
+        final ring = [
+          for (var i = 0; i < 2000; i++)
+            (
+              100 * math.cos(i * math.pi / 1000),
+              100 * math.sin(i * math.pi / 1000),
+              0.0,
+            ),
+        ];
+        w.entity(dxfLwPolyline(ring, closed: true));
+        for (var row = 0; row < 100; row++) {
+          w.entity(
+            dxfLwPolyline([
+              for (var i = 0; i < 1001; i++) (i * 1.0, 300.0 + row, 0.0),
+            ]),
+          );
+        }
+        final s = (await load(w)).spaces.first;
+        final segs = segments(s);
+        final circle = segs.where((g) => g.$2 < 200 && g.$4 < 200).toList();
+        expect(circle, hasLength(2000));
+        // Każdy punkt okręgu jest końcem dokładnie dwóch odcinków (bez dziur na stykach).
+        final ends = <(double, double), int>{};
+        for (final g in circle) {
+          for (final p in [(g.$1, g.$2), (g.$3, g.$4)]) {
+            final key = (
+              (p.$1 * 1e4).roundToDouble(),
+              (p.$2 * 1e4).roundToDouble(),
+            );
+            ends[key] = (ends[key] ?? 0) + 1;
+          }
+        }
+        expect(ends.values, everyElement(2));
+        expect(segs.length - circle.length, 100 * 1000);
+        for (final t in s.tiles) {
+          expect(t.vertices, lessThanOrEqualTo(16384 + 512));
+        }
+        expect(s.tiles.length, greaterThanOrEqualTo(7));
+      },
+    );
+
+    test(
       'POLYLINE R12: 2D z VERTEX, siatka polyface, splajn dopasowany',
       () async {
         final w = DxfWriter(version: 'AC1009')

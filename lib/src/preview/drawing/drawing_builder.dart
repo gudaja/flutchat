@@ -144,6 +144,12 @@ const _maxCoordinate = 1e12;
 
 bool _ok(double v) => v.isFinite && v.abs() < _maxCoordinate;
 
+/// Najwięcej punktów jednego zapisu łamanej (dłuższe są dzielone).
+const _polylineChunk = 512;
+
+/// Najwięcej elementów i punktów w kafelku.
+const _tileItems = 2048, _tileVertices = 16384;
+
 /// Rosnąca tablica liczb.
 final class _F64 {
   Float64List data = Float64List(64);
@@ -751,16 +757,52 @@ final class DrawingBuilder {
       return;
     }
     final look = _look(p, f, m);
-    sink.polyStart.add(start);
-    sink.polyLength.add(n);
-    sink.polyStyle.add(look.style);
-    sink.polyLinetype.add(look.linetype);
-    sink.polyClosed.add(closed ? 1 : 0);
-    sink.polyScale.add(look.scale);
-    sink.polyBounds
-      ..add2(x0, y0)
-      ..add2(x1, y1);
     sink.grow(x0, y0, x1, y1);
+    void record(
+      int from,
+      int count,
+      bool closed,
+      double ax,
+      double ay,
+      double bx,
+      double by,
+    ) {
+      sink.polyStart.add(from);
+      sink.polyLength.add(count);
+      sink.polyStyle.add(look.style);
+      sink.polyLinetype.add(look.linetype);
+      sink.polyClosed.add(closed ? 1 : 0);
+      sink.polyScale.add(look.scale);
+      sink.polyBounds
+        ..add2(ax, ay)
+        ..add2(bx, by);
+    }
+
+    if (n <= _polylineChunk) {
+      record(start, n, closed, x0, y0, x1, y1);
+      return;
+    }
+    // Długa łamana w kawałkach ze wspólnymi końcami: kafelki i ich obrazy zostają małe,
+    // a niewidoczne kawałki odpadają przy rysowaniu.
+    var total = n;
+    if (closed) {
+      sink.coords.add2(sink.coords.data[start], sink.coords.data[start + 1]);
+      total++;
+    }
+    final c = sink.coords.data;
+    for (var from = 0; from < total - 1; from += _polylineChunk - 1) {
+      final to = math.min(from + _polylineChunk - 1, total - 1);
+      var ax = double.infinity, ay = double.infinity;
+      var bx = double.negativeInfinity, by = double.negativeInfinity;
+      for (var i = from; i <= to; i++) {
+        final x = c[start + i * 2], y = c[start + i * 2 + 1];
+        if (x < ax) ax = x;
+        if (x > bx) bx = x;
+        if (y < ay) ay = y;
+        if (y > by) by = y;
+      }
+      record(start + from * 2, to - from + 1, false, ax, ay, bx, by);
+    }
   }
 
   void _point(
@@ -2006,8 +2048,19 @@ final class DrawingBuilder {
     final refs = Int32List(total);
     final cx = Float64List(total), cy = Float64List(total);
     final box = Float64List(total * 4);
+    // Waga elementu: liczba punktów do narysowania (krzywe: punkty kontrolne razy cztery).
+    final weight = Int32List(total);
     var n = 0;
-    void put(int kind, int ref, double ax, double ay, double bx, double by) {
+    void put(
+      int kind,
+      int ref,
+      double ax,
+      double ay,
+      double bx,
+      double by, [
+      int w = 1,
+    ]) {
+      weight[n] = w;
       kinds[n] = kind;
       refs[n] = ref;
       cx[n] = (ax + bx) / 2;
@@ -2021,7 +2074,15 @@ final class DrawingBuilder {
 
     for (var i = 0; i < nPoly; i++) {
       final b = s.polyBounds.data;
-      put(0, i, b[i * 4], b[i * 4 + 1], b[i * 4 + 2], b[i * 4 + 3]);
+      put(
+        0,
+        i,
+        b[i * 4],
+        b[i * 4 + 1],
+        b[i * 4 + 2],
+        b[i * 4 + 3],
+        s.polyLength[i],
+      );
     }
     for (var i = 0; i < nPoints; i++) {
       final x = s.points[i * 2], y = s.points[i * 2 + 1];
@@ -2029,15 +2090,15 @@ final class DrawingBuilder {
     }
     for (var i = 0; i < nCurves; i++) {
       final b = s.curves[i].bounds;
-      put(2, i, b[0], b[1], b[2], b[3]);
+      put(2, i, b[0], b[1], b[2], b[3], s.curves[i].curve.count * 4);
     }
     for (var i = 0; i < nFills; i++) {
       final b = s.fills[i].bounds;
-      put(3, i, b[0], b[1], b[2], b[3]);
+      put(3, i, b[0], b[1], b[2], b[3], s.fills[i].points.length ~/ 2);
     }
     for (var i = 0; i < s.texts.length; i++) {
       final b = s.texts[i].bounds;
-      put(4, i, b[0], b[1], b[2], b[3]);
+      put(4, i, b[0], b[1], b[2], b[3], 4);
     }
     final index = Int32List(total);
     for (var i = 0; i < total; i++) {
@@ -2048,7 +2109,13 @@ final class DrawingBuilder {
     final stack = <(int, int, int)>[(0, total, 0)];
     while (stack.isNotEmpty) {
       final (lo, hi, depth) = stack.removeLast();
-      if (hi - lo <= 2048 || depth > 40) {
+      var points = 0;
+      for (var i = lo; i < hi && points <= _tileVertices; i++) {
+        points += weight[index[i]];
+      }
+      if ((hi - lo <= _tileItems && points <= _tileVertices) ||
+          hi - lo <= 1 ||
+          depth > 40) {
         if (hi > lo) leaves.add((lo, hi));
         continue;
       }
