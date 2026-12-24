@@ -100,7 +100,12 @@ final class KitPlaybackEngine implements PlaybackEngine {
   Future<void> setRate(double rate) => _ready.setRate(rate);
 
   @override
-  Future<void> stop() => _ready.stop();
+  Future<void> stop() async {
+    await _ready.stop();
+    // Odtwarzacz może dostać kolejny plik: bez stanu i rozmiaru poprzedniego.
+    _lastSize = null;
+    _status.value = PlaybackStatus(rate: _status.value.rate);
+  }
 
   @override
   Future<void> dispose() async {

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:isolate';
 
 import 'package:flutchat/src/room/content/playback.dart';
+import 'package:flutchat/src/room/content/shared_playback.dart';
 import 'package:flutchat/src/room/content/video_surface.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -55,7 +56,10 @@ typedef PlaybackWorkerSpawner = Future<Isolate?> Function(
 /// woła libmpv synchronicznie (na wątku GTK). Dlatego teksturę tworzy się dopiero, gdy rdzeń
 /// odpowiada, a przed otwarciem pliku, a zwalnia tylko, gdy rdzeń potwierdził zatrzymanie.
 /// Rdzeń, który utknął, zostawia teksturę i izolat do końca działania aplikacji.
-final class IsolatedPlayback implements MediaPlayback {
+///
+/// [stop] zamyka plik bez zwalniania izolatu i tekstury: kolejny [open] używa tego samego
+/// rdzenia ([SharedVideoPlayback]).
+final class IsolatedPlayback implements ReusablePlayback {
   IsolatedPlayback({
     required this.isVideo,
     required PlaybackEngineFactory engine,
@@ -64,12 +68,16 @@ final class IsolatedPlayback implements MediaPlayback {
     this.stopTimeout = const Duration(seconds: 5),
     PlaybackWorkerSpawner spawn = spawnPlaybackIsolate,
   }) {
-    if (_stuckWorkers >= maxStuckWorkers) {
-      // Kilka odtwarzaczy już utknęło (np. serwer dźwięku zatrzymany): nowe izolaty utknęłyby
-      // tak samo, więc bez nich, dopóki któryś nie wróci.
+    if (_stuckWorkers + _startingWorkers >= maxStuckWorkers) {
+      // Kilka odtwarzaczy już utknęło (np. serwer dźwięku zatrzymany) albo jeszcze nie
+      // odpowiedziało: nowe izolaty utknęłyby tak samo, więc bez nich, dopóki któryś nie
+      // wróci. Liczą się też te, które właśnie powstają: kilka tworzonych naraz zaczęłoby,
+      // zanim któremukolwiek minie [readyTimeout].
       _fail();
       return;
     }
+    _startingWorkers++;
+    _starting = true;
     _replies.handler = _onMessage;
     _readyTimer = Timer(readyTimeout, _onReadyTimeout);
     unawaited(_spawn(spawn, engine));
@@ -80,16 +88,31 @@ final class IsolatedPlayback implements MediaPlayback {
   final Duration readyTimeout;
   final Duration stopTimeout;
 
-  /// Tyle izolatów może naraz czekać na rdzeń, który nie odpowiada.
+  /// Tyle izolatów może naraz czekać na rdzeń, który nie odpowiada (utknęły albo jeszcze
+  /// nie odpowiedziały).
   static const maxStuckWorkers = 3;
   static int _stuckWorkers = 0;
+  static int _startingWorkers = 0;
 
   /// Izolaty, które nie odpowiedziały w [readyTimeout] i jeszcze żyją.
   @visibleForTesting
   static int get stuckWorkers => _stuckWorkers;
 
+  /// Izolaty, które powstają i jeszcze nie odpowiedziały (ani nie minął im [readyTimeout]).
   @visibleForTesting
-  static void resetStuckWorkers() => _stuckWorkers = 0;
+  static int get startingWorkers => _startingWorkers;
+
+  @visibleForTesting
+  static void resetStuckWorkers() => _stuckWorkers = _startingWorkers = 0;
+
+  /// Czy ten odtwarzacz jest liczony w [startingWorkers].
+  bool _starting = false;
+
+  void _started() {
+    if (!_starting) return;
+    _starting = false;
+    _startingWorkers--;
+  }
 
   final _status = ValueNotifier(const PlaybackStatus());
   final _replies = RawReceivePort(null, 'odtwarzacz: odpowiedzi');
@@ -118,6 +141,7 @@ final class IsolatedPlayback implements MediaPlayback {
       _isolate = await spawn(engine, _replies.sendPort, video: isVideo);
     } on Object catch (error) {
       debugPrint('Odtwarzacz: bez izolatu (${error.runtimeType})');
+      _started();
       _readyTimer?.cancel();
       _fail();
       _replies.close();
@@ -136,16 +160,20 @@ final class IsolatedPlayback implements MediaPlayback {
       case ('size', final int width, final int height):
         unawaited(_surface.value?.setSize(width, height));
       case ('stopped',):
-        _stopped?.complete();
+        // Też odpowiedź na [stop] sprzed zwalniania.
+        final stopped = _stopped;
+        if (stopped != null && !stopped.isCompleted) stopped.complete();
       case _:
         // ('failed',) z izolatu albo nieobsłużony błąd (onError).
         debugPrint('Odtwarzacz: błąd w izolacie odtwarzacza');
+        _started();
         _fail();
     }
   }
 
   Future<void> _onReady(int? handle) async {
     if (_timedOut) return;
+    _started();
     _readyTimer?.cancel();
     _ready = true;
     if (_disposed) {
@@ -182,6 +210,7 @@ final class IsolatedPlayback implements MediaPlayback {
       '(serwer dźwięku?)',
     );
     _timedOut = true;
+    _started();
     _fail();
     _sendDispose();
     _replies.close();
@@ -227,9 +256,13 @@ final class IsolatedPlayback implements MediaPlayback {
     bool play = true,
   }) async {
     if (_disposed || _timedOut) return;
-    _status.value = _status.value.copyWith(loading: true, failed: false);
+    // Nowy plik: bez długości i pozycji poprzedniego (odtwarzacz używany ponownie).
+    _status.value = PlaybackStatus(loading: true, rate: _status.value.rate);
     _send(('open', url.toString(), headers, play));
   }
+
+  @override
+  Future<void> stop() async => _send(const ('stop',));
 
   @override
   Future<void> play() async => _send(const ('play',));
