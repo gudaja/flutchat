@@ -120,6 +120,18 @@ class AppLocalizationsPl extends AppLocalizations {
   String get certSettingsFiles => 'Własny urząd albo certyfikat klienta';
 
   @override
+  String get certSettingsDeclined =>
+      'Odrzucony do końca tego uruchomienia: połączenie z tym serwerem nie działa.';
+
+  @override
+  String get certReview => 'Pokaż certyfikat';
+
+  @override
+  String certReviewLabel(String hostPort) {
+    return 'Pokaż certyfikat $hostPort i zmień decyzję';
+  }
+
+  @override
   String certRemovePin(String hostPort) {
     return 'Usuń zgodę dla $hostPort';
   }

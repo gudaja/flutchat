@@ -337,6 +337,8 @@ final class MemoryCertificateTrustStorage implements CertificateTrustStorage {
 ///   adresem jest odrzucany i zgłaszany jako zmieniony ([CertificateRejection.changed]);
 /// - zgoda działa tylko wtedy, gdy zwykłe sprawdzenie TLS zawiodło; nigdy nie ma „ufaj
 ///   wszystkim”;
+/// - odmowa ([decline]) dotyczy całej pary host:port do końca uruchomienia: okno już
+///   nie wraca same, a zdanie można zmienić na ekranie serwera albo w ustawieniach;
 /// - własny urząd certyfikacji i certyfikat klienta są przypisane do pary host:port
 ///   serwera; połączenia z innymi hostami używają zwykłego zaufania systemu.
 ///
@@ -359,6 +361,7 @@ class CertificateTrust extends ChangeNotifier {
   var _authorities = <String, CertificateAuthorityFile>{};
   var _clients = <String, ClientCertificate>{};
   final _rejected = <String, CertificateRejection>{};
+  final _declined = <String>{};
   final _rejections = StreamController<CertificateRejection>.broadcast();
   int _revision = 0;
   bool _loaded = false;
@@ -424,6 +427,21 @@ class CertificateTrust extends ChangeNotifier {
     return false;
   }
 
+  /// Czy użytkownik w tym uruchomieniu odmówił zgody dla pary [hostPort].
+  bool isDeclined(String hostPort) => _declined.contains(hostPort);
+
+  /// Ostatnio odrzucone certyfikaty par, dla których użytkownik odmówił zgody (lista
+  /// w ustawieniach, żeby dało się zmienić zdanie).
+  List<CertificateRejection> get declined => [
+    for (final hostPort in _declined.toList()..sort()) ?_rejected[hostPort],
+  ];
+
+  /// Odmowa dla pary [hostPort] do końca uruchomienia: okno zgody nie wraca samo przy
+  /// kolejnych próbach połączenia. Zgoda ([trust]) ją znosi.
+  void decline(String hostPort) {
+    if (_declined.add(hostPort)) notifyListeners();
+  }
+
   /// Ostatnio odrzucony certyfikat hosta [host] (dowolny port), nie starszy niż [since].
   CertificateRejection? lastRejection({required String host, DateTime? since}) {
     final lower = host.toLowerCase();
@@ -441,6 +459,7 @@ class CertificateTrust extends ChangeNotifier {
     await _whenReady();
     _pins[details.hostPort] = CertificatePin.of(details, _now());
     _rejected.remove(details.hostPort);
+    _declined.remove(details.hostPort);
     notifyListeners();
     await _storage.writePins(pins);
   }

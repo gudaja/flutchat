@@ -121,6 +121,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'Own certificate authority or client certificate';
 
   @override
+  String get certSettingsDeclined =>
+      'Rejected until the app is restarted: connections to this server do not work.';
+
+  @override
+  String get certReview => 'Show certificate';
+
+  @override
+  String certReviewLabel(String hostPort) {
+    return 'Show certificate of $hostPort and change the decision';
+  }
+
+  @override
   String certRemovePin(String hostPort) {
     return 'Remove approval for $hostPort';
   }

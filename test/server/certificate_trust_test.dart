@@ -86,6 +86,21 @@ void main() {
       expect(trust.lastRejection(host: 'inny.pl'), isNull);
     });
 
+    test('odmowa dotyczy całej pary host:port, zgoda ją znosi', () async {
+      final trust = CertificateTrust();
+      expect(trust.accepts(details()), isFalse);
+      trust.decline('chat.firma.pl:443');
+      expect(trust.isDeclined('chat.firma.pl:443'), isTrue);
+      expect(trust.isDeclined('chat.firma.pl:8443'), isFalse);
+      // Nowy certyfikat tej pary: na liście odrzuconych ostatnio pokazany.
+      expect(trust.accepts(details(sha: 'cd')), isFalse);
+      expect(trust.declined.single.details, details(sha: 'cd'));
+
+      await trust.trust(details(sha: 'cd'));
+      expect(trust.isDeclined('chat.firma.pl:443'), isFalse);
+      expect(trust.declined, isEmpty);
+    });
+
     test('odrzucenie trafia do strumienia', () async {
       final trust = CertificateTrust();
       final events = <CertificateRejection>[];

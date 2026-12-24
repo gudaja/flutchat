@@ -1,5 +1,6 @@
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/preferences/preference_fields.dart';
+import 'package:flutchat/src/server/tls/certificate_dialog.dart';
 import 'package:flutchat/src/server/tls/certificate_platform.dart';
 import 'package:flutchat/src/server/tls/certificate_prompt.dart';
 import 'package:flutchat/src/server/tls/server_certificates_dialog.dart';
@@ -38,6 +39,7 @@ class CertificatesSection extends StatelessWidget {
     final date = DateFormat.yMMMd(Localizations.localeOf(context).toString());
     final pins = trust.pins;
     final servers = trust.configuredServers;
+    final declined = trust.declined;
 
     Widget entry({
       required String title,
@@ -68,7 +70,31 @@ class CertificatesSection extends StatelessWidget {
     return PreferenceSection(
       title: l10n.certSettingsTitle,
       children: [
-        if (pins.isEmpty && servers.isEmpty) note(l10n.certSettingsEmpty),
+        if (pins.isEmpty && servers.isEmpty && declined.isEmpty)
+          note(l10n.certSettingsEmpty),
+        for (final rejection in declined)
+          entry(
+            title: rejection.details.hostPort,
+            lines: [
+              Text(
+                l10n.certSettingsDeclined,
+                style: t.c1.copyWith(color: c.fontDanger),
+              ),
+              Text(
+                rejection.details.fingerprintLines,
+                style: t.mono.copyWith(color: c.fontSecondaryInfo),
+              ),
+            ],
+            action: _ReviewButton(
+              label: l10n.certReviewLabel(rejection.details.hostPort),
+              text: l10n.certReview,
+              onPressed: () async {
+                if (await askCertificateTrust(context, rejection)) {
+                  await trust.trust(rejection.details);
+                }
+              },
+            ),
+          ),
         for (final pin in pins)
           entry(
             title: pin.hostPort,
@@ -117,4 +143,31 @@ class CertificatesSection extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Przycisk tekstowy z pełną etykietą dla czytnika (adres serwera w nazwie przycisku).
+class _ReviewButton extends StatelessWidget {
+  const _ReviewButton({
+    required this.label,
+    required this.text,
+    required this.onPressed,
+  });
+
+  final String label;
+  final String text;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: label,
+    button: true,
+    onTap: onPressed,
+    excludeSemantics: true,
+    child: RcButton(
+      variant: RcButtonVariant.secondary,
+      size: RcButtonSize.small,
+      onPressed: onPressed,
+      child: Text(text),
+    ),
+  );
 }

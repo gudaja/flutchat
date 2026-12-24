@@ -287,6 +287,24 @@ abstract class AppLocalizations {
   /// **'Własny urząd albo certyfikat klienta'**
   String get certSettingsFiles;
 
+  /// No description provided for @certSettingsDeclined.
+  ///
+  /// In pl, this message translates to:
+  /// **'Odrzucony do końca tego uruchomienia: połączenie z tym serwerem nie działa.'**
+  String get certSettingsDeclined;
+
+  /// No description provided for @certReview.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pokaż certyfikat'**
+  String get certReview;
+
+  /// No description provided for @certReviewLabel.
+  ///
+  /// In pl, this message translates to:
+  /// **'Pokaż certyfikat {hostPort} i zmień decyzję'**
+  String certReviewLabel(String hostPort);
+
   /// No description provided for @certRemovePin.
   ///
   /// In pl, this message translates to:
