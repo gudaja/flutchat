@@ -106,7 +106,7 @@ class LocalNotificationsPlatform implements NotificationPlatform {
   Future<bool> _initializePlugin(NotificationTexts texts) async {
     final ok = await _plugin.initialize(
       settings: fln.InitializationSettings(
-        android: const fln.AndroidInitializationSettings('@mipmap/ic_launcher'),
+        android: const fln.AndroidInitializationSettings('ic_stat_flutchat'),
         iOS: _darwinSettings(texts),
         macOS: _darwinSettings(texts),
         linux: fln.LinuxInitializationSettings(defaultActionName: texts.open),

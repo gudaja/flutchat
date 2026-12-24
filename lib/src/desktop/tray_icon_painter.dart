@@ -1,5 +1,6 @@
 import 'dart:ui' as ui;
 
+import 'package:flutchat/src/branding/app_mark.g.dart';
 import 'package:flutchat/src/notifications/unread_badge.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
@@ -15,7 +16,7 @@ final class TrayIconStyle {
     required this.label,
   });
 
-  /// Dymek (znak aplikacji).
+  /// Znak aplikacji (dymek ze skrzydłem).
   final Color foreground;
 
   /// Kółko licznika.
@@ -45,7 +46,7 @@ String? trayBadgeText(UnreadSummary unread) => unread.count <= 0
     ? '9+'
     : '${unread.count}';
 
-/// Ikona zasobnika jako PNG o boku [size] px: dymek, a przy nieprzeczytanych kółko
+/// Ikona zasobnika jako PNG o boku [size] px: znak aplikacji, a przy nieprzeczytanych kółko
 /// z liczbą (wzmianki i rozmowy bezpośrednie) albo kropka (reszta), jak w kliencie desktop.
 Future<Uint8List> renderTrayIcon(
   UnreadSummary unread,
@@ -57,24 +58,21 @@ Future<Uint8List> renderTrayIcon(
   final canvas = Canvas(recorder, Offset.zero & Size(s, s));
   canvas.saveLayer(Offset.zero & Size(s, s), Paint());
 
-  final bubble = Path()
-    ..addRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(s * 0.06, s * 0.14, s * 0.80, s * 0.58),
-        Radius.circular(s * 0.16),
-      ),
-    )
-    ..moveTo(s * 0.20, s * 0.66)
-    ..lineTo(s * 0.16, s * 0.90)
-    ..lineTo(s * 0.42, s * 0.70)
-    ..close();
-  canvas.drawPath(bubble, Paint()..color = style.foreground);
+  // Znak na całą szerokość ikony, przesunięty w dół: w prawym górnym rogu jest licznik.
+  final scale = s / 768;
+  canvas
+    ..save()
+    ..translate(s / 2, s * 0.54)
+    ..scale(scale)
+    ..translate(-512, -512)
+    ..drawPath(appMarkPath(), Paint()..color = style.foreground)
+    ..restore();
 
   final text = trayBadgeText(unread);
   if (!unread.isEmpty) {
     final radius = text == null ? s * 0.18 : s * 0.27;
     final center = Offset(s - radius, radius);
-    // Przerwa wokół kółka, żeby odcinało się od dymka.
+    // Przerwa wokół kółka, żeby odcinało się od znaku.
     canvas.drawCircle(
       center,
       radius + s * 0.06,

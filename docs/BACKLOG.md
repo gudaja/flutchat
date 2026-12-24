@@ -418,7 +418,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 - [x] **NAP-39** Wiele kont: przełączanie i wylogowanie w trakcie wysyłki pliku, nagrywania, rozmowy wideo i pierwszej synchronizacji sprawdzone na żywo; droga powrotu, gdy wszystkie konta wygasły _(S; do KS-06)_
 - [x] **NAP-40** Po powrocie sieci ponowne połączenie trwa ok. 25 s; po starcie bez sieci znika plakietka roli przy wiadomościach _(S)_
 - [x] **NAP-41** Pasek hasła szyfrowania przy 320 px i tekście 200% zajmuje jedną trzecią okna i nie da się go zwinąć; okno wylogowania przy kilku kontach nie podaje, które konto _(S)_
-- [ ] **NAP-44** Android: układ od krawędzi do krawędzi na Androidzie 15+, wideo sprawdzone na telefonie, biała ikona powiadomień (przy PUB-07). Otwieranie plików (raport f43), powiadomienia z przerwy w połączeniu i drobiazgi z f28 (raport f31) gotowe _(M)_
+- [ ] **NAP-44** Android: układ od krawędzi do krawędzi na Androidzie 15+, wideo sprawdzone na telefonie. Otwieranie plików (raport f43), powiadomienia z przerwy w połączeniu i drobiazgi z f28 (raport f31) gotowe _(M)_
 - [x] **NAP-46** Próba całej aplikacji w wersji wydaniowej na dużym koncie, pamięć i płynność; naprawione: rosnący rejestr obecności, motyw gubiony po wylogowaniu drugiego konta (raport `docs/raporty/f37-cala-aplikacja.md`) _(L)_
 - [x] **NAP-47** Filmy w pokoju: podgląd jako klatka, najwyżej jeden odtwarzacz naraz (raport `docs/raporty/f39-filmy-pamiec.md`); na Windows podgląd dalej przez żywy odtwarzacz _(M; do MED-05)_
 - [x] **NAP-48** Drobne usterki z próby całej aplikacji: fokus w wątku i oknach usuwania, separator nieprzeczytanych w web, pole adresu przy dodawaniu konta, motyw ekranu blokady _(S)_
@@ -475,7 +475,7 @@ bazę, więc może je zachować i przeszukiwać bez serwera.
 - [x] **PUB-14** Licencje bibliotek natywnych w paczkach: czy gotowe libmpv i FFmpeg z media_kit (Windows, Android, Apple) są LGPL, obowiązek udostępnienia źródeł, zgodność BoringSSL z wybraną licencją _(S; przed PUB-04, tabela w raporcie f32)_
       Android, iOS i macOS: LGPL; BoringSSL: Apache-2.0 (docs/licencje-natywne.md). Windows niepewny:
       przed wydaniem potwierdzić licencję libmpv-2.dll albo zbudować własną.
-- [ ] **PUB-07** Własne logo i ikona aplikacji na wszystkie platformy _(M)_
+- [x] **PUB-07** Własne logo i ikona aplikacji na wszystkie platformy (`assets/logo`, `tool/gen_app_icons.py`) _(M)_
 - [x] **PUB-08** `CONTRIBUTING.md`, zasady zgłaszania luk (`SECURITY.md`), szablony zgłoszeń _(S)_
 - [x] **PUB-09** Polityka prywatności, wymagana przez sklepy _(S)_
       Szkic; przed wydaniem właściciel uzupełnia oznaczone miejsca.
