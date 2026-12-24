@@ -10,10 +10,10 @@ import 'package:rc_e2ee/rc_e2ee.dart';
 import 'package:rc_ui/rc_ui.dart';
 
 import '../helpers/fakes.dart';
+import '../helpers/focus_helpers.dart';
 import '../room/fakes.dart';
 import '../room/room_page_harness.dart';
 import 'e2ee_fakes.dart';
-import '../helpers/focus_helpers.dart';
 
 const _e2eOn = ServerSettings({'E2E_Enable': true});
 

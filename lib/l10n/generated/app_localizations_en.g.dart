@@ -4739,6 +4739,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get logoutDeviceHistory =>
+      'The history copy on this device will be deleted too. It isn\'t on the server or on your other devices. To keep it, first save it to a file on the \"History on this device\" page.';
+
+  @override
   String get logoutAnyway => 'Log out anyway';
 
   @override

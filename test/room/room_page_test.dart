@@ -15,10 +15,10 @@ import 'package:rc_core/rc_core.dart';
 import 'package:rc_ui/rc_ui.dart';
 
 import '../emoji/emoji_names_fakes.dart';
+import '../helpers/focus_helpers.dart';
 import '../helpers/media_fakes.dart';
 import 'fakes.dart';
 import 'room_page_harness.dart';
-import '../helpers/focus_helpers.dart';
 
 const _wide = Size(1000, 700);
 const _narrow = Size(390, 700);

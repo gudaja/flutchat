@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutchat/l10n/generated/app_localizations.g.dart';
 import 'package:flutchat/src/app/theme.dart';
 import 'package:flutchat/src/e2ee/e2ee_cubit.dart';
+import 'package:flutchat/src/e2ee/screens/logout_risks.dart';
 import 'package:flutchat/src/media/server_image.dart';
 import 'package:flutchat/src/preferences/memory_preferences.dart';
 import 'package:flutchat/src/preferences/status_cubit.dart';
@@ -23,8 +24,9 @@ import 'package:rc_ui/rc_ui.dart';
 
 import '../e2ee/e2ee_fakes.dart';
 import '../helpers/fakes.dart';
-import '../preferences/status_harness.dart';
 import '../helpers/focus_helpers.dart';
+import '../helpers/local_search_fakes.dart';
+import '../preferences/status_harness.dart';
 
 void main() {
   late FakeRoomRepository rooms;
@@ -820,9 +822,49 @@ void main() {
       accounts.e2ee = () => e2ee;
       await openLogout(tester, e2ee);
       expect(find.textContaining('nie jest zapisane'), findsNothing);
+      expect(find.textContaining('Kopia historii'), findsNothing);
       expect(find.widgetWithText(RcButton, 'Wyloguj'), findsOneWidget);
       expect(focusedButtonText(), 'Anuluj');
       expect(find.text('Wyloguj mimo to'), findsNothing);
+    });
+
+    testWidgets('kopia historii na urządzeniu: okno mówi, że też zniknie', (
+      tester,
+    ) async {
+      accounts.archive = FakeArchive()..enabled = true;
+      await openLogout(tester, null);
+      expect(
+        find.textContaining('Kopia historii na tym urządzeniu też zostanie'),
+        findsOneWidget,
+      );
+      expect(find.widgetWithText(RcButton, 'Wyloguj mimo to'), findsOneWidget);
+    });
+
+    test('kopia historii: włączona, zachowane wiadomości albo opuszczone '
+        'pokoje', () async {
+      expect(await hasDeviceHistory(null), isFalse);
+      expect(await hasDeviceHistory(FakeArchive()), isFalse);
+      expect(await hasDeviceHistory(FakeArchive()..enabled = true), isTrue);
+      expect(
+        await hasDeviceHistory(
+          FakeArchive()
+            ..usageValue = const LocalStorageUsage(
+              messages: 5,
+              archived: 2,
+              bytes: 1,
+            ),
+        ),
+        isTrue,
+      );
+      final left = FakeArchive()
+        ..left = [
+          LeftRoom(
+            entry: testRoom('r1', 'general'),
+            leftAt: DateTime.utc(2026),
+            messages: 3,
+          ),
+        ];
+      expect(await hasDeviceHistory(left), isTrue);
     });
   });
 }

@@ -7961,6 +7961,12 @@ abstract class AppLocalizations {
   /// **'{count, plural, one{Jeden plik jest jeszcze wysyłany albo czeka na ponowienie i przepadnie.} few{{count} pliki są jeszcze wysyłane albo czekają na ponowienie i przepadną.} many{{count} plików jest jeszcze wysyłanych albo czeka na ponowienie i przepadnie.} other{{count} pliku jest jeszcze wysyłane i przepadnie.}}'**
   String logoutUploads(int count);
 
+  /// No description provided for @logoutDeviceHistory.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kopia historii na tym urządzeniu też zostanie usunięta. Nie ma jej na serwerze ani na innych urządzeniach. Żeby ją zachować, najpierw zapisz ją do pliku na stronie „Historia na tym urządzeniu”.'**
+  String get logoutDeviceHistory;
+
   /// No description provided for @logoutAnyway.
   ///
   /// In pl, this message translates to:

@@ -7,9 +7,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_ui/rc_ui.dart';
 
+import '../helpers/focus_helpers.dart';
 import '../login/entry_harness.dart';
 import 'preferences_harness.dart';
-import '../helpers/focus_helpers.dart';
 
 /// Pliki motywów w pamięci.
 class FakeThemeFiles implements ThemeFiles {

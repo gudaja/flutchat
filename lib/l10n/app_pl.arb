@@ -1590,6 +1590,7 @@
   "@logoutUnsent": {"placeholders": {"count": {"type": "int"}}},
   "logoutUploads": "{count, plural, one{Jeden plik jest jeszcze wysyłany albo czeka na ponowienie i przepadnie.} few{{count} pliki są jeszcze wysyłane albo czekają na ponowienie i przepadną.} many{{count} plików jest jeszcze wysyłanych albo czeka na ponowienie i przepadnie.} other{{count} pliku jest jeszcze wysyłane i przepadnie.}}",
   "@logoutUploads": {"placeholders": {"count": {"type": "int"}}},
+  "logoutDeviceHistory": "Kopia historii na tym urządzeniu też zostanie usunięta. Nie ma jej na serwerze ani na innych urządzeniach. Żeby ją zachować, najpierw zapisz ją do pliku na stronie „Historia na tym urządzeniu”.",
   "logoutAnyway": "Wyloguj mimo to",
   "accountsBackToAccounts": "Wróć do kont",
   "accountsAdd": "Dodaj konto",

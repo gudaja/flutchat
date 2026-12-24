@@ -1584,6 +1584,7 @@
   "@logoutUnsent": {"placeholders": {"count": {"type": "int"}}},
   "logoutUploads": "{count, plural, one{One file is still uploading or waiting for a retry and will be lost.} other{{count} files are still uploading or waiting for a retry and will be lost.}}",
   "@logoutUploads": {"placeholders": {"count": {"type": "int"}}},
+  "logoutDeviceHistory": "The history copy on this device will be deleted too. It isn't on the server or on your other devices. To keep it, first save it to a file on the \"History on this device\" page.",
   "logoutAnyway": "Log out anyway",
   "accountsBackToAccounts": "Back to accounts",
   "accountsAdd": "Add account",

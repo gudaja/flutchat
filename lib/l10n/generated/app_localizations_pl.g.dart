@@ -4801,6 +4801,10 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
+  String get logoutDeviceHistory =>
+      'Kopia historii na tym urządzeniu też zostanie usunięta. Nie ma jej na serwerze ani na innych urządzeniach. Żeby ją zachować, najpierw zapisz ją do pliku na stronie „Historia na tym urządzeniu”.';
+
+  @override
   String get logoutAnyway => 'Wyloguj mimo to';
 
   @override

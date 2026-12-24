@@ -6,11 +6,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_ui/rc_ui.dart';
 
+import '../helpers/focus_helpers.dart';
 import '../room/fakes.dart';
 import '../room/room_page_harness.dart';
 import '../room_info/room_info_harness.dart';
 import 'team_harness.dart';
-import '../helpers/focus_helpers.dart';
 
 /// Kanały zespołu z perspektywy jednego użytkownika: w `c1` jest ostatnim właścicielem.
 const _roomsOfUser = [

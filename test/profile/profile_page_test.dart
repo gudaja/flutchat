@@ -9,9 +9,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_ui/rc_ui.dart';
 
+import '../helpers/focus_helpers.dart';
 import '../helpers/profile_fakes.dart';
 import 'account_harness.dart';
-import '../helpers/focus_helpers.dart';
 
 Finder _field(String label) =>
     find.byWidgetPredicate((w) => w is RcTextField && w.label == label);

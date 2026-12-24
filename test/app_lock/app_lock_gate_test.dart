@@ -14,8 +14,8 @@ import 'package:rc_core/rc_core.dart';
 import 'package:rc_ui/rc_ui.dart';
 
 import '../helpers/fakes.dart';
-import '../kierunek/rtl_app_harness.dart';
 import '../helpers/focus_helpers.dart';
+import '../kierunek/rtl_app_harness.dart';
 
 const pin = '246810';
 

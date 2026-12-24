@@ -16,6 +16,7 @@ final class LogoutRisks {
     this.unsavedPassword,
     this.unsentMessages = 0,
     this.uploads = 0,
+    this.deviceHistory = false,
   });
 
   /// Losowe hasło E2E, którego użytkownik jeszcze nie zapisał ([E2eState.savePassword]).
@@ -27,13 +28,22 @@ final class LogoutRisks {
   /// Pliki w trakcie wysyłki albo czekające na ponowienie.
   final int uploads;
 
-  bool get any => unsavedPassword != null || unsentMessages > 0 || uploads > 0;
+  /// Konto ma kopię historii na urządzeniu (ARC): włączoną, z wiadomościami, których
+  /// serwer już nie ma, albo z historią opuszczonych pokoi. Wylogowanie ją usuwa.
+  final bool deviceHistory;
+
+  bool get any =>
+      unsavedPassword != null ||
+      unsentMessages > 0 ||
+      uploads > 0 ||
+      deviceHistory;
 
   // Bez hasła: obiekt może trafić do logów testów.
   @override
   String toString() =>
       'LogoutRisks(password: ${unsavedPassword != null}, '
-      'messages: $unsentMessages, uploads: $uploads)';
+      'messages: $unsentMessages, uploads: $uploads, '
+      'history: $deviceHistory)';
 }
 
 /// Zbiera ryzyka wylogowania z konta. Błąd odczytu bazy liczy się jak brak niewysłanych
@@ -48,7 +58,22 @@ Future<LogoutRisks> logoutRisks(Account account) async {
     uploads: account.media.uploads.tasks
         .where((task) => _pendingUpload.contains(task.phase))
         .length,
+    deviceHistory: await hasDeviceHistory(account.archive),
   );
+}
+
+/// Czy [archive] trzyma kopię historii, której nie ma nigdzie indziej. Błąd odczytu liczy
+/// się jak brak kopii (ostrzeżenie nie może zablokować wylogowania).
+Future<bool> hasDeviceHistory(MessageArchive? archive) async {
+  if (archive == null) return false;
+  try {
+    if (await archive.watchEnabled().first) return true;
+    if ((await archive.usage()).archived > 0) return true;
+    return (await archive.watchLeftRooms().first).isNotEmpty;
+  } on Object catch (error) {
+    debugPrint('Kopia historii: ${error.runtimeType}');
+    return false;
+  }
 }
 
 const _pendingUpload = {
@@ -78,7 +103,7 @@ Future<int> countUnsentMessages(AccountRepository data) async {
 }
 
 /// Ostrzeżenia w oknie wylogowania: niezapisane hasło E2E (pokazane jeszcze raz,
-/// z kopiowaniem), niewysłane wiadomości i pliki.
+/// z kopiowaniem), niewysłane wiadomości i pliki, kopia historii na urządzeniu.
 class LogoutRisksView extends StatelessWidget {
   const LogoutRisksView({required this.risks, super.key});
 
@@ -100,6 +125,7 @@ class LogoutRisksView extends StatelessWidget {
         if (risks.unsentMessages > 0)
           E2eeWarning(l10n.logoutUnsent(risks.unsentMessages)),
         if (risks.uploads > 0) E2eeWarning(l10n.logoutUploads(risks.uploads)),
+        if (risks.deviceHistory) E2eeWarning(l10n.logoutDeviceHistory),
       ],
     );
   }
