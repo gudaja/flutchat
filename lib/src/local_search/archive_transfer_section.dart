@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/local_search/archive_files.dart';
+import 'package:flutchat/src/local_search/archive_transfer.dart';
 import 'package:flutchat/src/local_search/archive_transfer_cubit.dart';
+import 'package:flutchat/src/room/content/file_card.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
@@ -98,9 +100,20 @@ class ArchiveTransferSection extends StatelessWidget {
       ),
       TransferPhase.idle => switch (state.outcome) {
         null => null,
+        TransferOutcome.exported when state.skipped > 0 =>
+          l10n.deviceHistoryTransferExportedLocked(
+            count(state.messages),
+            count(state.skipped),
+          ),
         TransferOutcome.exported => l10n.deviceHistoryTransferExported(
           count(state.messages),
         ),
+        TransferOutcome.restored when state.skipped > 0 =>
+          l10n.deviceHistoryTransferRestoredSkipped(
+            count(state.messages),
+            count(state.files),
+            count(state.skipped),
+          ),
         TransferOutcome.restored => l10n.deviceHistoryTransferRestored(
           count(state.messages),
           count(state.files),
@@ -138,8 +151,17 @@ class ArchiveTransferSection extends StatelessWidget {
         context: context,
         builder: (context) => _RestoreDialog(name: file.name),
       );
-      if (password == null) return;
-      await cubit.restore(file, password);
+      if (password == null || !context.mounted) return;
+      await cubit.restore(
+        file,
+        password,
+        onLarge: (large) async => context.mounted
+            ? showRcModal<bool>(
+                context: context,
+                builder: (context) => _LargeFilesDialog(large: large),
+              )
+            : null,
+      );
     } finally {
       await picker.release();
     }
@@ -318,6 +340,44 @@ class _RestoreDialogState extends State<_RestoreDialog> {
             onSubmitted: (_) => _submit(),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Kopie większe niż limit jednego pliku: przywrócić mimo limitu, pominąć albo zamknąć
+/// (przywracanie przerwane bez zmian).
+class _LargeFilesDialog extends StatelessWidget {
+  const _LargeFilesDialog({required this.large});
+
+  final LargeFiles large;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final locale = l10n.localeName;
+    return RcModal(
+      title: l10n.deviceHistoryTransferLargeTitle,
+      closeLabel: l10n.close,
+      actions: [
+        RcButton(
+          variant: RcButtonVariant.secondary,
+          size: RcButtonSize.medium,
+          onPressed: () => Navigator.pop(context, false),
+          child: Text(l10n.deviceHistoryTransferLargeSkip),
+        ),
+        RcButton(
+          size: RcButtonSize.medium,
+          onPressed: () => Navigator.pop(context, true),
+          child: Text(l10n.deviceHistoryTransferLargeRestore),
+        ),
+      ],
+      child: Text(
+        l10n.deviceHistoryTransferLargeBody(
+          fileSizeText(locale, large.limit),
+          NumberFormat.decimalPattern(locale).format(large.count),
+          fileSizeText(locale, large.bytes),
+        ),
       ),
     );
   }

@@ -9,6 +9,9 @@ class FakeCallsApi extends MockRestApi
   final info = <String, VideoConference>{};
   final joins = <(String, bool?, bool?)>[];
 
+  /// Rozmowy, o które pytano (`video-conference.info`).
+  final infoCalls = <String>[];
+
   @override
   Future<List<AppActionButton>> appActionButtons() async => const [];
 
@@ -38,9 +41,11 @@ class FakeCallsApi extends MockRestApi
   Future<void> cancelVideoConference(String callId) async {}
 
   @override
-  Future<VideoConference> videoConferenceInfo(String callId) async =>
-      info[callId] ??
-      (throw const RcApiException('invalid-call', statusCode: 400));
+  Future<VideoConference> videoConferenceInfo(String callId) async {
+    infoCalls.add(callId);
+    return info[callId] ??
+        (throw const RcApiException('invalid-call', statusCode: 400));
+  }
 }
 
 /// Wiadomość rozmowy wideo w postaci z serwera (`blocks` z `video_conf`).

@@ -563,7 +563,7 @@ void main() {
           'przywrócenie $summary w ${restoreWatch.elapsed}, '
           'RSS +${_mb(restoreGrowth)} (od ${_mb(restoreRss.base)})',
         );
-        expect(summary.files, 3);
+        expect(summary!.files, 3);
         expect(restoreGrowth, lessThan(_bigSize ~/ 3));
         final bigCopy = b.kept.entries.singleWhere((f) => f.size == _bigSize);
         expect(await _fingerprint(b.kept.path(bigCopy.key)!), bigPrint);

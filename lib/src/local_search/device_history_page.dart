@@ -212,7 +212,16 @@ class _HistoryView extends StatelessWidget {
           DeviceFilesSection(available: files),
           const AccountDivider(),
         ],
-        ArchiveTransferSection(files: files, picker: picker),
+        // Przywrócone wiadomości nie zmieniają postępu pobierania, więc liczby miejsca
+        // trzeba odświeżyć po przywróceniu.
+        BlocListener<ArchiveTransferCubit, ArchiveTransferState>(
+          listenWhen: (before, now) =>
+              now.outcome == TransferOutcome.restored &&
+              before.outcome != TransferOutcome.restored,
+          listener: (context, _) =>
+              unawaited(context.read<DeviceHistoryCubit>().loadUsage()),
+          child: ArchiveTransferSection(files: files, picker: picker),
+        ),
         const AccountDivider(),
         heading(l10n.deviceHistoryStorage),
         SizedBox(height: m.spacing(8)),
@@ -306,8 +315,13 @@ class _Download extends StatelessWidget {
             !progress.rooms.containsKey(entry.rid),
       ),
     );
+    final listed = context.select<RoomListCubit, bool>(
+      (list) => list.state.status == RoomListStatus.ready,
+    );
     final total = progress.rooms.length;
     final started = total > 0;
+    // Bez żadnego pokoju (poza zaproszeniami) pasek postępu nie ma czego pokazać.
+    final noRooms = auto && !started && listed && !missing;
     final checked = progress.checkedAt;
     final status = !started
         ? null
@@ -340,6 +354,15 @@ class _Download extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: m.spacing(8),
       children: [
+        if (noRooms)
+          Semantics(
+            container: true,
+            liveRegion: true,
+            child: Text(
+              l10n.deviceHistoryNoRooms,
+              style: t.p2.copyWith(color: c.fontDefault),
+            ),
+          ),
         if (started) ...[
           ExcludeSemantics(
             child: ClipRRect(

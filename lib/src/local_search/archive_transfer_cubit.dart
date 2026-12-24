@@ -23,6 +23,7 @@ final class ArchiveTransferState {
     this.phase = TransferPhase.idle,
     this.messages = 0,
     this.files = 0,
+    this.skipped = 0,
     this.percent = 0,
     this.outcome,
   });
@@ -34,6 +35,10 @@ final class ArchiveTransferState {
 
   /// Przywrócone kopie plików.
   final int files;
+
+  /// Kopie plików pominięte: przy przywróceniu przez limity miejsca, przy zapisie, bo nie
+  /// otworzą się na innym urządzeniu (opuszczone pokoje szyfrowane).
+  final int skipped;
 
   /// Postęp sprawdzania i przywracania pliku.
   final int percent;
@@ -65,12 +70,14 @@ class ArchiveTransferCubit extends Cubit<ArchiveTransferState> {
     if (state.busy) return;
     _emit(const ArchiveTransferState(phase: TransferPhase.exporting));
     var messages = 0;
+    var locked = 0;
     try {
       final saved = await _files.save(
         fileName,
         _transfer.export(
           password,
           files: files,
+          onLocked: (count) => locked = count,
           onProgress: (count) => _emit(
             ArchiveTransferState(
               phase: TransferPhase.exporting,
@@ -82,6 +89,7 @@ class ArchiveTransferCubit extends Cubit<ArchiveTransferState> {
       _emit(
         ArchiveTransferState(
           messages: messages,
+          skipped: locked,
           outcome: saved ? TransferOutcome.exported : null,
         ),
       );
@@ -90,7 +98,13 @@ class ArchiveTransferCubit extends Cubit<ArchiveTransferState> {
     }
   }
 
-  Future<void> restore(PickedArchive file, String password) async {
+  /// [onLarge] pyta, co zrobić z kopiami większymi niż limit jednego pliku (zob.
+  /// [ArchiveTransfer.restore]).
+  Future<void> restore(
+    PickedArchive file,
+    String password, {
+    Future<bool?> Function(LargeFiles large)? onLarge,
+  }) async {
     if (state.busy) return;
     _emit(const ArchiveTransferState(phase: TransferPhase.checking));
     try {
@@ -110,13 +124,17 @@ class ArchiveTransferCubit extends Cubit<ArchiveTransferState> {
             _emit(ArchiveTransferState(phase: next, percent: percent));
           }
         },
+        onLarge: onLarge,
       );
       _emit(
-        ArchiveTransferState(
-          messages: result.messages,
-          files: result.files,
-          outcome: TransferOutcome.restored,
-        ),
+        result == null
+            ? const ArchiveTransferState()
+            : ArchiveTransferState(
+                messages: result.messages,
+                files: result.files,
+                skipped: result.skipped,
+                outcome: TransferOutcome.restored,
+              ),
       );
     } on ArchiveTransferException catch (error) {
       _emit(

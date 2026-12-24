@@ -241,10 +241,13 @@ class SyncedMessageOperations implements MessageOperations {
   });
 
   @override
-  Future<Message?> findMessage(String messageId) => guard(() async {
-    await _ready;
-    return await _store.message(messageId) ?? await _rest.message(messageId);
-  });
+  Future<Message?> findMessage(String messageId, {bool local = false}) =>
+      guard(() async {
+        await _ready;
+        final found = await _store.message(messageId);
+        if (found != null || local) return found;
+        return _rest.message(messageId);
+      });
 
   @override
   Future<MessageWindow> openWindow(String rid, String messageId) =>

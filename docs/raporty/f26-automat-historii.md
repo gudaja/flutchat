@@ -4,7 +4,7 @@ Stan: gotowe; `tool/check.sh --live --golden` przechodzi,
 próba na żywo warstwy danych i aplikacji Linux na jednorazowym serwerze przeszła.
 Dopisane później: historia opuszczonego pokoju zostaje na urządzeniu (ARC-09) oraz kolejność
 rundy uzgadniania, rozłożone dobowe sprawdzenie i licznik z pierwszą stroną (ARC-08), sekcja
-„ARC-09 i ARC-08”.
+„ARC-09 i ARC-08”. Potem domknięcie przeglądu ARC-09 (ARC-11), sekcja „ARC-11”.
 
 ## Jak działa
 
@@ -267,9 +267,8 @@ zależy od czasu (czeka 50 ms na ponowienie po 20 ms) i nie włącza archiwum. O
 - Strona szukania (`local_search_page.dart`, poza zakresem plików) ma nadal przycisk „Pobierz
   całą historię”, który prowadzi do ekranu historii. Przy działającym automacie warto go ukryć
   albo zmienić na „Historia na tym urządzeniu”.
-- Licznik „pobrane wiadomości” obejmuje teraz pierwszą stronę pokoju (ARC-08). Wiadomość
-  pobrana dwa razy (strony zachodzą na siebie) liczy się dwa razy, więc licznik może być
-  trochę większy niż liczba wiadomości.
+- Licznik „pobrane wiadomości” obejmuje pierwszą stronę pokoju (ARC-08) i od ARC-11 jest
+  liczbą wiadomości pokoju w bazie, więc wiadomość pobrana dwa razy liczy się raz.
 - Pokoje szyfrowane sprawdziłem testami na atrapie, nie na żywo (próba wymagałaby kluczy E2EE).
 - Nie zmieniałem `docs/BACKLOG.md` (poza zakresem plików).
 
@@ -296,16 +295,19 @@ dodatkowych zapytań (`plain_perf_test` bez zmian).
 - **Skasowanie pokoju** usuwa historię. Serwer 9.1.2 wysyła przy `rooms.delete` tylko
   usunięcie subskrypcji, jak przy wyjściu. Dlatego `removedRoomCheckDelay` (2 s) po takim
   zdarzeniu silnik pobiera zmiany listy pokoi (`rooms.get` z `remove`) i kasuje pokoje z tej
-  listy. Skasowanie pokoju już opuszczonego wychodzi przy najbliższej synchronizacji listy.
+  listy. Skasowanie pokoju już opuszczonego wychodzi przy najbliższej synchronizacji listy,
+  a po przerwie dłuższej niż kosz serwera przez `rooms.info` (ARC-11).
 - **Powrót do pokoju**: wpis znika, zlecenie wraca jako pobrane (bez pobierania od nowa) i od
   razu idzie do uzgadniania: zmiany i usunięcia od chwili wyjścia trafiają na urządzenie.
+  Zlecenie powstaje w tej samej transakcji, w której znika wpis (ARC-11), a pokój wyłączony
+  dostaje zlecenie tylko na uzgodnienie czasu nieobecności.
 - **Szyfrowanie**: odszyfrowana treść zostaje, nieodszyfrowane wiadomości i klucz pokoju
   znikają. Wpis opuszczonego pokoju (a z nim eksport) nie ma kluczy pokoju (`E2EKey`,
   `E2ESuggestedKey`, `oldRoomKeys`, `suggestedOldRoomKeys`) ani szkiców.
 - **Usuń historię** (`deleteLeftRoom`), wyjście z zaznaczonym „Usuń też historię”, wylogowanie
   i usunięcie zachowanych kasują wpis i wiadomości. Kopie plików z tych pokoi usuwa
   `FileKeeper` (`missingMessages`). Eksport i przywracanie przenoszą opuszczone pokoje
-  (`ArchiveBatch.left`).
+  (`ArchiveBatch.left`), a pokój w innym stanie niż w pliku rozstrzyga ARC-11.
 
 **Aplikacja**:
 
@@ -329,8 +331,8 @@ dodatkowych zapytań (`plain_perf_test` bez zmian).
   pobranie.
 - Pełne sprawdzenie pokoju bez zmian jest raz na dobę, o stałej porze wyliczonej z id
   pokoju.
-- Licznik „pobrane wiadomości” dolicza pierwszą stronę pokoju (wiadomości osi bez
-  archiwalnych).
+- Licznik „pobrane wiadomości” dolicza pierwszą stronę pokoju. Od ARC-11 to liczba
+  wiadomości pokoju w bazie po każdej stronie, nie suma stron.
 
 ### Co zmienia pokój na serwerze przy wyjściu (9.1.2)
 
@@ -340,6 +342,7 @@ dodatkowych zapytań (`plain_perf_test` bez zmian).
 | `rooms.delete` | usunięta subskrypcja (bez usunięcia pokoju) | tak |
 | `teams.delete` | zmiana pokoju i usunięta subskrypcja | tak |
 | skasowanie pokoju już opuszczonego | nic | tak, do 30 dni (kosz) |
+| jak wyżej, po ponad 30 dniach | nic | nie; `rooms.info`: 400 `error-room-not-found` (ARC-11) |
 
 ### Próba na żywo aplikacji Linux
 
@@ -400,10 +403,121 @@ raz na dobę.
 
 - Obrazy w opuszczonym pokoju bez kopii pliku na urządzeniu ładują się dalej z adresu na
   serwerze (o ile serwer je wyda). Awatary tak samo.
-- Pokój wyłączony z zachowywania też zostaje po wyjściu (to, co już było w bazie).
-- Skasowanie pokoju już opuszczonego aplikacja rozpoznaje tylko przez `remove` z `rooms.get`.
-  Serwer trzyma je w koszu 30 dni. Po dłuższej przerwie historia skasowanego pokoju zostaje
-  jak opuszczonego.
+- Pokój wyłączony z zachowywania też zostaje po wyjściu (to, co już było w bazie). Od ARC-11
+  zostaje też po powrocie, z odpowiedziami w wątkach.
+- Skasowanie pokoju już opuszczonego aplikacja rozpoznaje przez `remove` z `rooms.get`, a po
+  przerwie dłuższej niż kosz serwera (30 dni) przez `rooms.info` (ARC-11).
 - „Dołącz” jest tylko w opuszczonym kanale publicznym bez kodu dołączenia. Do grupy
   prywatnej albo kanału z kodem wraca się przez zaproszenie.
 
+## ARC-11: domknięcie przeglądu ARC-09
+
+Jedna zasada dla wszystkich miejsc, które kasują wiadomości (`forgetWindowlessReplies` po
+pobraniu najnowszej strony, `resetRoomMessages`, `ageArchiveCandidates`): historii pokoju
+z zleceniem archiwum nie kasują (`_kept`). ARC-11 dba, żeby pokój z zachowaną historią
+miał zlecenie w każdej chwili, także w trakcie powrotu.
+
+1. **Wyścig przy powrocie.** Odtworzony testem z kolejnością zdarzeń: po `takeRejoined`,
+   a przed zapisem zlecenia, `forgetWindowlessReplies` z `_loadLatest` kasował zachowane
+   odpowiedzi w wątkach (test: 0 zamiast 3). Teraz `takeRejoined` zapisuje zlecenie w tej
+   samej transakcji, w której zdejmuje `archivedAt` i wpis opuszczonego pokoju. Bez
+   zachowywania pokój wraca jak dotąd (bez wpisu historii nie było).
+2. **Pokój wyłączony, opuszczony i odzyskany.** Odtworzone: odpowiedzi w wątkach znikały.
+   Teraz taki pokój dostaje zlecenie „raz” (`once`): ta sama transakcja, uzgodnienie zmian
+   i usunięć z czasu nieobecności, potem ustawienie zwykłego stanu pokoju i zdjęcie zlecenia.
+   Pokój zostaje wyłączony, nie liczy się do postępu, a pobrane wiadomości zostają, jak
+   obiecuje opis. Usunięte ręcznie w czasie nieobecności znikają.
+3. **Przywrócenie pliku na urządzeniu w innym stanie pokoju.** Pokój dołączony w pliku,
+   a tu nieznany albo opuszczony: trafia do „Opuszczone pokoje” z dopiskiem „Przywrócono
+   z pliku, stan z …” (data zapisu pliku z opisu pliku, bo chwili wyjścia nie znamy), bez
+   wiersza pokoju i zlecenia; na pasku w pokoju „Kopia historii przywrócona z pliku, stan
+   z …”. Gdy tu pokój jest opuszczony, wiadomości dostają datę wyjścia z tego urządzenia.
+   Odwrotnie (opuszczony w pliku, tu dołączony): wiadomości zwykłe, bez wpisu. Mapa zmian
+   dat (`_rewrite`) jest czyszczona przy każdym nowym pliku (`beginRestore`).
+4. **Opuszczony pokój i wiadomości z archiwum bez żądań, które muszą zawieść.** Wątek
+   opuszczonego pokoju nie pyta serwera wcale (także o wiadomość początkową i starsze
+   odpowiedzi); bez wiadomości początkowej w bazie widok pokazuje „Wiadomość, od której zaczął się wątek, została usunięta albo nie masz do niej dostępu.”. Wątek
+   pokoju dołączonego, którego wiadomości początkowej serwer nie zna, a odpowiedzi zachowało
+   archiwum, jest tylko lokalny (serwer odmówiłby listy odpowiedzi). Bloki UiKit wiadomości
+   z archiwum są widoczne, ale bez akcji, blok rozmowy wideo nie pyta
+   `video-conference.info` (zostaje karta „Rozmowa wideo”), a początek wątku nad odpowiedzią
+   z kanału szuka tylko w bazie (`findMessage(local: true)`). Oznaczanie jako przeczytane
+   i reakcje były już wyłączone. Ankiety to bloki UiKit aplikacji, więc obejmuje je to samo.
+5. **Skasowanie pokoju opuszczonego ponad 30 dni temu.** Źródła 9.1.2 (obraz
+   `rocket.chat:9.1.2`): `rooms.info` szuka pokoju przez `findRoomByIdOrName`, który dla
+   nieistniejącego rzuca 400 `error-room-not-found`, a brak dostępu to 403
+   `error-forbidden`; kosz (`rocketchat__trash`) ma indeks TTL 30 dni. Sprawdzone też na
+   żywo (grupa bez dostępu: 403, po skasowaniu i id nieistniejący: 400). Dlatego po
+   przerwie w synchronizacji listy dłuższej niż 29 dni (`roomTrashKeep`, znacznik
+   `roomListAt`) silnik pyta `rooms.info` o każdy opuszczony pokój i kasuje historię tylko
+   przy `error-room-not-found`. Każda inna odpowiedź i błąd sieci zostawia historię. Bez
+   takiej przerwy żadnych dodatkowych żądań.
+6. **Licznik pobranych** to liczba wiadomości pokoju w bazie (strony na styku i odpowiedzi
+   pokazane też na kanale liczą się raz). Automat na koncie bez pokoi pokazuje „Konto nie
+   ma teraz żadnych pokoi. Historia pokoi, do których dołączysz, będzie pobierana sama.”
+7. **Przywracanie** (f31): licznik pobranych zaraz po przywróceniu jest z bazy, a liczby
+   „Miejsce na urządzeniu” odświeżają się po przywróceniu. Kopie większe niż limit jednego
+   pliku na tym urządzeniu: po sprawdzeniu pliku, przed zapisem, okno „Duże pliki
+   w archiwum” mówi, ile ich jest i ile zajmują, z wyborem „Przywróć mimo limitu” albo
+   „Pomiń duże pliki” (zamknięcie przerywa bez zmian). Limitu miejsca na wszystkie kopie nie
+   da się pominąć, bo kopie w tle i tak usunęłyby najstarsze. Wynik podaje liczbę
+   pominiętych kopii.
+8. **Opuszczony pokój szyfrowany.** Na tym urządzeniu kopia pliku dalej się otwiera:
+   odszyfrowana treść wiadomości zostaje z kluczem pliku. Plik archiwum nie ma kluczy
+   plików, a nowe urządzenie nie ma klucza pokoju (konto już w nim nie jest), więc nie
+   odtworzy klucza pliku z szyfrogramu i kopii nie otworzy. Takich kopii eksport więc nie
+   zapisuje (`lockedFileMessages`), a wynik zapisu mówi, ile pominął.
+
+### Próba na żywo ARC-11
+
+`packages/rc_data/test/archive_left_live_test.dart` (tag `live`) na serwerze testowym
+9.1.2, na jednorazowych kontach `f33a-…` (usunięte po próbie): grupa z wątkiem
+i odpowiedzią pokazaną na kanale, pobranie, wyrzucenie konta, oś i wątek opuszczonego
+pokoju (także bez wiadomości początkowej w bazie) bez żadnego żądania o pokój i wątek,
+zmiany w czasie nieobecności, zaproszenie z powrotem: baza równa serwerowi, odpowiedzi
+w wątku są, nic nie zostaje archiwalne. Potem eksport, wyrzucenie i przywrócenie na nowym
+urządzeniu: pokój w opuszczonych z `fromFile` i datą zapisu pliku, bez żądań o pokój;
+plik z opuszczonym pokojem przywrócony na urządzeniu, które wróciło: bez wpisu i bez
+wiadomości archiwalnych. Przeszło.
+
+Aplikacja Linux (debug, własny Xvfb, osobny katalog domowy) na tym samym serwerze,
+z podglądem żądań HTTP (tshark): włączenie zachowywania, grupa z wątkiem pobrana („pobrane
+wiadomości: 10” przy 10 wiadomościach, z odpowiedzią pokazaną też na kanale), wyrzucenie:
+sekcja „Pobieranie historii” mówi, że konto nie ma pokoi, a pokój jest w „Opuszczone
+pokoje”. Otwarcie pokoju i wątku: oś, początek wątku nad odpowiedzią z kanału i trzy
+odpowiedzi, bez żadnego żądania o pokój ani wątek (jedyne to ogólne `commands.list`).
+Zaproszenie z powrotem przy otwartym pokoju: zwykły pokój z polem pisania, wątek z trzema
+odpowiedziami, uzgodnienie (`chat.syncMessages`, `rooms.history`, `chat.getThreadMessages`).
+Przywrócenia pliku nie próbowałem w aplikacji (okna wyboru pliku); ten przypadek sprawdza
+próba warstwy danych wyżej. Statusy `rooms.info` (403 bez dostępu, 400 po skasowaniu)
+sprawdzone osobnym żądaniem na jednorazowej grupie.
+
+### Testy ARC-11
+
+- `archive_left_test.dart`: obie kolejności powrotu (z drugim `LocalStore` na tej samej
+  bazie: `forgetWindowlessReplies` i `resetRoomMessages` po `takeRejoined`), pokój
+  wyłączony przy powrocie, `rooms.info` po przerwie (brak pokoju, brak dostępu, istniejący
+  kanał, bez żądań po krótkiej przerwie), wątek bez wiadomości początkowej (opuszczony
+  i dołączony z archiwum), przywrócenie w każdym układzie stanów, kopie z opuszczonego pokoju
+  szyfrowanego. `archive_auto_test.dart`: licznik bez podwójnego liczenia.
+  `archive_transfer_test.dart` (rc_data): licznik zaraz po przywróceniu.
+- Aplikacja: `archive_transfer_test.dart` (pytanie o duże pliki: zapis mimo limitu,
+  pominięcie, przerwanie bez zmian, brak pytania bez dużych plików; pominięte kopie
+  z opuszczonych pokoi szyfrowanych; data zapisu pliku przekazana bazie),
+  `archive_transfer_ui_test.dart` (okno, wyniki, klawiatura, czytnik, 320 px przy ×1,5
+  i ×2, odświeżenie miejsca), `device_history_page_test.dart` (konto bez pokoi),
+  `left_rooms_test.dart` i `left_room_test.dart` (pokój z pliku, początek wątku tylko
+  z bazy), `uikit_content_test.dart`, `video_conf_block_test.dart` (wiadomość z archiwum).
+- Złote obrazy `archive_transfer_large_*` (5 motywów × desktop/dotyk): wynik
+  z pominiętymi kopiami i okno „Duże pliki w archiwum”.
+- Każdy test zmiany zachowania przechodzi tylko ze zmianą (sprawdzone na kodzie sprzed niej).
+
+### Ograniczenia ARC-11
+
+- Wątek opuszczonego pokoju bez wiadomości początkowej w bazie pokazuje tekst o usuniętej albo niedostępnej wiadomości początkowej,
+  choć odpowiedzi mogą być w bazie (widać je na osi, gdy były pokazane na kanale, i
+  w szukaniu).
+- Początek wątku nad odpowiedzią w opuszczonym pokoju, gdy wiadomości początkowej nie ma
+  w bazie, to sam opis „Odpowiedź w wątku”.
+- Wiadomość rozmowy wideo usunięta przez serwer po terminie w pokoju dołączonym też
+  pokazuje samą kartę, choć serwer mógłby jeszcze znać rozmowę.

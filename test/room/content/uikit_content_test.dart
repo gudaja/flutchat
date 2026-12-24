@@ -132,6 +132,25 @@ void main() {
     await finish(tester);
   });
 
+  testWidgets('wiadomość z archiwum (usunięta z serwera albo z opuszczonego '
+      'pokoju): bloki widać, akcje nieaktywne i nic nie idzie do aplikacji', (
+    tester,
+  ) async {
+    await h.pump(
+      tester,
+      withBlocks().copyWith(archivedAt: DateTime.utc(2026, 12, 20)),
+    );
+    expect(find.text('Głosuj'), findsOneWidget);
+    final button = find.ancestor(
+      of: find.text('Głosuj'),
+      matching: find.byType(RcButton),
+    );
+    expect(tester.widget<RcButton>(button).onPressed, isNull);
+    await tester.tap(find.text('Głosuj'), warnIfMissed: false);
+    await tester.pump();
+    expect(api.actions, isEmpty);
+  });
+
   testWidgets('błąd aplikacji: komunikat', (tester) async {
     await h.pump(tester, withBlocks());
     await tester.tap(find.text('Głosuj'));

@@ -13,7 +13,11 @@ void main() {
   late RoomPageDeps deps;
   late FakeCallsApi api;
 
-  Future<void> pump(WidgetTester tester, VideoConference? info) async {
+  Future<void> pump(
+    WidgetTester tester,
+    VideoConference? info, {
+    DateTime? archivedAt,
+  }) async {
     tester.view
       ..devicePixelRatio = 1
       ..physicalSize = const Size(1100, 700);
@@ -22,7 +26,9 @@ void main() {
     if (info != null) api.info[info.id] = info;
     deps = RoomPageDeps(
       restApi: api,
-      messages: [videoConfMessage(message('a'), 'c1')],
+      messages: [
+        videoConfMessage(message('a'), 'c1').copyWith(archivedAt: archivedAt),
+      ],
     );
     await deps.start();
     await tester.pumpWidget(roomApp(deps, panels: roomPanels));
@@ -71,6 +77,16 @@ void main() {
     await tester.tap(find.text('Oddzwoń'));
     await tester.pump();
     expect(deps.account.videoConf!.state.startRid, 'r1');
+  });
+
+  testWidgets('wiadomość z archiwum: sama karta, serwer nie jest pytany ani '
+      'teraz, ani po zmianie rozmowy', (tester) async {
+    await pump(tester, call('c1'), archivedAt: DateTime.utc(2026, 12, 20));
+    expect(find.byType(RcUiKitVideoConferenceCard), findsOneWidget);
+    expect(find.text('Trwa rozmowa'), findsNothing);
+    deps.realtime.emit(const VideoConferenceChanged('r1', 'c1'));
+    await tester.pumpAndSettle();
+    expect(api.infoCalls, isEmpty);
   });
 
   testWidgets('zmiana innej rozmowy nie odpytuje serwera', (tester) async {

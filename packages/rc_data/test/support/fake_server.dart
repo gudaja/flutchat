@@ -514,8 +514,19 @@ class FakeServer implements RcRestApi {
         );
       });
 
+  /// Jak `rooms.info` 9.1.2: pokoju nie ma, to 400 `error-room-not-found`.
   @override
-  Future<Room> room(String rid) => _call('room', rid, () => roomStore[rid]!);
+  Future<Room> room(String rid) => _call('room', rid, () {
+    final room = roomStore[rid];
+    if (room == null) {
+      throw const RcApiException(
+        'room not found',
+        code: RoomErrorCodes.notFound,
+        statusCode: 400,
+      );
+    }
+    return room;
+  });
 
   static int _byTsDesc(Message a, Message b) {
     final byTs = b.ts.compareTo(a.ts);

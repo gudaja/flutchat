@@ -19,6 +19,8 @@ bool hasUiKitBlocks(Message message) => message.blocks?.isNotEmpty ?? false;
 /// akcją z `confirm`, elementy nieaktywne w trakcie akcji i komunikat po błędzie.
 ///
 /// Cubit czyta bloki raz, więc zmiana wiadomości (np. aplikacja podmienia bloki) tworzy nowy.
+/// Wiadomość z archiwum (usunięta z serwera albo z opuszczonego pokoju) ma bloki bez akcji
+/// i rozmowę bez pytania serwera: takie żądania i tak by się nie udały.
 class MessageUiKitBlocks extends StatefulWidget {
   const MessageUiKitBlocks({
     required this.message,
@@ -45,7 +47,7 @@ class _MessageUiKitBlocksState extends State<MessageUiKitBlocks> {
   UiKitCubit? _create() {
     final account = widget.env.account;
     final api = account.uiKit;
-    if (api == null) return null;
+    if (api == null || widget.message.archivedAt != null) return null;
     return UiKitCubit(
       message: widget.message,
       api: api,
@@ -60,6 +62,7 @@ class _MessageUiKitBlocksState extends State<MessageUiKitBlocks> {
     final now = widget.message;
     if (before.id != now.id ||
         before.updatedAt != now.updatedAt ||
+        before.archivedAt != now.archivedAt ||
         oldWidget.env.account != widget.env.account) {
       unawaited(_cubit?.close());
       _cubit = _create();
@@ -132,7 +135,11 @@ class _MessageUiKitBlocksState extends State<MessageUiKitBlocks> {
         cubit?.state.blocks ?? parseUiKitBlocks(widget.message.blocks);
     Widget view(bool busy) => RcUiKitBlocks(
       // Nowa wersja wiadomości: wybory i pola od nowa z jej wartości początkowych.
-      key: ValueKey((widget.message.id, widget.message.updatedAt)),
+      key: ValueKey((
+        widget.message.id,
+        widget.message.updatedAt,
+        widget.message.archivedAt,
+      )),
       blocks: blocks,
       message: true,
       scope: uiKitScope(
@@ -145,6 +152,7 @@ class _MessageUiKitBlocksState extends State<MessageUiKitBlocks> {
           callId: block.callId,
           rid: widget.message.rid,
           useRealName: widget.env.useRealName,
+          offline: widget.message.archivedAt != null,
         ),
       ),
     );

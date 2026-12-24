@@ -488,6 +488,8 @@ class SyncEngine {
         }
         final subscriptionsMark = await store.mark(MarkKeys.subscriptions);
         final roomsMark = await store.mark(MarkKeys.rooms);
+        final listedAt = await store.mark(MarkKeys.roomListAt);
+        final now = store.now().millisecondsSinceEpoch;
         final subscriptions = await rest.subscriptions(
           updatedSince: _since(subscriptionsMark),
         );
@@ -499,10 +501,31 @@ class SyncEngine {
           fullRooms: roomsMark == null,
         );
         _liveRooms.removeAll(removed);
+        if (listedAt != null &&
+            now - listedAt > config.roomTrashKeep.inMilliseconds) {
+          await _checkLeftRoomsGone();
+        }
+        await store.saveMark(MarkKeys.roomListAt, now);
         if (epoch == _epoch && isConnected) {
           _listLive = true;
         }
       });
+
+  /// Po przerwie dłuższej niż kosz serwera lista pokoi nie poda pokoi skasowanych w tym
+  /// czasie: opuszczony pokój (ARC-09), o którym `rooms.info` mówi, że go nie ma
+  /// (`error-room-not-found`, inaczej niż brak dostępu), traci historię jak skasowany.
+  /// Każda inna odpowiedź albo błąd zostawia historię.
+  Future<void> _checkLeftRoomsGone() async {
+    for (final rid in await store.leftRoomIds()) {
+      try {
+        await rest.room(rid);
+      } on RcApiException catch (error) {
+        if (error.code == RoomErrorCodes.notFound) await store.removeRoom(rid);
+      } on RcException {
+        // Bez pewności historia zostaje.
+      }
+    }
+  }
 
   /// Uzupełnia listę pokoi poza zwykłym rytmem, np. po utworzeniu rozmowy.
   Future<void> refreshRoomList() => track(() => _syncList(_epoch, force: true));
@@ -1389,11 +1412,17 @@ class SyncEngine {
     if (!force && _liveThreads.contains(threadId) && epoch == _epoch) {
       return;
     }
+    // Opuszczony pokój (ARC-09): wątek tylko z bazy, serwer i tak by odmówił.
+    if (await store.isLeftRoom(rid)) return;
     final window = await store.threadWindow(rid, threadId);
     final low = window.low;
     final cursor = window.cursor;
-    final parent = await store.message(threadId);
-    if (parent?.archivedAt case final archivedAt?) {
+    final parent = await _ensureParent(threadId);
+    if (parent == null && await store.hasArchivedReplies(rid, threadId)) {
+      // Serwer nie zna wiadomości początkowej, a odpowiedzi zachowało archiwum: serwer
+      // odmówiłby ich listy, więc wątek jest tylko lokalny.
+      await store.saveThreadWindow(rid, threadId, (low: firstBound, cursor: 0));
+    } else if (parent?.archivedAt case final archivedAt?) {
       // Wątek z archiwum: serwer go nie zna, odpowiedzi są tylko lokalnie.
       await store.saveThreadWindow(rid, threadId, (
         low: firstBound,
@@ -1507,7 +1536,8 @@ class SyncEngine {
       () => _locked(_roomKey(rid), () async {
         final window = await store.threadWindow(rid, threadId);
         final low = window.low;
-        if ((await store.message(threadId))?.archivedAt != null) {
+        if ((await store.message(threadId))?.archivedAt != null ||
+            await store.isLeftRoom(rid)) {
           return;
         }
         if (low == null || window.cursor == null) {

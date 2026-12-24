@@ -134,6 +134,7 @@ final class RoomRules {
     this.permissions = Permissions.unknown,
     this.settings = const MessageEditSettings(),
     this.leftAt,
+    this.leftFromFile = false,
   });
 
   final Me me;
@@ -142,6 +143,9 @@ final class RoomRules {
   /// wtedy żadna operacja serwera nie jest dostępna.
   final DateTime? leftAt;
 
+  /// Historia z pliku, w którym pokój był dołączony: [leftAt] to chwila zapisu pliku.
+  final bool leftFromFile;
+
   bool get isLeft => leftAt != null;
 
   /// Subskrypcja i pokój; brak oznacza, że nic nie wiadomo o pokoju.
@@ -149,12 +153,17 @@ final class RoomRules {
   final Permissions permissions;
   final MessageEditSettings settings;
 
-  RoomRules copyWithEntry(RoomEntry? entry, {DateTime? leftAt}) => RoomRules(
+  RoomRules copyWithEntry(
+    RoomEntry? entry, {
+    DateTime? leftAt,
+    bool leftFromFile = false,
+  }) => RoomRules(
     me: me,
     entry: entry,
     permissions: permissions,
     settings: settings,
     leftAt: leftAt,
+    leftFromFile: leftFromFile,
   );
 
   RoomRules copyWithPermissions(Permissions permissions) => RoomRules(
@@ -163,6 +172,7 @@ final class RoomRules {
     permissions: permissions,
     settings: settings,
     leftAt: leftAt,
+    leftFromFile: leftFromFile,
   );
 
   RoomRules copyWithSettings(MessageEditSettings settings) => RoomRules(
@@ -171,6 +181,7 @@ final class RoomRules {
     permissions: permissions,
     settings: settings,
     leftAt: leftAt,
+    leftFromFile: leftFromFile,
   );
 
   /// Członek pokoju: pokój znany i nie opuszczony.
@@ -330,10 +341,12 @@ final class RoomRules {
       other.entry == entry &&
       other.permissions == permissions &&
       other.settings == settings &&
-      other.leftAt == leftAt;
+      other.leftAt == leftAt &&
+      other.leftFromFile == leftFromFile;
 
   @override
-  int get hashCode => Object.hash(me, entry, permissions, settings, leftAt);
+  int get hashCode =>
+      Object.hash(me, entry, permissions, settings, leftAt, leftFromFile);
 
   @override
   String toString() => 'RoomRules(${entry?.rid}, $permissions, $settings)';

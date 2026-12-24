@@ -98,8 +98,9 @@ abstract interface class MessageOperations {
   });
 
   /// Wiadomość z bazy, a gdy jej nie ma, z serwera (`chat.getMessage`); null, gdy nie
-  /// istnieje albo nie mam do niej dostępu. Do rozpoznania odnośnika `?msg=`.
-  Future<Message?> findMessage(String messageId);
+  /// istnieje albo nie mam do niej dostępu. Do rozpoznania odnośnika `?msg=`. [local]: tylko
+  /// z bazy (np. w opuszczonym pokoju, którego serwer już nie pokaże).
+  Future<Message?> findMessage(String messageId, {bool local = false});
 
   /// Okno wokół [messageId] w pokoju [rid]. Gdy wiadomość jest już na osi pokoju, okno jest
   /// od razu połączone. Dla odpowiedzi w wątku (poza kanałem) otwórz wątek, nie okno.

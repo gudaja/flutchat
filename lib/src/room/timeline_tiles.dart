@@ -324,7 +324,11 @@ class _MessageEntryState extends State<_MessageEntry> with EmojiNamesListener {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: m.spacing(4),
               children: [
-                _ThreadOrigin(threadId: origin),
+                _ThreadOrigin(
+                  threadId: origin,
+                  // Serwer nie zna wiadomości z archiwum ani pokoju, z którego wyszliśmy.
+                  local: scope.room.rules.isLeft || message.archivedAt != null,
+                ),
                 parts.body,
               ],
             ),
@@ -376,9 +380,12 @@ class _MessageEntryState extends State<_MessageEntry> with EmojiNamesListener {
 /// zaczęła wątek; kliknięcie otwiera wątek (NAP-28, `ThreadMessagePreview` oryginału).
 /// Wiadomość spoza wczytanej osi przychodzi z bazy albo z serwera.
 class _ThreadOrigin extends StatefulWidget {
-  const _ThreadOrigin({required this.threadId});
+  const _ThreadOrigin({required this.threadId, required this.local});
 
   final String threadId;
+
+  /// Tylko z bazy, bez pytania serwera.
+  final bool local;
 
   @override
   State<_ThreadOrigin> createState() => _ThreadOriginState();
@@ -389,7 +396,10 @@ class _ThreadOriginState extends State<_ThreadOrigin> {
 
   Future<Message?> _fetch(RoomScopeData scope) async {
     try {
-      return await scope.account.operations.findMessage(widget.threadId);
+      return await scope.account.operations.findMessage(
+        widget.threadId,
+        local: widget.local,
+      );
     } on RcException {
       return null;
     }

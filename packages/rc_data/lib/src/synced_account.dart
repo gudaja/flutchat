@@ -158,6 +158,7 @@ class SyncedAccount
       onError: onError,
       // Klucze plików przywróconych wiadomości z pokoi szyfrowanych są w ich szyfrogramie.
       onRestored: () => _e2e.schedule(null),
+      username: session.me.username,
     );
     _archiveLoaded.complete(_archive.load().catchError(onError));
     _deletions = DeletionCheck(

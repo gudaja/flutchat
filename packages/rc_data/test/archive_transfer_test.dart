@@ -95,6 +95,8 @@ void main() {
     expect(await b.account.archive.watchEnabled().first, isTrue);
     // Uzgodnienie od znaczników z eksportu, bez otwierania pokoju.
     expect((await b.local(edited.id))!.text, 'nowa poprawiona');
+    // Licznik pobranych od razu z bazy, nie od zera.
+    expect((await b.account.archive.watchDownload().first).messages, 5);
 
     // Pokój jest w bazie, więc oś działa; uzgodnienie z koszem serwera ich nie usuwa.
     await b.messages.openRoom('r1');

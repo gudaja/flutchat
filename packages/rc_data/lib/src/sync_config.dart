@@ -24,6 +24,7 @@ class SyncConfig {
     this.backgroundSyncWindow = const Duration(minutes: 1),
     this.deletionCheckFreshness = const Duration(minutes: 2),
     this.removedRoomCheckDelay = const Duration(seconds: 2),
+    this.roomTrashKeep = const Duration(days: 29),
   });
 
   /// Zakładka: synchronizacja zaczyna się tyle przed znacznikiem, bo kursory serwera są ostre.
@@ -101,4 +102,9 @@ class SyncConfig {
   /// czasie, czy pokój skasowano: serwer 9.1.2 przy skasowaniu pokoju wysyła tylko
   /// usunięcie subskrypcji, a pokój usuwa chwilę później.
   final Duration removedRoomCheckDelay;
+
+  /// Ile serwer pamięta skasowane pokoje dla `rooms.get` (`remove`): kosz 9.1.2 trzyma je
+  /// 30 dni, tu z zapasem. Po dłuższej przerwie w uzgadnianiu listy pokoi opuszczone pokoje
+  /// są sprawdzane pojedynczo (`rooms.info`).
+  final Duration roomTrashKeep;
 }

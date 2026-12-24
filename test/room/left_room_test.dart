@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/rc_core.dart';
+import 'package:rc_ui/rc_ui.dart' show RcThreadOriginRow;
 
 import '../helpers/fakes.dart' show FakeRoomRepository;
 import '../helpers/local_search_fakes.dart' show FakeArchive, FakeLocalSearch;
@@ -93,7 +94,9 @@ void main() {
       ).listen(member.add);
       addTearDown(subscription.cancel);
       await pumpEventQueue();
-      expect(member, [(entry: roomEntry(rid: 'r2'), leftAt: null)]);
+      expect(member, [
+        (entry: roomEntry(rid: 'r2'), leftAt: null, fromFile: false),
+      ]);
 
       final values = <RoomOrLeft>[];
       final leftRooms = StreamController<List<LeftRoom>>();
@@ -110,11 +113,27 @@ void main() {
       final room = _left();
       leftRooms.add([room]);
       await pumpEventQueue();
-      expect(values, [(entry: room.entry, leftAt: room.leftAt)]);
+      expect(values, [
+        (entry: room.entry, leftAt: room.leftAt, fromFile: false),
+      ]);
+      // Historia z pliku, w którym pokój był dołączony: z tym znacznikiem.
+      final restored = LeftRoom(
+        entry: room.entry,
+        leftAt: room.leftAt,
+        messages: 2,
+        fromFile: true,
+      );
+      leftRooms.add([restored]);
+      await pumpEventQueue();
+      expect(values.last, (
+        entry: room.entry,
+        leftAt: room.leftAt,
+        fromFile: true,
+      ));
       // Powrót do pokoju: znów zwykły pokój.
       rooms.emit([roomEntry()]);
       await pumpEventQueue();
-      expect(values.last, (entry: roomEntry(), leftAt: null));
+      expect(values.last, (entry: roomEntry(), leftAt: null, fromFile: false));
     });
 
     test('błąd listy opuszczonych: pokój spoza listy', () async {
@@ -127,7 +146,7 @@ void main() {
       ).listen(values.add);
       addTearDown(subscription.cancel);
       await pumpEventQueue();
-      expect(values, [(entry: null, leftAt: null)]);
+      expect(values, [(entry: null, leftAt: null, fromFile: false)]);
     });
   });
 
@@ -206,6 +225,27 @@ void main() {
       },
     );
 
+    testWidgets('historia z pliku, w którym pokój był dołączony: pasek mówi, '
+        'skąd jest i z kiedy, bez „opuszczono”', (tester) async {
+      final room = _left();
+      archive.left = [
+        LeftRoom(
+          entry: room.entry,
+          leftAt: room.leftAt,
+          messages: room.messages,
+          fromFile: true,
+        ),
+      ];
+      await pump(tester);
+      const text =
+          'Kopia historii przywrócona z pliku, stan z 22 gru 2026 11:00. Nie '
+          'należysz teraz do tego pokoju.';
+      expect(find.text(text), findsOneWidget);
+      expect(find.textContaining('opuszczono'), findsNothing);
+      expect(find.byType(ComposerBar), findsNothing);
+      expect(deps.rooms.markReadCalls, 0);
+    });
+
     testWidgets('menu wiadomości: tylko kopiowanie, bez reakcji i edycji', (
       tester,
     ) async {
@@ -238,6 +278,26 @@ void main() {
       expect(find.text('Zobacz wątek'), findsOneWidget);
       expect(find.bySemanticsLabel('Obserwuj wątek'), findsNothing);
       expect(find.bySemanticsLabel('Przestań obserwować wątek'), findsNothing);
+    });
+
+    testWidgets('odpowiedź pokazana też w kanale bez początku wątku w bazie: '
+        'tylko baza, sam opis wątku', (tester) async {
+      final leftAt = archive.left.single.leftAt;
+      deps.data.messages.timeline = [
+        message(
+          'm4',
+          text: 'Odpowiedź z kanału',
+          threadId: 'w9',
+          after: const Duration(minutes: 2),
+        ).copyWith(archivedAt: leftAt, showInChannel: true),
+        ..._kept(leftAt),
+      ];
+      await pump(tester);
+      expect(deps.operations.finds, ['local w9']);
+      expect(
+        find.widgetWithText(RcThreadOriginRow, 'Odpowiedź w wątku'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('szukanie w pokoju tylko na urządzeniu', (tester) async {

@@ -2,9 +2,10 @@
 
 import 'dart:convert';
 
-import 'package:drift/drift.dart' show Variable;
+import 'package:drift/drift.dart' show Value, Variable;
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_data/rc_data.dart' show SyncConfig;
+import 'package:rc_data/src/db/database.dart' show MessagesCompanion;
 import 'package:rc_data/src/local_store.dart';
 import 'package:test/test.dart';
 
@@ -226,10 +227,15 @@ void main() {
         await h.idle();
         expect((await h.local(unreadable.id))?.e2e?.retryable, isTrue);
         expect(cipher.subscriptions, contains('s1'));
+        expect(await archive().lockedFileMessages({readable.id}), isEmpty);
 
         h.server.kick('s1');
         await h.idle();
         expect((await h.local(readable.id))?.text, 'tajne');
+        // Bez klucza pokoju inne urządzenie nie otworzy kopii jego plików.
+        expect(await archive().lockedFileMessages({readable.id}), {
+          readable.id,
+        });
         expect(await h.local(unreadable.id), isNull);
         expect(cipher.subscriptions, isNot(contains('s1')));
         expect(cipher.rooms, isNot(contains('s1')));
@@ -283,6 +289,112 @@ void main() {
     });
   });
 
+  group('skasowanie po przerwie dłuższej niż kosz serwera', () {
+    test('rooms.info rozstrzyga: brak pokoju usuwa historię, brak dostępu i '
+        'istniejący kanał ją zostawiają', () async {
+      harness();
+      await room('r1');
+      await room('r2');
+      h.server.addRoom('c1', name: 'kanał');
+      h.server.post('c1', 'c1 0');
+      await start();
+      for (final rid in ['r1', 'r2', 'c1']) {
+        h.server.kick(rid);
+      }
+      await h.idle();
+      expect(await left(), hasLength(3));
+
+      // Krótka przerwa: bez sprawdzania pokoi.
+      h.realtime.disconnect();
+      h.server.clock += const Duration(days: 2).inMilliseconds;
+      h.realtime.connect();
+      await h.idle();
+      expect(h.server.count('room'), 0);
+
+      // Skasowanie w czasie przerwy, po której kosz serwera już go nie pamięta.
+      await h.account.stop();
+      h.realtime.disconnect();
+      h.server.deleteRoom('r1', roomEvent: false);
+      h.server.removedRooms.clear();
+      h.server.clock += const Duration(days: 31).inMilliseconds;
+      h.server.during = (method) {
+        if (h.server.calls.last == 'room r2') {
+          throw const RcForbiddenException('brak dostępu');
+        }
+      };
+      await h.connect();
+      h.server.during = null;
+      expect({for (final r in await left()) r.rid}, {'r2', 'c1'});
+      expect(await h.stored('r1'), isEmpty);
+      expect(await h.stored('r2'), isNotEmpty);
+      expect(h.server.count('room'), 3);
+
+      // Następne połączenie po krótkiej przerwie znów bez sprawdzania.
+      h.realtime.disconnect();
+      h.realtime.connect();
+      await h.idle();
+      expect(h.server.count('room'), 3);
+    });
+  });
+
+  group('wątek bez wiadomości początkowej w bazie', () {
+    test(
+      'opuszczony pokój: bez żądań, wątek pokazany jako niedostępny',
+      () async {
+        harness();
+        final thread = await room('r1');
+        await start();
+        h.server.kick('r1');
+        await h.idle();
+        await (h.db.delete(
+          h.db.messages,
+        )..where((m) => m.id.equals(thread))).go();
+        final calls = h.server.calls.length;
+        await h.threads.openThread('r1', thread);
+        await h.idle();
+        expect(h.server.calls.length, calls);
+        final snapshot = await h.thread('r1', thread);
+        expect(snapshot.parent, isNull);
+        expect(snapshot.loaded, isTrue);
+        expect(await h.threads.loadOlderReplies('r1', thread), isFalse);
+        expect(h.server.calls.length, calls);
+        await h.threads.closeThread('r1', thread);
+      },
+    );
+
+    test('pokój dołączony, wątek tylko w archiwum: jedno pytanie o wiadomość '
+        'początkową, bez listy odpowiedzi, której serwer by odmówił', () async {
+      harness();
+      final thread = await room('r1');
+      await start();
+      // Jak po czyszczeniu przez politykę przechowywania (bez zdarzeń): archiwum zachowało
+      // odpowiedzi, a wiadomości początkowej nie ma ani na serwerze, ani w bazie.
+      final replies = [for (final m in h.server.threadReplies(thread)) m.id];
+      h.server.messages
+        ..remove(thread)
+        ..removeWhere((id, _) => replies.contains(id));
+      await (h.db.update(h.db.messages)..where((m) => m.id.isIn(replies)))
+          .write(const MessagesCompanion(archivedAt: Value(1)));
+      await (h.db.delete(
+        h.db.messages,
+      )..where((m) => m.id.equals(thread))).go();
+      final before = h.server.calls.length;
+      await h.threads.openThread('r1', thread);
+      await h.idle();
+      final snapshot = await h.thread('r1', thread);
+      expect(snapshot.parent, isNull);
+      expect(snapshot.loaded, isTrue);
+      expect(snapshot.replies, hasLength(3));
+      expect(snapshot.replies.every((m) => m.archivedAt != null), isTrue);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await h.idle();
+      expect(h.server.calls.skip(before).where((c) => c.contains(thread)), [
+        'message $thread',
+      ]);
+      await h.threads.closeThread('r1', thread);
+    });
+  });
+
   group('powrót', () {
     test(
       'scala historię: bez duplikatów, nowe i zmienione wiadomości, usunięte '
@@ -328,6 +440,74 @@ void main() {
         expect(await h.local(later.id), isNotNull);
       },
     );
+  });
+
+  group('powrót w dowolnej kolejności zdarzeń', () {
+    test('zapominanie wątków bez okna zaraz po zdjęciu wpisu nie usuwa odpowiedzi', () async {
+      harness();
+      final thread = await room('r1');
+      await start();
+      h.server.kick('r1');
+      await h.idle();
+      await h.account.stop();
+      // Kolejność z wyścigu: subskrypcja wraca, archiwum zdejmuje wpis, a zaraz potem
+      // otwarcie pokoju pobiera najnowszą stronę i zapomina wątki bez okna. Zlecenie
+      // powstaje w tym samym kroku co zdjęcie wpisu, więc nie ma chwili bez ochrony.
+      final store = LocalStore(h.db);
+      await store.upsertSubscription(
+        const Subscription(
+          id: 's-r1',
+          rid: 'r1',
+          type: RoomType.privateGroup,
+          name: 'Nazwa r1',
+        ),
+      );
+      final count = (await h.stored('r1')).length;
+      expect(await store.takeRejoined('r1', job: (_) => '{}'), isNotNull);
+      await store.forgetWindowlessReplies('r1');
+      expect([
+        for (final m in await h.stored('r1'))
+          if (m.threadId == thread) m.text,
+      ], hasLength(3));
+      // Zdarzenie usunięcia zbiorczego w nieotwartym pokoju w tej samej chwili.
+      await store.resetRoomMessages('r1');
+      expect(await h.stored('r1'), hasLength(count));
+    });
+
+    test('pokój wyłączony z zachowywania: po powrocie odpowiedzi w wątkach zostają, '
+        'a usunięte ręcznie w czasie nieobecności znikają', () async {
+      harness();
+      final thread = await room('r1');
+      await start();
+      await archive().setRoomExcluded('r1', excluded: true);
+      h.server.kick('r1');
+      await h.idle();
+      final gone = h.server
+          .roomMessages('r1')
+          .firstWhere((m) => m.text == 'r1 odpowiedź 1');
+      h.server.remove(gone.id);
+
+      await h.account.roomOperations.join('r1');
+      await h.idle();
+      await h.messages.openRoom('r1');
+      await h.idle();
+      expect(await left(), isEmpty);
+      expect([
+        for (final m in await h.stored('r1'))
+          if (m.threadId == thread) m.text,
+      ], unorderedEquals(['r1 odpowiedź 0', 'r1 odpowiedź 2']));
+      expect((await h.stored('r1')).every((m) => m.archivedAt == null), isTrue);
+      // Dalej wyłączony: bez zlecenia i bez postępu.
+      expect((await archive().watchDownload().first).rooms, isEmpty);
+      expect(await archive().watchExcluded().first, {'r1'});
+      await h.messages.closeRoom('r1');
+      await h.idle();
+      final calls = callsAbout('r1');
+      h.realtime.disconnect();
+      h.realtime.connect();
+      await h.idle();
+      expect(callsAbout('r1'), calls);
+    });
   });
 
   group('usunięcie historii', () {
@@ -459,7 +639,8 @@ void main() {
     expect(rooms.single.entry.title(useRealName: false), 'Nazwa r1');
     await h.dispose();
 
-    // Urządzenie, które do pokoju należy: wiadomości zwykłe, bez wpisu.
+    // Urządzenie, które do r1 należy: wiadomości zwykłe, bez wpisu. Do r2 (dołączonego
+    // w pliku) tu nie należy, więc trafia do opuszczonych.
     final joined = FakeServer()..addRoom('r1');
     h = Harness(config: config, server: joined);
     await h.connect();
@@ -467,10 +648,173 @@ void main() {
       await archive().restoreBatch(batch);
     }
     await h.idle();
-    expect(await left(), isEmpty);
+    expect([for (final r in await left()) r.rid], ['r2']);
     final restored = await h.stored('r1');
     expect(restored, isNotEmpty);
     expect(restored.where((m) => m.archivedAt != null), isEmpty);
+  });
+
+  group('przywrócenie pokoju w innym stanie niż w pliku', () {
+    /// Eksport konta z dołączonymi pokojami r1 (wątek) i r2.
+    Future<List<ArchiveBatch>> exported() async {
+      harness();
+      await room('r1');
+      await room('r2');
+      await start();
+      final batches = [
+        await for (final batch in archive().exportBatches())
+          ArchiveBatch.fromJson(
+            jsonDecode(jsonEncode(batch.toJson())) as Map<String, Object?>,
+          ),
+      ];
+      await h.dispose();
+      return batches;
+    }
+
+    Future<void> restore(
+      List<ArchiveBatch> batches, {
+      DateTime? exportedAt,
+    }) async {
+      archive().beginRestore(exportedAt: exportedAt);
+      for (final batch in batches) {
+        await archive().restoreBatch(batch);
+      }
+      await h.idle();
+    }
+
+    Future<int> roomRows(String rid) async => (await (h.db.select(
+      h.db.rooms,
+    )..where((r) => r.id.equals(rid))).get()).length;
+
+    test('pokój nieznany tutaj trafia do opuszczonych z chwilą zapisu pliku i daje '
+        'się usunąć', () async {
+      final batches = await exported();
+      final count = [
+        for (final b in batches)
+          for (final m in b.messages)
+            if (m['rid'] == 'r1') m,
+      ].length;
+      final at = DateTime.utc(2026, 12, 20, 10);
+      h = Harness(config: config, server: FakeServer()..addRoom('r2'));
+      await h.connect();
+      await restore(batches, exportedAt: at);
+
+      final rooms = await left();
+      expect([for (final r in rooms) r.rid], ['r1']);
+      expect(rooms.single.fromFile, isTrue);
+      expect(rooms.single.leftAt, at);
+      expect(rooms.single.messages, count);
+      expect(rooms.single.entry.title(useRealName: false), 'Nazwa r1');
+      expect(rooms.single.entry.type, RoomType.privateGroup);
+      expect(
+        (await h.stored('r1'))
+            .every((m) => m.archivedAt?.isAtSameMomentAs(at) ?? false),
+        isTrue,
+      );
+      expect(await roomRows('r1'), 0);
+      expect(
+        (await archive().watchDownload().first).rooms.keys,
+        isNot(contains('r1')),
+      );
+      // Bez żądań do pokoju, którego konto nie ma.
+      expect(callsAbout('r1'), 0);
+
+      await archive().deleteLeftRoom('r1');
+      expect(await left(), isEmpty);
+      expect(await h.stored('r1'), isEmpty);
+    });
+
+    test(
+      'pokój opuszczony tutaj: wiadomości z pliku dochodzą do jego historii z '
+      'tutejszą datą',
+      () async {
+        final batches = await exported();
+        final server = FakeServer()..addRoom('r2');
+        h = Harness(config: config, server: server);
+        server.addRoom('r1', type: RoomType.privateGroup, name: 'Nazwa r1');
+        server.post('r1', 'tutaj przed wyjściem');
+        await start();
+        server.kick('r1');
+        await h.idle();
+        final here = (await left()).single;
+        expect(here.fromFile, isFalse);
+
+        await restore(batches, exportedAt: DateTime.utc(2026, 12, 20));
+        final rooms = await left();
+        expect([for (final r in rooms) r.rid], ['r1']);
+        expect(rooms.single.leftAt, here.leftAt);
+        expect(rooms.single.fromFile, isFalse);
+        expect(rooms.single.messages, greaterThan(here.messages));
+        expect(
+          (await h.stored(
+            'r1',
+          )).every((m) => m.archivedAt?.isAtSameMomentAs(here.leftAt) ?? false),
+          isTrue,
+        );
+        expect(await roomRows('r1'), 0);
+      },
+    );
+
+    test('opuszczony w pliku i tutaj: data tutejsza; nowy plik nie dziedziczy '
+        'zamian z poprzedniego', () async {
+      harness();
+      await room('r1');
+      await start();
+      h.server.kick('r1');
+      await h.idle();
+      final file = [
+        await for (final batch in archive().exportBatches())
+          ArchiveBatch.fromJson(
+            jsonDecode(jsonEncode(batch.toJson())) as Map<String, Object?>,
+          ),
+      ];
+      final fileAt = (await left()).single.leftAt;
+      await h.dispose();
+
+      // Tu pokój też opuszczony, w innej chwili.
+      final server = FakeServer();
+      h = Harness(config: config, server: server);
+      server
+        ..clock += 5000
+        ..addRoom('r1', type: RoomType.privateGroup, name: 'Nazwa r1')
+        ..post('r1', 'tutaj');
+      await start();
+      server.kick('r1');
+      await h.idle();
+      final here = (await left()).single.leftAt;
+      expect(here, isNot(fileAt));
+      await restore(file);
+      expect(
+        (await h.stored('r1'))
+            .every((m) => m.archivedAt?.isAtSameMomentAs(here) ?? false),
+        isTrue,
+      );
+
+      // Kolejny plik: same wiadomości r1 zachowane przez serwer z tą samą chwilą co
+      // poprzedni wpis opuszczenia. Bez wpisu w tym pliku zostają, jak są w nim.
+      final messages = [
+        for (final b in file)
+          for (final m in b.messages)
+            {
+              ...m,
+              'id': 'x${m['id']}',
+              'json': (m['json']! as String).replaceAll(
+                '"_id":"${m['id']}"',
+                '"_id":"x${m['id']}"',
+              ),
+            },
+      ];
+      await restore([ArchiveBatch(messages: messages)]);
+      final copies = [
+        for (final m in await h.stored('r1'))
+          if (m.id.startsWith('x')) m,
+      ];
+      expect(copies, isNotEmpty);
+      expect(
+        copies.every((m) => m.archivedAt?.isAtSameMomentAs(fileAt) ?? false),
+        isTrue,
+      );
+    });
   });
 
   test('wylogowanie usuwa historię opuszczonych pokoi', () async {
