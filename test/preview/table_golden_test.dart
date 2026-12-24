@@ -86,7 +86,7 @@ void main() {
       ..physicalSize = const Size(360, 640)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final csv = utf8.encode('Lp;N\n10001;a\n10002;b\n');
+    final csv = utf8.encode('A;Lp;N\n1;40008;a\n2;40009;b\n');
     final media = testMedia(
       testSession(),
       client: FakeMediaClient()
@@ -109,12 +109,23 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    // Numery wierszy (dwie cyfry i margines), pięć cyfr i dwa marginesy po 8 px: punkt
-    // tuż przed końcem kolumny A. Bez marginesów należałby już do B.
+    // Szerokość kolumny B: od pierwszego do ostatniego punktu, który do niej należy.
     final grid = tester.getRect(find.byType(TableGrid));
-    await tester.tapAt(Offset(grid.left + 83, grid.top + 70));
-    await tester.pumpAndSettle();
-    expect(find.bySemanticsLabel(RegExp('^A2: ')), findsOneWidget);
+    var width = 0;
+    for (var x = 30.0; x < 250; x++) {
+      await tester.tapAt(Offset(grid.left + x, grid.top + 70));
+      await tester.pumpAndSettle();
+      if (find.bySemanticsLabel(RegExp('^B2: ')).evaluate().isNotEmpty) width++;
+    }
+    final text = TextPainter(
+      text: TextSpan(
+        text: '40008',
+        style: RcTypography.of(tester.element(find.byType(TableGrid))).p2,
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    addTearDown(text.dispose);
+    expect(width, greaterThanOrEqualTo(text.width + 2 * 8));
   });
 
   for (final id in goldenThemeIds) {
