@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutchat/src/about/about_page.dart';
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/app/room_not_found.dart';
 import 'package:flutchat/src/app/routes.dart';
@@ -218,6 +219,11 @@ GoRouter _router({
             key: state.pageKey,
             child: const PreferencesPage(),
           ),
+        ),
+        GoRoute(
+          path: Routes.about,
+          pageBuilder: (_, state) =>
+              NoTransitionPage(key: state.pageKey, child: const AboutPage()),
         ),
         for (final path in [
           Routes.roomPattern,

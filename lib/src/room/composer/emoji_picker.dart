@@ -1,6 +1,7 @@
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/emoji/emoji_catalog.dart';
 import 'package:flutchat/src/emoji/emoji_catalog_cubit.dart';
+import 'package:flutchat/src/emoji/emoji_names.dart';
 import 'package:flutchat/src/session/account.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -248,7 +249,8 @@ class EmojiPicker extends StatefulWidget {
   State<EmojiPicker> createState() => _EmojiPickerState();
 }
 
-class _EmojiPickerState extends State<EmojiPicker> {
+// Szukanie i etykiety komórek także po nazwach emoji, wczytywanych przy pierwszej potrzebie.
+class _EmojiPickerState extends State<EmojiPicker> with EmojiNamesListener {
   final _search = TextEditingController();
   late final _searchFocus = FocusNode(
     debugLabel: 'EmojiPicker',
@@ -372,7 +374,11 @@ class _EmojiPickerState extends State<EmojiPicker> {
     int tone,
   ) {
     if (_query.isNotEmpty) {
-      final found = catalog.search(_query, limit: 200);
+      final found = catalog.search(
+        _query,
+        limit: 200,
+        names: EmojiNames.instance.searchTables(l10n.localeName),
+      );
       return [
         (
           null,
@@ -659,7 +665,15 @@ class _CellState extends State<_Cell> {
       container: true,
       button: true,
       selected: widget.active,
-      label: glyph.code.replaceAll('_', ' '),
+      label:
+          switch (glyph) {
+            UnicodeEmojiGlyph(:final char) => EmojiNames.instance.nameOf(
+              char,
+              context.l10n.localeName,
+            ),
+            CustomEmojiGlyph() => null,
+          } ??
+          glyph.code.replaceAll('_', ' '),
       onTap: widget.onTap,
       child: MouseRegion(
         cursor: SystemMouseCursors.click,

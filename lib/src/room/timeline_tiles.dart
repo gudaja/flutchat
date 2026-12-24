@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/e2ee/screens/e2ee_message.dart';
+import 'package:flutchat/src/emoji/emoji_names.dart';
 import 'package:flutchat/src/media/kept_files.dart';
 import 'package:flutchat/src/permissions/room_rules.dart';
 import 'package:flutchat/src/room/content/message_parts.dart';
@@ -184,7 +185,8 @@ class _MessageEntry extends StatefulWidget {
   State<_MessageEntry> createState() => _MessageEntryState();
 }
 
-class _MessageEntryState extends State<_MessageEntry> {
+// Opis dla czytnika ma nazwy emoji reakcji, wczytywane przy pierwszej potrzebie.
+class _MessageEntryState extends State<_MessageEntry> with EmojiNamesListener {
   /// Wiadomość ignorowanej osoby pokazana na żądanie (`IgnoredContent` oryginału).
   bool _shown = false;
 

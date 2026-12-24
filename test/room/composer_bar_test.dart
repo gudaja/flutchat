@@ -658,6 +658,15 @@ void main() {
       expect(sends(), isEmpty);
     });
 
+    testWidgets(':nazwa emoji po polsku, bez polskich znaków', (tester) async {
+      await pump(tester);
+      await type(tester, 'super :kciuk');
+      await tester.pumpAndSettle();
+      expect(find.text(':thumbsup:'), findsOneWidget);
+      await key(tester, LogicalKeyboardKey.enter);
+      expect(controller(tester).text, 'super :thumbsup: ');
+    });
+
     testWidgets('utrata fokusu chowa listę', (tester) async {
       await pump(tester);
       await type(tester, '@b');
@@ -760,6 +769,16 @@ void main() {
       expect(find.text('Flagi'), findsOneWidget);
     });
 
+    testWidgets('szukanie po polskiej nazwie', (tester) async {
+      await pump(tester);
+      await openPicker(tester);
+      await tester.enterText(pickerField(), 'kciuk w gore');
+      await tester.pumpAndSettle();
+      await key(tester, LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(controller(tester).text, ':thumbsup: ');
+    });
+
     testWidgets('odcień skóry zmienia emoji z odcieniami', (tester) async {
       await pump(tester);
       await openPicker(tester);
@@ -798,7 +817,11 @@ void main() {
         tester.widget<TextField>(pickerField()).focusNode!.hasFocus,
         isFalse,
       );
-      await tester.tap(find.bySemanticsLabel('grinning').first);
+      // Komórka czytana nazwą emoji w języku aplikacji, nie kodem.
+      expect(find.bySemanticsLabel('grinning'), findsNothing);
+      await tester.tap(
+        find.bySemanticsLabel('szeroko uśmiechnięta twarz').first,
+      );
       await tester.pumpAndSettle();
       expect(controller(tester).text, ':grinning: ');
     });

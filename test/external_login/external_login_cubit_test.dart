@@ -235,6 +235,24 @@ void main() {
     expect(c.state.problem, ExternalLoginProblem.browserUnavailable);
   });
 
+  test(
+    'CAS: okno logowania się nie otwiera (token wraca tylko do window.opener)',
+    () async {
+      api.services = [
+        {'service': 'cas'},
+      ];
+      final c = cubit();
+      await c.loadServices();
+      final cas = c.state.services.single;
+      expect(cas.kind, LoginServiceKind.cas);
+      await c.start(cas);
+      expect(browser.opened, isEmpty);
+      expect(c.state.step, ExternalLoginStep.choosing);
+      expect(c.state.problem, isNull);
+      expect(api.logins, isEmpty);
+    },
+  );
+
   group('przerwanie w trakcie wymiany tokenu', () {
     Future<ExternalLoginCubit> exchanging() async {
       api

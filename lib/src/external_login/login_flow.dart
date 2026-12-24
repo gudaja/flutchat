@@ -64,8 +64,9 @@ const loginStateLength = 32;
 ///   przy 2FA serwer najpierw pokazuje własny formularz kodu);
 /// * SAML: `<serwer>/_saml/authorize/<dostawca>/<state>?loginClient=…` (powrót
 ///   `rocketchat://auth?type=saml&host&credentialToken`);
-/// * CAS i strona serwera: `<serwer>/home?loginClient=…` (po zalogowaniu dowolną metodą strona
-///   przekazuje bieżącą sesję tym samym linkiem).
+/// * strona serwera: `<serwer>/home?loginClient=…` (po zalogowaniu strona przekazuje bieżącą
+///   sesję tym samym linkiem);
+/// * CAS: brak ([startsInApp]), [ArgumentError].
 ExternalLoginAttempt createLoginAttempt({
   required Uri server,
   required LoginService service,
@@ -78,7 +79,12 @@ ExternalLoginAttempt createLoginAttempt({
   final segments = switch (service.kind) {
     LoginServiceKind.oauth => ['oauth', service.name],
     LoginServiceKind.saml => ['_saml', 'authorize', service.name, state],
-    LoginServiceKind.cas || LoginServiceKind.browser => ['home'],
+    LoginServiceKind.browser => ['home'],
+    LoginServiceKind.cas => throw ArgumentError.value(
+      service,
+      'service',
+      'CAS nie wraca do okna logowania aplikacji',
+    ),
   };
   return ExternalLoginAttempt(
     server: server,

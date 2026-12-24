@@ -3650,6 +3650,10 @@ class AppLocalizationsPl extends AppLocalizations {
       'Okno logowania zwróciło konto, które nie loguje się przez wybraną usługę. Logowanie przerwano, a sesję tego konta zamknięto.';
 
   @override
+  String get externalLoginCasUnavailable =>
+      'Ten serwer ma też logowanie CAS, ale aplikacja nie może go dokończyć: serwer przekazuje sesję CAS tylko swojej stronie w przeglądarce. Zaloguj się hasłem albo inną metodą.';
+
+  @override
   String signedInAs(String name, String username, String host) {
     return 'Zalogowano jako $name (@$username) na $host';
   }
@@ -5663,4 +5667,263 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get themePreviewMention => 'wzmianka';
+
+  @override
+  String get appLockTitle => 'Aplikacja zablokowana';
+
+  @override
+  String get appLockEnterPin => 'Wpisz kod PIN, żeby odblokować.';
+
+  @override
+  String get appLockPin => 'Kod PIN';
+
+  @override
+  String get appLockUnlock => 'Odblokuj';
+
+  @override
+  String appLockPinLength(int length) {
+    return 'Kod PIN ma $length cyfr.';
+  }
+
+  @override
+  String get appLockPinMismatch => 'Kody się różnią.';
+
+  @override
+  String get appLockCurrentPin => 'Obecny kod PIN';
+
+  @override
+  String appLockNewPin(int length) {
+    return 'Nowy kod PIN ($length cyfr)';
+  }
+
+  @override
+  String get appLockRepeatPin => 'Powtórz kod PIN';
+
+  @override
+  String appLockPinHint(int length) {
+    return 'Kod ma $length cyfr. Zapamiętaj go: nie da się go odzyskać, a bez niego trzeba będzie wylogować wszystkie konta.';
+  }
+
+  @override
+  String get appLockSetPin => 'Ustaw kod';
+
+  @override
+  String get appLockSaveFailed =>
+      'Nie udało się zapisać kodu w magazynie haseł.';
+
+  @override
+  String get appLockBadPin => 'Zły kod PIN.';
+
+  @override
+  String appLockWrongPin(int left) {
+    String _temp0 = intl.Intl.pluralLogic(
+      left,
+      locale: localeName,
+      other: 'Zły kod PIN. Jeszcze $left prób bez przerwy.',
+      few: 'Zły kod PIN. Jeszcze $left próby bez przerwy.',
+      one: 'Zły kod PIN. Jeszcze jedna próba bez przerwy.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String appLockWaitSeconds(int seconds) {
+    String _temp0 = intl.Intl.pluralLogic(
+      seconds,
+      locale: localeName,
+      other: 'Za dużo błędnych prób. Kolejna za $seconds sekund.',
+      few: 'Za dużo błędnych prób. Kolejna za $seconds sekundy.',
+      one: 'Za dużo błędnych prób. Kolejna za sekundę.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String appLockWaitMinutes(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: 'Za dużo błędnych prób. Kolejna za $minutes minut.',
+      few: 'Za dużo błędnych prób. Kolejna za $minutes minuty.',
+      one: 'Za dużo błędnych prób. Kolejna za minutę.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get appLockCorrupted =>
+      'Zapis blokady na tym urządzeniu jest uszkodzony, więc kodu nie da się sprawdzić.';
+
+  @override
+  String get appLockForgot => 'Nie pamiętam kodu PIN';
+
+  @override
+  String get appLockForgotTitle => 'Nie pamiętasz kodu PIN?';
+
+  @override
+  String appLockForgotBody(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Kodu nie da się odzyskać. Możesz wylogować wszystkie $count kont z tego urządzenia, a po ponownym zalogowaniu ustawić nowy kod.',
+      few:
+          'Kodu nie da się odzyskać. Możesz wylogować wszystkie $count konta z tego urządzenia, a po ponownym zalogowaniu ustawić nowy kod.',
+      one: 'Kodu nie da się odzyskać. Możesz wylogować konto z tego urządzenia, a po ponownym zalogowaniu ustawić nowy kod.',
+      zero: 'Kodu nie da się odzyskać. Możesz usunąć kod i dane aplikacji z tego urządzenia.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get appLockForgotHistory =>
+      'Z urządzenia zniknie lokalna historia wiadomości, także wiadomości, których serwer już nie ma (zachowane archiwum), oraz kopie plików. Tego nie da się cofnąć.';
+
+  @override
+  String get appLockForgotE2ee =>
+      'Hasło szyfrowania end-to-end jednego z kont nie zostało zapisane. Bez niego po ponownym zalogowaniu nie odczytasz zaszyfrowanych wiadomości.';
+
+  @override
+  String get appLockForgotServer => 'Wiadomości na serwerze zostają.';
+
+  @override
+  String appLockForgotConfirm(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Wyloguj wszystkie konta',
+      one: 'Wyloguj konto',
+      zero: 'Usuń kod',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get appLockLoggingOut => 'Wylogowywanie…';
+
+  @override
+  String get appLockRequiredTitle => 'Serwer wymaga blokady aplikacji';
+
+  @override
+  String get appLockRequiredBody =>
+      'Administrator serwera wymaga, żeby aplikacja była chroniona kodem PIN. Ustaw kod, żeby kontynuować.';
+
+  @override
+  String get appLockSection => 'Blokada aplikacji';
+
+  @override
+  String get appLockToggle => 'Blokada kodem PIN';
+
+  @override
+  String get appLockProtects =>
+      'Kod PIN chroni przed osobą, która weźmie to urządzenie, gdy jest odblokowane: zakrywa aplikację po starcie i po wybranym czasie, ukrywa treść powiadomień i podgląd w przełączniku aplikacji. Nie szyfruje danych: historia wiadomości i pliki leżą na urządzeniu bez szyfrowania, więc kto ma dostęp do plików albo kopii zapasowej, odczyta je bez kodu.';
+
+  @override
+  String get appLockUnavailable =>
+      'Blokada wymaga systemowego magazynu haseł, który jest tu niedostępny.';
+
+  @override
+  String get appLockForcedNote =>
+      'Wymagana przez serwer, nie można jej wyłączyć.';
+
+  @override
+  String get appLockEnableTitle => 'Ustaw kod PIN';
+
+  @override
+  String get appLockChangePin => 'Zmień kod PIN';
+
+  @override
+  String get appLockLockNow => 'Zablokuj teraz';
+
+  @override
+  String appLockShortcutHint(String shortcut) {
+    return 'Skrót blokady: $shortcut';
+  }
+
+  @override
+  String get appLockDisableTitle => 'Wyłączyć blokadę?';
+
+  @override
+  String get appLockDisable => 'Wyłącz';
+
+  @override
+  String get appLockTimeout => 'Blokuj';
+
+  @override
+  String get appLockTimeoutNow => 'Od razu po wyjściu z aplikacji';
+
+  @override
+  String appLockTimeoutMinutes(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: 'Po $minutes minutach w tle lub bez użycia',
+      one: 'Po minucie w tle lub bez użycia',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String appLockTimeoutHours(int hours) {
+    String _temp0 = intl.Intl.pluralLogic(
+      hours,
+      locale: localeName,
+      other: 'Po $hours godzinach w tle lub bez użycia',
+      one: 'Po godzinie w tle lub bez użycia',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String appLockTimeoutSeconds(int seconds) {
+    return 'Po $seconds s w tle lub bez użycia';
+  }
+
+  @override
+  String appLockTimeoutByServer(String label) {
+    return '$label (wymóg serwera)';
+  }
+
+  @override
+  String get aboutTitle => 'O programie';
+
+  @override
+  String get aboutVersion => 'Wersja';
+
+  @override
+  String get aboutServer => 'Serwer';
+
+  @override
+  String get aboutServerNone => 'Brak';
+
+  @override
+  String aboutServerVersion(String url, String version) {
+    return '$url, Rocket.Chat $version';
+  }
+
+  @override
+  String get aboutUnofficial =>
+      'Nieoficjalny klient Rocket.Chat. Projekt nie jest związany z Rocket.Chat Technologies Corp.; nazwa Rocket.Chat służy tylko do wskazania serwera, z którym program współpracuje.';
+
+  @override
+  String get aboutPackages => 'Licencje pakietów';
+
+  @override
+  String get aboutResources => 'Zasoby dołączone do programu';
+
+  @override
+  String get aboutResourcesHint =>
+      'Fonty, ikony i dane spoza pakietów, z licencjami.';
+
+  @override
+  String get aboutShowLicense => 'Licencja';
+
+  @override
+  String aboutShowLicenseOf(String name) {
+    return 'Licencja: $name';
+  }
+
+  @override
+  String get aboutProjectLicense =>
+      'Zasoby własne projektu (licencja projektu jeszcze niewybrana)';
 }

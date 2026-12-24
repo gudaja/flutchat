@@ -1,11 +1,12 @@
+import 'package:flutchat/src/about/bundled_resources.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-/// Licencje zasobów dołączonych do repo (pakiety z pub.dev Flutter dodaje sam).
-const assetLicenses = {
-  'Inter': 'packages/rc_ui/fonts/LICENSE-Inter.txt',
-  'Rocket.Chat Icons': 'packages/rc_ui/fonts/LICENSE-RocketChatIcons.txt',
-  'emojibase': 'packages/rc_core/src/emoji/LICENSE-emojibase.txt',
+/// Licencje zasobów dołączonych do repo z treścią w pliku (pakiety z pub.dev Flutter dodaje
+/// sam): nazwa → zasób z treścią.
+final assetLicenses = {
+  for (final resource in bundledResources)
+    resource.name: ?resource.licenseAsset,
 };
 
 /// Dodaje [assetLicenses] do listy licencji aplikacji. Pliki są czytane dopiero przy jej otwarciu.

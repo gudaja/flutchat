@@ -14,6 +14,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_ui/rc_ui.dart';
 
+import '../emoji/emoji_names_fakes.dart';
 import '../helpers/media_fakes.dart';
 import 'fakes.dart';
 import 'room_page_harness.dart';
@@ -1632,6 +1633,42 @@ void main() {
       await pump(tester);
       expect(find.bySemanticsLabel('bob, 10:00. Wiadomość 0.'), findsOneWidget);
       semantics.dispose();
+    });
+
+    group('z nazwami emoji', () {
+      final bundle = useEmojiNames(FakeEmojiNamesBundle.real);
+
+      testWidgets('etykieta wiadomości dostaje nazwę reakcji po wczytaniu', (
+        tester,
+      ) async {
+        final semantics = tester.ensureSemantics();
+        final gate = bundle().gate = Completer<void>();
+        deps = RoomPageDeps(
+          messages: [
+            message(
+              'r',
+              text: 'z reakcją',
+              reactions: const {
+                ':thumbsup:': Reaction(usernames: ['bob']),
+              },
+            ),
+          ],
+        );
+        await pump(tester);
+        expect(
+          find.bySemanticsLabel(RegExp('Reakcje: thumbsup: 1 osoba')),
+          findsOneWidget,
+        );
+        expect(bundle().requests, ['assets/emoji/names_pl.txt']);
+
+        gate.complete();
+        await tester.pumpAndSettle();
+        expect(
+          find.bySemanticsLabel(RegExp('Reakcje: kciuk w górę: 1 osoba')),
+          findsOneWidget,
+        );
+        semantics.dispose();
+      });
     });
 
     testWidgets('nowe cudze wiadomości ogłaszane zbiorczo', (tester) async {

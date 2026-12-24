@@ -101,22 +101,35 @@ void main() {
       expect(a.state, matches(RegExp(r'^[A-Za-z0-9]+$')));
     });
 
-    test('CAS i strona serwera: /home?loginClient', () {
-      for (final service in [
-        LoginService.browser,
-        const LoginService(kind: LoginServiceKind.cas, name: 'cas'),
-      ]) {
-        final attempt = createLoginAttempt(
+    test('strona serwera: /home?loginClient', () {
+      final attempt = createLoginAttempt(
+        server: server,
+        service: LoginService.browser,
+        client: LoginClient.mobile,
+        random: Random(1),
+      );
+      expect(
+        attempt.url.toString(),
+        'https://chat.firma.pl/rc/home?loginClient=mobile',
+      );
+    });
+
+    test('CAS: bez adresu w oknie aplikacji', () {
+      const cas = LoginService(kind: LoginServiceKind.cas, name: 'cas');
+      expect(startsInApp(cas), isFalse);
+      expect(startsInApp(LoginService.browser), isTrue);
+      expect(
+        startsInApp(const LoginService(kind: LoginServiceKind.saml, name: 'p')),
+        isTrue,
+      );
+      expect(
+        () => createLoginAttempt(
           server: server,
-          service: service,
-          client: LoginClient.mobile,
-          random: Random(1),
-        );
-        expect(
-          attempt.url.toString(),
-          'https://chat.firma.pl/rc/home?loginClient=mobile',
-        );
-      }
+          service: cas,
+          client: LoginClient.desktop,
+        ),
+        throwsArgumentError,
+      );
     });
 
     test('klient według platformy', () {

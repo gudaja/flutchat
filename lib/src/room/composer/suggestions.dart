@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/emoji/emoji_catalog.dart';
+import 'package:flutchat/src/emoji/emoji_name_table.dart';
 import 'package:flutchat/src/session/account.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -174,8 +175,12 @@ class SuggestionsCubit extends Cubit<SuggestionsState> {
     required this.emoji,
     required this.canMention,
     required this.me,
+    this.emojiNames = _noNames,
+    this.emojiNamesChanged,
     this.debounce = const Duration(milliseconds: 300),
-  }) : super(SuggestionsState.closed);
+  }) : super(SuggestionsState.closed) {
+    emojiNamesChanged?.addListener(_emojiNamesLoaded);
+  }
 
   /// Wyszukiwanie na serwerze; zapytanie z przedrostkiem `@` albo `#` jak w oryginale.
   final Future<({List<UserRef> users, List<Room> rooms})> Function(String query)
@@ -185,6 +190,13 @@ class SuggestionsCubit extends Cubit<SuggestionsState> {
   final List<UserRef> Function() recentAuthors;
   final Future<List<RoomEntry>> Function() myRooms;
   final EmojiCatalog Function() emoji;
+
+  /// Nazwy emoji do szukania po nazwie (`EmojiNames.searchTables`); po zmianie
+  /// [emojiNamesChanged] otwarta lista emoji liczy się od nowa.
+  final List<EmojiNameTable> Function() emojiNames;
+  final Listenable? emojiNamesChanged;
+
+  static List<EmojiNameTable> _noNames() => const [];
 
   /// Czy wolno wspomnieć `all` / `here` (uprawnienia `mention-all`, `mention-here`).
   final bool Function(String group) canMention;
@@ -255,6 +267,11 @@ class SuggestionsCubit extends Cubit<SuggestionsState> {
     emit(state.copyWith(items: _merge(state, _local(state))));
   }
 
+  void _emojiNamesLoaded() {
+    if (isClosed || state.trigger != ':') return;
+    emit(state.copyWith(items: _merge(state, _local(state))));
+  }
+
   Future<void> _search(String trigger, String query, int request) async {
     try {
       final found = await spotlight('$trigger$query');
@@ -300,7 +317,11 @@ class SuggestionsCubit extends Cubit<SuggestionsState> {
         ];
       case ':':
         return [
-          for (final glyph in emoji().search(q, limit: limit))
+          for (final glyph in emoji().search(
+            q,
+            limit: limit,
+            names: emojiNames(),
+          ))
             EmojiSuggestion(glyph),
         ];
     }
@@ -376,6 +397,7 @@ class SuggestionsCubit extends Cubit<SuggestionsState> {
   @override
   Future<void> close() {
     _timer?.cancel();
+    emojiNamesChanged?.removeListener(_emojiNamesLoaded);
     return super.close();
   }
 }

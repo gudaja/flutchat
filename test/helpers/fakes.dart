@@ -344,6 +344,9 @@ class FakeAccounts {
   FakeRoomRepository rooms = FakeRoomRepository();
   ServerSettings? settings;
 
+  /// Wiadomości nowych kont; null: pusta atrapa.
+  MessageRepository? messages;
+
   /// Odpowiedź serwera na pytanie o obecność.
   Map<String, UserPresence> presence = const {};
 
@@ -394,7 +397,11 @@ class FakeAccounts {
     when(() => realtime.statusChanges)
         .thenAnswer((_) => Stream.value(RealtimeStatus.connected));
     when(() => realtime.events).thenAnswer((_) => events.stream);
-    final data = FakeAccountRepository(rooms: rooms, settings: settings);
+    final data = FakeAccountRepository(
+      rooms: rooms,
+      settings: settings,
+      messages: messages,
+    );
     final account = testAccount(
       api: api,
       realtime: realtime,

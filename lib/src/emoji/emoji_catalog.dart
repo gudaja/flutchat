@@ -1,3 +1,4 @@
+import 'package:flutchat/src/emoji/emoji_name_table.dart';
 import 'package:flutter/foundation.dart';
 import 'package:rc_core/emoji.dart';
 import 'package:rc_core/rc_core.dart';
@@ -168,12 +169,19 @@ final class EmojiCatalog {
     for (final emoji in custom) ?_customGlyph(emoji.name),
   ]);
 
-  /// Emoji, których kod pasuje do [query] (bez dwukropków, bez wielkości liter).
+  /// Emoji, których kod pasuje do [query] (bez dwukropków, bez wielkości liter), a za nimi
+  /// emoji Unicode, których nazwa z [names] pasuje do niego (bez wielkości liter i znaków
+  /// diakrytycznych: „usmiech” znajduje „uśmiechnięta twarz”).
   ///
   /// Kolejność: kod równy zapytaniu, kod zaczynający się od niego, słowo kodu (po `_`)
-  /// zaczynające się od niego, kod zawierający je. W każdej grupie najpierw ostatnio używane,
-  /// potem własne serwera, potem Unicode. Każde emoji raz (pod najlepiej pasującym kodem).
-  List<EmojiGlyph> search(String query, {int limit = 50}) {
+  /// zaczynające się od niego, kod zawierający je; potem tak samo dla nazw (słowa po spacji,
+  /// dywizie albo dwukropku). W każdej grupie najpierw ostatnio używane, potem własne serwera,
+  /// potem Unicode. Każde emoji raz (pod najlepiej pasującym kodem albo nazwą).
+  List<EmojiGlyph> search(
+    String query, {
+    int limit = 50,
+    List<EmojiNameTable> names = const [],
+  }) {
     final q = _bare(query).toLowerCase();
     if (q.isEmpty || limit <= 0) return const [];
     final recentRank = {for (final (i, code) in recentCodes.indexed) code: i};
@@ -205,6 +213,23 @@ final class EmojiCatalog {
         consider(code, () => glyph ??= _unicodeGlyph(emoji), 100000 + order++);
       }
     }
+    final folded = foldEmojiQuery(q);
+    for (final table in names) {
+      for (final emoji in EmojiTable.all) {
+        final name = table.foldedNameOf(emoji.char);
+        final rank = name == null ? null : _nameRank(name, folded);
+        if (rank == null) continue;
+        final glyph = _unicodeGlyph(emoji);
+        if (glyph == null) continue;
+        final recent = recentRank[glyph.code] ?? recentCodes.length;
+        found.add((
+          rank: rank,
+          recent: recent,
+          order: 200000 + order++,
+          glyph: glyph,
+        ));
+      }
+    }
     found.sort((a, b) {
       final byRank = a.rank.compareTo(b.rank);
       if (byRank != 0) return byRank;
@@ -232,6 +257,20 @@ final class EmojiCatalog {
     if (code.contains('_$query')) return 2;
     if (code.contains(query)) return 3;
     return null;
+  }
+
+  static final _nameWord = RegExp(r'[\s:,\-]');
+
+  /// Jak [_matchRank], ale dla nazwy (po [foldEmojiQuery]) i zawsze za kodami.
+  static int? _nameRank(String name, String query) {
+    if (name == query) return 4;
+    if (name.startsWith(query)) return 5;
+    final at = name.indexOf(query);
+    if (at < 0) return null;
+    for (var i = at; i >= 0; i = name.indexOf(query, i + 1)) {
+      if (i > 0 && _nameWord.hasMatch(name[i - 1])) return 6;
+    }
+    return 7;
   }
 
   /// Katalog z [code] na początku ostatnio używanych.

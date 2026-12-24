@@ -1,8 +1,10 @@
+import 'package:flutchat/src/emoji/emoji_names.dart';
 import 'package:flutchat/src/room/text/message_texts.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rc_core/md.dart';
 import 'package:rc_core/rc_core.dart';
 
+import '../../emoji/emoji_names_fakes.dart';
 import 'helpers.dart';
 
 Map<String, Object?> _text(String value) => {
@@ -292,6 +294,8 @@ void main() {
   });
 
   group('opis dla czytnika ekranu', () {
+    // Nazwy emoji się nie wczytują: reakcje z kodów.
+    useEmojiNames(FakeEmojiNamesBundle.pending);
     String label(Message m, {bool english = false}) =>
         messageSemanticsLabel(english ? en : pl, m, toLocal: plus2);
 
@@ -409,6 +413,38 @@ void main() {
     test('wiadomość systemowa i usunięta', () {
       expect(label(message(type: 'uj')), 'jan dołącza do kanału, 15:05');
       expect(label(message(type: 'rm')), 'Wiadomość usunięta, 15:05');
+    });
+  });
+
+  group('opis dla czytnika ekranu z nazwami emoji', () {
+    useEmojiNames(FakeEmojiNamesBundle.real);
+
+    test('reakcje nazwą emoji w języku aplikacji, po wczytaniu nazw', () async {
+      final m = message(
+        text: 'Gotowe',
+        reactions: const {
+          ':thumbsup:': Reaction(usernames: ['anna', 'ola']),
+          ':nieznane_emoji:': Reaction(usernames: ['anna']),
+        },
+      );
+      String label({bool english = false}) =>
+          messageSemanticsLabel(english ? en : pl, m, toLocal: plus2);
+
+      // Przed wczytaniem kod; pytanie zaczyna wczytywanie.
+      expect(label(), contains('Reakcje: thumbsup: 2 osoby'));
+      await EmojiNames.instance.load('pl');
+      await EmojiNames.instance.load('en');
+
+      expect(
+        label(),
+        'jan, 15:05. Gotowe. Reakcje: kciuk w górę: 2 osoby, '
+        'nieznane emoji: 1 osoba.',
+      );
+      expect(
+        label(english: true),
+        'jan, 3:05\u202fPM. Gotowe. Reactions: thumbs up: 2 people, '
+        'nieznane emoji: 1 person.',
+      );
     });
   });
 }

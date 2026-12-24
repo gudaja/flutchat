@@ -5,6 +5,7 @@ import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/commands/command_texts.dart';
 import 'package:flutchat/src/commands/commands_cubit.dart';
 import 'package:flutchat/src/commands/slash_commands.dart';
+import 'package:flutchat/src/emoji/emoji_names.dart';
 import 'package:flutchat/src/media/media_source.dart';
 import 'package:flutchat/src/media/uploads_cubit.dart';
 import 'package:flutchat/src/room/composer/commands.dart';
@@ -180,6 +181,8 @@ class _ComposerBarBodyState extends State<_ComposerBarBody> {
     recentAuthors: _recentAuthors,
     myRooms: () => _account.data.rooms.watchRooms().first,
     emoji: () => _account.emoji.state,
+    emojiNames: () => EmojiNames.instance.searchTables(context.l10n.localeName),
+    emojiNamesChanged: EmojiNames.instance,
     canMention: (group) => _room.state.rules.has(
       group == GroupMentionSuggestion.all.name ? 'mention-all' : 'mention-here',
     ),

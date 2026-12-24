@@ -67,5 +67,11 @@ flutter:
   uses-material-design: true
   assets:
     - packages/rc_core/src/emoji/LICENSE-emojibase.txt
+    # Treści licencji zasobów dla ekranu „O programie” (lib/src/about/bundled_resources.dart).
+    - assets/licenses/
+    - web/fonts/LICENSE-NotoColorEmoji.txt
+    - web/fonts/LICENSE-Roboto.txt
     # Nakładki licznika na pasku zadań Windows (lib/src/notifications/app_badge_io.dart).
     - assets/badge/
+    # Nazwy emoji z emojibase-data (MIT), tool/gen_emoji_names.py (lib/src/emoji/emoji_names.dart).
+    - assets/emoji/

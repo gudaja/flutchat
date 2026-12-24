@@ -13,6 +13,7 @@ import 'package:mocktail/mocktail.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_ui/rc_ui.dart';
 
+import '../../emoji/emoji_names_fakes.dart';
 import '../../helpers/fakes.dart';
 import '../../helpers/media_fakes.dart';
 import '../../helpers/room_admin_fakes.dart';
@@ -216,14 +217,17 @@ void main() {
     });
   });
 
+  Message reacted(Map<String, List<String>> reactions) => message(
+    text: 'hej',
+    reactions: {
+      for (final MapEntry(:key, :value) in reactions.entries)
+        key: Reaction(usernames: value),
+    },
+  );
+
   group('reakcje', () {
-    Message reacted(Map<String, List<String>> reactions) => message(
-      text: 'hej',
-      reactions: {
-        for (final MapEntry(:key, :value) in reactions.entries)
-          key: Reaction(usernames: value),
-      },
-    );
+    // Nazwy emoji się nie wczytują: etykiety z kodów.
+    useEmojiNames(FakeEmojiNamesBundle.pending);
 
     testWidgets('użycie emoji nie buduje treści i reakcji od nowa', (
       tester,
@@ -374,6 +378,61 @@ void main() {
       await tester.pump();
 
       expect(h.calls, ['reakcja m1 :tada:']);
+    });
+  });
+
+  group('reakcje z nazwami emoji', () {
+    final bundle = useEmojiNames(FakeEmojiNamesBundle.real);
+    List<String> requests() => bundle().requests;
+
+    testWidgets('wiadomość bez reakcji nie wczytuje nazw', (tester) async {
+      await h.pump(tester, message(text: 'hej :tada:'));
+      await tester.pumpAndSettle();
+      expect(requests(), isEmpty);
+    });
+
+    testWidgets('etykieta reakcji z polską nazwą po wczytaniu nazw', (
+      tester,
+    ) async {
+      await h.pump(
+        tester,
+        reacted({
+          ':tada:': ['bob'],
+          ':wave_tone5:': ['anna'],
+        }),
+      );
+      expect(requests(), ['assets/emoji/names_pl.txt']);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.bySemanticsLabel('Reakcja tuba z konfetti: bob'),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel('Reakcja machająca dłoń: karnacja ciemna: Ty'),
+        findsOneWidget,
+      );
+      expect(requests(), hasLength(1));
+    });
+
+    testWidgets('własne emoji serwera o kodzie znaku zostaje przy kodzie', (
+      tester,
+    ) async {
+      h.media.serve(
+        Uri.parse('https://chat.example.com/emoji-custom/tada.png'),
+        FakeMedia(tinyPng),
+      );
+      h.emoji.setCustom(const [
+        CustomEmoji(id: 'e1', name: 'tada', extension: 'png'),
+      ]);
+      await h.pump(
+        tester,
+        reacted({
+          ':tada:': ['bob'],
+        }),
+      );
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('Reakcja tada: bob'), findsOneWidget);
     });
   });
 

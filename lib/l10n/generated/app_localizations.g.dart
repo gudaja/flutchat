@@ -6113,6 +6113,12 @@ abstract class AppLocalizations {
   /// **'Okno logowania zwróciło konto, które nie loguje się przez wybraną usługę. Logowanie przerwano, a sesję tego konta zamknięto.'**
   String get externalLoginOtherAccount;
 
+  /// No description provided for @externalLoginCasUnavailable.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ten serwer ma też logowanie CAS, ale aplikacja nie może go dokończyć: serwer przekazuje sesję CAS tylko swojej stronie w przeglądarce. Zaloguj się hasłem albo inną metodą.'**
+  String get externalLoginCasUnavailable;
+
   /// No description provided for @signedInAs.
   ///
   /// In pl, this message translates to:
@@ -9351,6 +9357,342 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'wzmianka'**
   String get themePreviewMention;
+
+  /// No description provided for @appLockTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Aplikacja zablokowana'**
+  String get appLockTitle;
+
+  /// No description provided for @appLockEnterPin.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wpisz kod PIN, żeby odblokować.'**
+  String get appLockEnterPin;
+
+  /// No description provided for @appLockPin.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kod PIN'**
+  String get appLockPin;
+
+  /// No description provided for @appLockUnlock.
+  ///
+  /// In pl, this message translates to:
+  /// **'Odblokuj'**
+  String get appLockUnlock;
+
+  /// No description provided for @appLockPinLength.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kod PIN ma {length} cyfr.'**
+  String appLockPinLength(int length);
+
+  /// No description provided for @appLockPinMismatch.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kody się różnią.'**
+  String get appLockPinMismatch;
+
+  /// No description provided for @appLockCurrentPin.
+  ///
+  /// In pl, this message translates to:
+  /// **'Obecny kod PIN'**
+  String get appLockCurrentPin;
+
+  /// No description provided for @appLockNewPin.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nowy kod PIN ({length} cyfr)'**
+  String appLockNewPin(int length);
+
+  /// No description provided for @appLockRepeatPin.
+  ///
+  /// In pl, this message translates to:
+  /// **'Powtórz kod PIN'**
+  String get appLockRepeatPin;
+
+  /// No description provided for @appLockPinHint.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kod ma {length} cyfr. Zapamiętaj go: nie da się go odzyskać, a bez niego trzeba będzie wylogować wszystkie konta.'**
+  String appLockPinHint(int length);
+
+  /// No description provided for @appLockSetPin.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ustaw kod'**
+  String get appLockSetPin;
+
+  /// No description provided for @appLockSaveFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się zapisać kodu w magazynie haseł.'**
+  String get appLockSaveFailed;
+
+  /// No description provided for @appLockBadPin.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zły kod PIN.'**
+  String get appLockBadPin;
+
+  /// No description provided for @appLockWrongPin.
+  ///
+  /// In pl, this message translates to:
+  /// **'{left, plural, one{Zły kod PIN. Jeszcze jedna próba bez przerwy.} few{Zły kod PIN. Jeszcze {left} próby bez przerwy.} other{Zły kod PIN. Jeszcze {left} prób bez przerwy.}}'**
+  String appLockWrongPin(int left);
+
+  /// No description provided for @appLockWaitSeconds.
+  ///
+  /// In pl, this message translates to:
+  /// **'{seconds, plural, one{Za dużo błędnych prób. Kolejna za sekundę.} few{Za dużo błędnych prób. Kolejna za {seconds} sekundy.} other{Za dużo błędnych prób. Kolejna za {seconds} sekund.}}'**
+  String appLockWaitSeconds(int seconds);
+
+  /// No description provided for @appLockWaitMinutes.
+  ///
+  /// In pl, this message translates to:
+  /// **'{minutes, plural, one{Za dużo błędnych prób. Kolejna za minutę.} few{Za dużo błędnych prób. Kolejna za {minutes} minuty.} other{Za dużo błędnych prób. Kolejna za {minutes} minut.}}'**
+  String appLockWaitMinutes(int minutes);
+
+  /// No description provided for @appLockCorrupted.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zapis blokady na tym urządzeniu jest uszkodzony, więc kodu nie da się sprawdzić.'**
+  String get appLockCorrupted;
+
+  /// No description provided for @appLockForgot.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie pamiętam kodu PIN'**
+  String get appLockForgot;
+
+  /// No description provided for @appLockForgotTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie pamiętasz kodu PIN?'**
+  String get appLockForgotTitle;
+
+  /// No description provided for @appLockForgotBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'{count, plural, =0{Kodu nie da się odzyskać. Możesz usunąć kod i dane aplikacji z tego urządzenia.} one{Kodu nie da się odzyskać. Możesz wylogować konto z tego urządzenia, a po ponownym zalogowaniu ustawić nowy kod.} few{Kodu nie da się odzyskać. Możesz wylogować wszystkie {count} konta z tego urządzenia, a po ponownym zalogowaniu ustawić nowy kod.} other{Kodu nie da się odzyskać. Możesz wylogować wszystkie {count} kont z tego urządzenia, a po ponownym zalogowaniu ustawić nowy kod.}}'**
+  String appLockForgotBody(int count);
+
+  /// No description provided for @appLockForgotHistory.
+  ///
+  /// In pl, this message translates to:
+  /// **'Z urządzenia zniknie lokalna historia wiadomości, także wiadomości, których serwer już nie ma (zachowane archiwum), oraz kopie plików. Tego nie da się cofnąć.'**
+  String get appLockForgotHistory;
+
+  /// No description provided for @appLockForgotE2ee.
+  ///
+  /// In pl, this message translates to:
+  /// **'Hasło szyfrowania end-to-end jednego z kont nie zostało zapisane. Bez niego po ponownym zalogowaniu nie odczytasz zaszyfrowanych wiadomości.'**
+  String get appLockForgotE2ee;
+
+  /// No description provided for @appLockForgotServer.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wiadomości na serwerze zostają.'**
+  String get appLockForgotServer;
+
+  /// No description provided for @appLockForgotConfirm.
+  ///
+  /// In pl, this message translates to:
+  /// **'{count, plural, =0{Usuń kod} one{Wyloguj konto} other{Wyloguj wszystkie konta}}'**
+  String appLockForgotConfirm(int count);
+
+  /// No description provided for @appLockLoggingOut.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wylogowywanie…'**
+  String get appLockLoggingOut;
+
+  /// No description provided for @appLockRequiredTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Serwer wymaga blokady aplikacji'**
+  String get appLockRequiredTitle;
+
+  /// No description provided for @appLockRequiredBody.
+  ///
+  /// In pl, this message translates to:
+  /// **'Administrator serwera wymaga, żeby aplikacja była chroniona kodem PIN. Ustaw kod, żeby kontynuować.'**
+  String get appLockRequiredBody;
+
+  /// No description provided for @appLockSection.
+  ///
+  /// In pl, this message translates to:
+  /// **'Blokada aplikacji'**
+  String get appLockSection;
+
+  /// No description provided for @appLockToggle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Blokada kodem PIN'**
+  String get appLockToggle;
+
+  /// No description provided for @appLockProtects.
+  ///
+  /// In pl, this message translates to:
+  /// **'Kod PIN chroni przed osobą, która weźmie to urządzenie, gdy jest odblokowane: zakrywa aplikację po starcie i po wybranym czasie, ukrywa treść powiadomień i podgląd w przełączniku aplikacji. Nie szyfruje danych: historia wiadomości i pliki leżą na urządzeniu bez szyfrowania, więc kto ma dostęp do plików albo kopii zapasowej, odczyta je bez kodu.'**
+  String get appLockProtects;
+
+  /// No description provided for @appLockUnavailable.
+  ///
+  /// In pl, this message translates to:
+  /// **'Blokada wymaga systemowego magazynu haseł, który jest tu niedostępny.'**
+  String get appLockUnavailable;
+
+  /// No description provided for @appLockForcedNote.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wymagana przez serwer, nie można jej wyłączyć.'**
+  String get appLockForcedNote;
+
+  /// No description provided for @appLockEnableTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ustaw kod PIN'**
+  String get appLockEnableTitle;
+
+  /// No description provided for @appLockChangePin.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zmień kod PIN'**
+  String get appLockChangePin;
+
+  /// No description provided for @appLockLockNow.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zablokuj teraz'**
+  String get appLockLockNow;
+
+  /// No description provided for @appLockShortcutHint.
+  ///
+  /// In pl, this message translates to:
+  /// **'Skrót blokady: {shortcut}'**
+  String appLockShortcutHint(String shortcut);
+
+  /// No description provided for @appLockDisableTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wyłączyć blokadę?'**
+  String get appLockDisableTitle;
+
+  /// No description provided for @appLockDisable.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wyłącz'**
+  String get appLockDisable;
+
+  /// No description provided for @appLockTimeout.
+  ///
+  /// In pl, this message translates to:
+  /// **'Blokuj'**
+  String get appLockTimeout;
+
+  /// No description provided for @appLockTimeoutNow.
+  ///
+  /// In pl, this message translates to:
+  /// **'Od razu po wyjściu z aplikacji'**
+  String get appLockTimeoutNow;
+
+  /// No description provided for @appLockTimeoutMinutes.
+  ///
+  /// In pl, this message translates to:
+  /// **'{minutes, plural, one{Po minucie w tle lub bez użycia} other{Po {minutes} minutach w tle lub bez użycia}}'**
+  String appLockTimeoutMinutes(int minutes);
+
+  /// No description provided for @appLockTimeoutHours.
+  ///
+  /// In pl, this message translates to:
+  /// **'{hours, plural, one{Po godzinie w tle lub bez użycia} other{Po {hours} godzinach w tle lub bez użycia}}'**
+  String appLockTimeoutHours(int hours);
+
+  /// No description provided for @appLockTimeoutSeconds.
+  ///
+  /// In pl, this message translates to:
+  /// **'Po {seconds} s w tle lub bez użycia'**
+  String appLockTimeoutSeconds(int seconds);
+
+  /// No description provided for @appLockTimeoutByServer.
+  ///
+  /// In pl, this message translates to:
+  /// **'{label} (wymóg serwera)'**
+  String appLockTimeoutByServer(String label);
+
+  /// No description provided for @aboutTitle.
+  ///
+  /// In pl, this message translates to:
+  /// **'O programie'**
+  String get aboutTitle;
+
+  /// No description provided for @aboutVersion.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wersja'**
+  String get aboutVersion;
+
+  /// No description provided for @aboutServer.
+  ///
+  /// In pl, this message translates to:
+  /// **'Serwer'**
+  String get aboutServer;
+
+  /// No description provided for @aboutServerNone.
+  ///
+  /// In pl, this message translates to:
+  /// **'Brak'**
+  String get aboutServerNone;
+
+  /// No description provided for @aboutServerVersion.
+  ///
+  /// In pl, this message translates to:
+  /// **'{url}, Rocket.Chat {version}'**
+  String aboutServerVersion(String url, String version);
+
+  /// No description provided for @aboutUnofficial.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nieoficjalny klient Rocket.Chat. Projekt nie jest związany z Rocket.Chat Technologies Corp.; nazwa Rocket.Chat służy tylko do wskazania serwera, z którym program współpracuje.'**
+  String get aboutUnofficial;
+
+  /// No description provided for @aboutPackages.
+  ///
+  /// In pl, this message translates to:
+  /// **'Licencje pakietów'**
+  String get aboutPackages;
+
+  /// No description provided for @aboutResources.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zasoby dołączone do programu'**
+  String get aboutResources;
+
+  /// No description provided for @aboutResourcesHint.
+  ///
+  /// In pl, this message translates to:
+  /// **'Fonty, ikony i dane spoza pakietów, z licencjami.'**
+  String get aboutResourcesHint;
+
+  /// No description provided for @aboutShowLicense.
+  ///
+  /// In pl, this message translates to:
+  /// **'Licencja'**
+  String get aboutShowLicense;
+
+  /// No description provided for @aboutShowLicenseOf.
+  ///
+  /// In pl, this message translates to:
+  /// **'Licencja: {name}'**
+  String aboutShowLicenseOf(String name);
+
+  /// No description provided for @aboutProjectLicense.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zasoby własne projektu (licencja projektu jeszcze niewybrana)'**
+  String get aboutProjectLicense;
 }
 
 class _AppLocalizationsDelegate

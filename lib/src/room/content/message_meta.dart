@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/emoji/emoji_catalog.dart';
 import 'package:flutchat/src/emoji/emoji_catalog_cubit.dart';
+import 'package:flutchat/src/emoji/emoji_names.dart';
 import 'package:flutchat/src/message_lists/message_list_cubit.dart';
 import 'package:flutchat/src/room/content/content_env.dart';
 import 'package:flutchat/src/room/room_scope.dart';
@@ -60,8 +61,9 @@ class _Reactions extends StatelessWidget {
     AppLocalizations l10n,
     String code,
     List<String> usernames,
-    String me,
-  ) {
+    String me, {
+    EmojiCatalog? catalog,
+  }) {
     final names = [
       if (usernames.contains(me)) l10n.contentReactionYou,
       for (final name in usernames)
@@ -80,8 +82,8 @@ class _Reactions extends StatelessWidget {
         shown.last,
       );
     }
-    // Nazwa bez dwukropków: „Reakcja tada: Ty i bob”, nie „:tada::”.
-    return l10n.contentReactedBy(emojiCodeName(code), list);
+    // Nazwa emoji albo kod bez dwukropków: „Reakcja tada: Ty i bob”, nie „:tada::”.
+    return l10n.contentReactedBy(emojiName(l10n, code, catalog: catalog), list);
   }
 
   @override
@@ -89,9 +91,13 @@ class _Reactions extends StatelessWidget {
     final l10n = context.l10n;
     final add = canAdd ? env.actions.onAddReaction : null;
     // Własna nazwa na bieżąco (NAP-15): po zmianie nazwy „Ty” w reakcjach bez ponownego startu.
-    return ValueListenableBuilder<Me>(
-      valueListenable: env.account.me,
-      builder: (context, own, _) => _bar(context, l10n, own.username, add),
+    // Nazwy emoji wczytują się przy pierwszej potrzebie; po wczytaniu etykiety od nowa.
+    return ListenableBuilder(
+      listenable: EmojiNames.instance,
+      builder: (context, _) => ValueListenableBuilder<Me>(
+        valueListenable: env.account.me,
+        builder: (context, own, _) => _bar(context, l10n, own.username, add),
+      ),
     );
   }
 
@@ -110,7 +116,7 @@ class _Reactions extends StatelessWidget {
             RcReaction(
               shortCode: r.code,
               count: r.usernames.length,
-              label: label(l10n, r.code, r.usernames, me),
+              label: label(l10n, r.code, r.usernames, me, catalog: catalog),
               mine: r.usernames.contains(me),
             ),
         ],
