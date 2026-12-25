@@ -22,6 +22,7 @@ import 'package:flutchat/src/preview/model/step/step_tessellated.dart';
 void main(List<String> args) {
   BrepStats.debug = Platform.environment['STEP_DEBUG'] == '1';
   BrepStats.noRepeats = Platform.environment['STEP_NO_REPEATS'] == '1';
+  BrepStats.noOrient = Platform.environment['STEP_NO_ORIENT'] == '1';
   final face = Platform.environment['STEP_FACE'];
   if (face != null) {
     BrepStats.dumpFace = int.parse(face);
@@ -153,7 +154,7 @@ Map<String, Object?> _mesh(String path, double angleDeg, double relChord) {
   final f = StepFile.parse(bytes);
   final m = StepModel(f);
   final scene = buildScene(m);
-  final size = _size(m);
+  final size = stepModelSize(m);
   final mesher = BrepMesher(
     m,
     BrepTolerance(chord: relChord * size, maxAngle: angleDeg * math.pi / 180),
@@ -171,6 +172,7 @@ Map<String, Object?> _mesh(String path, double angleDeg, double relChord) {
     double.negativeInfinity,
   ];
   var skipped = 0;
+  final faceBoxes = <int, List<double>>{};
   for (final inst in scene.instances) {
     final out = MeshBuilder(maxTriangles: 1 << 26);
     if (!emitTessellated(m, inst.id, inst.transform, scene.colors, out)) {
@@ -243,6 +245,29 @@ Map<String, Object?> _mesh(String path, double angleDeg, double relChord) {
         }
       }
     }
+    if (BrepStats.debug && mesh.faceColors != null) {
+      // Gabaryty i pole każdej ściany (do szukania ściany wystającej poza wzorzec).
+      for (var t = 0; t < idx.length; t += 3) {
+        final box = faceBoxes.putIfAbsent(
+          mesh.faceColors![t ~/ 3],
+          () => [
+            double.infinity,
+            double.infinity,
+            double.infinity,
+            double.negativeInfinity,
+            double.negativeInfinity,
+            double.negativeInfinity,
+          ],
+        );
+        for (var k = 0; k < 3; k++) {
+          for (var j = 0; j < 3; j++) {
+            final x = p[idx[t + k] * 3 + j];
+            box[j] = math.min(box[j], x);
+            box[j + 3] = math.max(box[j + 3], x);
+          }
+        }
+      }
+    }
     final b = mesh.bounds();
     for (var k = 0; k < 3; k++) {
       lo[k] = math.min(lo[k], b[k]);
@@ -269,6 +294,7 @@ Map<String, Object?> _mesh(String path, double angleDeg, double relChord) {
     },
     'notes': s.notes.take(20).toList(),
     'repeated': s.repeatedFaces,
+    'reversed': s.reversedFaces,
     'triangles': triangles,
     'skipped': skipped,
     'edges': edges,
@@ -277,31 +303,10 @@ Map<String, Object?> _mesh(String path, double angleDeg, double relChord) {
     'area': area,
     'volume': volume,
     'bbox': [...lo, ...hi],
+    if (BrepStats.debug)
+      'face_boxes': {for (final e in faceBoxes.entries) '#${e.key}': e.value},
     'unit_m': scene.rootUnits.metres,
   };
-}
-
-double _size(StepModel m) {
-  final f = m.file;
-  final lo = Float64List.fromList([1e300, 1e300, 1e300]);
-  final hi = Float64List.fromList([-1e300, -1e300, -1e300]);
-  for (var i = 0; i < f.count; i++) {
-    if (f.typeAt(i) != 'VERTEX_POINT') continue;
-    final e = f.entityAt(i);
-    if (e == null || e.params.length < 2) continue;
-    final p = m.point(e.params[1]);
-    if (p == null) continue;
-    for (var k = 0; k < 3; k++) {
-      lo[k] = math.min(lo[k], p[k]);
-      hi[k] = math.max(hi[k], p[k]);
-    }
-  }
-  if (lo[0] > hi[0]) return 1;
-  return math.sqrt(
-    math.pow(hi[0] - lo[0], 2) +
-        math.pow(hi[1] - lo[1], 2) +
-        math.pow(hi[2] - lo[2], 2),
-  );
 }
 
 /// Kolor każdej ściany to jej numer (do szukania ścian przy otwartych krawędziach).

@@ -780,6 +780,11 @@ final class Cdt {
             !(_orient(q, p, d) > 1e-9 * len[k])) {
           continue;
         }
+        // Środek tuż przy odcinku brzegu (widziany z niego pod kątem bliskim 180°):
+        // kolejne podziały zbliżałyby się do brzegu bez końca, aż punkt zleje się
+        // z brzegiem i zostawi szczelinę w sąsiedniej ścianie.
+        final mx = (_x[p] + _x[q]) / 2, my = (_y[p] + _y[q]) / 2;
+        if (_hugsConstraint(t, mx, my) || _hugsConstraint(o, mx, my)) continue;
         if (r.splitEdge(p, q)) {
           split = k;
           break;
@@ -803,6 +808,19 @@ final class Cdt {
       }
     }
     return added;
+  }
+
+  /// Czy punkt (x, y) widzi któryś odcinek brzegu trójkąta [t] pod kątem ponad 150°.
+  bool _hugsConstraint(int t, double x, double y) {
+    for (var k = 0; k < 3; k++) {
+      if (_tc[t * 3 + k] == 0) continue;
+      final a = _tv[t * 3 + k], b = _tv[t * 3 + (k + 1) % 3];
+      final ax = _x[a] - x, ay = _y[a] - y, bx = _x[b] - x, by = _y[b] - y;
+      final dot = ax * bx + ay * by;
+      final norms = math.sqrt((ax * ax + ay * ay) * (bx * bx + by * by));
+      if (dot < -0.866 * norms) return true;
+    }
+    return false;
   }
 
   /// Trójkąty wnętrza (po trzy numery punktów, przeciwnie do wskazówek zegara).

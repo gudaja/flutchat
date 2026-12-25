@@ -30,6 +30,9 @@ final class BrepStats {
   int imperfect = 0;
   int triangles = 0;
 
+  /// Ściany, w których znak `same_sense` przeczył kierunkowi pętli (poprawione).
+  int reversedFaces = 0;
+
   /// Ściany pominięte: nieobsługiwane i nieudane.
   int get skippedFaces =>
       unsupported.values.fold(0, (a, b) => a + b) +
@@ -42,6 +45,9 @@ final class BrepStats {
 
   /// Bez pamięci powtórzeń (tylko w pomiarach).
   static bool noRepeats = false;
+
+  /// Bez uzgadniania kierunków ścian w bryle (tylko w pomiarach).
+  static bool noOrient = false;
 
   /// Zrzut danych jednej ściany (tylko w pomiarach).
   static void Function(Map<String, Object?>)? dump;
@@ -109,6 +115,10 @@ final class BrepMesher {
     final faces = <(int, StepEntity, bool)>[];
     final e = m.get(StepRef(id));
     if (e == null) return;
+    final solid =
+        e.type == 'MANIFOLD_SOLID_BREP' ||
+        e.type == 'FACETED_BREP' ||
+        e.type == 'BREP_WITH_VOIDS';
     switch (e.type) {
       case 'MANIFOLD_SOLID_BREP' || 'FACETED_BREP':
         if (e.params.length >= 2) _shell(e.params[1], false, faces, 0);
@@ -130,16 +140,35 @@ final class BrepMesher {
           }
         }
     }
-    final out = <(FaceMesh, bool)>[];
+    final meshes = <FaceMesh>[];
+    final ids = <Int32List>[];
+    final flips = <bool>[];
     final welder = _Welder(modelSize * 1e-9);
+    final skippedBefore = stats.skippedFaces;
     for (final (faceId, fe, flip) in faces) {
       final mesh = face(faceId, fe);
       if (mesh != null) {
-        welder.weld(mesh.positions);
-        out.add((mesh, flip));
-        emit(mesh, flip);
+        ids.add(welder.weld(mesh.positions));
+        meshes.add(mesh);
+        flips.add(flip);
       }
       yield null;
+    }
+    // Kierunki ścian uzgadniam w całej bryle, więc ściany wychodzą dopiero na końcu.
+    final fixed = BrepStats.noOrient
+        ? flips
+        : orientFaces(
+            [for (final f in meshes) f.positions],
+            [for (final f in meshes) f.triangles],
+            ids,
+            flips,
+            closed: solid && stats.skippedFaces == skippedBefore,
+          );
+    final out = <(FaceMesh, bool)>[
+      for (var i = 0; i < meshes.length; i++) (meshes[i], fixed[i]),
+    ];
+    for (final (mesh, flip) in out) {
+      emit(mesh, flip);
     }
     _shapes[id] = out;
   }
@@ -355,6 +384,7 @@ final class BrepMesher {
       case 'EDGE_LOOP':
         final edges = e.params.length >= 2 ? e.params[1] : null;
         if (edges is! List) return null;
+        final seen = <int>{};
         for (final oe in edges) {
           final o = m.get(oe);
           if (o == null || o.type != 'ORIENTED_EDGE' || o.params.length < 5) {
@@ -362,6 +392,7 @@ final class BrepMesher {
           }
           final edge = o.params[3];
           if (edge is! StepRef) return null;
+          if (!seen.add(edge.id)) loop.seam = true;
           final forward = o.params[4] != const StepEnum('F');
           final pts = _edgePoints(edge.id);
           if (pts == null) return null;
@@ -514,9 +545,12 @@ final class _Welder {
   int _key(int x, int y, int z) =>
       ((x * 73856093) ^ (y * 19349663) ^ (z * 83492791)) & 0x3fffffff;
 
-  void weld(Float64List p) {
+  /// Przesuwa punkty [p] na punkty już znane w promieniu tolerancji; wynik to numery
+  /// punktów w spawarce (wspólne dla wszystkich ścian bryły).
+  Int32List weld(Float64List p) {
     final c = _cell;
     final c2 = c * c;
+    final ids = Int32List(p.length ~/ 3);
     for (var i = 0; i < p.length ~/ 3; i++) {
       final x = p[i * 3], y = p[i * 3 + 1], z = p[i * 3 + 2];
       final gx = (x / c).floor(), gy = (y / c).floor(), gz = (z / c).floor();
@@ -542,6 +576,7 @@ final class _Welder {
         p[i * 3] = _points[found * 3];
         p[i * 3 + 1] = _points[found * 3 + 1];
         p[i * 3 + 2] = _points[found * 3 + 2];
+        ids[i] = found;
       } else {
         final j = _points.length ~/ 3;
         _points
@@ -549,9 +584,98 @@ final class _Welder {
           ..add(y)
           ..add(z);
         (_grid[_key(gx, gy, gz)] ??= []).add(j);
+        ids[i] = j;
+      }
+    }
+    return ids;
+  }
+}
+
+/// Uzgadnia kierunki ścian jednej bryły: ściana, której krawędzie brzegu biegną w tę samą
+/// stronę co u sąsiadów (zamiast przeciwnie), ma w pliku odwrócony znak `same_sense`
+/// i dostaje odwrócone trójkąty. Odwracam tylko ściany, z którymi nie zgadza się większość
+/// wspólnych krawędzi; potem, jeśli cała zamknięta bryła ma ujemną objętość, odwracam
+/// wszystkie jej ściany. [ids] to numery punktów ze spawarki.
+List<bool> orientFaces(
+  List<Float64List> positions,
+  List<Int32List> triangles,
+  List<Int32List> ids,
+  List<bool> flips, {
+  required bool closed,
+}) {
+  final n = flips.length;
+  final flip = List<bool>.of(flips);
+  // Krawędzie brzegu każdej ściany: skierowane pary numerów punktów bez pary odwrotnej
+  // w tej samej ścianie.
+  final owners =
+      <int, List<int>>{}; // klucz krawędzi bez kierunku → ściany·2 + kierunek
+  int key(int a, int b) => a < b ? a * 0x100000000 + b : b * 0x100000000 + a;
+  for (var f = 0; f < n; f++) {
+    final t = triangles[f], id = ids[f];
+    final directed = <int, int>{};
+    for (var k = 0; k < t.length; k += 3) {
+      for (var e = 0; e < 3; e++) {
+        final a = id[t[k + e]], b = id[t[k + (e + 1) % 3]];
+        if (a == b) continue;
+        final dk = a * 0x100000000 + b;
+        directed[dk] = (directed[dk] ?? 0) + 1;
+      }
+    }
+    for (final entry in directed.entries) {
+      final a = entry.key ~/ 0x100000000, b = entry.key % 0x100000000;
+      final back = directed[b * 0x100000000 + a] ?? 0;
+      if (entry.value <= back) continue;
+      (owners[key(a, b)] ??= []).add(f * 2 + (a < b ? 0 : 1));
+    }
+  }
+  // Głosy sąsiadów: +1, gdy krawędź biegnie przeciwnie (zgodnie), −1, gdy tak samo.
+  final votes = List<Map<int, int>>.generate(n, (_) => {});
+  for (final list in owners.values) {
+    if (list.length != 2) continue;
+    final f = list[0] ~/ 2, g = list[1] ~/ 2;
+    if (f == g) continue;
+    final agree = (list[0] & 1) != (list[1] & 1) ? 1 : -1;
+    votes[f][g] = (votes[f][g] ?? 0) + agree;
+    votes[g][f] = (votes[g][f] ?? 0) + agree;
+  }
+  var changed = true;
+  for (var pass = 0; pass < 8 && changed; pass++) {
+    changed = false;
+    for (var f = 0; f < n; f++) {
+      var score = 0, total = 0;
+      for (final MapEntry(key: g, value: v) in votes[f].entries) {
+        final same = flip[f] == flip[g];
+        score += same ? v : -v;
+        total += v.abs();
+      }
+      // Odwracam tylko przy wyraźnej przewadze krawędzi niezgodnych.
+      if (total >= 2 && score * 2 <= -total) {
+        flip[f] = !flip[f];
+        changed = true;
       }
     }
   }
+  if (closed) {
+    var volume = 0.0;
+    for (var f = 0; f < n; f++) {
+      final p = positions[f], t = triangles[f];
+      var v = 0.0;
+      for (var k = 0; k < t.length; k += 3) {
+        final a = t[k] * 3, b = t[k + 1] * 3, c = t[k + 2] * 3;
+        v +=
+            p[a] * (p[b + 1] * p[c + 2] - p[b + 2] * p[c + 1]) +
+            p[a + 1] * (p[b + 2] * p[c] - p[b] * p[c + 2]) +
+            p[a + 2] * (p[b] * p[c + 1] - p[b + 1] * p[c]);
+      }
+      volume += flip[f] ? -v : v;
+    }
+    if (volume < 0) {
+      for (var f = 0; f < n; f++) {
+        flip[f] = !flip[f];
+      }
+    }
+  }
+  return flip;
 }
 
 /// Ściana policzona wcześniej, do użycia w innym miejscu: trójkąty, źródła punktów
@@ -607,6 +731,9 @@ final class _Loop {
   bool outer = false;
   bool forward = true;
 
+  /// Pętla przechodzi tą samą krawędzią dwa razy (szew powierzchni okresowej).
+  bool seam = false;
+
   int get count => points.length ~/ 3;
 
   void add(double x, double y, double z) {
@@ -645,7 +772,9 @@ final class _FaceBuilder implements CdtRefiner {
   final BrepMesher mesher;
   final StepSurface s;
   final List<_Loop> loops;
-  final bool sameSense;
+
+  /// Zgodność normalnej ściany z normalną powierzchni; poprawiana według pętli.
+  bool sameSense;
 
   /// Część brzegu nieodtworzona albo za mało punktów zagęszczenia.
   bool imperfect = false;
@@ -973,6 +1102,21 @@ final class _FaceBuilder implements CdtRefiner {
           outer = polygons.length;
         }
         polygons.add(rings[k].points);
+      }
+      // Kierunek obiegu brzegu zewnętrznego wyznacza stronę ściany (wnętrze po lewej
+      // patrząc od strony normalnej). Część programów zapisuje przy tym zły znak
+      // `same_sense`, a pętle mają dobre, zgodne z sąsiadami: wtedy wierzę pętli.
+      // Pętla ze szwem tego nie rozstrzyga: ten sam brzeg ogranicza obszar po obu
+      // stronach szwu.
+      final o = rings[outer];
+      if (!loops[outer].seam && o.area != 0 && o.area.isFinite) {
+        final loopSense = o.area * (loops[outer].forward ? 1 : -1) > 0;
+        if (loopSense != sameSense) {
+          sameSense = loopSense;
+          mesher.stats.reversedFaces++;
+          if (BrepStats.debug)
+            mesher.stats.notes.add('#${stats.current} odwrócona');
+        }
       }
     }
     if (outer != 0) {
@@ -1402,7 +1546,14 @@ final class _FaceBuilder implements CdtRefiner {
     final sy = _d[5] * _d[6] - _d[3] * _d[8];
     final sz = _d[3] * _d[7] - _d[4] * _d[6];
     final l = math.sqrt(sx * sx + sy * sy + sz * sz);
-    final ok = l > 1e-12 * (_d[3].abs() + _d[4].abs() + _d[5].abs() + 1e-300);
+    // W biegunie jedna pochodna znika i znak iloczynu zależy od zaokrągleń: normalna
+    // nieokreślona (kryterium kąta jej nie używa).
+    final su2 = _d[3] * _d[3] + _d[4] * _d[4] + _d[5] * _d[5];
+    final sv2 = _d[6] * _d[6] + _d[7] * _d[7] + _d[8] * _d[8];
+    final ok =
+        su2 > 1e-14 * sv2 &&
+        sv2 > 1e-14 * su2 &&
+        l > 1e-9 * math.sqrt(su2 * sv2);
     _normals[i * 3] = ok ? sx / l : double.nan;
     _normals[i * 3 + 1] = ok ? sy / l : double.nan;
     _normals[i * 3 + 2] = ok ? sz / l : double.nan;

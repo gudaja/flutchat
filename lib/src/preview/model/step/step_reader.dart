@@ -73,7 +73,7 @@ Iterable<double> readStep(
   yield 0.5;
 
   BrepMesher? mesher;
-  final size = _modelSize(m);
+  final size = stepModelSize(m);
   final instances = scene.instances;
   for (var k = 0; k < instances.length; k++) {
     final inst = instances[k];
@@ -135,32 +135,48 @@ void emitBrep(
 }
 
 /// Przekątna prostopadłościanu wszystkich wierzchołków (`VERTEX_POINT`) w jednostkach
-/// pliku: skala tolerancji siatkowania.
-double _modelSize(StepModel m) {
+/// pliku: skala tolerancji siatkowania. Gdy wierzchołki leżą w jednym punkcie (np. torus
+/// z jednym wierzchołkiem na szwach), liczą się wszystkie punkty trójwymiarowe.
+double stepModelSize(StepModel m) {
   final f = m.file;
-  final lo = Float64List.fromList([
-    double.infinity,
-    double.infinity,
-    double.infinity,
-  ]);
-  final hi = Float64List.fromList([
-    double.negativeInfinity,
-    double.negativeInfinity,
-    double.negativeInfinity,
-  ]);
-  for (var i = 0; i < f.count; i++) {
-    if (f.typeAt(i) != 'VERTEX_POINT') continue;
-    final e = f.entityAt(i);
-    if (e == null || e.params.length < 2) continue;
-    final p = m.point(e.params[1]);
-    if (p == null) continue;
-    for (var k = 0; k < 3; k++) {
-      lo[k] = math.min(lo[k], p[k]);
-      hi[k] = math.max(hi[k], p[k]);
+  double diagonal(bool vertices) {
+    var lx = double.infinity, ly = double.infinity, lz = double.infinity;
+    var hx = double.negativeInfinity, hy = double.negativeInfinity;
+    var hz = double.negativeInfinity;
+    for (var i = 0; i < f.count; i++) {
+      final type = f.typeAt(i);
+      Float64List? p;
+      if (vertices) {
+        if (type != 'VERTEX_POINT') continue;
+        final e = f.entityAt(i);
+        if (e == null || e.params.length < 2) continue;
+        p = m.point(e.params[1]);
+      } else {
+        if (type != 'CARTESIAN_POINT') continue;
+        final e = f.entityAt(i);
+        if (e == null || e.params.length < 2) continue;
+        final c = e.params[1];
+        // Punkty dwuwymiarowe to parametry krzywych na powierzchni, nie położenie.
+        if (c is! Float64List || c.length != 3) continue;
+        p = c;
+      }
+      if (p == null || !p[0].isFinite || !p[1].isFinite || !p[2].isFinite) {
+        continue;
+      }
+      lx = math.min(lx, p[0]);
+      ly = math.min(ly, p[1]);
+      lz = math.min(lz, p[2]);
+      hx = math.max(hx, p[0]);
+      hy = math.max(hy, p[1]);
+      hz = math.max(hz, p[2]);
     }
+    if (!lx.isFinite) return 0;
+    final dx = hx - lx, dy = hy - ly, dz = hz - lz;
+    final d = math.sqrt(dx * dx + dy * dy + dz * dz);
+    return d.isFinite ? d : 0;
   }
-  if (!lo[0].isFinite) return 1;
-  final dx = hi[0] - lo[0], dy = hi[1] - lo[1], dz = hi[2] - lo[2];
-  final d = math.sqrt(dx * dx + dy * dy + dz * dz);
+
+  var d = diagonal(true);
+  if (!(d > 0)) d = diagonal(false);
   return d > 0 ? d : 1;
 }

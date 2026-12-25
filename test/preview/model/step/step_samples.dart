@@ -279,8 +279,10 @@ Uint8List unitCubeFile(
   return w.bytes();
 }
 
-/// B-rep: prostopadłościan [sx]×[sy]×[sz] z płaszczyzn i krawędzi prostych.
-Uint8List brepBoxFile(double sx, double sy, double sz) {
+/// B-rep: prostopadłościan [sx]×[sy]×[sz] z płaszczyzn i krawędzi prostych. Ściana
+/// numer [wrongSense] ma płaszczyznę o normalnej do środka przy `same_sense` = .T. (błąd
+/// spotykany w plikach: pętle dobre, znak zły).
+Uint8List brepBoxFile(double sx, double sy, double sz, {int? wrongSense}) {
   final w = StepWriter();
   final ctx = w.context();
   final corners = [
@@ -317,7 +319,10 @@ Uint8List brepBoxFile(double sx, double sy, double sz) {
     ([1, 3, 7, 5], [1.0, 0.0, 0.0]),
   ];
   final faceIds = <int>[];
-  for (final (loop, n) in faces) {
+  for (final (loop, normal) in faces) {
+    final n = faceIds.length == wrongSense
+        ? [for (final x in normal) -x]
+        : normal;
     final oriented = <int>[];
     for (var k = 0; k < 4; k++) {
       final a = loop[k], b = loop[(k + 1) % 4];
@@ -403,4 +408,102 @@ Uint8List brepSphereFile(double r) {
   final solid = w.add("MANIFOLD_SOLID_BREP('',#$shell)");
   w.add("ADVANCED_BREP_SHAPE_REPRESENTATION('',(#$solid),#$ctx)");
   return w.bytes(schema: 'AUTOMOTIVE_DESIGN');
+}
+
+/// Pętla z krawędzi skierowanych jako `FACE_BOUND`.
+int _bound(StepWriter w, List<(int, bool)> edges, {bool outer = false}) {
+  final oriented = [
+    for (final (e, f) in edges)
+      w.add("ORIENTED_EDGE('',*,*,#$e,${f ? '.T.' : '.F.'})"),
+  ];
+  final el = w.add("EDGE_LOOP('',(${oriented.map((e) => '#$e').join(',')}))");
+  return w.add("${outer ? 'FACE_OUTER_BOUND' : 'FACE_BOUND'}('',#$el,.T.)");
+}
+
+Uint8List _solid(StepWriter w, int ctx, List<int> faces) {
+  final shell = w.add(
+    "CLOSED_SHELL('',(${faces.map((f) => '#$f').join(',')}))",
+  );
+  final solid = w.add("MANIFOLD_SOLID_BREP('',#$shell)");
+  w.add("ADVANCED_BREP_SHAPE_REPRESENTATION('',(#$solid),#$ctx)");
+  return w.bytes(schema: 'AUTOMOTIVE_DESIGN');
+}
+
+/// B-rep: torus (oś z, promienie [major] i [minor]) jako powierzchnia obrotowa okręgu
+/// (`SURFACE_OF_REVOLUTION`), jedna ściana z dwoma szwami: okręgiem profilu i okręgiem
+/// równika, tak jak OpenCASCADE zapisuje torus z obrotu.
+Uint8List brepRevolvedTorusFile(double major, double minor) {
+  final w = StepWriter();
+  final ctx = w.context();
+  final v = w.add("VERTEX_POINT('',#${w.point(major + minor, 0, 0)})");
+  final profile = w.add(
+    "CIRCLE('',#${w.placement([major, 0, 0], [0, -1, 0], [1, 0, 0])},${_n(minor)})",
+  );
+  final equator = w.add(
+    "CIRCLE('',#${w.placement([0, 0, 0])},${_n(major + minor)})",
+  );
+  final e1 = w.add("EDGE_CURVE('',#$v,#$v,#$profile,.T.)");
+  final e2 = w.add("EDGE_CURVE('',#$v,#$v,#$equator,.T.)");
+  final axis = w.add(
+    "AXIS1_PLACEMENT('',#${w.point(0, 0, 0)},#${w.direction(0, 0, 1)})",
+  );
+  final surface = w.add("SURFACE_OF_REVOLUTION('',#$profile,#$axis)");
+  final face = w.add(
+    "ADVANCED_FACE('',(#${_bound(w, [(e2, true), (e1, true), (e2, false), (e1, false)])}),"
+    '#$surface,.T.)',
+  );
+  return _solid(w, ctx, [face]);
+}
+
+/// B-rep: stożek (podstawa o promieniu [r] w z = 0, wierzchołek w z = [h]) z boczną
+/// ścianą jako wymierna powierzchnia B-spline: rząd punktów kontrolnych w wierzchołku
+/// leży w jednym punkcie (biegun), okrąg z dziewięciu punktów (zamknięty w s).
+Uint8List brepBSplineConeFile(double r, double h) {
+  final w = StepWriter();
+  final ctx = w.context();
+  const c = [
+    [1.0, 0.0],
+    [1.0, 1.0],
+    [0.0, 1.0],
+    [-1.0, 1.0],
+    [-1.0, 0.0],
+    [-1.0, -1.0],
+    [0.0, -1.0],
+    [1.0, -1.0],
+    [1.0, 0.0],
+  ];
+  final h2 = math.sqrt(0.5);
+  final weights = [for (var i = 0; i < 9; i++) i.isEven ? 1.0 : h2];
+  final rows = [
+    for (final p in c) [w.point(r * p[0], r * p[1], 0), w.point(0, 0, h)],
+  ];
+  final grid = rows
+      .map((row) => '(${row.map((id) => '#$id').join(',')})')
+      .join(',');
+  final weightRows = [for (final x in weights) '(${_n(x)},${_n(x)})'].join(',');
+  final surface = w.add(
+    '( BOUNDED_SURFACE() B_SPLINE_SURFACE(2,1,($grid),.UNSPECIFIED.,.F.,.F.,.F.) '
+    'B_SPLINE_SURFACE_WITH_KNOTS((3,2,2,2,3),(2,2),(0.,0.25,0.5,0.75,1.),(0.,1.),'
+    '.UNSPECIFIED.) GEOMETRIC_REPRESENTATION_ITEM() '
+    'RATIONAL_B_SPLINE_SURFACE(($weightRows)) REPRESENTATION_ITEM(\'\') SURFACE() )',
+  );
+  final base = w.add("VERTEX_POINT('',#${w.point(r, 0, 0)})");
+  final apex = w.add("VERTEX_POINT('',#${w.point(0, 0, h)})");
+  final circle = w.add("CIRCLE('',#${w.placement([0, 0, 0])},${_n(r)})");
+  final rim = w.add("EDGE_CURVE('',#$base,#$base,#$circle,.T.)");
+  final len = math.sqrt(r * r + h * h);
+  final dir = w.direction(-r / len, 0, h / len);
+  final line = w.add(
+    "LINE('',#${w.point(r, 0, 0)},#${w.add("VECTOR('',#$dir,${_n(len)})")})",
+  );
+  final seam = w.add("EDGE_CURVE('',#$base,#$apex,#$line,.T.)");
+  final side = w.add(
+    "ADVANCED_FACE('',(#${_bound(w, [(rim, true), (seam, true), (seam, false)])}),"
+    '#$surface,.T.)',
+  );
+  final bottom = w.add(
+    "ADVANCED_FACE('',(#${_bound(w, [(rim, false)])}),"
+    "#${w.add("PLANE('',#${w.placement([0, 0, 0], [0, 0, -1])})")},.T.)",
+  );
+  return _solid(w, ctx, [side, bottom]);
 }

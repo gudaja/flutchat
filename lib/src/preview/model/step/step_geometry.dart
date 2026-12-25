@@ -602,14 +602,13 @@ final class BSplineCurve extends StepCurve {
   }
 
   @override
-  void eval(double t, Float64List out, [int at = 0]) {
+  void eval(double t0, Float64List out, [int at = 0]) {
     final p = degree;
-    if (_closed && (t < tMin || t > tMax)) {
-      // Krzywa zamknięta: parametr spoza zakresu zawijamy, bo krawędź może zaczynać
-      // się w dowolnym miejscu pętli i przechodzić przez szew.
-      final range = tMax - tMin;
-      t = tMin + (t - tMin) % range;
-    }
+    // Krzywa zamknięta: parametr spoza zakresu zawijamy, bo krawędź może zaczynać się
+    // w dowolnym miejscu pętli i przechodzić przez szew.
+    final t = _closed && (t0 < tMin || t0 > tMax)
+        ? tMin + (t0 - tMin) % (tMax - tMin)
+        : t0;
     final span = findSpan(knots, p, count, t);
     basisDerivs(knots, span, t, p, _n, _d, _left, _right, _ndu);
     var x = 0.0, y = 0.0, z = 0.0, w = 0.0;
@@ -1133,8 +1132,13 @@ final class BSplineSurface extends ParametricSurface {
   final Float64List? weights;
   final Float64List uKnots;
   final Float64List vKnots;
-  late final bool _sClosed;
-  late final bool _tClosed;
+  var _sClosed = false;
+  var _tClosed = false;
+
+  /// Parametr zamkniętego kierunku sprowadzony do zakresu węzłów: siatka ściany może
+  /// leżeć o okres dalej, a poza zakresem B-spline się rozjeżdża.
+  static double _wrap(double x, double lo, double hi) =>
+      x < lo || x > hi ? lo + (x - lo) % (hi - lo) : x;
 
   late final _nu = Float64List(pu + 1);
   late final _du = Float64List(pu + 1);
@@ -1224,7 +1228,9 @@ final class BSplineSurface extends ParametricSurface {
   bool sPole(bool high) => _rowCollapsed(true, high);
 
   @override
-  void rawEval(double s, double t, Float64List out, [int at = 0]) {
+  void rawEval(double s0_, double t0_, Float64List out, [int at = 0]) {
+    final s = _sClosed ? _wrap(s0_, s0, s1) : s0_;
+    final t = _tClosed ? _wrap(t0_, t0, t1) : t0_;
     final su = findSpan(uKnots, pu, nu, s);
     final sv = findSpan(vKnots, pv, nv, t);
     basisDerivs(uKnots, su, s, pu, _nu, _du, _lu, _ru, _nduU);
@@ -1250,7 +1256,9 @@ final class BSplineSurface extends ParametricSurface {
   }
 
   @override
-  void rawDerivs(double s, double t, Float64List out) {
+  void rawDerivs(double s0_, double t0_, Float64List out) {
+    final s = _sClosed ? _wrap(s0_, s0, s1) : s0_;
+    final t = _tClosed ? _wrap(t0_, t0, t1) : t0_;
     final spu = findSpan(uKnots, pu, nu, s);
     final spv = findSpan(vKnots, pv, nv, t);
     basisDerivs(uKnots, spu, s, pu, _nu, _du, _lu, _ru, _nduU);
