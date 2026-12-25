@@ -28,6 +28,28 @@ static void first_frame_cb(MyApplication* self, FlView* view) {
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
 }
 
+// Rysuje widżet w głębi widoku Fluttera, a GTK pomija widżety, które same nie prosiły
+// o nowy układ.
+static void queue_resize_all(GtkWidget* widget, gpointer user_data) {
+  gtk_widget_queue_resize(widget);
+  if (GTK_IS_CONTAINER(widget)) {
+    gtk_container_forall(GTK_CONTAINER(widget), queue_resize_all, nullptr);
+  }
+}
+
+// Układa widok Fluttera od nowa po każdym pokazaniu okna.
+//
+// Na Wayland Flutter 3.50 rysuje do podpowierzchni (wl_subsurface) okna. GTK niszczy
+// powierzchnię okna przy schowaniu i tworzy nową przy pokazaniu, a silnik szuka jej
+// w „map” widoku, czyli zanim powstanie, i drugi raz dopiero przy zmianie rozmiaru
+// (fl_view_renderer_subsurface.cc). Okno wracające z zasobnika było więc czarne.
+// „map-event” okna przychodzi już po utworzeniu nowej powierzchni.
+static gboolean map_event_cb(GtkWidget* window, GdkEvent* event,
+                             gpointer user_data) {
+  queue_resize_all(GTK_WIDGET(user_data), nullptr);
+  return FALSE;
+}
+
 // --- Kanał flutchat/desktop (lib/src/desktop/desktop_channel.dart) ---------
 
 // Czy panel przyjmuje ikony StatusNotifierItem (zasobnik). Bez niego ikona
@@ -188,6 +210,8 @@ static void my_application_activate(GApplication* application) {
   fl_view_set_background_color(view, &background_color);
   gtk_widget_show(GTK_WIDGET(view));
   gtk_container_add(GTK_CONTAINER(window), GTK_WIDGET(view));
+  g_signal_connect_object(window, "map-event", G_CALLBACK(map_event_cb), view,
+                          static_cast<GConnectFlags>(0));
 
   // Show the window when Flutter renders.
   // Requires the view to be realized so we can start rendering.

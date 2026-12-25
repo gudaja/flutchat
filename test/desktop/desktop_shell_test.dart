@@ -447,6 +447,19 @@ void main() {
       expect(h.tray.action(_texts.statusBusy), isNotNull);
     });
 
+    test('okno pokazane przez system po starcie: menu ma „Ukryj”', () async {
+      final h = _Harness();
+      h.window.isVisible = false;
+      await h.start();
+      expect(h.tray.labels.first, _texts.trayShow);
+
+      h.window
+        ..isVisible = true
+        ..emit(const ShellWindowFocused());
+
+      expect(h.tray.labels.first, _texts.trayHide);
+    });
+
     test('ukryj i pokaż z menu', () async {
       final h = _Harness();
       await h.start();

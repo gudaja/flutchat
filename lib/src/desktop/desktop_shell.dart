@@ -92,6 +92,9 @@ class DesktopShell {
   Rect? _lastNormalBounds;
   int _iconVersion = 0;
 
+  /// Dla jakiego stanu okna jest pierwsza pozycja menu („Ukryj” albo „Pokaż”).
+  bool? _menuShowsVisible;
+
   /// Czy ikona w zasobniku działa (a więc czy zamykanie do niego jest możliwe).
   bool get hasTray => _hasTray;
 
@@ -158,6 +161,8 @@ class DesktopShell {
   }
 
   void _onWindowEvent(ShellWindowEvent event) {
+    // Menu powstaje, zanim system pokaże okno przy starcie, więc miałoby „Pokaż”.
+    if (_window.isVisible != _menuShowsVisible) _updateMenu();
     switch (event) {
       case ShellWindowChanged():
         if (_pendingPlacement != null) return;
@@ -293,9 +298,10 @@ class DesktopShell {
     if (!_hasTray) return;
     final presence = _presence?.value;
     final onStatus = _onStatusSelected;
+    final visible = _menuShowsVisible = _window.isVisible;
     _tray.menu = [
       TrayMenuAction(
-        _window.isVisible ? _texts.trayHide : _texts.trayShow,
+        visible ? _texts.trayHide : _texts.trayShow,
         () => _window.isVisible ? hideWindow() : showWindow(),
       ),
       if (onStatus != null) ...[
