@@ -557,6 +557,10 @@ StepScene buildScene(StepModel m) {
             StepUnits.millimetre;
 
   final instances = <StepInstance>[];
+  // Ten sam element w tym samym miejscu drugi raz (np. reprezentacja podpięta i do
+  // produktu, i do złożenia): pokazany raz.
+  final placed = <int, List<StepMatrix>>{};
+  var steps = 0;
   final path = <int>{};
   void visit(int g, StepMatrix t, int depth) {
     if (depth > stepMaxDepth) {
@@ -569,12 +573,19 @@ StepScene buildScene(StepModel m) {
         ? t
         : multiply(t, scaleMatrix(units.metres / rootUnits.metres));
     for (final id in groupItems[g] ?? const <int>[]) {
-      if (instances.length >= stepMaxInstances) {
+      if (instances.length >= stepMaxInstances ||
+          ++steps > 4 * stepMaxInstances) {
         throw const FormatException('za dużo wystąpień');
       }
+      final same = placed[id] ??= [];
+      if (same.any((m) => _sameMatrix(m, scaled))) continue;
+      same.add(scaled);
       instances.add(StepInstance(id, scaled, units));
     }
     for (final (child, ct) in groupEdges[g] ?? const <(int, StepMatrix)>[]) {
+      if (++steps > 4 * stepMaxInstances) {
+        throw const FormatException('za dużo wystąpień');
+      }
       visit(child, multiply(t, ct), depth + 1);
     }
     path.remove(g);
@@ -684,4 +695,11 @@ int? _findIn(StepModel m, Object? v, int depth) {
     }
   }
   return null;
+}
+
+bool _sameMatrix(StepMatrix a, StepMatrix b) {
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
 }

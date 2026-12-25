@@ -282,7 +282,15 @@ Uint8List unitCubeFile(
 /// B-rep: prostopadłościan [sx]×[sy]×[sz] z płaszczyzn i krawędzi prostych. Ściana
 /// numer [wrongSense] ma płaszczyznę o normalnej do środka przy `same_sense` = .T. (błąd
 /// spotykany w plikach: pętle dobre, znak zły).
-Uint8List brepBoxFile(double sx, double sy, double sz, {int? wrongSense}) {
+/// [twice]: bryła także w drugiej reprezentacji (jak w plikach, w których ta sama
+/// powłoka jest podpięta i do produktu, i do właściwości kształtu).
+Uint8List brepBoxFile(
+  double sx,
+  double sy,
+  double sz, {
+  int? wrongSense,
+  bool twice = false,
+}) {
   final w = StepWriter();
   final ctx = w.context();
   final corners = [
@@ -341,6 +349,7 @@ Uint8List brepBoxFile(double sx, double sy, double sz, {int? wrongSense}) {
   final solid = w.add("MANIFOLD_SOLID_BREP('',#$shell)");
   w.colour(faceIds.first, 0, 0, 1);
   w.add("ADVANCED_BREP_SHAPE_REPRESENTATION('',(#$solid),#$ctx)");
+  if (twice) w.add("SHAPE_REPRESENTATION('',(#$solid),#$ctx)");
   return w.bytes(schema: 'AUTOMOTIVE_DESIGN');
 }
 

@@ -274,6 +274,12 @@ void main() {
       },
     );
 
+    test('ta sama bryła w dwóch reprezentacjach w tym samym miejscu: raz', () {
+      final (mesh, info) = _read(brepBoxFile(2, 3, 4, twice: true));
+      expect(mesh.triangleCount, 12);
+      expect(_volume(mesh), closeTo(24, 1e-6));
+    });
+
     test('zły znak same_sense przy dobrych pętlach: pętla rozstrzyga', () {
       final (mesh, info) = _read(brepBoxFile(2, 3, 4, wrongSense: 2));
       expect(info.brep!.reversedFaces, 1);
