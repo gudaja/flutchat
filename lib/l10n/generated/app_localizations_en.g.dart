@@ -2625,6 +2625,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String drawingFormatDwg(String version) {
+    return 'DWG, $version';
+  }
+
+  @override
   String drawingSizeUnit(String width, String height, String unit) {
     return '$width × $height $unit';
   }
@@ -2763,7 +2768,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dwgThumbnailOnly =>
-      'This is only the thumbnail stored in the file. The preview does not read DWG drawings: to see all of it, use “Save” or “Open in another app” and a CAD program.';
+      'This is only the thumbnail stored in the file. To see all of it, use “Save” or “Open in another app” and a CAD program.';
 
   @override
   String get dwgNoThumbnail =>
@@ -2785,6 +2790,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String dwgThumbnailLabel(String name) {
     return 'Thumbnail of drawing $name';
   }
+
+  @override
+  String get dwgReadUnsupportedVersion =>
+      'The preview reads DWG drawings in the AutoCAD 2000 to AutoCAD 2018 formats, and this file has a different format.';
+
+  @override
+  String get dwgReadEncrypted =>
+      'The drawing is password protected, so the preview cannot read it.';
+
+  @override
+  String get dwgReadTooLarge =>
+      'The drawing is too large to show on this device.';
+
+  @override
+  String get dwgReadDamaged =>
+      'The drawing cannot be read: the file is damaged or saved in a way the preview does not know.';
+
+  @override
+  String get dwgReadFailed => 'The drawing could not be read.';
 
   @override
   String get downloadsTitle => 'Downloads';
@@ -6630,7 +6654,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aboutResourcesHint =>
-      'Fonts, icons and data outside packages, with their licenses.';
+      'Fonts, icons, data and code with licenses that are not in the package list.';
+
+  @override
+  String get aboutTrademarks =>
+      'DWG is a trademark of Autodesk, Inc. The program reads .dwg files with the independent cad_drawing_reader library and is not affiliated with Autodesk.';
 
   @override
   String get aboutShowLicense => 'License';

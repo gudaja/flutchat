@@ -1,16 +1,28 @@
+import 'package:cad_drawing_reader/cad_drawing_reader.dart'
+    show
+        DwgEncryptedException,
+        DwgFormatException,
+        DwgLimitException,
+        DwgUnsupportedVersionException;
 import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/preview/drawing/drawing_builder.dart';
 import 'package:flutchat/src/preview/drawing/drawing_model.dart';
+import 'package:flutchat/src/preview/drawing/drawing_preview.dart';
+import 'package:flutchat/src/preview/drawing/dwg_adapter.dart';
 import 'package:flutchat/src/preview/drawing/dwg_thumbnail.dart';
+import 'package:flutchat/src/preview/drawing/dxf_reader.dart';
 import 'package:flutchat/src/preview/preview_formats.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_ui/rc_ui.dart';
 
-/// Największy plik DWG w podglądzie (czytamy tylko nagłówek i miniaturę, ale pobieramy całość).
+/// Największy plik DWG w podglądzie: na web odczyt idzie w wątku interfejsu (w kawałkach).
 const maxDwgPreviewBytes = kIsWeb ? 16 << 20 : 64 << 20;
 
-/// DWG (MED-20): formatu nie czytamy (jedyny wolny czytnik jest na GPL), tylko miniaturę
-/// zapisaną w pliku, wersję i wyjaśnienie.
+/// DWG (MED-20, MED-23): rysunek czyta biblioteka cad_drawing_reader (czysty Dart, MIT,
+/// formaty AutoCAD 2000–2018), a rysuje ten sam rysownik co DXF. Pliku, którego nie da
+/// się odczytać (starsza wersja, hasło, uszkodzenie, limit), dotyczy ekran z miniaturą
+/// zapisaną w pliku i powodem.
 final class DwgPreviewFormat extends PreviewFormat {
   const DwgPreviewFormat();
 
@@ -38,17 +50,121 @@ final class DwgPreviewFormat extends PreviewFormat {
       DwgPreview(bytes: content.bytes, fileName: content.fileName);
 }
 
-class DwgPreview extends StatefulWidget {
-  const DwgPreview({required this.bytes, required this.fileName, super.key});
+/// Limit danych po rozpakowaniu dla tego urządzenia ([DwgReadLimits]).
+int get dwgReadLimit {
+  if (kIsWeb) return DwgReadLimits.web;
+  return switch (defaultTargetPlatform) {
+    TargetPlatform.android || TargetPlatform.iOS => DwgReadLimits.phone,
+    _ => DwgReadLimits.desktop,
+  };
+}
+
+/// Rysunek z pliku DWG: w osobnym wątku, na web w kawałkach z przerwaniem.
+final class DwgDrawingSource extends DrawingSource {
+  const DwgDrawingSource(this.bytes, {this.maxDecompressedBytes});
+
+  final Uint8List bytes;
+
+  /// Limit danych po rozpakowaniu; null: [dwgReadLimit] tego urządzenia.
+  final int? maxDecompressedBytes;
+
+  @override
+  Future<Drawing> load(DrawingPacer pacer) {
+    final limit = maxDecompressedBytes ?? dwgReadLimit;
+    if (kIsWeb) {
+      return buildDwgDrawing(
+        bytes,
+        limits: DrawingLimits.web,
+        maxDecompressedBytes: limit,
+        pacer: pacer,
+      );
+    }
+    return DrawingWork.run(_loadDwg, (bytes, limit));
+  }
+}
+
+Future<Drawing> _loadDwg((Uint8List, int) job) =>
+    buildDwgDrawing(job.$1, maxDecompressedBytes: job.$2);
+
+/// Dlaczego rysunku DWG nie da się pokazać.
+enum DwgFailure {
+  /// Format sprzed AutoCAD 2000 albo nowszy niż znane.
+  unsupportedVersion,
+
+  /// Rysunek chroniony hasłem.
+  encrypted,
+
+  /// Ponad limit danych po rozpakowaniu.
+  tooLarge,
+
+  /// Plik uszkodzony albo o budowie, której biblioteka nie zna.
+  damaged,
+
+  /// Inny błąd (np. brak pamięci).
+  failed;
+
+  static DwgFailure of(Object error) => switch (error) {
+    DwgUnsupportedVersionException() => unsupportedVersion,
+    DwgEncryptedException() => encrypted,
+    DwgLimitException() => tooLarge,
+    DwgFormatException() => damaged,
+    _ => failed,
+  };
+}
+
+/// Podgląd DWG: pełny rysunek, a gdy się nie da, miniatura z powodem.
+class DwgPreview extends StatelessWidget {
+  const DwgPreview({
+    required this.bytes,
+    required this.fileName,
+    this.source,
+    super.key,
+  });
 
   final Uint8List bytes;
   final String fileName;
 
+  /// Skąd rysunek; null: [DwgDrawingSource] z [bytes].
+  final DrawingSource? source;
+
   @override
-  State<DwgPreview> createState() => _DwgPreviewState();
+  Widget build(BuildContext context) => DrawingPreview(
+    source: source ?? DwgDrawingSource(bytes),
+    fileName: fileName,
+    fallback: (context, error) {
+      final failure = DwgFailure.of(error);
+      if (failure == DwgFailure.failed) {
+        debugPrint('Rysunek DWG: ${error.runtimeType}');
+      }
+      return DwgThumbnailPreview(
+        bytes: bytes,
+        fileName: fileName,
+        failure: failure,
+      );
+    },
+  );
 }
 
-class _DwgPreviewState extends State<DwgPreview> {
+/// Miniatura zapisana w pliku DWG z wersją i powodem, dla którego nie ma pełnego rysunku.
+class DwgThumbnailPreview extends StatefulWidget {
+  const DwgThumbnailPreview({
+    required this.bytes,
+    required this.fileName,
+    this.failure,
+    super.key,
+  });
+
+  final Uint8List bytes;
+  final String fileName;
+
+  /// Powód; null, gdy pełnego odczytu nie próbowano.
+  final DwgFailure? failure;
+
+  @override
+  State<DwgThumbnailPreview> createState() => _DwgThumbnailPreviewState();
+}
+
+class _DwgThumbnailPreviewState extends State<DwgThumbnailPreview> {
   late final DwgThumbnail _thumbnail = readDwgThumbnail(widget.bytes);
 
   /// Obraz z pliku okazał się nieczytelny dla dekodera.
@@ -65,6 +181,14 @@ class _DwgPreviewState extends State<DwgPreview> {
     final name = acadVersionName(version);
     final image = thumbnail.image;
     final kind = _broken ? DwgThumbnailKind.damaged : thumbnail.kind;
+    final reason = switch (widget.failure) {
+      null => null,
+      DwgFailure.unsupportedVersion => l10n.dwgReadUnsupportedVersion,
+      DwgFailure.encrypted => l10n.dwgReadEncrypted,
+      DwgFailure.tooLarge => l10n.dwgReadTooLarge,
+      DwgFailure.damaged => l10n.dwgReadDamaged,
+      DwgFailure.failed => l10n.dwgReadFailed,
+    };
     final message = switch (kind) {
       DwgThumbnailKind.image => l10n.dwgThumbnailOnly,
       DwgThumbnailKind.none => l10n.dwgNoThumbnail,
@@ -118,6 +242,12 @@ class _DwgPreviewState extends State<DwgPreview> {
                       textAlign: TextAlign.center,
                       style: t.p2b.copyWith(color: c.fontTitlesLabels),
                     ),
+                    if (reason != null)
+                      Text(
+                        reason,
+                        textAlign: TextAlign.center,
+                        style: t.p2.copyWith(color: c.fontDanger),
+                      ),
                     Text(
                       message,
                       textAlign: TextAlign.center,

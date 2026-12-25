@@ -1,6 +1,8 @@
 @Tags(['golden'])
 library;
 
+import 'dart:io';
+
 import 'package:flutchat/src/preview/drawing/drawing_preview.dart';
 import 'package:flutchat/src/preview/drawing/dwg_preview.dart';
 import 'package:flutchat/src/preview/file_preview_page.dart';
@@ -26,22 +28,29 @@ Future<R> _now<M, R>(
   String? debugLabel,
 }) async => callback(message);
 
-/// Podgląd rysunków (MED-19, MED-20): DXF na jasnym tle, DXF na ciemnym tle z listą warstw,
-/// układ z rzutnią i miniatura DWG.
+/// Podgląd rysunków (MED-19, MED-20, MED-23): DXF na jasnym tle, DXF na ciemnym tle z listą
+/// warstw, układ z rzutnią, miniatura DWG w formacie R14 (pełnego odczytu nie ma) z powodem
+/// i pełny rysunek DWG (próbka ACadSharp, test/fixtures/dwg/README.md).
 void main() {
   setUpAll(loadGoldenFonts);
   setUp(() => DrawingWork.runner = _now);
   tearDown(() => DrawingWork.runner = compute);
 
   final dxf = samplePlate().text();
-  final dwg = testDwg(bmp: testDib(180, 120));
+  final dwg = testDwg(version: 'AC1014', bmp: testDib(180, 120));
+  final fullDwg = File('test/fixtures/dwg/BLOCKVISIBILITYPARAMETER.dwg')
+      .readAsBytesSync();
 
   for (final id in goldenThemeIds) {
     for (final profile in RcInputProfile.values) {
       testWidgets('podgląd rysunku: $id, ${profile.name}', (tester) async {
         final client = FakeMediaClient()
           ..serve(_server.resolve('/file-upload/D/plyta.dxf'), FakeMedia(dxf))
-          ..serve(_server.resolve('/file-upload/W/plyta.dwg'), FakeMedia(dwg));
+          ..serve(_server.resolve('/file-upload/W/plyta.dwg'), FakeMedia(dwg))
+          ..serve(
+            _server.resolve('/file-upload/P/blok.dwg'),
+            FakeMedia(fullDwg),
+          );
         final media = testMedia(testSession(), client: client);
         Widget page(
           String link,
@@ -89,6 +98,12 @@ void main() {
               'plyta.dwg',
               const DwgPreviewFormat(),
               dwg,
+            ),
+            page(
+              '/file-upload/P/blok.dwg',
+              'blok.dwg',
+              const DwgPreviewFormat(),
+              fullDwg,
             ),
           ],
           prepare: () async {

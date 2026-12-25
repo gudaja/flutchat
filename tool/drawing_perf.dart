@@ -1,7 +1,7 @@
 // Pomiar płynności podglądu rysunku w wydaniu release (Linux):
 //
 //   flutter build linux --release -t tool/drawing_perf.dart
-//   DRAWING_FILE=plik.dxf [ROUNDS=2] build/linux/x64/release/bundle/flutchat
+//   DRAWING_FILE=plik.dxf|plik.dwg [ROUNDS=2] build/linux/x64/release/bundle/flutchat
 //
 // Otwiera podgląd na całe okno, czeka na wczytanie (osobny wątek), potem w każdej klatce
 // przesuwa rysunek (4 s), powiększa i pomniejsza względem punktu (4 s), stoi (3 s) i
@@ -16,6 +16,7 @@ import 'dart:ui';
 import 'package:flutchat/l10n/generated/app_localizations.g.dart';
 import 'package:flutchat/src/preview/drawing/drawing_painter.dart';
 import 'package:flutchat/src/preview/drawing/drawing_preview.dart';
+import 'package:flutchat/src/preview/drawing/dwg_preview.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rc_ui/rc_ui.dart';
@@ -52,7 +53,9 @@ Future<void> main() async {
         body: ValueListenableBuilder(
           valueListenable: show,
           builder: (context, value, _) => value
-              ? DrawingPreview(bytes: bytes, fileName: 'pomiar.dxf')
+              ? path.toLowerCase().endsWith('.dwg')
+                    ? DwgPreview(bytes: bytes, fileName: 'pomiar.dwg')
+                    : DrawingPreview.dxf(bytes: bytes, fileName: 'pomiar.dxf')
               : const SizedBox(),
         ),
       ),
