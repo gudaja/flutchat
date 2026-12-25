@@ -35,7 +35,20 @@ final class BrepStats {
       unsupported.values.fold(0, (a, b) => a + b) +
       failed.values.fold(0, (a, b) => a + b);
 
-  void fail(String reason) => failed[reason] = (failed[reason] ?? 0) + 1;
+  void fail(String reason) {
+    failed[reason] = (failed[reason] ?? 0) + 1;
+    if (debug) notes.add('#$current $reason');
+  }
+
+  /// Bez pamięci powtórzeń (tylko w pomiarach).
+  static bool noRepeats = false;
+
+  /// Zrzut danych jednej ściany (tylko w pomiarach).
+  static void Function(Map<String, Object?>)? dump;
+  static int dumpFace = -1;
+
+  /// Ściana w toku (do opisów w pomiarach).
+  int current = 0;
 
   /// Opisy ścian niedokładnych (tylko w pomiarach).
   static bool debug = false;
@@ -181,6 +194,7 @@ final class BrepMesher {
   /// `FACE(name, bounds)` (ściana płaska z wielokątów).
   FaceMesh? face(int faceId, StepEntity e) {
     stats.faces++;
+    stats.current = faceId;
     if (e.params.length < 2 || e.params[1] is! List) {
       stats.fail('zła ściana');
       return null;
@@ -239,7 +253,9 @@ final class BrepMesher {
     if (loops.length == 1) loops.first.outer = true;
 
     // Powtórzenie kształtu: te same pętle w układzie lokalnym tej samej powierzchni.
-    final key = _repeatKey(surface, loops, sameSense);
+    final key = BrepStats.noRepeats
+        ? null
+        : _repeatKey(surface, loops, sameSense);
     if (key != null) {
       final hit = _repeats[key.$1];
       if (hit != null && hit.matches(key.$2)) {
@@ -852,6 +868,22 @@ final class _FaceBuilder implements CdtRefiner {
 
   _FaceResult? build() {
     _projectAll();
+    final dumpRaw = BrepStats.dump;
+    if (dumpRaw != null && BrepStats.dumpFace == stats.current) {
+      dumpRaw({
+        'surface': '${s.runtimeType} ${s.shapeKey}',
+        'periods': [s.uPeriod, s.vPeriod],
+        'raw': [
+          for (var k = 0; k < loops.length; k++)
+            [
+              for (final x in [..._rawU[k], ..._rawV[k]]) x.isFinite ? x : null,
+            ],
+        ],
+        'loops': [for (final l in loops) l.points],
+        'sameSense': sameSense,
+        'forward': [for (final l in loops) l.forward],
+      });
+    }
     final n = loops.length;
     final hasOuter = loops.any((l) => l.outer);
     // Pierwszy punkt każdej pętli z obiema współrzędnymi (start rozwijania).
@@ -970,6 +1002,25 @@ final class _FaceBuilder implements CdtRefiner {
       return null;
     }
     final cdt = t.cdt;
+    final dump = BrepStats.dump;
+    if (dump != null && BrepStats.dumpFace == stats.current) {
+      dump({
+        'surface': '${s.runtimeType} ${s.shapeKey}',
+        'polygons': polygons,
+        'u': [for (var i = 0; i < cdt.pointCount; i++) cdt.u(i)],
+        'v': [for (var i = 0; i < cdt.pointCount; i++) cdt.v(i)],
+        'raw': [
+          for (var k = 0; k < loops.length; k++)
+            [
+              for (final x in [..._rawU[k], ..._rawV[k]]) x.isFinite ? x : null,
+            ],
+        ],
+        'triangles': t.triangles,
+        'failedSegments': cdt.failedSegments,
+        'sameSense': sameSense,
+        'forward': [for (final l in loops) l.forward],
+      });
+    }
     if (cdt.failedSegments > 0) {
       imperfect = true;
       note += 'brzeg ${cdt.failedSegments} ';
@@ -991,7 +1042,37 @@ final class _FaceBuilder implements CdtRefiner {
       imperfect = true;
       note += 'budżet $budget ';
     }
-    return _output(cdt, t.triangles);
+    final result = _output(cdt, t.triangles);
+    if (dump != null && BrepStats.dumpFace == stats.current) {
+      final loopPts = <double>[];
+      for (final l in loops) {
+        loopPts.addAll(l.points);
+      }
+      dump({
+        'surface': '${s.runtimeType} ${s.shapeKey}',
+        'polygons': polygons,
+        'u': [for (var i = 0; i < cdt.pointCount; i++) cdt.u(i)],
+        'v': [for (var i = 0; i < cdt.pointCount; i++) cdt.v(i)],
+        'xyz': [
+          for (var i = 0; i < cdt.pointCount * 3; i++)
+            i < _xyz.length ? _xyz[i] : 0,
+        ],
+        'raw': [
+          for (var k = 0; k < loops.length; k++)
+            [
+              for (final x in [..._rawU[k], ..._rawV[k]]) x.isFinite ? x : null,
+            ],
+        ],
+        'loops': [for (final l in loops) l.points],
+        'triangles': t.triangles,
+        'failedSegments': cdt.failedSegments,
+        'sameSense': sameSense,
+        'forward': [for (final l in loops) l.forward],
+        'positions': result.positions,
+        'out': result.triangles,
+      });
+    }
+    return result;
   }
 
   int _inputCount = 0;
@@ -1327,11 +1408,28 @@ final class _FaceBuilder implements CdtRefiner {
     _normals[i * 3 + 2] = ok ? sz / l : double.nan;
   }
 
+  /// Punkty powierzchni w (u, v) punktów triangulacji (brzeg może od niej lekko odstawać,
+  /// np. krzywa przybliżona innym programem; kryterium podziału mierzy samą powierzchnię).
+  final List<double> _surf = [];
+
+  void _surfacePoint(int i, Cdt cdt) {
+    while (_surf.length < (i + 1) * 3) {
+      _surf.add(double.nan);
+    }
+    if (!_surf[i * 3].isNaN) return;
+    s.eval(cdt.u(i), cdt.v(i), _p);
+    _surf[i * 3] = _p[0];
+    _surf[i * 3 + 1] = _p[1];
+    _surf[i * 3 + 2] = _p[2];
+  }
+
   @override
   bool splitEdge(int a, int b) {
     final cdt = _cdt;
     if (cdt == null) return false;
-    final x = _xyz;
+    _surfacePoint(a, cdt);
+    _surfacePoint(b, cdt);
+    final x = _surf;
     final dx = x[b * 3] - x[a * 3],
         dy = x[b * 3 + 1] - x[a * 3 + 1],
         dz = x[b * 3 + 2] - x[a * 3 + 2];
@@ -1349,7 +1447,9 @@ final class _FaceBuilder implements CdtRefiner {
     _normal(b, cdt);
     final n = _normals;
     final cos =
-        n[a * 3] * n[b * 3] + n[a * 3 + 1] * n[b * 3 + 1] + n[a * 3 + 2] * n[b * 3 + 2];
+        n[a * 3] * n[b * 3] +
+        n[a * 3 + 1] * n[b * 3 + 1] +
+        n[a * 3 + 2] * n[b * 3 + 2];
     return cos < _cosMax;
   }
 
@@ -1363,13 +1463,18 @@ final class _FaceBuilder implements CdtRefiner {
     final positions = <double>[];
     final sources = <int>[];
     final byXyz = <(double, double, double), int>{};
+    // Punkty z kilku kopii w (u, v): bieguny, szwy, cięcia.
+    final multi = <int>{};
     int vertex(int i) {
       final r = i < _inputCount ? cdt.vertexOf(i) : i;
       if (map[r] >= 0) return map[r];
       final x = _xyz[r * 3], y = _xyz[r * 3 + 1], z = _xyz[r * 3 + 2];
       final key = (x, y, z);
       final existing = byXyz[key];
-      if (existing != null) return map[r] = existing;
+      if (existing != null) {
+        multi.add(existing);
+        return map[r] = existing;
+      }
       final idx = positions.length ~/ 3;
       positions
         ..add(x)
@@ -1380,13 +1485,24 @@ final class _FaceBuilder implements CdtRefiner {
       return map[r] = idx;
     }
 
-    final out = <int>[];
-    final flip = !sameSense;
+    final merged = <int>[];
     for (var k = 0; k + 2 < tris.length; k += 3) {
       final a = vertex(tris[k]),
           b = vertex(tris[k + 1]),
           c = vertex(tris[k + 2]);
       if (a == b || b == c || a == c) continue;
+      merged
+        ..add(a)
+        ..add(b)
+        ..add(c);
+    }
+    final kept = _removeFolds(merged);
+    if (multi.isNotEmpty) _fixFans(merged, kept, multi);
+    final out = <int>[];
+    final flip = !sameSense;
+    for (var k = 0; k + 2 < merged.length; k += 3) {
+      if (!kept[k ~/ 3]) continue;
+      final a = merged[k], b = merged[k + 1], c = merged[k + 2];
       if (flip) {
         out
           ..add(a)
@@ -1404,5 +1520,107 @@ final class _FaceBuilder implements CdtRefiner {
       Int32List.fromList(out),
       Int32List.fromList(sources),
     );
+  }
+
+  /// Pary trójkątów na tych samych trzech punktach w przeciwnych kierunkach (zakładka
+  /// przy biegunie po połączeniu jego kopii) usuwane razem: pokrywają to samo miejsce
+  /// i nie zmieniają szczelności.
+  static List<bool> _removeFolds(List<int> t) {
+    final n = t.length ~/ 3;
+    final kept = List<bool>.filled(n, true, growable: true);
+    final seen = <(int, int, int), List<int>>{};
+    for (var i = 0; i < n; i++) {
+      final a = t[i * 3], b = t[i * 3 + 1], c = t[i * 3 + 2];
+      // Obrót do najmniejszego numeru na początku zachowuje orientację.
+      final (int, int, int) key;
+      if (a < b && a < c) {
+        key = (a, b, c);
+      } else if (b < c) {
+        key = (b, c, a);
+      } else {
+        key = (c, a, b);
+      }
+      final reverse = (key.$1, key.$3, key.$2);
+      final other = seen[reverse];
+      if (other != null && other.isNotEmpty) {
+        kept[other.removeLast()] = false;
+        kept[i] = false;
+        continue;
+      }
+      (seen[key] ??= []).add(i);
+    }
+    return kept;
+  }
+
+  /// Wachlarze wokół punktów z kilku kopii (biegun po połączeniu kopii): gdy trójkąty
+  /// przy punkcie nie tworzą jednego wachlarza (punkt sąsiedni widzi biegun z dwóch
+  /// stron), obszar przy punkcie jest powiększany o trójkąty przy takich sąsiadach,
+  /// aż jego brzeg będzie prostą łamaną, a potem zastępowany wachlarzem z punktu.
+  void _fixFans(List<int> t, List<bool> kept, Set<int> multi) {
+    final byVertex = <int, List<int>>{};
+    final byEdge = <int, int>{};
+    const big = 0x4000000;
+    void index(int i) {
+      for (var k = 0; k < 3; k++) {
+        (byVertex[t[i * 3 + k]] ??= []).add(i);
+        byEdge[t[i * 3 + k] * big + t[i * 3 + (k + 1) % 3]] = i;
+      }
+    }
+
+    for (var i = 0; i < kept.length; i++) {
+      if (kept[i]) index(i);
+    }
+    for (final p in multi) {
+      final region = <int>{
+        for (final i in byVertex[p] ?? const <int>[])
+          if (kept[i]) i,
+      };
+      if (region.isEmpty) continue;
+      var changed = false;
+      List<(int, int)>? link;
+      for (var iter = 0; iter < 8 && region.length < 4000; iter++) {
+        link = [];
+        final outDeg = <int, int>{}, inDeg = <int, int>{};
+        for (final i in region) {
+          for (var k = 0; k < 3; k++) {
+            final a = t[i * 3 + k], b = t[i * 3 + (k + 1) % 3];
+            if (a == p || b == p) continue;
+            final twin = byEdge[b * big + a];
+            if (twin != null && region.contains(twin) && kept[twin]) continue;
+            link.add((a, b));
+            outDeg[a] = (outDeg[a] ?? 0) + 1;
+            inDeg[b] = (inDeg[b] ?? 0) + 1;
+          }
+        }
+        final bad = <int>{
+          for (final e in outDeg.entries)
+            if (e.value > 1) e.key,
+          for (final e in inDeg.entries)
+            if (e.value > 1) e.key,
+        };
+        if (bad.isEmpty) break;
+        link = null;
+        changed = true;
+        for (final v in bad) {
+          for (final i in byVertex[v] ?? const <int>[]) {
+            if (kept[i]) region.add(i);
+          }
+        }
+      }
+      if (!changed || link == null) continue;
+      for (final i in region) {
+        kept[i] = false;
+      }
+      for (final (a, b) in link) {
+        if (a == b) continue;
+        final i = kept.length;
+        t
+          ..add(p)
+          ..add(a)
+          ..add(b);
+        kept.add(true);
+        index(i);
+      }
+    }
   }
 }

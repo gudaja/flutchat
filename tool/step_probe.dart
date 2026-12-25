@@ -6,6 +6,7 @@
 //                                       siatkowanie brył: szczelność, pole, objętość, gabaryty
 //
 // <lista> to plik z jedną ścieżką w wierszu. Wyniki to JSON w wierszach.
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -20,6 +21,14 @@ import 'package:flutchat/src/preview/model/step/step_tessellated.dart';
 
 void main(List<String> args) {
   BrepStats.debug = Platform.environment['STEP_DEBUG'] == '1';
+  BrepStats.noRepeats = Platform.environment['STEP_NO_REPEATS'] == '1';
+  final face = Platform.environment['STEP_FACE'];
+  if (face != null) {
+    BrepStats.dumpFace = int.parse(face);
+    BrepStats.dump = (data) =>
+        File(Platform.environment['STEP_DUMP'] ?? 'face.json')
+            .writeAsStringSync(jsonEncode(data));
+  }
   if (args.isEmpty) {
     stderr.writeln('step_probe parse|survey|mesh …');
     exit(2);
@@ -153,6 +162,8 @@ Map<String, Object?> _mesh(String path, double angleDeg, double relChord) {
   );
   var area = 0.0, volume = 0.0, triangles = 0, badEdges = 0, edges = 0;
   var openInstances = 0;
+  final openFaces = <int, int>{};
+  final openEdges = <String>[];
   final lo = [double.infinity, double.infinity, double.infinity];
   final hi = [
     double.negativeInfinity,
@@ -163,7 +174,13 @@ Map<String, Object?> _mesh(String path, double angleDeg, double relChord) {
   for (final inst in scene.instances) {
     final out = MeshBuilder(maxTriangles: 1 << 26);
     if (!emitTessellated(m, inst.id, inst.transform, scene.colors, out)) {
-      emitBrep(mesher, inst.id, inst.transform, scene.colors, out);
+      emitBrep(
+        mesher,
+        inst.id,
+        inst.transform,
+        BrepStats.debug ? _FaceIds() : scene.colors,
+        out,
+      );
     }
     skipped += out.skipped;
     if (out.triangleCount == 0) continue;
@@ -202,6 +219,30 @@ Map<String, Object?> _mesh(String path, double angleDeg, double relChord) {
     }
     badEdges += bad;
     if (bad > 0) openInstances++;
+    if (bad > 0 && BrepStats.debug && mesh.faceColors != null) {
+      // Ściany przy otwartych krawędziach (kolor trójkąta to numer ściany).
+      final edgeFace = <int, int>{};
+      for (var t = 0; t < idx.length; t += 3) {
+        for (var k = 0; k < 3; k++) {
+          final u = idx[t + k], v = idx[t + (k + 1) % 3];
+          edgeFace[u * 0x4000000 + v] = mesh.faceColors![t ~/ 3];
+        }
+      }
+      for (final entry in directed.entries) {
+        final u = entry.key ~/ 0x4000000, v = entry.key % 0x4000000;
+        if (entry.value != 1 || directed[v * 0x4000000 + u] != 1) {
+          final f = edgeFace[entry.key]!;
+          openFaces[f] = (openFaces[f] ?? 0) + 1;
+          if (openEdges.length < 16) {
+            openEdges.add(
+              '#$f ${entry.value}/${directed[v * 0x4000000 + u] ?? 0} '
+              '(${p[u * 3]},${p[u * 3 + 1]},${p[u * 3 + 2]})→'
+              '(${p[v * 3]},${p[v * 3 + 1]},${p[v * 3 + 2]})',
+            );
+          }
+        }
+      }
+    }
     final b = mesh.bounds();
     for (var k = 0; k < 3; k++) {
       lo[k] = math.min(lo[k], b[k]);
@@ -218,6 +259,14 @@ Map<String, Object?> _mesh(String path, double angleDeg, double relChord) {
     'unsupported': s.unsupported,
     'failed': s.failed,
     'imperfect': s.imperfect,
+    'open_edges': openEdges,
+    'open_faces': {
+      for (final e
+          in (openFaces.entries.toList()
+                ..sort((a, b) => b.value.compareTo(a.value)))
+              .take(12))
+        '#${e.key}': e.value,
+    },
     'notes': s.notes.take(20).toList(),
     'repeated': s.repeatedFaces,
     'triangles': triangles,
@@ -253,4 +302,18 @@ double _size(StepModel m) {
         math.pow(hi[1] - lo[1], 2) +
         math.pow(hi[2] - lo[2], 2),
   );
+}
+
+/// Kolor każdej ściany to jej numer (do szukania ścian przy otwartych krawędziach).
+final class _FaceIds extends MapBase<int, int> {
+  @override
+  int? operator [](Object? key) => key is int ? key : null;
+  @override
+  void operator []=(int key, int value) {}
+  @override
+  void clear() {}
+  @override
+  Iterable<int> get keys => const [];
+  @override
+  int? remove(Object? key) => null;
 }

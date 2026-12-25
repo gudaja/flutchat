@@ -770,7 +770,17 @@ final class Cdt {
         final o = _tn[t * 3 + k];
         if (o < 0 || _in[o] != 1) continue;
         if (!(len[k] > 1e-24)) continue;
-        if (r.splitEdge(_tv[t * 3 + k], _tv[t * 3 + (k + 1) % 3])) {
+        // Trójkąt płaski w (u, v) (punkty brzegu prawie na jednej prostej): środek
+        // krawędzi wypadłby na brzegu, więc jej nie dzielę.
+        final p = _tv[t * 3 + k], q = _tv[t * 3 + (k + 1) % 3];
+        final c = _tv[t * 3 + (k + 2) % 3];
+        final j = _edgeIndex(o, q, p);
+        final d = _tv[o * 3 + (j + 2) % 3];
+        if (!(_orient(p, q, c) > 1e-9 * len[k]) ||
+            !(_orient(q, p, d) > 1e-9 * len[k])) {
+          continue;
+        }
+        if (r.splitEdge(p, q)) {
           split = k;
           break;
         }

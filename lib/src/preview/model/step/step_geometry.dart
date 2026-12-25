@@ -561,7 +561,7 @@ final class BSplineCurve extends StepCurve {
   final Float64List ctrl; // x, y, z
   final Float64List? weights;
   final Float64List knots;
-  late final bool _closed;
+  var _closed = false;
 
   late final _n = Float64List(degree + 1);
   late final _d = Float64List(degree + 1);
@@ -604,6 +604,12 @@ final class BSplineCurve extends StepCurve {
   @override
   void eval(double t, Float64List out, [int at = 0]) {
     final p = degree;
+    if (_closed && (t < tMin || t > tMax)) {
+      // Krzywa zamknięta: parametr spoza zakresu zawijamy, bo krawędź może zaczynać
+      // się w dowolnym miejscu pętli i przechodzić przez szew.
+      final range = tMax - tMin;
+      t = tMin + (t - tMin) % range;
+    }
     final span = findSpan(knots, p, count, t);
     basisDerivs(knots, span, t, p, _n, _d, _left, _right, _ndu);
     var x = 0.0, y = 0.0, z = 0.0, w = 0.0;
@@ -1354,6 +1360,8 @@ final class RevolutionSurface extends ParametricSurface {
   @override
   double get sPeriodRaw => 2 * math.pi;
   @override
+  double get tPeriodRaw => curve.period;
+  @override
   bool tPole(bool high) => high ? _poleHi : _poleLo;
 
   final _c = Float64List(3);
@@ -1425,19 +1433,25 @@ final class RevolutionSurface extends ParametricSurface {
 
   @override
   (double, double) project(Float64List q, double hu, double hv) {
+    // Z podpowiedzią: Gauss–Newton od sąsiedniego punktu (zostaje na tym samym arkuszu,
+    // gdy profil przecina oś i powierzchnia jest pokryta dwa razy).
+    if (hu.isFinite && hv.isFinite && hitTolerance2 > 0) {
+      final (s, t, e) = _newton(q, hu / su, hv / sv);
+      if (e <= hitTolerance2) return _finish(s, t);
+    }
     final (rho, h) = _rh(q);
-    // t: najbliższy punkt profilu w półpłaszczyźnie (rho, h).
+    // t: najbliższy punkt profilu w półpłaszczyźnie (rho, h). Profil przecinający oś
+    // daje dwa punkty w tym samym miejscu (powierzchnia pokryta dwa razy): wybieram
+    // ten bliższy podpowiedzi, żeby sąsiednie punkty pętli były na tym samym arkuszu.
     final prof = _profile;
     final n = prof.length ~/ 2 - 1;
-    var best = 0;
+    final ds = Float64List(n + 1);
     var bestD = double.infinity;
     for (var k = 0; k <= n; k++) {
       final dr = prof[k * 2] - rho, dh = prof[k * 2 + 1] - h;
       final d = dr * dr + dh * dh;
-      if (d < bestD) {
-        bestD = d;
-        best = k;
-      }
+      ds[k] = d;
+      if (d < bestD) bestD = d;
     }
     final p = Float64List(3);
     double dist(double t) {
@@ -1447,30 +1461,90 @@ final class RevolutionSurface extends ParametricSurface {
     }
 
     final step = (_t1 - _t0) / n;
-    var lo = _t0 + step * math.max(0, best - 1);
-    var hi = _t0 + step * math.min(n, best + 1);
-    const g = 0.6180339887498949;
-    var x1 = hi - g * (hi - lo), x2 = lo + g * (hi - lo);
-    var f1 = dist(x1), f2 = dist(x2);
-    for (var it = 0; it < 70; it++) {
-      if (f1 < f2) {
-        hi = x2;
-        x2 = x1;
-        f2 = f1;
-        x1 = hi - g * (hi - lo);
-        f1 = dist(x1);
-      } else {
-        lo = x1;
-        x1 = x2;
-        f1 = f2;
-        x2 = lo + g * (hi - lo);
-        f2 = dist(x2);
+    double refine(int k) {
+      // Gęstsze próbki w przedziale (profil może zbliżać się do punktu dwa razy
+      // w jednym odstępie próbek, np. przy przecięciu osi), potem złoty podział.
+      final a = _t0 + step * math.max(0, k - 1);
+      final b = _t0 + step * math.min(n, k + 1);
+      const sub = 32;
+      var bestJ = 0;
+      var bestSub = double.infinity;
+      for (var j = 0; j <= sub; j++) {
+        final d = dist(a + (b - a) * j / sub);
+        if (d < bestSub) {
+          bestSub = d;
+          bestJ = j;
+        }
+      }
+      var lo = a + (b - a) * math.max(0, bestJ - 1) / sub;
+      var hi = a + (b - a) * math.min(sub, bestJ + 1) / sub;
+      const g = 0.6180339887498949;
+      var x1 = hi - g * (hi - lo), x2 = lo + g * (hi - lo);
+      var f1 = dist(x1), f2 = dist(x2);
+      for (var it = 0; it < 70; it++) {
+        if (f1 < f2) {
+          hi = x2;
+          x2 = x1;
+          f2 = f1;
+          x1 = hi - g * (hi - lo);
+          f1 = dist(x1);
+        } else {
+          lo = x1;
+          x1 = x2;
+          f1 = f2;
+          x2 = lo + g * (hi - lo);
+          f2 = dist(x2);
+        }
+      }
+      var t = (lo + hi) / 2;
+      if (k == 0 && dist(_t0) <= dist(t)) t = _t0;
+      if (k == n && dist(_t1) <= dist(t)) t = _t1;
+      return t;
+    }
+
+    // Minima lokalne próbek bliskie najlepszemu.
+    final limit = bestD * 4 + 1e-12 * _profileSize * _profileSize;
+    final refined = <(double, double)>[];
+    for (var k = 0; k <= n && refined.length < 8; k++) {
+      if (ds[k] > limit) continue;
+      if (k > 0 && ds[k - 1] < ds[k]) continue;
+      if (k < n && ds[k + 1] < ds[k]) continue;
+      final tk = refine(k);
+      refined.add((tk, dist(tk)));
+    }
+    var best = double.infinity;
+    for (final (_, d) in refined) {
+      best = math.min(best, d);
+    }
+    final accept = best + 1e-12 * _profileSize * _profileSize;
+    var result = (double.nan, double.nan);
+    var resultGap = double.infinity;
+    for (final (tk, d) in refined) {
+      if (d > accept) continue;
+      final uv = _angle(q, rho, tk);
+      var gap = 0.0;
+      if (hu.isFinite && hv.isFinite) {
+        var du = uv.$1.isNaN ? 0.0 : (uv.$1 - hu).abs() % uPeriod;
+        if (du > uPeriod / 2) du = uPeriod - du;
+        var dv = (uv.$2 - hv).abs();
+        if (vPeriod > 0) {
+          dv %= vPeriod;
+          if (dv > vPeriod / 2) dv = vPeriod - dv;
+        }
+        gap = du + dv;
+      }
+      if (gap < resultGap) {
+        resultGap = gap;
+        result = uv;
       }
     }
-    var t = (lo + hi) / 2;
-    if (best == 0 && dist(_t0) <= dist(t)) t = _t0;
-    if (best == n && dist(_t1) <= dist(t)) t = _t1;
-    // s: kąt od punktu profilu do punktu q wokół osi.
+    if (result.$2.isNaN) result = _angle(q, rho, _t0);
+    return result;
+  }
+
+  /// (u, v) punktu [q] dla parametru profilu [t]: kąt od punktu profilu do q wokół osi.
+  (double, double) _angle(Float64List q, double rho, double t) {
+    final p = _c;
     curve.eval(t, p);
     final ax = p[0] - origin[0], ay = p[1] - origin[1], az = p[2] - origin[2];
     final ha = ax * axis[0] + ay * axis[1] + az * axis[2];
