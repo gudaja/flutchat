@@ -507,3 +507,38 @@ Uint8List brepBSplineConeFile(double r, double h) {
   );
   return _solid(w, ctx, [side, bottom]);
 }
+
+/// B-rep: pas torusa (oś z, [major], [minor]) między równoleżnikami v = ±[angle] wokół
+/// strony zewnętrznej (v = 0) albo, przy [inner], wewnętrznej (v = π) jako powłoka
+/// otwarta. [topFirst]: górna pętla pierwsza.
+Uint8List brepTorusBandFile(
+  double major,
+  double minor,
+  double angle, {
+  bool inner = false,
+  bool topFirst = false,
+}) {
+  final w = StepWriter();
+  final ctx = w.context();
+  final rho = major + (inner ? -1 : 1) * minor * math.cos(angle);
+  final z = minor * math.sin(angle);
+  int circle(double h) {
+    final v = w.add("VERTEX_POINT('',#${w.point(rho, 0, h)})");
+    final c = w.add("CIRCLE('',#${w.placement([0, 0, h])},${_n(rho)})");
+    return w.add("EDGE_CURVE('',#$v,#$v,#$c,.T.)");
+  }
+
+  // Ściana po lewej stronie pętli patrząc od zewnątrz rury: na zewnątrz torusa dolny
+  // okrąg idzie w +u, od środka górny.
+  final bottom = _bound(w, [(circle(-z), !inner)]);
+  final top = _bound(w, [(circle(z), inner)]);
+  final surface = w.add(
+    "TOROIDAL_SURFACE('',#${w.placement([0, 0, 0])},${_n(major)},${_n(minor)})",
+  );
+  final bounds = topFirst ? '#$top,#$bottom' : '#$bottom,#$top';
+  final face = w.add("ADVANCED_FACE('',($bounds),#$surface,.T.)");
+  final shell = w.add("OPEN_SHELL('',(#$face))");
+  final model = w.add("SHELL_BASED_SURFACE_MODEL('',(#$shell))");
+  w.add("MANIFOLD_SURFACE_SHAPE_REPRESENTATION('',(#$model),#$ctx)");
+  return w.bytes(schema: 'AUTOMOTIVE_DESIGN');
+}

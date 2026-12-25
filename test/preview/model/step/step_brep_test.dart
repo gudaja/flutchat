@@ -32,6 +32,21 @@ double _volume(ModelMesh m) {
   return v / 6;
 }
 
+double _area(ModelMesh m) {
+  final p = m.positions, idx = m.indices;
+  var a = 0.0;
+  for (var t = 0; t < idx.length; t += 3) {
+    final i = idx[t] * 3, j = idx[t + 1] * 3, k = idx[t + 2] * 3;
+    final bx = p[j] - p[i], by = p[j + 1] - p[i + 1], bz = p[j + 2] - p[i + 2];
+    final cx = p[k] - p[i], cy = p[k + 1] - p[i + 1], cz = p[k + 2] - p[i + 2];
+    final nx = by * cz - bz * cy,
+        ny = bz * cx - bx * cz,
+        nz = bx * cy - by * cx;
+    a += math.sqrt(nx * nx + ny * ny + nz * nz) / 2;
+  }
+  return a;
+}
+
 /// Krawędzie, które nie mają dokładnie dwóch trójkątów w przeciwnych kierunkach.
 int _openEdges(ModelMesh m) {
   final idx = m.indices;
@@ -299,6 +314,27 @@ void main() {
       const expected = 2 * math.pi * math.pi * 3;
       expect(_volume(mesh), closeTo(expected, expected * 0.01));
     });
+
+    for (final inner in [false, true]) {
+      for (final topFirst in [false, true]) {
+        test('pas torusa ${inner ? 'od środka' : 'z zewnątrz'} między dwiema '
+            'pętlami: właściwa strona (górna pętla '
+            '${topFirst ? 'pierwsza' : 'druga'})', () {
+          const angle = math.pi / 6;
+          final (mesh, info) = _read(
+            brepTorusBandFile(3, 1, angle, inner: inner, topFirst: topFirst),
+            chord: 5e-4,
+          );
+          expect(info.brep!.failed, isEmpty);
+          // 2π·r·(2Rθ ± 2r·sin θ)
+          final expected =
+              2 *
+              math.pi *
+              (2 * 3 * angle + (inner ? -2 : 2) * math.sin(angle));
+          expect(_area(mesh), closeTo(expected, expected * 0.01));
+        });
+      }
+    }
 
     test(
       'stożek z powierzchni B-spline z biegunem: szczelny, objętość πr²h/3',

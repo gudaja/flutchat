@@ -1078,7 +1078,12 @@ final class _FaceBuilder implements CdtRefiner {
       if (wrapping.length == 1) {
         joined = _closeAtPole(wrapping.first, rings[wrapping.first], axis);
       } else if (wrapping.length == 2) {
-        joined = _join(rings[wrapping[0]], rings[wrapping[1]], axis);
+        joined = _join(
+          rings[wrapping[0]],
+          rings[wrapping[1]],
+          axis,
+          _sign(wrapping[0]),
+        );
       } else {
         stats.fail('więcej niż dwie pętle owinięte');
         return null;
@@ -1401,10 +1406,23 @@ final class _FaceBuilder implements CdtRefiner {
 
   /// Dwie pętle owinięte (pas walca, kuli albo torusa bez szwu): jeden wielokąt z cięciem
   /// między nimi. Cięcie ma po obu stronach te same punkty 3D.
-  List<int>? _join(_Ring a, _Ring b, int axis) {
+  List<int>? _join(_Ring a, _Ring b, int axis, int signA) {
     final period = axis == 0 ? s.uPeriod : s.vPeriod;
     final c = axis == 0 ? _u : _v;
     final wa = axis == 0 ? a.wu : a.wv;
+    // Drugi kierunek też okresowy (torus): pas między pętlami można zamknąć z dwóch
+    // stron. Ściana leży po lewej stronie pętli a (patrząc od strony normalnej).
+    final otherPeriod = axis == 0 ? s.vPeriod : s.uPeriod;
+    final o = axis == 0 ? _v : _u;
+    var shiftB = 0.0;
+    if (otherPeriod > 0) {
+      // Pętla a idzie w +u: lewa strona to większe v; idzie w +v: lewa to mniejsze u.
+      final above = wa * signA * (axis == 0 ? 1 : -1) > 0;
+      final d = o[b.points.first] - o[a.points.first];
+      var k = (d / otherPeriod).floorToDouble(); // d - k·P w [0, P)
+      if (!above) k += 1; // d - k·P w [-P, 0)
+      shiftB = -k * otherPeriod;
+    }
     var bPts = b.points;
     var wb = axis == 0 ? b.wu : b.wv;
     if (wb == wa) {
@@ -1431,8 +1449,8 @@ final class _FaceBuilder implements CdtRefiner {
     final ring = <int>[...a.points, aEnd];
     // Cięcie od końca a do początku b (punkty 3D liczone raz).
     final bStart = bPts[bs];
-    final bu = axis == 0 ? _u[bStart] + s0 : _u[bStart];
-    final bv = axis == 0 ? _v[bStart] : _v[bStart] + s0;
+    final bu = axis == 0 ? _u[bStart] + s0 : _u[bStart] + shiftB;
+    final bv = axis == 0 ? _v[bStart] + shiftB : _v[bStart] + s0;
     final bXyz = Float64List.fromList([
       _xyz[bStart * 3],
       _xyz[bStart * 3 + 1],
@@ -1447,7 +1465,9 @@ final class _FaceBuilder implements CdtRefiner {
       final idx = bPts[(bs + k) % bPts.length];
       final extra = (bs + k) >= bPts.length ? wb * period : 0.0;
       ring.add(
-        axis == 0 ? _copy(idx, s0 + extra, 0) : _copy(idx, 0, s0 + extra),
+        axis == 0
+            ? _copy(idx, s0 + extra, shiftB)
+            : _copy(idx, shiftB, s0 + extra),
       );
     }
     // Cięcie z powrotem (ta sama droga przesunięta o owinięcie a).
