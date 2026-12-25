@@ -97,6 +97,31 @@ void main() {
     expect((g.position, g.count), (10, 10));
   });
 
+  test('rysunki CAD z grupy obrazów są pomijane', () async {
+    RoomFile dwg(String id) =>
+        RoomFile(id: id, name: '$id.dwg', type: 'image/vnd.dwg');
+    final g = gallery(
+      'f9',
+      files: [
+        _file('f9'),
+        dwg('d1'),
+        _file('f8'),
+        // Cała strona rysunków.
+        for (var i = 2; i < 5; i++) dwg('d$i'),
+        _file('f7'),
+      ],
+    );
+    await g.start();
+    expect(titles(g), ['f8.png', 'f9.png']);
+    await g.go(-1);
+    expect(g.current.title, 'f8.png');
+    await g.go(-1);
+    expect(offsets, [0, 3, 6]);
+    expect(titles(g), ['f7.png', 'f8.png', 'f9.png']);
+    expect(g.current.title, 'f7.png');
+    expect((g.position, g.count, g.canGoBack), (1, 3, false));
+  });
+
   test('obrazu nie ma na serwerze: zostają obrazy wiadomości', () async {
     final g = gallery('obcy');
     await g.start();

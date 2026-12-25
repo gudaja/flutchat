@@ -248,6 +248,9 @@ class _LockPageState extends State<_LockPage> {
     if (_busy || _lock.retryAt != null) return;
     final l10n = context.l10n;
     if (!isValidPin(_pin.text)) {
+      // Szósta cyfra sprawdza kod sama. Enter zaraz po niej trafia w puste pole
+      // i nie może zasłonić komunikatu o złym kodzie.
+      if (_pin.text.isEmpty && _error != null) return;
       setState(() => _error = l10n.appLockPinLength(pinLength));
       return;
     }

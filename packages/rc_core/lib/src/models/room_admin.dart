@@ -301,7 +301,16 @@ final class RoomFile {
   /// Skróty jawnego pliku z odszyfrowanych metadanych (`{sha256}`).
   final Json? hashes;
 
-  bool get isImage => type?.startsWith('image/') ?? false;
+  bool get isImage => (type?.startsWith('image/') ?? false) && !isDrawing;
+
+  /// Rysunek CAD. Typ zaczyna się od `image/`, więc serwer oddaje go też w grupie obrazów,
+  /// ale obrazem się go nie wyświetli.
+  bool get isDrawing => const {
+    'image/vnd.dwg',
+    'image/x-dwg',
+    'image/vnd.dxf',
+    'image/x-dxf',
+  }.contains(type?.toLowerCase());
 
   /// Plik z pokoju szyfrowanego (treść na serwerze to szyfrogram).
   bool get isEncrypted => e2eContent != null || encryption != null;

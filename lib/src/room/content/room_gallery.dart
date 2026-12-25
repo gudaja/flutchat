@@ -61,8 +61,12 @@ class RoomGallery extends ChangeNotifier {
   /// Miejsce bieżącego obrazu wśród wszystkich obrazów (1 = najstarszy) i ich liczba;
   /// po znalezieniu obrazu na serwerze liczone dla całego pokoju.
   int get position =>
-      _files == null ? _index + 1 : _total - _images.length + _index + 1;
-  int get count => _files == null ? _images.length : _total;
+      _files == null ? _index + 1 : count - _images.length + _index + 1;
+  int get count => switch (_files) {
+    null => _images.length,
+    // Rysunki CAD serwer liczy jako obrazy; te z wczytanych stron już odpadły.
+    final files => _total - files.where((f) => f.isDrawing).length,
+  };
 
   bool get canGoBack => _index > 0 || hasOlder;
   bool get canGoForward => _index < _images.length - 1;
@@ -110,15 +114,16 @@ class RoomGallery extends ChangeNotifier {
       final id = uploadFileId(current.link);
       _setLoading(true);
       try {
-        final result = await load!(files.length, pageSize);
-        if (_disposed) return;
-        _total = result.total;
-        if (result.files.isEmpty) {
-          _total = files.length;
-        } else {
+        var found = false;
+        // Strona z samymi rysunkami CAD nie ma czego pokazać: następna.
+        while (!found && hasOlder) {
+          final result = await load!(files.length, pageSize);
+          if (_disposed) return;
           files.addAll(result.files);
-          _publish(currentId: id, step: -1);
+          _total = result.files.isEmpty ? files.length : result.total;
+          found = result.files.any((f) => !f.isDrawing);
         }
+        if (found) _publish(currentId: id, step: -1);
       } on RcException {
         // Zostaje bieżący obraz; kolejna strzałka spróbuje jeszcze raz.
       } finally {
@@ -133,7 +138,8 @@ class RoomGallery extends ChangeNotifier {
       for (final image in _images) uploadFileId(image.link): image,
     };
     final images = [
-      for (final file in _files!.reversed) known[file.id] ?? toImage!(file),
+      for (final file in _files!.reversed)
+        if (!file.isDrawing) known[file.id] ?? toImage!(file),
     ];
     final at = images.indexWhere((i) => uploadFileId(i.link) == currentId);
     _images = images;

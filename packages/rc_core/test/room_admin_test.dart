@@ -73,6 +73,15 @@ void main() {
     expect(bare.isImage, isFalse);
   });
 
+  test('RoomFile: rysunek CAD z typem image/ to nie obraz', () {
+    for (final type in ['image/vnd.dwg', 'image/x-dwg', 'image/vnd.dxf']) {
+      final file = RoomFile(id: 'f1', name: 'rzut', type: type);
+      expect((file.isImage, file.isDrawing), (false, true), reason: type);
+    }
+    const photo = RoomFile(id: 'f2', name: 'a.png', type: 'image/png');
+    expect((photo.isImage, photo.isDrawing), (true, false));
+  });
+
   test('RoomFile: ścieżka względna zamiast pełnego adresu z Site_Url', () {
     // 9.1.2 zapisuje `url` z `Site_Url` z chwili wysyłki. Klient połączony pod innym
     // adresem (IP zamiast nazwy, inna nazwa za pośrednikiem) nie wysłałby tam tokenu.

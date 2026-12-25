@@ -135,6 +135,11 @@ void main() {
     expect(find.textContaining('Zły kod PIN'), findsOneWidget);
     final field = tester.widget<EditableText>(find.byType(EditableText));
     expect(field.focusNode.hasFocus, isTrue);
+
+    // Enter po szóstej cyfrze: komunikat o złym kodzie zostaje.
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    expect(find.textContaining('Zły kod PIN'), findsOneWidget);
     await finish(tester, lock);
   });
 
