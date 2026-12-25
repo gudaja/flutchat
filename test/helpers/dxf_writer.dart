@@ -57,6 +57,17 @@ final class DxfWriter {
     ]);
   }
 
+  /// Styl wymiarowania; [scale] i [arrow] pominięte jak w eksporcie wartości domyślnych.
+  void dimStyle(String name, {double? scale, double? arrow}) {
+    _dimStyles.add([
+      (0, 'DIMSTYLE'),
+      (2, name),
+      (70, 0),
+      if (scale != null) (40, scale),
+      if (arrow != null) (41, arrow),
+    ]);
+  }
+
   void style(String name, {String font = 'txt', double height = 0}) {
     _styles.add([
       (0, 'STYLE'),
@@ -73,6 +84,7 @@ final class DxfWriter {
   final _layers = <List<(int, Object)>>[];
   final _linetypes = <List<(int, Object)>>[];
   final _styles = <List<(int, Object)>>[];
+  final _dimStyles = <List<(int, Object)>>[];
 
   /// Blok [name] z bazą ([bx], [by]) i elementami [entities] (każdy zaczyna się od (0, typ)).
   void block(
@@ -130,6 +142,12 @@ final class DxfWriter {
     (2, 'STYLE'),
     for (final l in _styles) ...l,
     (0, 'ENDTAB'),
+    if (_dimStyles.isNotEmpty) ...[
+      (0, 'TABLE'),
+      (2, 'DIMSTYLE'),
+      for (final l in _dimStyles) ...l,
+      (0, 'ENDTAB'),
+    ],
     ..._tables,
     (0, 'ENDSEC'),
     (0, 'SECTION'),

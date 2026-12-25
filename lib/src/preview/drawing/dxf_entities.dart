@@ -261,10 +261,14 @@ final class DxfLeader extends DxfEntity {
     required this.points,
     required this.arrow,
     required this.spline,
+    this.style = 'STANDARD',
   });
   final Float64List points;
   final bool arrow;
   final bool spline;
+
+  /// Styl wymiarowania: z niego jest rozmiar strzałki.
+  final String style;
 }
 
 /// XLINE (prosta) i RAY (półprosta) w WCS.

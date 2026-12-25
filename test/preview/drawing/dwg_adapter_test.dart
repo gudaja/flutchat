@@ -41,6 +41,7 @@ DwgDrawing _dwg(
   Map<String, int> damaged = const {},
   List<String> warnings = const [],
   DwgHeader header = const DwgHeader(insUnits: 4),
+  List<DwgDimensionStyle> dimensionStyles = const [],
 }) {
   final modelSpace = DwgBlock(
     handle: _model,
@@ -67,6 +68,7 @@ DwgDrawing _dwg(
     ],
     linetypes: const [],
     textStyles: const [],
+    dimensionStyles: dimensionStyles,
     blocks: [modelSpace, ?paperSpace, ...blocks],
     layouts: [
       const DwgLayout(
@@ -542,6 +544,94 @@ void main() {
       for (var i = 0; i < expected.length; i++) {
         expect(spline.control[i], closeTo(expected[i], 1e-9), reason: '$i');
       }
+    });
+
+    group('LEADER', () {
+      const styles = [
+        DwgDimensionStyle(handle: 0x40, name: 'ISO-25', arrowSize: 2.5),
+        DwgDimensionStyle(handle: 0x41, name: 'Duzy', scale: 2, arrowSize: 3),
+        DwgDimensionStyle(handle: 0x42, name: 'Opisowy', scale: 0),
+      ];
+      DwgLeader leader(
+        List<Vec3> vertices,
+        String style, {
+        bool spline = false,
+      }) => DwgLeader(
+        _p(0x512),
+        vertices: vertices,
+        annotationType: 0,
+        styleName: style,
+        spline: spline,
+      );
+      DxfWriter dxf(String style, List<List<double>> points) => _dxf()
+        ..dimStyle('ISO-25', arrow: 2.5)
+        ..dimStyle('Duzy', scale: 2, arrow: 3)
+        ..dimStyle('Opisowy', scale: 0)
+        ..entity([
+          (0, 'LEADER'),
+          (8, '0'),
+          (3, style),
+          (71, 1),
+          for (final [x, y] in points) ...[(10, x), (20, y), (30, 0.0)],
+        ]);
+
+      for (final (style, size) in [
+        ('ISO-25', 2.5),
+        ('iso-25', 2.5),
+        ('Duzy', 6.0),
+        ('Opisowy', 0.18),
+      ]) {
+        test('zaczep i strzałka ze stylu $style jak w DXF', () async {
+          final drawing = await drawingFromDwg(
+            _dwg([
+              leader(const [Vec3.zero, Vec3(20, 40), Vec3(50, 10)], style),
+            ], dimensionStyles: styles),
+          );
+          _same(
+            drawing,
+            await _fromDxf(
+              dxf(style, [
+                [0, 0],
+                [20, 40],
+                [50 - size, 10],
+                [50, 10],
+              ]),
+            ),
+          );
+          // Podstawa grotu leży w odległości rozmiaru strzałki od pierwszego punktu.
+          final head = primitives(
+            drawing,
+            drawing.spaces.single,
+          ).singleWhere((p) => p.kind == PrimitiveKind.fill);
+          final far = [
+            for (var i = 0; i + 1 < head.values.length; i += 2)
+              math.sqrt(
+                math.pow(head.values[i], 2) + math.pow(head.values[i + 1], 2),
+              ),
+          ].reduce(math.max);
+          expect(far, closeTo(size * math.sqrt(1 + 1 / 36), 1e-6));
+        });
+      }
+
+      test(
+        'bez zaczepu: linia prawie pozioma, splajn, nieznany styl',
+        () async {
+          for (final e in [
+            leader(const [Vec3.zero, Vec3(20, 40), Vec3(50, 41)], 'ISO-25'),
+            leader(
+              const [Vec3.zero, Vec3(20, 40), Vec3(50, 10)],
+              'ISO-25',
+              spline: true,
+            ),
+            leader(const [Vec3.zero, Vec3(20, 40), Vec3(50, 10)], 'BRAK'),
+          ]) {
+            final out =
+                (await convert(_dwg([e], dimensionStyles: styles))).single
+                    as DxfLeader;
+            expect(out.points, hasLength(9));
+          }
+        },
+      );
     });
 
     test('MULTILEADER: blok z linią, grotem, półką i tekstem', () async {

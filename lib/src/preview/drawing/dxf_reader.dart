@@ -75,6 +75,9 @@ final class DxfDocument {
   int lwDefault = 25;
   double dimArrow = 0.18;
   double dimScale = 1;
+
+  /// Rozmiar strzałki (DIMASZ × DIMSCALE) stylów wymiarowania; nazwy wielkimi literami.
+  final dimStyles = <String, double>{};
   bool binary = false;
 
   /// Plik urwany albo uszkodzony w środku: pokazujemy odczytaną część.
@@ -355,6 +358,13 @@ final class DxfReader {
           }
         }
         document.styles[name.toUpperCase()] = style;
+      case 'DIMSTYLE':
+        // Eksport pomija wartości domyślne. Skala 0 (opisowa) nie zmienia rozmiaru.
+        final scale = r.numberOf(40, 1);
+        final size = r.numberOf(41, 0.18) * (scale == 0 ? 1 : scale);
+        if (size.isFinite && size >= 0) {
+          document.dimStyles.putIfAbsent(name.toUpperCase(), () => size);
+        }
       case 'BLOCK_RECORD':
         final handle = r.find(5);
         if (handle < 0) return;
@@ -819,6 +829,7 @@ DxfEntity? _parse(String type, DxfProps props, _Record r) {
         points: Float64List.fromList(points),
         arrow: r.intOf(71, 1) != 0,
         spline: r.intOf(72, 0) == 1,
+        style: (r.stringOf(3) ?? 'STANDARD').trim(),
       );
     case 'DIMENSION' || 'ARC_DIMENSION' || 'LARGE_RADIAL_DIMENSION':
       final block = r.find(2);

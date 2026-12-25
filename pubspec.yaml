@@ -15,10 +15,7 @@ dependencies:
   archive: ^4.8.0
   bloc_concurrency: ^0.3.2
   # Odczyt rysunków DWG (MED-22, MED-23): własna biblioteka w czystym Darcie, MIT.
-  cad_drawing_reader:
-    git:
-      url: https://github.com/gudaja/cad_drawing_reader
-      ref: 1803ed33f843ff46cb9333a72640910a937b39cc
+  cad_drawing_reader: ^0.1.1
   connectivity_plus: ^7.3.2
   desktop_drop: ^0.8.0
   drift: ^2.36.0

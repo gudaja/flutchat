@@ -188,12 +188,11 @@ packages:
   cad_drawing_reader:
     dependency: "direct main"
     description:
-      path: "."
-      ref: "1803ed33f843ff46cb9333a72640910a937b39cc"
-      resolved-ref: "1803ed33f843ff46cb9333a72640910a937b39cc"
-      url: "https://github.com/gudaja/cad_drawing_reader"
-    source: git
-    version: "0.1.0"
+      name: cad_drawing_reader
+      sha256: "19b4fe474a2c16095676598c0343069798091eaec3e2fa157ac9754c24c50f6b"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.1.1"
   change_case:
     dependency: transitive
     description:

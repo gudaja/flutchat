@@ -1502,11 +1502,13 @@ final class DrawingBuilder {
       _polyline(e.props, f, f.m, sink, pts, false);
     }
     if (!e.arrow) return;
-    // Strzałka: zamknięty trójkąt o długości $DIMASZ × $DIMSCALE na pierwszym punkcie.
-    final size = doc.dimArrow * doc.dimScale;
+    // Strzałka: zamknięty trójkąt o długości DIMASZ × DIMSCALE na pierwszym punkcie, ze stylu
+    // wymiarowania linii; nagłówek ma tylko ustawienia nowych wymiarów.
+    final size =
+        doc.dimStyles[e.style.toUpperCase()] ?? doc.dimArrow * doc.dimScale;
     var dx = pts[0] - pts[3], dy = pts[1] - pts[4];
     final len = math.sqrt(dx * dx + dy * dy);
-    if (!(size > 0) || len == 0) return;
+    if (!(size > 0) || !_ok(size) || len == 0) return;
     dx /= len;
     dy /= len;
     final bx = pts[0] - dx * size, by = pts[1] - dy * size;

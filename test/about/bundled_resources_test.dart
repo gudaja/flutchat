@@ -164,7 +164,7 @@ void main() {
           .singleWhere((p) => p['name'] == 'cad_drawing_reader');
       final root = Uri.parse(
         '${File('.dart_tool/package_config.json').absolute.uri}',
-      ).resolve(package['rootUri']! as String);
+      ).resolve('${package['rootUri']}/');
       final notices = File.fromUri(root.resolve('THIRD_PARTY_NOTICES.md'))
           .readAsStringSync();
       expect(text, contains(notices.trim()));

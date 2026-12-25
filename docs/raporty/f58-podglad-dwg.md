@@ -91,6 +91,12 @@ Obejrzane obrazy (render tym samym podglądem, 2000 × 1300): DWG i DXF próbki 
 wyglądają tak samo poza MULTILEADER, które są tylko w DWG; przybliżenie MULTILEADER:
 groty na początku linii, półki i tekst przy półce (także tekst wielowierszowy i obrócony).
 
+**Uzupełnienie (biblioteka 0.1.1 z pub.dev):** różnica 2 zniknęła. Zaczep jest wyliczany
+z długości strzałki stylu wymiarowania (`hookLineEnd`), a strzałka LEADER ma w DWG i w DXF
+rozmiar ze stylu, nie z nagłówka (w próbkach 2,5 zamiast 0,18). Wszystkie 6 par próbek:
+tylko w DXF zostaje jeden odcinek, ten z punktu 3. Nadpisania stylu na pojedynczej linii
+nie są czytane. LWDEFAULT to ustawienie programu, w pliku DWG go nie ma.
+
 ## 4. Czasy
 
 Natywnie (Linux, `dart run`, po rozgrzaniu, średnia z 5; komputer zajęty innymi
@@ -113,7 +119,7 @@ się w dwóch klatkach. Wyniki w przeglądarce są takie same jak natywnie: zgod
 53-bitowe i operacje bitowe 32-bitowe w JS nie psują odczytu. Kompilacja dart2wasm (próba
 przy `flutter build web`) przechodzi.
 
-## 5. Uwagi do biblioteki (bez zmian w niej)
+## 5. Uwagi do biblioteki (wersja 0.1.0; pierwsza i trzecia załatwione w 0.1.1)
 
 - W nagłówku brak DIMASZ, DIMSCALE i LWDEFAULT, a LEADER nie podaje flagi haczyka: haczyk
   odnośnika z DXF jest nie do odtworzenia (różnica 2 w rozdziale 3). Odtworzenie: próbka

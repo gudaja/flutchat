@@ -161,6 +161,12 @@ final class DwgAdapter {
     if (h.linetypeScale.isFinite && h.linetypeScale > 0) {
       doc.ltScale = h.linetypeScale;
     }
+    if (h.dimensionArrowSize.isFinite && h.dimensionArrowSize >= 0) {
+      doc.dimArrow = h.dimensionArrowSize;
+    }
+    if (h.dimensionScale.isFinite && h.dimensionScale > 0) {
+      doc.dimScale = h.dimensionScale;
+    }
     // Uszkodzone obiekty biblioteka pomija i liczy: pokazujemy resztę z uwagą jak przy
     // urwanym DXF. Nieodczytana miniatura nie zmienia rysunku.
     final report = dwg.report;
@@ -197,6 +203,12 @@ final class DwgAdapter {
         ..oblique = _deg(s.oblique)
         ..generation = s.generation;
       doc.styles.putIfAbsent(s.name.toUpperCase(), () => style);
+    }
+    for (final s in dwg.dimensionStyles) {
+      final size = s.scaledArrowSize;
+      if (size.isFinite && size >= 0) {
+        doc.dimStyles.putIfAbsent(s.name.toUpperCase(), () => size);
+      }
     }
   }
 
@@ -385,9 +397,10 @@ final class DwgAdapter {
       case DwgLeader():
         return DxfLeader(
           props(e.extrusion),
-          points: _points(e.vertices),
+          points: _points(_withHookLine(e)),
           arrow: e.arrowhead,
           spline: e.spline,
+          style: e.styleName,
         );
       case DwgMultiLeader():
         return _multiLeader(e, props(e.normal));
@@ -629,6 +642,15 @@ final class DwgAdapter {
       style: e.style,
       lineSpacing: e.lineSpacingFactor,
     );
+  }
+
+  /// Punkty LEADER z zaczepem (krótka kreska przy tekście) przed ostatnim punktem, tak jak
+  /// w eksporcie DXF. W DWG zaczepu nie ma: długość to strzałka ze stylu wymiarowania.
+  List<Vec3> _withHookLine(DwgLeader e) {
+    final size = dwg.dimensionStyleByName(e.styleName)?.scaledArrowSize;
+    final hook = size == null ? null : e.hookLineEnd(size);
+    if (hook == null) return e.vertices;
+    return [...e.vertices.take(e.vertices.length - 1), hook, e.vertices.last];
   }
 
   /// MULTILEADER jako blok (jeden element jak w pliku): linie odniesienia ze strzałkami,
