@@ -1,6 +1,7 @@
 // Pliki STEP uszkodzone i złośliwe (f57, MED-21): każdy kończy się komunikatem albo
 // częścią modelu w limicie czasu, bez zawieszenia i bez wyjątku spoza czytnika.
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -20,7 +21,12 @@ const _limits = ModelLimits(
   ),
 );
 
-/// Wynik albo problem (czas mierzony, żeby limit czasu był widać w teście).
+/// Granica szczytowej pamięci procesu testów (RSS): odczyt złośliwego pliku nie może
+/// zająć więcej, niezależnie od wyniku.
+const _memory = 1536 << 20;
+
+/// Wynik albo problem (czas mierzony, żeby limit czasu był widać w teście). Po każdym
+/// odczycie sprawdza szczytową pamięć procesu.
 (ModelReadResult?, ModelProblem?, Duration) _read(
   Uint8List bytes, {
   ModelLimits limits = _limits,
@@ -31,6 +37,9 @@ const _limits = ModelLimits(
     return (r, null, watch.elapsed);
   } on ModelReadException catch (e) {
     return (null, e.problem, watch.elapsed);
+  } finally {
+    // Pomiar (f57): najwięcej ok. 1 GB po pliku z milionem punktów B-spline.
+    expect(ProcessInfo.maxRss, lessThan(_memory));
   }
 }
 
