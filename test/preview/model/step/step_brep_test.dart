@@ -7,6 +7,7 @@ import 'package:flutchat/src/preview/model/model_mesh.dart';
 import 'package:flutchat/src/preview/model/step/step_brep.dart';
 import 'package:flutchat/src/preview/model/step/step_geometry.dart';
 import 'package:flutchat/src/preview/model/step/step_reader.dart';
+import 'package:flutchat/src/preview/model/step/step_scene.dart';
 import 'package:flutchat/src/preview/model/step/step_triangulate.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -185,6 +186,47 @@ void main() {
         expect(math.sqrt(b[0] * b[0] + b[1] * b[1]), closeTo(1, 1e-12));
       },
     );
+  });
+
+  group('rzutowanie na powierzchnie analityczne', () {
+    StepFrame frame() => StepFrame(
+      Float64List.fromList([0, 0, 0]),
+      Float64List.fromList([1, 0, 0]),
+      Float64List.fromList([0, 1, 0]),
+      Float64List.fromList([0, 0, 1]),
+    );
+
+    void roundTrip(AnalyticSurface s, List<double> q) {
+      final p = Float64List.fromList(q);
+      final (u, v) = s.project(p, double.nan, double.nan);
+      final back = Float64List(3);
+      s.eval(u, v, back);
+      for (var k = 0; k < 3; k++) {
+        expect(back[k], closeTo(q[k], 1e-9), reason: 'współrzędna $k');
+      }
+    }
+
+    test('stożek: punkt na drugiej połowie za wierzchołkiem', () {
+      // Stożek 45°, promień 4 w z = 0: wierzchołek w z = −4, dalej druga połowa.
+      final s = AnalyticSurface(
+        AnalyticKind.cone,
+        frame(),
+        r: 4,
+        angle: math.pi / 4,
+      );
+      roundTrip(s, [1, 0, -5]); // promień 1 pod wierzchołkiem
+      roundTrip(s, [0, 3.5, -7.5]);
+      roundTrip(s, [2, 0, -2]); // zwykły punkt nad wierzchołkiem
+    });
+
+    test('torus wrzecionowy: punkt na rurze po drugiej stronie osi', () {
+      // R = 1, r = 3: rura przechodzi przez oś.
+      final s = AnalyticSurface(AnalyticKind.torus, frame(), r: 1, r2: 3);
+      // Okrąg rury po stronie −x ma środek (−1, 0, 0); punkt (0,5; 0; z) na nim.
+      final z = math.sqrt(9 - 1.5 * 1.5);
+      roundTrip(s, [0.5, 0, z]);
+      roundTrip(s, [4, 0, 0]);
+    });
   });
 
   group('trójkątowanie', () {

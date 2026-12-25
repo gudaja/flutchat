@@ -861,15 +861,19 @@ final class AnalyticSurface extends StepSurface {
         // wierzchołkiem (r + v·tg α < 0) ma kąt przesunięty o π.
         final c = math.cos(angle), s = math.sin(angle);
         // Tworząca: (r + v·tg α, v) = (r, 0) + v/cos α · (sin α, cos α).
-        final w = (rho - r) * s + lz * c; // długość wzdłuż tworzącej z rho > 0
-        var v = w * c;
+        // W półpłaszczyźnie przez oś stożek to dwie proste: (r + v·tg α, v) i odbita
+        // (−(r + v·tg α), v), czyli druga połowa stożka za wierzchołkiem (kąt + π).
+        // Rzut na obie, bliższy wygrywa.
+        var v = ((rho - r) * s + lz * c) * c;
         var rr = r + v * _tan;
         var a = math.atan2(ly, lx);
-        if (rr < 0) {
-          // Punkt po drugiej stronie wierzchołka: rho = -(r + v·tg α).
-          final w2 = (-rho - r) * s + lz * c;
-          v = w2 * c;
-          rr = r + v * _tan;
+        final v2 = ((-rho - r) * s + lz * c) * c;
+        final rr2 = r + v2 * _tan;
+        final d1 = (rr - rho) * (rr - rho) + (v - lz) * (v - lz);
+        final d2 = (rr2 + rho) * (rr2 + rho) + (v2 - lz) * (v2 - lz);
+        if (d2 < d1) {
+          v = v2;
+          rr = rr2;
           a += math.pi;
         }
         if (rho <= tiny || rr.abs() <= tiny) return (double.nan, v);
@@ -879,6 +883,15 @@ final class AnalyticSurface extends StepSurface {
         if (rho <= tiny) return (double.nan, v);
         return (math.atan2(ly, lx) * uScale, v);
       case AnalyticKind.torus:
+        // Torus wrzecionowy (promień rury większy od promienia osi) przechodzi przez oś:
+        // punkt może leżeć na okręgu rury po drugiej stronie osi (kąt + π).
+        final d1 = math.sqrt((rho - r) * (rho - r) + lz * lz) - r2;
+        final d2 = math.sqrt((rho + r) * (rho + r) + lz * lz) - r2;
+        if (r2 > r && d2.abs() < d1.abs()) {
+          final v = math.atan2(lz, -rho - r) * r2;
+          if (rho <= tiny) return (double.nan, v);
+          return ((math.atan2(ly, lx) + math.pi) * uScale, v);
+        }
         final v = math.atan2(lz, rho - r) * r2;
         if (rho <= tiny) return (double.nan, v);
         return (math.atan2(ly, lx) * uScale, v);
