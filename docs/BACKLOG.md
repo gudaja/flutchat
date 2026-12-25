@@ -488,7 +488,7 @@ bazę, więc może je zachować i przeszukiwać bez serwera.
 - [ ] **PUB-10** Podpisywanie wydań: Android, Windows, macOS i iOS _(L; wymaga kont Google i Apple)_
       2026-12-25: Android podpisywany stałym kluczem spoza repo (`android/key.properties`).
 - [ ] **PUB-11** Automatyczne wydania na GitHubie: apk, deb, AppImage, Windows, web _(M; po: PUB-10)_
-      2026-12-25: `v0.1.0-beta.1` (apk, Linux tar.gz, web) zbudowana ręcznie.
+      2026-12-25: `v0.1.0-beta.1` i `v0.1.0-beta.2` (apk, Linux tar.gz, web) zbudowane ręcznie.
 - [ ] **PUB-12** Sklepy: Google Play, F-Droid, Flathub, Microsoft Store, App Store _(L; po: PUB-11)_
 - [x] **PUB-13** Publiczne repo założone od nowa z oczyszczoną historią _(S; po: PUB-02, PUB-03, PUB-04)_ — 2026-12-25: https://github.com/gudaja/flutchat
 

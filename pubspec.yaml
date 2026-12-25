@@ -1,7 +1,7 @@
 name: flutchat
 description: Klient Rocket.Chat na Android, iOS, web, Windows, Linux i macOS.
 publish_to: none
-version: 0.1.0+1
+version: 0.1.0-beta.2+2
 
 environment:
   sdk: ^3.14.0
