@@ -51,7 +51,8 @@ enum ServerVersionSupport {
 }
 
 /// Najstarsza wersja serwera, z którą klient działa w pełni. Klient opiera się na kształtach
-/// błędów z 9.0 (`errorType: error-forbidden`, research/01 §0.5) i na `rooms.history` (8.9).
+/// błędów z 9.0 (`errorType: error-forbidden`, research/01 §0.5). Historia działa też na 8.8, bez
+/// `rooms.history` (dodanego w 8.9).
 const minimumServerVersion = (major: 9, minor: 0);
 
 /// Logo serwera: pełny adres obrazka.

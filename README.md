@@ -6,8 +6,9 @@ flutchat is an **unofficial** [Rocket.Chat](https://www.rocket.chat/) client wri
 It is not made, endorsed or supported by Rocket.Chat Technologies Corp. and has no connection
 to it. "Rocket.Chat" is used here only to say which server the app talks to.
 
-The app connects to a Rocket.Chat server you already use (tested against Rocket.Chat 9.1.2) and
-keeps its own local copy of your rooms and messages, so search and history also work offline.
+The app connects to a Rocket.Chat server you already use (tested against Rocket.Chat 9.1.2
+and, to a smaller extent, 8.8.4) and keeps its own local copy of your rooms and messages, so search
+and history also work offline.
 
 | Desktop, light theme | Phone, dark theme | Sharing from another app |
 |---|---|---|
@@ -38,7 +39,9 @@ holds the checksums of the files.
 ## What works
 
 Everything below was checked against a Rocket.Chat 9.1.2 test server, mostly on Linux and in
-Chrome. The details are in the reports in [docs/raporty](docs/raporty) and in the checklist in
+Chrome. On Rocket.Chat 8.8.4 the automated tests of sign-in, room lists, history, sending, threads
+and files pass, but end-to-end encryption was not tried there, and the app shows a notice that the
+server version is old. The details are in the reports in [docs/raporty](docs/raporty) and in the checklist in
 [docs/BACKLOG.md](docs/BACKLOG.md) (in Polish).
 
 - Signing in with a password, two-factor codes (TOTP), OAuth providers configured on the server,

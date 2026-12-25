@@ -7,8 +7,9 @@ Nie jest tworzony, zatwierdzany ani wspierany przez Rocket.Chat Technologies Cor
 firmą żadnego związku. Nazwy „Rocket.Chat” używamy tylko po to, żeby powiedzieć, z jakim serwerem
 aplikacja się łączy.
 
-Aplikacja łączy się z serwerem Rocket.Chat, którego już używasz (sprawdzana z Rocket.Chat 9.1.2),
-i trzyma własną kopię pokoi i wiadomości, więc szukanie i historia działają też bez sieci.
+Aplikacja łączy się z serwerem Rocket.Chat, którego już używasz (sprawdzana z Rocket.Chat 9.1.2
+i w mniejszym zakresie 8.8.4), i trzyma własną kopię pokoi i wiadomości, więc szukanie i historia
+działają też bez sieci.
 
 | Komputer, motyw jasny | Telefon, motyw ciemny | Udostępnianie z innej aplikacji |
 |---|---|---|
@@ -39,7 +40,9 @@ plików są w `SHA256SUMS`.
 ## Co działa
 
 Wszystko poniżej sprawdzono na testowym serwerze Rocket.Chat 9.1.2, głównie na Linuksie i w
-Chrome. Szczegóły są w raportach w [docs/raporty](docs/raporty) i na liście w
+Chrome. Na Rocket.Chat 8.8.4 przechodzą automatyczne testy logowania, listy pokoi, historii,
+wysyłki, wątków i plików, ale szyfrowania end-to-end tam nie próbowano, a aplikacja pokazuje
+informację, że wersja serwera jest stara. Szczegóły są w raportach w [docs/raporty](docs/raporty) i na liście w
 [docs/BACKLOG.md](docs/BACKLOG.md).
 
 - Logowanie hasłem, kody dwuskładnikowe (TOTP), dostawcy OAuth ustawieni na serwerze, rejestracja,
