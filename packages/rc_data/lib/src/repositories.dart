@@ -611,6 +611,8 @@ class SyncedMessageRepository implements MessageRepository {
         case final E2eSendEncrypted send:
           encrypted = send;
       }
+      // Serwer milczy albo go nie ma: `reconnectNow` sprawdza gniazdo pingiem.
+      final probe = Timer(_config.sendProbeDelay, _engine.checkConnection);
       try {
         final Message sent;
         if (encrypted == null) {
@@ -635,6 +637,8 @@ class SyncedMessageRepository implements MessageRepository {
         }
         await _store.upsertMessages([sent]);
       } on RcException catch (error) {
+        probe.cancel();
+        if (error is RcNetworkException) _engine.checkConnection();
         // Nie wiadomo, czy serwer zapisał wiadomość (zerwane połączenie albo powtórzone id):
         // najpierw sprawdzenie, dopiero potem stan nieudanej.
         Message? existing;
@@ -662,6 +666,8 @@ class SyncedMessageRepository implements MessageRepository {
             to: DeliveryStatus.failed,
           );
         }
+      } finally {
+        probe.cancel();
       }
     } on Object catch (error, stackTrace) {
       _onError(error, stackTrace);

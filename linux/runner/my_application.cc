@@ -12,6 +12,7 @@ struct _MyApplication {
   char** dart_entrypoint_arguments;
   GtkWindow* window;
   FlMethodChannel* desktop_channel;
+  FlMethodChannel* network_channel;
   // Start z systemem z --start-in-tray (lib/src/desktop/autostart.dart).
   gboolean start_in_tray;
 };
@@ -161,6 +162,18 @@ static void desktop_method_cb(FlMethodChannel* channel, FlMethodCall* call,
   fl_method_call_respond(call, response, nullptr);
 }
 
+// --- Kanał flutchat/network (lib/src/desktop/network_channel.dart) ---------
+
+// GNetworkMonitor śledzi tablicę tras jądra (netlink), więc zgłasza też włączenie
+// i rozłączenie VPN, niezależnie od programu, który go obsługuje.
+static void network_changed_cb(GNetworkMonitor* monitor, gboolean available,
+                               gpointer user_data) {
+  MyApplication* self = MY_APPLICATION(user_data);
+  if (self->network_channel == nullptr) return;
+  fl_method_channel_invoke_method(self->network_channel, "changed", nullptr,
+                                  nullptr, nullptr, nullptr);
+}
+
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
@@ -229,6 +242,13 @@ static void my_application_activate(GApplication* application) {
   fl_method_channel_set_method_call_handler(
       self->desktop_channel, desktop_method_cb, self, nullptr);
 
+  self->network_channel = fl_method_channel_new(
+      fl_engine_get_binary_messenger(engine), "flutchat/network",
+      FL_METHOD_CODEC(codec));
+  g_signal_connect_object(g_network_monitor_get_default(), "network-changed",
+                          G_CALLBACK(network_changed_cb), self,
+                          static_cast<GConnectFlags>(0));
+
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
 
@@ -282,6 +302,7 @@ static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
   g_clear_object(&self->desktop_channel);
+  g_clear_object(&self->network_channel);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }
 

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:desktop_drop/desktop_drop.dart';
+import 'package:flutchat/src/app/connection_bar.dart';
 import 'package:flutchat/src/app/failures.dart';
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/app/layout.dart';
@@ -818,7 +819,7 @@ class _RoomScreenState extends State<_RoomScreen> {
                     onPanel: _togglePanel,
                   ),
                 ),
-                const _ConnectionBar(),
+                const _RoomConnectionBar(),
                 Expanded(
                   child: RcContextualBarLayout(
                     // Pliki upuszczone na rozmowę idą do pola wiadomości, jak
@@ -1004,57 +1005,17 @@ class _RoomScreenState extends State<_RoomScreen> {
 }
 
 /// Pasek „łączenie…” i „brak połączenia” pod nagłówkiem.
-class _ConnectionBar extends StatelessWidget {
-  const _ConnectionBar();
+class _RoomConnectionBar extends StatelessWidget {
+  const _RoomConnectionBar();
 
   @override
   Widget build(BuildContext context) {
-    final l10n = context.l10n;
     final (status, left) = context.select<RoomCubit, (RealtimeStatus, bool)>(
       (cubit) => (cubit.state.connection, cubit.state.rules.isLeft),
     );
     // Opuszczony pokój (ARC-09) nie zależy od połączenia.
     if (left) return const SizedBox.shrink();
-    final text = switch (status) {
-      RealtimeStatus.connecting => l10n.roomConnecting,
-      RealtimeStatus.waiting => l10n.roomOffline,
-      _ => null,
-    };
-    if (text == null) return const SizedBox.shrink();
-    final c = RcColors.of(context);
-    final m = RcMetrics.of(context);
-    final color = c.statusFontOnWarning2;
-    return Semantics(
-      container: true,
-      liveRegion: true,
-      child: ColoredBox(
-        color: c.statusBackgroundWarning2,
-        child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: m.roomHeaderPaddingH,
-            vertical: m.spacing(4),
-          ),
-          child: Row(
-            children: [
-              Icon(
-                status == RealtimeStatus.waiting
-                    ? RcIcons.signal
-                    : RcIcons.loading,
-                size: m.iconSizeSmall,
-                color: color,
-              ),
-              SizedBox(width: m.spacing(8)),
-              Expanded(
-                child: Text(
-                  text,
-                  style: RcTypography.of(context).c1.copyWith(color: color),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+    return ConnectionBar(status: status);
   }
 }
 

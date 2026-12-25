@@ -14,6 +14,7 @@ import 'package:flutchat/src/storage/account_database.dart';
 import 'package:flutchat/src/storage/database_cipher.dart';
 import 'package:flutchat/src/storage/switchable_executor.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding;
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_data/rc_data.dart';
 import 'package:rc_e2ee/rc_e2ee.dart';
@@ -25,6 +26,19 @@ import 'package:rc_rest/rc_rest.dart';
 /// W przeglądarce baza otwiera się dłużej, a czasem od nowa (`ReopeningExecutor`); ten limit
 /// jest zabezpieczeniem na wypadek bazy, która nie odpowiada wcale.
 const cacheWaitLimit = Duration(seconds: 10);
+
+/// Aplikacja w tle na telefonie albo tablecie. Komputer i przeglądarka zawsze dają fałsz:
+/// schowane okno nadal ma szybko zauważać brak serwera, bo pokazuje powiadomienia.
+bool phoneInBackground() =>
+    !kIsWeb &&
+    switch (defaultTargetPlatform) {
+      TargetPlatform.android ||
+      TargetPlatform.iOS => switch (WidgetsBinding.instance.lifecycleState) {
+        AppLifecycleState.hidden || AppLifecycleState.paused => true,
+        _ => false,
+      },
+      _ => false,
+    };
 
 /// Prawdziwe konto: [DioRestApi], [DdpRealtime] i [SyncedAccount] na bazie w urządzeniu.
 ///
@@ -109,6 +123,7 @@ Future<Account> openAccount(
       DdpRealtime(
         session,
         useRealName: () => data.settings.useRealName,
+        inBackground: phoneInBackground,
         log: kDebugMode ? debugPrint : null,
       );
   // E2EE wymaga klienta REST z punktami `e2e.*` (w testach atrapa może ich nie mieć).

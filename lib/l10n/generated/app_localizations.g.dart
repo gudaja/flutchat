@@ -989,6 +989,12 @@ abstract class AppLocalizations {
   /// **'Łączenie…'**
   String get roomConnecting;
 
+  /// No description provided for @roomListOffline.
+  ///
+  /// In pl, this message translates to:
+  /// **'Brak połączenia z serwerem.'**
+  String get roomListOffline;
+
   /// No description provided for @roomOffline.
   ///
   /// In pl, this message translates to:

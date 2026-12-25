@@ -158,11 +158,13 @@ class DdpRealtime
     Random? random,
     this.config = const DdpConfig(),
     bool Function()? useRealName,
+    bool Function()? inBackground,
     void Function(String message)? log,
   }) : _channelFactory = channelFactory ?? connectWebSocket,
        _clock = clock ?? SystemRealtimeClock(),
        _random = random ?? Random(),
        _useRealName = useRealName ?? _never,
+       _inBackground = inBackground ?? _never,
        _log = log ?? _silent {
     final uid = session.userId;
     for (final event in const [
@@ -199,6 +201,9 @@ class DdpRealtime
   final RealtimeClock _clock;
   final Random _random;
   final bool Function() _useRealName;
+
+  /// Aplikacja w tle na telefonie: rzadsze własne pingi ([DdpConfig.backgroundIdleTimeout]).
+  final bool Function() _inBackground;
   final void Function(String message) _log;
 
   /// Adres gniazda DDP dla adresu serwera, z zachowaniem podkatalogu.
@@ -320,6 +325,8 @@ class DdpRealtime
         _connect();
       case _Phase.live:
         final connection = _connection!;
+        // Po powrocie z tła zegar mógł być nastawiony na dłuższą ciszę.
+        _armWatchdog(connection, _idleTimeout);
         // Trwające sprawdzenie zostaje: kolejne wywołania nie odsuwają jego końca.
         if (connection.probeId != null) return;
         _probe(
@@ -646,23 +653,30 @@ class DdpRealtime
     _send(connection, {'msg': 'ping', 'id': id});
   }
 
+  Duration get _idleTimeout =>
+      _inBackground() ? config.backgroundIdleTimeout : config.idleTimeout;
+
+  Duration get _pingTimeout =>
+      _inBackground() ? config.backgroundPingTimeout : config.pingTimeout;
+
   void _armWatchdog(_Connection connection, Duration wait) {
     connection.watchdog?.cancel();
     connection.watchdog = _clock.timer(wait, () {
       if (!_isCurrent(connection)) return;
       final idle = _clock.elapsed - connection.lastInbound;
-      if (idle < config.idleTimeout) {
-        _armWatchdog(connection, config.idleTimeout - idle);
+      final limit = _idleTimeout;
+      if (idle < limit) {
+        _armWatchdog(connection, limit - idle);
         return;
       }
       if (connection.probeId == null) {
         _probe(
           connection,
-          _patience(connection, config.pingTimeout),
+          _patience(connection, _pingTimeout),
           onFail: () => _fail(connection, 'brak pong na ping'),
         );
       }
-      _armWatchdog(connection, config.idleTimeout);
+      _armWatchdog(connection, limit);
     });
   }
 
@@ -734,7 +748,7 @@ class DdpRealtime
       ..connected = true
       ..roundTrip = _clock.elapsed - connection.connectSentAt!
       ..phaseTimer?.cancel();
-    _armWatchdog(connection, config.idleTimeout);
+    _armWatchdog(connection, _idleTimeout);
     _setPhase(_Phase.authenticating);
     connection.phaseTimer = _clock.timer(
       config.loginTimeout,

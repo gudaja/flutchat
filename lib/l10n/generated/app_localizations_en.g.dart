@@ -535,6 +535,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get roomConnecting => 'Connecting…';
 
   @override
+  String get roomListOffline => 'No connection to the server.';
+
+  @override
   String get roomOffline =>
       'No connection. Messages will be sent when it is back.';
 

@@ -5,8 +5,10 @@ class DdpConfig {
     this.handshakeTimeout = const Duration(seconds: 10),
     this.loginTimeout = const Duration(seconds: 15),
     this.subscribeTimeout = const Duration(seconds: 30),
-    this.idleTimeout = const Duration(seconds: 35),
-    this.pingTimeout = const Duration(seconds: 10),
+    this.idleTimeout = const Duration(seconds: 12),
+    this.pingTimeout = const Duration(seconds: 8),
+    this.backgroundIdleTimeout = const Duration(seconds: 35),
+    this.backgroundPingTimeout = const Duration(seconds: 10),
     this.probeTimeout = const Duration(seconds: 2),
     this.nudgeInterval = const Duration(seconds: 3),
     this.minBackoff = const Duration(seconds: 1),
@@ -38,12 +40,18 @@ class DdpConfig {
   /// Na odpowiedzi na wszystkie subskrypcje po zalogowaniu.
   final Duration subscribeTimeout;
 
-  /// Cisza od serwera, po której wysyłamy własny `ping`.
+  /// Cisza od serwera, po której wysyłamy własny `ping`. Razem z [pingTimeout] daje
+  /// najdłuższy czas do wykrycia cichego zerwania (np. rozłączony VPN): 20 s.
   final Duration idleTimeout;
 
   /// Czas na `pong` po pingu z [idleTimeout]. Brak odpowiedzi kończy połączenie.
   /// Nie krótszy niż dwa okrążenia zmierzone między `connect` a `connected`.
   final Duration pingTimeout;
+
+  /// [idleTimeout] i [pingTimeout] aplikacji w tle na telefonie: serwer sam pinguje co
+  /// kilkanaście sekund, więc własne pingi nie budzą wtedy radia (bateria).
+  final Duration backgroundIdleTimeout;
+  final Duration backgroundPingTimeout;
 
   /// Czas na `pong` przy sprawdzaniu gniazda w `reconnectNow`. Też nie krótszy niż dwa
   /// zmierzone okrążenia.

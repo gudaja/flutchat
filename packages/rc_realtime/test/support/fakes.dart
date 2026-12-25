@@ -221,6 +221,7 @@ class Harness {
     DdpConfig config = const DdpConfig(),
     double random = 0.5,
     bool useRealName = false,
+    bool Function()? inBackground,
   }) : random = FixedRandom(random) {
     realtime = DdpRealtime(
       session ?? testSession(),
@@ -233,6 +234,7 @@ class Harness {
       random: this.random,
       config: config,
       useRealName: () => useRealName,
+      inBackground: inBackground,
       log: logs.add,
     );
     realtime.events.listen(events.add);

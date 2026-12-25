@@ -10,6 +10,9 @@ const _uid = 'HTvrmpuR8zmExoXdm';
 /// Bez limitu na handshake, żeby liczyć same opóźnienia ponowień.
 const _patient = DdpConfig(handshakeTimeout: Duration(hours: 1));
 
+/// Bez własnych pingów, żeby cisza atrapy serwera nie zrywała połączenia w trakcie testu.
+const _noPings = DdpConfig(idleTimeout: Duration(hours: 1));
+
 Frame _tooManyRequests(int ms) => {
   'isClientSafe': true,
   'errorType': 'Meteor.Error',
@@ -312,7 +315,7 @@ void main() {
     });
 
     test('brak connected w 10 s, brak odpowiedzi na login w 15 s, na subskrypcje w 30 s', () async {
-      final h = Harness()..realtime.start();
+      final h = Harness(config: _noPings)..realtime.start();
       await h.pump();
       h.channel.open();
       await h.clock.elapse(const Duration(seconds: 10));
@@ -409,8 +412,39 @@ void main() {
       },
     );
 
-    test('cisza 35 s: ping z id; brak pong w 10 s zrywa połączenie', () async {
+    test('cisza 12 s: ping z id; brak pong w 8 s zrywa połączenie', () async {
       final h = Harness();
+      await h.connect();
+      await h.clock.elapse(const Duration(seconds: 11));
+      expect(h.channel.sent.where((f) => f['msg'] == 'ping'), isEmpty);
+      await h.clock.elapse(const Duration(seconds: 1));
+      final ping = h.channel.sent.lastWhere((f) => f['msg'] == 'ping');
+      h.push({'msg': 'pong', 'id': ping['id']});
+      await h.clock.elapse(const Duration(seconds: 12));
+      expect(h.channel.sent.where((f) => f['msg'] == 'ping'), hasLength(2));
+      await h.clock.elapse(const Duration(seconds: 7));
+      expect(h.realtime.status, RealtimeStatus.connected);
+      await h.clock.elapse(const Duration(seconds: 1));
+      expect(h.realtime.status, RealtimeStatus.waiting);
+    });
+
+    test('po powrocie z tła znów krótka cisza', () async {
+      var background = true;
+      final h = Harness(inBackground: () => background);
+      await h.connect();
+      await h.clock.elapse(const Duration(seconds: 20));
+      expect(h.channel.sent.where((f) => f['msg'] == 'ping'), isEmpty);
+      background = false;
+      h.realtime.reconnectNow();
+      await h.pump();
+      final ping = h.channel.sent.lastWhere((f) => f['msg'] == 'ping');
+      h.push({'msg': 'pong', 'id': ping['id']});
+      await h.clock.elapse(const Duration(seconds: 12));
+      expect(h.channel.sent.where((f) => f['msg'] == 'ping'), hasLength(2));
+    });
+
+    test('w tle: cisza 35 s i 10 s na pong', () async {
+      final h = Harness(inBackground: () => true);
       await h.connect();
       await h.clock.elapse(const Duration(seconds: 34));
       expect(h.channel.sent.where((f) => f['msg'] == 'ping'), isEmpty);
@@ -433,7 +467,7 @@ void main() {
       final h = Harness();
       await h.connect();
       for (var i = 0; i < 10; i++) {
-        await h.clock.elapse(const Duration(seconds: 30));
+        await h.clock.elapse(const Duration(seconds: 11));
         h.push({'msg': 'ping'});
       }
       await h.pump();
@@ -633,7 +667,7 @@ void main() {
     test(
       'too-many-requests: connected, ponowienie dopiero po timeToReset',
       () async {
-        final h = Harness()..realtime.watchRoom(_rid);
+        final h = Harness(config: _noPings)..realtime.watchRoom(_rid);
         h.realtime.start();
         await h.pump();
         await h.handshake();
@@ -1121,7 +1155,7 @@ void main() {
     test(
       'start po 500 ms, odświeżenie co 5 s, stop po setTyping(false)',
       () async {
-        final h = Harness();
+        final h = Harness(config: _noPings);
         await h.connect();
         h.realtime.setTyping(_rid, typing: true);
         await h.clock.elapse(const Duration(milliseconds: 499));
@@ -1152,7 +1186,7 @@ void main() {
           <Object?>[],
           <String, Object?>{},
         ]);
-        // Po stopie nic już nie idzie (20 s: krócej niż własny ping po ciszy).
+        // Po stopie nic już nie idzie.
         await h.clock.elapse(const Duration(seconds: 20));
         expect(typingWrites(h), hasLength(3));
       },

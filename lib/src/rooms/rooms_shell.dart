@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutchat/src/app/account_switcher.dart';
+import 'package:flutchat/src/app/connection_bar.dart';
 import 'package:flutchat/src/app/failures.dart';
 import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/app/layout.dart';
@@ -595,22 +596,32 @@ class _RoomsLayoutState extends State<_RoomsLayout> {
                               focusOnOpen: !_searchFocus.hasFocus,
                               onDismiss: () => _setDrawer(open: false),
                               dismissLabel: l10n.roomsHideList,
-                              list:
-                                  accountNav ??
-                                  RoomListPane(
-                                    selectedRid: widget.selectedRid,
-                                    me: me,
-                                    media: widget.account.media,
-                                    onOpen: _open,
-                                    drafts: widget.account.drafts,
-                                    onMenu: _menu,
-                                    onOpenFound: (item) =>
-                                        unawaited(_openFound(item)),
-                                    onSearchMessages:
-                                        widget.account.localSearch == null
-                                        ? null
-                                        : _searchMessages,
+                              list: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  RoomListConnectionBar(
+                                    realtime: widget.account.realtime,
                                   ),
+                                  Expanded(
+                                    child:
+                                        accountNav ??
+                                        RoomListPane(
+                                          selectedRid: widget.selectedRid,
+                                          me: me,
+                                          media: widget.account.media,
+                                          onOpen: _open,
+                                          drafts: widget.account.drafts,
+                                          onMenu: _menu,
+                                          onOpenFound: (item) =>
+                                              unawaited(_openFound(item)),
+                                          onSearchMessages:
+                                              widget.account.localSearch == null
+                                              ? null
+                                              : _searchMessages,
+                                        ),
+                                  ),
+                                ],
+                              ),
                               content: widget.child,
                             ),
                           ),

@@ -140,6 +140,11 @@ class SyncEngine {
     realtime.start();
   }
 
+  /// Sprawdza połączenie na żywo, gdy żądanie zostało bez odpowiedzi.
+  void checkConnection() {
+    if (_running) realtime.reconnectNow();
+  }
+
   /// Zwalnia subskrypcje i timery. Otwarte pokoje są pamiętane i wracają po [start].
   Future<void> stop() async {
     if (!_running) {

@@ -166,6 +166,7 @@
   "roomHistoryStart": "Start of the conversation",
   "roomHistoryFailed": "Could not load older messages.",
   "roomConnecting": "Connecting…",
+  "roomListOffline": "No connection to the server.",
   "roomOffline": "No connection. Messages will be sent when it is back.",
   "roomJumpToRecent": "Jump to recent messages",
   "roomNewMessagesCount": "{count, plural, one{{count} new message} other{{count} new messages}}",

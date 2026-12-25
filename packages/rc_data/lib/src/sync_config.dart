@@ -12,6 +12,7 @@ class SyncConfig {
     this.threadPageSize = 50,
     this.threadPageOverlap = 3,
     this.sendQueueMaxAge = const Duration(hours: 24),
+    this.sendProbeDelay = const Duration(seconds: 2),
     this.archivePageSize = 100,
     this.archiveRequestDelay = const Duration(seconds: 12),
     this.archiveRateLimitWait = const Duration(minutes: 1),
@@ -58,6 +59,10 @@ class SyncConfig {
   /// Jak długo wiadomość wysłana bez sieci czeka w kolejce (od chwili wysłania). Starsza staje
   /// się nieudana zamiast iść z dużym opóźnieniem, którego rozmówca by się nie spodziewał.
   final Duration sendQueueMaxAge;
+
+  /// Po tym czasie bez odpowiedzi na wysłaną wiadomość sprawdzamy połączenie na żywo: serwer
+  /// mógł zniknąć bez zamknięcia gniazda (np. rozłączony VPN).
+  final Duration sendProbeDelay;
 
   /// Rozmiar strony pobierania historii przez archiwum (ARC-02).
   final int archivePageSize;

@@ -187,6 +187,32 @@ void main() {
       expect(h.server.count('sendMessage'), 2);
     });
 
+    test('serwer milczy po wysłaniu: sprawdzenie połączenia, raz', () async {
+      final quiet = Harness(
+        config: const SyncConfig(sendProbeDelay: Duration(milliseconds: 30)),
+      );
+      addTearDown(quiet.dispose);
+      quiet.server.addRoom('r1');
+      await quiet.connect();
+      Iterable<String> probes() =>
+          quiet.realtime.calls.where((c) => c == 'reconnectNow');
+
+      await quiet.messages.send('r1', 'szybka');
+      await quiet.idle();
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      expect(probes(), isEmpty);
+
+      final answer = Completer<void>();
+      quiet.server.gates['sendMessage'] = answer.future;
+      final id = await quiet.messages.send('r1', 'bez odpowiedzi');
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(probes(), hasLength(1));
+      answer.complete();
+      await quiet.idle();
+      expect((await quiet.local(id))!.delivery, DeliveryStatus.sent);
+      expect(probes(), hasLength(1));
+    });
+
     test('kolejka idzie po kolei, nowa nie wyprzedza czekających', () async {
       h.realtime.disconnect();
       h.server

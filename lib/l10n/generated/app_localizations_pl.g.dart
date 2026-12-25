@@ -540,6 +540,9 @@ class AppLocalizationsPl extends AppLocalizations {
   String get roomConnecting => 'Łączenie…';
 
   @override
+  String get roomListOffline => 'Brak połączenia z serwerem.';
+
+  @override
   String get roomOffline => 'Brak połączenia. Wiadomości wyślemy, gdy wróci.';
 
   @override
