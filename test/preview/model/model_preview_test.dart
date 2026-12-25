@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutchat/src/preview/model/model_engine.dart';
 import 'package:flutchat/src/preview/model/model_mesh.dart';
 import 'package:flutchat/src/preview/model/model_preview.dart';
@@ -13,6 +15,7 @@ import 'package:rc_core/rc_core.dart';
 import '../../../tool/model_samples.dart';
 import '../../helpers/media_fakes.dart';
 import '../../room/content/harness.dart';
+import 'step/step_samples.dart';
 
 final _server = Uri.parse('https://chat.example.com');
 
@@ -112,7 +115,15 @@ void main() {
 
   group('rejestr formatów', () {
     test('rozszerzenie, typ z serwera i treść', () {
-      for (final name in ['a.stl', 'B.STL', 'c.obj', 'd.ply', 'e.3mf']) {
+      for (final name in [
+        'a.stl',
+        'B.STL',
+        'c.obj',
+        'd.ply',
+        'e.3mf',
+        'f.step',
+        'G.STP',
+      ]) {
         expect(previewFormatFor(name, null), isA<ModelPreviewFormat>());
       }
       expect(previewFormatFor('model', 'model/stl'), isA<ModelPreviewFormat>());
@@ -352,6 +363,52 @@ void main() {
       expect(engine.motions.last, isFalse);
     });
 
+    testWidgets('STEP: bryły z wymiarami w mm, opis i krawędzie', (
+      tester,
+    ) async {
+      await open(tester, 'czesci.step', brepShowcaseFile());
+      expect(find.textContaining('30,5 × 21,5 × 14 mm'), findsOneWidget);
+      final data = viewport(tester);
+      expect(
+        data.label,
+        startsWith('Model 3D czesci.step: 30,5 × 21,5 × 14 mm'),
+      );
+      expect(find.textContaining('Model jest niepełny'), findsNothing);
+      expect(find.bySemanticsLabel('Krawędzie'), findsOneWidget);
+    });
+
+    testWidgets('STEP z pominiętymi ścianami: wyróżniona uwaga z liczbą', (
+      tester,
+    ) async {
+      final ring = [
+        for (var i = 0; i <= 1001; i++)
+          [10 * cos(i * 0.1), 10 * sin(i * 0.1), 0.0],
+      ];
+      final bad = brepSingleFaceFile(
+        (w) => bsplineCurve(w, 1000, ring, [1001, 1001], [0, 1]),
+        ring.first,
+      );
+      await open(
+        tester,
+        'niepelny.stp',
+        combinedFile(
+          [brepBoxFile(10, 10, 10), bad],
+          [
+            [0, 0, 0],
+            [20, 0, 0],
+          ],
+        ),
+      );
+      expect(
+        find.textContaining(
+          'Model jest niepełny: pominięto 1 ścianę z 7, których podgląd nie '
+          'umie pokazać.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('„Otwórz w innej aplikacji”'), findsOneWidget);
+    });
+
     testWidgets('uwagi: pominięte trójkąty i obcięty plik', (tester) async {
       await open(
         tester,
@@ -447,6 +504,32 @@ void main() {
         findsOneWidget,
       );
       expect(find.textContaining('najwyżej 1 MB'), findsOneWidget);
+    });
+
+    testWidgets('STEP bez brył i STEP-XML', (tester) async {
+      final w = StepWriter();
+      final ctx = w.context();
+      final c = w.add("CIRCLE('',#${w.placement([0, 0, 0])},5.)");
+      final set = w.add("GEOMETRIC_CURVE_SET('',(#$c))");
+      w.add(
+        "GEOMETRICALLY_BOUNDED_WIREFRAME_SHAPE_REPRESENTATION('',(#$set),#$ctx)",
+      );
+      await open(tester, 'rysunek.step', w.bytes());
+      expect(
+        find.textContaining('nie zawiera brył ani powierzchni do pokazania'),
+        findsOneWidget,
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      await open(
+        tester,
+        'xml.step',
+        '<?xml version="1.0"?><iso_10303_28/>'.codeUnits,
+      );
+      expect(
+        find.textContaining('Nie udało się odczytać modelu'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('PNG z rozszerzeniem .stl', (tester) async {

@@ -1,5 +1,6 @@
-// Próba MED-21 (f55): czytnik STEP do istniejącego modelu 3D. Nie jest zarejestrowany
-// w preview_formats.dart; opis w docs/raporty/f55-proba-step.md.
+// Czytnik STEP (ISO 10303-21) do podglądu modeli 3D (MED-21): siatka gotowa AP242
+// i bryły B-rep dzielone własnym kodem (step_brep.dart). Opis: docs/raporty/f55-proba-step.md
+// i f57-podglad-step.md.
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -19,9 +20,15 @@ final class StepInfo {
   int brepShapes = 0;
   int tessellatedShapes = 0;
   BrepStats? brep;
+
+  /// Liczenie przerwane po limicie czasu: siatka ma tylko część modelu.
+  bool interrupted = false;
+
+  /// Zabrakło miejsca na trójkąty (limit podglądu): siatka ma tylko część modelu.
+  bool limited = false;
 }
 
-/// Czy pokazywać bryły B-rep własnym siatkowaniem (prototyp), czy tylko siatkę gotową.
+/// Czy pokazywać bryły B-rep, czy tylko siatkę gotową (pomiary).
 enum StepMode { tessellatedOnly, withBrep }
 
 /// Rozpoznanie treści: plik zaczyna się od `ISO-10303-21;` (po białych znakach).
@@ -39,22 +46,33 @@ bool looksLikeStep(Uint8List bytes) {
 }
 
 /// Czyta STEP do [out]: indeks pliku, struktura złożeń, potem siatka gotowa i (w trybie
-/// [StepMode.withBrep]) bryły. Oddaje postęp 0–1.
+/// [StepMode.withBrep]) bryły. Krawędzie brył (bez szwów) trafiają do [edges] jako pary
+/// numerów wierzchołków [out]. Oddaje postęp 0–1 często (co ścianę), żeby na web
+/// interfejs dostawał klatki, a zamknięcie podglądu mogło przerwać czytanie.
 Iterable<double> readStep(
   Uint8List bytes,
   MeshBuilder out,
   StepInfo info, {
   StepMode mode = StepMode.withBrep,
   double relativeChord = 5e-4,
+  StepLimits limits = const StepLimits(),
+  GrowableUint32? edges,
 }) sync* {
+  final watch = Stopwatch()..start();
   if (!looksLikeStep(bytes)) {
     throw const ModelReadException(ModelProblem.corrupted);
   }
   StepFile? file;
   for (final p in StepFile.indexing(bytes, (f) => file = f)) {
-    yield 0.4 * p;
+    yield 0.3 * p;
   }
   final f = file!;
+  if (f.count > limits.maxEntities) {
+    throw ModelReadException(
+      ModelProblem.tooComplex,
+      limit: limits.maxEntities,
+    );
+  }
   if (f.truncated) out.truncated = true;
   info.schemas = f.schemas;
   final m = StepModel(f);
@@ -62,45 +80,82 @@ Iterable<double> readStep(
   try {
     scene = buildScene(m);
   } on FormatException catch (e) {
-    throw ModelReadException(
-      e.message.startsWith('cykl')
-          ? ModelProblem.componentCycle
-          : ModelProblem.corrupted,
-    );
+    throw ModelReadException(switch (e.message) {
+      final String s when s.startsWith('cykl') => ModelProblem.componentCycle,
+      final String s
+          when s.startsWith('za dużo') || s.startsWith('za głębokie') =>
+        ModelProblem.tooComplex,
+      _ => ModelProblem.corrupted,
+    });
   }
   info.unit = modelUnitFor(scene.rootUnits.metres);
   final toMm = info.unit == null ? scene.rootUnits.metres / 0.001 : 1.0;
-  yield 0.5;
+  yield 0.35;
 
   BrepMesher? mesher;
   final size = stepModelSize(m);
+  yield 0.4;
   final instances = scene.instances;
+  final time = limits.time.inMicroseconds;
+  instances:
   for (var k = 0; k < instances.length; k++) {
     final inst = instances[k];
     final t = toMm == 1
         ? inst.transform
         : multiply(scaleMatrix(toMm), inst.transform);
-    if (emitTessellated(m, inst.id, t, scene.colors, out)) {
+    bool tessellated;
+    try {
+      tessellated = emitTessellated(m, inst.id, t, scene.colors, out);
+    } on ModelReadException catch (e) {
+      if (e.problem != ModelProblem.tooManyTriangles) rethrow;
+      info.limited = true;
+      break;
+    }
+    if (tessellated) {
       info.tessellatedShapes++;
     } else {
       info.brepShapes++;
       if (mode == StepMode.withBrep) {
-        mesher ??= BrepMesher(
+        final brep = mesher ??= BrepMesher(
           m,
           BrepTolerance(chord: relativeChord * size),
           angleUnit: scene.rootUnits.radians,
           modelSize: size,
+          pointBudget: limits.maxRefinePoints,
         );
-        emitBrep(mesher, inst.id, t, scene.colors, out);
+        info.brep = brep.stats;
+        for (final _ in emitBrepSteps(brep, inst.id, t, scene.colors, out)) {
+          if (out.limitReached) {
+            info.limited = true;
+            break instances;
+          }
+          if (watch.elapsedMicroseconds > time && !brep.stop) {
+            // Ściany policzone w tej bryle jeszcze wychodzą (koniec kroków).
+            info.interrupted = true;
+            brep.stop = true;
+          }
+          yield 0.4 +
+              0.6 *
+                  (k + brep.stats.faces / (brep.stats.faces + 8)) /
+                  instances.length;
+        }
+        if (out.limitReached) {
+          info.limited = true;
+          break;
+        }
+        if (edges != null) _emitEdges(brep, inst.id, t, out, edges);
+        if (brep.stop) break;
       }
     }
-    yield 0.5 + 0.5 * (k + 1) / instances.length;
+    yield 0.4 + 0.6 * (k + 1) / instances.length;
   }
   info.brep = mesher?.stats;
 }
 
-/// Ściany bryły [id] do [out] w układzie [t], z kolorem ściany albo bryły.
-void emitBrep(
+/// Ściany bryły [id] do [out] w układzie [t], z kolorem ściany albo bryły; krok po
+/// każdej ścianie. Ściana, która nie zmieściłaby się w limicie trójkątów [out], kończy
+/// dodawanie (bez wyjątku: zostaje to, co już jest).
+Iterable<void> emitBrepSteps(
   BrepMesher mesher,
   int id,
   StepMatrix t,
@@ -109,7 +164,12 @@ void emitBrep(
 ) {
   final solidColor = colors[id] ?? 0;
   final mirror = isMirror(t);
-  mesher.shape(id, (face, flip) {
+  return mesher.shapeSteps(id, (face, flip) {
+    final tris = face.triangles;
+    if (out.triangleCount + tris.length ~/ 3 > out.maxTriangles) {
+      out.limitReached = true;
+      return;
+    }
     final color = colors[face.faceId] ?? solidColor;
     final p = face.positions;
     final local = Int32List(p.length ~/ 3);
@@ -122,7 +182,6 @@ void emitBrep(
       );
     }
     final reverse = flip != mirror;
-    final tris = face.triangles;
     for (var k = 0; k + 2 < tris.length; k += 3) {
       final a = local[tris[k]], b = local[tris[k + 1]], c = local[tris[k + 2]];
       if (reverse) {
@@ -132,6 +191,46 @@ void emitBrep(
       }
     }
   });
+}
+
+/// To samo co [emitBrepSteps] naraz (pomiary).
+void emitBrep(
+  BrepMesher mesher,
+  int id,
+  StepMatrix t,
+  Map<int, int> colors,
+  MeshBuilder out,
+) {
+  for (final _ in emitBrepSteps(mesher, id, t, colors, out)) {}
+}
+
+/// Krawędzie bryły (odcinki łamanych krawędzi B-rep) jako pary wierzchołków [out].
+void _emitEdges(
+  BrepMesher mesher,
+  int id,
+  StepMatrix t,
+  MeshBuilder out,
+  GrowableUint32 edges,
+) {
+  for (final e in mesher.shapeEdges(id)) {
+    final p = mesher.edgePoints(e);
+    if (p == null) continue;
+    var last = -1;
+    for (var i = 0; i < p.length ~/ 3; i++) {
+      final x = p[i * 3], y = p[i * 3 + 1], z = p[i * 3 + 2];
+      final v = out.addVertex(
+        t[0] * x + t[1] * y + t[2] * z + t[3],
+        t[4] * x + t[5] * y + t[6] * z + t[7],
+        t[8] * x + t[9] * y + t[10] * z + t[11],
+      );
+      if (last >= 0 && last != v && out.isFiniteVertex(v)) {
+        edges
+          ..add(last)
+          ..add(v);
+      }
+      last = v;
+    }
+  }
 }
 
 /// Przekątna prostopadłościanu wszystkich wierzchołków (`VERTEX_POINT`) w jednostkach

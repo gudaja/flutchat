@@ -2516,6 +2516,41 @@ class AppLocalizationsEn extends AppLocalizations {
   String get model3dSimplified => 'The model is simplified while it rotates.';
 
   @override
+  String get model3dTooComplex =>
+      'The model is too complex for the preview: the file has too many elements or assembly parts. Save it or open it in another app.';
+
+  @override
+  String get model3dNoSolids =>
+      'This STEP file has no solids or surfaces to show (it may be just a 2D drawing or curves). Save it or open it in a CAD program.';
+
+  @override
+  String get model3dUnsupportedGeometry =>
+      'The preview cannot show any face of this model: it uses surface types the preview does not know. Save it or open it in a CAD program.';
+
+  @override
+  String model3dSkippedFaces(int count, String total) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'skipped $countString faces',
+      one: 'skipped $countString face',
+    );
+    return 'The model is incomplete: $_temp0 of $total that the preview cannot show. To see all of it, use “Save” or “Open in another app” and a CAD program.';
+  }
+
+  @override
+  String get model3dInterrupted =>
+      'The model is incomplete: computing stopped at the time limit and only part is shown. To see all of it, use “Save” or “Open in another app” and a CAD program.';
+
+  @override
+  String get model3dLimited =>
+      'The model is incomplete: it exceeds the preview triangle limit and only part is shown. To see all of it, use “Save” or “Open in another app” and a CAD program.';
+
+  @override
   String model3dDescription(String name, String dimensions, String triangles) {
     return '3D model $name: $dimensions, $triangles';
   }

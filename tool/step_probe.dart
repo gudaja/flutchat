@@ -10,7 +10,6 @@ import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
-import 'dart:typed_data';
 
 import 'package:flutchat/src/preview/model/model_mesh.dart';
 import 'package:flutchat/src/preview/model/step/step_brep.dart';

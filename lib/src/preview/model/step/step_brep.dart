@@ -95,6 +95,18 @@ final class BrepMesher {
 
   final BrepStats stats = BrepStats();
   final Map<int, Float64List?> _edges = {};
+  final Map<int, List<int>> _shapeEdges = {};
+
+  /// Przerwanie (limit czasu): [shapeSteps] nie liczy dalszych ścian, tylko oddaje
+  /// policzone.
+  bool stop = false;
+  Set<int>? _collect;
+
+  /// Krawędzie bryły [id] do rysowania (bez szwów), po [shapeSteps].
+  List<int> shapeEdges(int id) => _shapeEdges[id] ?? const [];
+
+  /// Punkty krawędzi [id] (x, y, z kolejno), jeśli udało się ją podzielić.
+  Float64List? edgePoints(int id) => _edges[id];
   final Map<int, List<(FaceMesh, bool)>> _shapes = {};
   final Map<int, _Cached> _repeats = {};
 
@@ -145,8 +157,16 @@ final class BrepMesher {
     final flips = <bool>[];
     final welder = _Welder(modelSize * 1e-9);
     final skippedBefore = stats.skippedFaces;
+    final edges = <int>{};
+    var complete = true;
     for (final (faceId, fe, flip) in faces) {
+      if (stop) {
+        complete = false;
+        break;
+      }
+      _collect = edges;
       final mesh = face(faceId, fe);
+      _collect = null;
       if (mesh != null) {
         ids.add(welder.weld(mesh.positions));
         meshes.add(mesh);
@@ -162,11 +182,12 @@ final class BrepMesher {
             [for (final f in meshes) f.triangles],
             ids,
             flips,
-            closed: solid && stats.skippedFaces == skippedBefore,
+            closed: solid && complete && stats.skippedFaces == skippedBefore,
           );
     final out = <(FaceMesh, bool)>[
       for (var i = 0; i < meshes.length; i++) (meshes[i], fixed[i]),
     ];
+    _shapeEdges[id] = edges.toList();
     for (final (mesh, flip) in out) {
       emit(mesh, flip);
     }
@@ -236,6 +257,12 @@ final class BrepMesher {
       if (be == null || be.params.length < 2) continue;
       geo.badCurve = null;
       final loop = _loop(be.params[1]);
+      final collect = _collect;
+      if (loop != null && collect != null) {
+        for (final id in loop.edges) {
+          if (!loop.seams.contains(id)) collect.add(id);
+        }
+      }
       if (loop == null) {
         stats.fail('krawędź ${geo.badCurve ?? '?'}');
         return null;
@@ -392,7 +419,11 @@ final class BrepMesher {
           }
           final edge = o.params[3];
           if (edge is! StepRef) return null;
-          if (!seen.add(edge.id)) loop.seam = true;
+          if (!seen.add(edge.id)) {
+            loop.seam = true;
+            loop.seams.add(edge.id);
+          }
+          loop.edges.add(edge.id);
           final forward = o.params[4] != const StepEnum('F');
           final pts = _edgePoints(edge.id);
           if (pts == null) return null;
@@ -733,6 +764,10 @@ final class _Loop {
 
   /// Pętla przechodzi tą samą krawędzią dwa razy (szew powierzchni okresowej).
   bool seam = false;
+
+  /// Krawędzie pętli (`EDGE_CURVE`) i te z nich, które są szwami.
+  final List<int> edges = [];
+  final Set<int> seams = {};
 
   int get count => points.length ~/ 3;
 

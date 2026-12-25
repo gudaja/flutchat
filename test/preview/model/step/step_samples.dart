@@ -551,3 +551,149 @@ Uint8List brepTorusBandFile(
   w.add("MANIFOLD_SURFACE_SHAPE_REPRESENTATION('',(#$model),#$ctx)");
   return w.bytes(schema: 'AUTOMOTIVE_DESIGN');
 }
+
+/// Kilka plików z jedną reprezentacją B-rep w jednym: numery encji przesunięte, każda
+/// część wstawiona przez `MAPPED_ITEM` w miejsce [offsets] (milimetry), z kolorem bryły
+/// [colors] (RGB 0–1, null: bez koloru).
+Uint8List combinedFile(
+  List<Uint8List> parts,
+  List<List<double>> offsets, {
+  List<List<double>?> colors = const [],
+}) {
+  final w = StepWriter();
+  final ctx = w.context();
+  final items = <int>[];
+  for (var i = 0; i < parts.length; i++) {
+    final text = utf8.decode(parts[i]);
+    final data = text.substring(
+      text.indexOf('DATA;') + 5,
+      text.lastIndexOf('ENDSEC;'),
+    );
+    final base = w.reserve();
+    var last = base;
+    int? rep;
+    int? solid;
+    for (final line in data.split('\n')) {
+      final m = RegExp(r'^#(\d+)=(.*);$').firstMatch(line.trim());
+      if (m == null) continue;
+      final id = int.parse(m.group(1)!) + base;
+      final body = m
+          .group(2)!
+          .replaceAllMapped(
+            RegExp(r'#(\d+)'),
+            (r) => '#${int.parse(r.group(1)!) + base}',
+          );
+      w.put(id, body);
+      last = math.max(last, id);
+      if (body.startsWith('ADVANCED_BREP_SHAPE_REPRESENTATION') ||
+          body.startsWith('MANIFOLD_SURFACE_SHAPE_REPRESENTATION')) {
+        rep = id;
+      }
+      if (body.startsWith('MANIFOLD_SOLID_BREP')) solid = id;
+    }
+    while (w._next <= last) {
+      w.reserve();
+    }
+    final color = i < colors.length ? colors[i] : null;
+    if (color != null && solid != null) {
+      w.colour(solid, color[0], color[1], color[2]);
+    }
+    final origin = w.placement([0, 0, 0]);
+    final map = w.add('REPRESENTATION_MAP(#$origin,#$rep)');
+    final o = offsets[i];
+    items.add(w.add("MAPPED_ITEM('',#$map,#${w.placement(o)})"));
+  }
+  w.add(
+    "SHAPE_REPRESENTATION('',(${items.map((i) => '#$i').join(',')}),#$ctx)",
+  );
+  return w.bytes(schema: 'AUTOMOTIVE_DESIGN');
+}
+
+/// Model do zrzutów i testów podglądu: prostopadłościan, walec, kula, torus z obrotu
+/// i stożek B-spline obok siebie, z kolorami części.
+Uint8List brepShowcaseFile() => combinedFile(
+  [
+    brepBoxFile(30, 20, 4),
+    brepCylinderFile(4, 10),
+    brepSphereFile(5),
+    brepRevolvedTorusFile(5, 1.5),
+    brepBSplineConeFile(4, 9),
+  ],
+  [
+    [0, 0, 0],
+    [6, 6, 4],
+    [16, 10, 9],
+    [24, 5, 5.5],
+    [8, 15, 4],
+  ],
+  colors: [
+    null,
+    [0.85, 0.55, 0.2],
+    [0.25, 0.55, 0.85],
+    [0.3, 0.7, 0.4],
+    [0.8, 0.3, 0.35],
+  ],
+);
+
+/// B-rep: jedna ściana (powłoka otwarta) ograniczona jedną zamkniętą krawędzią z krzywej
+/// [curve] (zwraca numer encji krzywej), z wierzchołkiem w [start], na powierzchni
+/// [surface] (domyślnie płaszczyzna z = 0). Do plików uszkodzonych i złośliwych.
+Uint8List brepSingleFaceFile(
+  int Function(StepWriter w) curve,
+  List<double> start, {
+  int Function(StepWriter w)? surface,
+}) {
+  final w = StepWriter();
+  final ctx = w.context();
+  final v = w.add("VERTEX_POINT('',#${w.point(start[0], start[1], start[2])})");
+  final edge = w.add("EDGE_CURVE('',#$v,#$v,#${curve(w)},.T.)");
+  final plane =
+      surface?.call(w) ?? w.add("PLANE('',#${w.placement([0, 0, 0])})");
+  final face = w.add(
+    "ADVANCED_FACE('',(#${_bound(w, [(edge, true)], outer: true)}),#$plane,.T.)",
+  );
+  final shell = w.add("OPEN_SHELL('',(#$face))");
+  final model = w.add("SHELL_BASED_SURFACE_MODEL('',(#$shell))");
+  w.add("MANIFOLD_SURFACE_SHAPE_REPRESENTATION('',(#$model),#$ctx)");
+  return w.bytes(schema: 'AUTOMOTIVE_DESIGN');
+}
+
+/// Krzywa B-spline [degree] przez [points] (punkty kontrolne) z węzłami [knots]
+/// i krotnościami [mults].
+int bsplineCurve(
+  StepWriter w,
+  int degree,
+  List<List<double>> points,
+  List<int> mults,
+  List<double> knots,
+) {
+  final ids = [for (final p in points) w.point(p[0], p[1], p[2])];
+  return w.add(
+    "B_SPLINE_CURVE_WITH_KNOTS('',$degree,(${ids.map((i) => '#$i').join(',')}),"
+    '.UNSPECIFIED.,.T.,.F.,(${mults.join(',')}),'
+    '(${knots.map(_n).join(',')}),.UNSPECIFIED.)',
+  );
+}
+
+/// Złożenie zagnieżdżone [levels] razy, na każdym poziomie dwa wystąpienia poprzedniego
+/// (2^[levels] kopii sześcianu).
+Uint8List nestedAssemblyFile(int levels) {
+  final w = StepWriter();
+  final ctx = w.context();
+  var (child, _) = tessellatedPart(w, ctx, 1);
+  for (var l = 0; l < levels; l++) {
+    final o = w.placement([0, 0, 0]);
+    final parent = w.add("SHAPE_REPRESENTATION('l$l',(#$o),#$ctx)");
+    for (var k = 0; k < 2; k++) {
+      final at = w.placement([k * 2.0, 0, 0]);
+      final t = w.add("ITEM_DEFINED_TRANSFORMATION('','',#$o,#$at)");
+      w.add(
+        "( REPRESENTATION_RELATIONSHIP('','',#$child,#$parent) "
+        'REPRESENTATION_RELATIONSHIP_WITH_TRANSFORMATION(#$t) '
+        'SHAPE_REPRESENTATION_RELATIONSHIP() )',
+      );
+    }
+    child = parent;
+  }
+  return w.bytes();
+}
