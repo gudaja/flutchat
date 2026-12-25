@@ -18,8 +18,17 @@ String hostOfKey(String hostPort) {
       : host;
 }
 
+/// Port adresu, a bez niego domyślny schematu. `Uri` zna go tylko dla `http` i `https`: dla
+/// `ws` i `wss` podaje 0, a `WebSocket.connect` przekazuje to 0 dalej w adresie `https`.
+int portOf(Uri url) => switch (url) {
+  Uri(port: != 0 && final port) => port,
+  Uri(scheme: 'https' || 'wss') => 443,
+  Uri(scheme: 'http' || 'ws') => 80,
+  _ => 0,
+};
+
 /// Para host:port adresu (port domyślny schematu, gdy go nie ma).
-String hostPortOf(Uri url) => hostPortKey(url.host, url.port);
+String hostPortOf(Uri url) => hostPortKey(url.host, portOf(url));
 
 /// Odcisk SHA-256 jako pary cyfr szesnastkowych rozdzielone dwukropkami. Z [lines] w dwóch
 /// wierszach po połowie: łamanie nie rozdziela wtedy pary cyfr.

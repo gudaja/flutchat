@@ -53,6 +53,11 @@ void main() {
     expect(hostPortKey('::1', 8443), '[::1]:8443');
     expect(hostOfKey('[::1]:8443'), '::1');
     expect(
+      hostPortOf(Uri.parse('wss://chat.firma.pl/websocket')),
+      'chat.firma.pl:443',
+    );
+    expect(hostPortOf(Uri.parse('ws://chat.firma.pl')), 'chat.firma.pl:80');
+    expect(
       hostPortOf(Uri.parse('https://chat.firma.pl/sub')),
       'chat.firma.pl:443',
     );

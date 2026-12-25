@@ -73,6 +73,18 @@ void checkClientCertificate(Uint8List pkcs12, String password) {
   }
 }
 
+/// Otwarcie gniazda bez TLS i z TLS (podmieniane w testach).
+typedef StartPlainConnect = Future<ConnectionTask<Socket>> Function(
+  String host,
+  int port,
+);
+typedef StartSecureConnect = Future<ConnectionTask<Socket>> Function(
+  String host,
+  int port, {
+  SecurityContext? context,
+  bool Function(X509Certificate certificate)? onBadCertificate,
+});
+
 /// `HttpClient` z zasadami [CertificateTrust].
 ///
 /// Połączenie bezpośrednie z hostem HTTPS tworzy własne gniazdo ([HttpClient.connectionFactory]):
@@ -88,11 +100,17 @@ void checkClientCertificate(Uint8List pkcs12, String password) {
 /// także bezczynne w puli klienta i gniazdo DDP: następne połączenie przechodzi sprawdzenie
 /// na nowych zasadach.
 final class TrustHttpOverrides extends HttpOverrides {
-  TrustHttpOverrides(this.trust) {
+  TrustHttpOverrides(
+    this.trust, {
+    @visibleForTesting this._startPlain = Socket.startConnect,
+    @visibleForTesting this._startSecure = SecureSocket.startConnect,
+  }) {
     trust.revocations.listen(closeConnections);
   }
 
   final CertificateTrust trust;
+  final StartPlainConnect _startPlain;
+  final StartSecureConnect _startSecure;
   final _contexts = <String, ({int revision, SecurityContext? context})>{};
   final _open = <String, Set<Socket>>{};
 
@@ -144,7 +162,7 @@ final class TrustHttpOverrides extends HttpOverrides {
     SecurityContext? base,
   ) async {
     final host = uri.host;
-    final port = uri.port;
+    final port = portOf(uri);
     final key = hostPortKey(host, port);
     final secure = uri.isScheme('https');
     if (proxyHost != null && proxyPort != null) {
@@ -152,11 +170,11 @@ final class TrustHttpOverrides extends HttpOverrides {
       // Tunel do serwera HTTPS: zerwanie gniazda pośrednika zrywa i tunel.
       return secure ? _tracked(key, task) : task;
     }
-    if (!secure) return Socket.startConnect(host, port);
+    if (!secure) return _startPlain(host, port);
     await trust.ready;
     return _tracked(
       key,
-      await SecureSocket.startConnect(
+      await _startSecure(
         host,
         port,
         context: contextFor(key) ?? base,

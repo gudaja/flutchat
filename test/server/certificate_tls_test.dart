@@ -183,6 +183,43 @@ void main() {
       );
     }, skip: skip);
 
+    test(
+      'WebSocket bez portu w adresie łączy się z portem domyślnym',
+      () async {
+        // `Uri` nie zna portu domyślnego `ws` i `wss`: `WebSocket.connect` podaje klientowi
+        // port 0, a zgody i certyfikaty należą do pary z portem 443.
+        final asked = <String>[];
+        final client = TrustHttpOverrides(
+          CertificateTrust(),
+          startPlain: (host, port) {
+            asked.add('ws $host:$port');
+            throw const SocketException('test');
+          },
+          startSecure: (host, port, {context, onBadCertificate}) {
+            asked.add('wss $host:$port');
+            throw const SocketException('test');
+          },
+        ).createHttpClient(null)..findProxy = (_) => 'DIRECT';
+        addTearDown(client.close);
+
+        for (final url in [
+          'wss://chat.example.com/websocket',
+          'ws://chat.example.com/websocket',
+          'wss://chat.example.com:8443/websocket',
+        ]) {
+          await expectLater(
+            WebSocket.connect(url, customClient: client),
+            throwsA(isA<SocketException>()),
+          );
+        }
+        expect(asked, [
+          'wss chat.example.com:443',
+          'ws chat.example.com:80',
+          'wss chat.example.com:8443',
+        ]);
+      },
+    );
+
     test('WebSocket przez ten sam klient stosuje zgodę', () async {
       final server = await serve(
         'self.crt',
