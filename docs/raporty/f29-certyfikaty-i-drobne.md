@@ -8,25 +8,25 @@ worktree; ich zmiany są w osobnych commitach i opisane niżej.
 
 | Commit | Punkt |
 |---|---|
-| `73375ff` Ustawienie urządzenia: automatyczne pobieranie mediów wg sieci i rozmiaru | MED-11 |
-| `69cbed7` Certyfikaty: zgoda na certyfikat dla pary host:port, własny urząd i certyfikat klienta | KS-13 |
-| `bd4443f` Obrazy w wiadomościach według ustawienia pobierania mediów | MED-11 |
-| `5efffb1` Pierwsza klatka filmu według ustawienia pobierania mediów | MED-11 |
-| `cd548e7` Pole wiadomości: Enter zjedzony przez metodę wprowadzania nie zmienia rodzaju następnego | NAP-37 |
-| `651f106` Preferencje: sekcja pobierania multimediów na tym urządzeniu | MED-11 |
-| `aa82b04` Testy zakresu pobierania mediów: rodzaj sieci i ustawienie z SettingsCubit | MED-11 |
-| `7fc367e` Pole wiadomości: kopia Enter od IBus i Fcitx nie zostaje w kolejce | NAP-37 |
-| `44a753b` Test pobierania mediów bez zbędnego importu | MED-11 |
-| `40635a5` Dostępność: obszary na żywo zawsze z container | NAP-43 |
-| `16cd75b` Reakcje: przycisk reakcji czyta kod bez podkreśleń, jak opis wiadomości | NAP-43 |
-| `e46a053` Lista pokoi: nagłówek zwijanej grupy jako nagłówek także w przeglądarce | NAP-43 |
-| `615d77f` Certyfikaty: okno zgody na ekranie serwera i dla zalogowanych kont, lista w ustawieniach | KS-13 |
-| `e3bbddd` Test kopii Enter bez przestarzałego keyEventManager | NAP-37 |
-| `a7cf8c1` Odtwarzacz: pliki HTTPS przez lokalnego pośrednika z zasadami certyfikatów aplikacji | KS-13 |
-| `2547fe7` Test pośrednika bez zbędnego importu | KS-13 |
-| `247a294` DDP: gniazdo przez nowy HttpClient, więc z zasadami certyfikatów aplikacji | KS-13 |
-| `f21d532` Test na żywo: zgoda, urząd i certyfikat klienta za pośrednikiem TLS przed serwerem | KS-13 |
-| `0ac5169` Certyfikaty: osobny komunikat, gdy nie da się wybrać pliku; adres w treści okna; odcisk w dwóch wierszach | KS-13 (z próby na żywo) |
+| `3c0972b` Ustawienie urządzenia: automatyczne pobieranie mediów wg sieci i rozmiaru | MED-11 |
+| `f167f9f` Certyfikaty: zgoda na certyfikat dla pary host:port, własny urząd i certyfikat klienta | KS-13 |
+| `13e2b78` Obrazy w wiadomościach według ustawienia pobierania mediów | MED-11 |
+| `2b575ee` Pierwsza klatka filmu według ustawienia pobierania mediów | MED-11 |
+| `a3c7a75` Pole wiadomości: Enter zjedzony przez metodę wprowadzania nie zmienia rodzaju następnego | NAP-37 |
+| `b14bede` Preferencje: sekcja pobierania multimediów na tym urządzeniu | MED-11 |
+| `52e2092` Testy zakresu pobierania mediów: rodzaj sieci i ustawienie z SettingsCubit | MED-11 |
+| `7c0f556` Pole wiadomości: kopia Enter od IBus i Fcitx nie zostaje w kolejce | NAP-37 |
+| `beec681` Test pobierania mediów bez zbędnego importu | MED-11 |
+| `fad8d17` Dostępność: obszary na żywo zawsze z container | NAP-43 |
+| `52cb1c0` Reakcje: przycisk reakcji czyta kod bez podkreśleń, jak opis wiadomości | NAP-43 |
+| `3c70f83` Lista pokoi: nagłówek zwijanej grupy jako nagłówek także w przeglądarce | NAP-43 |
+| `b6bcc9d` Certyfikaty: okno zgody na ekranie serwera i dla zalogowanych kont, lista w ustawieniach | KS-13 |
+| `9b52b19` Test kopii Enter bez przestarzałego keyEventManager | NAP-37 |
+| `8b86f92` Odtwarzacz: pliki HTTPS przez lokalnego pośrednika z zasadami certyfikatów aplikacji | KS-13 |
+| `524f39e` Test pośrednika bez zbędnego importu | KS-13 |
+| `8fb4685` DDP: gniazdo przez nowy HttpClient, więc z zasadami certyfikatów aplikacji | KS-13 |
+| `ab2ff30` Test na żywo: zgoda, urząd i certyfikat klienta za pośrednikiem TLS przed serwerem | KS-13 |
+| `0cbd6a4` Certyfikaty: osobny komunikat, gdy nie da się wybrać pliku; adres w treści okna; odcisk w dwóch wierszach | KS-13 (z próby na żywo) |
 
 ## KS-13: jak działa zaufanie do certyfikatów
 
@@ -121,7 +121,7 @@ nic nie trafiło do repozytorium ani do magazynu certyfikatów systemu.
      „Niezaufany certyfikat” dla hosta konta; zgoda, restart aplikacji → połączenie bez pytania
      (zgoda zapisana);
    - okno „Certyfikaty…” otwiera się; wybór pliku na tym Xvfb nie działa (brak portalu), co
-     ujawniło mylący komunikat „zły plik certyfikatu”. Poprawione w `0ac5169` (osobny komunikat),
+     ujawniło mylący komunikat „zły plik certyfikatu”. Poprawione w `0cbd6a4` (osobny komunikat),
      tam też adres przeniesiony z tytułu do treści (długi adres był ucinany) i odcisk w dwóch
      wierszach (łamał się w środku pary).
    - Po próbie: sesja zamknięta, pośrednik zatrzymany po PID, konta i pokoje usunięte
@@ -147,14 +147,14 @@ zainstalowany, więc niesprawdzony na żywo (tylko test z tą samą sekwencją z
 
 ## NAP-43: resztki dostępności
 
-- **Obszary na żywo** (`40635a5`): test architektury `test/architektura/obszary_na_zywo.dart`
+- **Obszary na żywo** (`fad8d17`): test architektury `test/architektura/obszary_na_zywo.dart`
   pilnuje, by każde ogłaszane miejsce miało własny węzeł (`container`); poprawionych 43 wywołań
   w 31 plikach. Wyjątki z uzasadnieniem: `device_history_page.dart`, `device_history_rooms.dart`.
-- **Nazwy emoji** (`16cd75b`): w danych projektu nie ma polskich nazw emoji, a nowych
+- **Nazwy emoji** (`52cb1c0`): w danych projektu nie ma polskich nazw emoji, a nowych
   zależności nie wolno dodawać. Etykiety reakcji czytają teraz kod bez podkreśleń
   (`emojiCodeName`), tak samo jak opis wiadomości. Propozycja na później: dane emojibase
   (`pl`/`en` compact.json) jako zasób.
-- **Rozmowa w drzewie dostępności Chrome** (`e46a053`): sprawdzone przez CDP po zalogowaniu;
+- **Rozmowa w drzewie dostępności Chrome** (`3c70f83`): sprawdzone przez CDP po zalogowaniu;
   poprawiony nagłówek zwijanej grupy pokoi (`headingLevel: 2`).
 
 ## Decyzje

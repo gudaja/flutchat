@@ -17,7 +17,7 @@ nie ruszałem; ten raport opisuje, jak je podłączyć.
 | rc_core / rc_rest / rc_realtime | 151 / 265 / 84 OK |
 | rc_data `live_e2e_test.dart` (5 scenariuszy) | OK |
 | flutchat `test/e2ee/live_e2e_test.dart` | OK |
-| `RC_SEEDS=1-3000` testów losowych | 2999 OK, ziarno 2908 pada **tak samo na kodzie sprzed zmian** (sprawdzone na `rc_data` z `a9f7c9e`): lokalna wiadomość, której serwer nie ma. Nie ma związku z E2EE, zostawiam bez zmian |
+| `RC_SEEDS=1-3000` testów losowych | 2999 OK, ziarno 2908 pada **tak samo na kodzie sprzed zmian** (sprawdzone na `rc_data` z `b380f42`): lokalna wiadomość, której serwer nie ma. Nie ma związku z E2EE, zostawiam bez zmian |
 
 Pomiar zwykłych pokoi (`packages/rc_data/test/plain_perf_test.dart`, 3 przebiegi przed
 zmianami i po nich):

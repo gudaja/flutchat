@@ -27,7 +27,7 @@ Jego ustalenia zweryfikowałem w źródłach, zanim cokolwiek poprawiłem.
 
 ### rc_data
 
-1. **adc1d57: nakładka subskrypcji: „nieprzeczytany” wracał na chwilę po „przeczytany”.**
+1. **1fa2498: nakładka subskrypcji: „nieprzeczytany” wracał na chwilę po „przeczytany”.**
    - Po udanej operacji z listy do bazy szła sama zmiana. Gdy w trakcie przyszło inne
      zdarzenie subskrypcji, nie szło nic.
    - Dwa scenariusze, oba z testem:
@@ -51,7 +51,7 @@ Jego ustalenia zweryfikowałem w źródłach, zanim cokolwiek poprawiłem.
    - Test „już ukryty to nie błąd” wstrzykiwał `error-room-already-hidden`, gdy atrapa miała
      pokój otwarty. Ujednoliciłem atrapę z tym, co ten kod oznacza (ukryty na innym
      urządzeniu, zdarzenie w drodze).
-2. **d7fd847: preferencje: odpowiedzi i spóźnione `/me` cofały nowsze zmiany.**
+2. **ad53568: preferencje: odpowiedzi i spóźnione `/me` cofały nowsze zmiany.**
    - Odpowiedź na własną zmianę preferencji (albo statusu) nadpisywała klucz, który w
      trakcie zmieniło zdarzenie z innego urządzenia. Teraz potwierdzenie pomija klucze
      zmienione zdarzeniem od początku zapisu. Takie zdarzenie niesie wartość tę samą albo
@@ -61,7 +61,7 @@ Jego ustalenia zweryfikowałem w źródłach, zanim cokolwiek poprawiłem.
      połączenia. Teraz zdarzenia z czasu odczytu są nakładane na wynik jeszcze raz. To samo
      dotyczy odczytu z bazy przy starcie.
    - Atrapa serwera dostała `meGate`: odpowiedź `/me` ze stanem z chwili odczytu.
-3. **6e9ff47: okno skoku opróżniane przy pobraniu pokoju od nowa** (znane ze zlecenia).
+3. **6c9b1d1: okno skoku opróżniane przy pobraniu pokoju od nowa** (znane ze zlecenia).
    - Przy zbyt dużej luce `resetRoomMessages` usuwał także wiadomości otwartego okna. Okno
      zostawało z granicami, ale puste.
    - Teraz silnik pamięta otwarte okna (`openWindow` do `closeWindow`, wołane z
@@ -75,15 +75,15 @@ Jego ustalenia zweryfikowałem w źródłach, zanim cokolwiek poprawiłem.
 
 ### Aplikacja
 
-4. **6cbc59a: `RoomInfoCubit.save` po błędzie nie odświeżał pokoju.** Serwer
+4. **a0604e2: `RoomInfoCubit.save` po błędzie nie odświeżał pokoju.** Serwer
    (`saveRoomSettings`) najpierw sprawdza wszystkie pola, a potem zapisuje je po kolei.
    Błąd zapisu jednego pola (np. zajęta nazwa) zostawia zapisane wcześniejsze i nie wysyła
    zdarzenia zmiany pokoju. Formularz pokazywał stan sprzed zapisu. Teraz odświeżenie
    następuje zawsze.
-5. **3eeb8ab: `loadMore` członków i plików w trakcie opóźnienia filtra.** Strona była już dla
+5. **18f6a0c: `loadMore` członków i plików w trakcie opóźnienia filtra.** Strona była już dla
    nowego filtra, a trafiała do listy starego. Pliki kończyły przy tym stronicowanie. To ten
    sam błąd, który przegląd f3 poprawił w listach wiadomości.
-6. **a6cc5c1: `room_rules.dart`** (znane ze zlecenia):
+6. **52be716: `room_rules.dart`** (znane ze zlecenia):
    - `canMarkUnread` i `canReport`: nie w omnichannel i nie bez subskrypcji (jak web 9.1.2
      `useMarkAsUnreadMessageAction`, `useReportMessageAction`).
    - `canMarkUnread` dla odpowiedzi w wątku tylko z `tshow`. Serwer (`unreadMessages`)
@@ -93,19 +93,19 @@ Jego ustalenia zweryfikowałem w źródłach, zanim cokolwiek poprawiłem.
      pokazuje „Odepnij”. Wymagana subskrypcja i pokój spoza omnichannel (jak web).
    - `canStartDiscussion`: fałsz dla niewczytanego pokoju (nie wiadomo, czy to nie dyskusja)
      i w omnichannel.
-7. **296c7e9: `pinnedMessages` „od najnowszej”** (znane ze zlecenia).
+7. **b8176e3: `pinnedMessages` „od najnowszej”** (znane ze zlecenia).
    `chat.getPinnedMessages` nie sortuje i nie przyjmuje `sort`. Na serwerze zwraca od
    najstarszej wiadomości, niezależnie od kolejności przypinania; web pokazuje tak samo.
    Poprawiony opis w kontrakcie i w `MessageListState.messages`. Test live w
    `threads_live_test.dart` utrwala kolejność przypiętych (od najstarszej) i gwiazdek (od
    najnowszej). To zmiana dokumentacji, więc test nie mógł paść przed nią. Utrwala za to
    zachowanie, na którym opiera się nowy opis.
-8. **91c7922: `ThreadCubit.close()` po nieudanym `openThread`** (znane ze zlecenia). Zamykał
+8. **48c3875: `ThreadCubit.close()` po nieudanym `openThread`** (znane ze zlecenia). Zamykał
    wątek mimo to. Repozytorium liczy otwarcia, więc zdejmował otwarcie innego widoku tego
    samego wątku. Teraz zamyka tylko po udanym otwarciu. Kontrakt mówi, że błąd `openThread`
    oznacza brak otwarcia (`SyncedThreadRepository` liczy otwarcie, zanim cokolwiek może
    się nie udać).
-9. **1fc2e11: zespoły w `RoomAdminRules`** (potwierdzone na serwerze testowym).
+9. **f614bca: zespoły w `RoomAdminRules`** (potwierdzone na serwerze testowym).
    - Główny pokój zespołu:
      - Zmiana typu jest dozwolona: serwer zmienia też typ zespołu, web pozwala.
      - Usunięcie nie: `rooms.delete` odpowiada `error-cannot-delete-team-channel`, służy do
@@ -115,26 +115,26 @@ Jego ustalenia zweryfikowałem w źródłach, zanim cokolwiek poprawiłem.
      - do usunięcia `delete-team-channel`/`-group`.
    - Ról użytkownika w tamtym pokoju reguły nie znają, więc liczą się role globalne. Wynik
      jest ostrożny: właściciel zespołu bez roli globalnej nie zobaczy tych akcji.
-10. **80d7f1a: lista członków w omnichannel.** `rooms.membersOrderedByRole` odpowiada
+10. **ae9acd6: lista członków w omnichannel.** `rooms.membersOrderedByRole` odpowiada
     `error-room-type-not-supported`, a `rc_rest` nie zna ścieżki dla `l` (ekran dostałby
     mylący błąd „lokalnej bazy” z `guard`). `canViewMembers` jest tam teraz fałszywe.
-11. **d5f1f23: sekcja „Nieprzeczytane” bez wątków.** Web (`isUnreadRoom`) liczy `tunread`,
+11. **4660fcf: sekcja „Nieprzeczytane” bez wątków.** Web (`isUnreadRoom`) liczy `tunread`,
     a `RoomEntry.hasUnread` też je liczył. Pokój z samymi nieprzeczytanymi wątkami trafiał
     do kanałów.
-12. **1d1516b: zarchiwizowane na liście.** Web 9.1.2 (`getRoomCategory`) nie pokazuje
+12. **aeefe3c: zarchiwizowane na liście.** Web 9.1.2 (`getRoomCategory`) nie pokazuje
     subskrypcji z `archived` w żadnej sekcji. `groupRooms` ich teraz nie zwraca.
-13. **846ea99: tworzenie grupy, `encrypted` zawsze jawnie.**
+13. **b49dec7: tworzenie grupy, `encrypted` zawsze jawnie.**
     - Przy `E2E_Enabled_Default_PrivateRooms` serwer ustawia `encrypted ?? true`, a klient
       wysyłał pole tylko dla `true`. Formularz mówił „bez szyfrowania”, a powstawała grupa
       szyfrowana, której klient (bez E2E) nie przeczyta.
     - Przy wymuszeniu szyfrowania serwer odrzuci teraz jawne `false`
       (`error-encrypted-private-rooms-enforced`).
     - Sprawdziłem na serwerze, że `groups.create` przyjmuje `encrypted: false`.
-14. **e209133: nazwa zarchiwizowanego pokoju.** `error-archived-duplicate-name` (serwer:
+14. **ebbffc7: nazwa zarchiwizowanego pokoju.** `error-archived-duplicate-name` (serwer:
     `getValidRoomName`) i `error-duplicate-handle` dają w formularzu stan „zajęta”, a nie
     ogólny błąd. Oba kody dodane do `RoomErrorCodes`.
 
-6ba6740: poprawka lintu w teście (stałe literały).
+8121abb: poprawka lintu w teście (stałe literały).
 
 ## Sprawdzone i bez zmian
 

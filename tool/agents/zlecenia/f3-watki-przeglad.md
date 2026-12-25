@@ -1,6 +1,6 @@
 # f3-watki-przeglad: niezależny przegląd wątków, okna skoku i operacji na wiadomościach
 
-Kod napisał inny agent (opis: `docs/raporty/f3-watki.md`; zmiany: `git log --oneline 3d033bc..HEAD --grep f3-watki` i commity
+Kod napisał inny agent (opis: `docs/raporty/f3-watki.md`; zmiany: `git log --oneline 48e47c5..HEAD --grep f3-watki` i commity
 gałęzi scalonej ostatnim commitem scalającym, czyli `git diff HEAD^1...HEAD^2`). Nie zakładaj, że raport ma rację: sprawdzaj kod.
 
 Szukaj prawdziwych błędów, nie stylu:

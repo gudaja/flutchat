@@ -1,6 +1,6 @@
 # f8-przeglad: niezależny przegląd szyfrowania w synchronizacji, bazie i koncie
 
-Przegląd kodu z `f8-e2ee-synchronizacja` (scalenie `744ef79`, zmiany `^1...^2`) na kodzie,
+Przegląd kodu z `f8-e2ee-synchronizacja` (scalenie `b0a1e1f`, zmiany `^1...^2`) na kodzie,
 źródłach Rocket.Chat 9.1.2 (pakiet serwera i klienta web z obrazu `rocket.chat:9.1.2`, tylko
 odczyt) i żywym serwerze z E2EE. Znalazłem 9 prawdziwych błędów: 3 wycieki jawnej treści
 albo mylące blokady, 2 utraty hasła E2E, 2 błędy bazy, 1 błąd synchronizacji (ziarno 2908)
@@ -25,7 +25,7 @@ testy `live` dostają 401 przy logowaniu, a to wygląda jak błąd kodu.
 
 ## Znalezione i poprawione
 
-### 1. Ziarno 2908: odpowiedź w zamkniętym wątku zostaje w bazie na zawsze (`05e7721`)
+### 1. Ziarno 2908: odpowiedź w zamkniętym wątku zostaje w bazie na zawsze (`bcde195`)
 Prawdziwy błąd synchronizacji, nie błąd testu, i nie ma związku z E2EE. Przebieg: wątek
 otwarty, moja odpowiedź, wątek zamknięty. Rodzica usunięto zbiorczo (`removeMany`, bez śladu
 `rm`), a odpowiedź usunięto w przerwie połączenia, więc zdarzenie przepadło. Oś pokoju była
@@ -36,7 +36,7 @@ pobraniu najnowszej strony okna wątków, które nie są otwarte, są zapominane
 z odpowiedziami. Ponowne otwarcie pobiera wątek od nowa (jedna strona). Test:
 `threads_test.dart` „pokój pobrany od nowa zapomina okna zamkniętych wątków…”.
 
-### 2. Odrzucony token kasował niezapisane hasło E2E (`ba49baa`)
+### 2. Odrzucony token kasował niezapisane hasło E2E (`420ed6d`)
 Każde 401 (z dowolnego punktu REST albo DDP `unauthorized`, także od pośrednika, przy
 restarcie serwera albo przerwie technicznej) wywoływało `client.stop()`, które usuwa klucze
 razem z losowym hasłem. W stanie `savePassword` serwer ma klucz prywatny zaszyfrowany tylko
@@ -51,7 +51,7 @@ Testy: `open_account_e2ee_test.dart` i scenariusz na żywo, w którym sesja koń
 serwerze (`logout`), po 401 hasło zostaje, a po ponownym logowaniu klient pokazuje to samo
 hasło do zapisania. Bez poprawki ten scenariusz pada.
 
-### 3. Zamknięcie klienta w trakcie startu kasowało losowe hasło (`134c5e1`, rc_e2ee)
+### 3. Zamknięcie klienta w trakcie startu kasowało losowe hasło (`0365c0d`, rc_e2ee)
 `_start` po przerwaniu (`_Stopped`) zawsze usuwał dokończony zapis kluczy, także po `dispose`
 (zamknięcie konta, zmiana konta) i po `stop(forgetLocalKeys: false)`. Jeśli serwer zdążył
 zapisać klucz prywatny zaszyfrowany losowym hasłem, ginęła jedyna kopia hasła. To samo
@@ -60,7 +60,7 @@ usuwany tylko wtedy, gdy od początku operacji wystąpiło zatrzymanie, które u
 (`stop()` z usuwaniem, `resetKeys`). Wylogowanie w trakcie startu dalej nie zostawia kluczy
 (istniejące testy). Testy: `keys_test.dart`, oba warianty.
 
-### 4. Plik do pokoju szyfrowanego szedł jawnie przed startem E2EE i po zatrzymaniu (`4240d6b`)
+### 4. Plik do pokoju szyfrowanego szedł jawnie przed startem E2EE i po zatrzymaniu (`d12d7d3`)
 `E2eUploadEncryption.prepare` pytał `E2eClient.prepareText` bezpośrednio, z pominięciem
 zabezpieczeń, które chronią tekst (zamiar szyfrowania w kolejce i blokada w
 `E2eClientCipher`). Przed poznaniem ustawień serwera klient ma `E2eSettings` z wyłączonym E2EE,
@@ -72,14 +72,14 @@ dostaje w tych stanach `RcE2eBlockedException(notReady)` (wysyłka jako `failed`
 starcie wysyła plik zaszyfrowany). Serwer z wyłączonym E2EE bez zmian, jak w kliencie web.
 Test: `test/e2ee/e2e_upload_encryption_test.dart` (prawdziwy `E2eClient`).
 
-### 5. Tekst po zatrzymaniu klienta: mylna blokada albo jawna wysyłka (`c190bfa`)
+### 5. Tekst po zatrzymaniu klienta: mylna blokada albo jawna wysyłka (`bae853c`)
 `E2eClientCipher.prepareText` blokował pokój szyfrowany tylko w stanie `notStarted`. Po
 `stop()` (odrzucony token) wiadomość z zamiarem szyfrowania dostawała `failed +
 encryptionDisabled`, czyli ekran zaproponowałby „Wyślij bez szyfrowania”. Wiadomość bez
 zamiaru (napisana, zanim pokój zaczął szyfrować) poszłaby jawnie. Poprawka: także po
 zatrzymaniu przy serwerze z E2EE jest `notReady`. Test: `rc_data/test/e2e_client_cipher_test.dart`.
 
-### 6. E2EE startowało z pustymi ustawieniami (`7bee2ba`)
+### 6. E2EE startowało z pustymi ustawieniami (`a27a50e`)
 Przy pierwszym logowaniu i po błędzie pobrania ustawień `startE2e` wołało `client.start` z
 pustymi ustawieniami, co daje stan `disabled`. Wiadomość napisana wtedy w pokoju szyfrowanym
 dostawała trwałą blokadę `encryptionDisabled` z propozycją wysyłki jawnej, a przy
@@ -89,14 +89,14 @@ klient zostaje w `notStarted` i wiadomość czeka (`notReady`). Test w
 `open_account_e2ee_test.dart`. Poprawiłem też atrapę w teście „serwer bez E2EE”: prawdziwy
 serwer podaje `E2E_Enable: false`, a nie brak klucza.
 
-### 7. Dyskusja z jawną pierwszą wiadomością w pokoju szyfrowanym (`243f7c0`)
+### 7. Dyskusja z jawną pierwszą wiadomością w pokoju szyfrowanym (`8f474d9`)
 `rooms.createDiscussion` wysyła `reply` jawnie. Klient web w pokoju szyfrowanym wyłącza to
 pole. Serwer 9.1.2 odrzuca je kodem `error-invalid-arguments`, ale dopiero po otrzymaniu
 treści (sprawdzone w `createDiscussion` serwera), a starszy albo zmieniony serwer może ją
 zapisać. Poprawka: w pokoju zapisanym jako szyfrowany `createDiscussion` z `reply` rzuca ten
 sam błąd przed żądaniem. Test w `e2ee_sync_test.dart`.
 
-### 8. Powrót do starszej wersji blokował otwarcie bazy (`3719079`, `354b7f2`)
+### 8. Powrót do starszej wersji blokował otwarcie bazy (`3719079`, `6ea15c4`)
 Drift przy otwarciu bazy 3 przez wersję 2 tylko obniża `user_version` (`onUpgrade(3, 2)` nic
 nie robi), a kolumny i indeks zostają. Po ponownej aktualizacji krok 3 kończył się błędem
 `duplicate column name: e2e` i bazy konta nie dało się otworzyć. Ten sam skutek miała
@@ -107,7 +107,7 @@ w trakcie. Poprawka: krok 3 dodaje tylko brakujące kolumny i indeks. Stare szyf
 Testy w `migration_test.dart`: powrót i ponowna aktualizacja z danymi, migracja przerwana
 w połowie.
 
-### 9. Ponowne odszyfrowanie blokowało interfejs (`6bb684d`)
+### 9. Ponowne odszyfrowanie blokowało interfejs (`78e55ac`)
 `E2eSync._retry` czytał wszystkie nieodszyfrowane wiersze naraz, odszyfrowywał je w jednym
 kroku pętli zdarzeń i zapisywał każdy osobnym `UPDATE`. Pomiar: 20 000 wierszy bez klucza, na
 komputerze, z atrapą szyfrowania (bez kosztu kryptografii):

@@ -7,16 +7,16 @@ Zakres: PUB-05, PUB-08, PUB-09 (dokumenty), PUB-14 (licencje bibliotek natywnych
 
 | Commit | Co |
 |---|---|
-| `59bb3533` Android: cel „Udostępnij” z aktywnością pośrednią i kanałem kopiującym pliki | SYS-05 |
-| `cfd26f4e` Udostępnianie: bezpieczne nazwy i typy plików z obcej aplikacji | SYS-05 |
-| `871223c9` Udostępnianie: skrzynka czeka na odblokowanie i sprząta kopie plików | SYS-05 |
-| `212799ae` Udostępnianie: okno wyboru pokoju z podglądem i wysyłką kolejką konta | SYS-05 |
-| `73f34829` Udostępnianie: kopia wysyłki wznowionej po restarcie znika po jej końcu | SYS-05 (błąd znaleziony na emulatorze) |
-| `1e4d7945` Zrzuty aplikacji do README z testu golden na zmyślonych danych | PUB-05 |
-| `8b1da5d5` Udostępnianie: „Brak plików” zamiast samego słowa w liczbie mnogiej zero | SYS-05 (błąd znaleziony na czystym klonie) |
-| `b02e2846` README po angielsku i polsku | PUB-05 |
-| `fd8b82af` CONTRIBUTING, SECURITY, kodeks postępowania i szablony zgłoszeń | PUB-08 |
-| `bb51623b` Polityka prywatności po polsku i angielsku | PUB-09 |
+| `e932ccf9` Android: cel „Udostępnij” z aktywnością pośrednią i kanałem kopiującym pliki | SYS-05 |
+| `0a37ee6a` Udostępnianie: bezpieczne nazwy i typy plików z obcej aplikacji | SYS-05 |
+| `434be348` Udostępnianie: skrzynka czeka na odblokowanie i sprząta kopie plików | SYS-05 |
+| `68b38b63` Udostępnianie: okno wyboru pokoju z podglądem i wysyłką kolejką konta | SYS-05 |
+| `8178c5d7` Udostępnianie: kopia wysyłki wznowionej po restarcie znika po jej końcu | SYS-05 (błąd znaleziony na emulatorze) |
+| `f520ee5c` Zrzuty aplikacji do README z testu golden na zmyślonych danych | PUB-05 |
+| `4f1a74aa` Udostępnianie: „Brak plików” zamiast samego słowa w liczbie mnogiej zero | SYS-05 (błąd znaleziony na czystym klonie) |
+| `d0fc4ffb` README po angielsku i polsku | PUB-05 |
+| `322182c8` CONTRIBUTING, SECURITY, kodeks postępowania i szablony zgłoszeń | PUB-08 |
+| `370cd226` Polityka prywatności po polsku i angielsku | PUB-09 |
 | `48039213` Licencje bibliotek natywnych: libmpv i FFmpeg z media_kit, BoringSSL, porównanie licencji | PUB-14 |
 
 ## 1. Dokumenty (PUB-05, PUB-08, PUB-09)
@@ -143,7 +143,7 @@ Własny AVD (`test/helpers/android_live_session.sh`, Android 14 x86_64), wersja 
 | Zimny start, link z systemowego okna udostępniania | OK: okno z tekstem, wybór pokoju, wiadomość na serwerze, pokój otwarty |
 | Jeden obraz z aplikacji Pliki, aplikacja w tle (ten sam proces) | OK: podgląd z opisem, plik na serwerze, kopia usunięta |
 | Trzy pliki, w tym 110 MB | OK: podgląd „większy niż 100 MB”, dwa wysłane, katalog usunięty |
-| Zabicie procesu w trakcie wysyłki 90 MB i ponowny start | OK: wysyłka wznowiona z kopii, jedna wiadomość; kopia usunięta przez powtórny przegląd (błąd: zostawała na 24 h, poprawka `73f34829`) |
+| Zabicie procesu w trakcie wysyłki 90 MB i ponowny start | OK: wysyłka wznowiona z kopii, jedna wiadomość; kopia usunięta przez powtórny przegląd (błąd: zostawała na 24 h, poprawka `8178c5d7`) |
 | Dwa konta | OK: wybór nieaktywnego konta, wysłane z niego, aplikacja przełączyła konto i otworzyła pokój |
 | Bez konta (wyczyszczone dane) | OK: komunikat „zaloguj się”, po zalogowaniu okno z tekstem |
 | Blokada PIN, zimny start | OK: najpierw ekran blokady, po PIN okno udostępniania |

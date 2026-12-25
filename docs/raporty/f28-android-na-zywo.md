@@ -36,19 +36,19 @@ Uwagi z użycia:
 | Preferencje, motyw | OK | Dark; System + `cmd uimode night yes` → ciemny |
 | Wylogowanie | OK | powrót do logowania, magazyn sesji pusty; baza konta pusta, ale plik zostaje (p. 6) |
 | Sesja po zabiciu procesu (`kill -9`) i po aktualizacji APK | OK | |
-| Wstecz: szuflada, panel, pokój, okno, wyjście | OK po poprawce | strony konta i szukania zamykały aplikację (`750f475`) |
+| Wstecz: szuflada, panel, pokój, okno, wyjście | OK po poprawce | strony konta i szukania zamykały aplikację (`c280f71`) |
 | Gest wstecz | OK | predykcyjnego „wstecz” (animacja podglądu) nie sprawdzałem |
-| Klawiatura ekranowa | OK po poprawce | w niskim oknie zasłaniała pole (`85e81f2`) |
+| Klawiatura ekranowa | OK po poprawce | w niskim oknie zasłaniała pole (`48c7da0`) |
 | Obrót, zmiana rozmiaru okna, szkic | OK | szkic przetrwał obrót, `wm size`, reinstalację. Prawdziwego podziału ekranu (multi-window) nie sprawdzałem |
-| Pasek stanu, wycięcie | OK po poprawkach | przełącznik kont pod paskiem stanu (`ba97c4b`), ciemne ikony na ciemnym nagłówku (`e49cd36`); w poziomie czarny pas przy wycięciu (tryb domyślny). Edge-to-edge: p. 4 |
+| Pasek stanu, wycięcie | OK po poprawkach | przełącznik kont pod paskiem stanu (`c09c846`), ciemne ikony na ciemnym nagłówku (`64b7912`); w poziomie czarny pas przy wycięciu (tryb domyślny). Edge-to-edge: p. 4 |
 | Duży tekst (font_scale 2.0) | OK | tekst rośnie, ikony nie |
-| Język systemu | OK | język aplikacji z ustawień systemu po `5e294f4` (localeConfig), zmiana na żywo |
+| Język systemu | OK | język aplikacji z ustawień systemu po `1a72045` (localeConfig), zmiana na żywo |
 | Wybór pliku | OK | DocumentsUI (SAF), bez uprawnień do pamięci |
 | Nagranie głosu: odmowa / zgoda | OK | odmowa → „Microphone access is needed”, ponowna prośba → zgoda → nagrywanie, m4a wysłane i odtworzone |
 | Obraz, dźwięk | OK | |
 | Wideo | częściowo | dźwięk i postęp działają, klatek brak: `EGL_BAD_ATTRIBUTE` w media_kit na swiftshader (emulator, „Enforcing S/W rendering”). Do sprawdzenia na telefonie |
 | Zapis pliku | OK | SAF, „Saved” |
-| Otwarcie zapisanego pliku | nie działa → przycisk ukryty (`f391651`) | file_picker zwraca ścieżkę bez schematu, a nie URI z uprawnieniem; do otwarcia potrzeba URI dokumentu albo `open_filex` (nowa zależność) |
+| Otwarcie zapisanego pliku | nie działa → przycisk ukryty (`e0a6a49`) | file_picker zwraca ścieżkę bez schematu, a nie URI z uprawnieniem; do otwarcia potrzeba URI dokumentu albo `open_filex` (nowa zależność) |
 | Powiadomienie lokalne | OK | jedno powiadomienie na wzmiankę, akcja „Reply”, kliknięcie otwiera pokój (także z listy) i czyści powiadomienie |
 | Link `rocketchat://room` | OK | zimny start i z tła (ten sam proces) otwierają pokój |
 | E2EE (webcrypto) | OK | pokój zaszyfrowany, hasło E2EE, wiadomość `t=e2e` na serwerze, odszyfrowana po restarcie |
@@ -59,7 +59,7 @@ Uwagi z użycia:
 | Zerwana sieć, aplikacja w tle | częściowo | połączenie wraca samo, pokój oznaczony wzmianką, ale wiadomość z czasu bez sieci nie daje powiadomienia (powiadomienia idą tylko ze zdarzeń na żywo; uzupełnia to dopiero push, NOT-04) |
 | Odświeżenie statusu po powrocie | nie sprawdzałem | |
 | Podwójne powiadomienia | brak | w każdej próbie najwyżej jedno powiadomienie na wiadomość |
-| Kopia systemu | OK po poprawce | przed `8a907bb` kopia zawierała bazę, magazyn sesji i klucze (p. 3) |
+| Kopia systemu | OK po poprawce | przed `932b194` kopia zawierała bazę, magazyn sesji i klucze (p. 3) |
 
 ## 3. Poprawione błędy
 
@@ -67,14 +67,14 @@ Każdy w osobnym commicie, z testem, który bez poprawki nie przechodzi.
 
 | Commit | Błąd | Test |
 |---|---|---|
-| `750f475` | „Wstecz” na stronie preferencji, szukania wiadomości itp. zamykał aplikację zamiast wrócić do listy | `test/app/app_test.dart` (wąski i szeroki układ) |
-| `8a907bb` | Kopia systemu (bmgr LocalTransport, także przeniesienie na nowe urządzenie) zawierała `app_flutter/konto_*.sqlite`, `FlutterSecureStorage.xml`, klucze. Teraz `allowBackup="false"` i `dataExtractionRules` wykluczające wszystkie domeny; sprawdzone: „Backup is not allowed”, przeniesienie odrzucone | `test/android/manifest_test.dart` |
-| `5e294f4` | Brak `localeConfig`: język aplikacji niedostępny w ustawieniach Androida 13+ | `test/android/manifest_test.dart` (lista = pliki `lib/l10n/app_*.arb`) |
-| `ba97c4b` | Nagłówek i pasek kont pod paskiem stanu (bez `SafeArea`) | `test/app/multi_account_test.dart` |
-| `85e81f2` | W niskim oknie (poziomo) klawiatura zasłaniała pole wiadomości; teraz górne paski chowają się, gdy zabrakłoby miejsca (bez utraty stanu), a przy szukaniu pasek zostaje | `test/app/app_test.dart` |
-| `e49cd36` | Ciemne ikony paska stanu na ciemnym nagłówku listy | `test/app/app_test.dart` (`SystemChrome.latestStyle`) |
-| `f391651` | Po zapisie pliku przycisk „Otwórz plik” zawsze kończył się błędem (ścieżka bez schematu z file_picker) | `test/room/content/attachments_test.dart` |
-| `87bf63a` | `tool/build.sh apk-release` (arm64) pakował `libmpv` także do `lib/armeabi-v7a` i `lib/x86_64` bez `libflutter.so`: +28 MB, a urządzenie, które wybrałoby taki katalog, nie uruchomi aplikacji. Filtr ABI z `target-platform`: 74 MB → 47 MB | `test/android/manifest_test.dart` (konfiguracja); APK sprawdzony: tylko `lib/arm64-v8a`; x86_64 na emulatorze uruchamia się |
+| `c280f71` | „Wstecz” na stronie preferencji, szukania wiadomości itp. zamykał aplikację zamiast wrócić do listy | `test/app/app_test.dart` (wąski i szeroki układ) |
+| `932b194` | Kopia systemu (bmgr LocalTransport, także przeniesienie na nowe urządzenie) zawierała `app_flutter/konto_*.sqlite`, `FlutterSecureStorage.xml`, klucze. Teraz `allowBackup="false"` i `dataExtractionRules` wykluczające wszystkie domeny; sprawdzone: „Backup is not allowed”, przeniesienie odrzucone | `test/android/manifest_test.dart` |
+| `1a72045` | Brak `localeConfig`: język aplikacji niedostępny w ustawieniach Androida 13+ | `test/android/manifest_test.dart` (lista = pliki `lib/l10n/app_*.arb`) |
+| `c09c846` | Nagłówek i pasek kont pod paskiem stanu (bez `SafeArea`) | `test/app/multi_account_test.dart` |
+| `48c7da0` | W niskim oknie (poziomo) klawiatura zasłaniała pole wiadomości; teraz górne paski chowają się, gdy zabrakłoby miejsca (bez utraty stanu), a przy szukaniu pasek zostaje | `test/app/app_test.dart` |
+| `64b7912` | Ciemne ikony paska stanu na ciemnym nagłówku listy | `test/app/app_test.dart` (`SystemChrome.latestStyle`) |
+| `e0a6a49` | Po zapisie pliku przycisk „Otwórz plik” zawsze kończył się błędem (ścieżka bez schematu z file_picker) | `test/room/content/attachments_test.dart` |
+| `6f969ed` | `tool/build.sh apk-release` (arm64) pakował `libmpv` także do `lib/armeabi-v7a` i `lib/x86_64` bez `libflutter.so`: +28 MB, a urządzenie, które wybrałoby taki katalog, nie uruchomi aplikacji. Filtr ABI z `target-platform`: 74 MB → 47 MB | `test/android/manifest_test.dart` (konfiguracja); APK sprawdzony: tylko `lib/arm64-v8a`; x86_64 na emulatorze uruchamia się |
 
 ## 4. Decyzje
 
@@ -98,7 +98,7 @@ Każdy w osobnym commicie, z testem, który bez poprawki nie przechodzi.
   `shortEdges`) poprawnie wypełniała wycięcie, ale pas paska nawigacji zostawał czarny mimo
   przezroczystego koloru; przyczyny nie znalazłem. targetSdk 36 wymusza edge-to-edge na
   Androidzie 15+, a obrazu API 35+ nie ma, więc tam do sprawdzenia (aplikacja ma już
-  `SafeArea` na górnych paskach po `ba97c4b`).
+  `SafeArea` na górnych paskach po `c09c846`).
 - **„Otwórz plik” ukryty**, gdy file_picker nie zwraca URI (na Androidzie zawsze), zamiast
   dodawać `open_filex`.
 - **Ikona i nazwa:** etykieta „flutchat”, ikona domyślna Fluttera (PUB-07). Ikona
@@ -107,7 +107,7 @@ Każdy w osobnym commicie, z testem, który bez poprawki nie przechodzi.
 
 ## 5. Rozmiar, start, pamięć
 
-**APK** (`tool/build.sh apk-release`, arm64, po `87bf63a`): 47 MB, prawie wszystko to
+**APK** (`tool/build.sh apk-release`, arm64, po `6f969ed`): 47 MB, prawie wszystko to
 biblioteki natywne (przechowywane bez kompresji):
 
 | Część | MB |
@@ -167,10 +167,10 @@ SYS-05 (udostępnianie), aparat/galeria (`image_picker`).
 
 - `tool/check.sh --golden`: OK (pub get, format, analyze, testy 7 pakietów).
 - `tool/check.sh --live` (serwer 3000, serwer E2EE 3100, Node 22): OK.
-- Obie bramki przeszły przed `87bf63a`; ten commit zmienia tylko `build.gradle.kts` i
+- Obie bramki przeszły przed `6f969ed`; ten commit zmienia tylko `build.gradle.kts` i
   `test/android/manifest_test.dart` (3/3 OK, `flutter analyze` bez uwag), po nim ponownie
   `tool/build.sh apk` i `apk-release`: OK.
-- `tool/build.sh apk`: OK; `tool/build.sh apk-release`: OK (47 MB po `87bf63a`).
+- `tool/build.sh apk`: OK; `tool/build.sh apk-release`: OK (47 MB po `6f969ed`).
 - Nowe i zmienione testy: `test/app/app_test.dart`, `test/app/multi_account_test.dart`,
   `test/android/manifest_test.dart`, `test/room/content/attachments_test.dart`; każdy
   sprawdzony jako nieprzechodzący bez swojej poprawki.

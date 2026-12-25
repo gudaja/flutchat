@@ -14,7 +14,7 @@ zrzut z `zrzuty/` albo wynik skryptu z `scripts/`.
 | [mapping-web-mobile.json](mapping-web-mobile.json) | Przypisanie nazw mobilnych do webowych i różnice wartości |
 | [ekrany.md](ekrany.md) | 18 ekranów, wymiary z DOM, zachowanie przy różnych szerokościach, mapa komponentów |
 | [kontrast.json](kontrast.json) | Kontrast WCAG 196 par tokenów (wynik `scripts/kontrast.py`) |
-| `zrzuty/` | 148 zrzutów oryginału (jasny i ciemny, 1400/1024/768/390) |
+| `zrzuty/` (poza repo) | 148 zrzutów oryginału (jasny i ciemny, 1400/1024/768/390) |
 | `wzorce/` | 30 wycinków komponentów × 2 motywy (`scripts/crop_wzorce.py`), indeks w `wzorce/indeks.json` |
 
 ## 0. Weryfikacja materiałów wejściowych

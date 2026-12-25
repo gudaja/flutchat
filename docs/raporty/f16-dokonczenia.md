@@ -7,16 +7,16 @@ przechodzi (sprawdzone przez cofnięcie samej zmiany i ponowne uruchomienie test
 
 | Commit | Punkt | Skutek |
 |---|---|---|
-| `bcd8b82` | NAP-30 | zmiana ról uprawnienia na serwerze i roli globalnej konta od razu zmienia akcje w aplikacji |
-| `223bf70` | NAP-30 | atrapa strumienia zdarzeń w teście konta (test się wywracał po `bcd8b82`) |
-| `2b25f8f` | NAP-24 | start bez sieci z kluczami na urządzeniu: szyfrowanie gotowe od razu, bez paska błędu; zgodność z serwerem sprawdzana po powrocie sieci |
-| `8f95358` | NAP-25 | „Zresetuj klucz E2E” pokoju jak w web: uprawnienia, okno, `e2e.resetRoomKey`, rozdanie członkom |
+| `b1cb057` | NAP-30 | zmiana ról uprawnienia na serwerze i roli globalnej konta od razu zmienia akcje w aplikacji |
+| `b11b275` | NAP-30 | atrapa strumienia zdarzeń w teście konta (test się wywracał po `b1cb057`) |
+| `70a6c28` | NAP-24 | start bez sieci z kluczami na urządzeniu: szyfrowanie gotowe od razu, bez paska błędu; zgodność z serwerem sprawdzana po powrocie sieci |
+| `41f4f12` | NAP-25 | „Zresetuj klucz E2E” pokoju jak w web: uprawnienia, okno, `e2e.resetRoomKey`, rozdanie członkom |
 | `4296273` | NAP-25 | po resecie własnych kluczy komunikat o resecie zamiast „Sesja wygasła” |
-| `1225a6d` | NAP-25 | test na żywo z oryginalnym klientem web: reset klucza z Darta, web czyta nowy klucz |
-| `508c8ff` | NAP-27 | wymiary zaszyfrowanego obrazu po obrocie EXIF także na web |
-| `7f3615b` | NAP-31 | `time_picker`, `linear_scale`, `callout`, `conditional`, data i godzina w formacie języka, rozmiar obrazka, szerokość bloku w wiadomości, „Pokaż więcej”, przypięty nagłówek okna aplikacji |
-| `fb191fe` | UIK-02 | poprawiane pole okna aplikacji od razu traci błąd |
-| `bfef2a3` | UIK-02 | testy zmiany pokoju i zamknięcia konta w trakcie czekania na aplikację |
+| `7238686` | NAP-25 | test na żywo z oryginalnym klientem web: reset klucza z Darta, web czyta nowy klucz |
+| `3323de6` | NAP-27 | wymiary zaszyfrowanego obrazu po obrocie EXIF także na web |
+| `dd2e380` | NAP-31 | `time_picker`, `linear_scale`, `callout`, `conditional`, data i godzina w formacie języka, rozmiar obrazka, szerokość bloku w wiadomości, „Pokaż więcej”, przypięty nagłówek okna aplikacji |
+| `b0d5051` | UIK-02 | poprawiane pole okna aplikacji od razu traci błąd |
+| `78dcc91` | UIK-02 | testy zmiany pokoju i zamknięcia konta w trakcie czekania na aplikację |
 
 ### NAP-30: uprawnienia na żywo
 
@@ -176,7 +176,7 @@ przechodzi (sprawdzone przez cofnięcie samej zmiany i ponowne uruchomienie test
     (Node 24) przechodzi, także z nowym scenariuszem NAP-25.
   - `test/e2ee/live_e2e_test.dart` „plik w pokoju szyfrowanym przez konto aplikacji”:
     403 przy pobraniu pliku przez drugiego członka. **Ten sam błąd jest na kodzie sprzed
-    moich zmian** (sprawdzone przez przywrócenie plików z `b53b4c0`), więc to nie regresja.
+    moich zmian** (sprawdzone przez przywrócenie plików z `5088735`), więc to nie regresja.
     Na serwerze z E2EE włączone są `FileUpload_ProtectFiles` i
     `FileUpload_Restrict_to_room_members`. Ustawień globalnych nie zmieniałem, przyczyny
     nie dochodziłem.

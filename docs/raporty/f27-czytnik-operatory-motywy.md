@@ -12,8 +12,8 @@ wszystkich platform i test po ekranach sprawdza je w całości.
 
 | Bramka | Wynik |
 |---|---|
-| `tool/check.sh --live` | testy wszystkich pakietów OK (flutchat 124 s, rc_ui 26 s, rc_data 125 s, rc_rest 179 s, rc_realtime 177 s, rc_e2ee 138 s, rc_core 21 s), analyze OK; format nie przeszedł przez jeden plik testu. Poprawione w `014b75c`, potem `dart format --set-exit-if-changed` czysto |
-| `tool/check.sh --golden` | wszystkie testy razem z goldenami OK, analyze OK, ten sam jeden plik do formatu (poprawiony w `014b75c`) |
+| `tool/check.sh --live` | testy wszystkich pakietów OK (flutchat 124 s, rc_ui 26 s, rc_data 125 s, rc_rest 179 s, rc_realtime 177 s, rc_e2ee 138 s, rc_core 21 s), analyze OK; format nie przeszedł przez jeden plik testu. Poprawione w `254ed93`, potem `dart format --set-exit-if-changed` czysto |
+| `tool/check.sh --golden` | wszystkie testy razem z goldenami OK, analyze OK, ten sam jeden plik do formatu (poprawiony w `254ed93`) |
 | Goldeny | zmienione tylko w preferencjach (14 plików: rząd przycisków „Nowy motyw”, „Importuj motyw…” pod kartami motywów). Obejrzane. Szukanie lokalne bez zmian |
 | Nowe testy zmian zachowania | każdy sprawdzony bez poprawki (cofnięcie zmiany albo wyłączenie warunku): bez niej nie przechodzi |
 | Pomiar szukania (`RC_PERF=1`, 200 000 wiadomości) | częste słowo 2,2 ms; słowo z wykluczonym słowem 1,5 ms; słowo z wykluczonym krótkim słowem 1,2 ms; samo wykluczenie 0,7 ms; fraza 4,3 ms; krótkie słowo bez trafień 24,5 ms. Zapis z indeksem 89,5 µs na wiadomość |
@@ -46,11 +46,11 @@ wszystkich platform i test po ekranach sprawdza je w całości.
 | Wybór serwera | OK | heading „Połącz z serwerem”, text „Adres serwera” (fokus, treść), button „Dalej” |
 | Błędny adres | OK | „To nie jest poprawny adres serwera.” w drzewie |
 | Logowanie: drzewo | OK z uwagą | nagłówki „Rocket.Chat”, „Zaloguj się”, pola z nazwami. Pole hasła ma rolę `password text`, ale silnik nie ustawia mu stanu SHOWING (także z fokusem). To zachowanie silnika, poza aplikacją |
-| Logowanie: Tab | OK po poprawce | kolejność: nazwa → hasło → Pokaż hasło → Nie pamiętasz hasła? → Zaloguj → Zmień serwer → Załóż konto. **Błąd:** „Zaloguj w przeglądarce” nie dostawał fokusu czytnika i nie miał akcji (`Semantics(excludeSemantics)` wycinał fokus i naciśnięcie). Poprawione w `c7581e0` z testem |
+| Logowanie: Tab | OK po poprawce | kolejność: nazwa → hasło → Pokaż hasło → Nie pamiętasz hasła? → Zaloguj → Zmień serwer → Załóż konto. **Błąd:** „Zaloguj w przeglądarce” nie dostawał fokusu czytnika i nie miał akcji (`Semantics(excludeSemantics)` wycinał fokus i naciśnięcie). Poprawione w `e719435` z testem |
 | Błędne hasło: ogłoszenie | OK (nowe) | jedno `object:announcement` „Nieprawidłowa nazwa użytkownika lub hasło.” Bez `RcLiveRegionAnnouncer` silnik Linux nic nie ogłaszał (sprawdzone wcześniej na błędzie adresu: tylko `children-changed`) |
 | Lista pokoi | OK | pole „Szukaj pokoju”, przyciski paska („Strona główna”, „Katalog”, „Wyświetlanie”, „Utwórz nowe”), pokój „f18-…, Nowe wiadomości”, „Konto: …” |
 | Rozmowa: kolejność wiadomości | OK | „autor, 21:46. Dzień dobry, plan na dziś w załączniku. Reakcje: thumbsup: 1 osoba.”, a pod nią przyciski reakcji i „Dodaj reakcję”. Obraz: „autor, 21:46. Obraz: plan.png.”, potem nazwa, rozmiar, Pobierz, Zwiń. Wątek: „… 1 odpowiedź w wątku.”, Zobacz wątek, Obserwuj wątek. Separator „Nieprzeczytane wiadomości”, nagłówek dnia „Dzisiaj” |
-| Rozmowa: nazwa pokoju | OK po poprawce | **Błąd:** nagłówek z nazwą pokoju był czytany na końcu, po polu wiadomości. `Semantics(header)` bez `container` zlewał się z węzłem całej strony. Poprawione w `de79a4c`, po przebudowie heading jest przed osią |
+| Rozmowa: nazwa pokoju | OK po poprawce | **Błąd:** nagłówek z nazwą pokoju był czytany na końcu, po polu wiadomości. `Semantics(header)` bez `container` zlewał się z węzłem całej strony. Poprawione w `d7f4426`, po przebudowie heading jest przed osią |
 | Nowa wiadomość | OK | jedno ogłoszenie „autor, 21:51. Pojedyncza nowa wiadomość.” |
 | Seria 6 wiadomości co 0,3 s | OK | dwa ogłoszenia: „4 nowe wiadomości”, po 1,2 s „2 nowe wiadomości” (raz i nie za często) |
 | Rozmowa: Tab | OK | pole wiadomości → przyciski formatowania (Emoji … Dołącz pliki) → pasek boczny |
@@ -67,7 +67,7 @@ wszystkich platform i test po ekranach sprawdza je w całości.
 
 ### Zmiany w aplikacji
 
-- **`RcLiveRegionAnnouncer` (rc_ui, `1d3c11e`, `8c26045`)**: silnik Linux 3.50 obsługuje
+- **`RcLiveRegionAnnouncer` (rc_ui, `d4a593a`, `4cf18d7`)**: silnik Linux 3.50 obsługuje
   `SemanticsService.sendAnnouncement`, ale nie ogłasza `Semantics(liveRegion: true)`. Widżet
   słucha aktualizacji drzewa semantyki i ogłasza nowy albo zmieniony tekst obszaru na żywo,
   najwyżej raz na sekundę. Zmiany z tego czasu łączą się w jedno ogłoszenie z ostatnią
@@ -75,13 +75,13 @@ wszystkich platform i test po ekranach sprawdza je w całości.
   cały ekran (z polem, nagłówkiem albo listą, bo zabrakło `container: true`) jest pomijany.
   Domyślnie działa tylko na Linuksie poza przeglądarką. W aplikacji jest wstawiony raz,
   w `builder` w `lib/src/app/app.dart`.
-- **`RcLoadingIndicator` (rc_ui, `c17fed8`)**: wspólny wskaźnik ładowania z etykietą dla
+- **`RcLoadingIndicator` (rc_ui, `edd43d2`)**: wspólny wskaźnik ładowania z etykietą dla
   czytnika („Wczytywanie…” albo tekst miejsca). Przy `MediaQuery.disableAnimationsOf` łuk
   stoi (3/4 okręgu, bez zegara i klatek), a czytnik nie słyszy „75%”. Kolory i grubość
   z motywu. Zastępuje `CircularProgressIndicator` we wszystkich ekranach poza
   `device_history_page.dart` (archiwum zmienia równolegle inny zespół). Paski postępu ze
   znaną wartością (wysyłanie, historia) zostały: nie obracają się.
-- Test po ekranach (`fd0ef19`, `de79a4c`): nowe ekrany: wątek, tworzenie kanału, tworzenie
+- Test po ekranach (`0648953`, `d7f4426`): nowe ekrany: wątek, tworzenie kanału, tworzenie
   dyskusji, galeria (podgląd obrazu z panelu plików), zaproszenie (sprawdzone, na serwerze
   konta), „Moje zespoły”, edytor motywu. „Historia na urządzeniu” była już w teście
   („historia urządzeń”, `/konto/historia`). Każdy nowy ekran sprawdza, czy naprawdę się
@@ -230,20 +230,20 @@ klatce, bez mignięcia”).
 
 | Commit | Zakres |
 |---|---|
-| `1bf6ada` | rozbiór operatorów szukania w czystym Darcie |
-| `edd879a` | wykluczenia słów i fraz w `rc_data` (indeks i `NOT LIKE`), pomiar |
-| `64d676f` | operatory w kubicie szukania lokalnego |
-| `133a451` | ekran szukania: ściąga, podpowiedzi osób i pokoi, filtry zgodne z polem |
-| `8fe1e8f` | motywy własne w rc_ui: tokeny w grupach, plik JSON, budowa z bazy |
-| `280531b` | zapis motywów na urządzeniu, pierwsza klatka |
-| `51048da` | edytor motywów w ustawieniach wyglądu |
-| `b49b4b7` | edytor zgodny z bramkami (style kodu, ikona RTL, plik generowany) |
-| `1d3c11e` | `RcLiveRegionAnnouncer` |
-| `c17fed8` | `RcLoadingIndicator` w ekranach |
-| `16acdf5` | `A11Y=1` w sesji na żywo, `atspi_tree.py` |
-| `fd0ef19` | test po ekranach: nowe ekrany i dwie poprawki podwójnego czytania |
-| `c7581e0` | przyciski logowania zewnętrznego fokusowalne dla czytnika |
-| `53114f3` | `atspi_tree.py`: fokus najgłębszy |
-| `de79a4c` | nagłówek pokoju i obszary na żywo w rozmowie jako osobne węzły |
-| `8c26045` | ogłaszacz pomija obszar rozlany |
-| `014b75c` | format testu |
+| `b88ed00` | rozbiór operatorów szukania w czystym Darcie |
+| `ea2dc2e` | wykluczenia słów i fraz w `rc_data` (indeks i `NOT LIKE`), pomiar |
+| `a94854c` | operatory w kubicie szukania lokalnego |
+| `7bda5aa` | ekran szukania: ściąga, podpowiedzi osób i pokoi, filtry zgodne z polem |
+| `68597bf` | motywy własne w rc_ui: tokeny w grupach, plik JSON, budowa z bazy |
+| `c237db8` | zapis motywów na urządzeniu, pierwsza klatka |
+| `1d2ea79` | edytor motywów w ustawieniach wyglądu |
+| `6956491` | edytor zgodny z bramkami (style kodu, ikona RTL, plik generowany) |
+| `d4a593a` | `RcLiveRegionAnnouncer` |
+| `edd43d2` | `RcLoadingIndicator` w ekranach |
+| `d6a3dae` | `A11Y=1` w sesji na żywo, `atspi_tree.py` |
+| `0648953` | test po ekranach: nowe ekrany i dwie poprawki podwójnego czytania |
+| `e719435` | przyciski logowania zewnętrznego fokusowalne dla czytnika |
+| `249cfc1` | `atspi_tree.py`: fokus najgłębszy |
+| `d7f4426` | nagłówek pokoju i obszary na żywo w rozmowie jako osobne węzły |
+| `4cf18d7` | ogłaszacz pomija obszar rozlany |
+| `254ed93` | format testu |

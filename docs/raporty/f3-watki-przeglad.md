@@ -25,14 +25,14 @@ osobnego, deterministycznego testu w `sync_test.dart`. Za każdym razem winny by
 a nie atrapa: atrapa robi to samo co serwer (zbiorcze usunięcie, rodzic wątku zostaje
 jako `rm`, nieudana wysyłka, która jednak doszła).
 
-1. **31a3eb4: wysyłka „nieudana”, która jednak doszła do serwera, zostawała nieudana na
+1. **afe6075: wysyłka „nieudana”, która jednak doszła do serwera, zostawała nieudana na
    zawsze** (ziarno 2074). Gdy pokój pobierano od nowa (zbyt duża luka) albo pokój nie
    miał stanu, nikt nie sprawdzał, czy wiadomość z błędem jest na serwerze. Teraz po
    najnowszej stronie `_recheckFailed` pyta `chat.getMessage` o każdą nieudaną wiadomość
    pokoju. Jeśli wiadomość jest na serwerze w tym samym pokoju i od tego samego autora,
    staje się wysłana i wchodzi na oś według swojej pozycji. Test: „zbyt duża luka:
    nieudana, która jednak doszła, staje się wysłana”.
-2. **35f78f2: spóźniona edycja wskrzeszała wiadomość usuniętą w luce** (ziarna 1502,
+2. **a28fc58: spóźniona edycja wskrzeszała wiadomość usuniętą w luce** (ziarna 1502,
    308, 618, 695). Po pobraniu pokoju od nowa płot wersji (`_fences`) dotyczył tylko
    wiadomości do chwili resetu. Zdarzenie edycji wiadomości, która zniknęła w luce (bez
    nagrobka, bo nie widzieliśmy usunięcia), wstawiało ją z powrotem. Dotyczyło to także
@@ -41,7 +41,7 @@ jako `rm`, nieudana wysyłka, która jednak doszła).
    zakresie osi albo okna wątku, jest sprawdzana przez `chat.getMessage` (`_Fenced.check`),
    zanim się ją zapisze. Testy: „spóźniona edycja wiadomości usuniętej za grupą…” i
    „spóźniona edycja odpowiedzi usuniętej za grupą… (wątek otwarty i bez okna)”.
-3. **eda4555: osierocone odpowiedzi w wątkach bez okna zostawały w bazie** (ziarna 695 i
+3. **e3e586a: osierocone odpowiedzi w wątkach bez okna zostawały w bazie** (ziarna 695 i
    1657). Pokój bez znacznika (pusta oś, rodzic usunięty zbiorczo) nigdy ich nie
    uzgadniał, bo strona osi pomija odpowiedzi. Teraz najnowsza strona pokoju zapomina
    wysłane odpowiedzi (bez `tshow`) w wątkach, które nie mają okna
@@ -50,7 +50,7 @@ jako `rm`, nieudana wysyłka, która jednak doszła).
 
 ### rc_data: wydajność przy 50 tys. wiadomości
 
-4. **854825a: pełne skany przy granicach osi i wątku oraz czytanie całego pokoju przy
+4. **9ee6a8d: pełne skany przy granicach osi i wątku oraz czytanie całego pokoju przy
    starszej stronie.**
    - `sync_marks` było przeszukiwane przez `LIKE 'low:<rid>|%'`. To pełny skan, a do
      tego bez rozróżniania wielkości liter i z `_` jako dowolnym znakiem, więc `rid` z
@@ -65,24 +65,24 @@ jako `rm`, nieudana wysyłka, która jednak doszła).
 
 ### Aplikacja
 
-5. **becb927: kolejna strona list (przypięte, z gwiazdką, wzmianki, wyszukiwanie) liczona
+5. **0bf2674: kolejna strona list (przypięte, z gwiazdką, wzmianki, wyszukiwanie) liczona
    od długości listy.** Strona samych powtórek (serwer dubluje przy remisach `ts`)
    zatrzymywała stronicowanie, a wiadomość usunięta z listy przesuwała offset. Teraz
    cubit trzyma przesunięcie serwera (`_offset`).
-6. **de67679: `loadMore` w trakcie opóźnienia wyszukiwania** dopisywał stronę starego
+6. **c011c70: `loadMore` w trakcie opóźnienia wyszukiwania** dopisywał stronę starego
    tekstu do wyników nowego. Teraz nic nie robi, póki opóźnienie trwa.
-7. **ec447a2: „pokaż też na kanale” (`tshow`) zostawało włączone po wysyłce**, więc każda
+7. **d08eed4: „pokaż też na kanale” (`tshow`) zostawało włączone po wysyłce**, więc każda
    kolejna odpowiedź szła na kanał. Teraz wyłącza się po wysyłce i wraca po błędzie, jak w
    Rocket.Chat przy domyślnym `alsoSendThreadToChannel`.
-8. **98e38f8: nawiasy w nazwie pokoju w permalinku.** Nie były kodowane, więc link w
+8. **2977360: nawiasy w nazwie pokoju w permalinku.** Nie były kodowane, więc link w
    Markdown `[ ](…)` urywał się na `)`. Teraz `(`/`)` → `%28`/`%29`.
-9. **db16cd1: długość wiadomości z cytatami.** Serwer liczy `MessageMaxAllowedSize` z
+9. **34c3f38: długość wiadomości z cytatami.** Serwer liczy `MessageMaxAllowedSize` z
    linkami cytatów, a cubit liczył sam tekst. Poza tym przy edycji sam cytat pozwalał
    wysłać pustą edycję. Teraz długość liczy się z cytatami, a przy edycji wymagany jest
    tekst.
-10. **c006f22: link do wiadomości w pokoju omnichannel** budowany był z nazwy (gościa), a
+10. **fae5e84: link do wiadomości w pokoju omnichannel** budowany był z nazwy (gościa), a
     serwer otwiera go po id pokoju.
-11. **32e2796: komentarz `RoomRules.canReplyInThread`** opisywał inną regułę niż kod.
+11. **519ea70: komentarz `RoomRules.canReplyInThread`** opisywał inną regułę niż kod.
     Zmienia się tylko komentarz.
 
 ## Szybkość testów rc_data
@@ -92,7 +92,7 @@ trwają ok. 10 s, z czego test losowy zajmuje 9 s. Prawie cały czas live (62 s)
 scenariusz limitu subskrypcji: 16 pokoi i czekanie na okno limitu DDP (40 subskrypcji na
 40 s na połączenie, 80 na użytkownika), a reszta live czekała na niego w tym samym pliku.
 
-**366da63:** pomocnicze funkcje live przeniosłem do `test/support/live_support.dart`, a
+**6093def:** pomocnicze funkcje live przeniosłem do `test/support/live_support.dart`, a
 scenariusz limitu do osobnego `live_limit_test.dart`, który `dart test` uruchamia
 równolegle z resztą. Scenariusz synchronizuje konto drugiego użytkownika z `.env`
 (`RC_USER2`), a pisze i usuwa pierwszy. Dzięki temu limit na użytkownika nie dzieli się z
@@ -148,7 +148,7 @@ Nie znalazłem błędów w kodzie. Rozbieżności serwera, które warto znać (n
 ## Decyzje
 
 - `RC_SEEDS` (np. `RC_SEEDS=1-3000`, domyślnie `1-200`) wybiera zakres ziaren testu
-  losowego (d28504e).
+  losowego (ff8e115).
 - `_recheckFailed` kosztuje jedno `chat.getMessage` na każdą nieudaną wiadomość pokoju
   przy każdej najnowszej stronie. Takich wiadomości jest zwykle zero albo kilka, więc to
   akceptowalne. Błąd sieci zostawia wiadomość nieudaną.

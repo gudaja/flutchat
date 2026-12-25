@@ -18,10 +18,10 @@ do pomiarów i scenariuszy z szyfrowaniem i dwoma serwerami.
   1. `PresenceRegistry` trzymał powiadamiacz każdego użytkownika, którego kiedykolwiek
      pokazano, do końca działania aplikacji, a po zamknięciu konta dalej słuchał zdarzeń.
      Teraz zapomina powiadamiacz, gdy nikt go nie słucha i użytkownik nie jest obserwowany,
-     a `Account.close()` woła `PresenceRegistry.dispose()` (commit `e8821c21`, testy
+     a `Account.close()` woła `PresenceRegistry.dispose()` (commit `512e1052`, testy
      `test/room/presence_registry_test.dart`).
   2. Po wylogowaniu drugiego konta pierwsze traciło wybrany motyw i rozmiar czcionki,
-     także na serwerze (p. 5.1; commit `9148a761`, test w
+     także na serwerze (p. 5.1; commit `80e8c4c8`, test w
      `test/preferences/appearance_sync_test.dart`). Sprawdzone też w przebudowanym
      wydaniu: wysoki kontrast zostaje na ekranie i na serwerze.
 - Sesja Xvfb (`test/helpers/linux_live_session.sh`) zapisuje w logu aplikacji kod wyjścia,

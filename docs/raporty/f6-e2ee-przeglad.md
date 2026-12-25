@@ -25,37 +25,37 @@ prawdziwemu, a testy `live-e2e` mają nowy scenariusz przeglądu.
 
 | # | Błąd | Skutek | Poprawka | Commit |
 |---|---|---|---|---|
-| 1 | `importGroupKey` nadawał zaimportowanemu kluczowi id sesji albo pokoju, nie sprawdzając prefiksu `E2EKey`. Gdy zdarzenie pokoju z nowym `e2eKeyId` przyszło przed zmianą subskrypcji, sesja brała stary `E2EKey` z pamięci jako nowy klucz. | Nowe wiadomości szły **starym kluczem pod nowym `kid`**: czytał je wyrzucony członek, a pozostali członkowie nie. Odtworzone na żywym serwerze. | Klucz o prefiksie innym niż oczekiwane id jest odrzucany. | `437dbc4` |
-| 2 | `stop()` w trakcie `start()`, `enterPassword()` albo `confirmPasswordSaved()`. | Klucz prywatny **wracał do magazynu po wylogowaniu**, stan przechodził w `ready`, a klucze szły na serwer. | Epoka klienta sprawdzana po każdym `await`; przerwana operacja niczego nie zapisuje (a gdy zapis już trwał, usuwa klucze). | `bfd01d3` |
-| 3 | `enterPassword` brał `public_key` z serwera bez sprawdzenia, czy pasuje do odszyfrowanego klucza prywatnego (oryginał robi tak samo). | Serwer podaje klucz atakującego, a klient szyfruje nim **własny `E2EKey`** nowych pokoi i rotacji, więc serwer poznaje klucz pokoju. | `UserKeyPair.load` porównuje `n` i `e` obu kluczy (`E2eFormatException`). | `87fd834` |
-| 4 | Każdy tekst zaczynający się od `/` szedł jawnie w pokoju szyfrowanym (`prepareText`, `sendText`, `editText`). Tak samo robi oryginał. | Wyciek nieznanej komendy wysłanej jako wiadomość (`Message_AllowUnrecognizedSlashCommand`) i ścieżek plików w rodzaju „/tmp/…”. Gorzej przy edycji: `chat.update` z jawnym tekstem **serwer przyjmuje** i zapisuje. | Szyfrowane jak każda wiadomość. Komendy idą przez `commands.run` (CommandsCubit), więc tu nie trafiają. | `d1f9933` |
-| 5 | Pokój szyfrowany w tej sesji przychodzi z `encrypted: false`, a klient od razu wysyła i edytuje jawnie. | Złośliwy albo pomylony serwer przełącza rozmowę na tekst jawny **bez śladu**. | Wysyłka jest blokowana (`E2eBlockReason.encryptionDisabled`) do potwierdzenia przez użytkownika (`allowPlaintext(rid)`). Wyłączenie z tego klienta nie blokuje. Blokada także dla pokoju „szyfrowanego” o nieznanym typie i dla pokoju szyfrowanego bez secure context (web po http). | `f60949a` |
-| 6 | Sugestia z id posiadanego klucza była przyjmowana bez odszyfrowania (`importGroupKey` zwracał `true`). | `acceptSuggestedGroupKey` sprawiał, że serwer **zastępował mój `E2EKey`** niesprawdzonym kluczem. Każdy członek może podsunąć sugestię każdemu (sprawdzone w `provideUsersSuggestedGroupKeys`). Moje nowe urządzenie szyfrowałoby potem złym kluczem. | Klucz pod znanym id jest odszyfrowywany i porównywany. | `8a366fa` |
-| 7 | Odpowiedź `error-keys-already-set` przy serwerze, który kluczy nie oddaje, ponawiała start rekurencyjnie bez końca. | Nieskończona pętla generowania par RSA. | Najwyżej jedno ponowienie. | `8216f32` |
-| 8 | Odszyfrowana i nieodszyfrowana wiadomość zachowywała z jawnej części `urls`, `file`, `files`, `blocks`. | Serwer mógł dołożyć **zmyślony podgląd linku**, plik („faktura.pdf.exe”) albo bloki z przyciskami, które wyglądały na treść od nadawcy. | Te pola biorą się tylko z odszyfrowanego `content` (jak `msg`, `attachments`, `md`). | `87d49c6` |
-| 9 | `attachQuotes` pobierał każdą cytowaną wiadomość dla każdego linku (także powtórzonego), rekurencyjnie. | Jedna wiadomość pełna linków dawała u każdego czytającego **1860 zapytań** (test: 60 linków, każdy cytuje 30). | Najwyżej 10 różnych cytatów na wiadomość. | `01b154f` |
-| 10 | Odszyfrowanie brało najpierw klucz z `oldRoomKeys` o danym `kid`, także pod id bieżącego klucza. | Wpis pod bieżącym id (członek przez `suggestedOldRoomKeys`, serwer przez `oldRoomKeys`) **psuł odczyt wszystkich nowych wiadomości**. | Id bieżącego klucza zawsze oznacza bieżący klucz; takie wpisy są pomijane. | `a3b677d` |
+| 1 | `importGroupKey` nadawał zaimportowanemu kluczowi id sesji albo pokoju, nie sprawdzając prefiksu `E2EKey`. Gdy zdarzenie pokoju z nowym `e2eKeyId` przyszło przed zmianą subskrypcji, sesja brała stary `E2EKey` z pamięci jako nowy klucz. | Nowe wiadomości szły **starym kluczem pod nowym `kid`**: czytał je wyrzucony członek, a pozostali członkowie nie. Odtworzone na żywym serwerze. | Klucz o prefiksie innym niż oczekiwane id jest odrzucany. | `b47212e` |
+| 2 | `stop()` w trakcie `start()`, `enterPassword()` albo `confirmPasswordSaved()`. | Klucz prywatny **wracał do magazynu po wylogowaniu**, stan przechodził w `ready`, a klucze szły na serwer. | Epoka klienta sprawdzana po każdym `await`; przerwana operacja niczego nie zapisuje (a gdy zapis już trwał, usuwa klucze). | `fa15f42` |
+| 3 | `enterPassword` brał `public_key` z serwera bez sprawdzenia, czy pasuje do odszyfrowanego klucza prywatnego (oryginał robi tak samo). | Serwer podaje klucz atakującego, a klient szyfruje nim **własny `E2EKey`** nowych pokoi i rotacji, więc serwer poznaje klucz pokoju. | `UserKeyPair.load` porównuje `n` i `e` obu kluczy (`E2eFormatException`). | `dfb3324` |
+| 4 | Każdy tekst zaczynający się od `/` szedł jawnie w pokoju szyfrowanym (`prepareText`, `sendText`, `editText`). Tak samo robi oryginał. | Wyciek nieznanej komendy wysłanej jako wiadomość (`Message_AllowUnrecognizedSlashCommand`) i ścieżek plików w rodzaju „/tmp/…”. Gorzej przy edycji: `chat.update` z jawnym tekstem **serwer przyjmuje** i zapisuje. | Szyfrowane jak każda wiadomość. Komendy idą przez `commands.run` (CommandsCubit), więc tu nie trafiają. | `8952533` |
+| 5 | Pokój szyfrowany w tej sesji przychodzi z `encrypted: false`, a klient od razu wysyła i edytuje jawnie. | Złośliwy albo pomylony serwer przełącza rozmowę na tekst jawny **bez śladu**. | Wysyłka jest blokowana (`E2eBlockReason.encryptionDisabled`) do potwierdzenia przez użytkownika (`allowPlaintext(rid)`). Wyłączenie z tego klienta nie blokuje. Blokada także dla pokoju „szyfrowanego” o nieznanym typie i dla pokoju szyfrowanego bez secure context (web po http). | `33a30d8` |
+| 6 | Sugestia z id posiadanego klucza była przyjmowana bez odszyfrowania (`importGroupKey` zwracał `true`). | `acceptSuggestedGroupKey` sprawiał, że serwer **zastępował mój `E2EKey`** niesprawdzonym kluczem. Każdy członek może podsunąć sugestię każdemu (sprawdzone w `provideUsersSuggestedGroupKeys`). Moje nowe urządzenie szyfrowałoby potem złym kluczem. | Klucz pod znanym id jest odszyfrowywany i porównywany. | `32e679b` |
+| 7 | Odpowiedź `error-keys-already-set` przy serwerze, który kluczy nie oddaje, ponawiała start rekurencyjnie bez końca. | Nieskończona pętla generowania par RSA. | Najwyżej jedno ponowienie. | `e380f43` |
+| 8 | Odszyfrowana i nieodszyfrowana wiadomość zachowywała z jawnej części `urls`, `file`, `files`, `blocks`. | Serwer mógł dołożyć **zmyślony podgląd linku**, plik („faktura.pdf.exe”) albo bloki z przyciskami, które wyglądały na treść od nadawcy. | Te pola biorą się tylko z odszyfrowanego `content` (jak `msg`, `attachments`, `md`). | `f918d8d` |
+| 9 | `attachQuotes` pobierał każdą cytowaną wiadomość dla każdego linku (także powtórzonego), rekurencyjnie. | Jedna wiadomość pełna linków dawała u każdego czytającego **1860 zapytań** (test: 60 linków, każdy cytuje 30). | Najwyżej 10 różnych cytatów na wiadomość. | `c3ea195` |
+| 10 | Odszyfrowanie brało najpierw klucz z `oldRoomKeys` o danym `kid`, także pod id bieżącego klucza. | Wpis pod bieżącym id (członek przez `suggestedOldRoomKeys`, serwer przez `oldRoomKeys`) **psuł odczyt wszystkich nowych wiadomości**. | Id bieżącego klucza zawsze oznacza bieżący klucz; takie wpisy są pomijane. | `352cca1` |
 
 Poza tym:
 
-- `a9c2bff`: limit iteracji PBKDF2 przyjmowanych z serwera obniżony z 10 mln do **1 mln**
+- `f951465`: limit iteracji PBKDF2 przyjmowanych z serwera obniżony z 10 mln do **1 mln**
   (klient web zapisuje 100 000). PBKDF2 liczy się w bieżącym izolacie, więc 10 mln oznaczało
   kilka do kilkunastu sekund zawieszenia przy każdej próbie hasła. Oryginał nie ma żadnego
   limitu. Za mała liczba iteracji z serwera niczego nie osłabia: klient zawsze zapisuje
   własne 100 000, a odczyt z małą liczbą wymaga szyfrogramu, którego serwer bez hasła nie
   wytworzy.
-- `0a67624`: atrapa `resetRoomKey` działa teraz jak serwer 9.1.2. Obejmuje tylko subskrypcje
+- `f8aac0b`: atrapa `resetRoomKey` działa teraz jak serwer 9.1.2. Obejmuje tylko subskrypcje
   z `E2EKey` albo `E2ESuggestedKey`, usuwa sugestie i `suggestedOldRoomKeys`, zastępuje kolejkę
   (do 50, bez sprawdzania klucza publicznego) i odrzuca pokój bez `e2eKeyId`. Wcześniej
   zostawiała sugestie po rotacji.
-- `df3795f`: test odporności `fuzz_test.dart` na 20 000 przypadków. Uszkadza wiadomości (bity
+- `4e50320`: test odporności `fuzz_test.dart` na 20 000 przypadków. Uszkadza wiadomości (bity
   w IV i szyfrogramie, skróty, zamiana treści między wiadomościami, złe typy, przypięte),
   pokoje, subskrypcje, klucze pokoi (skrócone, z odwróconym bitem, poprawne RSA bez JWK w
   środku, A128CBC), klucze prywatne (iteracje, IV, sól, `$binary`), pliki (klucz, IV, skrót,
   bajty) i teksty z linkami i wzmiankami (sprawdza też ReDoS). Wynik: żadnego wyjątku spoza
   pakietu. Jako odszyfrowana pokazuje się tylko treść naprawdę zaszyfrowana kluczem pokoju,
   dziennik nie zawiera hasła, a klient nadal działa w prawdziwym pokoju. Trwa około 1 s.
-- `f6cc341`: nowy test na żywym serwerze (opis w „Wynikach testów”).
+- `d8cf7b4`: nowy test na żywym serwerze (opis w „Wynikach testów”).
 
 ### Zmiany w API, które musi znać integracja (rc_data, lib/)
 
@@ -114,7 +114,7 @@ Poza tym:
   `encrypted: true`, jak w oryginale i zgodnie z serwerem. To ustawienie administratora, nie
   pokoju. Blokuję tylko brak secure context (#5).
 - Liczba iteracji `iterations: 1` z serwera: odczyt ze zbyt małą liczbą iteracji jest
-  nieszkodliwy (patrz `a9c2bff`).
+  nieszkodliwy (patrz `f951465`).
 - Sprawdzone bez zastrzeżeń:
   - IV losowy z CSPRNG (`webcrypto.fillRandomBytes`) przy każdym szyfrowaniu: 12 B dla GCM,
     16 B dla klucza i licznika pliku, nowy klucz pliku przy każdym `send`.

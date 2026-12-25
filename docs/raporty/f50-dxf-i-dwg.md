@@ -9,14 +9,14 @@ nagłówka DWG (adres obrazu podglądu).
 
 | Commit | Zakres |
 |---|---|
-| `4e70c6f0` Podgląd DXF i miniatura DWG: czytnik, budowanie, widok i testy | punkty 1–6 |
-| `d321a472` Testy miniatury DWG i widoku, fokus skrótów na stronie | 2, 5, 6 |
-| `b43d4e0c` Tło jak motyw, kontrast kolorów, goldeny | 2, 6 |
-| `1afe5f1b` Długie łamane w kawałkach, skrypt plików próbnych | 3, 7 |
-| `625e082d` Kafelki jako tekstury, pomiar w wydaniu release | 3 |
-| `ac82572b` Tekstury w pikselach urządzenia, wyrównane do siatki | 3 (z próby na żywo) |
-| `fd0a65c8` Koniec pętli klatek przy widoku na granicy kafelków | 3 (z próby na żywo) |
-| `30a3e876` Zgodność z testami architektury | bramka |
+| `2ccc62b9` Podgląd DXF i miniatura DWG: czytnik, budowanie, widok i testy | punkty 1–6 |
+| `ff680cbb` Testy miniatury DWG i widoku, fokus skrótów na stronie | 2, 5, 6 |
+| `c0766c26` Tło jak motyw, kontrast kolorów, goldeny | 2, 6 |
+| `c35a30ad` Długie łamane w kawałkach, skrypt plików próbnych | 3, 7 |
+| `c53a565d` Kafelki jako tekstury, pomiar w wydaniu release | 3 |
+| `6bae55d3` Tekstury w pikselach urządzenia, wyrównane do siatki | 3 (z próby na żywo) |
+| `d57cf26e` Koniec pętli klatek przy widoku na granicy kafelków | 3 (z próby na żywo) |
+| `f0e1dd4f` Zgodność z testami architektury | bramka |
 
 ## Co działa
 
@@ -83,7 +83,7 @@ Kod w `lib/src/preview/drawing/`. Wspólne pliki zmienione tylko w niezbędnym z
 
 - `tool/check.sh --golden`: **wszystkie kroki OK**: pub get, format, analyze, testy flutchat
   i pakietów `rc_core`, `rc_data`, `rc_e2ee`, `rc_realtime`, `rc_rest`, `rc_ui`. Przebieg po
-  commicie `30a3e876`; potem usunięty jeszcze tylko omyłkowo dodany plik pomocniczy
+  commicie `f0e1dd4f`; potem usunięty jeszcze tylko omyłkowo dodany plik pomocniczy
   `zz_debug_test.dart`.
 - Testy w `test/preview/drawing/`:
   - `drawing_curves_test.dart`: punkty łuków, elips, `bulge` i splajnów liczone niezależnie

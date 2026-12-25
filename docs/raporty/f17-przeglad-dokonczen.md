@@ -9,17 +9,17 @@ aplikacji z `docs/raporty/f14-aplikacje/emu/`.
 
 | commit | temat | co |
 |---|---|---|
-| `50a9554` | 403 | `RoomFile.url` z względnego `path` zamiast pełnego `url` zbudowanego z `Site_Url` |
-| `c611439` | RcButton | duży tekst powiększa przycisk zamiast ucinać napis; wygląd przy 100% bez zmian |
-| `ee06bd5` | NAP-22 | panel członków odświeża się po dodaniu, usunięciu i zmianie roli przez kogoś innego oraz po powrocie połączenia |
-| `cf81f17` | NAP-23 | „Informacje o pokoju” i „Członkowie” w nagłówku podglądu pokoju (członkowie wg uprawnień) |
-| `676ffd3` | lint | kolejność importów w teście RcButton |
-| `822ea67` | NAP-34 | web: prawy przycisk na wiadomości i pokoju bez menu przeglądarki; pola tekstowe i linki je zachowują |
-| `2cd60fc` | NAP-32 | przyciski aplikacji `roomSideBarAction` w menu pokoju na liście |
-| `6ac09d9` | format | formatowanie testu NAP-34 |
-| `266b749` | uprawnienia | otwarte menu wiadomości zmienia pozycje od razu po zmianie uprawnień albo roli |
-| `63ac0c2` | uprawnienia | otwarte menu „więcej” w nagłówku pokoju też |
-| `ac86962` | uprawnienia | menu pokoju na liście na żywo; pierwsze menu po zalogowaniu nie miało „Opuść pokój” ani aplikacji |
+| `8cfebdf` | 403 | `RoomFile.url` z względnego `path` zamiast pełnego `url` zbudowanego z `Site_Url` |
+| `0f614d1` | RcButton | duży tekst powiększa przycisk zamiast ucinać napis; wygląd przy 100% bez zmian |
+| `6d34afa` | NAP-22 | panel członków odświeża się po dodaniu, usunięciu i zmianie roli przez kogoś innego oraz po powrocie połączenia |
+| `2e05dca` | NAP-23 | „Informacje o pokoju” i „Członkowie” w nagłówku podglądu pokoju (członkowie wg uprawnień) |
+| `9a8bc04` | lint | kolejność importów w teście RcButton |
+| `2380cc3` | NAP-34 | web: prawy przycisk na wiadomości i pokoju bez menu przeglądarki; pola tekstowe i linki je zachowują |
+| `d796839` | NAP-32 | przyciski aplikacji `roomSideBarAction` w menu pokoju na liście |
+| `19e398d` | format | formatowanie testu NAP-34 |
+| `0496ae3` | uprawnienia | otwarte menu wiadomości zmienia pozycje od razu po zmianie uprawnień albo roli |
+| `a9cc206` | uprawnienia | otwarte menu „więcej” w nagłówku pokoju też |
+| `6c769aa` | uprawnienia | menu pokoju na liście na żywo; pierwsze menu po zalogowaniu nie miało „Opuść pokój” ani aplikacji |
 
 Każda zmiana zachowania ma test, który bez niej nie przechodzi. Sprawdziłem to, przywracając
 stary kod pliku i uruchamiając test.
@@ -74,7 +74,7 @@ na liście.
 
 Przy okazji znalazłem na żywo, że konto tworzy `permissions` i `appActions` leniwie, przy
 pierwszym użyciu. Pierwsze menu pokoju na liście po zalogowaniu nie miało przez to
-„Opuść pokój” ani sekcji „Aplikacje”. Żywe menu dokłada je, gdy dane przyjdą (`ac86962`).
+„Opuść pokój” ani sekcji „Aplikacje”. Żywe menu dokłada je, gdy dane przyjdą (`6c769aa`).
 
 ### NAP-22, NAP-23, NAP-32, NAP-34
 
@@ -122,7 +122,7 @@ idzie całe połączenie aplikacji.
 
 | próba | wynik |
 |---|---|
-| pierwsze menu pokoju na liście po zalogowaniu | po `ac86962`: „Opuść pokój” i „Aplikacje → F14 lista pokoi” od razu |
+| pierwsze menu pokoju na liście po zalogowaniu | po `6c769aa`: „Opuść pokój” i „Aplikacje → F14 lista pokoi” od razu |
 | NAP-32: przycisk aplikacji z menu pokoju na liście | emulator dostał `actionButton` z `rid` pokoju i kontekstem `roomSideBarAction`, otworzył okno modalne |
 | `pin-message` dodane roli `user` przy otwartym menu wiadomości | „Przypnij” pojawia się w otwartym menu; po przywróceniu znika |
 | rola moderatora w pokoju nadana alice przy otwartym menu | od razu dochodzą „Edytuj”, „Przypnij”, „Usuń” |
@@ -142,19 +142,19 @@ procesy (aplikacja, Xvfb, emulator) zatrzymane po PID.
 
 | pozycja | stan po f17 | na żywo |
 |---|---|---|
-| NAP-22 panel członków | naprawione (`ee06bd5`) | **tak**: aplikacja Linux + admin przez REST (rola, dodanie, usunięcie) |
-| NAP-23 akcje w podglądzie | naprawione (`cf81f17`) | **tak**: aplikacja Linux, podgląd kanału boba |
+| NAP-22 panel członków | naprawione (`6d34afa`) | **tak**: aplikacja Linux + admin przez REST (rola, dodanie, usunięcie) |
+| NAP-23 akcje w podglądzie | naprawione (`2e05dca`) | **tak**: aplikacja Linux, podgląd kanału boba |
 | NAP-24 start bez sieci (E2EE) | kod z f16, przejrzany | **nie**: bez próby z proxy zrywającym połączenia; tylko testy jednostkowe |
 | NAP-25 reset klucza pokoju, komunikat po resecie kluczy | kod z f16, przejrzany | częściowo: test `live_e2e_web_test` (Dart + oryginalny klient web, Node) przechodzi w `--live`; **bez** próby w oknie aplikacji, resetu z obu stron i dla trzeciej osoby, zmiany hasła z web przy aplikacji offline |
 | NAP-26 sprzątanie nagrań | poza zakresem | nie |
 | NAP-27 EXIF | zamknięte w f16 | nie sprawdzałem |
 | NAP-28 | poza zakresem | nie |
 | NAP-29 | poza zakresem | nie |
-| NAP-30 uprawnienia na żywo | uzupełnione: otwarte menu (`266b749`, `63ac0c2`, `ac86962`) | **tak**: menu wiadomości przy zmianie uprawnienia roli, roli w pokoju i po zerwaniu sieci; menu „więcej” nagłówka tylko testem widżetu |
+| NAP-30 uprawnienia na żywo | uzupełnione: otwarte menu (`0496ae3`, `a9cc206`, `6c769aa`) | **tak**: menu wiadomości przy zmianie uprawnienia roli, roli w pokoju i po zerwaniu sieci; menu „więcej” nagłówka tylko testem widżetu |
 | NAP-31 bloki aplikacji | kod z f16 | **nie**: bez porównania z web na emulatorze |
-| NAP-32 przyciski w menu pokoju na liście | naprawione (`2cd60fc`, `ac86962`) | **tak**: aplikacja Linux + emulator aplikacji |
+| NAP-32 przyciski w menu pokoju na liście | naprawione (`d796839`, `6c769aa`) | **tak**: aplikacja Linux + emulator aplikacji |
 | NAP-33 | poza zakresem | nie |
-| NAP-34 menu przeglądarki | naprawione (`822ea67`) | **nie**: tylko testy widżetów (z `debugIsWeb`); bez prawdziwej przeglądarki |
+| NAP-34 menu przeglądarki | naprawione (`2380cc3`) | **nie**: tylko testy widżetów (z `debugIsWeb`); bez prawdziwej przeglądarki |
 | UIK-01 bloki w wiadomości | bez zmian | nie |
 
 ## 6. Wyniki testów

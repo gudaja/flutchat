@@ -11,12 +11,12 @@ commit.
 
 | # | Commit | Krótko |
 |---|---|---|
-| NAP-01 | `d664e9a` | zmiany i usunięcia pokoju nie giną przy stronicowaniu `chat.syncMessages` |
-| NAP-02 | `7165df5` | E2EE: bez `Bad state` i bez nadpisania stanu po zamknięciu w trakcie operacji |
-| NAP-03 | `5340dbe` | token z okna logowania dla konta bez wybranej usługi jest wylogowywany |
-| NAP-04 | `d5f1789` | etykiety pól własnych i powód odmowy serwera przy rejestracji |
-| NAP-05 | `1def72e` | `RcModal` i okno zgody linku przy 320 px i tekście 200% |
-| NAP-06 | `5f72393` | połączenie realtime zestawia się przy opóźnieniu 5 s |
+| NAP-01 | `3e98d40` | zmiany i usunięcia pokoju nie giną przy stronicowaniu `chat.syncMessages` |
+| NAP-02 | `cafddad` | E2EE: bez `Bad state` i bez nadpisania stanu po zamknięciu w trakcie operacji |
+| NAP-03 | `6743dda` | token z okna logowania dla konta bez wybranej usługi jest wylogowywany |
+| NAP-04 | `fd9c92e` | etykiety pól własnych i powód odmowy serwera przy rejestracji |
+| NAP-05 | `22b0d83` | `RcModal` i okno zgody linku przy 320 px i tekście 200% |
+| NAP-06 | `e6a9a5c` | połączenie realtime zestawia się przy opóźnieniu 5 s |
 
 ## NAP-01: grupa wiadomości o tym samym `_updatedAt` większa niż strona
 

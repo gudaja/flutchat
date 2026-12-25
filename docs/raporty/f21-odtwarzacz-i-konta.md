@@ -1,6 +1,6 @@
 # f21: odtwarzacz w osobnym izolacie (NAP-38), konta w trakcie pracy (NAP-39), 320 px i tekst 200%
 
-Gałąź `pc2/f21-odtwarzacz-i-konta`, od `1e6776d`.
+Gałąź `pc2/f21-odtwarzacz-i-konta`, od `559f0fc`.
 
 ## 1. NAP-38: przyczyna
 
@@ -28,7 +28,7 @@ Natywna wtyczka media_kit_video też woła mpv synchronicznie na wątku GTK:
 
 Samo przeniesienie `Player` do izolatu nie wystarcza, ważna jest też kolejność.
 
-## 2. NAP-38: poprawka (`d7855f4`)
+## 2. NAP-38: poprawka (`84d5ddf`)
 
 Na Linuksie każdy odtwarzacz w rozmowie działa we własnym izolacie (`IsolatedPlayback`,
 `lib/src/room/content/isolated_playback.dart`). Na innych systemach zostaje `_KitPlayback`.
@@ -103,10 +103,10 @@ mikrofonu.
 |---|---|
 | Wysyłanie 20 MB na A, przełączenie na B i z powrotem | wysyłanie trwa dalej (18% → 31% → koniec); wiadomość jest tylko na 3200 (sprawdzone REST), 3100 bez zmian |
 | Wylogowanie A z menu kafla w trakcie wysyłania, gdy aktywne jest B | okno ostrzega „Jeden plik jest jeszcze wysyłany… i przepadnie.” (nic nie znika po cichu); po „Anuluj” plik doszedł |
-| Nagrywanie na A, przełączenie na B | `pw-record` i `ffmpeg` się kończą, węzła nagrywania brak, nic nie wysłane. **Błąd:** nagranie znikało bez słowa. Poprawione w `1c5d6a6` (komunikat „Nagrywanie przerwane, nagranie nie zostało wysłane.”), po poprawce sprawdzone na żywo |
+| Nagrywanie na A, przełączenie na B | `pw-record` i `ffmpeg` się kończą, węzła nagrywania brak, nic nie wysłane. **Błąd:** nagranie znikało bez słowa. Poprawione w `be205d9` (komunikat „Nagrywanie przerwane, nagranie nie zostało wysłane.”), po poprawce sprawdzone na żywo |
 | Pierwsza synchronizacja dużego konta C, przełączenie na A po ~1 s | lista pokazuje tylko pokoje A |
 | Wylogowanie C w trakcie pierwszej synchronizacji | powrót na A bez błędów |
-| Kafle trzech kont (3207, 3100, 3200) | **Błąd:** znaki „2, 1, 2”. Poprawione w `64bee1d`, po poprawce kafle są różne |
+| Kafle trzech kont (3207, 3100, 3200) | **Błąd:** znaki „2, 1, 2”. Poprawione w `ee7ce0d`, po poprawce kafle są różne |
 | Wygasły wszystkie konta (`rc_fixture.py revoke` dla A i B) | **Błąd:** ekran logowania mówił „Wybierz to konto na liście”, choć nie było ani listy, ani powrotu. Poprawione w `8209013`: komunikat konta w tle ma przycisk „Zaloguj się”. Na żywo: przycisk przechodzi do logowania 3100, a po zalogowaniu aplikacja zostaje na 3100 i pokazuje komunikat o 3207 |
 | Reset kluczy konta w tle | konto w tle dostaje teraz komunikat o resecie kluczy z ikoną klucza zamiast „sesja wygasła” (`8209013`, test widżetu; konta testowe nie mają resetu, więc tego nie sprawdzałem na żywo) |
 | Rozmowa wideo | na 3100 i 3200 nie ma dostawcy (`video-conference.providers` puste), więc **nie sprawdzone na żywo**. Z kodu: dołączenie otwiera adres dostawcy na zewnątrz, a okienka dzwonienia pojawiają się tylko dla aktywnego konta |
@@ -121,7 +121,7 @@ poprawki):
 
 ## 5. 320 px i tekst 200%
 
-- **Tekst 200%:** Flutter na Linuksie czyta skalę tekstu z portalu `org.freedesktop.portal.Settings`. W izolowanej sesji portalu nie ma, a gsettings nie pomaga. Dlatego atrapa pulpitu dostała portal z `text-scaling-factor` (`1bc934b`, `TEXT_SCALE=2` w `linux_live_session.sh`).
+- **Tekst 200%:** Flutter na Linuksie czyta skalę tekstu z portalu `org.freedesktop.portal.Settings`. W izolowanej sesji portalu nie ma, a gsettings nie pomaga. Dlatego atrapa pulpitu dostała portal z `text-scaling-factor` (`1b36ee1`, `TEXT_SCALE=2` w `linux_live_session.sh`).
 - **320 px:** minimalne okno na pulpicie to 400×400 (`minimumWindowSize`, jak w kliencie Electron). GTK wymusza to przy każdej zmianie rozmiaru z wyjątkiem pierwszej po starcie. Ekrany do pokoju włącznie (bez odtwarzacza) sprawdziłem przy 320×720, a odtwarzacz przy 400×900, czyli rzeczywistym minimum na pulpicie.
 
 Wyniki przy 320 px i 200%:
@@ -143,7 +143,7 @@ Zauważone, poza moim zakresem:
 
 - `tool/check.sh --live --golden` (RC_URL=3000, RC_ADMIN_*, RC_TEST_PASSWORD, RC_E2E_URL=3100, RC_E2E_ADMIN_*):
   - analyze i testy pakietów flutchat, rc_core, rc_data, rc_realtime, rc_rest i rc_ui: OK.
-  - format wskazał jeden plik, poprawione w `3afcb16`.
+  - format wskazał jeden plik, poprawione w `07886b7`.
   - rc_e2ee padł na `live_e2e_web_test.dart`, bo w PATH nie było `node`. Po powtórzeniu z node 24: **111 OK**.
 - `flutter test test/app`: OK (z nowymi testami).
 
@@ -155,7 +155,7 @@ Zauważone, poza moim zakresem:
 - `KitPlaybackEngine.dispose` czeka 6 s przed `Isolate.exit`, bo media_kit niszczy rdzeń (`mpv_terminate_destroy`) 5 s po `dispose`.
 - Komunikat o przerwanym nagraniu pokazuje SnackBar zapamiętany w `didChangeDependencies` (`composer_bar.dart`, poza zakresem, najmniejsza zmiana). Kontekst w `dispose` jest już nieaktywny.
 - Komunikat o wygasłej sesji konta w tle nie odsyła już „do listy”, tylko ma przycisk „Zaloguj się” (`SessionCubit.activate`).
-- Nie obniżałem minimum okna 400×400. To świadoma wcześniejsza decyzja (`e769dda`, jak w kliencie Electron).
+- Nie obniżałem minimum okna 400×400. To świadoma wcześniejsza decyzja (`1a9a245`, jak w kliencie Electron).
 
 ## 8. Czego nie zrobiono lub nie sprawdzono
 

@@ -9,21 +9,21 @@ web E2EE z Node 22 przez `RC_E2E_NODE`), `tool/build.sh apk-release` OK.
 
 | Commit | Co |
 |---|---|
-| `44cf5d1` | ARC-10: kopie plików w trwałym katalogu danych, pamięć podręczna w katalogu cache, jednorazowe przeniesienie starych kopii, wykluczenie z kopii systemu (iOS/macOS), prawa 0700 |
-| `2c79e9e` | ARC-10: wylogowanie usuwa bazę konta z `-wal`, `-journal`, `-shm`; ponowienie przy starcie |
-| `92e8372` | ARC-10: klucze plików z pokoi szyfrowanych odtwarzane z zachowanego szyfrogramu po przywróceniu |
+| `eaaec85` | ARC-10: kopie plików w trwałym katalogu danych, pamięć podręczna w katalogu cache, jednorazowe przeniesienie starych kopii, wykluczenie z kopii systemu (iOS/macOS), prawa 0700 |
+| `84c13a5` | ARC-10: wylogowanie usuwa bazę konta z `-wal`, `-journal`, `-shm`; ponowienie przy starcie |
+| `edf5952` | ARC-10: klucze plików z pokoi szyfrowanych odtwarzane z zachowanego szyfrogramu po przywróceniu |
 | `1991015` | Eksport z kopiami plików także z pokoi szyfrowanych (szyfrogram) |
-| `46f29c5` | Kolorowe serce w szybkich reakcjach (czcionka emoji platformy) |
-| `813b501` | Kafel serwera pod adresem IP pokazuje cały port |
-| `69e9bd2` | „Ctrl+K” i „Skróty klawiszowe” tylko z klawiaturą fizyczną albo na komputerze |
-| `eeecbb1` | Fokus w polu szukania wiadomości po otwarciu także na dotyku |
-| `3972f8f` | Powiadomienie w tle o wiadomościach z przerwy w połączeniu |
-| `6a4e5b2` | Błąd z próby na żywo: `E2eeCubit.watchRoom` gubił zmianę stanu klucza pokoju zaraz po subskrypcji (ekran zostawał przy „establishing”) |
-| `920d9d9` | Błąd z próby na żywo: kopie w tle pobierały z serwera pliki, które przywracanie właśnie zapisywało z archiwum |
-| `b0cf3ee` | Test na żywo przeniesienia historii (`test/local_search/archive_transfer_live_test.dart`) |
-| `6a67b3b` | Błąd z próby na emulatorze: kopia wybranego pliku archiwum (315 MB) zostawała w `cache/file_picker`, także po wylogowaniu |
-| `4f525c6` | Wzorce zrzutów po zmianie czcionki emoji |
-| `83947fc` | POPRAWKI: plik generowany `rc_colors.g.dart` przywrócony do postaci z generatora (przeformatowany przez pomyłkę w `813b501`), formatowanie dwóch plików |
+| `3582975` | Kolorowe serce w szybkich reakcjach (czcionka emoji platformy) |
+| `b21cf8e` | Kafel serwera pod adresem IP pokazuje cały port |
+| `6e1ac38` | „Ctrl+K” i „Skróty klawiszowe” tylko z klawiaturą fizyczną albo na komputerze |
+| `d47ddee` | Fokus w polu szukania wiadomości po otwarciu także na dotyku |
+| `12d91a5` | Powiadomienie w tle o wiadomościach z przerwy w połączeniu |
+| `2be05c1` | Błąd z próby na żywo: `E2eeCubit.watchRoom` gubił zmianę stanu klucza pokoju zaraz po subskrypcji (ekran zostawał przy „establishing”) |
+| `057a894` | Błąd z próby na żywo: kopie w tle pobierały z serwera pliki, które przywracanie właśnie zapisywało z archiwum |
+| `5a8120f` | Test na żywo przeniesienia historii (`test/local_search/archive_transfer_live_test.dart`) |
+| `d9c2f2b` | Błąd z próby na emulatorze: kopia wybranego pliku archiwum (315 MB) zostawała w `cache/file_picker`, także po wylogowaniu |
+| `193a3cc` | Wzorce zrzutów po zmianie czcionki emoji |
+| `29895e5` | POPRAWKI: plik generowany `rc_colors.g.dart` przywrócony do postaci z generatora (przeformatowany przez pomyłkę w `b21cf8e`), formatowanie dwóch plików |
 
 Każda zmiana zachowania ma test, który bez niej nie przechodzi (sprawdzone przez
 uruchomienie przed poprawką).
@@ -71,7 +71,7 @@ ma pliku bazy, a katalog kopii jest pusty.
 | Automat po przywróceniu | test na żywo | OK: pobrał wiadomości wysłane po eksporcie i nowy pokój, wszystkie pokoje „done”, kopii nie pobierał ponownie |
 | Zapis przez SAF na Androidzie (release x86_64, emulator API 34): 39 wiadomości, 2 kopie (300 MiB) | emulator, serwer 3200 | OK: `Download/flutchat-2026-12-24.flutarch`, 314,7 MB |
 | Przywrócenie przez SAF na czystym profilu (`pm clear`, nowe logowanie, limit pliku „bez limitu”) | emulator | OK: 39 wiadomości, 2 kopie 300 MiB w `app_flutter/flutchat/kopie`, pokoje „aktualne”, automat nie musiał niczego pobierać. RSS 230,5–238,3 MB w 1040 próbkach co 0,2 s (+8 MB przy pliku 315 MB) |
-| Kopia wybranego pliku w `cache/file_picker` | emulator | błąd: 300 MB zostawało także po wylogowaniu; poprawione w `6a67b3b`, sprawdzone ponownie: katalogu nie ma po przywróceniu |
+| Kopia wybranego pliku w `cache/file_picker` | emulator | błąd: 300 MB zostawało także po wylogowaniu; poprawione w `d9c2f2b`, sprawdzone ponownie: katalogu nie ma po przywróceniu |
 
 Test na żywo: `RC_TRANSFER_URL=http://127.0.0.1:3200 RC_TRANSFER_ADMIN=… RC_TRANSFER_PASSWORD=…
 flutter test -t live test/local_search/archive_transfer_live_test.dart` (ok. 4 min). Na czas

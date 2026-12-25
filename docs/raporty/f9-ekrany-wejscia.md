@@ -9,14 +9,14 @@ własny commit z testami zachowania i goldenami.
 
 | # | Commit | Punkt |
 |---|---|---|
-| 1 | `f87ee88` Logowanie zewnętrzne na ekranie logowania (KS-10/KS-11) | 1 |
-| 2 | `f71f35c` Rejestracja i reset hasła (KS-07/KS-08) | 2 |
-| 3 | `82f5d9b` Ekran przyjęcia zaproszenia (KS-09) | 3 |
-| 4 | `98133f5` Linki systemowe w aplikacji (SYS-04) | 4 |
-| 5 | `db2527b` Baner wersji serwera nad listą pokoi (KS-12) | 5 |
-| 6 | `5e996c5` Błąd pierwszej synchronizacji zamiast kręciołka bez końca | 6 |
-| 7 | `93dc708` Poprawki po bramce: styl gwiazdki pola własnego, Uri w harnessie | – |
-| 8 | `544cf7a` Okno zgody linku nie znika przy przekierowaniu startowym | 4 (z próby na żywo) |
+| 1 | `8ed4921` Logowanie zewnętrzne na ekranie logowania (KS-10/KS-11) | 1 |
+| 2 | `6f891ad` Rejestracja i reset hasła (KS-07/KS-08) | 2 |
+| 3 | `a1674b2` Ekran przyjęcia zaproszenia (KS-09) | 3 |
+| 4 | `71e272d` Linki systemowe w aplikacji (SYS-04) | 4 |
+| 5 | `fa78673` Baner wersji serwera nad listą pokoi (KS-12) | 5 |
+| 6 | `44f633d` Błąd pierwszej synchronizacji zamiast kręciołka bez końca | 6 |
+| 7 | `7889787` Poprawki po bramce: styl gwiazdki pola własnego, Uri w harnessie | – |
+| 8 | `84ec952` Okno zgody linku nie znika przy przekierowaniu startowym | 4 (z próby na żywo) |
 
 ## Co zrobione
 
@@ -78,7 +78,7 @@ w plikach tymczasowych, usuniętych po próbie).
 
 - **Link z zimnego startu**: aplikacja uruchomiona z `rocketchat://room?host=127.0.0.1:3000&secure=no&path=channel/general`
   bez zapisanej sesji. Pierwsza próba ujawniła błąd: przekierowanie routera przy starcie usuwało
-  okno zgody, a brak odpowiedzi był brany za odmowę i link przepadał (commit `544cf7a`). Po
+  okno zgody, a brak odpowiedzi był brany za odmowę i link przepadał (commit `84ec952`). Po
   poprawce: okno zgody z adresem `http://127.0.0.1:3000` → ekran logowania tego serwera
   z komunikatem „Zaloguj się na …, aby otworzyć link.” → rejestracja → po założeniu konta
   otwiera się pokój `general`. **OK**.

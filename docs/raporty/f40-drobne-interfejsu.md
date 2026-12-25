@@ -24,7 +24,7 @@
 ## 2. Wyniki testów
 
 - `tool/check.sh --golden`: **OK, wszystkie kroki** (format, analiza, testy 7 pakietów, złote
-  próbki) na zatwierdzeniu `0d0ca75a`; później zmieniał się tylko ten raport.
+  próbki) na zatwierdzeniu `93f40075`; później zmieniał się tylko ten raport.
 - Złote próbki: 10 plików `test/room/goldens/listy/okna_*.png` odświeżonych; jedyna różnica to
   etykieta „Pokój nadrzędny” (punkt 8).
 - Na żywo, Linux (własny Xvfb, szyna z `linux_session_bus.conf`, serwer testowy, własne konta i

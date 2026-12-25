@@ -1,6 +1,6 @@
 # Raport f5-powiadomienia-przeglad
 
-Niezależny przegląd powiadomień, zasobnika, licznika i okna (commit scalający 3222b70, `^1...^2`).
+Niezależny przegląd powiadomień, zasobnika, licznika i okna (commit scalający 155d6ff, `^1...^2`).
 Porównanie z Rocket.Chat 9.1.2 (tag 9.1.2: `useNotifyUser`, `useNewMessageNotification`,
 `useDesktopNotification`, `openNotifications`, `useUnread`, `useDocumentTitle`, serwerowe
 `sendNotificationsOnMessage`, `notifyDesktopUser`, `parseMessageTextPerUser`, parser wiadomości)
@@ -14,22 +14,22 @@ Linuksa (niżej).
 
 | # | Błąd | Skutek | Poprawka (commit) |
 |---|---|---|---|
-| 1 | `NotificationReceived` bez `tmid`, typu pokoju i treści; centrum przy **każdym** powiadomieniu pobierało wiadomość z REST (do 2 s opóźnienia) | opóźnione powiadomienia, zbędne zapytania | zdarzenie i parser mają `threadId`, `roomType`, `messageText`, `messageType`, `audioNotificationValue` (a249bf3). Centrum pyta REST tylko o `tshow`, gdy widać oś tego pokoju bez tego wątku, i o wzmiankę, gdy od niej zależy zwrócenie uwagi; wzmiankę rozpoznaje w treści po `ownUsername` (080675d) |
-| 2 | rozmowa bezpośrednia spoza listy pokoi nie zwracała uwagi; dźwięk pokoju spoza listy był pomijany | brak mignięcia przy nowym DM | typ pokoju i dźwięk biorą się ze zdarzenia, jak w web (080675d) |
-| 3 | wiadomość usunięta przed pokazaniem albo po pokazaniu | jej treść zostawała w powiadomieniu | gdy serwer odpowiada „nie ma”, powiadomienia nie ma; `MessageDeleted`/`MessagesDeleted` zdejmują powiadomienie z tą wiadomością (ddb05ce) |
-| 4 | pokój przeczytany na innym urządzeniu w trakcie pobierania wiadomości albo pokazywania (wolny D-Bus), a także odczyt przed zmianą subskrypcji na „nieprzeczytane” | powiadomienie, którego nikt już nie zdejmie | odczyty liczone od chwili przyjścia zdarzenia: koniec nieprzeczytanych albo przesunięcie `ls`, jak `isSeenLater` w web (137a1c0) |
-| 5 | wylogowanie (`close(clearNotifications: true)`) w trakcie pokazywania | powiadomienie z treścią zostawało po wylogowaniu | dokończone pokazanie jest od razu zdejmowane (99868c1) |
-| 6 | spoilery `\|\|…\|\|` i bloki spoilera | treść ujawniona w powiadomieniu i banerze | zastępuje je znak `░░░` (84cacb0) |
-| 7 | NUL w treści | **sprawdzone na żywo**: magistrala D-Bus zrywa połączenie wtyczki i każde kolejne powiadomienie zawodzi (`DBusClosedException`), więc jedna wiadomość wyłączała powiadomienia do restartu | tekst usuwa znaki sterujące C0/C1 i wymuszenia kierunku tekstu (te pozwalają podszyć się pod inny tekst) (519cab1) |
-| 8 | Linux: demon z `body-markup` (GNOME, KDE, dunst) interpretuje treść jako znaczniki, a wtyczka ich nie zamienia na encje | tekst `&lt;a href=…&gt;` albo `&lt;img src=…&gt;` po dekodowaniu wstawiał link lub obrazek; samotne `&` psuło treść | platforma zapamiętuje możliwości demona i zamienia `<`, `>`, `&` na encje (e2588fe) |
-| 9 | jeden nieudany `show` (np. restart demona) wyłączał powiadomienia systemowe na zawsze i zmieniał zgodę na „niedostępne” | po chwilowym zniknięciu demona już tylko banery | 30 s banerów, potem kolejna próba; zgoda bez zmian (ff5776d) |
-| 10 | Zakończ: wyjątek albo zawieszenie `onQuit` | okno się nie zamykało, proces działał | `finally` i limit 5 s (30716c5) |
-| 11 | zwykłe zamknięcie okna | koniec procesu przed zapisem położenia na dysk, bez zamknięcia kont | zamknięcie idzie przez `quit()` i czeka na zapis (30716c5) |
-| 12 | zamykanie do zasobnika, gdy zasobnik zniknął po starcie (wyłączone AppIndicator) | okno chowało się bez możliwości przywrócenia | dostępność zasobnika sprawdzana przy zamknięciu; bez niego koniec aplikacji (30716c5) |
-| 13 | każdy `DesktopChannel` ustawiał własną obsługę tego samego kanału | kanał utworzony później (licznik w doku) odcinał aktywacje od okna | obsługa i strumień aktywacji wspólne dla kanału (439325a) |
-| 14 | `toString` `SystemNotification` i `InAppBanner` z tytułem i treścią | treść rozmowy w logach i raportach błędów | opis bez treści (e7d3687) |
-| 15 | `NotificationHub.close()` w trakcie `initialize()` | „ValueNotifier used after being disposed”, `show` po zamknięciu | sprawdzenie `_closed` po każdym `await` (1f20b69) |
-| 16 | Linux: surowy wskaźnik `self->window` w runnerze | aktywacja z drugiej kopii po zamknięciu okna sięgnęłaby do zwolnionej pamięci | słaby wskaźnik GObject (232b54d). **Bez testu automatycznego**: okna nie da się zamknąć bez końca procesu; sprawdzenie na żywo po zmianie przechodzi |
+| 1 | `NotificationReceived` bez `tmid`, typu pokoju i treści; centrum przy **każdym** powiadomieniu pobierało wiadomość z REST (do 2 s opóźnienia) | opóźnione powiadomienia, zbędne zapytania | zdarzenie i parser mają `threadId`, `roomType`, `messageText`, `messageType`, `audioNotificationValue` (3a1d567). Centrum pyta REST tylko o `tshow`, gdy widać oś tego pokoju bez tego wątku, i o wzmiankę, gdy od niej zależy zwrócenie uwagi; wzmiankę rozpoznaje w treści po `ownUsername` (2199822) |
+| 2 | rozmowa bezpośrednia spoza listy pokoi nie zwracała uwagi; dźwięk pokoju spoza listy był pomijany | brak mignięcia przy nowym DM | typ pokoju i dźwięk biorą się ze zdarzenia, jak w web (2199822) |
+| 3 | wiadomość usunięta przed pokazaniem albo po pokazaniu | jej treść zostawała w powiadomieniu | gdy serwer odpowiada „nie ma”, powiadomienia nie ma; `MessageDeleted`/`MessagesDeleted` zdejmują powiadomienie z tą wiadomością (c6da840) |
+| 4 | pokój przeczytany na innym urządzeniu w trakcie pobierania wiadomości albo pokazywania (wolny D-Bus), a także odczyt przed zmianą subskrypcji na „nieprzeczytane” | powiadomienie, którego nikt już nie zdejmie | odczyty liczone od chwili przyjścia zdarzenia: koniec nieprzeczytanych albo przesunięcie `ls`, jak `isSeenLater` w web (1f4b161) |
+| 5 | wylogowanie (`close(clearNotifications: true)`) w trakcie pokazywania | powiadomienie z treścią zostawało po wylogowaniu | dokończone pokazanie jest od razu zdejmowane (5b0e57c) |
+| 6 | spoilery `\|\|…\|\|` i bloki spoilera | treść ujawniona w powiadomieniu i banerze | zastępuje je znak `░░░` (d72a610) |
+| 7 | NUL w treści | **sprawdzone na żywo**: magistrala D-Bus zrywa połączenie wtyczki i każde kolejne powiadomienie zawodzi (`DBusClosedException`), więc jedna wiadomość wyłączała powiadomienia do restartu | tekst usuwa znaki sterujące C0/C1 i wymuszenia kierunku tekstu (te pozwalają podszyć się pod inny tekst) (25f04b8) |
+| 8 | Linux: demon z `body-markup` (GNOME, KDE, dunst) interpretuje treść jako znaczniki, a wtyczka ich nie zamienia na encje | tekst `&lt;a href=…&gt;` albo `&lt;img src=…&gt;` po dekodowaniu wstawiał link lub obrazek; samotne `&` psuło treść | platforma zapamiętuje możliwości demona i zamienia `<`, `>`, `&` na encje (345dfe4) |
+| 9 | jeden nieudany `show` (np. restart demona) wyłączał powiadomienia systemowe na zawsze i zmieniał zgodę na „niedostępne” | po chwilowym zniknięciu demona już tylko banery | 30 s banerów, potem kolejna próba; zgoda bez zmian (b7c5ef5) |
+| 10 | Zakończ: wyjątek albo zawieszenie `onQuit` | okno się nie zamykało, proces działał | `finally` i limit 5 s (931b975) |
+| 11 | zwykłe zamknięcie okna | koniec procesu przed zapisem położenia na dysk, bez zamknięcia kont | zamknięcie idzie przez `quit()` i czeka na zapis (931b975) |
+| 12 | zamykanie do zasobnika, gdy zasobnik zniknął po starcie (wyłączone AppIndicator) | okno chowało się bez możliwości przywrócenia | dostępność zasobnika sprawdzana przy zamknięciu; bez niego koniec aplikacji (931b975) |
+| 13 | każdy `DesktopChannel` ustawiał własną obsługę tego samego kanału | kanał utworzony później (licznik w doku) odcinał aktywacje od okna | obsługa i strumień aktywacji wspólne dla kanału (c3a3f36) |
+| 14 | `toString` `SystemNotification` i `InAppBanner` z tytułem i treścią | treść rozmowy w logach i raportach błędów | opis bez treści (03d4854) |
+| 15 | `NotificationHub.close()` w trakcie `initialize()` | „ValueNotifier used after being disposed”, `show` po zamknięciu | sprawdzenie `_closed` po każdym `await` (9d990f2) |
+| 16 | Linux: surowy wskaźnik `self->window` w runnerze | aktywacja z drugiej kopii po zamknięciu okna sięgnęłaby do zwolnionej pamięci | słaby wskaźnik GObject (207d346). **Bez testu automatycznego**: okna nie da się zamknąć bez końca procesu; sprawdzenie na żywo po zmianie przechodzi |
 
 Punkty 10–12 dotyczą tej samej funkcji zamykania, więc są w jednym commicie (każdy ma osobny test).
 

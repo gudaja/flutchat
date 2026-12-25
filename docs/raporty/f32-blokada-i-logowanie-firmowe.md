@@ -8,20 +8,20 @@ robili podagenci w tym samym worktree; ich zmiany są w osobnych commitach i opi
 
 | Commit | Punkt |
 |---|---|
-| `e2f2f1a` Blokada aplikacji: skrót kodu PIN, zapis w magazynie haseł i zasady blokady | PRF-08 |
-| `18ff54f` Nazwy emoji: zasób z emojibase (pl, en) i wczytanie przy pierwszej potrzebie | NAP-43 |
-| `8a12e42` Reakcje: czytnik dostaje nazwę emoji w języku aplikacji | NAP-43 |
-| `8b3440a` Emoji: szukanie po polskiej i angielskiej nazwie w wyborze i podpowiedziach | NAP-43 |
-| `ad26d57` Wybór emoji: komórka czytana nazwą emoji, nie kodem | NAP-43 |
-| `097fb1c` Blokada aplikacji: ekran blokady nad całą aplikacją | PRF-08 |
-| `72a9066` Logowanie SAML: atrapa odpowiedzi Rocket.Chat 9.1 i dostawca SAML/CAS do prób | KS-10 |
-| `32f210f` Logowanie CAS: informacja zamiast przycisku, który nie mógł zadziałać | KS-10 |
-| `1602b09` Próby na żywo SAML i CAS z własnym dostawcą | KS-10 |
-| `2b584f0` Blokada aplikacji: sekcja w preferencjach i goldeny ekranów | PRF-08 |
-| `cd98276` O programie: wersja, serwer, nieoficjalny klient i licencje | PUB-06 |
-| `0509a07` Testy O programie: zbędny import i odnośnik w komentarzu | PUB-06 |
-| `e165757` Blokada: po złym kodzie i po przerwie kursor wraca do pola PIN | PRF-08 (z próby na żywo) |
-| `463524d` O programie: licencja Unicode CLDR dla nazw emoji | PUB-06 / NAP-43 |
+| `2631848` Blokada aplikacji: skrót kodu PIN, zapis w magazynie haseł i zasady blokady | PRF-08 |
+| `5c1a326` Nazwy emoji: zasób z emojibase (pl, en) i wczytanie przy pierwszej potrzebie | NAP-43 |
+| `b292085` Reakcje: czytnik dostaje nazwę emoji w języku aplikacji | NAP-43 |
+| `b16d314` Emoji: szukanie po polskiej i angielskiej nazwie w wyborze i podpowiedziach | NAP-43 |
+| `790135e` Wybór emoji: komórka czytana nazwą emoji, nie kodem | NAP-43 |
+| `a222a1b` Blokada aplikacji: ekran blokady nad całą aplikacją | PRF-08 |
+| `c4f7907` Logowanie SAML: atrapa odpowiedzi Rocket.Chat 9.1 i dostawca SAML/CAS do prób | KS-10 |
+| `1d9f7c6` Logowanie CAS: informacja zamiast przycisku, który nie mógł zadziałać | KS-10 |
+| `c971b75` Próby na żywo SAML i CAS z własnym dostawcą | KS-10 |
+| `9dd7e7d` Blokada aplikacji: sekcja w preferencjach i goldeny ekranów | PRF-08 |
+| `06c36b1` O programie: wersja, serwer, nieoficjalny klient i licencje | PUB-06 |
+| `b713870` Testy O programie: zbędny import i odnośnik w komentarzu | PUB-06 |
+| `22aabcc` Blokada: po złym kodzie i po przerwie kursor wraca do pola PIN | PRF-08 (z próby na żywo) |
+| `80dc06d` O programie: licencja Unicode CLDR dla nazw emoji | PUB-06 / NAP-43 |
 
 ## PRF-08: jak działa blokada
 
@@ -125,7 +125,7 @@ Do powiadomień własna prywatna grupa `f32-blokada-proba` (bob pisze), na konie
   ten sam widok (preferencje rozwinięte w tym samym miejscu).
 - Zły kod: „Zły kod PIN. Jeszcze 3 próby bez przerwy.” **Znaleziony błąd**: po złym kodzie
   kursor nie wracał do pola i trzeba było klikać. Przyczyna: prośba o fokus szła, zanim pole przestało
-  być wyłączone. Poprawka i dwa testy w `e165757` (po złym kodzie i po końcu przerwy).
+  być wyłączone. Poprawka i dwa testy w `22aabcc` (po złym kodzie i po końcu przerwy).
 - Powiadomienie systemowe (okno odmapowane, więc aplikacja nie jest aktywna). Przy blokadzie:
   `summary: "#f32-blokada-proba", body: "Nowa wiadomość"`. Ta sama próba po odblokowaniu:
   `body: "bob: TAJNA-TRESC-… @alice odblokowana"`. Przy aktywnym oknie aplikacja pokazuje baner
@@ -139,7 +139,7 @@ Do powiadomień własna prywatna grupa `f32-blokada-proba` (bob pisze), na konie
 
 ## KS-10: SAML i CAS na żywo
 
-Robił podagent. Szczegóły w commitach `72a9066`, `32f210f`, `1602b09`.
+Robił podagent. Szczegóły w commitach `c4f7907`, `1d9f7c6`, `c971b75`.
 
 - **Dostawca do prób:** `test/helpers/fake_saml_cas_idp.py` (sama biblioteka standardowa Pythona
   + `openssl` do podpisu i certyfikatów). Obsługuje SAML 2.0 (HTTP-Redirect/POST, podpisana
@@ -166,7 +166,7 @@ Robił podagent. Szczegóły w commitach `72a9066`, `32f210f`, `1602b09`.
 
 ## NAP-43: nazwy emoji
 
-Robił podagent. Commity `18ff54f`, `8a12e42`, `8b3440a`, `ad26d57`.
+Robił podagent. Commity `5c1a326`, `b292085`, `b16d314`, `790135e`.
 
 - **Zasób:** `assets/emoji/names_pl.txt` (145 488 B, po gzip -9 27 700 B) i `names_en.txt`
   (133 047 B, gzip 25 485 B), z emojibase-data 18.0.0 `compact.json`, przycięte do nazw. Format
@@ -179,7 +179,7 @@ Robił podagent. Commity `18ff54f`, `8a12e42`, `8b3440a`, `ad26d57`.
 - **Szukanie:** wybór emoji i podpowiedzi szukają też po polskiej i angielskiej nazwie, bez
   znaków diakrytycznych. Najpierw trafienia w kodzie, potem w nazwie.
 - **Licencja:** nazwy pochodzą z adnotacji Unicode CLDR, więc obok emojibase (MIT) w „O programie”
-  jest wpis „Unicode CLDR” z licencją Unicode V3 (`463524d`).
+  jest wpis „Unicode CLDR” z licencją Unicode V3 (`80dc06d`).
 - Niezrobione: emoji wewnątrz tekstu wiadomości czytnik czyta sam (zna znaki). Listy, które już
   się zbudowały przed wczytaniem nazw, nie przebudowują się same.
 

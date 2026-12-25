@@ -229,7 +229,7 @@ w tym czasie nie stoi. Pasek pokazuje „Usuwanie położenia…”.
 
 ## Przegląd
 
-Niezależny przegląd kodu z `git diff 98a3aa8 db87264`. Każdy zarzut był najpierw potwierdzony
+Niezależny przegląd kodu z `git diff 19dfc18 8fbcd18`. Każdy zarzut był najpierw potwierdzony
 próbą. Każda poprawka ma test, który bez niej nie przechodzi: sprawdzone przez cofnięcie każdej
 poprawki osobno. Pliki próbne powstały z bajtów według specyfikacji, z ffmpeg, ImageMagick
 i Pillow. Współrzędne we wszystkich próbach: 0°, 0°.

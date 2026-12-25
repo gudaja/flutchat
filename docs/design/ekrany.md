@@ -29,9 +29,8 @@ Podstawą twierdzeń są:
   w podpowiedziach `@`.
 - Każdy zrzut sprawdziłem wzrokowo na arkuszach kontaktowych (8 wariantów na ekran). Zrzuty z nieudanym ładowaniem
   (sam spinner, błąd wyszukiwania) zrobiłem ponownie.
-- Skrypty pomiarowe były tymczasowe i nie są częścią repo.
-  (`shots.js`, `measure.js`, `extra.js`, `common.js`). Hasło jest czytane z `.env` w trakcie działania i nie trafia do plików.
-  Surowe pomiary są w `.../wyglad/out/pomiary-*.json` i `.../wyglad/out/extra-*.json`.
+- Skrypty pomiarowe i surowe pomiary były tymczasowe i nie są częścią repo. Zrzutów oryginalnego klienta też tu nie ma:
+  nazwy plików `zrzuty/…` w tym dokumencie wskazują, na czym opiera się dane twierdzenie.
 - Uwaga dla powtórek: 8 równoległych przeglądarek często zostawiało aplikację na spinnerze. Bezpiecznie działają
   najwyżej 2 przeglądarki naraz.
 

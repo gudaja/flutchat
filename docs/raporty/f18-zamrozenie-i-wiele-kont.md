@@ -1,6 +1,6 @@
 # f18: zamrożenie na Linuksie i próby wielu kont
 
-Gałąź `pc2/f18-zamrozenie-i-wiele-kont`, od `8421c27`.
+Gałąź `pc2/f18-zamrozenie-i-wiele-kont`, od `e4adffc`.
 
 ## 1. Zamrożenie na Linuksie: przyczyna
 
@@ -30,7 +30,7 @@ równoczesne dźwięki. **Przeplot był prawdziwym błędem.** Dwa konta wołał
 `setVolume` i `open` na wspólnym odtwarzaczu bez kolejki, więc dźwięk mógł zagrać z głośnością
 drugiego konta.
 
-### Poprawka (`a4f91fd`)
+### Poprawka (`c6e5ff5`)
 
 - `lib/src/notifications/sound_worker.dart`:
   - `SerialSoundQueue` gra jeden dźwięk naraz; z czekających zostaje tylko najnowszy;
@@ -87,27 +87,27 @@ Web: `flutter build web --release`, systemowy Chrome headless przez playwright-c
 | Web: motyw serwera 3100 „Ciemny” | OK: przełączanie kafli zmienia motyw, po odświeżeniu zostaje |
 | Web: wylogowanie jednego konta z menu kafla | OK: potwierdzenie z nazwą konta, zostaje drugie konto bez paska, adres bez `?konto=`; wstecz i stary link do wylogowanego konta prowadzą do `/pokoje` |
 | Linux: utrata sieci jednego serwera (pośrednik 3187→3100) | OK: znak „signal” na kaflu, drugie konto działa (baner, licznik), po przywróceniu znak znika i wiadomości dochodzą |
-| Linux: dwa konta jednego serwera w jednym pokoju | OK: wiadomość widoczna, baner u drugiego. Błąd: identyczne kafle „F” → `4cf052b`, na żywo potwierdzone („1” i „2”) |
-| Linux: odrzucony token konta w tle | OK: „!” na kaflu, pasek o wygaśnięciu, dymek. Błąd: kafel dostawał sam host i ten sam znak „1” co kafel 3100 → `025a265`, na żywo potwierdzone |
-| Linux: odrzucony token konta aktywnego | logowanie z „Sesja wygasła”. Błąd: „Wróć do kont” leżał na ikonie komunikatu → `2c650e3`, potwierdzone na żywo |
-| Linux: ponowne logowanie z kafla wygasłego konta | Błąd: po zalogowaniu aktywne było inne konto → `550b609`, potwierdzone na żywo po przebudowie (aktywne `F18 app1`) |
+| Linux: dwa konta jednego serwera w jednym pokoju | OK: wiadomość widoczna, baner u drugiego. Błąd: identyczne kafle „F” → `9a83158`, na żywo potwierdzone („1” i „2”) |
+| Linux: odrzucony token konta w tle | OK: „!” na kaflu, pasek o wygaśnięciu, dymek. Błąd: kafel dostawał sam host i ten sam znak „1” co kafel 3100 → `d40dd06`, na żywo potwierdzone |
+| Linux: odrzucony token konta aktywnego | logowanie z „Sesja wygasła”. Błąd: „Wróć do kont” leżał na ikonie komunikatu → `0627605`, potwierdzone na żywo |
+| Linux: ponowne logowanie z kafla wygasłego konta | Błąd: po zalogowaniu aktywne było inne konto → `7c7f803`, potwierdzone na żywo po przebudowie (aktywne `F18 app1`) |
 | Linux: reset kluczy E2EE na 3100 | OK: „Klucze szyfrowania zostały zresetowane…” zamiast „wygasła” |
 | Linux: motyw serwera | OK: 3100 ciemny, 3000 „Jak globalnie”, po restarcie zostaje |
 | Linux: klawiatura | Ctrl+1/2/3 przełącza, Ctrl+K i Enter otwiera pokój, Tab dochodzi do kafli, Enter przełącza, klawisz Menu otwiera menu kafla z fokusem na pierwszej pozycji. **Shift+F10 na Xvfb nie otwiera menu** (skrót jest w kodzie; nie ustaliłem, czy klawisz zjada GTK, czy xdotool) |
-| Linux: dymek kafla przy dwóch serwerach na 127.0.0.1 | Błąd: „użytkownik · 127.0.0.1” dla obu → `67bfbf6` (port w dymku i w „Sesja na … wygasła”), test bez poprawki nie przechodzi; na żywo nie sprawdzone po poprawce |
+| Linux: dymek kafla przy dwóch serwerach na 127.0.0.1 | Błąd: „użytkownik · 127.0.0.1” dla obu → `cf57870` (port w dymku i w „Sesja na … wygasła”), test bez poprawki nie przechodzi; na żywo nie sprawdzone po poprawce |
 
 ## 3. Commity
 
 | Commit | Co |
 |---|---|
-| `48e6c92` | narzędzia: sesja Xvfb, strażnik zamrożenia, jednorazowe konta |
-| `a4f91fd` | dźwięk powiadomień w osobnym izolacie, kolejka bez przeplotu, przejście na dźwięk systemu |
-| `4cf052b` | pasek: różne kafle dla nazw o wspólnym początku (nie tylko porty) |
-| `2c650e3` | „Wróć do kont” w osobnym pasku nad ekranem logowania, nie na komunikacie |
-| `550b609` | ponowne logowanie konta z wygasłą sesją zostaje na tym koncie (`withoutForeignAccount` usuwa `?konto=` innego konta z adresu logowania) |
-| `025a265` | kafel wygasłego konta zachowuje nazwę serwera (ostatnia znana albo innego konta tego serwera) |
-| `f681416` | narzędzia: `rc_fixture.py revoke`, `flaky_proxy.py` |
-| `67bfbf6` | port w dymku kafla i w komunikacie o wygasłej sesji |
+| `115507e` | narzędzia: sesja Xvfb, strażnik zamrożenia, jednorazowe konta |
+| `c6e5ff5` | dźwięk powiadomień w osobnym izolacie, kolejka bez przeplotu, przejście na dźwięk systemu |
+| `9a83158` | pasek: różne kafle dla nazw o wspólnym początku (nie tylko porty) |
+| `0627605` | „Wróć do kont” w osobnym pasku nad ekranem logowania, nie na komunikacie |
+| `7c7f803` | ponowne logowanie konta z wygasłą sesją zostaje na tym koncie (`withoutForeignAccount` usuwa `?konto=` innego konta z adresu logowania) |
+| `d40dd06` | kafel wygasłego konta zachowuje nazwę serwera (ostatnia znana albo innego konta tego serwera) |
+| `60142d4` | narzędzia: `rc_fixture.py revoke`, `flaky_proxy.py` |
+| `cf57870` | port w dymku kafla i w komunikacie o wygasłej sesji |
 
 Każda poprawka ma test, który bez niej nie przechodzi (sprawdzone przez cofnięcie kodu poprawki).
 
@@ -117,7 +117,7 @@ Każda poprawka ma test, który bez niej nie przechodzi (sprawdzone przez cofni�
 - `tool/check.sh --live --golden` (RC_URL, RC_ADMIN_*, RC_TEST_PASSWORD, RC_E2E_*, node 24):
   format, analyze i testy wszystkich pakietów OK poza jednym testem:
   `test/e2ee/live_e2e_test.dart` „plik w pokoju szyfrowanym przez konto aplikacji” (HTTP 403 przy
-  pobraniu pliku przez drugiego członka). **Ten sam błąd jest na `8421c27`**, czyli na kodzie sprzed
+  pobraniu pliku przez drugiego członka). **Ten sam błąd jest na `e4adffc`**, czyli na kodzie sprzed
   f18 (sprawdzone w tymczasowym worktree). Opisali go już f15 i f16: na serwerze 3100 włączone są
   `FileUpload_ProtectFiles` i `FileUpload_Restrict_to_room_members`. To nie regresja, a E2EE i
   `rc_rest` są poza moim zakresem. Ustawień serwera nie zmieniałem.

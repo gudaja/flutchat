@@ -8,12 +8,12 @@ RL-15 (zaproszenia do pokoi), domknięcie TEAM-01/03/04/06. Wzorzec: Rocket.Chat
 
 | Commit | Co |
 |---|---|
-| `49a9fd2` | Kontrakty `RcTeamsApi` i `RcRoomInviteApi`, REST w `DioRestApi`, `Subscription.status`/`inviter`, kody błędów zespołów |
-| `8fceba2` | Panel „Kanały zespołu” (lista, szukanie, filtr, autoJoin, dodanie istniejących, nowy kanał, wyjęcie, usunięcie, zmiany na żywo) |
-| `5ddad05` | Nazwa zespołu w nagłówku kanału z przejściem do zespołu |
-| `5bc2650` | Zamiana kanał→zespół i zespół→kanał, przeniesienie do zespołu, opuszczenie i usunięcie zespołu z kreatorem, usunięcie członka z zespołu |
-| `628b3c0` | RL-15: ekran zaproszenia, znak na liście, brak historii przed przyjęciem |
-| `a703139` | Format testu |
+| `7fa36a4` | Kontrakty `RcTeamsApi` i `RcRoomInviteApi`, REST w `DioRestApi`, `Subscription.status`/`inviter`, kody błędów zespołów |
+| `1291068` | Panel „Kanały zespołu” (lista, szukanie, filtr, autoJoin, dodanie istniejących, nowy kanał, wyjęcie, usunięcie, zmiany na żywo) |
+| `dc0e8ab` | Nazwa zespołu w nagłówku kanału z przejściem do zespołu |
+| `1857bd3` | Zamiana kanał→zespół i zespół→kanał, przeniesienie do zespołu, opuszczenie i usunięcie zespołu z kreatorem, usunięcie członka z zespołu |
+| `0b405ab` | RL-15: ekran zaproszenia, znak na liście, brak historii przed przyjęciem |
+| `6d9f784` | Format testu |
 
 ## Co zrobione, po punktach
 

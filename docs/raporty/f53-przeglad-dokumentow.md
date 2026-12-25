@@ -1,6 +1,6 @@
 # f53-przeglad-dokumentow: niezależny przegląd podglądu docx, odt, rtf i epub
 
-Przegląd czytników z `lib/src/preview/document/` po f51 i poprawkach z 218791e4. Sprawdzane
+Przegląd czytników z `lib/src/preview/document/` po f51 i poprawkach z c1cc38ee. Sprawdzane
 na plikach zapisanych przez LibreOffice (FODT i HTML przekonwertowane na odt, docx, rtf, epub
 i txt, osobny profil programu) i przez pandoc (odt, html, markdown), porównując model blok po
 bloku z eksportem tekstowym, oraz na ręcznie zbudowanych wrogich plikach. Świadome braki z

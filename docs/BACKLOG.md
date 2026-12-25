@@ -472,9 +472,9 @@ bazę, więc może je zachować i przeszukiwać bez serwera.
 ## Etap 5: publikacja jako open source
 
 - [x] **PUB-01** Identyfikator aplikacji `io.github.gudaja.flutchat` na wszystkich platformach
-- [ ] **PUB-02** Usunięcie prywatnych ścieżek, nazw komputerów i zrzutów oryginalnego klienta z całej historii _(S)_
+- [x] **PUB-02** Usunięcie prywatnych ścieżek, nazw komputerów i zrzutów oryginalnego klienta z całej historii _(S)_
       Także katalogi `failures/` i `android/build/`, które trafiły do historii przez pomyłkę.
-- [ ] **PUB-03** Adres `noreply` z GitHuba zamiast prywatnego w całej historii _(S; nowe commity już go używają)_
+- [x] **PUB-03** Adres `noreply` z GitHuba zamiast prywatnego w całej historii _(S)_
 - [x] **PUB-04** Wybór licencji i plik `LICENSE` _(S)_
 - [x] **PUB-05** README po angielsku i polsku: opis „nieoficjalny klient Rocket.Chat”, zrzuty własnej aplikacji, budowanie, informacja o własnym identyfikatorze dla forków _(M)_
 - [x] **PUB-06** Licencje użytych bibliotek, ikon i fontów, ekran „O programie” _(M)_

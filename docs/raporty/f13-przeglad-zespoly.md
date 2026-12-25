@@ -13,13 +13,13 @@ commit.
 
 | Commit | Obszar | Krótko |
 |---|---|---|
-| `9db736b` | zespoły | moderator może usunąć członka z zespołu (wcześniej 403 i nic się nie działo) |
-| `95ed583` | zespoły | przy zamianie zespołu w kanał można usunąć kanały, w których jestem ostatnim właścicielem |
-| `d83e406` | RL-15 / powiadomienia | bez powiadomień z treścią pokoju, zanim zaproszenie zostanie przyjęte |
-| `409d7c4` | NAP-05 / `RcModal` | pasek przewijania i linia pod nagłówkiem reagują tylko na przewijanie samego okna |
-| `d084a68` | podgląd kanału | nazwa zespołu w nagłówku podglądu kanału, jak w zwykłym pokoju |
+| `6f1f987` | zespoły | moderator może usunąć członka z zespołu (wcześniej 403 i nic się nie działo) |
+| `2b2edbc` | zespoły | przy zamianie zespołu w kanał można usunąć kanały, w których jestem ostatnim właścicielem |
+| `46b98ad` | RL-15 / powiadomienia | bez powiadomień z treścią pokoju, zanim zaproszenie zostanie przyjęte |
+| `734f74e` | NAP-05 / `RcModal` | pasek przewijania i linia pod nagłówkiem reagują tylko na przewijanie samego okna |
+| `c14614f` | podgląd kanału | nazwa zespołu w nagłówku podglądu kanału, jak w zwykłym pokoju |
 
-### `9db736b` Moderator usuwa członka zespołu
+### `6f1f987` Moderator usuwa członka zespołu
 
 **Objaw (na żywo, f13mod).** „Usuń z zespołu” w panelu członków zespołu nic nie robiło. Pojawiał się
 tylko błąd uprawnień.
@@ -38,7 +38,7 @@ potwierdzenie”.
 
 **Na żywo.** f13mod usunął f13czlon. Serwer potwierdza, że f13czlon nie jest już w zespole.
 
-### `95ed583` Zamiana w kanał a kanały, w których jestem ostatnim właścicielem
+### `2b2edbc` Zamiana w kanał a kanały, w których jestem ostatnim właścicielem
 
 **Przyczyna.** Kreator `team_rooms_wizard.dart` blokował wybór kanałów, w których użytkownik jest
 ostatnim właścicielem, także przy zamianie zespołu w kanał. Ta blokada ma sens przy opuszczaniu zespołu
@@ -57,7 +57,7 @@ operację przyjmuje, a blokada nie chroni przed niczym.
 **Na żywo.** Przy 320 px f13wlasc zamienił f13-priv w kanał i usunął przy tym własną grupę
 f13-z-klawiatury. Serwer potwierdza, że grupa zniknęła.
 
-### `d83e406` Zaproszenia: bez powiadomień przed przyjęciem
+### `46b98ad` Zaproszenia: bez powiadomień przed przyjęciem
 
 **Przyczyna.** Serwer nie filtruje powiadomień (push ani strumień `notification`) dla subskrypcji
 `INVITED`. `decideNotification` pokazywało więc nadawcę i treść wiadomości z pokoju, do którego
@@ -73,7 +73,7 @@ bez treści pokoju”.
 **Na żywo.** Nie dało się tego zaobserwować: na Xvfb nie ma demona powiadomień. Widziałem tylko, że
 plakietka rośnie przy nowej wzmiance.
 
-### `409d7c4` `RcModal`: pasek i linia od przewijania samego okna
+### `734f74e` `RcModal`: pasek i linia od przewijania samego okna
 
 **Przyczyna.** Po NAP-05 nagłówek siedzi w obszarze przewijania, a linia pod nim i pasek zależą od
 `ScrollMetricsNotification` i `ScrollNotification`. Słuchacze łapali też powiadomienia z list
@@ -85,7 +85,7 @@ gasiło albo zapalało linię okna.
 **Testy** (`packages/rc_ui/test/components/rc_modal_test.dart`): „przewinięcie listy w treści nie zmienia
 paska ani linii” i „lista w treści na końcu: linia zostaje, gdy okno ma więcej”.
 
-### `d084a68` Podgląd kanału zespołu: nazwa zespołu w nagłówku
+### `c14614f` Podgląd kanału zespołu: nazwa zespołu w nagłówku
 
 **Objaw (na żywo, f13obcy).** Kanał zespołu otwarty z katalogu przez osobę spoza pokoju miał nagłówek
 bez nazwy zespołu. Po dołączeniu ta sama nazwa się pojawiała.
@@ -152,9 +152,9 @@ kanał publiczny i grupa prywatna. Do tego pokoje luzem f13-luzem i f13-luzem-gr
 
 | Rola | Co widzi | Co może | Odmowa serwera |
 |---|---|---|---|
-| spoza (f13obcy) | w katalogu „Zespoły” tylko zespół publiczny; podgląd bez akcji w nagłówku, po `d084a68` z nazwą zespołu | dołączyć do zespołu publicznego i jego kanałów publicznych | — |
+| spoza (f13obcy) | w katalogu „Zespoły” tylko zespół publiczny; podgląd bez akcji w nagłówku, po `c14614f` z nazwą zespołu | dołączyć do zespołu publicznego i jego kanałów publicznych | — |
 | członek (f13obcy po dołączeniu, f13czlon) | w panelu kanałów tylko kanały publiczne i swoje; bez menu i przycisków zarządzania | opuścić zespół (z wyborem kanałów) | — |
-| moderator (f13mod) | menu wiersza: autoJoin, „Usuń z zespołu”; bez „Usuń kanał” (brak `delete-p` w kanale); „Dodaj istniejące” bez kandydatów | usuwać kanały z zespołu, usuwać członków (po `9db736b`) | `teams.listRoomsOfUser` dla cudzego konta: 403 (obsłużone) |
+| moderator (f13mod) | menu wiersza: autoJoin, „Usuń z zespołu”; bez „Usuń kanał” (brak `delete-p` w kanale); „Dodaj istniejące” bez kandydatów | usuwać kanały z zespołu, usuwać członków (po `6f1f987`) | `teams.listRoomsOfUser` dla cudzego konta: 403 (obsłużone) |
 | właściciel (f13wlasc) | pełne menu zespołu i kanałów | zamiana w obie strony, przeniesienie kanału, usuwanie kanałów i zespołu | jako ostatni właściciel: odmowa opuszczenia (po polsku) |
 
 Uprawnienia sprawdziłem w źródłach 9.1.2 (domyślne role). Wszystkie są liczone w głównym pokoju zespołu.
@@ -167,7 +167,7 @@ się z tym zgadzają.
 
 | Operacja | Kto | Druga instancja | Wynik |
 |---|---|---|---|
-| usunięcie członka | f13mod | — | błąd 403 → `9db736b`, potem OK, serwer zgodny |
+| usunięcie członka | f13mod | — | błąd 403 → `6f1f987`, potem OK, serwer zgodny |
 | opuszczenie z kanałem | f13obcy | — | lista i serwer zgodne |
 | opuszczenie, ostatni właściciel | f13wlasc | — | blokada w kreatorze + polska odmowa serwera |
 | usunięcie kanału z zespołu | f13mod | otwarty panel właściciela | panel właściciela odświeżony na żywo, nagłówek grupy stracił nazwę zespołu |
@@ -192,7 +192,7 @@ W bazie jednorazowego serwera (mongosh w kontenerze) ustawiłem subskrypcji f13o
 - przejście w zwykły pokój: `$unset status/inviter` w bazie i zmiana subskrypcji wywołana z API
   (`groups.addModerator` przez właściciela) → zdarzenie subskrypcji → zwykły pokój z historią, bez
   ponownego logowania;
-- powiadomienia: błąd znaleziony w kodzie i poprawiony (`d83e406`), na żywo niezaobserwowane.
+- powiadomienia: błąd znaleziony w kodzie i poprawiony (`46b98ad`), na żywo niezaobserwowane.
 
 Subskrypcję przywróciłem do stanu zwykłego (bez `status` i `inviter`).
 
@@ -207,7 +207,7 @@ U nas są: grupa „Zespoły” na liście pokoi, zakładka „Zespoły” w kat
 
 Oba braki dotyczą listy pokoi, którą równolegle zmienia inny agent, więc ich nie robiłem. Proponuję
 osobną pozycję w backlogu. Brak nazwy zespołu w podglądzie kanału był w moim zakresie i jest naprawiony
-(`d084a68`).
+(`c14614f`).
 
 ## NAP-01…NAP-06: przegląd
 
@@ -230,7 +230,7 @@ osobną pozycję w backlogu. Brak nazwy zespołu w podglądzie kanału był w mo
 - **NAP-04** (pola własne przy rejestracji): nie przeglądałem dogłębnie.
 - **NAP-05** (`RcModal`, tytuł w obszarze przewijania): układ sprawdziłem we wszystkich użyciach w
   aplikacji. Klawiaturę obsługuje `viewInsets`. Znaleziony i poprawiony błąd z zagnieżdżonymi listami
-  (`409d7c4`). Ryzyko z przyciskiem zamknięcia opisane wyżej.
+  (`734f74e`). Ryzyko z przyciskiem zamknięcia opisane wyżej.
 - **NAP-06** (realtime przy opóźnieniu 5 s): bez uwag. Drobiazg: pomiar RTT obejmuje czas przetwarzania
   na serwerze.
 
@@ -240,7 +240,7 @@ osobną pozycję w backlogu. Brak nazwy zespołu w podglądzie kanału był w mo
 |---|---|---|---|
 | TEAM-01 rozpoznanie zespołu, ikona | tak | f13wlasc, f13mod, f13obcy | — |
 | TEAM-02 kanały, dołącz, autoJoin | tak | f13wlasc (autoJoin), f13obcy (dołączenie, autoJoin), f13mod (panel) | — |
-| TEAM-03 członkowie | tak | f13mod (usuwanie po `9db736b`) | odświeżanie panelu członków na żywo (brak, poza zakresem) |
+| TEAM-03 członkowie | tak | f13mod (usuwanie po `6f1f987`) | odświeżanie panelu członków na żywo (brak, poza zakresem) |
 | TEAM-04 tworzenie | tak | f13wlasc (grupa w zespole z klawiatury przy 320 px) | — |
 | TEAM-05 zamiana, usunięcie zespołu | tak | f13wlasc + f13mod | stan u innych po zamianie zespół → kanał nieaktualny (nienaprawione) |
 | TEAM-06 moje zespoły | częściowo | f13obcy (katalog, podgląd) | panel boczny zespołu i nazwa zespołu na liście pokoi (niezrobione, lista u innego agenta) |
@@ -261,7 +261,7 @@ osobną pozycję w backlogu. Brak nazwy zespołu w podglądzie kanału był w mo
 - **Tekst 200%.** Na Xvfb nie udało się go wymusić: `GDK_DPI_SCALE=2` i keyfile GSettings z
   `text-scaling-factor=2.0` nie skalują tekstu Fluttera. Pokrywają go tylko testy widżetów (istniejące
   dla panelu kanałów i kreatorów, plus nowe testy `RcModal`).
-- **Czytnik ekranu.** Sprawdzane tylko przez etykiety semantyczne w testach. Test do `95ed583` sprawdza,
+- **Czytnik ekranu.** Sprawdzane tylko przez etykiety semantyczne w testach. Test do `2b2edbc` sprawdza,
   że etykieta ostatniego właściciela znika przy zamianie. Prawdziwego czytnika na Linuksie nie
   uruchamiałem.
 

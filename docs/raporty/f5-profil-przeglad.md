@@ -27,7 +27,7 @@ opiera się poprawka, sprawdziłem w źródłach albo na żywo.
 
 ### Bezpieczeństwo i 2FA
 
-1. **690283d: linki zaproszeń przyjmowały hosty ze znakami sterującymi, Unicode i złym portem.**
+1. **11c2c11: linki zaproszeń przyjmowały hosty ze znakami sterującymi, Unicode i złym portem.**
    - Sonda około 60 podchwytliwymi linkami pokazała, że jako „obcy serwer do potwierdzenia”
      przechodziły hosty z:
      - `%00` i `%7F`;
@@ -45,14 +45,14 @@ opiera się poprawka, sprawdziłem w źródłach albo na żywo.
      - zdublowane parametry odrzucam.
    - Co już działało i zostało bez zmian: znany serwer wygrywa schematem (`secure=no` nie
      obniża https), a `user@host`, `..`, zapytanie i fragment są odrzucane.
-2. **ab85f2b: `TwoFactorCubit`: przerwanie włączania TOTP w trakcie żądania nie działało.**
+2. **1d9dc22: `TwoFactorCubit`: przerwanie włączania TOTP w trakcie żądania nie działało.**
    - `cancelEnrollment()` w czasie `users.enableTotp` nic nie dawał: po odpowiedzi sekret i
      kod QR wracały na ekran, a hasło zostawało zapamiętane do potwierdzenia.
    - Odpowiedź po `close()` zapisywała hasło w zamkniętym cubicie.
    - Teraz przerwanie i zamknięcie zmieniają numer włączania. Spóźniona odpowiedź (także prośba
      o składnik albo błąd kodu) tylko kończy operację. Udane potwierdzenie po przerwaniu nadal
      pokazuje kody zapasowe, bo serwer już włączył TOTP.
-3. **1b09b44: `TwoFactorCubit` powtarzał zużyty kod e-mail przy potwierdzaniu TOTP.**
+3. **d22c136: `TwoFactorCubit` powtarzał zużyty kod e-mail przy potwierdzaniu TOTP.**
    - Raport f5-profil zakładał, że składnik z `enableTotp` można wysłać ponownie do
      `validateTotp`. Dla hasła to prawda. Kod e-mail serwer usuwa jednak po pierwszym
      użyciu (`EmailCheck.verify` → `removeEmailCodeOfUserId`).
@@ -62,16 +62,16 @@ opiera się poprawka, sprawdziłem w źródłach albo na żywo.
      każdej próbie, nawet gdy użytkownik podał nowe.
    - Teraz cubit pamięta tylko hasło przyjęte przez serwer. O kolejny kod e-mail serwer prosi
      sam.
-4. **6c1bc53: `TwoFactorCubit`: TOTP włączone na innym urządzeniu w trakcie włączania tutaj.**
+4. **7ac7c38: `TwoFactorCubit`: TOTP włączone na innym urządzeniu w trakcie włączania tutaj.**
    - Ekran dalej pokazywał stary sekret.
    - Potwierdzenie szło z hasłem, które serwer sprawdzał już jako kod TOTP (metoda `password`
      nie istnieje w `checkMethods`, więc wybiera pierwszą aktywną), a potem `invalid-totp`.
    - Teraz odczyt profilu z włączonym TOTP czyści sekret, hasło i oczekujące potwierdzenie.
      Wyjątek: własne potwierdzenie w toku.
-5. **29c8ba6: `Invite.toString` pokazywał token zaproszenia.** `_id` zaproszenia to jego token
+5. **265cb8f: `Invite.toString` pokazywał token zaproszenia.** `_id` zaproszenia to jego token
    (`findOrCreateInvite`: `Random.id(6)`, adres `invite/<_id>`). `InviteLink` go ukrywał,
    `Invite` nie.
-6. **f853b78: zapis profilu z kodem e-mail nie działał na webie.**
+6. **65b8f3d: zapis profilu z kodem e-mail nie działał na webie.**
    - Kod e-mail szedł nagłówkami `x-2fa-*`. CORS serwera ich nie przepuszcza
      (`api/v1/middlewares/cors.ts` zezwala tylko na `Origin, X-Requested-With, Content-Type,
      Accept, X-User-Id, X-Auth-Token, x-visitor-token, Authorization`).
@@ -83,7 +83,7 @@ opiera się poprawka, sprawdziłem w źródłach albo na żywo.
 
 ### Profil
 
-7. **6635bf7: częściowy zapis.**
+7. **7deca56: częściowy zapis.**
    - `saveUserProfile` zapisuje po kolei: nazwę, status, opis, pseudonim, e-mail, hasło.
      Błąd dalszego pola (np. zajęty adres) zostawia wcześniejsze zapisane.
    - Zdarzenia `userData` wtedy nie ma, bo `notifyOnUserChange` jest dopiero na końcu.
@@ -98,17 +98,17 @@ opiera się poprawka, sprawdziłem w źródłach albo na żywo.
 
 ### Nieobecność i katalog
 
-9. **8d9f8e2: `AutoAwayController`: cofnięcie zegara opóźniało nieobecność o całe cofnięcie.**
+9. **168b84d: `AutoAwayController`: cofnięcie zegara opóźniało nieobecność o całe cofnięcie.**
    - Bezczynność liczona była zegarem ściennym, a liczniki Darta biegną czasem monotonicznym.
      Po cofnięciu czasu o godzinę licznik przestawiał się na godzinę z hakiem.
    - Teraz zegar cofnięty przed ostatni sygnał przesuwa ten sygnał na „teraz”, więc
      nieobecność przychodzi najpóźniej po upływie limitu.
    - Poprawka uwzględnia też kolejność wartościowania w `_arm`: `_last.add(...)` liczył się
      przed `_now()`.
-10. **47bd8c0: `CatalogCubit`: `loadMore` w czasie opóźnienia wyszukiwania** pobierał stronę
+10. **c6145cc: `CatalogCubit`: `loadMore` w czasie opóźnienia wyszukiwania** pobierał stronę
     nowego zapytania (z przesunięciem starej listy) i doklejał ją do starych wyników. Teraz
     czeka, aż zapytanie pójdzie.
-11. **e0c574a: `CatalogCubit`: stronicowanie przy zmianach na serwerze.**
+11. **d428433: `CatalogCubit`: stronicowanie przy zmianach na serwerze.**
     - Pokój dodany lub usunięty między stronami przesuwa wyniki, więc ten sam wiersz
       przychodził drugi raz (podwójny klucz na liście).
     - Gdy przybyło tyle wierszy, ile ma strona, następna strona była samymi powtórkami.
@@ -121,7 +121,7 @@ opiera się poprawka, sprawdziłem w źródłach albo na żywo.
 
 ## Sprawdzone bez błędu
 
-- **Własny SHA-256** (ab41e7e):
+- **Własny SHA-256** (eadc46c):
   - poza repo porównany z `package:crypto` na 35 tys. wejść: losowe bajty każdej długości
     0–300 (po 50), 20 tys. losowych tekstów Unicode (1–4 bajty UTF-8) i duże wejścia do
     1 MiB;

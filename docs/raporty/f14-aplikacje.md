@@ -76,17 +76,17 @@ Odtworzenie:
 
 | Commit | Obszar | Krótko |
 |---|---|---|
-| `da61c2c` | UIK-02, `rc_rest` | odpowiedź aplikacji `200` z `success:false` (błędy pól, `errorResponse`) nie jest błędem żądania. Wcześniej błędy pól w ogóle się nie pokazywały, a okno dostawało „Coś poszło nie tak” |
-| `269bc36` | UIK-02 | `view.state` przy wysyłce okna ma też puste bloki jako `{}`, jak w web. Aplikacja widzi wszystkie pola |
-| `9da3d0a` | UIK-01, `rc_ui` | blok `context`: obrazek i teksty w jednym wierszu, jak w web. Wcześniej każdy tekst zajmował pełną szerokość |
-| `4ad7c29` | UIK-01, `rc_ui` | `radio_buttons`: okrągłe przyciski opcji w grupie wykluczającej. Wcześniej były to kwadratowe pola wyboru, które dawało się odznaczyć |
-| `fcc586e` | UIK-01 | `plain_text_input` z `multiline` od razu ma sześć wierszy, jak w web |
-| `a7bef43` | UIK-04 | przyciski aplikacji `userDropdownAction` w menu konta, bez `rid`, jak w web. Wcześniej ich nie było |
-| `9c14e58` | CALL-01 | wiadomość `t: videoconf` jest zwykłą wiadomością z blokiem rozmowy i przyciskiem „Dołącz”. Wcześniej była linią systemową „rozpoczyna konferencję wideo”, więc bloku rozmowy nie było widać |
-| `88a0626` | zespoły, `rc_data` | po zamianie zespołu w kanał w innej sesji pokój się odświeża (`user-converted-to-channel`). Serwer najpierw wysyła `rooms-changed` z nieaktualnym `teamMain=true`, a potem cicho zdejmuje `teamId` |
-| `0f5ed6a` | zespoły | filtr kanałów zespołu przy 320 px nie ucina „Wszystkie”. 10 goldenów w `test/teams/goldens/kanaly/` |
+| `df0446b` | UIK-02, `rc_rest` | odpowiedź aplikacji `200` z `success:false` (błędy pól, `errorResponse`) nie jest błędem żądania. Wcześniej błędy pól w ogóle się nie pokazywały, a okno dostawało „Coś poszło nie tak” |
+| `aba95fc` | UIK-02 | `view.state` przy wysyłce okna ma też puste bloki jako `{}`, jak w web. Aplikacja widzi wszystkie pola |
+| `d099a39` | UIK-01, `rc_ui` | blok `context`: obrazek i teksty w jednym wierszu, jak w web. Wcześniej każdy tekst zajmował pełną szerokość |
+| `691b659` | UIK-01, `rc_ui` | `radio_buttons`: okrągłe przyciski opcji w grupie wykluczającej. Wcześniej były to kwadratowe pola wyboru, które dawało się odznaczyć |
+| `1fb0afd` | UIK-01 | `plain_text_input` z `multiline` od razu ma sześć wierszy, jak w web |
+| `e4f431a` | UIK-04 | przyciski aplikacji `userDropdownAction` w menu konta, bez `rid`, jak w web. Wcześniej ich nie było |
+| `ce2dce3` | CALL-01 | wiadomość `t: videoconf` jest zwykłą wiadomością z blokiem rozmowy i przyciskiem „Dołącz”. Wcześniej była linią systemową „rozpoczyna konferencję wideo”, więc bloku rozmowy nie było widać |
+| `1078f07` | zespoły, `rc_data` | po zamianie zespołu w kanał w innej sesji pokój się odświeża (`user-converted-to-channel`). Serwer najpierw wysyła `rooms-changed` z nieaktualnym `teamMain=true`, a potem cicho zdejmuje `teamId` |
+| `2cf1e24` | zespoły | filtr kanałów zespołu przy 320 px nie ucina „Wszystkie”. 10 goldenów w `test/teams/goldens/kanaly/` |
 
-`9c14e58` zmienia jedną linię poza zakresem (`lib/src/room/timeline.dart`) i dodaje test w
+`ce2dce3` zmienia jedną linię poza zakresem (`lib/src/room/timeline.dart`) i dodaje test w
 `test/room/timeline_test.dart`. Bez tej zmiany CALL-01 nie działa wcale: bloku rozmowy nie widać.
 
 ## 3. Znalezione, nie poprawione
@@ -132,7 +132,7 @@ Odrzucone (nie nasze):
 | Pozycja | Na żywo (jak) | Nie sprawdzone |
 |---|---|---|
 | UIK-01 bloki w wiadomości | wiadomość z każdym blokiem obok web (zrzuty, porównanie wycinków). Po poprawkach `context`, `radio` i `multiline` zgodne. Różnice w p. 3 | `callout`, `conditional`, `time_picker`, `linear_scale` (nieobsługiwane) |
-| UIK-02 okno aplikacji | otwarcie z przycisku i z `/f14 okno`; błędy pól (po `da61c2c`); ładunek `viewSubmit` taki jak z web (po `269bc36`; bez `rid` w oknie, z `rid` w panelu bocznym, tak samo w web); `viewClosed` z `isCleared`; aplikacja wolna 4 s (przyciski wyłączone, potem okno); 8 s (po 5 s „Aplikacja nie odpowiada…”, spóźniona odpowiedź zignorowana); `500` (komunikat, okno zostaje); `modal.update`; dwa okna na stosie (`modal.push`, `modal.close` zamyka tylko wierzchnie, `modal.clear`); Esc zamyka okno | odpowiedź `errorResponse` na żywo (jest test w `rc_rest`); zmiana pokoju i zamknięcie konta w trakcie czekania; 320 px i tekst 200% na żywo (Xvfb nie skaluje tekstu; są testy widżetów i goldeny UiKit); klawiatura poza Esc |
+| UIK-02 okno aplikacji | otwarcie z przycisku i z `/f14 okno`; błędy pól (po `df0446b`); ładunek `viewSubmit` taki jak z web (po `aba95fc`; bez `rid` w oknie, z `rid` w panelu bocznym, tak samo w web); `viewClosed` z `isCleared`; aplikacja wolna 4 s (przyciski wyłączone, potem okno); 8 s (po 5 s „Aplikacja nie odpowiada…”, spóźniona odpowiedź zignorowana); `500` (komunikat, okno zostaje); `modal.update`; dwa okna na stosie (`modal.push`, `modal.close` zamyka tylko wierzchnie, `modal.clear`); Esc zamyka okno | odpowiedź `errorResponse` na żywo (jest test w `rc_rest`); zmiana pokoju i zamknięcie konta w trakcie czekania; 320 px i tekst 200% na żywo (Xvfb nie skaluje tekstu; są testy widżetów i goldeny UiKit); klawiatura poza Esc |
 | UIK-03 panel boczny i baner | `contextual_bar.open`, `.update`, wysyłka (z `rid`), `.close`; `banner.open` i `.close`; wiadomość efemeryczna z blokami i przycisk w niej otwiera okno | |
 | UIK-04 przyciski akcji | menu pokoju pokazuje „F14 pokój” i „F14 tylko kanały publiczne”, a ukrywa przyciski z filtrem ról i rodzaju pokoju (dla alice z rolą `user`); `messageBoxAction` wysyła `payload.message`; `messageAction` wysyła `mid` | `userDropdownAction` po przebudowie (testy widżetu i ładunku są); porównanie ładunków `roomAction` i `messageAction` z web; `roomSideBarAction` (brak) |
 | CALL-01 | rozmowa grupowa: start we flutchat, wiadomość z blokiem pojawia się na żywo u obu, bob dołącza z web, a blok we flutchat dokłada uczestnika na żywo; koniec zmienia blok na „Rozmowa zakończona”. Rozmowa bezpośrednia: flutchat dzwoni, web dostaje połączenie przychodzące; brak odpowiedzi (flutchat anuluje po ~30 s, blok „Zadzwoń ponownie”); odrzucenie w web (flutchat kończy w ~4 s); anulowanie przez dzwoniącego (dzwonek w web znika); połączenie z web do flutchat (okno „Odbierz/Odrzuć”, odebranie, obie strony w rozmowie). Adres rozmowy otwiera się przez systemową obsługę http (atrapa `xdg-open` dostała adres `http://…/f14-call/…`). Pokój bez uprawnienia: po zabraniu `call-management` roli `user` kamery nie ma w rozmowie bezpośredniej, a w kanale, gdzie alice jest właścicielką, jest (po ponownym uruchomieniu, patrz p. 3) | adres inny niż http/https na żywo (emulator go nie podaje; test `javascript:` w `video_conf_cubit_test.dart`) |

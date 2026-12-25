@@ -241,7 +241,7 @@ występują, dostawca `open_filex` wskazuje `xml/flutchat_open_paths`.
 
 ## Przegląd
 
-Niezależny przegląd zmiany (`b7d130f..d83f9b5`): kod, wydanie x86_64 na jednorazowym emulatorze
+Niezależny przegląd zmiany (`a937b5b..6bbd8cf`): kod, wydanie x86_64 na jednorazowym emulatorze
 (`system-images;android-34;google_apis;x86_64`, obraz był w SDK; punkt „Android na żywo” wyżej
 jest nieaktualny) i krótko Linux na Xvfb. Konta, pokój i AVD były jednorazowe i zostały usunięte.
 

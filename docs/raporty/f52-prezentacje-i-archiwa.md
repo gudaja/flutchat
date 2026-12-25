@@ -208,7 +208,7 @@ Zrzuty były w ignorowanym `build/` i je usunąłem razem z katalogami tymczasow
   przez istniejący rejestr formatów, z limitem rozpakowania.
 - **Poprawka `tool/check.sh` poza zakresem plików.** `((flutter_done)) || rc=$?` brało kod
   samego `((…))`, więc każdy krok testów pakietów Darta kończył się błędem mimo przechodzących
-  testów (zmiana z commita 414cb6f2). Bez tego bramka nie mogła przejść. Zmiana ma dwie linie,
+  testów (zmiana z commita 552d1d50). Bez tego bramka nie mogła przejść. Zmiana ma dwie linie,
   w osobnym commicie.
 - Starego testu rejestru „zip nie ma podglądu” nie osłabiłem, tylko zamieniłem: zip ma teraz
   podgląd, a 7z, rar, bz2 i xz nadal nie.
