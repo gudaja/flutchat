@@ -107,6 +107,26 @@ final class DrawingComparison {
 String _box(Float64List? b) =>
     b == null ? '-' : '(${b.map((v) => v.toStringAsPrecision(7)).join(', ')})';
 
+/// Odcisk rysunku: na przestrzeń liczba elementów i na rodzaj prymitywu liczba i suma
+/// wartości. Ten sam plik w przeglądarce (JavaScript) i natywnie ma dać ten sam odcisk
+/// z dokładnością do zaokrągleń float32.
+String fingerprint(Drawing d) {
+  final out = StringBuffer();
+  for (final s in d.spaces) {
+    final byKind = <PrimitiveKind, (int, double)>{};
+    for (final p in primitives(d, s)) {
+      final (n, sum) = byKind[p.kind] ?? (0, 0.0);
+      byKind[p.kind] = (n + 1, sum + p.values.fold(0.0, (a, b) => a + b));
+    }
+    out.write('${_spaceKey(s)}: ${s.entityCount} el.');
+    for (final MapEntry(key: k, value: (n, sum)) in byKind.entries) {
+      out.write(', ${k.name} $n Σ${sum.toStringAsFixed(2)}');
+    }
+    out.writeln();
+  }
+  return out.toString();
+}
+
 /// Porównuje rysunki. Tolerancja współrzędnych: [relative] rozmiaru przestrzeni.
 DrawingComparison compareDrawings(
   Drawing a,

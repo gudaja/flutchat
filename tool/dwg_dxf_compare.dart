@@ -56,6 +56,7 @@ Future<void> main(List<String> args) async {
       ..writeln('pominięte DXF: ${b.skipped}')
       ..writeln('uproszczone DWG: ${a.approximated}, DXF: ${b.approximated}')
       ..writeln('urwany DWG: ${a.truncated}, DXF: ${b.truncated}')
+      ..write('odcisk DWG:\n${fingerprint(a)}')
       ..write(
         c.report(
           examples: int.tryParse(Platform.environment['EXAMPLES'] ?? '') ?? 12,
