@@ -23,6 +23,16 @@ enum ModelProblem {
 
   /// Składowe 3MF odwołują się same do siebie.
   componentCycle,
+
+  /// Model za złożony dla podglądu (STEP: liczba encji albo wystąpień części;
+  /// [ModelReadException.limit]).
+  tooComplex,
+
+  /// STEP bez brył i powierzchni (np. sam rysunek 2D albo krzywe).
+  noSolids,
+
+  /// STEP z bryłami, z których żadnej ściany podgląd nie umie pokazać.
+  unsupportedGeometry,
 }
 
 final class ModelReadException implements Exception {
@@ -36,14 +46,33 @@ final class ModelReadException implements Exception {
   String toString() => 'ModelReadException($problem)';
 }
 
-/// Limity czytania: trójkątów i rozpakowanych części 3MF.
+/// Limity czytania: trójkątów, rozpakowanych części 3MF i liczenia brył STEP.
 final class ModelLimits {
-  const ModelLimits({required this.maxTriangles, required this.maxUnpacked});
+  const ModelLimits({
+    required this.maxTriangles,
+    required this.maxUnpacked,
+    this.step = const StepLimits(),
+  });
 
   final int maxTriangles;
 
   /// Suma rozpakowanych części archiwum 3MF, które czytamy.
   final int maxUnpacked;
+  final StepLimits step;
+}
+
+/// Limity czytania STEP: liczba encji (pamięć indeksu i struktury), czas dzielenia brył
+/// (potem zostaje to, co policzone) i punkty zagęszczania (pamięć siatki).
+final class StepLimits {
+  const StepLimits({
+    this.maxEntities = 4000000,
+    this.time = const Duration(seconds: 20),
+    this.maxRefinePoints = 1 << 22,
+  });
+
+  final int maxEntities;
+  final Duration time;
+  final int maxRefinePoints;
 }
 
 /// Siatka trójkątów: współrzędne wierzchołków (x, y, z) i po trzy indeksy na trójkąt.
@@ -94,6 +123,11 @@ final class ModelReadResult {
     this.upAxis = ModelUpAxis.z,
     this.skipped = 0,
     this.truncated = false,
+    this.edges,
+    this.faces = 0,
+    this.skippedFaces = 0,
+    this.interrupted = false,
+    this.limited = false,
   });
 
   final ModelMesh mesh;
@@ -107,6 +141,17 @@ final class ModelReadResult {
 
   /// Plik kończy się wcześniej, niż zapowiada nagłówek.
   final bool truncated;
+
+  /// Krawędzie do narysowania (pary indeksów wierzchołków [mesh]); null: liczone z siatki.
+  final Uint32List? edges;
+
+  /// Bryły (STEP): ściany wszystkie i pominięte (nieobsługiwane albo nieudane).
+  final int faces;
+  final int skippedFaces;
+
+  /// Liczenie przerwane po limicie czasu albo trójkątów: widać część modelu.
+  final bool interrupted;
+  final bool limited;
 }
 
 /// Składa siatkę z wierzchołków i trójkątów dowolnego formatu. Tablice rosną w miarę
@@ -130,6 +175,10 @@ final class MeshBuilder {
 
   int skipped = 0;
   bool truncated = false;
+
+  /// Czytnik przestał dodawać trójkąty, bo kolejna część przekroczyłaby [maxTriangles]
+  /// (STEP pokazuje wtedy część modelu z uwagą).
+  bool limitReached = false;
 
   int get vertexCount => _vertexCount;
   int get triangleCount => _triangleCount;

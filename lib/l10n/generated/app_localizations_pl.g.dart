@@ -2546,6 +2546,43 @@ class AppLocalizationsPl extends AppLocalizations {
   String get model3dSimplified => 'Podczas obracania model jest uproszczony.';
 
   @override
+  String get model3dTooComplex =>
+      'Model jest za złożony dla podglądu: plik ma za dużo elementów albo części złożenia. Zapisz go albo otwórz w innej aplikacji.';
+
+  @override
+  String get model3dNoSolids =>
+      'Ten plik STEP nie zawiera brył ani powierzchni do pokazania (może to być sam rysunek 2D albo same krzywe). Zapisz go albo otwórz w programie CAD.';
+
+  @override
+  String get model3dUnsupportedGeometry =>
+      'Podgląd nie umie pokazać żadnej ściany tego modelu: używa rodzajów powierzchni, których podgląd nie zna. Zapisz go albo otwórz w programie CAD.';
+
+  @override
+  String model3dSkippedFaces(int count, String total) {
+    final intl.NumberFormat countNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String countString = countNumberFormat.format(count);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'pominięto $countString ściany',
+      many: 'pominięto $countString ścian',
+      few: 'pominięto $countString ściany',
+      one: 'pominięto $countString ścianę',
+    );
+    return 'Model jest niepełny: $_temp0 z $total, których podgląd nie umie pokazać. Całość zobaczysz w programie CAD po „Zapisz” albo „Otwórz w innej aplikacji”.';
+  }
+
+  @override
+  String get model3dInterrupted =>
+      'Model jest niepełny: liczenie przerwano po limicie czasu i widać tylko część. Całość zobaczysz w programie CAD po „Zapisz” albo „Otwórz w innej aplikacji”.';
+
+  @override
+  String get model3dLimited =>
+      'Model jest niepełny: przekracza limit trójkątów podglądu i widać tylko część. Całość zobaczysz w programie CAD po „Zapisz” albo „Otwórz w innej aplikacji”.';
+
+  @override
   String model3dDescription(String name, String dimensions, String triangles) {
     return 'Model 3D $name: $dimensions, $triangles';
   }

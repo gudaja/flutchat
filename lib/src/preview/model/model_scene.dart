@@ -47,9 +47,12 @@ final class EdgeStats {
 
 /// Przygotowanie sceny krokami (na web między krokami interfejs dostaje klatkę).
 final class ScenePreparation {
-  ScenePreparation(this.mesh, {required this.motionTriangles});
+  ScenePreparation(this.mesh, {required this.motionTriangles, this.edges});
 
   final ModelMesh mesh;
+
+  /// Krawędzie z pliku (bryły STEP); null: liczone z kątów między trójkątami.
+  final Uint32List? edges;
 
   /// Ile trójkątów rysujemy w ruchu; większe modele dostają wersję uproszczoną.
   final int motionTriangles;
@@ -60,7 +63,10 @@ final class ScenePreparation {
     final normals = faceNormals(mesh);
     final edges = GrowableUint32();
     final stats = EdgeStats();
+    // Krawędzie z pliku zastępują wyliczone, ale przejście po krawędziach i tak sprawdza,
+    // czy bryła jest zamknięta (odrzucanie tylnych ścian).
     yield* featureEdges(mesh, normals, edges, stats);
+    final given = this.edges;
     var cull = 0;
     if (stats.closed) {
       final volume = signedVolume(mesh);
@@ -78,7 +84,7 @@ final class ScenePreparation {
     }
     scene = ModelScene(
       mesh: mesh,
-      edges: edges.toList(),
+      edges: given ?? edges.toList(),
       bounds: bounds,
       normals: normals,
       // Uproszczona siatka bywa dziurawa: tylne ściany tylko w pełnej.

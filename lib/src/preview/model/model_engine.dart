@@ -11,7 +11,15 @@ import 'package:flutter/foundation.dart';
 
 /// Limity podglądu modeli: na web wszystko idzie w wątku interfejsu.
 const modelLimits = kIsWeb
-    ? ModelLimits(maxTriangles: 1000000, maxUnpacked: 64 << 20)
+    ? ModelLimits(
+        maxTriangles: 1000000,
+        maxUnpacked: 64 << 20,
+        step: StepLimits(
+          maxEntities: 1000000,
+          time: Duration(seconds: 30),
+          maxRefinePoints: 1 << 20,
+        ),
+      )
     : ModelLimits(maxTriangles: 4000000, maxUnpacked: 256 << 20);
 
 /// Najwięcej trójkątów rysowanych w ruchu; większy model obraca się uproszczony.
@@ -27,6 +35,10 @@ final class ModelSummary {
     this.skipped = 0,
     this.truncated = false,
     this.simplified = false,
+    this.faces = 0,
+    this.skippedFaces = 0,
+    this.interrupted = false,
+    this.limited = false,
   });
 
   final int triangles;
@@ -40,6 +52,14 @@ final class ModelSummary {
 
   /// W ruchu rysowana jest wersja uproszczona.
   final bool simplified;
+
+  /// Ściany brył STEP: wszystkie i pominięte (model niepełny).
+  final int faces;
+  final int skippedFaces;
+
+  /// Liczenie przerwane (limit czasu) albo ucięte (limit trójkątów): widać część.
+  final bool interrupted;
+  final bool limited;
 }
 
 /// Prośba o klatkę: kamera, rozmiar obrazu w pikselach, piksele na piksel logiczny
@@ -111,6 +131,7 @@ final class ModelWorker {
     final preparation = ScenePreparation(
       result.mesh,
       motionTriangles: motionTriangles,
+      edges: result.edges,
     );
     yield* preparation.steps().map((p) => 0.8 + p * 0.2);
     final scene = preparation.scene!;
@@ -124,6 +145,10 @@ final class ModelWorker {
       skipped: result.skipped,
       truncated: result.truncated,
       simplified: scene.motionMesh != null,
+      faces: result.faces,
+      skippedFaces: result.skippedFaces,
+      interrupted: result.interrupted,
+      limited: result.limited,
     );
   }
 

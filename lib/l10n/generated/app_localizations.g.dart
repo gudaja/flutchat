@@ -4133,6 +4133,42 @@ abstract class AppLocalizations {
   /// **'Podczas obracania model jest uproszczony.'**
   String get model3dSimplified;
 
+  /// No description provided for @model3dTooComplex.
+  ///
+  /// In pl, this message translates to:
+  /// **'Model jest za złożony dla podglądu: plik ma za dużo elementów albo części złożenia. Zapisz go albo otwórz w innej aplikacji.'**
+  String get model3dTooComplex;
+
+  /// No description provided for @model3dNoSolids.
+  ///
+  /// In pl, this message translates to:
+  /// **'Ten plik STEP nie zawiera brył ani powierzchni do pokazania (może to być sam rysunek 2D albo same krzywe). Zapisz go albo otwórz w programie CAD.'**
+  String get model3dNoSolids;
+
+  /// No description provided for @model3dUnsupportedGeometry.
+  ///
+  /// In pl, this message translates to:
+  /// **'Podgląd nie umie pokazać żadnej ściany tego modelu: używa rodzajów powierzchni, których podgląd nie zna. Zapisz go albo otwórz w programie CAD.'**
+  String get model3dUnsupportedGeometry;
+
+  /// No description provided for @model3dSkippedFaces.
+  ///
+  /// In pl, this message translates to:
+  /// **'Model jest niepełny: {count, plural, one{pominięto {count} ścianę} few{pominięto {count} ściany} many{pominięto {count} ścian} other{pominięto {count} ściany}} z {total}, których podgląd nie umie pokazać. Całość zobaczysz w programie CAD po „Zapisz” albo „Otwórz w innej aplikacji”.'**
+  String model3dSkippedFaces(int count, String total);
+
+  /// No description provided for @model3dInterrupted.
+  ///
+  /// In pl, this message translates to:
+  /// **'Model jest niepełny: liczenie przerwano po limicie czasu i widać tylko część. Całość zobaczysz w programie CAD po „Zapisz” albo „Otwórz w innej aplikacji”.'**
+  String get model3dInterrupted;
+
+  /// No description provided for @model3dLimited.
+  ///
+  /// In pl, this message translates to:
+  /// **'Model jest niepełny: przekracza limit trójkątów podglądu i widać tylko część. Całość zobaczysz w programie CAD po „Zapisz” albo „Otwórz w innej aplikacji”.'**
+  String get model3dLimited;
+
   /// No description provided for @model3dDescription.
   ///
   /// In pl, this message translates to:

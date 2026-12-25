@@ -14,6 +14,7 @@ import '../../tool/model_samples.dart';
 import '../helpers/fakes.dart';
 import '../helpers/media_fakes.dart';
 import '../login/golden_frames.dart';
+import 'model/step/step_samples.dart';
 
 final _server = Uri.parse('https://chat.example.com');
 
@@ -39,7 +40,8 @@ List<int> _assembly() => threeMfPackage({
 });
 
 /// Podgląd modelu (MED-17): złożenie 3MF z kolorami i jednostką oraz STL z długimi,
-/// przenikającymi się trójkątami (bez jednostki), z krawędziami.
+/// przenikającymi się trójkątami (bez jednostki), z krawędziami. Do tego STEP
+/// (MED-21): bryły z płaszczyzn, walca, kuli, torusa i B-spline z krawędziami brył.
 void main() {
   setUpAll(loadGoldenFonts);
   setUp(
@@ -85,6 +87,54 @@ void main() {
           file: goldenPath('preview', id, profile, prefix: 'model_'),
           prepare: () async {
             // Obrazy klatek powstają poza udawanym czasem testu.
+            for (var i = 0; i < 12; i++) {
+              await tester.runAsync(
+                () => Future<void>.delayed(const Duration(milliseconds: 30)),
+              );
+              await tester.pump(const Duration(milliseconds: 200));
+            }
+          },
+        );
+      });
+    }
+  }
+
+  for (final id in goldenThemeIds) {
+    for (final profile in RcInputProfile.values) {
+      testWidgets('podgląd modelu STEP: $id, ${profile.name}', (tester) async {
+        final step = brepShowcaseFile();
+        final client = FakeMediaClient()
+          ..serve(
+            _server.resolve('/file-upload/C/obudowa.step'),
+            FakeMedia(step),
+          );
+        final media = testMedia(testSession(), client: client);
+        const link = '/file-upload/C/obudowa.step';
+        final theme = RcThemes.byId(
+          id,
+          metrics: RcMetrics.forProfile(profile),
+        )!;
+        await expectGoldenFrames(
+          tester,
+          theme: theme,
+          screens: [
+            FilePreviewPage(
+              file: PreviewFile(
+                name: 'obudowa.step',
+                media: media,
+                link: link,
+                size: step.length,
+              ),
+              format: const ModelPreviewFormat(),
+              download: FileDownload(
+                media: media,
+                link: link,
+                fileName: 'obudowa.step',
+              ),
+            ),
+          ],
+          file: goldenPath('preview', id, profile, prefix: 'step_'),
+          prepare: () async {
             for (var i = 0; i < 12; i++) {
               await tester.runAsync(
                 () => Future<void>.delayed(const Duration(milliseconds: 30)),

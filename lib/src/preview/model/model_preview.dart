@@ -48,8 +48,8 @@ const _zoomStep = 1.25;
 /// Po tylu milisekundach bez ruchu rysowany jest dokładny obraz.
 const _settleDelay = Duration(milliseconds: 160);
 
-/// Modele 3D (MED-17): STL, OBJ, PLY i 3MF po rozszerzeniu (albo typie z serwera). Treść
-/// sprawdza czytnik; znane formaty binarne inne niż zip od razu odpadają.
+/// Modele 3D (MED-17, MED-21): STL, OBJ, PLY, 3MF i STEP po rozszerzeniu (albo typie
+/// z serwera). Treść sprawdza czytnik; znane formaty binarne inne niż zip od razu odpadają.
 final class ModelPreviewFormat extends PreviewFormat {
   const ModelPreviewFormat();
 
@@ -481,6 +481,9 @@ class _ModelPreviewState extends State<ModelPreview> {
         fileSizeText(l10n.localeName, problem.size ?? 0),
         fileSizeText(l10n.localeName, problem.limit ?? modelLimits.maxUnpacked),
       ),
+      ModelProblem.tooComplex => l10n.model3dTooComplex,
+      ModelProblem.noSolids => l10n.model3dNoSolids,
+      ModelProblem.unsupportedGeometry => l10n.model3dUnsupportedGeometry,
     };
   }
 
@@ -527,6 +530,16 @@ class _ModelPreviewState extends State<ModelPreview> {
     final t = RcTypography.of(context);
     final pan = _panMode;
     final step = _panStep;
+    // Model niepełny (bryły STEP): uwaga wyróżniona, żeby nie wyglądał na cały.
+    final warnings = [
+      if (summary.interrupted) l10n.model3dInterrupted,
+      if (summary.limited) l10n.model3dLimited,
+      if (summary.skippedFaces > 0)
+        l10n.model3dSkippedFaces(
+          summary.skippedFaces,
+          NumberFormat.decimalPattern(l10n.localeName).format(summary.faces),
+        ),
+    ];
     final notes = [
       if (summary.truncated) l10n.model3dTruncated,
       if (summary.skipped > 0) l10n.model3dSkipped(summary.skipped),
@@ -615,6 +628,15 @@ class _ModelPreviewState extends State<ModelPreview> {
               ),
             ],
           ),
+          if (warnings.isNotEmpty)
+            Semantics(
+              container: true,
+              liveRegion: true,
+              child: Text(
+                warnings.join(' '),
+                style: t.c1.copyWith(color: c.fontDanger),
+              ),
+            ),
           if (notes.isNotEmpty)
             Semantics(
               container: true,
