@@ -290,7 +290,7 @@ void main() {
     });
 
     test('torus z obrotu okręgu: szczelny, objętość 2π²Rr²', () {
-      final (mesh, info) = _read(brepRevolvedTorusFile(3, 1));
+      final (mesh, info) = _read(brepRevolvedTorusFile(3, 1), chord: 5e-4);
       expect(info.brep!.failed, isEmpty);
       expect(info.brep!.meshedFaces, 1);
       // Jeden wierzchołek w pliku: skala modelu z pozostałych punktów, nie zero.
