@@ -160,6 +160,7 @@ final class DxfText extends DxfEntity {
     this.vAlign = 0,
     this.hiddenAttribute = false,
     this.tag = '',
+    this.multiline,
   });
   final DxfTextKind kind;
   final String value;
@@ -178,6 +179,9 @@ final class DxfText extends DxfEntity {
   final int vAlign;
   final bool hiddenAttribute;
   final String tag;
+
+  /// Atrybut wielowierszowy (od AutoCAD 2018): tekst w MTEXT zamiast [value].
+  final DxfMText? multiline;
 }
 
 /// MTEXT: punkt i kierunek w WCS.
