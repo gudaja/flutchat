@@ -120,6 +120,20 @@ class _Client {
         .timeout(_wait, onTimeout: () => fail('Brak zdarzenia $T. Log: $logs'));
   }
 
+  /// Czeka na strumień powiadomień. Po serii testów na tym samym koncie serwer ogranicza
+  /// subskrypcje i strumień rusza dopiero po ponowieniu; wcześniejsze zdarzenia przepadają.
+  Future<void> notificationsReady() async {
+    bool has(String text) => logs.any((l) => l.contains(text));
+    final limit = DateTime.now().add(_wait);
+    while (has('limit subskrypcji stream-notify-user') &&
+        !has('/notification działa po ponowieniu')) {
+      if (DateTime.now().isAfter(limit)) {
+        fail('Strumień powiadomień nie ruszył. Log: $logs');
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+  }
+
   Future<void> status(RealtimeStatus wanted) => realtime.statusChanges
       .firstWhere((s) => s == wanted)
       .timeout(_wait, onTimeout: () => fail('Brak stanu $wanted. Log: $logs'));
@@ -301,6 +315,7 @@ void main() {
     addTearDown(alice.realtime.stop);
     alice.realtime.start();
     await alice.status(RealtimeStatus.connected);
+    await alice.notificationsReady();
 
     final root = await aliceRest.call('POST', 'chat.sendMessage', {
       'message': {'rid': rid, 'msg': 'wątek $stamp'},
