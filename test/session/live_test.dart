@@ -16,6 +16,7 @@ import 'package:flutchat/src/permissions/permissions.dart';
 import 'package:flutchat/src/permissions/permissions_cubit.dart';
 import 'package:flutchat/src/session/account.dart';
 import 'package:flutchat/src/session/open_account.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_rest/rc_rest.dart';
@@ -33,6 +34,8 @@ void main() {
         : null,
     () async {
       driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+      // Bez silnika interfejsu nie ma stanu „w tle”, o który pyta konto na telefonie.
+      debugDefaultTargetPlatformOverride = TargetPlatform.linux;
       final dir = await Directory.systemTemp.createTemp('flutchat_live');
       final file = File('${dir.path}/konto.sqlite');
       final serverApi = DioServerApi();
@@ -100,6 +103,7 @@ void main() {
         await DioRestApi(session).logout();
         serverApi.close();
         driftRuntimeOptions.dontWarnAboutMultipleDatabases = false;
+        debugDefaultTargetPlatformOverride = null;
         await dir.delete(recursive: true);
       }
     },
