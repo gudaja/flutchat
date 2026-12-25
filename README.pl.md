@@ -17,9 +17,23 @@ i trzyma własną kopię pokoi i wiadomości, więc szukanie i historia działaj
 Zrzuty pochodzą z testu na zmyślonych osobach i pokojach
 (`test/zrzuty/zrzuty_aplikacji_golden_test.dart`).
 
-**Stan:** w budowie, bez wydanych wersji. **Licencja:** [MIT](LICENSE).
+**Stan:** wersja testowa (beta), w budowie. **Licencja:** [MIT](LICENSE).
 Dołączane biblioteki, fonty i ikony mają własne licencje (lista na ekranie „O programie”;
 biblioteki natywne: [docs/licencje-natywne.md](docs/licencje-natywne.md)).
+
+## Pobieranie
+
+Paczki testowe są na [stronie wydań](https://github.com/gudaja/flutchat/releases). To pierwsza beta: spodziewaj się błędów i miej
+pod ręką oficjalnego klienta.
+
+| Paczka | Jak uruchomić |
+|---|---|
+| Android (`.apk`, 64-bitowy ARM, Android 7 lub nowszy) | Otwórz plik na telefonie i zezwól na instalowanie z tego źródła. Powiadomień push nie ma. |
+| Linux (`linux-x64.tar.gz`) | Rozpakuj, zainstaluj [pakiety systemowe](#linux) z listy „do uruchamiania” i uruchom `flutchat`. Zbudowana na Ubuntu 26.04; starsze dystrybucje mogą nie mieć potrzebnych wersji bibliotek. |
+| Web (`web.zip`) | Dla administratorów serwerów: wgraj pliki do katalogu głównego strony z HTTPS. Gdy jej adres jest inny niż adres serwera Rocket.Chat, zobacz [ustawienia CORS](#web). |
+
+Paczek dla Windows, macOS i iOS nie ma, bo aplikacji nigdy tam nie uruchomiono. Sumy kontrolne
+plików są w `SHA256SUMS`.
 
 ## Co działa
 
@@ -71,7 +85,7 @@ Na platformach, na których aplikacji nie uruchomiono, niczego nie obiecujemy.
 
 ## Porównanie z innymi klientami
 
-Stan na grudzień 2026: flutchat (to repozytorium, jeszcze bez wydań), oficjalny klient web z
+Stan na grudzień 2026: flutchat (to repozytorium, pierwsza beta), oficjalny klient web z
 Rocket.Chat 9.1.2, oficjalna aplikacja na komputer 4.20.0 (Electron), oficjalna aplikacja mobilna
 4.79.0 (React Native) i [Ruqola](https://apps.kde.org/ruqola/) 2.9 z projektu KDE (Qt). flutchat,
 klient web, aplikację na komputer i Ruqolę uruchomiono na Linuksie; aplikacji mobilnej nie
@@ -88,7 +102,7 @@ jest nieaktualne, zgłoś to, proszę.
 | Android | tak | – | – | tak | – |
 | iOS | kompiluje się, nigdy nie uruchomiony | – | – | tak | – |
 | Web | tak (próby w Chrome) | tak | – | – | – |
-| Gotowe wydania | **nie** | razem z serwerem | tak | sklepy z aplikacjami | tak |
+| Gotowe wydania | beta: Android, Linux, web | razem z serwerem | tak | sklepy z aplikacjami | tak |
 | Licencja | MIT | MIT, część na licencji enterprise | MIT | MIT | GPL/LGPL |
 
 ### Funkcje
@@ -186,7 +200,8 @@ albo Ruqolę na pulpicie KDE, która była też najlżejsza w tym pomiarze.
   działa też z PipeWire przez `pipewire-pulse`) oraz `ffmpeg`. Bez działającego Secret Service
   (GNOME Keyring, KWallet…) logowanie trwa tylko do zamknięcia aplikacji.
 - Na emulatorze Androida wideo nie pokazywało obrazu (renderowanie programowe); dźwięk działa.
-- Nie ma podpisanych wydań ani aplikacji w sklepach.
+- Nie ma aplikacji w sklepach ani automatycznych aktualizacji, a paczki są tylko dla Androida,
+  Linuksa i przeglądarki.
 
 ## Budowanie
 
@@ -198,7 +213,7 @@ Projekt przypina Flutter **3.50.3** w [`.fvmrc`](.fvmrc) (Dart 3.14). Z [FVM](ht
 i `DART`.
 
 ```bash
-git clone <adres-repozytorium> flutchat
+git clone https://github.com/gudaja/flutchat.git
 cd flutchat
 flutter pub get
 ```
@@ -242,7 +257,9 @@ Pierwsze budowanie pobiera z GitHuba biblioteki libmpv z media_kit.
 flutter build apk --release
 ```
 
-Wersja release jest podpisana kluczem debug; podpisywania wydań jeszcze nie ma.
+Wersję release podpisuje klucz opisany w `android/key.properties` (poza gitem: `storeFile`,
+`storePassword`, `keyAlias`, `keyPassword`). Bez tego pliku dostaje klucz debug, dobry do prób u
+siebie, ale nie do publikowania.
 
 ### Web
 

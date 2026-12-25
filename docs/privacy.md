@@ -2,15 +2,15 @@
 
 [Polski](prywatnosc.md)
 
-> **Draft.** Places marked **[OWNER TO FILL IN: …]** must be completed by the project owner
-> before the policy is published or submitted to an app store. The technical parts describe the
-> code as of December 2026 and were checked in the source; if the code changes, this document must
-> change with it.
+> This policy covers the test (beta) versions published in the flutchat repository on GitHub. The
+> technical parts describe the code as of December 2026 and were checked in the source; if the code
+> changes, this document must change with it.
 
-**Who is responsible:** **[OWNER TO FILL IN: name of the person or organisation publishing the
-app, and a way to contact them about privacy that is not a public issue tracker]**
+**Who is responsible:** [gudaja](https://github.com/gudaja), the maintainer of the project.
+Questions about privacy: open an [issue](https://github.com/gudaja/flutchat/issues) without private data in it, or use
+[private reporting](https://github.com/gudaja/flutchat/security/advisories/new) when the matter is confidential.
 
-**Effective date:** **[OWNER TO FILL IN]**
+**Effective date:** 25 December 2026
 
 ## In short
 
@@ -196,17 +196,15 @@ and the sound of recorded videos) and Face ID (only if you turn on face unlock).
 
 ## Children
 
-**[OWNER TO FILL IN: statement for app stores, e.g. that the app is not directed at children; the
-age rules of each server are up to its operator.]**
+The app is not directed at children. The age rules of each server are up to its operator.
 
 ## App store declarations
 
-**[OWNER TO FILL IN when publishing: Google Play "Data safety", Apple "App Privacy" and similar
-forms. Based on the facts above: the developer collects no data; data is sent to the server the
-user chooses; data is encrypted in transit when the server uses HTTPS (the app also allows
-plain `http://` addresses and warns about them).]**
+The app is not in any app store yet. The facts such forms ask about: the developer collects no
+data; data is sent to the server the user chooses; data is encrypted in transit when the server
+uses HTTPS (the app also allows plain `http://` addresses and warns about them).
 
 ## Changes
 
-**[OWNER TO FILL IN: how changes to this policy are announced, e.g. in the repository history and
-release notes.]**
+Changes to this policy are visible in the history of the repository and mentioned in the release
+notes.

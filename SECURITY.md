@@ -1,7 +1,7 @@
 # Security policy
 
-flutchat is an unofficial Rocket.Chat client in development; there are no released builds yet.
-Security fixes go into the main branch.
+flutchat is an unofficial Rocket.Chat client in development. Only the newest beta
+release and the main branch get security fixes.
 
 ## Reporting a vulnerability
 

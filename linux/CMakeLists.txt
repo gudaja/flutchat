@@ -15,6 +15,9 @@ cmake_policy(SET CMP0063 NEW)
 
 # Load bundled libraries from the lib/ directory relative to the binary.
 set(CMAKE_INSTALL_RPATH "$ORIGIN/lib")
+# Wtyczki są kopiowane do paczki wprost z katalogu budowania, więc bez tego zostawałaby w nich
+# ścieżka do katalogu osoby, która budowała (RUNPATH do linux/flutter/ephemeral).
+set(CMAKE_SKIP_BUILD_RPATH TRUE)
 
 # Root filesystem for cross-building.
 if(FLUTTER_TARGET_PLATFORM_SYSROOT)

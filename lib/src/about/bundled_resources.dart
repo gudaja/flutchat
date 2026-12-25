@@ -157,6 +157,19 @@ const bundledResources = [
     origin: 'https://pdfium.googlesource.com/pdfium/',
   ),
   BundledResource(
+    // Gotowe biblioteki z media_kit_libs_* (Android, iOS, macOS, Windows; nie Linux i web).
+    // Paczki nie zawierają żadnych tekstów licencji, a LGPL wymaga ich i wskazania źródeł
+    // (docs/licencje-natywne.md).
+    name: 'libmpv, FFmpeg',
+    license:
+        'LGPL-2.1-or-later AND LGPL-3.0-or-later AND Apache-2.0 AND FTL AND '
+        'ISC AND MIT AND BSD-2-Clause',
+    files: [],
+    source: LicenseSource.asset,
+    licenseAsset: 'assets/licenses/LICENSE-libmpv-FFmpeg.txt',
+    origin: 'https://github.com/media-kit/media-kit',
+  ),
+  BundledResource(
     // Kod czytnika DWG w pakiecie cad_drawing_reader (MED-22) jest przeniesiony z ACadSharp.
     // Lista licencji Fluttera pokazuje tylko plik LICENSE pakietu, a nota o ACadSharp jest
     // w jego THIRD_PARTY_NOTICES.md: jej kopia jest zasobem programu.

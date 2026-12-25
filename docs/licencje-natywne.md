@@ -111,6 +111,10 @@ Dla bibliotek na LGPL-3.0 (FFmpeg) i LGPL-2.1 (mpv, fribidi) w paczkach Android,
    `NOTICE`, oznaczyć zmienione pliki.
 7. **FreeType License**: wzmianka o użyciu FreeType w dokumentacji.
 
+Spełnienie w programie: punkty 1, 3, 6 i 7 obejmuje plik `assets/licenses/LICENSE-libmpv-FFmpeg.txt`
+(ekran „O programie”): teksty LGPL-2.1, LGPL-3.0, GPL-3.0, Apache-2.0 i licencji składników oraz
+odnośniki do wydań ze źródłami. Paczki dla Windows, macOS i iOS nie są jeszcze wydawane.
+
 Na Linuksie paczka nie zawiera tych bibliotek; obowiązki ma dystrybucja, która je rozprowadza
 (dla formatów z dołączonymi bibliotekami, np. AppImage albo Flatpak, sprawa wraca).
 

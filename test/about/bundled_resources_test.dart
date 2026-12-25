@@ -144,6 +144,28 @@ void main() {
     }
   });
 
+  test('libmpv i FFmpeg mają teksty LGPL i wskazane źródła', () async {
+    // Paczki media_kit nie zawierają licencji, a LGPL wymaga tekstów i dostępu do źródeł.
+    final lock = File('pubspec.lock').readAsStringSync();
+    expect(lock, contains('\n  media_kit_libs_android_video:\n'));
+    final entry = bundledResources.singleWhere(
+      (r) => r.name == 'libmpv, FFmpeg',
+    );
+    expect(assetLicenses[entry.name], entry.licenseAsset);
+    final text = await rootBundle.loadString(entry.licenseAsset!);
+    for (final part in [
+      'https://github.com/media-kit/libmpv-android-video-build',
+      'https://ffmpeg.org/releases/ffmpeg-6.0.tar.xz',
+      'GNU LESSER GENERAL PUBLIC LICENSE\n                       Version 2.1',
+      'GNU LESSER GENERAL PUBLIC LICENSE\n                       Version 3',
+      'GNU GENERAL PUBLIC LICENSE\n                       Version 3',
+      'The FreeType Project LICENSE',
+      'Apache License',
+    ]) {
+      expect(text, contains(part), reason: part);
+    }
+  });
+
   test(
     'nota ACadSharp z pakietu cad_drawing_reader jest w programie',
     () async {

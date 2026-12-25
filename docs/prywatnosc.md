@@ -2,15 +2,15 @@
 
 [English](privacy.md)
 
-> **Szkic.** Miejsca oznaczone **[DO UZUPEŁNIENIA PRZEZ WŁAŚCICIELA: …]** musi uzupełnić
-> właściciel projektu przed opublikowaniem polityki albo zgłoszeniem aplikacji do sklepu. Część
-> techniczna opisuje kod z grudnia 2026 i została sprawdzona w źródłach; po zmianie kodu ten
+> Ta polityka dotyczy wersji testowych (beta) publikowanych w repozytorium flutchat na GitHubie.
+> Część techniczna opisuje kod z grudnia 2026 i została sprawdzona w źródłach; po zmianie kodu ten
 > dokument trzeba zmienić razem z nim.
 
-**Kto odpowiada:** **[DO UZUPEŁNIENIA PRZEZ WŁAŚCICIELA: osoba albo organizacja publikująca
-aplikację i sposób kontaktu w sprawach prywatności inny niż publiczne zgłoszenia]**
+**Kto odpowiada:** [gudaja](https://github.com/gudaja), opiekun projektu. Pytania o prywatność:
+[zgłoszenie](https://github.com/gudaja/flutchat/issues) bez prywatnych danych w treści albo
+[zgłoszenie prywatne](https://github.com/gudaja/flutchat/security/advisories/new), gdy sprawa jest poufna.
 
-**Obowiązuje od:** **[DO UZUPEŁNIENIA PRZEZ WŁAŚCICIELA]**
+**Obowiązuje od:** 25 grudnia 2026
 
 ## W skrócie
 
@@ -194,17 +194,14 @@ i dźwięk nagrywanych filmów) i Face ID (tylko gdy włączysz odblokowanie twa
 
 ## Dzieci
 
-**[DO UZUPEŁNIENIA PRZEZ WŁAŚCICIELA: oświadczenie dla sklepów, np. że aplikacja nie jest
-skierowana do dzieci; zasady wieku na serwerze ustala jego operator.]**
+Aplikacja nie jest skierowana do dzieci. Zasady wieku na serwerze ustala jego operator.
 
 ## Deklaracje w sklepach
 
-**[DO UZUPEŁNIENIA PRZEZ WŁAŚCICIELA przy publikacji: „Bezpieczeństwo danych” w Google Play,
-„Prywatność aplikacji” Apple i podobne formularze. Z faktów powyżej: twórca nie zbiera danych;
-dane idą na serwer wybrany przez użytkownika; w drodze są szyfrowane, gdy serwer używa HTTPS
-(aplikacja pozwala też na adresy `http://` i ostrzega przed nimi).]**
+Aplikacji nie ma jeszcze w żadnym sklepie. Fakty, o które pytają formularze sklepów: twórca nie
+zbiera danych; dane idą na serwer wybrany przez użytkownika; w drodze są szyfrowane, gdy serwer
+używa HTTPS (aplikacja pozwala też na adresy `http://` i ostrzega przed nimi).
 
 ## Zmiany
 
-**[DO UZUPEŁNIENIA PRZEZ WŁAŚCICIELA: jak ogłaszane są zmiany polityki, np. w historii repozytorium
-i opisach wydań.]**
+Zmiany polityki widać w historii repozytorium i są wymienione w opisach wydań.
