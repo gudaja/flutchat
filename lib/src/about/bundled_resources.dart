@@ -157,6 +157,17 @@ const bundledResources = [
     origin: 'https://pdfium.googlesource.com/pdfium/',
   ),
   BundledResource(
+    // Kod czytnika DWG w pakiecie cad_drawing_reader (MED-22) jest przeniesiony z ACadSharp.
+    // Lista licencji Fluttera pokazuje tylko plik LICENSE pakietu, a nota o ACadSharp jest
+    // w jego THIRD_PARTY_NOTICES.md: jej kopia jest zasobem programu.
+    name: 'ACadSharp (cad_drawing_reader)',
+    license: 'MIT',
+    files: [],
+    source: LicenseSource.asset,
+    licenseAsset: 'assets/licenses/LICENSE-ACadSharp.txt',
+    origin: 'https://github.com/DomCR/ACadSharp',
+  ),
+  BundledResource(
     name: 'drift',
     license: 'MIT',
     files: ['web/drift_worker.js'],
