@@ -94,7 +94,10 @@ BSplineCurve _circle() {
     Float64List.fromList([
       for (var i = 0; i < 9; i++) ...[c[i * 2], c[i * 2 + 1], 0.0],
     ]),
-    Float64List.fromList([for (var i = 0; i < 9; i++) i.isEven ? 1.0 : h]),
+    Float64List.fromList([
+      for (var i = 0; i < 9; i++)
+        if (i.isEven) 1.0 else h,
+    ]),
     Float64List.fromList([0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 4]),
   );
 }
@@ -169,8 +172,8 @@ void main() {
           ctrl: ctrl,
           weights: Float64List.fromList([
             for (var i = 0; i < 9; i++) ...[
-              i.isEven ? 1.0 : h,
-              i.isEven ? 1.0 : h,
+              if (i.isEven) 1.0 else h,
+              if (i.isEven) 1.0 else h,
             ],
           ]),
           uKnots: Float64List.fromList([0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 4]),

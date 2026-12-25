@@ -499,7 +499,7 @@ final class Cdt {
   /// do punktu leżącego na odcinku. Wynik: (trójkąt, k) z wierzchołkiem a w k;
   /// (−1, w): punkt w leży na odcinku a–p (albo jest jego końcem).
   (int, int) _fanToward(int a, int p) {
-    var t = _vt[a];
+    final t = _vt[a];
     if (t < 0) return (-1, -1);
     // Obrót przeciwnie do wskazówek zegara, a przy brzegu siatki zgodnie.
     for (var pass = 0; pass < 2; pass++) {
@@ -576,7 +576,7 @@ final class Cdt {
     }
   }
 
-  /// Odcinek brzegu między punktami wejściowymi [a] i [b].
+  /// Odcinek brzegu między punktami wejściowymi `a0` i `b0`.
   void insertSegment(int a0, int b0) {
     final a = vertexOf(a0), b = vertexOf(b0);
     if (a == b) return;

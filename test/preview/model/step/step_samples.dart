@@ -482,7 +482,10 @@ Uint8List brepBSplineConeFile(double r, double h) {
     [1.0, 0.0],
   ];
   final h2 = math.sqrt(0.5);
-  final weights = [for (var i = 0; i < 9; i++) i.isEven ? 1.0 : h2];
+  final weights = [
+    for (var i = 0; i < 9; i++)
+      if (i.isEven) 1.0 else h2,
+  ];
   final rows = [
     for (final p in c) [w.point(r * p[0], r * p[1], 0), w.point(0, 0, h)],
   ];

@@ -98,7 +98,7 @@ void main() {
     final (_, problem1, _) = _read(
       brepSingleFaceFile((w) {
         final id = w.reserve();
-        final seg = w.add("COMPOSITE_CURVE_SEGMENT(.CONTINUOUS.,.T.,#$id)");
+        final seg = w.add('COMPOSITE_CURVE_SEGMENT(.CONTINUOUS.,.T.,#$id)');
         w.put(id, "COMPOSITE_CURVE('',(#$seg),.F.)");
         return id;
       }, [10, 0, 0]),

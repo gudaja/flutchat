@@ -280,8 +280,9 @@ final class BrepMesher {
     if (e.params.length >= 3) {
       final ref = e.params[2];
       surface = geo.surface(ref);
-      if (ref is StepRef && geo.flipped.contains(ref.id))
+      if (ref is StepRef && geo.flipped.contains(ref.id)) {
         sameSense = !sameSense;
+      }
       if (surface == null) {
         final se = m.get(ref);
         final name = se == null
@@ -900,7 +901,7 @@ final class _FaceBuilder implements CdtRefiner {
     return double.infinity;
   }
 
-  /// Kopie bieguna (punkt [src] pętli) od (u0, v0) do (u1, v1) bez końców.
+  /// Kopie bieguna (punkt `src` pętli) od (u0, v0) do (u1, v1) bez końców.
   void _poleRun(
     List<int> ring,
     double u0,
@@ -1040,7 +1041,8 @@ final class _FaceBuilder implements CdtRefiner {
         'raw': [
           for (var k = 0; k < loops.length; k++)
             [
-              for (final x in [..._rawU[k], ..._rawV[k]]) x.isFinite ? x : null,
+              for (final x in [..._rawU[k], ..._rawV[k]])
+                if (x.isFinite) x else null,
             ],
         ],
         'loops': [for (final l in loops) l.points],
@@ -1154,8 +1156,9 @@ final class _FaceBuilder implements CdtRefiner {
         if (loopSense != sameSense) {
           sameSense = loopSense;
           mesher.stats.reversedFaces++;
-          if (BrepStats.debug)
+          if (BrepStats.debug) {
             mesher.stats.notes.add('#${stats.current} odwrócona');
+          }
         }
       }
     }
@@ -1196,7 +1199,8 @@ final class _FaceBuilder implements CdtRefiner {
         'raw': [
           for (var k = 0; k < loops.length; k++)
             [
-              for (final x in [..._rawU[k], ..._rawV[k]]) x.isFinite ? x : null,
+              for (final x in [..._rawU[k], ..._rawV[k]])
+                if (x.isFinite) x else null,
             ],
         ],
         'triangles': t.triangles,
@@ -1239,12 +1243,13 @@ final class _FaceBuilder implements CdtRefiner {
         'v': [for (var i = 0; i < cdt.pointCount; i++) cdt.v(i)],
         'xyz': [
           for (var i = 0; i < cdt.pointCount * 3; i++)
-            i < _xyz.length ? _xyz[i] : 0,
+            if (i < _xyz.length) _xyz[i] else 0,
         ],
         'raw': [
           for (var k = 0; k < loops.length; k++)
             [
-              for (final x in [..._rawU[k], ..._rawV[k]]) x.isFinite ? x : null,
+              for (final x in [..._rawU[k], ..._rawV[k]])
+                if (x.isFinite) x else null,
             ],
         ],
         'loops': [for (final l in loops) l.points],
