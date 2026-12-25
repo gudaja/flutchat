@@ -38,6 +38,10 @@ Chrome. The details are in the reports in [docs/raporty](docs/raporty) and in th
   button also takes a photo or video with the system camera app or picks from the photo
   gallery; downloaded files open in another app on the phone (on desktop: the system default
   app).
+- File previews inside the app: PDF, text and code, Markdown, tables (csv, xlsx, ods), documents
+  (docx, odt, rtf, epub), presentations (pptx, odp), archive contents (zip, tar, gz), 3D models
+  (stl, obj, ply, 3mf, step) and drawings (dxf, dwg). Layout is simplified. A download list shows
+  running, finished and failed downloads.
 - End-to-end encryption (E2EE) for messages and files, in the same format as the official web
   client.
 - Local full-text search across all rooms (also encrypted rooms and offline) and an optional
@@ -58,7 +62,7 @@ Chrome. The details are in the reports in [docs/raporty](docs/raporty) and in th
 |---|---|
 | Linux (x64) | Main development platform. Built and run on Ubuntu, used in live tests. |
 | Web | Built (JavaScript and WebAssembly). Run in Chrome only; Firefox and Safari were never tried. |
-| Android | Release build run on an Android 14 emulator (x86_64). Never run on a physical phone. |
+| Android | Release build run on an Android 14 emulator (x86_64) and on one physical phone with Android 16. |
 | Windows | Debug build compiles in CI. **Never run.** |
 | macOS | Debug build compiles in CI. **Never run.** |
 | iOS | Debug build compiles in CI without signing. **Never run.** |
@@ -97,14 +101,110 @@ Only the Linux column was tried live; Android was checked with tests and a relea
 other platforms with tests only (see
 [docs/raporty/f43-aparat-pliki-odcisk-autostart.md](docs/raporty/f43-aparat-pliki-odcisk-autostart.md)).
 
+## Comparison with other clients
+
+As of December 2026: flutchat (this repository, not released yet), the official web client of
+Rocket.Chat 9.1.2, the official desktop app 4.20.0 (Electron), the official mobile app 4.79.0
+(React Native) and KDE's [Ruqola](https://apps.kde.org/ruqola/) 2.9 (Qt). flutchat, the web
+client, the desktop app and Ruqola were run on Linux; the mobile app was not run, its column comes
+from its documentation and source code. If something here is wrong or out of date, please open an
+issue.
+
+### Platforms
+
+| | flutchat | Official web | Official desktop | Official mobile | Ruqola |
+|---|---|---|---|---|---|
+| Linux | yes | in a browser | yes | – | yes |
+| Windows | compiles, never run | in a browser | yes | – | yes |
+| macOS | compiles, never run | in a browser | yes | – | yes |
+| Android | yes | – | – | yes | – |
+| iOS | compiles, never run | – | – | yes | – |
+| Web | yes (tried in Chrome) | yes | – | – | – |
+| Ready-made builds | **no** | comes with the server | yes | app stores | yes |
+| License | MIT | MIT, some parts under an enterprise license | MIT | MIT | GPL/LGPL |
+
+### Features
+
+| | flutchat | Official web | Official desktop | Official mobile | Ruqola |
+|---|---|---|---|---|---|
+| Push notifications when the app is closed | **no** | no | no | yes | no |
+| Voice and video calls inside the app | **no**, conferences open in the browser | yes¹ | yes¹, with screen sharing | yes¹ | conferences open in the browser |
+| Read receipts¹ | **no** | yes | yes | yes | yes |
+| Server administration | **no** | yes | yes | in a web view | yes, in part |
+| Omnichannel (live chat agent) | **no** | yes | yes | yes¹ | no |
+| End-to-end encryption | yes, not audited | yes | yes | yes | yes, new in 2.9 |
+| Several servers at once | yes | – | yes | yes | yes |
+| Reading history without a connection | yes | no, the page does not load | no, it shows a loading error | what was loaded before | experimental, turned on from the menu |
+| Message search | on the device, all rooms at once | on the server² | on the server² | on the server, one room at a time | on the server, one room at a time |
+| Search in encrypted rooms | yes, all rooms at once | no | no³ | one room, messages stored on the device | no |
+| Keeping messages the server deletes under a retention policy | optional | no | no | no | not checked |
+| Files previewed inside the app | images, video, audio, PDF, text and code, tables, documents, presentations, archive contents, 3D models, CAD drawings | images, video, audio | images, video, audio, PDF, Markdown | images, video, audio; other files through the system | images, video, audio |
+| App lock | PIN, fingerprint, face | – | no | PIN, fingerprint, face | no |
+| Themes | light, dark, black, high contrast, custom, per server | light, dark, high contrast | same as web | light, dark, black | KDE color schemes |
+| Spell checking | **no** | by the browser | yes | by the phone's keyboard | yes |
+| Interface languages | **2** (Polish, English) | dozens | dozens | dozens | dozens |
+
+¹ Needs a paid license or a conference provider set up on the server, depending on the feature.<br>
+² One room at a time, unless the administrator turns on global search, which Rocket.Chat 9.1.2
+marks as beta and which is off by default.<br>
+³ The desktop app's source code already has a local index for encrypted messages, but 4.20.0 does
+not include it.
+
+### Memory and CPU
+
+| | flutchat | Official web (Chrome) | Official desktop | Ruqola |
+|---|---|---|---|---|
+| Memory after start, room list shown | 188 MB (185–189) | 540 MB (539–540) | 564 MB (562–588) | 138 MB (137–139) |
+| Memory after use | 208 MB (200–209) | 559 MB (559–563) | 589 MB (587–609) | 160 MB (159–160) |
+| CPU time for start (first 20 s) | 1.2 s | 4.4 s (4.2–4.7) | 8.6 s (8.2–8.7) | 1.9 s |
+| CPU time for the "use" series | 5.8 s (5.7–6.1) | 12.9 s (12.7–13.4) | 12.1 s (11.4–12.1) | 0.9 s |
+| Idle CPU, room list shown | 0.0% | 3.4% (3.1–3.5) | 5.1% (4.9–5.5) | 0.1% (0.1–0.3) |
+| Idle CPU, room open | 1.9% | 3.1% (1.6–3.2) | 1.4% (1.3–1.5) | 0.1% |
+| Number of processes | 1 | 12 | 8 | 1 |
+
+Percentages are of one CPU core.
+
+How it was measured (2026-12-25): one Linux computer (AMD Ryzen 7, integrated Radeon graphics,
+Ubuntu 26.04, GNOME/Wayland, X11 apps with GPU acceleration), a local Rocket.Chat 9.1.2 server, the
+same account with about 100 rooms, one of them with 1500 messages and images, a maximized 1280×800
+window. Median of 3 runs (range in brackets). Memory is PSS summed over all processes of the
+client, so shared libraries are not counted several times; memory held by the GPU driver is not
+included. "Use" is the same series of clicks and wheel turns everywhere: open the long room, scroll
+up, open 10 other rooms; the same wheel turn scrolls a different distance in each client, so treat
+that row as a rough guide. The web client ran in its own copy of Chrome 159 with one tab, so its
+number includes the browser. Other apps were running on the computer, and results on other systems
+will differ. The mobile apps were not compared.
+
+### What sets flutchat apart
+
+- **One app for phones, computers and the browser.** The official clients are three separate
+  projects; Ruqola is for computers only.
+- **Search that runs on your device:** all rooms at once, also encrypted ones, also offline, and
+  it finds parts of words and ignores accents. The server never sees what you look for.
+- **History that stays with you:** an optional local archive keeps messages and files that the
+  server deletes after its retention period, with a password-protected export.
+- **File previews without other programs,** including Word, Excel and PowerPoint files, STL, OBJ,
+  PLY, 3MF and STEP models, and DXF and DWG drawings. Layout is simplified, and nothing is sent to
+  an outside service.
+- **Privacy switches:** optional encryption of the local database, and removing the location from
+  photos before sending.
+
+### When another client is the better choice
+
+You need push notifications on a phone, calls inside the app, administration, omnichannel or read
+receipts; you want a tested, signed app from a store; or you use Windows, macOS or iOS, where
+flutchat has never been run. In those cases use the official apps, or Ruqola on a KDE desktop,
+which was also the lightest client in this measurement.
+
 ## Known limitations
 
 - **No push notifications.** Android and iOS only get notifications while the app keeps its
   connection to the server; there is no Firebase or APNs.
-- **The on-device database is not encrypted.** Messages, including the decrypted text of
-  end-to-end encrypted rooms, and the search index are stored in plain SQLite files. Use full-disk
-  encryption on the device. Tokens and keys are kept in the system secret store
-  (see [docs/privacy.md](docs/privacy.md)).
+- **The on-device database is not encrypted by default.** Messages, including the decrypted text of
+  end-to-end encrypted rooms, and the search index are stored in plain SQLite files unless you turn
+  on "Encrypt the message database" in Preferences. Downloaded files are not covered by that
+  switch, so full-disk encryption on the device is still a good idea. Tokens and keys are kept in
+  the system secret store (see [docs/privacy.md](docs/privacy.md)).
 - **E2EE** has not been audited by anyone outside the project. Compatibility was checked with the
   official web client's format; it was not checked against the official mobile apps.
 - **SAML** on Rocket.Chat 9.1 needs an Enterprise license on the server; the client side was

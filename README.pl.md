@@ -35,13 +35,21 @@ Chrome. Szczegóły są w raportach w [docs/raporty](docs/raporty) i na liście 
   edycja, usuwanie, przypięte, gwiazdki, podglądy linków, komendy `/`, bloki aplikacji
   Rocket.Chat (UIKit), szkice, kolejka wysyłki bez sieci. Potwierdzeń odczytu nie ma.
 - Pliki: obrazy, odtwarzanie wideo i dźwięku, wiadomości głosowe, kolejka wysyłki, która przetrwa
-  ponowne uruchomienie, wklejanie obrazów ze schowka, przeciąganie plików na komputerze.
+  ponowne uruchomienie, wklejanie obrazów ze schowka, przeciąganie plików na komputerze. Na
+  Androidzie i iOS także zdjęcie lub film z aparatu i wybór z galerii; pobrany plik można otworzyć
+  w innej aplikacji.
+- Podgląd plików w aplikacji: PDF, tekst i kod, Markdown, tabele (csv, xlsx, ods), dokumenty (docx,
+  odt, rtf, epub), prezentacje (pptx, odp), zawartość archiwów (zip, tar, gz), modele 3D (stl, obj,
+  ply, 3mf, step) i rysunki (dxf, dwg). Układ jest uproszczony. Lista pobrań pokazuje pobrania
+  trwające, zakończone i nieudane.
 - Szyfrowanie end-to-end (E2EE) wiadomości i plików w tym samym formacie co oficjalny klient web.
 - Lokalne szukanie pełnotekstowe we wszystkich pokojach (także szyfrowanych i bez sieci) i
   opcjonalne lokalne archiwum, które zachowuje wiadomości usuwane przez serwer po terminie.
 - Powiadomienia, gdy aplikacja działa (systemowe na Linuksie, Androidzie i w przeglądarce), licznik
-  nieprzeczytanych, ikona w zasobniku na komputerze.
-- Blokada aplikacji kodem PIN, motywy jasny, ciemny, wysokiego kontrastu i własne (także osobne dla
+  nieprzeczytanych, ikona w zasobniku na komputerze. Zamknięcie okna chowa aplikację do zasobnika
+  (do wyłączenia), a aplikacja może startować z systemem.
+- Blokada aplikacji kodem PIN z opcjonalnym odblokowaniem odciskiem palca lub twarzą (Android, iOS,
+  macOS, Windows), motywy jasny, ciemny, wysokiego kontrastu i własne (także osobne dla
   serwera), obsługa klawiaturą, opisy dla czytnika ekranu, języki pisane od prawej do lewej.
   Języki aplikacji: polski i angielski.
 - Android: aplikacja jest na systemowej liście „Udostępnij” dla tekstu, linków i plików.
@@ -54,26 +62,124 @@ Chrome. Szczegóły są w raportach w [docs/raporty](docs/raporty) i na liście 
 |---|---|
 | Linux (x64) | Główna platforma. Budowana i uruchamiana na Ubuntu, na niej idą próby na żywo. |
 | Web | Budowana (JavaScript i WebAssembly). Uruchamiana tylko w Chrome; Firefoksa i Safari nie próbowano. |
-| Android | Wersja release uruchamiana na emulatorze Androida 14 (x86_64). Nigdy na fizycznym telefonie. |
+| Android | Wersja release uruchamiana na emulatorze Androida 14 (x86_64) i na jednym telefonie z Androidem 16. |
 | Windows | Wersja debug kompiluje się w CI. **Nigdy nie uruchomiona.** |
 | macOS | Wersja debug kompiluje się w CI. **Nigdy nie uruchomiona.** |
 | iOS | Wersja debug kompiluje się w CI bez podpisu. **Nigdy nie uruchomiona.** |
 
 Na platformach, na których aplikacji nie uruchomiono, niczego nie obiecujemy.
 
+## Porównanie z innymi klientami
+
+Stan na grudzień 2026: flutchat (to repozytorium, jeszcze bez wydań), oficjalny klient web z
+Rocket.Chat 9.1.2, oficjalna aplikacja na komputer 4.20.0 (Electron), oficjalna aplikacja mobilna
+4.79.0 (React Native) i [Ruqola](https://apps.kde.org/ruqola/) 2.9 z projektu KDE (Qt). flutchat,
+klient web, aplikację na komputer i Ruqolę uruchomiono na Linuksie; aplikacji mobilnej nie
+uruchamiano, jej kolumna pochodzi z dokumentacji i kodu źródłowego. Jeśli coś się nie zgadza albo
+jest nieaktualne, zgłoś to, proszę.
+
+### Platformy
+
+| | flutchat | Oficjalny web | Oficjalny na komputer | Oficjalny mobilny | Ruqola |
+|---|---|---|---|---|---|
+| Linux | tak | w przeglądarce | tak | – | tak |
+| Windows | kompiluje się, nigdy nie uruchomiony | w przeglądarce | tak | – | tak |
+| macOS | kompiluje się, nigdy nie uruchomiony | w przeglądarce | tak | – | tak |
+| Android | tak | – | – | tak | – |
+| iOS | kompiluje się, nigdy nie uruchomiony | – | – | tak | – |
+| Web | tak (próby w Chrome) | tak | – | – | – |
+| Gotowe wydania | **nie** | razem z serwerem | tak | sklepy z aplikacjami | tak |
+| Licencja | MIT | MIT, część na licencji enterprise | MIT | MIT | GPL/LGPL |
+
+### Funkcje
+
+| | flutchat | Oficjalny web | Oficjalny na komputer | Oficjalny mobilny | Ruqola |
+|---|---|---|---|---|---|
+| Powiadomienia push przy zamkniętej aplikacji | **nie** | nie | nie | tak | nie |
+| Rozmowy głosowe i wideo w aplikacji | **nie**, konferencje otwierają się w przeglądarce | tak¹ | tak¹, z udostępnianiem ekranu | tak¹ | konferencje otwierają się w przeglądarce |
+| Potwierdzenia odczytu¹ | **nie** | tak | tak | tak | tak |
+| Administracja serwerem | **nie** | tak | tak | w widoku strony | tak, częściowo |
+| Omnichannel (obsługa czatu z klientami) | **nie** | tak | tak | tak¹ | nie |
+| Szyfrowanie end-to-end | tak, bez audytu | tak | tak | tak | tak, od wersji 2.9 |
+| Kilka serwerów naraz | tak | – | tak | tak | tak |
+| Czytanie historii bez połączenia | tak | nie, strona się nie ładuje | nie, pokazuje błąd ładowania | to, co było wczytane | eksperymentalnie, włączane z menu |
+| Szukanie w wiadomościach | na urządzeniu, we wszystkich pokojach naraz | na serwerze² | na serwerze² | na serwerze, w jednym pokoju | na serwerze, w jednym pokoju |
+| Szukanie w pokojach szyfrowanych | tak, we wszystkich naraz | nie | nie³ | w jednym pokoju, w wiadomościach zapisanych na urządzeniu | nie |
+| Zachowanie wiadomości, które serwer usuwa po terminie | do włączenia | nie | nie | nie | nie sprawdzono |
+| Podgląd plików w aplikacji | obrazy, wideo, dźwięk, PDF, tekst i kod, tabele, dokumenty, prezentacje, zawartość archiwów, modele 3D, rysunki CAD | obrazy, wideo, dźwięk | obrazy, wideo, dźwięk, PDF, Markdown | obrazy, wideo, dźwięk; inne pliki przez system | obrazy, wideo, dźwięk |
+| Blokada aplikacji | PIN, odcisk palca, twarz | – | nie | PIN, odcisk palca, twarz | nie |
+| Motywy | jasny, ciemny, czarny, wysoki kontrast, własne, osobne dla serwera | jasny, ciemny, wysoki kontrast | jak w web | jasny, ciemny, czarny | schematy kolorów KDE |
+| Sprawdzanie pisowni | **nie** | przez przeglądarkę | tak | przez klawiaturę telefonu | tak |
+| Języki interfejsu | **2** (polski, angielski) | kilkadziesiąt | kilkadziesiąt | kilkadziesiąt | kilkadziesiąt |
+
+¹ Zależnie od funkcji wymaga płatnej licencji albo dostawcy konferencji ustawionego na serwerze.<br>
+² W jednym pokoju, chyba że administrator włączy szukanie globalne, które Rocket.Chat 9.1.2
+oznacza jako beta i domyślnie ma wyłączone.<br>
+³ Kod źródłowy aplikacji ma już lokalny indeks zaszyfrowanych wiadomości, ale wersja 4.20.0 go nie
+zawiera.
+
+### Pamięć i procesor
+
+| | flutchat | Oficjalny web (Chrome) | Oficjalny na komputer | Ruqola |
+|---|---|---|---|---|
+| Pamięć po starcie, z listą pokoi | 188 MB (185–189) | 540 MB (539–540) | 564 MB (562–588) | 138 MB (137–139) |
+| Pamięć po używaniu | 208 MB (200–209) | 559 MB (559–563) | 589 MB (587–609) | 160 MB (159–160) |
+| Czas procesora na start (pierwsze 20 s) | 1,2 s | 4,4 s (4,2–4,7) | 8,6 s (8,2–8,7) | 1,9 s |
+| Czas procesora na serię „używanie” | 5,8 s (5,7–6,1) | 12,9 s (12,7–13,4) | 12,1 s (11,4–12,1) | 0,9 s |
+| Procesor w spoczynku, z listą pokoi | 0,0% | 3,4% (3,1–3,5) | 5,1% (4,9–5,5) | 0,1% (0,1–0,3) |
+| Procesor w spoczynku, z otwartym pokojem | 1,9% | 3,1% (1,6–3,2) | 1,4% (1,3–1,5) | 0,1% |
+| Liczba procesów | 1 | 12 | 8 | 1 |
+
+Procent to udział jednego rdzenia.
+
+Jak mierzono (25.12.2026): jeden komputer z Linuksem (AMD Ryzen 7, zintegrowana grafika Radeon,
+Ubuntu 26.04, GNOME/Wayland, aplikacje X11 z akceleracją grafiki), lokalny serwer Rocket.Chat
+9.1.2, to samo konto z około 100 pokojami, w tym jednym z 1500 wiadomościami i obrazami,
+zmaksymalizowane okno 1280×800. Mediana z 3 przebiegów (w nawiasie zakres). Pamięć to PSS zsumowane
+po wszystkich procesach klienta, więc wspólne biblioteki nie liczą się wielokrotnie; nie obejmuje
+pamięci sterownika grafiki. „Używanie” to wszędzie ta sama seria kliknięć i ruchów kółka: otwarcie
+długiego pokoju, przewijanie w górę, otwarcie 10 innych pokoi; ten sam ruch kółka przewija w każdym
+kliencie inną odległość, więc ten wiersz jest tylko orientacyjny. Klient web działał we własnej
+kopii Chrome 159 z jedną kartą, więc jego wynik obejmuje przeglądarkę. Na komputerze pracowały też
+inne programy, a na innych systemach wyniki będą inne. Aplikacji mobilnych nie porównywano.
+
+### Co wyróżnia flutchat
+
+- **Jedna aplikacja na telefon, komputer i przeglądarkę.** Oficjalne klienty to trzy osobne
+  projekty, a Ruqola jest tylko na komputery.
+- **Szukanie na Twoim urządzeniu:** we wszystkich pokojach naraz, także szyfrowanych i bez sieci,
+  po fragmentach słów i bez zważania na ogonki. Serwer nie widzi, czego szukasz.
+- **Historia, która zostaje u Ciebie:** opcjonalne lokalne archiwum zachowuje wiadomości i pliki
+  usuwane przez serwer po terminie i ma eksport zabezpieczony hasłem.
+- **Podgląd plików bez innych programów,** także plików Word, Excel i PowerPoint, modeli STL, OBJ,
+  PLY, 3MF i STEP oraz rysunków DXF i DWG. Układ jest uproszczony, a pliki nie trafiają do żadnej
+  zewnętrznej usługi.
+- **Przełączniki prywatności:** opcjonalne szyfrowanie lokalnej bazy i usuwanie położenia ze zdjęć
+  przed wysłaniem.
+
+### Kiedy lepszy będzie inny klient
+
+Gdy potrzebujesz powiadomień push na telefonie, rozmów w aplikacji, administracji, omnichannel albo
+potwierdzeń odczytu; gdy chcesz sprawdzonej, podpisanej aplikacji ze sklepu; albo gdy używasz
+Windows, macOS lub iOS, gdzie flutchata nigdy nie uruchomiono. Wtedy wybierz oficjalne aplikacje
+albo Ruqolę na pulpicie KDE, która była też najlżejsza w tym pomiarze.
+
 ## Znane ograniczenia
 
 - **Brak powiadomień push.** Android i iOS dostają powiadomienia tylko, dopóki aplikacja ma
   połączenie z serwerem; nie ma Firebase ani APNs.
-- **Baza na urządzeniu nie jest szyfrowana.** Wiadomości, także odszyfrowana treść pokoi z E2EE, i
-  indeks szukania leżą w zwykłych plikach SQLite. Używaj szyfrowania całego dysku. Tokeny i
-  klucze są w systemowym magazynie sekretów (zob. [docs/prywatnosc.md](docs/prywatnosc.md)).
+- **Baza na urządzeniu domyślnie nie jest szyfrowana.** Wiadomości, także odszyfrowana treść pokoi
+  z E2EE, i indeks szukania leżą w zwykłych plikach SQLite, chyba że włączysz „Szyfruj bazę
+  wiadomości” w Preferencjach. Przełącznik nie obejmuje pobranych plików, więc szyfrowanie całego
+  dysku nadal warto mieć. Tokeny i klucze są w systemowym magazynie sekretów (zob.
+  [docs/prywatnosc.md](docs/prywatnosc.md)).
 - **E2EE** nie przeszło audytu poza projektem. Zgodność sprawdzono z formatem oficjalnego klienta
   web, z oficjalnymi aplikacjami mobilnymi nie.
 - **SAML** w Rocket.Chat 9.1 wymaga licencji Enterprise na serwerze; stronę klienta sprawdzono
   tylko na atrapie serwera. **Logowania CAS** aplikacja nie obsługuje: serwer oddaje token tylko
   oknu przeglądarki, którego natywna aplikacja nie odbierze.
-- Nie ma odblokowania odciskiem palca ani twarzą, tylko PIN.
+- Odblokowanie odciskiem palca lub twarzą nie zauważa, że ktoś dodał na urządzeniu nowy odcisk lub
+  twarz. Na Linuksie i w przeglądarce jest tylko PIN.
 - Nie ma natywnych rozmów audio i wideo; konferencje otwierają się w przeglądarce.
 - Udostępnianie do aplikacji z innych aplikacji jest tylko na Androidzie (bez rozszerzenia iOS).
 - Na Linuksie wiadomości głosowe wymagają programów `parecord` i `pactl` (`pulseaudio-utils`,
