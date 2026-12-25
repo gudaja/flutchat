@@ -202,7 +202,9 @@ abstract class StepCurve {
     if (r == double.infinity) return;
     if (r != null) {
       final step = angleStep(r, tol);
-      final n = math.max(1, ((t1 - t0).abs() / step).ceil());
+      final span = (t1 - t0).abs();
+      if (!span.isFinite) return;
+      final n = math.max(1, math.min(span / step, stepMaxEdgePoints).ceil());
       final pt = Float64List(3);
       for (var k = 1; k < n; k++) {
         eval(t0 + (t1 - t0) * k / n, pt);
@@ -213,6 +215,20 @@ abstract class StepCurve {
     _adaptive(this, t0, t1, tol, out);
   }
 }
+
+/// Parametr [t] przesunięty o całe okresy tak, żeby leżał za [from], najwyżej o [period]
+/// dalej. Liczony wprost: przy liczbach rzędu 1e300 z pliku dodawanie okresu w pętli nigdy
+/// by się nie skończyło.
+double parameterAfter(double t, double from, double period) {
+  if (!t.isFinite || !from.isFinite) return t;
+  if (t > from && t - from <= period) return t;
+  final d = (t - from) % period;
+  return from + (d > 0 ? d : period);
+}
+
+/// Jak [parameterAfter], ale przed [from].
+double parameterBefore(double t, double from, double period) =>
+    -parameterAfter(-t, -from, period);
 
 /// Krok kąta łuku o promieniu [r]: z tolerancji cięciwy i kąta, najmniej 0,01 rad.
 double angleStep(double r, BrepTolerance tol) {
@@ -534,7 +550,10 @@ final class PolylineCurve extends StepCurve {
   @override
   void sample(double t0, double t1, BrepTolerance tol, List<double> out) {
     // Wierzchołki łamanej między t0 i t1.
-    final lo = math.min(t0, t1), hi = math.max(t0, t1);
+    // Parametry przycięcia są z pliku: poza łamaną nie ma wierzchołków.
+    final lo = math.max(math.min(t0, t1), -1.0);
+    final hi = math.min(math.max(t0, t1), points.length / 3);
+    if (!(lo < hi)) return;
     final ids = [
       for (var i = lo.floor() + 1; i < hi; i++)
         if (i > lo) i,
@@ -1863,19 +1882,21 @@ final class GeometryReader {
 
       final a = value(e.params[2]);
       var b = value(e.params[3]);
-      if (a != null && b != null) {
+      if (a != null && b != null && a.isFinite && b.isFinite) {
         // Krzywa okresowa: zgodnie z kierunkiem parametru (sense) od a do b.
         final sense = e.params[4] != const StepEnum('F');
         final period = c.period;
         if (period > 0) {
-          while (sense && b! <= a) {
-            b += period;
-          }
-          while (!sense && b! >= a) {
-            b -= period;
+          if (sense ? b <= a : b >= a) {
+            b = sense
+                ? parameterAfter(b, a, period)
+                : parameterBefore(b, a, period);
+          } else if ((b - a).abs() > period) {
+            // Najwyżej jeden pełny obieg.
+            b = sense ? a + period : a - period;
           }
         }
-        return (a, b!);
+        return (a, b);
       }
     }
     return (c.tMin, c.tMax);

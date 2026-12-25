@@ -215,6 +215,36 @@ void main() {
     }
   }, timeout: _timeout);
 
+  for (final (from, to) in [
+    ('0.', '1.E300'),
+    ('1.E300', '0.'),
+    ('0.', '1.E15'),
+    ('-1.E15', '1.E15'),
+  ]) {
+    for (final kind in ['okrąg', 'łamana']) {
+      test('krzywa przycięta parametrem $from do $to: $kind bez zapętlenia', () {
+        final bytes = brepSingleFaceFile((w) {
+          final base = kind == 'okrąg'
+              ? w.add("CIRCLE('',#${w.placement([0, 0, 0])},10.)")
+              : w.add(
+                  "POLYLINE('',(${[for (final p in _ring(4)) '#${w.point(p[0], p[1], p[2])}'].join(',')}))",
+                );
+          final trimmed = w.add(
+            "TRIMMED_CURVE('',#$base,(PARAMETER_VALUE($from)),"
+            '(PARAMETER_VALUE($to)),.T.,.PARAMETER.)',
+          );
+          final segment = w.add(
+            'COMPOSITE_CURVE_SEGMENT(.CONTINUOUS.,.T.,#$trimmed)',
+          );
+          return w.add("COMPOSITE_CURVE('',(#$segment),.F.)");
+        }, _ring(4).first);
+        final (r, problem, took) = _read(bytes);
+        expect(r != null || problem != null, isTrue);
+        expect(took, lessThan(const Duration(seconds: 5)));
+      }, timeout: _timeout);
+    }
+  }
+
   test('złożenie zagnieżdżone 2^40 kopii: komunikat zamiast liczenia', () {
     final (_, problem, took) = _read(nestedAssemblyFile(40));
     expect(problem, ModelProblem.tooComplex);

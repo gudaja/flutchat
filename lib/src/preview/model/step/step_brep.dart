@@ -503,20 +503,10 @@ final class BrepMesher {
     if (period > 0) {
       if (closed) {
         t1 = same ? t0 + period : t0 - period;
-      } else if (same) {
-        while (t1 <= t0) {
-          t1 += period;
-        }
-        while (t1 - t0 > period) {
-          t1 -= period;
-        }
       } else {
-        while (t1 >= t0) {
-          t1 -= period;
-        }
-        while (t0 - t1 > period) {
-          t1 += period;
-        }
+        t1 = same
+            ? parameterAfter(t1, t0, period)
+            : parameterBefore(t1, t0, period);
       }
     } else if (closed) {
       t0 = same ? c.tMin : c.tMax;
