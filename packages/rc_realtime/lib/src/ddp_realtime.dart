@@ -6,7 +6,6 @@ import 'package:rc_core/rc_core.dart';
 import 'package:rc_realtime/src/clock.dart';
 import 'package:rc_realtime/src/config.dart';
 import 'package:rc_realtime/src/ddp_error.dart';
-import 'package:rc_realtime/src/ejson.dart';
 import 'package:rc_realtime/src/event_parser.dart';
 import 'package:rc_realtime/src/socket_connect_stub.dart'
     if (dart.library.io) 'package:rc_realtime/src/socket_connect_io.dart';

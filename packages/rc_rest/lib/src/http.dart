@@ -89,14 +89,17 @@ class RcHttp {
       }
       final RawResponse response;
       try {
-        response = await _exchange(
-          method,
+        response = _methodResult(
           uri,
-          body,
-          data,
-          headers,
-          cancelToken,
-          onSendProgress,
+          await _exchange(
+            method,
+            uri,
+            body,
+            data,
+            headers,
+            cancelToken,
+            onSendProgress,
+          ),
         );
         _learn(route, response);
       } finally {
@@ -388,6 +391,56 @@ final class _Refused extends _Admission {
 
   /// Ile jeszcze trwa blokada trasy; null, gdy jej nie ma.
   final Duration? remaining;
+}
+
+/// Odpowiedź `method.call/…` w kształcie zwykłej odpowiedzi REST: serwer pakuje wynik albo
+/// błąd metody w napis `message`. Limit metody (`too-many-requests`) staje się statusem 429,
+/// a brak metody 404, więc dalej działają te same zasady co dla pozostałych zapytań.
+RawResponse _methodResult(Uri uri, RawResponse response) {
+  final body = response.body;
+  if (!uri.path.contains('/api/v1/method.call/') ||
+      body is! Json ||
+      body['message'] is! String) {
+    return response;
+  }
+  final message = _decode(body['message']! as String);
+  if (message is! Json || message['msg'] != 'result') return response;
+  final error = message['error'];
+  if (error is! Json) {
+    return (
+      status: response.status,
+      body: {'success': true, 'result': ejsonDecode(message['result'])},
+      text: response.text,
+      headers: response.headers,
+      realUri: response.realUri,
+    );
+  }
+  final code = error['error'];
+  final wait = switch (error['details']) {
+    {'timeToReset': final num ms} => (ms / 1000).ceil(),
+    _ => null,
+  };
+  final limited = code == 'too-many-requests';
+  return (
+    status: switch (code) {
+      'too-many-requests' => 429,
+      404 => 404,
+      _ => response.status,
+    },
+    body: {
+      'success': false,
+      'error': error['reason'],
+      if (code is String) 'errorType': code,
+    },
+    text: response.text,
+    headers: limited && wait != null
+        ? Headers.fromMap({
+            ...response.headers.map,
+            'retry-after': ['$wait'],
+          })
+        : response.headers,
+    realUri: response.realUri,
+  );
 }
 
 const _maxRedirects = 5;

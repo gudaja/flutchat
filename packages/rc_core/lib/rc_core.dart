@@ -26,6 +26,7 @@ export 'src/contracts/teams.dart';
 export 'src/contracts/threads.dart';
 export 'src/contracts/uikit.dart';
 export 'src/contracts/video_conference.dart';
+export 'src/ejson.dart';
 export 'src/errors.dart';
 export 'src/ids.dart';
 export 'src/json.dart';

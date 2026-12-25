@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:rc_core/rc_core.dart';
 import 'package:rc_rest/src/http.dart';
 import 'package:rc_rest/src/media.dart';
+import 'package:rc_rest/src/old_history.dart';
 import 'package:rc_rest/src/rate_limit.dart';
 import 'package:rc_rest/src/urls.dart';
 
@@ -180,14 +181,7 @@ class DioRestApi
     if (cursors > 1) {
       throw ArgumentError('Najwyżej jeden z: older, newer, aroundId');
     }
-    final json = await _get('rooms.history', {
-      'roomId': rid,
-      'count': '${_pageSize(count)}',
-      'showThreadMessages': 'false',
-      'previous': ?older,
-      'next': ?newer,
-      'aroundId': ?aroundId,
-    });
+    final json = await _history(rid, _pageSize(count), older, newer, aroundId);
     final page = _parse('rooms.history', () {
       final cursor = json['cursor'] is Json
           ? json['cursor']! as Json
@@ -203,6 +197,82 @@ class DioRestApi
       older: page.older,
       newer: page.newer,
     );
+  }
+
+  /// Serwer sprzed 8.9 nie ma `rooms.history`; ustawione po udanym użyciu [OldHistory].
+  bool _oldHistory = false;
+
+  /// Odpowiedź `rooms.history` albo, na starszym serwerze, taka sama z [OldHistory].
+  Future<Json> _history(
+    String rid,
+    int count,
+    String? older,
+    String? newer,
+    String? aroundId,
+  ) async {
+    Future<Json> current() => _get('rooms.history', {
+      'roomId': rid,
+      'count': '$count',
+      'showThreadMessages': 'false',
+      'previous': ?older,
+      'next': ?newer,
+      'aroundId': ?aroundId,
+    });
+    Future<Json> old() {
+      final history = OldHistory(_method);
+      if (aroundId != null) return history.around(rid, count, aroundId);
+      if (newer != null) {
+        return history.newer(rid, count, after: int.parse(newer));
+      }
+      return history.older(
+        rid,
+        count,
+        before: older == null ? null : int.parse(older),
+      );
+    }
+
+    if (_oldHistory) {
+      try {
+        return await old();
+      } on RcApiException catch (error) {
+        // Serwer zaktualizowany w trakcie sesji: metod już nie ma.
+        if (error.statusCode != 404) rethrow;
+        _oldHistory = false;
+      }
+      return current();
+    }
+    try {
+      return await current();
+    } on RcApiException catch (error, stackTrace) {
+      if (error.statusCode != 404) rethrow;
+      // Nie ma zapytania (stary serwer) albo pokoju czy wiadomości (nowy, wtedy bez metod).
+      final Json page;
+      try {
+        page = await old();
+      } on RcApiException catch (missing) {
+        if (missing.statusCode != 404) rethrow;
+        Error.throwWithStackTrace(error, stackTrace);
+      }
+      _oldHistory = true;
+      return page;
+    }
+  }
+
+  /// Metoda DDP tylko do odczytu przez REST (`method.call`).
+  Future<Object?> _method(String name, List<Object?> params) async {
+    final json = await _call(
+      'POST',
+      serverUri(session.baseUrl, ['api', 'v1', 'method.call', name]),
+      body: {
+        'message': jsonEncode({
+          'msg': 'method',
+          'id': '1',
+          'method': name,
+          'params': ejsonEncode(params),
+        }),
+      },
+    );
+    return json['result'];
   }
 
   @override

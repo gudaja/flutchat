@@ -1,5 +1,4 @@
 import 'package:rc_core/rc_core.dart';
-import 'package:rc_realtime/src/ejson.dart';
 
 /// Wynik rozpoznania ramki `changed` ze strumienia.
 sealed class StreamItem {
