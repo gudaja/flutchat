@@ -28,7 +28,8 @@ the official client at hand.
 | Package | How to run it |
 |---|---|
 | Android (`.apk`, 64-bit ARM, Android 7 or newer) | Open the file on the phone and allow installing from this source. There are no push notifications. |
-| Linux (`linux-x64.tar.gz`) | Unpack, install the [system packages](#linux) from the "to run" list and start `flutchat`. Built on Ubuntu 26.04; older distributions may be missing the needed library versions. |
+| Ubuntu, Debian (`linux-amd64.deb`) | `sudo apt install ./flutchat-*-linux-amd64.deb` installs the needed system packages, adds the menu entry and handles `rocketchat://` links. Tried on Ubuntu 24.04 and 26.04 and on Debian 13. Remove it with `sudo apt remove flutchat`. |
+| Other Linux (`linux-x64.tar.gz`) | Unpack, install the [system packages](#linux) from the "to run" list and start `flutchat`. Built on Ubuntu 26.04; older distributions may be missing the needed library versions. |
 | Web (`web.zip`) | For server administrators: put the files at the root of an HTTPS site. When that is a different address than the Rocket.Chat server, see the [CORS settings](#web). |
 
 There are no Windows, macOS and iOS packages, because the app was never run there. `SHA256SUMS`
@@ -270,6 +271,7 @@ OAuth/SAML), X11/Xi (window and tray handling), an XDG desktop portal (file pick
 
 ```bash
 flutter build linux --release      # build/linux/x64/release/bundle/flutchat
+tool/package_deb.sh dist           # .deb from that build, into dist/
 flutter run -d linux               # debug run
 ```
 

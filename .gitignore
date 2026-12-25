@@ -71,3 +71,6 @@ failures/
 
 # Dane robocze kompilatora Kotlin
 /android/.kotlin/
+
+# Pakiety z tool/package_deb.sh
+/dist/

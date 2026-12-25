@@ -29,7 +29,8 @@ pod ręką oficjalnego klienta.
 | Paczka | Jak uruchomić |
 |---|---|
 | Android (`.apk`, 64-bitowy ARM, Android 7 lub nowszy) | Otwórz plik na telefonie i zezwól na instalowanie z tego źródła. Powiadomień push nie ma. |
-| Linux (`linux-x64.tar.gz`) | Rozpakuj, zainstaluj [pakiety systemowe](#linux) z listy „do uruchamiania” i uruchom `flutchat`. Zbudowana na Ubuntu 26.04; starsze dystrybucje mogą nie mieć potrzebnych wersji bibliotek. |
+| Ubuntu, Debian (`linux-amd64.deb`) | `sudo apt install ./flutchat-*-linux-amd64.deb` dociąga potrzebne pakiety systemowe, dodaje wpis w menu i obsługę linków `rocketchat://`. Sprawdzona na Ubuntu 24.04 i 26.04 oraz Debianie 13. Usuwa ją `sudo apt remove flutchat`. |
+| Inny Linux (`linux-x64.tar.gz`) | Rozpakuj, zainstaluj [pakiety systemowe](#linux) z listy „do uruchamiania” i uruchom `flutchat`. Zbudowana na Ubuntu 26.04; starsze dystrybucje mogą nie mieć potrzebnych wersji bibliotek. |
 | Web (`web.zip`) | Dla administratorów serwerów: wgraj pliki do katalogu głównego strony z HTTPS. Gdy jej adres jest inny niż adres serwera Rocket.Chat, zobacz [ustawienia CORS](#web). |
 
 Paczek dla Windows, macOS i iOS nie ma, bo aplikacji nigdy tam nie uruchomiono. Sumy kontrolne
@@ -238,6 +239,7 @@ pakietu systemowego.
 
 ```bash
 flutter build linux --release      # build/linux/x64/release/bundle/flutchat
+tool/package_deb.sh dist           # .deb z tego wydania, do katalogu dist/
 flutter run -d linux               # uruchomienie w trybie debug
 ```
 
