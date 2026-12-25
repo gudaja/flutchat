@@ -35,10 +35,11 @@ Future<Uint8List> _get(String url) async {
   return (await response.arrayBuffer().toDart).toDart.asUint8List();
 }
 
-/// Czas [work] i najdłuższa przerwa między tyknięciami zegara co 1 ms (przeglądarka
-/// i tak tyka co ~4 ms): tyle najdłużej wątek interfejsu był zajęty.
+/// Przerwy ponad 8 ms w ostatnim pomiarze (ms).
 final _gaps = <int>[];
 
+/// Czas [work] i najdłuższa przerwa między tyknięciami zegara co 1 ms (przeglądarka
+/// i tak tyka co ~4 ms): tyle najdłużej wątek interfejsu był zajęty.
 Future<(T, double, double)> _measure<T>(Future<T> Function() work) async {
   final watch = Stopwatch()..start();
   var last = 0;
