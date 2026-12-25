@@ -51,7 +51,7 @@ final class DxfPreviewFormat extends PreviewFormat {
 
   @override
   Widget build(BuildContext context, PreviewContent content) =>
-      DrawingPreview(bytes: content.bytes, fileName: content.fileName);
+      DrawingPreview.dxf(bytes: content.bytes, fileName: content.fileName);
 }
 
 /// Wczytywanie rysunku: w osobnym wątku (`compute`), na web w wątku interfejsu w kawałkach.
@@ -60,6 +60,10 @@ abstract final class DrawingWork {
   /// czasie testu).
   @visibleForTesting
   static ComputeImpl runner = compute;
+
+  /// Praca [callback] w osobnym wątku (w testach przez [runner]).
+  static Future<R> run<M, R>(ComputeCallback<M, R> callback, M message) =>
+      runner(callback, message);
 
   static Future<Drawing> load(Uint8List bytes, {DrawingPacer? pacer}) {
     if (kIsWeb) {
@@ -71,26 +75,64 @@ abstract final class DrawingWork {
 
 Future<Drawing> _load(Uint8List bytes) => buildDrawing(bytes);
 
-/// Podgląd rysunku DXF: przesuwanie (przeciąganie, strzałki), powiększanie (kółko i palce
-/// względem punktu, +/-), dopasowanie (0), warstwy (L), tło (B), układy jako zakładki.
+/// Skąd [DrawingPreview] bierze rysunek (DXF, DWG): wczytanie w tle albo w kawałkach.
+abstract base class DrawingSource {
+  const DrawingSource();
+
+  /// Wczytuje rysunek. [pacer] przerywa pracę po zamknięciu podglądu (na web także oddaje
+  /// wątek interfejsu); przerwane wczytywanie kończy się [DrawingCancelled].
+  Future<Drawing> load(DrawingPacer pacer);
+}
+
+/// Rysunek z pliku DXF.
+final class DxfDrawingSource extends DrawingSource {
+  const DxfDrawingSource(this.bytes);
+
+  final Uint8List bytes;
+
+  @override
+  Future<Drawing> load(DrawingPacer pacer) =>
+      DrawingWork.load(bytes, pacer: pacer);
+}
+
+/// Ekran zamiast komunikatu o błędzie, gdy rysunku nie da się wczytać.
+typedef DrawingFallback = Widget Function(BuildContext context, Object error);
+
+/// Podgląd rysunku (DXF, DWG): przesuwanie (przeciąganie, strzałki), powiększanie (kółko
+/// i palce względem punktu, +/-), dopasowanie (0), warstwy (L), tło (B), układy jako
+/// zakładki.
 class DrawingPreview extends StatefulWidget {
   const DrawingPreview({
-    required this.bytes,
+    required this.source,
     required this.fileName,
+    this.fallback,
     super.key,
   });
 
-  final Uint8List bytes;
+  /// Podgląd pliku DXF.
+  DrawingPreview.dxf({
+    required Uint8List bytes,
+    required this.fileName,
+    super.key,
+  }) : source = DxfDrawingSource(bytes),
+       fallback = null;
+
+  final DrawingSource source;
   final String fileName;
+
+  /// Co pokazać, gdy wczytanie się nie uda (np. miniatura DWG z powodem); bez niego
+  /// komunikat o błędzie.
+  final DrawingFallback? fallback;
 
   @override
   State<DrawingPreview> createState() => _DrawingPreviewState();
 }
 
-enum _Phase { loading, ready, notDxf, failed }
+enum _Phase { loading, ready, notDxf, failed, fallback }
 
 class _DrawingPreviewState extends State<DrawingPreview> {
   _Phase _phase = _Phase.loading;
+  Object? _error;
   DrawingView? _view;
   DrawingRenderer? _renderer;
   final _pacer = DrawingPacer();
@@ -110,7 +152,7 @@ class _DrawingPreviewState extends State<DrawingPreview> {
 
   Future<void> _start() async {
     try {
-      final drawing = await DrawingWork.load(widget.bytes, pacer: _pacer);
+      final drawing = await widget.source.load(_pacer);
       if (!mounted) return;
       // Tło na start jak motyw (białe płótno w ciemnym motywie razi); przycisk je zmienia.
       final dark = Theme.of(context).brightness == Brightness.dark;
@@ -130,11 +172,19 @@ class _DrawingPreviewState extends State<DrawingPreview> {
       });
     } on DrawingCancelled {
       return;
-    } on DxfFormatError {
-      if (mounted) setState(() => _phase = _Phase.notDxf);
     } on Object catch (error) {
-      debugPrint('Rysunek: ${error.runtimeType}');
-      if (mounted) setState(() => _phase = _Phase.failed);
+      if (!mounted) return;
+      if (widget.fallback != null) {
+        setState(() {
+          _phase = _Phase.fallback;
+          _error = error;
+        });
+      } else if (error is DxfFormatError) {
+        setState(() => _phase = _Phase.notDxf);
+      } else {
+        debugPrint('Rysunek: ${error.runtimeType}');
+        setState(() => _phase = _Phase.failed);
+      }
     }
   }
 
@@ -208,6 +258,8 @@ class _DrawingPreviewState extends State<DrawingPreview> {
         return _Message(text: l10n.previewNotText);
       case _Phase.failed:
         return _Message(text: l10n.drawingFailed, danger: true);
+      case _Phase.fallback:
+        return widget.fallback!(context, _error!);
       case _Phase.ready:
     }
     return Focus(
@@ -662,8 +714,11 @@ String drawingSummary(
 ) {
   final version = acadVersionName(drawing.version) ?? drawing.version;
   return [
-    if (version != null && drawing.binary) l10n.drawingFormatBinary(version),
-    if (version != null && !drawing.binary) l10n.drawingFormat(version),
+    if (version != null && drawing.dwg) l10n.drawingFormatDwg(version),
+    if (version != null && !drawing.dwg && drawing.binary)
+      l10n.drawingFormatBinary(version),
+    if (version != null && !drawing.dwg && !drawing.binary)
+      l10n.drawingFormat(version),
     drawingSize(l10n, drawing, space),
     l10n.drawingEntityCount(space.entityCount),
     l10n.drawingLayerCount(drawing.layers.length),

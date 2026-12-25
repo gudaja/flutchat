@@ -4367,6 +4367,12 @@ abstract class AppLocalizations {
   /// **'binarny DXF, {version}'**
   String drawingFormatBinary(String version);
 
+  /// No description provided for @drawingFormatDwg.
+  ///
+  /// In pl, this message translates to:
+  /// **'DWG, {version}'**
+  String drawingFormatDwg(String version);
+
   /// No description provided for @drawingSizeUnit.
   ///
   /// In pl, this message translates to:
@@ -4549,7 +4555,7 @@ abstract class AppLocalizations {
   /// No description provided for @dwgThumbnailOnly.
   ///
   /// In pl, this message translates to:
-  /// **'To tylko miniatura zapisana w pliku. Podgląd nie odczytuje rysunków DWG: całość zobaczysz w programie CAD po „Zapisz” albo „Otwórz w innej aplikacji”.'**
+  /// **'To tylko miniatura zapisana w pliku. Całość zobaczysz w programie CAD po „Zapisz” albo „Otwórz w innej aplikacji”.'**
   String get dwgThumbnailOnly;
 
   /// No description provided for @dwgNoThumbnail.
@@ -4581,6 +4587,36 @@ abstract class AppLocalizations {
   /// In pl, this message translates to:
   /// **'Miniatura rysunku {name}'**
   String dwgThumbnailLabel(String name);
+
+  /// No description provided for @dwgReadUnsupportedVersion.
+  ///
+  /// In pl, this message translates to:
+  /// **'Podgląd czyta rysunki DWG w formatach od AutoCAD 2000 do AutoCAD 2018, a ten plik ma inny format.'**
+  String get dwgReadUnsupportedVersion;
+
+  /// No description provided for @dwgReadEncrypted.
+  ///
+  /// In pl, this message translates to:
+  /// **'Rysunek jest chroniony hasłem, więc podgląd go nie odczyta.'**
+  String get dwgReadEncrypted;
+
+  /// No description provided for @dwgReadTooLarge.
+  ///
+  /// In pl, this message translates to:
+  /// **'Rysunek jest za duży, żeby pokazać go na tym urządzeniu.'**
+  String get dwgReadTooLarge;
+
+  /// No description provided for @dwgReadDamaged.
+  ///
+  /// In pl, this message translates to:
+  /// **'Rysunku nie da się odczytać: plik jest uszkodzony albo zapisany w sposób, którego podgląd nie zna.'**
+  String get dwgReadDamaged;
+
+  /// No description provided for @dwgReadFailed.
+  ///
+  /// In pl, this message translates to:
+  /// **'Nie udało się odczytać rysunku.'**
+  String get dwgReadFailed;
 
   /// No description provided for @downloadsTitle.
   ///
@@ -10892,8 +10928,14 @@ abstract class AppLocalizations {
   /// No description provided for @aboutResourcesHint.
   ///
   /// In pl, this message translates to:
-  /// **'Fonty, ikony i dane spoza pakietów, z licencjami.'**
+  /// **'Fonty, ikony, dane i kod z licencjami, których nie ma na liście pakietów.'**
   String get aboutResourcesHint;
+
+  /// No description provided for @aboutTrademarks.
+  ///
+  /// In pl, this message translates to:
+  /// **'DWG jest znakiem towarowym Autodesk, Inc. Program czyta pliki .dwg niezależną biblioteką cad_drawing_reader i nie jest związany z Autodesk.'**
+  String get aboutTrademarks;
 
   /// No description provided for @aboutShowLicense.
   ///

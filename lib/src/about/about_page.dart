@@ -90,6 +90,10 @@ class _AboutPageState extends State<AboutPage> {
                       l10n.aboutUnofficial,
                       style: t.p2.copyWith(color: c.fontDefault),
                     ),
+                    Text(
+                      l10n.aboutTrademarks,
+                      style: t.p2.copyWith(color: c.fontDefault),
+                    ),
                     Align(
                       alignment: AlignmentDirectional.centerStart,
                       child: RcButton(
@@ -99,7 +103,8 @@ class _AboutPageState extends State<AboutPage> {
                           context: context,
                           applicationName: l10n.appTitle,
                           applicationVersion: _version,
-                          applicationLegalese: l10n.aboutUnofficial,
+                          applicationLegalese:
+                              '${l10n.aboutUnofficial}\n\n${l10n.aboutTrademarks}',
                         ),
                         child: Text(l10n.aboutPackages),
                       ),

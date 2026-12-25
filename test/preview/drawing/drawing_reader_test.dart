@@ -628,6 +628,28 @@ void main() {
     );
 
     test(
+      'ATTRIB wieloliniowy (AutoCAD 2018): treść z osadzonego MTEXT',
+      () async {
+        // Kod 1 przed 101 to pierwszy wiersz; całość jest w obiekcie po „Embedded Object”.
+        // Wcześniej rysownik pokazywał tylko pierwszy wiersz.
+        final w = DxfWriter(version: 'AC1032')
+          ..block('T', dxfLine(0, 0, 10, 0), flags: 2)
+          ..entity([
+            ...dxfInsert('T', 0, 0),
+            (66, 1),
+            (0, 'ATTRIB'), (8, '0'), (10, 0.0), (20, 5.0), (30, 0.0), //
+            (40, 1.0), (1, 'pierwszy'), (2, 'OPIS'), (70, 0),
+            (101, 'Embedded Object'),
+            (10, 0.0), (20, 5.0), (30, 0.0), (40, 1.0), (41, 20.0), (71, 1),
+            (1, r'pierwszy\Pdrugi'),
+            (0, 'SEQEND'), (8, '0'),
+          ]);
+        final s = (await load(w)).spaces.first;
+        expect(texts(s).map((t) => t.plain), ['pierwszy\ndrugi']);
+      },
+    );
+
+    test(
       'HATCH pełny z otworem: dwa pierścienie; wzór w obszarze, nie w otworze',
       () async {
         List<(int, Object)> hatch({required bool solid}) => [
@@ -881,6 +903,44 @@ void main() {
       expect(d.spaces.map((s) => s.name), ['', 'Rzut z góry']);
       expect(d.spaces[1].paperUnits, 1);
     });
+
+    test(
+      'aktywny arkusz bez kodu 410: nazwa z obiektu LAYOUT po ENTITIES',
+      () async {
+        // AutoCAD nie zapisuje kodu 410 w elementach aktywnego arkusza, a obiekty LAYOUT są
+        // w sekcji OBJECTS dopiero po ENTITIES (tak w próbkach ACadSharp). Wcześniej arkusz
+        // dostawał pustą nazwę i jednostki nieznane.
+        final w = DxfWriter(version: 'AC1018')
+          ..table([
+            (0, 'TABLE'), (2, 'BLOCK_RECORD'), //
+            (0, 'BLOCK_RECORD'), (5, 'B2'), (2, '*Paper_Space'), (340, 'A2'),
+            (0, 'ENDTAB'),
+          ])
+          ..block('*Paper_Space', [], owner: 'B2')
+          ..entity(dxfLine(0, 0, 1, 1))
+          ..entity([
+            (0, 'LINE'), (8, '0'), (67, 1), //
+            (10, 0.0),
+            (20, 0.0),
+            (30, 0.0),
+            (11, 297.0),
+            (21, 210.0),
+            (31, 0.0),
+          ])
+          ..object([
+            (0, 'LAYOUT'),
+            (5, 'A2'),
+            (100, 'AcDbPlotSettings'),
+            (1, ''),
+            (72, 1), //
+            (100, 'AcDbLayout'), (1, 'Plan'), (71, 1), (330, 'B2'),
+          ]);
+        final d = await load(w);
+        expect(d.spaces.map((s) => s.name), ['', 'Plan']);
+        expect(d.spaces[1].paperUnits, 1);
+        expect(d.spaces[1].entityCount, 1);
+      },
+    );
 
     test(r'jednostki $INSUNITS i ich brak', () async {
       expect(

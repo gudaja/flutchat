@@ -185,6 +185,15 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "8.13.1"
+  cad_drawing_reader:
+    dependency: "direct main"
+    description:
+      path: "."
+      ref: "1803ed33f843ff46cb9333a72640910a937b39cc"
+      resolved-ref: "1803ed33f843ff46cb9333a72640910a937b39cc"
+      url: "https://github.com/gudaja/cad_drawing_reader"
+    source: git
+    version: "0.1.0"
   change_case:
     dependency: transitive
     description:

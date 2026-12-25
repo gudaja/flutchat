@@ -1360,7 +1360,11 @@ final class DrawingBuilder {
     );
     for (final attribute in e.attributes) {
       if (attribute.props.invisible || attribute.hiddenAttribute) continue;
-      _text(attribute, attrFrame, sink);
+      if (attribute.multiline case final mtext?) {
+        _mtext(mtext, attrFrame, sink);
+      } else {
+        _text(attribute, attrFrame, sink);
+      }
     }
   }
 
@@ -2032,7 +2036,11 @@ final class DrawingBuilder {
   }
 
   /// Podział na kafelki i wynik.
-  Future<Drawing> finish({DrawingPacer? pacer, bool truncated = false}) async {
+  Future<Drawing> finish({
+    DrawingPacer? pacer,
+    bool truncated = false,
+    bool dwg = false,
+  }) async {
     _init();
     _finishRays();
     final spaces = <DrawingSpace>[];
@@ -2073,6 +2081,7 @@ final class DrawingBuilder {
       unsupportedCodepage: doc.unsupportedCodepage,
       invalidCharacters: doc.invalidCharacters,
       binary: doc.binary,
+      dwg: dwg,
     );
   }
 

@@ -339,7 +339,7 @@ final class DrawingSpace {
   double get shownHeight => main == null ? height : main![3] - main![1];
 }
 
-/// Wynik wczytania DXF.
+/// Wynik wczytania rysunku (DXF albo DWG).
 final class Drawing {
   Drawing({
     required this.version,
@@ -355,6 +355,7 @@ final class Drawing {
     required this.unsupportedCodepage,
     required this.invalidCharacters,
     required this.binary,
+    this.dwg = false,
   });
 
   /// `AC1015` itd.; null bez nagłówka.
@@ -381,6 +382,9 @@ final class Drawing {
   final bool unsupportedCodepage;
   final bool invalidCharacters;
   final bool binary;
+
+  /// Rysunek z pliku DWG (przez bibliotekę cad_drawing_reader).
+  final bool dwg;
 
   int get skippedCount => skipped.values.fold(0, (a, b) => a + b);
 }

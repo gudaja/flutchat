@@ -2692,6 +2692,11 @@ class AppLocalizationsPl extends AppLocalizations {
   }
 
   @override
+  String drawingFormatDwg(String version) {
+    return 'DWG, $version';
+  }
+
+  @override
   String drawingSizeUnit(String width, String height, String unit) {
     return '$width × $height $unit';
   }
@@ -2836,7 +2841,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get dwgThumbnailOnly =>
-      'To tylko miniatura zapisana w pliku. Podgląd nie odczytuje rysunków DWG: całość zobaczysz w programie CAD po „Zapisz” albo „Otwórz w innej aplikacji”.';
+      'To tylko miniatura zapisana w pliku. Całość zobaczysz w programie CAD po „Zapisz” albo „Otwórz w innej aplikacji”.';
 
   @override
   String get dwgNoThumbnail =>
@@ -2858,6 +2863,25 @@ class AppLocalizationsPl extends AppLocalizations {
   String dwgThumbnailLabel(String name) {
     return 'Miniatura rysunku $name';
   }
+
+  @override
+  String get dwgReadUnsupportedVersion =>
+      'Podgląd czyta rysunki DWG w formatach od AutoCAD 2000 do AutoCAD 2018, a ten plik ma inny format.';
+
+  @override
+  String get dwgReadEncrypted =>
+      'Rysunek jest chroniony hasłem, więc podgląd go nie odczyta.';
+
+  @override
+  String get dwgReadTooLarge =>
+      'Rysunek jest za duży, żeby pokazać go na tym urządzeniu.';
+
+  @override
+  String get dwgReadDamaged =>
+      'Rysunku nie da się odczytać: plik jest uszkodzony albo zapisany w sposób, którego podgląd nie zna.';
+
+  @override
+  String get dwgReadFailed => 'Nie udało się odczytać rysunku.';
 
   @override
   String get downloadsTitle => 'Pobrane pliki';
@@ -6765,7 +6789,11 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get aboutResourcesHint =>
-      'Fonty, ikony i dane spoza pakietów, z licencjami.';
+      'Fonty, ikony, dane i kod z licencjami, których nie ma na liście pakietów.';
+
+  @override
+  String get aboutTrademarks =>
+      'DWG jest znakiem towarowym Autodesk, Inc. Program czyta pliki .dwg niezależną biblioteką cad_drawing_reader i nie jest związany z Autodesk.';
 
   @override
   String get aboutShowLicense => 'Licencja';

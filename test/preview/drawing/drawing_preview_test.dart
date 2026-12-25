@@ -1,11 +1,16 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' show Tristate;
 
+import 'package:cad_drawing_reader/cad_drawing_reader.dart'
+    show DwgUnsupportedVersionException;
 import 'package:flutchat/src/preview/drawing/drawing_model.dart';
 import 'package:flutchat/src/preview/drawing/drawing_painter.dart';
 import 'package:flutchat/src/preview/drawing/drawing_preview.dart';
 import 'package:flutchat/src/preview/drawing/dwg_preview.dart';
+import 'package:flutchat/src/preview/drawing/dxf_reader.dart';
 import 'package:flutchat/src/preview/preview_formats.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -60,7 +65,7 @@ Future<void> _pumpPreview(
         child: RepaintBoundary(
           key: _screen,
           child: Scaffold(
-            body: DrawingPreview(bytes: bytes, fileName: name),
+            body: DrawingPreview.dxf(bytes: bytes, fileName: name),
           ),
         ),
       ),
@@ -444,7 +449,7 @@ void main() {
       await tester.pumpWidget(
         app(
           Scaffold(
-            body: DrawingPreview(bytes: w.text(), fileName: 'siatka.dxf'),
+            body: DrawingPreview.dxf(bytes: w.text(), fileName: 'siatka.dxf'),
           ),
         ),
       );
@@ -491,7 +496,7 @@ void main() {
             RepaintBoundary(
               key: const ValueKey('ekran'),
               child: Scaffold(
-                body: DrawingPreview(
+                body: DrawingPreview.dxf(
                   key: ValueKey(ratio),
                   bytes: w.text(),
                   fileName: 'pole.dxf',
@@ -734,39 +739,99 @@ void main() {
       expect(_canvas, findsNothing);
     });
 
-    testWidgets('DWG: miniatura z opisem, brak miniatury powiedziany wprost', (
+    Future<void> openDwg(
+      WidgetTester tester,
+      String name,
+      Uint8List bytes,
+    ) async {
+      final url = Uri.parse('https://chat.example.com/file-upload/F1/$name');
+      h.media.serve(url, FakeMedia(bytes));
+      await h.pump(
+        tester,
+        message(
+          id: 'f1',
+          attachments: [
+            Attachment(
+              type: 'file',
+              title: name,
+              titleLink: '/file-upload/F1/$name',
+              size: bytes.length,
+            ),
+          ],
+        ),
+      );
+      await tester.tap(find.bySemanticsLabel(RegExp('^Podgląd pliku $name')));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('DWG: pełny rysunek z pliku, „Otwórz w innej aplikacji” jest', (
       tester,
     ) async {
-      for (final (name, bytes, expected) in [
-        ('z.dwg', testDwg(bmp: testDib(60, 40)), 'To tylko miniatura'),
-        ('bez.dwg', testDwg(), 'nie ma zapisanej miniatury'),
-        ('wmf.dwg', testDwg(wmf: true), 'tylko miniaturę w formacie WMF'),
-        ('stary.dwg', testDwg(version: 'AC1009'), 'sprzed AutoCAD R13'),
+      final bytes = File('test/fixtures/dwg/BLOCKVISIBILITYPARAMETER.dwg')
+          .readAsBytesSync();
+      await openDwg(tester, 'blok.dwg', bytes);
+      expect(_canvas, findsOneWidget);
+      expect(find.textContaining('DWG, AutoCAD 2018'), findsOneWidget);
+      expect(find.bySemanticsLabel('Otwórz w innej aplikacji'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(_canvas, findsNothing);
+    });
+
+    testWidgets('DWG nie do odczytania: miniatura, powód i wyjście', (
+      tester,
+    ) async {
+      // Zaszyfrowany: bit 1 flag bezpieczeństwa pod 0x18 (AutoCAD 2004 i nowsze).
+      final encrypted = testDwg(version: 'AC1018', bmp: testDib(16, 16));
+      encrypted[0x18] |= 1;
+      for (final (name, bytes, reason, thumbnail) in [
+        (
+          'z.dwg',
+          testDwg(bmp: testDib(60, 40)),
+          'plik jest uszkodzony',
+          'To tylko miniatura',
+        ),
+        (
+          'bez.dwg',
+          testDwg(),
+          'plik jest uszkodzony',
+          'nie ma zapisanej miniatury',
+        ),
+        (
+          'wmf.dwg',
+          testDwg(wmf: true),
+          'plik jest uszkodzony',
+          'tylko miniaturę w formacie WMF',
+        ),
+        (
+          'r14.dwg',
+          testDwg(version: 'AC1014', bmp: testDib(16, 16)),
+          'od AutoCAD 2000 do AutoCAD 2018',
+          'To tylko miniatura',
+        ),
+        (
+          'stary.dwg',
+          testDwg(version: 'AC1009'),
+          'od AutoCAD 2000 do AutoCAD 2018',
+          'sprzed AutoCAD R13',
+        ),
+        ('haslo.dwg', encrypted, 'chroniony hasłem', 'To tylko miniatura'),
         (
           'zly.dwg',
           testDwg(bmp: testDib(8, 8), breakSentinel: true),
-          'nie da się odczytać',
+          'plik jest uszkodzony',
+          'Miniatury w tym pliku nie da się odczytać',
         ),
       ]) {
-        final url = Uri.parse('https://chat.example.com/file-upload/F1/$name');
-        h.media.serve(url, FakeMedia(bytes));
-        await h.pump(
-          tester,
-          message(
-            id: 'f1',
-            attachments: [
-              Attachment(
-                type: 'file',
-                title: name,
-                titleLink: '/file-upload/F1/$name',
-                size: bytes.length,
-              ),
-            ],
-          ),
+        await openDwg(tester, name, bytes);
+        expect(_canvas, findsNothing, reason: name);
+        expect(find.textContaining(reason), findsOneWidget, reason: name);
+        expect(find.textContaining(thumbnail), findsOneWidget, reason: name);
+        expect(
+          find.bySemanticsLabel('Otwórz w innej aplikacji'),
+          findsOneWidget,
+          reason: name,
         );
-        await tester.tap(find.bySemanticsLabel(RegExp('^Podgląd pliku $name')));
-        await tester.pumpAndSettle();
-        expect(find.textContaining(expected), findsOneWidget, reason: name);
         if (name == 'z.dwg') {
           expect(
             find.bySemanticsLabel('Miniatura rysunku z.dwg'),
@@ -782,4 +847,78 @@ void main() {
       }
     });
   });
+
+  group('DWG bez karty', () {
+    final sample = File('test/fixtures/dwg/BLOCKVISIBILITYPARAMETER.dwg')
+        .readAsBytesSync();
+
+    Future<void> pumpDwg(WidgetTester tester, DrawingSource source) async {
+      await tester.pumpWidget(
+        app(
+          Scaffold(
+            body: DwgPreview(bytes: sample, fileName: 'a.dwg', source: source),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('ponad limit danych: powód i miniatura', (tester) async {
+      await pumpDwg(
+        tester,
+        DwgDrawingSource(sample, maxDecompressedBytes: 1024),
+      );
+      expect(_canvas, findsNothing);
+      expect(
+        find.text('Rysunek jest za duży, żeby pokazać go na tym urządzeniu.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('AutoCAD 2018'), findsOneWidget);
+    });
+
+    testWidgets('inny błąd: ogólny powód', (tester) async {
+      await pumpDwg(tester, _Throwing(StateError('brak pamięci')));
+      expect(find.text('Nie udało się odczytać rysunku.'), findsOneWidget);
+    });
+
+    testWidgets('zamknięcie w trakcie przerywa odczyt', (tester) async {
+      final source = _Waiting();
+      await pumpDwg(tester, source);
+      expect(find.text('Przygotowywanie rysunku…'), findsOneWidget);
+      await tester.pumpWidget(app(const SizedBox()));
+      expect(source.pacer?.cancelled, isTrue);
+      source.done.completeError(const DrawingCancelled());
+      await tester.pump();
+    });
+
+    test('wyjątek biblioteki wraca z osobnego wątku z typem', () async {
+      DrawingWork.runner = compute;
+      await expectLater(
+        DwgDrawingSource(testDwg(version: 'AC1014')).load(DrawingPacer()),
+        throwsA(isA<DwgUnsupportedVersionException>()),
+      );
+      final drawing = await DwgDrawingSource(sample).load(DrawingPacer());
+      expect(drawing.dwg, isTrue);
+      expect(drawing.spaces.first.entityCount, greaterThan(0));
+    });
+  });
+}
+
+final class _Throwing extends DrawingSource {
+  _Throwing(this.error);
+  final Error error;
+
+  @override
+  Future<Drawing> load(DrawingPacer pacer) async => throw error;
+}
+
+final class _Waiting extends DrawingSource {
+  final done = Completer<Drawing>();
+  DrawingPacer? pacer;
+
+  @override
+  Future<Drawing> load(DrawingPacer pacer) {
+    this.pacer = pacer;
+    return done.future;
+  }
 }

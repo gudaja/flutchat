@@ -14,8 +14,33 @@ class DrawingPacer {
   final _watch = Stopwatch()..start();
   int _ticks = 0;
 
+  bool _cancelled = false;
+  final _onCancel = <void Function()>[];
+
   /// Ustawione przez właściciela, gdy wynik nie jest już potrzebny.
-  bool cancelled = false;
+  bool get cancelled => _cancelled;
+  set cancelled(bool value) {
+    if (!value || _cancelled) {
+      _cancelled = value;
+      return;
+    }
+    _cancelled = true;
+    final listeners = List.of(_onCancel);
+    _onCancel.clear();
+    for (final listener in listeners) {
+      listener();
+    }
+  }
+
+  /// [listener] dostaje wiadomość o przerwaniu (np. przerwanie czytnika z własnym
+  /// znacznikiem); od razu, gdy już przerwano.
+  void onCancel(void Function() listener) {
+    if (_cancelled) {
+      listener();
+    } else {
+      _onCancel.add(listener);
+    }
+  }
 
   /// Czy pora oddać wątek (sprawdza zegar co kilkaset wywołań).
   bool get due {
@@ -144,8 +169,9 @@ final class _Record {
 }
 
 /// Czytnik DXF (tekstowy i binarny, R12 do bieżących wersji). Nagłówek, tabele, bloki
-/// i układy trafiają do [document]; elementy sekcji ENTITIES do `onEntity` po kolei (bez
-/// zapamiętywania całego pliku), chyba że bloki są w pliku dopiero po nich.
+/// i układy trafiają do [document]; elementy przestrzeni modelu z sekcji ENTITIES do
+/// `onEntity` po kolei (bez zapamiętywania całego pliku), chyba że bloki są w pliku dopiero
+/// po nich; elementy arkusza po przeczytaniu całości.
 final class DxfReader {
   DxfReader(Uint8List bytes, {this.pacer})
     : _tokens = DxfTokenizer(bytes),
@@ -414,9 +440,12 @@ final class DxfReader {
     entityCount++;
     if (block != null) {
       block.entities.add(entity);
-    } else if (_blocksRead) {
+    } else if (_blocksRead && !entity.props.paperSpace) {
       _onEntity!(entity);
     } else {
+      // Elementy arkusza czekają do końca pliku: nazwę i jednostki układu podają obiekty
+      // LAYOUT z sekcji OBJECTS, która jest po ENTITIES (bez tego aktywny arkusz bez kodu
+      // 410 dostawał pustą nazwę).
       _pending.add(entity);
     }
   }
@@ -614,6 +643,75 @@ DxfText _text(DxfTextKind kind, DxfProps props, _Record r) {
     vAlign: vAlign,
     hiddenAttribute: kind != DxfTextKind.text && flags & 1 != 0,
     tag: tag,
+    multiline: kind == DxfTextKind.text ? null : _embeddedMText(props, r),
+  );
+}
+
+/// Tekst wielowierszowy atrybutu: obiekt osadzony po kodzie 101 (grupy jak w MTEXT) do
+/// danych rozszerzonych; null, gdy go nie ma albo jest pusty.
+DxfMText? _embeddedMText(DxfProps props, _Record r) {
+  final start = r.find(101);
+  if (start < 0) return null;
+  var end = r.length;
+  for (var i = start + 1; i < r.length; i++) {
+    if (r.codes[i] >= 1000) {
+      end = i;
+      break;
+    }
+  }
+  final text = StringBuffer();
+  String? last;
+  double? dx, dy, dz;
+  var x = 0.0, y = 0.0, z = 0.0, height = 1.0, width = 0.0;
+  var rotation = 0.0, spacing = 1.0;
+  var attachment = 1;
+  for (var i = start + 1; i < end; i++) {
+    final v = r.num(i);
+    switch (r.codes[i]) {
+      case 3:
+        text.write(r.str(i));
+      case 1:
+        last = r.str(i);
+      case 10:
+        x = v;
+      case 20:
+        y = v;
+      case 30:
+        z = v;
+      case 11:
+        dx = v;
+      case 21:
+        dy = v;
+      case 31:
+        dz = v;
+      case 40:
+        height = v;
+      case 41:
+        width = v;
+      case 44:
+        spacing = v;
+      case 50:
+        rotation = v;
+      case 71:
+        attachment = r.integer(i);
+    }
+  }
+  if (last != null) text.write(last);
+  if (text.isEmpty) return null;
+  return DxfMText(
+    props,
+    value: text.toString(),
+    x: x,
+    y: y,
+    z: z,
+    height: height,
+    width: width,
+    attachment: attachment,
+    dx: dx,
+    dy: dy,
+    dz: dz,
+    rotation: rotation,
+    lineSpacing: spacing,
   );
 }
 
@@ -1239,51 +1337,72 @@ final class _OpenPolyline extends _OpenComplex {
     );
   }
 
-  DxfEntity _mesh() {
-    final m = meshM, n = meshN;
-    if (m <= 0 || n <= 0 || m * n > xs.length) {
-      return DxfUnsupported(props, 'POLYLINE', 'invalid');
-    }
-    final closedM = flags & 1 != 0, closedN = flags & 32 != 0;
-    final out = <double>[];
-    void seg(int a, int b) =>
-        out.addAll([xs[a], ys[a], zs[a], xs[b], ys[b], zs[b]]);
-    for (var i = 0; i < m; i++) {
-      for (var j = 0; j < n; j++) {
-        final k = i * n + j;
-        if (j + 1 < n) {
-          seg(k, k + 1);
-        } else if (closedN) {
-          seg(k, i * n);
-        }
-        if (i + 1 < m) {
-          seg(k, k + n);
-        } else if (closedM) {
-          seg(k, j);
-        }
-      }
-    }
-    return DxfMesh(props, Float64List.fromList(out));
-  }
+  DxfEntity _mesh() =>
+      polygonMesh(props, xs, ys, zs, meshM, meshN, flags) ??
+      DxfUnsupported(props, 'POLYLINE', 'invalid');
 
-  DxfEntity _polyface() {
-    final out = <double>[];
-    final count = xs.length;
-    for (var f = 0; f + 3 < faces.length; f += 4) {
-      final idx = [faces[f], faces[f + 1], faces[f + 2], faces[f + 3]];
-      final used = idx.where((i) => i != 0).toList();
-      for (var k = 0; k < used.length; k++) {
-        final a = used[k];
-        final b = used[(k + 1) % used.length];
-        // Ujemny indeks: krawędź od tego wierzchołka jest niewidoczna.
-        if (a < 0) continue;
-        final ia = a.abs() - 1, ib = b.abs() - 1;
-        if (ia >= count || ib >= count || ia < 0 || ib < 0) continue;
-        out.addAll([xs[ia], ys[ia], zs[ia], xs[ib], ys[ib], zs[ib]]);
+  DxfEntity _polyface() => polyfaceMesh(props, xs, ys, zs, faces);
+}
+
+/// Siatka M × N (POLYLINE z flagą 16) jako krawędzie: flaga 1 zamyka ją w kierunku M,
+/// 32 w kierunku N. null, gdy wymiary nie zgadzają się z liczbą wierzchołków.
+DxfMesh? polygonMesh(
+  DxfProps props,
+  List<double> xs,
+  List<double> ys,
+  List<double> zs,
+  int m,
+  int n,
+  int flags,
+) {
+  if (m <= 0 || n <= 0 || m * n > xs.length) return null;
+  final closedM = flags & 1 != 0, closedN = flags & 32 != 0;
+  final out = <double>[];
+  void seg(int a, int b) =>
+      out.addAll([xs[a], ys[a], zs[a], xs[b], ys[b], zs[b]]);
+  for (var i = 0; i < m; i++) {
+    for (var j = 0; j < n; j++) {
+      final k = i * n + j;
+      if (j + 1 < n) {
+        seg(k, k + 1);
+      } else if (closedN) {
+        seg(k, i * n);
+      }
+      if (i + 1 < m) {
+        seg(k, k + n);
+      } else if (closedM) {
+        seg(k, j);
       }
     }
-    return DxfMesh(props, Float64List.fromList(out));
   }
+  return DxfMesh(props, Float64List.fromList(out));
+}
+
+/// Siatka ścian (polyface) jako krawędzie. [faces]: po cztery indeksy od 1 (0: brak
+/// wierzchołka, ujemny: krawędź od tego wierzchołka niewidoczna).
+DxfMesh polyfaceMesh(
+  DxfProps props,
+  List<double> xs,
+  List<double> ys,
+  List<double> zs,
+  List<int> faces,
+) {
+  final out = <double>[];
+  final count = xs.length;
+  for (var f = 0; f + 3 < faces.length; f += 4) {
+    final idx = [faces[f], faces[f + 1], faces[f + 2], faces[f + 3]];
+    final used = idx.where((i) => i != 0).toList();
+    for (var k = 0; k < used.length; k++) {
+      final a = used[k];
+      final b = used[(k + 1) % used.length];
+      // Ujemny indeks: krawędź od tego wierzchołka jest niewidoczna.
+      if (a < 0) continue;
+      final ia = a.abs() - 1, ib = b.abs() - 1;
+      if (ia >= count || ib >= count || ia < 0 || ib < 0) continue;
+      out.addAll([xs[ia], ys[ia], zs[ia], xs[ib], ys[ib], zs[ib]]);
+    }
+  }
+  return DxfMesh(props, Float64List.fromList(out));
 }
 
 final class _OpenInsert extends _OpenComplex {

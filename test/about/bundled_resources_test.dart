@@ -1,6 +1,7 @@
 // PUB-06: każdy zasób z repozytorium, który trafia do programu, ma wpis o licencji
 // z jej treścią (`bundledResources`). Nowy font, ikona albo plik danych bez wpisu
 // zatrzymuje ten test.
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutchat/src/about/bundled_resources.dart';
@@ -142,6 +143,35 @@ void main() {
       expect(text, contains(part), reason: part);
     }
   });
+
+  test(
+    'nota ACadSharp z pakietu cad_drawing_reader jest w programie',
+    () async {
+      // Flutter dołącza tylko LICENSE pakietu; kod czytnika DWG jest przeniesiony z ACadSharp
+      // (MIT), a nota o tym jest w THIRD_PARTY_NOTICES.md pakietu (MED-23).
+      final entry = bundledResources.singleWhere(
+        (r) => r.name.startsWith('ACadSharp'),
+      );
+      expect(entry.license, 'MIT');
+      expect(assetLicenses[entry.name], entry.licenseAsset);
+      final text = await rootBundle.loadString(entry.licenseAsset!);
+      // Kopia zgodna z plikiem przypiętej wersji pakietu.
+      final config = jsonDecode(
+        File('.dart_tool/package_config.json').readAsStringSync(),
+      ) as Map<String, Object?>;
+      final package = (config['packages']! as List<Object?>)
+          .cast<Map<String, Object?>>()
+          .singleWhere((p) => p['name'] == 'cad_drawing_reader');
+      final root = Uri.parse(
+        '${File('.dart_tool/package_config.json').absolute.uri}',
+      ).resolve(package['rootUri']! as String);
+      final notices = File.fromUri(root.resolve('THIRD_PARTY_NOTICES.md'))
+          .readAsStringSync();
+      expect(text, contains(notices.trim()));
+      expect(text, contains('Albert Domenech'));
+      expect(text, contains('DWG is a trademark of Autodesk, Inc.'));
+    },
+  );
 
   test('każdy wpis obejmuje istniejący plik', () {
     final files = _bundledFiles();

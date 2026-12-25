@@ -81,9 +81,11 @@ final class DxfWriter {
     double bx = 0,
     double by = 0,
     int flags = 0,
+    String? owner,
   }) {
     _blocks.addAll([
       (0, 'BLOCK'),
+      if (owner != null) (330, owner),
       (8, '0'),
       (2, name),
       (70, flags),
@@ -98,6 +100,9 @@ final class DxfWriter {
   }
 
   void entity(List<(int, Object)> tags) => _entities.addAll(tags);
+
+  /// Własna tabela (np. BLOCK_RECORD) na końcu sekcji TABLES.
+  void table(List<(int, Object)> tags) => _tables.addAll(tags);
   void object(List<(int, Object)> tags) => _objects.addAll(tags);
   void raw(List<(int, Object)> tags) => _tags.addAll(tags);
 
