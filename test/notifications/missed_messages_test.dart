@@ -138,7 +138,7 @@ void main() {
         unread: 1,
       ),
     ]);
-    expect(h.titles, ['d1', 'r1']);
+    expect(h.titles, ['d1', '#r1']);
     expect(h.platform.shown.first.body, 'hej');
     expect(h.platform.shown.last.body, 'alice: cześć');
     expect(
@@ -182,7 +182,7 @@ void main() {
         for (final (i, rid) in rids.indexed)
           _room(rid, last: _message(rid, 'm$i', minute: i), unread: 1),
       ]);
-      expect(h.titles, ['r5', 'r4', 'r3']);
+      expect(h.titles, ['#r5', '#r4', '#r3']);
       await h.close();
     },
   );
@@ -200,7 +200,7 @@ void main() {
     await h.list(before);
     await h.status(RealtimeStatus.connected);
     await h.list(after);
-    expect(h.titles, ['r1']);
+    expect(h.titles, ['#r1']);
     await h.close();
 
     // Restart: baza ma już tę wiadomość, ale też gdyby jej nie miała, znacznik nie pozwala.
@@ -269,5 +269,17 @@ void main() {
       ),
       isEmpty,
     );
+  });
+
+  test('tytuł jak od serwera: # tylko przy kanale i grupie', () {
+    String title(RoomType type) => missedNotification(
+      _room('r1', type: type),
+      _message('r1', 'm1'),
+      ownUserId: _me,
+    ).title;
+    expect(title(RoomType.channel), '#r1');
+    expect(title(RoomType.privateGroup), '#r1');
+    expect(title(RoomType.direct), 'r1');
+    expect(title(RoomType.omnichannel), 'r1');
   });
 }

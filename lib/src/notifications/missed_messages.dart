@@ -99,8 +99,8 @@ bool _worthNotifying(
   };
 }
 
-/// Powiadomienie o wiadomości [last] z pokoju [room], jak od serwera: tytuł to pokój,
-/// a w pokojach (nie w rozmowie bezpośredniej) treść poprzedza nadawca.
+/// Powiadomienie o wiadomości [last] z pokoju [room], jak od serwera: tytuł to pokój
+/// (kanał i grupa z „#”), a w pokojach (nie w rozmowie bezpośredniej) treść poprzedza nadawca.
 IncomingNotification missedNotification(
   RoomEntry room,
   Message last, {
@@ -114,9 +114,14 @@ IncomingNotification missedNotification(
   if (room.type != RoomType.direct && sender != null && sender.isNotEmpty) {
     text = '$sender: $text';
   }
+  final name = room.title(useRealName: false);
   return IncomingNotification(
     rid: room.rid,
-    title: room.title(useRealName: false),
+    title: switch (room.type) {
+      // Serwer na żywo daje kanałom i grupom tytuł „#nazwa”.
+      RoomType.channel || RoomType.privateGroup => '#$name',
+      _ => name,
+    },
     text: text,
     messageId: last.id,
     senderId: last.author.id,
