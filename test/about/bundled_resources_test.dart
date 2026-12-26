@@ -167,6 +167,28 @@ void main() {
   });
 
   test(
+    'składniki libmpv dla Windows mają licencje i archiwum źródeł',
+    () async {
+      final entry = bundledResources.singleWhere(
+        (r) => r.name == 'libmpv for Windows: components',
+      );
+      expect(assetLicenses[entry.name], entry.licenseAsset);
+      final text = await rootBundle.loadString(entry.licenseAsset!);
+      for (final part in [
+        'flutchat-libmpv-windows-sources.tar',
+        'af821697a4d779bd6a09f9a5cf2fb6418d7ca2fd',
+        '\n- uchardet ',
+        '\nlibsoxr\n',
+        '\nlibarchive\n',
+        '\nLittle CMS\n',
+        'GCC RUNTIME LIBRARY EXCEPTION',
+      ]) {
+        expect(text, contains(part), reason: part);
+      }
+    },
+  );
+
+  test(
     'nota ACadSharp z pakietu cad_drawing_reader jest w programie',
     () async {
       // Flutter dołącza tylko LICENSE pakietu; kod czytnika DWG jest przeniesiony z ACadSharp

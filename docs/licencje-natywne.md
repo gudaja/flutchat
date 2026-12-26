@@ -14,7 +14,7 @@ na MPL-2.0) i ekran „O programie”.
 | Linux | nic: libmpv, FFmpeg, WebKitGTK, GTK, libsecret z systemu (ładowane dynamicznie) | LGPL bibliotek systemowych, rozprowadza je dystrybucja | wysoka |
 | Android | libmpv + FFmpeg 6.0 i inne, statycznie w `libmpv.so` (jar na ABI) | **LGPL** (mpv `-Dgpl=false`, FFmpeg `--disable-gpl --disable-nonfree --enable-version3` → LGPL-3.0+) | wysoka (przepis budowania jawny) |
 | iOS, macOS | 18 osobnych dynamicznych frameworków (Mpv, Avcodec…, Mbedtls…) | **LGPL** (te same opcje) | wysoka (przepis jawny) |
-| Windows | jeden `libmpv-2.dll` z FFmpeg i resztą statycznie; do tego `ANGLE.7z` | **LGPL** według napisów w samej DLL | średnia (przepisu wydania nie znalazłem) |
+| Windows | jeden `libmpv-2.dll` z FFmpeg i resztą statycznie; do tego `ANGLE.7z` | **LGPL** (te same opcje) | wysoka (przepis odnaleziony, zgodny z DLL) |
 | BoringSSL (webcrypto, wszystkie platformy natywne) | `libbssl_dart` | **Apache-2.0** (od 2025-02-03; bez starych warunków OpenSSL/SSLeay) | wysoka |
 
 Żadna z gotowych paczek media_kit nie zawiera plików `LICENSE`, `COPYING` ani `NOTICE`; teksty
@@ -61,11 +61,19 @@ MIT) pobierają gotowe biblioteki przy budowaniu.
   freetype, harfbuzz, fribidi 1.0.13, mbedtls (Apache-2.0), dav1d, libxml2, libjxl (BSD-3), lcms2
   (MIT), uchardet, mujs (ISC), libarchive, SPIRV-Cross (Apache-2.0), shaderc, zimg, soxr, speex,
   bs2b, webp, mysofa, libvpl.
-- **Zastrzeżenie:** wniosek „LGPL” opiera się na napisach w samej DLL (`Configuration: …
-  -Dgpl=false`, FFmpeg zgłasza „LGPL version 3 or later”). Gałąź główna repozytorium w tamtym
-  czasie (`f5a6f879`, fork `shinchiro/mpv-winbuild-cmake`) ustawia `--enable-gpl --enable-nonfree`,
-  a przepisu, z którego zbudowano wydanie, nie znalazłem. Paczki dla Windows
-  są wydawane od `v0.1.0-beta.7` z tym zastrzeżeniem; pewność dałaby własna budowa libmpv.
+- **Przepis budowania** (ustalony 2026-12-26): `github.com/media-kit/libmpv-win32-video-cmake`,
+  commit `af821697a4d779bd6a09f9a5cf2fb6418d7ca2fd` z 2023-09-24 06:06 UTC (wydanie: 07:51 UTC).
+  Commit nie należy już do żadnej gałęzi, wskazuje go dziennik aktywności repozytorium. 238 opcji
+  FFmpeg zapisanych w DLL jest w tej samej kolejności co w przepisie, opcje mpv też się zgadzają:
+  mpv `-Dgpl=false`, FFmpeg `--disable-gpl --disable-nonfree --enable-version3`. Całość: LGPL-3.0+.
+- **LZO (GPL):** przepis buduje libarchive z `--with-lzo2`, ale w symbolach z tego samego wydania
+  (`mpv-debug-…7z`) i w napisach DLL kodu LZO nie ma: mpv nie włącza filtra lzop. Nie ma też x264,
+  x265, xvidcore, rubberband ani libpostproc.
+- **Źródła i teksty licencji:** archiwum `flutchat-libmpv-windows-sources.tar` przy wydaniach
+  `v0.1.0-beta.7` i `v0.1.0-beta.8` (przepis, łatki, źródła składników); musi być dostępne tak długo,
+  jak paczki z tą biblioteką. Wersje bibliotek branych z gałęzi głównej ustalono po dacie; dla libass
+  i dav1d metoda daje commity zapisane w DLL. Składniki i teksty:
+  `assets/licenses/LICENSE-libmpv-Windows.txt`. Paczka `v0.1.0-beta.7` tych tekstów nie miała.
 - Ten sam pakiet pobiera `ANGLE.7z` v1.0.1 z `github.com/alexmercerind/flutter-windows-ANGLE-OpenGL-ES`
   (`d3dcompiler_47.dll` Microsoftu, `vk_swiftshader.dll`, `vulkan-1.dll`, `zlib.dll`), bez pliku
   licencji; pochodzenia nie sprawdziłem. Teksty licencji ANGLE, SwiftShader i Vulkan są na ekranie
@@ -112,7 +120,7 @@ Dla bibliotek na LGPL-3.0 (FFmpeg) i LGPL-2.1 (mpv, fribidi) w paczkach Android,
    `NOTICE`, oznaczyć zmienione pliki.
 7. **FreeType License**: wzmianka o użyciu FreeType w dokumentacji.
 
-Spełnienie w programie: punkty 1, 3, 6 i 7 obejmuje plik `assets/licenses/LICENSE-libmpv-FFmpeg.txt`
+Spełnienie w programie: punkty 1, 3, 6 i 7 obejmują pliki `assets/licenses/LICENSE-libmpv-FFmpeg.txt` i `LICENSE-libmpv-Windows.txt`
 (ekran „O programie”): teksty LGPL-2.1, LGPL-3.0, GPL-3.0, Apache-2.0 i licencji składników oraz
 odnośniki do wydań ze źródłami. Paczki dla macOS i iOS nie są jeszcze wydawane.
 
@@ -179,9 +187,8 @@ wyżej) zostają, bo dotyczą tych bibliotek, nie kodu flutchat.
 
 ## Czego nie sprawdzono
 
-- Przepis budowania wydania Windows `2023-09-24` (tylko napisy w DLL) i zawartość `ANGLE.7z`.
-- Licencje: shaderc, zimg, soxr, speex, bs2b, webp, mysofa, libvpl, libpng, libarchive, libjpeg,
-  `libmediakitandroidhelper.so`.
+- Pochodzenie plików w `ANGLE.7z`.
+- Licencja `libmediakitandroidhelper.so`.
 - Zawartość gotowego `libbssl_dart` (czy zbudowano go dokładnie z rewizji z `REVISION`).
 - Prawna ocena iOS (biblioteki LGPL w podpisanej paczce) — pytanie do prawnika.
 - `assets/badge/*.ico` (pochodzenie, raport f32) — poza bibliotekami natywnymi.

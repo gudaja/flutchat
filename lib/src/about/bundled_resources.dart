@@ -170,6 +170,17 @@ const bundledResources = [
     origin: 'https://github.com/media-kit/media-kit',
   ),
   BundledResource(
+    // Biblioteki wlinkowane w libmpv-2.dll. Treść LGPL, GPL-3.0 i Apache-2.0 jest we wpisie wyżej.
+    name: 'libmpv for Windows: components',
+    license:
+        'LGPL-3.0-or-later AND LGPL-2.1-or-later AND Apache-2.0 AND FTL AND ISC AND MIT AND '
+        'BSD-2-Clause AND BSD-3-Clause AND IJG AND Zlib AND WTFPL',
+    files: [],
+    source: LicenseSource.asset,
+    licenseAsset: 'assets/licenses/LICENSE-libmpv-Windows.txt',
+    origin: 'https://github.com/media-kit/libmpv-win32-video-build',
+  ),
+  BundledResource(
     // Kod czytnika DWG w pakiecie cad_drawing_reader (MED-22) jest przeniesiony z ACadSharp.
     // Lista licencji Fluttera pokazuje tylko plik LICENSE pakietu, a nota o ACadSharp jest
     // w jego THIRD_PARTY_NOTICES.md: jej kopia jest zasobem programu.
