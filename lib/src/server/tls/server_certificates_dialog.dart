@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/media/dialog_titles.dart';
 import 'package:flutchat/src/server/tls/certificate_platform.dart';
 import 'package:flutchat/src/server/tls/certificate_trust.dart';
 import 'package:flutter/foundation.dart';
@@ -21,6 +22,7 @@ const maxCertificateFileBytes = 256 * 1024;
 
 Future<PickedCertificateFile?> _pickWithSystem(List<String> extensions) async {
   final file = await FilePicker.pickFile(
+    dialogTitle: DialogTitles.open,
     type: FileType.custom,
     allowedExtensions: extensions,
   );

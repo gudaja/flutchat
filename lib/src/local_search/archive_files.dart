@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutchat/src/local_search/archive_write_stub.dart'
     if (dart.library.io) 'package:flutchat/src/local_search/archive_write_io.dart';
+import 'package:flutchat/src/media/dialog_titles.dart';
 import 'package:flutter/foundation.dart';
 
 /// Plik archiwum wybrany przez użytkownika.
@@ -35,6 +36,7 @@ final class PlatformArchiveFiles implements ArchiveFiles {
   Future<bool> save(String fileName, Stream<Uint8List> data) async {
     if (FilePicker.supportsSaveFileFromStream) {
       final saved = await FilePicker.saveFileFromStream(
+        dialogTitle: DialogTitles.save,
         fileName: fileName,
         data: data,
       );
@@ -49,6 +51,7 @@ final class PlatformArchiveFiles implements ArchiveFiles {
           TargetPlatform.windows,
         }.contains(defaultTargetPlatform)) {
       final target = await FilePicker.saveFile(
+        dialogTitle: DialogTitles.save,
         fileName: fileName,
         bytes: Uint8List(0),
       );
@@ -60,6 +63,7 @@ final class PlatformArchiveFiles implements ArchiveFiles {
     final bytes = BytesBuilder(copy: false);
     await data.forEach(bytes.add);
     final saved = await FilePicker.saveFile(
+      dialogTitle: DialogTitles.save,
       fileName: fileName,
       bytes: bytes.takeBytes(),
     );
@@ -78,7 +82,7 @@ final class PlatformArchiveFiles implements ArchiveFiles {
 
   @override
   Future<PickedArchive?> pick() async {
-    final file = await FilePicker.pickFile();
+    final file = await FilePicker.pickFile(dialogTitle: DialogTitles.open);
     if (file == null) return null;
     return (
       name: file.name,

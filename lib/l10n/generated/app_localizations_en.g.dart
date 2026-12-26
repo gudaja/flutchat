@@ -7443,6 +7443,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get archiveSpecial => 'special file';
 
   @override
+  String get dialogOpenFile => 'Choose a file';
+
+  @override
+  String get dialogSaveFile => 'Save as';
+
+  @override
   String archiveLevel(int level) {
     return 'level $level';
   }

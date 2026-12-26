@@ -40,7 +40,7 @@ Future<DesktopShell?> startDesktopShell({
   final shell =
       DesktopShell(
           window: window,
-          tray: NativeShellTray(),
+          tray: NativeShellTray(channel),
           attention: NativeShellAttention(channel),
           placements: WindowPlacementStore(prefs),
           closeToTray: settings.closeToTray,

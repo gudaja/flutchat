@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:ui';
 
@@ -67,6 +68,9 @@ class NativeShellWindow implements ShellWindow {
   bool get isMaximized => _window.isMaximized;
 
   @override
+  bool get isMinimized => _window.isMinimized;
+
+  @override
   void maximize() => _window.maximize();
 
   @override
@@ -105,8 +109,17 @@ class NativeShellWindow implements ShellWindow {
 /// [ShellTray] na `tray_manager` (StatusNotifierItem na Linuksie, pasek menu macOS,
 /// obszar powiadomień Windows).
 class NativeShellTray implements ShellTray {
+  NativeShellTray(this._channel, {TargetPlatform? platform})
+    : _platform = platform ?? defaultTargetPlatform;
+
+  final DesktopChannel _channel;
+  final TargetPlatform _platform;
   tray.TrayIcon? _icon;
   tray.Menu? _menu;
+
+  /// Windows: menu otwiera runner (`windows/runner/desktop_channel.cpp`), bo menu z
+  /// `nativeapi` znika od razu, gdy okno aplikacji jest aktywne.
+  TrayPopup? _popup;
 
   @override
   bool create({required VoidCallback onClick}) {
@@ -114,9 +127,20 @@ class NativeShellTray implements ShellTray {
       if (!tray.TrayManager.instance.isSupported()) return false;
       final icon = _icon = tray.TrayIcon.create();
       if (icon == null) return false;
+      final popup = _popup = _platform == TargetPlatform.windows
+          ? TrayPopup(_channel)
+          : null;
       icon
-        ..setContextMenuTrigger(tray.ContextMenuTrigger.rightClicked)
+        ..setContextMenuTrigger(
+          popup == null
+              ? tray.ContextMenuTrigger.rightClicked
+              : tray.ContextMenuTrigger.none,
+        )
         ..addListener((event) {
+          if (event is tray.TrayIconRightClickedEvent) {
+            if (popup != null) unawaited(popup.show());
+            return;
+          }
           // Na GNOME (AppIndicator) każde `Activate` przychodzi jako podwójne kliknięcie,
           // a gdzie indziej drugie kliknięcie w czasie podwójnego też; oba przełączają okno.
           if (event
@@ -144,6 +168,10 @@ class NativeShellTray implements ShellTray {
 
   @override
   set menu(List<TrayMenuEntry> entries) {
+    if (_popup case final popup?) {
+      popup.entries = entries;
+      return;
+    }
     final menu = _build(entries);
     _icon?.setContextMenu(menu);
     _menu?.dispose();
@@ -198,7 +226,44 @@ class NativeShellTray implements ShellTray {
     _menu?.dispose();
     _icon = null;
     _menu = null;
+    _popup = null;
   }
+}
+
+/// Menu ikony w Windows, pokazywane przez runner ([DesktopChannel.showTrayMenu]).
+class TrayPopup {
+  TrayPopup(this._channel);
+
+  final DesktopChannel _channel;
+  List<TrayMenuEntry> entries = const [];
+
+  /// Pokazuje menu i wykonuje wybraną pozycję. Zmiana [entries] w tym czasie dotyczy dopiero
+  /// następnego otwarcia.
+  Future<void> show() async {
+    if (entries.isEmpty) return;
+    final actions = <VoidCallback>[];
+    final id = await _channel.showTrayMenu(_encode(entries, actions));
+    if (id != null && id > 0 && id <= actions.length) actions[id - 1]();
+  }
+
+  static List<Map<String, Object>> _encode(
+    List<TrayMenuEntry> entries,
+    List<VoidCallback> actions,
+  ) => [
+    for (final entry in entries)
+      switch (entry) {
+        TrayMenuSeparator() => const {},
+        TrayMenuAction(:final label, :final onSelected, :final checked) => {
+          'label': label,
+          'id': (actions..add(onSelected)).length,
+          'checked': ?checked,
+        },
+        TrayMenuSubmenu(:final label, entries: final children) => {
+          'label': label,
+          'entries': _encode(children, actions),
+        },
+      },
+  ];
 }
 
 /// Zwrócenie uwagi: Windows miga przyciskiem na pasku zadań, Linux ustawia wyróżnienie okna,

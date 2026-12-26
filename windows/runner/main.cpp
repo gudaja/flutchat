@@ -2,6 +2,8 @@
 #include <flutter/flutter_view_controller.h>
 #include <windows.h>
 
+#include <shlobj.h>
+
 #include <cstdlib>
 #include <cwchar>
 
@@ -53,6 +55,14 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   // Initialize COM, so that it is available for use in the library and/or
   // plugins.
   ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+
+  // Autostart uruchamia aplikację w System32, a skrót w katalogu programu, i tam
+  // otwierałoby się pierwsze okno wyboru albo zapisu pliku.
+  wchar_t* profile = nullptr;
+  if (SUCCEEDED(::SHGetKnownFolderPath(FOLDERID_Profile, 0, nullptr, &profile))) {
+    ::SetCurrentDirectoryW(profile);
+  }
+  ::CoTaskMemFree(profile);
 
   flutter::DartProject project(L"data");
 

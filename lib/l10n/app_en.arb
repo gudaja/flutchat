@@ -2388,6 +2388,9 @@
   "archiveUnsafeName": "suspicious name",
   "archiveLink": "link",
   "archiveSpecial": "special file",
+  "dialogOpenFile": "Choose a file",
+  "dialogSaveFile": "Save as",
+
   "archiveLevel": "level {level}",
   "@archiveLevel": {"placeholders": {"level": {"type": "int"}}}
 }

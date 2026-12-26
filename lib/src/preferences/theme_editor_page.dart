@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutchat/src/app/l10n.dart';
+import 'package:flutchat/src/media/dialog_titles.dart';
 import 'package:flutchat/src/preferences/preference_fields.dart';
 import 'package:flutchat/src/preferences/theme_editor_controller.dart';
 import 'package:flutchat/src/settings/settings_cubit.dart';
@@ -29,6 +30,7 @@ final class PlatformThemeFiles implements ThemeFiles {
   @override
   Future<Uint8List?> pick({required int maxBytes}) async {
     final file = await FilePicker.pickFile(
+      dialogTitle: DialogTitles.open,
       type: FileType.custom,
       allowedExtensions: const ['json'],
     );
@@ -43,6 +45,7 @@ final class PlatformThemeFiles implements ThemeFiles {
   @override
   Future<bool> save(String fileName, Uint8List bytes) async =>
       await FilePicker.saveFile(
+        dialogTitle: DialogTitles.save,
         fileName: fileName,
         bytes: bytes,
         mimeType: 'application/json',

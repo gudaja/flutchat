@@ -163,6 +163,9 @@ class DesktopShell {
   void _onWindowEvent(ShellWindowEvent event) {
     // Menu powstaje, zanim system pokaże okno przy starcie, więc miałoby „Pokaż”.
     if (_window.isVisible != _menuShowsVisible) _updateMenu();
+    // Okno po starcie w zasobniku mógł pokazać runner (druga kopia aplikacji w Windows), nie
+    // [showWindow]; bez tego położenie czekałoby dalej i cofnęło późniejszą zmianę rozmiaru.
+    if (_window.isVisible && !(_showTimer?.isActive ?? false)) _applyPending();
     switch (event) {
       case ShellWindowChanged():
         if (_pendingPlacement != null) return;
@@ -205,6 +208,8 @@ class DesktopShell {
     _saveTimer?.cancel();
     // Zapamiętane położenie czeka na pokazanie okna: nie nadpisujemy go domyślnym.
     if (_pendingPlacement != null) return;
+    // Zostaje położenie zapisane przed zminimalizowaniem.
+    if (_window.isMinimized) return;
     final maximized = _window.isMaximized;
     final bounds = _window.bounds;
     if (!maximized && bounds != null) _lastNormalBounds = bounds;
@@ -215,18 +220,21 @@ class DesktopShell {
 
   void showWindow() {
     _window.show();
-    final pending = _pendingPlacement;
-    if (pending != null) {
-      if (_window.isVisible) {
-        _pendingPlacement = null;
-        _showTimer?.cancel();
-        _applyPlacement(pending);
-      } else {
-        // GTK pokazuje okno asynchronicznie.
-        _applyWhenShown();
-      }
+    if (_window.isVisible) {
+      _applyPending();
+    } else if (_pendingPlacement != null) {
+      // GTK pokazuje okno asynchronicznie.
+      _applyWhenShown();
     }
     _updateMenu();
+  }
+
+  void _applyPending() {
+    final pending = _pendingPlacement;
+    if (pending == null) return;
+    _pendingPlacement = null;
+    _showTimer?.cancel();
+    _applyPlacement(pending);
   }
 
   void hideWindow() {

@@ -1,7 +1,9 @@
 import 'dart:ui' as ui;
 
 import 'package:flutchat/src/desktop/desktop_channel.dart';
+import 'package:flutchat/src/desktop/desktop_ports.dart';
 import 'package:flutchat/src/desktop/desktop_settings.dart';
+import 'package:flutchat/src/desktop/native_ports.dart';
 import 'package:flutchat/src/desktop/tray_icon_painter.dart';
 import 'package:flutchat/src/notifications/app_badge.dart';
 import 'package:flutchat/src/notifications/app_badge_io.dart';
@@ -10,6 +12,7 @@ import 'package:flutchat/src/notifications/unread_badge.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -108,6 +111,36 @@ void main() {
       );
     });
 
+    testWidgets('nakładka Windows wraca po pokazaniu schowanego okna', (
+      tester,
+    ) async {
+      final shown = <String?>[];
+      final states = tester.binding.handleAppLifecycleStateChanged;
+      states(AppLifecycleState.resumed);
+      final badge = TaskbarBadgePresenter(
+        setOverlay: (asset, _) async {
+          // Jak wtyczka: bez widocznego okna nie ma przycisku na pasku.
+          if (tester.binding.lifecycleState == AppLifecycleState.hidden) {
+            throw PlatformException(code: '-1');
+          }
+          shown.add(asset);
+        },
+      );
+      states(AppLifecycleState.inactive);
+      states(AppLifecycleState.hidden);
+      await expectLater(
+        badge.show(const UnreadSummary(count: 2)),
+        throwsA(isA<PlatformException>()),
+      );
+      await tester.pump(const Duration(seconds: 1));
+      expect(shown, isEmpty);
+
+      states(AppLifecycleState.inactive);
+      states(AppLifecycleState.resumed);
+      await tester.pump(const Duration(seconds: 1));
+      expect(shown, ['assets/badge/2.ico']);
+    });
+
     test('bindBadge: stan bieżący i tylko zmiany', () async {
       final unread = ValueNotifier(const UnreadSummary(count: 1));
       final presenter = _RecordingBadge();
@@ -169,6 +202,53 @@ void main() {
       );
       expect(await desktop.trayAvailable(), isTrue);
       expect(calls, isEmpty);
+      desktop.dispose();
+    });
+
+    test('Windows: menu ikony otwiera runner, wybór wraca numerem', () async {
+      final menus = <Object?>[];
+      var answer = 3;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            expect(call.method, 'showTrayMenu');
+            menus.add(call.arguments);
+            return answer;
+          });
+      final desktop = DesktopChannel(
+        channel: channel,
+        platform: TargetPlatform.windows,
+      );
+      final picked = <String>[];
+      final popup = TrayPopup(desktop);
+      await popup.show();
+      expect(menus, isEmpty);
+      popup.entries = [
+        TrayMenuAction('Ukryj', () => picked.add('ukryj')),
+        const TrayMenuSeparator(),
+        TrayMenuSubmenu('Status', [
+          TrayMenuAction('Dostępny', () => picked.add('a'), checked: true),
+          TrayMenuAction('Zajęty', () => picked.add('b'), checked: false),
+        ]),
+        TrayMenuAction('Zakończ', () => picked.add('koniec')),
+      ];
+      await popup.show();
+      expect(menus.single, [
+        {'label': 'Ukryj', 'id': 1},
+        <String, Object>{},
+        {
+          'label': 'Status',
+          'entries': [
+            {'label': 'Dostępny', 'id': 2, 'checked': true},
+            {'label': 'Zajęty', 'id': 3, 'checked': false},
+          ],
+        },
+        {'label': 'Zakończ', 'id': 4},
+      ]);
+      expect(picked, ['b']);
+      // Zamknięte bez wyboru.
+      answer = 0;
+      await popup.show();
+      expect(picked, ['b']);
       desktop.dispose();
     });
 

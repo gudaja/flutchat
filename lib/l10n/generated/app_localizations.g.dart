@@ -12023,6 +12023,18 @@ abstract class AppLocalizations {
   /// **'plik specjalny'**
   String get archiveSpecial;
 
+  /// No description provided for @dialogOpenFile.
+  ///
+  /// In pl, this message translates to:
+  /// **'Wybierz plik'**
+  String get dialogOpenFile;
+
+  /// No description provided for @dialogSaveFile.
+  ///
+  /// In pl, this message translates to:
+  /// **'Zapisz jako'**
+  String get dialogSaveFile;
+
   /// No description provided for @archiveLevel.
   ///
   /// In pl, this message translates to:

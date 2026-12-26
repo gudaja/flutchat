@@ -31,6 +31,8 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
+  desktop_channel_ = std::make_unique<DesktopChannel>(
+      flutter_controller_->engine()->messenger(), GetHandle());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -46,6 +48,7 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  desktop_channel_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
@@ -57,6 +60,16 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  // Schowanie do zasobnika (ShowWindow, bez zmiany rozmiaru): silnik dostaje komunikat
+  // tylko o tym oknie, a widok w środku, na którym liczy cykl życia, dalej uchodzi za
+  // widoczny i aktywny. Aplikacja nie pokazywałaby wtedy powiadomień systemowych.
+  if (message == WM_SHOWWINDOW && lparam == 0 && flutter_controller_) {
+    const HWND view = flutter_controller_->view()->GetNativeWindow();
+    if (!wparam && ::GetFocus() == view) ::SetFocus(nullptr);
+    flutter_controller_->engine()->ProcessExternalWindowMessage(view, message,
+                                                                wparam, lparam);
+  }
+
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
     std::optional<LRESULT> result =
@@ -66,6 +79,8 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
       return *result;
     }
   }
+
+  if (DesktopChannel::HandleMessage(desktop_channel_, message)) return 0;
 
   // Druga kopia aplikacji: pokaż to okno (main.cpp).
   if (message == ActivateMessage()) {

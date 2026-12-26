@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutchat/src/media/dialog_titles.dart';
 import 'package:flutchat/src/media/file_media_source.dart';
 import 'package:flutchat/src/media/media_source.dart';
 import 'package:flutter/foundation.dart';
@@ -22,8 +23,13 @@ final class PlatformMediaPicker implements MediaPicker {
       MediaPickKind.media => FileType.media,
     };
     final files = multiple
-        ? await FilePicker.pickFiles(type: type)
-        : [?await FilePicker.pickFile(type: type)];
+        ? await FilePicker.pickFiles(type: type, dialogTitle: DialogTitles.open)
+        : [
+            ?await FilePicker.pickFile(
+              type: type,
+              dialogTitle: DialogTitles.open,
+            ),
+          ];
     return [
       for (final file in files)
         await _diskOr(

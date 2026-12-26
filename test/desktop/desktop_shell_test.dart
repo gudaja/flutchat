@@ -212,6 +212,25 @@ void main() {
         );
       },
     );
+
+    test(
+      'zakończenie przy zminimalizowanym oknie zostawia położenie',
+      () async {
+        final h = _Harness();
+        await h.start();
+        h.window.bounds = const Rect.fromLTWH(30, 40, 900, 650);
+        h.shell.savePlacement();
+        // Windows: tyle zostaje z okna zwiniętego do paska zadań.
+        h.window
+          ..isMinimized = true
+          ..bounds = const Rect.fromLTWH(-32000, -32000, 160, 28);
+        await h.shell.quit();
+        expect(
+          h.store.read(),
+          const WindowPlacement(Rect.fromLTWH(30, 40, 900, 650)),
+        );
+      },
+    );
   });
 
   group('zamykanie', () {
@@ -379,6 +398,29 @@ void main() {
         h.shell.dispose();
       },
     );
+
+    test('okno pokazane przez runner: położenie od razu, potem rozmiar użytkownika '
+        'zostaje', () async {
+      final h = _Harness(startHidden: true);
+      h.window.isVisible = false;
+      await h.start(prefs: {'okno.polozenie': _saved(saved)});
+      h.window.bounds = const Rect.fromLTWH(0, 0, 900, 650);
+      // Druga kopia aplikacji (Windows): okno pokazuje runner, bez [showWindow].
+      h.window
+        ..isVisible = true
+        ..emit(const ShellWindowFocused());
+      expect(h.window.bounds, saved.bounds);
+
+      const resized = Rect.fromLTWH(40, 50, 1000, 700);
+      h.window
+        ..bounds = resized
+        ..emit(const ShellWindowChanged());
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      h.shell.showWindow();
+      expect(h.window.bounds, resized);
+      expect(h.store.read()?.bounds, resized);
+      h.shell.dispose();
+    });
 
     test('zwykły start nie chowa okna', () async {
       final h = _Harness();

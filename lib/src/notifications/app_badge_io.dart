@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:app_badge_plus/app_badge_plus.dart';
 import 'package:flutchat/src/desktop/desktop_channel.dart';
 import 'package:flutchat/src/notifications/app_badge.dart';
 import 'package:flutchat/src/notifications/unread_badge.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:windows_taskbar/windows_taskbar.dart';
 
 /// [BadgePresenter] dla bieżącej platformy.
@@ -13,7 +16,7 @@ BadgePresenter createBadgePresenter({
   TargetPlatform.android || TargetPlatform.iOS => MobileBadgePresenter(),
   TargetPlatform.macOS => DockBadgePresenter(channel ?? DesktopChannel()),
   TargetPlatform.linux => LauncherBadgePresenter(channel ?? DesktopChannel()),
-  TargetPlatform.windows => const TaskbarBadgePresenter(),
+  TargetPlatform.windows => TaskbarBadgePresenter(),
   _ => const _NoBadge(),
 };
 
@@ -62,8 +65,33 @@ class LauncherBadgePresenter implements BadgePresenter {
 }
 
 /// Nakładka na przycisku paska zadań Windows: kółko z liczbą do 9, `9+` albo kropka.
+///
+/// Okno schowane do zasobnika nie ma przycisku, a po pokazaniu dostaje nowy, bez nakładki:
+/// po powrocie okna ustawiamy ją jeszcze raz.
 class TaskbarBadgePresenter implements BadgePresenter {
-  const TaskbarBadgePresenter();
+  TaskbarBadgePresenter({
+    this._settle = const Duration(milliseconds: 500),
+    this._setOverlay = _pluginOverlay,
+  }) {
+    AppLifecycleListener(onStateChange: _onState);
+  }
+
+  /// Tyle system potrzebuje na nowy przycisk po pokazaniu okna.
+  final Duration _settle;
+
+  /// Ustawia nakładkę z pliku (null: usuwa); podmieniane w testach.
+  final Future<void> Function(String? asset, String tooltip) _setOverlay;
+  UnreadSummary _last = UnreadSummary.none;
+  Timer? _again;
+
+  void _onState(AppLifecycleState state) {
+    _again?.cancel();
+    if (state != AppLifecycleState.resumed &&
+        state != AppLifecycleState.inactive) {
+      return;
+    }
+    _again = Timer(_settle, () => _apply(_last).ignore());
+  }
 
   /// Plik z `assets/badge/` dla licznika; null: bez nakładki.
   @visibleForTesting
@@ -76,12 +104,16 @@ class TaskbarBadgePresenter implements BadgePresenter {
       : 'assets/badge/${unread.count}.ico';
 
   @override
-  Future<void> show(UnreadSummary unread) async {
-    final asset = assetFor(unread);
-    if (asset == null) return WindowsTaskbar.resetOverlayIcon();
-    await WindowsTaskbar.setOverlayIcon(
-      ThumbnailToolbarAssetIcon(asset),
-      tooltip: unread.label,
-    );
-  }
+  Future<void> show(UnreadSummary unread) => _apply(_last = unread);
+
+  Future<void> _apply(UnreadSummary unread) =>
+      _setOverlay(assetFor(unread), unread.label);
+
+  static Future<void> _pluginOverlay(String? asset, String tooltip) =>
+      asset == null
+      ? WindowsTaskbar.resetOverlayIcon()
+      : WindowsTaskbar.setOverlayIcon(
+          ThumbnailToolbarAssetIcon(asset),
+          tooltip: tooltip,
+        );
 }

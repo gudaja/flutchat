@@ -2432,6 +2432,9 @@
   "archiveUnsafeName": "podejrzana nazwa",
   "archiveLink": "dowiązanie",
   "archiveSpecial": "plik specjalny",
+  "dialogOpenFile": "Wybierz plik",
+  "dialogSaveFile": "Zapisz jako",
+
   "archiveLevel": "poziom {level}",
   "@archiveLevel": {"placeholders": {"level": {"type": "int"}}}
 }

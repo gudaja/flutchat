@@ -16,6 +16,7 @@ import 'package:flutchat/src/external_login/external_login_factory.dart';
 import 'package:flutchat/src/links/link_hub.dart';
 import 'package:flutchat/src/links/system_links.dart';
 import 'package:flutchat/src/media/capture_recovery.dart';
+import 'package:flutchat/src/media/dialog_titles.dart';
 import 'package:flutchat/src/notifications/app_notifications.dart';
 import 'package:flutchat/src/notifications/notification_models.dart';
 import 'package:flutchat/src/notifications/popup_tracker.dart';
@@ -366,6 +367,7 @@ class _FlutchatAppState extends State<FlutchatApp> {
         final media = MediaQuery.of(context);
         final notifications = deps.notifications;
         notifications?.setLanguage(context.l10n);
+        DialogTitles.update(context.l10n);
         final content = MediaQuery(
           data: media.copyWith(
             textScaler: scaledTextScaler(media.textScaler, settings.fontScale),

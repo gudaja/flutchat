@@ -7555,6 +7555,12 @@ class AppLocalizationsPl extends AppLocalizations {
   String get archiveSpecial => 'plik specjalny';
 
   @override
+  String get dialogOpenFile => 'Wybierz plik';
+
+  @override
+  String get dialogSaveFile => 'Zapisz jako';
+
+  @override
   String archiveLevel(int level) {
     return 'poziom $level';
   }

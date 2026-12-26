@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:isolate';
 import 'dart:ui' show IsolateNameServer;
 
@@ -21,6 +22,13 @@ const darwinReplyCategory = 'odpowiedz';
 /// GUID-u osieroca powiadomienia w Centrum akcji.
 const windowsAppUserModelId = 'io.github.gudaja.flutchat';
 const windowsActivatorGuid = '6f3d6c2e-1b4a-4f1e-9d38-7c5a2b9e4a51';
+
+/// Ikona w powiadomieniach Windows: plik obok programu (`windows/CMakeLists.txt`).
+String windowsNotificationIcon(String executable) => [
+  File(executable).parent.path,
+  'data',
+  'app_icon.ico',
+].join(Platform.pathSeparator);
 
 /// Na Windows akcja zwraca tylko swoje `arguments`, więc niosą one też dane powiadomienia.
 const _windowsReplyPrefix = 'odpowiedz:';
@@ -114,6 +122,9 @@ class LocalNotificationsPlatform implements NotificationPlatform {
           appName: texts.appName,
           appUserModelId: windowsAppUserModelId,
           guid: windowsActivatorGuid,
+          iconPath: _platform == TargetPlatform.windows
+              ? windowsNotificationIcon(Platform.resolvedExecutable)
+              : null,
         ),
       ),
       onDidReceiveNotificationResponse: (r) => _responses.add(convert(r)),

@@ -12,6 +12,8 @@ class FakeShellWindow implements ShellWindow {
   @override
   bool isMaximized = false;
   @override
+  bool isMinimized = false;
+  @override
   bool isVisible = true;
   @override
   bool isFocused = true;

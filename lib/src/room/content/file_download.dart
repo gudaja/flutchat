@@ -6,6 +6,7 @@ import 'package:flutchat/src/app/l10n.dart';
 import 'package:flutchat/src/downloads/download_log.dart';
 import 'package:flutchat/src/e2ee/screens/e2ee_media.dart';
 import 'package:flutchat/src/media/account_media.dart';
+import 'package:flutchat/src/media/dialog_titles.dart';
 import 'package:flutchat/src/media/file_media_source.dart';
 import 'package:flutchat/src/media/file_opener.dart';
 import 'package:flutchat/src/media/temp_files.dart';
@@ -354,6 +355,7 @@ final class FileDownload extends ChangeNotifier implements DownloadHandle {
     final mime = mimeType ?? 'application/octet-stream';
     if (FilePicker.supportsSaveFileFromStream) {
       return FilePicker.saveFileFromStream(
+        dialogTitle: DialogTitles.save,
         fileName: fileName,
         data: data,
         mimeType: mime,
@@ -363,6 +365,7 @@ final class FileDownload extends ChangeNotifier implements DownloadHandle {
     final bytes = BytesBuilder(copy: false);
     await data.forEach(bytes.add);
     return FilePicker.saveFile(
+      dialogTitle: DialogTitles.save,
       fileName: fileName,
       bytes: bytes.takeBytes(),
       mimeType: mime,

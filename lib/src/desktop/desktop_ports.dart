@@ -33,6 +33,10 @@ abstract interface class ShellWindow {
   set minimumSize(Size value);
 
   bool get isMaximized;
+
+  /// Zminimalizowane do paska zadań. [bounds] i [isMaximized] nie mówią wtedy o oknie, jakie
+  /// wróci (Windows podaje położenie -32000 i rozmiar samego paska tytułu).
+  bool get isMinimized;
   void maximize();
 
   bool get isVisible;
