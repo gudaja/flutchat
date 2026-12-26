@@ -24,7 +24,7 @@ biblioteki natywne: [docs/licencje-natywne.md](docs/licencje-natywne.md)).
 
 ## Pobieranie
 
-Paczki testowe są na [stronie wydań](https://github.com/gudaja/flutchat/releases). To pierwsza beta: spodziewaj się błędów i miej
+Paczki testowe są na [stronie wydań](https://github.com/gudaja/flutchat/releases). To beta: spodziewaj się błędów i miej
 pod ręką oficjalnego klienta.
 
 | Paczka | Jak uruchomić |
@@ -32,9 +32,10 @@ pod ręką oficjalnego klienta.
 | Android (`.apk`, 64-bitowy ARM, Android 7 lub nowszy) | Otwórz plik na telefonie i zezwól na instalowanie z tego źródła. Powiadomień push nie ma. |
 | Ubuntu, Debian (`linux-amd64.deb`) | `sudo apt install ./flutchat-*-linux-amd64.deb` dociąga potrzebne pakiety systemowe, dodaje wpis w menu i obsługę linków `rocketchat://`. Sprawdzona na Ubuntu 24.04 i 26.04 oraz Debianie 13. Usuwa ją `sudo apt remove flutchat`. |
 | Inny Linux (`linux-x64.tar.gz`) | Rozpakuj, zainstaluj [pakiety systemowe](#linux) z listy „do uruchamiania” i uruchom `flutchat`. Zbudowana na Ubuntu 26.04; starsze dystrybucje mogą nie mieć potrzebnych wersji bibliotek. |
+| Windows 10, 64-bitowy (`windows-x64-setup.exe`) | Instaluje dla bieżącego użytkownika, bez uprawnień administratora, i obsługuje linki `rocketchat://`. Plik nie jest podpisany, więc Windows SmartScreen może ostrzegać. Sprawdzony na jednej maszynie wirtualnej z Windows 10 22H2, na Windows 11 nigdy. |
+| Windows bez instalacji (`windows-x64.zip`) | Rozpakuj cały katalog i uruchom `flutchat.exe`. Też niepodpisany. |
 | Web (`web.zip`) | Dla administratorów serwerów: wgraj pliki do katalogu głównego strony z HTTPS. Gdy jej adres jest inny niż adres serwera Rocket.Chat, zobacz [ustawienia CORS](#web). |
 
-Paczki dla Windows jeszcze nie ma, ale aplikacja tam działa i możesz ją [zbudować](#windows).
 Paczek dla macOS i iOS nie ma, bo aplikacji nigdy tam nie uruchomiono. Sumy kontrolne plików są
 w `SHA256SUMS`.
 
@@ -64,7 +65,7 @@ informację, że wersja serwera jest stara. Szczegóły są w raportach w [docs/
 - Szyfrowanie end-to-end (E2EE) wiadomości i plików w tym samym formacie co oficjalny klient web.
 - Lokalne szukanie pełnotekstowe we wszystkich pokojach (także szyfrowanych i bez sieci) i
   opcjonalne lokalne archiwum, które zachowuje wiadomości usuwane przez serwer po terminie.
-- Powiadomienia, gdy aplikacja działa (systemowe na Linuksie, Androidzie i w przeglądarce), licznik
+- Powiadomienia, gdy aplikacja działa (systemowe na Linuksie, Windowsie, Androidzie i w przeglądarce), licznik
   nieprzeczytanych, ikona w zasobniku na komputerze. Zamknięcie okna chowa aplikację do zasobnika
   (do wyłączenia), a aplikacja może startować z systemem.
 - Blokada aplikacji kodem PIN z opcjonalnym odblokowaniem odciskiem palca lub twarzą (Android, iOS,
@@ -102,12 +103,12 @@ jest nieaktualne, zgłoś to, proszę.
 | | flutchat | Oficjalny web | Oficjalny na komputer | Oficjalny mobilny | Ruqola |
 |---|---|---|---|---|---|
 | Linux | tak | w przeglądarce | tak | – | tak |
-| Windows | po zbudowaniu ze źródeł | w przeglądarce | tak | – | tak |
+| Windows | tak (sprawdzony na Windows 10) | w przeglądarce | tak | – | tak |
 | macOS | kompiluje się, nigdy nie uruchomiony | w przeglądarce | tak | – | tak |
 | Android | tak | – | – | tak | – |
 | iOS | kompiluje się, nigdy nie uruchomiony | – | – | tak | – |
 | Web | tak (próby w Chrome) | tak | – | – | – |
-| Gotowe wydania | beta: Android, Linux, web | razem z serwerem | tak | sklepy z aplikacjami | tak |
+| Gotowe wydania | beta: Android, Linux, Windows, web | razem z serwerem | tak | sklepy z aplikacjami | tak |
 | Licencja | MIT | MIT, część na licencji enterprise | MIT | MIT | GPL/LGPL |
 
 ### Funkcje
@@ -206,7 +207,7 @@ albo Ruqolę na pulpicie KDE, która była też najlżejsza w tym pomiarze.
   (GNOME Keyring, KWallet…) logowanie trwa tylko do zamknięcia aplikacji.
 - Na emulatorze Androida wideo nie pokazywało obrazu (renderowanie programowe); dźwięk działa.
 - Nie ma aplikacji w sklepach ani automatycznych aktualizacji, a paczki są tylko dla Androida,
-  Linuksa i przeglądarki.
+  Linuksa, Windowsa i przeglądarki.
 
 ## Budowanie
 

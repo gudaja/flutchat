@@ -23,7 +23,7 @@ libraries: [docs/licencje-natywne.md](docs/licencje-natywne.md)).
 
 ## Download
 
-Test builds are on the [releases page](https://github.com/gudaja/flutchat/releases). They are a first beta: expect bugs, and keep
+Test builds are on the [releases page](https://github.com/gudaja/flutchat/releases). This is a beta: expect bugs, and keep
 the official client at hand.
 
 | Package | How to run it |
@@ -31,9 +31,10 @@ the official client at hand.
 | Android (`.apk`, 64-bit ARM, Android 7 or newer) | Open the file on the phone and allow installing from this source. There are no push notifications. |
 | Ubuntu, Debian (`linux-amd64.deb`) | `sudo apt install ./flutchat-*-linux-amd64.deb` installs the needed system packages, adds the menu entry and handles `rocketchat://` links. Tried on Ubuntu 24.04 and 26.04 and on Debian 13. Remove it with `sudo apt remove flutchat`. |
 | Other Linux (`linux-x64.tar.gz`) | Unpack, install the [system packages](#linux) from the "to run" list and start `flutchat`. Built on Ubuntu 26.04; older distributions may be missing the needed library versions. |
+| Windows 10, 64-bit (`windows-x64-setup.exe`) | Installs for the current user, without administrator rights, and handles `rocketchat://` links. The file is not signed, so Windows SmartScreen may warn about it. Tried on one virtual machine with Windows 10 22H2, never on Windows 11. |
+| Windows without installing (`windows-x64.zip`) | Unpack the whole folder and start `flutchat.exe`. Not signed either. |
 | Web (`web.zip`) | For server administrators: put the files at the root of an HTTPS site. When that is a different address than the Rocket.Chat server, see the [CORS settings](#web). |
 
-There is no Windows package yet, but the app runs there and you can [build it yourself](#windows).
 There are no macOS and iOS packages, because the app was never run there. `SHA256SUMS` holds the
 checksums of the files.
 
@@ -65,7 +66,7 @@ server version is old. The details are in the reports in [docs/raporty](docs/rap
   client.
 - Local full-text search across all rooms (also encrypted rooms and offline) and an optional
   local archive that keeps messages the server deletes under a retention policy.
-- Notifications while the app is running (system notifications on Linux, Android and the web),
+- Notifications while the app is running (system notifications on Linux, Windows, Android and the web),
   unread badge, tray icon on desktop. On desktop, closing the window hides it to the tray (can be
   turned off), and the app can start with the system, optionally with only the tray icon.
 - PIN app lock with optional fingerprint/face unlock (Android, iOS, macOS, Windows; the PIN
@@ -134,12 +135,12 @@ issue.
 | | flutchat | Official web | Official desktop | Official mobile | Ruqola |
 |---|---|---|---|---|---|
 | Linux | yes | in a browser | yes | – | yes |
-| Windows | build it yourself | in a browser | yes | – | yes |
+| Windows | yes (tried on Windows 10) | in a browser | yes | – | yes |
 | macOS | compiles, never run | in a browser | yes | – | yes |
 | Android | yes | – | – | yes | – |
 | iOS | compiles, never run | – | – | yes | – |
 | Web | yes (tried in Chrome) | yes | – | – | – |
-| Ready-made builds | beta: Android, Linux, web | comes with the server | yes | app stores | yes |
+| Ready-made builds | beta: Android, Linux, Windows, web | comes with the server | yes | app stores | yes |
 | License | MIT | MIT, some parts under an enterprise license | MIT | MIT | GPL/LGPL |
 
 ### Features
@@ -238,7 +239,8 @@ which was also the lightest client in this measurement.
   PipeWire through `pipewire-pulse`) and `ffmpeg`. Without a working Secret Service (GNOME
   Keyring, KWallet…) sign-ins are kept only until the app closes.
 - Video frames were not shown on the Android emulator (software rendering); sound works.
-- No store listings, no automatic updates, and packages only for Android, Linux and the web.
+- No store listings, no automatic updates, and packages only for Android, Linux, Windows and
+  the web.
 
 ## Building
 

@@ -64,11 +64,12 @@ MIT) pobierają gotowe biblioteki przy budowaniu.
 - **Zastrzeżenie:** wniosek „LGPL” opiera się na napisach w samej DLL (`Configuration: …
   -Dgpl=false`, FFmpeg zgłasza „LGPL version 3 or later”). Gałąź główna repozytorium w tamtym
   czasie (`f5a6f879`, fork `shinchiro/mpv-winbuild-cmake`) ustawia `--enable-gpl --enable-nonfree`,
-  a przepisu, z którego zbudowano wydanie, nie znalazłem. Przed wydaniem na Windows warto to
-  potwierdzić albo zbudować libmpv samemu.
+  a przepisu, z którego zbudowano wydanie, nie znalazłem. Paczki dla Windows
+  są wydawane od `v0.1.0-beta.7` z tym zastrzeżeniem; pewność dałaby własna budowa libmpv.
 - Ten sam pakiet pobiera `ANGLE.7z` v1.0.1 z `github.com/alexmercerind/flutter-windows-ANGLE-OpenGL-ES`
   (`d3dcompiler_47.dll` Microsoftu, `vk_swiftshader.dll`, `vulkan-1.dll`, `zlib.dll`), bez pliku
-  licencji; pochodzenia i warunków nie sprawdziłem.
+  licencji; pochodzenia nie sprawdziłem. Teksty licencji ANGLE, SwiftShader i Vulkan są na ekranie
+  „O programie” (dołącza je Flutter). `zlib.dll` nie trafia do paczki.
 - Na komputerach media_kit pozwala podmienić bibliotekę zmienną `LIBMPV_LIBRARY_PATH`.
 
 ### Linux
@@ -113,7 +114,7 @@ Dla bibliotek na LGPL-3.0 (FFmpeg) i LGPL-2.1 (mpv, fribidi) w paczkach Android,
 
 Spełnienie w programie: punkty 1, 3, 6 i 7 obejmuje plik `assets/licenses/LICENSE-libmpv-FFmpeg.txt`
 (ekran „O programie”): teksty LGPL-2.1, LGPL-3.0, GPL-3.0, Apache-2.0 i licencji składników oraz
-odnośniki do wydań ze źródłami. Paczki dla Windows, macOS i iOS nie są jeszcze wydawane.
+odnośniki do wydań ze źródłami. Paczki dla macOS i iOS nie są jeszcze wydawane.
 
 Na Linuksie paczka nie zawiera tych bibliotek; obowiązki ma dystrybucja, która je rozprowadza
 (dla formatów z dołączonymi bibliotekami, np. AppImage albo Flatpak, sprawa wraca).
