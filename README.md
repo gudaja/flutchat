@@ -33,8 +33,9 @@ the official client at hand.
 | Other Linux (`linux-x64.tar.gz`) | Unpack, install the [system packages](#linux) from the "to run" list and start `flutchat`. Built on Ubuntu 26.04; older distributions may be missing the needed library versions. |
 | Web (`web.zip`) | For server administrators: put the files at the root of an HTTPS site. When that is a different address than the Rocket.Chat server, see the [CORS settings](#web). |
 
-There are no Windows, macOS and iOS packages, because the app was never run there. `SHA256SUMS`
-holds the checksums of the files.
+There is no Windows package yet, but the app runs there and you can [build it yourself](#windows).
+There are no macOS and iOS packages, because the app was never run there. `SHA256SUMS` holds the
+checksums of the files.
 
 ## What works
 
@@ -81,7 +82,7 @@ server version is old. The details are in the reports in [docs/raporty](docs/rap
 | Linux (x64) | Main development platform. Built and run on Ubuntu, used in live tests. |
 | Web | Built (JavaScript and WebAssembly). Run in Chrome only; Firefox and Safari were never tried. |
 | Android | Release build run on an Android 14 emulator (x86_64) and on one physical phone with Android 16. |
-| Windows | Debug build compiles in CI. **Never run.** |
+| Windows (x64) | Release build and installer tried by hand on one virtual machine with Windows 10 22H2. Windows 11 was never tried. |
 | macOS | Debug build compiles in CI. **Never run.** |
 | iOS | Debug build compiles in CI without signing. **Never run.** |
 
@@ -133,7 +134,7 @@ issue.
 | | flutchat | Official web | Official desktop | Official mobile | Ruqola |
 |---|---|---|---|---|---|
 | Linux | yes | in a browser | yes | – | yes |
-| Windows | compiles, never run | in a browser | yes | – | yes |
+| Windows | build it yourself | in a browser | yes | – | yes |
 | macOS | compiles, never run | in a browser | yes | – | yes |
 | Android | yes | – | – | yes | – |
 | iOS | compiles, never run | – | – | yes | – |
@@ -210,7 +211,7 @@ will differ. The mobile apps were not compared.
 ### When another client is the better choice
 
 You need push notifications on a phone, calls inside the app, administration, omnichannel or read
-receipts; you want a tested, signed app from a store; or you use Windows, macOS or iOS, where
+receipts; you want a tested, signed app from a store; or you use macOS or iOS, where
 flutchat has never been run. In those cases use the official apps, or Ruqola on a KDE desktop,
 which was also the lightest client in this measurement.
 
@@ -319,16 +320,27 @@ settings must allow it:
 
 Encryption, microphone and notifications need a secure context (`https://` or `localhost`).
 
-### Windows, macOS, iOS
+### Windows
 
-Standard Flutter builds (`flutter build windows|macos|ios`). They compile in CI but have never
-been run; expect problems.
+You need Visual Studio with the "Desktop development with C++" workload and the C++ ATL component.
+**Turn on Developer Mode** (Settings → For developers) before the first build: the PDF preview
+(pdfrx) builds PDFium through a native-assets hook that creates symbolic links, and without
+Developer Mode the build stops with an error.
 
-- **Windows: turn on Developer Mode** (Settings → System → For developers) and restart before the
-  first build. The PDF preview (pdfrx) builds PDFium through a native-assets hook that creates
-  symbolic links, and without Developer Mode the build stops with an error.
-- macOS and iOS: the first build downloads the PDFium xcframework from GitHub
-  (`espresso3389/pdfium-xcframework`) during `pod install`.
+```powershell
+flutter build windows --release
+```
+
+The result is in `build\windows\x64\runner\Release`. `tool\package_windows.ps1 FOLDER` packs it into
+a zip and, when the `ISCC` variable points to `ISCC.exe` from Inno Setup, also into an installer for
+the current user (no administrator rights). The files are not signed, so Windows SmartScreen may
+warn about them.
+
+### macOS, iOS
+
+Standard Flutter builds (`flutter build macos|ios`). They compile in CI but have never been run;
+expect problems. The first build downloads the PDFium xcframework from GitHub
+(`espresso3389/pdfium-xcframework`) during `pod install`.
 
 ### PDFium (PDF preview)
 

@@ -34,8 +34,9 @@ pod ręką oficjalnego klienta.
 | Inny Linux (`linux-x64.tar.gz`) | Rozpakuj, zainstaluj [pakiety systemowe](#linux) z listy „do uruchamiania” i uruchom `flutchat`. Zbudowana na Ubuntu 26.04; starsze dystrybucje mogą nie mieć potrzebnych wersji bibliotek. |
 | Web (`web.zip`) | Dla administratorów serwerów: wgraj pliki do katalogu głównego strony z HTTPS. Gdy jej adres jest inny niż adres serwera Rocket.Chat, zobacz [ustawienia CORS](#web). |
 
-Paczek dla Windows, macOS i iOS nie ma, bo aplikacji nigdy tam nie uruchomiono. Sumy kontrolne
-plików są w `SHA256SUMS`.
+Paczki dla Windows jeszcze nie ma, ale aplikacja tam działa i możesz ją [zbudować](#windows).
+Paczek dla macOS i iOS nie ma, bo aplikacji nigdy tam nie uruchomiono. Sumy kontrolne plików są
+w `SHA256SUMS`.
 
 ## Co działa
 
@@ -81,7 +82,7 @@ informację, że wersja serwera jest stara. Szczegóły są w raportach w [docs/
 | Linux (x64) | Główna platforma. Budowana i uruchamiana na Ubuntu, na niej idą próby na żywo. |
 | Web | Budowana (JavaScript i WebAssembly). Uruchamiana tylko w Chrome; Firefoksa i Safari nie próbowano. |
 | Android | Wersja release uruchamiana na emulatorze Androida 14 (x86_64) i na jednym telefonie z Androidem 16. |
-| Windows | Wersja debug kompiluje się w CI. **Nigdy nie uruchomiona.** |
+| Windows (x64) | Wersja release i instalator sprawdzone ręcznie na jednej maszynie wirtualnej z Windows 10 22H2. Windows 11 nie próbowano. |
 | macOS | Wersja debug kompiluje się w CI. **Nigdy nie uruchomiona.** |
 | iOS | Wersja debug kompiluje się w CI bez podpisu. **Nigdy nie uruchomiona.** |
 
@@ -101,7 +102,7 @@ jest nieaktualne, zgłoś to, proszę.
 | | flutchat | Oficjalny web | Oficjalny na komputer | Oficjalny mobilny | Ruqola |
 |---|---|---|---|---|---|
 | Linux | tak | w przeglądarce | tak | – | tak |
-| Windows | kompiluje się, nigdy nie uruchomiony | w przeglądarce | tak | – | tak |
+| Windows | po zbudowaniu ze źródeł | w przeglądarce | tak | – | tak |
 | macOS | kompiluje się, nigdy nie uruchomiony | w przeglądarce | tak | – | tak |
 | Android | tak | – | – | tak | – |
 | iOS | kompiluje się, nigdy nie uruchomiony | – | – | tak | – |
@@ -179,7 +180,7 @@ inne programy, a na innych systemach wyniki będą inne. Aplikacji mobilnych nie
 
 Gdy potrzebujesz powiadomień push na telefonie, rozmów w aplikacji, administracji, omnichannel albo
 potwierdzeń odczytu; gdy chcesz sprawdzonej, podpisanej aplikacji ze sklepu; albo gdy używasz
-Windows, macOS lub iOS, gdzie flutchata nigdy nie uruchomiono. Wtedy wybierz oficjalne aplikacje
+macOS lub iOS, gdzie flutchata nigdy nie uruchomiono. Wtedy wybierz oficjalne aplikacje
 albo Ruqolę na pulpicie KDE, która była też najlżejsza w tym pomiarze.
 
 ## Znane ograniczenia
@@ -288,16 +289,27 @@ dopuszczać:
 Szyfrowanie, mikrofon i powiadomienia wymagają bezpiecznego kontekstu (`https://` albo
 `localhost`).
 
-### Windows, macOS, iOS
+### Windows
 
-Zwykłe budowanie Fluttera (`flutter build windows|macos|ios`). Kompiluje się w CI, ale nigdy nie
-było uruchamiane; należy spodziewać się problemów.
+Potrzebne jest Visual Studio z zestawem „Programowanie aplikacji klasycznych w języku C++”
+i składnikiem C++ ATL. Przed pierwszym budowaniem **włącz tryb dewelopera** (Ustawienia → Dla
+deweloperów): podgląd PDF (pdfrx) buduje PDFium przez hook natywnych zasobów, który tworzy
+dowiązania symboliczne, i bez tego trybu budowanie kończy się błędem.
 
-- **Windows: włącz tryb dewelopera** (Ustawienia → System → Dla deweloperów) i uruchom komputer
-  ponownie przed pierwszym budowaniem. Podgląd PDF (pdfrx) buduje PDFium przez hook natywnych
-  zasobów, który tworzy dowiązania symboliczne; bez trybu dewelopera budowanie kończy się błędem.
-- macOS i iOS: pierwsze budowanie pobiera xcframework PDFium z GitHuba
-  (`espresso3389/pdfium-xcframework`) w trakcie `pod install`.
+```powershell
+flutter build windows --release
+```
+
+Wynik jest w `build\windows\x64\runner\Release`. `tool\package_windows.ps1 KATALOG` pakuje go do
+zip, a gdy zmienna `ISCC` wskazuje `ISCC.exe` z Inno Setup, także do instalatora dla bieżącego
+użytkownika (bez uprawnień administratora). Pliki nie są podpisane, więc Windows SmartScreen może
+przed nimi ostrzegać.
+
+### macOS, iOS
+
+Zwykłe budowanie Fluttera (`flutter build macos|ios`). Kompiluje się w CI, ale nigdy nie było
+uruchamiane; należy spodziewać się problemów. Pierwsze budowanie pobiera xcframework PDFium
+z GitHuba (`espresso3389/pdfium-xcframework`) w trakcie `pod install`.
 
 ### PDFium (podgląd PDF)
 

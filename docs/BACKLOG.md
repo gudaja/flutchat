@@ -166,7 +166,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 
 - [x] **NOT-01** Powiadomienie w aplikacji (baner przy aktywnej sesji) _(S; po: F-02)_
 - [ ] **NOT-02** Natywne powiadomienia systemowe (Windows, Linux, macOS, web Notification API) z kliknięciem → pokój _(M; po: NOT-01)_
-      Linux (X11) i Chrome sprawdzone (raport f36); Windows i macOS napisane, nieuruchamiane.
+      Linux (X11) i Chrome sprawdzone (raport f36); 2026-12-26 Windows 10 (także przy oknie schowanym do zegara); macOS napisane, nieuruchamiane.
 
 ### Profil i ustawienia użytkownika
 
@@ -285,7 +285,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 
 - [x] **SYS-01** Ikona w zasobniku z menu (status, pokaż/ukryj, wyjdź) i stanem nieprzeczytanych _(M; po: RL-03)_
 - [ ] **SYS-02** Badge: dock (macOS), overlay paska zadań (Windows), ikona aplikacji (Android/iOS z pusha), tytuł karty (web) _(M; po: RL-03)_
-      Linux i tytuł karty sprawdzone (raport f36); reszta napisana, nieuruchamiana; w tle na telefonach wymaga push (NOT-04).
+      Linux i tytuł karty sprawdzone (raport f36), 2026-12-26 Windows 10; reszta napisana, nieuruchamiana; w tle na telefonach wymaga push (NOT-04).
 - [x] **SYS-04** Deep linki `rocketchat://<akcja>?…` i `https://go.rocket.chat/<akcja>?…`: `auth`, `room`, `invite`, `conference` _(M; po: KS-06; `shareextension` w SYS-05)_
 - [x] **SYS-06** Linki do pokoi i wiadomości w przeglądarce (routing web `/channel/<name>`, `/group/<name>`, `/direct/<rid>`, `?msg=`) _(M; po: MSG-13)_
 
@@ -326,7 +326,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 ### Powiadomienia
 
 - [ ] **NOT-03** Szybka odpowiedź z powiadomienia _(M; po: NOT-02)_
-      Napisane dla Windows, macOS, Androida i iOS, nieuruchamiane; brak na Linuksie (wymaga `dbus`) i w przeglądarce (wymaga service workera).
+      Napisane dla Windows, macOS, Androida i iOS; 2026-12-26 Windows 10 sprawdzony; brak na Linuksie (wymaga `dbus`) i w przeglądarce (wymaga service workera).
 - [ ] **NOT-07** Diagnostyka push _(S; po: NOT-04)_
 
 ### Profil i ustawienia użytkownika
@@ -365,7 +365,7 @@ są też sprawdzone na serwerze testowym. Wielkość: S mała, M średnia, L du�
 ### Integracja z systemem
 
 - [ ] **SYS-03** Miganie okna / podskakiwanie ikony w docku przy nowej wiadomości _(S; po: NOT-02)_
-      Linux sprawdzony (raport f36); Windows i macOS napisane, nieuruchamiane.
+      Linux sprawdzony (raport f36), 2026-12-26 Windows 10; macOS napisane, nieuruchamiane.
 - [x] **SYS-05** Udostępnianie z innych aplikacji (Android intent, iOS share extension, odnośnik `shareextension`) _(L; po: MED-01)_
       Android gotowy (raport f35).
 - [ ] **SYS-13** Udostępnianie na iOS: rozszerzenie z App Group i odnośnik `shareextension` _(M; wymaga Maca i konta Apple)_
@@ -490,7 +490,8 @@ bazę, więc może je zachować i przeszukiwać bez serwera.
       2026-12-25: Android podpisywany stałym kluczem spoza repo (`android/key.properties`).
 - [ ] **PUB-11** Automatyczne wydania na GitHubie: apk, deb, AppImage, Windows, web _(M; po: PUB-10)_
       2026-12-25: `v0.1.0-beta.1` i `v0.1.0-beta.2` (apk, Linux tar.gz, web) zbudowane ręcznie;
-      od `v0.1.0-beta.3` także deb (`tool/package_deb.sh`).
+      od `v0.1.0-beta.3` także deb (`tool/package_deb.sh`). 2026-12-26: zip i instalator Windows
+      (`tool/package_windows.ps1`) zbudowane i sprawdzone, niewydane (PUB-10, PUB-14).
 - [ ] **PUB-12** Sklepy: Google Play, F-Droid, Flathub, Microsoft Store, App Store _(L; po: PUB-11)_
 - [x] **PUB-13** Publiczne repo założone od nowa z oczyszczoną historią _(S; po: PUB-02, PUB-03, PUB-04)_ — 2026-12-25: https://github.com/gudaja/flutchat
 
